@@ -11,6 +11,7 @@
 #ifndef CAST_H
 #define CAST_H
 using namespace AscendC;
+#include "autofuse/ge/compiler/graph/optimize/autofuse/ascendc/api/cast.h"
 
 template <typename InT, typename OutT>
 __simd_callee__ inline constexpr AscendC::RoundMode GetCastRoundMode()
@@ -605,6 +606,8 @@ __aicore__ inline void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
 
     constexpr bool s64U8Cast = SupportType<Tuple<OutT, InT>, Tuple<uint8_t, int64_t>>();
 
+    constexpr bool half2float = SupportType<Tuple<OutT, InT>, Tuple<float, half>>();
+
     if constexpr (b4Cast) {
         constexpr auto func = CastExtendB4<InT, OutT, roundMode>;
         CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
@@ -653,6 +656,15 @@ __aicore__ inline void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
         constexpr auto func = CastExtendInt16ToUint8<InT, OutT, roundMode>;
         CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
             output_dims, output_stride, input_stride);
+    } else if constexpr (half2float) {
+        if (output_dims[1] < GetVecLen() / sizeof(half)) {
+ 	         uint32_t first_dim = output_dims[0];
+ 	         uint32_t last_dim = output_dims[1];
+ 	         uint32_t input_last_dim_stride = input_stride[0];
+ 	         uint32_t output_last_dim_stride = output_stride[0];
+ 	         uint32_t repeat_times = first_dim;
+ 	         CastExtendWithMaskMode<InT, OutT>(dst, src, repeat_times, input_last_dim_stride, output_last_dim_stride, last_dim);
+        }
     } else {
         int64_t ctrl_value = AscendC::GetCtrlSpr<60, 60>();
         AscendC::SetCtrlSpr<60, 60>(0);
