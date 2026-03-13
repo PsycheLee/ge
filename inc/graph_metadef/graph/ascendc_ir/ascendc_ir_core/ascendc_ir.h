@@ -599,6 +599,11 @@ class AscGraph {
   Status FindSubGraph(const std::string &name, ge::AscGraph &graph) const;
   Status GetAllSubGraphs(std::vector<ge::AscGraph> &graphs) const;
 
+  // 设置图中是否包含 reduce 节点
+  void SetHasReduceNode(bool has_reduce);
+  // 获取图中是否包含 reduce 节点
+  bool HasReduceNode() const;
+
  private:
   bool CheckExprValid() const;
   bool CheckAxisValid() const;

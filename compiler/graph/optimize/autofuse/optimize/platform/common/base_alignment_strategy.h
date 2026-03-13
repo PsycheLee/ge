@@ -48,7 +48,9 @@ class BaseAlignmentStrategy {
 
   // 只允许load出现尾轴非连续
   ge::Status AlignVectorizedStrides(ascir::ImplGraph &impl_graph);
-  static ge::Status SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr, const AlignmentType align_type);
+  // 计算图中所有节点的最小 dtype_size
+  ge::Status UpdateMinDtypeSize(const ascir::ImplGraph &impl_graph);
+  ge::Status SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr, const AlignmentType align_type);
 
  protected:
   virtual AlignmentType GetDefaultAlignmentType() = 0;
@@ -84,6 +86,8 @@ class BaseAlignmentStrategy {
   std::unordered_map<const ge::AscTensorAttr *, TensorAlignState> tensor_to_align_type_;
   std::map<ge::ComputeType, AlignInferFunc> compute_type_to_infer_func_;
   inline static uint32_t align_width_ = 32U;
+  // [HI] 当前图中所有节点的最小 dtype_size
+  uint32_t min_dtype_size_{UINT32_MAX};
 };
 
 bool IsLoadNeedAlignForReduce(const ge::AscNodePtr &node);

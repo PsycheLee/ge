@@ -499,6 +499,10 @@ Status Scheduler::DoScheduler() {
     // Appy block split for node
     GE_CHK_STATUS_RET(ApplyBlockSplit(new_sched_axes));
   }
+  // 检测图中是否包含 reduce 节点，并设置属性
+  bool has_reduce = graph_cache_.HasComputeType(ge::ComputeType::kComputeReduce);
+  graph_.SetHasReduceNode(has_reduce);
+  GELOGD("Graph [%s] has_reduce_node set to [%d]", graph_.GetName().c_str(), has_reduce);
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
   auto align_ret = AlignmentHandler::AlignVectorizedStrides(graph_);
   if (align_ret != ge::SUCCESS) {
