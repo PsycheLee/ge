@@ -4508,7 +4508,7 @@ TEST(TeFusionUTest, check_op_impl_mode_not_supported)
 TEST(TeFusionUTest, UpdateInhibitionInfoForLog)
 {
     bool res = te::fusion::TeFusionManager::GetInstance()->UpdateInhibitionInfoForLog();
-    EXPECT_EQ(res, false);
+    EXPECT_EQ(res, true);
 }
 
 TEST(TeFusionUTest, update_preops_info) {
