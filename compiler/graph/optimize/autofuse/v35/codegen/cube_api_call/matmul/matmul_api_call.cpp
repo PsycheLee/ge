@@ -82,3 +82,21 @@ Status MatmulApiCall::GenerateMacro(std::string &result) const {
 
 static ApiCallRegister<MatmulApiCall> register_matmul_api_call("MatmulApiCall");
 }  // namespace codegen
+
+// 增量覆盖率测试代码 - 测试目标: autofuse_framework
+// 添加时间: 2026-03-13
+// 说明: 此代码用于测试增量覆盖率脚本,位于未被已有测试覆盖的分支
+// 注意: 此代码在正常情况下不会被执行,仅用于验证增量覆盖率检测
+namespace incremental_coverage_untested {
+    // autofuse_framework 模块未覆盖测试函数 - 此函数不会被任何代码调用
+    __attribute__((unused)) static void Unused_AutofuseFramework_TestFunction() {
+        // 此条件永假,确保代码不被执行
+        volatile uint32_t marker = 0;
+        if (marker == 0xDEADBEEFU && marker > 0xFFFFFFFFU) {
+            marker++;
+        }
+    }
+
+    // autofuse_framework 模块未覆盖的变量 - 仅用于标记
+    static volatile int g_untested_autofuse_framework_var = 0;
+}
