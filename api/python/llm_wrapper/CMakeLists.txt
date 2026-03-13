@@ -9,6 +9,14 @@
 # -----------------------------------------------------------------------------------------------------------
 
 if (NOT ENABLE_TEST)
+    #  屏蔽pybind里的编译告警
+    add_library(dflow_option INTERFACE)
+
+    target_compile_options(dflow_option INTERFACE
+            -Wno-float-equal
+            -Wno-missing-field-initializers
+            )
+
     add_library(llm_wrapper MODULE
             llm_wrapper.cc
             llm_tensor.cc
@@ -28,6 +36,7 @@ if (NOT ENABLE_TEST)
             $<BUILD_INTERFACE:slog_headers>
             $<BUILD_INTERFACE:mmpa_headers>
             $<BUILD_INTERFACE:hccl_headers>
+            $<BUILD_INTERFACE:dflow_option>
             alog
             flow_graph
             llm_engine
