@@ -1020,7 +1020,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
         auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
         t.need_duplicate_value_of_ub_scalar = IsSupportBlkTensorInput(next_node) ?
           true : t.need_duplicate_value_of_ub_scalar;
-        t.need_alloc_local_blk_tensor_from_tbuf = IsOps<Load>(node) ? true : t.need_alloc_local_blk_tensor_from_tbuf;
+        t.need_alloc_local_blk_tensor_from_tbuf = false;
         bool is_ub_scalar;
         GE_CHK_STATUS_RET(OutputTensorIsUbScalar(next_node, is_ub_scalar));
         if (!is_ub_scalar) {
