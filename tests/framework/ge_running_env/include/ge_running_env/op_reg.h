@@ -312,13 +312,6 @@ REG_OP(ResizeNearestNeighborV2)
     .ATTR(half_pixel_centers, Bool, false)
     .OP_END_FACTORY_REG(ResizeNearestNeighborV2)
 
-REG_OP(Shape)
-    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT16, DT_UINT16, DT_UINT8,
-        DT_INT32, DT_INT64, DT_UINT32, DT_UINT64, DT_BOOL, DT_DOUBLE}))
-    .OUTPUT(y, TensorType({DT_INT32, DT_INT64}))
-    .ATTR(dtype, Int, DT_INT32)
-    .OP_END_FACTORY_REG(Shape)
-
 REG_OP(Sigmoid)
     .INPUT(x, TensorType::UnaryDataType())
     .OUTPUT(y, TensorType::UnaryDataType())
@@ -371,6 +364,19 @@ REG_OP(Pack)
     .ATTR(axis, Int, 0)
     .REQUIRED_ATTR(N, Int)
     .OP_END_FACTORY_REG(Pack)
+
+REG_OP(Shape)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType({DT_INT32, DT_INT64}))
+    .ATTR(dtype, Int, DT_INT32)
+    .OP_END_FACTORY_REG(Shape)
+
+REG_OP(GatherShapes)
+    .DYNAMIC_INPUT(x, TensorType::ALL())
+    .OUTPUT(shape, TensorType({DT_INT32, DT_INT64}))
+    .REQUIRED_ATTR(axes, ListListInt)
+    .ATTR(dtype, Int, DT_INT32)
+    .OP_END_FACTORY_REG(GatherShapes)
 
 REG_OP(Pad)
     .INPUT(x, TensorType::BasicType())
