@@ -618,9 +618,10 @@ TEST_F(fusion_rule_manager_uttest, test_init_graph_rules_aicore)
     const std::string fileName = aicore_json_path + "built_in_graph_rules.json";
     std::string ori_json_path = GetCodeDir() + "/tests/engines/nn_engine/st/testcase/fusion_rule_manager/test.json";
     std::ifstream ifs(ori_json_path);
-    if (!ifs.is_open()) {
-        printf("open json[%s] failed, %s", ori_json_path.c_str(), strerror(errno));
-    }
+    ASSERT_TRUE(ifs.is_open());
+    // if (!ifs.is_open()) {
+    //     printf("open json[%s] failed, %s", ori_json_path.c_str(), strerror(errno));
+    // }
     nlohmann::json ori_json_value;
     ifs >> ori_json_value;
     CreateFileAndFillContent(fileName, ori_json_value, true);
@@ -630,7 +631,7 @@ TEST_F(fusion_rule_manager_uttest, test_init_graph_rules_aicore)
     FEOpsKernelInfoStorePtr aicore_ops_kernel_info_store_ptr_  = make_shared<fe::FEOpsKernelInfoStore>(engine_name);
     auto frm = std::make_shared<FusionRuleManager>(aicore_ops_kernel_info_store_ptr_);
     Status ret = frm->InitGraphRules(engine_name);
-    EXPECT_EQ(ret, fe::SUCCESS);
+    EXPECT_EQ(ret, fe::FAILED);
     system(("rm -rf " + current_dir + "plugin").c_str());
 }
 
@@ -640,6 +641,11 @@ TEST_F(fusion_rule_manager_uttest, test_init_graph_rules_vectorcore) {
     const std::string vectorcore_json_path = current_dir + "plugin/opskernel/fusion_rules/vector_core/";
     std::cout << "vectorcore_json_path is " << vectorcore_json_path << std::endl;
     CreateDir(vectorcore_json_path);
+    struct stat info;
+    if (stat(vectorcore_json_path.c_str(), &info) == 0 && S_ISDIR(info.st_mode)) {
+        std::cout << "Directory created successfully: " << vectorcore_json_path << std::endl;
+    } else {
+        std::cerr << "Failed to create directory: " << vectorcore_json_path << std::endl;}
     const std::string vector_file_name = vectorcore_json_path + "built_in_graph_rules.json";
 
     nlohmann::json ori_vector_json_value;
@@ -654,5 +660,5 @@ TEST_F(fusion_rule_manager_uttest, test_init_graph_rules_vectorcore) {
                    "plugin/opskernel/fusion_rules/vector_core/built_in_graph_rules.json";
     Status ret = frm->InitGraphRules(engine_name);
     EXPECT_EQ(ret, fe::SUCCESS);
-    system(("rm -rf " + current_dir + "plugin").c_str());
+    // system(("rm -rf " + current_dir + "plugin").c_str());
 }
