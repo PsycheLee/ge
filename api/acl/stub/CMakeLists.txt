@@ -61,6 +61,10 @@ target_compile_definitions(stub_acl_cblas PRIVATE
     _FORTIFY_SOURCE=2
 )
 
+target_compile_options(stub_acl_cblas PRIVATE
+    -Wno-error=unused-parameter
+)
+
 set_target_properties(stub_acl_cblas
     PROPERTIES
     OUTPUT_NAME acl_cblas
