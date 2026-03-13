@@ -28,6 +28,7 @@ std::mutex g_cust_mutex;
 
 namespace aicpu {
 Status KernelInfo::Initialize(const map<string, string> &options) {
+  (void)options;
   AICPU_CHECK_RES(Finalize());
   // read kernel info json file
   if (!ReadOpInfoFromJsonFile()) {
