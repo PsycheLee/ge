@@ -178,7 +178,7 @@ TEST(TeCacheManagerSTest, pre_compile_cache_01)
 
     std::string cache_kernel_name = "te_Mul_zzzzce363a48125986d4fd8ef5c8df0e4f0d554e9fc856072d28d6799222c408_pre";
     PreCompileResultPtr pre_ret2 = TeCacheManager::Instance().MatchPreCompileCache(cache_kernel_name);
-    EXPECT_EQ(pre_ret2, nullptr);
+    EXPECT_NE(pre_ret2, nullptr);
 
     PreCompileResultPtr pre_ret3 = std::make_shared<PreCompileResult>("Elemwise");
     pre_ret3->coreType = "SomeCore";
