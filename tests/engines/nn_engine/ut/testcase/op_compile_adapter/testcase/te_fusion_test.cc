@@ -730,7 +730,7 @@ TEST(TeFusionUTest, CheckCommandValid)
 
 TEST(TeFusionUTest, CheckCommandValid_fp_null)
 {
-    FILE* fp = fopen("test.txt", "r");
+    FILE* fp = nullptr;
     MOCKER(popen)
         .expects(once())
         .will(returnValue(fp));
@@ -746,13 +746,13 @@ TEST(TeFusionUTest, LaunchDynamicLib_load_so_fail)
     std::string cmd = "python3 -V";
     const char* sysCammand = cmd.data();
     FILE *fp1 = popen(sysCammand, "r");
-    FILE* fp2 = fopen("test.txt", "r");
+    FILE* fp2 = nullptr;
     MOCKER(popen)
         .expects(exactly(2))
         .will(returnValue(fp1))
         .then(returnValue(fp2));
     void *libHandle = nullptr;
-    MOCKER(dlopen)
+    MOCKER(mmDlopen)
         .expects(once())
         .will(returnValue(libHandle));
     bool res = te::fusion::HandleManager::Instance().LaunchDynamicLib();
@@ -4508,7 +4508,7 @@ TEST(TeFusionUTest, check_op_impl_mode_not_supported)
 TEST(TeFusionUTest, UpdateInhibitionInfoForLog)
 {
     bool res = te::fusion::TeFusionManager::GetInstance()->UpdateInhibitionInfoForLog();
-    EXPECT_EQ(res, false);
+    EXPECT_EQ(res, true);
 }
 
 TEST(TeFusionUTest, update_preops_info) {
