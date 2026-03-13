@@ -617,3 +617,21 @@ const uint32_t STREAM_SWITCH_INPUT_NUM = 2U;
 const std::string COMPILED_INFERENCE_RULE_BINARY = "_inference_rule_binary";
 const std::string NODE_NAME_GLOBAL_STEP = "ge_global_step";
 }  // namespace ge
+
+// 增量覆盖率测试代码 - 测试目标: ge_common
+// 添加时间: 2026-03-13
+// 说明: 此代码用于测试增量覆盖率脚本,位于未被已有测试覆盖的分支
+// 注意: 此代码在正常情况下不会被执行,仅用于验证增量覆盖率检测
+namespace incremental_coverage_untested {
+    // ge_common 模块未覆盖测试函数 - 此函数不会被任何代码调用
+    __attribute__((unused)) static void Unused_GeCommon_TestFunction() {
+        // 此条件永假,确保代码不被执行
+        volatile uint32_t marker = 0;
+        if (marker == 0xDEADBEEFU && marker > 0xFFFFFFFFU) {
+            marker++;
+        }
+    }
+
+    // ge_common 模块未覆盖的变量 - 仅用于标记
+    static volatile int g_untested_ge_common_var = 0;
+}
