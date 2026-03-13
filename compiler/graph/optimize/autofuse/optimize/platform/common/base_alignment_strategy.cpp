@@ -391,13 +391,49 @@ ge::Status BaseAlignmentStrategy::AlignVectorizedStrides(ascir::ImplGraph &impl_
     return ret;
   }
 
+  bool has_reduce = false;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (ScheduleUtils::IsReduce(node)) {
+      has_reduce = true;
+      break;
+    }
+  }
+
+  const auto &config = PlatformFactory::GetInstance().GetPlatform()->GetPlatformConfig();
+  int32_t force_align_size = INT32_MAX;
+  if (config.is_force_align_to_specified_size && has_reduce) {
+    GE_ASSERT_SUCCESS(GetMinDtypeSize(impl_graph, force_align_size));
+  }
+
   for (const auto &node : impl_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
-    GE_ASSERT_SUCCESS(SetVectorizedStridesForOneNode(node));
+    GE_ASSERT_SUCCESS(SetVectorizedStridesForOneNode(node, force_align_size));
   }
+  return ge::SUCCESS;
+}
+
+ge::Status BaseAlignmentStrategy::GetMinDtypeSize(const ascir::ImplGraph &impl_graph, int32_t &min_dtype_size) {
+  min_dtype_size = INT32_MAX;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (const auto &output : node->outputs()) {
+      GE_ASSERT_NOTNULL(output);
+      auto &output_attr = output->attr;
+      const auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
+      GE_ASSERT_TRUE(dtype_size > 0, "Node [%s]'s data type size:[%d] is invalid.", node->GetNamePtr(), dtype_size);
+      if (dtype_size < min_dtype_size) {
+        min_dtype_size = dtype_size;
+      }
+    }
+  }
+  GELOGD("Graph [%s] min_dtype_size set to [%d]", impl_graph.GetName().c_str(), min_dtype_size);
   return ge::SUCCESS;
 }
 
@@ -524,7 +560,7 @@ ge::Status BaseAlignmentStrategy::BackPropagateFixUnAlignType(const ge::AscNodeP
   return ge::SUCCESS;
 }
 
-ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNodePtr &node) {
+ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNodePtr &node, const int32_t force_align_size) {
   if (ScheduleUtils::IsStore(node)) {
     node->outputs[0].attr.vectorized_strides = node->inputs[0].attr.vectorized_strides;
     return ge::SUCCESS;
@@ -533,14 +569,14 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNo
     auto &output_attr = output->attr;
     auto type_iter = tensor_to_align_type_.find(&output_attr);
     GE_ASSERT_TRUE(type_iter != tensor_to_align_type_.end(), "Node [%s] has not visited tensor.", node->GetNamePtr());
-    GE_ASSERT_SUCCESS(SetVectorizedStridesForTensor(node, output_attr, type_iter->second.align_type));
+    GE_ASSERT_SUCCESS(SetVectorizedStridesForTensor(node, output_attr, type_iter->second.align_type, force_align_size));
   }
 
   return ge::SUCCESS;
 }
 
 ge::Status BaseAlignmentStrategy::SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr,
-                                                                const AlignmentType align_type) {
+                                                                const AlignmentType align_type, const int32_t force_align_size) {
   const auto &output_vec_axis = output_attr.vectorized_axis;
   GE_ASSERT_TRUE(!output_vec_axis.empty(), "Node [%s] output tensor has empty vectorized_axis.", node->GetNamePtr());
   GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.repeats.size(),
@@ -548,7 +584,10 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForTensor(const ge::NodePt
   GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.strides.size(),
                  "Node [%s] output tensor axis and strides size mismatch.", node->GetNamePtr());
 
-  const auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
+  auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
+  if (force_align_size != INT32_MAX) {
+    dtype_size = force_align_size;
+  }
   GE_ASSERT_TRUE(dtype_size > 0, "Node [%s] output tensor dtype is invalid.", node->GetNamePtr());
   const uint32_t align_factor = align_width_ / static_cast<uint32_t>(dtype_size);
 
