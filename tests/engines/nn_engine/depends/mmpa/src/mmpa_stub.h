@@ -12,6 +12,7 @@
 #define AIR_TEST_ENGINES_NNENG_DEPENDS_MMPA_SRC_MMAP_STUB_H_
 
 #include <cstdint>
+#include <dlfcn.h>
 #include <memory>
 #include "mmpa/mmpa_api.h"
 
@@ -23,7 +24,42 @@ class MmpaStubApi {
   virtual ~MmpaStubApi() = default;
 
   virtual void *DlOpen(const char *file_name, int32_t mode) {
-    return dlopen(file_name, mode);
+    static void* cached_real_dlopen = nullptr;
+    static std::mutex init_mutex;
+    
+    // 双重检查
+    if (cached_real_dlopen) {
+        return reinterpret_cast<void*(*)(const char*, int)>(cached_real_dlopen)(file_name, mode);
+    }
+    
+    std::lock_guard<std::mutex> lock(init_mutex);
+    
+    // 再次检查
+    if (cached_real_dlopen) {
+        return reinterpret_cast<void*(*)(const char*, int)>(cached_real_dlopen)(file_name, mode);
+    }
+    
+    // 初始化
+    void* func = dlsym(RTLD_NEXT, "dlopen");
+    auto* typed_func = reinterpret_cast<void*(*)(const char*, int)>(func);
+    auto* self_func = reinterpret_cast<void*(*)(const char*, int)>(&::dlopen);
+    
+    if (typed_func && typed_func != self_func) {
+        cached_real_dlopen = func;
+    } else {
+        func = dlsym(RTLD_DEFAULT, "dlopen");
+        typed_func = reinterpret_cast<void*(*)(const char*, int)>(func);
+        
+        if (typed_func && typed_func != self_func) {
+            cached_real_dlopen = func;
+        }
+    }
+    
+    if (cached_real_dlopen) {
+        return reinterpret_cast<void*(*)(const char*, int)>(cached_real_dlopen)(file_name, mode);
+    }
+    
+    return nullptr;
   }
 
   virtual void *DlSym(void *handle, const char *func_name) {
