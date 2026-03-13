@@ -246,6 +246,9 @@ class H2CC(object):
         global line_index
         # write inc content
         self.write_inc_content()
+        # write "#pragma GCC diagnostic push"
+        self.output_fd.write('#pragma GCC diagnostic push\n')
+        self.output_fd.write('#pragma GCC diagnostic ignored "-Wunused-parameter"\n')
         # core processing cycle, process the input .h file by line
         while self.line_index < len(self.input_content):
             # handle comment and blank line
@@ -296,6 +299,8 @@ class H2CC(object):
             self.write_func_content(line, func_name, need_generate)
             # next loop
             self.line_index += 1
+        # write "#pragma GCC diagnostic pop"
+        self.output_fd.write('#pragma GCC diagnostic pop\n')
 
         logging.info('Added %s functions', len(self.func_list_exist))
         logging.info('Successfully converted,please see ' + self.output_file)
