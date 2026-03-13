@@ -268,7 +268,7 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
     code_stream << "  OM2_CHK_STATUS(RegisterAicpuKernel(bin_handles_[" << func_handle_index << "], func_handles_["
                 << func_handle_index << "], {\"" << op_type << "\", \"" << so_name << "\", \"" << kernel_name
                 << "\", \"" << op_kernel_lib << "\"}));";
-    
+
     func_handle_indices[aicpu_kernel_sign] = func_handle_index;
     GELOGI(
         "[OM2] Aicpu binary kernel registry code is generated, (op_type=%s, so_name=%s, kernel_name=%s, "
@@ -364,7 +364,7 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *a
     )
   );
   return ACL_SUCCESS;
-}  
+}
 )";
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, getHostArgsFunc));
   return SUCCESS;
@@ -450,7 +450,7 @@ Status ProgramGenerator::GenArgsTableImpl(std::vector<AstNode *> &ast_nodes) {
   ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, "  host_args_.resize(args_size_);"));
   ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_,
     "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_, args_size_, ACL_MEM_MALLOC_HUGE_FIRST));"));
-  
+
   std::stringstream code_stream;
   EMIT_CODE(code_stream, "  args_info_ = {");
   for (size_t i = 0UL; i < args_info_.args_offset.size(); ++i) {
@@ -1018,6 +1018,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
     } else {
       const OpDescPtr op_desc = FindOpDescByIndex(op_index);
       GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
+      GELOGD("[OM2] -------------------------------id: %zu, name: %s", op_desc->GetId(), op_desc->GetName().c_str());
       GE_ASSERT_SUCCESS(GenConstInputs(const_input_ast_nodes, op_desc, weight_offset_to_varname));
       TaskDistributionContext task_dist_ctx = {
         ast_ctx_, distribution_code, op_desc,
@@ -1057,6 +1058,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
+    GELOGD("[OM2] ************************************id: %zu, name: %s", op_desc->GetId(), op_desc->GetName().c_str());
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       uint32_t tmp_index = input_data_index;
       if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
