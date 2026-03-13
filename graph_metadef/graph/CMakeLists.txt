@@ -190,7 +190,7 @@ target_link_libraries(graph_base
 )
 
 target_link_libraries(graph_base PRIVATE ascend_protobuf error_manager)
-target_compile_options(graph_base PRIVATE -O2 -Werror -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph_base PRIVATE O2 -Werror -DNO_METADEF_ABI_COMPATIABLE)
 
 ######### libgraph_base.a #############
 if (NOT ENABLE_OPEN_SRC)
@@ -262,7 +262,6 @@ target_link_libraries(graph
 )
 
 target_link_libraries(graph PRIVATE graph_base error_manager)
-target_compile_options(graph PRIVATE -O2 -Werror)
 
 if (${ENABLE_OPEN_SRC} STREQUAL "True")
 else()
@@ -322,9 +321,6 @@ else()
 
     target_link_libraries(graph_share PRIVATE ascend_protobuf error_manager)
     target_link_libraries(graph_static PRIVATE ascend_protobuf_static)
-
-    target_compile_options(graph_share PRIVATE -O2)
-    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-O2 -fPIC -Wextra -Wfloat-equal>)
 
     set_target_properties(graph_static PROPERTIES
             WINDOWS_EXPORT_ALL_SYMBOLS TRUE
@@ -403,6 +399,7 @@ target_compile_options(atc_stub_graph PRIVATE
     -fno-common
     -Os
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 target_link_libraries(atc_stub_graph
@@ -448,6 +445,7 @@ add_dependencies(fwk_stub_graph graph_stub)
 target_compile_options(fwk_stub_graph PRIVATE
     -Wfloat-equal
     -fno-common
+    -Wno-unused-parameter
 )
 
 target_include_directories(fwk_stub_graph PRIVATE
