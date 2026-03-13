@@ -17,11 +17,19 @@ target_include_directories(flowfunc_wrapper PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/../
 )
 
+#  屏蔽pybind里的编译告警
+add_library(flowfunc_option INTERFACE)
+
+target_compile_options(flowfunc_option INTERFACE
+        -Wno-float-equal
+)
+
 target_link_libraries(flowfunc_wrapper PRIVATE
         $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:udf_headers>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:metadef_headers>
+        $<BUILD_INTERFACE:flowfunc_option>
         flow_func
         unified_dlog
 )
@@ -36,7 +44,6 @@ target_compile_definitions(flowfunc_wrapper PRIVATE
 )
 
 target_compile_options(flowfunc_wrapper PRIVATE
-        -O2
         -Xlinker -export-dynamic
 )
 
