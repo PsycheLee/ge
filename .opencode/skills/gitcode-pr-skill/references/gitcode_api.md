@@ -137,3 +137,93 @@ python scripts/create_pr.py ...
 |------|---------|---------|
 | 创建 PR | `/merge_requests` | `/pulls` |
 | 基础 URL | `https://gitcode.com/api/v5` | `https://api.gitcode.com/api/v5` |
+
+## 添加 PR 评论
+
+### 请求
+
+```
+POST https://api.gitcode.com/api/v5/repos/:owner/:repo/pulls/:pr_number/comments
+```
+
+### 请求头
+
+```
+Authorization: Bearer <token>
+Content-Type: application/json
+```
+
+### 请求体
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| body | string | 是 | 评论内容 |
+
+### 响应
+
+```json
+{
+  "id": "c2d7d137cdef0437805fd69821b3bc11b37f330f",
+  "body": "/compile",
+  "note_id": 165273340
+}
+```
+
+### 获取 PR 评论列表
+
+```
+GET https://api.gitcode.com/api/v5/repos/:owner/:repo/pulls/:pr_number/comments
+```
+
+### 响应片断
+
+```json
+[
+  {
+    "id": 165271022,
+    "discussion_id": "fee960693123203aecbc8a53d8d05e8c9d041d1c",
+    "body": "评论内容",
+    "created_at": "2026-03-14T15:56:29+08:00",
+    "updated_at": "2026-03-14T16:09:23+08:00",
+    "user": {
+      "id": "673c1552584fe8295cfd4a13",
+      "login": "cann-robot",
+      "name": "CANN-robot"
+    },
+    "comment_type": "pr_comment"
+  }
+]
+```
+
+## 常用机器人命令
+
+| 命令 | 说明 | 使用场景 |
+|------|------|----------|
+| /compile | 触发编译 | 代码变更后需要验证编译 |
+| /approve | 批准 PR | 代码审查通过，同意合并 |
+| /lgtm | 代码审查通过 | 代码质量认可 |
+| /retest | 重新运行测试 | 测试失败后重试 |
+| /close | 关闭 PR | 放弃当前 PR |
+| /reopen | 重新打开 PR | 恢复已关闭的 PR |
+
+### 机器人命令使用示例
+
+```bash
+# 触发编译
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"body": "/compile"}' \
+  https://api.gitcode.com/api/v5/repos/cann/ge/pulls/1172/comments
+
+# 批准 PR
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"body": "/approve"}' \
+  https://api.gitcode.com/api/v5/repos/cann/ge/pulls/1172/comments
+
+# 重新运行测试
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"body": "/retest"}' \
+  https://api.gitcode.com/api/v5/repos/cann/ge/pulls/1172/comments
+```

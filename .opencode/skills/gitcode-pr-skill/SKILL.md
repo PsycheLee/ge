@@ -218,3 +218,105 @@ python .opencode/skills/gitcode-pr-skill/scripts/create_pr.py \
 EOF
 )"
 ```
+
+## 触发编译
+
+PR 创建成功后，可以通过添加 `/compile` 评论来触发编译流程。
+
+### 方法 1: 使用 curl 命令
+
+```bash
+# 获取 token
+TOKEN=$(grep -oP 'https://[^:]+:\K[^@]+(?=@gitcode.com)' ~/.git-credentials)
+
+# 添加 /compile 评论
+curl -s -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"body": "/compile"}' \
+  https://api.gitcode.com/api/v5/repos/cann/ge/pulls/1172/comments
+```
+
+### 方法 2: 使用 GitCode Web 界面
+
+1. 访问 PR 页面
+2. 在评论框中输入 `/compile`
+3. 提交评论
+
+### 验证编译触发
+
+```bash
+# 查看评论列表
+curl -s \
+  -H "Authorization: Bearer $TOKEN" \
+  https://api.gitcode.com/api/v5/repos/cann/ge/pulls/1172/comments | jq
+```
+
+### 常用机器人命令
+
+| 命令 | 说明 |
+|------|------|
+| /compile | 触发编译 |
+| /approve | 批准 PR（包含 lgtm 和 approve） |
+| /lgtm | 代码审查通过 |
+| /retest | 重新运行测试 |
+
+### 完整工作流程（包含编译触发）
+
+```bash
+# 1. 创建功能分支
+git checkout -b docs/fix-security-md-markdown-links
+
+# 2. 提交变更
+git add SECURITY.md
+git commit -m "docs: fix markdown link format in SECURITY.md"
+
+# 3. 推送到 origin
+git push origin docs/fix-security-md-markdown-links -u
+
+# 4. 创建 PR
+PR_RESULT=$(python .opencode/skills/gitcode-pr-skill/scripts/create_pr.py \
+    --title "docs: fix markdown link format in SECURITY.md" \
+    --head "yangyongqiang0606:docs/fix-security-md-markdown-links" \
+    --base "develop" \
+    --body "$(cat <<'EOF'
+# Pull Request
+
+## 描述
+修复 SECURITY.md 中 pybind11 下载链接的 markdown 格式问题。
+
+## 变更类型
+- [x] 📝 文档内容更新
+
+## 关联的Issue
+无
+
+## 如何测试
+已验证 markdown 链接格式正确。
+
+## 核对清单
+- [x] 我的代码遵循了项目的代码风格
+- [x] 我已对代码进行了自测
+- [x] 我已更新了相关的文档
+- [x] 我在标题中使用了合适的类型标签
+- [x] 我已经详细阅读了贡献指南
+
+## 其他信息
+无
+EOF
+)")
+
+# 5. 提取 PR 编号
+PR_NUMBER=$(echo "$PR_RESULT" | grep -oP '"number":\s*\K\d+')
+
+# 6. 触发编译
+TOKEN=$(grep -oP 'https://[^:]+:\K[^@]+(?=@gitcode.com)' ~/.git-credentials)
+curl -s -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"body": "/compile"}' \
+  https://api.gitcode.com/api/v5/repos/cann/ge/pulls/$PR_NUMBER/comments
+
+echo "✅ PR #$PR_NUMBER 已创建并触发编译"
+echo "🔗 PR 链接: https://gitcode.com/cann/ge/merge_requests/$PR_NUMBER"
+```
