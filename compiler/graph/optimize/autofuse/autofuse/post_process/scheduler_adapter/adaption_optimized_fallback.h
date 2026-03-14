@@ -18,6 +18,8 @@
 #include "adaption_fallback_load.h"
 
 namespace ge {
+const std::set<std::string> kReduceNodeTypes = {"Sum", "Mean", "Max", "Min", "Prod", "Any", "All"};
+
 namespace asc_adapt {
 // 根据axis在找到做过broadcast后的repeat作为当前broadcast节点的repeat，适配transpose并存场景
 inline Status UpdateToAfterBroadcastRepeats(const std::vector<int64_t> &axis1, std::vector<ge::Expression> &repeats1,
@@ -72,6 +74,56 @@ inline Status InsertBroadcastBeforeNode(AscGraph &asc_graph, const NodePtr &node
   return SUCCESS;
 }
 
+inline bool IsReduceNode(const NodePtr &node) {
+  return kReduceNodeTypes.find(node->GetType()) != kReduceNodeTypes.end();
+}
+
+inline Status GetBroadcastInfoForNode(const NodePtr &cur_node, const NodePtr &peer_out_node, 
+                                     ViewOpAttrInfo &attr_info) {
+  attr_info.broadcast_info.clear();
+  
+  if (IsReduceNode(cur_node)) {
+    auto reduce_attrs = BackendUtils::GetNodeAutoFuseAttr(cur_node);
+    if (reduce_attrs == nullptr) {
+      return SUCCESS;
+    }
+    
+    const auto& original_axis = reduce_attrs->GetReduceOriginalAxis();
+    const auto& original_repeats = reduce_attrs->GetReduceOriginalRepeats();
+    
+    if (original_axis.empty() || original_repeats.empty()) {
+      return SUCCESS;
+    }
+    
+    TensorAttrInfo peer_out_attr;
+    GE_ASSERT_SUCCESS(BackendUtils::GetNodeTensorAttrInfo(peer_out_node, peer_out_attr));
+    
+    std::unordered_map<int64_t, size_t> original_axis_to_index;
+    for (size_t i = 0U; i < original_axis.size(); ++i) {
+      original_axis_to_index[original_axis[i]] = i;
+    }
+    
+    for (size_t i = 0U; i < peer_out_attr.axis.size(); ++i) {
+      auto it = original_axis_to_index.find(peer_out_attr.axis[i]);
+      if (it != original_axis_to_index.end()) {
+        size_t original_index = it->second;
+        if (!BackendUtils::IsEqOne(peer_out_attr.repeats[i]) &&
+            SymbolicUtils::StaticCheckEq(peer_out_attr.repeats[i], (ge::Expression)original_repeats[original_index]) != ge::TriBool::kTrue) {
+          attr_info.broadcast_info.push_back(peer_out_attr.axis[i]);
+        }
+      }
+    }
+  } else {
+    TensorAttrInfo temp_cur_attr;
+    GE_ASSERT_SUCCESS(BackendUtils::GetNodeTensorAttrInfo(cur_node, temp_cur_attr));
+    TensorAttrInfo temp_peer_out_attr;
+    GE_ASSERT_SUCCESS(BackendUtils::GetNodeTensorAttrInfo(peer_out_node, temp_peer_out_attr));
+    GE_ASSERT_SUCCESS(BackendUtils::FusedBackSteppingViewOpBroadcast(temp_cur_attr, temp_peer_out_attr, attr_info));
+  }
+  
+  return SUCCESS;
+}
+
 inline Status OptimizedBackSteppingPro(AscGraph &asc_graph, const NodePtr &cur_node) {
   TensorAttrInfo temp_cur_attr;
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeTensorAttrInfo(cur_node, temp_cur_attr));
@@ -82,8 +134,7 @@ inline Status OptimizedBackSteppingPro(AscGraph &asc_graph, const NodePtr &cur_n
     TensorAttrInfo temp_peer_out_attr;
     GE_ASSERT_SUCCESS(BackendUtils::GetNodeTensorAttrInfo(peer_out_node, temp_peer_out_attr));
     ViewOpAttrInfo attr_info;
-    // 不存在broadcast直连reduce并且对同一根轴做view操作的场景，即temp_peer_out_attr和temp_cur_attr的repeat比较必能推出broadcast
-    GE_ASSERT_SUCCESS(BackendUtils::FusedBackSteppingViewOpBroadcast(temp_cur_attr, temp_peer_out_attr, attr_info));
+    GE_ASSERT_SUCCESS(GetBroadcastInfoForNode(cur_node, peer_out_node, attr_info));
 
     if (!attr_info.broadcast_info.empty()) {
       std::pair<int32_t, ViewOpAttrInfo> input_index_to_view_info(index, attr_info);
