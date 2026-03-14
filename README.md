@@ -22,6 +22,14 @@ GE 提供对 PyTorch、TensorFlow 前端的友好接入能力，并同时支持 
 -   [快速开始](examples/acl/1_sample_resnet50_imagenet_classification/README.md)：以 ResNet50 模型为例，介绍如何使用 ATC 工具进行模型转换，并在昇腾 AI 处理器上执行推理。
 -   [快速开始-LLM](examples/acl/3_sample_qwen_llm/README.md)：以 Qwen 模型为例，介绍如何使用 ATC 工具进行LLM模型转换，并实现LLM模型的加载、执行和获取执行结果等。
 
+### 更新代码
+
+使用以下命令从远程仓库更新代码：
+
+```bash
+git pull git@gitcode.com:cann/ge.git develop
+```
+
 ## 📚 文档
 
 如需了解如何使用 GE 进行模型编译与执行，可参见图模式开发指南、技术文章等内容：  [GE 参考资料](docs/README.md)

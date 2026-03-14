@@ -27,8 +27,12 @@
 #include "loop_ops.h"
 
 #include "backend/backend_spec.h"
+#include "utils/autofuse_attrs.h"
 
 namespace ge {
+AutoFuseAttrs *GetOrCreateAutoFuseAttrs(const OpDescPtr &op_desc);
+AutoFuseAttrs *GetOrCreateAutoFuseAttrs(OpDesc* op_desc);
+AutoFuseAttrs *GetOrCreateAutoFuseAttrs(const ComputeGraphPtr& graph);
 using namespace autofuse;
 namespace loop {
 class LoweringResultAttrs : public ge::AttrGroupsBase {
@@ -248,12 +252,17 @@ KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src) {
     GELOGI("Drop lower result %s of %s as loop var is invalid", src.Readable().c_str(), BufferName(dst).c_str());
     return StoreExtern(dst);
   }
-
   return SetLoopKernel(dst, LoopVar(std::make_shared<StoreOp>(dst, src.Op(), dims)));
 }
 
+KernelBox OptimizeReduceAllOne(const ge::OutDataAnchorPtr &dst, const LoopVar &src, bool is_keep_dim,
+                              const std::vector<size_t> &reduced_axis);
+
+void SaveReduceOriginalAxis(const ge::OutDataAnchorPtr &dst, const std::vector<size_t> &reduced_axis,
+                          const std::vector<Expression> &src_dims);
+
 KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const LoopVar &src,
-                         const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis) {
+                          const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis) {
   std::vector<Expression> reduced_dims;
   if (GetBufferShape(dst, reduced_dims) != GRAPH_SUCCESS) {
     GELOGI("Drop lower result %s of %s as it has no sym shape", src.Readable().c_str(), BufferName(dst).c_str());
@@ -267,21 +276,8 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
   const bool all_one = std::all_of(reduced_axis.begin(), reduced_axis.end(), [src_dims](const size_t &dim) {
     return (SymbolicUtils::StaticCheckEq(src_dims[dim], Symbol(1)) == TriBool::kTrue);
   });
-  // reduce的所有轴都为1，可由squeeze进行减轴
   if (all_one) {
-    const auto node = dst->GetOwnerNodeBarePtr();
-    if (is_keep_dim) {
-      GELOGI("Optimize reduce %s to store as keep dim", node->GetName().c_str());
-      return loop::Store(dst, src);
-    }
-    GELOGI("Optimize reduce %s to squeeze as not keep dim", node->GetName().c_str());
-    auto ordered_reduced_axis = reduced_axis;
-    sort( ordered_reduced_axis.begin(),  ordered_reduced_axis.end());
-    auto x = src;
-    for (size_t i = 0; i <  ordered_reduced_axis.size(); ++i) {
-      x = loop::Squeeze(x, static_cast<int64_t>( ordered_reduced_axis[i] - i));
-    }
-    return loop::Store(dst, x);
+    return OptimizeReduceAllOne(dst, src, is_keep_dim, reduced_axis);
   }
   std::vector<StoreReductionOp::DimKind> reduce_status;
   for (size_t i = 0U; i < src_dims.size(); i++) {
@@ -292,7 +288,37 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
     }
   }
   auto loop_var = LoopVar(std::make_shared<StoreReductionOp>(type, dst, src.Op(), src_dims, reduce_status));
+  SaveReduceOriginalAxis(dst, reduced_axis, src_dims);
   return SetLoopKernel(dst, loop_var).Realize();
+}
+
+KernelBox OptimizeReduceAllOne(const ge::OutDataAnchorPtr &dst, const LoopVar &src, bool is_keep_dim,
+                              const std::vector<size_t> &reduced_axis) {
+  const auto node = dst->GetOwnerNodeBarePtr();
+  if (is_keep_dim) {
+    GELOGI("Optimize reduce %s to store as keep dim", node->GetName().c_str());
+    return loop::Store(dst, src);
+  }
+  GELOGI("Optimize reduce %s to squeeze as not keep dim", node->GetName().c_str());
+  auto ordered_reduced_axis = reduced_axis;
+  sort(ordered_reduced_axis.begin(), ordered_reduced_axis.end());
+  auto x = src;
+  for (size_t i = 0; i < ordered_reduced_axis.size(); ++i) {
+    x = loop::Squeeze(x, static_cast<int64_t>(ordered_reduced_axis[i] - i));
+  }
+  return loop::Store(dst, x);
+}
+
+void SaveReduceOriginalAxis(const ge::OutDataAnchorPtr &dst, const std::vector<size_t> &reduced_axis,
+                          const std::vector<Expression> &src_dims) {
+  auto node = dst->GetOwnerNodeBarePtr();
+  if (node != nullptr) {
+    auto attrs = GetOrCreateAutoFuseAttrs(node->GetOpDesc());
+    if (attrs != nullptr) {
+      attrs->SetReduceOriginalAxis(reduced_axis);
+      attrs->SetReduceOriginalRepeats(src_dims);
+    }
+  }
 }
 
 KernelBox StoreConcat(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
