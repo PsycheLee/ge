@@ -296,7 +296,7 @@ Status HybridModelPipelineExecutor::Init(CallbackManager *const callback_manager
   GE_CHK_STATUS_RET_NOLOG(context_.InitProfiler());
   model_id_ = model_->GetModelId();
   GELOGD("Number of stages = %d, number of executors = %d", config_.num_stages, config_.num_executors);
-  GE_CHK_RT_RET(rtCtxGetCurrent(&config_.rt_context));
+  GE_CHK_RT_RET(aclrtGetCurrentContext(&config_.rt_context));
   GE_CHK_STATUS_RET_NOLOG(InitStageExecutors());
   GE_CHK_STATUS_RET(InitInputDesc(), "[Init][InputDesc] failed, model_id:%u.", model_->GetModelId());
   return SUCCESS;
