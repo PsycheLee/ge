@@ -167,6 +167,8 @@ target_include_directories(graph_base PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${ASCEND_INSTALL_PATH}/include
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_link_options(graph_base PRIVATE
