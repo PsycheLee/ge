@@ -27,6 +27,11 @@ graphStatus InferShape4BroadcastCommon(gert::InferSymbolShapeContext *context) {
 
   GE_ASSERT_SUCCESS(SymbolicInferUtil::Broadcast({in_shape1->GetDims(),
       in_shape2->GetDims()}, out_shape->MutableDims()));
+  
+    int64_t outdim = out_shape->GetDimNum();
+  for (int64_t i = 0; i < outdim; i++) {
+    GELOGI("Symbol ouput[%ld]: %s. ", i, out_shape->GetDim(i).Serialize().get());
+  }
   return ge::GRAPH_SUCCESS;
 }
 
