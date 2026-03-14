@@ -37,7 +37,7 @@ Status EndGraphTaskInfo::Distribute() {
   const auto rt_ret = aclmdlRIEndTask(davinci_model_->GetRtModelHandle(), stream_);
   if (rt_ret != ACL_SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "Call aclmdlRIEndTask failed, ret:%d", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtEndGraphEx] failed, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][aclmdlRIEndTask] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
