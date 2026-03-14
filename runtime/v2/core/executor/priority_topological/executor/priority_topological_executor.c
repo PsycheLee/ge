@@ -15,18 +15,19 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-static size_t Clear(TopologicalExecutionData *execution_data) {
-  size_t pop_count = 0U;
-  while (PopQueue(execution_data->ready_queue)) {
-    ++pop_count;
-  }
+static inline size_t Clear(TopologicalExecutionData *execution_data) {
+  PriorityQueue *queue = (PriorityQueue *)execution_data->ready_queue;
+  size_t pop_count = queue->size;
+  queue->size = 0U;
   return pop_count;
 }
 
-static void RecoverNodeInDegrees(TopologicalExecutionData *execution_data) {
+static inline void RecoverNodeInDegrees(TopologicalExecutionData *execution_data) {
   size_t node_num = execution_data->base_ed.node_num;
+  int64_t *node_indegrees = execution_data->node_indegrees;
+  const int64_t *node_indegrees_backup = execution_data->node_indegrees_backup;
   for (size_t index = 0U; index < node_num; ++index) {
-    execution_data->node_indegrees[index] = execution_data->node_indegrees_backup[index];
+    node_indegrees[index] = node_indegrees_backup[index];
   }
 }
 
