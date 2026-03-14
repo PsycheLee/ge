@@ -118,6 +118,8 @@ target_include_directories(register PRIVATE
     ${ASCEND_INSTALL_PATH}/include/graph
     ${TOP_DIR}/runtime/pkg_inc
     ${TOP_DIR}/metadef/inc
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_link_options(register PRIVATE
@@ -190,6 +192,8 @@ target_include_directories(register_static PUBLIC
     ${TOP_DIR}/runtime/pkg_inc/runtime
     ${TOP_DIR}/metadef/inc
     ${ASCEND_INSTALL_PATH}/include/graph
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_include_directories(register_static PRIVATE
@@ -240,6 +244,8 @@ target_include_directories(op_tiling_o2 PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc/graph_metadef
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_compile_options(op_tiling_o2 PRIVATE
@@ -340,6 +346,8 @@ target_include_directories(stub_register PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_compile_options(stub_register PRIVATE
