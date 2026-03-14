@@ -26,6 +26,7 @@
 #include "graph/load/model_manager/model_manager.h"
 #include "acl/acl_rt.h"
 
+//test
 namespace gert {
 namespace {
 ge::graphStatus LoadToModelV2ExecutorBuilder(const ge::ModelData &model_data, const ModelConverter::Args &args,
