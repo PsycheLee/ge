@@ -71,6 +71,7 @@ std::string Variable::AsArg() const {
   return ss.str();
 }
 
+
 std::string Variable::Define(std::string &&init, bool define_const) const {
   std::stringstream ss;
   if (define_const) {
