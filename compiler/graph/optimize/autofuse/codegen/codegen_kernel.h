@@ -130,7 +130,6 @@ class Tensor : public Variable {
   bool is_load_link_store_and_vec{false}; // 该tensor 是load 直连store, load连vec的场景
   bool need_gen_get_value_of_ub_scalar{false};
   bool need_duplicate_value_of_ub_scalar{false};
-  bool need_alloc_local_blk_tensor_from_tbuf{false};
 
   std::string ub_scalar_name;
   bool isAr{false};
@@ -295,7 +294,6 @@ class TPipe : public Variable {
   std::set<ascir::QueId> non_load_store_qids;
   std::string reuse_dtype_name = "";
   std::vector<ascir::TensorId> need_gen_blk_tensors;
-  std::vector<ascir::TensorId> need_alloc_local_blk_tensor_tensors; // 额外从tbuf申请blk的tensor
   ascir::CubeTemplateType cv_fusion_type{ascir::CubeTemplateType::kDefault};
   ascir::TensorId cube_output_tensor_id = ge::kIdNone;
   ascir::TensorId cube_output_que_id = ge::kIdNone;
