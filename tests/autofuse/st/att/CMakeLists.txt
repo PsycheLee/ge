@@ -60,6 +60,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/tests/autofuse/st/att/utils
         ${TOP_DIR}
         ${TOP_DIR}/compiler/graph/optimize/autofuse
+        ${TOP_DIR}/compiler/graph/optimize/autofuse/codegen
         ${TOP_DIR}/common
         ${TOP_DIR}/base
         ${TOP_DIR}/tests/autofuse/st/att/utils
@@ -100,6 +101,7 @@ target_link_libraries(att_st
         Boost::boost
         atrace
         att
+        codegen
         asc_slog_stub
         autofuse_runtime_stub
         aihac_ir
