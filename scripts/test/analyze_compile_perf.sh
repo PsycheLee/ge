@@ -126,14 +126,23 @@ compile_single_file() {
   t_end=$(date +%s%N)
   compile_ms=$(( (t_end - t_start) / 1000000 ))
 
-  # 3. 从 ftime-report 中提取关键阶段耗时（单位：秒，保留3位小数）
+  # 3. 从 ftime-report 中提取关键阶段耗时（单位：秒，取 wall time 列，保留3位小数）
+  # gcc -ftime-report 行格式示例：
+  # preprocessing : user (pct) sys (pct) wall (pct) GGC kB (pct)
+  # TOTAL        : user        sys        wall       GGC kB
   local preproc_sec tpl_sec total_sec
-  preproc_sec=$(grep -i "preprocessing" "$ftime_out" 2>/dev/null \
-    | awk '{print $NF}' | head -1 || echo 0)
-  tpl_sec=$(grep -i "template instantiation" "$ftime_out" 2>/dev/null \
-    | awk '{print $NF}' | head -1 || echo 0)
-  total_sec=$(grep -i "TOTAL" "$ftime_out" 2>/dev/null \
-    | tail -1 | awk '{print $NF}' || echo 0)
+  preproc_sec=$(grep -i "^[[:space:]]*preprocessing[[:space:]]*:" "$ftime_out" 2>/dev/null \
+    | head -1 \
+    | awk '{cnt=0; for(i=1;i<=NF;i++) if($i ~ /^[0-9]+(\.[0-9]+)?$/){cnt++; if(cnt==3){printf "%.3f", $i; exit}}}' \
+    || echo 0)
+  tpl_sec=$(grep -i "^[[:space:]]*template instantiation[[:space:]]*:" "$ftime_out" 2>/dev/null \
+    | head -1 \
+    | awk '{cnt=0; for(i=1;i<=NF;i++) if($i ~ /^[0-9]+(\.[0-9]+)?$/){cnt++; if(cnt==3){printf "%.3f", $i; exit}}}' \
+    || echo 0)
+  total_sec=$(grep -i "^[[:space:]]*TOTAL[[:space:]]*:" "$ftime_out" 2>/dev/null \
+    | tail -1 \
+    | awk '{cnt=0; for(i=1;i<=NF;i++) if($i ~ /^[0-9]+(\.[0-9]+)?$/){cnt++; if(cnt==3){printf "%.3f", $i; exit}}}' \
+    || echo 0)
 
   RESULT_COMPILE_MS=$compile_ms
   RESULT_PREPROC_LINES=$preproc_lines
