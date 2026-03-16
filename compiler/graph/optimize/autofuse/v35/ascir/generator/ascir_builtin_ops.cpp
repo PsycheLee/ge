@@ -371,7 +371,7 @@ REG_ASC_IR(LogicalAnd)
 REG_ASC_IR(Pow)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::PowAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::PowAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_INT32, DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_INT8, DT_UINT8, DT_UINT16, DT_UINT32, DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
 REG_ASC_IR(ClipByValue)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::ClipByValueAscIrAttImplV2>(),
