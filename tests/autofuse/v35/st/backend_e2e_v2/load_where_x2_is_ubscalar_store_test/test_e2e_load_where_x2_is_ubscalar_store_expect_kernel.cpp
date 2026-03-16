@@ -28,7 +28,7 @@ TEST_P(E2E_LoadWhereX2IsUbscalarStore_Code, CalculateCorrect) {
   AutofuseTilingData tiling_data;
   uint8_t *x1 = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t));
   // float *x2 = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
-  float *x3 = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
+  // float *x3 = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
   float *y = (float *)AscendC::GmAlloc(output_size * sizeof(float) + 32);
   float *expect = (float *)AscendC::GmAlloc(output_size * sizeof(float) + 32);
 
@@ -36,7 +36,7 @@ TEST_P(E2E_LoadWhereX2IsUbscalarStore_Code, CalculateCorrect) {
   for (int i = 0; i < test_size; i++) {
     x1[i] = 1;
     // x2[i] = 100;
-    x3[i] = 200;
+    // x3[i] = 200;
     if (i < output_size) {
       expect[i] = 100;
     }
@@ -47,7 +47,7 @@ TEST_P(E2E_LoadWhereX2IsUbscalarStore_Code, CalculateCorrect) {
   AutofuseTiling(test_shape[0], test_shape[1], test_shape[2], &tiling_data, &ws_size, &block_dim, 48, 192*1024);
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(load_where_store_test, tiling_data.block_dim, (uint8_t *)x1, (uint8_t *)x3, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(load_where_store_test, tiling_data.block_dim, (uint8_t *)x1, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;
@@ -61,7 +61,7 @@ TEST_P(E2E_LoadWhereX2IsUbscalarStore_Code, CalculateCorrect) {
 
   AscendC::GmFree(x1);
   // AscendC::GmFree(x2);
-  AscendC::GmFree(x3);
+  // AscendC::GmFree(x3);
   AscendC::GmFree(y);
   AscendC::GmFree(expect);
 }

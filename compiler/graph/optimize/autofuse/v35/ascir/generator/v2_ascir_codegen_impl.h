@@ -305,31 +305,31 @@ class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    std::map<ge::DataType, std::set<ge::DataType>> supported_map = {
- 	    {DT_FLOAT,   {DT_FLOAT16, DT_INT64, DT_INT16, DT_INT32, DT_BF16}},
- 	    {DT_FLOAT16, {DT_UINT8, DT_INT8, DT_FLOAT}},
- 	    {DT_INT32,   {DT_FLOAT, DT_INT16}},
- 	    {DT_INT64,   {DT_INT32, DT_FLOAT}},
- 	    {DT_BF16,    {DT_FLOAT}},
- 	    {DT_UINT8,   {DT_FLOAT16}},
- 	    {DT_INT8,    {DT_FLOAT16, DT_INT16}},
- 	    {DT_INT16,   {DT_FLOAT, DT_UINT8}},
- 	  };
-    AscNodeInputs node_inputs = node.inputs;
-    AscNodeOutputs node_outputs = node.outputs;
-    uint32_t input_dtype_size = GetSizeByDataType(node_inputs[0].attr.dtype);
-    uint32_t output_dtype_size = GetSizeByDataType(node_outputs[0].attr.dtype);
-    // Cast只能处理2倍及以内位宽变化的场景
-    if ((input_dtype_size > output_dtype_size * 2U) || (output_dtype_size > input_dtype_size * 2U)) {
-      return false;
-    }
+    // std::map<ge::DataType, std::set<ge::DataType>> supported_map = {
+ 	  //   {DT_FLOAT,   {DT_FLOAT16, DT_INT64, DT_INT16, DT_INT32, DT_BF16}},
+ 	  //   {DT_FLOAT16, {DT_UINT8, DT_INT8, DT_FLOAT}},
+ 	  //   {DT_INT32,   {DT_FLOAT, DT_INT16}},
+ 	  //   {DT_INT64,   {DT_INT32, DT_FLOAT}},
+ 	  //   {DT_BF16,    {DT_FLOAT}},
+ 	  //   {DT_UINT8,   {DT_FLOAT16}},
+ 	  //   {DT_INT8,    {DT_FLOAT16, DT_INT16}},
+ 	  //   {DT_INT16,   {DT_FLOAT, DT_UINT8}},
+ 	  // };
+    // AscNodeInputs node_inputs = node.inputs;
+    // AscNodeOutputs node_outputs = node.outputs;
+    // uint32_t input_dtype_size = GetSizeByDataType(node_inputs[0].attr.dtype);
+    // uint32_t output_dtype_size = GetSizeByDataType(node_outputs[0].attr.dtype);
+    // // Cast只能处理2倍及以内位宽变化的场景
+    // if ((input_dtype_size > output_dtype_size * 2U) || (output_dtype_size > input_dtype_size * 2U)) {
+    //   return false;
+    // }
 
-    auto iter = supported_map.find(node_inputs[0].attr.dtype);
-    if (iter != supported_map.end()) {
-      if (iter->second.find(node_outputs[0].attr.dtype) != iter->second.end()) {
-        return true;
-      }
-    }
+    // auto iter = supported_map.find(node_inputs[0].attr.dtype);
+    // if (iter != supported_map.end()) {
+    //   if (iter->second.find(node_outputs[0].attr.dtype) != iter->second.end()) {
+    //     return true;
+    //   }
+    // }
     return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
