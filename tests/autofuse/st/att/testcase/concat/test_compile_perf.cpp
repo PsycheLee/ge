@@ -31,6 +31,7 @@
 
 #include "ascir_ops.h"
 #include "common/autofuse_config/auto_fuse_config.h"
+#include "ascendc_ir_core/ascendc_ir_def.h"
 #include "base/att_const_values.h"
 #include "base/base_types.h"
 #include "gen_tiling_impl.h"
@@ -88,21 +89,33 @@ void BuildGraphAndAddToGroupWithBuilder(uint32_t tiling_key, const std::string &
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 多 TilingCase 场景的实现（暂时禁用，需要额外头文件支持）
-// ─────────────────────────────────────────────────────────────────────────────
-#if 0  // 暂时禁用，因为需要额外的 ATT 头文件支持
-// 复制自 test_concat.cpp，但使用自定义 Symbol 名称，以支持同一 ScheduleGroup 内多图
-void BuildConcatGroupAscendGraphNDUnique(ge::AscGraph &graph, const std::string &symbol_name) {
-  // 需要完整的 ATT 头文件支持
-}
-
 // 带唯一 Symbol 的版本，用于多 TilingCase 场景
 void BuildGraphAndAddToGroupUnique(uint32_t tiling_key, const std::string &graph_name,
-                                    const std::string &symbol_name, ascir::ScheduleGroup &schedule_group) {
-  // 需要完整的 ATT 头文件支持
+                                   const std::string &symbol_name, ascir::ScheduleGroup &schedule_group) {
+  // 使用唯一 Symbol 创建简单图，以避免 Symbol 冲突
+  ge::AscGraph graph(graph_name.c_str());
+  auto sym = ge::Symbol(symbol_name.c_str());
+  // 创建轴并进行一次 BlockSplit + TileSplit，保持与原始实现相似的结构
+  auto axis = graph.CreateAxis("axis", sym);
+  auto [axisB, axisb] = graph.BlockSplit(axis.id);
+  auto [axisbT, axisbt] = graph.TileSplit(axisb->id);
+  // 简单数据流: Load -> Abs -> Store
+  auto data = graph.CreateContiguousData("input", ge::DT_FLOAT, {axis});
+  LOOP(*axisB) {
+    LOOP(*axisbT) {
+      auto load = ge::ascir_op::Load("load", data).TQue(ge::Position::kPositionVecIn, 1, 1);
+      auto abs = ge::ascir_op::Abs("abs", load);
+      auto store = ge::ascir_op::Store("store", abs);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*axisB, *axisbT, *axisb, *axisbt},
+                                                                    {load, abs, store}, 2));
+      auto output = ge::ascir_op::Output("output", store);
+    }
+  }
+
+  graph.SetTilingKey(tiling_key);
+  schedule_group.impl_graphs.emplace_back(std::move(graph));
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
 }
-#endif
 
 /**
  * @brief 构建 FusedScheduledResult
@@ -162,16 +175,17 @@ ascir::FusedScheduledResult BuildFusedScheduledResultMultiTilingCase(uint32_t nu
     ascir::ScheduledResult sched_result;
     sched_result.enable_group_parallel = enable_parallel;
 
-    // 创建 total_tiling_cases 个 Group，每个 Group 包含 1 个 impl_graph
-    for (uint32_t tc = 0U; tc < total_tiling_cases; ++tc) {
+    // 为每个 Group 创建多个 TilingCase（每个使用唯一 Symbol）
+    for (uint32_t g = 0U; g < num_groups; ++g) {
       ascir::ScheduleGroup group;
-      uint32_t tiling_key = tiling_key_base + r * total_tiling_cases + tc;
-      std::string graph_name = "graph_r" + std::to_string(r) + "_tc" + std::to_string(tc);
-
-      // 循环使用不同的图构建函数，避免 Symbol 冲突
-      GraphBuilderFunc builder = graph_builders[tc % graph_builders.size()];
-      BuildGraphAndAddToGroupWithBuilder(tiling_key, graph_name, group, builder);
-
+      // 在同一 Group 内创建多个 TilingCase
+      for (uint32_t tc = 0U; tc < num_tiling_cases_per_group; ++tc) {
+        uint32_t tiling_key = tiling_key_base + r * total_tiling_cases + g * num_tiling_cases_per_group + tc;
+        std::string graph_name = "graph_r" + std::to_string(r) + "_g" + std::to_string(g) + "_tc" + std::to_string(tc);
+        std::string symbol_name = "S_" + std::to_string(g) + "_" + std::to_string(tc);
+        // 使用唯一 Symbol 构建图
+        BuildGraphAndAddToGroupUnique(tiling_key, graph_name, symbol_name, group);
+      }
       sched_result.schedule_groups.emplace_back(std::move(group));
     }
     scheduled_results.emplace_back(std::move(sched_result));
