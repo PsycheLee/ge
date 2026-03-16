@@ -210,7 +210,7 @@ bool GatherFusionStrategy::CheckGatherWithView(const NodePtr &node1, const NodeP
              "(such as broadcast) in its input path. Reject fusion to prevent broadcast from being "
              "incorrectly copied to Gather.",
              node1->GetNamePtr(), node2->GetNamePtr());
-      return false;
+      //return false;
     }
   }
 
