@@ -1834,16 +1834,47 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceLoop(const ge::GETaskInfo &task, co
       CHK_RET(CleanIntervalMemoryOpKernel(task, tagVec[loopTime], reinterpret_cast<uintptr_t>(commInputPtr),
                                           inputOffset, streamMain, HcclCMDType::HCCL_CMD_REDUCE));
     }
-    // 执行 hcom 算子
-    if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
-      CHK_RET(HcomReduce(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType, root,
-                         group.c_str(), streamMain));
-    } else {
-      char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
-      CHK_RET(HcomReduce(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType, root,
-                         groupname, streamMain));
-    }
+    // 准备平铺参数
+ 	   char tag[TAG_LENGTH];
+ 	   int ret = sprintf_s(tag, sizeof(tag), "%s", tagVec[0].c_str());
+ 	   if (ret <= 0) {
+ 	       HCCL_ERROR("failed to fill tag");
+ 	       return HCCL_E_INTERNAL;
+ 	   }
+ 	   
+ 	   // 获取 streams
+ 	   std::vector<rtStream_t> streams;
+ 	   CHK_RET(GetStreamsFromTaskInfo(hcclInfo, streams));
+ 	   void** streamArray = nullptr;
+ 	   size_t streamCount = streams.size();
+ 	   if (streamCount > 0) {
+ 	       streamArray = streams.data();
+ 	   }
+ 	 
+ 	   // 获取工作空间
+ 	   void* scratchMemAddr = nullptr;
+ 	   uint64_t scratchMemSize = 0;
+ 	   CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &scratchMemAddr, scratchMemSize));
+ 	 
+ 	   const char *groupName = nullptr;
+ 	   if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
+ 	     groupName = group.c_str();
+ 	   } else {
+ 	     char *tmp = nullptr;
+ 	     CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
+ 	     groupName = tmp;
+ 	   }
+ 	   HCCL_INFO("[HcomReduceOpKernel] groupName: [%s]", groupName);
+ 	   bool openSourceTag = false;
+ 	   CHK_RET(IsUsingOpenSource(openSourceTag));
+ 	   if (openSourceTag) {      
+ 	     HCCL_INFO("[HcomReduceOpKernel] enter opensource produce, call HcceReduceGraphMode");
+ 	     CHK_PRT(HcceReduceGraphMode(commInputPtr, commOutputPtr, curCount, dataType, reduceType, root, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+ 	     HCCL_INFO("[HcomReduceOpKernel] HcceReduceGraphMode end");
+ 	   } else {
+ 	         // 执行 hcom 算子
+ 	       CHK_RET(HcomReduce(tagVec[0].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType, root, group.c_str(), streamMain));
+ 	   }
 
     // 只root rank将结果拷回二级指针上
     if (rankId == root) {
