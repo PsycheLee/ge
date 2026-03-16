@@ -292,9 +292,9 @@ void SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const std
     }
     const auto output_offsets = op_desc->GetOutputOffset();
     GE_ASSERT_TRUE(!output_offsets.empty());
-    data_map.insert({data_node_attr_index, output_offsets[0]});
+    data_node_map.insert({data_node_attr_index, output_offsets[0]});
   }
-  for (const auto& node : data_nodes) {
+  for (const auto& node : data_node_map) {
     sort_mode_io_addr_offsets.push_back(node.second);
   }
 
