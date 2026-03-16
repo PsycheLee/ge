@@ -105,13 +105,13 @@ Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode 
     GE_ASSERT_NOTNULL(op_desc);
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       GE_ASSERT_SUCCESS(AppendDataNodeMemcpyCode(op_desc, input_data_index, run_memcpy_code, model_io_offsets));
-      data_nodes.push_back(node);
+      data_nodes_.push_back(node);
       ++input_data_index;
       continue;
     }
     if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
       AppendNetOutputMemcpyCode(op_desc, output_data_index, run_memcpy_code, model_io_offsets);
-      output_nodes.push_back(node);
+      output_nodes_.push_back(node);
     }
   }
   return SUCCESS;
