@@ -426,7 +426,7 @@ TEST_F(HybridModelAsyncTest, test_ascend_aicpu_load_success) {
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   GertRuntimeStub runtime_stub;
-  runtime_stub.GetSlogStub().SetLevelInfo();
+  runtime_stub.GetSlogStub().SetLevelDebug();
   ProfilingProperties::Instance().SetLoadProfiling(false);
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)
@@ -466,6 +466,55 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
     CHAIN(NODE(op_ptr2)->EDGE(0, 1)->NODE(squeezev3));
   };
 
+  const auto ShapeInfer = [](Operator &op) {
+    auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+    const auto input_desc_x = op_desc->MutableInputDesc(0);
+    const auto &input_shape = input_desc_x->GetShape();
+    const auto x_shape_dim = input_shape.GetDims();
+    auto output_desc = op_desc->MutableOutputDesc(0);
+
+    output_desc->SetDataType(input_desc_x->GetDataType());
+    output_desc->SetOriginDataType(input_desc_x->GetDataType());
+
+    const std::vector<string> dep_inputs = {"axes"};
+    op_desc->SetOpInferDepends(dep_inputs);
+    std::vector<int64_t> axes_val;
+    const auto axes_idx = static_cast<uint32_t>(op_desc->GetInputIndexByName("axes"));
+    const GeTensor *tensor = OpDescUtils::GetInputConstData(op, axes_idx);
+    if (tensor != nullptr) {
+      auto pbuff = tensor->GetData().GetData();
+      if (pbuff == nullptr) {
+        GELOGE(FAILED, "[InferShape] Get data from axis input failed, as data buff is null");
+        return GRAPH_FAILED;
+      }
+      const auto axes_len = tensor->GetData().GetSize();
+      auto axes_pbuff = const_cast<int64_t *>(reinterpret_cast<const int64_t *>(pbuff));
+      for (size_t i = 0UL; i < (axes_len / sizeof(int64_t)); ++i) {
+        axes_val.emplace_back(axes_pbuff[i]);
+      }
+    } else {
+      GELOGW("Op get input const data of axes failed");
+    }
+    GeShape &output_shape = output_desc->MutableShape();
+    const auto dim_size = x_shape_dim.size();
+    output_shape.SetDimNum(dim_size);
+
+    std::vector<int64_t> dim_idx(dim_size);
+    std::vector<std::pair<int64_t, int64_t>> output_range;
+    std::for_each(axes_val.begin(), axes_val.end(), [&dim_idx](const int64_t axis) { dim_idx[axis] = -1; });
+
+    uint64_t idx = 0UL;
+    for (size_t i = 0UL; i < dim_size; ++i) {
+      if (dim_idx[i] != -1) {
+        output_shape.SetDim(idx, x_shape_dim[i]);
+        ++idx;
+      }
+    }
+    output_shape.SetDimNum(idx);
+    output_desc->SetShapeRange(output_range);
+    output_desc->SetOriginShape(output_shape);
+    return GRAPH_SUCCESS;
+  };
   auto graph = ToGeGraph(dynamic_op);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto squeezev3 = compute_graph->FindNode("SqueezeV3");
@@ -499,11 +548,13 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   ge::DynamicSingleOp *singleOp = nullptr;
   EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
 
-  // OperatorFactoryImpl::operator_infershape_funcs_->emplace("SqueezeV3", ShapeInfer);
+  OperatorFactoryImpl::operator_infershape_funcs_->emplace("SqueezeV3", ShapeInfer);
   EXPECT_EQ(singleOp->ExecuteAsync(input_desc, input_buffers, output_desc, output_buffers), SUCCESS);
 }
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelDebug();
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)
                       .InCnt(1)

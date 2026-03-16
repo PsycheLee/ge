@@ -2350,6 +2350,48 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
   ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueezeV3) {
+  const auto func = GetInferFunc("UnsqueezeV3");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("UnSqueezeV3", "unSqueezeV3");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  // 正常场景1：不传入axex，输出shape等于输入shape
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1, s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 正常场景2：传入axes, 在对应维度上扩展新的维度1
+  // input_shape={s0, s1, s2}, axes={1，3}
+  // 期望out_shape={s0, 1, s1, 1， s2}
+  builder.Destroy();
+  auto axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(2)});
+  auto axes = std::vector<Expression>{Symbol(1), Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(axes_shape, true, &axes)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  expect_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1), s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 异常场景1：传入axes，axes的值超过输入的shape dim num + axes 的size
+  // input_shape={s0, s1, s2}, axes={5}
+  // 推导失败
+  builder.Destroy();
+  auto axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(1)});
+  auto axes = std::vector<Expression>{Symbol(5)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
+}
+
 static void EXPECT_GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphStatus status = GRAPH_SUCCESS,
                                       const gert::SymbolShape &indices_shape = gert::SymbolShape(),
                                       const std::vector<ge::Expression> &indices_symbol_value = {}, DataType dt = DT_INT32, bool add_axis = true) {
