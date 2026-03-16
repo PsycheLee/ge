@@ -41,9 +41,9 @@
 
 1.  以运行用户登录开发环境。
 
-2.  下载代码并上传至环境后，请先进入根目录下"examples/acl/2_sample_qwen_llm"样例目录。
+2.  下载代码并上传至环境后，请先进入根目录下"examples/acl/3_sample_qwen_llm"样例目录。
 
-    请注意，下文中的样例目录均指"examples/acl/2_sample_qwen_llm"目录。
+    请注意，下文中的样例目录均指"examples/acl/3_sample_qwen_llm"目录。
 
 3.  准备Qwen模型。
     1.  获取Qwen AIR格式模型。
@@ -89,9 +89,9 @@
 
 1.  以运行用户登录开发环境。
 
-2.  请先进入根目录下"examples/acl/2_sample_qwen_llm"样例目录。
+2.  请先进入根目录下"examples/acl/3_sample_qwen_llm"样例目录。
 
-    请注意，下文中的样例目录均指"examples/acl/2_sample_qwen_llm"目录。
+    请注意，下文中的样例目录均指"examples/acl/3_sample_qwen_llm"目录。
 
 3.  切换到"样例目录/scripts", 编译程序。
 
