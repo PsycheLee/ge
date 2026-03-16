@@ -366,7 +366,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
         endif ()
 
         if (ENABLE_GE_ST)
-            add_dependencies(select_targets graph_engine_test
+            add_dependencies(select_targets graph_engine_test graph_engine_ir_build_test
                     graphtuner_executor)
         endif ()
 
