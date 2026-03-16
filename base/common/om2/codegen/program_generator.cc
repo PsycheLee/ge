@@ -324,6 +324,9 @@ Status EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &c
                                std::to_string(args_info.args_sizes[i]) + "},");
   }
   EMIT_CODE(code_stream, "  };");
+  //
+  GELOGI("[OM2] EmitArgsTableMappings %d.", model_io_offsets.size());
+ //
   std::vector<uint64_t> sort_mode_io_addr_offsets;
   GE_ASSERT_SUCCESS(SortModeIoAddrOffsets(data_nodes, output_nodes, sort_mode_io_addr_offsets));
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
