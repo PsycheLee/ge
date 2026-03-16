@@ -314,7 +314,7 @@ Status SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const s
   return ge::GRAPH_SUCCESS;
 }
 
-void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &code_stream,
+Status EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &code_stream,
                            std::vector<ge::NodePtr> &data_nodes, std::vector<ge::NodePtr> &output_nodes) {
   EMIT_CODE(code_stream, "  args_info_ = {");
   for (size_t i = 0UL; i < args_info.args_offset.size(); ++i) {
@@ -324,12 +324,13 @@ void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &cod
   }
   EMIT_CODE(code_stream, "  };");
   std::vector<uint64_t> sort_mode_io_addr_offsets;
-  SortModeIoAddrOffsets(data_nodes, output_nodes, sort_mode_io_addr_offsets);
+  GE_ASSERT_SUCCESS(SortModeIoAddrOffsets(data_nodes, output_nodes, sort_mode_io_addr_offsets));
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
   for (size_t i = 0UL; i < args_info.io_addr_offset.size(); ++i) {
     EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(args_info.io_addr_offset[i]) + "),");
   }
   EMIT_CODE(code_stream, "  };");
+  return ge::GRAPH_SUCCESS;
 }
 
 void EmitArgsTableMemberFunctionsCode(std::stringstream &code) {
@@ -846,7 +847,7 @@ Status ProgramGenerator::GenArgsTableImpl(std::vector<AstNode *> &ast_nodes) {
     "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_, args_size_, ACL_MEM_MALLOC_HUGE_FIRST));"));
   
   std::stringstream code_stream;
-  EmitArgsTableMappings(args_info_, code_stream, data_nodes_, output_nodes_);
+  GE_ASSERT_SUCCESS(EmitArgsTableMappings(args_info_, code_stream, data_nodes_, output_nodes_));
   EMIT_CODE(code_stream, "  return ACL_SUCCESS;");
   EMIT_CODE(code_stream, "}");
   ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, code_stream.str()));
