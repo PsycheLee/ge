@@ -267,6 +267,23 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
       "basic_api/kernel_operator_vec_transpose_intf.h",
     };
   }
+
+  // 如果需要插入cast节点，返回cast的目的类型（仅非尾轴广播时做b8到int16的转换）
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) override {
+    AscNodeInputs node_inputs = node.inputs;
+    auto vectorized_strides = node_inputs[0].attr.vectorized_strides;
+    bool is_tail_broadcast = !vectorized_strides.empty() &&
+        ge::SymbolicUtils::StaticCheckEq(vectorized_strides.back(), ge::sym::kSymbolZero) == ge::TriBool::kTrue;
+    if (is_tail_broadcast) {
+      return AscIrCodegen::GetConversionDtype(node);
+    }
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+        {DT_INT8, DT_INT16},
+        {DT_UINT8, DT_INT16}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
 };
 
 class NopAscIrCodegenImplV2 : public AscIrCodegenV2 {

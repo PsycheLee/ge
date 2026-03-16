@@ -17,8 +17,7 @@
 namespace ge {
 namespace {
 std::vector<std::string> view_op_type = {kTransposeType, kBroadcastType, kSliceType, kSplitType, kConcatType, kGatherType, "Sum",
-                                         "Mean",         "Max",          "Min",      "Prod",      "Any",       "All",
-                                         "Gt",           "Ge",           "Eq",       "Ne",        "Lt",        "Le"};
+                                         "Mean",         "Max",          "Min",      "Prod",      "Any",       "All"};
 Status GetSingleNextNode(NodePtr &node, NodePtr &peer_in_node) {
   std::vector<NodePtr> peer_in_nodes;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
@@ -318,6 +317,18 @@ bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nod
     GELOGI("Node %s(%s) can not backward with dtype(%s)", next_node->GetName().c_str(), next_node->GetType().c_str(),
            TypeUtils::DataTypeToSerialString(output_dtype).c_str());
     return false;
+  }
+
+  // 节点输出为B8时，需要后续存在Cast将B8转走才允许后移，否则broadcast操作B8性能差
+  GeTensorDescPtr output_tensor_desc;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(next_node, output_tensor_desc));
+  if (output_tensor_desc->GetDataType() == DT_UINT8 || output_tensor_desc->GetDataType() == DT_INT8) {
+    NodePtr peek_node;
+    if (GetSingleNextNode(next_node, peek_node) != SUCCESS || peek_node->GetType() != kCastType) {
+      GELOGI("Node %s(%s) output dtype is B8 and next node is not Cast, stop backward.",
+             next_node->GetName().c_str(), next_node->GetType().c_str());
+      return false;
+    }
   }
 
   if (!asc_adapt::IsSingleInNode(next_node) &&
