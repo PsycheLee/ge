@@ -353,11 +353,11 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
             -O ${BUILD_PATH}/ctest_ut_ge_common.log
       unset LD_PRELOAD
       unset ASAN_OPTIONS
-      COV_DIRS+=("-d ${BUILD_PATH}/api")
-      COV_DIRS+=("-d ${BUILD_PATH}/api/atc")
-      COV_DIRS+=("-d ${BUILD_PATH}/graph_metadef")
-      COV_DIRS+=("-d ${BUILD_PATH}/base")
-      COV_DIRS+=("-d ${BUILD_PATH}/compiler")
+      COV_DIRS+=("${BUILD_PATH}/api")
+      COV_DIRS+=("${BUILD_PATH}/api/atc")
+      COV_DIRS+=("${BUILD_PATH}/graph_metadef")
+      COV_DIRS+=("${BUILD_PATH}/base")
+      COV_DIRS+=("${BUILD_PATH}/compiler")
     fi
     if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
       echo "[TEST GE RT] Begin to run tests with leaks check"
@@ -367,8 +367,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
             -O ${BUILD_PATH}/ctest_ut_rt.log
       unset ASAN_OPTIONS
       unset LD_PRELOAD
-      COV_DIRS+=("-d ${BUILD_PATH}/runtime/v1")
-      COV_DIRS+=("-d ${BUILD_PATH}/runtime/v2")
+      COV_DIRS+=("${BUILD_PATH}/runtime/v1")
+      COV_DIRS+=("${BUILD_PATH}/runtime/v2")
     fi
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
       unset LD_PRELOAD
@@ -384,8 +384,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
       unset ASAN_OPTIONS
       unset LD_PRELOAD
-      COV_DIRS+=("-d ${BUILD_PATH}/api")
-      COV_DIRS+=("-d ${BUILD_PATH}/api/atc")
+      COV_DIRS+=("${BUILD_PATH}/api")
+      COV_DIRS+=("${BUILD_PATH}/api/atc")
     fi
 
     if [[ "X$ENABLE_PARSER_UT" = "Xon" ]]; then
@@ -403,7 +403,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       fi
       unset ASAN_OPTIONS
       unset LD_PRELOAD
-      COV_DIRS+=("-d ${BUILD_PATH}/graph_metadef")
+      COV_DIRS+=("${BUILD_PATH}/graph_metadef")
     fi
 
     if [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
@@ -430,7 +430,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       fi
       unset LD_PRELOAD
       unset ASAN_OPTIONS
-      COV_DIRS+=("-d ${BUILD_PATH}/dflow")
+      COV_DIRS+=("${BUILD_PATH}/dflow")
     fi
 
     if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
