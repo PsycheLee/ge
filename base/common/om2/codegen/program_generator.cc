@@ -95,23 +95,23 @@ void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_i
     ++output_data_index;
   }
 }
-
 Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode &run_memcpy_code,
                             std::vector<int64_t> &model_io_offsets) {
   GE_ASSERT_NOTNULL(compute_graph);
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
-  std::vector<ge::NodePtr> nodes;
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       GE_ASSERT_SUCCESS(AppendDataNodeMemcpyCode(op_desc, input_data_index, run_memcpy_code, model_io_offsets));
+      data_nodes.push_back(node);
       ++input_data_index;
       continue;
     }
     if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
       AppendNetOutputMemcpyCode(op_desc, output_data_index, run_memcpy_code, model_io_offsets);
+      output_nodes.push_back(node);
     }
   }
   return SUCCESS;
@@ -827,6 +827,8 @@ Status ProgramGenerator::Init(const GeModelPtr &model) {
   args_info_ = {};
   aicpu_task_num_ = 0U;
   model_io_offsets_.clear();
+  data_nodes_.clear();
+  output_nodes_.clear();
 
   GE_ASSERT_NOTNULL(ge_model_);
   GE_ASSERT_SUCCESS(PrepareGraphData());
