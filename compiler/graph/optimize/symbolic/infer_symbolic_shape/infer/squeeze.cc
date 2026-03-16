@@ -58,48 +58,6 @@ graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-graphStatus InferShape4SqueezeV3(gert::InferSymbolShapeContext *context) {
-  const auto in_shape = context->GetInputSymbolShape(0);
-  GE_UNSUPPORTED_IF_NULL(in_shape);
-  const auto out_shape = context->GetOutputSymbolShape(0);
-  GE_ASSERT_NOTNULL(out_shape);
-  const auto axes_tensor = context->GetInputSymbolTensor(1);
-  if (axes_tensor == nullptr || axes_tensor->GetSymbolicValue() == nullptr) {
-    GELOGD("SqueezeV3: axes is empty, squeeze all dims with value 1.");
-    // 传入的轴为空，压缩所有维度等于的1维度
-    out_shape->Clear();
-    for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
-      if (EXPECT_SYMBOL_NE(in_shape->GetDim(i), Symbol(1))) {
-        out_shape->AppendDim(in_shape->GetDim(i));
-      }
-    }
-  } else {
-    const auto axes = axes_tensor->GetSymbolicValue();
-    GELOGD("SqueezeV3: axes is not empty, squeeze dims with axes. axes size: %ld", axes->size());
-    // 传入的轴不为空，根据axes入参压缩维度值等于1的维度
-    bool squeeze_dims[gert::Shape::kMaxDimNum] = {false};
-    const auto dim_num = static_cast<int64_t>(in_shape->GetDimNum());
-    for (size_t i = 0; i < axes->size(); i++) {
-      int64_t raw_axis;
-      GE_ASSERT_TRUE(axes->at(i).GetConstValue<int64_t>(raw_axis));
-      const int64_t real_axis = raw_axis >= 0 ? raw_axis : raw_axis + dim_num;
-      GE_ASSERT(real_axis >= 0 && real_axis < dim_num, "SqueezeV3 failed, as axes val[%ld] is out of range[-%ld, %ld].",
-                raw_axis, dim_num, dim_num);
-      squeeze_dims[real_axis] = true;
-    }
-    out_shape->Clear();
-    for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
-      if (!squeeze_dims[i]) {
-        out_shape->AppendDim(in_shape->GetDim(i));
-      } else {
-        ASSERT_SYMBOL_EQ(in_shape->GetDim(i), Symbol(1));
-      }
-    }
-  }
-  return ge::GRAPH_SUCCESS;
-}
-
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Squeeze).InferSymbolShape(InferShape4Squeeze);
-IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SqueezeV3).InferSymbolShape(InferShape4SqueezeV3);
 }  // namespace
 }  // namespace ge
