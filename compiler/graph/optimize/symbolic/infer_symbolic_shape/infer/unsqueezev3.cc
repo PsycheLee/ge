@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -23,13 +23,15 @@ graphStatus InferShape4UnSqueezeV3(gert::InferSymbolShapeContext *context) {
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   const auto axes_tensor = context->GetInputSymbolTensor(1);
-  // 如果传入的维度为空，则输出shape和输入shape一致
-  if (axes_tensor == nullptr || axes_tensor->GetSymbolicValue() == nullptr) {
+  GE_ASSERT_NOTNULL(axes_tensor);
+  const auto axes = axes_tensor->GetSymbolicValue();
+  GE_ASSERT_NOTNULL(axes_tensor);
+  if (axes->empty()) {
     GELOGD("UnSqueezeV3: axes is empty, out shape is same as input shape.");
     *out_shape = *in_shape;
     return ge::GRAPH_SUCCESS;
   }
-  const auto axes = axes_tensor->GetSymbolicValue();
+
   const auto in_dim_num = in_shape->GetDimNum();
   const auto out_dim_num = in_dim_num + axes->size();
   GE_ASSERT(out_dim_num <= gert::Shape::kMaxDimNum,
