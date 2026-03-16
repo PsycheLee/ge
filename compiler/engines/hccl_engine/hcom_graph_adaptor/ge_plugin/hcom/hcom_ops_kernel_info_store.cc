@@ -1658,7 +1658,7 @@ HcclResult HcomOpsKernelInfoStore::HcomBroadcastOpKernel(const ge::GETaskInfo &t
  	    CHK_PRT(HcceBroadcastGraphMode(inputDataPtr, count, dataType, root, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
  	    HCCL_INFO("[HcomBroadcastOpKernel] HcceBroadcastGraphMode end");
  	  } else {
-      CHK_RET(HcomBroadcast(tagVec[0].c_str(), inputDataPtr, count, dataType, root, groupname, streamMain));
+      CHK_RET(HcomBroadcast(tagVec[0].c_str(), inputDataPtr, count, dataType, root, groupName, streamMain));
  	  }
   }
 
