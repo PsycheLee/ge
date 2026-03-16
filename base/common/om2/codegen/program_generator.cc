@@ -96,7 +96,8 @@ void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_i
   }
 }
 Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode &run_memcpy_code,
-                            std::vector<int64_t> &model_io_offsets) {
+                            std::vector<int64_t> &model_io_offsets, std::vector<ge::NodePtr> &data_nodes,
+                             std::vector<ge::NodePtr> &output_nodes) {
   GE_ASSERT_NOTNULL(compute_graph);
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
@@ -105,13 +106,13 @@ Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode 
     GE_ASSERT_NOTNULL(op_desc);
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       GE_ASSERT_SUCCESS(AppendDataNodeMemcpyCode(op_desc, input_data_index, run_memcpy_code, model_io_offsets));
-      data_nodes_.push_back(node);
+      data_nodes.push_back(node);
       ++input_data_index;
       continue;
     }
     if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
       AppendNetOutputMemcpyCode(op_desc, output_data_index, run_memcpy_code, model_io_offsets);
-      output_nodes_.push_back(node);
+      output_nodes.push_back(node);
     }
   }
   return SUCCESS;
@@ -1227,7 +1228,7 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
 Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
   RunMemcpyCode run_memcpy_code;
   const auto compute_graph = ge_model_->GetGraph();
-  GE_ASSERT_SUCCESS(CollectRunMemcpyCode(compute_graph, run_memcpy_code, model_io_offsets_));
+  GE_ASSERT_SUCCESS(CollectRunMemcpyCode(compute_graph, run_memcpy_code, model_io_offsets_, data_nodes_, output_nodes_));
   std::stringstream run_entry_code;
   EmitRunEntryFunctionsCode(run_memcpy_code, run_entry_code);
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, run_entry_code.str()));
