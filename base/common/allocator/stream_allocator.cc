@@ -13,7 +13,6 @@
 #include "common/checker.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "acl/acl_rt.h"
 
 namespace gert {
 StreamAllocator::StreamAllocator(int32_t priority, uint32_t flags)
@@ -41,8 +40,7 @@ TypedContinuousVector<aclrtStream> *StreamAllocator::AcquireStreams(const size_t
   auto streams = Streams();
   for (size_t i = streams->GetSize(); i < stream_num; ++i) {
     aclrtStream stream = nullptr;
-    GE_ASSERT_RT_OK(aclrtCreateStreamWithConfig(&stream,
-        static_cast<uint32_t>(default_priority_), default_flags_));
+    GE_ASSERT_RT_OK(rtStreamCreateWithFlags(&stream, default_priority_, default_flags_));
     streams->MutableData()[i] = stream;
     GE_ASSERT_SUCCESS(streams->SetSize(i + 1U));
   }
