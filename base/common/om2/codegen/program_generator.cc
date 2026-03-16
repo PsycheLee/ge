@@ -280,7 +280,7 @@ void EmitAicpuKernelTaskDistributeCode(std::stringstream &code) {
 )";
 }
 
-void SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const std::vector<ge::NodePtr> &output_nodes,
+Status SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const std::vector<ge::NodePtr> &output_nodes,
                             std::vector<uint64_t> &sort_mode_io_addr_offsets) {
   std::map<uint32_t, uint64_t> data_node_map;
   for (const auto &node : data_nodes) {
@@ -289,6 +289,7 @@ void SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const std
     uint32_t data_node_attr_index;
     if (!AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, data_node_attr_index)){
       GELOGE(FAILED, "[OM2] Failed to get data node attr index, node=%s", node->GetName().c_str());
+      return FAILED;
     }
     const auto output_offsets = op_desc->GetOutputOffset();
     GE_ASSERT_TRUE(!output_offsets.empty());
@@ -310,6 +311,7 @@ void SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const std
       sort_mode_io_addr_offsets.push_back(input_offsets[i]);
     }
   }
+  return ge::GRAPH_SUCCESS;
 }
 
 void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &code_stream,
