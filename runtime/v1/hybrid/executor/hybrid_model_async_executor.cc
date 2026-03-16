@@ -210,15 +210,16 @@ Status HybridModelAsyncExecutor::Init(const aclrtStream stream) {
       auto &default_stream_guarder = GetDefaultStreamGuarder();
       const std::lock_guard<std::mutex> lk(default_stream_guarder.mu);
       if (default_stream_guarder.default_stream == nullptr) {
-        GE_CHK_RT_RET(aclrtCreateStreamWithConfig(&default_stream_guarder.default_stream, 0U, stream_flags));
+        GE_CHK_RT_RET(rtStreamCreateWithFlags(&default_stream_guarder.default_stream,
+                                              static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
         GE_CHK_RT_RET(rtStreamSetMode(default_stream_guarder.default_stream, kStopOnFailure));
         GELOGD("Create default stream=%p, device id = %u", default_stream_guarder.default_stream, device_id_);
       }
       default_stream_guarder.stream_ref_count++;
       stream_ = default_stream_guarder.default_stream;
     } else {
-      GE_CHK_RT_RET(aclrtCreateStreamWithConfig(&stream_, 0U, stream_flags));
-      GE_CHK_RT_RET(aclrtSetStreamFailureMode(stream_, ACL_STOP_ON_FAILURE));
+      GE_CHK_RT_RET(rtStreamCreateWithFlags(&stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
+      GE_CHK_RT_RET(rtStreamSetMode(stream_, kStopOnFailure));
       GELOGD("Create stream=%p, device id = %u", stream_, device_id_);
       owner_stream_ = true;
     }
