@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License,
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
@@ -34,14 +34,14 @@ struct RunMemcpyCode {
 };
 
 Status AppendDataNodeMemcpyCode(const OpDescPtr &op_desc, const uint32_t input_data_index,
-                                RunMemcpyCode &run_memcpy_code, std::set<int64_t> &model_io_offsets) {
+                                RunMemcpyCode &run_memcpy_code, std::vector<int64_t> &model_io_offsets) {
   uint32_t tmp_index = input_data_index;
   if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
     GELOGD("[OM2] Get new index %u, old %u", tmp_index, input_data_index);
   }
   const auto output_offsets = op_desc->GetOutputOffset();
   GE_ASSERT_TRUE(!output_offsets.empty());
-  model_io_offsets.emplace(output_offsets[0]);
+  model_io_offsets.push_back(output_offsets[0]);
 
   const auto &addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
   const auto &tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
@@ -65,14 +65,14 @@ Status AppendDataNodeMemcpyCode(const OpDescPtr &op_desc, const uint32_t input_d
 }
 
 void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_index, RunMemcpyCode &run_memcpy_code,
-                               std::set<int64_t> &model_io_offsets) {
+                               std::vector<int64_t> &model_io_offsets) {
   const auto input_offsets = op_desc->GetInputOffset();
   for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
     const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
     GE_IF_BOOL_EXEC(tensor_desc == nullptr,
                     GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                     continue);
-    model_io_offsets.emplace(input_offsets[i]);
+    model_io_offsets.push_back(input_offsets[i]);
     const auto &addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
     const auto &tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
     run_memcpy_code.output_memcpy_sync << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
@@ -97,7 +97,7 @@ void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_i
 }
 
 Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode &run_memcpy_code,
-                            std::set<int64_t> &model_io_offsets) {
+                            std::vector<int64_t> &model_io_offsets) {
   GE_ASSERT_NOTNULL(compute_graph);
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
