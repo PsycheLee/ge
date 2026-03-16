@@ -5656,9 +5656,12 @@ Status DavinciModel::ModelRunStart() {
   const std::unique_lock<std::mutex> lk(mux_run_flg_);
   GE_CHK_BOOL_RET_STATUS(!run_flg_, INTERNAL_ERROR, "[Check][Param] Model already started, model id:%u.", model_id_);
   run_flg_ = true;
+
+  // create stream instance which rt_model_handel is running on
+  const uint32_t stream_flags = (GetContext().IsOverflowDetectionOpen()) ? RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT;
   GE_CHECK_NOTNULL(reusable_stream_allocator_);
   GE_ASSERT_SUCCESS(
-      reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, 0));
+      reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
   is_inner_model_stream_ = true;
   GE_CHK_RT_RET(rtStreamSetMode(rt_model_stream_, kStopOnFailure));
   error_context_ = error_message::GetErrMgrContext();
@@ -7553,10 +7556,14 @@ Status DavinciModel::InitModelStream(aclrtStream const stream) {
   }
 
   if (rt_model_stream_ == nullptr) {
+    uint32_t stream_flags = RT_STREAM_FORBIDDEN_DEFAULT;
+    if (GetContext().IsOverflowDetectionOpen()) {
+      stream_flags |= RT_STREAM_OVERFLOW;
+    }
     // only static model need to create model stream, rt2 is certain to pass stream
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(
-        reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, 0));
+        reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
     is_inner_model_stream_ = true;
     is_forbidden_stream_ = true;
   }
