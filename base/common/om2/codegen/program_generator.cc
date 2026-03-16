@@ -282,7 +282,7 @@ void EmitAicpuKernelTaskDistributeCode(std::stringstream &code) {
 
 void SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const std::vector<ge::NodePtr> &output_nodes,
                             std::vector<uint64_t> &sort_mode_io_addr_offsets) {
-  std::map<unint32_t, uint64_t> data_node_map;
+  std::map<uint32_t, uint64_t> data_node_map;
   for (const auto &node : data_nodes) {
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
