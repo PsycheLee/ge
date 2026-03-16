@@ -697,6 +697,7 @@ class UtestDavinciModel : public testing::Test {
     VarManager::Instance(0)->SetMemoryMallocSize(options, 10UL * 1024UL * 1024UL);
     MemManager::Instance().Initialize({ RT_MEMORY_HBM, RT_MEMORY_P2P_DDR });
     g_runtime_stub_mock.clear();
+    AclRuntimeStub::SetErrorResultApiName("");
     RuntimeStub::GetInstance()->input_mem_copy_batch_count_ = 0;
     RTS_STUB_SETUP();
     const ::testing::TestInfo *test_info = ::testing::UnitTest::GetInstance()->current_test_info();
@@ -707,6 +708,7 @@ class UtestDavinciModel : public testing::Test {
 
   void TearDown() {
     g_runtime_stub_mock.clear();
+    AclRuntimeStub::SetErrorResultApiName("");
     VarManager::Instance(0)->FreeVarMemory();
     MemManager::Instance().Finalize();
     ProfilingTestUtil::Instance().Clear();
@@ -990,8 +992,9 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     model.SetAiCpuCustFlag(true);
     EXPECT_EQ(model.Init(), SUCCESS);
     EXPECT_EQ(model.stream_to_task_index_list_.size(), 1); // 单条流
-    EXPECT_EQ(model.stream_to_task_index_list_[1].size(), 7); // 单条流，hccl所在流上有7个task
-    model.main_follow_stream_mapping_[1].push_back(ge::ValueToPtr((2))); // hccl从流
+    uint64_t stream = model.stream_to_task_index_list_.begin()->first;
+    EXPECT_EQ(model.stream_to_task_index_list_[stream].size(), 7); // 单条流，hccl所在流上有7个task
+    model.main_follow_stream_mapping_[stream].push_back(ge::ValueToPtr((2))); // hccl从流
     EXPECT_EQ(model.RecoverModel(), SUCCESS); // 单条流，hccl所在流上有7个task
     runtime_stub.Clear();
     dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
@@ -1074,7 +1077,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     model.Assign(ge_model);
     model.SetAiCpuCustFlag(true);
     EXPECT_EQ(model.Init(), SUCCESS);
-    const auto model_bind_streams = RuntimeStub::GetInstance()->model_bind_streams_;
+    const auto model_bind_streams = AclRuntimeStub::GetInstance()->model_bind_streams_;
     EXPECT_EQ(model_bind_streams.size(), model.stream_to_first_task_id_.size());
     ASSERT_TRUE(model_bind_streams.size() > 0U);
     auto pre_stream = model_bind_streams[0];
