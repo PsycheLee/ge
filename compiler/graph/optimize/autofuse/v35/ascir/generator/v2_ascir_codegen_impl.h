@@ -273,7 +273,7 @@ class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
     auto iter = supported_map.find(node_inputs[0].attr.dtype);
     if (iter != supported_map.end()) {
       if (iter->second.find(node_outputs[0].attr.dtype) != iter->second.end()) {
-        return true;
+        return false;
       }
     }
     return false;
