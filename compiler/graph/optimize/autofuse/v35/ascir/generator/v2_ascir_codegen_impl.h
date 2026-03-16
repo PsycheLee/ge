@@ -26,7 +26,7 @@ inline bool OnlySecondInputSupportScalar(const std::vector<bool> &is_scalar_list
   return !is_scalar_list[0] && is_scalar_list[1];
 }
 
-[[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+[[nodiscard]] inline std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
 GetConversionFromDtypeMap(const ge::AscNode &node, const std::map<ge::DataType, ge::DataType> &dtype_conversion_map) {
   std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
   AscNodeInputs node_inputs = node.inputs;
@@ -50,7 +50,7 @@ GetConversionFromDtypeMap(const ge::AscNode &node, const std::map<ge::DataType, 
   return conversion_dtype;
 }
 
-bool IsAllVecAxisContinuous(const ge::AscNode &node) {
+inline bool IsAllVecAxisContinuous(const ge::AscNode &node) {
   AscNodeInputs node_inputs = node.inputs;
   AscNodeOutputs node_outputs = node.outputs;
   for (size_t i = 0; i < node_inputs().size(); i++) {
@@ -367,7 +367,7 @@ class AbsAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT},
       {DT_UINT8, DT_INT16}
@@ -408,7 +408,7 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegenV2 {
     (void) exp_node;
     return true;
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT}
     };
@@ -454,7 +454,7 @@ class FloorAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "Floor";
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT}
     };
@@ -478,7 +478,7 @@ class FmaAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "Fma";
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT}
     };
@@ -576,7 +576,7 @@ class LnAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT}
     };
@@ -602,7 +602,7 @@ class Log2AscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Log2";
   }
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     // 与CalcLog2TmpSizeV2中的dtype_conversion_map表格同步维护
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT}
@@ -643,7 +643,7 @@ class ModAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Fmod";
   }
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     // 与CalcModTmpSizeV2中的dtype_conversion_map表格同步维护
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT},
@@ -689,7 +689,7 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &sqrt_node) {
+  GetConversionDtype(const ge::AscNode &sqrt_node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
         {DT_BF16, DT_FLOAT},
     };
@@ -717,7 +717,7 @@ class RsqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &rsqrt_node) {
+  GetConversionDtype(const ge::AscNode &rsqrt_node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
         {DT_BF16, DT_FLOAT},
     };
@@ -757,7 +757,7 @@ class NegAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return true;
   }
 
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     const std::map<ge::DataType, ge::DataType> neg_dtype_map = {
       {ge::DataType::DT_INT8, ge::DataType::DT_INT16},
       {ge::DataType::DT_BF16, ge::DataType::DT_FLOAT}
@@ -916,7 +916,7 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init_reg_base.h"};
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     const std::map<ge::DataType, ge::DataType> max_dtype_map = {
       {ge::DataType::DT_UINT8, ge::DataType::DT_INT16}
     };
@@ -946,7 +946,7 @@ class SumAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init_reg_base.h"};
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     const std::map<ge::DataType, ge::DataType> sum_dtype_map = {
       {ge::DataType::DT_BF16, ge::DataType::DT_FLOAT},
       {ge::DataType::DT_FLOAT16, ge::DataType::DT_FLOAT},
@@ -979,7 +979,7 @@ class MinAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init_reg_base.h"};
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     const std::map<ge::DataType, ge::DataType> min_dtype_map = {
       {ge::DataType::DT_UINT8, ge::DataType::DT_INT16}
     };
@@ -1206,7 +1206,7 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
     return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
     AscNodeInputs node_inputs = node.inputs;
     AscNodeOutputs node_outputs = node.outputs;
@@ -1398,7 +1398,7 @@ class SigmoidAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Sigmoid";
   }
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
         {DT_BF16, DT_FLOAT},
     };
@@ -1595,7 +1595,7 @@ class MulAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return true;
   }
 
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     const std::map<ge::DataType, ge::DataType> mul_dtype_map = {
       {ge::DataType::DT_INT8, ge::DataType::DT_INT16},
       {ge::DataType::DT_UINT8, ge::DataType::DT_INT16}
@@ -2043,7 +2043,7 @@ class ErfAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT},
     };
@@ -2069,7 +2069,7 @@ class CeilAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT},
     };
@@ -2095,7 +2095,7 @@ class CosAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT},
     };
@@ -2121,7 +2121,7 @@ class AcosAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_BF16, DT_FLOAT},
     };
@@ -2343,7 +2343,7 @@ class FloorDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"floor_div_reg_base.h"};
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_INT8, DT_FLOAT},
       {DT_INT16, DT_FLOAT},
@@ -2475,7 +2475,7 @@ class SinAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return CalcSinTmpSizeV2(node);
   }
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &node) override {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
         {DT_BF16, DT_FLOAT},
     };
