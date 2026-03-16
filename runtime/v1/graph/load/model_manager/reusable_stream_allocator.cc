@@ -35,7 +35,7 @@ ReusableStreamAllocator *ReusableStreamAllocator::Create() {
 RtStreamStatusPtr ReusableStreamAllocator::CreateNewStream(aclrtStream &stream, const uint32_t rt_model_id,
                                                            const int32_t priority, const uint32_t stream_flag,
                                                            const uint32_t task_num) const {
-  GE_ASSERT_RT_OK(aclrtCreateStreamWithConfig(&stream, static_cast<uint32_t>(priority), stream_flag));
+  GE_ASSERT_RT_OK(rtStreamCreateWithFlags(&stream, priority, stream_flag));
   int32_t rt_stream_id = kInvalidStream;
   GE_ASSERT_RT_OK(rtGetStreamId(stream, &rt_stream_id));
   GELOGI("Create new stream: %p, rt stream id: %d, rt model id: %u, priority: %d, stream flag: %u, task num: %u.",
