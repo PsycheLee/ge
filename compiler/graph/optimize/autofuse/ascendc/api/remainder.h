@@ -23,14 +23,28 @@ constexpr uint32_t REMAINDER_TMP_BUF_FACTOR = 3U;  // Need 3 temp buffers for di
  * 4. dst = dividend - mul_res
  * 
  * Supported data types: float, int32
- * For int32, ReinterpretCast is used to convert to float for computation.
+ * For int32, ReinterpretCast is used to convert to float for computation since Div only supports half/float.
+ * 
+ * Note: 
+ * - Div API only supports half and float types, not int32
+ * - For int32 input, computation is performed in float precision
+ * - Large int32 values (outside [-2^24, 2^24]) may have precision loss when converted to float
+ * - Division by zero: Follows IEEE 754 standard behavior:
+ *   - dividend > 0, divisor = 0: result = +inf
+ *   - dividend < 0, divisor = 0: result = -inf
+ *   - dividend = 0, divisor = 0: result = NaN
+ *   Caller should ensure divisor does not contain zero values if undefined behavior is not desired.
  */
 template <typename T, bool isReuseSource = false>
 __aicore__ inline void Remainder(const LocalTensor<T> &dst, const LocalTensor<T> &dividend,
                                  const LocalTensor<T> &divisor, const LocalTensor<uint8_t> &tmp_buf,
                                  const uint32_t calCount) {
-  // Determine compute type based on input type
-  // For int32, use float for computation; for float, use float directly
+  // Static type check: only support float and int32
+  static_assert(AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, int32_t>::value,
+                "Remainder only supports float and int32 data types");
+  
+  // For int32 type: Div API only supports half/float, so we need to use float for computation
+  // For float type: use float directly
   using ComputeType = typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type;
   
   // Split tmp_buf into 3 parts for intermediate results
@@ -39,7 +53,8 @@ __aicore__ inline void Remainder(const LocalTensor<T> &dst, const LocalTensor<T>
   LocalTensor<ComputeType> floorRes = tmp_buf[bufSize].ReinterpretCast<ComputeType>();
   LocalTensor<ComputeType> mulRes = tmp_buf[bufSize * 2].ReinterpretCast<ComputeType>();
   
-  // For int32, ReinterpretCast input/output tensors to float for computation
+  // For int32: ReinterpretCast input/output tensors to float for computation
+  // For float: ReinterpretCast is a no-op since T and ComputeType are the same
   LocalTensor<ComputeType> dividendCompute = dividend.template ReinterpretCast<ComputeType>();
   LocalTensor<ComputeType> divisorCompute = divisor.template ReinterpretCast<ComputeType>();
   LocalTensor<ComputeType> dstCompute = dst.template ReinterpretCast<ComputeType>();
@@ -53,7 +68,7 @@ __aicore__ inline void Remainder(const LocalTensor<T> &dst, const LocalTensor<T>
   uint32_t doSize = 0;
   uint32_t calcSize = 0;
 
-  // Process in chunks
+  // Process in chunks with max repeat times
   if (maxDoSize <= calCount) {
     doSize = maxDoSize;
     AscendC::SetMaskNorm();
@@ -67,7 +82,7 @@ __aicore__ inline void Remainder(const LocalTensor<T> &dst, const LocalTensor<T>
       
       // Step 2: floorRes = Cast(divRes, CAST_FLOOR)
       AscendC::Cast<ComputeType, ComputeType, false>(floorRes, divRes, AscendC::RoundMode::CAST_FLOOR,
-                                                     AscendC::MASK_PLACEHOLDER, maxDoRptNum, {1, 1, 1, 8, 8, 8});
+                                                     AscendC::MASK_PLACEHOLDER, maxDoRptNum, {1, 1, 8, 8});
       AscendC::PipeBarrier<PIPE_V>();
       
       // Step 3: mulRes = floorRes * divisor
