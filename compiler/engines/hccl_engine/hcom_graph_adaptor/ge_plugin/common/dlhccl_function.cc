@@ -122,6 +122,9 @@ HcclResult DlHcclFunction::init() {
   dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherGraphMode");
   CHK_PTR_NULL(dlHcclAllGatherGraphModeFunc);
 
+  dlHcclBroadcastGraphModeFunc = (HcclResult (*)(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclBroadcastGraphMode");
+ 	CHK_PTR_NULL(dlHcclBroadcastGraphModeFunc);
+
   return HCCL_SUCCESS;
 }
 
@@ -232,4 +235,8 @@ HcclResult DlHcclFunction::dlHcclCalcOpResOnlineGraphMode(OpParamGraphModePtr op
 
 HcclResult DlHcclFunction::dlHcclAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
     return dlHcclAllGatherGraphModeFunc(sendBuf, recvBuf, sendCount, dataType, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult DlHcclFunction::dlHcclBroadcastGraphMode(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+ 	  return dlHcclBroadcastGraphModeFunc(buf, count, dataType, root, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }
