@@ -465,7 +465,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
           COV_DIRS_PARAMS+=(-d "$dir")
         done
 
-        lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative,inconsistent")
+        lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info --rc geninfo_unexecuted_blocks=1 $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative,inconsistent")
         if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
           echo "No valid cpp coverage data found; skip filtering."
           touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
@@ -673,7 +673,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
           COV_DIRS_PARAMS+=(-d "$dir")
         done
 
-        lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative,inconsistent")
+        lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info --rc geninfo_unexecuted_blocks=1 $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative,inconsistent")
         if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
           echo "No valid cpp coverage data found; skip filtering."
           touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
