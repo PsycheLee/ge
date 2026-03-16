@@ -424,6 +424,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllVOpKernel(const ge::GETaskInfo &t
                          "size in HCOM should be 1",
                          HCOM_ERROR_CODE(HCCL_E_PARA)),
               HCCL_E_PARA);
+  ge::GETaskKernelHcclInfo hcclInfo = task.kernelHcclInfo[0];  // HCOM场景下只会有一个
 
   rtStream_t stream;
   CHK_RET(GetStreamMainFromTaskInfo(task, stream));
@@ -518,6 +519,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllOpKernel(const ge::GETaskInfo &ta
                          "size in HCOM should be 1",
                          HCOM_ERROR_CODE(HCCL_E_PARA)),
               HCCL_E_PARA);
+  ge::GETaskKernelHcclInfo hcclInfo = task.kernelHcclInfo[0];  // HCOM场景下只会有一个
 
   std::string group;
   CHK_RET(GetGroupFromTaskInfo(task, group));
@@ -533,10 +535,10 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllOpKernel(const ge::GETaskInfo &ta
     CHK_RET(HcomGetRankSize(groupname, &rankSize));
   }
 
-  void *sendBuf = task.kernelHcclInfo[0].inputDataAddr;
-  void *recvBuf = task.kernelHcclInfo[0].outputDataAddr;
-  u64 sendCount = task.kernelHcclInfo[0].count / rankSize;
-  u64 recvCount = task.kernelHcclInfo[0].count / rankSize;
+  void *sendBuf = hcclInfo.inputDataAddr;
+  void *recvBuf = hcclInfo.outputDataAddr;
+  u64 sendCount = hcclInfo.count / rankSize;
+  u64 recvCount = hcclInfo.count / rankSize;
   HcclDataType sendType;
   CHK_RET(GetDataTypeFromTaskInfo(task, sendType));
   HcclDataType recvType;
@@ -560,14 +562,14 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllOpKernel(const ge::GETaskInfo &ta
   if (streamCount > 0) {
       streamArray = streams.data();
   }
-  
+
   // 获取工作空间
   void* scratchMemAddr = nullptr;
   uint64_t scratchMemSize = 0;
   CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &scratchMemAddr, scratchMemSize));
 
   HCCL_DEBUG("[AlltoAllOp][Kernel] totalCount[%llu] rankSize[%u] sendCount[%llu] recvCount[%llu]",
-             task.kernelHcclInfo[0].count, rankSize, sendCount, recvCount);
+             hcclInfo.count, rankSize, sendCount, recvCount);
   
   const char* groupName = group.c_str();
   HCCL_INFO("[HcomAlltoAllOpKernel] groupName: [%s]", groupName);
@@ -591,6 +593,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllVCOpKernel(const ge::GETaskInfo &
                          "size in HCOM should be 1",
                          HCOM_ERROR_CODE(HCCL_E_PARA)),
               HCCL_E_PARA);
+  ge::GETaskKernelHcclInfo hcclInfo = task.kernelHcclInfo[0];  // HCOM场景下只会有一个
 
   rtStream_t stream;
   CHK_RET(GetStreamMainFromTaskInfo(task, stream));
