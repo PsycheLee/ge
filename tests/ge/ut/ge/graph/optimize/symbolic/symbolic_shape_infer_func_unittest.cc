@@ -2256,6 +2256,53 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
+  const auto func = GetInferFunc("SqueezeV3");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("SqueezeV3", "squeezeV3");
+
+  // 正常场景1：不传入axes值，压缩所有维度值等于1的维度
+  // 入参input_shape={s0, 1, s1, 1}  axes={}
+  // 期望out_shape={s0, s1}
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1)});
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 正常场景2：传入axis且所要压缩的维度值等于1
+  // 入参input_shape={s0, 1, s1, 1}  axes={3}
+  // 期望out_shape={s0, 1, s1}
+  builder.Destroy();
+  auto axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(1)});
+  auto axes = std::vector<Expression>{Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(axes_shape, true, &axes)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  expect_shape = gert::SymbolShape({s0, ge::Symbol(1), s1});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 异常场景1：传入axis, 要压缩的维度值不等于1
+  // 入参input_shape={s0, 1, s1, 2}  axes={3}
+  // 推导失败
+  builder.Destroy();
+  input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
+  axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(1)});
+  axes = std::vector<Expression>{Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(axes_shape, true, &axes)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
   const auto func = GetInferFunc("Unsqueeze");
   ASSERT_TRUE(func.first != nullptr);
@@ -2300,6 +2347,51 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
   AttrUtils::SetListInt(op_desc, "axis", {5});
 
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnsqueezeV3) {
+  const auto func = GetInferFunc("UnsqueezeV3");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("UnsqueezeV3", "unsqueezeV3");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  // 正常场景1：不传入axex，输出shape等于输入shape
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1, s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 正常场景2：传入axes, 在对应维度上扩展新的维度1
+  // 入参input_shape={s0, s1, s2}, axes={1，3}
+  // 期望out_shape={s0, 1, s1, 1， s2}
+  builder.Destroy();
+  auto axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(2)});
+  auto axes = std::vector<Expression>{Symbol(1), Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(axes_shape, true, &axes)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  expect_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1), s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 异常场景1：传入axes，axes的值超过输入的shape dim num + axes 的size
+  // 入参input_shape={s0, s1, s2}, axes={5}
+  // 推导失败
+  builder.Destroy();
+  axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(1)});
+  axes = std::vector<Expression>{Symbol(5)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(axes_shape, true, &axes)
+                      .OutputNum(1)
+                      .Build();
   ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 }
 
