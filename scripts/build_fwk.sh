@@ -343,6 +343,7 @@ if [ ! -z "$ONLY_BUILD" ];then
 fi
 export LD_LIBRARY_PATH=${BUILD_PATH}/tests/depends/aoe/:$LD_LIBRARY_PATH
 if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$ENABLE_PYTHON_UT" = "Xon" ]] || [[ "X$ENABLE_PARSER_UT" = "Xon" ]] || [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
+    COV_DIRS=()   
     #execute ut testcase with mem leaks by default
     if [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
       echo "[TEST GE COMMON] Begin to run tests with leaks check"
@@ -352,6 +353,10 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
             -O ${BUILD_PATH}/ctest_ut_ge_common.log
       unset LD_PRELOAD
       unset ASAN_OPTIONS
+      COV_DIRS+=("${BUILD_PATH}/api")
+      COV_DIRS+=("${BUILD_PATH}/graph_metadef")
+      COV_DIRS+=("${BUILD_PATH}/base")
+      COV_DIRS+=("${BUILD_PATH}/compiler")
     fi
     if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
       echo "[TEST GE RT] Begin to run tests with leaks check"
@@ -361,6 +366,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
             -O ${BUILD_PATH}/ctest_ut_rt.log
       unset ASAN_OPTIONS
       unset LD_PRELOAD
+      COV_DIRS+=("${BUILD_PATH}/runtime/v1")
+      COV_DIRS+=("${BUILD_PATH}/runtime/v2")
     fi
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
       unset LD_PRELOAD
@@ -376,6 +383,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
       unset ASAN_OPTIONS
       unset LD_PRELOAD
+      COV_DIRS+=("${BUILD_PATH}/api")
     fi
 
     if [[ "X$ENABLE_PARSER_UT" = "Xon" ]]; then
@@ -393,6 +401,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       fi
       unset ASAN_OPTIONS
       unset LD_PRELOAD
+      COV_DIRS+=("${BUILD_PATH}/graph_metadef")
     fi
 
     if [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
@@ -419,6 +428,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       fi
       unset LD_PRELOAD
       unset ASAN_OPTIONS
+      COV_DIRS+=("${BUILD_PATH}/dflow")
     fi
 
     if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
@@ -432,27 +442,44 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
         mv .coverage ${BASEPATH}/cov/
       fi
 
-      lcov -c -d ${BUILD_PATH}/api \
-                           -d ${BUILD_PATH}/api/atc \
-                           -d ${BUILD_PATH}/dflow \
-                           -d ${BUILD_PATH}/graph_metadef \
-                           -d ${BUILD_PATH}/runtime/v2 \
-                           -d ${BUILD_PATH}/runtime/v1 \
-                           -d ${BUILD_PATH}/base \
-                           -d ${BUILD_PATH}/compiler -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
-      if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
-        echo "No valid cpp coverage data found; skip filtering."
+      # 去重
+      IFS=$'\n' COV_DIRS_UNIQUE=($(sort -u <<<"${COV_DIRS[*]}"))
+      unset IFS
+
+      # 检查是否有 .gcda 文件（避免 Python UT 等 C++ 覆盖率为空的情况）
+      has_gcda_files=false
+      for dir in "${COV_DIRS_UNIQUE[@]}"; do
+        if find "$dir" -name "*.gcda" -type f 2>/dev/null | grep -q .; then
+          has_gcda_files=true
+          break
+        fi
+      done
+
+      if [[ "$has_gcda_files" = "false" ]]; then
+        echo "No C++ coverage data (.gcda files) found, skipping lcov processing."
         touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
       else
-        lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
-                             '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
-                             '/usr/local/*' '/usr/include/*' '*/metadef/*' \
-                             "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" \
-                             -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
-        genhtml cov/coverage.info -o cov/html
+        # 转换为 lcov 参数格式
+        COV_DIRS_PARAMS=()
+        for dir in "${COV_DIRS_UNIQUE[@]}"; do
+          COV_DIRS_PARAMS+=(-d "$dir")
+        done
 
-        if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
-          generate_inc_coverage
+        lcov -c --no-external "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
+        if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
+          echo "No valid cpp coverage data found; skip filtering."
+          touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
+        else
+          lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+                               '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
+                               '/usr/local/*' '/usr/include/*' '*/metadef/*' \
+                               "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" \
+                               -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
+          genhtml cov/coverage.info -o cov/html
+
+          if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
+            generate_inc_coverage
+          fi
         fi
       fi
     fi
@@ -489,6 +516,7 @@ if [[ "X$ENABLE_GE_BENCHMARK" = "Xon" ]]; then
     fi
 fi
 if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$ENABLE_RT3_ST" = "Xon" ]] || [[ "X$ENABLE_PYTHON_ST" = "Xon" ]] || [[ "X$ENABLE_PARSER_ST" = "Xon" ]] || [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
+    COV_DIRS=()
     cp -rf ${BUILD_PATH}/tests/ge/st/testcase/st_run_data ${BUILD_PATH}/
     cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${BUILD_PATH}/tests/ge/st/testcase/
     if [ -d ${BUILD_PATH}/compiler/plugin/nnengine ]; then
@@ -514,6 +542,10 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
         exit 1;
       fi
+      COV_DIRS+=("${BUILD_PATH}/api")
+      COV_DIRS+=("${BUILD_PATH}/graph_metadef")
+      COV_DIRS+=("${BUILD_PATH}/base")
+      COV_DIRS+=("${BUILD_PATH}/compiler")
     fi
 
     if [[ "X$ENABLE_RT3_ST" = "Xon" ]]; then
@@ -524,6 +556,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
             -O ${BUILD_PATH}/ctest_st_hetero.log
       unset LD_PRELOAD
       unset ASAN_OPTIONS
+      COV_DIRS+=("${BUILD_PATH}/runtime/v1")
+      COV_DIRS+=("${BUILD_PATH}/runtime/v2")
     fi
 
     if [[ "X$ENABLE_RT2_ST" = "Xon" ]]; then
@@ -540,6 +574,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       fi
       unset LD_PRELOAD
       unset ASAN_OPTIONS
+      COV_DIRS+=("${BUILD_PATH}/runtime/v1")
+      COV_DIRS+=("${BUILD_PATH}/runtime/v2")
     fi
 
     if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]]; then
@@ -554,6 +590,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       run_pyge_pytests
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
       unset LD_PRELOAD
+      COV_DIRS+=("${BUILD_PATH}/api")
     fi
 
     if [[ "X$ENABLE_PARSER_ST" = "Xon" ]]; then
@@ -570,6 +607,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       fi
       unset LD_PRELOAD
       unset ASAN_OPTIONS
+      COV_DIRS+=("${BUILD_PATH}/graph_metadef")
     fi
 
     if [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
@@ -596,6 +634,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       fi
       unset LD_PRELOAD;
       unset ASAN_OPTIONS;
+      COV_DIRS+=("${BUILD_PATH}/dflow")
     fi
 
     # remove plugin
@@ -611,29 +650,45 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         mv .coverage ${BASEPATH}/cov/
       fi
 
-      lcov -c -d ${BUILD_PATH}/api \
-                           -d ${BUILD_PATH}/api/atc \
-                           -d ${BUILD_PATH}/dflow \
-                           -d ${BUILD_PATH}/graph_metadef \
-                           -d ${BUILD_PATH}/runtime/v2 \
-                           -d ${BUILD_PATH}/runtime/v1 \
-                           -d ${BUILD_PATH}/base \
-                           -d ${BUILD_PATH}/compiler \
-                           -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
-      if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
-        echo "No valid cpp coverage data found; skip filtering."
+      # 去重
+      IFS=$'\n' COV_DIRS_UNIQUE=($(sort -u <<<"${COV_DIRS[*]}"))
+      unset IFS
+
+      # 检查是否有 .gcda 文件（避免 Python UT 等 C++ 覆盖率为空的情况）
+      has_gcda_files=false
+      for dir in "${COV_DIRS_UNIQUE[@]}"; do
+        if find "$dir" -name "*.gcda" -type f 2>/dev/null | grep -q .; then
+          has_gcda_files=true
+          break
+        fi
+      done
+
+      if [[ "$has_gcda_files" = "false" ]]; then
+        echo "No C++ coverage data (.gcda files) found, skipping lcov processing."
         touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
       else
-        lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' \
-                             "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
-                             "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/tests/*' '/usr/local/*' \
-                             '/usr/include/*' '*/metadef/*' \
-                             "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" \
-                             -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
-        genhtml cov/coverage.info -o cov/html
+        # 转换为 lcov 参数格式
+        COV_DIRS_PARAMS=()
+        for dir in "${COV_DIRS_UNIQUE[@]}"; do
+          COV_DIRS_PARAMS+=(-d "$dir")
+        done
 
-        if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
-          generate_inc_coverage
+        lcov -c --no-external "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
+        if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
+          echo "No valid cpp coverage data found; skip filtering."
+          touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
+        else
+          lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' \
+                               "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+                               "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/tests/*' '/usr/local/*' \
+                               '/usr/include/*' '*/metadef/*' \
+                               "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" \
+                               -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
+          genhtml cov/coverage.info -o cov/html
+
+          if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
+            generate_inc_coverage
+          fi
         fi
       fi
     fi
