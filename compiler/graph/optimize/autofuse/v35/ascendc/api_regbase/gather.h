@@ -176,10 +176,10 @@ inline __aicore__ void CommonCalOffset(uint32_t &dst_p, INDEX_SIZE_T &param_offs
   }
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, int negative_index_support>
 inline __aicore__ void CopyInCase1(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset) {
   T2 param_offset = x2_gm[y_offset];
-  if constexpr (negative_index_support) {
+  if constexpr (negative_index_support == 0) {
     if (unlikely(param_offset < 0)) {
       param_offset += x1_gather_dim_size;
     }
@@ -187,12 +187,12 @@ inline __aicore__ void CopyInCase1(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2
   dst[dst_p] = param_offset < 0 || param_offset >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, int negative_index_support>
 inline __aicore__ void CopyInCase2(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
   INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
   T2 index_value = x2_gm[index_idx];
-  if constexpr (negative_index_support) {
+  if constexpr (negative_index_support != 0 ) {
     if (unlikely(index_value < 0)) {
       index_value += x1_gather_dim_size;
     }
@@ -202,13 +202,13 @@ inline __aicore__ void CopyInCase2(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, int negative_index_support>
 inline __aicore__ void CopyInCase3(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size) {
   INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
   INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
   T2 index_value = x2_gm[index_idx];
-  if constexpr (negative_index_support) {
+  if constexpr (negative_index_support != 0 ) {
     if (unlikely(index_value < 0)) {
       index_value += x1_gather_dim_size;
     }
@@ -217,7 +217,7 @@ inline __aicore__ void CopyInCase3(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, int negative_index_support>
 inline __aicore__ void CopyInCase4(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size,
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
@@ -225,7 +225,7 @@ inline __aicore__ void CopyInCase4(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2
   INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
   INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
   T2 index_value = x2_gm[index_idx];
-  if constexpr (negative_index_support) {
+  if constexpr (negative_index_support != 0 ) {
     if (unlikely(index_value < 0)) {
       index_value += x1_gather_dim_size;
     }
@@ -236,7 +236,7 @@ inline __aicore__ void CopyInCase4(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, uint32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, uint32_t SRC_NUMBER, int negative_index_support>
 __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimt(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm,
                                                       uint32_t ub_actual_size, INDEX_SIZE_T offset,
                                                       INDEX_SIZE_T x1_gather_dim_size,
@@ -269,10 +269,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimt(__ubuf
     }
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, int negative_index_support>
 inline __aicore__ void CopyInCase1ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset) {
   T2 param_offset = x2_gm[y_offset];
-  if constexpr (negative_index_support) {
+  if constexpr (negative_index_support != 0 ) {
     if (unlikely(param_offset < 0)) {
       param_offset += x1_gather_dim_size;
     }
@@ -280,12 +280,12 @@ inline __aicore__ void CopyInCase1ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x
   dst[dst_p] = param_offset < 0 || param_offset >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, int negative_index_support>
 inline __aicore__ void CopyInCase2ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
   INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
   T2 index_value = x2_gm[index_idx];
-  if constexpr (negative_index_support) {
+  if constexpr (negative_index_support != 0 ) {
     if (unlikely(index_value < 0)) {
       index_value += x1_gather_dim_size;
     }
@@ -295,13 +295,13 @@ inline __aicore__ void CopyInCase2ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, int negative_index_support>
 inline __aicore__ void CopyInCase3ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size) {
   INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
   INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
   T2 index_value = x2_gm[index_idx];
-  if constexpr (negative_index_support) {
+  if constexpr (negative_index_support != 0 ) {
     if (unlikely(index_value < 0)) {
       index_value += x1_gather_dim_size;
     }
@@ -310,7 +310,7 @@ inline __aicore__ void CopyInCase3ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER, int negative_index_support>
 inline __aicore__ void CopyInCase4ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size,
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
@@ -318,7 +318,7 @@ inline __aicore__ void CopyInCase4ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x
   INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
   INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
   T2 index_value = x2_gm[index_idx];
-  if constexpr (negative_index_support) {
+  if constexpr (negative_index_support != 0 ) {
     if (unlikely(index_value < 0)) {
       index_value += x1_gather_dim_size;
     }
@@ -329,7 +329,7 @@ inline __aicore__ void CopyInCase4ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, uint32_t SRC_NUMBER, bool negative_index_support>
+template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, uint32_t SRC_NUMBER, int negative_index_support>
 __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimtParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm,
                                                       uint32_t ub_actual_size, INDEX_SIZE_T offset,
                                                       INDEX_SIZE_T x1_gather_dim_size,
@@ -363,7 +363,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimtParamFu
 }
 
 /**************************************************************************************** 模板1 通用SIMT模板 *********************************************************************/
-template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, bool negative_index_support>
+template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, int negative_index_support>
 inline __aicore__ void GatherExtendDefault(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2,
                               uint32_t ub_actual_size,uint64_t offset,
                               uint32_t x2_tensor_size, uint32_t x1_gather_dim_size, uint32_t x1_gather_dim_stride,
@@ -451,7 +451,7 @@ inline __aicore__ void DataCopySimdSimt(AscendC::LocalTensor<T1> &dst, const Asc
   }
 }
 
-template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, bool negative_index_support>
+template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, int negative_index_support>
 inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2,
                               uint32_t ub_actual_size,uint64_t offset,
                               uint64_t x2_tensor_size, uint64_t x1_gather_dim_size, uint64_t x1_gather_dim_stride,
@@ -468,7 +468,7 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
         uint64_t back_gather_idx_last = (offset + ub_actual_size - 1) % x1_gather_dim_stride;
         uint64_t dst_p = 0;
         T2 index_value = src2.GetValue(index_idx_from);
-        if constexpr (negative_index_support) {
+        if constexpr (negative_index_support != 0 ) {
           index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
         }
         bool is_out = index_value < 0 || index_value >= x1_gather_dim_size;
@@ -477,7 +477,7 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
         dst_p += (x1_gather_dim_stride - back_gather_idx_first);
         for (int i = index_idx_from + 1; i < index_idx_to; i++) {
           index_value = src2.GetValue(i);
-          if constexpr (negative_index_support) {
+          if constexpr (negative_index_support != 0 ) {
             index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
           }
           is_out = index_value < 0 || index_value >= x1_gather_dim_size;
@@ -486,7 +486,7 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
           dst_p += x1_gather_dim_stride;
         }
         index_value = src2.GetValue(index_idx_to);
-        if constexpr (negative_index_support) {
+        if constexpr (negative_index_support != 0 ) {
           index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
         }
         is_out = index_value < 0 || index_value >= x1_gather_dim_size;
@@ -495,7 +495,7 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
       }
       else if (pre_gather_idx_from == pre_gather_idx_to && index_idx_from == index_idx_to) {
         T2 index_value = src2.GetValue(index_idx_from);
-        if constexpr (negative_index_support) {
+        if constexpr (negative_index_support != 0 ) {
           index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
         }
         bool is_out = index_value < 0 || index_value >= x1_gather_dim_size;
@@ -647,7 +647,7 @@ inline __aicore__ void VRegGather(__local_mem__ T1 *y_addr, __local_mem__ T1 *x_
        }
     }
 }
-template <typename T1, typename T2, bool negative_index_support>
+template <typename T1, typename T2, int negative_index_support>
 inline __aicore__ void GatherExtendVReg(int32_t offset, AscendC::LocalTensor<uint8_t> &tmp_buf, uint32_t gather_dim_size, const AscendC::LocalTensor<T1> &yLocal,  const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2, int32_t cols, uint32_t tmp_buf_size) {
 
     LocalTensor<T1> xLocal;
@@ -718,12 +718,12 @@ inline __aicore__ void GatherExtendVReg(int32_t offset, AscendC::LocalTensor<uin
           int32_t tmp_offset = base_offset + (INT64_OFFSET - base_offset % INT64_OFFSET);
           tmpLocal = tmp_buf[tmp_offset].template ReinterpretCast<int32_t>();
           Cast(tmpLocal, indicesLocal, AscendC::RoundMode::CAST_NONE, cur_out_cols);
-          if constexpr (negative_index_support) {
+          if constexpr (negative_index_support != 0 ) {
             ConvertNegIndices<T1, T2>(tmpLocal, cur_out_cols, gather_dim_size);
           }
           indice_addr = (__local_mem__ int32_t *)tmpLocal[0].GetPhyAddr();
       } else {
-          if constexpr (negative_index_support) {
+          if constexpr (negative_index_support != 0 ) {
             ConvertNegIndices<T1, T2>(indicesLocal, cur_out_cols, gather_dim_size);
           }
           indice_addr = (__local_mem__ int32_t *)indicesLocal[0].GetPhyAddr();
@@ -737,7 +737,7 @@ inline __aicore__ void GatherExtendVReg(int32_t offset, AscendC::LocalTensor<uin
 /***********************************************************************************************************************************************************************************/
 
 /**************************************************************************************** 模板4 小尾轴场景，使用短向量搬运 *********************************************************************/
-template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, bool negative_index_support>
+template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, int negative_index_support>
 inline __aicore__ void GatherExtendShortVector(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2,
                               uint32_t ub_actual_size,uint64_t offset,
                               uint32_t x2_tensor_size, uint32_t x1_gather_dim_size, uint32_t x1_gather_dim_stride,
@@ -805,7 +805,7 @@ inline __aicore__ void GatherExtendShortVector(AscendC::LocalTensor<T1> &dst, co
 }
 /***********************************************************************************************************************************************************************************/
 
-template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, bool negative_index_support>
+template <typename T1, typename T2, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, int negative_index_support>
 inline __aicore__ void GatherExtend(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2,
                               uint32_t ub_actual_size,uint64_t offset,
                               uint64_t x2_tensor_size, uint64_t x1_gather_dim_size, uint64_t x1_gather_dim_stride,

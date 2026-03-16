@@ -832,7 +832,7 @@ graphStatus LowerGather(const NodePtr &node) {
   int64_t op_impl_mode = -1L;
   int64_t batch_dims = -1L;
   int64_t input_nums = 0L;
-  bool negative_index_support = false;
+  int64_t negative_index_support = false;
   ge::AttrUtils::GetInt(gather_op_desc, "_op_impl_mode_enum", op_impl_mode);
   ge::AttrUtils::GetInt(gather_op_desc, "batch_dims", batch_dims);
   ge::AttrUtils::GetBool(gather_op_desc, "negative_index_support", negative_index_support);

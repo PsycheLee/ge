@@ -108,7 +108,7 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
     if (x1.axis_size.size() == 1) {
       ss << this->api_name_ << "(" << y << ", " << x1 << ", " << x2 << "[" << dst_offset << "], "
          << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", " << tpipe.tmp_buf
-         << "_" << std::to_string(id) << ", " << (this->negative_index_support ? "true" : "false") << ");" << std::endl;
+         << "_" << std::to_string(id) << ", " << (this->negative_index_support == 0 ? "0" : "1") << ");" << std::endl;
     } else {
       string first_merge_axis = "0";
       string block_inner_axis;
@@ -124,7 +124,7 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
       x1_offset = first_merge_axis + " * " + param_last_axis_size;
       ss << this->api_name_ << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
          << param_last_axis_size << ", " << y.actual_size << ", " << tpipe.tmp_buf << "_" << std::to_string(id)
-         << ", " << (this->negative_index_support ? "true" : "false") << ");" << std::endl;
+         << ", " << (this->negative_index_support == 1 ? "0" : "1") << ");" << std::endl;
     }
   }
   result = ss.str();
