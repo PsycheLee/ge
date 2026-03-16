@@ -122,6 +122,12 @@ HcclResult DlHcclFunction::init() {
   dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherGraphMode");
   CHK_PTR_NULL(dlHcclAllGatherGraphModeFunc);
 
+  dlHcclSendGraphModeFunc = (HcclResult (*)(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclSendGraphMode");
+  CHK_PTR_NULL(dlHcclSendGraphModeFunc);
+
+  dlHcclRecvGraphModeFunc = (HcclResult (*)(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclRecvGraphMode");
+  CHK_PTR_NULL(dlHcclRecvGraphModeFunc);
+
   return HCCL_SUCCESS;
 }
 
@@ -232,4 +238,12 @@ HcclResult DlHcclFunction::dlHcclCalcOpResOnlineGraphMode(OpParamGraphModePtr op
 
 HcclResult DlHcclFunction::dlHcclAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
     return dlHcclAllGatherGraphModeFunc(sendBuf, recvBuf, sendCount, dataType, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult DlHcclFunction::dlHcclSendGraphMode(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    return dlHcclSendGraphModeFunc(sendBuf, count, dataType, destRank, group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult DlHcclFunction::dlHcclRecvGraphMode(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    return dlHcclRecvGraphModeFunc(recvBuf, count, dataType, srcRank, group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }
