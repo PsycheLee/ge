@@ -464,9 +464,16 @@ class OpsOperatorMethod {
 // 函数指针类型，用于调用具体算子类型的 InstanceOutputy 方法
 using InstanceOutputyFunc = void (*)(ge::Operator *, uint32_t);
 
-// 模板函数，调用具体类型的 InstanceOutputy
+// 检测类型是否有 InstanceOutputy 方法的 trait
+template <typename T, typename = void>
+struct HasInstanceOutputy : std::false_type {};
+
+template <typename T>
+struct HasInstanceOutputy<T, std::void_t<decltype(std::declval<T>().InstanceOutputy(std::declval<uint32_t>()))>> : std::true_type {};
+
+// 模板函数，调用具体类型的 InstanceOutputy（仅对有该方法的类型有效）
 template <typename OpType>
-void CallInstanceOutputy(ge::Operator *op, uint32_t num) {
+std::enable_if_t<HasInstanceOutputy<OpType>::value, void> CallInstanceOutputy(ge::Operator *op, uint32_t num) {
   auto typed_op = static_cast<OpType *>(op);
   typed_op->InstanceOutputy(num);
 }
@@ -809,7 +816,8 @@ class OpsOperator {
     ops_type.tp_dealloc = OpsOperator_dealloc;
 
     // 为动态输出算子设置 InstanceOutputy 函数指针
-    if (ops_type.output_defs.size() == 1U && ops_type.output_defs[0].second == ge::kIrOutputDynamic) {
+    if (ops_type.output_defs.size() == 1U && ops_type.output_defs[0].second == ge::kIrOutputDynamic &&
+        HasInstanceOutputy<OpType>::value) {
       ops_type.instance_outputy_func = CallInstanceOutputy<OpType>;
     }
     return ops_type;

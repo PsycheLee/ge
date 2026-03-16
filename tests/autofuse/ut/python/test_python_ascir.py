@@ -1389,6 +1389,7 @@ class TestAutofuseLoadSplitStore():
         split = ascir.ops.Split('split')
         split.attr.sched.axis = [z0, z1]
         split.x = load
+        split.InstanceOutputy(2);
         split.y[0].axis = [z0, z1]
         split.y[0].strides = [Rational(1, 2) * s1, ascir.SizeExpr(1)]
         split.y[0].size = [s0, Rational(1, 2) * s1]
