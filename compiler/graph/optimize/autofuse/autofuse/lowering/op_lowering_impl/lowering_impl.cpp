@@ -852,7 +852,7 @@ graphStatus LowerGather(const NodePtr &node) {
   }
 
   if (input_nums == gather_data_num_two) {  // lowering for Gather
-    auto loop_var = loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), 0);
+    auto loop_var = loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), 0, negative_index_support);
     (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
   } else if (input_nums == gather_data_num_three) {  // lowering for GatherV2
     auto node_axis = node->GetInDataAnchor(2)->GetPeerOutAnchor();
