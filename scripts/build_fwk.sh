@@ -450,7 +450,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       # 转换为 lcov 参数格式
       COV_DIRS_PARAMS=()
       for dir in "${COV_DIRS_UNIQUE[@]}"; do
-        COV_DIRS_PARAMS+=("-d $dir")
+        COV_DIRS_PARAMS+=(-d "$dir")
       done
 
       lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
