@@ -49,4 +49,93 @@
     export DUMP_GRAPH_LEVEL=1
     export DUMP_GRAPH_PATH="/xxx/xxx/"
 
-用户可以通过打开dump的相关配置，分析精度问题。可以通过profiling的相关配置，观察打开自动融合后，性能收益情况。详细的精度调试工具以及Profling性能分析工具的使用方法可参见[精度调试工具指南](https://hiascend.com/document/redirect/CannCommunityToolAccucacy)与[Profiling性能分析工具指南](https://hiascend.com/document/redirect/CannCommunityToolProfiling)。
+ 用户可以通过打开dump的相关配置，分析精度问题。可以通过profiling的相关配置，观察打开自动融合后，性能收益情况。详细的精度调试工具以及Profling性能分析工具的使用方法可参见[精度调试工具指南](https://hiascend.com/document/redirect/CannCommunityToolAccucacy)与[Profiling性能分析工具指南](https://hiascend.com/document/redirect/CannCommunityToolProfiling)。
+
+## 当前支持融合的算子类型
+
+以下列出了当前自动融合支持的所有算子类型：
+
+### 数学运算
+- Abs
+- Add, AddN, AddV2
+- Axpy
+- Div, DivNoNan
+- FloorDiv
+- FusedMulAddN
+
+- Maximum, Minimum
+- Mul, Muls
+- Neg
+- Pow
+- RealDiv
+- Reciprocal
+- Rsqrt
+- Sign
+- Sqrt
+- Square, SquaredDifference, SquareSumV1
+- Sub
+
+### 激活函数
+- Elu, EluGrad
+- Gelu
+- LeakyRelu, LeakyReluGrad
+- Relu, ReluGrad
+- Sigmoid, SigmoidGrad
+- Tanh, TanhGrad
+
+### 归约操作
+- ReduceMax, ReduceMaxD
+- ReduceMean, ReduceMeanD
+- ReduceMin, ReduceMinD
+- ReduceProd, ReduceProdD
+- ReduceSum, ReduceSumD
+
+### 矩阵运算
+- BatchMatMul, BatchMatMulV2, BatchMatMulV3
+- MatMul, MatMulV2, MatMulV3
+
+### 张量操作
+- BroadcastTo
+- Cast
+- ClipByValue
+- Concat, ConcatD, ConcatV2, ConcatV2D
+- ExpandDims
+- Fill
+- Gather, GatherV2
+- Pack
+- Reshape
+- Select, SelectV2
+- Slice, SliceD
+- Split, SplitD, SplitV, SplitVD
+- Squeeze
+- StridedSlice, StridedSliceD
+- Tile, TileD
+- Transpose, TransposeD
+- Unsqueeze
+- ZerosLike
+
+### 优化器算子
+- ApplyAdagradD
+- ApplyAdamD
+- ApplyGradientDescent
+
+### 比较运算
+- Equal
+- Greater, GreaterEqual
+- Less, LessEqual
+- NotEqual
+
+### 逻辑运算
+- BitwiseAnd
+- LogicalAnd, LogicalNot, LogicalOr
+
+### 其他算子
+- BNInferenceD
+- BiasAdd, BiasAddGrad
+- Erf
+- Exp
+- IsFinite, IsNan
+- L2Loss
+- LayerNormBetaGammaBackpropV2
+- Log, Log1p
+- RsqrtGrad
