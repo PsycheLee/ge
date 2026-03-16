@@ -322,7 +322,7 @@ void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &cod
   }
   EMIT_CODE(code_stream, "  };");
   std::vector<uint64_t> sort_mode_io_addr_offsets;
-  SortModeIoAddrOffsets(sort_mode_io_addr_offsets);
+  SortModeIoAddrOffsets(data_nodes, output_nodes, sort_mode_io_addr_offsets);
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
   for (size_t i = 0UL; i < args_info.io_addr_offset.size(); ++i) {
     EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(args_info.io_addr_offset[i]) + "),");
