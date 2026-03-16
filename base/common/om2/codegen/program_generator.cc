@@ -331,7 +331,7 @@ Status EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &c
   GE_ASSERT_SUCCESS(SortModeIoAddrOffsets(data_nodes, output_nodes, sort_mode_io_addr_offsets));
   std::multimap<uint64_t, std::string> host_arg_addr_offsets;
   for (size_t i = 0UL; i < args_info.io_addr_offset.size(); ++i) {
-    GELOGD("[OM2] ********************testtesttest, index: %d, io_addr_offset: %s", i, std::to_string(args_info.io_addr_offset[i]));
+    GELOGD("[OM2] ********************testtesttest, index: %d, io_addr_offset: %s", i, std::to_string(args_info.io_addr_offset[i]).c_str());
     host_arg_addr_offsets.insert({model_io_offsets.at(i), " GetHostArgAddr(" + std::to_string(args_info.io_addr_offset[i]) + ")"});
   }
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
