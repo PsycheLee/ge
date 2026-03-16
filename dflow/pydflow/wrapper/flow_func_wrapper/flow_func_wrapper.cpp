@@ -191,27 +191,27 @@ class PyFlowFuncLogger : public FlowFunc::FlowFuncLogger {
   void Debug(const char *fmt, ...) override {
     PYBIND11_OVERRIDE_PURE(void, FlowFunc::FlowFuncLogger, Debug, );
   }
-  void ErrorLog(const char *location_message, const char *user_message) const {
+  static void ErrorLog(const char *location_message, const char *user_message) {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Error("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void WarnLog(const char *location_message, const char *user_message) const {
+  static void WarnLog(const char *location_message, const char *user_message) {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Warn("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void InfoLog(const char *location_message, const char *user_message) const {
+  static void InfoLog(const char *location_message, const char *user_message) {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Info("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void DebugLog(const char *location_message, const char *user_message) const {
+  static void DebugLog(const char *location_message, const char *user_message) {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::DEBUG_LOG);
     logger.Debug("%s%s: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void RunTypeError(const char *location_message, const char *user_message) const {
+  static void RunTypeError(const char *location_message, const char *user_message) {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::RUN_LOG);
     logger.Error("%s%s[RUN]: %s", location_message, GetLogExtHeader(), user_message);
   }
-  void RunTypeInfo(const char *location_message, const char *user_message) const {
+  static void RunTypeInfo(const char *location_message, const char *user_message) {
     auto &logger = GetLogger(FlowFunc::FlowFuncLogType::RUN_LOG);
     logger.Info("%s%s[RUN]: %s", location_message, GetLogExtHeader(), user_message);
   }
@@ -532,10 +532,8 @@ class RuntimeTensorDescMsgProcessor {
     return msg;
   }
 };
-}  // namespace
 
-PYBIND11_MODULE(flowfunc_wrapper, m) {
-  m.doc() = "pybind11 flowfunc_wrapper plugin";  // optional module docstring
+void BindFlowFuncAttr(py::module &m) {
   m.attr("FLOW_FUNC_SUCCESS") = FlowFunc::FLOW_FUNC_SUCCESS;
   m.attr("FLOW_FUNC_FAILED") = FlowFunc::FLOW_FUNC_FAILED;
   m.attr("FLOW_FUNC_ERR_PARAM_INVALID") = FlowFunc::FLOW_FUNC_ERR_PARAM_INVALID;
@@ -550,6 +548,9 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
   m.attr("FLOW_FUNC_ERR_EVENT_ERROR") = FlowFunc::FLOW_FUNC_ERR_EVENT_ERROR;
   m.attr("FLOW_FUNC_ERR_USER_DEFINE_START") = FlowFunc::FLOW_FUNC_ERR_USER_DEFINE_START;
   m.attr("FLOW_FUNC_ERR_USER_DEFINE_END") = FlowFunc::FLOW_FUNC_ERR_USER_DEFINE_END;
+}
+
+void BindFlowFuncEnum(py::module &m) {
   py::enum_<FlowFunc::FlowFuncLogType>(m, "FlowFuncLogType", py::arithmetic())
       .value("DEBUG_LOG", FlowFunc::FlowFuncLogType::DEBUG_LOG)
       .value("RUN_LOG", FlowFunc::FlowFuncLogType::RUN_LOG)
@@ -571,7 +572,14 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
       .value("FLOW_FLAG_EOS", FlowFunc::FlowFlag::FLOW_FLAG_EOS)
       .value("FLOW_FLAG_SEG", FlowFunc::FlowFlag::FLOW_FLAG_SEG)
       .export_values();
+  py::enum_<FlowFunc::AffinityPolicy>(m, "AffinityPolicy")
+    .value("NO_AFFINITY", FlowFunc::AffinityPolicy::NO_AFFINITY)
+    .value("ROW_AFFINITY", FlowFunc::AffinityPolicy::ROW_AFFINITY)
+    .value("COL_AFFINITY", FlowFunc::AffinityPolicy::COL_AFFINITY)
+    .export_values();
+}
 
+void BindFlowFuncLogger(py::module &m) {
   py::class_<FlowFunc::FlowFuncLogger, std::shared_ptr<FlowFunc::FlowFuncLogger>, PyFlowFuncLogger>(m, "FlowFuncLogger")
       .def(py::init())
       .def("get_log_header",
@@ -586,28 +594,44 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
              return logger.IsLogEnable(log_level);
            })
       .def("debug_log_error", [](PyFlowFuncLogger &self, const char *location_message,
-                                 const char *user_message) { self.ErrorLog(location_message, user_message); })
+                                 const char *user_message) {
+        PyFlowFuncLogger::ErrorLog(location_message, user_message);
+      })
       .def("debug_log_info", [](PyFlowFuncLogger &self, const char *location_message,
-                                const char *user_message) { self.InfoLog(location_message, user_message); })
+                                const char *user_message) {
+        PyFlowFuncLogger::InfoLog(location_message, user_message);
+      })
       .def("debug_log_warn", [](PyFlowFuncLogger &self, const char *location_message,
-                                const char *user_message) { self.WarnLog(location_message, user_message); })
+                                const char *user_message) {
+        PyFlowFuncLogger::WarnLog(location_message, user_message);
+      })
       .def("debug_log_debug", [](PyFlowFuncLogger &self, const char *location_message,
-                                 const char *user_message) { self.DebugLog(location_message, user_message); })
+                                 const char *user_message) {
+        PyFlowFuncLogger::DebugLog(location_message, user_message);
+      })
       .def("run_log_error", [](PyFlowFuncLogger &self, const char *location_message,
-                               const char *user_message) { self.RunTypeError(location_message, user_message); })
+                               const char *user_message) {
+        PyFlowFuncLogger::RunTypeError(location_message, user_message);
+      })
       .def("run_log_info", [](PyFlowFuncLogger &self, const char *location_message,
-                              const char *user_message) { self.RunTypeInfo(location_message, user_message); })
+                              const char *user_message) {
+        PyFlowFuncLogger::RunTypeInfo(location_message, user_message);
+      })
       .def("__repr__", [](FlowFunc::FlowFuncLogger &self) {
         std::stringstream repr;
         repr << "FlowFuncLogger(LogHeader=" << self.GetLogExtHeader() << ")";
         return repr.str();
       });
+}
 
+void BindFlowFuncFlowMsg(py::module &m) {
   py::class_<FlowFunc::FlowMsg, std::shared_ptr<FlowFunc::FlowMsg>, PyFlowMsg>(m, "FlowMsg")
       .def(py::init<>())
       .def("get_msg_type", &FlowFunc::FlowMsg::GetMsgType)
       .def("set_msg_type", [](FlowFunc::FlowMsg &self,
-                              uint16_t msg_type) { return self.SetMsgType(static_cast<FlowFunc::MsgType>(msg_type)); })
+                              uint16_t msg_type) {
+        return self.SetMsgType(static_cast<FlowFunc::MsgType>(msg_type));
+      })
       .def("get_tensor", &FlowFunc::FlowMsg::GetTensor, py::return_value_policy::reference)
       .def("get_raw_data",
            [](FlowFunc::FlowMsg &self) {
@@ -637,7 +661,9 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
         repr << ", flow_flags=" << self.GetFlowFlags() << ")";
         return repr.str();
       });
+}
 
+void BindFlowFuncFlowMsgQueue(py::module &m) {
   py::class_<FlowFunc::FlowMsgQueue, std::shared_ptr<FlowFunc::FlowMsgQueue>, PyFlowMsgQueue>(m, "FlowMsgQueue")
       .def(py::init<>())
       .def(
@@ -650,7 +676,9 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
           py::call_guard<py::gil_scoped_release>())
       .def("depth", &FlowFunc::FlowMsgQueue::Depth)
       .def("size", &FlowFunc::FlowMsgQueue::Size);
+}
 
+void BindFlowBufferFactory(py::module &m) {
   py::class_<FlowFunc::FlowBufferFactory>(m, "FlowBufferFactory")
       .def_static(
           "alloc_tensor",
@@ -659,7 +687,9 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
             return FlowFunc::FlowBufferFactory::AllocTensor(shapes, func_dtype, align);
           },
           py::return_value_policy::reference);
+}
 
+void BindFlowFuncTensor(py::module &m) {
   py::class_<FlowFunc::Tensor, std::shared_ptr<FlowFunc::Tensor>, PyTensor>(m, "Tensor", py::buffer_protocol())
       .def(py::init<>())
       .def("get_shape", &FlowFunc::Tensor::GetShape)
@@ -672,7 +702,9 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
       .def("get_data", &ToReadonlyMemoryView)
       .def(
           "get_writable_data",
-          [](FlowFunc::Tensor &self) { return py::memoryview::from_memory(self.GetData(), self.GetDataSize(), false); })
+          [](FlowFunc::Tensor &self) {
+            return py::memoryview::from_memory(self.GetData(), self.GetDataSize(), false);
+          })
       .def("get_data_size", &FlowFunc::Tensor::GetDataSize)
       .def("get_element_cnt", &FlowFunc::Tensor::GetElementCnt)
       .def("reshape", &FlowFunc::Tensor::Reshape)
@@ -706,7 +738,9 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
         return py::buffer_info(tensor.GetData(), item_size, it->second, static_cast<ssize_t>(shape.size()), shape,
                                strides);
       });
+}
 
+void BindFlowFuncMetaParams(py::module &m) {
   py::class_<FlowFunc::MetaParams, std::shared_ptr<FlowFunc::MetaParams>, PyMetaParams>(m, "MetaParams")
       .def(py::init<>())
       .def("get_name", &FlowFunc::MetaParams::GetName)
@@ -834,19 +868,17 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
         repr << ", running_instance_num=" << self.GetRunningInstanceNum() << ")";
         return repr.str();
       });
+}
 
-  py::enum_<FlowFunc::AffinityPolicy>(m, "AffinityPolicy")
-      .value("NO_AFFINITY", FlowFunc::AffinityPolicy::NO_AFFINITY)
-      .value("ROW_AFFINITY", FlowFunc::AffinityPolicy::ROW_AFFINITY)
-      .value("COL_AFFINITY", FlowFunc::AffinityPolicy::COL_AFFINITY)
-      .export_values();
-
+void BindBalanceConfig(py::module &m) {
   py::class_<PyBalanceConfig>(m, "BalanceConfig")
       .def(py::init<>())
       .def("set_data_pos", &PyBalanceConfig::SetDataPos)
       .def("set_balance_weight", &PyBalanceConfig::SetBalanceWeight)
       .def("set_affinity_policy", &PyBalanceConfig::SetAffinityPolicy);
+}
 
+void BindMetaRunContext(py::module &m) {
   py::class_<FlowFunc::MetaRunContext, std::shared_ptr<FlowFunc::MetaRunContext>, PyMetaRunContext>(m, "MetaRunContext")
       .def(py::init<>())
       .def(
@@ -928,11 +960,9 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
         repr << "MetaRunContext()";
         return repr.str();
       });
+}
 
-  m.def("init_func_datatype_manager", [](const std::map<FlowFunc::TensorDataType, py::array> &type_map) {
-    FuncDataTypeManager::GetInstance().Init(type_map);
-  });
-
+void BindRuntimeTensorDesc(py::module &m) {
   py::class_<RuntimeTensorDesc>(m, "RuntimeTensorDesc")
       .def(py::init<>())
       .def_static("from_memory",
@@ -948,7 +978,9 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
       .def_readwrite("dtype", &RuntimeTensorDesc::dtype)
       .def_readwrite("size", &RuntimeTensorDesc::data_size)
       .def_property(
-          "shape", [](RuntimeTensorDesc &s) { return std::vector<int64_t>(&s.shape[1], &s.shape[1 + s.shape[0]]); },
+          "shape", [](RuntimeTensorDesc &s) {
+            return std::vector<int64_t>(&s.shape[1], &s.shape[1 + s.shape[0]]);
+          },
           [](RuntimeTensorDesc &s, const std::vector<int64_t> &v) {
             s.shape[0] = v.size() > kMaxDimSize ? kMaxDimSize : v.size();
             for (size_t i = 0; i < v.size(); ++i) {
@@ -958,14 +990,36 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
       .def("to_bytes", [](RuntimeTensorDesc &desc) {
         return py::bytes(reinterpret_cast<char *>(&desc), sizeof(RuntimeTensorDesc));
       });
+}
 
+void BindRuntimeTensorDescMsgProcessor(py::module &m) {
   py::class_<RuntimeTensorDescMsgProcessor>(m, "RuntimeTensorDescMsgProcessor")
       .def_static("get_runtime_tensor_descs",
                   [](const std::shared_ptr<FlowFunc::FlowMsg> &input_flow_msg, int64_t input_num) {
                     std::vector<RuntimeTensorDesc> runtime_tensor_descs;
                     auto ret = RuntimeTensorDescMsgProcessor::GetRuntimeTensorDescs(input_flow_msg,
-                                                                                    runtime_tensor_descs, input_num);
+                      runtime_tensor_descs, input_num);
                     return std::make_tuple(ret, runtime_tensor_descs);
                   })
       .def_static("create_runtime_tensor_desc_msg", &RuntimeTensorDescMsgProcessor::CreateRuntimeTensorDescMsg);
+}
+}  // namespace
+
+PYBIND11_MODULE(flowfunc_wrapper, m) {
+  m.doc() = "pybind11 flowfunc_wrapper plugin"; // optional module docstring
+  m.def("init_func_datatype_manager", [](const std::map<FlowFunc::TensorDataType, py::array> &type_map) {
+    FuncDataTypeManager::GetInstance().Init(type_map);
+  });
+  BindFlowFuncAttr(m);
+  BindFlowFuncEnum(m);
+  BindFlowFuncLogger(m);
+  BindFlowFuncFlowMsg(m);
+  BindFlowFuncFlowMsgQueue(m);
+  BindFlowBufferFactory(m);
+  BindFlowFuncTensor(m);
+  BindFlowFuncMetaParams(m);
+  BindBalanceConfig(m);
+  BindMetaRunContext(m);
+  BindRuntimeTensorDesc(m);
+  BindRuntimeTensorDescMsgProcessor(m);
 }
