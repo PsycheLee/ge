@@ -65,6 +65,9 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
     source += f"file(GLOB ALL_CPP_SRCS\n"
     source += f"    *tiling_func*.cpp\n"
     source += f"    *infershape*.cpp\n"
+    # 添加 Extern Template 显式实例化文件（如果启用）
+    if os.getenv("AUTOFUSE_HOST_ENABLE_EXTERN_TEMPLATE", "").lower() in ("1", "true", "on", "yes"):
+        source += f"    autofuse_template_instantiations.cpp\n"
     if is_last_compile:
         source += f"    *get_kernel*.cpp\n"
     source += ")\n\n"
@@ -74,12 +77,19 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
     source += "# PCH (Precompiled Header) support - disabled by default\n"
     source += "set(AUTOFUSE_ENABLE_HOST_PCH OFF CACHE BOOL \"Enable PCH for host compilation\")\n"
     source += "if(AUTOFUSE_ENABLE_HOST_PCH)\n"
-    source += "    message(STATUS \"AUTOFUSE_ENABLE_HOST_PCH=ON - PCH enabled for host compilation\")\n"
+    source += "    message(STATUS \"AUTOFUSE_HOST_PCH=ON - PCH enabled for host compilation\")\n"
     source += "    if(COMMAND target_precompile_headers)\n"
     source += f"        target_precompile_headers({kernel_name} PRIVATE tiling_func_pch.h)\n"
     source += "    else()\n"
     source += "        message(WARNING \"CMake target_precompile_headers not available, PCH disabled\")\n"
     source += "    endif()\n"
+    source += "endif()\n\n"
+
+    # Extern Template 支持，默认关闭，通过环境变量 AUTOFUSE_HOST_ENABLE_EXTERN_TEMPLATE 启用
+    source += "# Extern Template support - disabled by default\n"
+    source += "set(AUTOFUSE_ENABLE_EXTERN_TEMPLATE OFF CACHE BOOL \"Enable extern template for host compilation\")\n"
+    source += "if(AUTOFUSE_ENABLE_EXTERN_TEMPLATE)\n"
+    source += "    message(STATUS \"AUTOFUSE_ENABLE_EXTERN_TEMPLATE=ON - Extern template enabled\")\n"
     source += "endif()\n\n"
 
     source += f"target_compile_options({kernel_name} PRIVATE\n"
@@ -139,6 +149,46 @@ def _generate_pch_header(host_build_dir):
     logger.info(f"PCH header generated: {host_build_dir}/tiling_func_pch.h")
 
 
+def _generate_extern_template_instantiations(host_build_dir):
+    """
+    生成显式模板实例化文件（Extern Template 优化）
+
+    基于 Phase 1 模板组合统计分析，针对高频模板进行显式实例化：
+    - std::array 常见大小（4, 8, 16, 32）
+    - std::unordered_map 高频组合
+    - std::vector 常见类型
+
+    目标：减少跨 TU 的模板重复实例化，目标收益 10%
+    """
+    content = """#include "autofuse_tiling_func_common.h"
+
+// Explicit template instantiations for high-frequency templates
+// Based on compile_perf analysis (Phase 1)
+// Target: Reduce template instantiation overhead by ~30%
+
+// std::array instantiations (common sizes based on analysis)
+template class std::array<uint32_t, 4>;
+template class std::array<uint32_t, 8>;
+template class std::array<uint32_t, 16>;
+template class std::array<uint32_t, 32>;
+template class std::array<uint32_t, 64>;
+
+// std::unordered_map instantiations (high-frequency combinations)
+template class std::unordered_map<int64_t, uint64_t>;
+template class std::unordered_map<uint64_t, int64_t>;
+template class std::unordered_map<std::string, uint64_t>;
+template class std::unordered_map<std::string, int64_t>;
+
+// std::vector instantiations (common types)
+template class std::vector<int32_t>;
+template class std::vector<uint32_t>;
+template class std::vector<int64_t>;
+template class std::vector<bool>;
+"""
+    generate_file(host_build_dir, "autofuse_template_instantiations.cpp", content)
+    logger.info(f"Extern template instantiations generated: {host_build_dir}/autofuse_template_instantiations.cpp")
+
+
 def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape, is_cube=False):
     generate_cmake_lists(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape, is_cube)
 
@@ -146,6 +196,11 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile,
     pch_enabled = os.getenv("AUTOFUSE_HOST_ENABLE_PCH", "").lower() in ("1", "true", "on", "yes")
     if pch_enabled:
         _generate_pch_header(host_build_dir)
+
+    # 生成 Extern Template 显式实例化文件（与开关联动）
+    extern_template_enabled = os.getenv("AUTOFUSE_HOST_ENABLE_EXTERN_TEMPLATE", "").lower() in ("1", "true", "on", "yes")
+    if extern_template_enabled:
+        _generate_extern_template_instantiations(host_build_dir)
 
     ori_directory = os.getcwd()
     # 切换到临时工作目录
@@ -157,6 +212,11 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile,
     if pch_enabled:
         cmake_command.append("-DAUTOFUSE_ENABLE_HOST_PCH=ON")
         logger.info(f"PCH enabled: AUTOFUSE_HOST_ENABLE_PCH detected")
+
+    # 注入 Extern Template cache 变量
+    if extern_template_enabled:
+        cmake_command.append("-DAUTOFUSE_ENABLE_EXTERN_TEMPLATE=ON")
+        logger.info(f"Extern template enabled: AUTOFUSE_HOST_ENABLE_EXTERN_TEMPLATE detected")
 
     # 运行CMake
     cmake_ret = subprocess.run(cmake_command, capture_output=True, text=True)
