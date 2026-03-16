@@ -2241,6 +2241,52 @@ static void CreateCastAbsAscGraph(ge::AscGraph &graph, size_t dims_size, ge::Dat
 }
 
 /**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        add
+ *       /   \
+ *   load0    cast
+ *     |       |
+ *   data0   Scalar
+ */
+static void CreateScalarCastAddAscGraph(ge::AscGraph &graph, size_t dims_size, ge::DataType in_dtype,
+                                  ge::DataType out_dtype) {
+  ge::ascir_op::Data data("data0", graph);
+  data.ir_attr.SetIndex(0);
+  data.y.dtype = out_dtype;
+
+  ge::ascir_op::Load load("load");
+  load.x = data.y;
+  load.y.dtype = out_dtype;
+
+  ge::ascir_op::Scalar scalar("scalar", graph);
+  scalar.ir_attr.SetValue("1");
+  scalar.y.dtype = in_dtype;
+
+  ge::ascir_op::Cast cast("cast");
+  cast.x = scalar.y;
+  cast.y.dtype = out_dtype;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load.y;
+  add.x2 = cast.y;
+  add.y.dtype = out_dtype;
+
+  ge::ascir_op::Store store("store");
+  store.x = add.y;
+  store.y.dtype = out_dtype;
+
+  ge::ascir_op::Output output("output");
+  output.x = store.y;
+  output.ir_attr.SetIndex(0);
+  output.y.dtype = out_dtype;
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
  *       data0
  *         |
  *       AscBc
@@ -2264,6 +2310,37 @@ ge::ComputeGraphPtr ShareGraph::CastCastFusedGraph(size_t dims_size, ge::DataTyp
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("cast_abs");
   CreateCastAbsAscGraph(sub_graph, dims_size, in_dtype, out_dtype);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *       data0
+ *         |
+ *       AscBc
+ *        |
+ *     NetOutput
+ */
+ge::ComputeGraphPtr ShareGraph::ScalarCastAddFusedGraph(size_t dims_size, ge::DataType in_dtype, ge::DataType out_dtype) {
+  auto builder = GraphBuilder("scalar_cast_add_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("scalar_cast_add");
+  CreateScalarCastAddAscGraph(sub_graph, dims_size, in_dtype, out_dtype);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
@@ -3658,12 +3735,9 @@ static void CreateLoadWhereReduceX2IsUbscalarStoreAscGraph(ge::AscGraph &graph, 
   ge::ascir_op::Scalar scalar0("scalar0", graph);
   scalar0.ir_attr.SetValue("100");
 
-  ge::ascir_op::Data x2("data1", graph);
-  x2.ir_attr.SetIndex(1);
-  x2.attr.sched.axis = {z0.id, z1.id, z2.id};
-  *x2.y.axis = {z0.id, z1.id, z2.id};
-  *x2.y.repeats = {s0, s1, s2};
-  *x2.y.strides = {s1 * s2, s2, ge::ops::One};
+  ge::ascir_op::Scalar scalar1("scalar1", graph);
+  scalar1.ir_attr.SetValue("200.0");
+  scalar1.y.dtype = ge::DT_FLOAT16;
 
   ge::ascir_op::Load x1Local("load0");
   x1Local.x = x1.y;
@@ -3673,17 +3747,17 @@ static void CreateLoadWhereReduceX2IsUbscalarStoreAscGraph(ge::AscGraph &graph, 
   *x1Local.y.repeats = {s0, s1, s2};
   *x1Local.y.strides = {s1 * s2, s2, ge::ops::One};
 
-  ge::ascir_op::Load x2Local("load1");
-  x2Local.x = x2.y;
-  x2Local.attr.sched.axis = {z0.id, z1.id, z2.id};
-  *x2Local.y.axis = {z0.id, z1.id, z2.id};
-  *x2Local.y.repeats = {s0, s1, s2};
-  *x2Local.y.strides = {s1 * s2, s2, ge::ops::One};
+  ge::ascir_op::Cast cast("cast");
+  cast.x = scalar1.y;
+  cast.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = cast.y;
 
   ge::ascir_op::Where where("where");
   where.x1 = x1Local.y;
   where.x2 = scalar0.y;
-  where.x3 = x2Local.y;
+  where.x3 = abs.y;
   where.attr.sched.axis = {z0.id, z1.id, z2.id};
   *where.y.axis = {z0.id, z1.id, z2.id};
   *where.y.repeats = {s0, s1, s2};

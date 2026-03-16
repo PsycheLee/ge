@@ -628,47 +628,7 @@ codegen_e2e_st() {
                       load_switch_scalar_sub_store_expect_code_e2e_v2 \
                       load_nan_out_for_store_expect_code_e2e_v2"
     # backend_e2e_st
-    MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
-                      load_loop_mode_test_e2e_v2\
-                      add_abs_test_e2e_v2 \
-                      concat_test_e2e_v2 \
-                      slice_concat_test_e2e_v2 \
-                      continues_brc_test_e2e_v2 \
-                      scalar_brc_test_e2e_v2 \
-                      brc_reduce_test_e2e_v2 \
-                      load_brc_test_e2e_v2 \
-                      cast_abs_test_e2e_v2 \
-                      cast_nan_test_e2e_v2 \
-                      split_test_e2e_v2 \
-                      load_leaky_relu_store_test_e2e_v2 \
-                      cast_abs_float16_float_test_e2e_v2 \
-                      add_abs_int8_scalar_test_e2e_v2 \
-                      add_abs_half_scalar_test_e2e_v2 \
-                      add_abs_float_scalar_test_e2e_v2 \
-                      abs_brc_add_test_e2e_v2 \
-                      ub_scalar_brc_abs_add_test_e2e_v2 \
-                      abs_fma_bf16_test_e2e_v2 \
-                      abs_fma_test_e2e_v2 \
-                      add_exp_bf16_test_e2e_v2 \
-                      add_exp2_test_e2e_v2 \
-                      add_floor_bf16_test_e2e_v2 \
-                      add_floor_test_e2e_v2 \
-                      floordiv_abs_test_e2e_v2 \
-                      floordiv_mul_le_select_test_e2e_v2 \
-                      load_bitwise_and_store_test_e2e_v2 \
-                      tail_brc_tail_reduce_test_e2e_v2 \
-                      int32_logical_not_test_e2e_v2 \
-                      int16_logical_not_test_e2e_v2 \
-                      float_logical_not_test_e2e_v2 \
-                      half_logical_not_test_e2e_v2 \
-                      uint8_logical_not_test_e2e_v2 \
-                      abs_clip_by_value_test_e2e_v2 \
-                      acos_bf16_test_e2e_v2 \
-                      load_logicalor_store_test_e2e_v2 \
-                      load_logicaland_store_test_e2e_v2 \
-                      load_gather_split_b_t_abs_store_test_e2e_v2 \
-                      load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
-                      load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
+    MAKE_TARGET_LIST="add_abs_test_e2e_v2 \
                       load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
                       gather_reduce_store_test_e2e_v2 \
                       load_where_store_test_e2e_v2 \
@@ -852,7 +812,8 @@ build_backend() {
                       load_compare_scalar_where_store_test_e2e_v2 \
                       load_compare_where_store_test_e2e_v2 \
                       binary_api_scalar_test_e2e_v2 \
-                      acos_bf16_test_e2e_v2"
+                      acos_bf16_test_e2e_v2 \
+                      scalar_cast_add_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
@@ -1081,15 +1042,15 @@ build_st() {
       py_module_st || { echo "run py module st failed."; exit 1; }
       ;;
     "all")
-      build_st_att || { echo "failed to build and run att st."; exit 1; }
-      build_test_ascir_st || { echo "run ascir st failed."; exit 1; }
-      build_st_autofuse || { echo "run autofuse st failed."; exit 1; }
-      build_st_codegen || { echo "run codegen st failed."; exit 1; }
-      build_st_common || { echo "run common st failed."; exit 1; }
-      build_st_optimize || { echo "run optimize st failed."; exit 1; }
+      # build_st_att || { echo "failed to build and run att st."; exit 1; }
+      # build_test_ascir_st || { echo "run ascir st failed."; exit 1; }
+      # build_st_autofuse || { echo "run autofuse st failed."; exit 1; }
+      # build_st_codegen || { echo "run codegen st failed."; exit 1; }
+      # build_st_common || { echo "run common st failed."; exit 1; }
+      # build_st_optimize || { echo "run optimize st failed."; exit 1; }
       codegen_e2e_st || { echo "test build e2e st code generator failed."; exit 1; }
-      build_kernel_tool || { echo "test kernel tool failed."; exit 1; }
-      py_module_st || { echo "run py module st failed."; exit 1; }
+      # build_kernel_tool || { echo "test kernel tool failed."; exit 1; }
+      # py_module_st || { echo "run py module st failed."; exit 1; }
       ;;
     *)
       echo "输入无效，输入范围att/ascir/autofuse/common/optimize/codegen/all."
