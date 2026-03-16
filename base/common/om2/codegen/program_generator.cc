@@ -280,6 +280,38 @@ void EmitAicpuKernelTaskDistributeCode(std::stringstream &code) {
 )";
 }
 
+void SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const std::vector<ge::NodePtr> &output_nodes,
+                            std::vector<uint64_t> &sort_mode_io_addr_offsets) {
+  std::map<unint32_t, uint64_t> data_node_map;
+  for (const auto &node : data_nodes) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    uint32_t data_node_attr_index;
+    if (!AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, data_node_attr_index)){
+      GELOGE(FAILED, "[OM2] Failed to get data node attr index, node=%s", node->GetName().c_str());
+    }
+    const auto output_offsets = op_desc->GetOutputOffset();
+    GE_ASSERT_TRUE(!output_offsets.empty());
+    data_map.insert({data_node_attr_index, output_offsets[0]});
+  }
+  for (const auto& node : data_nodes) {
+    sort_mode_io_addr_offsets.push_back(node.second);
+  }
+
+  for (const auto &node : output_nodes) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    const auto input_offsets = op_desc->GetInputOffset();
+    for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
+      const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+      GE_IF_BOOL_EXEC(tensor_desc == nullptr,
+                      GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
+                      continue);
+      sort_mode_io_addr_offsets.push_back(input_offsets[i]);
+    }
+  }
+}
+
 void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &code_stream,
                            std::vector<ge::NodePtr> &data_nodes, std::vector<ge::NodePtr> &output_nodes) {
   EMIT_CODE(code_stream, "  args_info_ = {");
@@ -289,21 +321,8 @@ void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &cod
                                std::to_string(args_info.args_sizes[i]) + "},");
   }
   EMIT_CODE(code_stream, "  };");
-  std::sort(data_nodes.begin(), data_nodes.end(),
-            [](const ge::NodePtr& node_left, const ge::NodePtr& node_right) {
-              const auto &op_desc_left = node_left->GetOpDesc();
-              GE_ASSERT_NOTNULL(op_desc_left);
-              const auto &op_desc_right = node_right->GetOpDesc();
-              GE_ASSERT_NOTNULL(op_desc_right);
-              uint32_t data_index_left, data_index_right;
-              if (!(AttrUtils::GetInt(op_desc_left, ATTR_NAME_INDEX, data_index_left)
-                     && AttrUtils::GetInt(op_desc_right, ATTR_NAME_INDEX, data_index_right))) {
-                GELOGE(FAILED, "[OM2] Failed to sort data nodes by index, nodes: [%s, %s]",
-                                node_left->GetName().c_str(), node_right->GetName().c_str());
-              }
-               return data_index_left < data_index_right;
-            });
-
+  std::vector<uint64_t> sort_mode_io_addr_offsets;
+  SortModeIoAddrOffsets(sort_mode_io_addr_offsets);
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
   for (size_t i = 0UL; i < args_info.io_addr_offset.size(); ++i) {
     EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(args_info.io_addr_offset[i]) + "),");
