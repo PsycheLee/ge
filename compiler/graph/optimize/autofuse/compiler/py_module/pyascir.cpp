@@ -458,7 +458,19 @@ class OpsOperatorIrAttr {
 class OpsOperatorMethod {
  public:
   static PyObject *InferDtype(PyObject *self_pyobject, PyObject *args);
+  static PyObject *InstanceOutputy(PyObject *self_pyobject, PyObject *args);
 };
+
+// 函数指针类型，用于调用具体算子类型的 InstanceOutputy 方法
+using InstanceOutputyFunc = void (*)(ge::Operator *, uint32_t);
+
+// 模板函数，调用具体类型的 InstanceOutputy
+template <typename OpType>
+void CallInstanceOutputy(ge::Operator *op, uint32_t num) {
+  auto typed_op = static_cast<OpType *>(op);
+  typed_op->InstanceOutputy(num);
+}
+
 class OpsOperatorInput {
  public:
   static int _setter(PyObject *self, PyObject *value, void *closure);
@@ -676,6 +688,9 @@ struct OpsOperatorTypeObject {
   Py_ssize_t member_attr_offset;
   Py_ssize_t member_input_output_offset;
 
+  // 用于动态输出算子的 InstanceOutputy 方法调用
+  InstanceOutputyFunc instance_outputy_func = nullptr;
+
  public:
   void InitPyType();
 
@@ -763,8 +778,10 @@ class OpsOperator {
     self->attr = AscNodeAttr::FromAscNode<OpType>(op->attr, op_type.GetString());
     for (size_t i = 0UL; i < op->GetOutputsSize(); ++i) {
       PY_ASSERT(i < ops_type.output_defs.size());
-      PY_ASSERT(ops_type.output_defs[i].second != ge::kIrOutputDynamic,
-                "Op %s's %s output idx %zu is dynamic but is not inited", name_ptr, op_type.GetString(), i);
+      // 跳过动态输出，需要后续调用 InstanceOutputy 来实例化
+      if (ops_type.output_defs[i].second == ge::kIrOutputDynamic) {
+        continue;
+      }
       auto attr_group = ge::AscTensorAttr::GetTensorAttrPtr(op, i);
       PY_ASSERT_NOTNULL(attr_group);
       auto output = OpsOperatorOutput::FromOp(i, op, *attr_group);
@@ -790,6 +807,11 @@ class OpsOperator {
     ops_type.tp_new = OpsOperator_new;
     ops_type.tp_init = OpsOperator_init;
     ops_type.tp_dealloc = OpsOperator_dealloc;
+
+    // 为动态输出算子设置 InstanceOutputy 函数指针
+    if (ops_type.output_defs.size() == 1U && ops_type.output_defs[0].second == ge::kIrOutputDynamic) {
+      ops_type.instance_outputy_func = CallInstanceOutputy<OpType>;
+    }
     return ops_type;
   }
 };
@@ -901,6 +923,44 @@ PyObject *OpsOperatorMethod::InferDtype(PyObject *self_pyobject, PyObject *args)
       HintGraph::ProcessSingleNode(std::dynamic_pointer_cast<ge::AscNode>(std::const_pointer_cast<ge::Node>(node))));
   Py_RETURN_NONE;
 }
+
+PyObject *OpsOperatorMethod::InstanceOutputy(PyObject *self_pyobject, PyObject *args) {
+  uint32_t num = 0U;
+  if (PyArg_ParseTuple(args, "I", &num) == 0) {
+    return nullptr;
+  }
+
+  auto self = ge::PtrToPtr<PyObject, OpsOperator<ge::Operator>::Object>(self_pyobject);
+  PY_ASSERT_NOTNULL(self);
+  PY_ASSERT_NOTNULL(self->op);
+
+  auto &ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self_pyobject));
+  PY_ASSERT_NOTNULL(ops_type.instance_outputy_func,
+                    "InstanceOutputy is only available for operators with dynamic output");
+
+  // 调用具体类型的 InstanceOutputy 方法
+  ops_type.instance_outputy_func(self->op, num);
+
+  // 创建 Python 输出对象列表
+  PyObject *outputs_list = PyList_New(num);
+  PY_ASSERT_NOTNULL(outputs_list);
+  for (uint32_t i = 0U; i < num; ++i) {
+    auto attr_group = ge::AscTensorAttr::GetTensorAttrPtr(self->op, i);
+    PY_ASSERT_NOTNULL(attr_group);
+    auto output = OpsOperatorOutput::FromOp(static_cast<int>(i), self->op, *attr_group, true);
+    if (output == nullptr) {
+      Py_DECREF(outputs_list);
+      return nullptr;
+    }
+    PyList_SetItem(outputs_list, i, output);
+  }
+
+  // 存储输出列表到 input_outputs
+  self->input_outputs[self->input_output_num++] = outputs_list;
+
+  Py_RETURN_NONE;
+}
+
 int OpsOperatorInput::_setter(PyObject *self, PyObject *value, void *closure) {
   auto self_ = reinterpret_cast<OpsOperator<ge::Operator>::Object *>(self);
   auto index = PyLong_AsLong(ge::PtrToPtr<void, PyObject>(closure));
@@ -1158,6 +1218,11 @@ void OpsOperatorTypeObject::InitPyType() {
     }
   }
   methods.push_back({"infer_dtype", OpsOperatorMethod::InferDtype, METH_NOARGS, "Infer node output dtype"});
+  // 为动态输出算子注册 InstanceOutputy 方法
+  if (output_defs.size() == 1U && output_defs[0].second == ge::kIrOutputDynamic) {
+    methods.push_back({"InstanceOutputy", OpsOperatorMethod::InstanceOutputy, METH_VARARGS,
+                       "Instance dynamic outputs with specified number"});
+  }
   methods.push_back({nullptr});
   members.push_back({nullptr});
   getsetters.push_back({nullptr});
