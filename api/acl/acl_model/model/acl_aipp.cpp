@@ -27,6 +27,8 @@
 #include "utils/math_utils.h"
 #include "acl_model_impl.h"
 #include "runtime/base.h"
+#include "platform/platform_manager_v2.h"
+#include "acl/acl_rt.h"
 
 namespace {
 constexpr int16_t FP16_MAX_EXP = 0x001F;
@@ -67,7 +69,10 @@ constexpr uint32_t MAX_NPU_ARCH_LEN = 32U;
 static std::string GetNpuArch()
 {
   char npuArch[MAX_NPU_ARCH_LEN] = {0};
-  const auto ret = rtGetSocSpec("version", "NpuArch", npuArch, sizeof(npuArch));
+  // const auto ret = rtGetSocSpec("version", "NpuArch", npuArch, sizeof(npuArch));
+  const chat *soc_version = aclrtGetSocName();
+  const auto ret = PlatformManagerV2::Instance().GetSocSpec(std::string(soc_version), std::string("version"),
+                                                            std::string("NpuArch"), npuArch);
   if (ret != RT_ERROR_NONE) {
     return "";
   }
