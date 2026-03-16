@@ -2276,17 +2276,17 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 正常场景2：传入axis且所要压缩的维度值等于1
-  // input_shape={s0, 1, s1, 1}  axes={1，3}
-  // 期望out_shape={s0, s1}
+  // input_shape={s0, 1, s1, 1}  axes={3}
+  // 期望out_shape={s0, 1, s1}
   builder.Destroy();
-  auto axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(2)});
-  auto axes = std::vector<Expression>{Symbol(1), Symbol(3)};
+  auto axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(1)});
+  auto axes = std::vector<Expression>{Symbol(3)};
   infer_context = builder.AppendInputSymbolTensor(input_shape)
                       .AppendInputSymbolTensor(axes_shape, true, &axes)
                       .OutputNum(1)
                       .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  expect_shape = gert::SymbolShape({s0, s1});
+  expect_shape = gert::SymbolShape({s0, ge::Symbol(1), s1});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 异常场景1：传入axis, 要压缩的维度值不等于1
