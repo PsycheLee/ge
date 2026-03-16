@@ -48,7 +48,10 @@ class BaseAlignmentStrategy {
 
   // 只允许load出现尾轴非连续
   ge::Status AlignVectorizedStrides(ascir::ImplGraph &impl_graph);
-  static ge::Status SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr, const AlignmentType align_type);
+  // 计算图中所有节点的最小 dtype_size
+  ge::Status GetMinDtypeSize(const ascir::ImplGraph &impl_graph, int32_t &min_dtype_size);
+  static ge::Status SetVectorizedStridesForTensor(const ge::NodePtr &node, ge::AscTensorAttr &output_attr,
+                                                   const AlignmentType align_type, const int32_t force_align_size);
 
  protected:
   virtual AlignmentType GetDefaultAlignmentType() = 0;
@@ -66,7 +69,7 @@ class BaseAlignmentStrategy {
   static ge::Status SetAlignWidth(const ascir::ImplGraph &impl_graph);
   ge::Status InferAlignmentForOneNode(const ge::AscNodePtr &node);
   // 当前tensor的对齐行为只会出现在尾轴,如果没有新的对齐行为或者类型,该函数不应该修改
-  ge::Status SetVectorizedStridesForOneNode(const ge::AscNodePtr &node);
+  ge::Status SetVectorizedStridesForOneNode(const ge::AscNodePtr &node, const int32_t force_align_size);
   // 反向推导对齐逻辑
   virtual ge::Status BackPropagateAlignment(const ge::AscNodePtr &node,
                                             AlignmentType aligned_type = AlignmentType::kAligned);

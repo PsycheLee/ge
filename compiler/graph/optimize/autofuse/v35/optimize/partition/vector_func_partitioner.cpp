@@ -106,7 +106,7 @@ bool CheckCastBitWidthGap(const optimize::Cluster &from, const optimize::Cluster
 ge::Status UnalignNode(const ge::AscNodePtr &node) {
   for (const auto &tensor : node->outputs()) {
     GE_ASSERT_SUCCESS(optimize::BaseAlignmentStrategy::SetVectorizedStridesForTensor(
-        node, tensor->attr, optimize::AlignmentType::kNotAligned));
+        node, tensor->attr, optimize::AlignmentType::kNotAligned, INT32_MAX));
   }
   return ge::SUCCESS;
 }
@@ -1182,7 +1182,7 @@ ge::Status VectorFuncPartitioner::BuildSubgraphs() {
   }
 
   // 暂时关闭，后续打开 // step 4. add RemovePad for brc inline
-  // 暂时关闭，后续打开 // GE_ASSERT_SUCCESS(AddRemovePadForBrcInline(impl_graph_), "Failed to add RemovePad for brc
+  // 暂时关闭，后续打开（SetVectorizedStridesForTensor对齐逻辑有修改，放开需要重新审视） // GE_ASSERT_SUCCESS(AddRemovePadForBrcInline(impl_graph_), "Failed to add RemovePad for brc
   // 暂时关闭，后续打开 // inline, Graph[%s].", impl_graph_.GetName().c_str());
   return ge::SUCCESS;
 }
