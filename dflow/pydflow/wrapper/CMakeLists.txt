@@ -44,6 +44,11 @@ target_compile_definitions(dflow_wrapper PRIVATE
 target_compile_options(dflow_wrapper PRIVATE
         -O2
         -Xlinker -export-dynamic
+        -Werror
+        -Wno-common
+        -Wextra
+#        -Wfloat-equal
+        -Wall
 )
 
 target_link_options(dflow_wrapper PRIVATE
