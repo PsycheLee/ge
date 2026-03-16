@@ -32,13 +32,13 @@ class PerfParamTableV1 : public PerfParamTable {
 class TilingScheduleConfigTableV1 : public TilingScheduleConfigTable {
  public:
   [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override {
-    return true;
-  }
-  [[nodiscard]] bool IsEnableCacheLineCheck() const override {
     return false;
   }
+  [[nodiscard]] bool IsEnableCacheLineCheck() const override {
+    return true;
+  }
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
-    return TradeOffConfig{false};
+    return TradeOffConfig{true, ge::Symbol(0.2), ge::Symbol(0.4)};
   }
   [[nodiscard]] double GetUbThresholdPerfValEffect() const override {
     constexpr double kDefaultUbThresholdPerfValEffect = 0.19;
