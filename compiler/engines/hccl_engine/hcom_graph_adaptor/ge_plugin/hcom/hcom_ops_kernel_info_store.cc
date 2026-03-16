@@ -1639,7 +1639,7 @@ HcclResult HcomOpsKernelInfoStore::HcomBroadcastOpKernel(const ge::GETaskInfo &t
   CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &scratchMemAddr, scratchMemSize));
   
   if (task.needRefresh) {
-    CHK_RET(HcomBroadcastLoop(tagVec, shapeType, comm, group, inputDataPtr, count, dataType, root, streamMain, tag, streams,
+    CHK_RET(HcomBroadcastLoop(tagVec, shapeType, comm, group, inputDataPtr, count, dataType, root, streamMain, streams,
                               scratchMemAddr, scratchMemSize));
   } else {
     // 执行 hcom 算子
@@ -1669,7 +1669,7 @@ HcclResult HcomOpsKernelInfoStore::HcomBroadcastOpKernel(const ge::GETaskInfo &t
 HcclResult HcomOpsKernelInfoStore::HcomBroadcastLoop(const std::vector<std::string> &tagVec, u32 shapeType,
                                                      const int64_t &comm, const std::string &group, void *&inputDataPtr,
                                                      u64 count, HcclDataType dataType, u32 root,
-                                                     rtStream_t streamMain, const char* tag,
+                                                     rtStream_t streamMain,
                                                      std::vector<aclrtStream> &streams, void* scratchMemAddr,
                                                      uint64_t scratchMemSize) {
   // 获取 in ccl buf
@@ -1733,10 +1733,10 @@ HcclResult HcomOpsKernelInfoStore::HcomBroadcastLoop(const std::vector<std::stri
  	    if (streamCount > 0) {
         streamArray = streams.data();
       }
- 	    CHK_PRT(HcceBroadcastGraphMode(inputDataPtr, curCount, dataType, root, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+ 	    CHK_PRT(HcceBroadcastGraphMode(commInputPtr, curCount, dataType, root, groupName, streamMain, tagVec[loopTime].c_str(), streamArray, streamCount, scratchMemAddr, scratchMemSize));
  	    HCCL_INFO("[HcomBroadcastLoop] HcceBroadcastGraphMode end");
  	    } else {
-        CHK_RET(HcomBroadcast(tagVec[0].c_str(), inputDataPtr, curCount, dataType, root, groupName, streamMain));
+        CHK_RET(HcomBroadcast(tagVec[loopTime].c_str(), commInputPtr, curCount, dataType, root, groupName, streamMain));
     }
 
     // 将结果拷回二级指针上
