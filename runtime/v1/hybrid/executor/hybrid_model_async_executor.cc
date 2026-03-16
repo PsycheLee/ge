@@ -217,8 +217,8 @@ Status HybridModelAsyncExecutor::Init(const aclrtStream stream) {
       default_stream_guarder.stream_ref_count++;
       stream_ = default_stream_guarder.default_stream;
     } else {
-      GE_CHK_RT_RET(aclrtCreateStreamWithConfig(&stream_, 0U, stream_flags));
-      GE_CHK_RT_RET(aclrtSetStreamFailureMode(stream_, ACL_STOP_ON_FAILURE));
+      GE_CHK_RT_RET(rtStreamCreateWithFlags(&stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
+      GE_CHK_RT_RET(rtStreamSetMode(stream_, kStopOnFailure));
       GELOGD("Create stream=%p, device id = %u", stream_, device_id_);
       owner_stream_ = true;
     }
