@@ -148,7 +148,7 @@ AscirRegister &AscirRegister::Attr<float>(ge::AscendString &&name) {
 
 template<>
 AscirRegister &AscirRegister::Attr<float>(ge::AscendString &&name) {
-  return Attr(name.GetString(), "bool", "bool");
+  return Attr(name.GetString(), "bool", "Bool");
 }
 
 template<>
