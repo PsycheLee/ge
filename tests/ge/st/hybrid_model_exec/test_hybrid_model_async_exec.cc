@@ -425,6 +425,8 @@ TEST_F(HybridModelAsyncTest, test_ascend_aicpu_load_success) {
 }
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelDebug();
   ProfilingProperties::Instance().SetLoadProfiling(false);
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)
@@ -551,6 +553,8 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
 }
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelDebug();
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)
                       .InCnt(1)
