@@ -101,6 +101,7 @@ Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode 
   GE_ASSERT_NOTNULL(compute_graph);
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
+  std::vector<ge::NodePtr> nodes;
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
