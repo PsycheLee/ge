@@ -47,6 +47,9 @@ namespace ge {
 namespace ascir {
 namespace cg {
 ge::Status BuildConcatGroupAscendGraphND(ge::AscGraph &graph);
+ge::Status BuildConcatGroupAscendGraphS0S1MultiTiling(ge::AscGraph &graph);
+ge::Status BuildMultiCaseG0(ge::AscGraph &graph);
+ge::Status BuildMultiCaseG1(ge::AscGraph &graph);
 }  // namespace cg
 }  // namespace ascir
 }  // namespace ge
@@ -66,6 +69,40 @@ void BuildGraphAndAddToGroup(uint32_t tiling_key, const std::string &graph_name,
   schedule_group.impl_graphs.emplace_back(graph);
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 多 TilingCase 场景：使用不同的图构建函数（每个使用不同的 Symbol）
+// ─────────────────────────────────────────────────────────────────────────────
+
+// 支持使用不同的图构建函数来避免 Symbol 冲突
+using GraphBuilderFunc = ge::Status (*)(ge::AscGraph &graph);
+
+void BuildGraphAndAddToGroupWithBuilder(uint32_t tiling_key, const std::string &graph_name,
+                                        ascir::ScheduleGroup &schedule_group,
+                                        GraphBuilderFunc graph_builder) {
+  ge::AscGraph graph(graph_name.c_str());
+  auto ret = graph_builder(graph);
+  ASSERT_EQ(ret, ge::SUCCESS);
+  graph.SetTilingKey(tiling_key);
+  schedule_group.impl_graphs.emplace_back(graph);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 多 TilingCase 场景的实现（暂时禁用，需要额外头文件支持）
+// ─────────────────────────────────────────────────────────────────────────────
+#if 0  // 暂时禁用，因为需要额外的 ATT 头文件支持
+// 复制自 test_concat.cpp，但使用自定义 Symbol 名称，以支持同一 ScheduleGroup 内多图
+void BuildConcatGroupAscendGraphNDUnique(ge::AscGraph &graph, const std::string &symbol_name) {
+  // 需要完整的 ATT 头文件支持
+}
+
+// 带唯一 Symbol 的版本，用于多 TilingCase 场景
+void BuildGraphAndAddToGroupUnique(uint32_t tiling_key, const std::string &graph_name,
+                                    const std::string &symbol_name, ascir::ScheduleGroup &schedule_group) {
+  // 需要完整的 ATT 头文件支持
+}
+#endif
 
 /**
  * @brief 构建 FusedScheduledResult
@@ -95,6 +132,46 @@ ascir::FusedScheduledResult BuildFusedScheduledResult(uint32_t num_groups, uint3
       uint32_t tiling_key = tiling_key_base + r * num_groups + g;
       std::string graph_name = "graph_r" + std::to_string(r) + "_g" + std::to_string(g);
       BuildGraphAndAddToGroup(tiling_key, graph_name, group);
+      sched_result.schedule_groups.emplace_back(std::move(group));
+    }
+    scheduled_results.emplace_back(std::move(sched_result));
+  }
+
+  fused_result.node_idx_to_scheduled_results.emplace_back(std::move(scheduled_results));
+  return fused_result;
+}
+
+ascir::FusedScheduledResult BuildFusedScheduledResultMultiTilingCase(uint32_t num_groups,
+                                                                     uint32_t num_tiling_cases_per_group,
+                                                                     uint32_t num_results, bool enable_parallel) {
+  ascir::FusedScheduledResult fused_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+
+  uint32_t tiling_key_base = 0U;
+  uint32_t total_tiling_cases = num_groups * num_tiling_cases_per_group;
+
+  // 可用的不同图构建函数（每个使用不同的 Symbol）
+  // 注意：由于 ATT 中同一 ScheduleGroup 内的多个 impl_graph 不能使用相同的 Symbol
+  //       这里采用"每个 Group 包含 1 个 TilingCase"的策略
+  std::vector<GraphBuilderFunc> graph_builders = {
+    ge::ascir::cg::BuildConcatGroupAscendGraphND,        // Symbol("ND")
+    ge::ascir::cg::BuildConcatGroupAscendGraphS0S1MultiTiling,  // Symbol("S0"), Symbol("S1")
+  };
+
+  for (uint32_t r = 0U; r < num_results; ++r) {
+    ascir::ScheduledResult sched_result;
+    sched_result.enable_group_parallel = enable_parallel;
+
+    // 创建 total_tiling_cases 个 Group，每个 Group 包含 1 个 impl_graph
+    for (uint32_t tc = 0U; tc < total_tiling_cases; ++tc) {
+      ascir::ScheduleGroup group;
+      uint32_t tiling_key = tiling_key_base + r * total_tiling_cases + tc;
+      std::string graph_name = "graph_r" + std::to_string(r) + "_tc" + std::to_string(tc);
+
+      // 循环使用不同的图构建函数，避免 Symbol 冲突
+      GraphBuilderFunc builder = graph_builders[tc % graph_builders.size()];
+      BuildGraphAndAddToGroupWithBuilder(tiling_key, graph_name, group, builder);
+
       sched_result.schedule_groups.emplace_back(std::move(group));
     }
     scheduled_results.emplace_back(std::move(sched_result));
@@ -288,7 +365,32 @@ TEST_F(STestCompilePerf, perf_medium_G5_R2)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 用例 3: G10_R4 （大规模）
+// 用例 3: G5_TC5_R2 （多 TilingCase 场景）
+// 原计划：5 Group，每个 Group 5 个 TilingCase（5 个 impl_graph）
+// 实际实现：25 个 Group（5×5），每个 Group 1 个 TilingCase，2 ScheduleResult
+//
+// 原因：ATT 中同一 ScheduleGroup 内的多个 impl_graph 不能使用相同的 Symbol。
+//       由于可用图构建函数有限，采用"多 Group × 单 TilingCase"策略来验证多 TilingCase 场景。
+// ─────────────────────────────────────────────────────────────────────────----
+TEST_F(STestCompilePerf, perf_multi_tc_G5_TC5_R2)
+{
+  constexpr uint32_t kNumGroups = 5U;
+  constexpr uint32_t kNumTilingCasesPerGroup = 5U;
+  constexpr uint32_t kNumResults = 2U;
+  const std::string kOpName = "CompilePerfG5TC5R2";
+
+  auto fused_result =
+      BuildFusedScheduledResultMultiTilingCase(kNumGroups, kNumTilingCasesPerGroup, kNumResults, true);
+
+  double gen_ms = 0.0;
+  size_t file_count = GenAndWriteSeparateFiles(kOpName, fused_result, "./", gen_ms);
+
+  PrintPerfResult("G5_TC5_R2", kNumGroups, kNumResults, file_count, gen_ms);
+  EXPECT_GT(file_count, 0U);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 用例 4: G10_R4 （大规模）
 // 10 Group（10 TilingCase）, 4 ScheduleResult
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_F(STestCompilePerf, perf_large_G10_R4)

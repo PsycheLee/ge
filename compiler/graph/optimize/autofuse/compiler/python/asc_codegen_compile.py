@@ -70,6 +70,18 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
     source += ")\n\n"
     source += f"add_library({kernel_name} SHARED ${{ALL_CPP_SRCS}})\n\n"
 
+    # PCH (预编译头) 支持，默认关闭，通过环境变量 AUTOFUSE_HOST_ENABLE_PCH 启用
+    source += "# PCH (Precompiled Header) support - disabled by default\n"
+    source += "set(AUTOFUSE_ENABLE_HOST_PCH OFF CACHE BOOL \"Enable PCH for host compilation\")\n"
+    source += "if(AUTOFUSE_ENABLE_HOST_PCH)\n"
+    source += "    message(STATUS \"AUTOFUSE_ENABLE_HOST_PCH=ON - PCH enabled for host compilation\")\n"
+    source += "    if(COMMAND target_precompile_headers)\n"
+    source += f"        target_precompile_headers({kernel_name} PRIVATE tiling_func_pch.h)\n"
+    source += "    else()\n"
+    source += "        message(WARNING \"CMake target_precompile_headers not available, PCH disabled\")\n"
+    source += "    endif()\n"
+    source += "endif()\n\n"
+
     source += f"target_compile_options({kernel_name} PRIVATE\n"
     if is_static_shape:
         source += ("    -O0 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP"
@@ -105,13 +117,46 @@ def generate_file(dst_dir, file_name, text):
         file.write(text)
 
 
+def _generate_pch_header(host_build_dir):
+    """
+    生成 PCH 头文件 tiling_func_pch.h
+
+    策略（v0 固定列表）：
+    - 必须包含：autofuse_tiling_data.h（覆盖最重的 include 链）
+    - 可选补充：<functional>, <tuple>（高耗时头文件）
+    """
+    pch_content = """#pragma once
+
+// PCH v0: 固定列表，覆盖主要高耗时头文件
+// 必须包含：autofuse_tiling_data.h（覆盖最重的 include 链）
+#include "autofuse_tiling_data.h"
+
+// 可选补充：高耗时 STL 头文件（基于 -ftime-report 统计）
+#include <functional>
+#include <tuple>
+"""
+    generate_file(host_build_dir, "tiling_func_pch.h", pch_content)
+    logger.info(f"PCH header generated: {host_build_dir}/tiling_func_pch.h")
+
+
 def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape, is_cube=False):
     generate_cmake_lists(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape, is_cube)
+
+    # 生成 PCH 头文件（与开关联动）
+    pch_enabled = os.getenv("AUTOFUSE_HOST_ENABLE_PCH", "").lower() in ("1", "true", "on", "yes")
+    if pch_enabled:
+        _generate_pch_header(host_build_dir)
+
     ori_directory = os.getcwd()
     # 切换到临时工作目录
     os.chdir(host_build_dir)
 
     cmake_command = ["cmake", "-S", ".", "-B", "./", "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"]
+
+    # 注入 PCH cache 变量
+    if pch_enabled:
+        cmake_command.append("-DAUTOFUSE_ENABLE_HOST_PCH=ON")
+        logger.info(f"PCH enabled: AUTOFUSE_HOST_ENABLE_PCH detected")
 
     # 运行CMake
     cmake_ret = subprocess.run(cmake_command, capture_output=True, text=True)
