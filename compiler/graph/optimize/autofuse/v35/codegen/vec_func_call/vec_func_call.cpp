@@ -246,14 +246,14 @@ Status VfCall::ParseAttr(const ascir::NodeView &node) {
   return ParseSubGraph(node, sub_graph);
 }
 
-bool VfCall::ShouldInitAsMaskReg(const ascir::NodeView &node, ge::AscTensor *output) const {
+bool VfCall::ShouldInitAsMaskReg(const ascir::NodeView &node, const ge::AscTensor *output) const {
   // compare的输出需要初始化为mask_reg, where的第一个输入对应的输出需要初始化为mask_reg
   if (IsOps<Ge>(node) || IsOps<Eq>(node) || IsOps<Le>(node) || IsOps<Ne>(node) || IsOps<Gt>(node) || IsOps<Lt>(node)) {
     return true;
   }
   // 目前Compare输出多引用、Where第一个输入对应的输出多引用场景暂不支持VF融合，因此下面直接取第一个anchor
-  auto peer_input = output->anchor.GetPeerInDataAnchors().at(0);
-  auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+  auto peer_input = output->anchor.GetPeerInDataAnchorsPtr().at(0);
+  auto output_node = peer_input->GetOwnerNodeBarePtr();
   if (IsOps<Where>(output_node) && (peer_input->GetIdx() == 0)) {
     return true;
   }
