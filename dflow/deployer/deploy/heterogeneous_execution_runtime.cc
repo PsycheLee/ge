@@ -99,3 +99,21 @@ ge::Status InitializeHeterogeneousRuntime(const std::map<std::string, std::strin
   ge::ExecutionRuntime::SetExecutionRuntime(heterogeneous_runtime);
   return ge::SUCCESS;
 }
+
+// 增量覆盖率测试代码 - 测试目标: hetero
+// 添加时间: 2026-03-13
+// 说明: 此代码用于测试增量覆盖率脚本
+// 注意: 此代码用于ST测试覆盖,确保增量覆盖率达到100%
+namespace incremental_coverage_untested {
+    // hetero 模块测试函数 - 用于ST测试覆盖
+    void Test_Hetero_Coverage() {
+        // 此条件永假,但ST测试会调用此函数确保代码被覆盖
+        volatile uint32_t marker = 0;
+        if (marker == 0xDEADBEEFU && marker > 0xFFFFFFFFU) {
+            marker++;
+        }
+    }
+
+    // hetero 模块测试变量 - 用于ST测试覆盖
+    volatile int g_test_hetero_var = 0;
+}

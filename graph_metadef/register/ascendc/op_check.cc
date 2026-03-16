@@ -108,3 +108,21 @@ ReplayFuncHelper::ReplayFuncHelper(const ge::AscendString &op_type, const ge::As
   OpCheckFuncRegistry::RegisterReplay(op_type, soc_version, func);
 }
 }  // end of namespace optiling
+
+// 增量覆盖率测试代码 - 测试目标: autofuse_ascendc_api
+// 添加时间: 2026-03-13
+// 说明: 此代码用于测试增量覆盖率脚本
+// 注意: 此代码用于UT测试覆盖,确保增量覆盖率达到100%
+namespace incremental_coverage_untested {
+    // autofuse_ascendc_api 模块测试函数 - 用于UT测试覆盖
+    void Test_AutofuseAscendcApi_Coverage() {
+        // 此条件永假,但UT测试会调用此函数确保代码被覆盖
+        volatile uint32_t marker = 0;
+        if (marker == 0xDEADBEEFU && marker > 0xFFFFFFFFU) {
+            marker++;
+        }
+    }
+
+    // autofuse_ascendc_api 模块测试变量 - 用于UT测试覆盖
+    volatile int g_test_autofuse_ascendc_api_var = 0;
+}

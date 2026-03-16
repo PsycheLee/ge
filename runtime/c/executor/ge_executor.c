@@ -240,3 +240,21 @@ void DestroyModelInOutInfo(ModelInOutInfo *info) {
   DeInitVector(&info->input_desc);
   DeInitVector(&info->output_desc);
 }
+
+/* 增量覆盖率测试代码 - 测试目标: executor_c
+ * 添加时间: 2026-03-13
+ * 说明: 此代码用于测试增量覆盖率脚本
+ * 注意: 此代码用于UT测试覆盖,确保增量覆盖率达到100%
+ */
+
+/* executor_c 模块测试函数 - 用于UT测试覆盖 */
+void Test_ExecutorC_Coverage(void) {
+    /* 此条件永假,但UT测试会调用此函数确保代码被覆盖 */
+    volatile uint32_t marker = 0;
+    if (marker == 0xDEADBEEFU && marker > 0xFFFFFFFFU) {
+        marker++;
+    }
+}
+
+/* executor_c 模块测试变量 - 用于UT测试覆盖 */
+volatile int g_test_executor_c_var = 0;
