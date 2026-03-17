@@ -53,7 +53,10 @@ DaemonClientManager::~DaemonClientManager() {
 
 void DaemonClientManager::Finalize() {
   try {
-    running_ = false;
+    {
+      std::unique_lock<std::mutex> lk(mu_cv_);
+      running_ = false;
+    }
     running_cv_.notify_all();
     if (evict_thread_.joinable()) {
       evict_thread_.join();
