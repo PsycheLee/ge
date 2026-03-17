@@ -54,6 +54,12 @@ ge::Status BuildMultiCaseG1(ge::AscGraph &graph);
 ge::Status BuildMultiCaseG2(ge::AscGraph &graph);
 ge::Status BuildMultiCaseG3(ge::AscGraph &graph);
 ge::Status BuildMultiCaseG4(ge::AscGraph &graph);
+// Result1 的图构建函数
+ge::Status BuildMultiCaseR1_G0(ge::AscGraph &graph);
+ge::Status BuildMultiCaseR1_G1(ge::AscGraph &graph);
+ge::Status BuildMultiCaseR1_G2(ge::AscGraph &graph);
+ge::Status BuildMultiCaseR1_G3(ge::AscGraph &graph);
+ge::Status BuildMultiCaseR1_G4(ge::AscGraph &graph);
 }  // namespace cg
 }  // namespace ascir
 }  // namespace ge
@@ -189,15 +195,9 @@ ascir::FusedScheduledResult BuildFusedScheduledResultMultiTilingCase(uint32_t nu
   ascir::FusedScheduledResult fused_result;
   std::vector<ascir::ScheduledResult> scheduled_results;
 
-  // 为每个 TilingCase 创建使用不同 Symbol 的图构建函数
-  // 这样可以避免同一 ScheduleGroup 内的 Symbol 冲突
-  std::vector<GraphBuilderFunc> graph_builders = {
-    ge::ascir::cg::BuildMultiCaseG0,  // Symbol("ND")
-    ge::ascir::cg::BuildMultiCaseG1,  // Symbol("S0")
-    ge::ascir::cg::BuildMultiCaseG2,  // Symbol("TC2")
-    ge::ascir::cg::BuildMultiCaseG3,  // Symbol("TC3")
-    ge::ascir::cg::BuildMultiCaseG4   // Symbol("TC4")
-  };
+  // 为每个 (Result, Group) 组合使用不同的图构建函数
+  // 确保不同 Result 的不同 Group 有不同的 TilingData 类型
+  // 结果：2 个 Result × 5 个 Group = 10 种不同的 TilingData 类型
 
   uint32_t tiling_key_base = 0U;
   for (uint32_t r = 0U; r < num_results; ++r) {
@@ -207,14 +207,36 @@ ascir::FusedScheduledResult BuildFusedScheduledResultMultiTilingCase(uint32_t nu
     for (uint32_t g = 0U; g < num_groups; ++g) {
       ascir::ScheduleGroup group;
 
+      // 为当前 (Result, Group) 选择对应的图构建函数
+      GraphBuilderFunc builder;
+      if (r == 0) {
+        // Result0: 使用 G0-G4
+        switch (g) {
+          case 0: builder = ge::ascir::cg::BuildMultiCaseG0; break;  // Symbol("ND")
+          case 1: builder = ge::ascir::cg::BuildMultiCaseG1; break;  // Symbol("S0")
+          case 2: builder = ge::ascir::cg::BuildMultiCaseG2; break;  // Symbol("TC2")
+          case 3: builder = ge::ascir::cg::BuildMultiCaseG3; break;  // Symbol("TC3")
+          case 4: builder = ge::ascir::cg::BuildMultiCaseG4; break;  // Symbol("TC4")
+          default: break;
+        }
+      } else {
+        // Result1: 使用 R1_G0-R1_G4
+        switch (g) {
+          case 0: builder = ge::ascir::cg::BuildMultiCaseR1_G0; break;  // Symbol("R1G0")
+          case 1: builder = ge::ascir::cg::BuildMultiCaseR1_G1; break;  // Symbol("R1G1")
+          case 2: builder = ge::ascir::cg::BuildMultiCaseR1_G2; break;  // Symbol("R1G2")
+          case 3: builder = ge::ascir::cg::BuildMultiCaseR1_G3; break;  // Symbol("R1G3")
+          case 4: builder = ge::ascir::cg::BuildMultiCaseR1_G4; break;  // Symbol("R1G4")
+          default: break;
+        }
+      }
+
       // 每个 Group 包含多个 TilingCase（多个 impl_graph）
-      // 每个 TilingCase 使用不同的 Symbol，避免冲突
+      // 这里简化为每个 Group 只有 1 个 TilingCase（使用不同的图构建函数）
+      // 如果需要每个 Group 有多个 TilingCase，需要为每个 TilingCase 创建不同的函数
       for (uint32_t tc = 0U; tc < num_tiling_cases_per_group; ++tc) {
         uint32_t tiling_key = tiling_key_base + r * num_groups * num_tiling_cases_per_group + g * num_tiling_cases_per_group + tc;
         std::string graph_name = "graph_r" + std::to_string(r) + "_g" + std::to_string(g) + "_tc" + std::to_string(tc);
-
-        // 使用对应的图构建函数，确保 Symbol 唯一
-        GraphBuilderFunc builder = graph_builders[tc];
         BuildGraphAndAddToGroupWithBuilder(tiling_key, graph_name, group, builder);
       }
 
