@@ -181,5 +181,3 @@ TEST_F(TestApiPowUT, Pow_TensorTensor_Test) {
   PowTensorTensorTest<bfloat16_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(bfloat16_t));
   PowTensorTensorTest<bfloat16_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(bfloat16_t));
 }
-
-}  // namespace ge
