@@ -21,6 +21,11 @@ public:
   TaskCodeGenerator() = default;
   virtual ~TaskCodeGenerator() = default;
 
+  virtual Status GenTaskInitCode(TaskInitContext &context) {
+    (void)context;
+    return SUCCESS;
+  }
+
   virtual Status GenTaskDistributionCode(TaskDistributionContext &context) = 0;
 
   virtual Status GenDistributionImplCode(TaskDistributionImplContext &context) = 0;

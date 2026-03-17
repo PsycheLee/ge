@@ -14,6 +14,8 @@
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
 
 namespace ge {
+constexpr size_t kTrueBranchStreamNum_1 = 1U;
+
 class StreamSwitchTaskCodeGenerator : public TaskCodeGenerator {
  public:
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
