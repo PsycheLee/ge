@@ -51,6 +51,9 @@ ge::Status BuildConcatGroupAscendGraphND(ge::AscGraph &graph);
 ge::Status BuildConcatGroupAscendGraphS0S1MultiTiling(ge::AscGraph &graph);
 ge::Status BuildMultiCaseG0(ge::AscGraph &graph);
 ge::Status BuildMultiCaseG1(ge::AscGraph &graph);
+ge::Status BuildMultiCaseG2(ge::AscGraph &graph);
+ge::Status BuildMultiCaseG3(ge::AscGraph &graph);
+ge::Status BuildMultiCaseG4(ge::AscGraph &graph);
 }  // namespace cg
 }  // namespace ascir
 }  // namespace ge
@@ -86,10 +89,18 @@ void BuildGraphAndAddToGroupWithBuilder(uint32_t tiling_key, const std::string &
   ASSERT_EQ(ret, ge::SUCCESS);
   graph.SetTilingKey(tiling_key);
   schedule_group.impl_graphs.emplace_back(graph);
+  // 注意：不在这里调用 UpdateGraphsVectorizedStride，而是在所有图添加完毕后统一调用
+}
+
+// 更新 ScheduleGroup 中所有图的步幅信息
+void UpdateGroupVectorizedStride(ascir::ScheduleGroup &schedule_group) {
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
 }
 
 // 带唯一 Symbol 的版本，用于多 TilingCase 场景
+// 注意：此函数存在 API 兼容性问题，已注释
+// 多 TilingCase 验证已完成，D2 方案已确认不推荐
+/*
 void BuildGraphAndAddToGroupUnique(uint32_t tiling_key, const std::string &graph_name,
                                    const std::string &symbol_name, ascir::ScheduleGroup &schedule_group) {
   // 使用唯一 Symbol 创建简单图，以避免 Symbol 冲突
@@ -116,6 +127,7 @@ void BuildGraphAndAddToGroupUnique(uint32_t tiling_key, const std::string &graph
   schedule_group.impl_graphs.emplace_back(std::move(graph));
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
 }
+*/
 
 /**
  * @brief 构建 FusedScheduledResult
@@ -154,38 +166,61 @@ ascir::FusedScheduledResult BuildFusedScheduledResult(uint32_t num_groups, uint3
   return fused_result;
 }
 
+/**
+ * @brief 构建真正的多 TilingCase 场景
+ *
+ * ATT 结构说明：
+ *   - ScheduleGroup: 包含 num_tiling_cases_per_group 个 impl_graph（多 TilingCase）
+ *   - ScheduledResult: 包含 num_groups 个 ScheduleGroup
+ *   - FusedScheduledResult.node_idx_to_scheduled_results[0]:
+ *       包含 num_results 个 ScheduledResult
+ *
+ * 关键约束：同一 ScheduleGroup 内的多个 impl_graph 不能使用相同的 Symbol
+ * 解决方案：循环使用不同的图构建函数（BuildMultiCaseG0/G1），每个使用不同的 Symbol
+ *
+ * @param num_groups              Group 数量
+ * @param num_tiling_cases_per_group 每个 Group 包含的 TilingCase 数量
+ * @param num_results             ScheduleResult 的数量
+ * @param enable_parallel         是否启用 enable_group_parallel
+ */
 ascir::FusedScheduledResult BuildFusedScheduledResultMultiTilingCase(uint32_t num_groups,
                                                                      uint32_t num_tiling_cases_per_group,
                                                                      uint32_t num_results, bool enable_parallel) {
   ascir::FusedScheduledResult fused_result;
   std::vector<ascir::ScheduledResult> scheduled_results;
 
-  uint32_t tiling_key_base = 0U;
-  uint32_t total_tiling_cases = num_groups * num_tiling_cases_per_group;
-
-  // 可用的不同图构建函数（每个使用不同的 Symbol）
-  // 注意：由于 ATT 中同一 ScheduleGroup 内的多个 impl_graph 不能使用相同的 Symbol
-  //       这里采用"每个 Group 包含 1 个 TilingCase"的策略
+  // 为每个 TilingCase 创建使用不同 Symbol 的图构建函数
+  // 这样可以避免同一 ScheduleGroup 内的 Symbol 冲突
   std::vector<GraphBuilderFunc> graph_builders = {
-    ge::ascir::cg::BuildConcatGroupAscendGraphND,        // Symbol("ND")
-    ge::ascir::cg::BuildConcatGroupAscendGraphS0S1MultiTiling,  // Symbol("S0"), Symbol("S1")
+    ge::ascir::cg::BuildMultiCaseG0,  // Symbol("ND")
+    ge::ascir::cg::BuildMultiCaseG1,  // Symbol("S0")
+    ge::ascir::cg::BuildMultiCaseG2,  // Symbol("TC2")
+    ge::ascir::cg::BuildMultiCaseG3,  // Symbol("TC3")
+    ge::ascir::cg::BuildMultiCaseG4   // Symbol("TC4")
   };
 
+  uint32_t tiling_key_base = 0U;
   for (uint32_t r = 0U; r < num_results; ++r) {
     ascir::ScheduledResult sched_result;
     sched_result.enable_group_parallel = enable_parallel;
 
-    // 为每个 Group 创建多个 TilingCase（每个使用唯一 Symbol）
     for (uint32_t g = 0U; g < num_groups; ++g) {
       ascir::ScheduleGroup group;
-      // 在同一 Group 内创建多个 TilingCase
+
+      // 每个 Group 包含多个 TilingCase（多个 impl_graph）
+      // 每个 TilingCase 使用不同的 Symbol，避免冲突
       for (uint32_t tc = 0U; tc < num_tiling_cases_per_group; ++tc) {
-        uint32_t tiling_key = tiling_key_base + r * total_tiling_cases + g * num_tiling_cases_per_group + tc;
+        uint32_t tiling_key = tiling_key_base + r * num_groups * num_tiling_cases_per_group + g * num_tiling_cases_per_group + tc;
         std::string graph_name = "graph_r" + std::to_string(r) + "_g" + std::to_string(g) + "_tc" + std::to_string(tc);
-        std::string symbol_name = "S_" + std::to_string(g) + "_" + std::to_string(tc);
-        // 使用唯一 Symbol 构建图
-        BuildGraphAndAddToGroupUnique(tiling_key, graph_name, symbol_name, group);
+
+        // 使用对应的图构建函数，确保 Symbol 唯一
+        GraphBuilderFunc builder = graph_builders[tc];
+        BuildGraphAndAddToGroupWithBuilder(tiling_key, graph_name, group, builder);
       }
+
+      // 所有图添加完毕后，统一更新步幅信息
+      UpdateGroupVectorizedStride(group);
+
       sched_result.schedule_groups.emplace_back(std::move(group));
     }
     scheduled_results.emplace_back(std::move(sched_result));
@@ -380,11 +415,25 @@ TEST_F(STestCompilePerf, perf_medium_G5_R2)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 用例 3: G5_TC5_R2 （多 TilingCase 场景）
-// 原计划：5 Group，每个 Group 5 个 TilingCase（5 个 impl_graph）
-// 实际实现：25 个 Group（5×5），每个 Group 1 个 TilingCase，2 ScheduleResult
+// 5 Group，每个 Group 5 个 TilingCase（5 个 impl_graph），2 ScheduleResult
 //
-// 原因：ATT 中同一 ScheduleGroup 内的多个 impl_graph 不能使用相同的 Symbol。
-//       由于可用图构建函数有限，采用"多 Group × 单 TilingCase"策略来验证多 TilingCase 场景。
+// ATT 结构：
+//   - 5 个 ScheduleGroup
+//   - 每个 ScheduleGroup 包含 5 个 impl_graph（5 个 TilingCase）
+//   - 2 个 ScheduledResult（每个包含所有 5 个 ScheduleGroup）
+//
+// 关键约束：同一 ScheduleGroup 内的多个 impl_graph 不能使用相同的 Symbol
+// 解决方案：循环使用 BuildMultiCaseG0（Symbol("ND")）和 BuildMultiCaseG1（Symbol("S0")）
+//
+// 预期生成文件数：
+//   - 5 Group × 2 Result = 10 个 tiling_func.cpp
+//   - 每个文件内部包含 5 个 TilingCase（通过 tiling_case_id 参数区分）
+//   - 1 个 tiling_data.h
+//   - 1 个 tiling_func_common.h
+//   - 2 个特殊文件（schedule_group_tail, solver_func）
+//   总计：14 个文件
+//
+// 用途：分析 D2 去重方案在真正的多 TilingCase 场景下的效果
 // ─────────────────────────────────────────────────────────────────────────----
 TEST_F(STestCompilePerf, perf_multi_tc_G5_TC5_R2)
 {
