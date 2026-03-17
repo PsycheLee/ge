@@ -383,6 +383,10 @@ class DavinciModel {
     return it->second;
   }
 
+  bool ShouldDisableDumpDueToBothEnabled() const {
+    return overflow_detection_enabled_ && persistent_stream_unlimited_enabled_;
+  }
+
   void *GetMemEventIdAddr(const uint32_t mem_event_id);
 
   // get Operator
@@ -671,6 +675,9 @@ class DavinciModel {
   bool IsDumpWatcherModelEnable() const {
     return GetDumpProperties().IsDumpWatcherModelEnable();
   }
+
+  bool IsOverflowDetectionEnabled() const { return overflow_detection_enabled_; }
+  bool IsPersistentStreamUnlimitedEnabled() const { return persistent_stream_unlimited_enabled_; }
 
   bool OpNeedDump(const OpDescPtr &op_desc);
 
@@ -1426,6 +1433,9 @@ class DavinciModel {
 
   bool is_weight_mem_has_inited_{false};
   bool is_feature_map_mem_has_inited_{false};
+
+  bool overflow_detection_enabled_{false};
+  bool persistent_stream_unlimited_enabled_{false};
 
   uint32_t model_id_{0U};
   uint32_t runtime_model_id_{0U};
