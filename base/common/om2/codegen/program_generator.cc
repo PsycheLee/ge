@@ -321,12 +321,19 @@ Status EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &c
                                std::to_string(args_info.args_sizes[i]) + "},");
   }
   EMIT_CODE(code_stream, "  };");
+
   std::vector<uint64_t> sort_mode_io_addr_offsets;
   GE_ASSERT_SUCCESS(SortModeIoAddrOffsets(data_nodes, netoutput_nodes, sort_mode_io_addr_offsets));
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
-  for (const auto& pair : args_info.io_addr_offset_map) {
-    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(pair.second) + "),");
+  for (size_t i = 0UL; i < sort_mode_io_addr_offsets.size(); ++i) {
+    std::string code_output = "    {";
+    auto ranges = args_info.io_addr_offset_map.equal_range(sort_mode_io_addr_offsets.at(i));
+    for (auto it = ranges.first; it != ranges.second; ++it) {
+      code_output += "GetHostArgAddr(" + std::to_string(it->second) + "),");
+    }
+    EMIT_CODE(code_stream, code_output + "},");
   }
+
   EMIT_CODE(code_stream, "  };");
   return ge::GRAPH_SUCCESS;
 }
