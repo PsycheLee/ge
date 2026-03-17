@@ -1183,6 +1183,12 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
   EMIT_CODE(code, "}");
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model::Load() implementation is generated.");
+  for (size_t i = 0UL; i < args_info.compile_state_io_addr_offsets.size(); ++i) {
+    GELOGD("[OM2] ***********testtest index: %d, compile_state_io_addr_offset: %d", i, args_info.compile_state_io_addr_offsets[i]);
+  }
+  for (size_t i = 0UL; i < args_info.io_addr_offset.size(); ++i) {
+    GELOGD("[OM2] ***********testtestaaa index: %d, io_addr_offset: %d", i, args_info.io_addr_offset[i]);
+  }
   return SUCCESS;
 }
 
