@@ -26,6 +26,8 @@
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "framework/common/ge_types.h"
 #include "runtime/base.h"
+#include "adump_pub.h"
+#include "adump_api.h"
 
 namespace ge {
 struct FirstLevelAddressInfo {
@@ -91,6 +93,10 @@ class DataDumper {
   void SetSingleOpDebug() { is_single_op_debug_ = true; }
   Status SaveOpDebugId(const uint32_t task_id, const uint32_t stream_id, const void *const op_debug_addr, const bool is_op_debug);
 
+  void SetOverflowDetectionEnabled(bool enabled) { overflow_enabled_ = enabled; }
+  void SetPersistentStreamUnlimitedEnabled(bool enabled) { persistent_unlimited_enabled_ = enabled; }
+  void SetStreamList(const std::vector<aclrtStream>& streams) { stream_list_ = streams; }
+
   Status LoadDumpInfo();
 
   void UnloadDumpInfo();
@@ -150,6 +156,9 @@ class DataDumper {
   DumpProperties dump_properties_;
   InnerContext context_;
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info_;
+  bool overflow_enabled_ = false;
+  bool persistent_unlimited_enabled_ = false;
+  std::vector<aclrtStream> stream_list_;
 
   // Build task info of op mapping info
   Status BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
@@ -188,6 +197,13 @@ class DataDumper {
   Status GetOffsetFromJson(const InnerDumpInfo &inner_dump_info, size_t tensor_idx, size_t input_size,
                            uint64_t &offset) const;
   Status UpdateOpMappingInfo();
+  Status DumpWithAdump();
+  Status DumpOpWithAdump(const InnerDumpInfo &dump_info, const Adx::DumpCfg &dumpCfg);
+  void FillWorkspaceTensorInfos(const InnerDumpInfo &dump_info, std::vector<Adx::TensorInfo>& tensors);
+  void FillOutputTensorInfos(const OpDescPtr &op_desc, const std::vector<void*>& output_addrs, const std::map<uint64_t, uint64_t>& cust_offset, 
+                                        size_t input_count, bool is_host_args, std::vector<Adx::TensorInfo>& tensors);
+  void FillInputTensorInfos(const OpDescPtr &op_desc, const std::vector<void*>& input_addrs, const std::map<uint64_t, uint64_t>& cust_offset, 
+                                      bool is_host_args, std::vector<Adx::TensorInfo>& tensors);
 };
 struct DataDumper::InnerDumpInfo {
   uint32_t task_id;
