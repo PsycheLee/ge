@@ -50,6 +50,7 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rts/rts_kernel.h"
+#include "runtime/rt.h"
 #include "platform/soc_spec.h"
 #include "common/kernel_handles_manager/kernel_handle_utils.h"
 #include "graph/load/model_manager/kernel/kernel_register_info_builder.h"
@@ -927,7 +928,7 @@ Status DavinciModel::SetTSDevice() {
 }
 
 Status DavinciModel::OpDebugRegister() {
-  if (GetDumpProperties().IsOpDebugOpen() && (!is_op_debug_reg_)) {
+  if (GetDumpProperties().IsOpDebugOpen() && (!is_op_debug_reg_) && (!ShouldDisableDumpDueToBothEnabled())) {
     const uint32_t op_debug_mode = GetDumpProperties().GetOpDebugMode();
     const auto ret = opdebug_register_.RegisterDebugForModel(rt_model_handle_, op_debug_mode, data_dumper_);
     if (ret != SUCCESS) {
@@ -1121,6 +1122,8 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
   runtime_param_.p2p_fixed_mem_size = param.p2p_fixed_mem_size;
 
   GE_ASSERT_SUCCESS(InitRuntimeParams());
+  // 新增：设置 DataDumper 的 DavinciModel 指针
+  data_dumper_.SetDavinciModel(this);
 
   // 临时方案：根据环境变量判断hccl算子地址是否可刷新，环境变量开启代表地址不可刷新，待1230 hccl正式方案上库后删除
   std::string is_addr_fixed_opt;
@@ -1485,6 +1488,13 @@ Status DavinciModel::InitRuntimeResource() {
 
   GE_CHK_STATUS_RET(SetModelConfig(), "[Call][SetModelConfig] failed, model_id: %u.", model_id_);
   SetStaticModelShapeConfig();
+  int64_t support = 0;
+  if (rtGetRtCapability(FEATURE_TYPE_OVERFLOW_DETECTION, 0, &support) == RT_SUCCESS) {
+    overflow_detection_enabled_ = (support == 1);
+  }
+  if (rtGetRtCapability(FEATURE_TYPE_PERSISTENT_STEAM_UNLIMITED_DEPTH, 0, &support) == RT_SUCCESS) {
+    persistent_stream_unlimited_enabled_ = (support == 1);
+  }
   return SUCCESS;
 }
 
