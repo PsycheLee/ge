@@ -1,0 +1,127 @@
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+#include "label_goto_ex_task_code_generator.h"
+#include "common/om2/codegen/code_generator_factory.h"
+
+namespace ge {
+Status LabelGotoExTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  // ============================= LABEL_GOTO_EX ==============================="));
+  
+  // memory type
+  const uint32_t memory_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT,
+                                          static_cast<uint32_t>(sizeof(uint64_t)));
+  GELOGI("memory_type: %u", memory_type);
+
+  // label_index
+  uint32_t label_index = 0U;
+  if (!AttrUtils::GetInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index)) {
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail",
+                       ATTR_NAME_LABEL_SWITCH_INDEX.c_str(),
+                       context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+    GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail.",
+           ATTR_NAME_LABEL_SWITCH_INDEX.c_str(), context.op_desc->GetName().c_str(),
+           context.op_desc->GetType().c_str());
+    return FAILED;
+  }
+
+  // stream
+  uint32_t stream_id = context.task_def.stream_id();
+  
+  // labelList
+  std::stringstream code_stream;
+  code_stream << "  void *index_value{nullptr};\n";
+  code_stream << "  OM2_CHK_STATUS(MallocDynamicMemory(index_value, sizeof(uint64_t), " + std::to_string(memory_type) + "));\n";
+  code_stream << "  constexpr uint64_t branch_index = 0U;\n";
+  code_stream << "  GE_CHK_RT_RET(rtMemcpy(index_value, sizeof(uint64_t), &branch_index, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));\n";
+
+  code_stream << "  aclrtLabelList labelList{nullptr};\n"
+  code_stream << "  uint32_t args_size{0U};\n"
+  code_stream << "  OM2_CHK_STATUS(GetLabelGotoAddr(" + std::to_string(label_index) + ", " + std::to_string(memory_type) + ", labelList, args_size));\n"
+  code_stream << "  if (args_size == 0U) {\n"
+  code_stream << "    return FAILED;\n"
+  code_stream << "  }\n"
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelLabelGotoExDistribute(index_value, "
+    + std::to_string(kGotoBranchMax) + ", labelList, stream_list_[" + std::to_string(stream_id) + "]));"
+    ));
+  return SUCCESS;
+}
+
+Status LabelGotoExTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
+  GenMallocDynamicMemoryFunc(context);
+  GenGetLabelGotoAddrFunc(context);
+
+  std::stringstream code_stream;
+  code_stream << R"(aclError KernelLabelGotoExDistribute(void *ptr, uint32_t maxValue, aclrtLabelList labelList, aclrtStream stream) {
+  OM2_CHK_STATUS(aclrtSwitchLabelByIndex(ptr, maxValue, labelList, stream));
+  return ACL_SUCCESS;
+}
+)";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
+  return SUCCESS;
+}
+
+int64_t LabelSwitchByIndexTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {
+  const domi::LabelGotoExDef &label_goto = task_def.label_goto_ex();
+  return static_cast<int64_t>(label_goto.op_index());
+}
+
+Status LabelGotoExTaskCodeGenerator::GenGetLabelGotoAddrFunc(TaskDistributionImplContext &context)
+{
+    std::stringstream code_stream;
+    code_stream << R"(aclError GetLabelGotoAddr(const uint32_t label_index, const rtMemType_t mem_type, aclrtLabelList &labelList,
+    uint32_t &arg_size) {
+  const auto it = label_goto_args_.find(label_index);
+  if (it != label_goto_args_.cend()) {
+    labelList = it->second.first;
+    arg_size = it->second.second;
+    return ACL_SUCCESS;
+  }
+
+  if (label_index >= label_list_.size()) {
+    return FAILED;
+  }
+  std::vector<rtLabel_t> label_used = { label_list_[static_cast<size_t>(label_index)] };
+
+  arg_size = static_cast<uint32_t>(label_used.size() * sizeof(rtLabelDevInfo));
+  OM2_CHK_STATUS(MallocDynamicMemory(labelList, static_cast<size_t>(arg_size), mem_type));
+  label_goto_args_[label_index] = { labelList, arg_size };
+  GE_CHK_RT_RET(rtLabelListCpy(label_used.data(), static_cast<uint32_t>(label_used.size()), labelList, arg_size));
+  return ACL_SUCCESS;
+}
+)";
+    context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
+    return SUCCESS;
+}
+
+Status LabelGotoExTaskCodeGenerator::GenMallocDynamicMemoryFunc(TaskDistributionImplContext &context)
+{
+    std::stringstream code_stream;
+    code_stream << R"(aclError MallocDynamicMemory(void *&dev_ptr, const size_t size, const uint32_t mem_type) {
+  const auto block_size = (mem_type == RT_MEMORY_TS) ? (4U * 1024U) : (2U * 1024U * 1024U);
+  const auto aligned_size = (size + 512 - 1U) / 512 * 512;
+  const auto final_block_size = (aligned_size + block_size - 1U) / block_size * block_size;
+  const auto rt_ret = rtMalloc(&dev_ptr, final_block_size, mem_type, GE_MODULE_NAME_U16);
+  if ((rt_ret != RT_ERROR_NONE) || (ptr == nullptr)) {
+    return FAILED;
+  }
+  OM2_CHK_TRUE(rtMemset(ptr, block_size, 0U, block_size) == RT_ERROR_NONE);
+  return ACL_SUCCESS;
+}
+)";
+    context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
+    return SUCCESS;
+}
+
+
+REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_STREAM_LABEL_GOTO, LabelGotoExTaskCodeGenerator);
+}  // namespace ge
