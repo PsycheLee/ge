@@ -474,8 +474,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
                                '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
                                '/usr/local/*' '/usr/include/*' '*/metadef/*' \
                                "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" \
-                               -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
-          genhtml cov/coverage.info -o cov/html
+                               -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused") || true
+          genhtml cov/coverage.info -o cov/html || true
 
           if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
             generate_inc_coverage
@@ -683,8 +683,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
                                "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/tests/*' '/usr/local/*' \
                                '/usr/include/*' '*/metadef/*' \
                                "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" \
-                               -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
-          genhtml cov/coverage.info -o cov/html
+                               -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused") || true
+          genhtml cov/coverage.info -o cov/html || true
 
           if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
             generate_inc_coverage
