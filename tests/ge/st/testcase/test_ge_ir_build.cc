@@ -104,6 +104,7 @@ void MockGenerateTask() {
 class GeIrBuildTest : public testing::Test {
  protected:
   void SetUp() {
+    ReInitGe();
     MockGenerateTask();
   }
   void TearDown() {
@@ -114,6 +115,12 @@ class GeIrBuildTest : public testing::Test {
 };
 
 TEST_F(GeIrBuildTest, TestWeightRefreshableGraphs) {
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
   auto graph = GraphFactory::BuildRefreshWeight();
   WeightRefreshableGraphs weight_refreshable_graphs;
   std::vector<AscendString> lora_names;
@@ -180,6 +187,8 @@ TEST_F(GeIrBuildTest, TestBuildModel) {
     ge_lib->init_flag_=false;
   }
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   init_options.emplace(ge::OPTION_EXEC_HCCL_FLAG, "0");
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
@@ -211,6 +220,8 @@ TEST_F(GeIrBuildTest, TestExternalWeightCombined) {
     ge_lib->init_flag_=false;
   }
   std::map<std::string, std::string> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   setenv("ASCEND_OPP_PATH", "./", 0);
@@ -227,6 +238,8 @@ TEST_F(GeIrBuildTest, TestExternalWeightCombined) {
 TEST_F(GeIrBuildTest, TestBuildModelFailWtihL1OptimizeInVirtual) {
   BenchEnv::Init();
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   init_options.emplace(ge::OPTION_EXEC_HCCL_FLAG, "0");
   init_options.emplace(ge::configure_option::VIRTUAL_TYPE, "1");
   init_options.emplace(ge::configure_option::BUFFER_OPTIMIZE, "l1_optimize");
@@ -368,6 +381,8 @@ TEST_F(GeIrBuildTest, test_get_model_file_head_failed) {
 TEST_F(GeIrBuildTest, TestGenerateForOp) {
   BenchEnv::Init();
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   Graph graph;
@@ -381,6 +396,8 @@ TEST_F(GeIrBuildTest, TestGenerateForOp) {
 TEST_F(GeIrBuildTest, TestGenerateFromJsonForOp) {
   BenchEnv::Init();
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   ge::AscendString json("st_run_data/json/single_op/add_op.json");
@@ -392,6 +409,8 @@ TEST_F(GeIrBuildTest, TestGenerateFromJsonForOp) {
 
 TEST_F(GeIrBuildTest, TestBuildOptions) {
   std::map<std::string, std::string> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
 
   init_options[ge::ir_option::SPARSITY] = "1";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -494,6 +513,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithShapeRangeInvalidInput) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithNamedShapeRangeDynamic) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -511,6 +532,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithNamedShapeRangeDynamic) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithNamedShapeRangeDynamic_InvalidInputShape) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -529,6 +552,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithNamedShapeRangeDynamic_InvalidInputShape
 
 TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param1) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -548,6 +573,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param1) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param2) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -570,6 +597,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param2) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param3) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -589,6 +618,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param3) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithNamedShapeRange) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -615,6 +646,8 @@ TEST_F(GeIrBuildTest, TestGetIRVersion) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_buffer_optimize_invalid) {
   std::map<AscendString, AscendString> init_options = {
+      {ge::OPTION_HOST_ENV_OS, "linux"},
+      {ge::OPTION_HOST_ENV_CPU, "x86_64"},
       {ge::ir_option::BUFFER_OPTIMIZE, "invalid"}
   };
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -629,6 +662,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_buffer_optimize_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_reuse_memory_invalid) {
   std::map<AscendString, AscendString> init_options = {
+      {ge::OPTION_HOST_ENV_OS, "linux"},
+      {ge::OPTION_HOST_ENV_CPU, "x86_64"},
       {ge::ir_option::EXEC_DISABLE_REUSED_MEMORY, "invalid"}
   };
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -636,6 +671,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_reuse_memory_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_single_stream_invalid) {
   std::map<AscendString, AscendString> init_options = {
+      {ge::OPTION_HOST_ENV_OS, "linux"},
+      {ge::OPTION_HOST_ENV_CPU, "x86_64"},
       {ge::ir_option::ENABLE_SINGLE_STREAM, "invalid"}
   };
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -643,6 +680,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_single_stream_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_external_weight_invalid) {
   std::map<AscendString, AscendString> init_options = {
+      {ge::OPTION_HOST_ENV_OS, "linux"},
+      {ge::OPTION_HOST_ENV_CPU, "x86_64"},
       {ge::ir_option::EXTERNAL_WEIGHT, "invalid"}
   };
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -650,6 +689,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_external_weight_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_ac_parallel_enable_invalid) {
   std::map<AscendString, AscendString> init_options = {
+      {ge::OPTION_HOST_ENV_OS, "linux"},
+      {ge::OPTION_HOST_ENV_CPU, "x86_64"},
       {ge::ir_option::AC_PARALLEL_ENABLE, "invalid"}
   };
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -657,6 +698,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_ac_parallel_enable_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_tiling_schedule_optimize_invalid) {
   std::map<AscendString, AscendString> init_options = {
+      {ge::OPTION_HOST_ENV_OS, "linux"},
+      {ge::OPTION_HOST_ENV_CPU, "x86_64"},
       {ge::ir_option::TILING_SCHEDULE_OPTIMIZE, "invalid"}
   };
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -664,6 +707,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_tiling_schedule_optimize_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_quant_dumpable_invalid) {
   std::map<AscendString, AscendString> init_options = {
+      {ge::OPTION_HOST_ENV_OS, "linux"},
+      {ge::OPTION_HOST_ENV_CPU, "x86_64"},
       {ge::ir_option::QUANT_DUMPABLE, "invalid"}
   };
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
@@ -671,6 +716,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_quant_dumpable_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -690,6 +737,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid1) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -708,6 +757,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid1) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid2) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -727,6 +778,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid2) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid3) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -746,6 +799,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid3) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithInvalidDynamicBatch_Fail) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -784,6 +839,8 @@ TEST_F(GeIrBuildTest, TestBuildModelDataToNetoutput) {
   mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
 
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::GraphDataToNetoutput();
@@ -806,6 +863,8 @@ TEST_F(GeIrBuildTest, TestBuildModelDataToNetoutput) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -826,6 +885,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid1) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -845,6 +906,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid1) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid2) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -865,6 +928,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid2) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid3) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -885,6 +950,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid3) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid4) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -905,6 +972,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid4) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid5) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -925,6 +994,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid5) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -945,6 +1016,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid1) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -965,6 +1038,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid1) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid2) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -985,6 +1060,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid2) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid3) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1005,6 +1082,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid3) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid4) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1025,6 +1104,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid4) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid5) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1045,6 +1126,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid5) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid6) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1065,6 +1148,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid6) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid7) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1084,6 +1169,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid7) {
 
 TEST_F(GeIrBuildTest, TestBuildModelWithDynamic_multi_invalid) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1105,6 +1192,8 @@ TEST_F(GeIrBuildTest, TestBuildModelWithDynamic_multi_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_input_format_invalid) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1123,6 +1212,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_input_format_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_build_mode_invalid) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1141,6 +1232,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_build_mode_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_build_step_invalid) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1159,6 +1252,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_build_step_invalid) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_build_mode_lead_step) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1177,6 +1272,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_build_mode_lead_step) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_not_support_option) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1195,6 +1292,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_not_support_option) {
 
 TEST_F(GeIrBuildTest, TestBuildModel_shape_generalized_build_mode_invalid) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto graph = GraphFactory::SingeOpGraph2();
@@ -1213,6 +1312,8 @@ TEST_F(GeIrBuildTest, TestBuildModel_shape_generalized_build_mode_invalid) {
 
 TEST_F(GeIrBuildTest, test_build_and_save_big_model) {
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
   auto sub_data_1 = OP_CFG(DATA).Attr("index", 0)
@@ -1241,6 +1342,8 @@ TEST_F(GeIrBuildTest, test_build_and_save_big_model) {
 
 TEST_F(GeIrBuildTest, CheckPrecisionMode_FAILED_WhenValueIsInvalid) {
   std::map<std::string, std::string> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   init_options.insert(std::make_pair(ge::PRECISION_MODE, "invalid"));
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
   aclgrphBuildFinalize();
@@ -1248,6 +1351,8 @@ TEST_F(GeIrBuildTest, CheckPrecisionMode_FAILED_WhenValueIsInvalid) {
 
 TEST_F(GeIrBuildTest, CheckPrecisionModeV2_FAILED_WhenValueIsInvalid) {
   std::map<std::string, std::string> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   init_options.insert(std::make_pair(ge::PRECISION_MODE_V2, "invalid"));
   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
   aclgrphBuildFinalize();
@@ -1255,6 +1360,8 @@ TEST_F(GeIrBuildTest, CheckPrecisionModeV2_FAILED_WhenValueIsInvalid) {
 
 TEST_F(GeIrBuildTest, evaluate_graph_mode) {
   std::map<string, string> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   init_options.emplace(VARIABLE_MEMORY_MAX_SIZE, std::to_string(1024UL * 1024UL * 1024UL));
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
@@ -1281,6 +1388,8 @@ TEST_F(GeIrBuildTest, evaluate_graph_mode) {
 
 TEST_F(GeIrBuildTest, evaluate_graph_mode_simple) {
   std::map<string, string> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   init_options.emplace(VARIABLE_MEMORY_MAX_SIZE, std::to_string(1024UL * 1024UL * 1024UL));
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
 
@@ -1595,6 +1704,8 @@ TEST_F(GeIrBuildTest, recover_op_runinfo_static_graph) {
   ge_env.InstallDefault().Install(FakeOp(REDUCESUM).InfoStoreAndBuilder("AicoreLib").InferShape(StubInferFunction));
   auto graph = ConstructBinReuseGraph();
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
   std::map<AscendString, AscendString> build_options;
   ModelBufferData model_buffer_data{};
@@ -1753,11 +1864,14 @@ static Graph ConstructDynamicBinReuseGraph() {
 }
 
 TEST_F(GeIrBuildTest, recover_op_runinfo_dyn_graph) {
+  BenchEnv::Init();
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   ge_env.InstallDefault().Install(FakeOp(REDUCESUM).InfoStoreAndBuilder("AicoreLib").InferShape(StubInferFunction));
   auto graph = ConstructDynamicBinReuseGraph();
   std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
 
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
   std::map<AscendString, AscendString> build_options;
