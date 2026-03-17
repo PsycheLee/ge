@@ -113,6 +113,15 @@ HcclResult DlHcclFunction::init() {
   dlHcclSetOpParamGraphModeOpTypeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeOpType");
   CHK_PTR_NULL(dlHcclSetOpParamGraphModeOpTypeFunc);
 
+  dlHcclSetOpParamGraphModeOpTypeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeDataCount");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeDataCount);
+
+  dlHcclSetOpParamGraphModeOpTypeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeDataType");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeDataType);
+
+  dlHcclSetOpParamGraphModeOpTypeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeRankSize");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeRankSize);
+
   dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOfflineGraphMode");
   CHK_PTR_NULL(dlHcclCalcOpResOfflineGraphModeFunc);
 
