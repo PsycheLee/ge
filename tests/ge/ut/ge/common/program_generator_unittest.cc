@@ -640,7 +640,7 @@ class Om2ArgsTable {
   std::vector<ArgsInfo> args_info_;
   std::vector<uint8_t> host_args_;
   void *dev_args_;
-  std::vector<void *> iow_args_addrs_;
+  std::vector<std::vector<void *>> iow_args_addrs_;
 };
 
 class Om2Model {

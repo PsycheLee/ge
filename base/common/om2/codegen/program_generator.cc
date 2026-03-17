@@ -1063,7 +1063,7 @@ void ProgramGenerator::GenInterfaceHeaderOm2ArgsTableClass(Program &program) {
   std::vector<ArgsInfo> args_info_;
   std::vector<uint8_t> host_args_;
   void *dev_args_;
-  std::vector<void *> iow_args_addrs_;
+  std::vector<std::vector<void *>> iow_args_addrs_;
 };)";
   WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, om2ArgsTableStr));
 }
