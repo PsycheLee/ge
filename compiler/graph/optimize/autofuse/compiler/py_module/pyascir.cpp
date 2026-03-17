@@ -49,7 +49,7 @@ inline constexpr char kOutputOpType[] = "Output";
 inline constexpr char kDataOpType[] = "Data";
 inline constexpr char kAscGraphAttr[] = "ascgraph";
 inline constexpr char kNegativeSlopeAttr[] = "negative_slope";
-// inline constexpr char kNegativeIndexSupportAttr[] = "negative_index_support";
+inline constexpr char kNegativeIndexSupportAttr[] = "negative_index_support";
 inline constexpr char kAlphaAttr[] = "alpha";
 struct DTypeEntry {
   const char *py_name{nullptr};
