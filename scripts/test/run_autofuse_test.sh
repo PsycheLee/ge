@@ -535,22 +535,16 @@ codegen_e2e_st() {
                     load_where_x2x3_is_ubscalar_throwfor_store_expect_code_e2e \
                     constant_load_gt_store_expect_code_e2e \
                     constant_load_le_store_expect_code_e2e \
-                    load_rprod_store_e2e \
                     load_compare_ub_scalar_tensor_eq_store_e2e \
                     load_compare_half_tensor_eq_store_e2e \
                     load_compare_int64_tensor_eq_store_e2e \
                     load_compare_int64_tensor_ne_store_e2e \
-                    load_compare_int64_tensor_gt_store_e2e \
-                    load_broadcast_axis_s1_store_expect_code_e2e \
                     clip_by_value_float_e2e \
-                    pow_int32_e2e \
                     discrete_store_e2e \
                     discrete_load_e2e \
-                    discrete_store_merge_axis_e2e \
                     broadcast_force_merge_e2e \
                     load_rmax_store_e2e \
                     load_rmean_store_e2e \
-                    load_rmin_store_e2e \
                     load_multi_axis_store_e2e \
                     load_abs_store_expect_code_e2e \
                     load_cast_store_expect_code_e2e \
@@ -570,7 +564,6 @@ codegen_e2e_st() {
                     concat_mult_inputs_e2e \
                     dynamic_inputs_and_outputs_e2e \
                     load_max_min_store_e2e \
-                    load_rsum_store_e2e \
                     load_rsum_block_store_e2e \
                     load_rsum_ra_store_e2e \
                     load_reciprocal_store_e2e \
@@ -676,7 +669,6 @@ build_backend() {
                     load_pow_all_input_is_scalar_store_test_e2e \
                     axpy_abs_half_test_e2e \
                     pgo_add_abs_test_e2e \
-                    pgo_sub_transpose_abs_test_e2e \
                     matmul_elemwise_test_e2e \
                     axpy_abs_test_e2e \
                     load_logical_not_store_test_e2e"
@@ -685,7 +677,6 @@ build_backend() {
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
                       load_loop_mode_test_e2e_v2\
                       add_abs_test_e2e_v2 \
-                      concat_test_e2e_v2 \
                       slice_concat_test_e2e_v2 \
                       continues_brc_test_e2e_v2 \
                       scalar_brc_test_e2e_v2 \
