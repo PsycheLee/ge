@@ -180,6 +180,7 @@ IMPL_OP(SplitD);
 IMPL_OP(SplitVD);
 IMPL_OP(SquareSumV1);
 IMPL_OP(Squeeze);
+IMPL_OP(SqueezeV3);
 IMPL_OP(StridedSliceD);
 IMPL_OP(StridedSlice);
 IMPL_OP(Tile);
