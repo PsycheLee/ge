@@ -20,8 +20,10 @@
 #include "common/model/ge_model.h"
 #include "common/om2/codegen/code_generator_factory.h"
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
+#include "common/om2/codegen/om2_codegen_types.h"
 #include "common/om2/codegen/ast/ast_context.h"
 #include "framework/common/ge_inner_error_codes.h"
+#include "framework/common/types.h"
 
 namespace ge {
 #define EMIT_CODE(ss, code) (ss << code << '\n')
@@ -44,6 +46,7 @@ class ProgramGenerator {
     std::unordered_map<int64_t, OpInputEdges> *op_id_to_input_edges = nullptr;
     std::unordered_map<int64_t, std::string> *weight_offset_to_varname = nullptr;
     std::vector<AstNode *> *const_input_ast_nodes = nullptr;
+    std::unordered_map<uint32_t, uint32_t> *op_index_to_count_map = nullptr;
   };
 
   Status PrepareGraphData();
@@ -73,6 +76,8 @@ class ProgramGenerator {
   Status GenLoadImpl(std::vector<AstNode *> &load_impl_code, std::vector<AstNode *> &dist_impl_code);
   Status GenRunImpl(std::vector<AstNode *> &load_impl_code);
   void GenExternalApiImpl(Program &program);
+  void GenCreateLabelListForLabelSwitch(Program &program);
+  void GenCreateLabelListForLabelGotoEx(Program &program);
 
   GeModelPtr ge_model_;
   Om2RuntimeParam runtime_param_{};
@@ -86,6 +91,9 @@ class ProgramGenerator {
   std::set<int64_t> model_io_offsets_;
   std::vector<ge::NodePtr> data_nodes_;
   std::vector<ge::NodePtr> netoutput_nodes_;
+  std::vector<AstNode *> task_init_nodes_;
+  bool has_label_switch_code_ = false;
+  bool has_label_goto_code_ = false;
 };
 }  // namespace ge
 
