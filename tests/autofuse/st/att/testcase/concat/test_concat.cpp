@@ -1410,6 +1410,105 @@ Status BuildMultiCaseG1(ge::AscGraph &graph) {
   data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}, 0});
   return ge::SUCCESS;
 }
+
+// 新增：TilingCase 2-4 的图构建函数（使用不同的 Symbol）
+Status BuildMultiCaseG2(ge::AscGraph &graph) {
+  auto TC2 = ge::Symbol("TC2");
+  auto axis = graph.CreateAxis("axis_tc2", TC2);
+  auto [axisT, axist] = graph.TileSplit(axis.id);
+  auto [axisTB, axisTb] = graph.BlockSplit(axisT->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {axis});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {axis});
+  auto data3 = graph.CreateContiguousData("input3", DT_FLOAT, {axis});
+  LOOP(*axisTB) {
+    LOOP(*axisTb) {
+      auto load_tque0 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tbuf0 = Load("load2", data2).TBuf(Position::kPositionVecIn);
+      auto load_tbuf1 = Load("load3", data3).TBuf(Position::kPositionVecIn);
+      auto store1 = Store("store1", load_tque0);
+      auto store2 = Store("store2", load_tbuf0);
+      auto store3 = Store("store3", load_tbuf1);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*axisTB, *axisTb, *axist}, {load_tque0, load_tbuf0, load_tbuf1, store1, store2, store3}, 1));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+      auto output3 = Output("output3", store3);
+    }
+  }
+  auto data_node = graph.FindNode("load1");
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
+  auto data1_node = graph.FindNode("load2");
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}, 0});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {}, 0});
+  return ge::SUCCESS;
+}
+
+Status BuildMultiCaseG3(ge::AscGraph &graph) {
+  auto TC3 = ge::Symbol("TC3");
+  auto axis = graph.CreateAxis("axis_tc3", TC3);
+  auto [axisT, axist] = graph.TileSplit(axis.id);
+  auto [axisTB, axisTb] = graph.BlockSplit(axisT->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {axis});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {axis});
+  auto data3 = graph.CreateContiguousData("input3", DT_FLOAT, {axis});
+  auto data4 = graph.CreateContiguousData("input4", DT_FLOAT, {axis});
+  LOOP(*axisTB) {
+    LOOP(*axisTb) {
+      auto load_tque0 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tque1 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tbuf0 = Load("load3", data3).TBuf(Position::kPositionVecIn);
+      auto load_tbuf1 = Load("load4", data4).TBuf(Position::kPositionVecIn);
+      auto store1 = Store("store1", load_tque0);
+      auto store2 = Store("store2", load_tque1);
+      auto store3 = Store("store3", load_tbuf0);
+      auto store4 = Store("store4", load_tbuf1);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*axisTB, *axisTb, *axist}, {load_tque0, load_tque1, load_tbuf0, load_tbuf1, store1, store2, store3, store4}, 1));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+      auto output3 = Output("output3", store3);
+      auto output4 = Output("output4", store4);
+    }
+  }
+  auto data_node = graph.FindNode("load1");
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}, 0});
+  return ge::SUCCESS;
+}
+
+Status BuildMultiCaseG4(ge::AscGraph &graph) {
+  auto TC4 = ge::Symbol("TC4");
+  auto axis = graph.CreateAxis("axis_tc4", TC4);
+  auto [axisT, axist] = graph.TileSplit(axis.id);
+  auto [axisTB, axisTb] = graph.BlockSplit(axisT->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {axis});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {axis});
+  auto data3 = graph.CreateContiguousData("input3", DT_FLOAT, {axis});
+  auto data4 = graph.CreateContiguousData("input4", DT_FLOAT, {axis});
+  LOOP(*axisTB) {
+    LOOP(*axisTb) {
+      auto load_tque0 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tque1 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tque2 = Load("load3", data3).TQue(Position::kPositionVecIn, 1, 1);
+      auto load_tbuf0 = Load("load4", data4).TBuf(Position::kPositionVecIn);
+      auto store1 = Store("store1", load_tque0);
+      auto store2 = Store("store2", load_tque1);
+      auto store3 = Store("store3", load_tque2);
+      auto store4 = Store("store4", load_tbuf0);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*axisTB, *axisTb, *axist}, {load_tque0, load_tque1, load_tque2, load_tbuf0, store1, store2, store3, store4},
+          1));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+      auto output3 = Output("output3", store3);
+      auto output4 = Output("output4", store4);
+    }
+  }
+  auto data_node = graph.FindNode("load1");
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
+  auto data1_node = graph.FindNode("load2");
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}, 0});
+  return ge::SUCCESS;
+}
 }
 }
 }
