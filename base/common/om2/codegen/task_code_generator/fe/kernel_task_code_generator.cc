@@ -36,6 +36,7 @@ constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
 constexpr uint32_t kUBAlignedLen = 32U;
 constexpr int32_t kSessionInfoOffset = 8;
 constexpr int32_t kWidthPerChar = 3;
+constexpr uint64_t kAicpuParamHeadLen = 20U;
 
 std::string GetConfigString(const Om2LaunchKernelConfig &cfg) {
   std::ostringstream oss;
@@ -291,7 +292,7 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
     GE_ASSERT_SUCCESS(GenArgsByArgsFormat(context, args_format_holder));
 
-    context.args_info.host_args_len += args_size;
+    context.args_info.host_args_len += Om2ModelUtils::ArgsSizeAlign8(args_size);
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
@@ -322,8 +323,8 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
     auto ext_info = context.task_def.kernel().kernel_ext_info();
     context.args_info.args_sizes.push_back(args_size);
     context.args_info.args_offset.push_back(context.args_info.host_args_len);
-    // aicpu场景考虑一下什么时候在io_addr_offsets记录model io地址
-    context.args_info.host_args_len += args_size;
+    AppendIoAddrNodesForAicpu(context);
+    context.args_info.host_args_len += Om2ModelUtils::ArgsSizeAlign8(args_size);
     auto ext_info_size = static_cast<size_t>(ext_info.size());
     GELOGD("[OM2] args size %u, ext info size %u.", args_size, ext_info_size);
 
@@ -660,7 +661,8 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
 }
 
 Status KernelTaskCodeGenerator::ParseArgsFormat(TaskDistributionContext &context, ArgsFormatInfo &args_format_holder)
-  const {
+  const
+{
   (void)OpDescUtils::GetIrInputInstanceDescRange(context.op_desc, args_format_holder.ir_input_2_range);
   (void)OpDescUtils::GetIrOutputDescRange(context.op_desc, args_format_holder.ir_output_2_range);
   auto &arg_descs = args_format_holder.arg_descs;
@@ -921,6 +923,28 @@ void KernelTaskCodeGenerator::AppendIoAddrNodes(TaskDistributionContext &context
                                                   context.args_info.host_args_len + host_args_offset_);
   }
   host_args_offset_ += args_len;
+}
+
+// aicpu 算子如果输入是data节点，需要添加映射，将Data节点要刷新的地址放到map中。
+void KernelTaskCodeGenerator::AppendIoAddrNodesForAicpu(TaskDistributionContext &context) {
+  uint64_t base_ioAddrs_offset = context.args_info.host_args_len + kAicpuParamHeadLen;
+  for (size_t i = 0; i < input_addr_nodes_.size(); i++) {
+    if (input_addr_nodes_[i].mem_type == Om2MemoryAppType::kMemoryTypeModelIo) {
+      context.args_info.io_addr_offset_map.emplace(input_addr_nodes_[i].compile_state_io_addr_offset,
+                                                   base_ioAddrs_offset + sizeof(uint64_t) * i);
+      GELOGI("[OM2]append input addr offset map:index[%lu], compile offset[%lu], args info offset[%lu]", i,
+        input_addr_nodes_[i].compile_state_io_addr_offset, base_ioAddrs_offset + sizeof(uint64_t) * i);
+    }
+  }
+  base_ioAddrs_offset += sizeof(uint64_t) * input_addr_nodes_.size();
+  for (size_t i = 0; i < output_addr_nodes_.size(); i++) {
+    if (output_addr_nodes_[i].mem_type == Om2MemoryAppType::kMemoryTypeModelIo) {
+      context.args_info.io_addr_offset_map.emplace(output_addr_nodes_[i].compile_state_io_addr_offset,
+                                                   base_ioAddrs_offset + sizeof(uint64_t) * i);
+      GELOGI("[OM2]append output addr offset map:index[%lu], compile offset[%lu], args info offset[%lu]", i,
+        output_addr_nodes_[i].compile_state_io_addr_offset, base_ioAddrs_offset + sizeof(uint64_t) * i);
+    }
+  }
 }
 
 REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_KERNEL, KernelTaskCodeGenerator);

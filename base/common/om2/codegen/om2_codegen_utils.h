@@ -17,6 +17,7 @@
 #include "graph/op_desc.h"
 #include "framework/common/taskdown_common.h"
 #include "fwk_adpt_struct.h"
+#include "proto/task.pb.h"
 
 namespace ge {
 const std::map<int32_t, int32_t> kTopicTypeToRtsFlagMap {
@@ -44,6 +45,7 @@ class Om2CodegenUtils {
   static bool IsSoftSyncOp(const OpDescPtr &op_desc);
   static bool IsBlockingAicpuOp(const OpDescPtr &op_desc);
   static int32_t TopicTypeToRtsFlag(const int32_t topic_type);
+  static bool IsAICpuTask(const ModelTaskType &task_type, domi::TaskDef &task_def);
 };
 }  // namespace ge
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_UTILS_H
