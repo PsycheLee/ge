@@ -16,6 +16,7 @@
 namespace ge {
 class LabelSwitchByIndexTaskCodeGenerator : public TaskCodeGenerator {
  public:
+  Status GenTaskInitCode(TaskInitContext &context) override;
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
   Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
