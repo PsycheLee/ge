@@ -1028,8 +1028,8 @@ DEFINE_IR_ATTR_ACCESSORS(IndexExpr, AscIndexExprIrAttrDef, kExprAttr, int64_t, P
                          PyLong_AsLong, SetExpr, GetExpr)
 DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kAxisAttr, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
                          SetAxis, GetAxis)
-// DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kNegativeIndexSupportAttr, bool, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
-//                          SetNegativeIndexSupport, GetNegativeIndexSupport)                  
+DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kNegativeIndexSupportAttr, bool, PyBool_Check, PyBool_FromLong, PyObject_IsTrue,
+                         SetNegativeIndexSupport, GetNegativeIndexSupport)                  
 DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kHasRelu, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
                          SetHas_relu, GetHas_relu)
 DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kTransposeX1, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
