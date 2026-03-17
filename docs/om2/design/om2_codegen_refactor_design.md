@@ -2,7 +2,7 @@
 
 ## 1. 背景
 
-`base/common/om2/codegen` 当前承担了 OM2 运行时代码的生成工作，最终通过 `RAW_CODE_STMT` 落到 AST/Emitter 体系，再由 `CppEmitter` 输出为多个 `.h/.cpp` 文件。
+`base/common/om2/codegen` 当前承担了 OM2 运行时代码的生成工作，最终输出多个 `.h/.cpp` 文件并参与后续编译。
 
 当前实现的主要入口为：
 
@@ -26,7 +26,7 @@
 本次重构的硬约束如下：
 
 1. 最终生成产物与当前版本保持尽量一致，优先保证文本兼容性。
-2. 不改 AST/Emitter 体系，仍以 `RAW_CODE_STMT` 为最终输出原语。
+2. 最终输出改为直接生成文件文本并写出，不再依赖 AST/Emitter/`RAW_CODE_STMT`。
 3. 内部架构允许重构，`ProgramGenerator` 不必保留为最终对外核心类。
 4. 现有 UT，尤其是 `program_generator_unittest.cc` 一类结果看护测试，需要继续作为兼容性基线。
 
@@ -36,13 +36,13 @@
 
 1. 将“生成什么”与“如何生成成代码文本”解耦。
 2. 让同一输出文件的静态骨架、动态 section、业务语义来源各自集中。
-3. 减少对分散 `stringstream` 和散落 `RAW_CODE_STMT` 的依赖。
+3. 减少对分散 `stringstream` 的依赖。
 4. 允许参考自动融合中“静态代码片段收编”的做法，但不引入其重型注册体系。
 5. 在不影响现有产物的前提下，降低未来扩展任务类型、输出文件和 helper 逻辑的成本。
 
 ### 2.2 非目标
 
-1. 不改 `AstNode`、`AstContext`、`CppEmitter` 的行为与接口。
+1. 不再保留 AST/Emitter 作为 codegen 主路径。
 2. 不引入通用模板引擎，不引入第三方依赖。
 3. 不将所有动态代码都强行模板化。
 4. 不重构 OM2 外围编译/编译产物加载流程。
@@ -71,7 +71,7 @@
 ```cpp
 std::stringstream ss;
 ss << "  auto dev_input" << index << " = ...;" << std::endl;
-context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, ss.str()));
+generated_sections.push_back(ss.str());
 ```
 
 这种写法对纯动态代码尚可接受，但当静态骨架比例较高时，可读性会快速下降。
@@ -130,7 +130,7 @@ OM2 本次重构不需要引入：
 
 ## 5. 推荐方案
 
-本次重构仅采用一套方案：**文档模型 + 文件级模板 + 静态片段资产 + fragment renderer + AST lowering**。
+本次重构仅采用一套方案：**文档模型 + 文件级模板 + 静态片段资产 + fragment renderer + 文件写出层**。
 
 方案核心是：
 
@@ -138,14 +138,14 @@ OM2 本次重构不需要引入：
 2. 文件级模板只负责稳定骨架。
 3. 稳定 helper 和公共代码块从业务逻辑中剥离为静态资产。
 4. 复杂动态 section 由 fragment renderer 以 C++ 逻辑生成。
-5. 最终统一转成 `RAW_CODE_STMT`，不改 AST/Emitter。
+5. 最终统一生成文件文本并写出，不再经过 AST。
 
 简化后架构如下：
 
 1. `Analyzer / Builder` 负责业务语义整理，产出中间模型。
 2. `AssetRepository` 负责提供文件模板和静态片段。
 3. `FileRenderer` 负责基于模板和 fragment 生成文件文本。
-4. `AstLowering` 负责把文本结果转成 `RAW_CODE_STMT`。
+4. `ProgramWriter` 负责将文本结果写入对应输出文件。
 
 这一方案满足以下原则：
 
@@ -165,9 +165,8 @@ flowchart TD
     C --> D[FileRenderer]
     E[AssetRepository] --> D
     D --> F[FileText]
-    F --> G[AstLowering]
-    G --> H[RAW_CODE_STMT]
-    H --> I[CppEmitter / Om2CodePrinter]
+    F --> G[ProgramWriter]
+    G --> H[Output Files]
 ```
 
 ### 7.2 核心职责边界
@@ -188,8 +187,8 @@ flowchart TD
    - 负责将 `Om2Document` 渲染为某个具体输出文件的完整文本。
    - 动态复杂块由内部 fragment renderer 生成。
 
-5. `AstLowering`
-   - 负责把完整文本按行或按块包装为 `RAW_CODE_STMT`。
+5. `ProgramWriter`
+   - 负责将各文件文本写入最终输出路径。
 
 ## 7. 推荐方案的核心数据结构
 
@@ -240,7 +239,7 @@ struct Om2Document {
 
 设计原则：
 
-1. 中间模型只描述语义结果，不保存 `AstNode *`。
+1. 中间模型只描述语义结果，不保存 AST 类型。
 2. 中间模型中的动态代码允许以“小片段字符串数组”形式存在，但必须先语义收口再渲染。
 3. 文件模型与业务模型分离，避免一个结构同时承担两种职责。
 
@@ -352,7 +351,7 @@ class AssetRepository {
 
 1. 输出文件整体排版。
 2. 静态代码骨架。
-3. `RAW_CODE_STMT` 的组装细节。
+3. 文件写出细节。
 
 ### 10.2 建议的分析器拆分
 
@@ -389,7 +388,7 @@ classDiagram
 现有 `TaskCodeGenerator` 不建议一步删除，而建议先转型为 **TaskCodeContributor**：
 
 1. 第一阶段继续复用其 task type 分发能力。
-2. 但其输出从“直接写 AST 节点”改为“产出任务语义片段或 section model”。
+2. 但其输出从“直接拼接整文件代码”改为“产出任务语义片段或 section model”。
 3. 逐步收敛为只生成与 task 相关的动态 section 数据。
 
 伪代码示意：
@@ -481,31 +480,31 @@ ReplaceAll(tpl, "{{c}}", c);
 1. `ReplaceAll` 一类细节只能封装在 `TemplateRenderer` 内部。
 2. 业务代码看到的接口必须是 `Render(model)` 而非一串替换动作。
 
-## 11. 推荐方案中的 AST 落地设计
+## 11. 推荐方案中的文件写出设计
 
-由于 AST/Emitter 体系不能改，渲染后的完整文本仍要转回 AST。
+渲染后的结果不再转回 AST，而是直接以“文件文本”作为 codegen 产物。
 
-建议新增一个很薄的 lowering 层：
+建议新增一个很薄的写出层：
 
 ```cpp
-class AstLowering {
+struct GeneratedFile {
+  GeneratedFileIndex index;
+  std::string relative_path;
+  std::string content;
+};
+
+class ProgramWriter {
  public:
-  static void AppendTextAsRawCode(AstContext &ast_ctx,
-                                  const std::string &text,
-                                  std::vector<AstNode *> &program_part) {
-    std::stringstream ss(text);
-    std::string line;
-    while (std::getline(ss, line)) {
-      program_part.push_back(RAW_CODE_STMT(ast_ctx, line));
-    }
-  }
+  Status WriteFiles(const std::vector<GeneratedFile> &files,
+                    const std::string &ws_dir,
+                    std::vector<std::string> &output_paths) const;
 };
 ```
 
 这样能带来两个好处：
 
-1. renderer 可以专注于生成完整文本，不需要直接操作 AST。
-2. 现有 `Program` 和 `CppEmitter` 体系无需大改。
+1. renderer 可以直接面向完整文本建模，不需要再为 AST 形态妥协。
+2. 文件级模板、静态片段和动态 section 的边界更自然。
 
 ## 12. 关键流程时序
 
@@ -517,8 +516,7 @@ sequenceDiagram
     participant Builder as Om2DocumentBuilder
     participant Assets as AssetRepository
     participant Renderer as FileRenderer
-    participant Lowering as AstLowering
-    participant Program as Program
+    participant Writer as ProgramWriter
 
     Entry->>Builder: Build(ge_model)
     Builder-->>Entry: Om2Document
@@ -526,8 +524,8 @@ sequenceDiagram
     Renderer->>Assets: Get(template/static fragment)
     Assets-->>Renderer: string asset
     Renderer-->>Entry: file_text
-    Entry->>Lowering: AppendTextAsRawCode(file_text)
-    Lowering-->>Program: AstNode list
+    Entry->>Writer: WriteFiles(file_texts)
+    Writer-->>Entry: output file paths
 ```
 
 ### 13.2 任务代码生成时序
@@ -551,7 +549,8 @@ sequenceDiagram
 ### 14.1 入口流程伪代码
 
 ```cpp
-Status Om2Codegen::Generate(const GeModelPtr &ge_model, Program &program) {
+Status Om2Codegen::Generate(const GeModelPtr &ge_model,
+                            std::vector<GeneratedFile> &files) {
   Om2DocumentBuilder builder;
   AssetRepository assets;
 
@@ -570,11 +569,21 @@ Status Om2Codegen::Generate(const GeModelPtr &ge_model, Program &program) {
   std::string args_text = args_renderer.Render(doc);
   std::string load_and_run_text = load_and_run_renderer.Render(doc);
 
-  AstLowering::AppendTextAsRawCode(ast_ctx_, interface_text, program[kInterfaceHeader]);
-  AstLowering::AppendTextAsRawCode(ast_ctx_, kernel_reg_text, program[kKernelRegSource]);
-  AstLowering::AppendTextAsRawCode(ast_ctx_, resources_text, program[kResourcesSource]);
-  AstLowering::AppendTextAsRawCode(ast_ctx_, args_text, program[kArgsManagerSource]);
-  AstLowering::AppendTextAsRawCode(ast_ctx_, load_and_run_text, program[kLoadAndRunSource]);
+  files.push_back({GeneratedFileIndex::kInterfaceHeader,
+                   doc.model_name + "_interface.h",
+                   interface_text});
+  files.push_back({GeneratedFileIndex::kKernelRegSource,
+                   doc.model_name + "_kernel_reg.cpp",
+                   kernel_reg_text});
+  files.push_back({GeneratedFileIndex::kResourcesSource,
+                   doc.model_name + "_resources.cpp",
+                   resources_text});
+  files.push_back({GeneratedFileIndex::kArgsManagerSource,
+                   doc.model_name + "_args_manager.cpp",
+                   args_text});
+  files.push_back({GeneratedFileIndex::kLoadAndRunSource,
+                   doc.model_name + "_load_and_run.cpp",
+                   load_and_run_text});
   return SUCCESS;
 }
 ```
@@ -809,9 +818,9 @@ Lowering 层只做薄转换，应尽量不引入复杂失败点。
 
 本次 OM2 codegen 重构的推荐方向是：
 
-1. 采用“**文档模型 + 文件级模板 + 静态片段资产 + fragment renderer + AST lowering**”的混合式方案。
+1. 采用“**文档模型 + 文件级模板 + 静态片段资产 + fragment renderer + 文件写出层**”的混合式方案。
 2. 轻量借鉴自动融合“收编静态代码片段”的方式，但不引入其注册驱动架构。
 3. 逐步把 `ProgramGenerator` 从“业务分析 + 文件组装 + 字符串拼接中心”重构为更薄的协调层，最终由 `Om2DocumentBuilder` 与各 `FileRenderer` 分担职责。
 4. 全过程以产物兼容性和 UT 看护为第一优先级。
 
-该方案能在不改 AST/Emitter 的前提下，显著提升 OM2 codegen 的可维护性、可演进性和可验证性。
+该方案能在去除 AST 中转层后，进一步降低 OM2 codegen 的概念复杂度，并提升可维护性、可演进性和可验证性。

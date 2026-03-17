@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在不改变 OM2 codegen 产物行为的前提下，将 `base/common/om2/codegen` 重构为“业务分析层 + 文件渲染层 + 静态资产层”的轻量架构，并保留 `RAW_CODE_STMT` 作为最终落点。
+**Goal:** 在不改变 OM2 codegen 产物行为的前提下，将 `base/common/om2/codegen` 重构为“业务分析层 + 文件渲染层 + 静态资产层 + 文件写出层”的轻量架构。
 
-**Architecture:** 先引入中间模型 `Om2Document` 和文件渲染器，不直接改 AST/Emitter。静态骨架与公共 helper 从 C++ 字符串拼接中剥离成资产文件，复杂动态 section 通过 fragment renderer 生成，再由统一 lowering 层转成 `RAW_CODE_STMT`。
+**Architecture:** 先引入中间模型 `Om2Document` 和文件渲染器，静态骨架与公共 helper 从 C++ 字符串拼接中剥离成资产文件，复杂动态 section 通过 fragment renderer 生成，最终直接写出文件文本。
 
-**Tech Stack:** C++, CMake, raw string asset generation, existing AST/Emitter, unit tests
+**Tech Stack:** C++, CMake, raw string asset generation, file writer, unit tests
 
 ---
 
@@ -168,7 +168,7 @@ struct Om2Document {
 
 1. 默认值可用
 2. 关键字段可赋值
-3. 不依赖 AST 类型
+3. 不依赖任何 AST 类型
 
 - [ ] **Step 5: 提交中间模型**
 
@@ -234,7 +234,7 @@ git add base/common/om2/codegen/render/asset_repository.h \
 git commit -m "refactor: add om2 codegen asset repository"
 ```
 
-## Chunk 3: 轻量模板层与 lowering 层
+## Chunk 3: 轻量模板层与文件写出层
 
 ### Task 5: 引入 `TemplateRenderer`
 
@@ -279,43 +279,44 @@ git add base/common/om2/codegen/render/template_renderer.h \
 git commit -m "refactor: add om2 codegen template renderer"
 ```
 
-### Task 6: 引入 `AstLowering`
+### Task 6: 引入 `ProgramWriter`
 
 **Files:**
-- Create: `base/common/om2/codegen/render/ast_lowering.h`
-- Create: `base/common/om2/codegen/render/ast_lowering.cc`
+- Create: `base/common/om2/codegen/render/program_writer.h`
+- Create: `base/common/om2/codegen/render/program_writer.cc`
 - Test: `base/common/om2/codegen/program_generator_unittest.cc`
 
-- [ ] **Step 1: 定义 `AppendTextAsRawCode`**
+- [ ] **Step 1: 定义 `GeneratedFile` 与 `WriteFiles`**
 
 功能：
 
-1. 输入完整文本。
-2. 按行拆分。
-3. 转成 `RAW_CODE_STMT`。
+1. 输入完整文件文本。
+2. 按目标文件名写出。
+3. 返回最终输出路径。
 
-- [ ] **Step 2: 支持保留空行**
+- [ ] **Step 2: 支持稳定写出顺序**
 
-必要时以空字符串行保持输出格式稳定。
+必要时按 `GeneratedFileIndex` 或调用顺序写出，保证结果稳定。
 
 - [ ] **Step 3: 增加最小 UT**
 
 测试点：
 
-1. 多行文本转多行 AST。
-2. 空行行为符合预期。
+1. 多个文件文本写出成功。
+2. 输出路径集合符合预期。
+3. 文件内容与输入一致。
 
-- [ ] **Step 4: 在局部辅助代码中替换重复 lowering 逻辑**
+- [ ] **Step 4: 在入口路径上接线验证**
 
-若已有同类逻辑，先局部复用。
+先只在新方案入口上使用 `ProgramWriter`，不保留额外中转。
 
-- [ ] **Step 5: 提交 lowering**
+- [ ] **Step 5: 提交文件写出层**
 
 ```bash
-git add base/common/om2/codegen/render/ast_lowering.h \
-        base/common/om2/codegen/render/ast_lowering.cc \
+git add base/common/om2/codegen/render/program_writer.h \
+        base/common/om2/codegen/render/program_writer.cc \
         base/common/om2/codegen/program_generator_unittest.cc
-git commit -m "refactor: add om2 codegen ast lowering"
+git commit -m "refactor: add om2 codegen program writer"
 ```
 
 ## Chunk 4: 文件级模板与 renderer 骨架
@@ -507,7 +508,7 @@ git commit -m "refactor: add task contribution interface for om2 codegen"
 
 - [ ] **Step 2: 用 renderer 替代 `GenKernelRegConsts/CommonFuncs/FuncsImpl/RegisterKernelsImpl` 的文本拼接**
 
-- [ ] **Step 3: 通过 `AstLowering` 输出回 `Program`**
+- [ ] **Step 3: 通过 `ProgramWriter` 输出为文件文本**
 
 - [ ] **Step 4: 对比生成结果**
 
@@ -577,7 +578,7 @@ git commit -m "refactor: migrate om2 load and run generation to renderer"
 
 1. 创建 `Om2Document`
 2. 调用各 renderer
-3. 调用 `AstLowering`
+3. 调用 `ProgramWriter`
 
 - [ ] **Step 2: 保留兼容 facade**
 
@@ -648,7 +649,7 @@ git commit -m "docs: finalize om2 codegen refactor plan and cleanup"
 1. 每迁移一个文件就做文本级结果比对，不要等到全部迁完再看 diff。
 2. 首批只迁移最有价值、最能体现收益的三类文件：`kernel_reg.cpp`、`load_and_run.cpp`、`args_manager.cpp`。
 3. 若某个 task generator 的 contributor 化代价过高，允许短期保留旧逻辑，通过 adapter 包装结果。
-4. 任何时候都不要修改 AST/Emitter 体系来配合这次重构。
+4. 不要为了兼容旧设计重新引入 AST 中转层。
 5. 若发现模板无法优雅承载某段复杂逻辑，优先把逻辑移回 fragment renderer，而不是继续增强模板能力。
 
 ## 验收标准
