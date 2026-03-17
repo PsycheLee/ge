@@ -172,7 +172,7 @@ Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::
     GELOGE(ge::FAILED, "gather_dim status need add");
     return ge::FAILED;
   }
-  ss << case_ << ", " << y.vectorized_axis.size() << ">(";
+  ss << case_ << ", " << y.vectorized_axis.size() << "," << this->negative_index_support << ">(";
   ss << y <<  ", " << x1 << ", " << x2 << ", ";
   for (int i = y.vectorized_axis.size() - 1; i >= 0; i--) {
     auto vectorized_axis = tpipe.tiler.GetAxis(y.vectorized_axis[i]);
