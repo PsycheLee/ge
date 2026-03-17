@@ -17,6 +17,7 @@
 #include "analyzer/analyzer.h"
 #include "adx_datadump_server.h"
 #include "common/checker.h"
+#include "acl/acl_rt.h"
 #include "common/dump/dump_properties.h"
 #include "common/dump/dump_manager.h"
 #include "framework/common/util.h"
@@ -36,7 +37,7 @@
 #include "common/model/external_allocator_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
-#include "common/platform_info_util.h"
+#include "common/platform_info_util/platform_info_util.h"
 #include <api/gelib/gelib.h>
 #include "common/memory/tensor_trans_utils.h"
 #include "register/core_num_utils.h"
@@ -212,7 +213,7 @@ Status InnerSession::Initialize() {
   UpdateGlobalSessionContext();
   GetThreadLocalContext().SetGraphOption({});
   SetSessionDeviceId();
-  GE_CHK_STATUS_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())), "Set device failed.");
+  GE_CHK_STATUS_RET(aclrtSetDevice(static_cast<int32_t>(GetContext().DeviceId())), "Set device failed.");
 
   ModelHelper model_helper;
   GE_CHK_STATUS_RET(model_helper.GetHardwareInfo(options_), "[Get][Hardware]InnerSession Initialize: Get hardware info failed.");
@@ -259,7 +260,7 @@ Status InnerSession::Finalize() {
   // release analyzer saved info(Session Level)
   Analyzer::GetInstance()->DestroySessionJsonObject(session_id_);
 
-  GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
+  GE_CHK_RT(aclrtResetDevice(static_cast<int32_t>(GetContext().DeviceId())));
   GE_CHK_STATUS_RET(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
   VarManagerPool::Instance().RemoveVarManager(session_id_);
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
@@ -750,7 +751,8 @@ void InnerSession::SetTrainFlagOption() {
 
 Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
   UpdateGlobalSessionContext();
-  const auto ret = graph_manager_.CompileGraph(graph_id, session_id_, inputs);
+  GE_ASSERT_NOTNULL(user_graphs_manager_);
+  const auto ret = user_graphs_manager_->CompileGraph(graph_id, session_id_, inputs);
   GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u, inputs size:%zu.",
                     session_id_, graph_id, inputs.size());
   GELOGI("[InnerSession:%lu]Compile graph success, session_id:%lu, graph_id:%u, inputs size:%zu.",

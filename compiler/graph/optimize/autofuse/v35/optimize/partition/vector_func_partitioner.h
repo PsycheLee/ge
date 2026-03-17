@@ -1,4 +1,4 @@
-/**
+ /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -28,7 +28,11 @@ class VectorFuncPartitioner {
   using InsertOrderMap = std::vector<std::pair<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>>>;
   void DebugMergeLog() const;
   ge::Status InitClusters();
-  static void RefineEnableVFFlag(const ge::AscNodePtr &node, bool &enable_vf);
+  ClusterPtr CreateAndInitCluster(const ge::AscNodePtr &node, size_t &rank);
+  void EstablishClusterConnections(ClusterPtr &cluster, const ge::AscNodePtr &node);
+  void FixAllCompareClusterConnections();
+  void RefineEnableVFFlag(const ge::AscNodePtr &node, bool &enable_vf);
+  bool HasReduceNodeInGraph(const ge::AscGraph &impl_graph);
   static ge::Status InitClusterAttr(const std::unique_ptr<ge::ascir::AscIrCodegen> &codegen_impl,
                                     const ge::AscNodePtr &node, ClusterPtr &cluster);
   ge::Status MergeClusters();
@@ -57,6 +61,9 @@ class VectorFuncPartitioner {
   static ge::Status AddOutputDataAnchors(const ge::NodePtr &node, InsertOrderMap &out_data_to_peer_in_anchors);
 
   static bool HasDetectedCycle(const Cluster *const src, const Cluster *const dst);
+  static bool IsCompareOp(const ge::AscNodePtr &node);
+  bool TryMergeCompareOutputs(const ge::AscNodePtr &compare_node, ClusterPtr &cluster);
+  void FixCompareClusterConnections(const ClusterPtr &cluster, const ge::AscNodePtr &compare_node);
 
   ge::AscGraph &impl_graph_;
   ge::ComputeGraphPtr root_graph_;
@@ -66,6 +73,7 @@ class VectorFuncPartitioner {
   // dictionary for node->cluster
   ClusterDict cluster_dict_;
   size_t subgraph_id_ = 0UL;
+  bool graph_has_reduce_node_ = false;  // 缓存图是否有reduce节点
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_V2_VECTOR_FUNC_PARTITIONER_H
