@@ -244,9 +244,7 @@ class AscOverrides final : public OpOverrides {
 
   CseVar GatherLoad(const std::string &params, const std::string &indices,
             const TensorLoopDesc &loop_desc_params, const TensorLoopDesc &loop_desc_indices, int64_t axis, bool negative_index_support) override {
-            // const TensorLoopDesc &loop_desc_params, const TensorLoopDesc &loop_desc_indices, int64_t axis) override {
     const auto cse_key = CseKey<ascir_op::Gather>(params, indices, loop_desc_params, loop_desc_indices, axis, negative_index_support); // 所有入参
-    // const auto cse_key = CseKey<ascir_op::Gather>(params, indices, loop_desc_params, loop_desc_indices, axis); // 所有入参
     auto cached = LookUp(cse_key);
     if (cached.IsValid()) {
       return cached;
