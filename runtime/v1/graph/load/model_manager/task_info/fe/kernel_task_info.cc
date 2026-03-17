@@ -1361,10 +1361,9 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
         break;
       }
       case AddrType::FFTS_ADDR: {
-        uint64_t mode_addr = 0U;
-        uint32_t len = 0U;
-        GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &len));
-        AppendIoAddr(mode_addr, kAbsoluteMemType);
+        void* mode_addr_ptr = nullptr;
+        GE_CHK_RT_RET(aclrtGetHardwareSyncAddr(&mode_addr_ptr));
+        AppendIoAddr(reinterpret_cast<uint64_t>(mode_addr_ptr), kAbsoluteMemType);
         break;
       }
       case (AddrType::EVENT_ADDR): {
