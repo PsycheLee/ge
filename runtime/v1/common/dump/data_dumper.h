@@ -26,6 +26,8 @@
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "framework/common/ge_types.h"
 #include "runtime/base.h"
+#include "adump_pub.h"
+#include "adump_api.h"
 
 namespace ge {
 struct FirstLevelAddressInfo {
@@ -107,6 +109,8 @@ class DataDumper {
   void SaveLayerOpInfoOnWatcherMode(LayerOpOnWatcherModeInfo &op_info) {
     layer_op_on_watcher_mode_list_.emplace_back(std::move(op_info));
   }
+  // 设置 DavinciModel 指针，用于获取模型信息
+  void SetDavinciModel(const DavinciModel* model) { model_ = model; }
 
  private:
   void PrintCheckLog(std::string &dump_list_key);
@@ -150,6 +154,7 @@ class DataDumper {
   DumpProperties dump_properties_;
   InnerContext context_;
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info_;
+  const DavinciModel *model_{nullptr};
 
   // Build task info of op mapping info
   Status BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
@@ -188,6 +193,15 @@ class DataDumper {
   Status GetOffsetFromJson(const InnerDumpInfo &inner_dump_info, size_t tensor_idx, size_t input_size,
                            uint64_t &offset) const;
   Status UpdateOpMappingInfo();
+  Status DumpWithAdump();
+  Status DumpOpWithAdump(const InnerDumpInfo &dump_info, const Adx::DumpCfg &dumpCfg);
+  void DataDumper::FillWorkspaceTensorInfos(const InnerDumpInfo &dump_info, std::vector<Adx::TensorInfo>& tensors);
+  void DataDumper::FillOutputTensorInfos(const OpDescPtr &op_desc, const std::vector<void*>& output_addrs,
+                           const std::map<uint64_t, uint64_t>& cust_offset, uint64_t args_base,
+                           bool is_host_args, size_t input_count, std::vector<Adx::TensorInfo>& tensors);
+  void DataDumper::FillInputTensorInfos(const OpDescPtr &op_desc, const std::vector<void*>& input_addrs,
+                          const std::map<uint64_t, uint64_t>& cust_offset,
+                          uint64_t args_base, bool is_host_args, std::vector<Adx::TensorInfo>& tensors);
 };
 struct DataDumper::InnerDumpInfo {
   uint32_t task_id;
