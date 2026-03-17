@@ -45,6 +45,7 @@ target_link_libraries(jit_exe PRIVATE
         cce_headers
         c_sec
         ascend_protobuf
+        ascend_dump
         runtime
         unified_dlog
         json
