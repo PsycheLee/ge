@@ -70,7 +70,18 @@ bool Om2CodegenUtils::IsSupportedTask(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_END_GRAPH ||
          model_task_type == ModelTaskType::MODEL_TASK_FUSION_START ||
-         model_task_type == ModelTaskType::MODEL_TASK_FUSION_END;
+         model_task_type == ModelTaskType::MODEL_TASK_FUSION_END ||
+         model_task_type == ModelTaskType::MODEL_TASK_EVENT_RECORD ||
+         model_task_type == ModelTaskType::MODEL_TASK_EVENT_WAIT ||
+         model_task_type == ModelTaskType::MODEL_TASK_STREAM_SWITCH ||
+         model_task_type == ModelTaskType::MODEL_TASK_STREAM_ACTIVE ||
+         model_task_type == ModelTaskType::MODEL_TASK_LABEL_SET ||
+         model_task_type == ModelTaskType::MODEL_TASK_MEMCPY_ASYNC ||
+         model_task_type == ModelTaskType::MODEL_TASK_NOTIFY_RECORD ||
+         model_task_type == ModelTaskType::MODEL_TASK_NOTIFY_WAIT ||
+         model_task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX ||
+         model_task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO;
+
 }
 
 bool Om2CodegenUtils::RequireBinaryKernel(const ModelTaskType model_task_type) {
@@ -177,5 +188,18 @@ int32_t Om2CodegenUtils::TopicTypeToRtsFlag(const int32_t topic_type) {
   }
 
   return -1;
+}
+
+bool Om2CodegenUtils::IsAICpuTask(const ModelTaskType &task_type, domi::TaskDef &task_def) {
+  if (IsAllKernel(task_type)) {
+    auto kernel_type = task_def.kernel_with_handle().context().kernel_type();
+    return static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU;
+  } else if (task_type == ModelTaskType::MODEL_TASK_KERNEL || task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL) {
+    auto kernel_type = task_def.kernel().context().kernel_type();
+    return static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU;
+  }
+  else {
+    return false;
+  }
 }
 }
