@@ -109,11 +109,11 @@ REG_ASC_IR(Pad)
 REG_ASC_IR(Round)
     .Input("x", "T")
     .Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT})
+    .DataType("T", TensorType{DT_FLOAT, DT_BF16, DT_FLOAT16})
     .ComputeType(ge::ComputeType::kComputeElewise)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::RoundAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::RoundAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_FLOAT}}}});
+                            {{"T", TensorType{DT_FLOAT, DT_BF16, DT_FLOAT16}}}});
 
 // todo: Nop DT_INT64 后面根据需要放开
 REG_ASC_IR(Nop)

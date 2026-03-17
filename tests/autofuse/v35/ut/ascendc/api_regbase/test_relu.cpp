@@ -74,7 +74,7 @@ class TestApiReluUT : public testing::Test {
   static uint32_t Valid(ReluInputParam<T> &param) {
     uint32_t diff_count = 0;
     for (uint32_t i = 0; i < param.size; i++) {
-      const double atol = 1e-3;
+      const double atol = 1e-5;
       const double delta = static_cast<double>(param.y[i]) - static_cast<double>(param.exp[i]);
       if (delta > atol && delta < (-atol)) {
         diff_count++;
