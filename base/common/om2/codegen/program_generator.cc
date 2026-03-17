@@ -278,7 +278,42 @@ void EmitAicpuKernelTaskDistributeCode(std::stringstream &code) {
 )";
 }
 
-void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &code_stream) {
+Status SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes,
+                  const std::vector<ge::NodePtr> &netoutput_nodes, std::vector<uint64_t> &sort_mode_io_addr_offsets) {
+  std::map<uint32_t, uint64_t> data_node_map;
+  for (const auto &node : data_nodes) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    uint32_t data_node_attr_index;
+    if (!AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, data_node_attr_index)){
+      GELOGE(FAILED, "[OM2] Failed to get data node attr index, node=%s", node->GetName().c_str());
+      return FAILED;
+    }
+    const auto output_offsets = op_desc->GetOutputOffset();
+    GE_ASSERT_TRUE(!output_offsets.empty());
+    data_node_map.insert({data_node_attr_index, output_offsets[0]});
+  }
+  for (const auto& node : data_node_map) {
+    sort_mode_io_addr_offsets.push_back(node.second);
+  }
+
+  for (const auto &node : netoutput_nodes) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    const auto input_offsets = op_desc->GetInputOffset();
+    for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
+      const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+      GE_IF_BOOL_EXEC(tensor_desc == nullptr,
+                      GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
+                      continue);
+      sort_mode_io_addr_offsets.push_back(input_offsets[i]);
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+Status EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &code_stream,
+                           std::vector<ge::NodePtr> &data_nodes, std::vector<ge::NodePtr> &netoutput_nodes) {
   EMIT_CODE(code_stream, "  args_info_ = {");
   for (size_t i = 0UL; i < args_info.args_offset.size(); ++i) {
     EMIT_CODE(code_stream, "    {GetHostArgAddr(" + std::to_string(args_info.args_offset[i]) + "), GetDevArgAddr(" +
@@ -286,11 +321,14 @@ void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &cod
                                std::to_string(args_info.args_sizes[i]) + "},");
   }
   EMIT_CODE(code_stream, "  };");
+  std::vector<uint64_t> sort_mode_io_addr_offsets;
+  GE_ASSERT_SUCCESS(SortModeIoAddrOffsets(data_nodes, netoutput_nodes, sort_mode_io_addr_offsets));
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
   for (const auto& pair : args_info.io_addr_offset_map) {
     EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(pair.second) + "),");
   }
   EMIT_CODE(code_stream, "  };");
+  return ge::GRAPH_SUCCESS;
 }
 
 void EmitArgsTableMemberFunctionsCode(std::stringstream &code) {
@@ -807,7 +845,7 @@ Status ProgramGenerator::GenArgsTableImpl(std::vector<AstNode *> &ast_nodes) {
     "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_, args_size_, ACL_MEM_MALLOC_HUGE_FIRST));"));
   
   std::stringstream code_stream;
-  EmitArgsTableMappings(args_info_, code_stream);
+  GE_ASSERT_SUCCESS(EmitArgsTableMappings(args_info_, code_stream, data_nodes_, netoutput_nodes_));
   EMIT_CODE(code_stream, "  return ACL_SUCCESS;");
   EMIT_CODE(code_stream, "}");
   ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, code_stream.str()));
@@ -826,6 +864,8 @@ Status ProgramGenerator::Init(const GeModelPtr &model) {
   args_info_ = {};
   aicpu_task_num_ = 0U;
   model_io_offsets_.clear();
+  data_nodes_.clear();
+  netoutput_nodes_.clear();
 
   GE_ASSERT_NOTNULL(ge_model_);
   GE_ASSERT_SUCCESS(PrepareGraphData());
