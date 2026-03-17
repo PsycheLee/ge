@@ -148,7 +148,8 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
                                HcclDataType dataType, rtStream_t streamMain, const char* tag, std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
-                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain);
+                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain, 
+                               const char* tag, std::vector<aclrtStream> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult RefreshAllgatherOutputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                         const std::string &sGroup, void *&outputAddr, u64 outputOffset, u64 curSize,
                                         u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,

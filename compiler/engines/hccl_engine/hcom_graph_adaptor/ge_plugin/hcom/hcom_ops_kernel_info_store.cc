@@ -797,23 +797,55 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceOpKernel(const ge::GETaskInfo &t
   void *inputDataPtr = reinterpret_cast<void *>(inputAddr);
   void *outputDataPtr = reinterpret_cast<void *>(outputAddr);
 
+  // 准备平铺参数
+  char tag[TAG_LENGTH];
+  int ret = sprintf_s(tag, sizeof(tag), "%s", tagVec[0].c_str());
+  if (ret <= 0) {
+      HCCL_ERROR("failed to fill tag");
+      return HCCL_E_INTERNAL;
+  }
+  
+  // 获取 streams
+  std::vector<rtStream_t> streams;
+  CHK_RET(GetStreamsFromTaskInfo(hcclInfo, streams));
+  void** streamArray = nullptr;
+  size_t streamCount = streams.size();
+  if (streamCount > 0) {
+      streamArray = streams.data();
+  }
+  
+  // 获取工作空间
+  void* scratchMemAddr = nullptr;
+  uint64_t scratchMemSize = 0;
+  CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &scratchMemAddr, scratchMemSize));
+
   if (task.needRefresh) {
     CHK_RET(HcomAllReduceLoop(task, tagVec, shapeType, comm, group, inputDataPtr, outputDataPtr, count, dataType,
-                              reduceType, streamMain));
+                              reduceType, streamMain, tag, streams, scratchMemAddr, scratchMemSize));
   } else {
     CHK_RET(CleanIntervalMemoryOpKernel(task, tagVec[0], reinterpret_cast<uintptr_t>(inputDataPtr), 0, streamMain,
                                         HcclCMDType::HCCL_CMD_ALLREDUCE));
-
+    const char *groupName = nullptr;
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
-      CHK_RET(HcomAllReduce(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType, group.c_str(),
-                            streamMain));
+      groupName = group.c_str();
     } else {
-      char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
-      CHK_RET(HcomAllReduce(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType, groupname,
-                            streamMain));
+      char *tmp = nullptr;
+      CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
+      groupName = tmp;
     }
-  }
+      HCCL_INFO("[HcomAllReduceOpKernel] groupName: [%s]", groupName);
+      bool openSourceTag = false;
+      CHK_RET(IsUsingOpenSource(openSourceTag));
+      if (openSourceTag) {      
+        HCCL_INFO("[HcomAllReduceOpKernel] enter opensource produce, call HcceAllReduceGraphMode");
+        CHK_PRT(HcceAllReduceGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, 
+                                       streamArray, streamCount, scratchMemAddr, scratchMemSize));
+        HCCL_INFO("[HcomAllReduceOpKernel] HcceAllReduceGraphMode end");
+      } else {
+        CHK_RET(HcomAllReduce(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType, groupname,
+                              streamMain));
+      }
+    }
 
   return HCCL_SUCCESS;
 }
@@ -847,7 +879,8 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceLoop(const ge::GETaskInfo &task,
                                                      u32 shapeType, const int64_t &comm, const std::string &group,
                                                      void *&inputDataPtr, void *&outputDataPtr, u64 count,
                                                      HcclDataType dataType, HcclReduceOp reduceType,
-                                                     rtStream_t streamMain) {
+                                                     rtStream_t streamMain, const char* tag, std::vector<aclrtStream> &streams, 
+                                                     void* scratchMemAddr, uint64_t scratchMemSize) {
   // 获取 in ccl buf
   u64 commInputSize;
   CHK_RET(GetHcomInCCLbufferSize(commInputSize, shapeType, comm, group));
@@ -898,12 +931,31 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceLoop(const ge::GETaskInfo &task,
     }
 
     // 执行 hcom 算子
+    const char *groupName = nullptr;
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
-      CHK_RET(HcomAllReduce(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType,
-                            group.c_str(), streamMain));
+      // CHK_RET(HcomAllReduce(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType,
+      //                       group.c_str(), streamMain));
     } else {
-      char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      groupName = group.c_str();
+      CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
+      groupName = tmp;
+    }
+
+    HCCL_INFO("[HcomAllReduceLoop] groupName: [%s]", groupName);
+    bool openSourceTag = false;
+    CHK_RET(IsUsingOpenSource(openSourceTag));
+    if (openSourceTag) {
+      HCCL_INFO("[HcomAllReduceLoop] enter opensource produce, call HcceAllReduceGraphMode");
+      // 准备 streams 参数
+      void** streamArray = nullptr;
+      size_t streamCount = streams.size();
+      if (streamCount > 0) {
+          streamArray = streams.data();
+      }
+      CHK_PRT(HcceAllReduceGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, 
+                                     streamArray, streamCount, scratchMemAddr, scratchMemSize));
+      HCCL_INFO("[HcomAllReduceLoop] HcceAllReduceGraphMode end");
+    } else {
       CHK_RET(HcomAllReduce(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType,
                             groupname, streamMain));
     }
