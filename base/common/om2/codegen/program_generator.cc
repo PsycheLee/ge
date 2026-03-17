@@ -488,7 +488,7 @@ void EmitInitNotifyEventLabelCode(const Om2RuntimeParam &runtime_param, std::str
   if (runtime_param.event_num > 0U) {
     EMIT_CODE(code, "  // 创建Event");
     EMIT_CODE(code, "  for (size_t i = 0; i < " + std::to_string(runtime_param.event_num) + "; ++i) {");
-    EMIT_CODE(code, "    OM2_CHK_STATUS(aclrtCreateEventWithFlag(&event_list_[i], ACL_EVENT_SYNC));");
+    EMIT_CODE(code, "    OM2_CHK_STATUS(aclrtCreateEventWithFlag(&event_list_[i], ACL_EVENT_SYNC | ACL_EVENT_CAPTURE_STREAM_PROGRESS | ACL_EVENT_TIME_LINE));");
     EMIT_CODE(code, "  }");
   }
   if (runtime_param.label_num > 0U) {
@@ -503,6 +503,16 @@ void EmitInitNotifyEventLabelCode(const Om2RuntimeParam &runtime_param, std::str
 void EmitReleaseResourcesCode(const Om2RuntimeParam &runtime_param, std::stringstream &code) {
   if (runtime_param.label_num > 0U) {
     EMIT_CODE(code, R"(
+  for (auto label_goto_ex_index_value : label_goto_ex_index_values_) {
+    OM2_CHK_STATUS(aclrtFree(label_goto_ex_index_value));
+  }
+  for (const auto& item : label_goto_args_) {
+    void* arg_addr = item.second.first;
+    if (arg_addr != nullptr) {
+      OM2_CHK_STATUS(aclrtDestroyLabelList(arg_addr));
+    }
+  }
+  label_goto_args_.clear();
   for (auto label : label_list_) {
     if (label != nullptr) {
       OM2_CHK_STATUS(aclrtDestroyLabel(label));
@@ -1124,6 +1134,8 @@ class Om2Model {
   uint64_t *session_id_;
   uint64_t kernel_id_;
   std::vector<void *> dev_ext_info_mem_ptrs_;
+  vector<void *> label_goto_ex_index_values_;
+  std::map<uint32_t, std::pair<void *, uint32_t>> label_goto_args_;
 };)");
   WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model class definition is generated.");
@@ -1359,11 +1371,13 @@ Status ProgramGenerator::GenerateInterfaceHeader(Program &program) {
 #include <functional>
 #include <cstdint>
 #include <type_traits>
+#include <map>
 
 #include "securec.h"
 #include "acl/acl.h"
 #include "acl/acl_base.h"
 #include "exe_graph/runtime/tensor.h"
+#include "rt.h"
 )";
   WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, include_header));
   GenInterfaceHeaderMacros(program);
@@ -1417,7 +1431,6 @@ Status ProgramGenerator::GenerateKernelRegSource(Program &program) {
 }
 
 Status ProgramGenerator::GenerateLoadAndRunSource(Program &program) {
-  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"rt_external_kernel.h\""));
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"" + ge_model_->GetName() + "_interface.h\"\n"));
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "namespace om2 {"));
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace {")));

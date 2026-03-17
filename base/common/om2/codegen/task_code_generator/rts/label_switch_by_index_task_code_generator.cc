@@ -13,12 +13,76 @@
 
 namespace ge {
 Status LabelSwitchByIndexTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  (void)context;
+  std::vector<AddrGenInfo> input_addr_nodes_;
+  GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
+
+  const domi::LabelSwitchByIndexDef &label_switch = context.task_def.label_switch_by_index();
+  uint32_t branch_max = label_switch.label_max();
+  uint32_t stream_id = context.task_def.stream_id();
+
+  std::string op_head = "op" + std::to_string(label_switch.op_index()) + "_";
+
+  // labelList
+  std::vector<uint32_t> label_idx_list;
+  if (!AttrUtils::GetListInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_LIST, label_idx_list)) {
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail, attribute value not set",
+                         ATTR_NAME_LABEL_SWITCH_LIST.c_str(), context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+    GELOGE(INTERNAL_ERROR, "[Get][Attr] %s in op:%s(%s) failed, attribute value not set",
+           ATTR_NAME_LABEL_SWITCH_LIST.c_str(), context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+    return INTERNAL_ERROR;
+  }
+  const auto validate_label_id = [&context](const std::vector<uint32_t> &ids) -> bool {
+    return std::all_of(ids.cbegin(), ids.cend(),
+                       [&context](const uint32_t id) -> bool { return id < context.runtime_param.label_num(); });
+  };
+  if (label_idx_list.empty() || (label_idx_list.size() != branch_max) || (!validate_label_id(label_idx_list))) {
+    REPORT_INNER_ERR_MSG("E19999", "label_idx_list in op:%s(%s) is empty, or size:%zu != branch_max:%u, check invalid",
+                         context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(), label_idx_list.size(),
+                         branch_max);
+    GELOGE(INTERNAL_ERROR, "[Check][Param] %s(%s) label index size:%zu, task branch max:%u.",
+           context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(), label_idx_list.size(), branch_max);
+    return INTERNAL_ERROR;
+  }
+
+
+  std::vector<rtLabel_t> label_used(static_cast<size_t>(branch_max), nullptr);
+  for (size_t idx = 0U; idx < label_idx_list.size(); ++idx) {
+    const uint32_t label_id = label_idx_list[idx];
+    GE_CHECK_NOTNULL(label_list_[static_cast<size_t>(label_id)]);
+    label_used[idx] = label_list_[static_cast<size_t>(label_id)];
+  }
+
+  std::stringstream code_stream;
+  std::string label_used_name = op_head + "label_used";
+  std::string label_list_name = op_head + "label_list";
+
+  code_stream << "  std::vector<rtLabel_t> "<< label_used_name << "(static_cast<size_t>("
+              << std::to_string(branch_max) << ", nullptr);\n"
+  for (size_t idx = 0U; idx < label_idx_list.size(); ++idx) {
+    const uint32_t label_id = label_idx_list[idx];
+    code_stream << "  "+ label_used_name +"[idx] = label_list_[static_cast<size_t>(" + std::to_string(label_id) + ")];\n";
+  }
+
+  code_stream << "  aclrtLabelList " + label_list_name + "{nullptr};\n";
+  code_stream << "  aclrtCreateLabelList(" + label_used_name + ".data(), " +label_used_name + ".size(), &"
+                 + label_list_name + ");\n";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
+
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelLabelSwitchByIndexDistribute("
+    + input_addr_nodes_[0].var_name +", "
+    + std::to_string(branch_max) + ", " + label_list_name + ", stream_list_[" + std::to_string(stream_id) + "]));"
+    ));
   return SUCCESS;
 }
 
 Status LabelSwitchByIndexTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
-  (void)context;
+  std::stringstream code_stream;
+  code_stream << R"(aclError KernelLabelSwitchByIndexDistribute(void *ptr, uint32_t maxValue, aclrtLabelList labelList, aclrtStream stream) {
+  OM2_CHK_STATUS(aclrtSwitchLabelByIndex(ptr, maxValue, labelList, stream));
+  return ACL_SUCCESS;
+}
+)";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   return SUCCESS;
 }
 
