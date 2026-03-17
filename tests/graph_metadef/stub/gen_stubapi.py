@@ -237,6 +237,8 @@ RETURN_STATEMENTS = {
     'CompileTimeTensorDesc*': '    return nullptr;',
     'RuntimeAttrs*': '    return nullptr;',
     'DeviceTilingContextBuilder& DeviceTilingContextBuilder::': '    return *this;',
+    'KernelContextHolder KernelRunContextBuilder::': 'static KernelContextHolder default_holder;\n    return default_holder;',
+    'ge::NodePtr KernelRunContextBuilder::': '    return nullptr;',
     'OpDescPtr': '    return nullptr;',
     'std::set<ge::AscendString>&': '   return {};',
     'ResourceContext*': '    return nullptr;',
@@ -1078,6 +1080,7 @@ def collect_header_files(inc_file):
         'metadef/register/',
         'metadef/third_party/transformer/src/',
         'include/register/',
+        'graph_metadef/'
         # add include dirs
     ]
     for inc_dir in inc_dirs:
@@ -1111,6 +1114,8 @@ def generate_stub_file(inc_file, out_cc_dir):
     :return:
     """
     shared_includes_content = collect_header_files(inc_file)
+    for test in shared_includes_content:
+        logging.info("shared_includes_content is [%s] ", test)
     cc_file = re.sub(r'([^/]+)\.h$', r'stub_\1.cc', inc_file)
     h_2_cc = H2CC(inc_file, out_cc_dir + cc_file[cc_file.rindex('/') + 1:], shared_includes_content)
     h_2_cc.h2cc()
