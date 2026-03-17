@@ -54,12 +54,6 @@ ge::Status BuildMultiCaseG1(ge::AscGraph &graph);
 ge::Status BuildMultiCaseG2(ge::AscGraph &graph);
 ge::Status BuildMultiCaseG3(ge::AscGraph &graph);
 ge::Status BuildMultiCaseG4(ge::AscGraph &graph);
-// Result1 的图构建函数
-ge::Status BuildMultiCaseR1_G0(ge::AscGraph &graph);
-ge::Status BuildMultiCaseR1_G1(ge::AscGraph &graph);
-ge::Status BuildMultiCaseR1_G2(ge::AscGraph &graph);
-ge::Status BuildMultiCaseR1_G3(ge::AscGraph &graph);
-ge::Status BuildMultiCaseR1_G4(ge::AscGraph &graph);
 }  // namespace cg
 }  // namespace ascir
 }  // namespace ge
@@ -207,28 +201,15 @@ ascir::FusedScheduledResult BuildFusedScheduledResultMultiTilingCase(uint32_t nu
     for (uint32_t g = 0U; g < num_groups; ++g) {
       ascir::ScheduleGroup group;
 
-      // 为当前 (Result, Group) 选择对应的图构建函数
+      // 为当前 Group 选择对应的图构建函数
       GraphBuilderFunc builder;
-      if (r == 0) {
-        // Result0: 使用 G0-G4
-        switch (g) {
-          case 0: builder = ge::ascir::cg::BuildMultiCaseG0; break;  // Symbol("ND")
-          case 1: builder = ge::ascir::cg::BuildMultiCaseG1; break;  // Symbol("S0")
-          case 2: builder = ge::ascir::cg::BuildMultiCaseG2; break;  // Symbol("TC2")
-          case 3: builder = ge::ascir::cg::BuildMultiCaseG3; break;  // Symbol("TC3")
-          case 4: builder = ge::ascir::cg::BuildMultiCaseG4; break;  // Symbol("TC4")
-          default: break;
-        }
-      } else {
-        // Result1: 使用 R1_G0-R1_G4
-        switch (g) {
-          case 0: builder = ge::ascir::cg::BuildMultiCaseR1_G0; break;  // Symbol("R1G0")
-          case 1: builder = ge::ascir::cg::BuildMultiCaseR1_G1; break;  // Symbol("R1G1")
-          case 2: builder = ge::ascir::cg::BuildMultiCaseR1_G2; break;  // Symbol("R1G2")
-          case 3: builder = ge::ascir::cg::BuildMultiCaseR1_G3; break;  // Symbol("R1G3")
-          case 4: builder = ge::ascir::cg::BuildMultiCaseR1_G4; break;  // Symbol("R1G4")
-          default: break;
-        }
+      switch (g) {
+        case 0: builder = ge::ascir::cg::BuildMultiCaseG0; break;  // Symbol("ND")
+        case 1: builder = ge::ascir::cg::BuildMultiCaseG1; break;  // Symbol("S0")
+        case 2: builder = ge::ascir::cg::BuildMultiCaseG2; break;  // Symbol("TC2")
+        case 3: builder = ge::ascir::cg::BuildMultiCaseG3; break;  // Symbol("TC3")
+        case 4: builder = ge::ascir::cg::BuildMultiCaseG4; break;  // Symbol("TC4")
+        default: break;
       }
 
       // 每个 Group 包含多个 TilingCase（多个 impl_graph）
