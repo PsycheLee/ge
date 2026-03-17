@@ -125,6 +125,8 @@ Status VariablePrepareOpPass::DealWritableNode(const NodePtr &writable_node, int
                                 cur_node->GetName().c_str(), cur_output_index, var_node->GetName().c_str());
                          return FAILED);
       } else {
+        GELOGE("InsertVariableRef");
+        return FAILED;
         // Insert variable ref node before ref input without corresponding ref output
         CHECK_FALSE_EXEC(InsertVariableRef(cur_node, cur_input_index, var_node) == SUCCESS,
                          GELOGE(FAILED, "[Insert][VariableRef] and ref identity failed, node:%s, in index:%d, var:%s",
