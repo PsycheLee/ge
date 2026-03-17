@@ -10,15 +10,75 @@
 
 #include "stream_switch_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
+#include "common/om2/codegen/om2_model_utils.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace ge {
 Status StreamSwitchTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  (void)context;
+  // input_ptr, value_ptr
+  std::vector<AddrGenInfo> input_addr_nodes_;
+  GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
+
+  // cond
+  uint32_t cond = 0U;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(context.op_desc, ATTR_NAME_STREAM_SWITCH_COND, cond),
+                 "[Get][Attr] %s in op:%s(%s) fail", ATTR_NAME_STREAM_SWITCH_COND.c_str(),
+                 context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+
+  // true_stream
+  std::vector<uint32_t> active_stream_list;
+  GE_ASSERT_TRUE(AttrUtils::GetListInt(context.op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list) &&
+                 active_stream_list.size() == kTrueBranchStreamNum_1,
+                 "[Get][Attr] %s in op:%s fail, active_stream_list.size():%zu", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
+                 context.op_desc->GetName().c_str(), active_stream_list.size());
+  const size_t true_stream_index = static_cast<size_t>(active_stream_list.front());
+  GE_ASSERT_TRUE(true_stream_index < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] active_stream_index:%zu in op:%s(%s) >= stream list size:%u in model",
+                 true_stream_index, context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(),
+                 context.runtime_param.stream_num);
+
+  // stream
+  uint32_t stream_id = context.task_def.stream_id();
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
+
+  // data_type
+  int64_t data_type = 0;
+  if (context.op_desc->HasAttr(ATTR_NAME_SWITCH_DATA_TYPE) &&
+      !AttrUtils::GetInt(context.op_desc, ATTR_NAME_SWITCH_DATA_TYPE, data_type)) {
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail, attribute value not int",
+                        ATTR_NAME_SWITCH_DATA_TYPE.c_str(), context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+    GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail, attribute value not int",
+            ATTR_NAME_SWITCH_DATA_TYPE.c_str(), context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+    return FAILED;
+  }
+  GELOGI("Stream Switch Task Codegen: op[%s], cond[%u], true stream id[%lu], stream id[%u], data type[%ld].",
+         context.op_desc->GetName().c_str(), cond, true_stream_index, stream_id, data_type);
+
+  // 渲染
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
+    + " ==============================="));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  OM2_CHK_STATUS(KernelStreamSwitchDistribute(\"" + context.op_desc->GetName() + "\", "
+    + input_addr_nodes_[0].var_name + ", static_cast<aclrtCondition>(" + std::to_string(cond) + "), "
+    + input_addr_nodes_[1].var_name + ", stream_list_[" + std::to_string(true_stream_index) + "], stream_list_["
+    + std::to_string(stream_id) + "], static_cast<aclrtCompareDataType>(" + std::to_string(data_type) + ")));"));
   return SUCCESS;
 }
 
 Status StreamSwitchTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
-  (void)context;
+  std::stringstream code_stream;
+  code_stream << R"(aclError KernelStreamSwitchDistribute(const char_t *const op_name, void *input_ptr,
+    aclrtCondition cond, void *value_ptr, aclrtStream true_stream, aclrtStream stream, aclrtCompareDataType data_type) {
+  OM2_CHK_RT(rtSetTaskTag(op_name));
+  OM2_CHK_STATUS(aclrtSwitchStream(input_ptr, cond, value_ptr, data_type, true_stream, stream));
+  return ACL_SUCCESS;
+}
+)";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   return SUCCESS;
 }
 
