@@ -36,6 +36,7 @@ struct Om2RuntimeParam {
   uint32_t event_num = 0U;
   uint32_t label_num = 0U;
   uint32_t kernel_bin_num = 0U;
+  uint64_t logic_mem_base = 0U;
 };
 
 struct ArgsInfo {
@@ -43,6 +44,14 @@ struct ArgsInfo {
   std::vector<uint64_t> args_offset;
   std::multimap<uint64_t, uint64_t> io_addr_offset_map; // mapping between compiled offset addr to host arg offset addr
   uint64_t host_args_len = 0U;
+};
+
+struct TaskInitContext {
+  AstContext &ast_ctx;
+  std::vector<AstNode *> &nodes;
+  const OpDescPtr op_desc;
+  const domi::TaskDef &task_def;
+  Om2RuntimeParam runtime_param;
 };
 
 struct TaskDistributionContext {
@@ -59,6 +68,7 @@ struct TaskDistributionContext {
   ArgsInfo &args_info;
   uint64_t &args_table_index;
   std::set<int64_t> model_io_offsets;
+  std::unordered_map<uint32_t, uint32_t> &op_index_to_count_map;
 };
 
 struct TaskDistributionImplContext {
