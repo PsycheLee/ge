@@ -817,6 +817,12 @@ class ReciprocalAscIrCodegenImplV2 : public AscIrCodegenV2 {
     (void) reciprocal_node;
     return true;
   }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    const std::map<ge::DataType, ge::DataType> reciprocal_dtype_map = {
+      {ge::DataType::DT_BF16, ge::DataType::DT_FLOAT}
+    };
+    return GetConversionFromDtypeMap(node, reciprocal_dtype_map);
+  }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_unary_intf.h",
