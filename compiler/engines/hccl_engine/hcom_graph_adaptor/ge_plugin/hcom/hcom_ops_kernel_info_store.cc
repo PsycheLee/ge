@@ -999,7 +999,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
     CHK_RET(IsUsingOpenSource(openSourceTag));
     if (openSourceTag) {      
       HCCL_INFO("[HcomAllGatherOpKernel] enter opensource produce, call HcceAllGatherGraphMode");
-      CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+      CHK_RET(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomAllGatherOpKernel] HcceAllGatherGraphMode end");
     } else {
       CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain));
@@ -1121,7 +1121,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
       if (streamCount > 0) {
           streamArray = streams.data();
       }
-      CHK_PRT(HcceAllGatherGraphMode(commInputPtr, commOutputPtr, curCount, dataType, groupName, streamMain, tagVec[loopTime].c_str(), 
+      CHK_RET(HcceAllGatherGraphMode(commInputPtr, commOutputPtr, curCount, dataType, groupName, streamMain, tagVec[loopTime].c_str(), 
                                      streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomAllGatherLoop] HcceAllGatherGraphMode end");
     } else {
@@ -1936,7 +1936,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendOpKernel(const ge::GETaskInfo &task,
     CHK_RET(IsUsingOpenSource(openSourceTag));
     if (openSourceTag) {      
       HCCL_INFO("[HcomSendOpKernel] enter opensource produce, call HcceSendGraphMode");
-      CHK_PRT(HcceSendGraphMode(
+      CHK_RET(HcceSendGraphMode(
         inputDataPtr, count, dataType, destRank, groupName.c_str(), streamMain,
         tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomSendOpKernel] HcceSendGraphMode end");
@@ -2011,7 +2011,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendLoop(
     }
 
     if (openSourceTag) {
-      CHK_PRT(HcceSendGraphMode(
+      CHK_RET(HcceSendGraphMode(
         commInputPtr, curCount, dataType, destRank, groupName.c_str(), streamMain,
         tagVec[loopTime].c_str(), streamArray, streamCount, scratchMemAddr, scratchMemSize));
     } else {
@@ -2100,7 +2100,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveOpKernel(const ge::GETaskInfo &tas
     CHK_RET(IsUsingOpenSource(openSourceTag));
     if (openSourceTag) {      
       HCCL_INFO("[HcomReceiveOpKernel] enter opensource produce, call HcceRecvGraphMode");
-      CHK_PRT(HcceRecvGraphMode(outputDataPtr, count, dataType, srcRank, groupName.c_str(), streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+      CHK_RET(HcceRecvGraphMode(outputDataPtr, count, dataType, srcRank, groupName.c_str(), streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomReceiveOpKernel] HcceRecvGraphMode end");
     } else {
       CHK_RET(HcomReceive(tagVec[0].c_str(), outputDataPtr, count, dataType, srcRank, srTag, groupName.c_str(), streamMain));
@@ -2170,7 +2170,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveLoop(
     }
 
     if (openSourceTag) {
-      CHK_PRT(HcceRecvGraphMode(
+      CHK_RET(HcceRecvGraphMode(
         commOutputPtr, curCount, dataType, srcRank, groupName.c_str(), streamMain,
         tagVec[loopTime].c_str(), streamArray, streamCount, scratchMemAddr, scratchMemSize));
     } else {
