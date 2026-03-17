@@ -263,7 +263,7 @@ REG_ASC_IR(IsFinite)
 REG_ASC_IR(Relu)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::ReluAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::ReluAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_INT32, DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_INT32, DT_FLOAT16, DT_FLOAT, DT_UINT8}}}});
 
 REG_ASC_IR(Neg)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::NegAscIrAttImplV2>(),
