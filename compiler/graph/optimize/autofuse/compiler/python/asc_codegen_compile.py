@@ -192,15 +192,38 @@ template class std::vector<bool>;
 def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape, is_cube=False):
     generate_cmake_lists(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape, is_cube)
 
-    # 生成 PCH 头文件（与开关联动）
-    pch_enabled = os.getenv("AUTOFUSE_HOST_ENABLE_PCH", "").lower() in ("1", "true", "on", "yes")
+    # 统计 tiling_func 文件数，用于动态 PCH 策略决策
+    cpp_files = [f for f in os.listdir(host_build_dir) if f.endswith('.cpp')]
+    num_files = len(cpp_files)
+
+    # 动态 PCH 策略：根据文件数决定是否启用 PCH
+    # PCH 成本/收益分析（基于实测数据）：
+    # - PCH 生成时间：1.85s（一次性成本）
+    # - 单文件节省时间：0.19s
+    # - 盈亏平衡点：~10 个文件
+    pch_gen_cost = 1.85  # PCH 生成时间（秒）
+    saving_per_file = 0.19  # 单文件节省时间（秒）
+    breakeven_files = int(pch_gen_cost / saving_per_file) + 1  # 盈亏平衡点（向上取整）
+
+    pch_enabled_by_env = os.getenv("AUTOFUSE_HOST_ENABLE_PCH", "").lower() in ("1", "true", "on", "yes")
+
+    # 只有当文件数 >= 盈亏平衡点，且环境变量启用时，才真正启用 PCH
+    pch_enabled = pch_enabled_by_env and (num_files >= breakeven_files)
+
     if pch_enabled:
         _generate_pch_header(host_build_dir)
+        logger.info(f"PCH enabled: {num_files} files >= {breakeven_files} (breakeven point)")
+    elif pch_enabled_by_env:
+        logger.info(f"PCH disabled: {num_files} files < {breakeven_files} (breakeven point), avoiding overhead")
+    else:
+        logger.info("PCH disabled: environment variable not set")
 
     # 生成 Extern Template 显式实例化文件（与开关联动）
+    # 注意：Extern Template 生成成本（~0.5s）可能大于收益，建议默认禁用
     extern_template_enabled = os.getenv("AUTOFUSE_HOST_ENABLE_EXTERN_TEMPLATE", "").lower() in ("1", "true", "on", "yes")
     if extern_template_enabled:
         _generate_extern_template_instantiations(host_build_dir)
+        logger.info(f"Extern template enabled: AUTOFUSE_HOST_ENABLE_EXTERN_TEMPLATE detected")
 
     ori_directory = os.getcwd()
     # 切换到临时工作目录
@@ -211,7 +234,6 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile,
     # 注入 PCH cache 变量
     if pch_enabled:
         cmake_command.append("-DAUTOFUSE_ENABLE_HOST_PCH=ON")
-        logger.info(f"PCH enabled: AUTOFUSE_HOST_ENABLE_PCH detected")
 
     # 注入 Extern Template cache 变量
     if extern_template_enabled:
