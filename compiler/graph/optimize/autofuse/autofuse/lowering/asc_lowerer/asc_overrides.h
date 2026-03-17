@@ -271,7 +271,7 @@ class AscOverrides final : public OpOverrides {
 
     GE_WARN_ASSERT(gatherload.Src() != nullptr);
     GET_IR_ATTR(Gather, gatherload.Src())->SetAxis(axis);
-    GET_IR_ATTR(Gather, gatherload.Src())->SetNegativeIndexSupport(negative_index_support);
+    GET_IR_ATTR(Gather, gatherload.Src())->SetNegative_index_support(negative_index_support);
 
     gatherload.SetTensorLoop(asc_axis_, asc_axis_repeats_, ContiguousStrides(asc_axis_repeats_));
     return MakeCse(cse_key, gatherload);
