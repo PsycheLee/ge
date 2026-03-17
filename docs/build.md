@@ -31,6 +31,25 @@ GE支持源码编译。在源码编译前，请完成[基础环境准备](#安�
      libgraph-easy-perl patch
      ```
 
+#### 检查编译环境
+
+安装完成后，建议执行环境检查脚本，确认当前环境是否满足编译要求。
+
+```bash
+bash scripts/check_env.sh
+```
+
+检查结果说明如下：
+
+| 状态 | 含义 | 处理建议 |
+|---|---|---|
+| **[PASS]** | 检查通过 | 无需处理 |
+| **[WARNING]** | 非关键依赖缺失或版本存在偏差 | 建议修复，不影响核心编译 |
+| **[ERROR]** | 关键依赖缺失或版本不兼容 | 必须修复，否则无法编译 |
+
+> [!NOTE] 注意
+> 环境检查脚本中所有的检查项和版本约束严格来源于 docs/build.md 和 requirements.txt，如文档和依赖更新，请同步修改[脚本](../scripts/check_env.sh)
+
 ### 2. 安装软件包
 
 #### 步骤一：安装社区版CANN Toolkit包
@@ -50,7 +69,7 @@ GE支持源码编译。在源码编译前，请完成[基础环境准备](#安�
 
 运行样例时必须安装该软件包，若仅编译源码，可跳过本操作。
 
-根据产品型号和环境架构，下载对应CANN ops包，请选择最新版本，[下载链接](https://mirror-centralrepo.devcloud.cn-north-4.huaweicloud.com/artifactory/cann-run-release/software/9.0.0/)。
+根据产品型号和环境架构，下载对应CANN ops包，请选择最新版本，[下载链接](https://ascend.devcloud.huaweicloud.com/artifactory/cann-run-mirror/software/master/)。
 
 - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box 异构组件：`Ascend-cann-910b-ops_${cann_version}_linux-${arch}.run`
 - Atlas A3 训练系列产品/Atlas A3 推理系列产品：`Ascend-cann-A3-ops_${cann_version}_linux-${arch}.run`

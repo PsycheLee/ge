@@ -339,7 +339,7 @@ class TPipe : public Variable {
   Status LocalTensorDefine(std::string &result) const;
   Status LocalTBufAssign(const TBuf &buf, std::string &result) const;
   std::string TensorSizeDefine() const;
-  std::string TensorSizeAssign(std::string dtype_name) const;
+  Status TensorSizeAssign(std::string dtype_name, std::string &result) const;
   std::string GenDuplicateBufDefine(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
   std::string GenDuplicateBufAssign(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
   Status BlkTensorDefine(std::string &result) const;
@@ -377,6 +377,7 @@ struct ApiTensor {
   struct ApiTensor* reuse_next;
   struct ApiTensor* share_prev;
   struct ApiTensor* share_next;
+  int32_t share_order;
   const ApiCall* write;
   std::vector<const ApiCall*> reads;
 
@@ -432,6 +433,9 @@ class ApiCall {
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           std::string &result) const;
   virtual Status GenerateMacro(std::string &result) const;
+  virtual bool IsContiguousBufRequired() const {
+    return false;
+  };
 
   bool FreeInputs(const TPipe &tpipe, std::stringstream &ss) const;
   bool FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
