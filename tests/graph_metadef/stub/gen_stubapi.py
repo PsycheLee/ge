@@ -237,6 +237,8 @@ RETURN_STATEMENTS = {
     'CompileTimeTensorDesc*': '    return nullptr;',
     'RuntimeAttrs*': '    return nullptr;',
     'DeviceTilingContextBuilder& DeviceTilingContextBuilder::': '    return *this;',
+    'KernelContextHolder KernelRunContextBuilder::': 'static KernelContextHolder default_holder;\n    return default_holder;',
+    'ge::NodePtr KernelRunContextBuilder::': '    return nullptr;',
     'OpDescPtr': '    return nullptr;',
     'std::set<ge::AscendString>&': '   return {};',
     'ResourceContext*': '    return nullptr;',
