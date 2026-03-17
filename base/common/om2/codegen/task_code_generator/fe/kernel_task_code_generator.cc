@@ -291,7 +291,7 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
     GE_ASSERT_SUCCESS(GenArgsByArgsFormat(context, args_format_holder));
 
-    context.args_info.host_args_len += args_size;
+    context.args_info.host_args_len += Om2ModelUtils::ArgsSizeAlign8(args_size);
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
@@ -323,7 +323,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
     context.args_info.args_sizes.push_back(args_size);
     context.args_info.args_offset.push_back(context.args_info.host_args_len);
     // aicpu场景考虑一下什么时候在io_addr_offsets记录model io地址
-    context.args_info.host_args_len += args_size;
+    context.args_info.host_args_len += Om2ModelUtils::ArgsSizeAlign8(args_size);
     auto ext_info_size = static_cast<size_t>(ext_info.size());
     GELOGD("[OM2] args size %u, ext info size %u.", args_size, ext_info_size);
 
