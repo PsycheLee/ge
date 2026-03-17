@@ -41,7 +41,7 @@ struct Om2RuntimeParam {
 struct ArgsInfo {
   std::vector<uint64_t> args_sizes;
   std::vector<uint64_t> args_offset;
-  std::vector<uint64_t> io_addr_offset;
+  std::vector<uint64_t> host_args_io_addr_offsets;
   std::vector<uint64_t> compile_state_io_addr_offsets;
   uint64_t host_args_len = 0U;
 };
