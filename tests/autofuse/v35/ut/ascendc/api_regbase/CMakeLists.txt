@@ -17,6 +17,7 @@ add_library(test_regbase_ascendc OBJECT
     ./test_sin.cpp
     ./test_pow.cpp
     ./test_reciprocal.cpp
+    ./test_relu.cpp
     )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
