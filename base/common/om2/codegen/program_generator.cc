@@ -34,15 +34,15 @@ struct RunMemcpyCode {
 };
 
 Status AppendDataNodeMemcpyCode(const OpDescPtr &op_desc, const uint32_t input_data_index,
-                                RunMemcpyCode &run_memcpy_code, std::set<int64_t> &model_io_offsets) {
+                                RunMemcpyCode &run_memcpy_code, std::vector<int64_t> &model_io_offsets) {
   uint32_t tmp_index = input_data_index;
   if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
     GELOGD("[OM2] Get new index %u, old %u", tmp_index, input_data_index);
   }
   const auto output_offsets = op_desc->GetOutputOffset();
   GE_ASSERT_TRUE(!output_offsets.empty());
-  model_io_offsets.emplace(output_offsets[0]);
-
+  model_io_offsets.push_back(output_offsets[0]);
+  GELOGD("[OM2] ********************testtesttest666, output_offsets: %d", output_offsets[0]);
   const auto &addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
   const auto &tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
   run_memcpy_code.input_memcpy_sync << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, " << output_offsets[0]
@@ -65,14 +65,15 @@ Status AppendDataNodeMemcpyCode(const OpDescPtr &op_desc, const uint32_t input_d
 }
 
 void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_index, RunMemcpyCode &run_memcpy_code,
-                               std::set<int64_t> &model_io_offsets) {
+                               std::vector<int64_t> &model_io_offsets) {
   const auto input_offsets = op_desc->GetInputOffset();
   for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
     const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
     GE_IF_BOOL_EXEC(tensor_desc == nullptr,
                     GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                     continue);
-    model_io_offsets.emplace(input_offsets[i]);
+    model_io_offsets.push_back(input_offsets[i]);
+    GELOGD("[OM2] ********************testtesttest555, index: %d, input_offsets: %d", i, input_offsets[i]);
     const auto &addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
     const auto &tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
     run_memcpy_code.output_memcpy_sync << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
@@ -95,9 +96,9 @@ void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_i
     ++output_data_index;
   }
 }
-
 Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode &run_memcpy_code,
-                            std::set<int64_t> &model_io_offsets) {
+                            std::vector<int64_t> &model_io_offsets, std::vector<ge::NodePtr> &data_nodes,
+                             std::vector<ge::NodePtr> &output_nodes) {
   GE_ASSERT_NOTNULL(compute_graph);
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
@@ -106,11 +107,13 @@ Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode 
     GE_ASSERT_NOTNULL(op_desc);
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       GE_ASSERT_SUCCESS(AppendDataNodeMemcpyCode(op_desc, input_data_index, run_memcpy_code, model_io_offsets));
+      data_nodes.push_back(node);
       ++input_data_index;
       continue;
     }
     if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
       AppendNetOutputMemcpyCode(op_desc, output_data_index, run_memcpy_code, model_io_offsets);
+      output_nodes.push_back(node);
     }
   }
   return SUCCESS;
@@ -278,7 +281,43 @@ void EmitAicpuKernelTaskDistributeCode(std::stringstream &code) {
 )";
 }
 
-void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &code_stream) {
+Status SortModeIoAddrOffsets(const std::vector<ge::NodePtr> &data_nodes, const std::vector<ge::NodePtr> &output_nodes,
+                            std::vector<uint64_t> &sort_mode_io_addr_offsets) {
+  std::map<uint32_t, uint64_t> data_node_map;
+  for (const auto &node : data_nodes) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    uint32_t data_node_attr_index;
+    if (!AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, data_node_attr_index)){
+      GELOGE(FAILED, "[OM2] Failed to get data node attr index, node=%s", node->GetName().c_str());
+      return FAILED;
+    }
+    const auto output_offsets = op_desc->GetOutputOffset();
+    GE_ASSERT_TRUE(!output_offsets.empty());
+    data_node_map.insert({data_node_attr_index, output_offsets[0]});
+  }
+  for (const auto& node : data_node_map) {
+    sort_mode_io_addr_offsets.push_back(node.second);
+  }
+
+  for (const auto &node : output_nodes) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    const auto input_offsets = op_desc->GetInputOffset();
+    for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
+      const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+      GE_IF_BOOL_EXEC(tensor_desc == nullptr,
+                      GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
+                      continue);
+      sort_mode_io_addr_offsets.push_back(input_offsets[i]);
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+Status EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &code_stream,
+                             std::vector<int64_t> model_io_offsets, std::vector<ge::NodePtr> &data_nodes,
+                             std::vector<ge::NodePtr> &output_nodes) {
   EMIT_CODE(code_stream, "  args_info_ = {");
   for (size_t i = 0UL; i < args_info.args_offset.size(); ++i) {
     EMIT_CODE(code_stream, "    {GetHostArgAddr(" + std::to_string(args_info.args_offset[i]) + "), GetDevArgAddr(" +
@@ -286,11 +325,33 @@ void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &cod
                                std::to_string(args_info.args_sizes[i]) + "},");
   }
   EMIT_CODE(code_stream, "  };");
-  EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
+  //
+  GELOGI("[OM2] EmitArgsTableMappings %d.", model_io_offsets.size());
+ //
+  std::vector<uint64_t> sort_mode_io_addr_offsets;
+  GE_ASSERT_SUCCESS(SortModeIoAddrOffsets(data_nodes, output_nodes, sort_mode_io_addr_offsets));
+  std::multimap<uint64_t, std::string> host_arg_addr_offsets;
   for (size_t i = 0UL; i < args_info.io_addr_offset.size(); ++i) {
-    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(args_info.io_addr_offset[i]) + "),");
+    GELOGD("[OM2] ********************testtesttest, index: %d, offset: %d, io_addr_offset: %d", i, model_io_offsets.at(i), args_info.io_addr_offset[i]);
+    host_arg_addr_offsets.insert({model_io_offsets.at(i), " GetHostArgAddr(" + std::to_string(args_info.io_addr_offset[i]) + ")"});
+  }
+
+  for (const auto& pair : host_arg_addr_offsets) {
+    GELOGD("[OM2] ********************testtesttest33333, offset: %d, io_addr_offset: %s", pair.first, pair.second.c_str());
+  }
+
+  EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
+  for (size_t i = 0UL; i < sort_mode_io_addr_offsets.size(); ++i) {
+    GELOGD("[OM2] ********************testtesttest2, index: %d, sort_mode_io_addr_offset: %d", i, sort_mode_io_addr_offsets.at(i));
+    auto range = host_arg_addr_offsets.equal_range(sort_mode_io_addr_offsets.at(i));
+    EMIT_CODE(code_stream, "{");
+    for (auto it = range.first; it != range.second; ++it) {
+      EMIT_CODE(code_stream, it->second + ", ");
+    }
+    EMIT_CODE(code_stream, "},");
   }
   EMIT_CODE(code_stream, "  };");
+  return ge::GRAPH_SUCCESS;
 }
 
 void EmitArgsTableMemberFunctionsCode(std::stringstream &code) {
@@ -807,7 +868,7 @@ Status ProgramGenerator::GenArgsTableImpl(std::vector<AstNode *> &ast_nodes) {
     "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_, args_size_, ACL_MEM_MALLOC_HUGE_FIRST));"));
   
   std::stringstream code_stream;
-  EmitArgsTableMappings(args_info_, code_stream);
+  GE_ASSERT_SUCCESS(EmitArgsTableMappings(args_info_, code_stream, model_io_offsets_, data_nodes_, output_nodes_));
   EMIT_CODE(code_stream, "  return ACL_SUCCESS;");
   EMIT_CODE(code_stream, "}");
   ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, code_stream.str()));
@@ -826,6 +887,8 @@ Status ProgramGenerator::Init(const GeModelPtr &model) {
   args_info_ = {};
   aicpu_task_num_ = 0U;
   model_io_offsets_.clear();
+  data_nodes_.clear();
+  output_nodes_.clear();
 
   GE_ASSERT_NOTNULL(ge_model_);
   GE_ASSERT_SUCCESS(PrepareGraphData());
@@ -1224,7 +1287,7 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
 Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
   RunMemcpyCode run_memcpy_code;
   const auto compute_graph = ge_model_->GetGraph();
-  GE_ASSERT_SUCCESS(CollectRunMemcpyCode(compute_graph, run_memcpy_code, model_io_offsets_));
+  GE_ASSERT_SUCCESS(CollectRunMemcpyCode(compute_graph, run_memcpy_code, model_io_offsets_, data_nodes_, output_nodes_));
   std::stringstream run_entry_code;
   EmitRunEntryFunctionsCode(run_memcpy_code, run_entry_code);
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, run_entry_code.str()));
