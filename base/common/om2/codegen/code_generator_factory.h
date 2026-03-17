@@ -46,7 +46,7 @@ class TaskCodeGeneratorFactory {
       GELOGW("Cannot find generator type %d in inner map.", static_cast<int32_t>(generator_type));
       return nullptr;
     }
-
+    GELOGI("TaskCodeGeneratorFactory::Create: %d", static_cast<int32_t>(generator_type));
     return iter->second();
   }
 
@@ -74,6 +74,7 @@ class TaskCodeGeneratorFactory {
     }
 
     creator_map_[type] = func;
+    GELOGI("TaskCodeGeneratorFactory::RegisterCreator: %d", static_cast<int32_t>(type));
   }
 
   std::map<ModelTaskType, TaskCodeGeneratorCreatorFun> creator_map_;
