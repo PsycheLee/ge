@@ -160,7 +160,8 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
     if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
       return FAILED;
     }
-    if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
+    if (std::find(context.model_io_offsets.begin(),
+                    context.model_io_offsets.end(), input_offset) != context.model_io_offsets.end()) {
       input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
     }
     GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, input_idx, params.non_const_index, params.input_offsets,
@@ -229,7 +230,9 @@ Status Om2ModelUtils::BuildMaterializedOutputAddrNode(TaskDistributionContext &c
   if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, v_output_offset[output_idx], 0)) {
     return FAILED;
   }
-  if (context.model_io_offsets.find(v_output_offset[output_idx]) != context.model_io_offsets.end()) {
+
+  if (std::find(context.model_io_offsets.begin(),
+                  context.model_io_offsets.end(), v_output_offset[output_idx]) != context.model_io_offsets.end()) {
     output_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
   }
   const auto op_index = context.op_index;
