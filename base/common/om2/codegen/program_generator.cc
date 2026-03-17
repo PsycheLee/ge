@@ -331,8 +331,13 @@ Status EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &c
   for (size_t i = 0UL; i < sort_mode_io_addr_offsets.size(); ++i) {
     std::string code_output = "    {";
     auto ranges = args_info.io_addr_offset_map.equal_range(sort_mode_io_addr_offsets.at(i));
+    bool is_first = true;
     for (auto it = ranges.first; it != ranges.second; ++it) {
-      code_output += "GetHostArgAddr(" + std::to_string(it->second) + "),";
+      if (!is_first) {
+        code_output += ", ";
+      }
+      code_output += "GetHostArgAddr(" + std::to_string(it->second) + ")";
+      is_first = false;
     }
     EMIT_CODE(code_stream, code_output + "},");
   }
