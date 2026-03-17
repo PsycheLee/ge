@@ -492,7 +492,7 @@ ge::Status GlobalProfilingWrapper::ReportTaskMemoryInfo(const std::string &model
   auto memory_info_data = reinterpret_cast<MsprofMemoryInfo *>(task_memory_info.data);
   memory_info_data->nodeId = MsprofGetHashId(model_name.c_str(), model_name.size());
   int32_t device_id = 0;
-  (void)rtGetDevice(&device_id);
+  (void)aclrtGetDevice(&device_id);
   memory_info_data->deviceId = static_cast<uint32_t>(device_id);
   memory_info_data->deviceType = 0U;
   while (!DeviceMemoryRecorder::IsRecorderEmpty()) {
@@ -773,5 +773,10 @@ bool ProfilerRegistry::IsProfLaunchType(const std::string &kernel_type, const bo
 
 bool ProfilerRegistry::IsProfDavinciModelExecuteType(const std::string &kernel_type) const {
   return kernel_type == std::string("DavinciModelExecute");
+}
+
+GlobalProfilingWrapper *GlobalProfilingWrapper::GetInstance() {
+  static GlobalProfilingWrapper global_prof_wrapper;
+  return &global_prof_wrapper;
 }
 }  // namespace gert

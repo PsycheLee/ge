@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "axes_reorder_solver_gen.h"
+#include <set>
 #include "autofuse_config/auto_fuse_config.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "common_utils.h"
@@ -495,27 +496,107 @@ std::string AxesReorderSolverGen::GenGetObjStaticInputParam(bool no_type) {
   return codes;
 }
 
+void AxesReorderSolverGen::CollectInitialWorkList(std::vector<Expr> &work_list) const {
+  for (const auto &pair : pipe_2_obj_map_) {
+    for (const auto &sym : pair.second.FreeSymbols()) {
+      work_list.push_back(sym);
+    }
+  }
+  if (IsValid(head_cost_)) {
+    for (const auto &sym : head_cost_.FreeSymbols()) {
+      work_list.push_back(sym);
+    }
+  }
+}
+
+void AxesReorderSolverGen::CollectNeededTenaryVarsClosure(
+    std::vector<Expr> &work_list, std::set<std::string> &needed_vars) const {
+  while (!work_list.empty()) {
+    Expr sym = work_list.back();
+    work_list.pop_back();
+    std::string sym_name = Str(sym);
+    if (needed_vars.count(sym_name) > 0U) {
+      continue;
+    }
+    auto it = ternary_ops_.find(sym);
+    if (it == ternary_ops_.end()) {
+      continue;
+    }
+    needed_vars.insert(sym_name);
+    for (const auto &dep : it->second.GetRelatedVars()) {
+      work_list.push_back(dep);
+    }
+  }
+}
+
+std::string AxesReorderSolverGen::GenSingleTenaryVar(
+    const TernaryOp &op, const std::string &var_name,
+    std::set<std::string> &declared_vars,
+    std::map<std::string, std::string> &content_to_first_var) {
+  if (declared_vars.count(var_name) > 0U) {
+    return "";
+  }
+  declared_vars.insert(var_name);
+  std::string var_preamble;
+  std::string tenary_expr_str;
+  op.DecomposeNamedVars(var_name, var_preamble, tenary_expr_str);
+  std::string content_key = var_preamble + tenary_expr_str;
+  auto content_it = content_to_first_var.find(content_key);
+  if (content_it != content_to_first_var.end()) {
+    return "  double " + var_name + " = " + content_it->second + ";\n";
+  }
+  content_to_first_var[content_key] = var_name;
+  return var_preamble + "  double " + var_name + " = " + tenary_expr_str + ";\n";
+}
+
+std::string AxesReorderSolverGen::GenTenaryVarDecls(const std::set<std::string> &needed_vars) {
+  std::string perf_decls;
+  std::set<std::string> declared_vars;
+  std::map<std::string, std::string> content_to_first_var;
+
+  for (const auto &replace_pair : replace_vars_) {
+    const Expr &var = replace_pair.first;
+    const std::string var_name = Str(var);
+    if (needed_vars.count(var_name) == 0U) {
+      continue;
+    }
+    auto it = ternary_ops_.find(var);
+    if (it == ternary_ops_.end()) {
+      continue;
+    }
+    perf_decls += GenSingleTenaryVar(it->second, var_name, declared_vars, content_to_first_var);
+  }
+  return perf_decls;
+}
+
 std::string AxesReorderSolverGen::GenGetObjStaticFunc() {
   Expr expr;
-  Expr expression;
   std::string codes;
   std::string pipe_obj;
   std::vector<Expr> funcs;
   codes += "double AxesReorderSolver" + tiling_case_id_ + "::GetPerfStatic(const PipeType &pipe_type, " +
            GenGetObjStaticInputParam() + ") {\n";
+
   for (const auto &pair : pipe_2_obj_map_) {
     auto iter = kPipetypeNameMap.find(pair.first);
     if (iter != kPipetypeNameMap.end()) {
       funcs.emplace_back(pair.second);
-      expression = CreateExpr(iter->second.c_str());
-      pipe_obj +=
-          "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second.Replace(replace_vars_))) + ";\n";
+      Expr expression = CreateExpr(iter->second.c_str());
+      pipe_obj += "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second)) + ";\n";
       expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
       pipe_obj += "  if (pipe_type == PipeType::" + Str(expression) + ") {\n    return " + Str(expression) + ";\n  }\n";
     }
   }
   funcs.emplace_back(head_cost_);
+
+  std::set<std::string> needed_vars;
+  std::vector<Expr> work_list;
+  CollectInitialWorkList(work_list);
+  CollectNeededTenaryVarsClosure(work_list, needed_vars);
+  std::string perf_decls = GenTenaryVarDecls(needed_vars);
+
   codes += GenOriginExpr(funcs, "  ");
+  codes += perf_decls;
   codes += pipe_obj;
   if (!IsValid(expr)) {
     codes += "  return 0;\n";
@@ -968,21 +1049,30 @@ std::string AxesReorderSolverGen::GenInput(const TradeOffConfig &trade_off_confi
 
   // 三种场景（优先级从高到低）：
   // 1. 用户配置使能（enable_multicore_ub_tradeoff_ == true）
-  // 2. ModelInfo 惩罚配置（trade_off_config.is_enable == true 且来自惩罚）
-  // 3. 默认配置
-  GELOGI("[DFX] GenInput: enable_multicore_ub_tradeoff=%d, trade_off_config.is_enable=%d, ub_threshold=%lf, "
-         "corenum_threshold=%lf",
-         enable_multicore_ub_tradeoff_, trade_off_config.is_enable, ub_threshold_, corenum_threshold_);
+  // 2. Group并行场景（enable_group_parallel_ == true && group_num_ > 1）
+  // 3. ModelInfo 惩罚配置（trade_off_config.is_enable == true）
+  // 4. 默认配置
+  GELOGI("[DFX] GenInput: enable_multicore_ub_tradeoff=%d, enable_group_parallel_=%d, group_num_=%zu, "
+         "trade_off_config.is_enable=%d, ub_ratio=%s, core_num_ratio=%s",
+         enable_multicore_ub_tradeoff_, enable_group_parallel_, group_num_, trade_off_config.is_enable,
+         Str(trade_off_config.ub_ratio).c_str(), Str(trade_off_config.core_num_ratio).c_str());
   if (enable_multicore_ub_tradeoff_) {
     // 场景1: 用户配置使能（最高优先级）
     ub_threshold_str = std::to_string(ub_threshold_);
     core_num_threshold_str = std::to_string(corenum_threshold_);
   } else if (trade_off_config.is_enable) {
-    // 场景2: ModelInfo 级别的 TilingScheduleConfig（惩罚配置）
-    ub_threshold_str = Str(trade_off_config.ub_ratio);
-    core_num_threshold_str = Str(trade_off_config.core_num_ratio);
+    if (enable_group_parallel_ && group_num_ > 1) {
+      // 场景2: Group并行场景，按照Group数均分核数
+      double group_ratio = 1.0 / static_cast<double>(group_num_);
+      ub_threshold_str = Str(trade_off_config.ub_ratio);
+      core_num_threshold_str = std::to_string(group_ratio);
+    } else {
+      // 场景3: ModelInfo 级别的 TilingScheduleConfig（惩罚配置）
+      ub_threshold_str = Str(trade_off_config.ub_ratio);
+      core_num_threshold_str = Str(trade_off_config.core_num_ratio);
+    }
   } else {
-    // 场景3: 默认配置
+    // 场景4: 默认配置
     ub_threshold_str = std::to_string(kDefaultSolverUbThreshold);
     core_num_threshold_str = std::to_string(kDefaultSolverCoreNumThreshold);
   }
@@ -1002,16 +1092,25 @@ std::string AxesReorderSolverGen::GenInput(const TradeOffConfig &trade_off_confi
 void AxesReorderSolverGen::InitConcatPromptAlign(const Expr &local_var, const uint32_t prompt_align,
                                                  std::string &strs) {
   const Expr concat_innner_dim = concat_inner_dims_[0];
+  const auto concat_align = arg_prompt_align_map_[concat_innner_dim];
   int32_t const_val = 0;
-  if (concat_innner_dim.GetConstValue(const_val)) {
-    if ((const_val != 0) && (const_val % arg_prompt_align_map_[concat_innner_dim] != 0)) {
+  const auto is_const = concat_innner_dim.GetConstValue(const_val);
+  GELOGD(
+      "[DFX] InitConcatPromptAlign (is_const %d): const_val=%d, concat_align=%u, local_var=%s, prompt_align=%u,"
+      " concat_inner_dim=%s", is_const, const_val, concat_align, Str(local_var).c_str(), prompt_align, Str
+      (concat_innner_dim).c_str());
+  if (is_const) {
+    if ((const_val != 0) && (const_val % concat_align != 0)) {
       strs += "    " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
     }
   } else {
-    strs += "    if (" + Str(concat_innner_dim) + ".value % " +
-            std::to_string(arg_prompt_align_map_[concat_innner_dim]) + " != 0) {\n";
+    // 非const表达式：如果concat_align <= 1，条件无意义（任何数模1都是0），直接赋值
+    const bool not_check = (concat_align <= 1);
+    strs += not_check
+              ? ""
+              : "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(concat_align) + " != 0) {\n";
     strs += "      " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
-    strs += "    }\n;";
+    strs += not_check ? "" : "    }\n";
   }
 }
 
@@ -1101,7 +1200,7 @@ std::string AxesReorderSolverGen::GenSolverRunInvoke(const std::string &class_na
   const ge::char_t *high_perf_val = (enable_high_perf_ && (!enable_group_parallel_)) ? "true" : "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
   const auto enable_block_loop_trade_off_by_perf = IsEnableBlockLoopTradeOffByPerf();
-  const bool model_tradeoff_enable = tiling_schedule_config_.trade_off_config.is_enable && (!enable_group_parallel_);
+  const bool model_tradeoff_enable = tiling_schedule_config_.trade_off_config.is_enable;
   const std::string enable_multicore_ub_tradeoff =
       ((enable_multicore_ub_tradeoff_ || model_tradeoff_enable) && hit_pattern)
         ? "true"
@@ -1222,6 +1321,16 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
   // 直接使用 ModelInfo 中的 TilingScheduleConfig
   codes += GenInput(tiling_schedule_config_.trade_off_config, all_cons);
+  // 支持二次Tiling：使用调整后的核数比例（需在创建solver之前设置）
+  // 注意：g_secondary_tiling_ratio 只在 enable_group_parallel_ 为 true 时才声明
+  if (enable_group_parallel_ && group_num_ > 1) {
+    codes += "    // 支持二次Tiling：使用调整后的核数比例（需在创建solver之前设置）\n";
+    codes += "    if (g_secondary_tiling_ratio > 0.0) {\n";
+    codes += "      OP_LOGI(OP_NAME, \"CorenumThreshold update from %lf to %lf\", input.corenum_threshold, "
+        "g_secondary_tiling_ratio);\n";
+    codes += "      input.corenum_threshold = g_secondary_tiling_ratio;\n";
+    codes += "    }\n";
+  }
   codes += "    " + class_name + " solver(input);\n";
   codes += GenSolverRunInvoke(class_name);
   codes += GenEmptyTensorCheckInSolver();

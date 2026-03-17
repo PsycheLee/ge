@@ -24,7 +24,6 @@ set(proto_src_files
         ${UDF_SRC_PATH}/proto/ff_udf_def.proto
         ${UDF_SRC_PATH}/proto/ff_deployer.proto
         ${UDF_SRC_PATH}/proto/ff_dynamic_sched.proto
-        ${UDF_SRC_PATH}/proto/ff_dump_data.proto
 )
 
 protobuf_generate(udf_exe PROTO_SRCS PROTO_HDRS ${proto_src_files})
@@ -52,9 +51,15 @@ target_include_directories(st_built_in_flow_func PRIVATE
         ../../../stub
 )
 
-target_link_libraries(st_built_in_flow_func PRIVATE ${AIR_COMMON_LINK_OPTION}
+target_link_libraries(st_built_in_flow_func PRIVATE
         c_sec
         ascend_protobuf
+        udf_dump
+        udf_static
+        mmpa
+        -rdynamic
+        built_in_flowfunc
+        intf_llt_pub
         -rdynamic
         $<BUILD_INTERFACE:intf_llt_pub>
         $<BUILD_INTERFACE:slog_headers>
@@ -64,7 +69,7 @@ target_link_libraries(st_built_in_flow_func PRIVATE ${AIR_COMMON_LINK_OPTION}
         GTest::gtest GTest::gmock GTest::gmock_main
 )
 
-target_compile_options(st_built_in_flow_func PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+target_compile_options(st_built_in_flow_func PRIVATE -g -O0
         -rdynamic
         -fpermissive
         -Werror=format

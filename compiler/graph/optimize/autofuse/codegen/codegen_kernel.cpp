@@ -554,19 +554,19 @@ bool Tiler::HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const {
 std::string codegen::Tiler::Size(const ascir::SizeExpr &size, bool using_int_tiling_data) const {
   std::string const_expr_str = std::string(size.Str().get());
   if (size.IsConstExpr()) {
-    return (const_expr_str.find("Rational") != std::string::npos) ? "(ConvertToUint32(" + const_expr_str + "))"
-                                                                  : const_expr_str;
+    return (const_expr_str.find("Rational") != std::string::npos) ?
+            ge::SymbolicUtils::AsNumerDenomToString(size) : const_expr_str;
   }
   std::string str_ret = std::string((size.Replace(this->sizes)).Str().get());
-  return (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) ? "(ConvertToUint32(" + str_ret + "))"
-                                                                                  : str_ret;
+  return (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) ?
+          ge::SymbolicUtils::AsNumerDenomToString(size.Replace(this->sizes)) : str_ret;
 }
 
 std::string codegen::Tiler::ActualSize(const ascir::SizeExpr &size, bool using_int_tiling_data) const {
   auto replace_actual = size.Replace(this->actual_sizes);
   std::string str_ret = std::string((replace_actual.Replace(this->sizes)).Str().get());
-  return (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) ? "(ConvertToUint32(" + str_ret + "))"
-                                                                                  : str_ret;
+  return (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) ?
+          ge::SymbolicUtils::AsNumerDenomToString(replace_actual.Replace(this->sizes)) : str_ret;
 }
 
 std::string Tiler::TensorActualSize(const Tensor &tensor) const {
@@ -4389,7 +4389,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
   const bool need_marco = (npu_arch == "3510");
   if (need_marco) {
-    ss << "#if defined(__DAV_C310__) || (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 5102 || __NPU_ARCH__ == 3101))"
+    ss << "#if defined(__DAV_C310__) || (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 5102 || __NPU_ARCH__ == 3510))"
        << std::endl;
   }
   for (const auto &node : graph.GetAllNodes()) {
@@ -4549,7 +4549,11 @@ Status TPipe::ParseTBufReuse(TBuf buf, std::string& reuse_dtype_name, bool& is_b
 
   for (auto tmp_buf_size : buf.tmp_buf_size_list) {
     AddCommaIfNeeded(is_first, tensor_size_max);
-    tensor_size_max << this->tiler.Size(tmp_buf_size);
+    if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+      tensor_size_max << this->tiler.ActualSize(tmp_buf_size);
+    } else {
+      tensor_size_max << this->tiler.Size(tmp_buf_size);
+    }
   }
 
   if (reuse_buf_tensors.size() == 0) {
@@ -4585,20 +4589,25 @@ std::string TPipe::TensorSizeDefine() const {
   return ss.str();
 }
 
-std::string TPipe::TensorSizeAssign(std::string dtype_name) const {
+Status TPipe::TensorSizeAssign(std::string dtype_name, std::string &result) const {
   stringstream ss;
 
   for (auto &pair : this->tensors) {
     auto &t = pair.second;
     if ((t.alloc_type == ge::AllocType::kAllocTypeQueue) || (t.alloc_type == ge::AllocType::kAllocTypeBuffer)) {
       if (t.is_ub_scalar) {
- 	      ss << t.size.Str() << " = 1;" << std::endl;
+        std::string tensor_dtype_name;
+        GE_CHK_STATUS_RET(Tensor::DtypeName(t.dtype, tensor_dtype_name), "Codegen get data type:%d failed",
+                          static_cast<int32_t>(t.dtype));
+ 	      ss << t.size.Str() << " = KernelUtils::BlkAlign<" << tensor_dtype_name << ">(1);" << std::endl;
  	    } else {
  	      ss << t.size.Str() << " = stage_size / sizeof(" << dtype_name << ");" << std::endl;
  	    }
     }
   }
-  return ss.str();
+  ss << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
 }
 
 std::string TPipe::GenDuplicateBufDefine(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const {
@@ -4822,7 +4831,8 @@ class AutoFusionVector {
 
   result << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
  
-  result << this->tpipe.TensorSizeAssign(dtype_name) << std::endl;
+  GE_CHK_STATUS_RET(this->tpipe.TensorSizeAssign(dtype_name, tmp), "Tensor size assign failed");
+  result << tmp;
 
   for (auto &input : this->inputs) {
     result << input << " = params." << input << ";" << std::endl;

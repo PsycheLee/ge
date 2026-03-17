@@ -97,7 +97,7 @@ class VfAscIrCodegenImpl : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -117,7 +117,7 @@ class DataAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_duplicate_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -136,7 +136,7 @@ class ScalarAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_duplicate_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -170,7 +170,7 @@ class OutputAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_duplicate_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -210,7 +210,7 @@ class LoadAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -262,7 +262,7 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "adv_api/pad/broadcast.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
       "basic_api/kernel_operator_vec_duplicate_intf.h",
       "basic_api/kernel_operator_vec_transpose_intf.h",
     };
@@ -334,7 +334,7 @@ class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -377,7 +377,7 @@ class AbsAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_unary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -417,7 +417,7 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_unary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -585,7 +585,7 @@ class LnAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_unary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -698,7 +698,7 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_unary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -767,7 +767,7 @@ class NegAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -926,7 +926,7 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "adv_api/reduce/reduce.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -959,7 +959,7 @@ class SumAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "adv_api/reduce/reduce.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -989,7 +989,7 @@ class MinAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "adv_api/reduce/reduce.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1013,7 +1013,7 @@ class MeanAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "adv_api/reduce/reduce.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1037,7 +1037,7 @@ class ProdAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "adv_api/reduce/reduce.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1061,7 +1061,7 @@ class AnyAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "adv_api/reduce/reduce.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1085,7 +1085,7 @@ class AllAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "adv_api/reduce/reduce.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1130,7 +1130,7 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1179,7 +1179,7 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1244,7 +1244,7 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1289,7 +1289,7 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1335,7 +1335,7 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1380,7 +1380,7 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1466,7 +1466,7 @@ class DivAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
       "basic_api/kernel_operator_vec_duplicate_intf.h",
@@ -1510,7 +1510,7 @@ class SubAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
       "basic_api/kernel_operator_vec_duplicate_intf.h",
@@ -1557,7 +1557,7 @@ class AddAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "basic_api/kernel_operator_vec_binary_intf.h",
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1606,7 +1606,7 @@ class MulAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "basic_api/kernel_operator_vec_binary_intf.h",
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1646,7 +1646,7 @@ class TrueDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
       "basic_api/kernel_operator_vec_duplicate_intf.h",
@@ -1696,7 +1696,7 @@ class MinimumAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "basic_api/kernel_operator_vec_binary_intf.h",
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1745,7 +1745,7 @@ class MaximumAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "basic_api/kernel_operator_vec_binary_intf.h",
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1786,7 +1786,7 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
       "adv_api/math/where.h",
       "utils/std/type_traits.h",
     };
@@ -1869,7 +1869,7 @@ class LeakyReluAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_binary_scalar_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1917,7 +1917,7 @@ class StoreAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -1939,7 +1939,7 @@ class ConcatAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h"
+      "basic_api/reg_compute/kernel_reg_compute_intf.h"
     };
   }
 };
@@ -1961,7 +1961,7 @@ public:
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h"
+      "basic_api/reg_compute/kernel_reg_compute_intf.h"
     };
   }
 };
@@ -1985,7 +1985,7 @@ class GatherAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {
       "basic_api/kernel_operator_scalar_intf.h",
       "basic_api/kernel_operator_vec_vconv_intf.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
       "simt_api/cpp/kernel_simt_intf.h",
     };
   }
@@ -2096,6 +2096,32 @@ class CosAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 };
 
+class AcosAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcAcosTmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "UnaryApiTmpV2Call";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Acos";
+  }
+  // 如果需要插入cast节点，返回cast的目的类型
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+      {DT_BF16, DT_FLOAT},
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
+  [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "adv_api/math/acos.h",
+    };
+  }
+};
+
 class TanhAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
@@ -2158,7 +2184,16 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    (void)node;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    // MicroApi "or" 输入输出的数据类型需要相同
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      for (size_t j = 0; j < node_outputs().size(); j++) {
+        if (node_inputs[i].attr.dtype != node_outputs[j].attr.dtype) {
+          return false;
+        }
+      }
+    }
     return true;
   }
 
@@ -2168,7 +2203,7 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
       "adv_api/math/logical_and.h",
       "adv_api/math/logical_ands.h",
       "adv_api/math/logical_or.h",
@@ -2221,7 +2256,7 @@ class BitwiseAndAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "adv_api/math/bitwise_and.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -2250,7 +2285,7 @@ class BitwiseNotAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "adv_api/math/bitwise_not.h",
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -2306,7 +2341,7 @@ class FloorDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
-      "micro_api/kernel_micro_intf.h",
+      "basic_api/reg_compute/kernel_reg_compute_intf.h",
     };
   }
 };
@@ -2329,8 +2364,8 @@ class PowAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
-    // 不支持全scalar输入
-    return !std::all_of(is_scalar_list.begin(), is_scalar_list.end(), [](bool i) { return i; });
+    (void)is_scalar_list; // 支持任意输入是scalar
+    return true;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
