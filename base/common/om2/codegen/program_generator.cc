@@ -42,7 +42,7 @@ Status AppendDataNodeMemcpyCode(const OpDescPtr &op_desc, const uint32_t input_d
   const auto output_offsets = op_desc->GetOutputOffset();
   GE_ASSERT_TRUE(!output_offsets.empty());
   model_io_offsets.push_back(output_offsets[0]);
-
+  GELOGD("[OM2] ********************testtesttest666, output_offsets: %d", output_offsets[0]);
   const auto &addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
   const auto &tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
   run_memcpy_code.input_memcpy_sync << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, " << output_offsets[0]
@@ -73,6 +73,7 @@ void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_i
                     GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                     continue);
     model_io_offsets.push_back(input_offsets[i]);
+    GELOGD("[OM2] ********************testtesttest555, index: %d, input_offsets: %d", i, input_offsets[i]);
     const auto &addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
     const auto &tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
     run_memcpy_code.output_memcpy_sync << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
