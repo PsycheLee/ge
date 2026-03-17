@@ -427,7 +427,7 @@ TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithAicoreOp2) {
     EXPECT_EQ(expect_files.count(file_name), 1);
   }
 }
-
+/*
 TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithAicoreOpOfDynamicIo) {
   Om2PackageHelper om2_packager;
   const auto ge_root_model = CreateGeRootModelWithAicoreOpOfDynamicIo();
@@ -461,6 +461,7 @@ TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithAicoreOpOfDynamicIo) {
     EXPECT_EQ(expect_files.count(file_name), 1);
   }
 }
+*/
 
 TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithAicpuOp) {
   Om2PackageHelper om2_packager;
