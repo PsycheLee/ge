@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# Copyright () 2025 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -340,6 +340,7 @@ set(STUB_HEADER_LIST
     ${GE_METADEF_INC_DIR}/external/graph/graph.h
     ${GE_METADEF_INC_DIR}/external/graph/inference_context.h
     ${GE_METADEF_INC_DIR}/external/graph/operator_factory.h
+    ${GE_METADEF_INC_DIR}/external/graph/custom_op_factory.h
     ${GE_METADEF_INC_DIR}/external/graph/types.h
     ${GE_METADEF_INC_DIR}/external/hcom/hcom_topo_info.h
     ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils.h
