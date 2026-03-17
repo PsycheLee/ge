@@ -1779,24 +1779,6 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType) {
-  HCCL_INFO("[Calc][SetHcclOpParam] with [%s].", sCollectiveType.c_str());
-  HcclResult ret;
-  sCollectiveType = node.GetOpDesc()->GetType();
-  ret = CheckSupportedOP(sCollectiveType);
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op type[%s] is not supported.", ret, sCollectiveType.c_str()),
-      HCCL_E_NOT_SUPPORT);
-  // 设置 opType
-  ret = HcceSetOpParamGraphModeOpType(opParamPtr, sCollectiveType.c_str());
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
-      ret);
-  return HCCL_SUCCESS;
-}
-
 HcclResult HcomOpsKernelBuilder::IsUsingOpenSource(bool &opensource) const {
   std::string socVersion{};
   if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
