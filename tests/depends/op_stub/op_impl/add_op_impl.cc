@@ -258,6 +258,7 @@ IMPL_OP(LessEqual).InputsDataDependency({});
 IMPL_OP(ExpandDims).InputsDataDependency({1});
 IMPL_OP(Pad).InputsDataDependency({1});
 IMPL_OP(StridedSlice).InputsDataDependency({1, 2, 3});
+IMPL_OP(SparseToDense).InputsDataDependency({1});
 IMPL_OP(BatchMatMulV2).InputsDataDependency({});
 IMPL_OP(Sigmoid).InputsDataDependency({});
 IMPL_OP(foo1).InferShape(nullptr);
