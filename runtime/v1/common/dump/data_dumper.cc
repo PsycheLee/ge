@@ -960,6 +960,10 @@ Status DataDumper::LoadDumpInfo() {
   if (ret != SUCCESS) {
     return ret;
   }
+  if ( overflow_enabled_ && persistent_unlimited_enabled_) {
+    GELOGI("Use AdumpDumpTensorWithCfg for model %s", model_name_.c_str());
+    return DumpWithAdump();
+  }
   op_mapping_info.set_dump_path(dump_path);
   if (!is_single_op_debug_) {
     op_mapping_info.set_model_name(model_name);
@@ -996,6 +1000,233 @@ Status DataDumper::LoadDumpInfo() {
     }
     op_mapping_info_ = std::move(op_mapping_info);
   }
+  return SUCCESS;
+}
+
+// 填充输入 Tensor 信息
+void DataDumper::FillInputTensorInfos(const OpDescPtr &op_desc, const std::vector<void*>& input_addrs, const std::map<uint64_t, uint64_t>& cust_offset, 
+                                      bool is_host_args, std::vector<Adx::TensorInfo>& tensors) {
+  const auto input_descs = op_desc->GetAllInputsDescPtr();
+  for (size_t i = 0; i < input_descs.size(); ++i) {
+    if (i >= input_addrs.size() || input_addrs[i] == nullptr) continue;
+
+    int64_t tensor_size = 0;
+    if (TensorUtils::GetTensorSizeInBytes(*input_descs.at(i), tensor_size) != SUCCESS) {
+      GELOGW("Get input tensor size failed for %s input %zu", op_desc->GetName().c_str(), i);
+      continue;
+    }
+
+    uint32_t args_offset = std::numeric_limits<uint32_t>::max();
+    if (!is_host_args) {
+      uint64_t raw_offset = i;
+      auto iter = cust_offset.find(raw_offset);
+      if (iter != cust_offset.end()) {
+          raw_offset = iter->second;
+      }
+      args_offset = static_cast<uint32_t>(raw_offset);
+    }
+
+    Adx::TensorInfo info;
+    info.type = Adx::TensorType::INPUT;
+    info.tensorSize = static_cast<size_t>(tensor_size);
+    info.format = static_cast<int32_t>(input_descs.at(i)->GetFormat());
+    info.dataType = static_cast<int32_t>(input_descs.at(i)->GetDataType());
+    info.tensorAddr = static_cast<int64_t*>(input_addrs[i]);
+
+    info.addrType = Adx::AddressType::TRADITIONAL;
+
+    info.placement = static_cast<int32_t>(gert::TensorPlacement::kOnDeviceHbm);  // 默认在 HBM
+    info.argsOffSet = args_offset;
+    info.shape = input_descs.at(i)->GetShape().GetDims();
+
+    if (input_descs.at(i)->IsOriginShapeInitialized()) {
+      info.originShape = input_descs.at(i)->GetOriginShape().GetDims();
+    }
+
+    tensors.push_back(info);
+  }
+}
+
+// 填充输出 Tensor 信息
+void DataDumper::FillOutputTensorInfos(const OpDescPtr &op_desc, const std::vector<void*>& output_addrs, const std::map<uint64_t, uint64_t>& cust_offset, 
+                                        size_t input_count, bool is_host_args, std::vector<Adx::TensorInfo>& tensors) {
+  const auto output_descs = op_desc->GetAllOutputsDescPtr();
+  for (size_t i = 0; i < output_descs.size(); ++i) {
+    if (i >= output_addrs.size() || output_addrs[i] == nullptr) continue;
+
+    int64_t tensor_size = 0;
+    if (TensorUtils::GetTensorSizeInBytes(*output_descs.at(i), tensor_size) != SUCCESS) {
+      GELOGW("Get output tensor size failed for %s output %zu", op_desc->GetName().c_str(), i);
+      continue;
+    }
+
+    uint32_t args_offset = std::numeric_limits<uint32_t>::max();
+    if (!is_host_args) {
+      uint64_t raw_offset = input_count + i;
+      auto iter = cust_offset.find(raw_offset);
+      if (iter != cust_offset.end()) {
+          raw_offset = iter->second;
+      }
+      args_offset = static_cast<uint32_t>(raw_offset);
+    }
+
+    Adx::TensorInfo info;
+    info.type = Adx::TensorType::OUTPUT;
+    info.tensorSize = static_cast<size_t>(tensor_size);
+    info.format = static_cast<int32_t>(output_descs.at(i)->GetFormat());
+    info.dataType = static_cast<int32_t>(output_descs.at(i)->GetDataType());
+    info.tensorAddr = static_cast<int64_t*>(output_addrs[i]);
+
+    info.addrType = Adx::AddressType::TRADITIONAL;
+
+    info.placement = static_cast<int32_t>(gert::TensorPlacement::kOnDeviceHbm);
+    info.argsOffSet = args_offset;
+    info.shape = output_descs.at(i)->GetShape().GetDims();
+
+    if (output_descs.at(i)->IsOriginShapeInitialized()) {
+      info.originShape = output_descs.at(i)->GetOriginShape().GetDims();
+    }
+
+    tensors.push_back(info);
+  }
+}
+
+// 填充工作空间 Tensor 信息
+void DataDumper::FillWorkspaceTensorInfos(const InnerDumpInfo &dump_info, std::vector<Adx::TensorInfo>& tensors) {
+  const auto &workspace_bytes = dump_info.op->GetWorkspaceBytes();
+  for (size_t i = 0; i < dump_info.space_addr.size() && i < workspace_bytes.size(); ++i) {
+    if (dump_info.space_addr[i] == 0) continue;
+
+    Adx::TensorInfo info;
+    info.type = Adx::TensorType::WORKSPACE;
+    info.tensorSize = static_cast<size_t>(workspace_bytes[i]);
+    info.format = static_cast<int32_t>(ge::FORMAT_ND);
+    info.dataType = static_cast<int32_t>(ge::DT_UINT8);
+    info.tensorAddr = reinterpret_cast<int64_t*>(dump_info.space_addr[i]);
+    info.addrType = Adx::AddressType::TRADITIONAL;   // 工作空间通常为传统地址
+    info.placement = static_cast<int32_t>(gert::TensorPlacement::kOnDeviceHbm);
+    info.argsOffSet = std::numeric_limits<uint32_t>::max();  // 无 args 偏移
+    info.shape = { workspace_bytes[i] };
+    // 工作空间通常无 originShape
+    tensors.push_back(info);
+  }
+}
+
+Status DataDumper::DumpOpWithAdump(const InnerDumpInfo &dump_info, const Adx::DumpCfg &dumpCfg) {
+  const auto &op_desc = dump_info.op;
+  if (op_desc == nullptr) {
+    GELOGE(PARAM_INVALID, "op_desc is null");
+    return PARAM_INVALID;
+  }
+
+  std::vector<Adx::TensorInfo> tensors;
+
+  // 获取最终的输入/输出设备地址
+  const auto input_addrs = ModelUtils::GetInputAddrs(*runtime_param_, op_desc);
+  const auto output_addrs = ModelUtils::GetOutputAddrs(*runtime_param_, op_desc);
+  size_t input_count = input_addrs.size();
+
+  // 从 dump_info 获取辅助信息
+  uint64_t args_base = dump_info.args;
+  bool is_host_args = (args_base == 0);  // 简单判断，实际可能需要更精确的标志
+  const auto &cust_offset = dump_info.cust_to_relevant_offset_;
+
+  // 填充输入
+  FillInputTensorInfos(op_desc, input_addrs, cust_offset, is_host_args, tensors);
+
+  // 填充输出
+  FillOutputTensorInfos(op_desc, output_addrs, cust_offset, input_count, is_host_args, tensors);
+
+  // 填充工作空间
+  FillWorkspaceTensorInfos(dump_info, tensors);
+
+  if (tensors.empty()) {
+    GELOGW("No tensor to dump for op %s", op_desc->GetName().c_str());
+    return SUCCESS;
+  }
+
+  // 获取流句柄
+  uint32_t stream_id = dump_info.stream_id;
+  rtStream_t stream = nullptr;
+  const auto &stream_list = stream_list_;
+  if (stream_id < stream_list.size()) {
+    stream = stream_list[stream_id];
+  }
+  if (stream == nullptr) {
+    GELOGE(FAILED, "Cannot find rtStream for stream_id %u", stream_id);
+    return FAILED;
+  }
+
+  // 调用 Adump 接口
+  int32_t ret = Adx::AdumpDumpTensorWithCfg(op_desc->GetType(), op_desc->GetName(),
+                                            tensors, stream, dumpCfg);
+  if (ret != 0) {
+    GELOGE(FAILED, "AdumpDumpTensorWithCfg failed for op %s, ret=%d", op_desc->GetName().c_str(), ret);
+    return FAILED;
+  }
+
+  GELOGI("AdumpDumpTensorWithCfg success for op %s", op_desc->GetName().c_str());
+  return SUCCESS;
+}
+
+Status DataDumper::DumpWithAdump() {
+  // 构建全局 DumpCfg
+  std::vector<Adx::DumpAttr> attrs;
+  std::string modelName = model_name_;
+  std::string dumpStep = dump_properties_.GetDumpStep();
+
+  auto addAttr = [&](Adx::DumpAttrId id, auto val) {
+    (void)val;
+    Adx::DumpAttr attr;
+    attr.id = id;
+    // 使用 union 赋值，注意类型匹配
+    if (id == Adx::DUMP_ATTR_MODEL_NAME) {
+      attr.value.modelName = const_cast<char*>(modelName.c_str());
+    } else if (id == Adx::DUMP_ATTR_MODEL_NAMESIZE) {
+      attr.value.modelNameSize = modelName.size();
+    } else if (id == Adx::DUMP_ATTR_MODEL_ID) {
+      attr.value.modelId = model_id_;
+    } else if (id == Adx::DUMP_ATTR_STEP_ID_ADDR) {
+      attr.value.stepIdAddr = static_cast<uint64_t>(global_step_);
+    } else if (id == Adx::DUMP_ATTR_ITER_PER_LOOP_ADDR) {
+      attr.value.iterPerLoopAddr = static_cast<uint64_t>(loop_per_iter_);
+    } else if (id == Adx::DUMP_ATTR_LOOP_COND_ADDR) {
+      attr.value.loopCondAddr = static_cast<uint64_t>(loop_cond_);
+    } else if (id == Adx::DUMP_ATTR_DUMP_STEP) {
+      attr.value.dumpStep = const_cast<char*>(dumpStep.c_str());
+    } else if (id == Adx::DUMP_ATTR_DUMP_STEPSIZE) {
+      attr.value.dumpStepSize = dumpStep.size();
+    }
+    attrs.push_back(attr);
+  };
+
+  addAttr(Adx::DUMP_ATTR_MODEL_NAME, 0);
+  addAttr(Adx::DUMP_ATTR_MODEL_NAMESIZE, 0);
+  addAttr(Adx::DUMP_ATTR_MODEL_ID, 0);
+  addAttr(Adx::DUMP_ATTR_STEP_ID_ADDR, 0);
+  addAttr(Adx::DUMP_ATTR_ITER_PER_LOOP_ADDR, 0);
+  addAttr(Adx::DUMP_ATTR_LOOP_COND_ADDR, 0);
+  addAttr(Adx::DUMP_ATTR_DUMP_STEP, 0);
+  addAttr(Adx::DUMP_ATTR_DUMP_STEPSIZE, 0);
+
+  Adx::DumpCfg dumpCfg;
+  dumpCfg.attrs = attrs.data();
+  dumpCfg.numAttrs = attrs.size();
+
+  for (const auto &info : op_list_) {
+    Status ret = DumpOpWithAdump(info, dumpCfg);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "DumpOpWithAdump failed for op %s", info.op->GetName().c_str());
+    }
+  }
+  for (const auto &info : op_print_list_) {
+    Status ret = DumpOpWithAdump(info, dumpCfg);
+    if (ret != SUCCESS) {
+        GELOGE(ret, "DumpOpWithAdump (print) failed for op %s", info.op->GetName().c_str());
+    }
+  }
+
+  load_flag_ = true;
   return SUCCESS;
 }
 
