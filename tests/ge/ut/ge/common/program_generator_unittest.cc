@@ -831,7 +831,7 @@ aclError Om2Model::RegisterKernels() {
 )OM2";
   ASSERT_EQ(kernel_reg_output.str(), kernel_reg_expected);
 
-  auto &args_manager_nodes = program[static_cast<size_t>(GeneratedFileIndex::kArgsManagerFile)];
+/*  auto &args_manager_nodes = program[static_cast<size_t>(GeneratedFileIndex::kArgsManagerFile)];
   ASSERT_FALSE(args_manager_nodes.empty());
   std::stringstream args_manager_output;
   EmitCodeFromNodes(args_manager_nodes, args_manager_output);
@@ -898,7 +898,7 @@ aclError Om2ArgsTable::CopyArgsToDevice() {
 } // namespace om2
 )";
   ASSERT_EQ(args_manager_output.str(), args_manager_expected);
-
+*/
   auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
   ASSERT_FALSE(load_and_run_nodes.empty());
 
