@@ -1197,12 +1197,14 @@ static std::string GenPGOSolverRunCode(const std::string &class_name, const char
 
 std::string AxesReorderSolverGen::GenSolverRunInvoke(const std::string &class_name) {
   std::string codes;
-  const ge::char_t *high_perf_val = (enable_high_perf_ && (!enable_group_parallel_)) ? "true" : "false";
+  // 暂时在所有场景均不开启 enable_auto_tune
+  const ge::char_t *high_perf_val = "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
   const auto enable_block_loop_trade_off_by_perf = IsEnableBlockLoopTradeOffByPerf();
   const bool model_tradeoff_enable = tiling_schedule_config_.trade_off_config.is_enable;
+  // att_accuracy_level 影响 is_trade_off：accuracy_level=1 时 model_tradeoff_enable 生效
   const std::string enable_multicore_ub_tradeoff =
-      ((enable_multicore_ub_tradeoff_ || model_tradeoff_enable) && hit_pattern)
+      (enable_multicore_ub_tradeoff_ || (model_tradeoff_enable && enable_high_perf_)) && hit_pattern
         ? "true"
         : "false";
   std::string enable_equal_order_arg = enable_equal_order_ ? ", true" : ", false";
