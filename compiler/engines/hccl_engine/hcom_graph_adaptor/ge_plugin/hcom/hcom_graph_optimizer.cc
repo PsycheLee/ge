@@ -1288,6 +1288,7 @@ HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknow
   u64 opMemSize;
   u32 taskNum;
   u32 aivCoreNum = 0;
+
   CHK_RET(SetHcomOpParam(node, &hcomOpParam, sCollectiveType, sGroup, socVersion, sendCountMatrix, sendCounts,
                          sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
   bool openSourceTag = false;
@@ -1297,7 +1298,7 @@ HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknow
     // 创建 OpParamGraphMode
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
     
-    // 设置Op参数
+    // 设置Op参数, 补充参数
     CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType));
     
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
@@ -1668,6 +1669,63 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, OpParamGraph
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
       ret);
+
+  // 补充参数
+  // 设置 dataType
+  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
+  ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret), ret);
+
+  ret = HcceSetOpParamGraphModeDataType(opParamPtr, &dataType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      ret);
+
+  // 设置 DataCount
+  u64 count = 0;
+  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+              ret);
+  ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      ret);
+
+  // 设置 rankSize
+  u32 rankSize = 0;
+  if (!IsOfflineCompilation()) {
+    if (hcomComm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
+      CHK_RET(HcomGetRankSize(sGroup.c_str(), &rankSize));
+    } else {
+      char *group = nullptr;
+      CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+      CHK_RET(HcomGetRankSize(group, &rankSize));
+    }
+  } else {
+    // 离线编译ranksize在HcomCalcOpResOffline中计算
+  }
+  if ((sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) || (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER)) {
+    CHK_PRT_RET((!ge::AttrUtils::GetInt(node.GetOpDesc(), HCOM_ATTR_RANK_SIZE, rankSize)),
+                HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s] get  attr[%s] failed.", sCollectiveType.c_str(),
+                           HCOM_ATTR_RANK_SIZE.c_str()),
+                HCCL_E_PARA);
+    CHK_PRT_RET((rankSize <= 0),
+                HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: rank_size[%d] should be "
+                           "greater than 0.",
+                           sCollectiveType.c_str(), rankSize),
+                HCCL_E_PARA);
+  }
+  ret = HcceSetOpParamGraphModeRankSize(opParamPtr, &rankSize);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      ret);
+
   return HCCL_SUCCESS;
 }
 
