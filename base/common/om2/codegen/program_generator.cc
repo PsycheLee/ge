@@ -34,7 +34,8 @@ struct RunMemcpyCode {
 };
 
 Status AppendDataNodeMemcpyCode(const OpDescPtr &op_desc, const uint32_t input_data_index,
-                                RunMemcpyCode &run_memcpy_code, std::set<int64_t> &model_io_offsets) {
+                               const uint32_t update_host_args_index, RunMemcpyCode &run_memcpy_code,
+                               std::set<int64_t> &model_io_offsets) {
   uint32_t tmp_index = input_data_index;
   if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
     GELOGD("[OM2] Get new index %u, old %u", tmp_index, input_data_index);
@@ -49,23 +50,40 @@ Status AppendDataNodeMemcpyCode(const OpDescPtr &op_desc, const uint32_t input_d
                                     << ");" << std::endl;
   run_memcpy_code.input_memcpy_sync << "  auto " << tensor_var_name << " = reinterpret_cast<gert::Tensor *>(input_data["
                                     << tmp_index << "]);" << std::endl;
+
+  run_memcpy_code.input_memcpy_sync << "  OM2_CHK_STATUS(args_table_.UpdateHostArgs("
+                                             << update_host_args_index << ","
+                                             <<" reinterpret_cast<uintptr_t>("
+                                             << tensor_var_name << "->GetAddr())));"
+                                             << std::endl;
+
+  /*
   run_memcpy_code.input_memcpy_sync << "  OM2_CHK_STATUS(aclrtMemcpy(" << addr_var_name << ", " << tensor_var_name
                                     << "->GetSize(), " << tensor_var_name << "->GetAddr(), " << tensor_var_name
-                                    << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));" << std::endl;
+                                   << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));" << std::endl;
+  */
 
   run_memcpy_code.input_memcpy_async << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
                                      << output_offsets[0] << ");" << std::endl;
   run_memcpy_code.input_memcpy_async << "  auto " << tensor_var_name
                                      << " = reinterpret_cast<gert::Tensor *>(input_data[" << tmp_index << "]);"
                                      << std::endl;
-  run_memcpy_code.input_memcpy_async << "  OM2_CHK_STATUS(aclrtMemcpyAsync(" << addr_var_name << ", " << tensor_var_name
+
+  run_memcpy_code.input_memcpy_async << "  OM2_CHK_STATUS(args_table_.UpdateHostArgs("
+                                             << update_host_args_index << ","
+                                             <<" reinterpret_cast<uintptr_t>("
+                                             << tensor_var_name << "->GetAddr())));"
+                                             << std::endl;
+/*
+run_memcpy_code.input_memcpy_async << "  OM2_CHK_STATUS(aclrtMemcpyAsync(" << addr_var_name << ", " << tensor_var_name
                                      << "->GetSize(), " << tensor_var_name << "->GetAddr(), " << tensor_var_name
                                      << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));" << std::endl;
+  */
   return SUCCESS;
 }
 
-void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_index, RunMemcpyCode &run_memcpy_code,
-                               std::set<int64_t> &model_io_offsets) {
+void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_index, uint32_t &update_host_args_index,
+                               RunMemcpyCode &run_memcpy_code, std::set<int64_t> &model_io_offsets) {
   const auto input_offsets = op_desc->GetInputOffset();
   for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
     const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
@@ -80,19 +98,23 @@ void AppendNetOutputMemcpyCode(const OpDescPtr &op_desc, uint32_t &output_data_i
     run_memcpy_code.output_memcpy_sync << "  auto " << tensor_var_name
                                        << " = reinterpret_cast<gert::Tensor *>(output_data[" << output_data_index
                                        << "]);" << std::endl;
-    run_memcpy_code.output_memcpy_sync << "  OM2_CHK_STATUS(aclrtMemcpy(" << tensor_var_name << "->GetAddr(), "
+    /*
+run_memcpy_code.output_memcpy_sync << "  OM2_CHK_STATUS(aclrtMemcpy(" << tensor_var_name << "->GetAddr(), "
                                        << tensor_var_name << "->GetSize(), " << addr_var_name << ", " << tensor_var_name
                                        << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));" << std::endl;
-
+*/
     run_memcpy_code.output_memcpy_async << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
                                         << input_offsets[i] << ");" << std::endl;
     run_memcpy_code.output_memcpy_async << "  auto " << tensor_var_name
                                         << " = reinterpret_cast<gert::Tensor *>(output_data[" << output_data_index
                                         << "]);" << std::endl;
+/*
     run_memcpy_code.output_memcpy_async << "  OM2_CHK_STATUS(aclrtMemcpyAsync(" << tensor_var_name << "->GetAddr(), "
                                         << tensor_var_name << "->GetSize(), " << addr_var_name << ", " << tensor_var_name
                                         << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));" << std::endl;
+*/
     ++output_data_index;
+    ++update_host_args_index;
   }
 }
 
@@ -102,17 +124,19 @@ Status CollectRunMemcpyCode(const ComputeGraphPtr &compute_graph, RunMemcpyCode 
   GE_ASSERT_NOTNULL(compute_graph);
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
+  uint32_t update_host_args_index = 0U;
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
-      GE_ASSERT_SUCCESS(AppendDataNodeMemcpyCode(op_desc, input_data_index, run_memcpy_code, model_io_offsets));
+      GE_ASSERT_SUCCESS(AppendDataNodeMemcpyCode(op_desc, input_data_index, update_host_args_index, run_memcpy_code, model_io_offsets));
       data_nodes.push_back(node);
       ++input_data_index;
+      ++update_host_args_index;
       continue;
     }
     if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
-      AppendNetOutputMemcpyCode(op_desc, output_data_index, run_memcpy_code, model_io_offsets);
+      AppendNetOutputMemcpyCode(op_desc, output_data_index, update_host_args_index, run_memcpy_code, model_io_offsets);
       netoutput_nodes.push_back(node);
     }
   }
@@ -131,11 +155,11 @@ void EmitRunEntryFunctionsCode(const RunMemcpyCode &run_memcpy_code, std::string
   }
 )";
   code << run_memcpy_code.input_memcpy_async.str();
+  code << run_memcpy_code.output_memcpy_async.str();
   code << R"(
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
 )";
-  code << run_memcpy_code.output_memcpy_async.str();
   code << R"(
   return ACL_SUCCESS;
 }
@@ -150,11 +174,11 @@ aclError Om2Model::Run(
   }
 )";
   code << run_memcpy_code.input_memcpy_sync.str();
+  code << run_memcpy_code.output_memcpy_sync.str();
   code << R"(
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
 )";
-  code << run_memcpy_code.output_memcpy_sync.str();
   code << R"(
   return ACL_SUCCESS;
 }
@@ -369,6 +393,16 @@ void *Om2ArgsTable::GetHostArgAddr(size_t offset) {
     return nullptr;
   }
   return GET_ADDR(host_args_.data(), offset);
+}
+
+aclError Om2ArgsTable::UpdateHostArgs(size_t index, const uintptr_t addr) {
+ 	   if (index >= iow_args_addrs_.size()) {
+ 	     return ACL_ERROR_FAILURE;
+ 	   }
+     for (void* host_addr : iow_args_addrs_.at(index)) {
+       std::memcpy(host_addr, &addr, sizeof(addr));
+     }
+ 	   return ACL_SUCCESS;
 }
 
 aclError Om2ArgsTable::CopyArgsToDevice() {
@@ -1057,6 +1091,7 @@ void ProgramGenerator::GenInterfaceHeaderOm2ArgsTableClass(Program &program) {
   ArgsInfo *GetArgsInfo(size_t index);
   void *GetDevArgAddr(size_t offset);
   void *GetHostArgAddr(size_t offset);
+  aclError UpdateHostArgs(size_t index, const uintptr_t addr);
   aclError CopyArgsToDevice();
  private:
   int64_t args_size_;
