@@ -287,8 +287,8 @@ void EmitArgsTableMappings(const ge::ArgsInfo &args_info, std::stringstream &cod
   }
   EMIT_CODE(code_stream, "  };");
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
-  for (size_t i = 0UL; i < args_info.host_args_io_addr_offsets.size(); ++i) {
-    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(args_info.host_args_io_addr_offsets[i]) + "),");
+  for (const auto& pair : args_info.io_addr_offset_map) {
+    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(pair.second) + "),");
   }
   EMIT_CODE(code_stream, "  };");
 }
