@@ -4501,7 +4501,7 @@ TEST(TEST_TEFUSION_ST, LaunchDynamicLib_load_so_fail)
         .will(returnValue(fp1))
         .then(returnValue(fp2));
     void *libHandle = nullptr;
-    MOCKER(dlopen)
+    MOCKER(mmDlopen)
         .expects(once())
         .will(returnValue(libHandle));
     bool res = te::fusion::HandleManager::Instance().LaunchDynamicLib();
