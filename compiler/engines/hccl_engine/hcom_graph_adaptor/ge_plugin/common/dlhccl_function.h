@@ -20,6 +20,9 @@
 
 using aclrtStream = void *;
 
+// 因为ge中不感知OpParamGraphMode，所以使用void*
+using OpParamGraphModePtr = void *;
+
 class DlHcclFunction {
  public:
   static DlHcclFunction &get_instance();
@@ -65,6 +68,20 @@ class DlHcclFunction {
                           uint32_t root, HcclComm comm, aclrtStream stream);
 
   HcclResult dlHcomGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr, s32 *len);
+
+  // 图模式相关函数
+  HcclResult dlHcclCreateOpParamGraphMode(OpParamGraphModePtr *opParam);
+  HcclResult dlHcclDestroyOpParamGraphMode(OpParamGraphModePtr opParam);
+  HcclResult dlHcclSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType);
+  HcclResult dlHcclSetOpParamGraphModeDataCount(OpParamGraphModePtr *opParam, const u64 *dataCount);
+  HcclResult dlHcclSetOpParamGraphModeDataType(OpParamGraphModePtr *opParam, const HcclDataType *dataType);
+  HcclResult dlHcclSetOpParamGraphModeRankSize(OpParamGraphModePtr *opParam, const u64 *rankSize);
+  HcclResult dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
+  HcclResult dlHcclCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
+  HcclResult dlHcclAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+  HcclResult dlHcclAllReduceGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, 
+                                      void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, 
+                                      uint64_t scratchMemSize);
 
  private:
   DlHcclFunction();
@@ -128,6 +145,20 @@ class DlHcclFunction {
 
   std::function<HcclResult(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr, s32 *len)>
       dlHcomGetandClearOverFlowTasksFunc;
+
+  // 图模式相关函数指针
+  std::function<HcclResult(OpParamGraphModePtr *)>
+      dlHcclCreateOpParamGraphModeFunc;
+  std::function<HcclResult(OpParamGraphModePtr)>
+      dlHcclDestroyOpParamGraphModeFunc;
+  std::function<HcclResult(OpParamGraphModePtr, const char *)>
+      dlHcclSetOpParamGraphModeOpTypeFunc;
+  std::function<HcclResult(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *)>
+      dlHcclCalcOpResOfflineGraphModeFunc;
+  std::function<HcclResult(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *)>
+      dlHcclCalcOpResOnlineGraphModeFunc;
+  std::function<HcclResult(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+      dlHcclAllGatherGraphModeFunc;
 };
 
 #endif
