@@ -25,7 +25,9 @@ using ReduceType = std::variant<
     ge::ascir_op::Min,
     ge::ascir_op::Prod,
     ge::ascir_op::Any,
-    ge::ascir_op::All
+    ge::ascir_op::All,
+    ge::ascir_op::ArgMaxMultiRPhase1,
+    ge::ascir_op::ArgMaxMultiRPhase2
 >;
 
 class ReducePartitionCaseGenerator : public FusionCaseGenerator {
@@ -62,6 +64,7 @@ private:
   Status ReducePartitionMultipleCitations(ascir::ImplGraph &impl_graph);
   bool FindOutputReduce(const ge::AscNodePtr &node, ge::AscNodePtr &reduce_node);
   Status PartitionReduce(ge::AscNodePtr &src_node, ascir::ImplGraph &impl_graph);
+  Status SetupArgMaxIndexNodes(const ge::AscNodePtr &reduce_node, ascir::ImplGraph &phase2graph);
 
   bool partition_{false};
   std::vector<ge::AscNodePtr> node_order_{};
