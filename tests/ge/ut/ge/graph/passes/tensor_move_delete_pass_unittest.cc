@@ -1414,3 +1414,229 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromData_MemReuse_Deleted2) {
 
   ge::GetThreadLocalContext().SetGraphOption({});
 }
+
+/**
+ * 说明：
+ * - 直接用 nullptr 调用 Run
+ *
+ * 预期行为：
+ * - 降级后 Run 返回 SUCCESS，不崩溃
+ */
+TEST_F(UtestTensorMoveDeletePass, RunWithNullNode_ReturnSuccess) {
+  TensorMoveDeletePass tensor_move_delete_pass;
+  NodePtr null_node = nullptr;
+  EXPECT_EQ(tensor_move_delete_pass.Run(null_node), SUCCESS);
+}
+
+/**
+ *       Relu
+ *        |
+ *     TensorMove (reserved: ATTR_NAME_CANNOT_BE_DELETED)
+ *        |
+ *     NetOutput
+ *
+ * 说明：
+ * - TensorMove 被保留属性标记，不应删除
+ *
+ * 预期行为：
+ * - 返回 SUCCESS，TensorMove 保留
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveWithReservedAttr_Kept_ReturnSuccess) {
+  auto builder = ut::GraphBuilder("g1");
+  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
+  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  AttrUtils::SetBool(tensor_move_node->GetOpDesc(), ATTR_NAME_CANNOT_BE_DELETED, true);
+
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+}
+
+/**
+ *     TensorMove (没有输入边)
+ *        |
+ *     NetOutput
+ *
+ * 说明：
+ * - TensorMove 没有前驱节点（输入锚点无 peer），模拟 TraceRealSourceNode 提前退出的场景
+ *
+ * 预期行为：
+ * - 降级后 pass 返回 SUCCESS，TensorMove 保留（无法追溯到源头）
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveWithNoPeerInput_ReturnSuccess_Kept) {
+  auto builder = ut::GraphBuilder("g1");
+  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+}
+
+/**
+ *     Variable
+ *        |
+ *     TensorMove
+ *        |
+ *     NetOutput
+ *
+ * 说明：
+ * - TensorMove 输入为 Variable 节点（特殊源节点）
+ *
+ * 预期行为：
+ * - 返回 SUCCESS，TensorMove 保留（Variable 为特殊节点，不删除）
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveFromVariable_Kept_ReturnSuccess) {
+  auto builder = ut::GraphBuilder("g1");
+  auto var_node = builder.AddNode("Var", VARIABLE, 0, 1);
+  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  GraphUtils::AddEdge(var_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+}
+
+/**
+ * 父图:
+ * Data -> PartitionedCall -> NetOutput
+ *
+ * 子图 sub_1:
+ * sub_Data(ParentIndex:0) -> sub_TensorMove -> sub_NetOutput
+ *
+ * 场景说明：
+ * - 子图未调用 SetParentNode，导致 sub_Data 跳出到父图时
+ *   GetParentInDataAnchor 返回 nullptr，JumpOutFromSubDataToTraceSource 失败。
+ *
+ * 预期行为：
+ * - pass 返回 SUCCESS（warn+skip），sub_TensorMove 保留，图结构不被修改。
+ */
+TEST_F(UtestTensorMoveDeletePass, SubgraphDataJumpOut_NoParentNode_Kept_ReturnSuccess) {
+  std::map<std::string, std::string> options;
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "0,0";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+
+  const auto sub_data_cfg = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("sub_data", sub_data_cfg)
+          ->NODE("sub_tensormove", TENSORMOVE)
+          ->NODE("sub_netoutput", NETOUTPUT));
+  };
+
+  const auto data_cfg = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", data_cfg)
+          ->EDGE(0, 0)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)
+          ->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto compute_graph = ToComputeGraph(g1);
+  const auto sub_graph_1 = compute_graph->GetSubgraph("sub_1");
+  ASSERT_NE(sub_graph_1, nullptr);
+
+  // 故意不调用 SetParentNode，模拟父子图映射缺失
+  sub_graph_1->SetParentGraph(compute_graph);
+
+  NetoutputParentIndexes indexes{{"netoutput", {0}},
+                                 {"sub_netoutput", {0}}};
+  ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
+
+  ge::GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  // sub_tensormove 应保留，不被错误删除
+  EXPECT_NE(sub_graph_1->FindNode("sub_tensormove"), nullptr);
+  // 父图结构完整
+  EXPECT_NE(compute_graph->FindNode("partitioned_call"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("data"), nullptr);
+
+  ge::GetThreadLocalContext().SetGraphOption({});
+}
+
+/**
+ * 父图:
+ * Data -> PartitionedCall -> TensorMove -> NetOutput
+ *
+ * 子图 sub_1:
+ * sub_Data -> sub_Relu -> sub_NetOutput
+ *
+ * 场景说明：
+ * - TensorMove 在主图，输入来自 PartitionedCall，Trace 钻入子图。
+ * - 子图 sub_NetOutput 的 ATTR_NAME_PARENT_NODE_INDEX 设为 99（不匹配 PartitionedCall 的输出 index 0），
+ *   导致 JumpInPartitionedCallToTraceSource 无法找到对应映射，返回 FAILED。
+ *
+ * 预期行为：
+ * - pass 返回 SUCCESS（warn+skip），TensorMove 保留，图结构不被修改。
+ */
+TEST_F(UtestTensorMoveDeletePass, PartitionedCallDrillIn_MismatchParentIndex_Kept_ReturnSuccess) {
+  std::map<std::string, std::string> options;
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "0,0";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("sub_data", DATA)
+          ->NODE("sub_relu", RELU)
+          ->NODE("sub_netoutput", NETOUTPUT));
+  };
+
+  const auto data_cfg = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", data_cfg)
+          ->EDGE(0, 0)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)
+          ->EDGE(0, 0)->NODE("tensormove", TENSORMOVE)
+          ->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto compute_graph = ToComputeGraph(g1);
+  const auto sub_graph_1 = compute_graph->GetSubgraph("sub_1");
+  ASSERT_NE(sub_graph_1, nullptr);
+
+  auto p_call_node = compute_graph->FindNode("partitioned_call");
+  ASSERT_NE(p_call_node, nullptr);
+  sub_graph_1->SetParentGraph(compute_graph);
+  sub_graph_1->SetParentNode(p_call_node);
+
+  // 故意设置不匹配的 ParentNodeIndex（99），模拟映射关系丢失
+  auto sub_netoutput_node = sub_graph_1->FindNode("sub_netoutput");
+  ASSERT_NE(sub_netoutput_node, nullptr);
+  auto in_desc = sub_netoutput_node->GetOpDesc()->MutableInputDesc(0);
+  ASSERT_NE(in_desc, nullptr);
+  AttrUtils::SetInt(in_desc, ATTR_NAME_PARENT_NODE_INDEX, 99);
+
+  ge::GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  // TensorMove 应保留，不被错误删除
+  EXPECT_NE(compute_graph->FindNode("tensormove"), nullptr);
+  // 图结构完整
+  EXPECT_NE(compute_graph->FindNode("partitioned_call"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("data"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("netoutput"), nullptr);
+
+  ge::GetThreadLocalContext().SetGraphOption({});
+}
