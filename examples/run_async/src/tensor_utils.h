@@ -20,6 +20,7 @@
 namespace gerec {
 ge::Status GenRandomDataForHostTensor(gert::Tensor &tensor);
 ge::Status ConstructHostTensor(const gert::StorageShape &shape, gert::Tensor &tensor);
+ge::Status AllocateBufferForHostTensor(gert::Tensor &tensor);
 void PrintTensorData(gert::Tensor &tensor);
 }
 #endif // RANDOM_INPUT_DATA_GENERATOR_H

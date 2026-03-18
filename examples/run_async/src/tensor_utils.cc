@@ -22,6 +22,7 @@ uint32_t GetDataTypeSize(ge::DataType dt) {
   auto it = type_size_map.find(dt);
   return (it != type_size_map.end()) ? it->second : 1;
 }
+}
 
 ge::Status AllocateBufferForHostTensor(gert::Tensor &tensor) {
   const uint32_t elem_count = tensor.GetShapeSize();
@@ -40,7 +41,6 @@ ge::Status AllocateBufferForHostTensor(gert::Tensor &tensor) {
   gert::TensorData td(host_buf, nullptr, data_len, gert::kOnHost);
   tensor.SetData(std::move(td));
   return ge::SUCCESS;
-}
 }
 
 ge::Status GenRandomDataForHostTensor(gert::Tensor &tensor) {

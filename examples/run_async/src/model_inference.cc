@@ -13,6 +13,7 @@
 #include <utility>
 #include <tensorflow_parser.h>
 #include <onnx_parser.h>
+#include "tensor_utils.h"
 
 namespace gerec {
 namespace {
@@ -48,6 +49,19 @@ inline bool CopyD2H(const std::vector<gert::Tensor> &dev, std::vector<gert::Tens
   return CopySingle(dev, host, ACL_MEMCPY_DEVICE_TO_HOST);
 }
 
+inline bool ConstructHostOutputs(const std::vector<gert::Tensor> &dev, std::vector<gert::Tensor> &host) {
+  host.resize(dev.size());
+  for (size_t i = 0UL; i < host.size(); i++) {
+    host[i].GetShape() = dev[i].GetShape();
+    host[i].MutableFormat() = dev[i].GetFormat();
+    host[i].SetDataType(dev[i].GetDataType());
+    if (AllocateBufferForHostTensor(host[i]) != ge::SUCCESS) {
+      return ge::FAILED;
+    }
+  }
+  return CopySingle(dev, host, ACL_MEMCPY_DEVICE_TO_HOST);
+}
+
 inline bool MakeDeviceTensorFromHost(const std::vector<gert::Tensor> &host_tensors,
                                      std::vector<gert::Tensor> &device_tensors) {
   device_tensors.clear();
@@ -71,21 +85,14 @@ inline bool MakeDeviceTensorFromHost(const std::vector<gert::Tensor> &host_tenso
   return true;
 }
 
-ge::Status ConstructInputOutputDeviceTensor(
+ge::Status ConstructInputDeviceTensor(
     const std::vector<gert::Tensor> &host_inputs,
-    const std::vector<gert::Tensor> &host_outputs,
-    std::vector<gert::Tensor> &device_inputs,
-    std::vector<gert::Tensor> &device_outputs) {
+    std::vector<gert::Tensor> &device_inputs) {
   if (!MakeDeviceTensorFromHost(host_inputs, device_inputs)) {
-    return ge::FAILED;
-  }
-  if (!MakeDeviceTensorFromHost(host_outputs, device_outputs)) {
-    FreeDevice(device_inputs);
     return ge::FAILED;
   }
   if (!CopyH2D(host_inputs, device_inputs)) {
     FreeDevice(device_inputs);
-    FreeDevice(device_outputs);
     return ge::FAILED;
   }
   return ge::SUCCESS;
@@ -208,11 +215,11 @@ ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs
   std::cout << "LoadGraph [" << graph_id_ << "] success!" << std::endl;
   // h2d拷贝
   std::vector<gert::Tensor> device_inputs;
-  std::vector<gert::Tensor> device_outputs;
-  if (ConstructInputOutputDeviceTensor(host_inputs, host_outputs, device_inputs, device_outputs) != ge::SUCCESS) {
+  if (ConstructInputDeviceTensor(host_inputs, device_inputs) != ge::SUCCESS) {
     std::cout << "Construct device tensor failed" << std::endl;
     return ge::FAILED;
   }
+  std::vector<gert::Tensor> device_outputs;
   // 模型异步执行
   ret = session_->ExecuteGraphWithStreamAsync(graph_id_, stream, device_inputs, device_outputs);
   if (ret != ge::SUCCESS) {
@@ -230,7 +237,7 @@ ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs
     return ge::FAILED;
   }
 
-  if (!CopyD2H(device_outputs, host_outputs)) {
+  if (!ConstructHostOutputs(device_outputs, host_outputs)) {
     FreeDevice(device_inputs);
     FreeDevice(device_outputs);
     return ge::FAILED;
