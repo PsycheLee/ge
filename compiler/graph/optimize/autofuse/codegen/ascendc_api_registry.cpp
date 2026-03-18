@@ -151,6 +151,9 @@ Register::Register() {
   const std::string kAscendcScalarMinimumStr = {
 #include "scalar_minimum_str.h"
   };
+  const std::string kAscendcArgmax_with_valueStr = {
+#include "argmax_with_value_str.h"
+  };
   std::unordered_map<std::string, std::string> api_to_file{
       {"bitwise_and.h", kAscendcBitwise_andStr},
       {"duplicate.h", kAscendcDuplicateStr},
@@ -184,6 +187,7 @@ Register::Register() {
       {"scalar_mul.h", kAscendcScalarMulStr},
       {"scalar_maximum.h", kAscendcScalarMaximumStr},
       {"scalar_minimum.h", kAscendcScalarMinimumStr},
+      {"argmax_with_value.h", kAscendcArgmax_with_valueStr},
       {"transpose_base_type.h", kAscendcTranposeBaseTypeStr},
       {"transpose.h", kAscendcTranposeStr}};
 
