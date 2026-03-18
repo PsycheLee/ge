@@ -106,6 +106,21 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
     ge::Expression ub_size = GetByteSize(a_in_ub_exp);
     ge::TmpBufDesc desc2 = {ub_size, 0};
     tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
+
+    // ArgMax 需要额外的 tmp_buf（在IsNeedMultiReduce分支中需要生命周期为1的tmp_buf）
+    // ArgMaxMultiRPhase1和ArgMaxMultiRPhase2只需要生命周期为0的tmp_buf
+    if (node.GetType() == "ArgMax") {
+      // 生命周期为0的 tmp_buf，用于存储当前迭代的 value
+      ge::TmpBufDesc desc3 = {ub_size, 0};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
+      // 生命周期为1的 tmp_buf，用于存储 value 的历史最大结果（R轴分核累加时使用）
+      ge::TmpBufDesc desc4 = {ub_size, 1};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc4));
+    } else if (node.GetType() == "ArgMaxMultiRPhase1" || node.GetType() == "ArgMaxMultiRPhase2") {
+      // 只需要生命周期为0的 tmp_buf，用于存储当前迭代的 value
+      ge::TmpBufDesc desc3 = {ub_size, 0};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
+    }
   }
 
   return tmp_buf_desc;
