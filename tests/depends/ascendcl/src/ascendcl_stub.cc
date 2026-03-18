@@ -765,6 +765,11 @@ aclError AclRuntimeStub::aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId,
   return ACL_ERROR_NONE;
 }
 
+aclError AclRuntimeStub::aclrtGetLogicDevIdByUserDevId(const int32_t userDevid, int32_t *const logicDevId) {
+  *logicDevId = 0;
+  return ACL_ERROR_NONE;
+}
+
 aclError AclRuntimeStub::aclrtGetDeviceCount(uint32_t *count) {
   *count = 1U;
   return ACL_SUCCESS;
@@ -1234,11 +1239,6 @@ aclError AclApiStub::aclDestroyDataBuffer(const aclDataBuffer *dataBuffer) {
   return ACL_SUCCESS;
 }
 
-const char* AclApiStub::acldumpGetPath(acldumpType dumpType) {
-  (void) dumpType;
-  return "";
-}
-
 }
 
 #ifdef __cplusplus
@@ -1550,6 +1550,10 @@ aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const 
   return ge::AclRuntimeStub::GetInstance()->aclrtGetUserDevIdByLogicDevId(logicDevId, userDevid);
 }
 
+aclError aclrtGetLogicDevIdByUserDevId(const int32_t userDevid, int32_t *const logicDevId) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtGetLogicDevIdByUserDevId(userDevid, logicDevId);
+}
+
 aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout) {
   return ge::AclRuntimeStub::GetInstance()->aclrtSetOpExecuteTimeOutWithMs(timeout);
 }
@@ -1762,9 +1766,6 @@ aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer) {
   return ge::AclApiStub::GetInstance()->aclDestroyDataBuffer(dataBuffer);
 }
 
-const char* acldumpGetPath(acldumpType dumpType) {
-  return ge::AclApiStub::GetInstance()->acldumpGetPath(dumpType);
-}
 #ifdef __cplusplus
 }
 #endif

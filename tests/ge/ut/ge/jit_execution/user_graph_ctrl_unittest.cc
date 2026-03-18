@@ -30,6 +30,11 @@ namespace ge {
 class UserGraphControlUT : public testing::Test {
  protected:
   void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
     CommonSetupUtil::CommonSetup();
     gert_stub_.GetKernelStub().StubTiling();
     RuntimeStub::Install(nullptr); // gert的rts stub不能在多线程环境下工作，因此使用默认rts stub
@@ -40,8 +45,12 @@ class UserGraphControlUT : public testing::Test {
   void TearDown() override {
     CommonSetupUtil::CommonTearDown();
     gert_stub_.Clear();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
   gert::GertRuntimeStub gert_stub_;
+  std::string env;
 };
 
 TEST_F(UserGraphControlUT, AddGraphInstance_Success) {

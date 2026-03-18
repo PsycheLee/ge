@@ -130,7 +130,6 @@ class Tensor : public Variable {
   bool is_load_link_store_and_vec{false}; // 该tensor 是load 直连store, load连vec的场景
   bool need_gen_get_value_of_ub_scalar{false};
   bool need_duplicate_value_of_ub_scalar{false};
-  bool need_alloc_local_blk_tensor_from_tbuf{false};
 
   std::string ub_scalar_name;
   bool isAr{false};
@@ -295,7 +294,6 @@ class TPipe : public Variable {
   std::set<ascir::QueId> non_load_store_qids;
   std::string reuse_dtype_name = "";
   std::vector<ascir::TensorId> need_gen_blk_tensors;
-  std::vector<ascir::TensorId> need_alloc_local_blk_tensor_tensors; // 额外从tbuf申请blk的tensor
   ascir::CubeTemplateType cv_fusion_type{ascir::CubeTemplateType::kDefault};
   ascir::TensorId cube_output_tensor_id = ge::kIdNone;
   ascir::TensorId cube_output_que_id = ge::kIdNone;
@@ -339,7 +337,7 @@ class TPipe : public Variable {
   Status LocalTensorDefine(std::string &result) const;
   Status LocalTBufAssign(const TBuf &buf, std::string &result) const;
   std::string TensorSizeDefine() const;
-  std::string TensorSizeAssign(std::string dtype_name) const;
+  Status TensorSizeAssign(std::string dtype_name, std::string &result) const;
   std::string GenDuplicateBufDefine(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
   std::string GenDuplicateBufAssign(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
   Status BlkTensorDefine(std::string &result) const;
@@ -377,6 +375,7 @@ struct ApiTensor {
   struct ApiTensor* reuse_next;
   struct ApiTensor* share_prev;
   struct ApiTensor* share_next;
+  int32_t share_order;
   const ApiCall* write;
   std::vector<const ApiCall*> reads;
 
@@ -432,6 +431,9 @@ class ApiCall {
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           std::string &result) const;
   virtual Status GenerateMacro(std::string &result) const;
+  virtual bool IsContiguousBufRequired() const {
+    return false;
+  };
 
   bool FreeInputs(const TPipe &tpipe, std::stringstream &ss) const;
   bool FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
@@ -593,12 +595,10 @@ class Kernel {
   void SetUseListTensor(bool use_list_tensor);
   Status ParseOptimizeInfo(const ascir::NodeView &node, const ascir::TensorView &tensor);
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
-  Status JudgeIsLoadLinkStoreAndVec(const ascir::NodeView &node, Tensor& t, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
   Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream &ss,
                               std::unordered_set<const std::string *> &kernel_file_ptr);
   Status GenerateMacro(std::stringstream &ss);
-  Status IsDataTypeSupported(const ascir::ImplGraph &graph) const;
   Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
   void SetEnableParallelCompile(bool enable_parallel_compile);
@@ -606,6 +606,8 @@ class Kernel {
   Status GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_no_db_flag);
   Status InitCVFusionAddr(std::stringstream &result, bool vector_no_db_flag);
   static std::string GenKernelFuncCallForInductor(const ascir::FusedScheduledResult &fused_schedule_result);
+  Status ParseUbScalarOptimizationInfo(const ascir::NodeView& node, Tensor& t, ascir::TensorId id, bool is_all_link_vf);
+  Status JudgeIsLoadLinkStoreAndVec(const ascir::NodeView& node, Tensor& t, ascir::TensorId id);
  private:
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,
@@ -628,14 +630,6 @@ class Kernel {
                               std::set<int64_t> &output_indices,
                               const std::unordered_map<ascir::TensorId, size_t> &output_tensorid_to_index,
                               const std::map<size_t, std::string> output_index_to_name);
-  bool ProcessRequiredInput(const ge::AscNodePtr &node, size_t index, size_t count,
-                                    std::vector<ge::DataType> &input_dtypes) const;
-  bool ProcessDynamicInput(const ge::AscNodePtr &node, size_t index, size_t count,
-                                   std::vector<ge::DataType> &input_dtypes) const;
-  bool CollectInputDtypesForOutput(const ascir::NodeView &node, std::vector<ge::DataType> &input_dtypes) const;
-  bool CollectInputDtypesForWorkspace(const ascir::NodeView &node, std::vector<ge::DataType> &input_dtypes) const;
-  bool CollectInputDtypes(const ascir::NodeView &node, std::vector<ge::DataType> &input_dtypes) const;
-  bool CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::DataType> &output_dtypes) const;
   static Status GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
                                                      const CodegenConfig& config, std::stringstream &ss,
                                                      std::stringstream &ss1, bool use_list_tensor);
