@@ -559,8 +559,8 @@ ge::graphStatus ProcMixVectorCoreTask(const KernelContext *context, MixLaunchArg
   FE_ASSERT_NOTNULL(rt_notify2);
   auto shape_buffer =
       context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(InputCommon::kShapeBufferAddr));
-  GE_CHK_RT_RET(aclrtRecordNotify(rt_notify1, launch_args.stream));
-  GE_CHK_RT_RET(aclrtWaitAndResetNotify(rt_notify1, sub_stream, UINT32_MAX));
+  FE_CHK_RT_RET(rtNotifyRecord(rt_notify1, launch_args.stream));
+  FE_CHK_RT_RET(rtNotifyWait(rt_notify1, sub_stream));
   auto &io_args_info = args.GetIoArgsInfo();
   if (launch_args.is_dynamic) {
     // main
@@ -591,8 +591,8 @@ ge::graphStatus ProcMixVectorCoreTask(const KernelContext *context, MixLaunchArg
                                            launch_args.smDesc, sub_stream, launch_args.flags, launch_args.cfgInfo));
     mix_prof_data.sub_end_time = MsprofSysCycleTime();
   }
-  GE_CHK_RT_RET(aclrtRecordNotify(rt_notify2, sub_stream));
-  GE_CHK_RT_RET(aclrtWaitAndResetNotify(rt_notify2, launch_args.stream, UINT32_MAX));
+  FE_CHK_RT_RET(rtNotifyRecord(rt_notify2, sub_stream));
+  FE_CHK_RT_RET(rtNotifyWait(rt_notify2, launch_args.stream));
   GELOGI("Mix vector core launched main/sub block dim [%ld][%ld] successfully", mix_para.main_blk_dim, mix_para.sub_blk_dim);
   return ge::GRAPH_SUCCESS;
 }
