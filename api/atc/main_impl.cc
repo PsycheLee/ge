@@ -15,6 +15,7 @@
 #include <unistd.h>
 #include <cstdlib>
 #include <iostream>
+#include <sstream>
 
 #include "graph_metadef/common/plugin/plugin_manager.h"
 #include "framework/common/util.h"
@@ -40,6 +41,7 @@
 #include "graph_metadef/graph/utils/file_utils.h"
 #include "register/optimization_option_registry.h"
 #include "register/op_lib_register_impl.h"
+#include "opcompiler/op_compile_adapter/source/custom/custom_op_binary_loader.h"
 
 namespace {
 using json = nlohmann::json;
@@ -1723,6 +1725,23 @@ Status GenerateOmModel() {
   // Load custom operator Library
   LoadCustomOpLib(true);
   SaveCustomCaffeProtoPath();
+  
+  // Initialize CustomOpBinaryLoader from environment variable
+  const char* custom_op_path_env = std::getenv("CUSTOM_OP_BINARY_PATH");
+  if (custom_op_path_env != nullptr && strlen(custom_op_path_env) > 0) {
+    std::string paths_str(custom_op_path_env);
+    std::stringstream ss(paths_str);
+    std::string path;
+    while (std::getline(ss, path, ':')) {
+      if (!path.empty()) {
+        GELOGI("Loading custom op binaries from: %s", path.c_str());
+        Status loader_ret = ge::cust::CustomOpBinaryLoader::Instance().Initialize(path);
+        if (loader_ret != SUCCESS) {
+          GELOGW("Failed to initialize CustomOpBinaryLoader for path: %s", path.c_str());
+        }
+      }
+    }
+  }
 #endif
 
   std::map<std::string, std::string> options;

@@ -17,6 +17,7 @@ file(GLOB OP_COMPILE_ADAPTER_SRC_CPP RELATIVE ${CMAKE_CURRENT_LIST_DIR}
      "assemble_json/*.cc"
      "python_adapter/*.cc"
      "api/*.cc"
+     "custom/*.cc"
     )
 
 add_library(op_compile_adapter SHARED

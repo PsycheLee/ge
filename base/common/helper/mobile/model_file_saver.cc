@@ -45,6 +45,7 @@ Status ModelFileSaver::SaveCompiledModelToFile(
     ge::BaseBuffer buffer;
     // xxx.weight, weight buffer
     std::map<std::string, ge::BaseBuffer> weights_list_external;
+    // 关键：构造modle save helper对象，然后转换成二进制数据，保存到buffer中
     Status ret = model->SaveToBuffer(buffer, save_weights_as_external_data, &weights_list_external);
     GE_ASSERT_TRUE(ret == SUCCESS, "[Mobile] save to buffer failed.");
 
@@ -55,6 +56,7 @@ Status ModelFileSaver::SaveCompiledModelToFile(
 
     uint8_t* data = buffer.GetData();
     GE_ASSERT_NOTNULL(data, "[Mobile] buffer data is nullptr");
+    // 关键：保存buffer中的二进制数据到文件中
     ret = FileSaver::SaveToFile(
         output_model_file,
         reinterpret_cast<void*>(data),
