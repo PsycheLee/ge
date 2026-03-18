@@ -50,6 +50,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Cos)              \
   OP(Acos)             \
   OP(Cosh)             \
+  OP(Atan2)            \
   OP(Sqrt)             \
   OP(Rsqrt)            \
   OP(RemovePad)        \
