@@ -18,48 +18,48 @@
 namespace ge {
 namespace {
 graphStatus InferShape4FlattenV2(gert::InferSymbolShapeContext *context) {
-    auto const in_shape = context->GetInputSymbolShape(0);
-    GE_UNSUPPORTED_IF_NULL(in_shape);
-    auto const out_shape = context->GetOutputSymbolShape(0);
-    GE_UNSUPPORTED_IF_NULL(out_shape);
-    const auto attrs = context->GetAttrs();
-    GE_ASSERT_NOTNULL(attrs);
-    const auto attr_axis = attrs->GetListInt(0);
-    GE_ASSERT_NOTNULL(attr_axis);
-    GE_ASSERT_NOTNULL(attr_axis->GetData());
-    const auto attr_end_axis = attrs->GetListInt(1);
-    GE_ASSERT_NOTNULL(attr_end_axis);
-    GE_ASSERT_NOTNULL(attr_end_axis->GetData());
+  auto const in_shape = context->GetInputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
+  auto const out_shape = context->GetOutputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(out_shape);
+  const auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+  const auto attr_axis = attrs->GetListInt(0);
+  GE_ASSERT_NOTNULL(attr_axis);
+  GE_ASSERT_NOTNULL(attr_axis->GetData());
+  const auto attr_end_axis = attrs->GetListInt(1);
+  GE_ASSERT_NOTNULL(attr_end_axis);
+  GE_ASSERT_NOTNULL(attr_end_axis->GetData());
 
-    const auto axis = attr_axis->GetData()[0];
-    const auto end_axis = attr_end_axis->GetData()[0];
-    GELOGD("FlattenV2: axis=%ld, end_axis=%ld", axis, end_axis);
+  const auto axis = attr_axis->GetData()[0];
+  const auto end_axis = attr_end_axis->GetData()[0];
+  GELOGD("FlattenV2: axis=%ld, end_axis=%ld", axis, end_axis);
 
-    const auto dim_num = in_shape->GetDimNum();
-    const int64_t real_axis = axis >= 0 ? axis : axis + dim_num;
-    const int64_t real_end_axis = end_axis >= 0 ? end_axis : end_axis + dim_num;
+  const int64_t dim_num = static_cast<int64_t>(in_shape->GetDimNum());
+  const int64_t real_axis = axis >= 0 ? axis : axis + dim_num;
+  const int64_t real_end_axis = end_axis >= 0 ? end_axis : end_axis + dim_num;
 
-    GE_ASSERT(real_axis >= 0 && real_axis < dim_num, "FlattenV2 failed, as axes val[%ld] is out of range[-%ld, %ld].",
-              real_axis, dim_num, dim_num);
-    GE_ASSERT(real_end_axis >= 0 && real_end_axis < dim_num,
-              "FlattenV2 failed, as end_axes val[%ld] is out of range[-%ld, %ld].", real_end_axis, dim_num, dim_num);
-    GE_ASSERT(real_axis <= real_end_axis,
-              "FlattenV2 failed, as axes val[%ld] must be less than or equal to end_axes val[%ld].", real_axis,
-              real_end_axis);
+  GE_ASSERT(real_axis >= 0 && real_axis < dim_num, "FlattenV2 failed, as axes val[%ld] is out of range[-%ld, %ld].",
+            real_axis, dim_num, dim_num);
+  GE_ASSERT(real_end_axis >= 0 && real_end_axis < dim_num,
+            "FlattenV2 failed, as end_axes val[%ld] is out of range[-%ld, %ld].", real_end_axis, dim_num, dim_num);
+  GE_ASSERT(real_axis <= real_end_axis,
+            "FlattenV2 failed, as axes val[%ld] must be less than or equal to end_axes val[%ld].", real_axis,
+            real_end_axis);
 
-    out_shape->Clear();
-    auto product = Symbol(1);
-    for (size_t i = 0; i< dim_num; i++) {
-        if (i >= real_axis && i <= real_end_axis) {
-          product = product * in_shape->GetDim(i);
-          if (i == real_end_axis) {
-            out_shape->AddDim(product);
-          }
-        } else {
-            out_shape->AddDim(in_shape->GetDim(i));
-        }
+  out_shape->Clear();
+  auto product = Expression(Symbol(1));
+  for (int64_t i = 0; i < dim_num; i++) {
+    if (i >= real_axis && i <= real_end_axis) {
+      product = product * in_shape->GetDim(i);
+      if (i == real_end_axis) {
+        out_shape->AppendDim(product);
+      }
+    } else {
+      out_shape->AppendDim(in_shape->GetDim(i));
     }
-    return ge::GRAPH_SUCCESS;
+  }
+  return ge::GRAPH_SUCCESS;
 }
 
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FlattenV2).InferSymbolShape(InferShape4FlattenV2);
