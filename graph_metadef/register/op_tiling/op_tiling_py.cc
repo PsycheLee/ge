@@ -1554,7 +1554,7 @@ gert::KernelContextHolder BuildTilingContext(ContextComponent &context_com, gert
       .Inputs(tiling_context_inputs)
       .Outputs(
       {nullptr, nullptr, &context_com.atomic_flag, context_com.tiling_data.get(), context_com.workspace_size.get(),
-      &context_com.tiling_cond, &context_com.schedule_mode, nullptr, nullptr})
+      &context_com.tiling_cond, &context_com.schedule_mode, nullptr, nullptr, nullptr, nullptr})
       .Build(context_com.op_desc);
 }
 
