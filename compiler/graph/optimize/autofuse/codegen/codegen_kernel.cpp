@@ -3257,11 +3257,18 @@ bool Kernel::CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::Da
     return true;
   }
   std::set<ge::DataType> unique_dtypes;
+  size_t output_index = 0;
   for (auto output : node->outputs()) {
     if (output->attr.dtype == ge::DT_UNDEFINED) {
       return true;
     }
+    // ArgMaxMultiRPhase1有两个输出（value和index），dtype不同，跳过第二个输出的检查
+    if (node->GetType() == "ArgMaxMultiRPhase1" && output_index == 1) {
+      output_index++;
+      continue;
+    }
     unique_dtypes.insert(output->attr.dtype);
+    output_index++;
   }
   GE_ASSERT_TRUE(unique_dtypes.size() == 1U, "%s dynamic_input should have uniform dtypes", node->GetOpDesc()->GetNamePtr());
   output_dtypes.push_back(*unique_dtypes.begin());
