@@ -145,6 +145,9 @@ Register::Register() {
   const std::string kAscendcScalarMulStr = {
 #include "scalar_mul_str.h"
   };
+  const std::string kAscendcArgmax_with_valueStr = {
+#include "argmax_with_value_str.h"
+  };
   const std::string kAscendcScalarMaximumStr = {
 #include "scalar_maximum_str.h"
   };
@@ -193,6 +196,7 @@ Register::Register() {
       {"scalar_mul.h", kAscendcScalarMulStr},
       {"scalar_maximum.h", kAscendcScalarMaximumStr},
       {"scalar_minimum.h", kAscendcScalarMinimumStr},
+      {"argmax_with_value.h", kAscendcArgmax_with_valueStr},
       {"transpose_base_type.h", kAscendcTranposeBaseTypeStr},
       {"transpose.h", kAscendcTranposeStr},
       {"abs.h", kAscendcAbsStr},
