@@ -92,12 +92,18 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   return ge::SUCCESS;
 }
 
+ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims);
+
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_normal;
   Expr res_stride;
-  GELOGD("Dma with Load: %s", node_info.ToString().c_str());
+  GELOGD("Dma with Store: %s", node_info.ToString().c_str());
+  std::vector<Expr> padded_dims{node_info.input_dims};
+  // 应用MTE3场景的block_len padding（32字节）
+  GE_ASSERT_SUCCESS(ExpandMTE3BlockLen(node_info, perf, padded_dims),
+                    "Expand MTE3 block len failed, node[%s]", node_info.ToString().c_str());
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm, node_info.input_dtype[0],node_info.output_dtype[0],
-                             node_info.input_dims, CreateExpr(0)}, res_normal));
+                             padded_dims, CreateExpr(0)}, res_normal));
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
                              node_info.repeats, node_info.gm_stride, node_info.block_count_idx}, res_stride));
   GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
@@ -144,6 +150,58 @@ ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std
     }
     GELOGD("Block len checker[%s], is_small_block_len[%d], block_len[%s]", is_small_block_len_checker.Serialize().get(),
            is_small_block_len, block_len.Serialize().get());
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
+  // 满足GM非连续且搬运小于32字节，扩展每次搬运数据量到32字节
+  const size_t dim_size = dims.size();
+  auto &block_len = dims[dim_size - 1UL];
+  constexpr int32_t kPaddingSize = 32;  // MTE3使用32字节padding
+  const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
+  GE_ASSERT_TRUE(data_type_size != kDataTypeSizeMap.cend(), "Check data type size failed, node[%s]",
+                 node_info.ToString().c_str());
+  const auto kPaddingEleNum = CreateExpr(kPaddingSize) / data_type_size->second;
+  if (block_len.IsConstExpr() && node_info.gm_stride.IsConstExpr()) {
+    int32_t blk_len_val = 1;
+    int32_t stride_val = 0;
+    block_len.GetConstValue(blk_len_val);
+    node_info.gm_stride.GetConstValue(stride_val);
+    // 计算实际字节数
+    int32_t data_type_size_val = 0;
+    data_type_size->second.GetConstValue(data_type_size_val);
+    int32_t block_len_bytes = blk_len_val * data_type_size_val;
+    // 仅在有stride且block_len_bytes小于32B时padding
+    if ((block_len_bytes < kPaddingSize) && (stride_val > 0)) {
+      block_len = kPaddingEleNum;
+      GELOGD("MTE3 Store: block_len padded from %d to %d elements (%d bytes)", blk_len_val,
+             kPaddingSize / data_type_size_val, kPaddingSize);
+    }
+  } else {
+    // 动态shape处理 - 创建三元表达式
+    Expr block_len_bytes = ge::sym::Mul(block_len, data_type_size->second);
+    auto need_padding_checker = ge::sym::LogicalAnd(
+        {ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(block_len_bytes, CreateExpr(kPaddingSize))});
+    bool need_padding{false};
+    if (need_padding_checker.IsConstExpr()) {
+      need_padding_checker.GetConstValue(need_padding);
+      block_len = need_padding ? std::move(kPaddingEleNum) : std::move(block_len);
+    } else {
+      // 动态分支：生成三元表达式
+      Expr res = CreateExpr("mte3_block_len");
+      auto normal_case = std::make_shared<IfCase>(block_len);
+      GE_ASSERT_NOTNULL(normal_case);
+      auto padding_case = std::make_shared<IfCase>(kPaddingEleNum);
+      GE_ASSERT_NOTNULL(padding_case);
+      TernaryOp ternary_op = TernaryOp(CondType::K_EQ, need_padding_checker, CreateExpr(false),
+                                     std::move(normal_case), std::move(padding_case));
+      ternary_op.SetVariable(res);
+      perf.ternary_ops[res] = ternary_op;
+      block_len = res;
+    }
+    GELOGD("MTE3 Block len padding checker[%s], need_padding[%d], block_len[%s]",
+           need_padding_checker.Serialize().get(), need_padding, block_len.Serialize().get());
   }
   return ge::SUCCESS;
 }
