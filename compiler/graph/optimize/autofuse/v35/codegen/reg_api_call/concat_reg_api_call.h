@@ -24,7 +24,7 @@ class ConcatRegApiCall : public ConcatApiCall {
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                   std::string &result) const override;
-  bool IsContiguousBufRequired() const override;
+  bool AreContiguousBufsPreferred() const override;
 
  protected:
   Status ParseAttr(const ascir::NodeView &node) override;
