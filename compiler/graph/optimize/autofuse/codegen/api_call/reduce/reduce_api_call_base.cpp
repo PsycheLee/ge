@@ -220,4 +220,42 @@ void ReduceDimACodeGen(const Tensor &x, const std::string &apiName, std::strings
   return;
 }
 
-}  // namespace codegen
+void ArgMaxMultiRPhase1CodeGen(const std::string &dtype_name, const TPipe &tpipe,
+                                const Tensor &x, const Tensor &y,
+                                const std::vector<ascir::AxisId> &current_axis,
+                                int64_t id, int64_t tmp_reduce_id,
+                                const std::string &reduce_pattern,
+                                std::stringstream &ss) {
+  // ArgMaxMultiRPhase1特殊处理：直接调用ArgmaxExtend和ReduceMax分别获取索引和值
+  // ArgMaxMultiRPhase1 有两个生命周期为0的tmp_buf：
+  //   - 第一个(tmp_reduce_id)：索引的临时存储
+  //   - 第二个(tmp_reduce_id + 1)：当前迭代的value临时存储
+  // 注意：与ArgMax不同，ArgMaxMultiRPhase1本身自带两个输出，所以不需要生命周期为1的tmp_buf
+
+  // 索引：生命周期0的第一个tmp_buf
+  ss << "LocalTensor<int64_t> tmp_argmax_index;" << std::endl;
+  ss << "tmp_argmax_index = " << tpipe.tmp_buf << "_" << std::to_string(tmp_reduce_id)
+     << ".template ReinterpretCast<int64_t>();" << std::endl;
+
+  // 当前value：生命周期0的第二个tmp_buf
+  int64_t tmp_reduce_id_value = tmp_reduce_id + 1;
+  ss << "LocalTensor<" << dtype_name << "> tmp_argmax_value_current;" << std::endl;
+  ss << "tmp_argmax_value_current = " << tpipe.tmp_buf << "_" << std::to_string(tmp_reduce_id_value)
+     << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+
+  // 调用ArgmaxExtend获取索引
+  ss << "ArgmaxExtend<" << dtype_name << ", " << reduce_pattern << ", false>("
+     << "tmp_argmax_index[0], "
+     << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+     << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+
+  // 调用ReduceMax获取最大值
+  ss << "ReduceMax<" << dtype_name << ", " << reduce_pattern << ", false>("
+     << "tmp_argmax_value_current[0], "
+     << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+     << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+
+  return;
+}
+
+}  // namespace reduce_base
