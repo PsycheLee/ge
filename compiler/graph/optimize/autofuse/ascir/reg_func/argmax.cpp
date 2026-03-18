@@ -11,7 +11,7 @@
 
 namespace ge {
 namespace ascir {
-std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcArgmaxTmpSize(const ge::AscNode &node)
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcArgMaxTmpSize(const ge::AscNode &node)
 {
     return CalcDefaultTmpSize(node);
 }
