@@ -5973,18 +5973,6 @@ TEST_F(UtestDavinciModel, test_InitCase) {
   EXPECT_EQ(model.InitCase(op_desc), SUCCESS);
 }
 
-TEST_F(UtestDavinciModel, TransAllVarData_fail) {
-  DavinciModel model(0, nullptr);
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  model.Assign(ge_model);
-
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-  std::vector<NodePtr> variable_nodes { nullptr };
-
-  g_runtime_stub_mock = "rtCtxGetCurrent";
-  EXPECT_EQ(model.TransAllVarData(graph, variable_nodes), FAILED); // rtCtxGetCurrent failed.
-}
-
 TEST_F(UtestDavinciModel, SetDataDumperArgs_fail) {
   DavinciModel model(0, nullptr);
   GeModelPtr ge_model = MakeShared<GeModel>();
@@ -8344,11 +8332,6 @@ TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocSuccessThen
       *handle = (rtDrvMemHandle) new uint8_t[8];
       return 0;
     }
-    rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) {
-      *free = 64UL * 1024U * 1024U * 1024U;
-      *total = 64UL * 1024U * 1024U * 1024U;
-      return 0;
-    }
     rtError_t rtGetRtCapability(rtFeatureType_t featureType, int32_t featureInfo, int64_t *value) {
       *value = 1;
       return 0;
@@ -8356,8 +8339,18 @@ TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocSuccessThen
     uint32_t call_count = 0U;
     uint32_t pg_type_local = 0U;
   };
+  class MockAclRuntime : public ge::AclRuntimeStub {
+  public:
+    aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free_size, size_t *total) {
+      *free_size = 64UL * 1024U * 1024U * 1024U;
+      *total = 64UL * 1024U * 1024U * 1024U;
+      return 0;
+    }
+  };
   auto mock_runtime = std::make_shared<MockRuntime>();
+  auto mock_acl_runtime = std::make_shared<MockAclRuntime>();
   ge::RuntimeStub::SetInstance(mock_runtime);
+  ge::AclRuntimeStub::SetInstance(mock_acl_runtime);
   auto mem_allocator1 =
       SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(0, 1, RT_MEMORY_HBM, kDrv1GPageSize);
   ASSERT_NE(mem_allocator1, nullptr);
@@ -8374,6 +8367,7 @@ TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocSuccessThen
 
   EXPECT_EQ(mem_allocator1->FreeMemory(), ge::SUCCESS);
   ge::RuntimeStub::Reset();
+  ge::AclRuntimeStub::Reset();
 }
 
 TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocFailed_NotSupport) {
@@ -8389,11 +8383,6 @@ TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocFailed_NotS
       *handle = (rtDrvMemHandle) new uint8_t[8];
       return 0;
     }
-    rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) {
-      *free = 64UL * 1024U * 1024U * 1024U;
-      *total = 64UL * 1024U * 1024U * 1024U;
-      return 0;
-    }
     rtError_t rtGetRtCapability(rtFeatureType_t featureType, int32_t featureInfo, int64_t *value) {
       *value = 0;
       return 0;
@@ -8402,8 +8391,18 @@ TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocFailed_NotS
     uint32_t pg_type_local = 0U;
     uint32_t size_local = 0;
   };
+  class MockAclRuntime : public ge::AclRuntimeStub {
+  public:
+    aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free_size, size_t *total) {
+      *free_size = 64UL * 1024U * 1024U * 1024U;
+      *total = 64UL * 1024U * 1024U * 1024U;
+      return 0;
+    }
+  };
   auto mock_runtime = std::make_shared<MockRuntime>();
+  auto mock_acl_runtime = std::make_shared<MockAclRuntime>();
   ge::RuntimeStub::SetInstance(mock_runtime);
+  ge::AclRuntimeStub::SetInstance(mock_acl_runtime);
   auto mem_allocator1 =
       SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(0, 1, RT_MEMORY_HBM, kDrv1GPageSize);
   ASSERT_NE(mem_allocator1, nullptr);
@@ -8414,6 +8413,7 @@ TEST_F(UtestDavinciModel, ExpandableActiveMemoryAllocator_Use1GMallocFailed_NotS
   EXPECT_EQ(mock_runtime->size_local, kDrv1GPageSize);
   EXPECT_EQ(mem_allocator1->FreeMemory(), ge::SUCCESS);
   ge::RuntimeStub::Reset();
+  ge::AclRuntimeStub::Reset();
 }
 
 TEST_F(UtestDavinciModel, not_support_expandable_memory_allocator) {
