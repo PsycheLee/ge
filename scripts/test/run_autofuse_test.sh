@@ -504,7 +504,7 @@ run_backend_one_e2e_st() {
 }
 
 codegen_e2e_st() {
-  echo "$(date '+%F %T') create build directory and build ascgen-dev";
+  echo "$(date '+%F %T') create build directory and build codegen_e2e_st";
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   g++ -v
@@ -704,23 +704,42 @@ codegen_e2e_st() {
                       load_compare_where_store_test_e2e_v2 \
                       binary_api_scalar_test_e2e_v2"
   fi
+  MAKE_TARGET_LIST_CODEGEN=$(echo "${MAKE_TARGET_LIST}" | sed 's/e2e/codegen/g')
+  echo "MAKE_TARGET_LIST_CODEGEN"
+  echo $MAKE_TARGET_LIST_CODEGEN
+  make -j${THREAD_NUM} $MAKE_TARGET_LIST_CODEGEN
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make codegen_e2e_st_test1 failed."
+    return 1
+  fi
+  echo "$(date '+%F %T') make codegen_e2e_st_test1 end"
+
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st_test1 --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/ctest_codegen_e2e_st_test1.log
+  if [ $? -ne 0 ]; then
+    echo "execute command: run codegen_e2e_st_test1 failed."
+    return 1
+  fi
+
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
   then
-    echo "execute command: make codegen_e2e_st failed."
+    echo "execute command: make codegen_e2e_st_test2 failed."
     return 1
   fi
-  echo "$(date '+%F %T') make codegen_e2e_st end"
+  echo "$(date '+%F %T') make codegen_e2e_st_test2 end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
-        -O ${BUILD_PATH}/ctest_codegen_e2e_st.log
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st_test2 --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/ctest_codegen_e2e_st_test2.log
   if [ $? -ne 0 ]; then
-    echo "execute command: run codegen e2e st failed."
+    echo "execute command: run codegen_e2e_st_test2 failed."
     return 1
   fi
   unset LD_LIBRARY_PATH
-  echo "$(date '+%F %T') codegen e2e_st execute success!"
+  echo "$(date '+%F %T') codegen_e2e_st execute success!"
 }
 
 build_backend() {
