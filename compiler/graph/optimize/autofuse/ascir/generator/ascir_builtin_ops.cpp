@@ -344,6 +344,17 @@ REG_ASC_IR(Max)
                             ge::ascir::AscIrImplCreator<ge::ascir::MaxAscIrCodegenImpl>(),
                             {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
 
+REG_ASC_IR(ArgMax)
+    .Input("x", "T")
+    .Output("y", "U")
+    .CalcTmpBufSize("CalcReduceTmpSize")
+    .DataType("T", TensorType{DT_FLOAT, DT_INT32})
+    .DataType("U", TensorType{DT_INT64})
+    .ComputeType(ge::ComputeType::kComputeReduce)
+    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MaxAscIrAttImpl>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::MaxAscIrCodegenImpl>(),
+                            {{"T", OrderedTensorTypeList{DT_FLOAT, DT_INT32}}, {"U", TensorType{DT_INT64}}}});
+
 REG_ASC_IR(Sum)
     .Input("x", "T")
     .Output("y", "T")
