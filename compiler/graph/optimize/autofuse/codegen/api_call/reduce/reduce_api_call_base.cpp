@@ -193,11 +193,9 @@ bool IsTilerLastReduceAxis(const Tensor &tensor) {
   return count == 1;
 }
 
-void ReduceInitCodeGen(const Tensor &x, const Tensor &y, const int &type_value, std::stringstream &ss, const TPipe &tpipe)
+void ReduceInitCodeGen(const Tensor &x, const Tensor &y, const int &type_value, std::stringstream &ss, const TPipe &tpipe, const std::string &dtype_name)
 {
   if (x.isAr) {
-    std::string dtype_name;
-    Tensor::DtypeName(y.dtype, dtype_name); // 调用处已经做过校验
     std::string is_last_axis_str = IsTilerLastReduceAxis(y) ? "true" : "false";
     ss << "ReduceInit<" << dtype_name << ", " << type_value << ", " << is_last_axis_str << ">("
       << x << ", " << "first_actual" << ", last" << ", last_actual, " << tpipe.tiler.GetAxis(x.vectorized_axis.back()).actual_size
@@ -220,4 +218,39 @@ void ReduceDimACodeGen(const Tensor &x, const std::string &apiName, std::strings
   return;
 }
 
-}  // namespace codegen
+void GenLastTwoRAxisSizeProductCode(const Tensor &x, const Tensor &y,
+                                    const TPipe &tpipe, std::stringstream &ss) {
+  // 收集所有R轴
+  std::vector<std::pair<ascir::AxisId, size_t>> r_axes;
+
+  for (size_t i = 0; i < x.axis.size(); ++i) {
+    bool is_r_axis = (y.axis_strides[i] == Zero && x.axis_strides[i] != Zero);
+    if (is_r_axis) {
+      r_axes.push_back({x.axis[i], i});
+    }
+  }
+
+  // 根据R轴数量生成不同的代码
+  if (r_axes.size() >= 2) {
+    // 有至少两个R轴，使用最后两个R轴
+    ascir::AxisId last_r_axis = r_axes[r_axes.size() - 1].first;
+    ascir::AxisId second_last_r_axis = r_axes[r_axes.size() - 2].first;
+
+    ss << "// 最后两个R轴大小的乘积，作为每个核处理的R轴块大小" << std::endl;
+    ss << "int64_t r_axis_block_size = "
+       << tpipe.tiler.AxisSize(last_r_axis)
+       << " * "
+       << tpipe.tiler.AxisSize(second_last_r_axis)
+       << ";" << std::endl;
+  } else if (r_axes.size() == 1) {
+    // 只有一个R轴
+    ss << "// 只有一个R轴，使用其大小作为块大小" << std::endl;
+    ss << "int64_t r_axis_block_size = " << tpipe.tiler.AxisSize(r_axes[0].first) << ";" << std::endl;
+  } else {
+    // 没有R轴（特殊情况）
+    ss << "// 没有R轴，使用默认值" << std::endl;
+    ss << "int64_t r_axis_block_size = 1;" << std::endl;
+  }
+}
+
+}  // namespace reduce_base
