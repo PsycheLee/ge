@@ -48,7 +48,7 @@
 #include "plog.h"
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
-#include "common/option_supportion_checker.h"
+#include "common/option_supportion_checker/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime_utils.h"
 #include "base/err_msg.h"
 #include "common/memory/tensor_trans_utils.h"
@@ -144,11 +144,12 @@ static Status CheckOptionsValid(const std::map<std::string, std::string> &option
   const auto &iter = options.find("ge.autoTuneMode");
   if ((iter != options.end()) && (!iter->second.empty())) {
     (void)REPORT_PREDEFINED_ERR_MSG(
-          "E10060",
-          std::vector<const char *>({"reason"}),
-          std::vector<const char *>({"Options are not supported. ge.autoTuneMode has been discarded. Use the AOE tool for tuning."}));
+        "E10060", std::vector<const char *>({"reason"}),
+        std::vector<const char *>(
+            {"Options are not supported. ge.autoTuneMode has been discarded. Use the AOE tool for tuning"}));
     GELOGE(FAILED,
-           "[Check][Param]Options unsupport, [ge.autoTuneMode] has been discarded. Please use AOE tool for tuning.");
+           "[Check][Param]Options are not supported. [ge.autoTuneMode] has been discarded. Please use AOE tool for "
+           "tuning.");
     return FAILED;
   }
 

@@ -510,6 +510,7 @@ TEST_F(GeLocalEngineTest, PhonyConcatGraphBuildNegetiveDim) {
  *       \    /
  *      netoutput
  */
+
 ComputeGraphPtr GetSimplePhonySplitComputeGraph() {
   DEF_GRAPH(test1) {
     auto mul3 = OP_CFG("Mul").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2, 2, 8, 8});

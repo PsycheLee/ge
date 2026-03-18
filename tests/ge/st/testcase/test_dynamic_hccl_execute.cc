@@ -269,19 +269,19 @@ static void BuildHcclRefReadGraph(Graph &ge_graph, uint32_t &mem_offset) {
         .OutCnt(1)
         .Attr(ATTR_NAME_WEIGHTS, tensor)
         .Attr(ATTR_NAME_FORCE_UNKNOWN_SHAPE, true)
-        .TensorDesc(FORMAT_ND, DT_UINT64, {3});
+        .TensorDesc(FORMAT_ND, DT_UINT64, {3, 3});
 
     auto hcom_remote_refread = OP_CFG(HCOMREMOTEREFREAD)
         .InCnt(1)
         .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_UINT64, {3})
+        .TensorDesc(FORMAT_ND, DT_UINT64, {3, 3})
         .Attr(ATTR_NAME_FORCE_UNKNOWN_SHAPE, true)
         .Attr(HCOM_ATTR_REDUCE_TYPE, "min");
 
     auto net_output = OP_CFG(NETOUTPUT)
         .InCnt(1)
         .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_UINT64, {3});
+        .TensorDesc(FORMAT_ND, DT_UINT64, {3, 3});
 
     CHAIN(NODE("_arg_0", const0)->NODE("refread", hcom_remote_refread)->NODE("Node_Output", net_output));
   };
@@ -497,24 +497,27 @@ static void BuildHcclRemoteWriteGraph(Graph &ge_graph, uint32_t &mem_offset) {
         .OutCnt(1)
         .Attr(ATTR_NAME_WEIGHTS, tensor)
         .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_UINT64, {3});
+        .TensorDesc(FORMAT_ND, DT_UINT64, {3,3})
+        .Attr(ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
 
     auto const1 = OP_CFG(CONSTANTOP)
         .InCnt(1)
         .OutCnt(1)
         .Attr(ATTR_NAME_WEIGHTS, tensor)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_UINT64, {3});
+        .Attr(ATTR_NAME_INDEX, 1)
+        .TensorDesc(FORMAT_ND, DT_UINT64, {3})
+        .Attr(ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
 
     auto const2 = OP_CFG(CONSTANTOP)
         .InCnt(1)
         .OutCnt(1)
         .Attr(ATTR_NAME_WEIGHTS, tensor)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_UINT64, {3});
+        .Attr(ATTR_NAME_INDEX, 2)
+        .TensorDesc(FORMAT_ND, DT_UINT64, {3})
+        .Attr(ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
 
     auto hcom_remote_write = OP_CFG(HCOMREMOTEWRITE)
-        .InCnt(1)
+        .InCnt(3)
         .OutCnt(1)
         .TensorDesc(FORMAT_ND, DT_UINT64, {3})
         .Attr(ATTR_NAME_FORCE_UNKNOWN_SHAPE, true)
@@ -553,7 +556,6 @@ TEST_F(DynamicHcclTest, TestDynamicOnlineTrainingRemoteWrite) {
   TensorDesc tensor_desc(shape);
   Tensor input_0(tensor_desc);
   input_0.SetData(buffer, sizeof(buffer));
-
   std::vector<Tensor> inputs{input_0};
   std::vector<Tensor> outputs;
   EXPECT_EQ(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
