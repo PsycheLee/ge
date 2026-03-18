@@ -22,6 +22,7 @@ set(ascendc_api_regbase_extend_src
         div.h
         sign.h
         reduce_init.h
+        atan2.h
 )
 
 set(generated_regbase_files)
