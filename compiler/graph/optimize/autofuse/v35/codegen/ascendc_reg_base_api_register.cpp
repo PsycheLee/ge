@@ -87,6 +87,9 @@ Register::Register() {
   const std::string kAscendcSplitRegBaseStr = {
 #include "split_reg_base.h"
   };
+  const std::string kAscendcAtan2RegBaseStr = {
+#include "atan2_reg_base.h"
+  };
   std::unordered_map<std::string, std::string> api_to_file{
       {"cast_reg_base.h", kAscendcCastRegStr},
       {"compare_reg_base.h", kAscendcCompareRegStr},
@@ -111,6 +114,7 @@ Register::Register() {
       {"split_reg_base.h", kAscendcSplitRegBaseStr},
       {"sub_reg_base.h", kAscendcSubRegBaseStr},
       {"div_reg_base.h", kAscendcDivRegBaseStr},
+      {"atan2_reg_base.h", kAscendcAtan2RegBaseStr},
   };
 
   AscendCApiRegistry::GetInstance().RegisterApi(api_to_file);
