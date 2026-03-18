@@ -5545,9 +5545,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
   auto input_shape = gert::SymbolShape({s0, s1, s2});
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("axis");
-  AttrUtils::SetListInt(op_desc, "axis", 1);
+  AttrUtils::SetInt(op_desc, "axis", 1);
   op_desc->AppendIrAttrName("end_axis");
-  AttrUtils::SetListInt(op_desc, "end_axis", -1);
+  AttrUtils::SetInt(op_desc, "end_axis", -1);
   auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape = gert::SymbolShape({s0 * s1 * s2});
