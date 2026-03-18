@@ -68,8 +68,8 @@ __aicore__ inline void Remainder(const LocalTensor<T> &dst, const LocalTensor<T>
   uint32_t doSize = 0;
   uint32_t calcSize = 0;
 
-  // Process in chunks with max repeat times
-  if (maxDoSize <= calCount) {
+  // Process in chunks with max repeat times (only if buffer can hold at least one repeat)
+  if (maxDoRptNum > 0 && maxDoSize <= calCount) {
     doSize = maxDoSize;
     AscendC::SetMaskNorm();
     AscendC::SetVectorMask<ComputeType, AscendC::MaskMode::NORMAL>(ONE_RPT_SIZE);
@@ -98,8 +98,8 @@ __aicore__ inline void Remainder(const LocalTensor<T> &dst, const LocalTensor<T>
     AscendC::ResetMask();
   }
 
-  // Process remaining repeats
-  if (calcSize + ONE_RPT_SIZE <= calCount) {
+  // Process remaining repeats (only if buffer can hold at least one repeat)
+  if (maxBufSize >= ONE_RPT_SIZE && calcSize + ONE_RPT_SIZE <= calCount) {
     uint32_t leftRptNum = (calCount - calcSize) / ONE_RPT_SIZE;
     doSize = leftRptNum * ONE_RPT_SIZE;
     
@@ -115,13 +115,13 @@ __aicore__ inline void Remainder(const LocalTensor<T> &dst, const LocalTensor<T>
     calcSize += doSize;
   }
 
-  // Process remaining elements
+  // Process remaining elements (use simple element count API)
   if (calcSize < calCount) {
     uint32_t leftSize = calCount - calcSize;
     
     AscendC::Div(divRes, dividendCompute[calcSize], divisorCompute[calcSize], leftSize);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Cast<ComputeType, ComputeType>(floorRes, divRes, AscendC::RoundMode::CAST_FLOOR, leftSize);
+    AscendC::Cast(floorRes, divRes, AscendC::RoundMode::CAST_FLOOR, leftSize);
     AscendC::PipeBarrier<PIPE_V>();
     AscendC::Mul(mulRes, floorRes, divisorCompute[calcSize], leftSize);
     AscendC::PipeBarrier<PIPE_V>();
