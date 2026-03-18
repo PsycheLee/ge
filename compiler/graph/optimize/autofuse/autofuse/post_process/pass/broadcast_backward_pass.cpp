@@ -497,6 +497,7 @@ Status CollectBroNodes(NodePtr &cur_node, NodePtr &next_node, std::vector<NodePt
     GE_ASSERT_NOTNULL(op_desc);
     topo_list.push_back(op_desc->GetId());
   }
+  // todo 收集Broadcast节点时当前限制了Broadcast节点只能输出单引用
   while (asc_adapt::IsSingleInAndOutNode(next_node) && (next_node->GetType() == kBroadcastType)) {
     nodes.push_back(next_node);
     const auto &op_desc = next_node->GetOpDesc();
