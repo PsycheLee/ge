@@ -519,7 +519,8 @@ codegen_e2e_st() {
 
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
   unset LD_LIBRARY_PATH
-  env
+  # 优化：移除冗余的env输出（减少IO耗时）
+  # env
 
   cmake $CMAKE_ARGS ../
 
@@ -706,7 +707,7 @@ codegen_e2e_st() {
                       digamma_bf16_test_e2e_v2 \
                       erfc_bf16_test_e2e_v2"
   fi
-  make -j${THREAD_NUM} $MAKE_TARGET_LIST
+  make -j${THREAD_NUM} --output-sync=target $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
   then
     echo "execute command: make codegen_e2e_st failed."
