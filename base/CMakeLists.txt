@@ -515,9 +515,6 @@ target_link_libraries(ge_common_base
         -lrt
         -ldl
         ${AIR_COMMON_LINK_OPTION}
-    PUBLIC
-        air_headers
-        metadef_headers
 )
 endif ()
 
