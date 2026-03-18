@@ -113,6 +113,15 @@ HcclResult DlHcclFunction::init() {
   dlHcclSetOpParamGraphModeOpTypeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeOpType");
   CHK_PTR_NULL(dlHcclSetOpParamGraphModeOpTypeFunc);
 
+  dlHcclSetOpParamGraphModeDataCountFunc = (HcclResult (*)(OpParamGraphModePtr, const u64 *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeDataCount");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeDataCountFunc);
+
+  dlHcclSetOpParamGraphModeDataTypeFunc = (HcclResult (*)(OpParamGraphModePtr, const HcclDataType *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeDataType");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeDataTypeFunc);
+
+  dlHcclSetOpParamGraphModeRankSizeFunc = (HcclResult (*)(OpParamGraphModePtr, const u64 *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeRankSize");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeRankSizeFunc);
+
   dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOfflineGraphMode");
   CHK_PTR_NULL(dlHcclCalcOpResOfflineGraphModeFunc);
 
@@ -229,6 +238,18 @@ HcclResult DlHcclFunction::dlHcclDestroyOpParamGraphMode(OpParamGraphModePtr opP
 
 HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType) {
   return dlHcclSetOpParamGraphModeOpTypeFunc(opParam, opType);
+}
+
+HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeDataCountFunc(OpParamGraphModePtr opParam, const u64 *dataCount) {
+  return dlHcclSetOpParamGraphModeDataCountFunc(opParam, dataCount);
+}
+
+HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeDataTypeFunc(OpParamGraphModePtr opParam, const HcclDataType *dataType) {
+  return dlHcclSetOpParamGraphModeDataTypeFunc(opParam, dataType);
+}
+
+HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeRankSizeFunc(OpParamGraphModePtr opParam, const u32 *rankSize) {
+  return dlHcclSetOpParamGraphModeRankSizeFunc(opParam, rankSize);
 }
 
 HcclResult DlHcclFunction::dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
