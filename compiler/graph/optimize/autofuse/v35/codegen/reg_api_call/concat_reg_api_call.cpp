@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -70,12 +70,28 @@ bool ConcatRegApiCall::IsShareInputs() const {
   return queue_ids.size() == 1UL;
 }
 
+bool ConcatRegApiCall::CheckCanUseGather(bool check_contiguous) const {
+  const auto is_all_inputs_shape_equal = ascir::utils::AreConcatInputShapesEqual(node_);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((is_all_inputs_shape_equal == ge::TriBool::kFalse), false,
+                                 "%s can not use Gather, input shapes differ", node_->GetNamePtr());
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((!ascir::utils::AreAllInputDistinct(node_)), false,
+                                 "%s can not use Gather, contain multi-ref input", node_->GetNamePtr());
+  if (ascir::utils::AreAllInputsFromPosition(node_, ge::Position::kPositionVecIn)) {
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsShareInputs()), false, "%s can not use Gather, not sharing single input TQue",
+                                   node_->GetNamePtr());
+  } else {
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((!ascir::utils::AreAllInputsFromPosition(node_, ge::Position::kPositionVecCalc)),
+                                   false, "%s can not use Gather, inputs come from multiple position",
+                                   node_->GetNamePtr());
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((check_contiguous && (!is_input_tbuf_contiguous)), false,
+                                   "%s can not use Gather, inputs TBuf can not be contiguous", node_->GetNamePtr());
+  }
+  GELOGD("%s may use Gather, contiguous input buf required", node_->GetNamePtr());
+  return true;
+}
+
 bool ConcatRegApiCall::IsContiguousBufRequired() const {
-  const auto is_all_from_load = ascir::utils::AreAllInputsLoad(node_);
-  const auto can_use_gather = is_all_from_load &&
-                              (ascir::utils::AreConcatInputShapesEqual(node_) != ge::TriBool::kFalse) &&
-                              IsShareInputs();
-  return can_use_gather;
+  return CheckCanUseGather(false);
 }
 
 bool ConcatRegApiCall::CanConcatOneAxis(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
@@ -226,13 +242,8 @@ ConcatApiCall::ConcatTiling ConcatRegApiCall::B8ToB16(const ConcatTiling &tiling
 
 ge::Status ConcatRegApiCall::CanUseGather(ConcatTiling &tiling) const {
   GE_CHK_BOOL_RET_SPECIAL_STATUS(tiling.any_padded, ge::SUCCESS, "input is padded, can not use Gather");
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((!ascir::utils::AreAllInputsLoad(node_)), ge::SUCCESS,
-                                 "contain non-Load or multi-ref input, can not use Gather");
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsShareInputs()), ge::SUCCESS,
-                                 "not sharing single input buffer, can not use Gather");
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((!CheckCanUseGather(true)), ge::SUCCESS, "can not use Gather");
   tiling.all_inputs_shape_equal = ascir::utils::AreConcatInputShapesEqual(node_);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((tiling.all_inputs_shape_equal == ge::TriBool::kFalse), ge::SUCCESS,
-                                 "input shapes differ, can not use Gather");
   if (tiling.dst_col_size_expr.IsConstExpr()) {
     uint32_t dst_col_size = 0;
     GE_ASSERT_TRUE(tiling.dst_col_size_expr.GetConstValue(dst_col_size));

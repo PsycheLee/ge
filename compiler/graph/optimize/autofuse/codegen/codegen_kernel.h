@@ -297,6 +297,7 @@ class TPipe : public Variable {
   ascir::CubeTemplateType cv_fusion_type{ascir::CubeTemplateType::kDefault};
   ascir::TensorId cube_output_tensor_id = ge::kIdNone;
   ascir::TensorId cube_output_que_id = ge::kIdNone;
+  std::vector<ascir::BufId> contiguous_buf_ids;
 
   TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler);
   Status AddTensor(const Tensor &tensor);
@@ -453,6 +454,7 @@ class ApiCall {
   std::vector<ApiTensor> outputs;
   std::vector<const ApiTensor *> inputs;
   bool enable_cache{false};
+  bool is_input_tbuf_contiguous = false;
   std::string enable_cache_with_condition;
   // 用于标记Call节点执行状态
   // broadcast cache场景：在Call节点外生成控制条件

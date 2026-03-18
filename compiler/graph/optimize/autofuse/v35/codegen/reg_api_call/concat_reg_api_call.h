@@ -54,6 +54,7 @@ class ConcatRegApiCall : public ConcatApiCall {
                                    std::stringstream &ss);
   static bool CanConcatOneAxis(const std::vector<std::reference_wrapper<const Tensor>> &inputs, const Tensor &y);
   bool IsShareInputs() const;
+  bool CheckCanUseGather(bool check_contiguous) const;
 
   ascir::NodeView node_ = nullptr;
 };
