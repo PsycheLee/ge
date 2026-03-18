@@ -1902,3 +1902,41 @@ TEST_F(TestApiTilingGen, two_level_cache_full_test) {
   unsetenv("AUTOFUSE_DFX_FLAGS");
   att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 }
+
+// ============================================================================
+// ArgMax相关算子API注册测试
+// ============================================================================
+
+/**
+ * @brief 验证ArgMax相关算子的API函数正确注册
+ *
+ * 测试项：验证ArgMax、ArgMaxMultiRPhase1、ArgMaxMultiRPhase2的API函数存在
+ * 重要级别：中 (P1)
+ *
+ * 预置条件：
+ * - 算子已在系统中正确注册
+ *
+ * 操作步骤：
+ * 1. 尝试获取ArgMax的tiling函数
+ * 2. 尝试获取ArgMaxMultiRPhase1的tiling函数
+ * 3. 尝试获取ArgMaxMultiRPhase2的tiling函数
+ *
+ * 预期结果：
+ * - 所有API函数都能成功获取
+ * - 函数指针不为空
+ *
+ * 备注：简单覆盖测试,确保API注册正常
+ */
+TEST_F(TestApiTilingGen, argmax_api_registration) {
+  // 验证ArgMax API函数注册
+  auto argmax_tiling_func = GetTilingFunc("ArgMax");
+  EXPECT_NE(argmax_tiling_func, nullptr);
+
+  // 验证ArgMaxMultiRPhase1 API函数注册
+  auto argmax_phase1_tiling_func = GetTilingFunc("ArgMaxMultiRPhase1");
+  EXPECT_NE(argmax_phase1_tiling_func, nullptr);
+
+  // 验证ArgMaxMultiRPhase2 API函数注册
+  auto argmax_phase2_tiling_func = GetTilingFunc("ArgMaxMultiRPhase2");
+  EXPECT_NE(argmax_phase2_tiling_func, nullptr);
+}
