@@ -62,6 +62,15 @@ target_include_directories(metadef_headers INTERFACE
     $<BUILD_INTERFACE:${GE_METADEF_DIR}/register>
     $<BUILD_INTERFACE:${GE_METADEF_DIR}/register/op_tiling>
     # ---------------------end-----------------------
+    $<BUILD_INTERFACE:${TOP_DIR}/air/inc/external>
+    $<BUILD_INTERFACE:${TOP_DIR}/air/inc/external/acl>
+    $<BUILD_INTERFACE:${TOP_DIR}/air/api/acl>
+    $<BUILD_INTERFACE:${TOP_DIR}/air/api/acl/acl_model>
+    $<BUILD_INTERFACE:${TOP_DIR}/air/api/acl/acl_op_executor>
+    $<BUILD_INTERFACE:${TOP_DIR}/runtime/src/acl>
+    $<BUILD_INTERFACE:${TOP_DIR}/runtime/include/external>
+    $<BUILD_INTERFACE:${TOP_DIR}/runtime/include/external/acl>
+    $<BUILD_INTERFACE:${TOP_DIR}/runtime/src/acl/common>
 )
 
 message(STATUS "inc gaph_metadef")
