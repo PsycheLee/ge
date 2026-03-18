@@ -12,6 +12,7 @@
 #include "hcom_all_reduce_fusion.h"
 #include "hcom_broadcast_fusion.h"
 #include "hcom_reduce_fusion.h"
+#include "hcom_ops_kernel_builder.h"
 #include "hcom_ops_kernel_info_store.h"
 #include "hcom_op_utils.h"
 #include "hccl/hcom.h"
