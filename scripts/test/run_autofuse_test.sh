@@ -704,7 +704,12 @@ codegen_e2e_st() {
                       atanh_bf16_test_e2e_v2 \
                       cosh_bf16_test_e2e_v2 \
                       digamma_bf16_test_e2e_v2 \
-                      erfc_bf16_test_e2e_v2"
+                      erfc_bf16_test_e2e_v2 \
+                      pow_bf16_test_e2e_v2 \
+                      reciprocal_bf16_test_e2e_v2 \
+                      relu_uint8_test_e2e_v2 \
+                      round_bf16_test_e2e_v2 \
+                      rshift_uint64_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
