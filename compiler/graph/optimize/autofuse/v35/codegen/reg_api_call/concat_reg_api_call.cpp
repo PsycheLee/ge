@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -70,12 +70,12 @@ bool ConcatRegApiCall::IsShareInputs() const {
   return queue_ids.size() == 1UL;
 }
 
-bool ConcatRegApiCall::IsContiguousBufRequired() const {
-  const auto is_all_from_load = ascir::utils::AreAllInputsLoad(node_);
-  const auto can_use_gather = is_all_from_load &&
-                              (ascir::utils::AreConcatInputShapesEqual(node_) != ge::TriBool::kFalse) &&
-                              IsShareInputs();
-  return can_use_gather;
+bool ConcatRegApiCall::AreContiguousBufsPreferred() const {
+  const auto is_all_inputs_shape_equal = ascir::utils::AreConcatInputShapesEqual(node_);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((is_all_inputs_shape_equal == ge::TriBool::kFalse), false,
+                                 "%s can not use Gather, input shapes differ", node_->GetNamePtr());
+  GELOGD("%s may use Gather, contiguous input bufs are preferred", node_->GetNamePtr());
+  return true;
 }
 
 bool ConcatRegApiCall::CanConcatOneAxis(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
@@ -225,14 +225,10 @@ ConcatApiCall::ConcatTiling ConcatRegApiCall::B8ToB16(const ConcatTiling &tiling
 }
 
 ge::Status ConcatRegApiCall::CanUseGather(ConcatTiling &tiling) const {
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(tiling.any_padded, ge::SUCCESS, "input is padded, can not use Gather");
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((!ascir::utils::AreAllInputsLoad(node_)), ge::SUCCESS,
-                                 "contain non-Load or multi-ref input, can not use Gather");
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsShareInputs()), ge::SUCCESS,
-                                 "not sharing single input buffer, can not use Gather");
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(tiling.any_padded, ge::SUCCESS, "can not use Gather: input is padded");
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((!is_input_tbuf_contiguous), ge::SUCCESS,
+                                 "can not use Gather: input bufs can not be contiguous");
   tiling.all_inputs_shape_equal = ascir::utils::AreConcatInputShapesEqual(node_);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((tiling.all_inputs_shape_equal == ge::TriBool::kFalse), ge::SUCCESS,
-                                 "input shapes differ, can not use Gather");
   if (tiling.dst_col_size_expr.IsConstExpr()) {
     uint32_t dst_col_size = 0;
     GE_ASSERT_TRUE(tiling.dst_col_size_expr.GetConstValue(dst_col_size));
