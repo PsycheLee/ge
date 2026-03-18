@@ -706,6 +706,7 @@ codegen_e2e_st() {
                       digamma_bf16_test_e2e_v2 \
                       erfc_bf16_test_e2e_v2"
   fi
+
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
   then
