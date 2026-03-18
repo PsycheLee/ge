@@ -36,6 +36,7 @@ set(ascendc_api_extend_src
     scalar_mul.h
     scalar_maximum.h
     scalar_minimum.h
+    argmax_with_value.h
     )
 
 set(generated_files)
