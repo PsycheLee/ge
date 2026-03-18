@@ -12,7 +12,7 @@
 #include <string>
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 
 namespace ge {
 Status SnapshotPass::Run(NodePtr &node) {
@@ -24,8 +24,6 @@ Status SnapshotPass::Run(NodePtr &node) {
   std::string type;
   Status status_ret = GetOriginalType(node, type);
   if (status_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get OriginalType of op:%s(%s) failed",
-                      node->GetName().c_str(), node->GetType().c_str());
     GELOGE(status_ret, "[Get][OriginalType] of op:%s(%s) failed",
            node->GetName().c_str(), node->GetType().c_str());
     return status_ret;

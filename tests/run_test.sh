@@ -18,10 +18,16 @@ BUILD_RELATIVE_PATH="build_ut"
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
+echo "LD_PRELOAD:${LD_PRELOAD}"
 unset LD_LIBRARY_PATH
 unset PYTHONPATH
+# delete ascend dir in LD_LIBRARY_PATH for test
+export LD_LIBRARY_PATH=$(echo "$LD_LIBRARY_PATH" | sed -e 's/:*[^:]*Ascend[^:]*:*//g' -e 's/^://' -e 's/:$//')
+export LD_LIBRARY_PATH=$(echo "$LD_LIBRARY_PATH" | sed -e 's/:*[^:]*cann[^:]*:*//g' -e 's/^://' -e 's/:$//')
+unset LD_PRELOAD
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
+echo "LD_PRELOAD:${LD_PRELOAD}"
 
 # print usage message
 usage() {
@@ -46,7 +52,8 @@ usage() {
   echo "            =rts          Build rts engine ut"
   echo "            =hcce         Build hcce engine ut"
   echo "        =executor_c       Build executor_c ut"
-  echo "        =autofuse         Build autofuse ut"
+  echo "        =autofuse_framework         Build autofuse_framework ut"
+  echo "        =autofuse_ascendc_api       Build autofuse_ascendc_api ut"
   echo "    -s, --st       Build all st"
   echo "        =ge               Build all ge st"
   echo "            =ge_common    Build ge common st"
@@ -62,7 +69,8 @@ usage() {
   echo "            =ffts         Build ffts engine st"
   echo "            =hcce         Build hcce engine st"
   echo "        =executor_c       Build executor_c st"
-  echo "        =autofuse         Build autofuse st"
+  echo "        =autofuse_framework         Build autofuse_framework st"
+  echo "        =autofuse_ascendc_api       Build autofuse_ascendc_api st"
   echo "    -h, --help     Print usage"
   echo "    -c, --cov      Build ut/st with coverage tag"
   echo "                   Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
@@ -119,6 +127,8 @@ checkopts() {
   ENABLE_ST_WHOLE_PROCESS="off"
   ENABLE_GE_C="off"
   ENABLE_GE_AUTOFUSE="off"
+  ENABLE_GE_AUTOFUSE_FRAMEWORK="off"
+  ENABLE_GE_AUTOFUSE_ASCENDC_API="off"
   ENABLE_ACL_UT="off"
 
   ENABLE_GE_BENCHMARK="off"
@@ -244,6 +254,14 @@ checkopts() {
             ENABLE_GE_AUTOFUSE="on"
             shift 2
             ;;
+          "autofuse_framework")
+            ENABLE_GE_AUTOFUSE_FRAMEWORK="on"
+            shift 2
+            ;;
+          "autofuse_ascendc_api")
+            ENABLE_GE_AUTOFUSE_ASCENDC_API="on"
+            shift 2
+            ;;
           *)
             usage
             exit 1
@@ -357,6 +375,14 @@ checkopts() {
             ;;
           "autofuse")
             ENABLE_GE_AUTOFUSE="on"
+            shift 2
+            ;;
+          "autofuse_framework")
+            ENABLE_GE_AUTOFUSE_FRAMEWORK="on"
+            shift 2
+            ;;
+          "autofuse_ascendc_api")
+            ENABLE_GE_AUTOFUSE_ASCENDC_API="on"
             shift 2
             ;;
           *)
@@ -526,22 +552,28 @@ run_ut_acl() {
   cp ${BUILD_PATH}/tests/acl_ut/ut/acl/acl_utest ${OUTPUT_PATH}
 
   local report_dir="${OUTPUT_PATH}/report/ut" && mk_dir "${report_dir}"
+  export LD_PRELOAD=${USE_ASAN}
+  export ASAN_OPTIONS=detect_odr_violation=0
   RUN_TEST_CASE="${OUTPUT_PATH}/acl_utest --gtest_output=xml:${report_dir}/acl_utest.xml" && ${RUN_TEST_CASE}
   if [[ "$?" -ne 0 ]]; then
     echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
     echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
     exit 1;
   fi
+  unset LD_PRELOAD
+  unset ASAN_OPTIONS
   echo "Generated coverage statistics, please wait..."
   cd ${BASEPATH}
   rm -rf ${BASEPATH}/cov
   mkdir ${BASEPATH}/cov
+  source ${BASEPATH}/scripts/support_multiple_versions_of_lcov.sh
   lcov -c -d ${BUILD_RELATIVE_PATH}/tests/acl_ut/ut/acl -o cov/tmp.info
   lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
       '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' \
-      "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
+      "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" \
+      -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
   cd ${BASEPATH}/cov
-  genhtml coverage.info
+  genhtml coverage.info -o cov/html
 }
 
 main() {
@@ -737,6 +769,30 @@ main() {
     # executor_c st
     if [ "X$ENABLE_ST" = "Xon" ]; then
       bash scripts/test/run_autofuse_test.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
+    fi
+  fi
+
+  # module autofuse_framework
+  if [ "X$ENABLE_GE_AUTOFUSE_FRAMEWORK" == "Xon" ]; then
+    # autofuse_framework ut
+    if [ "X$ENABLE_UT" = "Xon" ]; then
+      bash scripts/test/run_autofuse_test.sh -u -m framework -j $THREAD_NUM $VERBOSE $COVERAGE
+    fi
+    # autofuse_framework st
+    if [ "X$ENABLE_ST" = "Xon" ]; then
+      bash scripts/test/run_autofuse_test.sh -s -m framework -j $THREAD_NUM $VERBOSE $COVERAGE
+    fi
+  fi
+
+  # module autofuse_ascendc_api
+  if [ "X$ENABLE_GE_AUTOFUSE_ASCENDC_API" == "Xon" ]; then
+    # autofuse_ascendc_api ut
+    if [ "X$ENABLE_UT" = "Xon" ]; then
+      bash scripts/test/run_autofuse_test.sh -u -m ascendc_api -j $THREAD_NUM $VERBOSE $COVERAGE
+    fi
+    # autofuse_ascendc_api st
+    if [ "X$ENABLE_ST" = "Xon" ]; then
+      bash scripts/test/run_autofuse_test.sh -s -m ascendc_api -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
 

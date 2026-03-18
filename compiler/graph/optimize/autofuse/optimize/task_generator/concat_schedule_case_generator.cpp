@@ -56,6 +56,7 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   auto &concat_node = concat_nodes.front();
   bool is_first_dim = false;
   GE_CHK_STATUS_RET(ScheduleUtils::ResolveDiffDim(concat_node, concat_dim_, is_first_dim), "ResolveConcatDim failed");
+  GE_ASSERT_SUCCESS(AddExtraShapeEnv(concat_node, concat_dim_));
   GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph),
                     "Failed to split data for graph:[%s].", graph.GetName().c_str());
   const auto backend_spec = BackendSpec::GetInstance();
@@ -222,6 +223,7 @@ Status ConcatFusionCaseGenerator::ConvertConcatToStores(ascir::HintGraph &owner_
   ConcatGroupPartitioner partitioner(concat_node, concat_dim_);
   GE_ASSERT_SUCCESS(partitioner.RecomputeDiffAxes());
   has_recompute_ = partitioner.HasRecompute();
+  GE_ASSERT_SUCCESS(PrepareForModifyingGraph(concat_node));
   ConcatDimAxisMap repeat_to_axis_id;
   const auto all_in_data_anchors_count = concat_node->GetAllInDataAnchors().size();  // 只需获取一次大小
   for (size_t i = 0UL; i < all_in_data_anchors_count; ++i) {
@@ -245,6 +247,7 @@ Status ConcatFusionCaseGenerator::SplitConcats(ascir::HintGraph &owner_graph, co
     return ge::SUCCESS;
   }
   has_recompute_ = partitioner.HasRecompute();
+  GE_ASSERT_SUCCESS(PrepareForModifyingGraph(concat_node));
   for (size_t i = 0U; i < groups.size(); ++i) {
     const auto &group = groups[i];
     GELOGI("group[%zu] start = %ld, end = %ld", i, group.start, group.end);
@@ -269,11 +272,6 @@ Status ConcatFusionCaseGenerator::SplitConcats(ascir::HintGraph &owner_graph, co
 }
 
 Status ConcatFusionCaseGenerator::Prepare(const ge::AscNodePtr &concat_node, size_t concat_dim) {
-  GE_ASSERT_SUCCESS(CollectBackwardNodes(concat_node, post_concat_nodes_));
-  GE_ASSERT_SUCCESS(CollectReachableLoadNodes(concat_node, reachable_load_nodes_));
-  for (const auto &in_anchor_and_node : ge::NodeUtils::GetOutDataNodesWithAnchorByIndex(*concat_node, 0)) {
-    out_node_name_to_indices_[in_anchor_and_node.second->GetName()].emplace_back(in_anchor_and_node.first->GetIdx());
-  }
   ge::Expression dim_offset = ge::ops::Zero;
   for (const auto &in_anchor : concat_node->GetAllInDataAnchorsPtr()) {
     GE_ASSERT_NOTNULL(in_anchor);
@@ -726,6 +724,46 @@ Status ConcatFusionCaseGenerator::ReconnectIfShareSameAncestor(
   if (it != name_to_node.end()) {
     in_anchor->UnlinkAll();
     GE_ASSERT_GRAPH_SUCCESS(in_anchor->LinkFrom(it->second->GetOutDataAnchor(src_anchor->GetIdx())));
+  }
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::AddExtraShapeEnv(const ge::AscNodePtr &concat_node, size_t concat_dim) {
+  const auto &output_repeats = concat_node->outputs[0].attr.repeats;
+  // axis开始, concat各输入的轴大小一致
+  // 符号库无法推导存在限制, 这里将多个轴进行组合进行guard
+  for (uint32_t k = 1; k < concat_node->inputs.Size(); ++k) {
+    const auto &input_repeats = concat_node->inputs[k].attr.repeats;
+    auto input_axis_size = ge::ops::One;
+    auto output_axis_size = ge::ops::One;
+    for (size_t i = output_repeats.size() - 1; i > concat_dim; --i) {
+      input_axis_size = input_axis_size * input_repeats[i];
+      output_axis_size = output_axis_size * output_repeats[i];
+      GE_LOGW_IF(!EXPECT_SYMBOL_EQ(input_axis_size, output_axis_size),
+                 "expect axis eq failed, concat_dim = %zu, cur_dim = %zu, input_axis_size = %s, output_axis_size = %s",
+                 concat_dim, i, input_axis_size.Str().get(), output_axis_size.Str().get());
+    }
+  }
+  for (uint32_t k = 1; k < concat_node->inputs.Size(); ++k) {
+    const auto &input_repeats = concat_node->inputs[k].attr.repeats;
+    auto input_axis_size = ge::ops::One;
+    ge::Expression output_axis_size = ge::ops::One;
+    for (size_t i = concat_dim + 1; i < output_repeats.size(); ++i) {
+      input_axis_size = input_axis_size * input_repeats[i];
+      output_axis_size = output_axis_size * output_repeats[i];
+      GE_LOGW_IF(!EXPECT_SYMBOL_EQ(input_axis_size, output_axis_size),
+                 "expect axis eq failed, concat_dim = %zu, cur_dim = %zu, input_axis_size = %s, output_axis_size = %s",
+                 concat_dim, i, input_axis_size.Str().get(), output_axis_size.Str().get());
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::PrepareForModifyingGraph(const ge::AscNodePtr &concat_node) {
+  GE_ASSERT_SUCCESS(CollectBackwardNodes(concat_node, post_concat_nodes_));
+  GE_ASSERT_SUCCESS(CollectReachableLoadNodes(concat_node, reachable_load_nodes_));
+  for (const auto &in_anchor_and_node : ge::NodeUtils::GetOutDataNodesWithAnchorByIndex(*concat_node, 0)) {
+    out_node_name_to_indices_[in_anchor_and_node.second->GetName()].emplace_back(in_anchor_and_node.first->GetIdx());
   }
   return ge::SUCCESS;
 }

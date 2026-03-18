@@ -36,6 +36,7 @@ using namespace std;
 
 namespace hccl {
 constexpr s32 ALIGNMENT = 32;
+constexpr s32 MAX_BLOCK_DIM = 48;
 
 HcomOpsKernelInfoStore::HcomOpsKernelInfoStore() : workSpaceMemInfo_(), initCrackMem_(false) {}
 
@@ -613,7 +614,7 @@ HcclResult HcomOpsKernelInfoStore::CleanIntervalMemoryOpKernel(const ge::GETaskI
     CHK_RET(GetCountFromTaskInfo(hcclInfo, count));
     CHK_RET(GetDataTypeFromTaskInfo(task, dataType));
     CHK_RET(GetReduceTypeFromTaskInfo(hcclInfo, reduceType));
-    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, nullptr, dataType, reduceType, opType, 48, ifAiv, algName));
+    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, nullptr, dataType, reduceType, opType, MAX_BLOCK_DIM, ifAiv, algName));
 
     if (crackNum == 0 || (crackNum == 1 && ifAiv)) {
       HCCL_WARNING("[CleanIntervalMemoryOpKernel]The number of tensors to be cleared is 0.");
@@ -3030,10 +3031,10 @@ HcclResult HcomOpsKernelInfoStore::HcomAicpuStreamRegister(ge::GETaskInfo &task)
   // 获取aicpuStream
   rtStream_t aicpuStream;
   HcclResult ret = HcomMc2AiCpuStreamAllocAndGet(group.c_str(), streamMode, &aicpuStream);
- 	// V2 NOT_FOUND 跳过该流程
- 	CHK_PRT_RET(ret == HCCL_E_NOT_FOUND, 
- 	  HCCL_WARNING("[HcomMc2AiCpuStreamAllocAndGet] group is not exist, skip."), HCCL_SUCCESS);
- 	CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[HcomMc2AiCpuStreamAllocAndGet] error [%d]", ret), ret);
+  // V2 NOT_FOUND 跳过该流程
+  CHK_PRT_RET(ret == HCCL_E_NOT_FOUND, HCCL_WARNING("[HcomMc2AiCpuStreamAllocAndGet] group is not exist, skip."),
+              HCCL_SUCCESS);
+  CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[HcomMc2AiCpuStreamAllocAndGet] error [%d]", ret), ret);
   CHK_PRT_RET(aicpuStream == nullptr, HCCL_ERROR("%s group:%s aicpuStream is null", __func__, group.c_str()),
               HCCL_E_PTR);
 

@@ -391,6 +391,19 @@ class UtestGraphManagerTest : public testing::Test {
     }
     OpsKernelBuilderRegistry::GetInstance().Unregister(kKernelLibName);
   }
+  void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
+  }
+  void TearDown() override {
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
+  }
+  std::string env;
 };
 
 class StubExecutor : public Executor {
@@ -1578,7 +1591,7 @@ TEST_F(UtestGraphManagerTest, test_initialize3) {
   std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
   graph_node2->SetGraph(graph_ptr);
   graph_manager.AddGraphNode(graph_id2, graph_node2);
-  EXPECT_EQ(graph_manager.Finalize(), FAILED);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 TEST_F(UtestGraphManagerTest, test_initialize4) {
@@ -1727,7 +1740,7 @@ TEST_F(UtestGraphManagerTest, test_StartForRunGraph) {
   const std::vector<GeTensor> inputs;
   uint64_t session_id = 1;
   EXPECT_EQ(graph_manager.StartForRunGraph(graph_node2, inputs, ge_root_model, session_id), FAILED);
-  EXPECT_EQ(graph_manager.Finalize(), FAILED);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
 // test autofuse env and input not empty
@@ -1759,7 +1772,7 @@ TEST_F(UtestGraphManagerTest, test_StartForRunGraph_failed) {
   }
   uint64_t session_id = 1;
   EXPECT_EQ(graph_manager.StartForRunGraph(graph_node2, inputs, ge_root_model, session_id), FAILED);
-  EXPECT_EQ(graph_manager.Finalize(), FAILED);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
   unsetenv("AUTOFUSE_FLAGS");
 }
 

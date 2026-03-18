@@ -35,6 +35,56 @@ constexpr int gather_mode_two = 2;
 constexpr int gather_data_num_two = 2;
 constexpr int gather_data_num_three = 3;
 
+// 检查是否因为尾轴太小而跳过lowering
+// 返回true表示应该跳过，false表示继续lowering
+static bool ShouldSkipLoweringForSmallLastAxis(const NodePtr &node,
+                                              const std::vector<Expression> &src_dims,
+                                              const std::vector<size_t> &reduce_axes_u,
+                                              const InDataAnchorPtr &reduce_anchor) {
+  // 输入tensor的dim>1
+  if (src_dims.size() <= 1) {
+    return false;
+  }
+
+  const size_t last_axis_idx = src_dims.size() - 1;
+  const size_t second_last_axis_idx = src_dims.size() - 2;
+
+  // 检查尾轴和倒数第二个轴是否不同（即是否在reduce_axes中只有一个）
+  bool last_axis_in_reduce = std::find(reduce_axes_u.begin(), reduce_axes_u.end(), last_axis_idx) != reduce_axes_u.end();
+  bool second_last_axis_in_reduce = std::find(reduce_axes_u.begin(), reduce_axes_u.end(), second_last_axis_idx) != reduce_axes_u.end();
+  // 当尾轴和倒数第二个轴不同时
+  if (last_axis_in_reduce != second_last_axis_in_reduce) {
+    // 获取尾轴的大小
+    const auto &last_axis_expr = src_dims[last_axis_idx];
+    // 判断是否为常量表达式
+    if (!last_axis_expr.IsConstExpr()) {
+      // 如果不是常量，无法判断，不跳过
+      return false;
+    }
+
+    // 获取输入数据类型大小
+    ge::DataType input_dtype = ge::DT_FLOAT;
+    const auto input_op_desc = reduce_anchor->GetPeerOutAnchor()->GetOwnerNode()->GetOpDesc();
+    if (input_op_desc != nullptr && input_op_desc->GetOutputDescPtr(0) != nullptr) {
+      input_dtype = input_op_desc->GetOutputDescPtr(0)->GetDataType();
+    }
+    size_t dtype_size = ge::GetSizeByDataType(input_dtype);
+
+    // 先用IsConstExpr判断是否为常量，再用GetConstValue获取值
+    int64_t last_axis_size = 0;
+    (void)last_axis_expr.GetConstValue(last_axis_size);
+
+    // 判断尾轴大小乘以dtypesize < 64时，返回true（跳过lowering）
+    if (last_axis_size > 0 && (static_cast<size_t>(last_axis_size) * dtype_size < 64ULL)) {
+      GELOGI("Skip lowering node %s, as: Last axis size[%ld] * dtype_size[%zu] < 64.",
+               node->GetNamePtr(), last_axis_size, dtype_size);
+      return true;
+    }
+  }
+
+  return false;
+}
+
 constexpr int transpose_two_perms = 2;
 constexpr int transpose_three_perms = 3;
 constexpr int transpose_four_perms = 4;
@@ -49,8 +99,6 @@ constexpr int help_min_precision = 50;
 constexpr double pow_base_two = 2.0;
 constexpr size_t kMaxConcatDynInputNum = 32UL;
 constexpr size_t kTileToConcatMaxMultiple = 6UL;
-const std::vector<std::string> reduce_types = {"ReduceMean", "ReduceMax", "ReduceMin", "ReduceSum", "ReduceProd",
-                                               "ReduceMeanD", "ReduceMaxD", "ReduceMinD", "ReduceSumD", "ReduceProdD"};
 using Permutation = std::vector<int64_t>;
 const std::set<Permutation> SUPPORTED_TWO_PERMS = {
     {1,0}
@@ -103,10 +151,43 @@ graphStatus CollectConcatInputs(const NodePtr &node, int64_t concat_dim_tensor_i
   return GRAPH_SUCCESS;
 }
 
-graphStatus LowerConcat(const NodePtr &node) {
-  constexpr size_t kMaxFreeSymbols = 16;
-  int64_t concat_dim = 0;
-  int64_t concat_dim_tensor_index = -1L;
+bool ConcatCanBeConvertedToBrc(const std::vector<InDataAnchorPtr> &inputs, int64_t concat_dim) {
+  std::set<const OutDataAnchor *> distinct_src_anchors;
+  for (const auto &input : inputs) {
+    distinct_src_anchors.emplace(input->GetPeerOutAnchor().get());
+  }
+  bool can_convert = false;
+  std::vector<Expression> input_dims;
+  if ((inputs.size() > 1UL) && (distinct_src_anchors.size() == 1UL)) {
+    GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(inputs.front(), input_dims));
+    const auto &concat_dim_expr = input_dims[static_cast<size_t>(concat_dim)];
+    can_convert = (SymbolicUtils::StaticCheckEq(concat_dim_expr, Symbol(1)) == TriBool::kTrue);
+  }
+  GELOGD("distinct_src num = %zu, input_dims = %s, concat_dim = %ld, can_convert = %d", distinct_src_anchors.size(),
+         ToString(input_dims).c_str(), concat_dim, static_cast<int32_t>(can_convert));
+  return can_convert;
+}
+
+graphStatus ConcatToBroadcast(const NodePtr &node) {
+  std::vector<loop::Index> indices;
+  const auto x_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x_anchor);
+  auto x = loop::Load(x_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetInDataAnchor(0), x_dims));
+  std::vector<Expression> output_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  indices.emplace_back(output_dims);
+  indices.emplace_back(x_dims);
+  loop::Index broadcast;
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));
+  loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(x, x_dims, broadcast));
+  GELOGD("concat node: %s lowered to broadcast", node->GetNamePtr());
+  (void) AttrUtils::SetBool(node->GetOpDesc(), "_disable_lifting", true);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus ParseConcatDim(const NodePtr &node, int64_t &concat_dim, int64_t &concat_dim_tensor_index) {
   if (!AttrUtils::GetInt(node->GetOpDesc(), "concat_dim", concat_dim)) {
     concat_dim_tensor_index = node->GetOpDesc()->GetInputIndexByName("concat_dim");
     GE_WARN_ASSERT(concat_dim_tensor_index >= 0,
@@ -133,6 +214,14 @@ graphStatus LowerConcat(const NodePtr &node) {
       concat_dim = *reinterpret_cast<const int64_t *>(concat_dim_tensor.GetData());
     }
   }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LowerConcat(const NodePtr &node) {
+  constexpr size_t kMaxFreeSymbols = 16;
+  int64_t concat_dim = 0;
+  int64_t concat_dim_tensor_index = -1L;
+  GE_WARN_ASSERT(ParseConcatDim(node, concat_dim, concat_dim_tensor_index) == GRAPH_SUCCESS);
   std::vector<Expression> output_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
   concat_dim = concat_dim < 0 ? concat_dim + static_cast<int64_t>(output_dims.size()) : concat_dim;
@@ -146,6 +235,14 @@ graphStatus LowerConcat(const NodePtr &node) {
   std::vector<InDataAnchorPtr> inputs;
   size_t dyn_input_num = 0;
   GE_WARN_ASSERT_GRAPH_SUCCESS(CollectConcatInputs(node, concat_dim_tensor_index, concat_dim, inputs, dyn_input_num));
+  if (inputs.size() == 1UL) {
+    (void) loop::Store(node->GetOutDataAnchor(0), loop::Load(inputs[0]));
+    return GRAPH_SUCCESS;
+  }
+  if (ConcatCanBeConvertedToBrc(inputs, concat_dim)) {
+    GE_WARN_ASSERT_GRAPH_SUCCESS(ConcatToBroadcast(node));
+    return GRAPH_SUCCESS;
+  }
   const auto backend_spec = optimize::BackendSpec::GetInstance();
   GE_WARN_ASSERT(backend_spec != nullptr);
   // 每个动态shape的输入会单独分组，太多会导致编译时间过长，函数栈过大等问题，性能大概率也不好
@@ -398,13 +495,13 @@ graphStatus ParseSplitNodeAndValidate(const NodePtr &split_node, InDataAnchorPtr
 
 graphStatus ComputeSplitSplits(const NodePtr &node, const Expression &x_dim, vector<Expression> &size_splits) {
   vector<int64_t> num_split_list = {};
-  GE_ASSERT_GRAPH_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split"),
+  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split"),
                  "Skip lowering node %s, as: Failed to get num_split.", node->GetNamePtr());
   GE_ASSERT(!num_split_list.empty());
 
   vector<int64_t> size_splits_list = {};
   if (node->GetType() == AF_SPLITVD || node->GetType() == AF_SPLITV) {
-    GE_ASSERT_GRAPH_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits"),
+    GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits"),
                    "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
     GE_ASSERT(!size_splits_list.empty());
     for (size_t i = 0U; i < size_splits_list.size(); ++i) {
@@ -628,6 +725,13 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
                    node->GetNamePtr(), reduce_dim, src_dims.size());
     reduce_axes_u.emplace_back(static_cast<size_t>(reduce_dim));
   }
+
+  // 检查是否需要跳过lowering：当输入tensor的dim>1，并且尾轴和倒数第二个轴不同时为A轴或者R轴
+  // 判断尾轴大小乘以dtypesize < 64时，返回true（跳过lowering）
+  GE_WARN_ASSERT(!ShouldSkipLoweringForSmallLastAxis(node, src_dims, reduce_axes_u, reduce_anchor),
+                 "Skip lowering node %s, as: Last axis is too small.",
+                 node->GetNamePtr());
+
   (void)loop::StoreReduction(reduce_type, out_anchor, loop::Load(reduce_anchor), src_dims, reduce_axes_u);
   return GRAPH_SUCCESS;
 }
@@ -1127,14 +1231,58 @@ REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV2, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV3, BatchLowerMatMul);
 
 REGISTER_LOWERING(ClipByValue) {
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+
   auto x = node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(x);
   auto y = node->GetInDataAnchor(1);
   GE_ASSERT_NOTNULL(y);
   auto z = node->GetInDataAnchor(2);
   GE_ASSERT_NOTNULL(z);
-  auto minimum = loop::Minimum(loop::Load(x), loop::Load(z));
-  (void)loop::Store(node->GetOutDataAnchor(0), loop::Maximum(minimum, loop::Load(y)));
+
+  auto input_tensor = x->GetPeerOutAnchor();
+  auto clip_value_min = y->GetPeerOutAnchor();
+  auto clip_value_max = z->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(input_tensor);
+  GE_ASSERT_NOTNULL(clip_value_min);
+  GE_ASSERT_NOTNULL(clip_value_max);
+  std::vector<Expression> input_tensor_dims;
+  std::vector<Expression> clip_value_min_dims;
+  std::vector<Expression> clip_value_max_dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(input_tensor, input_tensor_dims) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get input_tensor shape.", node->GetNamePtr());
+  GE_WARN_ASSERT(loop::GetBufferShape(clip_value_min, clip_value_min_dims) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get clip_value_min shape.", node->GetNamePtr());
+  GE_WARN_ASSERT(loop::GetBufferShape(clip_value_max, clip_value_max_dims) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get clip_value_max shape.", node->GetNamePtr());
+
+  auto UnsqueezeToMatchRank = [&](loop::LoopVar tensor, std::vector<Expression> &dims) {
+    if (dims.size() < input_tensor_dims.size()) {
+      const size_t num_unsqueeze = input_tensor_dims.size() - dims.size();
+      for (size_t i = 0U; i < num_unsqueeze; i++) {
+        tensor = loop::Unsqueeze(tensor, static_cast<int64_t>(i));
+        dims.emplace(dims.begin(), Symbol(1));
+      }
+    }
+    return tensor;
+  };
+
+  auto clip_value_min_tensor = UnsqueezeToMatchRank(loop::Load(y), clip_value_min_dims);
+  auto clip_value_max_tensor = UnsqueezeToMatchRank(loop::Load(z), clip_value_max_dims);
+
+  indices.emplace_back(input_tensor_dims);
+  indices.emplace_back(clip_value_min_dims);
+  indices.emplace_back(clip_value_max_dims);
+
+  GE_WARN_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  constexpr size_t clip_value_min_idx = 1U;
+  constexpr size_t clip_value_max_idx = 2U;
+  auto clip_value_min_var = loop::Broadcast(clip_value_min_tensor, indices[clip_value_min_idx], broadcasted);
+  auto clip_value_max_var = loop::Broadcast(clip_value_max_tensor, indices[clip_value_max_idx], broadcasted);
+
+  auto minimum = loop::Minimum(loop::Load(x), clip_value_max_var);
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Maximum(minimum, clip_value_min_var));
   return GRAPH_SUCCESS;
 }
 
@@ -1216,6 +1364,11 @@ REGISTER_LOWERING(SigmoidGrad) {
 }
 
 REGISTER_LOWERING(Fill) {
+  auto after_node = node->GetOutNodes().at(0);
+  GE_ASSERT_NOTNULL(after_node);
+  GE_WARN_ASSERT(find(reduce_types.begin(), reduce_types.end(), after_node->GetType()) == reduce_types.end(),
+                 "Skip lowering node:%s, as: After node is reduce type, fuse them is meaningless",
+                 node->GetName().c_str());
   std::vector<loop::Index> indices;
   std::vector<Expression> src_dims;
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
@@ -1691,6 +1844,12 @@ REGISTER_LOWERING(Pack) {
   for (const auto &in_anchor : node->GetAllInDataAnchors()) {
     GE_ASSERT_NOTNULL(in_anchor);
     inputs.emplace_back(in_anchor);
+  }
+  if (inputs.size() == 1UL) {
+    auto x = loop::Load(inputs[0]);
+    x = loop::Unsqueeze(x, axis);
+    (void) loop::Store(node->GetOutDataAnchor(0), x);
+    return GRAPH_SUCCESS;
   }
   loop::StorePack(node->GetOutDataAnchor(0), inputs, axis);
   return GRAPH_SUCCESS;

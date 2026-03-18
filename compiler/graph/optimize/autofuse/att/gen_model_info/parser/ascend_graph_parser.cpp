@@ -889,7 +889,7 @@ ge::Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
 
 // 检测Reduce/Broadcast分核Store冲突场景
 // 使用 AttUtils 的公共函数检测 Reduce/Broadcast 轴
-ge::Status AscendGraphParser::CheckReduceBroadcastSplitStoreConflict(const ge::AscGraph &graph) {
+ge::Status AscendGraphParser::CheckReduceBroadcastSplitStoreConflict() {
   // 首先收集所有Reduce轴和Brodacast轴的原始名称（从所有节点）
   std::set<std::string> reduce_axis_orig_names;
   std::set<std::string> broadcast_axis_orig_names;
@@ -927,7 +927,7 @@ ge::Status AscendGraphParser::CheckReduceBroadcastSplitStoreConflict(const ge::A
 
 // 检查并标记轴是否为 Reduce 分核轴
 bool AscendGraphParser::CheckAndMarkReduceSplitAxis(
-    SubAxis *axis, const std::set<std::string> &reduce_axis_orig_names) {
+    SubAxis *axis, const std::set<std::string> &reduce_axis_orig_names) const {
   for (const auto &orig_name : axis->orig_axis_name) {
     if (reduce_axis_orig_names.find(orig_name) != reduce_axis_orig_names.end()) {
       axis->is_reduce_split_axis = true;
@@ -940,7 +940,7 @@ bool AscendGraphParser::CheckAndMarkReduceSplitAxis(
 
 // 检查并标记轴是否为 Broadcast 分核轴
 bool AscendGraphParser::CheckAndMarkBroadcastSplitAxis(
-    SubAxis *axis, const std::set<std::string> &broadcast_axis_orig_names) {
+    SubAxis *axis, const std::set<std::string> &broadcast_axis_orig_names) const {
   for (const auto &orig_name : axis->orig_axis_name) {
     if (broadcast_axis_orig_names.find(orig_name) != broadcast_axis_orig_names.end()) {
       axis->is_broadcast_split_axis = true;
@@ -959,7 +959,7 @@ ge::Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
   GE_ASSERT_SUCCESS(ConvertToTuningSpace(graph), "Construct tuning space from infos failed");
 
   // 新增：检测Reduce/Broadcast分核Store冲突
-  GE_ASSERT_SUCCESS(CheckReduceBroadcastSplitStoreConflict(graph));
+  GE_ASSERT_SUCCESS(CheckReduceBroadcastSplitStoreConflict());
 
   std::string dump_debug_info;
   if (GetThreadLocalContext().GetOption(kDumpDebugInfo, dump_debug_info) != ge::SUCCESS) {

@@ -18,7 +18,7 @@
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/op_type_utils.h"
 #include "common/checker.h"
@@ -391,7 +391,6 @@ Status MultiBatchClonePass::CreateRootGraph(const ComputeGraphPtr &graph) {
   uint32_t input_num = 0;
   uint32_t output_num = 0;
   if (GetInputAndOutputNum(input_num, output_num) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get input and output num of graph: %s failed.", graph->GetName().c_str());
     GELOGE(FAILED, "[Get][Num] Get input and output num of graph: %s failed.", graph->GetName().c_str());
     return FAILED;
   }

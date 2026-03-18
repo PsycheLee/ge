@@ -229,7 +229,7 @@ std::string GenAutofuseLaunchDeclare(const ascir::FusedScheduledResult &fused_sc
 std::string GenAscirCompileAndLaunchHead(const ascir::FusedScheduledResult &fused_schedule_result) {
   std::stringstream ss;
   ss << "extern \"C\" int AscirCompileAndLaunch(";
-  for (const auto vars : fused_schedule_result.origin_vars) {
+  for (const auto& vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_name = std::string(vars.Str().get());
       ss << "uint32_t " << var_name << ", ";
@@ -280,7 +280,7 @@ std::string GenAscirTilingFunc(const ascir::FusedScheduledResult &fused_schedule
   std::string graph_name = CamelToLowerSneak(GenValidName(fused_schedule_result.fused_graph_name.GetString()));
 
   std::stringstream shape_args;
-  for (const auto vars : fused_schedule_result.origin_vars) {
+  for (const auto& vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_name = std::string(vars.Str().get());
       shape_args << var_name << ", ";
@@ -407,7 +407,7 @@ void TilingLib::GenPgoHeaders(std::stringstream &ss) const {
   ss << "#include <vector>" << std::endl << std::endl;
 
   ss << "#include \"acl/acl.h\"" << std::endl;
-  ss << "#include \"dlog_pub.h\"" << std::endl;
+  ss << "#include \"toolchain/slog.h\"" << std::endl;
   ss << "#include \"mspti.h\"" << std::endl;
   ss << "#include \"tiling/platform/platform_ascendc.h\"" << std::endl << std::endl;
 
@@ -1299,8 +1299,8 @@ void TilingLib::GenPgoLaunchKernelInit(std::stringstream &ss) const {
   ss << "    }" << std::endl;
   const auto backend_spce = optimize::BackendSpec::GetInstance();
   if (backend_spce != nullptr && backend_spce->set_local_memory_size > 0) {
-    ss << "    local_memory_size_attr.id = ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE;" << std::endl;
-    ss << "    local_memory_size_attr.value.localMemorySize = " << backend_spce->set_local_memory_size << ";" << std::endl;
+    ss << "    local_memory_size_attr.id = ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE;" << std::endl;
+    ss << "    local_memory_size_attr.value.dynUBufSize = " << backend_spce->set_local_memory_size << ";" << std::endl;
     ss << "    kernel_cfg.numAttrs = 1;" << std::endl;
     ss << "    kernel_cfg.attrs = &local_memory_size_attr;" << std::endl;
   }
@@ -1356,7 +1356,7 @@ extern "C" int64_t GenCVFusionTilingKey(char* config_file, int aiv_num, int ub_s
   limit.aiv_num = aiv_num;
   limit.ub_size = ub_size - 256;
   set_g_basen_basem_align(basen_basem_align);
-  OP_LOGI(OP_NAME, "basen_align=%d, basen_basem_align=%d, set_g_basen_basem_align=%d", basen_align, basen_basem_align, get_g_basen_basem_align());
+  OP_LOGI(OP_NAME, "basen_basem_align=%d, set_g_basen_basem_align=%d", basen_basem_align, get_g_basen_basem_align());
   auto ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit, 0);
   if (ret == -1) {
     uint32_t basen_basem_align_tmp = (uint32_t)basen_basem_align;
@@ -1414,6 +1414,7 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   }
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
+  ss << kCubeTilingHeadInclude << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << kTilingHeadTilingContext << std::endl;
   ss << kTilingHeadEndGuard << std::endl;
@@ -1447,11 +1448,6 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
     ss << GenTilingDataBlockDimAndWss();
   }
 
-  ss << kTilingHeadCceKtTestGuard << std::endl;
-  if (CanUseTilingKey(elemwise_schedule_result) && is_static) {
-    ss << GenGetTilingKeyKernelTypeForStatic(elemwise_schedule_result);
-  }
-  ss << "#endif" << std::endl;
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
 
   return tiling_file_name_to_content;
@@ -1498,7 +1494,7 @@ std::string TilingLib::StubHeadersWithoutCodegenFunc() const {
 	ss << "#include <cinttypes>" << std::endl;
 	ss << "#include <sys/syscall.h>" << std::endl;
 	ss << "#include <unistd.h>" << std::endl;
-	ss << "#include \"dlog_pub.h\"" << std::endl;
+	ss << "#include \"toolchain/slog.h\"" << std::endl;
 	ss << "#define OP_LOGD(name, fmt, ...)" << std::endl;
 	ss << "#define OP_LOGI(name, fmt, ...)" << std::endl;
 	ss << "#define GE_MODULE_NAME static_cast<int32_t>(45)" << std::endl;
@@ -1556,7 +1552,8 @@ std::string TilingLib::GetTilingIncludeHead(bool is_cv) const {
   ss << "#include <cmath>" << std::endl;
   ss << "#include \"autofuse_tiling_data.h\"" << std::endl;
   if (is_cv) {
-    ss << "#include \"autofuse_cube_tiling_data.h\"" << std::endl;
+    ss << "int32_t get_g_basen_basem_align();" << std::endl;
+    ss << "void set_g_basen_basem_align(int32_t value);" << std::endl;
   }
   ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << "#include \"exe_graph/runtime/infer_shape_context.h\"" << std::endl;
@@ -2420,6 +2417,20 @@ static std::string GenWorkspaceNodeCheckCode(const ascir::FusedScheduledResult &
   return ss.str();
 }
 
+static std::string GenLocalMemorySizeCode() {
+  std::stringstream ss;
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
+  if (backend_spec->set_local_memory_size > 0) {
+    ss << "  #ifdef CV_RELU_FIXPIP_MODE" << std::endl;
+    ss << "  context->SetLocalMemorySize(0);" << std::endl;
+    ss << "  #else" << std::endl;
+    ss << "  context->SetLocalMemorySize(" << backend_spec->set_local_memory_size << ");" << std::endl;
+    ss << "  #endif" << std::endl;
+  }
+  return ss.str();
+}
+
 std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult &fused_schedule_result,
                                                const std::map<std::string, std::string> &shape_info,
                                                const std::string &tiling, const std::string &pgo_dir) const {
@@ -2454,11 +2465,7 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   } else {
     ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
   }
-  const auto backend_spec = optimize::BackendSpec::GetInstance();
-  GE_ASSERT_NOTNULL(backend_spec);
-  if (backend_spec->set_local_memory_size > 0) {
-    ss << "  context->SetLocalMemorySize(" << backend_spec->set_local_memory_size << ");" << std::endl;
-  }
+  ss << GenLocalMemorySizeCode();
 
   ss << GenWorkspaceNodeCheckCode(fused_schedule_result);
 
@@ -2554,6 +2561,7 @@ std::string TilingLib::PGOProfilingCallbackDef(const ascir::FusedScheduledResult
   ss << "#include <cfloat>" << std::endl;
   ss << "#include <vector>" << std::endl;
   ss << "#include <unordered_set>" << std::endl;
+  ss << "#include <array>" << std::endl;
   ss << std::endl;
   ss << "typedef long int (*ProfilingCallback)(";
   ss << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result);

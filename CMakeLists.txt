@@ -1,9 +1,9 @@
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
@@ -88,6 +88,7 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
         ${ASCEND_3RD_LIB_PATH}/pybind11
         ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
         ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.87.0
+        ${ASCEND_3RD_LIB_PATH}/zlib
         ${ASCEND_INSTALL_PATH}
         ${ASCEND_INSTALL_PATH}/pkg_inc
     )
@@ -153,7 +154,7 @@ endif ()
 cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_ST ENABLE_GE_UT MINDSPORE_MODE PLATFORM
         BUILD_METADEF ENABLE_GE_DT ENABLE_RT2_UT ENABLE_PYTHON_UT ENABLE_PARSER_UT ENABLE_DFLOW_UT)
 cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT
-        ENABLE_HCCE_LLT ENABLE_RTS_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
+        ENABLE_HCCE_LLT ENABLE_RTS_LLT ENABLE_UT ENABLE_ST, HI_PYTHON ENABLE_ASAN ENABLE_GCOV)
 
 # 针对 Clang 编译器，关闭特定警告（避免 -Werror 触发编译错误）
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -180,6 +181,10 @@ set(INSTALL_CONFIG_DIR cmake)
 
 include(CMakePackageConfigHelpers)
 include(cmake/build_type.cmake)
+
+if (ENABLE_DFLOW_UT OR ENABLE_DFLOW_ST)
+    set(AIR_COMMON_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION} -DUDF_TEST)
+endif()
 
 set(AIR_CODE_DIR ${CMAKE_CURRENT_LIST_DIR})
 set(DFLOW_CODE_DIR ${CMAKE_CURRENT_LIST_DIR}/dflow)
@@ -212,6 +217,12 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 else ()
     include(cmake/find_release_mode_cann_packages.cmake)
 endif ()
+
+include(version.cmake)
+if(BUILD_COMPONENT)
+    check_pkg_build_deps(${BUILD_COMPONENT})
+endif()
+add_version_info_targets()
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     if (NOT DEFINED HI_PYTHON)
@@ -271,6 +282,9 @@ if(DEFINED BUILD_COMPONENT)
 endif()
 
 if (GE_DT)
+    if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+        add_subdirectory(${GE_METADEF_DIR})
+    endif()
     add_subdirectory(tests)
 endif ()
 if (GE_C_DT)
@@ -383,7 +397,6 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 
         if (ENABLE_RT2_UT)
             add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir ut_expression
-                    ut_libge_distinct_load_utest
                     ut_libge_kernel_utest
                     ut_libgraph
                     ut_llm_engine_utest
@@ -393,6 +406,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 
         if (ENABLE_PYTHON_UT)
             add_dependencies(select_targets ut_libgraph
+                    llm_engine
                     llm_wrapper
                     install_ge_py_for_tests)
         endif ()
@@ -403,8 +417,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 
         if (ENABLE_DFLOW_UT)
             add_dependencies(select_targets ut_libgraph
-            ge_single_op ge_davinci_model ge_build_common ge_prepare_common
-            ge_pass_common ge_ut_common ge_ut_common_format
+            ge_ut_common
             ut_built_in_flow_func ut_flow_func_executor
             ut_libge_helper_utest
             ut_flow_graph)
@@ -443,6 +456,7 @@ if (NOT BUILD_OPEN_PROJECT)
         install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
                 ge_runner_v2 dflow_runner data_flow_base
                 ge_compiler aicore_utils slice air_headers
+                om2_executor
                 # 开发环境某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
@@ -547,7 +561,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                     stub_acl_op_compiler)
 
             add_custom_target(ge-executor)
-            add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
+            add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert om2_executor register
                     graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base hcom_executor)
             add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas)
             add_dependencies(ge-executor ge_common_stub stub_lowering atc_stub_graph gert_stub hybrid_executor_stub stub_register stub_acl_mdl
@@ -566,9 +580,13 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             add_dependencies(ge-executor ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas)
         endif ()
 
+        add_dependencies(ge-compiler version_ge-compiler_info)
+        add_dependencies(ge-executor version_ge-executor_info)
+
         add_custom_target(dflow-executor)	 
         add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump	 
                 reader_writer udf_profiling flow_func built_in_flowfunc udf_executor) 
+        add_dependencies(dflow-executor version_dflow-executor_info)
         if (DEFINED ENV{TOOLCHAIN_DIR} AND ENABLE_BUILD_DEVICE)
             message(STATUS $ENV{TOOLCHAIN_DIR})
             set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})

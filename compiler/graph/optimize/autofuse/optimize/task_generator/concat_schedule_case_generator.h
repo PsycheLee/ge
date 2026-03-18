@@ -31,6 +31,9 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                   std::vector<ascir::ImplGraph> &graphs,
                   std::vector<std::string> &score_functions) override;
   ConcatFusionCaseGenerator& SetConvertToStoreMode();
+  [[nodiscard]] bool HasLoadStoreConversion() const override{
+    return true;
+  }
 
  private:
   Status AddTemplateForSplitConcat(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs);
@@ -76,6 +79,8 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   bool KeepOriginGraph(const ge::AscNodePtr &concat_node) const;
   static bool IsSmallBlock(const ge::AscNodePtr &concat_node, size_t concat_dim);
   static Status ReconnectIfShareSameAncestor(const std::unordered_map<std::string, ge::NodePtr> &name_to_node, const ge::InDataAnchorPtr &in_anchor);
+  static Status AddExtraShapeEnv(const ge::AscNodePtr &concat_node, size_t concat_dim);
+  Status PrepareForModifyingGraph(const ge::AscNodePtr &concat_node);
 
   std::vector<ge::AscNodePtr> post_concat_nodes_;
   std::set<ge::AscNodePtr> reachable_load_nodes_;;

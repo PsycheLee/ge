@@ -10,9 +10,7 @@
 
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "es_ge_test_ops.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "jit_execution/jit_executor.h"
 #include <vector>
@@ -48,6 +46,12 @@ bool test_callback_called = false;
 class JitExecutorUT : public testing::Test {
  protected:
   void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
+
     CommonSetupUtil::CommonSetup();
     auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
     gert_stub_.GetKernelStub().StubTiling();
@@ -59,8 +63,12 @@ class JitExecutorUT : public testing::Test {
     auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
     rts_stub.Clear();
     RuntimeStub::UnInstall(&rts_stub);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
   gert::GertRuntimeStub gert_stub_;
+  std::string env;
 };
 
 TEST_F(JitExecutorUT, CreateJitExecutor_Success) {

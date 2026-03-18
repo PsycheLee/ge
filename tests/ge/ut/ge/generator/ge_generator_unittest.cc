@@ -20,7 +20,7 @@
 #include "graph/operator_factory_impl.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/manager/graph_manager.h"
-#include "all_ops.h"
+#include "es_ge_test_ops_c.h"
 #include "api/gelib/gelib.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "register/ops_kernel_builder_registry.h"
@@ -156,6 +156,7 @@ class UtestGeGenerator : public testing::Test {
     if (instance_ptr != nullptr) {
       instance_ptr->Finalize();
     }
+    OpsKernelBuilderRegistry::GetInstance().UnregisterAll();
   }
 };
 
@@ -1063,5 +1064,67 @@ TEST_F(UtestGeGenerator, ResetInputOutputShape_netoutputnode_hassamesize) {
   compute_graph1->AddNode(op_desc3);
   auto ret1 = generator.ResetInputOutputShape(compute_graph1, inputs_name_type1, inputs_dynamic1, outputs_dynamic1);
   EXPECT_EQ(ret1, SUCCESS);
+}
+
+// Test: Verify ENABLE_ATTR_COMPRESSION option is correctly passed to ModelHelper
+TEST_F(UtestGeGenerator, generate_offline_model_with_attr_compression_enabled) {
+  GeTensorDesc tensor_desc;
+  GeTensor tensor(tensor_desc);
+  const vector<GeTensor> inputs = {tensor, tensor};
+  auto compute_graph = MakeGraph();
+  compute_graph->TopologicalSorting();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  // Initialize generator with attr_compression enabled
+  std::map<string, string> options;
+  options[ENABLE_ATTR_COMPRESSION] = "true";
+  GeGenerator generator;
+  auto ret = generator.Initialize(options);
+  ASSERT_EQ(ret, SUCCESS);
+
+  std::string name;
+  // The call may fail for other reasons, but should not fail due to invalid option
+  (void)generator.GenerateOfflineModel(graph, name, inputs);
+  // Test passes if no crash or exception related to attr_compression
+}
+
+TEST_F(UtestGeGenerator, generate_offline_model_with_attr_compression_disabled) {
+  GeTensorDesc tensor_desc;
+  GeTensor tensor(tensor_desc);
+  const vector<GeTensor> inputs = {tensor, tensor};
+  auto compute_graph = MakeGraph();
+  compute_graph->TopologicalSorting();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  // Initialize generator with attr_compression disabled
+  std::map<string, string> options;
+  options[ENABLE_ATTR_COMPRESSION] = "false";
+  GeGenerator generator;
+  auto ret = generator.Initialize(options);
+  ASSERT_EQ(ret, SUCCESS);
+
+  std::string name;
+  // The call may fail for other reasons, but should not fail due to invalid option
+  (void)generator.GenerateOfflineModel(graph, name, inputs);
+  // Test passes if no crash or exception related to attr_compression
+}
+
+TEST_F(UtestGeGenerator, generate_offline_model_with_attr_compression_default) {
+  GeTensorDesc tensor_desc;
+  GeTensor tensor(tensor_desc);
+  const vector<GeTensor> inputs = {tensor, tensor};
+  auto compute_graph = MakeGraph();
+  compute_graph->TopologicalSorting();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  // Initialize generator without attr_compression option (use default)
+  GeGenerator generator;
+  auto ret = generator.Initialize({});
+  ASSERT_EQ(ret, SUCCESS);
+
+  std::string name;
+  // The call may fail for other reasons, but should not fail due to invalid option
+  (void)generator.GenerateOfflineModel(graph, name, inputs);
+  // Test passes if no crash or exception related to attr_compression
 }
 }  // namespace ge

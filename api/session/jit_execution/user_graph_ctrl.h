@@ -24,7 +24,7 @@
 #include "exe_points/execution_order.h"
 #include "cache/compiled_model_cache.h"
 #include "jit_executor.h"
-#include "common/thread_pool.h"
+#include "common/thread_pool/thread_pool.h"
 
 namespace ge {
 namespace {
@@ -63,7 +63,7 @@ class UserGraphControl {
       });
     const auto ret = cmc_.RestoreCache(order_);
     if (ret != SUCCESS) {
-      GELOGE(ge::FAILED, "CompiledModelCache RestoreCache failed. The cache files are not valid. user_graph[%u].", user_graph_id);
+      GELOGW("CompiledModelCache RestoreCache failed. The cache files are not valid. user_graph[%u].", user_graph_id);
     }
   }
   ~UserGraphControl() {

@@ -21,9 +21,9 @@
 #include "common/checker.h"
 #include "common/math/math_util.h"
 #include "common/memory/mem_type_utils.h"
-#include "common/thread_pool.h"
+#include "common/thread_pool/thread_pool.h"
 #include "common/dump/dump_manager.h"
-#include "common/file_constant_utils.h"
+#include "common/file_constant_utils/file_constant_utils.h"
 #include "common/model/external_allocator_manager.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "opt_info/ge_opt_info.h"
@@ -132,6 +132,7 @@
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "graph/passes/standard_optimize/tensor_move_delete_pass.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 namespace {
@@ -190,7 +191,10 @@ ge::Status CheckFpCeilingMode() {
   auto ret = ge::GetContext().GetOption("ge.fpCeilingMode", mode);
   if (ret == ge::GRAPH_SUCCESS) {
     if (kValidFpCeilingMode.count(mode) == 0) {
-      REPORT_INNER_ERR_MSG("E19999", "Option ge.fpCeilingMode is invalid, value:%s", mode.c_str());
+      const auto readable_name = ge::GetContext().GetReadableName("ge.fpCeilingMode");
+      (void)REPORT_PREDEFINED_ERR_MSG(
+          "E10061", std::vector<const char *>({"value", "parameter", "expected_value"}),
+          std::vector<const char *>({mode.c_str(), readable_name.c_str(), "0, 1, or 2"}));
       GELOGE(ge::GE_GRAPH_OPTIONS_INVALID, "[Get][Option] The fp_ceiling_mode %s is invalid, options are 0, 1, and 2.",
              mode.c_str());
       return ge::GE_GRAPH_OPTIONS_INVALID;
@@ -986,7 +990,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
   GELOGD("OptimizeSubGraphWithMultiThreads Process op_compile_strategy:%s", op_compile_strategy.c_str());
   int32_t device_id = kInvalidDeviceId;
   // 离线场景不会SetDevice，所以离线场景GetDevice会报错，可以通过device id是否是-1判断是在线or离线。在线场景需要给子线程SetDevice
-  (void)rtGetDevice(&device_id);
+  (void)aclrtGetDevice(&device_id);
   for (const auto &subgraph : root_subgraph_list) {
     GE_CHECK_NOTNULL(subgraph);
     if (!op_compile_strategy.empty()) {
@@ -1797,7 +1801,6 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "graph id = %u does not exist in graph_map, check invalid.", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, Execute graph with stream async, graph does not exist, "
       "graph id = %u.", graph_id);
     return ret;
@@ -1839,7 +1842,6 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "graph id = %u does not exist in graph_map, check invalid.", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, Run graph with stream async, graph does not exist, graph id = %u.", graph_id);
     return ret;
   }
@@ -2014,7 +2016,6 @@ Status GraphManager::GenerateInfershapeGraph(GraphId &graph_id) {
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
     return ret;
   }
@@ -2044,8 +2045,6 @@ Status GraphManager::BuildGraphForUnregisteredOp(const GraphId &graph_id, const 
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid",
-                       graph_id);
     GELOGE(ret, "[Get][GraphNode] graph does not exist, graph_id = %u.", graph_id);
     return ret;
   }
@@ -2703,7 +2702,6 @@ Status GraphManager::GetCompiledModel(uint32_t graph_id, ModelBufferData &model_
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
     return ret;
   }
@@ -3519,11 +3517,11 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
 
   {
     if (device_id != kInvalidDeviceId) {
-      GE_CHK_RT_RET(rtSetDevice(device_id));
+      GE_CHK_RT_RET(aclrtSetDevice(device_id));
     }
     GE_MAKE_GUARD(reset_device, [device_id]() {
       if (device_id != kInvalidDeviceId) {
-        GE_CHK_RT(rtDeviceReset(device_id));
+        GE_CHK_RT(aclrtResetDevice(device_id));
       }
     });
     graph_manager->UpdateLocalOmgContext(root_graph_id);
@@ -3772,7 +3770,6 @@ bool GraphManager::IsGraphNeedRebuild(uint32_t graph_id) {
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id:%u.", graph_id);
     return true;
   }
@@ -3823,7 +3820,6 @@ const std::map<std::string, std::string> *GraphManager::GetGraphOptions(uint32_t
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id:%u.", graph_id);
     return nullptr;
   }

@@ -17,7 +17,6 @@
 
 #include "common/ge_common/fmk_error_codes.h"
 #include "external/ge_common/ge_api_error_codes.h"
-#include "graph/types.h"
 
 namespace ge {
 enum RuntimeType { HOST = 0, DEVICE = 1 };
@@ -64,7 +63,13 @@ enum InputAippType : int32_t {
   DYNAMIC_AIPP_NODE
 };
 
-enum class OfflineModelFormat : int32_t { OM_FORMAT_DEFAULT, OM_FORMAT_LITE, OM_FORMAT_NANO, OM_FORMAT_MOBILE };
+enum class OfflineModelFormat : int32_t {
+  OM_FORMAT_DEFAULT,
+  OM_FORMAT_LITE,
+  OM_FORMAT_NANO,
+  OM_FORMAT_MOBILE,
+  OM_FORMAT_OM2
+};
 
 constexpr const char_t *GE_ENGINE_ATTR_MEM_TYPE_HBM = "HBM";
 constexpr const char_t *GE_OPTION_EXEC_PLACEMENT = "ge.exec.placement";
@@ -168,6 +173,18 @@ struct DataBuffer {
   DataBuffer() : data(nullptr), length(0UL), isDataSupportMemShare(false),
                  placement(0U) {}
 };
+
+struct ConditionalDeleter {
+  bool owns_memory;  // 是否需要释放内存
+
+  void operator()(const uint8_t *ptr) const {
+    if (owns_memory && ptr != nullptr) {
+      delete[] ptr;
+    }
+  }
+};
+using UniqueByteBuffer = std::unique_ptr<uint8_t[], ConditionalDeleter>;
+
 
 ///
 /// @ingroup domi_ome
@@ -553,6 +570,9 @@ const char_t *const OPTION_EXEC_FORMAT_MODEL = "ge.exec.formatMode";
 
 // 8: config build graph mode(online or offline)
 const char_t *const OPTION_BUILD_GRAPH_MODE = "ge.buildGraphMode";
+
+// Configure Attribute Compression flag(true or false, default true for backward compatibility)
+const std::string ENABLE_ATTR_COMPRESSION = "ge.enableAttrCompression";
 
 const std::set<std::string> ir_builder_suppported_options_inner = {EVALUATE_GRAPH_RESOURCE_MODE,
                                                                    RESOURCE_CONFIG_PATH,

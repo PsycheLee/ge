@@ -37,12 +37,18 @@ ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 timestamp_list = []
 CV_COMMON_MIX_WHITE_LIST = [
     4096, 4097, 4112, 4113, 4160, 4161, 4176, 4177,
-    1114113, 1114129, 1114177, 1114193,
-    2097409, 2097425, 2097473, 2097489,
-    2162689, 2162705, 2162753, 2162769,
-    4194304, 4194305, 4194320, 4194321, 4194368, 4194369, 4194384, 4194385,
-    4198400, 4198401, 4198416, 4198417, 4198464, 4198465, 4198480, 4198481,
-    8388608, 8388609, 8388624, 8388625, 8388672, 8388673, 8388688, 8388689
+    8192, 8208, 8256, 8272,
+    1048576, 1048577, 1048592, 1048593, 1048640, 1048641, 1048656, 1048657,
+    1114113, 1114129, 1114177, 1114193, 1179649, 1179665, 1179713, 1179729,
+    2097152, 2097153, 2097168, 2097169, 2097216, 2097217, 2097232, 2097233,
+    2101248, 2101249, 2101264, 2101265, 2101312, 2101313, 2101328, 2101329,
+    2162689, 2162705, 2162753, 2162769, 2228225, 2228241, 2228289, 2228305
+]
+
+CV_COMMON_BMM_MIX_WHITE_LIST = [
+    513,
+    8192,
+    2097409, 2097425, 2097473, 2097489
 ]
 
 
@@ -78,7 +84,7 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
                f" tiling_api graph_base register)\n")
     source += f"target_include_directories({kernel_name} PRIVATE\n"
     source += f"    {ASCEND_PATH}/include\n"
-    source += f"    {ASCEND_PATH}/pkg_inc/base\n"
+    source += f"    {ASCEND_PATH}/include/base\n"
     source += f"    {ASCEND_PATH}/include/experiment\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/include\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
@@ -133,11 +139,25 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile,
 
 
 def gen_valid_name(t_name):
-    invalid_chars = ["/", ".", "+", "-", "*", "%"]
-    ret_name = t_name
-    for char in invalid_chars:
-        ret_name = ret_name.replace(char, "_")
+    result = []
+    last_was_underscore = False
 
+    for c in t_name:
+        if c.isalnum():
+            result.append(c)
+            last_was_underscore = False
+        else:
+            if not last_was_underscore:
+                result.append('_')
+                last_was_underscore = True
+
+    ret_name = ''.join(result)
+
+    # 删除开头的下划线
+    if ret_name and ret_name[0] == '_':
+        ret_name = ret_name[1:]
+
+    # 如果以数字开头，添加前缀
     if ret_name and ret_name[0].isdigit():
         ret_name = "t_" + ret_name
 
@@ -657,7 +677,7 @@ def build_pgo_compile_command(source_file, output_file, mspti_dir, mspti_link_fl
     base_cmd = ["g++", "-std=c++17", "-O2", "-fPIC"]
     includes = [
         f"-I{ASCEND_PATH}/include/",
-        f"-I{ASCEND_PATH}/pkg_inc/base",
+        f"-I{ASCEND_PATH}/include/base",
         f"-I{ASCEND_PATH}/include/experiment/runtime",
         f"-I{ASCEND_PATH}/include/experiment/msprof",
         f"-I{ASCEND_PATH}/{machine}-linux/include/toolchain",
@@ -938,6 +958,13 @@ def _process_tiling_info(is_batch, compile_info, origin_inputs, origin_outputs, 
     return tiling_info, cube_block_dim
 
 
+def is_matmul_relu_fixpip(tiling_info, cube_info):
+    has_relu = cube_info[4]
+    tiling_key_transpose_and_full_load_mask = 0xF10F0  # transpose/全载模式/基础或者切k模板
+    cube_tiling_key_fixpip = tiling_info.tiling_key & ~tiling_key_transpose_and_full_load_mask
+    return has_relu and (cube_tiling_key_fixpip == 1)
+
+
 def template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
     _, is_batch, cube_block_dim, use_cv_common, has_relu = cube_info[:5]
     tiling_key = static_shape_cv_compile(kernel_name=kernel_name, temp_dir=temp_dir,
@@ -945,14 +972,14 @@ def template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
     logger.info("CV fusion op, get vector tilingkey(%s)", tiling_key)
     use_cv_common = use_cv_common or [False]
     tiling_key_transpose_mask = 0xF0
-    tiling_key_transpose_and_full_load_mask = 0xF10F0 # transpose/全载模式/基础或者切k模板
     cube_tiling_key_ub = tiling_info.tiling_key & ~tiling_key_transpose_mask
-    cube_tiling_key_fixpip = tiling_info.tiling_key & ~tiling_key_transpose_and_full_load_mask
-    if (has_relu and cube_tiling_key_fixpip == 1):
+    if (is_matmul_relu_fixpip(tiling_info, cube_info)):
         logger.info("CV fusion op, entering fixpip fusion mode.")
         tiling_info.file_content += "\n#define CV_UB_NO_DB 1\n" # 防止编译问题
     elif (tiling_key == -1 or cube_tiling_key_ub != 1):
-        if tiling_info.tiling_key in CV_COMMON_MIX_WHITE_LIST:
+        is_in_mix_white_list = (is_batch and tiling_info.tiling_key in CV_COMMON_BMM_MIX_WHITE_LIST) or (
+                not is_batch and tiling_info.tiling_key in CV_COMMON_MIX_WHITE_LIST)
+        if is_in_mix_white_list:
             tiling_info.file_content += "\n#define CV_SAFETY_FUSION_MIX_MODE 1\n"
         logger.info("CV fusion op, entering safety fusion mode. vector_tiling_key=%s, is_batch=%s, cube_tiling_key=%s",
                     tiling_key, is_batch, tiling_info.tiling_key)
@@ -992,22 +1019,22 @@ def create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube
 
     # 根据is_batch设置结构体名称和数据访问路径
     struct_name = "BatchMatMulV3BasicTilingData" if is_batch else "MatMulV3BasicTilingData"
-    data_prefix = "tmpTilingData.matMulTilingData" if is_batch else "tmpTilingData"
+    data_prefix = "tmpTilingData->matMulTilingData" if is_batch else "(*tmpTilingData)"
 
     # 生成host端tiling数据
     host_tiling_data = f"""
 #include "arch35/mat_mul_tiling_data.h"
-GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
+const int32_t cube_output_type_size = {cube_output_type_size};
+GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
 """
 
     # 构建class_body，使用data_prefix处理不同的数据访问路径
-    class_body = f"const int32_t cube_output_type_size = {cube_output_type_size};\n"
-    class_body += f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
+    class_body = f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
     class_body += f"const int32_t basen_align = ({data_prefix}.baseN + ub_align_value - 1) " \
                   f"/ ub_align_value * ub_align_value;\n"
     class_body += f"const int32_t basen_basem_align = ({data_prefix}.baseM * basen_align) / 2 + basen_align;\n"
-    class_body += f"int32_t get_g_basen_basem_align();\n"
-    class_body += f"void set_g_basen_basem_align(int32_t value);\n"
+    if (is_matmul_relu_fixpip(tiling_info, cube_info)):
+        class_body += f"#define CV_RELU_FIXPIP_MODE 1\n"
 
     # 写入host端文件
     host_tiling_content = tiling_info.file_content + host_tiling_data + class_body
@@ -1027,8 +1054,22 @@ GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
 #define DTYPE_BIAS {map_dtype_to_string(origin_outputs[-1]["dtype"])}
 """
 
+    tiling_data_undef = f"""
+#ifndef __UNDEF_MATMULV3_HEADER__
+#define __UNDEF_MATMULV3_HEADER__
+#undef GET_TILING_DATA_PTR_WITH_STRUCT
+#undef COPY_TILING_WITH_STRUCT
+#undef COPY_TILING_WITH_ARRAY
+#undef GET_TILING_DATA
+#undef GET_TILING_DATA_MEMBER
+#undef GET_TILING_DATA_WITH_STRUCT
+#undef __tiling_data_ptr__
+#endif
+"""
+
     tiling_info.file_content += device_tiling_data
-    device_tiling_content = tiling_info.file_content
+    device_tiling_content = tiling_data_undef
+    device_tiling_content += tiling_info.file_content
     generate_file(os.path.join(temp_dir, "device"), "autofuse_cube_tiling_data.h", device_tiling_content)
     generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
                   device_tiling_content)

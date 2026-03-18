@@ -14,14 +14,10 @@
 #include "ascendc_ir.h"
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "../reg_func/defalut_reg_func.h"
+#include "ascir_common.h"
 
 namespace ge {
 namespace ascir {
-
-inline bool OnlySecondInputSupportScalar(const std::vector<bool> &is_scalar_list) {
-  GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
-  return is_scalar_list[0] == false && is_scalar_list[1] == true;
-}
 
 /*********************************************************************************/
 class DataAscIrCodegenImpl : public AscIrCodegen {
@@ -31,6 +27,11 @@ class DataAscIrCodegenImpl : public AscIrCodegen {
   }
   std::string GetApiName() const override {
     return "Data";
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
   }
 };
 
@@ -42,6 +43,11 @@ class ScalarAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Scalar";
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
+  }
 };
 
 class IndexExprAscIrCodegenImpl : public AscIrCodegen {
@@ -51,6 +57,11 @@ class IndexExprAscIrCodegenImpl : public AscIrCodegen {
   }
   std::string GetApiName() const override {
     return "IndexExpr";
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
   }
 };
 
@@ -62,6 +73,11 @@ class OutputAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Output";
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
+  }
 };
 
 class WorkspaceAscIrCodegenImpl : public AscIrCodegen {
@@ -71,6 +87,11 @@ class WorkspaceAscIrCodegenImpl : public AscIrCodegen {
   }
   std::string GetApiName() const override {
     return "Workspace";
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
   }
 };
 
@@ -84,6 +105,14 @@ class LoadAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"datacopy.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {};
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 
@@ -102,6 +131,14 @@ class BroadcastAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"duplicate.h", "broadcast.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "adv_api/pad/broadcast.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+    };
+  }
 };
 
 class NopAscIrCodegenImpl : public AscIrCodegen {
@@ -111,6 +148,11 @@ class NopAscIrCodegenImpl : public AscIrCodegen {
   }
   std::string GetApiName() const override {
     return "Nop";
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
   }
 };
 
@@ -128,6 +170,17 @@ class CastAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"cast.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class AbsAscIrCodegenImpl : public AscIrCodegen {
@@ -140,6 +193,18 @@ class AbsAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsInplaceSupported(const ge::AscNode &abs_node) const override {
     (void) abs_node;
+    return true;
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_unary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
     return true;
   }
 };
@@ -156,6 +221,18 @@ class ExpAscIrCodegenImpl : public AscIrCodegen {
     (void) exp_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_unary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class RemovePadAscIrCodegenImpl : public AscIrCodegen {
@@ -168,6 +245,16 @@ class RemovePadAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"removepad.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 
@@ -187,6 +274,16 @@ class PadAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Pad";
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "adv_api/pad/pad.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 
 class LnAscIrCodegenImpl : public AscIrCodegen {
@@ -201,6 +298,18 @@ class LnAscIrCodegenImpl : public AscIrCodegen {
     (void) ln_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_unary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class SqrtAscIrCodegenImpl : public AscIrCodegen {
@@ -213,6 +322,18 @@ class SqrtAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsInplaceSupported(const ge::AscNode &sqrt_node) const override {
     (void) sqrt_node;
+    return true;
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_unary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
     return true;
   }
 };
@@ -235,6 +356,20 @@ class RsqrtAscIrCodegenImpl : public AscIrCodegen {
     (void) rsqrt_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_unary_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class NegAscIrCodegenImpl : public AscIrCodegen {
@@ -249,6 +384,18 @@ class NegAscIrCodegenImpl : public AscIrCodegen {
     (void) neg_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class ReluAscIrCodegenImpl : public AscIrCodegen {
@@ -261,6 +408,18 @@ class ReluAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsInplaceSupported(const ge::AscNode &relu_node) const override {
     (void) relu_node;
+    return true;
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_unary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
     return true;
   }
 };
@@ -283,6 +442,19 @@ class ReciprocalAscIrCodegenImpl : public AscIrCodegen {
     (void) reciprocal_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class SignAscIrCodegenImpl : public AscIrCodegen {
@@ -298,6 +470,20 @@ class SignAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"cast.h", "sign.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "adv_api/math/sign.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
   }
 };
 
@@ -315,6 +501,21 @@ class IsnanAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"isnan.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 
 class IsFiniteAscIrCodegenImpl : public AscIrCodegen {
@@ -330,6 +531,22 @@ class IsFiniteAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"isfinite.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_unary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
   }
 };
 
@@ -351,6 +568,20 @@ class LogicalNotAscIrCodegenImpl : public AscIrCodegen {
     (void) not_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_unary_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class MaxAscIrCodegenImpl : public AscIrCodegen {
@@ -366,6 +597,22 @@ class MaxAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "adv_api/reduce/reduce.h",
+      "basic_api/kernel_operator_vec_brcb_intf.h",
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 
@@ -383,6 +630,22 @@ class SumAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "adv_api/reduce/reduce.h",
+      "basic_api/kernel_operator_vec_brcb_intf.h",
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 
 class MinAscIrCodegenImpl : public AscIrCodegen {
@@ -398,6 +661,22 @@ class MinAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "adv_api/reduce/reduce.h",
+      "basic_api/kernel_operator_vec_brcb_intf.h",
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 
@@ -415,6 +694,22 @@ class MeanAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "adv_api/reduce/reduce.h",
+      "basic_api/kernel_operator_vec_brcb_intf.h",
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 
 class ProdAscIrCodegenImpl : public AscIrCodegen {
@@ -430,6 +725,22 @@ class ProdAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "adv_api/reduce/reduce.h",
+      "basic_api/kernel_operator_vec_brcb_intf.h",
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 
@@ -447,6 +758,22 @@ class AnyAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "adv_api/reduce/reduce.h",
+      "basic_api/kernel_operator_vec_brcb_intf.h",
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 
 class AllAscIrCodegenImpl : public AscIrCodegen {
@@ -462,6 +789,22 @@ class AllAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init.h", "reduce.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "adv_api/reduce/reduce.h",
+      "basic_api/kernel_operator_vec_brcb_intf.h",
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 
@@ -481,6 +824,24 @@ class GeAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_cmpsel_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {1}}), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
   }
 };
 
@@ -506,6 +867,24 @@ class EqAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare.h", "compare_v2.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_cmpsel_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {1}}), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class NeAscIrCodegenImpl : public AscIrCodegen {
@@ -529,6 +908,24 @@ class NeAscIrCodegenImpl : public AscIrCodegen {
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_cmpsel_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {1}}), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class GtAscIrCodegenImpl : public AscIrCodegen {
@@ -547,6 +944,24 @@ class GtAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_cmpsel_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {1}}), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
   }
 };
 
@@ -567,6 +982,24 @@ class LeAscIrCodegenImpl : public AscIrCodegen {
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_cmpsel_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {1}}), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class LtAscIrCodegenImpl : public AscIrCodegen {
@@ -586,6 +1019,24 @@ class LtAscIrCodegenImpl : public AscIrCodegen {
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_cmpsel_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_reduce_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {1}}), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class SigmoidAscIrCodegenImpl : public AscIrCodegen {
@@ -602,6 +1053,21 @@ class SigmoidAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"sigmoid.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_unary_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 
 class Ub2ubAscIrCodegenImpl : public AscIrCodegen {
@@ -611,6 +1077,16 @@ class Ub2ubAscIrCodegenImpl : public AscIrCodegen {
   }
   std::string GetApiName() const override {
     return "DataCopy";
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {};
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
   }
 };
 
@@ -642,6 +1118,18 @@ class DivAscIrCodegenImpl : public AscIrCodegen {
     (void) div_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
 };
 
 class SubAscIrCodegenImpl : public AscIrCodegen {
@@ -669,6 +1157,18 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsInplaceSupported(const ge::AscNode &sub_node) const override {
     (void) sub_node;
+    return true;
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
     return true;
   }
 };
@@ -699,6 +1199,17 @@ class AddAscIrCodegenImpl : public AscIrCodegen {
     (void) add_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
 };
 
 class MulAscIrCodegenImpl : public AscIrCodegen {
@@ -725,6 +1236,17 @@ class MulAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsInplaceSupported(const ge::AscNode &mul_node) const override {
     (void) mul_node;
+    return true;
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
     return true;
   }
 };
@@ -756,6 +1278,18 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
     (void) true_div_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
 };
 
 class MinimumAscIrCodegenImpl : public AscIrCodegen {
@@ -782,6 +1316,17 @@ class MinimumAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsBrcInlineSupported(const ge::AscNode &node) const override {
     (void)node;
+    return true;
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
     return true;
   }
 };
@@ -812,6 +1357,17 @@ class MaximumAscIrCodegenImpl : public AscIrCodegen {
     (void) maximum_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
 };
 /*********************************************************************************/
 
@@ -833,6 +1389,23 @@ class WhereAscIrCodegenImpl : public AscIrCodegen {
     GE_ASSERT_EQ(is_scalar_list.size(), 3UL);
     return is_scalar_list[0] == false; // 除第1个外都支持Scalar
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_cmpsel_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {1, 2}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
 };
 
 class SelectAscIrCodegenImpl : public AscIrCodegen {
@@ -853,6 +1426,23 @@ class SelectAscIrCodegenImpl : public AscIrCodegen {
     GE_ASSERT_EQ(is_scalar_list.size(), 3UL);
     return is_scalar_list[0] == false; // 除第1个外都支持Scalar
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_cmpsel_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {1, 2}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
 };
 /*********************************************************************************/
 class LeakyReluAscIrCodegenImpl : public AscIrCodegen {
@@ -865,6 +1455,18 @@ class LeakyReluAscIrCodegenImpl : public AscIrCodegen {
   }
   bool IsInplaceSupported(const ge::AscNode &leaky_relu_node) const override {
     (void) leaky_relu_node;
+    return true;
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
     return true;
   }
 };
@@ -887,6 +1489,19 @@ class ClipByValueAscIrCodegenImpl : public AscIrCodegen {
     (void)is_scalar_list; // 支持任意输入是scalar
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "adv_api/math/clamp.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {0, 1, 2}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
 };
 /*********************************************************************************/
 class StoreAscIrCodegenImpl : public AscIrCodegen {
@@ -899,6 +1514,14 @@ class StoreAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"datacopy.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {};
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 /*********************************************************************************/
@@ -916,6 +1539,17 @@ class ConcatAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"concat.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+      "basic_api/kernel_operator_vec_gather_mask_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 /*********************************************************************************/
 class GatherAscIrCodegenImpl : public AscIrCodegen {
@@ -931,6 +1565,18 @@ class GatherAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"gather.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_gather_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 /*********************************************************************************/
@@ -952,6 +1598,16 @@ class TransposeAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"transpose_base_type.h", "transpose.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_transpose_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 /*********************************************************************************/
 
@@ -966,6 +1622,18 @@ class ErfAscIrCodegenImpl : public AscIrCodegen {
   std::string GetApiName() const override {
     return "Erf";
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "adv_api/math/erf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class TanhAscIrCodegenImpl : public AscIrCodegen {
@@ -978,6 +1646,18 @@ class TanhAscIrCodegenImpl : public AscIrCodegen {
   }
   std::string GetApiName() const override {
     return "Tanh";
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "adv_api/math/tanh.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
   }
 };
 
@@ -992,6 +1672,18 @@ class GeluAscIrCodegenImpl : public AscIrCodegen {
   }
   std::string GetApiName() const override {
     return "Gelu";
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "adv_api/activation/gelu.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
   }
 };
 /*********************************************************************************/
@@ -1021,6 +1713,15 @@ class LogicalOrAscIrCodegenImpl : public AscIrCodegen {
     (void) or_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "utils/std/type_traits.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_scalar_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+    };
+  }
 };
 
 class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
@@ -1048,6 +1749,15 @@ class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
     (void) and_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "utils/std/type_traits.h",
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_scalar_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+    };
+  }
 };
 
 class BitwiseAndAscIrCodegenImpl : public AscIrCodegen {
@@ -1065,6 +1775,18 @@ class BitwiseAndAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"bitwise_and.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class FloorDivAscIrCodegenImpl : public AscIrCodegen {
@@ -1081,6 +1803,19 @@ class FloorDivAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"floor_div.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "adv_api/math/floor.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
   }
 };
 /*********************************************************************************/
@@ -1104,6 +1839,17 @@ class PowAscIrCodegenImpl : public AscIrCodegen {
     // 不支持全scalar输入
     return !std::all_of(is_scalar_list.begin(), is_scalar_list.end(), [](bool i) { return i; });
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "adv_api/math/power.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {false, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
 };
 
 class AxpyAscIrCodegenImpl : public AscIrCodegen {
@@ -1124,6 +1870,20 @@ class AxpyAscIrCodegenImpl : public AscIrCodegen {
     (void)axpy_node;
     return true;
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_vconv_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_binary_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
 };
 
 class MatMulAscIrCodegenImpl : public AscIrCodegen {
@@ -1140,6 +1900,19 @@ class MatMulAscIrCodegenImpl : public AscIrCodegen {
             "mat_mul_pingpong_basic_cmct.h",
             "matmul.h"};
   }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "utils/std/algorithm.h",
+      "basic_api/kernel_operator_common_intf.h",
+      "basic_api/kernel_operator_set_atomic_intf.h",
+      "adv_api/matmul/matmul.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
 };
 
 class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
@@ -1155,6 +1928,19 @@ class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
             "batch_matmul_include_headers.h",
             "mat_mul_pingpong_basic_cmct.h",
             "batch_matmul.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "utils/std/algorithm.h",
+      "basic_api/kernel_operator_common_intf.h",
+      "basic_api/kernel_operator_set_atomic_intf.h",
+      "adv_api/matmul/matmul.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
   }
 };
 }  // namespace ascir

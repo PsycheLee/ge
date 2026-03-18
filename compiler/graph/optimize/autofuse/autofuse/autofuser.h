@@ -31,21 +31,10 @@ class Autofuser {
   Autofuser() = delete;
   ge::Status Fuse(const ge::ComputeGraphPtr &graph) const;
   ge::Status FuseLite(const ge::ComputeGraphPtr &graph) const;
-  void SetGraphPasses(const GraphPasses &graph_passes);
 
  private:
   AutofuserOptions options_;
-  GraphPasses graph_passes_;
   CounterPtr counter_ = nullptr;
-};
-
-class DefaultCounter : public Counter {
-public:
-  DefaultCounter() = default;
-  ~DefaultCounter() override = default;
-  int64_t NextId() override { return id_++;};
-private:
-  int64_t id_ = 0;
 };
 }  // namespace ge
 

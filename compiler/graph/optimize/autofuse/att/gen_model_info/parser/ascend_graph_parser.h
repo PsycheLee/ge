@@ -128,13 +128,13 @@ private:
   ge::Status CalculateReservedUbSize(const ge::AscGraph &graph);
 
   // 检测Reduce/Broadcast分核Store冲突场景
-  ge::Status CheckReduceBroadcastSplitStoreConflict(const ge::AscGraph &graph);
+  ge::Status CheckReduceBroadcastSplitStoreConflict();
 
   // 辅助方法：检查并标记轴是否为 Reduce 分核轴
-  bool CheckAndMarkReduceSplitAxis(SubAxis *axis, const std::set<std::string> &reduce_axis_orig_names);
+  bool CheckAndMarkReduceSplitAxis(SubAxis *axis, const std::set<std::string> &reduce_axis_orig_names) const;
 
   // 辅助方法：检查并标记轴是否为 Broadcast 分核轴
-  bool CheckAndMarkBroadcastSplitAxis(SubAxis *axis, const std::set<std::string> &broadcast_axis_orig_names);
+  bool CheckAndMarkBroadcastSplitAxis(SubAxis *axis, const std::set<std::string> &broadcast_axis_orig_names) const;
 
 private:
   std::map<std::string, TensorPtr> tensor_info_; // 记录所有tensor信息，目前未用到

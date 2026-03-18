@@ -137,8 +137,8 @@ Status ConstructShapeFromStr(const std::string &shape_str, GeShape &shape) {
     }
     int64_t dim = -1;
     GE_ASSERT_SUCCESS(ConvertToInt64(ge::StringUtils::Trim(str), dim),
-        "Shape: %s is invalid in option %s", shape_str.front(), kHintInputShape);
-    GE_ASSERT_TRUE(dim >= 0L, "Shape in ge.inputHintOption must larger than 0, but get: %lld.", dim);
+        "Shape: %s is invalid in option %s", shape_str.c_str(), kHintInputShape);
+    GE_ASSERT_TRUE(dim >= 0L, "Shape in ge.inputHintOption should not less than 0, but get: %lld.", dim);
     shape.AppendDim(dim);
   }
   return GRAPH_SUCCESS;
@@ -916,6 +916,31 @@ Status CheckSparseParamValid(const std::string &sparsity) {
         std::vector<const char *>({"--sparsity", sparsity.c_str()}));
     GELOGE(PARAM_INVALID, "[Check][Param:sparsity]Input parameter[--sparsity]'s value:%s must be 1 or 0.",
            sparsity.c_str());
+    return PARAM_INVALID;
+  }
+  return SUCCESS;
+}
+
+Status CheckAttrCompressionParamValid(const std::string &enable_attr_compression) {
+  if (enable_attr_compression.empty()) {
+    return SUCCESS;  // Empty value means use default, considered valid
+  }
+
+  static const std::set<std::string> kValidValues = {
+      "true", "false"
+  };
+
+  std::string lower_value = enable_attr_compression;
+  std::transform(lower_value.begin(), lower_value.end(), lower_value.begin(), ::tolower);
+
+  if (kValidValues.find(lower_value) == kValidValues.end()) {
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10005", std::vector<const char *>({"parameter", "value"}),
+        std::vector<const char *>({"enable_attr_compression", enable_attr_compression.c_str()}));
+    GELOGE(PARAM_INVALID, "[Check][Param:enable_attr_compression]"
+           "Input parameter[--enable_attr_compression]'s value:%s must be one of: "
+           "true/false.",
+           enable_attr_compression.c_str());
     return PARAM_INVALID;
   }
   return SUCCESS;

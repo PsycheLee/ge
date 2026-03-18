@@ -84,6 +84,9 @@ namespace att {
         replace_vars_.emplace_back(var);
       }
     }
+    void SetTernaryOps(const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops) {
+      ternary_ops_ = ternary_ops;
+    }
 
     void SetExeTimeMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &exe_time_map) {
       for (const auto &pair : exe_time_map) {
@@ -142,6 +145,9 @@ namespace att {
     void SetTilingCaseIdent(TilingCaseIdent tiling_case_ident) {
       tiling_case_ident_ = tiling_case_ident;
     }
+    void SetGroupNum(size_t group_num) {
+      group_num_ = group_num;
+    }
 
   private:
     static bool VarCmp(Expr &a, Expr &b);
@@ -153,6 +159,12 @@ namespace att {
     std::string GenGetStaticInputParam(const HardwareDef &hardware_type, bool no_type = false) const;
     std::string GenGetObjStaticInputParam(bool no_type = false);
     std::string GenGetObjStaticFunc();
+    void CollectInitialWorkList(std::vector<Expr> &work_list) const;
+    void CollectNeededTenaryVarsClosure(std::vector<Expr> &work_list, std::set<std::string> &needed_vars) const;
+    std::string GenTenaryVarDecls(const std::set<std::string> &needed_vars);
+    std::string GenSingleTenaryVar(const TernaryOp &op, const std::string &var_name,
+                                   std::set<std::string> &declared_vars,
+                                   std::map<std::string, std::string> &content_to_first_var);
     std::string GenGetTilingDataObjStaticFunc();
     std::string GenObjFunc();
     std::string GenGetUbSizeStaticFunc();
@@ -182,6 +194,8 @@ namespace att {
                              std::vector<Expr> &mc_mixed_cons);
     std::string GenInput(const TradeOffConfig &trade_off_config, std::vector<Expr> &all_cons);
     std::string GenSetTiling();
+    std::string GenSolverRunInvoke(const std::string &class_name);
+    std::string GenEmptyTensorCheckInSolver();
     std::string GenOriginExpr(const std::vector<Expr> &exprs, const std::string &indent) const;
     std::pair<std::string, std::string> GenOriginBufExpr(const Expr &expr, const std::string &indent) const;
     std::string GenPgoSetTiling();
@@ -200,6 +214,7 @@ namespace att {
     ExprUintMap data_type_size_map_;
     ExprExprMap container_expr_;
     std::vector<std::pair<Expr, Expr>> replace_vars_;
+    std::map<Expr, TernaryOp, ExprCmp> ternary_ops_;
     std::map<Expr, std::vector<Expr>, ExprCmp> exe_time_map_;
     std::map<Expr, std::string, ExprCmp> container_names_;
     std::map<HardwareDef, Expr> hardware_use_map_;
@@ -224,6 +239,7 @@ namespace att {
     TilingScheduleConfig tiling_schedule_config_;  // Model 级别的 Tiling 调度配置
     const vector<CacheLineConfig> *cache_line_config_ {nullptr};
     bool enable_group_parallel_{false};
+    size_t group_num_{1UL};
     TilingCaseIdent tiling_case_ident_{ScheduleGroupIdent{}, 0U, ""};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);

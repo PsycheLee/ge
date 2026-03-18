@@ -10,7 +10,6 @@
 
 #include "executor/executor_context.h"
 #include <fstream>
-#include "rt_error_codes.h"
 #include "nlohmann/json.hpp"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "executor/cpu_sched_event_dispatcher.h"
@@ -20,24 +19,21 @@
 #include "framework/executor/ge_executor.h"
 #include "graph/ge_context.h"
 #include "graph/manager/mem_manager.h"
-#include "runtime/mem.h"
-#include "runtime/dev.h"
 #include "mmpa/mmpa_api.h"
-#include "hccl/hccl_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "dflow/base/deploy/deploy_planner.h"
 #include "common/checker.h"
-#include "common/thread_pool.h"
+#include "common/thread_pool/thread_pool.h"
 #include "common/helper/model_parser_base.h"
 #include "framework/common/helper/model_helper.h"
 #include "toolchain/prof_api.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
-#include "external/ge/ge_ir_build.h"
 #include "acl/acl_mdl.h"
 #include "acl/acl_rt.h"
 #include "external/graph/types.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "graph/utils/op_type_utils.h"
+#include "common/df_chk.h"
 
 namespace ge {
 namespace {
@@ -50,10 +46,6 @@ constexpr int32_t kDefaultAttachQueueTimeout = 3000;  // 3s
 constexpr const char_t *kAttrNameInvokedByBuiltIn = "_dflow_invoked_by_built_in";
 constexpr int32_t kDefaultHostDeviceId = 64;
 }  // namespace
-
-static void to_json(nlohmann::json &j, const HcomCommGroup &comm_group) {
-  j = nlohmann::json{{"group_name", comm_group.group_name}, {"group_rank_list", comm_group.group_rank_list}};
-}
 
 class SharedMemoryManager : public MemManager {
  public:
@@ -236,7 +228,7 @@ Status ExecutorContext::SyncSharedVarManager(const deployer::ExecutorRequest &re
   GE_CHK_STATUS_RET(var_mem_manager.Initialize(mem_type),
                     "[Init][MemManager] MemoryAllocatorManager initialize failed.");
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  DF_CHK_ACL_RET(aclrtGetDevice(&device_id));
   GELOGD("SyncSharedVarManager get device_id[%d] success", device_id);
   for (const auto &shared_content_desc : sync_var_manager_request.shared_content_descs()) {
     GeTensorDesc tensor_desc;
@@ -284,8 +276,8 @@ Status ExecutorContext::SetOpTimeout() {
     GE_CHK_STATUS_RET(ConvertToInt64(op_wait_timeout_str, op_wait_timeout_sec),
                       "Convert result[%s] to int32 failed.", op_wait_timeout_str.c_str());
     GE_CHECK_LE(op_wait_timeout_sec, static_cast<int64_t>(UINT32_MAX));
-    auto ret = rtSetOpWaitTimeOut(static_cast<uint32_t>(op_wait_timeout_sec));
-    GELOGI("Set rtSetOpWaitTimeOut[%s], ret = %d.", op_wait_timeout_str.c_str(), ret);
+    auto ret = aclrtSetOpWaitTimeout(static_cast<uint32_t>(op_wait_timeout_sec));
+    GELOGI("Set aclrtSetOpWaitTimeout[%s], ret = %d.", op_wait_timeout_str.c_str(), ret);
   }
 
   std::string op_execute_timeout_str;
@@ -295,8 +287,8 @@ Status ExecutorContext::SetOpTimeout() {
     GE_CHK_STATUS_RET(ConvertToInt64(op_execute_timeout_str, op_execute_timeout_sec),
                       "Convert result[%s] to int32 failed.", op_execute_timeout_str.c_str());
     GE_CHECK_LE(op_execute_timeout_sec, static_cast<int64_t>(UINT32_MAX));
-    auto ret = rtSetOpExecuteTimeOut(static_cast<uint32_t>(op_execute_timeout_sec));
-    GELOGI("Set rtSetOpExecuteTimeOut[%s], ret = %d.", op_execute_timeout_str.c_str(), ret);
+    auto ret = aclrtSetOpExecuteTimeOut(static_cast<uint32_t>(op_execute_timeout_sec));
+    GELOGI("Set aclrtSetOpExecuteTimeOut[%s], ret = %d.", op_execute_timeout_str.c_str(), ret);
   }
   return SUCCESS;
 }
@@ -305,62 +297,14 @@ Status ExecutorContext::SetDeviceSatMode() {
   std::string sat_mode;
   (void)GetContext().GetOption(OPTION_FLOAT_OVERFLOW_MODE, sat_mode);
   if (!sat_mode.empty()) {
-    static std::map<std::string, rtFloatOverflowMode_t> mode_transfer = {
-      {OPTION_FLOAT_OVERFLOW_MODE_SATURATION, RT_OVERFLOW_MODE_SATURATION},
-      {OPTION_FLOAT_OVERFLOW_MODE_INFNAN, RT_OVERFLOW_MODE_INFNAN}};
+    static std::map<std::string, aclrtFloatOverflowMode> mode_transfer = {
+      {OPTION_FLOAT_OVERFLOW_MODE_SATURATION, ACL_RT_OVERFLOW_MODE_SATURATION},
+      {OPTION_FLOAT_OVERFLOW_MODE_INFNAN, ACL_RT_OVERFLOW_MODE_INFNAN}};
     const auto &it = mode_transfer.find(sat_mode);
     if (it != mode_transfer.cend()) {
-      GE_CHK_RT_RET(rtSetDeviceSatMode(it->second));
-      GEEVENT("rtSetDeviceSatMode success, mode = %d.", static_cast<int32_t>(it->second));
+      DF_CHK_ACL_RET(aclrtSetDeviceSatMode(it->second));
+      GEEVENT("aclrtSetDeviceSatMode success, mode = %d.", static_cast<int32_t>(it->second));
     }
-  }
-  return SUCCESS;
-}
-
-Status ExecutorContext::DeployCommGroup(const std::vector<HcomCommGroup> &comm_groups) const {
-  if (comm_groups.empty()) {
-    return SUCCESS;
-  }
-  std::string comm_group_str;
-  try {
-    nlohmann::json j = comm_groups;
-    comm_group_str = j.dump();
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(FAILED, "Generate comm groups failed, exception = %s", e.what());
-    return FAILED;
-  }
-  UpdateGraphOptions(OPTION_EXEC_HCOM_GROUPLIST, comm_group_str);
-  GELOGD("[Handle][HcomCommGroup] deploy success. group name = %s.", comm_group_str.c_str());
-  return SUCCESS;
-}
-
-Status ExecutorContext::DeployRankTable(const std::string &rank_table,
-                                        const std::string &rank_id,
-                                        const std::string &role_table) {
-  rank_table_ = rank_table;
-  rank_id_ = rank_id;
-  role_table_ = role_table;
-  return SUCCESS;
-}
-
-Status ExecutorContext::DestroyRankTable() {
-  GELOGI("Destroy rank table begin.");
-  constexpr const char *kHcclPath = "libhccl.so";
-  const auto handle = mmDlopen(kHcclPath, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
-      static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
-  GE_CHECK_NOTNULL(handle);
-  GE_MAKE_GUARD(not_used_var, [&handle] {
-    if (mmDlclose(handle) != 0) {
-      GELOGW("Failed to close handle %s", mmDlerror());
-    }
-  });
-
-  const auto hcom_destroy_func = reinterpret_cast<HcclResult(*)()>(mmDlsym(handle, "HcomDestroy"));
-  if (hcom_destroy_func != nullptr) {
-    auto hccl_ret = hcom_destroy_func();
-    GE_CHK_BOOL_RET_STATUS(hccl_ret == HCCL_SUCCESS, FAILED, "Failed to invoke HcomDestroy, ret = %d",
-                           static_cast<int32_t>(hccl_ret));
-    GELOGI("Destroy rank table success.");
   }
   return SUCCESS;
 }
@@ -449,7 +393,6 @@ Status ExecutorContext::AttachQueues(const deployer::ExecutorRequest_LoadModelRe
 
 Status ExecutorContext::LoadModel(const deployer::ExecutorRequest_LoadModelRequest &request) {
   ModelHandle::LoadParam param;
-  param.load_mode = request.load_mode();
   for (const auto &input_queue : request.model_queues_attrs().input_queues_attrs()) {
     QueueAttrs in_queue_attrs;
     in_queue_attrs.queue_id = input_queue.queue_id();

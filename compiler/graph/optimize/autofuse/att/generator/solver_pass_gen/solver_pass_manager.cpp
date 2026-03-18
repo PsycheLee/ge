@@ -153,8 +153,8 @@ auto SolverPassManager::GenerateSolverGen() -> SolverGenType {
   solver_gen.SetInputArgs(args_manager_.GetInputVars());
   solver_gen.SetCutCons(args_manager_.GetTotalCutCons());
   solver_gen.SetInputAlign(GetInputsAlign(true));
-  solver_gen.SetReplaceVars(args_manager_.GetTenaryOpReplaceVars());
-  solver_gen.SetExeTimeMap(args_manager_.GetTenaryOpRelatedVars());
+  solver_gen.SetReplaceVars(args_manager_.GetTernaryOpReplaceVars());
+  solver_gen.SetExeTimeMap(args_manager_.GetTernaryOpRelatedVars());
   solver_gen.SetInnestDim(args_manager_.GetNodeInnerestDimSizes());
   solver_gen.SetInitValue(init_value);
 
@@ -211,7 +211,7 @@ std::pair<std::string, std::string> SolverPassManager::GenerateSolverPassFunc(Sp
   return codes;
 }
 
-std::pair<std::string, std::string> SolverPassManager::SolverPassFuncGen(SolverType type, bool force_search) {
+std::pair<std::string, std::string> SolverPassManager::SolverPassFuncGen(SolverType type) {
   GE_ASSERT_TRUE((type != SolverType::L0_TILE) || (type != SolverType::L2_TILE) || (type != SolverType::SEARCH_TILE),
                  "Solver type[%u] is invalid", type);
   std::pair<std::string, std::string> codes;
@@ -226,14 +226,14 @@ std::pair<std::string, std::string> SolverPassManager::SolverPassFuncGen(SolverT
   return codes;
 }
 
-std::pair<std::string, std::string> SolverPassManager::GenFuncPass(bool force_search) {
+std::pair<std::string, std::string> SolverPassManager::GenFuncPass() {
   std::string impl_codes;
   std::string invoke_codes;
   std::pair<std::string, std::string> pass_codes;
   args_manager_.Process(false);
   for (uint32_t i = 0; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
     SolverType type = static_cast<SolverType>(i);
-    auto codes = SolverPassFuncGen(type, force_search);
+    auto codes = SolverPassFuncGen(type);
     impl_codes += codes.first;
     invoke_codes += codes.second;
   }
@@ -457,8 +457,9 @@ void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetSearchArgs(args_manager_.GetSearchableVars());
   solver_gen.SetContainerExpr(args_manager_.GetContainerMap());
   solver_gen.SetContainerNames(args_manager_.GetContainerNames());
-  solver_gen.SetReplaceVars(args_manager_.GetTenaryOpReplaceVars());
-  solver_gen.SetExeTimeMap(args_manager_.GetTenaryOpRelatedVars());
+  solver_gen.SetReplaceVars(args_manager_.GetTernaryOpReplaceVars());
+  solver_gen.SetTernaryOps(args_manager_.GetTernaryOps());
+  solver_gen.SetExeTimeMap(args_manager_.GetTernaryOpRelatedVars());
   solver_gen.SetInputAlign(GetInputsAlign(false));
   solver_gen.SetVarPriority(args_manager_.GetAxesPriority());
   solver_gen.SetObjFunc(args_manager_.GetHeadCost(), args_manager_.GetObjectFunc());
@@ -479,6 +480,7 @@ void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetTilingScheduleConfig(args_manager_.GetModelInfo().tiling_schedule_config);
   solver_gen.SetCacheLineConfig(&args_manager_.GetModelInfo().cache_line_config);
   solver_gen.SetEnableParallel(args_manager_.GetModelInfo().enable_group_parallel);
+  solver_gen.SetGroupNum(group_num_);
   solver_gen.SetTilingCaseIdent({args_manager_.GetModelInfo().schedule_group_ident,
                                  args_manager_.GetModelInfo().tiling_case_id,
                                  args_manager_.GetModelInfo().sub_case_tag});

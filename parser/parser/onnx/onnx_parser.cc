@@ -646,7 +646,6 @@ Status OnnxModelParser::ParseAllNodeProto(ge::onnx::GraphProto &onnx_graph, ge::
     Status status = AdapterOpType(node_proto, ori_type, op_type);
     if (status != SUCCESS) {
       GELOGE(status, "[Adapt][OpType] Adapter op type for ori type %s failed.", ori_type.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Adapter op type for ori type %s failed.", ori_type.c_str());
       return status;
     }
     node_proto->set_op_type(ori_type);
@@ -775,7 +774,6 @@ Status OnnxModelParser::GetModelFromFile(const char *file, ge::onnx::ModelProto 
   }
 
   if (SetExternalPath(file, onnx_model) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set external path failed, file[%s]", file);
     GELOGE(PARAM_INVALID, "[Set][ExternalPath] failed.");
     return PARAM_INVALID;
   }
@@ -1165,13 +1163,13 @@ Status OnnxModelParser::ParseFromMemory(const char *data, uint32_t size, ge::Gra
 
 Status OnnxModelParser::ToJson(const char *model_file, const char *json_file) {
   if (model_file == nullptr) {
-    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"patch", "errmsg"}),
+    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"path", "errmsg"}),
                               std::vector<const char *>({"", "param model file is nullptr"}));
     GELOGE(FAILED, "[Check][Param] Model file is nullptr.");
     return FAILED;
   }
   if (json_file == nullptr) {
-    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"patch", "errmsg"}),
+    REPORT_PREDEFINED_ERR_MSG("E13000", std::vector<const char *>({"path", "errmsg"}),
                               std::vector<const char *>({"", "param json file is nullptr"}));
     GELOGE(FAILED, "[Check][Param]Json file is nullptr.");
     return FAILED;

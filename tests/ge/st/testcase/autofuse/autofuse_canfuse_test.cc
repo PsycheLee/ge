@@ -77,6 +77,11 @@ class TestCanfusePass : public testing::Test {
     setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
     AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
     PlatformContext::GetInstance().SetPlatform("2201");
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
   }
 
   void TearDown() override {
@@ -92,6 +97,9 @@ class TestCanfusePass : public testing::Test {
     mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env_, 1);
     mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env_, 1);
     ge::PlatformContext::GetInstance().Reset();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
   char old_opp_path_env_[MMPA_MAX_PATH] = {'\0'};
   char old_ld_path_env_[MMPA_MAX_PATH] = {'\0'};
@@ -100,6 +108,7 @@ class TestCanfusePass : public testing::Test {
   std::map<std::string, std::string> graph_options;
   std::map<std::string, std::string> session_options;
   std::map<std::string, std::string> global_options;
+  std::string env;
 };
 
 /**
@@ -598,7 +607,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_red_vertical_fusion_1) {
   Session session(options);
   auto ret = session.AddGraph(1, *graph, options);
   EXPECT_EQ(ret, SUCCESS);
-  InputTensorInfo input1{0, {2, 2, 2}, nullptr, 0};
+  InputTensorInfo input1{0, {2, 2, 16}, nullptr, 0};
   std::vector<InputTensorInfo> inputs{input1};
   // 当前测试框架还不支持 BuildGraph 接口端到端编译、加载, 仅测试编译流程
   session.BuildGraph(1, inputs);
@@ -701,7 +710,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_ele_vertical_fusion) {
   Session session(options);
   auto ret = session.AddGraph(1, *graph, options);
   EXPECT_EQ(ret, SUCCESS);
-  InputTensorInfo input1{0, {2, 2, 2}, nullptr, 0};
+  InputTensorInfo input1{0, {2, 2, 16}, nullptr, 0};
   std::vector<InputTensorInfo> inputs{input1};
   // 当前测试框架还不支持 BuildGraph 接口端到端编译、加载, 仅测试编译流程
   EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
@@ -882,7 +891,7 @@ TEST_F(TestCanfusePass, test_canfuse_ele_and_red_vertical_fusion) {
   Session session(options);
   auto ret = session.AddGraph(1, *graph, options);
   EXPECT_EQ(ret, SUCCESS);
-  InputTensorInfo input1{0, {2, 2, 2}, nullptr, 0};
+  InputTensorInfo input1{0, {2, 2, 16}, nullptr, 0};
   std::vector<InputTensorInfo> inputs{input1};
   DUMP_GRAPH_WHEN("After_AutoFusePass");
   // 当前测试框架还不支持 BuildGraph 接口端到端编译、加载, 仅测试编译流程
@@ -1007,8 +1016,8 @@ TEST_F(TestCanfusePass, test_canfuse_bro_and_red_vertical_fusion) {
   Session session(options);
   auto ret = session.AddGraph(1, *graph, options);
   EXPECT_EQ(ret, SUCCESS);
-  InputTensorInfo input1{0, {2, 2, 2}, nullptr, 0};
-  InputTensorInfo input2{0, {2, 2, 2, 2}, nullptr, 0};
+  InputTensorInfo input1{0, {16, 16, 16}, nullptr, 0};
+  InputTensorInfo input2{0, {16, 16, 16, 16}, nullptr, 0};
   std::vector<InputTensorInfo> inputs{input1, input2};
   DUMP_GRAPH_WHEN("After_AutoFusePass");
   // 当前测试框架还不支持 BuildGraph 接口端到端编译、加载, 仅测试编译流程
@@ -1098,7 +1107,7 @@ TEST_F(TestCanfusePass, test_canfuse_bro_and_bro_vertical_fusion) {
   node_types_to_count.emplace("Data", 3);
   node_types_to_count.emplace("Load", 3);
   node_types_to_count.emplace("Relu", 1);
-  node_types_to_count.emplace("Broadcast", 3);
+  node_types_to_count.emplace("Broadcast", 2);
   node_types_to_count.emplace("Add", 2);
   node_types_to_count.emplace("Store", 1);
   node_types_to_count.emplace("Output", 1);
@@ -1195,7 +1204,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_red_vertical_fusion_2) {
   Session session(options);
   auto ret = session.AddGraph(1, *graph, options);
   EXPECT_EQ(ret, SUCCESS);
-  InputTensorInfo input1{0, {2, 2, 2}, nullptr, 0};
+  InputTensorInfo input1{0, {16, 16, 16}, nullptr, 0};
   std::vector<InputTensorInfo> inputs{input1};
   // 当前测试框架还不支持 BuildGraph 接口端到端编译、加载, 仅测试编译流程
   EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);

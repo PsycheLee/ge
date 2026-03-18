@@ -17,7 +17,6 @@
 #include "dflow/base/model/model_relation.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
-#include "../model/model_deploy_resource.h"
 
 namespace ge {
 // root_model_id, submodel instance name, state
@@ -155,24 +154,10 @@ class DeployPlan {
     std::vector<int32_t> fetch_queue_indices;
   };
 
-  enum class ProcessMode {
-    kProcess
-  };
-
-  enum class LoadMode {
-    kLoadWithQ
-  };
-
-  struct LoadInfo {
-    ProcessMode process_mode = ProcessMode::kProcess;
-    LoadMode load_mode = LoadMode::kLoadWithQ;
-  };
-
   struct SubmodelInfo {
     int32_t process_id = 0;
     DeviceInfo device_info;
     DeviceInfo queue_device_info;
-    LoadInfo load_info;
     PneModelPtr model;
     std::vector<int32_t> input_queue_indices;
     std::vector<int32_t> control_input_queue_indices;
@@ -258,7 +243,7 @@ class DeployPlan {
   bool is_dynamic_sched_ = false;
   bool enable_exception_catch_ = false;
   ModelDeployInfo model_deploy_infos_;
-  std::map<std::string, std::vector<std::string>> trimmming_edges_model_instance_names_;
+  std::map<std::string, std::vector<std::string>> trimming_edges_model_instance_names_;
 };
 
 class DeployPlannerBase {

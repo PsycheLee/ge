@@ -15,7 +15,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/types.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/type_utils.h"
 
@@ -29,7 +29,6 @@ Status GuaranteeConstPass::Run(NodePtr &node) {
   std::string type;
   Status status_ret = GetOriginalType(node, type);
   if (status_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get original type for node:%s failed", node->GetName().c_str());
     GELOGE(status_ret, "[Get][OriginalType] for node:%s failed", node->GetName().c_str());
     return status_ret;
   }

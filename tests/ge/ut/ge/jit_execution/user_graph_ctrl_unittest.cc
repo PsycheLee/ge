@@ -10,9 +10,7 @@
 
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "es_ge_test_ops.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "jit_execution/user_graph_ctrl.h"
 #include "stub/gert_runtime_stub.h"
@@ -32,6 +30,11 @@ namespace ge {
 class UserGraphControlUT : public testing::Test {
  protected:
   void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
     CommonSetupUtil::CommonSetup();
     gert_stub_.GetKernelStub().StubTiling();
     RuntimeStub::Install(nullptr); // gert的rts stub不能在多线程环境下工作，因此使用默认rts stub
@@ -42,8 +45,12 @@ class UserGraphControlUT : public testing::Test {
   void TearDown() override {
     CommonSetupUtil::CommonTearDown();
     gert_stub_.Clear();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
   gert::GertRuntimeStub gert_stub_;
+  std::string env;
 };
 
 TEST_F(UserGraphControlUT, AddGraphInstance_Success) {

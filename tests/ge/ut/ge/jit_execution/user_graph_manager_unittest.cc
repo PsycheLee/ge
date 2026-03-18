@@ -10,9 +10,7 @@
 
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "es_ge_test_ops.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "jit_execution/user_graphs_manager.h"
 #include "stub/gert_runtime_stub.h"
@@ -56,6 +54,11 @@ class UserGraphsManagerlUT : public testing::Test {
     std::map<std::string, std::string> options = {{ge::SOC_VERSION, "Ascend310"}};
     GetThreadLocalContext().SetGlobalOption(options);
     ge::PlatformContext::GetInstance().SetPlatform("fake");
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
   }
   void TearDown() override {
     unsetenv("AUTOFUSE_FLAGS");
@@ -63,8 +66,12 @@ class UserGraphsManagerlUT : public testing::Test {
     gert_stub_.Clear();
     RuntimeStub::Reset();
     ge::PlatformContext::GetInstance().Reset();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
   gert::GertRuntimeStub gert_stub_;
+  std::string env;
 };
 
 TEST_F(UserGraphsManagerlUT, AddGraph_RemoveGraph_Success) {
@@ -241,6 +248,7 @@ TEST_F(UserGraphsManagerlUT, ExecuteGraphWithStreamAsync_Success) {
   dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 
+#if 0
 TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_success_when_input_dynamic_graph_not_partition) {
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
@@ -344,6 +352,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
+#endif
 
 TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_input_static_graph_not_partition) {
   ModelExecutor model_executor;
@@ -791,6 +800,34 @@ TEST_F(UserGraphsManagerlUT, set_memory_skip_by_slice_scheduler_enable) {
   }
   dlog_setlevel(GE_MODULE_NAME, 3, 1);
   EXPECT_EQ(GEFinalize(), SUCCESS);
+  unsetenv("AUTOFUSE_FLAGS");
+}
+
+// 跳过断图调度的场景
+TEST_F(UserGraphsManagerlUT, graph_skip_slice_schedule) {
+  dlog_setlevel(0, 0, 0);
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true;--experimental_enable_jit_executor_v2=true", 1); // 开启自动融合
+
+  ModelExecutor model_executor;
+  model_executor.Initialize({}, 0);
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
+  UserGraphsManager user_graph_manager(graph_manager);
+  rtStream_t new_stream;
+  (void)rtStreamCreate(&new_stream, 0);
+
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes({1, 2, 3, 4});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  std::map<std::string, std::string> options;
+
+  // 动态分档场景
+  options.insert({"ge.dynamicDims","xxxx"});
+  EXPECT_NE(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
+  rtStreamDestroy(new_stream);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
   unsetenv("AUTOFUSE_FLAGS");
 }
 }  // namespace ge

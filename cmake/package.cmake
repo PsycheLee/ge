@@ -75,8 +75,9 @@ function(install_public_packages components)
     set(CONF_FILES
         ${CMAKE_SOURCE_DIR}/scripts/package/common/cfg/path.cfg
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/version.info
+    install(FILES ${CMAKE_BINARY_DIR}/version.${components}.info
         DESTINATION share/info/${components}
+        RENAME version.info
     )
     install(FILES ${CONF_FILES}
         DESTINATION ${components}/conf
@@ -171,8 +172,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/compiler/engines/hccl_engine/inc/hcom_ops_stores.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_ir_build.h
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_ir_build.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_utils.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
@@ -257,7 +257,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
 elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     message(STATUS "************Install ge-executor packages***************")
     if(NOT MDC_COMPILE_RUNTIME)
-        install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
+        install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert om2_executor register
                 graph lowering register_static graph_base model_deployer npu_sched_model_loader data_flow_base hcom_executor
                 acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
@@ -319,8 +319,7 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/attr_value.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_factory.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/kernel_launch_info.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/custom_op.h
