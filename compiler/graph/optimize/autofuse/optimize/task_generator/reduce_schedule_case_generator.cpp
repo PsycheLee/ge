@@ -61,6 +61,9 @@ Status DoCopyWorkspaceTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr 
 
 const std::unordered_map<std::string, std::function<ReduceType(const char*)>> reducers = {
   {"Max",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::Max>{}, n}; }},
+  {"ArgMax",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::ArgMaxMultiRPhase2>{}, n}; }},  // ArgMax 二阶段使用 ArgMaxMultiRPhase2
+  {"ArgMaxMultiRPhase1",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::ArgMaxMultiRPhase2>{}, n}; }},  // ArgMaxMultiRPhase1 二阶段使用 ArgMaxMultiRPhase2
+  {"ArgMaxMultiRPhase2",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::ArgMaxMultiRPhase2>{}, n}; }},  // ArgMaxMultiRPhase2 二阶段使用 ArgMaxMultiRPhase2
   {"Sum",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::Sum>{}, n}; }},
   {"Mean", [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::Sum>{}, n}; }},  // Mean 二阶段使用 Sum
   {"Min",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::Min>{}, n}; }},
@@ -719,6 +722,130 @@ Status RMulticorePhase2Graph::CompletePhaseGraph(ReduceType &phase2graph_reduce)
   return ge::GRAPH_SUCCESS;
 }
 
+// R轴分核时，在阶段1将ArgMax替换为ArgMaxMultiRPhase1
+Status ReplaceArgMaxInPhase1(ascir::ImplGraph &phase_graph,
+                              const ge::AscNodePtr &argmax_node,
+                              ge::AscNodePtr &store_node,
+                              ge::AscNodePtr &workspace_pre_node,
+                              ge::AscNodePtr &workspace_pre_index_node_out) {
+  // 创建ArgMaxMultiRPhase1节点替换原始ArgMax
+  ge::ascir_op::ArgMaxMultiRPhase1 argmax_phase1((argmax_node->GetName() + "_phase1").c_str());
+  auto argmax_phase1_node = phase_graph.AddNode(argmax_phase1);
+
+  // 复制节点级别的属性（sched、ir_attr等）
+  {
+    auto op_desc = argmax_phase1_node->GetOpDesc();
+    auto dst_asc_node_attr = op_desc->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
+    auto src_asc_node_attr = argmax_node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
+    if (src_asc_node_attr != nullptr && dst_asc_node_attr != nullptr) {
+      dst_asc_node_attr->sched = src_asc_node_attr->sched;
+      if (src_asc_node_attr->ir_attr) {
+        dst_asc_node_attr->ir_attr = src_asc_node_attr->ir_attr->Clone();
+      }
+    }
+  }
+
+  // 为ArgMaxMultiRPhase1的两个输出设置正确的tensor属性
+  // ArgMaxMultiRPhase1有2个输出：value(类型T，和输入相同) 和 index(类型DT_INT64)
+  // 而原始ArgMax只有1个输出：index(类型DT_INT64)
+  // 需要从argmax_node的输入属性推断value的类型，而不是复制输出属性
+  GE_ASSERT_TRUE(!argmax_node->inputs().empty(), "ArgMax node should have at least 1 input");
+  const auto &input_attr = argmax_node->inputs[0].attr;
+
+  // 设置输出0（value）：shape从argmax_node输出复制，dtype从输入复制
+  {
+    GE_ASSERT_TRUE(!argmax_node->outputs().empty(), "ArgMax node should have at least 1 output");
+    const auto &output_shape_attr = argmax_node->outputs[0].attr;
+
+    auto op_desc = argmax_phase1_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc->MutableOutputDesc(0));
+    auto tensor_attr_group = op_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
+    GE_ASSERT_NOTNULL(tensor_attr_group);
+    // 复制shape等属性，但dtype使用输入的类型
+    *tensor_attr_group = output_shape_attr;
+    tensor_attr_group->dtype = input_attr.dtype;
+  }
+
+  // 设置输出1（index）：shape和格式等从输出0复制，dtype固定为DT_INT64
+  {
+    auto op_desc = argmax_phase1_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc->MutableOutputDesc(1));
+    auto tensor_attr_group = op_desc->MutableOutputDesc(1)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
+    GE_ASSERT_NOTNULL(tensor_attr_group);
+    *tensor_attr_group = argmax_phase1_node->outputs[0].attr;
+    tensor_attr_group->dtype = ge::DT_INT64;
+  }
+
+  // 将ArgMax节点的所有输入边重定向到ArgMaxMultiRPhase1节点
+  for (const auto &in_anchor : argmax_node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    auto src_anchor = in_anchor->GetPeerOutAnchor();
+    if (src_anchor == nullptr) {
+      continue;
+    }
+    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_anchor, in_anchor));
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(src_anchor, argmax_phase1_node->GetInAnchor(in_anchor->GetIdx())));
+  }
+
+  // 为ArgMaxMultiRPhase1的第二个输出（index）创建额外的store节点
+  // 注意：workspace_pre_index_node由调用方创建并传入，通过名称"_workspace_index"与Phase2的workspace_post_index关联
+  ge::ascir_op::Store store_index((argmax_node->GetName() + "_Store_index").c_str());
+  auto store_index_node = phase_graph.AddNode(store_index);
+
+  // 复制tensor属性
+  // 注意：argmax_phase1_node有两个输出，需要正确设置属性
+
+  // store_node接收argmax_phase1_node的输出0（value），类型应该是T（和输入相同）
+  // 不能从argmax_node复制（argmax_node的输出是index，类型DT_INT64）
+  GE_ASSERT_TRUE(!argmax_node->inputs().empty(), "ArgMax node should have at least 1 input");
+  GE_ASSERT_TRUE(!argmax_node->outputs().empty(), "ArgMax node should have at least 1 output");
+  {
+    // 复制节点级别属性
+    auto op_desc = store_node->GetOpDesc();
+    auto dst_asc_node_attr = op_desc->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
+    auto src_asc_node_attr = argmax_node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
+    if (src_asc_node_attr != nullptr && dst_asc_node_attr != nullptr) {
+      dst_asc_node_attr->sched = src_asc_node_attr->sched;
+      if (src_asc_node_attr->ir_attr) {
+        dst_asc_node_attr->ir_attr = src_asc_node_attr->ir_attr->Clone();
+      }
+    }
+    // 复制输出tensor属性：shape从argmax_node输出复制，dtype从输入复制
+    auto tensor_attr_group = op_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
+    GE_ASSERT_NOTNULL(tensor_attr_group);
+    *tensor_attr_group = argmax_node->outputs[0].attr;
+    tensor_attr_group->dtype = argmax_node->inputs[0].attr.dtype;
+  }
+
+  // workspace_pre_node连接到store_node，从store_node复制属性
+  GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(store_node, workspace_pre_node));
+
+  // store_index_node接收argmax_phase1_node的输出1（index），类型是DT_INT64
+  // 可以从argmax_node复制（argmax_node的输出也是index，类型DT_INT64）
+  GE_ASSERT_GRAPH_SUCCESS(DoCopyAscNodeTensorAttr(argmax_node, store_index_node));
+  GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(store_index_node, workspace_pre_index_node_out));
+
+  // 连接ArgMaxMultiRPhase1的第一个输出（value）到store节点
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(argmax_phase1_node->GetOutAnchor(0UL),
+                                            store_node->GetInAnchor(0UL)));
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL),
+                                            workspace_pre_node->GetInAnchor(0UL)));
+
+  // 连接ArgMaxMultiRPhase1的第二个输出（index）到store_index和workspace
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(argmax_phase1_node->GetOutAnchor(1UL),
+                                            store_index_node->GetInAnchor(0UL)));
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_index_node->GetOutAnchor(0UL),
+                                            workspace_pre_index_node_out->GetInAnchor(0UL)));
+
+  // 删除原始的ArgMax节点，避免"not visited"错误
+  // 输入边已被重定向到argmax_phase1_node，输出边会在PartitionByReduce中被重定向到new_reduce_node
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(phase_graph);
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveNodeWithoutRelink(compute_graph, argmax_node));
+
+  return ge::GRAPH_SUCCESS;
+}
+
+// R轴分核时，为ArgMax创建额外的workspace和load节点用于index
 Status RMulticorePhase2Graph::PartitionByReduce(ascir::ImplGraph &impl_graph,
                                                 ReduceType &phase2graph_reduce,
                                                 std::vector<ge::AscNodePtr> &node_order) {
@@ -726,10 +853,12 @@ Status RMulticorePhase2Graph::PartitionByReduce(ascir::ImplGraph &impl_graph,
   ge::ascir_op::Workspace workspace_post((phase2graph.GetName() + "_workspace").c_str());
   ge::ascir_op::Load load((phase2graph.GetName() + "_load").c_str());
   ge::ascir_op::Store store((phase1graph.GetName() + "Store").c_str());
+
   ge::AscNodePtr new_reduce_node;
   std::visit([&new_reduce_node, &impl_graph](auto&& reduce_op) {
     new_reduce_node = impl_graph.AddNode(reduce_op);
   }, phase2graph_reduce);
+
   auto workspace_pre_node = impl_graph.AddNode(workspace_pre);
   node_order.emplace_back(workspace_pre_node);
   auto workspace_post_node = impl_graph.AddNode(workspace_post);
@@ -737,10 +866,86 @@ Status RMulticorePhase2Graph::PartitionByReduce(ascir::ImplGraph &impl_graph,
   GE_ASSERT_NOTNULL(load_node);
   auto store_node = impl_graph.AddNode(store);
   GE_ASSERT_NOTNULL(store_node);
-  GE_ASSERT_GRAPH_SUCCESS(DoCopyAscNodeTensorAttr(reduce_node, new_reduce_node));
-  GE_ASSERT_GRAPH_SUCCESS(DoCopyAscNodeTensorAttr(reduce_node, store_node));
-  GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(reduce_node, workspace_pre_node));
-  GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
+
+  // ArgMax特殊处理：需要额外的workspace用于index
+  ge::ascir_op::Workspace workspace_pre_index((phase2graph.GetName() + "_workspace_index").c_str());
+  ge::ascir_op::Workspace workspace_post_index((phase2graph.GetName() + "_workspace_index").c_str());
+  ge::AscNodePtr workspace_pre_index_node = nullptr;
+  ge::AscNodePtr workspace_post_index_node = nullptr;
+  ge::AscNodePtr load_index_node = nullptr;
+
+  if (reduce_node->GetType() == "ArgMax") {
+    // 为index路径创建额外的workspace和load节点
+    workspace_pre_index_node = impl_graph.AddNode(workspace_pre_index);
+    node_order.emplace_back(workspace_pre_index_node);
+    workspace_post_index_node = impl_graph.AddNode(workspace_post_index);
+
+    ge::ascir_op::Load load_index((phase2graph.GetName() + "_load_index").c_str());
+    load_index_node = impl_graph.AddNode(load_index);
+    GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(reduce_node, load_index_node));
+
+    // 在阶段1替换为ArgMaxMultiRPhase1，并处理额外的index输出
+    // ReplaceArgMaxInPhase1会返回创建的workspace_pre_index_node，并连接所有Phase1的边
+    GE_CHK_STATUS_RET(ReplaceArgMaxInPhase1(impl_graph, reduce_node, store_node, workspace_pre_node, workspace_pre_index_node));
+
+    // 复制节点级别的属性（sched、ir_attr等）
+    {
+      auto op_desc = new_reduce_node->GetOpDesc();
+      auto dst_asc_node_attr = op_desc->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
+      auto src_asc_node_attr = reduce_node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
+      if (src_asc_node_attr != nullptr && dst_asc_node_attr != nullptr) {
+        dst_asc_node_attr->sched = src_asc_node_attr->sched;
+        if (src_asc_node_attr->ir_attr) {
+          dst_asc_node_attr->ir_attr = src_asc_node_attr->ir_attr->Clone();
+        }
+      }
+    }
+
+    // 为ArgMaxMultiRPhase2的两个输入设置正确的tensor属性
+    // ArgMaxMultiRPhase2有2个输入：value(类型T，和原始ArgMax输入相同) 和 index(类型DT_INT64)
+    // 而原始ArgMax只有1个输入：x(类型T)
+    // DoCopyAscNodeTensorAttr只会复制1个输入的属性，需要手动设置输入1的属性
+
+    // 设置输入0（value）：从reduce_node的输入0复制
+    {
+      GE_ASSERT_TRUE(!reduce_node->inputs().empty(), "Reduce node should have at least 1 input");
+      auto op_desc = new_reduce_node->GetOpDesc();
+      GE_CHECK_NOTNULL(op_desc->MutableInputDesc(0));
+      auto tensor_attr_group = op_desc->MutableInputDesc(0)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
+      GE_ASSERT_NOTNULL(tensor_attr_group);
+      *tensor_attr_group = reduce_node->inputs[0].attr;
+    }
+
+    // 设置输入1（index）：shape和输入0相同，dtype为DT_INT64
+    {
+      auto op_desc = new_reduce_node->GetOpDesc();
+      GE_CHECK_NOTNULL(op_desc->MutableInputDesc(1));
+      auto tensor_attr_group = op_desc->MutableInputDesc(1)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
+      GE_ASSERT_NOTNULL(tensor_attr_group);
+      *tensor_attr_group = new_reduce_node->inputs[0].attr;
+      tensor_attr_group->dtype = ge::DT_INT64;
+    }
+
+    // 复制Phase2的workspace属性，与Phase1的workspace通过相同名称关联到同一buffer
+    GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
+    GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(load_index_node, workspace_post_index_node));
+
+    // 注意：Phase1的边连接已经在ReplaceArgMaxInPhase1中完成
+    // ReplaceArgMaxInPhase1已经连接了：
+    //   - argmax_phase1[0] -> store -> workspace_pre (value路径，写入workspace_pre)
+    //   - argmax_phase1[1] -> store_index -> workspace_pre_index (index路径，写入workspace_pre_index)
+    // Phase2将从workspace_post和workspace_post_index读取，它们通过相同名称关联到workspace_pre和workspace_pre_index
+
+  } else {
+    // 普通reduce算子的处理逻辑
+    GE_ASSERT_GRAPH_SUCCESS(DoCopyAscNodeTensorAttr(reduce_node, new_reduce_node));
+    GE_ASSERT_GRAPH_SUCCESS(DoCopyAscNodeTensorAttr(reduce_node, store_node));
+    GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(reduce_node, workspace_pre_node));
+    GE_ASSERT_GRAPH_SUCCESS(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
+  }
+
+  // 对于所有reduce算子（包括ArgMax），都需要重定向输出边到Phase2节点
+  // 注意：必须在添加reduce->store边之前执行，否则reduce->store边也会被移除！
   for (const auto &reduce_out_anchor : reduce_node->GetAllOutDataAnchors()) {
     GE_ASSERT_NOTNULL(reduce_out_anchor);
     for (const auto &peer_in_anchor : reduce_out_anchor->GetPeerInDataAnchors()) {
@@ -753,16 +958,38 @@ Status RMulticorePhase2Graph::PartitionByReduce(ascir::ImplGraph &impl_graph,
                                                 reduce_out_node->GetInAnchor(peer_in_anchor->GetIdx())));
     }
   }
-  // add reduce->store->workspace_pre_node
-  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(reduce_node->GetOutAnchor(0UL),
-                                            store_node->GetInAnchor(0UL)));
-  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL),
-                                            workspace_pre_node->GetInAnchor(0UL)));
-  // add workspace_post_node->load->new reduce
-  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL),
-                                            load_node->GetInAnchor(0UL)));
-  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(0UL),
-                                            new_reduce_node->GetInAnchor(0UL)));
+
+  // 添加Phase1到Phase2的连接边
+  if (reduce_node->GetType() == "ArgMax") {
+    // ArgMax分支：使用两个workspace（value和index）
+    // Phase2 value路径：workspace_post -> load -> new_reduce[输入0]
+    // workspace_post通过名称"_workspace"关联到Phase1的workspace_pre
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL),
+                                              load_node->GetInAnchor(0UL)));
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(0UL),
+                                              new_reduce_node->GetInAnchor(0UL)));
+
+    // Phase2 index路径：workspace_post_index -> load_index -> new_reduce[输入1]
+    // workspace_post_index通过名称"_workspace_index"关联到Phase1的workspace_pre_index
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(workspace_post_index_node->GetOutAnchor(0UL),
+                                              load_index_node->GetInAnchor(0UL)));
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_index_node->GetOutAnchor(0UL),
+                                              new_reduce_node->GetInAnchor(1UL)));
+  } else {
+    // 普通reduce算子：添加所有连接边
+    // add reduce->store->workspace_pre_node
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(reduce_node->GetOutAnchor(0UL),
+                                              store_node->GetInAnchor(0UL)));
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL),
+                                              workspace_pre_node->GetInAnchor(0UL)));
+
+    // add workspace_post_node->load->new reduce
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL),
+                                              load_node->GetInAnchor(0UL)));
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(0UL),
+                                              new_reduce_node->GetInAnchor(0UL)));
+  }
+
   return ge::GRAPH_SUCCESS;
 }
 
