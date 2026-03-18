@@ -515,13 +515,21 @@ codegen_e2e_st() {
             -D ENABLE_PKG=${ENABLE_PKG} \
             -D ENABLE_TEST=True \
             -D ENABLE_GE_ST=on \
-            -D ENABLE_LLT_PKG=ON"
+            -D ENABLE_LLT_PKG=ON \
+            -D CMAKE_BUILD_TYPE=Release \ # 优化：Release模式减少调试信息，加快编译
+            -D CMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF" # 关闭IPO优化，加快链接
 
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
   unset LD_LIBRARY_PATH
-  env
+  # 优化：移除冗余的env输出（减少IO耗时）
+  # env
 
-  cmake $CMAKE_ARGS ../
+  # 优化1：CMake缓存复用，避免重复配置
+  if [ ! -f "${BUILD_PATH}/CMakeCache.txt" ]; then
+      cmake $CMAKE_ARGS ../
+  else
+      echo "Reusing existing CMake cache to skip reconfiguration"
+  fi
 
   # st用例可执行文件的列表
   MAKE_TARGET_LIST="load_where_store_expect_code_e2e \
@@ -706,7 +714,9 @@ codegen_e2e_st() {
                       digamma_bf16_test_e2e_v2 \
                       erfc_bf16_test_e2e_v2"
   fi
-  make -j${THREAD_NUM} $MAKE_TARGET_LIST
+  # 优化2：提升make并行度，使用更多线程（THREAD_NUM建议设为CPU核心数*1.5）
+  # 增加-j的参数，同时添加--output-sync=target减少输出混乱，提升效率
+  make -j${THREAD_NUM} --output-sync=target $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
   then
     echo "execute command: make codegen_e2e_st failed."
@@ -715,7 +725,12 @@ codegen_e2e_st() {
   echo "$(date '+%F %T') make codegen_e2e_st end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+  # 优化3：CTest并行执行+跳过重复测试
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st \
+        --test-dir ${BUILD_PATH}/tests/autofuse \
+        --no-tests=error \
+        --repeat-until-fail 0 \ # 禁用重复执行
+        --timeout 30 \ # 单个用例超时时间
         -O ${BUILD_PATH}/ctest_codegen_e2e_st.log
   if [ $? -ne 0 ]; then
     echo "execute command: run codegen e2e st failed."
@@ -723,6 +738,7 @@ codegen_e2e_st() {
   fi
   unset LD_LIBRARY_PATH
   echo "$(date '+%F %T') codegen e2e_st execute success!"
+}
 }
 
 build_backend() {
