@@ -216,7 +216,6 @@ ge::Status HcomGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph) {
               HCCL_ERROR("[Optimize][OriginalGraph]graph[%s]: SetUnknownShapeAttr failed. ret[%d]",
                          graph.GetName().c_str(), ret),
               ge::INTERNAL_ERROR);
-
   // superkernel流程，只允许在静态图下进行
   bool openSourceTag = false;
   CHK_RET(IsUsingOpenSource(openSourceTag));
