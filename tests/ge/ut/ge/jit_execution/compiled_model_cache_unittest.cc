@@ -48,6 +48,11 @@ protected:
   }
 
   void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
     CommonSetupUtil::CommonSetup();
     GetThreadLocalContext().SetSessionOption({});
     GetThreadLocalContext().SetGraphOption({});
@@ -60,6 +65,9 @@ protected:
   void TearDown() override {
     CommonSetupUtil::CommonTearDown();
     DNNEngineManager::GetInstance().plugin_mgr_.ClearHandles_();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
 
   std::string cache_dir_ = "./build_cache_dir";
@@ -73,6 +81,8 @@ protected:
   map<std::string, std::string> global_options_ = {{"ge.graph_compiler_cache_dir", cache_dir_},
                                                {"ge.graph_key", user_graph_key_}};
   map<std::string, std::string> graph_options_ = {{"ge.graph_key", user_graph_key_}};
+
+  std::string env;
 };
 
 TEST_F(CompiledModelCacheUT, check_add_gep_graph_key) {

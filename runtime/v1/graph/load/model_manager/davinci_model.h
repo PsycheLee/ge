@@ -54,6 +54,7 @@
 #include "graph/load/model_manager/kernel/model_kernel_handles_manager.h"
 #include "common/kernel_handles_manager/kernel_handle_utils.h"
 #include "runtime/rts/rts_dqs.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 enum class ModelProcStage : uint32_t {
@@ -816,6 +817,8 @@ class DavinciModel {
   rtStream_t GetModelExecuteStream() const {
     return rt_model_stream_;
   }
+
+  std::shared_ptr<MemoryBlockManager> GetAllocator();
 
   Status MallocExMem();
   void *MallocDynamicMemory(const size_t size, const rtMemType_t mem_type = RT_MEMORY_HBM);
