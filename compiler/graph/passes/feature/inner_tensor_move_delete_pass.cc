@@ -19,6 +19,57 @@
 namespace ge {
 namespace {
 const std::string kInnerTensorMoveAttr = "_inner_tensor_move";
+bool IsInputFromData(const NodePtr &node) {
+  for (const auto &input: node->GetInDataNodes()) {
+    GE_ASSERT_NOTNULL(input);
+    if (OpTypeUtils::IsDataNode(input->GetType())) {
+      return true;
+    }
+  }
+  return false;
+}
+bool HasTensorMemoryScope(const NodePtr &node) {
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  for (const auto &tensor_desc : op_desc->GetAllOutputsDescPtr()) {
+    if (AttrUtils::HasAttr(tensor_desc, ATTR_NAME_TENSOR_MEMORY_SCOPE)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// nano形态下，是根据编译出来的kernel决定基地址来自于ioa/workspace/weight，而打着ATTR_NAME_TENSOR_MEMORY_SCOPE属性的算子的输出一定是分配的ioa地址，所以不能将其轻易删除，后续会有正式方案解决。临时方案如下：
+// 1. 如果tensormove算子打了ATTR_NAME_TENSOR_MEMORY_SCOPE属性，则说明其输出是ioa地址，如果其输入不来自于Data算子，则说明其输入不是ioa地址，这种情况下不可以删除这个TensorMove算子。否则可以删除，因为输入输出都是ioa地址。
+//    Data(ioa) -> (ioa)transdata(workspace) -> (workspace)tensormove(ioa) -> (ioa)ref   不可以删除
+//    Data(ioa) -> (ioa)tensormove(ioa) -> (ioa)ref   可以删除
+// 2. 如果tensormove算子没有打ATTR_NAME_TENSOR_MEMORY_SCOPE属性，则说明其输出不是ioa地址，如果其输出直连的算子中没有打ATTR_NAME_TENSOR_MEMORY_SCOPE属性的算子，则可以删除。否则如果其输入来自于Data算子，则说明其输入是ioa地址，这种情况下不可以删除这个TensorMove算子。
+//    Data(ioa) -> (ioa)relu(workspace) -> (workspace)tensormove(workspace) -> (workspace)transdata(ioa) -> (ioa)ref   可以删除
+//    Data(ioa) -> (ioa)tensormove(workspace) -> (workspace)transdata(ioa) -> (ioa)ref   不可以删除
+bool IsCannotDelete(const NodePtr &tensor_move) {
+  bool has_tensor_memory_scope = HasTensorMemoryScope(tensor_move);
+  // tensormove直连ref算子，如果输入不来自于Data，则不可以删除。否则可以删除，因为Data也是ioa地址。
+  if (has_tensor_memory_scope) {
+    if (!IsInputFromData(tensor_move)) {
+      return true;
+    }
+    return false;
+  }
+  for (const auto &node : tensor_move->GetOutDataNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (HasTensorMemoryScope(node)) {
+      has_tensor_memory_scope = true;
+      break;
+    }
+  }
+  // tensormove的输出没有直连ref，所以可以删除
+  if (!has_tensor_memory_scope) {
+    return false;
+  }
+  // Data(ioa) -> (ioa)tensormove(workspace) -> (workspace)transdata(ioa) -> (ioa)ref
+  // tensormove的输出直连ref，且tensormove的输入来自于Data则不可以删除
+  return IsInputFromData(tensor_move);
+}
 
 bool IsInnerTensorMove(const NodePtr &node) {
   if (node->GetType() != TENSORMOVE) {
@@ -29,11 +80,16 @@ bool IsInnerTensorMove(const NodePtr &node) {
   return is_inner_tensor_move;
 }
 
+bool IsRefNode(const NodePtr &node) {
+  bool is_ref = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_REFERENCE, is_ref);
+  return is_ref;
+}
+
 NodePtr FindRefNode(const NodePtr &node) {
   NodePtr ref_node = nullptr;
   for (const auto &out_node : node->GetOutDataNodes()) {
-    bool is_ref = false;
-    (void)AttrUtils::GetBool(out_node->GetOpDesc(), ATTR_NAME_REFERENCE, is_ref);
+    bool is_ref = IsRefNode(out_node);
     if (is_ref) {
       ref_node = out_node;
       break;
@@ -91,6 +147,16 @@ Status InnerTensorMoveDeletePass::DeleteInnerTensorMove(const NodePtr &node) {
     GELOGI(
         "TensorMove %s 's input has multi output, and it self has one output, topo sort mode is StableRDFS, can be deleted",
         node->GetNamePtr());
+    return IsolateAndDeleteTensorMoveNode(node);
+  }
+
+  // 如果inner tensormove后面连的不是ref算子，则可以删除
+  bool is_all_out_not_ref = true;
+  for (const auto &out_node : node->GetOutDataNodes()) {
+    is_all_out_not_ref = (is_all_out_not_ref && !IsRefNode(out_node));
+  }
+  if (is_all_out_not_ref) {
+    GELOGI("TensorMove %s 's output is not ref, can be deleted", node->GetNamePtr());
     return IsolateAndDeleteTensorMoveNode(node);
   }
 
@@ -187,6 +253,11 @@ Status InnerTensorMoveDeletePass::Run(ComputeGraphPtr graph) {
   GE_ASSERT_SUCCESS(PassUtils::UpdateRefAttr(graph));
   for (const auto &node : graph->GetDirectNode()) {
     if (IsInnerTensorMove(node)) {
+      if (IsCannotDelete(node)) {
+        GE_ASSERT_TRUE(AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_CANNOT_BE_DELETED, true));
+        GELOGI("Inner Tensormove %s cannot be deleted", node->GetNamePtr());
+        continue;
+      }
       GE_ASSERT_SUCCESS(DeleteInnerTensorMove(node), "Inner TensorMove %s delete failed", node->GetNamePtr());
     }
   }

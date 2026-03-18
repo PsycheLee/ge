@@ -12,9 +12,7 @@
 #define protected public
 #include "jit_execution/cache/compiled_model_cache.h"
 #include "jit_execution/utils/guarded_execution_point_util.h"
-#include "eager_style_graph_builder/esb_funcs.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
+#include "es_ge_test_ops.h"
 #include "ge_running_env/dir_env.h"
 #include "stub/gert_runtime_stub.h"
 #include "common_setup.h"
@@ -50,6 +48,11 @@ protected:
   }
 
   void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
     CommonSetupUtil::CommonSetup();
     GetThreadLocalContext().SetSessionOption({});
     GetThreadLocalContext().SetGraphOption({});
@@ -62,6 +65,9 @@ protected:
   void TearDown() override {
     CommonSetupUtil::CommonTearDown();
     DNNEngineManager::GetInstance().plugin_mgr_.ClearHandles_();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
 
   std::string cache_dir_ = "./build_cache_dir";
@@ -75,6 +81,8 @@ protected:
   map<std::string, std::string> global_options_ = {{"ge.graph_compiler_cache_dir", cache_dir_},
                                                {"ge.graph_key", user_graph_key_}};
   map<std::string, std::string> graph_options_ = {{"ge.graph_key", user_graph_key_}};
+
+  std::string env;
 };
 
 TEST_F(CompiledModelCacheUT, check_add_gep_graph_key) {
@@ -107,8 +115,8 @@ TEST_F(CompiledModelCacheUT, check_get_gep_graph_key) {
 
   int64_t slice_graph_id = 1;
   std::string gep_graph_key_prefix_gt = user_graph_key_ + "_" + std::to_string(slice_graph_id) + "_";
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("Hello"), EsDestroyGraph);
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  auto graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("Hello"), EsDestroyGraphBuilder);
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph.get()))));
 
   EXPECT_EQ(graph_manager.AddGraph(user_graph_id_,
     *ge_graph, {{"ge.graph_key", user_graph_key_},
@@ -139,8 +147,8 @@ TEST_F(CompiledModelCacheUT, check_emplace_gep_option) {
 
   constexpr int64_t slice_graph_id = 1;
   const std::string gep_graph_key_prefix_gt = user_graph_key_ + "_" + std::to_string(slice_graph_id) + "_";
-  const auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("Hello"), EsDestroyGraph);
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  const auto graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("Hello"), EsDestroyGraphBuilder);
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph.get()))));
 
   EXPECT_EQ(graph_manager.AddGraph(user_graph_id_, *ge_graph,
     {{"ge.graph_key", user_graph_key_},

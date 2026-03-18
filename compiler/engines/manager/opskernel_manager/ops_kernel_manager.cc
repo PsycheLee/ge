@@ -12,7 +12,7 @@
 
 #include "api/gelib/gelib.h"
 #include "proto/optimizer_priority.pb.h"
-#include "common/proto_util.h"
+#include "common/proto_util/proto_util.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/ge_context.h"
 #include "graph/types.h"
@@ -300,7 +300,6 @@ Status OpsKernelManager::Finalize() {
   Status ret = FinalizeOpsKernel();
   if (ret != SUCCESS) {
     GELOGE(ret, "[Free][Ops Kernel Resource] failed.");
-    REPORT_INNER_ERR_MSG("E19999", "FinalizeOpsKernel failed, Free Ops kernel resource failed.");
     return ret;
   }
   graph_optimizers_.clear();

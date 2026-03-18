@@ -14,8 +14,7 @@
 #include <gtest/gtest.h>
 #include <dlfcn.h>
 #include "graph/utils/graph_utils_ex.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
+#include "es_ge_test_ops_c.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "compiler/graph/passes/feature/auto_fuse_pass.h"
@@ -33,12 +32,13 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/node.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "attribute_group/attr_group_shape_env.h"
+#include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/op_impl_infer_symbol_shape.h"
 #include "graph/operator_reg.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
@@ -69,7 +69,12 @@ IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FooTest).InferSymbolShape(InferShape4FooTest);
 } // namespace
 class SymbolicInfoPostProcessorUT : public testing::Test {
  public:
-  void SetUp() override {
+void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
     auto ascend_install_path = EnvPath().GetAscendInstallPath();
     setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
@@ -79,7 +84,11 @@ class SymbolicInfoPostProcessorUT : public testing::Test {
   void TearDown() override {
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("LD_LIBRARY_PATH");
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
+  std::string env;
 };
 
 TEST_F(SymbolicInfoPostProcessorUT, run_test) {
@@ -120,9 +129,9 @@ TEST_F(SymbolicInfoPostProcessorUT, run_test) {
 
   auto foo1_node = graph->FindNode("foo1");
   auto op_desc = foo1_node->GetOpDesc();
-  auto sym_attr0 = op_desc->MutableOutputDesc(0U)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
+  auto sym_attr0 = op_desc->MutableOutputDesc(0U)->template GetOrCreateAttrsGroup<SymbolicDescAttr>();
   sym_attr0->symbolic_tensor.MutableOriginSymbolShape() = {s0, s1, s2, s3};
-  auto sym_attr1 = op_desc->MutableOutputDesc(1U)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
+  auto sym_attr1 = op_desc->MutableOutputDesc(1U)->template GetOrCreateAttrsGroup<SymbolicDescAttr>();
   sym_attr1->symbolic_tensor.MutableOriginSymbolShape() = {s0, s1, s2, s3};
 
   ASSERT_EQ(SymbolicInfoPostProcessor::Run(graph), SUCCESS);

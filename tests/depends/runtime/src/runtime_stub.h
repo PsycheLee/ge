@@ -342,8 +342,8 @@ class RuntimeStub {
 
   virtual rtError_t rtsFuncGetByEntry(const rtBinHandle binHandle, const uint64_t funcEntry,
       rtFuncHandle *funcHandle) {
-    rtFuncHandle tmp_funcHandle = nullptr;
-    *funcHandle = &tmp_funcHandle;
+    uint64_t stub_func_addr = 0x1700;
+    *funcHandle = reinterpret_cast<void *>(static_cast<uintptr_t>(stub_func_addr));
     return RT_ERROR_NONE;
   }
 
@@ -468,6 +468,8 @@ RTS_STUB_RETURN_EXTERN(rtNpuGetFloatStatus, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtNpuClearFloatStatus, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtMalloc, rtError_t);
+RTS_STUB_RETURN_EXTERN(rtMallocHost, rtError_t);
+RTS_STUB_RETURN_EXTERN(rtFreeHost, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtMemcpy, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtsMemcpyBatch, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtDatadumpInfoLoad, rtError_t);

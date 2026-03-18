@@ -172,7 +172,7 @@ TEST_F(UtestRegisterPass, LoadCustomPassLibsTest_MissingDependencies) {
     }
   )";
   dummy_lib.close();
-  std::string dummy_cmd = "g++ -shared -fPIC -o " + custom_path + "/libdummy.so " + custom_path + "/libdummy.cpp";
+  std::string dummy_cmd = "unset LD_PRELOAD;g++ -shared -fPIC -o " + custom_path + "/libdummy.so " + custom_path + "/libdummy.cpp";
   system(dummy_cmd.c_str());
   std::remove((custom_path + "/libdummy.cpp").c_str());
 
@@ -187,7 +187,7 @@ TEST_F(UtestRegisterPass, LoadCustomPassLibsTest_MissingDependencies) {
     }
   )";
   main_lib.close();
-  std::string main_cmd = "g++ -shared -fPIC -o " + custom_path + "/libcustom_pass.so " + custom_path + "/libcustom_pass.cpp -L" + custom_path + " -ldummy";
+  std::string main_cmd = "unset LD_PRELOAD;g++ -shared -fPIC -o " + custom_path + "/libcustom_pass.so " + custom_path + "/libcustom_pass.cpp -L" + custom_path + " -ldummy";
   system(main_cmd.c_str());
   std::remove((custom_path + "/libcustom_pass.cpp").c_str());
 
@@ -330,5 +330,17 @@ TEST_F(UtestRegisterPass, CustomPassContext_GetOptionValue_Failed) {
   auto ret = custom_pass.GetOptionValue("not_exist", graph_run_mode);
   EXPECT_NE(ret, GRAPH_SUCCESS);
   EXPECT_STREQ(graph_run_mode.GetString(), "");
+}
+
+TEST_F(UtestRegisterPass, CustomPassContext_SetPassName_GetPassName) {
+  auto custom_pass = CustomPassContext();
+  string pass_name = "TestPassName";
+  custom_pass.SetPassName(pass_name.c_str());
+  EXPECT_EQ(custom_pass.GetPassName().GetString(), pass_name);
+}
+
+TEST_F(UtestRegisterPass, CustomPassContext_GetPassName_without_SetPassName) {
+  auto custom_pass = CustomPassContext();
+  EXPECT_STREQ(custom_pass.GetPassName().GetString(), "");
 }
 } // namespace ge

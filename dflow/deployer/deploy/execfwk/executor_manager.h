@@ -17,7 +17,6 @@
 #include <mutex>
 #include <vector>
 #include "ge/ge_api_error_codes.h"
-#include "executor/executor_event_defs.h"
 #include "common/config/device_debug_config.h"
 #include "deploy/execfwk/pne_executor_client.h"
 #include "proto/deployer.pb.h"
@@ -32,7 +31,6 @@ class ExecutorManager {
     std::string engine_name;
     std::string rank_id;
     int32_t process_id;
-    DeployProcessMode process_mode = DeployProcessMode::kProcess;
     bool is_proxy = false;
 
     bool operator < (const ExecutorKey &other) const {

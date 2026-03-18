@@ -9,7 +9,7 @@
  */
 
 #include "common/dump/dump_op.h"
-
+#include "acl/acl_rt.h"
 #include <array>
 #include "common/dump/dump_manager.h"
 #include "common/plugin/datatype_util.h"
@@ -403,8 +403,6 @@ Status DumpOp::UpdateAddrs(const std::vector<uintptr_t> &input_addrs,
       if (ret != SUCCESS) {
         GELOGE(ret, "[Dump][Input]Update dump output Failed, node %s(%s), ret 0x%X",
               op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-        REPORT_INNER_ERR_MSG("E19999", "Update dump output failed, node %s(%s), ret 0x%X",
-                          op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
         return ret;
       }
     }
@@ -528,7 +526,7 @@ Status DumpOp::BuildFftsSubOpTask(toolkit::aicpu::dump::OpMappingInfo &op_mappin
 Status DumpOp::GenerateFftsDump(const DumpProperties &dump_properties, void *&load_dump_info, uint32_t &load_dump_len,
                                 void *&unload_dump_info, uint32_t &unload_dump_len, const bool is_single_op_dump) {
   int32_t device_id = 0;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   GE_RETURN_WITH_LOG_IF_TRUE(device_id < 0, "Check device_id %d failed", device_id);
   dump_properties_ = dump_properties;
 
@@ -618,10 +616,10 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
          op_desc_->GetName().c_str(), static_cast<int32_t>(is_single_op_dump), static_cast<int32_t>(need_device_args));
 
   int32_t device_id = 0;
-  const rtError_t rt_ret = rtGetDevice(&device_id);
+  const rtError_t rt_ret = aclrtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtGetDevice]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "[Call][rtGetDevice]Failed, ret %d", rt_ret);
+    GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][aclrtGetDevice]Failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "[Call][aclrtGetDevice]Failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   if (device_id < 0) {
@@ -671,7 +669,6 @@ Status DumpOp::ExecuteDump(toolkit::aicpu::dump::Task &task, bool need_device_ar
   const auto ret = ExecutorDumpOp(need_device_args);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Dump][Op]Failed, ret 0x%X", ret);
-    REPORT_INNER_ERR_MSG("E19999", "Executor dump op failed, ret 0x%X", ret);
     return ret;
   }
   GELOGI("Dump %s success", op_desc_->GetName().c_str());
@@ -684,8 +681,6 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Output]Failed, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-      REPORT_INNER_ERR_MSG("E19999", "Dump Output failed, node %s(%s), ret 0x%X",
-                        op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
   } else if (dump_properties_.GetDumpMode() == kDumpModeInput) {
@@ -703,8 +698,6 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Output]Failed when in dumping all, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-      REPORT_INNER_ERR_MSG("E19999", "Dump Output failed when in dumping all, node %s(%s), ret 0x%X",
-                        op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
     ret = DumpInput(task, op_desc_, input_addrs_);

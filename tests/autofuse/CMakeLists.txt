@@ -204,6 +204,7 @@ set(ATT_DIR ${CODE_ROOT_DIR}/att)
 
 file(GLOB SOURCES
     ${ATT_DIR}/generator/*.cpp
+    ${ATT_DIR}/generator/cache/*.cpp
     ${ATT_DIR}/generator/preprocess/*.cpp
     ${ATT_DIR}/generator/solver_pass/*.cpp
     ${ATT_DIR}/generator/solver_pass/axes_reorder_solver_code/*.cpp
@@ -227,6 +228,7 @@ file(GLOB SOURCES
     ${ATT_DIR}/gen_model_info/parser/*.cpp
     ${ATT_DIR}/gen_model_info/pass/*.cpp
     ${ATT_DIR}/gen_model_info/reuse_group_utils/*.cpp
+    ${ATT_DIR}/gen_model_info/utils/*.cpp
     ${ATT_DIR}/gen_model_info/*.cpp
     ${ATT_DIR}/gen_model_info/axes_priority_reg/*.cpp
     ${ATT_DIR}/gen_model_info/api_tiling_gen/*.cpp

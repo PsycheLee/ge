@@ -31,11 +31,30 @@ GE支持源码编译。在源码编译前，请完成[基础环境准备](#安�
      libgraph-easy-perl patch
      ```
 
+#### 检查编译环境
+
+安装完成后，建议执行环境检查脚本，确认当前环境是否满足编译要求。
+
+```bash
+bash scripts/check_env.sh
+```
+
+检查结果说明如下：
+
+| 状态 | 含义 | 处理建议 |
+|---|---|---|
+| **[PASS]** | 检查通过 | 无需处理 |
+| **[WARNING]** | 非关键依赖缺失或版本存在偏差 | 建议修复，不影响核心编译 |
+| **[ERROR]** | 关键依赖缺失或版本不兼容 | 必须修复，否则无法编译 |
+
+> [!NOTE] 注意
+> 环境检查脚本中所有的检查项和版本约束严格来源于 docs/build.md 和 requirements.txt，如文档和依赖更新，请同步修改[脚本](../scripts/check_env.sh)
+
 ### 2. 安装软件包
 
 #### 步骤一：安装社区版CANN Toolkit包
 
-根据实际环境，下载对应`Ascend-cann-toolkit_${cann_version}_linux-${arch}.run`包，请选择最新版本，[下载链接](https://mirror-centralrepo.devcloud.cn-north-4.huaweicloud.com/artifactory/cann-run-release/software/9.0.0/)。
+根据实际环境，下载对应`Ascend-cann-toolkit_${cann_version}_linux-${arch}.run`包，请选择最新版本，[下载链接](https://ascend.devcloud.huaweicloud.com/artifactory/cann-run-mirror/software/master/)。
 
   ```bash
   # 安装命令(其中--install-path为可选)
@@ -50,7 +69,7 @@ GE支持源码编译。在源码编译前，请完成[基础环境准备](#安�
 
 运行样例时必须安装该软件包，若仅编译源码，可跳过本操作。
 
-根据产品型号和环境架构，下载对应CANN ops包，请选择最新版本，[下载链接](https://mirror-centralrepo.devcloud.cn-north-4.huaweicloud.com/artifactory/cann-run-release/software/9.0.0/)。
+根据产品型号和环境架构，下载对应CANN ops包，请选择最新版本，[下载链接](https://ascend.devcloud.huaweicloud.com/artifactory/cann-run-mirror/software/master/)。
 
 - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box 异构组件：`Ascend-cann-910b-ops_${cann_version}_linux-${arch}.run`
 - Atlas A3 训练系列产品/Atlas A3 推理系列产品：`Ascend-cann-A3-ops_${cann_version}_linux-${arch}.run`
@@ -90,7 +109,11 @@ bash Ascend-cann-A3-ops_${cann_version}_linux-${arch}.run --install --quiet --in
 
 ### 4. 编译
 
-`GE`提供一键式编译能力，进入代码仓根目录，可通过如下命令进行编译：
+> [!NOTE] 注意
+> 若您的编译环境无法访问网络，由于无法通过`git`指令下载代码，须在联网环境中下载源码及三方库依赖后，手动上传至目标环境，参见[离线编译指导](offline_compile.md)。 
+> 若您的编译环境可以访问网络，通过`git`指令下载代码后，编译过程中将自动下载开源第三方软件
+
+若您的编译环境可以访问网络，或已经完成[离线编译指导](offline_compile.md)，`GE`提供一键式编译能力，进入代码仓根目录，可通过如下命令进行编译：
 
   ```bash
   bash build.sh --<pkg_type>
@@ -116,7 +139,10 @@ bash Ascend-cann-A3-ops_${cann_version}_linux-${arch}.run --install --quiet --in
 
 ### 5. 本地验证（UT/ST）
 
-编译完成后，用户可以进行开发者测试。
+> [!NOTE] 注意
+> 若您的编译环境无法访问网络，请确保已经完成了[4. 编译](#4-编译)章节中的[离线编译指导](offline_compile.md)。
+
+编译完成后，用户可以进行开发者测试。 
 
 - 编译执行`UT`测试用例：
 

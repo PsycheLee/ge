@@ -11,8 +11,7 @@
 #include <gtest/gtest.h>
 #include <dlfcn.h>
 #include "graph/utils/graph_utils_ex.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
+#include "es_ge_test_ops_c.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "compiler/graph/passes/feature/auto_fuse_pass.h"
 #include "framework/common/types.h"
@@ -30,12 +29,13 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/node.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "attribute_group/attr_group_shape_env.h"
+#include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/op_impl_infer_symbol_shape.h"
 #include "graph/operator_reg.h"
 
@@ -76,6 +76,11 @@ class SymbolizeValueST : public testing::Test {
     ge::GetThreadLocalContext().SetSessionOption({});
     std::map<std::string, std::string> options;
     GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
   }
   void TearDown() override {
     RuntimeStub::Reset();
@@ -94,6 +99,9 @@ class SymbolizeValueST : public testing::Test {
     ge::GetThreadLocalContext().SetGraphOption(ori_graph_options_);
     ge::GetThreadLocalContext().SetSessionOption(ori_session_options_);
     gert::UnLoadDefaultSpaceRegistry();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
 
  private:
@@ -104,6 +112,7 @@ class SymbolizeValueST : public testing::Test {
   std::map<std::string, std::string> ori_global_options_;
   std::map<std::string, std::string> ori_graph_options_;
   std::map<std::string, std::string> ori_session_options_;
+  std::string env;
 };
 
 /*

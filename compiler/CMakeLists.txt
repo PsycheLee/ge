@@ -166,8 +166,6 @@ set(COMPILER_SRC_LIST
     "graph/fusion/fusion_utils.cc"
     "graph/fusion/pass/decompose_pass.cc"
     "graph/fusion/pass/pattern_fusion_pass.cc"
-    "graph/fusion/pass/fusion_pass_reg.cc"
-    "graph/fusion/pass/pass_registry.cc"
     "graph/fusion/pass/fusion_pass_executor.cc"
     "graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "graph/label/case_op_label_maker.cc"
@@ -406,12 +404,7 @@ target_compile_definitions(ge_compiler PRIVATE
 )
 
 target_compile_options(ge_compiler PRIVATE
-    -O2
-    -fno-common
-    -Werror
-    -Wextra
-    -Wfloat-equal
-    -fvisibility=default
+    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
 )
 
 target_include_directories(ge_compiler  PRIVATE
@@ -453,24 +446,25 @@ target_link_libraries(ge_compiler
         graph
         graph_base
         flow_graph
-        ge_common
         ge_common_base
         ascend_protobuf
         aihac_autofusion
         register
         opp_registry
+        acl_rt
         c_sec
         error_manager
         unified_dlog
         runtime_headers
         aihac_symbolizer
-        Boost::boost
         -Wl,--as-needed
         json
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
         crypto_static
     PUBLIC
+        ge_common
         air_headers
         metadef_headers
 )

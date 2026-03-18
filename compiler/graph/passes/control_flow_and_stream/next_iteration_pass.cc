@@ -11,7 +11,7 @@
 #include "graph/passes/control_flow_and_stream/next_iteration_pass.h"
 
 #include "common/plugin/ge_make_unique_util.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "graph/utils/node_utils.h"
 
 
@@ -331,8 +331,6 @@ NodePtr NextIterationPass::CreateActiveNode(ComputeGraphPtr &graph, const std::s
   }
 
   if (SetSwitchBranchNodeLabel(active_node, name) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set switch branch node label:%s to node:%s(%s) failed",
-                      name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Set][SwitchBranchNodeLabel] %s to node:%s(%s) failed",
            name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return nullptr;

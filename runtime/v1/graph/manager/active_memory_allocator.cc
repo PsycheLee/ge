@@ -343,10 +343,10 @@ Status ExpandableActiveMemoryAllocator::MallocVirtualMemory(const size_t memory_
   if (virtual_active_addr_ == nullptr) {
     size_t free_mem = 0U;
     size_t total_mem_size = 0U;
-    GE_ASSERT_RT_OK(rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size));
+    GE_ASSERT_RT_OK(aclrtGetMemInfo(ACL_HBM_MEM, &free_mem, &total_mem_size));
     if (total_mem_size == 0U) {
-      rtMemInfoType_t mem_info_type = memory_type_ == RT_MEMORY_HBM ? RT_MEMORYINFO_DDR : RT_MEMORYINFO_DDR_P2P_HUGE;
-      GE_ASSERT_RT_OK(rtMemGetInfoEx(mem_info_type, &free_mem, &total_mem_size));
+      aclrtMemAttr mem_info_type = memory_type_ == RT_MEMORY_HBM ? ACL_DDR_MEM : ACL_HBM_MEM_P2P_HUGE;
+      GE_ASSERT_RT_OK(aclrtGetMemInfo(mem_info_type, &free_mem, &total_mem_size));
     }
     (void) free_mem;
     GE_ASSERT_TRUE(memory_size <= total_mem_size, "memory_size: %zu, total_mem_size: %zu", memory_size, total_mem_size);
@@ -586,8 +586,6 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(uint8_t *const v
     unmap_func(pa_list_size);
     (void)ProcPageRecordByPaList(virtual_memory_addr, pa_list, PageRecordAction::kDel);
     vapa_check_failed_ = true;
-    REPORT_INNER_ERR_MSG("E19999", "malloc failed. virtual_memory_addr: %p, pa_list_size: %zu",
-                       virtual_memory_addr, pa_list_size);
     GELOGE(FAILED, "malloc failed. virtual_memory_addr: %p, pa_list_size: %zu", virtual_memory_addr, pa_list_size);
     return FAILED;
   }
