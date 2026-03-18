@@ -438,8 +438,11 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
                            -d ${BUILD_PATH}/graph_metadef \
                            -d ${BUILD_PATH}/runtime/v2 \
                            -d ${BUILD_PATH}/runtime/v1 \
+                           -d ${BUILD_PATH}/runtime/stub \
+                           -d ${BUILD_PATH}/runtime/ops \
                            -d ${BUILD_PATH}/base \
-                           -d ${BUILD_PATH}/compiler -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
+                           -d ${BUILD_PATH}/compiler \
+                           -d ${BUILD_PATH}/parser -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
         echo "No valid cpp coverage data found; skip filtering."
         touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
@@ -603,8 +606,11 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
                            -d ${BUILD_PATH}/graph_metadef \
                            -d ${BUILD_PATH}/runtime/v2 \
                            -d ${BUILD_PATH}/runtime/v1 \
+                           -d ${BUILD_PATH}/runtime/stub \
+                           -d ${BUILD_PATH}/runtime/ops \
                            -d ${BUILD_PATH}/base \
                            -d ${BUILD_PATH}/compiler \
+                           -d ${BUILD_PATH}/parser \
                            -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
         echo "No valid cpp coverage data found; skip filtering."
