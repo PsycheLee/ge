@@ -25,7 +25,9 @@ using ReduceType = std::variant<
     ge::ascir_op::Min,
     ge::ascir_op::Prod,
     ge::ascir_op::Any,
-    ge::ascir_op::All
+    ge::ascir_op::All,
+    ge::ascir_op::ArgMaxMultiRPhase1,
+    ge::ascir_op::ArgMaxMultiRPhase2
 >;
 
 class ReducePartitionCaseGenerator : public FusionCaseGenerator {
