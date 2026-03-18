@@ -12,6 +12,7 @@
 set -e
 date +"build begin: %Y-%m-%d %H:%M:%S"
 
+
 BASEPATH=$(cd "$(dirname $0)"; pwd)
 OUTPUT_PATH="${BASEPATH}/output"
 BUILD_RELATIVE_PATH="build"
