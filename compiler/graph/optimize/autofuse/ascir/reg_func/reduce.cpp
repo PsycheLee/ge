@@ -93,6 +93,16 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
     ge::Expression a_size = GetByteSize(a_in_ub_exp);
     ge::TmpBufDesc desc3 = {a_size, 0};
     tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
+
+    // ArgMax 需要额外的 tmp_buf
+    if (node.GetType() == "ArgMax") {
+      // 生命周期为0的 tmp_buf，用于存储当前迭代的 value
+      ge::TmpBufDesc desc4 = {a_size, 0};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc4));
+      // 生命周期为1的 tmp_buf，用于存储 value 的历史最大结果
+      ge::TmpBufDesc desc5 = {a_size, 1};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc5));
+    }
   } else {
     // 高阶api部分 先按照最大的申请
     ge::Expression api_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
@@ -106,6 +116,13 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
     ge::Expression ub_size = GetByteSize(a_in_ub_exp);
     ge::TmpBufDesc desc2 = {ub_size, 0};
     tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
+
+    // ArgMax 需要额外的 tmp_buf
+    if (node.GetType() == "ArgMax") {
+      // 生命周期为0的 tmp_buf，用于存储当前迭代的 value
+      ge::TmpBufDesc desc3 = {ub_size, 0};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
+    }
   }
 
   return tmp_buf_desc;
