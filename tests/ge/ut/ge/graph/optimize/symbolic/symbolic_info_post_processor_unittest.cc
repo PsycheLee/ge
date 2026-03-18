@@ -32,7 +32,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/node.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
@@ -69,7 +69,12 @@ IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FooTest).InferSymbolShape(InferShape4FooTest);
 } // namespace
 class SymbolicInfoPostProcessorUT : public testing::Test {
  public:
-  void SetUp() override {
+void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
     auto ascend_install_path = EnvPath().GetAscendInstallPath();
     setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
@@ -79,7 +84,11 @@ class SymbolicInfoPostProcessorUT : public testing::Test {
   void TearDown() override {
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("LD_LIBRARY_PATH");
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
+  std::string env;
 };
 
 TEST_F(SymbolicInfoPostProcessorUT, run_test) {

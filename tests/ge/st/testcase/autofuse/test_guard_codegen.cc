@@ -30,7 +30,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/node.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
@@ -67,6 +67,11 @@ IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FooTestGuard).InferSymbolShape(InferShape4FooTe
 class GuardCodeGenST : public testing::Test {
  public:
   void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
     auto ascend_install_path = EnvPath().GetAscendInstallPath();
     (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env_, MMPA_MAX_PATH);
@@ -82,12 +87,16 @@ class GuardCodeGenST : public testing::Test {
     unsetenv("LD_LIBRARY_PATH");
     mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env_, 1);
     mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env_, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
  protected:
   EsCGraphBuilder *graph_{nullptr};
  private:
   char old_opp_path_env_[MMPA_MAX_PATH] = {'\0'};
   char old_ld_path_env_[MMPA_MAX_PATH] = {'\0'};
+  std::string env;
 };
 int memfd_create(const char *name, unsigned int flags) {
   return syscall(__NR_memfd_create, name, flags);

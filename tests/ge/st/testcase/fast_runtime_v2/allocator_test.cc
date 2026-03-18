@@ -202,7 +202,16 @@ TEST_F(Runtime2AllocatorSystemTest, test_allocate_mem_block_try_recycle_then_mal
     }
 
   };
-  GertRuntimeStub stub(std::unique_ptr<RuntimeStubImpl>(new FakeRuntime()));
+
+  struct FakeAclRuntime : AclRuntimeStubImpl {
+    aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total) {
+      *free = 60UL * 1024UL * 1024UL * 1024UL;
+      *total = 60UL * 1024UL * 1024UL * 1024UL;
+      return ACL_SUCCESS;
+    }
+  };
+
+  GertRuntimeStub stub(std::unique_ptr<RuntimeStubImpl>(new FakeRuntime()), true, std::unique_ptr<AclRuntimeStubImpl>(new FakeAclRuntime()));
   memory::CachingMemAllocator allocator(0, RT_MEMORY_HBM);
   memory::CachingMemAllocator allocator1(0, RT_MEMORY_HBM);
   allocator1.SetStream((void *)1);
@@ -247,7 +256,15 @@ TEST_F(Runtime2AllocatorSystemTest, test_set_memory_pool_threshold) {
       return RT_ERROR_NONE;
     }
   };
-  GertRuntimeStub fakeRuntime(std::unique_ptr<RuntimeStubImpl>(new FakeRuntime()));
+
+  struct FakeAclRuntime : AclRuntimeStubImpl {
+    aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total) override {
+      *free = 60UL * 1024UL * 1024UL * 1024UL;
+      *total = 60UL * 1024UL * 1024UL * 1024UL;
+      return RT_ERROR_NONE;
+    }
+  };
+  GertRuntimeStub fakeRuntime(std::unique_ptr<RuntimeStubImpl>(new FakeRuntime()), true, std::unique_ptr<AclRuntimeStubImpl>(new FakeAclRuntime()));
   ScalableConfig default_cfg;
   constexpr const char *kOptionDisableMemoryPoolThreshold = "ge.experiment.memory_pool_threshold";
   const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
@@ -317,6 +334,7 @@ TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_fail) {
  */
 
 TEST_F(Runtime2AllocatorSystemTest, ExternalAllocator_NodeoutputAndWorkspaceUseSameAllocator) {
+
   struct FakeRuntime : RuntimeStubImpl {
     rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) override {
       *free = 60UL * 1024UL * 1024UL * 1024UL;
@@ -325,7 +343,15 @@ TEST_F(Runtime2AllocatorSystemTest, ExternalAllocator_NodeoutputAndWorkspaceUseS
     }
   };
 
-  GertRuntimeStub fakeRuntime(std::unique_ptr<RuntimeStubImpl>(new FakeRuntime()));
+  struct FakeAclRuntime : AclRuntimeStubImpl {
+    aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total) override {
+      *free = 60UL * 1024UL * 1024UL * 1024UL;
+      *total = 60UL * 1024UL * 1024UL * 1024UL;
+      return RT_ERROR_NONE;
+    }
+  };
+
+  GertRuntimeStub fakeRuntime(std::unique_ptr<RuntimeStubImpl>(new FakeRuntime()), true, std::unique_ptr<AclRuntimeStubImpl>(new FakeAclRuntime()));
   fakeRuntime.GetSlogStub().SetLevel(DLOG_INFO);
   fakeRuntime.GetSlogStub().Clear();
   auto graph1 = ShareGraph::BuildTwoAddNodeGraph();
@@ -388,8 +414,10 @@ TEST_F(Runtime2AllocatorSystemTest, ExternalAllocator_NodeoutputAndWorkspaceUseS
   ASSERT_NE(model_executor2, nullptr);
 
   EXPECT_EQ(model_executor2->Load(), ge::GRAPH_SUCCESS);
+  auto outputs2 = FakeTensors({64, 64, 128, 128}, 1);
+  outputs2.GetTensorList()[0]->SetSize(18014398509481984);
   ASSERT_EQ(model_executor2->Execute({i3.value, allocators.get()}, inputs.data(), inputs.size(),
-                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+                                     reinterpret_cast<Tensor **>(outputs2.GetAddrList()), outputs2.size()),
             ge::GRAPH_SUCCESS);
 
   // 校验日志中存在该行日志，并且行号大于0,如果没有该行日志，行号小于0

@@ -58,7 +58,7 @@ class TestAttLog : public ::testing::Test {
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_attlog_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
     autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-    std::string build_cmd = "g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*_tiling_func.cpp -DLOG_CPP -I ./";
+    std::string build_cmd = "g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*_tiling_func.cpp -DLOG_CPP -I ./ -I ./stub";
     build_cmd.append(ResultCheckerUtils::GetDependAscendIncPath()).append(" -o tiling_func_log_main");
     std::system(build_cmd.c_str());
   }
@@ -101,7 +101,7 @@ TEST_F(TestAttLog, test_att_logi)
   auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
-  EXPECT_TRUE(CheckOutput("\\[INFO\\]\\[OpTest6\\]The user didn't specify tilingCaseId, iterate all templates."));
+  EXPECT_TRUE(CheckOutput("\\[INFO\\]\\[OpTest6\\]The user didn't specify tiling_case_id, iterate all templates."));
 }
 
 TEST_F(TestAttLog, test_att_logw)

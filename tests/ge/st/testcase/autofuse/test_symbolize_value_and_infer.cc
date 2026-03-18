@@ -29,7 +29,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/node.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
@@ -76,6 +76,11 @@ class SymbolizeValueST : public testing::Test {
     ge::GetThreadLocalContext().SetSessionOption({});
     std::map<std::string, std::string> options;
     GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
   }
   void TearDown() override {
     RuntimeStub::Reset();
@@ -94,6 +99,9 @@ class SymbolizeValueST : public testing::Test {
     ge::GetThreadLocalContext().SetGraphOption(ori_graph_options_);
     ge::GetThreadLocalContext().SetSessionOption(ori_session_options_);
     gert::UnLoadDefaultSpaceRegistry();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
 
  private:
@@ -104,6 +112,7 @@ class SymbolizeValueST : public testing::Test {
   std::map<std::string, std::string> ori_global_options_;
   std::map<std::string, std::string> ori_graph_options_;
   std::map<std::string, std::string> ori_session_options_;
+  std::string env;
 };
 
 /*
