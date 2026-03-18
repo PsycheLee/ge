@@ -14,6 +14,7 @@
 #include "api_perf_register/perf_param.h"
 #include "api_perf_register/api_perf_factory.h"
 #include "api_perf_register/ascendc_api_perf.h"
+#include "utils/node_expr_id.h"
 
 namespace att {
 namespace {
@@ -198,12 +199,12 @@ StrideResult CreateDynamicStrideResult(const Expr &last_stride,
   auto non_continuous_case = std::make_shared<IfCase>(last_stride);
 
   constexpr int64_t kContinueLastStrideVal = 1L;
-  TenaryOp tenary_op = TenaryOp(CondType::K_GT, last_stride, CreateExpr(kContinueLastStrideVal),
+  TernaryOp ternary_op = TernaryOp(CondType::K_GT, last_stride, CreateExpr(kContinueLastStrideVal),
                                 std::move(non_continuous_case), std::move(normal_case));
-  tenary_op.SetVariable(res);
+  ternary_op.SetVariable(res);
 
   StrideResult result(res, block_count_idx);
-  result.tenary_ops[res] = tenary_op;
+  result.ternary_ops[res] = ternary_op;
   return result;
 }
 
@@ -439,7 +440,7 @@ ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &swap_outer_
   cur_node.ub_stride = node_info.ub_stride;
   cur_node.block_count_idx = node_info.block_count_idx;
   cur_node.repeats = node_info.repeats;
-  cur_node.tenary_ops = node_info.tenary_ops;
+  cur_node.ternary_ops = node_info.ternary_ops;
   GE_ASSERT_SUCCESS(SetDims(dims, cur_node));
   std::string registered_key_name;
   GE_ASSERT_SUCCESS(GetApiRegisterVerName(registered_key_name));
@@ -471,19 +472,24 @@ ge::Status UpdateSwapPerf(const NodeDetail &node_info, const int32_t supported_m
     PipeType pipe_type = node_info.optype == kMoveUbToGm ? PipeType::AIV_MTE3 : PipeType::AIV_MTE2;
     GE_ASSERT_SUCCESS(UpdateTenary(swap_perf, perf_res));
     GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));
-    GetPerfVar(node_info.name, res, perf_res.tenary_ops);
-    perf_res.tenary_ops[res] = TenaryOp(CondType::K_LT, node_info.input_dims[dim_size - supported_max_dma_len],
+    GetPerfVar(att::SanitizeNodeName(node_info.name), res, perf_res.ternary_ops);
+    perf_res.ternary_ops[res] = TernaryOp(CondType::K_LT, node_info.input_dims[dim_size - supported_max_dma_len],
                                         node_info.input_dims[dim_size - supported_max_dma_len - 1],
                                         GetPipeCost(swap_perf, pipe_type), GetPipeCost(non_swap_perf, pipe_type));
-    perf_res.tenary_ops[res].SetVariable(res);
+    perf_res.ternary_ops[res].SetVariable(res);
     perf_res.pipe_res[pipe_type] = res;
   }
   return ge::SUCCESS;
 }
 
 // 获取dma参数，获取外派循环轴/使用的轴，支持根据内轴大小比较进行交换
+// need_swap=true 时的语义（与 codegen SetDmaParams/CreateDmaCallInner 对齐）：
+//   将倒数第(supported_max_dma_len+1)维换入，倒数第supported_max_dma_len维外抛
+//   used_dims = [倒数第(kMaxDmaLen+1)维, 倒数第(kMaxDmaLen-1)维, ..., 倒数第1维]
+//   例：dims=[A,B,C], kMaxDmaLen=2, swap=true
+//     used_dims=[A, C]（跳过B，外抛B），outer_repeat *= B
 ge::Status GetDmaParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Expr> &used_dims,
-                        const int32_t supported_max_dma_len, bool need_swap = false) {
+                        const int32_t supported_max_dma_len, bool need_swap) {
   used_dims.clear();
   GE_ASSERT_TRUE(!dims.empty());
   if (static_cast<int32_t>(dims.size()) <= supported_max_dma_len) {
@@ -492,29 +498,30 @@ ge::Status GetDmaParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Exp
     GELOGD("Got outer loop %s, used dims %s", outer_repeat.Serialize().get(), GetVecString(used_dims).c_str());
   } else {
     size_t dim_size = dims.size();
-    // [0, 1, 2_sw, 3_sw, 4, 5, 6]
-    // dim_size = 7
-    // supported_max_dma_len = 4
-    // need_swap = true
-    // used_dims = [3, 4, 5, 6]
-    // outer_repeat = 0 * 1 * 2
     outer_repeat = accumulate(dims.begin(), (dims.end() - supported_max_dma_len - 1), CreateExpr(1),
                               [](const Expr &a, const Expr &b) { return ge::sym::Mul(a, b); });
     size_t first_dim_index;
     if (need_swap) {
+      // 将倒数第(kMaxDmaLen+1)维换入 DMA，倒数第kMaxDmaLen维外抛
+      // used_dims = [dims[n-kMaxDmaLen-1], dims[n-kMaxDmaLen+1], ..., dims[n-1]]
       first_dim_index = dim_size - supported_max_dma_len - 1;
       used_dims.emplace_back(dims[first_dim_index]);
-      outer_repeat = outer_repeat * dims[dim_size - supported_max_dma_len];
+      outer_repeat = outer_repeat * dims[dim_size - supported_max_dma_len];  // 外抛倒数第kMaxDmaLen维
+      for (int32_t i = 2; i <= supported_max_dma_len; i++) {
+        used_dims.emplace_back(dims[first_dim_index + i]);  // 跳过 dims[first+1]（已外抛）
+      }
     } else {
       first_dim_index = dim_size - supported_max_dma_len;
       used_dims.emplace_back(dims[first_dim_index]);
       outer_repeat = outer_repeat * dims[first_dim_index - 1];
-    }
-    for (int32_t i = 1; i < supported_max_dma_len; i++) {
-      used_dims.emplace_back(dims[first_dim_index + i]);
+      for (int32_t i = 1; i < supported_max_dma_len; i++) {
+        used_dims.emplace_back(dims[first_dim_index + i]);
+      }
     }
 
-    GELOGD("Got dim outer loop %s, used dims %s", outer_repeat.Serialize().get(), GetVecString(used_dims).c_str());
+    GELOGD("[DMA_PARAMS] need_swap=%d, dim_size=%zu, kMaxDmaLen=%d, first_dim_index=%zu, used_dims=[%s], outer_repeat=%s",
+           need_swap, dim_size, supported_max_dma_len, first_dim_index,
+           GetVecString(used_dims).c_str(), outer_repeat.Str().get());
   }
   return ge::SUCCESS;
 }
@@ -663,7 +670,7 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
       return StrideResult(last_stride, block_count_idx);
     }
   } else {
-    // 动态shape：使用TenaryOp
+    // 动态shape：使用TernaryOp
     auto normal_stride = ge::sym::Sub(filtered_strides[block_count_idx],
                                       filtered_repeats[filtered_dim_size - 1]);
     auto result = CreateDynamicStrideResult(last_stride, normal_stride, block_count_idx, is_ub_stride);
@@ -672,8 +679,8 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
     return result;
   }
   auto expr = ge::sym::Sub(filtered_strides[block_count_idx], filtered_repeats[filtered_dim_size - 1]);
-  GELOGD("%s, block_count_idx=%d, %s=[%s], need_swap=%d, actually_swap=%d, filtered_dim_size=%d",
-         node_info.ToString().c_str(), block_count_idx, stride_type, Str(expr).c_str(), need_swap, actually_swap,
+  GELOGD("[STRIDE_CALC] %s: %s, block_count_idx=%d, stride=%s, need_swap=%d, actually_swap=%d, filtered_dim_size=%d",
+         node_info.ToString().c_str(), stride_type, block_count_idx, Str(expr).c_str(), need_swap, actually_swap,
          filtered_dim_size);
   return StrideResult(expr, block_count_idx);
 }
@@ -686,12 +693,12 @@ ge::Status SetStride(const TensorShapeInfo &shape_info, NodeDetail &node_info, c
   node_info.ub_stride = (ub_stride_result.stride.Serialize() == nullptr) ? CreateExpr(0) : ub_stride_result.stride;
   // 保存 gm_stride 的 block_count_idx，用于性能函数计算
   node_info.block_count_idx = gm_stride_result.block_count_idx;
-  // 合并tenary_ops到node_info
-  for (const auto &tenary_op : gm_stride_result.tenary_ops) {
-    node_info.tenary_ops[tenary_op.first] = tenary_op.second;
+  // 合并ternary_ops到node_info
+  for (const auto &ternary_op : gm_stride_result.ternary_ops) {
+    node_info.ternary_ops[ternary_op.first] = ternary_op.second;
   }
-  for (const auto &tenary_op : ub_stride_result.tenary_ops) {
-    node_info.tenary_ops[tenary_op.first] = tenary_op.second;
+  for (const auto &ternary_op : ub_stride_result.ternary_ops) {
+    node_info.ternary_ops[ternary_op.first] = ternary_op.second;
   }
   GELOGD("%s: repeats=%s, origin_repeats=%s, need_swap=%d, block_count_idx=%d", node_info.ToString().c_str(),
          GetVecString(shape_info.repeats).c_str(), GetVecString(shape_info.origin_repeats).c_str(), need_swap,
@@ -913,12 +920,12 @@ ge::Status GetOuterParams(const vector<Expr> &dims, Expr &outer_repeat, vector<E
 ge::Status UpdateTenary(PerfOutputInfo &perf_res, PerfOutputInfo &output_res) {
   Expr cur_var;
   std::vector<std::pair<Expr, Expr>> replace_vars;
-  for (const auto &pair : perf_res.tenary_ops) {
+  for (const auto &pair : perf_res.ternary_ops) {
     std::string cur_name = Str(pair.first);
-    GetPerfVar(cur_name, cur_var, output_res.tenary_ops);
+    GetPerfVar(cur_name, cur_var, output_res.ternary_ops);
     replace_vars.emplace_back(std::make_pair(pair.first, cur_var));
-    output_res.tenary_ops[cur_var] = pair.second;
-    output_res.tenary_ops[cur_var].SetVariable(cur_var);
+    output_res.ternary_ops[cur_var] = pair.second;
+    output_res.ternary_ops[cur_var].SetVariable(cur_var);
   }
   for (const auto &pair : perf_res.pipe_res) {
     output_res.pipe_res[pair.first] = pair.second.Replace(replace_vars);
@@ -931,14 +938,15 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
                       int32_t supported_max_dma_len, bool need_swap) {
   PerfOutputInfo non_swap_perf;
   vector<Expr> used_dims;
+  vector<Expr> swap_used_dims;  // 交换后的 used_dims，避免覆盖
   PerfOutputInfo swap_perf;
   Expr non_swap_outer_repeat;
   Expr swap_outer_repeat;
   non_swap_perf.cache_line_config = perf_res.cache_line_config;
   swap_perf.cache_line_config = perf_res.cache_line_config;
   const size_t dim_size = node_info.input_dims.size();
-  GELOGD("Begin to get dma perf, dim size [%zu], node name[%s], supported_max_dma_len[%d].", dim_size,
-         node_info.name.c_str(), supported_max_dma_len);
+  GELOGD("[DMA_PERF] %s: BEGIN GetDmaPerf, dim_size=%zu, input_dims=[%s], supported_max_dma_len=%d, need_swap=%d",
+         node_info.name.c_str(), dim_size, GetVecString(node_info.input_dims).c_str(), supported_max_dma_len, need_swap);
   if (static_cast<int32_t>(dim_size) <= supported_max_dma_len) {
     GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info, supported_max_dma_len));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, ge::sym::kSymbolOne, node_info.input_dims, non_swap_perf));
@@ -949,10 +957,13 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, non_swap_outer_repeat, used_dims, non_swap_perf));
     GELOGD("Perf without swap is [%s]", non_swap_perf.ToString().c_str());
     if (need_swap) {
-      GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, swap_outer_repeat, used_dims, supported_max_dma_len, true));
+      GELOGD("[DMA_PERF] %s: swap path start, swap_used_dims will be calculated", node_info.name.c_str());
+      GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, swap_outer_repeat, swap_used_dims, supported_max_dma_len, true));
       GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info, supported_max_dma_len, true));
-      GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, swap_outer_repeat, used_dims, swap_perf));
-      GELOGD("Perf with swap is [%s]", swap_perf.ToString().c_str());
+      GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, swap_outer_repeat, swap_used_dims, swap_perf));
+      GELOGD("[DMA_PERF] %s: Perf with swap is [%s], swap_used_dims=[%s], swap_outer_repeat=%s",
+             node_info.name.c_str(), swap_perf.ToString().c_str(),
+             GetVecString(swap_used_dims).c_str(), swap_outer_repeat.Str().get());
     }
     GELOGD("The input dim is [%s]", GetVecString(node_info.input_dims).c_str());
     GE_ASSERT_SUCCESS(UpdateTenary(swap_perf, perf_res), "Update swap perf failed, node=%s",
@@ -962,9 +973,9 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
                         "Update swap perf failed, node=%s", node_info.ToString().c_str());
     }
   }
-  // 合并node_info中的tenary_ops到perf_res
-  for (const auto &tenary_op : node_info.tenary_ops) {
-    perf_res.tenary_ops[tenary_op.first] = tenary_op.second;
+  // 合并node_info中的ternary_ops到perf_res
+  for (const auto &ternary_op : node_info.ternary_ops) {
+    perf_res.ternary_ops[ternary_op.first] = ternary_op.second;
   }
   return ge::SUCCESS;
 }

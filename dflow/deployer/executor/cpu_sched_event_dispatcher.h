@@ -16,17 +16,13 @@
 #include <mutex>
 #include <thread>
 #include <vector>
-#include "runtime/rt_mem_queue.h"
 #include "ge/ge_api_error_codes.h"
 #include "executor/dynamic_model_executor.h"
 
 namespace ge {
 class CpuSchedEventDispatcher {
  public:
-  static CpuSchedEventDispatcher &GetInstance() {
-    static CpuSchedEventDispatcher instance;
-    return instance;
-  }
+  static CpuSchedEventDispatcher &GetInstance();
 
   ~CpuSchedEventDispatcher();
 

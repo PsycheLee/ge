@@ -14,13 +14,13 @@
 #include <regex>
 #include <sstream>
 #include "common/compile_profiling/ge_call_wrapper.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/utils/executor_utils.h"
 #include "common/runtime_api_wrapper.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "rt_error_codes.h"
-#include "common/file_constant_utils.h"
+#include "common/file_constant_utils/file_constant_utils.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "graph/ge_context.h"
@@ -45,7 +45,7 @@
 #include "common/error_tracking/error_tracking.h"
 #include "common/model/executor.h"
 #include "framework/runtime/model_rt_var_manager.h"
-#include "common/platform_info_util.h"
+#include "common/platform_info_util/platform_info_util.h"
 #include "hcom/hcom_topo_info.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
@@ -148,7 +148,7 @@ const std::map<rtFftsPlusContextType_t, MsprofGeTaskType> ctx_type_to_task_types
     {RT_CTX_TYPE_INVALIDATE_DATA, MSPROF_GE_TASK_TYPE_INVALID},
     {RT_CTX_TYPE_DSA, MSPROF_GE_TASK_TYPE_DSA}};
 
-const std::map<ModelTaskType, MsprofGeTaskType> model_task_type_to_task_types {
+const std::map<ModelTaskType, MsprofGeTaskType> model_task_type_to_task_types{
     {ModelTaskType::MODEL_TASK_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
     {ModelTaskType::MODEL_TASK_VECTOR_KERNEL, MSPROF_GE_TASK_TYPE_AIV},
     {ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL, MSPROF_GE_TASK_TYPE_AIV},
@@ -158,8 +158,8 @@ const std::map<ModelTaskType, MsprofGeTaskType> model_task_type_to_task_types {
     {ModelTaskType::MODEL_TASK_ALL_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
     {ModelTaskType::MODEL_TASK_SUPER_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
     {ModelTaskType::MODEL_TASK_FUSION_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
-    {ModelTaskType::MODEL_TASK_KERNEL_LAUNCH_V2, MSPROF_GE_TASK_TYPE_AI_CORE}
-};
+    {ModelTaskType::MODEL_TASK_KERNEL_LAUNCH_V2, MSPROF_GE_TASK_TYPE_AI_CORE},
+    {ModelTaskType::MODEL_TASK_CUSTOM_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE}};
 
 inline bool IsNoTaskAndDumpNeeded(const OpDescPtr &op_desc) {
   bool save_dump_info = false;
@@ -754,7 +754,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
 
 Status DavinciModel::CreateHcclGroupOrderedEvent() {
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   for (const auto &group_id : hccl_group_id_set_) {
     rtStream_t stream = nullptr;
     if (HcomTopoInfo::Instance().GetGroupOrderedStream(device_id, group_id.c_str(), stream) != GRAPH_SUCCESS) {
@@ -916,7 +916,7 @@ Status DavinciModel::SetTSDevice() {
   const bool ret = AttrUtils::GetInt(ge_model_, ATTR_MODEL_CORE_TYPE, value);
   const uint32_t core_type = ret ? static_cast<uint32_t>(value) : 0U;
   GELOGD("Set TSDevice: %u.", core_type);
-  GE_CHK_RT_RET(rtSetTSDevice(core_type));
+  GE_CHK_RT_RET(aclrtSetTsDevice(static_cast<aclrtTsId>(core_type)));
   return SUCCESS;
 }
 
@@ -2067,8 +2067,8 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
       auto fut = thread_pool.commit([this, node, op_type, thread_local_context, error_manager_context]() -> Status {
         GetThreadLocalContext() = thread_local_context;
         error_message::SetErrMgrContext(error_manager_context);
-        GE_CHK_RT_RET(rtSetDevice(device_id_));
-        GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
+        GE_CHK_RT_RET(aclrtSetDevice(device_id_));
+        GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(aclrtResetDevice(device_id_)); });
         if (op_type == FILECONSTANT) {
           GE_CHK_STATUS_RET_NOLOG(InitFileConstant(node));
         } else if (op_type == CONSTANTOP) {
@@ -2701,12 +2701,30 @@ void DavinciModel::InitModelInputsMergeCopyHostMem() {
 
   // init host buff for merge copy, if fail just return and run with no merge copy
   input_merge_copy_mem_size_ = last_input.second + last_input_size - first_input.second;
-  input_merge_copy_mem_base_.reset(new (std::nothrow) uint8_t[input_merge_copy_mem_size_],
-                                   std::default_delete<uint8_t[]>());
-  if (input_merge_copy_mem_base_ == nullptr) {
-    GELOGW("[InputMergeCopy][New] host buffer failed, size:%" PRIu64, input_merge_copy_mem_size_);
+  void *host_mem = nullptr;
+  const rtError_t rt_ret = rtMallocHost(&host_mem, input_merge_copy_mem_size_, GE_MODULE_NAME_U16);
+  if (rt_ret != RT_ERROR_NONE) {
+    input_merge_copy_mem_base_.reset();
+    GELOGW("[InputMergeCopy][rtMallocHost] host buffer alloc failed, size:%" PRIu64 ", ret:%d",
+           input_merge_copy_mem_size_, static_cast<int32_t>(rt_ret));
     return;
   }
+  if (host_mem == nullptr) {
+    input_merge_copy_mem_base_.reset();
+    GELOGW("[InputMergeCopy][rtMallocHost] host buffer is nullptr, size:%" PRIu64 ", ret:%d",
+           input_merge_copy_mem_size_, static_cast<int32_t>(rt_ret));
+    return;
+  }
+  input_merge_copy_mem_base_.reset(static_cast<uint8_t *>(host_mem), [](uint8_t *ptr) {
+    if (ptr == nullptr) {
+      return;
+    }
+    const rtError_t free_ret = rtFreeHost(ptr);
+    if (free_ret != RT_ERROR_NONE) {
+      GELOGW("[InputMergeCopy][rtFreeHost] host buffer free failed, ptr:%p, ret:%d", ptr,
+             static_cast<int32_t>(free_ret));
+    }
+  });
   (void)memset_s(input_merge_copy_mem_base_.get(), input_merge_copy_mem_size_, 0U, input_merge_copy_mem_size_);
 
   // record offset for fusion copy input
@@ -4436,7 +4454,7 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
       GELOGW("The switch of input_batch_cpy is open but only one input exists, not enable batch memcpy");
     } else {
       ResetMemcpyBatchParams();
-      GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+      GE_CHK_RT_RET(aclrtGetDevice(&cur_device_id));
     }
   }
   size_t idx = 0;
@@ -4564,7 +4582,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
 
   int32_t cur_device_id = -1;
   if (enable_input_batch_cpy_) {
-    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+    GE_CHK_RT_RET(aclrtGetDevice(&cur_device_id));
     ResetMemcpyBatchParams();
   }
   size_t idx = 0;
@@ -6110,6 +6128,7 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
 
     // 保存stream id task id 与opdesc的 信息
     const auto op_index = task_info->ParseOpIndex(task_def);
+
     SaveDfxInfo(op_index, *task_info);
     ModelManager::GetInstance().SetCallBackFuncForDumpManager();
     // for profiling and data dump
@@ -7777,6 +7796,15 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
   return SUCCESS;
 }
 
+std::shared_ptr<MemoryBlockManager> DavinciModel::GetAllocator() {
+  auto &allocator = mem_type_to_allocator_[RT_MEMORY_HBM];
+  if (allocator == nullptr) {
+    allocator = ge::MakeShared<MemoryBlockManager>(RT_MEMORY_HBM, kHugePagesize);
+    GE_ASSERT_NOTNULL(allocator);
+  }
+  return allocator;
+}
+
 // Add active entry stream for special env.
 Status DavinciModel::AddHeadStream() {
   if (active_stream_list_.empty()) {
@@ -8081,7 +8109,7 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
   data_dumper_.SetRefInfo(saved_task_addrs_);
 
   int32_t tmp_device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&tmp_device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&tmp_device_id));
   data_dumper_.SetDeviceId(static_cast<uint32_t>(tmp_device_id));
 
   const auto get_var_addr = [&variable_by_name, this](const std::string &var_name) -> uintptr_t {
@@ -8843,7 +8871,7 @@ bool DavinciModel::UpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormIn
 
 Status DavinciModel::UpdatePlatformInfos(const NodePtr &node, fe::PlatFormInfos &platform_infos) const {
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
 
   fe::PlatFormInfos platform_infos_bak;
   auto ret = fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
@@ -9054,7 +9082,7 @@ Status DavinciModel::LaunchFromOpMasterSo() {
 
 Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node) {
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   fe::PlatFormInfos platform_infos_bak;
   GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
                  static_cast<uint32_t>(device_id), platform_infos_bak, true) == 0,

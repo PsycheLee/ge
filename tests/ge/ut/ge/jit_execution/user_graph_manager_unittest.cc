@@ -54,6 +54,11 @@ class UserGraphsManagerlUT : public testing::Test {
     std::map<std::string, std::string> options = {{ge::SOC_VERSION, "Ascend310"}};
     GetThreadLocalContext().SetGlobalOption(options);
     ge::PlatformContext::GetInstance().SetPlatform("fake");
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
   }
   void TearDown() override {
     unsetenv("AUTOFUSE_FLAGS");
@@ -61,8 +66,12 @@ class UserGraphsManagerlUT : public testing::Test {
     gert_stub_.Clear();
     RuntimeStub::Reset();
     ge::PlatformContext::GetInstance().Reset();
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
   gert::GertRuntimeStub gert_stub_;
+  std::string env;
 };
 
 TEST_F(UserGraphsManagerlUT, AddGraph_RemoveGraph_Success) {

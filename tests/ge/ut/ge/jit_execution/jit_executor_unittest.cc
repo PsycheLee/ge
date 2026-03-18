@@ -46,6 +46,12 @@ bool test_callback_called = false;
 class JitExecutorUT : public testing::Test {
  protected:
   void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
+
     CommonSetupUtil::CommonSetup();
     auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
     gert_stub_.GetKernelStub().StubTiling();
@@ -57,8 +63,12 @@ class JitExecutorUT : public testing::Test {
     auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
     rts_stub.Clear();
     RuntimeStub::UnInstall(&rts_stub);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
   }
   gert::GertRuntimeStub gert_stub_;
+  std::string env;
 };
 
 TEST_F(JitExecutorUT, CreateJitExecutor_Success) {
