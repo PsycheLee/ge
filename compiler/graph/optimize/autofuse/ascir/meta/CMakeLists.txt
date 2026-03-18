@@ -4,6 +4,9 @@ add_library(ascir SHARED
 )
 
 target_include_directories(ascir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(ascir PRIVATE
+        ${CMAKE_SOURCE_DIR}/output/third_party/json/include
+)
 target_compile_definitions(ascir PRIVATE
         google=ascend_private
 )
@@ -29,4 +32,5 @@ target_sources(aihac_codegen PRIVATE ${META_SRC}
 
 target_include_directories(aihac_codegen PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/output/third_party/json/include
 )
