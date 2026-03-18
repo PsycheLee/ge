@@ -46,6 +46,27 @@ ge::DataType GeApiWrapper_Tensor_GetDataType(EsCTensor *tensor) {
   return ts->GetDataType();
 }
 
+graphStatus GeApiWrapper_Tensor_SetData(EsCTensor *tensor, void *data, size_t size) {
+  GE_ASSERT_NOTNULL(tensor);
+  if (data == nullptr || size == 0U) {
+    return GRAPH_PARAM_INVALID;
+  }
+
+  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
+  return ts->SetData(static_cast<uint8_t *>(data), size, [](uint8_t *) {});
+}
+
+graphStatus GeApiWrapper_Tensor_SetPlacement(EsCTensor *tensor, int32_t placement) {
+  GE_ASSERT_NOTNULL(tensor);
+  if ((placement != static_cast<int32_t>(ge::Placement::kPlacementHost)) &&
+      (placement != static_cast<int32_t>(ge::Placement::kPlacementDevice))) {
+    return GRAPH_PARAM_INVALID;
+  }
+
+  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
+  return ts->SetPlacement(static_cast<ge::Placement>(placement));
+}
+
 EsCTensor *GeApiWrapper_Tensor_CreateTensor() {
   auto tensor = new (std::nothrow) ge::Tensor();
   GE_ASSERT_NOTNULL(tensor);
@@ -55,6 +76,12 @@ EsCTensor *GeApiWrapper_Tensor_CreateTensor() {
 void GeApiWrapper_Tensor_DestroyEsCTensor(EsCTensor *tensor) {
   auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
   delete ts;
+}
+
+size_t GeApiWrapper_Tensor_GetSize(EsCTensor *tensor) {
+  GE_ASSERT_NOTNULL(tensor);
+  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
+  return ts->GetSize();
 }
 
 

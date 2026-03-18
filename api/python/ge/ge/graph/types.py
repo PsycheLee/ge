@@ -120,6 +120,11 @@ class Format(IntEnum):
     FORMAT_MAX = 53
 
 
+class Placement(IntEnum):
+    PLACEMENT_HOST = 0
+    PLACEMENT_DEVICE = 1
+
+
 class AttrValueType(IntEnum):
     # The enum value of AttrDataType must be the same with the value in c++(enum ValueType.
     # c++ file path: metadef/inc/graph/any_value.h

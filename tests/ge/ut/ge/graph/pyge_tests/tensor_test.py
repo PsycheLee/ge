@@ -20,7 +20,7 @@ import ctypes
 try:
     from ge.graph import Tensor
     from ge.graph.tensor import _parse_str_list, unflatten_tensor_data
-    from ge.graph.types import DataType, Format
+    from ge.graph.types import DataType, Format, Placement
 except ImportError as e:
     pytest.skip(f"无法导入 ge 模块: {e}", allow_module_level=True)
 
@@ -176,6 +176,18 @@ class TestTensor:
                 tensor.set_data_type(DataType.DT_INT64)
         finally:
             tensor._handle = handle
+
+    def test_set_data_invalid_size_type(self, tensor):
+        with pytest.raises(TypeError, match="size must be an integer"):
+            tensor.set_data(1, "1")
+
+    def test_set_data_invalid_ptr(self, tensor):
+        with pytest.raises(TypeError, match="data_ptr cannot be None"):
+            tensor.set_data(None, 4)
+
+    def test_set_placement_invalid(self, tensor):
+        with pytest.raises(TypeError, match="placement must be a Placement"):
+            tensor.set_placement(1)
             
     def test_transfer_ownership(self):
         """测试Tensor作为Attr时的所有权转移"""
@@ -203,6 +215,10 @@ class TestTensor:
         assert tensor_shape[0] == 1
         assert tensor_shape[1] == 2
         assert tensor_shape[2] == 3
+
+    def test_get_size(self, tensor):
+        assert tensor.get_size() == 6
+        assert tensor.size == 6
 
     def test_get_data(self, tensor):
         # 获取当前Data

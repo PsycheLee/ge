@@ -11,11 +11,10 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-"""Graph module for GraphEngine graph operations."""
+"""Session module for GraphEngine graph operations."""
 
 import ctypes
 from typing import List, Optional
-from ge._capi.pygraph_wrapper import graph_lib
 from ge._capi.pysession_wrapper import session_lib
 from ge.graph.graph import Graph
 from ge.graph.tensor import Tensor
@@ -36,6 +35,12 @@ def _str_list_to_c_array(python_list: list):
     for i, item in enumerate(python_list):
         c_array[i] = item.encode('utf-8')
     return c_array
+
+
+def _tensor_list_to_c_array(tensors: List[Tensor]):
+    handles = [ctypes.cast(tensor._handle, ctypes.c_void_p) for tensor in tensors]
+    arr_type = ctypes.c_void_p * len(handles)
+    return arr_type(*handles)
 
 
 class Session:
@@ -103,20 +108,46 @@ class Session:
             raise RuntimeError(f"Failed to add graph, graph_id is {graph_id}")
         return ret
 
+    def remove_graph(self, graph_id: int) -> None:
+        if not isinstance(graph_id, int):
+            raise TypeError("Graph_id must be an integer")
+        ret = session_lib.GeApiWrapper_Session_RemoveGraph(self._handle, ctypes.c_uint32(graph_id))
+        if ret != 0:
+            raise RuntimeError(f"Failed to remove graph, graph_id is {graph_id}")
+
+    def compile_graph(self, graph_id: int) -> None:
+        if not isinstance(graph_id, int):
+            raise TypeError("Graph_id must be an integer")
+        ret = session_lib.GeApiWrapper_Session_CompileGraph(self._handle, ctypes.c_uint32(graph_id))
+        if ret != 0:
+            raise RuntimeError(f"Failed to compile graph, graph_id is {graph_id}")
+
     def run_graph(self, graph_id: int, inputs: List[Tensor]) -> List[Tensor]:
         if not isinstance(graph_id, int):
             raise TypeError("Graph_id must be an integer")
         if not all(isinstance(input_tensor, Tensor) for input_tensor in inputs):
             raise TypeError("All elements in inputs must be the type of Tensor")
-        inputs_handle = []
-        for inputs_tensor in inputs:
-            c_inputs_tensor_ptr = ctypes.cast(inputs_tensor._handle, ctypes.c_void_p)
-            inputs_handle.append(c_inputs_tensor_ptr)
-        arr_type = ctypes.c_void_p * len(inputs_handle)
-        arr = arr_type(*inputs_handle)
+        arr = _tensor_list_to_c_array(inputs)
         tensor_num = ctypes.c_size_t()
         output_tensors = session_lib.GeApiWrapper_Session_RunGraph(self._handle, ctypes.c_uint32(graph_id), arr,
-                                                                   len(inputs_handle), ctypes.byref(tensor_num))
+                                                                   len(inputs), ctypes.byref(tensor_num))
         if not output_tensors:
             raise RuntimeError(f"Failed to run graph, graph_id is {graph_id}")
+        return [Tensor._create_from(output_tensors[i]) for i in range(tensor_num.value)]
+
+    def run_graph_with_stream_async(self, graph_id: int, stream: ctypes.c_void_p, inputs: List[Tensor]) -> List[Tensor]:
+        if not isinstance(graph_id, int):
+            raise TypeError("Graph_id must be an integer")
+        if not stream:
+            raise ValueError("Stream cannot be None")
+        if not all(isinstance(input_tensor, Tensor) for input_tensor in inputs):
+            raise TypeError("All elements in inputs must be the type of Tensor")
+
+        input_arr = _tensor_list_to_c_array(inputs)
+        tensor_num = ctypes.c_size_t()
+        output_tensors = session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync(
+            self._handle, ctypes.c_uint32(graph_id), stream, input_arr, len(inputs), ctypes.byref(tensor_num)
+        )
+        if not output_tensors:
+            raise RuntimeError(f"Failed to run graph with stream async, graph_id is {graph_id}")
         return [Tensor._create_from(output_tensors[i]) for i in range(tensor_num.value)]

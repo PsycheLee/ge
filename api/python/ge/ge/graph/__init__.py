@@ -26,13 +26,14 @@ graph模块 - 图操作接口
 from .graph import Graph, DumpFormat
 from .node import Node
 from .tensor import Tensor
-from .types import DataType, Format
+from .types import DataType, Format, Placement
 
 __all__ = [
     'Graph',
     'Node',
     'DataType',
     'Format',
+    'Placement',
     'Tensor',
     'DumpFormat',
 ]
