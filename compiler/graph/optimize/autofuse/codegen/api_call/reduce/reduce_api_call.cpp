@@ -10,6 +10,7 @@
 
 #include "reduce_api_call_base.h"
 #include "reduce_api_call.h"
+#include "ascendc/api/argmax_with_value.h"
 
 #include <sstream>
 #include "attr_utils.h"
@@ -61,11 +62,32 @@ Status ReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
 
   ReduceInitCodeGen(x, y, type_value, ss, tpipe);
 
+  // ArgMax 需要在循环外声明累加的 offset 变量（使用 static 保存状态）
+  if (this->api_name_ == "ArgMax") {
+    ss << "static int64_t accumulated_offset = 0;" << std::endl;
+  }
+
   ss << "uint32_t tmp_reduce_shape[] = {first_actual, last};" << std::endl;
 
   std::string new_api_name = this->api_name_ == "Mean" ? "Sum" : this->api_name_;
   if (!IsNeedMultiReduce(tpipe.tiler, x, y, current_axis.back())) {
-    if (new_api_name == "Sum" && dtype_name == "int32_t") {
+    if (new_api_name == "ArgMax") {
+      // ArgMax特殊处理：调用ArgMaxWithValueStub，需要使用生命周期为1的tmp_buf存储value输出
+      int64_t life_time_axis_id_value = 1L;
+      int64_t id_value = -1L;
+      auto it_value = this->tmp_buf_id.find(life_time_axis_id_value);
+      GE_ASSERT_TRUE(it_value != this->tmp_buf_id.end(), "ReduceApiCall(ArgMax) cannot find tmp buffer for value output.");
+      id_value = it_value->second;
+
+      ss << "LocalTensor<" << dtype_name << "> tmp_argmax_value;" << std::endl;
+      ss << "tmp_argmax_value = " << tpipe.tmp_buf << "_" << std::to_string(id_value)
+         << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+      ss << "ArgMaxWithValueStub<" << dtype_name << ", " << reduce_pattern << ", false>("
+         << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+         << "tmp_argmax_value, "
+         << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+         << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+    } else if (new_api_name == "Sum" && dtype_name == "int32_t") {
       ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
@@ -85,24 +107,75 @@ Status ReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
     auto it = this->tmp_buf_id.find(life_time_axis_id);
     GE_ASSERT_TRUE(it != this->tmp_buf_id.end(), "ReduceApiCall(tmp reduce id) cannot find tmp buffer id to use.");
     tmp_reduce_id = it->second;
-    ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;
-    ss << "tmp_reduce = " << tpipe.tmp_buf << "_" << std::to_string(tmp_reduce_id) << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
-    if (new_api_name == "Sum" && dtype_name == "int32_t") {
-      ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>"
-         << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+
+    if (new_api_name == "ArgMax") {
+      // ArgMax 特殊处理：需要维护全局最大值和索引，以及累加的 offset
+
+      ss << "LocalTensor<int64_t> tmp_argmax_index;" << std::endl;
+      ss << "tmp_argmax_index = " << tpipe.tmp_buf << "_" << std::to_string(tmp_reduce_id)
+         << ".template ReinterpretCast<int64_t>();" << std::endl;
+
+      // 获取生命周期为1的 tmp_buf 用于存储 value 输出
+      int64_t life_time_axis_id_value = 1L;
+      int64_t id_value = -1L;
+      auto it_value = this->tmp_buf_id.find(life_time_axis_id_value);
+      GE_ASSERT_TRUE(it_value != this->tmp_buf_id.end(), "ReduceApiCall(ArgMax) cannot find tmp buffer for value output.");
+      id_value = it_value->second;
+
+      ss << "LocalTensor<" << dtype_name << "> tmp_argmax_value_out;" << std::endl;
+      ss << "tmp_argmax_value_out = " << tpipe.tmp_buf << "_" << std::to_string(id_value)
+         << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+
+      // 调用 ArgMaxWithValueStub 获取本次迭代的局部最大值和索引
+      ss << "ArgMaxWithValueStub<" << dtype_name << ", " << reduce_pattern << ", false>("
+         << "tmp_argmax_index[0], "  // 局部索引输出
+         << "tmp_argmax_value_out[0], "  // 局部值输出
+         << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
          << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+
+      ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
+
+      // 如果是第一次迭代，直接赋值；否则使用 UpdateMaxIndexAndValue 更新全局最大值和索引
+      ss << "if (" << tpipe.tiler.GetAxis(current_axis.back()) << " == 0) {" << std::endl;
+      ss << "DataCopy(" << y << "[0], " << "tmp_argmax_index[0], " << "1);" << std::endl;
+      ss << "DataCopy(" << tpipe.tmp_buf << "_" << std::to_string(id_value) << "[0], "
+         << "tmp_argmax_value_out[0], 1);" << std::endl;
+      ss << "} else {" << std::endl;
+      // 使用当前的 accumulated_offset（标量）来更新全局最大值和索引
+      ss << "UpdateMaxIndexAndValue<" << dtype_name << ">(tmp_argmax_index[0], tmp_argmax_value_out[0], "
+         << y << "[0], " << tpipe.tmp_buf << "_" << std::to_string(id_value) << "[0], "
+         << "accumulated_offset, " << tpipe.tmp_buf << "_" << std::to_string(id) << ", 1);" << std::endl;
+      ss << "}" << std::endl;
+
+      // 累加 offset：accumulated_offset += 本次处理的 R 轴 actual_size
+      // 根据 AR/RA 模式决定累加哪个值
+      if (x.isAr) {
+        // AR 模式：累加 vectorized_axis 的 actual_size
+        ss << "accumulated_offset += " << tpipe.tiler.GetAxis(x.vectorized_axis.back()).actual_size << ";" << std::endl;
+      } else {
+        // RA 模式：累加 first_actual
+        ss << "accumulated_offset += first_actual;" << std::endl;
+      }
     } else {
-      ss << "Reduce" << new_api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
-         << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-         << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+      ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;
+      ss << "tmp_reduce = " << tpipe.tmp_buf << "_" << std::to_string(tmp_reduce_id) << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+      if (new_api_name == "Sum" && dtype_name == "int32_t") {
+        ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>"
+           << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+           << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+      } else {
+        ss << "Reduce" << new_api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
+           << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+           << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+      }
+      ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
+      ss << "uint32_t temp_size = " << KernelUtils::SizeAlign() << "(" << y.actual_size << ", 32/sizeof(" << dtype_name << "));" << std::endl;
+      ss << "if (" << tpipe.tiler.GetAxis(current_axis.back()) << " == 0) {" << std::endl;
+      ss << "DataCopyExtend(" << y << "[0], " << "tmp_reduce[0], " << "temp_size);" << std::endl;
+      ss << "} else {" << std::endl;
+      ss << "AscendC::" << instr_type << "(" << y << "[0], " << "tmp_reduce[0], " << y << "[0], temp_size);\n"
+         << "}" << std::endl;
     }
-    ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
-    ss << "uint32_t temp_size = " << KernelUtils::SizeAlign() << "(" << y.actual_size << ", 32/sizeof(" << dtype_name << "));" << std::endl;
-    ss << "if (" << tpipe.tiler.GetAxis(current_axis.back()) << " == 0) {" << std::endl;
-    ss << "DataCopyExtend(" << y << "[0], " << "tmp_reduce[0], " << "temp_size);" << std::endl;
-    ss << "} else {" << std::endl;
-    ss << "AscendC::" << instr_type << "(" << y << "[0], " << "tmp_reduce[0], " << y << "[0], temp_size);\n"
-       << "}" << std::endl;
   }
 
   ss << "}" << std::endl;
