@@ -134,7 +134,10 @@ bool CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::DataType> 
     }
     unique_dtypes.insert(output->attr.dtype);
   }
-  GE_ASSERT_TRUE(unique_dtypes.size() == 1U, "%s dynamic_input should have uniform dtypes", node->GetOpDesc()->GetNamePtr());
+  // ArgMaxMultiRPhase1有两个输出（value和index），dtype不同，跳过统一性检查
+  if (node->GetType() != "ArgMaxMultiRPhase1") {
+    GE_ASSERT_TRUE(unique_dtypes.size() == 1U, "%s dynamic_input should have uniform dtypes", node->GetOpDesc()->GetNamePtr());
+  }
   output_dtypes.push_back(*unique_dtypes.begin());
   return true;
 }
