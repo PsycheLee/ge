@@ -106,6 +106,12 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
     ge::Expression ub_size = GetByteSize(a_in_ub_exp);
     ge::TmpBufDesc desc2 = {ub_size, 0};
     tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
+
+    // ArgMax 需要额外的生命周期为1的 tmp_buf，用于存储临时 value 输出
+    if (node.GetType() == "ArgMax") {
+      ge::TmpBufDesc desc3 = {ub_size, 1};
+      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
+    }
   }
 
   return tmp_buf_desc;
