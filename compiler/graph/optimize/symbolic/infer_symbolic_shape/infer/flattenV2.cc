@@ -36,8 +36,8 @@ graphStatus InferShape4FlattenV2(gert::InferSymbolShapeContext *context) {
     GELOGD("FlattenV2: axis=%ld, end_axis=%ld", axis, end_axis);
 
     const auto dim_num = in_shape->GetDimNum();
-    const auto real_axis = axis >= 0 ? axis : axis + dim_num;
-    const auto real_end_axis = end_axis >= 0 ? end_axis : end_axis + dim_num;
+    const int64_t real_axis = axis >= 0 ? axis : axis + dim_num;
+    const int64_t real_end_axis = end_axis >= 0 ? end_axis : end_axis + dim_num;
 
     GE_ASSERT(real_axis >= 0 && real_axis < dim_num, "FlattenV2 failed, as axes val[%ld] is out of range[-%ld, %ld].",
               real_axis, dim_num, dim_num);
@@ -51,10 +51,10 @@ graphStatus InferShape4FlattenV2(gert::InferSymbolShapeContext *context) {
     auto product = Symbol(1);
     for (size_t i = 0; i< dim_num; i++) {
         if (i >= real_axis && i <= real_end_axis) {
-             product *= in_shape->GetDim(i);
-             if (i == real_end_axis) {
-                out_shape->AddDim(product);
-             }
+          product = product * in_shape->GetDim(i);
+          if (i == real_end_axis) {
+            out_shape->AddDim(product);
+          }
         } else {
             out_shape->AddDim(in_shape->GetDim(i));
         }
