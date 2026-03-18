@@ -451,6 +451,17 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
         COV_DIRS_PARAMS+=(-d "$dir")
       done
 
+      # 确保包含 CANN/develop 分支中的新增目录
+      if [[ ! "${COV_DIRS_UNIQUE[*]}" =~ "${BUILD_PATH}/api/atc" ]]; then
+        COV_DIRS_PARAMS+=(-d "${BUILD_PATH}/api/atc")
+      fi
+      if [[ ! "${COV_DIRS_UNIQUE[*]}" =~ "${BUILD_PATH}/runtime/stub" ]]; then
+        COV_DIRS_PARAMS+=(-d "${BUILD_PATH}/runtime/stub")
+      fi
+      if [[ ! "${COV_DIRS_UNIQUE[*]}" =~ "${BUILD_PATH}/runtime/ops" ]]; then
+        COV_DIRS_PARAMS+=(-d "${BUILD_PATH}/runtime/ops")
+      fi
+
       lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
         echo "No valid cpp coverage data found; skip filtering."
@@ -643,6 +654,17 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       for dir in "${COV_DIRS_UNIQUE[@]}"; do
         COV_DIRS_PARAMS+=(-d "$dir")
       done
+
+      # 确保包含 CANN/develop 分支中的新增目录
+      if [[ ! "${COV_DIRS_UNIQUE[*]}" =~ "${BUILD_PATH}/api/atc" ]]; then
+        COV_DIRS_PARAMS+=(-d "${BUILD_PATH}/api/atc")
+      fi
+      if [[ ! "${COV_DIRS_UNIQUE[*]}" =~ "${BUILD_PATH}/runtime/stub" ]]; then
+        COV_DIRS_PARAMS+=(-d "${BUILD_PATH}/runtime/stub")
+      fi
+      if [[ ! "${COV_DIRS_UNIQUE[*]}" =~ "${BUILD_PATH}/runtime/ops" ]]; then
+        COV_DIRS_PARAMS+=(-d "${BUILD_PATH}/runtime/ops")
+      fi
 
       lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative")
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
