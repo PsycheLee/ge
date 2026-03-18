@@ -463,11 +463,8 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
     }
   }
 
-  const auto delete_ret = IsolateAndDeleteNode(node, {0});
-  if (delete_ret != SUCCESS) {
-    GELOGW("TensorMoveDeletePass: IsolateAndDeleteNode failed for node %s, skip.", node->GetName().c_str());
-    return SUCCESS;
-  }
+  GE_CHK_STATUS_RET(IsolateAndDeleteNode(node, {0}),
+                    "[Delete][Node] IsolateAndDeleteNode failed for node %s.", node->GetName().c_str());
   GELOGI("Node %s(type %s) deleted due to redundant copy.", node->GetName().c_str(), node->GetType().c_str());
   return SUCCESS;
 }
