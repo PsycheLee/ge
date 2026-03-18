@@ -243,7 +243,7 @@ REG_ASC_IR(Erf)
 REG_ASC_IR(Sign)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::SignAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::SignAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT64}}}});
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT64, DT_UINT8, DT_BF16}}}});
 
 REG_ASC_IR(Tanh)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<AscIrAttStubV2>(),
