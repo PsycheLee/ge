@@ -595,5 +595,90 @@ graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StridedSliceD).InferSymbolShape(InferShape4StridedSlice);
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StridedSlice).InferSymbolShape(InferShape4StridedSlice);
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StridedSliceV2).InferSymbolShape(InferShape4StridedSlice);
+
+graphStatus InferShape4StridedSliceV3(gert::InferSymbolShapeContext *context) {
+  GE_ASSERT_NOTNULL(context);
+  const auto x_shape = context->GetInputSymbolShape(kXInputIndex);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
+  const auto shape_output = context->GetOutputSymbolShape(kOutputIndex);
+  GE_ASSERT_NOTNULL(shape_output);
+
+  std::vector<Expression> input_x_dims;
+  for (const auto &s : x_shape->GetDims()) {
+    input_x_dims.push_back(s);
+  }
+
+  const auto axes = ConstructAxis(context, input_x_dims.size());
+  const auto axes_size = axes.size();
+  GE_ASSERT_TRUE(axes_size != 0);
+
+  std::vector<Expression> begin_values;
+  std::vector<Expression> end_values;
+  std::vector<Expression> stride_values;
+
+  const auto begin_tensor = context->GetInputSymbolTensor(kStartInputIndex);
+  GE_ASSERT_NOTNULL(begin_tensor);
+  GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kStartInputIndex, begin_values));
+
+  const auto end_tensor = context->GetInputSymbolTensor(kEndInputIndex);
+  GE_ASSERT_NOTNULL(end_tensor);
+  GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kEndInputIndex, end_values));
+
+  const auto strides_tensor = context->GetInputSymbolTensor(kStridesV2InputIndex);
+  if (strides_tensor != nullptr) {
+    GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kStridesV2InputIndex, stride_values));
+  }
+
+  const size_t begins_size = begin_values.size();
+  const size_t ends_size = end_values.size();
+  const size_t strides_size = (strides_tensor != nullptr) ? stride_values.size() : 0;
+
+  std::vector<Expression> output_dims = input_x_dims;
+
+  for (size_t i = 0UL; i < axes_size; i++) {
+    const int64_t axis_value = axes[i];
+    Expression step_value = Symbol(1);
+    if (i < strides_size) {
+      step_value = stride_values[i];
+    }
+
+    Expression cur_axis_input_size = input_x_dims[axis_value];
+
+    Expression begin_value = Symbol(0);
+    if (i < begins_size) {
+      Expression clip_upper = cur_axis_input_size;
+      int64_t step_const = 0;
+      if (step_value.GetConstValue(step_const) && step_const < 0) {
+        clip_upper = cur_axis_input_size - Symbol(1);
+      }
+      Expression normalized_begin = (EXPECT_SYMBOL_LT(begin_values[i], kSymbolZero)) ?
+          (begin_values[i] + cur_axis_input_size) : begin_values[i];
+      begin_value = (EXPECT_SYMBOL_LT(normalized_begin, kSymbolZero)) ? kSymbolZero :
+          (EXPECT_SYMBOL_LT(clip_upper, normalized_begin)) ? clip_upper : normalized_begin;
+    }
+
+    Expression end_value = cur_axis_input_size;
+    if (i < ends_size) {
+      Expression clip_lower = kSymbolZero;
+      int64_t step_const = 0;
+      if (step_value.GetConstValue(step_const) && step_const < 0) {
+        clip_lower = Symbol(-1);
+      }
+      Expression normalized_end = (EXPECT_SYMBOL_LT(end_values[i], kSymbolZero)) ?
+          (end_values[i] + cur_axis_input_size) : end_values[i];
+      end_value = (EXPECT_SYMBOL_LT(normalized_end, clip_lower)) ? clip_lower :
+          (EXPECT_SYMBOL_LT(cur_axis_input_size, normalized_end)) ? cur_axis_input_size : normalized_end;
+    }
+
+    Expression cur_out_size = sym::Ceiling((end_value - begin_value) / step_value);
+    cur_out_size = (EXPECT_SYMBOL_LT(cur_out_size, kSymbolZero)) ? kSymbolZero : cur_out_size;
+    output_dims[axis_value] = cur_out_size;
+  }
+
+  shape_output->MutableDims() = output_dims;
+  return SUCCESS;
+}
+
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StridedSliceV3).InferSymbolShape(InferShape4StridedSliceV3);
 }  // namespace
 }  // namespace ge
