@@ -18,6 +18,7 @@ using namespace codegen;
 
 static std::map<std::string, std::pair<int, std::string>> reduce_type_map = {
   {"Min", {ReduceOpType::kMin, "Min"}},  {"Max", {ReduceOpType::kMax, "Max"}},
+  {"ArgMax", {ReduceOpType::kArgMax, "Max"}},
   {"Any", {ReduceOpType::kAny, "Max"}},  {"All", {ReduceOpType::kAll, "Min"}},
   {"Sum", {ReduceOpType::kSum, "Add"}},  {"Prod", {ReduceOpType::kProd, "Mul"}},
   {"Mean", {ReduceOpType::kMean, "Add"}}
