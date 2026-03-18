@@ -31,11 +31,20 @@
 #include "proto/deployer.pb.h"
 #include "graph/utils/op_desc_utils.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
+#include "depends/ascendcl/src/ascendcl_stub.h"
 
 using namespace std;
 
 namespace ge {
 namespace {
+// add mock for aclrt interface
+class AclRuntimeMock : public AclRuntimeStub {
+ public:
+  aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) override {
+    return 10;
+  }
+};
+
 class RuntimeMock : public RuntimeStub {
  public:
   rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) override {
@@ -45,11 +54,8 @@ class RuntimeMock : public RuntimeStub {
 
 void InitBatchLoadDynamicModelMessage(const std::vector<QueueAttrs> &input_queues,
                                       const std::vector<QueueAttrs> &output_queues,
-                                      const int32_t rank_id,
                                       deployer::ExecutorRequest &request) {
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(rank_id));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   for (auto &in_queue : input_queues) {
     auto *queue_def = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
@@ -142,7 +148,7 @@ class ModelHandleMock : public ExecutorContext::ModelHandle {
   explicit ModelHandleMock() : ModelHandle() {}
 
   // MOCK_METHOD2(DoLoadModel, Status(const shared_ptr<GeRootModel> &root_model, const LoadParam &params));
-  MOCK_CONST_METHOD1(DoUnloadModel, Status(const uint32_t));
+  MOCK_METHOD1(DoUnloadModel, Status(const uint32_t));
   MOCK_METHOD1(ParseModel, Status(const std::string &));
   MOCK_METHOD1(LoadModel, Status(const LoadParam &));
 };
@@ -261,12 +267,6 @@ TEST_F(EventHandlerTest, TestEventHandler) {
   uint32_t submodel_id = 1;
 
   auto batch_load_model_request = request.mutable_batch_load_model_message();
-  batch_load_model_request->set_rank_table("rank_table");
-  batch_load_model_request->set_rank_id("0");
-  auto new_group = batch_load_model_request->add_comm_groups();
-  std::vector<uint32_t> group_rank_list = {0, 1, 2, 3};
-  new_group->set_group_name("sub_group");
-  new_group->mutable_group_rank_list()->Add(group_rank_list.begin(), group_rank_list.end());
   auto var_manager_info = batch_load_model_request->mutable_var_manager_info();
   var_manager_info->set_device_id(0);
   var_manager_info->set_session_id(1);
@@ -405,6 +405,8 @@ TEST_F(EventHandlerTest, TestEventHandlerClearModel) {
 
   auto runtime_stub = std::make_shared<RuntimeMock>();
   RuntimeStub::SetInstance(runtime_stub);
+  auto alc_runtime_stub = std::make_shared<AclRuntimeMock>();
+  AclRuntimeStub::SetInstance(alc_runtime_stub);
 
   auto mock_get_clear_model_handle3 =
     [&modelHandle](std::vector<uint32_t> &davinci_model_runtime_ids,
@@ -434,6 +436,7 @@ TEST_F(EventHandlerTest, TestEventHandlerClearModel) {
   EXPECT_EQ(response.error_code(), FAILED);
 
   RuntimeStub::Reset();
+  AclRuntimeStub::Reset();
 
   auto model_handle = MakeShared<ExecutorContext::ModelHandle>();
   std::vector<uint32_t> davinci_model_runtime_ids;
@@ -522,15 +525,6 @@ TEST_F(EventHandlerTest, TestInitVarManagerInfo) {
   VarManagerPool::Instance().RemoveVarManager(1);
 }
 
-TEST_F(EventHandlerTest, DeployRankTable_Success) {
-  string rank_table = "fake_rankTable";
-  string role_table = "fake_roleTable";
-  string rank_id = "1";
-  ExecutorContext context;
-  auto ret = context.DeployRankTable(rank_table, rank_id, role_table);
-  EXPECT_EQ(ret, SUCCESS);
-}
-
 TEST_F(EventHandlerTest, CreateProxyDynamicModelExecutor_Success) {
   ExecutorContext::ModelHandle handle;
   EXPECT_NE(handle.CreateProxyDynamicModelExecutor(), nullptr);
@@ -561,7 +555,7 @@ TEST_F(EventHandlerTest, LoadDynamicModelWithQ_Failed) {
   QueueAttrs in_queue_0 = {.queue_id = 0, .device_type = CPU, .device_id = 0};
   QueueAttrs in_queue_1 = {.queue_id = 1, .device_type = NPU, .device_id = 0};
   QueueAttrs out_queue_0 = {.queue_id = 2, .device_type = CPU, .device_id = 0};
-  InitBatchLoadDynamicModelMessage({in_queue_0, in_queue_1}, {out_queue_0}, 0, request);
+  InitBatchLoadDynamicModelMessage({in_queue_0, in_queue_1}, {out_queue_0}, request);
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
@@ -598,7 +592,7 @@ TEST_F(EventHandlerTest, LoadDynamicModelWithQ_Success) {
   QueueAttrs in_queue_0 = {.queue_id = 0, .device_type = CPU, .device_id = 0};
   QueueAttrs in_queue_1 = {.queue_id = 1, .device_type = NPU, .device_id = 0};
   QueueAttrs out_queue_0 = {.queue_id = 2, .device_type = CPU, .device_id = 0};
-  InitBatchLoadDynamicModelMessage({in_queue_0, in_queue_1}, {out_queue_0}, 0, request);
+  InitBatchLoadDynamicModelMessage({in_queue_0, in_queue_1}, {out_queue_0}, request);
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
@@ -607,8 +601,6 @@ TEST_F(EventHandlerTest, LoadDynamicModelWithQ_Success) {
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(handler.context_->rank_id_, "0");;
-  EXPECT_EQ(handler.context_->rank_table_, "rank_table_test");
   EXPECT_EQ(handler.context_->model_handles_.size(), 1);
   auto &handle = handler.context_->model_handles_[0U][0U];
   EXPECT_EQ(handle->dynamic_model_executor_->num_outputs_, 1);
@@ -677,6 +669,9 @@ TEST_F(EventHandlerTest, TestExceptionNotify) {
 
   auto runtime_stub = std::make_shared<RuntimeMock>();
   RuntimeStub::SetInstance(runtime_stub);
+  auto alc_runtime_stub = std::make_shared<AclRuntimeMock>();
+  AclRuntimeStub::SetInstance(alc_runtime_stub);
+
   auto mock_get_clear_model_handle3 =
       [](std::vector<uint32_t> &davinci_model_runtime_ids,
                      std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles) -> Status {
@@ -702,6 +697,7 @@ TEST_F(EventHandlerTest, TestExceptionNotify) {
   EXPECT_NE(response.error_code(), SUCCESS);
 
   RuntimeStub::Reset();
+  AclRuntimeStub::Reset();
   handler.Finalize();
 }
 

@@ -52,10 +52,10 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
     pipe_cost.second = pipe_cost.second.Replace(old_to_new_expr_replacement);
     GELOGD("obj after: %s", pipe_cost.second.Str().get());
   }
-  for (auto &pair : tenary_op_) {
-    GELOGD("tenary op before: %s", pair.second.GetTenaryOpStr().c_str());
+  for (auto &pair : ternary_op_) {
+    GELOGD("tenary op before: %s", pair.second.GetTernaryOpStr().c_str());
     pair.second.Replace(old_to_new_expr_replacement);
-    GELOGD("tenary op after: %s", pair.second.GetTenaryOpStr().c_str());
+    GELOGD("tenary op after: %s", pair.second.GetTernaryOpStr().c_str());
   }
   for (auto &leq_expr : cut_leq_cons_) {
     leq_expr = leq_expr.Replace(old_to_new_expr_replacement);
@@ -74,6 +74,10 @@ VarInfo &ArgsManager::SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, 
   info.is_concat_inner_dim = arg_axis->is_concat_inner_dim;
   info.is_concat_outer_dim = arg_axis->is_concat_outer_dim;
   info.scopes = var_info->related_scope;
+  GELOGD("[PROMPT_ALIGN] SetSizeInfo for axis[%s]: prompt_align=%u, align=%s, data_type_size=%u, "
+         "is_concat_inner_dim=%d, is_concat_outer_dim=%d",
+         arg_axis->name.c_str(), info.prompt_align, Str(info.align).c_str(), info.data_type_size,
+         info.is_concat_inner_dim, info.is_concat_outer_dim);
   if (IsValid(var_info->max_value)) {
     info.max_value = var_info->max_value;
   } else {
@@ -122,11 +126,24 @@ bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
   if (arg_axis->axis_pos == AxisPosition::ORIGIN) {
     if (arg_axis->size->symbol_expr.GetExprType() == ge::ExprType::kExprOperation) {
       auto args = arg_axis->size->symbol_expr.FreeSymbols();
+      GELOGD("[PROMPT_ALIGN] SplitVars: axis[%s] has %zu free variables, is_concat_inner_dim=%d, is_concat_outer_dim=%d, "
+             "prompt_align=%u, data_type_size=%u",
+             arg_axis->name.c_str(), args.size(), arg_axis->is_concat_inner_dim, arg_axis->is_concat_outer_dim,
+             arg_axis->size->prompt_align, arg_axis->size->data_type_size);
       for (auto &arg : args) {
         if (arg.GetExprType() == ge::ExprType::kExprVariable) {
           VarInfo info;
           info.is_input_var = true;
+          // 修复：继承原始轴的prompt_align等属性
+          info.prompt_align = arg_axis->size->prompt_align;
+          info.data_type_size = arg_axis->size->data_type_size;
+          info.is_concat_inner_dim = arg_axis->is_concat_inner_dim;
+          info.is_concat_outer_dim = arg_axis->is_concat_outer_dim;
           var_infos.emplace(arg, info);
+          GELOGD("[PROMPT_ALIGN] SplitVars: created free variable[%s] with prompt_align=%u, data_type_size=%u, "
+                 "is_concat_inner_dim=%d, is_concat_outer_dim=%d",
+                 Str(arg).c_str(), info.prompt_align, info.data_type_size,
+                 info.is_concat_inner_dim, info.is_concat_outer_dim);
         }
       }
       return true;
@@ -158,8 +175,13 @@ VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
     info.is_concat_inner_dim = arg_axis->is_concat_inner_dim;
     info.is_concat_outer_dim = arg_axis->is_concat_outer_dim;
     info.const_value = size_const_info->const_value;
+    info.data_type_size = size_const_info->data_type_size;
     info = SetInitSize(info, arg_axis->is_last);
     info.value_range = size_const_info->value_range;
+    GELOGD("[PROMPT_ALIGN] GetNaiveVarInfo (const) axis[%s]: prompt_align=%u, data_type_size=%u, "
+           "is_concat_inner_dim=%d, is_concat_outer_dim=%d",
+           arg_axis->name.c_str(), info.prompt_align, info.data_type_size,
+           info.is_concat_inner_dim, info.is_concat_outer_dim);
   } else {
     GELOGE(ge::FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
   }
@@ -367,9 +389,9 @@ bool ArgsManager::DoVarsReplace() {
 void ArgsManager::SetOrigExprs() {
   hardware_cons_ = model_info_.hardware_cons;
   objs_ = model_info_.objects;
-  tenary_op_.clear();
-  for (const auto &pair : model_info_.tenary_op_map) {
-    tenary_op_[pair.first] = pair.second.DeepCopy();
+  ternary_op_.clear();
+  for (const auto &pair : model_info_.ternary_op_map) {
+    ternary_op_[pair.first] = pair.second.DeepCopy();
   }
   for (const auto &var_info : vars_infos_) {
     if (!var_info.second.is_input_var) {
@@ -647,12 +669,16 @@ const std::map<Expr, std::string, ExprCmp> &ArgsManager::GetContainerNames() con
   return model_info_.variable_name_map;
 }
 
-std::vector<std::pair<Expr, Expr>> ArgsManager::GetTenaryOpReplaceVars() const {
-  return ConcursiveReplaceVars(tenary_op_);
+std::vector<std::pair<Expr, Expr>> ArgsManager::GetTernaryOpReplaceVars() const {
+  return ConcursiveReplaceVars(ternary_op_);
 }
 
-std::map<Expr, std::vector<Expr>, ExprCmp> ArgsManager::GetTenaryOpRelatedVars() const {
-  return ConcursiveRelatedVars(tenary_op_);
+std::map<Expr, std::vector<Expr>, ExprCmp> ArgsManager::GetTernaryOpRelatedVars() const {
+  return ConcursiveRelatedVars(ternary_op_);
+}
+
+const std::map<Expr, TernaryOp, ExprCmp>& ArgsManager::GetTernaryOps() const {
+  return ternary_op_;
 }
 
 const ModelInfo &ArgsManager::GetModelInfo() const {

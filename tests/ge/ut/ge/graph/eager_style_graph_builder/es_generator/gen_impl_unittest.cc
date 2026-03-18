@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -171,7 +171,11 @@ extern "C" {
  * Does not support V1 control Operators(8): [Enter, Exit, LoopCond, Merge, NextIteration, StreamMerge, StreamSwitch, Switch, ]
  */
 #include "es_Add_c.h"
+#include "es_AscBackend_c.h"
+#include "es_AscBackendNoKernelOp_c.h"
+#include "es_AscGraph_c.h"
 #include "es_Const_c.h"
+#include "es_FusedAscBackend_c.h"
 #include "es_While_c.h"
 #include "es_phony_1i1dyi_1dyo_c.h"
 #include "es_phony_1i1dyi_1o_c.h"
@@ -240,7 +244,11 @@ TEST_F(GenImplLLT, AggregatePyGeneration) {
  # Does not support V1 control Operators(8): [Enter, Exit, LoopCond, Merge, NextIteration, StreamMerge, StreamSwitch, Switch, ]
 """
 from .es_Add import *
+from .es_AscBackendimport *
+from .es_AscBackendNoKernelOpimport *
+from .es_AscGraphimport *
 from .es_Const import *
+from .es_FusedAscBackendimport *
 from .es_While import *
 from .es_phony_1i1dyi_1dyo import *
 from .es_phony_1i1dyi_1o import *

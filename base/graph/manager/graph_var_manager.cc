@@ -11,7 +11,7 @@
 #include "graph/manager/graph_var_manager.h"
 
 #include "framework/common/types.h"
-#include "common/file_constant_utils.h"
+#include "common/file_constant_utils/file_constant_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/tuning_utils.h"
 #include "graph/utils/attr_utils.h"
@@ -20,11 +20,12 @@
 #include "graph/ge_context.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/math/math_util.h"
-#include "common/const_place_holder_utils.h"
+#include "common/const_place_holder_utils/const_place_holder_utils.h"
 #include "runtime/dev.h"
 #include "common/checker.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "base/err_msg.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 namespace {
@@ -1182,7 +1183,7 @@ ge::Status VarManager::VarManagerToDeserial(const uint64_t session_id, const dep
   if (var_resource_ == nullptr) {
     version_ = static_cast<SessionVersion>(info.version());
     int32_t device_id = -1;
-    GE_CHK_RT_RET(rtGetDevice(&device_id));
+    GE_CHK_RT_RET(aclrtGetDevice(&device_id));
     device_id_ = static_cast<uint32_t>(device_id);
     GELOGD("[VarManager] Success to get device id = %u.", device_id_);
     session_id_ = info.session_id();
