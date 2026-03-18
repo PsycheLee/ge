@@ -24,15 +24,13 @@ graphStatus InferShape4FlattenV2(gert::InferSymbolShapeContext *context) {
   GE_UNSUPPORTED_IF_NULL(out_shape);
   const auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  const auto attr_axis = attrs->GetListInt(0);
-  GE_ASSERT_NOTNULL(attr_axis);
-  GE_ASSERT_NOTNULL(attr_axis->GetData());
-  const auto attr_end_axis = attrs->GetListInt(1);
-  GE_ASSERT_NOTNULL(attr_end_axis);
-  GE_ASSERT_NOTNULL(attr_end_axis->GetData());
+  const auto attr_axis_ptr = attrs->GetInt(0);
+  GE_ASSERT_NOTNULL(attr_axis_ptr);
+  const auto attr_end_axis_ptr = attrs->GetInt(1);
+  GE_ASSERT_NOTNULL(attr_end_axis_ptr);
 
-  const auto axis = attr_axis->GetData()[0];
-  const auto end_axis = attr_end_axis->GetData()[0];
+  const int64_t axis = *attr_axis_ptr;
+  const int64_t end_axis = *attr_end_axis_ptr;
   GELOGD("FlattenV2: axis=%ld, end_axis=%ld", axis, end_axis);
 
   const int64_t dim_num = static_cast<int64_t>(in_shape->GetDimNum());
