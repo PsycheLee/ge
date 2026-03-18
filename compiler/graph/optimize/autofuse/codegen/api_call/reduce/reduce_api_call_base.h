@@ -18,6 +18,9 @@ using namespace codegen;
 
 static std::map<std::string, std::pair<int, std::string>> reduce_type_map = {
   {"Min", {ReduceOpType::kMin, "Min"}},  {"Max", {ReduceOpType::kMax, "Max"}},
+  {"ArgMax", {ReduceOpType::kArgMax, "Max"}},
+  {"ArgMaxMultiRPhase1", {ReduceOpType::kArgMaxMultiRPhase1, "Max"}},
+  {"ArgMaxMultiRPhase2", {ReduceOpType::kArgMaxMultiRPhase2, "Max"}},
   {"Any", {ReduceOpType::kAny, "Max"}},  {"All", {ReduceOpType::kAll, "Min"}},
   {"Sum", {ReduceOpType::kSum, "Add"}},  {"Prod", {ReduceOpType::kProd, "Mul"}},
   {"Mean", {ReduceOpType::kMean, "Add"}}
@@ -32,5 +35,11 @@ void ReduceMeanCodeGen(std::string &dtype_name, const TPipe &tpipe, const Tensor
 void ReduceInitCodeGen(const Tensor &x, const Tensor &y, const int &type_value,
                        std::stringstream &ss, const TPipe &tpipe);
 void ReduceDimACodeGen(const Tensor &x, const std::string &apiName, std::stringstream &ss);
-}  // namespace codegen
+void ArgMaxMultiRPhase1CodeGen(const std::string &dtype_name, const TPipe &tpipe,
+                                const Tensor &x,
+                                const std::vector<ascir::AxisId> &current_axis,
+                                int64_t id, int64_t tmp_reduce_id,
+                                const std::string &reduce_pattern,
+                                std::stringstream &ss);
+}  // namespace reduce_base
 #endif // __AUTOFUSE_REDUCE_API_CALL_BASE_H__
