@@ -1,6 +1,5 @@
 set(ascendc_api_extend_src
     utils.h
-    argmax.h
     reduce.h
     reduce_prod.h
     reduce_any.h
@@ -15,6 +14,8 @@ set(ascendc_api_extend_src
     where.h
     concat.h
     sigmoid.h
+    argmax.h
+    argmax_with_value.h
     scalar_div.h
     rsqrt.h
     removepad.h
