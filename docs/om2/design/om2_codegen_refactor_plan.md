@@ -4,7 +4,7 @@
 
 **Goal:** 在不改变 OM2 codegen 产物行为的前提下，将 `base/common/om2/codegen` 重构为“业务分析层 + 文件渲染层 + 静态资产层 + 文件写出层”的轻量架构。
 
-**Architecture:** 先引入中间模型 `Om2Document` 和文件渲染器，静态骨架与公共 helper 从 C++ 字符串拼接中剥离成资产文件，复杂动态 section 通过 fragment renderer 生成，最终直接写出文件文本。
+**Architecture:** 先引入中间模型 `Om2Document` 和文件渲染器，静态骨架与公共 helper 从 C++ 字符串拼接中剥离成 `templates/` 与 `snippets/` 两类资产，task 级 handler 负责 `Contribute + Render` 两个入口，最终直接写出文件文本。
 
 **Tech Stack:** C++, CMake, raw string asset generation, file writer, unit tests
 
@@ -68,17 +68,17 @@ git commit -m "test: capture om2 codegen baseline expectations"
 **Files:**
 - Create: `base/common/om2/codegen/assets/CMakeLists.txt`
 - Create: `base/common/om2/codegen/assets/README.md`
-- Create: `base/common/om2/codegen/assets/common_helpers.inc`
-- Create: `base/common/om2/codegen/assets/aicpu_ext_info_helpers.inc`
-- Create: `base/common/om2/codegen/assets/kernel_reg_helpers.inc`
+- Create: `base/common/om2/codegen/assets/snippets/common_helpers.inc`
+- Create: `base/common/om2/codegen/assets/snippets/aicpu_ext_info_helpers.inc`
+- Create: `base/common/om2/codegen/assets/snippets/kernel_reg_helpers.inc`
 - Modify: `base/common/om2/codegen/CMakeLists.txt`
 
-- [ ] **Step 1: 新建 `assets/` 目录和 README**
+- [ ] **Step 1: 新建 `assets/templates` 和 `assets/snippets` 目录以及 README**
 
 README 说明：
 
-1. `.tpl` 用于文件级模板。
-2. `.inc` 用于静态代码片段。
+1. `templates/` 下只放整文件模板。
+2. `snippets/` 下只放静态代码片段。
 3. 构建期转为 raw string header。
 
 - [ ] **Step 2: 先抽取三类稳定静态 helper**
@@ -141,12 +141,11 @@ git commit -m "refactor: add om2 codegen asset generation"
 ```cpp
 struct Om2Document {
   std::string model_name;
-  Om2RuntimeParam runtime_param;
-  ArgsInfo args_info;
-  std::vector<KernelBinaryRecord> kernel_records;
-  std::vector<TaskLaunchRecord> task_launches;
-  std::vector<ArgsEntryRecord> args_entries;
-  std::set<int64_t> model_io_offsets;
+  RuntimeResourceSemantic runtime;
+  ModelIoSemantic model_io;
+  KernelRegistrySemantic kernel_registry;
+  ArgsTableSemantic args_table;
+  std::vector<TaskSemanticContribution> tasks;
 };
 ```
 
@@ -188,15 +187,15 @@ git commit -m "refactor: add om2 codegen document model"
 - Modify: `base/common/om2/codegen/CMakeLists.txt`
 - Test: `base/common/om2/codegen/program_generator_unittest.cc`
 
-- [ ] **Step 1: 定义 `AssetId` 枚举**
+- [ ] **Step 1: 定义 `TemplateId` 与 `SnippetId`**
 
-首批资产只包含 `.inc`，模板稍后接入：
+首批先接入 snippet，模板稍后接入：
 
 ```cpp
-enum class AssetId {
-  kCommonHelpersInc,
-  kAicpuExtInfoHelpersInc,
-  kKernelRegHelpersInc,
+enum class SnippetId {
+  kCommonHelpers,
+  kAicpuExtInfoHelpers,
+  kKernelRegHelpers,
 };
 ```
 
@@ -210,12 +209,12 @@ const std::string kCommonHelpers = {
 };
 ```
 
-- [ ] **Step 3: 实现 `Get(AssetId)`**
+- [ ] **Step 3: 实现 `GetSnippet(SnippetId)`**
 
 要求：
 
 1. 返回稳定引用。
-2. 未知 `AssetId` 明确报错。
+2. 未知 `SnippetId` 明确报错。
 
 - [ ] **Step 4: 增加最小 UT**
 
@@ -324,11 +323,11 @@ git commit -m "refactor: add om2 codegen program writer"
 ### Task 7: 建立文件级模板
 
 **Files:**
-- Create: `base/common/om2/codegen/assets/interface_header.tpl`
-- Create: `base/common/om2/codegen/assets/resources_source.tpl`
-- Create: `base/common/om2/codegen/assets/kernel_reg_source.tpl`
-- Create: `base/common/om2/codegen/assets/args_manager_source.tpl`
-- Create: `base/common/om2/codegen/assets/load_and_run_source.tpl`
+- Create: `base/common/om2/codegen/assets/templates/interface_header.tpl`
+- Create: `base/common/om2/codegen/assets/templates/resources_source.tpl`
+- Create: `base/common/om2/codegen/assets/templates/kernel_reg_source.tpl`
+- Create: `base/common/om2/codegen/assets/templates/args_manager_source.tpl`
+- Create: `base/common/om2/codegen/assets/templates/load_and_run_source.tpl`
 - Modify: `base/common/om2/codegen/assets/CMakeLists.txt`
 
 - [ ] **Step 1: 提炼五类文件的固定骨架**
@@ -355,7 +354,7 @@ git commit -m "refactor: add om2 codegen program writer"
 - `interface_header_asset_str.h`
 - `load_and_run_source_asset_str.h`
 
-- [ ] **Step 4: 更新 `AssetId` 与 `AssetRepository`**
+- [ ] **Step 4: 更新 `TemplateId` / `SnippetId` 与 `AssetRepository`**
 
 加入模板资源访问。
 
@@ -447,7 +446,7 @@ git add base/common/om2/codegen/analysis/om2_document_builder.* \
 git commit -m "refactor: add om2 document builder"
 ```
 
-### Task 10: 将 `TaskCodeGenerator` 逐步转为 contributor 输出
+### Task 10: 将 `TaskCodeGenerator` 逐步转为 `TaskTypeCodegenHandler`
 
 **Files:**
 - Modify: `base/common/om2/codegen/task_code_generator/task_code_generator.h`
@@ -455,14 +454,48 @@ git commit -m "refactor: add om2 document builder"
 - Modify: `base/common/om2/codegen/task_code_generator/fe/kernel_task_code_generator.cc`
 - Modify: `base/common/om2/codegen/task_code_generator/...`（其余 task generator）
 
-- [ ] **Step 1: 先新增 contribution 结构，不删除旧接口**
+- [ ] **Step 1: 先新增语义 contribution 结构，不删除旧接口**
 
 ```cpp
-struct TaskSectionContribution {
-  std::vector<std::string> dist_code;
-  std::vector<std::string> dist_impl_code;
-  std::vector<std::string> args_setup_code;
+struct TaskSemanticHeader {
+  ModelTaskType task_type;
+  int64_t op_index = kInvalidOpIndex;
+  std::string op_name;
+  std::string op_type;
+  uint32_t stream_id = 0U;
+  std::vector<SnippetId> required_snippets;
 };
+
+struct KernelTaskSemantic {
+  LaunchCallSemantic launch;
+  std::optional<ArgsTableEntrySemantic> args_table_entry;
+};
+
+struct FusionBoundaryTaskSemantic {
+  BoundaryKind kind;
+  std::string distribute_func_name;
+  std::string runtime_api_name;
+};
+
+struct KernelTaskContribution {
+  TaskSemanticHeader header;
+  KernelTaskSemantic semantic;
+};
+
+struct FusionBoundaryTaskContribution {
+  TaskSemanticHeader header;
+  FusionBoundaryTaskSemantic semantic;
+};
+
+struct EndGraphTaskContribution {
+  TaskSemanticHeader header;
+  EndGraphTaskSemantic semantic;
+};
+
+using TaskSemanticContribution = std::variant<
+    KernelTaskContribution,
+    FusionBoundaryTaskContribution,
+    EndGraphTaskContribution>;
 ```
 
 - [ ] **Step 2: 先在 `KernelTaskCodeGenerator` 上试点**
@@ -470,12 +503,19 @@ struct TaskSectionContribution {
 让其提供：
 
 ```cpp
-virtual Status Contribute(const TaskAnalyzeContext &, TaskSectionContribution &);
+virtual Status Contribute(const TaskAnalyzeContext &, TaskSemanticContribution &);
+virtual std::string Render(const TaskSemanticContribution &, const TaskRenderContext &) const;
 ```
 
-- [ ] **Step 3: 内部先复用原逻辑，输出字符串 section**
+- [ ] **Step 3: contributor 内只保留业务语义构建**
 
-不要首批就推翻所有 task generator。
+要求：
+
+1. `Contribute()` 不返回任何代码字符串。
+2. `Render()` 才允许拼串。
+3. `Contribute()` 只负责 stream、op_index、io 地址、ext info、args 顺序等语义信息。
+4. 只把共通字段放进 `TaskSemanticHeader`，kernel/fusion/end-graph 差异字段分别进入各自 contribution。
+5. `ArgsTableEntrySemantic` 由 task handler 贡献，`TaskLaunchAnalyzer` 负责聚合成全局 `ArgsTableSemantic`，不再单独做独立 analyzer。
 
 - [ ] **Step 4: 跑现有相关 UT**
 
@@ -605,8 +645,8 @@ git commit -m "refactor: wire om2 codegen through document and renderers"
 
 **Files:**
 - Modify: `base/common/om2/codegen/...`
-- Modify: `docs/es/design/om2_codegen_refactor_design.md`
-- Modify: `docs/es/design/om2_codegen_refactor_plan.md`
+- Modify: `docs/om2/design/om2_codegen_refactor_design.md`
+- Modify: `docs/om2/design/om2_codegen_refactor_plan.md`
 
 - [ ] **Step 1: 清理废弃 helper 和未使用成员**
 
@@ -640,7 +680,7 @@ Expected: 相关 UT 通过
 - [ ] **Step 5: 提交清理与文档**
 
 ```bash
-git add base/common/om2/codegen docs/es/design/om2_codegen_refactor_design.md docs/es/design/om2_codegen_refactor_plan.md
+git add base/common/om2/codegen docs/om2/design/om2_codegen_refactor_design.md docs/om2/design/om2_codegen_refactor_plan.md
 git commit -m "docs: finalize om2 codegen refactor plan and cleanup"
 ```
 
@@ -660,4 +700,4 @@ git commit -m "docs: finalize om2 codegen refactor plan and cleanup"
 4. 至少有一个文件级模板和一个静态片段资产已在正式链路中使用。
 5. `program_generator` 相关看护测试持续通过。
 
-Plan complete and saved to `docs/es/design/om2_codegen_refactor_plan.md`. Ready to execute?
+Plan complete and saved to `docs/om2/design/om2_codegen_refactor_plan.md`. Ready to execute?

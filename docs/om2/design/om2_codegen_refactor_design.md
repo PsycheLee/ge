@@ -192,56 +192,495 @@ flowchart TD
 
 ## 7. 推荐方案的核心数据结构
 
-以下为建议的数据结构示意，字段可在实现期裁剪。
+本节给出的结构不是拍脑袋抽象，而是从当前代码中已有的语义来源反推得到，主要覆盖：
+
+1. [`Om2RuntimeParam`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/om2_codegen_types.h)
+2. [`ArgsInfo`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/om2_codegen_types.h)
+3. [`OpInputEdges`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/om2_codegen_types.h)
+4. [`AddrGenInfo`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/om2_codegen_types.h)
+5. [`Om2ModelUtils`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/om2_model_utils.cc)
+6. [`KernelTaskCodeGenerator`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/task_code_generator/fe/kernel_task_code_generator.cc)
+
+设计原则：
+
+1. 中间模型只描述语义结果，不携带代码字符串。
+2. 允许合理嵌套，让 renderer 能直接消费，而不是再二次解析。
+3. 字段来源必须能映射回现有实现中的真实业务语义。
+
+### 7.1 顶层文档模型
 
 ```cpp
-struct KernelBinaryRecord {
-  std::string kernel_name;
-  std::string bin_file_name;
-  std::string magic_type;
-  bool is_aicpu = false;
-};
-
-struct TaskLaunchRecord {
-  ModelTaskType task_type;
-  int64_t op_index = -1;
-  uint32_t stream_id = 0;
-  std::string task_symbol;
-  std::string args_symbol;
-  std::vector<std::string> setup_statements;
-  std::vector<std::string> launch_statements;
-};
-
-struct ArgsEntryRecord {
-  int64_t op_index = -1;
-  size_t args_size = 0;
-  std::vector<std::string> io_addr_setup;
-  std::vector<std::string> ext_info_setup;
-};
-
-struct Om2FileModel {
-  std::string model_name;
-  std::vector<std::string> includes;
-  std::vector<std::string> static_fragments;
-  std::vector<std::string> dynamic_sections;
-};
-
 struct Om2Document {
   std::string model_name;
-  Om2RuntimeParam runtime_param;
-  ArgsInfo args_info;
-  std::vector<KernelBinaryRecord> kernel_records;
-  std::vector<TaskLaunchRecord> task_launches;
-  std::vector<ArgsEntryRecord> args_entries;
+  RuntimeResourceSemantic runtime;
+  ModelIoSemantic model_io;
+  KernelRegistrySemantic kernel_registry;
+  ArgsTableSemantic args_table;
+  std::vector<TaskSemanticContribution> tasks;
+};
+```
+
+字段说明：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `model_name` | `std::string` | 模型名，来自 `GeModel::GetName()`，用于文件命名、类名、符号名。 |
+| `runtime` | `RuntimeResourceSemantic` | 模型级运行时资源，包括内存大小、stream/event/notify/label 数量、权重和 workspace 资源。 |
+| `model_io` | `ModelIoSemantic` | 模型输入输出的全局语义，包括 input/output 个数、哪些 offset 属于 model io。 |
+| `kernel_registry` | `KernelRegistrySemantic` | kernel binary、AICore/AICPU 注册信息、func handle 分配信息。 |
+| `args_table` | `ArgsTableSemantic` | 所有任务共享的 args table 语义，包括每个 args block 的大小、偏移、iow 地址映射。 |
+| `tasks` | `std::vector<TaskSemanticContribution>` | 每个 task 的语义贡献。该结构以 family-specific contribution variant 表达差异，不再用一个 kernel-heavy 大结构承载所有 task。 |
+
+### 7.2 运行时资源语义
+
+当前 `ProgramGenerator` 和 `Om2RuntimeParam` 已经有一部分资源语义，本方案建议提升为更结构化的模型：
+
+```cpp
+struct RuntimeResourceSemantic {
+  uint64_t total_mem_size = 0U;
+  uint64_t total_weight_size = 0U;
+  uint32_t stream_num = 0U;
+  uint32_t notify_num = 0U;
+  uint32_t event_num = 0U;
+  uint32_t label_num = 0U;
+  uint32_t kernel_bin_num = 0U;
+  std::vector<uint32_t> huge_stream_indices;
+};
+```
+
+字段说明：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `total_mem_size` | `uint64_t` | 运行时总 device memory 大小，对应 `model_task_def.memory_size()`。 |
+| `total_weight_size` | `uint64_t` | 权重总大小，对应 `model_task_def.weight_size()`。 |
+| `stream_num` | `uint32_t` | stream 数量。 |
+| `notify_num` | `uint32_t` | notify 数量。 |
+| `event_num` | `uint32_t` | event 数量。 |
+| `label_num` | `uint32_t` | label 数量。 |
+| `kernel_bin_num` | `uint32_t` | kernel binary 数量。 |
+| `huge_stream_indices` | `std::vector<uint32_t>` | huge stream 索引列表，来自 `ATTR_MODEL_HUGE_STREAM_LIST`。 |
+
+### 7.3 模型 IO 语义
+
+```cpp
+struct ModelIoSemantic {
+  size_t input_count = 0U;
+  size_t output_count = 0U;
   std::set<int64_t> model_io_offsets;
 };
 ```
 
-设计原则：
+字段说明：
 
-1. 中间模型只描述语义结果，不保存 AST 类型。
-2. 中间模型中的动态代码允许以“小片段字符串数组”形式存在，但必须先语义收口再渲染。
-3. 文件模型与业务模型分离，避免一个结构同时承担两种职责。
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `input_count` | `size_t` | 模型 `Data` 节点数量。 |
+| `output_count` | `size_t` | 模型 `NetOutput` 暴露的输出数量。 |
+| `model_io_offsets` | `std::set<int64_t>` | 属于 model io 的内存 offset 集合。当前在 `CollectRunMemcpyCode()`、`Om2ModelUtils` 中被识别。 |
+
+### 7.4 Kernel 注册语义
+
+这一层对应当前 `kernel_reg.cpp` 所需信息，包括 binary 文件、AICore/AICPU/cust AICPU 的注册参数。
+
+```cpp
+enum class KernelBinaryKind {
+  kAicore,
+  kAicpu,
+  kCustAicpu,
+};
+
+struct KernelBinaryRecord {
+  KernelBinaryKind kind = KernelBinaryKind::kAicore;
+  std::string kernel_name;
+  std::string file_name;
+  std::string op_type;
+  std::string so_name;
+  std::string op_kernel_lib;
+  uint32_t magic = 0U;
+  uint32_t func_handle_index = 0U;
+};
+
+struct KernelRegistrySemantic {
+  std::vector<KernelBinaryRecord> binaries;
+  std::unordered_map<std::string, uint32_t> func_handle_indices;
+};
+```
+
+字段说明：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `kind` | `KernelBinaryKind` | binary 类型，决定注册调用是 AICore/AICPU/cust AICPU 哪一路。 |
+| `kernel_name` | `std::string` | kernel function 名，AICore/AICPU 都会用到。 |
+| `file_name` | `std::string` | binary 对应文件名。 |
+| `op_type` | `std::string` | AICPU 注册时的 op type。AICore 场景可为空。 |
+| `so_name` | `std::string` | AICPU so 名。仅 AICPU 有意义。 |
+| `op_kernel_lib` | `std::string` | AICPU 注册所需的 kernel lib 名。 |
+| `magic` | `uint32_t` | AICore binary magic。 |
+| `func_handle_index` | `uint32_t` | `func_handles_[]` 中的下标。 |
+| `binaries` | `std::vector<KernelBinaryRecord>` | 注册顺序稳定的 binary 列表。 |
+| `func_handle_indices` | `std::unordered_map<std::string, uint32_t>` | 当前代码已有的 `func_handle_indices_`，用于运行时 launch。 |
+
+### 7.5 Args Table 语义
+
+当前 `ArgsInfo` 只保存偏移和大小，难以表达 task 级 args block 的结构。建议细化如下：
+
+```cpp
+struct ArgsBufferRange {
+  uint64_t size = 0U;
+  uint64_t host_offset = 0U;
+};
+
+struct ArgsTableEntrySemantic {
+  uint64_t table_index = 0U;
+  ArgsBufferRange buffer_range;
+  std::vector<uint64_t> model_io_host_offsets;
+};
+
+struct ArgsTableSemantic {
+  std::vector<ArgsTableEntrySemantic> entries;
+  uint64_t total_host_args_len = 0U;
+};
+```
+
+这里有一个必须明确的边界：**`ArgsTableEntrySemantic` 的唯一 owner 是 task handler**。
+也就是说：
+
+1. `KernelTaskCodegenHandler::Contribute()` 在需要 args table 时产出 `ArgsTableEntrySemantic`。
+2. `TaskLaunchAnalyzer` 负责遍历 task 时把这些 entry 汇总为全局 `ArgsTableSemantic`。
+3. 不再单独保留一个独立于 task 语义之外的 `ArgsTableAnalyzer`，避免与 task contribution 重复建模。
+
+字段说明：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `table_index` | `uint64_t` | 对应 `args_table_index`，用于 `args_table_.GetArgsInfo(index)`。 |
+| `buffer_range.size` | `uint64_t` | 当前 task args block 大小。 |
+| `buffer_range.host_offset` | `uint64_t` | 当前 task 在 host args buffer 中的起始偏移。 |
+| `model_io_host_offsets` | `std::vector<uint64_t>` | 属于 model io 的 host args offset，用于 `iow_args_addrs_`。 |
+| `entries` | `std::vector<ArgsTableEntrySemantic>` | 所有 task 的 args table 条目。 |
+| `total_host_args_len` | `uint64_t` | 整个 args table 所需的 host args 总长度。 |
+
+### 7.6 地址与参数引用语义
+
+这一层是 task handler 最重要的产物之一，来源主要是：
+
+1. `GenInputAddrCode()`
+2. `GenOutputAddrCode()`
+3. `GenWorkspaceAddrsCode()`
+4. `GenArgsByArgsFormat()`
+5. `AppendPlaceholder()`
+6. `GenCustomValue()`
+
+```cpp
+enum class MemoryAppType : int32_t {
+  kFix,
+  kFeatureMap,
+  kModelIo,
+};
+
+enum class AddrValueKind : int32_t {
+  kInputInstance,
+  kOutputInstance,
+  kInputDesc,
+  kOutputDesc,
+  kWorkspace,
+  kConstTensor,
+  kCustomValue,
+  kPlaceholder,
+  kLevel1DescPtr,
+  kShapeInfoBuffer,
+};
+
+struct ShapeInfoBlock {
+  std::vector<int64_t> raw_words;
+};
+
+struct AddrSemantic {
+  AddrValueKind kind = AddrValueKind::kInputInstance;
+  MemoryAppType memory_app = MemoryAppType::kFix;
+  std::string symbol_hint;
+  int64_t op_id = kInvalidOpId;
+  int64_t op_index = kInvalidOpIndex;
+  int32_t anchor_index = kInvalidAnchorIndex;
+  size_t ir_index = 0U;
+  size_t instance_index = 0U;
+  int64_t mem_offset = 0;
+  uint64_t byte_size = 0U;
+  uint64_t custom_value = 0U;
+  bool is_reused_from_upstream = false;
+  std::optional<ShapeInfoBlock> shape_info;
+};
+```
+
+字段说明：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `kind` | `AddrValueKind` | 该地址语义的来源。可对应 `AddrType`、placeholder、自定义值、shape info 等。 |
+| `memory_app` | `MemoryAppType` | 该地址属于 fix/fm/model io 哪类内存用途。 |
+| `symbol_hint` | `std::string` | renderer 生成变量名时的建议前缀，例如 `op3_input0`。 |
+| `op_id` | `int64_t` | 原始 op id，便于与 `op_id_to_input_edges` 对齐。 |
+| `op_index` | `int64_t` | task 所属 op index。 |
+| `anchor_index` | `int32_t` | 上游 output anchor index。 |
+| `ir_index` | `size_t` | IR 输入/输出索引。 |
+| `instance_index` | `size_t` | 物化后的实例索引。 |
+| `mem_offset` | `int64_t` | 对应 `GET_ADDR(total_dev_mem_ptr_, offset)` 的 offset。 |
+| `byte_size` | `uint64_t` | 当前地址块的字节大小。 |
+| `custom_value` | `uint64_t` | `AddrType::CUSTOM_VALUE` 时的值。 |
+| `is_reused_from_upstream` | `bool` | 是否复用上游已生成的 symbol。 |
+| `shape_info` | `std::optional<ShapeInfoBlock>` | 若该地址对应 shape info buffer，则附带 shape words。 |
+
+### 7.7 AICPU ext info 语义
+
+当前 AICPU 路径不仅需要 ext info 长度，还需要 shape/topic/session 等细节，因此单个 `enabled + len` 不够。
+
+```cpp
+enum class AicpuExtInfoItemType : int32_t {
+  kInputShape,
+  kOutputShape,
+  kSessionInfo,
+  kBitmap,
+  kTopicType,
+  kOther,
+};
+
+struct AicpuShapeAndTypeSemantic {
+  std::vector<int64_t> dims;
+  DataType dtype = DT_UNDEFINED;
+};
+
+struct AicpuExtInfoItemSemantic {
+  AicpuExtInfoItemType type = AicpuExtInfoItemType::kOther;
+  uint32_t info_len = 0U;
+  int32_t topic_flag = -1;
+  bool needs_session_id = false;
+  std::vector<AicpuShapeAndTypeSemantic> shape_and_type_list;
+};
+
+struct AicpuExtInfoSemantic {
+  bool enabled = false;
+  size_t total_len = 0U;
+  int32_t session_info_offset = -1;
+  std::vector<uint8_t> serialized_bytes;
+  std::vector<AicpuExtInfoItemSemantic> items;
+};
+```
+
+字段说明：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `enabled` | `bool` | 是否存在 ext info。 |
+| `total_len` | `size_t` | ext info 总长度。 |
+| `session_info_offset` | `int32_t` | session info 在 ext info 中的偏移。 |
+| `serialized_bytes` | `std::vector<uint8_t>` | 当前 ext info 原始字节，用于最终序列化写出。 |
+| `items` | `std::vector<AicpuExtInfoItemSemantic>` | ext info 中逐项解析后的语义项。 |
+| `type` | `AicpuExtInfoItemType` | 条目类型。 |
+| `info_len` | `uint32_t` | 条目数据长度。 |
+| `topic_flag` | `int32_t` | topic type 对应的 runtime flag。 |
+| `needs_session_id` | `bool` | 渲染时是否需要注入 `session_id_` / `kernel_id_`。 |
+| `shape_and_type_list` | `std::vector<AicpuShapeAndTypeSemantic>` | 输入/输出 shape and type 语义。 |
+
+### 7.8 Launch 配置语义
+
+当前 `KernelTaskCodeGenerator` 已有 `Om2LaunchKernelParam` / `Om2LaunchKernelConfig`，建议直接延用其语义，但移入文档模型。
+
+```cpp
+struct LaunchConfigSemantic {
+  uint8_t schedule_mode = 0U;
+  uint32_t local_memory_size = 0U;
+  std::string engine_type = "ACL_RT_ENGINE_TYPE_AIC";
+  uint32_t block_dim_offset = 0U;
+  bool is_block_task_prefetch = false;
+  bool is_data_dump = false;
+  uint16_t time_out = 0U;
+};
+
+struct LaunchCallSemantic {
+  uint32_t block_dim = 0U;
+  uint32_t stream_id = 0U;
+  LaunchConfigSemantic config;
+  uint32_t func_handle_index = 0U;
+  bool is_aicpu = false;
+};
+```
+
+字段说明：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `block_dim` | `uint32_t` | kernel launch block dim。 |
+| `stream_id` | `uint32_t` | 所属 stream id。 |
+| `config` | `LaunchConfigSemantic` | launch cfg holder 的语义来源。 |
+| `func_handle_index` | `uint32_t` | `func_handles_[index]` 中的索引。 |
+| `is_aicpu` | `bool` | 区分走 `KernelTaskDistribute` 还是 `AicpuKernelTaskDistribute`。 |
+
+### 7.9 当前 task 形态分析与抽象约束
+
+结合当前 `task_code_generator` 的真实实现，task 至少可以分成三类：
+
+1. **Kernel 家族 task**
+   - 典型类型：`MODEL_TASK_KERNEL`、`MODEL_TASK_ALL_KERNEL`、`MODEL_TASK_VECTOR_KERNEL`、
+     `MODEL_TASK_VECTOR_ALL_KERNEL`、`MODEL_TASK_PREPROCESS_KERNEL`
+   - 主要实现见 [`kernel_task_code_generator.cc`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/task_code_generator/fe/kernel_task_code_generator.cc)
+   - 特点：需要 input/output/workspace 地址、args table、launch config、AICore/AICPU 分支、AICPU ext info。
+
+2. **边界/控制类 task**
+   - 典型类型：`MODEL_TASK_FUSION_START`、`MODEL_TASK_FUSION_END`、`MODEL_TASK_END_GRAPH`
+   - 主要实现见：
+     - [`fusion_start_task_code_generator.cc`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/task_code_generator/fe/fusion_start_task_code_generator.cc)
+     - [`fusion_end_task_code_generator.cc`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/task_code_generator/fe/fusion_end_task_code_generator.cc)
+     - [`end_graph_task_code_generator.cc`](/home/xiezhengkai/gitcode/ge/base/common/om2/codegen/task_code_generator/rts/end_graph_task_code_generator.cc)
+   - 特点：只依赖 stream 或 model handle，不需要 kernel args、workspace、AICPU ext info。
+
+3. **当前尚未实装 distribute 逻辑，但未来要补齐的 task**
+   - 例如 `MODEL_TASK_MEMCPY_ASYNC`、`MODEL_TASK_MEMCPY_ADDR_ASYNC`、`MODEL_TASK_HCCL`、
+     `MODEL_TASK_STREAM_SWITCH`、`MODEL_TASK_LABEL_SWITCH_BY_INDEX`、`MODEL_TASK_CMO_ADDR`
+   - 当前 generator 多数只是空实现。
+   - 风险：这些 task 的 distribute API 大概率与 kernel launch 完全不同，强行塞进 kernel 语义会产生大量无效字段。
+
+因此，`Contribute()` 的产物不能设计成一个“所有 task 都共享 kernel 字段”的统一大结构。
+正确做法应是：
+
+1. 只保留一个很薄的 task 公共头。
+2. 具体语义放到按 task family 划分的 contribution 中。
+3. 未来新 task 只新增 contribution variant，不污染已有 kernel 模型。
+
+### 7.10 Task 公共壳与 family-specific contribution
+
+建议将 task 语义贡献改成“公共壳 + family-specific contribution variant”的形态：
+
+```cpp
+struct TaskSemanticHeader {
+  ModelTaskType task_type;
+  int64_t op_index = kInvalidOpIndex;
+  std::string op_name;
+  std::string op_type;
+  uint32_t stream_id = 0U;
+  std::vector<SnippetId> required_snippets;
+};
+
+struct KernelTaskSemantic {
+  bool is_all_kernel = false;
+  bool is_aicpu = false;
+  uint32_t block_dim = 0U;
+  LaunchCallSemantic launch;
+  std::vector<AddrSemantic> ordered_arg_values;
+  std::vector<AddrSemantic> input_addrs;
+  std::vector<AddrSemantic> output_addrs;
+  std::vector<AddrSemantic> workspace_addrs;
+  std::optional<AicpuExtInfoSemantic> aicpu_ext_info;
+  std::optional<ArgsTableEntrySemantic> args_table_entry;
+};
+
+struct FusionBoundaryTaskSemantic {
+  enum class BoundaryKind : int32_t {
+    kFusionStart,
+    kFusionEnd,
+  };
+
+  BoundaryKind kind = BoundaryKind::kFusionStart;
+  std::string distribute_func_name;
+  std::string runtime_api_name;
+};
+
+struct EndGraphTaskSemantic {
+  bool needs_model_handle = true;
+  std::string distribute_func_name;
+  std::string runtime_api_name;
+};
+
+struct KernelTaskContribution {
+  TaskSemanticHeader header;
+  KernelTaskSemantic semantic;
+};
+
+struct FusionBoundaryTaskContribution {
+  TaskSemanticHeader header;
+  FusionBoundaryTaskSemantic semantic;
+};
+
+struct EndGraphTaskContribution {
+  TaskSemanticHeader header;
+  EndGraphTaskSemantic semantic;
+};
+
+using TaskSemanticContribution = std::variant<
+    KernelTaskContribution,
+    FusionBoundaryTaskContribution,
+    EndGraphTaskContribution>;
+```
+
+设计意图：
+
+1. `TaskSemanticHeader` 只放所有 task 真正共通的字段。
+2. `KernelTaskSemantic` 承接当前复杂的 kernel launch 语义。
+3. `FusionBoundaryTaskSemantic` 只描述 `rtKernelFusionStart/End` 这一类控制 task。
+4. `EndGraphTaskSemantic` 只描述 `aclmdlRIEndTask` 这类 model 级 runtime API 调用。
+5. 后续新增 `MemcpyTaskContribution`、`StreamSwitchTaskContribution`、`HcclTaskContribution` 时，只需扩展 variant。
+6. 类型系统本身就能避免 `MODEL_TASK_END_GRAPH` 却挂了 `KernelTaskSemantic` 这种非法状态。
+
+### 7.11 Task 公共壳字段说明
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `header.task_type` | `ModelTaskType` | 当前 task 类型，供 handler 分派和 UT 看护使用。 |
+| `header.op_index` | `int64_t` | task 所属 op index。控制类 task 若无明确 op，可保留为默认值。 |
+| `header.op_name` | `std::string` | 主要用于注释、命名和 debug。 |
+| `header.op_type` | `std::string` | op 类型名。控制类 task 可为空。 |
+| `header.stream_id` | `uint32_t` | 绝大多数 task 都会落在某个 stream 上，因此保留在公共头中。 |
+| `header.required_snippets` | `std::vector<SnippetId>` | 当前 task 渲染需要依赖的 helper 片段。由 `Contribute()` 声明，由文件 renderer 统一收集。 |
+
+### 7.12 Kernel family 语义字段说明
+
+`KernelTaskSemantic` 只用于 kernel 家族 task，不应被其他 task 复用。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `is_all_kernel` | `bool` | 对应 `Om2CodegenUtils::IsAllKernel(task_type)`。 |
+| `is_aicpu` | `bool` | 区分走 `KernelTaskDistribute` 还是 `AicpuKernelTaskDistribute`。 |
+| `block_dim` | `uint32_t` | launch block dim。 |
+| `launch` | `LaunchCallSemantic` | launch 调用所需的配置语义。 |
+| `ordered_arg_values` | `std::vector<AddrSemantic>` | 按 args format 展开后的参数序列，供 renderer 生成 `FlattenHostArgs(...)` 或 args 拷贝逻辑。 |
+| `input_addrs` | `std::vector<AddrSemantic>` | 输入地址语义。 |
+| `output_addrs` | `std::vector<AddrSemantic>` | 输出地址语义。 |
+| `workspace_addrs` | `std::vector<AddrSemantic>` | workspace 地址语义。 |
+| `aicpu_ext_info` | `std::optional<AicpuExtInfoSemantic>` | 仅 AICPU kernel 使用。 |
+| `args_table_entry` | `std::optional<ArgsTableEntrySemantic>` | 仅真正需要 args table 的 kernel task 使用。 |
+
+### 7.13 Boundary/EndGraph 语义字段说明
+
+`FusionBoundaryTaskSemantic`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `kind` | `BoundaryKind` | 区分 `FUSION_START` 与 `FUSION_END`。 |
+| `distribute_func_name` | `std::string` | 例如 `KernelFusionStartDistribute`、`KernelFusionEndDistribute`。 |
+| `runtime_api_name` | `std::string` | 例如 `rtKernelFusionStart`、`rtKernelFusionEnd`。 |
+
+`EndGraphTaskSemantic`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `needs_model_handle` | `bool` | 当前实现固定需要 `model_handle_`。 |
+| `distribute_func_name` | `std::string` | 例如 `EndGraphTaskDistribute`。 |
+| `runtime_api_name` | `std::string` | 例如 `aclmdlRIEndTask`。 |
+
+### 7.14 为什么这是更合理的抽象
+
+如果继续沿用“一个大结构里塞所有字段”的方式，会出现三个问题：
+
+1. `FUSION_START/FUSION_END/END_GRAPH` 这类 task 会携带大量永远为空的 kernel 字段。
+2. 未来 `MEMCPY/HCCL/STREAM_SWITCH` 这类 task 一旦接入，会进一步把大结构变成字段垃圾场。
+3. handler 的 `Render()` 会被迫到处判断“这个字段对当前 task 是否有意义”，可维护性会明显下降。
+
+按 family 划分 contribution variant 后：
+
+1. `Contribute()` 的业务语义边界更清楚。
+2. `Render()` 只面对当前 task family 真实需要的数据。
+3. 新 task family 的接入是增量扩展，而不是持续污染 kernel 模型。
 
 ## 8. 推荐方案中的模板与静态片段设计
 
@@ -261,14 +700,19 @@ struct Om2Document {
 
 ```text
 base/common/om2/codegen/assets/
-  interface_header.tpl
-  resources_source.tpl
-  kernel_reg_source.tpl
-  args_manager_source.tpl
-  load_and_run_source.tpl
-  common_helpers.inc
-  aicpu_ext_info_helpers.inc
-  kernel_reg_helpers.inc
+  templates/
+    interface_header.tpl
+    resources_source.tpl
+    kernel_reg_source.tpl
+    args_manager_source.tpl
+    load_and_run_source.tpl
+  snippets/
+    common_helpers.inc
+    kernel_common_helpers.inc
+    kernel_aicore_helpers.inc
+    kernel_aicpu_helpers.inc
+    aicpu_ext_info_helpers.inc
+    kernel_reg_helpers.inc
 ```
 
 ### 9.2 模板粒度
@@ -324,20 +768,27 @@ aclError AssembleAicpuExtInfo(...) {
 伪代码示意：
 
 ```cpp
-enum class AssetId {
-  kInterfaceHeaderTpl,
-  kResourcesSourceTpl,
-  kKernelRegSourceTpl,
-  kArgsManagerSourceTpl,
-  kLoadAndRunSourceTpl,
-  kCommonHelpersInc,
-  kAicpuExtInfoHelpersInc,
-  kKernelRegHelpersInc,
+enum class TemplateId {
+  kInterfaceHeader,
+  kResourcesSource,
+  kKernelRegSource,
+  kArgsManagerSource,
+  kLoadAndRunSource,
+};
+
+enum class SnippetId {
+  kCommonHelpers,
+  kKernelCommonHelpers,
+  kKernelAicoreHelpers,
+  kKernelAicpuHelpers,
+  kAicpuExtInfoHelpers,
+  kKernelRegHelpers,
 };
 
 class AssetRepository {
  public:
-  const std::string &Get(AssetId id) const;
+  const std::string &GetTemplate(TemplateId id) const;
+  const std::string &GetSnippet(SnippetId id) const;
 };
 ```
 
@@ -366,45 +817,53 @@ classDiagram
     class KernelRegistryAnalyzer {
       +AnalyzeKernelRecords(...)
     }
-    class ArgsTableAnalyzer {
-      +AnalyzeArgsEntries(...)
-    }
     class TaskLaunchAnalyzer {
       +AnalyzeTaskLaunches(...)
+      +AggregateArgsTable(...)
     }
-    class TaskCodeContributor {
+    class TaskTypeCodegenHandler {
       +Contribute(...)
+      +Render(...)
     }
 
     Om2DocumentBuilder --> ResourceAnalyzer
     Om2DocumentBuilder --> KernelRegistryAnalyzer
-    Om2DocumentBuilder --> ArgsTableAnalyzer
     Om2DocumentBuilder --> TaskLaunchAnalyzer
-    TaskLaunchAnalyzer --> TaskCodeContributor
+    TaskLaunchAnalyzer --> TaskTypeCodegenHandler
 ```
 
 ### 10.3 与现有 `TaskCodeGenerator` 的关系
 
-现有 `TaskCodeGenerator` 不建议一步删除，而建议先转型为 **TaskCodeContributor**：
+现有 `TaskCodeGenerator` 不建议一步删除，而建议先转型为 **TaskTypeCodegenHandler**。
+一个 handler 可以同时覆盖多个 `ModelTaskType`，例如 `KernelTaskCodegenHandler` 可同时承接
+`MODEL_TASK_KERNEL`、`MODEL_TASK_ALL_KERNEL`、`MODEL_TASK_VECTOR_KERNEL`、
+`MODEL_TASK_VECTOR_ALL_KERNEL`、`MODEL_TASK_PREPROCESS_KERNEL`。
+
+同理，也可以存在：
+
+1. `FusionBoundaryTaskCodegenHandler`
+   - 同时覆盖 `MODEL_TASK_FUSION_START` 与 `MODEL_TASK_FUSION_END`
+2. `EndGraphTaskCodegenHandler`
+   - 覆盖 `MODEL_TASK_END_GRAPH`
+3. 后续再按 family 增量补充 `MemcpyTaskCodegenHandler`、`HcclTaskCodegenHandler` 等
+
+迁移原则如下：
 
 1. 第一阶段继续复用其 task type 分发能力。
-2. 但其输出从“直接拼接整文件代码”改为“产出任务语义片段或 section model”。
-3. 逐步收敛为只生成与 task 相关的动态 section 数据。
+2. 一个 handler 同时提供 `Contribute()` 和 `Render()` 两个入口。
+3. `Contribute()` 只产出语义对象，`Render()` 只消费语义对象生成代码文本。
+4. 架构依赖上，builder 流程只使用 `Contribute()`；`Render()` 仅在渲染阶段被调用，不参与分析层依赖收敛。
 
 伪代码示意：
 
 ```cpp
-struct TaskSectionContribution {
-  int64_t op_index = -1;
-  std::vector<std::string> args_setup_code;
-  std::vector<std::string> dist_code;
-  std::vector<std::string> dist_impl_code;
-};
-
-class TaskCodeContributor {
+class TaskTypeCodegenHandler {
  public:
   virtual Status Contribute(const TaskAnalyzeContext &ctx,
-                            TaskSectionContribution &out) = 0;
+                            TaskSemanticContribution &out) = 0;
+
+  virtual std::string Render(const TaskSemanticContribution &semantic,
+                             const TaskRenderContext &ctx) const = 0;
 };
 ```
 
@@ -448,6 +907,7 @@ class LoadAndRunFragmentRenderer {
   std::string RenderRunImpl(const Om2Document &doc) const;
   std::string RenderTaskDistribution(const Om2Document &doc) const;
   std::string RenderTaskDistributionImpl(const Om2Document &doc) const;
+  std::string RenderTaskSemantic(const TaskSemanticContribution &task) const;
 };
 
 class LoadAndRunSourceRenderer {
@@ -455,10 +915,9 @@ class LoadAndRunSourceRenderer {
   std::string Render(const Om2Document &doc) const {
     TemplateData data;
     data["interface_header"] = doc.model_name + "_interface.h";
-    data["common_helpers"] = assets_.Get(AssetId::kCommonHelpersInc);
-    data["aicpu_helpers"] = assets_.Get(AssetId::kAicpuExtInfoHelpersInc);
+    data["helpers"] = RenderSnippets(CollectRequiredSnippets(doc.tasks));
     data["run_impl"] = fragment_renderer_.RenderRunImpl(doc);
-    return template_renderer_.Render(assets_.Get(AssetId::kLoadAndRunSourceTpl), data);
+    return template_renderer_.Render(assets_.GetTemplate(TemplateId::kLoadAndRunSource), data);
   }
 };
 ```
@@ -533,15 +992,16 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant Builder as TaskLaunchAnalyzer
-    participant Contributor as TaskCodeContributor
+    participant Handler as TaskTypeCodegenHandler
     participant Doc as Om2Document
     participant Renderer as LoadAndRunFragmentRenderer
 
-    Builder->>Contributor: Contribute(task_def, op_desc, runtime_ctx)
-    Contributor-->>Builder: TaskSectionContribution
-    Builder-->>Doc: append task_launches / args_entries
-    Renderer->>Doc: read task_launches
-    Renderer-->>Renderer: render setup + launch statements
+    Builder->>Handler: Contribute(task_def, op_desc, runtime_ctx)
+    Handler-->>Builder: TaskSemanticContribution
+    Builder-->>Doc: append task semantic
+    Renderer->>Doc: read task semantics
+    Renderer->>Handler: Render(semantic, render_ctx)
+    Handler-->>Renderer: task code fragment
 ```
 
 ## 13. 关键伪代码
@@ -595,47 +1055,96 @@ Status Om2DocumentBuilder::Build(const GeModelPtr &ge_model, Om2Document &doc) {
   GE_ASSERT_NOTNULL(ge_model);
   doc.model_name = ge_model->GetName();
 
-  GE_ASSERT_SUCCESS(runtime_analyzer_.Analyze(ge_model, doc.runtime_param));
+  GE_ASSERT_SUCCESS(runtime_analyzer_.Analyze(ge_model, doc.runtime));
   GE_ASSERT_SUCCESS(resource_analyzer_.Analyze(ge_model, doc));
-  GE_ASSERT_SUCCESS(kernel_registry_analyzer_.Analyze(ge_model, doc.kernel_records));
-  GE_ASSERT_SUCCESS(args_table_analyzer_.Analyze(ge_model, doc.args_entries));
-  GE_ASSERT_SUCCESS(task_launch_analyzer_.Analyze(ge_model, doc.task_launches));
+  GE_ASSERT_SUCCESS(kernel_registry_analyzer_.Analyze(ge_model, doc.kernel_registry));
+  GE_ASSERT_SUCCESS(task_launch_analyzer_.Analyze(ge_model, doc.tasks, doc.args_table));
 
   return SUCCESS;
 }
 ```
 
-### 14.3 任务 contributor 伪代码
+### 14.3 Kernel family 语义构建伪代码
 
 ```cpp
-Status KernelTaskCodeContributor::Contribute(const TaskAnalyzeContext &ctx,
-                                             TaskSectionContribution &out) {
-  out.op_index = ParseOpIndex(ctx.task_def);
+Status KernelTaskCodegenHandler::Contribute(const TaskAnalyzeContext &ctx,
+                                            TaskSemanticContribution &out) {
+  KernelTaskContribution contribution;
+  contribution.header.task_type = ctx.task_type;
+  contribution.header.op_index = ParseOpIndex(ctx.task_def);
+  contribution.header.op_name = ctx.op_desc->GetName();
+  contribution.header.op_type = ctx.op_desc->GetType();
+  contribution.header.stream_id = ctx.task_def.stream_id();
 
   LaunchConfig config;
   GE_ASSERT_SUCCESS(BuildLaunchConfig(ctx.op_desc, ctx.task_def, config));
 
-  out.args_setup_code.push_back("  auto args_ptr = args_table_.GetArgs(...);");
-  out.args_setup_code.push_back(RenderIoAddrSetup(config));
-  out.args_setup_code.push_back(RenderExtInfoSetup(config));
+  contribution.semantic.is_all_kernel = Om2CodegenUtils::IsAllKernel(ctx.task_type);
+  contribution.semantic.is_aicpu = DetectAicpuKernel(ctx.task_def);
+  contribution.semantic.block_dim = config.block_dim;
+  contribution.semantic.launch = BuildLaunchCallSemantic(config);
+  contribution.semantic.input_addrs = BuildInputAddrSemantics(ctx, config);
+  contribution.semantic.output_addrs = BuildOutputAddrSemantics(ctx, config);
+  contribution.semantic.workspace_addrs = BuildWorkspaceAddrSemantics(ctx, config);
+  contribution.semantic.ordered_arg_values = BuildOrderedArgs(ctx, config);
+  contribution.semantic.aicpu_ext_info = BuildAicpuExtInfoIfNeeded(ctx, config);
+  contribution.semantic.args_table_entry =
+      BuildArgsTableEntryIfNeeded(ctx, config, contribution.semantic.ordered_arg_values);
 
-  out.dist_code.push_back(RenderLaunchCall(config));
-  out.dist_impl_code.push_back(RenderDistributionImpl(config));
+  contribution.header.required_snippets = CollectRequiredSnippets(contribution.semantic);
+  out = std::move(contribution);
 
   return SUCCESS;
 }
 ```
 
-### 14.4 文件渲染伪代码
+### 14.4 控制类 task 语义构建伪代码
+
+```cpp
+Status FusionBoundaryTaskCodegenHandler::Contribute(const TaskAnalyzeContext &ctx,
+                                                    TaskSemanticContribution &out) {
+  FusionBoundaryTaskContribution contribution;
+  contribution.header.task_type = ctx.task_type;
+  contribution.header.stream_id = ctx.task_def.stream_id();
+
+  if (ctx.task_type == MODEL_TASK_FUSION_START) {
+    contribution.semantic.kind = FusionBoundaryTaskSemantic::BoundaryKind::kFusionStart;
+    contribution.semantic.distribute_func_name = "KernelFusionStartDistribute";
+    contribution.semantic.runtime_api_name = "rtKernelFusionStart";
+  } else {
+    contribution.semantic.kind = FusionBoundaryTaskSemantic::BoundaryKind::kFusionEnd;
+    contribution.semantic.distribute_func_name = "KernelFusionEndDistribute";
+    contribution.semantic.runtime_api_name = "rtKernelFusionEnd";
+  }
+
+  out = std::move(contribution);
+  return SUCCESS;
+}
+```
+
+### 14.5 task 渲染分派伪代码
+
+```cpp
+std::string LoadAndRunFragmentRenderer::RenderTaskSemantic(
+    const TaskSemanticContribution &task) const {
+  return std::visit(
+      [&](const auto &contribution) -> std::string {
+        return handler_factory_.Get(contribution.header.task_type).Render(task, render_ctx_);
+      },
+      task);
+}
+```
+
+### 14.6 文件渲染伪代码
 
 ```cpp
 std::string KernelRegSourceRenderer::Render(const Om2Document &doc) const {
   TemplateData data;
   data["interface_header"] = doc.model_name + "_interface.h";
-  data["kernel_reg_helpers"] = assets_.Get(AssetId::kKernelRegHelpersInc);
-  data["register_impl"] = fragment_renderer_.RenderRegisterImpl(doc.kernel_records);
+  data["kernel_reg_helpers"] = assets_.GetSnippet(SnippetId::kKernelRegHelpers);
+  data["register_impl"] = fragment_renderer_.RenderRegisterImpl(doc.kernel_registry);
   return template_renderer_.Render(
-      assets_.Get(AssetId::kKernelRegSourceTpl), data);
+      assets_.GetTemplate(TemplateId::kKernelRegSource), data);
 }
 ```
 
@@ -646,14 +1155,16 @@ std::string KernelRegSourceRenderer::Render(const Om2Document &doc) const {
 ```text
 base/common/om2/codegen/
   assets/
-    interface_header.tpl
-    resources_source.tpl
-    kernel_reg_source.tpl
-    args_manager_source.tpl
-    load_and_run_source.tpl
-    common_helpers.inc
-    aicpu_ext_info_helpers.inc
-    kernel_reg_helpers.inc
+    templates/
+      interface_header.tpl
+      resources_source.tpl
+      kernel_reg_source.tpl
+      args_manager_source.tpl
+      load_and_run_source.tpl
+    snippets/
+      common_helpers.inc
+      aicpu_ext_info_helpers.inc
+      kernel_reg_helpers.inc
 
   analysis/
     om2_document.h
@@ -663,8 +1174,6 @@ base/common/om2/codegen/
     resource_analyzer.cc
     kernel_registry_analyzer.h
     kernel_registry_analyzer.cc
-    args_table_analyzer.h
-    args_table_analyzer.cc
     task_launch_analyzer.h
     task_launch_analyzer.cc
 
@@ -673,8 +1182,6 @@ base/common/om2/codegen/
     asset_repository.cc
     template_renderer.h
     template_renderer.cc
-    ast_lowering.h
-    ast_lowering.cc
     interface_header_renderer.h
     interface_header_renderer.cc
     resources_source_renderer.h
