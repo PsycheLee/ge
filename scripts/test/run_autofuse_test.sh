@@ -562,6 +562,7 @@ codegen_e2e_st() {
                     store_empty_tensor_e2e \
                     load_rsum_invalid_axis_store_e2e \
                     load_gather_first_axis_split_b_t_abs_store_e2e \
+                    load_rargmax_store_e2e \
                     load_logicalnot_store_e2e"
     # backend_e2e_st
   MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
