@@ -27,6 +27,27 @@ bool IsChangedByRefNode(const NodePtr &node) {
   return (type == REFSWITCH) || (type == REFMERGE) || (type == READVARIABLEOP);
 }
 
+bool IsRefFromVar(const OutDataAnchorPtr &out_anchor, const NodePtr &src_node,
+                  const SymbolToAnchors &symbol_to_anchors,
+                  const AnchorToSymbol &anchor_to_symbol) {
+  NodeIndexIO out_anchor_node(src_node, out_anchor->GetIdx(), kOut);
+  const auto out_anchor_symbol_iter = anchor_to_symbol.find(out_anchor_node.ToString());
+  if (out_anchor_symbol_iter != anchor_to_symbol.end()) {
+    const auto &symbol = out_anchor_symbol_iter->second;
+    const auto anchors_iter = symbol_to_anchors.find(symbol);
+    if (anchors_iter != symbol_to_anchors.end()) {
+      for (const auto iter : anchors_iter->second) {
+        const auto symbol_node = iter.node_;
+        GE_ASSERT_NOTNULL(symbol_node);
+        if (OpTypeUtils::IsVarLikeNode(symbol_node->GetType())) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 bool IsNoNeedInsertTensorMove(const NodePtr &node) {
   NodePtr real_node = node;
   if (OpTypeUtils::IsDataNode(real_node->GetType())) {
@@ -51,6 +72,12 @@ Status InnerTensorMoveAddPass::Run(ComputeGraphPtr graph) {
                       graph->GetName().c_str());
   }
   GE_ASSERT_SUCCESS(PassUtils::UpdateRefAttr(graph));
+
+  SymbolToAnchors symbol_to_anchors;
+  AnchorToSymbol anchor_to_symbol;
+  GE_ASSERT_SUCCESS(GraphUtils::GetRefMapping(graph, symbol_to_anchors, anchor_to_symbol),
+                    "[Call][GetRefMapping] for graph:%s failed.", graph->GetName().c_str());
+
   for (const auto &node : graph->GetDirectNode()) {
     auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
@@ -80,6 +107,13 @@ Status InnerTensorMoveAddPass::Run(ComputeGraphPtr graph) {
         GELOGD("ref node %s input is %s, skip insert inner Tensormove", node->GetNamePtr(), ref_input_node->GetNamePtr());
         continue;
       }
+
+      if (IsRefFromVar(out_data_anchor, node, symbol_to_anchors, anchor_to_symbol)) {
+        GELOGD("ref node %s is ref from var, skip insert inner Tensormove", node->GetNamePtr(),
+               ref_input_node->GetNamePtr());
+        continue;
+      }
+
       std::vector<InDataAnchorPtr> target_in_data_anchors; // 记录ref_input_node多引用时需要重新连边的输入inanchor
       for (const auto &peer_in_data_anchor : peer_out_data_anchor->GetPeerInDataAnchors()) {
         GE_ASSERT_NOTNULL(peer_in_data_anchor);
