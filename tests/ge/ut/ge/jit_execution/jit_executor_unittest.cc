@@ -524,65 +524,65 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node_with
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
-TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_node) {
-  GTEST_SKIP() << "GE修改桩存导致用例走到自动融合，下一个pr修复";
-  // 1 准备构造jit executor的入参
-  ModelExecutor model_executor;
-  model_executor.Initialize({}, 0);
-  GraphManager graph_manager;
-  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
-  UserGraphExecutionQueue task_queue;
-  uint32_t user_graph_id = 0u;
-  auto graph = JitShareGraph::OneReshapeNodeTwoRelu();
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  ExecutionOrder order({user_graph_id, compute_graph});
-  CompileContext compile_context(graph_manager);
-  CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
-  std::mutex tmp_mutex;
+// TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_node) {
+//   GTEST_SKIP() << "GE修改桩存导致用例走到自动融合，下一个pr修复";
+//   // 1 准备构造jit executor的入参
+//   ModelExecutor model_executor;
+//   model_executor.Initialize({}, 0);
+//   GraphManager graph_manager;
+//   EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
+//   UserGraphExecutionQueue task_queue;
+//   uint32_t user_graph_id = 0u;
+//   auto graph = JitShareGraph::OneReshapeNodeTwoRelu();
+//   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+//   ExecutionOrder order({user_graph_id, compute_graph});
+//   CompileContext compile_context(graph_manager);
+//   CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);
+//   std::mutex tmp_mutex;
 
-  // 2 构造jit executor
-  auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
-  EXPECT_NE(jit_executor, nullptr);
-  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
-  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
-  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
-  auto stream = rts_stub.GetAllRtStreams().at(0);
-  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
-  EXPECT_NE(allocator, nullptr); // required 1 allocator
+//   // 2 构造jit executor
+//   auto jit_executor = JitExecutor::Create(graph_manager, task_queue, order, compile_context, cmc, tmp_mutex);
+//   EXPECT_NE(jit_executor, nullptr);
+//   // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+//   auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+//   EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+//   auto stream = rts_stub.GetAllRtStreams().at(0);
+//   auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+//   EXPECT_NE(allocator, nullptr); // required 1 allocator
 
-  // 3 准备执行接口的入参并触发执行
-  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
-  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
-  td.SetOriginShape(Shape(shape_dim));
-  Tensor tensor(td);
-  std::vector<int64_t> input_data_1(36, 0);
-  tensor.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), 36 * sizeof(int64_t));
-  std::vector<int64_t> input_data_2{2, 3, 3, 2};
-  TensorDesc desc_2(Shape({4}), FORMAT_NCHW, DT_INT32);
-  desc_2.SetOriginShape(Shape({4}));
-  Tensor input_tensor_2{desc_2};
-  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
-  std::vector<int64_t> data3_shape_dim = {2, 3, 3};
-  TensorDesc td3(Shape(data3_shape_dim), FORMAT_NCHW, DT_FLOAT);
-  td3.SetOriginShape(Shape(data3_shape_dim));
-  Tensor tensor3(td3);
-  std::vector<Tensor> inputs{tensor, input_tensor_2, tensor3};
-  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
-    EXPECT_EQ(status, SUCCESS);
-    EXPECT_EQ(outputs.size(), 2);
-    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
-    EXPECT_EQ(cur_dims, shape_dim);
-    return SUCCESS;
-  };
+//   // 3 准备执行接口的入参并触发执行
+//   std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+//   TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+//   td.SetOriginShape(Shape(shape_dim));
+//   Tensor tensor(td);
+//   std::vector<int64_t> input_data_1(36, 0);
+//   tensor.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), 36 * sizeof(int64_t));
+//   std::vector<int64_t> input_data_2{2, 3, 3, 2};
+//   TensorDesc desc_2(Shape({4}), FORMAT_NCHW, DT_INT32);
+//   desc_2.SetOriginShape(Shape({4}));
+//   Tensor input_tensor_2{desc_2};
+//   input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
+//   std::vector<int64_t> data3_shape_dim = {2, 3, 3};
+//   TensorDesc td3(Shape(data3_shape_dim), FORMAT_NCHW, DT_FLOAT);
+//   td3.SetOriginShape(Shape(data3_shape_dim));
+//   Tensor tensor3(td3);
+//   std::vector<Tensor> inputs{tensor, input_tensor_2, tensor3};
+//   const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
+//     EXPECT_EQ(status, SUCCESS);
+//     EXPECT_EQ(outputs.size(), 2);
+//     auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+//     EXPECT_EQ(cur_dims, shape_dim);
+//     return SUCCESS;
+//   };
 
-  std::vector<gert::Tensor> gert_inputs;
-  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
-  UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
-  EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
-  // 4 清理本用例相关资源
-  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
-  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
-}
+//   std::vector<gert::Tensor> gert_inputs;
+//   TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+//   UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
+//   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
+//   // 4 清理本用例相关资源
+//   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+//   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
+// }
 
 // 该用例放开需要解决：1、reshape算子原型中默认的attr定义；2、netout节点配置了ATTR_NAME_PARENT_NODE_INDEX属性
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_node) {

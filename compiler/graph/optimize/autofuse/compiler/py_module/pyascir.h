@@ -74,6 +74,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(RShift)           \
   OP(Isnan)            \
   OP(Max)              \
+  OP(ArgMax)           \
   OP(Any)              \
   OP(All)              \
   OP(Sum)              \
@@ -137,6 +138,5 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Trunc)            \
   OP(TruncToInt)       \
   OP(TruncDiv)         \
-  OP(Xor)              \
-  OP(Remainder)
+  OP(Xor)
 #endif

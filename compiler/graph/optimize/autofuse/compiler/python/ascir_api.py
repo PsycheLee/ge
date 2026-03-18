@@ -714,6 +714,59 @@ def Max(owner_graph: ascir.HintGraph,
     return _common_in_1_out_1_normal_op("Max", owner_graph, x, axis=axis, size=size, stride=stride)
 
 
+def ArgMax(owner_graph: ascir.HintGraph,
+           x: ascir.OpsOperatorOutput,
+           *,
+           axis: List[ascir.Axis],
+           size: Optional[List[ascir.SizeExpr]] = None,
+           stride: Optional[List[ascir.SizeExpr]] = None
+           ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("ArgMax", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def ArgMaxMultiRPhase1(owner_graph: ascir.HintGraph,
+                       x: ascir.OpsOperatorOutput,
+                       *,
+                       axis: List[ascir.Axis],
+                       size: Optional[List[ascir.SizeExpr]] = None,
+                       stride: Optional[List[ascir.SizeExpr]] = None
+                       ) -> tuple:
+    """ArgMax R轴分核 Phase1: 1输入2输出（value, index）"""
+    name = _generate_op_name(owner_graph, "argmaxmultirphase1")
+    op_class = getattr(ascir.ops, "ArgMaxMultiRPhase1")
+    op_instance = op_class(name)
+    meta = _get_metadata(owner_graph)
+    meta.ops.append(op_instance)
+    op_instance.attr.sched.axis = axis
+    op_instance.x = x
+    _infer_or_set_view(op_instance.value, axis, size, stride)
+    _infer_or_set_view(op_instance.index, axis, size, stride)
+    op_instance.infer_dtype()
+    return (op_instance.value, op_instance.index)
+
+
+def ArgMaxMultiRPhase2(owner_graph: ascir.HintGraph,
+                       value: ascir.OpsOperatorOutput,
+                       index: ascir.OpsOperatorOutput,
+                       *,
+                       axis: List[ascir.Axis],
+                       size: Optional[List[ascir.SizeExpr]] = None,
+                       stride: Optional[List[ascir.SizeExpr]] = None
+                       ) -> ascir.OpsOperatorOutput:
+    """ArgMax R轴分核 Phase2: 2输入1输出"""
+    name = _generate_op_name(owner_graph, "argmaxmultirphase2")
+    op_class = getattr(ascir.ops, "ArgMaxMultiRPhase2")
+    op_instance = op_class(name)
+    meta = _get_metadata(owner_graph)
+    meta.ops.append(op_instance)
+    op_instance.attr.sched.axis = axis
+    op_instance.value = value
+    op_instance.index = index
+    _infer_or_set_view(op_instance.y, axis, size, stride)
+    op_instance.infer_dtype()
+    return op_instance.y
+
+
 def Any(owner_graph: ascir.HintGraph,
         x: ascir.OpsOperatorOutput,
         *,
@@ -893,16 +946,6 @@ def TrueDiv(owner_graph: ascir.HintGraph,
             stride: Optional[List[ascir.SizeExpr]] = None
             ) -> ascir.OpsOperatorOutput:
     return _common_in_2_out_1_normal_op("TrueDiv", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
-
-def Remainder(owner_graph: ascir.HintGraph,
-            x1: ascir.OpsOperatorOutput,
-            x2: ascir.OpsOperatorOutput,
-            *,
-            axis: List[ascir.Axis],
-            size: Optional[List[ascir.SizeExpr]] = None,
-            stride: Optional[List[ascir.SizeExpr]] = None
-            ) -> ascir.OpsOperatorOutput:
-    return _common_in_2_out_1_normal_op("Remainder", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
 
 def Minimum(owner_graph: ascir.HintGraph,
             x1: ascir.OpsOperatorOutput,

@@ -202,6 +202,9 @@ inline const std::string kDuplicate = "Duplicate";
 inline const std::string kGatherMask = "GatherMask";
 inline const std::string kMaxs = "Maxs";
 inline const std::string kMax = "Max";
+inline const std::string kArgMax = "ArgMax";
+inline const std::string kArgMaxMultiRPhase1 = "ArgMaxMultiRPhase1";
+inline const std::string kArgMaxMultiRPhase2 = "ArgMaxMultiRPhase2";
 inline const std::string kMins = "Mins";
 inline const std::string kMuls = "Muls";
 inline const std::string kOr = "Or";
@@ -330,7 +333,6 @@ inline const std::string kTruncDiv = "TruncDiv";
 inline const std::string kRoundToInt = "RoundToInt";
 inline const std::string kTruncToInt = "TruncToInt";
 inline const std::string kTrunc = "Trunc";
-inline const std::string kRemainder = "Remainder";
 #define JOIN(a, b) a##b
 #define JOIN_A_B_C(a, b, c) a##b##c
 }  // namespace att
