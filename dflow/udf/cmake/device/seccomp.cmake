@@ -34,7 +34,7 @@ else()
             TLS_VERIFY        OFF
             DOWNLOAD_DIR      ${CMAKE_BINARY_DIR}/downloads
             PREFIX            third_party
-            CONFIGURE_COMMAND cd <SOURCE_DIR> && ./autogen.sh && ./configure --prefix=<INSTALL_DIR>
+            CONFIGURE_COMMAND bash -c "cd <SOURCE_DIR> && test -f include/seccomp.h || (./autogen.sh && ./configure --prefix=<INSTALL_DIR>)"
             INSTALL_COMMAND   ""
             BUILD_COMMAND     ""
             )
