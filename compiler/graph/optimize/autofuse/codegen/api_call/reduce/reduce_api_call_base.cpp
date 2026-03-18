@@ -220,4 +220,77 @@ void ReduceDimACodeGen(const Tensor &x, const std::string &apiName, std::strings
   return;
 }
 
-}  // namespace codegen
+void ArgMaxMultiRPhase1CodeGen(const std::string &dtype_name, const TPipe &tpipe,
+                                const Tensor &x,
+                                const std::vector<ascir::AxisId> &current_axis,
+                                int64_t id, int64_t tmp_reduce_id,
+                                const std::string &reduce_pattern,
+                                std::stringstream &ss) {
+  // ArgMaxMultiRPhase1特殊处理：直接调用ArgmaxExtend和ReduceMax分别获取索引和值
+  // ArgMaxMultiRPhase1 有两个生命周期为0的tmp_buf：
+  //   - 第一个(tmp_reduce_id)：索引的临时存储
+  //   - 第二个(tmp_reduce_id + 1)：当前迭代的value临时存储
+  // 注意：与ArgMax不同，ArgMaxMultiRPhase1本身自带两个输出，所以不需要生命周期为1的tmp_buf
+
+  // 索引：生命周期0的第一个tmp_buf
+  ss << "LocalTensor<int64_t> tmp_argmax_index;" << std::endl;
+  ss << "tmp_argmax_index = " << tpipe.tmp_buf << "_" << std::to_string(tmp_reduce_id)
+     << ".template ReinterpretCast<int64_t>();" << std::endl;
+
+  // 当前value：生命周期0的第二个tmp_buf
+  int64_t tmp_reduce_id_value = tmp_reduce_id + 1;
+  ss << "LocalTensor<" << dtype_name << "> tmp_argmax_value_current;" << std::endl;
+  ss << "tmp_argmax_value_current = " << tpipe.tmp_buf << "_" << std::to_string(tmp_reduce_id_value)
+     << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+
+  // 调用ArgmaxExtend获取索引
+  ss << "ArgmaxExtend<" << dtype_name << ", " << reduce_pattern << ", false>("
+     << "tmp_argmax_index[0], "
+     << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+     << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+
+  // 调用ReduceMax获取最大值
+  ss << "ReduceMax<" << dtype_name << ", " << reduce_pattern << ", false>("
+     << "tmp_argmax_value_current[0], "
+     << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+     << tpipe.tmp_buf << "_" << std::to_string(id) << ", tmp_reduce_shape, true);" << std::endl;
+
+  return;
+}
+
+void GenLastTwoRAxisSizeProductCode(const Tensor &x, const Tensor &y,
+                                    const TPipe &tpipe, std::stringstream &ss) {
+  // 收集所有R轴
+  std::vector<std::pair<ascir::AxisId, size_t>> r_axes;
+
+  for (size_t i = 0; i < x.axis.size(); ++i) {
+    bool is_r_axis = (y.axis_strides[i] == Zero && x.axis_strides[i] != Zero);
+    if (is_r_axis) {
+      r_axes.push_back({x.axis[i], i});
+    }
+  }
+
+  // 根据R轴数量生成不同的代码
+  if (r_axes.size() >= 2) {
+    // 有至少两个R轴，使用最后两个R轴
+    ascir::AxisId last_r_axis = r_axes[r_axes.size() - 1].first;
+    ascir::AxisId second_last_r_axis = r_axes[r_axes.size() - 2].first;
+
+    ss << "// 最后两个R轴大小的乘积，作为每个核处理的R轴块大小" << std::endl;
+    ss << "int64_t r_axis_block_size = "
+       << tpipe.tiler.Size(last_r_axis)
+       << " * "
+       << tpipe.tiler.Size(second_last_r_axis)
+       << ";" << std::endl;
+  } else if (r_axes.size() == 1) {
+    // 只有一个R轴
+    ss << "// 只有一个R轴，使用其大小作为块大小" << std::endl;
+    ss << "int64_t r_axis_block_size = " << tpipe.tiler.Size(r_axes[0].first) << ";" << std::endl;
+  } else {
+    // 没有R轴（特殊情况）
+    ss << "// 没有R轴，使用默认值" << std::endl;
+    ss << "int64_t r_axis_block_size = 1;" << std::endl;
+  }
+}
+
+}  // namespace reduce_base
