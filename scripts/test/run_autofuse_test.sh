@@ -464,7 +464,7 @@ get_coverage() {
     rm -rf ${BASEPATH}/cov
     mk_dir ${BASEPATH}/cov
     lcov -c \
-      -d ${BUILD_RELATIVE_PATH}/ \
+      -d compile/graph/optimize/autofuse/ \
       -o cov/tmp.info
     echo ${ASCEND_INSTALL_PATH}
     lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' -o cov/coverage.info
