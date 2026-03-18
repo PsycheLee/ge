@@ -463,31 +463,29 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
     uint64_t pre_gather_idx_from = (offset / x1_gather_dim_stride) / x2_tensor_size;
     uint64_t pre_gather_idx_to = ((offset + ub_actual_size - 1) / x1_gather_dim_stride) / x2_tensor_size;
     const uint64_t base_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride;
-    if (pre_gather_idx_from == pre_gather_idx_to && index_idx_from <= index_idx_to) {
-        uint64_t dst_p = 0;
-        auto process_index = [&](uint64_t index_idx, uint64_t back_gather_idx_first, uint64_t back_gather_idx_last) {
-            T2 index_value = src2.GetValue(index_idx);
-            if constexpr (negative_index_support) {
-                index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
-            }
-            bool is_out = index_value < 0 || index_value >= x1_gather_dim_size;
-            uint64_t param_offset = base_offset + index_value * x1_gather_dim_stride + back_gather_idx_first;
-            uint64_t copy_size = (index_idx == index_idx_to) ? (back_gather_idx_last + 1) : (x1_gather_dim_stride - back_gather_idx_first);
-            DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, copy_size, is_out);
-            dst_p += copy_size;
-        };
-        if (index_idx_from == index_idx_to) {
-            uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
-            process_index(index_idx_from, back_gather_idx_first, 0);
-        } else {
-            uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
-            process_index(index_idx_from, back_gather_idx_first, 0);
-            for (int i = index_idx_from + 1; i < index_idx_to; i++) {
-                process_index(i, 0, 0);
-            }
-            uint64_t back_gather_idx_last = (offset + ub_actual_size - 1) % x1_gather_dim_stride;
-            process_index(index_idx_to, 0, back_gather_idx_last);
+    auto process_index = [&](uint64_t index_idx, uint64_t back_gather_idx_first, uint64_t back_gather_idx_last, uint64_t dst_p) {
+        T2 index_value = src2.GetValue(index_idx);
+        if constexpr (negative_index_support) {
+            index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
         }
+        bool is_out = index_value < 0 || index_value >= x1_gather_dim_size;
+        uint64_t param_offset = base_offset + index_value * x1_gather_dim_stride + back_gather_idx_first;
+        uint64_t copy_size = (index_idx == index_idx_to) ? (back_gather_idx_last + 1) : (x1_gather_dim_stride - back_gather_idx_first);
+        DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, copy_size, is_out);
+        return dst_p + copy_size;
+    };
+    if (pre_gather_idx_from == pre_gather_idx_to && index_idx_from < index_idx_to) {
+        uint64_t dst_p = 0;
+        uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
+        dst_p = process_index(index_idx_from, back_gather_idx_first, 0, dst_p);
+        for (int i = index_idx_from + 1; i < index_idx_to; i++) {
+            dst_p = process_index(i, 0, 0, dst_p);
+        }
+        uint64_t back_gather_idx_last = (offset + ub_actual_size - 1) % x1_gather_dim_stride;
+        process_index(index_idx_to, 0, back_gather_idx_last, dst_p);
+    } else if (pre_gather_idx_from == pre_gather_idx_to && index_idx_from == index_idx_to) {
+        uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
+        process_index(index_idx_from, back_gather_idx_first, 0, 0);
     } else {
         GatherExtendDefault<T1, T2, CASE, VECTORIZED_AXIS_SIZE, negative_index_support>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
                                                       PASS_VECTORIZED_AXIS_PARAMS_SIMD(1), PASS_VECTORIZED_AXIS_PARAMS_SIMD(2), PASS_VECTORIZED_AXIS_PARAMS_SIMD(3),
