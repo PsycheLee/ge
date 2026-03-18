@@ -48,6 +48,32 @@ constexpr const char kInputTensorDescName[] = "input_tensor_desc";
 constexpr const char kOutputTensorDescName[] = "output_tensor_desc";
 const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
 const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
+
+Status RequireContiguousInputBufs(const ge::AscNodePtr &node, ApiCall &api_call, TPipe &tpipe) {
+  std::vector<ascir::BufId> input_buf_ids;
+  for (const auto &input : api_call.inputs) {
+    const auto input_tensor = tpipe.GetTensor(input->id);
+    GE_ASSERT_NOTNULL(input_tensor);
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(input_tensor->alloc_type != ge::AllocType::kAllocTypeBuffer, ge::SUCCESS,
+                                   "%s(%s) can not require contiguous TBufs, input contains non-TBuf",
+                                   node->GetNamePtr(), api_call.api_name_.c_str());
+    const auto &buf = tpipe.GetBuf(input_tensor->buf_id);
+    const auto ref_count = buf.merge_scopes.size() + buf.not_merge_tensors.size() + buf.tmp_buf_size_list.size();
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(
+        ref_count > 1UL, ge::SUCCESS,
+        "%s(%s) can not require contiguous TBufs, input buf is reused with other tensors, buf_id = %ld",
+        node->GetNamePtr(), api_call.api_name_.c_str(), input_tensor->buf_id);
+    input_buf_ids.emplace_back(input_tensor->buf_id);
+  }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(!tpipe.contiguous_buf_ids.empty(), ge::SUCCESS,
+                                 "%s(%s) can not require contiguous tbufs, already required by other ApiCall",
+                                  node->GetNamePtr(), api_call.api_name_.c_str());
+  tpipe.contiguous_buf_ids = std::move(input_buf_ids);
+  api_call.is_input_tbuf_contiguous = true;
+  GELOGD("%s(%s) required contiguous input TBuf, buf list = %s", node->GetNamePtr(), api_call.api_name_.c_str(),
+         ge::ToString(tpipe.contiguous_buf_ids).c_str());
+  return ge::SUCCESS;
+}
 }  // namespace
 
 std::ostream &operator<<(std::ostream &os, const Code &obj) {
@@ -1464,7 +1490,19 @@ Status TPipe::LocalTBufAlloc(const TBuf &buf, std::string &result, const bool wi
 Status TPipe::LocalTBufAllocLoopTwice(std::string &result, const bool with_define) const {
   stringstream ss;
   std::string tmp;
+  // 优先分配需要连续的TBuf, 不会与tmp buf进行复用
+  for (const auto buf_id : this->contiguous_buf_ids) {
+    const auto it = this->bufs.find(buf_id);
+    GE_ASSERT_TRUE(it != this->bufs.cend(), "buf not found, buf_id = %ld", buf_id);
+    const auto &buf = it->second;
+    GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp, with_define), "Codegen TBuf alloc failed(no tmp buf).");
+    ss << tmp;
+  }
+  std::set<ascir::BufId> allocated{this->contiguous_buf_ids.cbegin(), this->contiguous_buf_ids.cend()};
   for (auto &pair : this->bufs) {
+    if (allocated.find(pair.first) != allocated.end()) {
+      continue;
+    }
     auto &buf = pair.second;
     if (!buf.tmp_buf_reuse) {
       GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp, with_define), "Codegen TBuf alloc failed(no tmp buf).");
@@ -2501,7 +2539,9 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
              in->attr.mem.tensor_id, in_call->second->type.c_str(), in_index, call->type.c_str());
       ++input_index;
     }
-
+    if (is_cont_buf_required) {
+      GE_ASSERT_SUCCESS(RequireContiguousInputBufs(node, *call, tpipe));
+    }
     if (IsOps<Output>(node)) {
       continue;
     }
