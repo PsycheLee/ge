@@ -202,6 +202,7 @@ inline const std::string kDuplicate = "Duplicate";
 inline const std::string kGatherMask = "GatherMask";
 inline const std::string kMaxs = "Maxs";
 inline const std::string kMax = "Max";
+inline const std::string kArgMax = "ArgMax";
 inline const std::string kMins = "Mins";
 inline const std::string kMuls = "Muls";
 inline const std::string kOr = "Or";
