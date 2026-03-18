@@ -58,13 +58,23 @@ function(do_backend_e2e_st_test)
     execute_process(COMMAND touch ${ARG_KERNEL_SRC}   # 创建第一类用例生成的空文件
                     WORKING_DIRECTORY ${ARG_WORKDIR})
 
-    add_custom_target(call_${E2E_ST1_GENERATOR_EXE_NAME} ALL
-                      COMMAND ${E2E_ST1_GENERATOR_EXE_NAME}
-                      DEPENDS ${E2E_ST1_GENERATOR_EXE_NAME}
-                      WORKING_DIRECTORY ${ARG_WORKDIR})
+    # add_custom_target(call_${E2E_ST1_GENERATOR_EXE_NAME} ALL
+    #                   COMMAND ${E2E_ST1_GENERATOR_EXE_NAME}
+    #                   DEPENDS ${E2E_ST1_GENERATOR_EXE_NAME}
+    #                   WORKING_DIRECTORY ${ARG_WORKDIR})
 
+    # add_executable(${E2E_ST2_EXE_KERNEL_EXE_NAME} ${KERNEL_SRC} ${ARG_TEST_SRC})
+    # add_dependencies(${E2E_ST2_EXE_KERNEL_EXE_NAME} call_${E2E_ST1_GENERATOR_EXE_NAME})
+    add_custom_command(
+        OUTPUT ${KERNEL_SRC}
+        COMMAND ${E2E_ST1_GENERATOR_EXE_NAME}
+        DEPENDS ${E2E_ST1_GENERATOR_EXE_NAME}
+        WORKING_DIRECTORY ${ARG_WORKDIR}
+        COMMENT "Generating ${KERNEL_SRC}"
+    )
+    add_custom_target(generate_${E2E_ST1_GENERATOR_EXE_NAME} DEPENDS ${KERNEL_SRC})
     add_executable(${E2E_ST2_EXE_KERNEL_EXE_NAME} ${KERNEL_SRC} ${ARG_TEST_SRC})
-    add_dependencies(${E2E_ST2_EXE_KERNEL_EXE_NAME} call_${E2E_ST1_GENERATOR_EXE_NAME})
+    add_dependencies(${E2E_ST2_EXE_KERNEL_EXE_NAME} generate_${E2E_ST1_GENERATOR_EXE_NAME})
     target_include_directories(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE ${ARG_WORKDIR})
     target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} -Wl,--start-group dl platform graph metadef graph_base tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main -Wl,--end-group)
     target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} unified_dlog)
