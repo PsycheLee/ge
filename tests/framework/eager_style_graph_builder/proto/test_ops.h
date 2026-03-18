@@ -949,7 +949,13 @@ REG_OP(MapIndex)
     .OUTPUT(y, TensorType({DT_INT32}))
     .ATTR(transpose, Bool, false)
     .OP_END_FACTORY_REG(MapIndex)
-
+    
+REG_OP(FlattenV2)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .ATTR(axis, Int, 1)
+    .ATTR(end_axis, Int, -1)
+    .OP_END_FACTORY_REG(FlattenV2)
     
 }  // namespace ge 
 

@@ -5527,4 +5527,30 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSparseSoftmaxCrossEntropyW
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0}).GetDims());
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({s0, s1}).GetDims());
 }
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
+  const auto func = GetInferFunc("FlattenV2");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("FlattenV2", "flattenV2");
+
+  // 正常场景1：不传入axis和end_axis值，展平所有维度
+  // input_shape={s0, s1, s2} 
+  // 期望out_shape={s0 * s1 * s2}
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("axis");
+  AttrUtils::SetListInt(op_desc, "axis", 1);
+  op_desc->AppendIrAttrName("end_axis");
+  AttrUtils::SetListInt(op_desc, "end_axis", -1);
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0 * s1 * s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+}
 } // namespace ge
