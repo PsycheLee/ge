@@ -46,6 +46,8 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "register/optimization_option_registry.h"
 
+using StringVector = std::vector<std::string>;
+
 namespace fe {
 namespace {
 constexpr int64_t kInvalidStreamId = -1;
