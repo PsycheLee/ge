@@ -500,7 +500,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllVOpKernel(const ge::GETaskInfo &t
   CHK_RET(IsUsingOpenSource(openSourceTag));
   if (openSourceTag) {      
     HCCL_INFO("[HcomAlltoAllVOpKernel] enter opensource produce, call HcceAlltoAllVGraphMode");
-    CHK_PRT(HcceAlltoAllVGraphMode(sendBufPtr, sendCounts, sendDispls, sendType, recvBufPtr, recvCounts, recvDispls, recvType,
+    CHK_RET(HcceAlltoAllVGraphMode(sendBufPtr, sendCounts, sendDispls, sendType, recvBufPtr, recvCounts, recvDispls, recvType,
       groupName, stream, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
     HCCL_INFO("[HcomAlltoAllVOpKernel] HcceAlltoAllVGraphMode end");
   } else {
@@ -575,9 +575,9 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllOpKernel(const ge::GETaskInfo &ta
   HCCL_INFO("[HcomAlltoAllOpKernel] groupName: [%s]", groupName);
   bool openSourceTag = false;
   CHK_RET(IsUsingOpenSource(openSourceTag));
-  if (openSourceTag) {      
+  if (openSourceTag) {
     HCCL_INFO("[HcomAlltoAllOpKernel] enter opensource produce, call HcceAlltoAllGraphMode");
-    CHK_PRT(HcceAlltoAllGraphMode(sendBuf, sendCount, sendType, recvBuf, recvCount, recvType, groupName, stream, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+    CHK_RET(HcceAlltoAllGraphMode(sendBuf, sendCount, sendType, recvBuf, recvCount, recvType, groupName, stream, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
     HCCL_INFO("[HcomAlltoAllOpKernel] HcceAlltoAllGraphMode end");
   } else {
     CHK_RET(HcomAllToAll(sendBuf, sendCount, sendType, recvBuf, recvCount, recvType, groupName, stream,
@@ -665,7 +665,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllVCOpKernel(const ge::GETaskInfo &
   CHK_RET(IsUsingOpenSource(openSourceTag));
   if (openSourceTag) {
     HCCL_INFO("[HcomAlltoAllVCOpKernel] enter opensource produce, call HcceAlltoAllVCGraphMode");
-    CHK_PRT(HcceAlltoAllVCGraphMode(sendBufPtr, sendCountMatrix, sendType, recvBufPtr, recvType,
+    CHK_RET(HcceAlltoAllVCGraphMode(sendBufPtr, sendCountMatrix, sendType, recvBufPtr, recvType,
       groupName, stream, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
     HCCL_INFO("[HcomAlltoAllVCOpKernel] HcceAlltoAllVCGraphMode end");
   } else {
