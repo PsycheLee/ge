@@ -1219,7 +1219,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
       if (streamCount > 0) {
           streamArray = streams.data();
       }
-      CHK_PRT(HcceAllGatherGraphMode(commInputPtr, commOutputPtr, curCount, dataType, groupName, streamMain, tagVec[loopTime].c_str(),
+      CHK_PRT(HcceAllGatherGraphMode(commInputPtr, commOutputPtr, curCount, dataType, groupName, streamMain, tagVec[loopTime].c_str(), 
                                      streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomAllGatherLoop] HcceAllGatherGraphMode end");
     } else {
