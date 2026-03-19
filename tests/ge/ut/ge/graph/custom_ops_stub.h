@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -19,6 +19,17 @@
 class MyCustomOp : public ge::BaseCustomOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+using namespace ge;
+class MyCustomOp : public ge::EagerExecuteOp {
+ public:
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    (void)ctx;
+    return ge::GRAPH_SUCCESS;
+  };
+};
+class MyCustomOp2 : public EagerExecuteOp {
+ public:
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
     return ge::GRAPH_SUCCESS;
   };
@@ -27,6 +38,10 @@ class MyCustomOp : public ge::BaseCustomOp {
 class MyPortableOp : public ge::PortableOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+
+class MyCustomOp3 : public EagerExecuteOp, public CompilableOp {
+ public:
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
     return ge::GRAPH_SUCCESS;
   }
@@ -58,8 +73,24 @@ class MyPortableOpFailed : public ge::PortableOp {
     (void)buffer;
     return ge::GRAPH_FAILED;
   }
+    return GRAPH_SUCCESS;
+  };
+  graphStatus Compile(gert::OpCompileContext *ctx) override {
+    (void)ctx;
+    stub_compiled_path = "stub_compiled_path";
+    return GRAPH_SUCCESS;
+  }
+  graphStatus GetStubCompiledPath(std::string &path) {
+    path = stub_compiled_path;
+    return GRAPH_SUCCESS;
+  }
+
+ private:
+  std::string stub_compiled_path;
 };
 
 REG_AUTO_MAPPING_OP(MyCustomOp);
+REG_AUTO_MAPPING_OP(MyCustomOp2);
+REG_AUTO_MAPPING_OP(MyCustomOp3);
 REG_AUTO_MAPPING_OP(MyPortableOp);
 #endif
