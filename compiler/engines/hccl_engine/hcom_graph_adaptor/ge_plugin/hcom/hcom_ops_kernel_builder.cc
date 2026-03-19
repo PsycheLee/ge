@@ -820,7 +820,6 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
                          sCollectiveType.c_str()),
               HCCL_E_INTERNAL);
   CHK_RET(SetAttachedStreamInfoList(node, sGroup));
-  
   return HCCL_SUCCESS;
 }
 
