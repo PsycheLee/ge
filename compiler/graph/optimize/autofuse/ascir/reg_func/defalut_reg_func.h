@@ -55,6 +55,8 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTanhTmpSize(const ge::AscNode &
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcWhereTmpSize(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcAxpyTmpSize(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcSplitTmpSizeV2(const ge::AscNode &node);
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcRemainderTmpSizeV2(const ge::AscNode &node);
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcAbsTmpSizeV2(const ge::AscNode &node);
 
 }  // namespace ascir
 }  // namespace ge
