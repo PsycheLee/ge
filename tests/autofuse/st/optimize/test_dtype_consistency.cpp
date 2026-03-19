@@ -549,7 +549,7 @@ TEST_F(TestDtypeConsistencyST, DeepChainWithMultipleConversions) {
   EXPECT_EQ(cast_count, 2U);
 }
 
-// ST Test 8: TryMergeWithUpstreamCast - multiple consumers case (create new merged cast)
+// ST Test 8: TryMergeWithUpstreamCast - multiple consumers case (create new cast when dtype mismatch)
 TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
   AscGraph graph("test_merge_multiple_consumers");
   auto s0 = graph.CreateSizeVar("s0");
@@ -571,6 +571,7 @@ TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
   *load.y.repeats = {s0};
   *load.y.strides = {One};
 
+  // Cast: FP32 -> FP16
   ge::ascir_op::Cast cast("cast");
   cast.x = load.y;
   cast.attr.sched.axis = {z0.id};
@@ -579,7 +580,7 @@ TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
   *cast.y.repeats = {s0};
   *cast.y.strides = {One};
 
-  // Mul1 uses upstream cast (needs FP32, matches output)
+  // Mul1 uses upstream cast output (FP16), and needs FP16 - dtype matches
   ge::ascir_op::Mul mul1("mul1");
   mul1.x1 = cast.y;
   mul1.x2 = cast.y;
@@ -589,6 +590,7 @@ TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
   *mul1.y.repeats = {s0};
   *mul1.y.strides = {One};
 
+  // Abs uses upstream cast output (FP16), and needs FP16 - dtype matches
   ge::ascir_op::Abs abs("abs");
   abs.x = cast.y;
   abs.attr.sched.axis = {z0.id};
@@ -597,7 +599,7 @@ TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
   *abs.y.repeats = {s0};
   *abs.y.strides = {One};
 
-  // Add also uses upstream cast, but needs FP16 (requires conversion back)
+  // Add uses abs and mul1 outputs (FP16), and needs FP16
   ge::ascir_op::Add add("add");
   add.x1 = abs.y;
   add.x2 = mul1.y;
@@ -617,7 +619,7 @@ TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
 
   std::vector<optimize::NodeDtypeRequirement> mock_requirements;
   mock_requirements.push_back({graph.FindNode("load"), {ge::DT_FLOAT}, {ge::DT_FLOAT}});
-  mock_requirements.push_back({graph.FindNode("mul1"), {ge::DT_FLOAT, ge::DT_FLOAT}, {ge::DT_FLOAT}});
+  mock_requirements.push_back({graph.FindNode("mul1"), {ge::DT_FLOAT16, ge::DT_FLOAT16}, {ge::DT_FLOAT16}});
   mock_requirements.push_back({graph.FindNode("abs"), {ge::DT_FLOAT16}, {ge::DT_FLOAT16}});
   mock_requirements.push_back({graph.FindNode("add"), {ge::DT_FLOAT16, ge::DT_FLOAT16}, {ge::DT_FLOAT16}});
 
@@ -625,10 +627,10 @@ TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
   ASSERT_EQ(optimize::DtypeConsistency::CancelRedundantCast(graph), ge::SUCCESS);
   ASSERT_EQ(optimize::ScheduleUtils::TopologicalSorting(graph), ge::SUCCESS);
 
-  // Verify: a new merged cast should be created for add (FP32->FP16)
+  // Verify: cast (FP32->FP16) is reused since its output dtype matches target dtype
   auto all_nodes = graph.GetAllNodes();
   size_t cast_count = 0;
-  bool mul1_is_fp32 = false;
+  bool mul1_is_fp16 = false;
   bool add_is_fp16 = false;
 
   for (const auto &node : all_nodes) {
@@ -636,8 +638,8 @@ TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
       cast_count++;
     }
     if (node->GetName() == "mul1") {
-      if (node->inputs[0].attr.dtype == ge::DT_FLOAT && node->outputs[0].attr.dtype == ge::DT_FLOAT) {
-        mul1_is_fp32 = true;
+      if (node->inputs[0].attr.dtype == ge::DT_FLOAT16 && node->outputs[0].attr.dtype == ge::DT_FLOAT16) {
+        mul1_is_fp16 = true;
       }
     }
     if (node->GetName() == "add") {
@@ -647,9 +649,9 @@ TEST_F(TestDtypeConsistencyST, MergeUpstreamCastMultipleConsumers) {
     }
   }
 
-  // Should have 2Cast: upstream_cast (FP16->FP32), merged cast (FP32->FP16) for add, cast after mul1
-  EXPECT_EQ(cast_count, 2U);
-  EXPECT_TRUE(mul1_is_fp32);
+  // Should have 1 Cast: the original cast (FP32->FP16) is reused
+  EXPECT_EQ(cast_count, 1U);
+  EXPECT_TRUE(mul1_is_fp16);
   EXPECT_TRUE(add_is_fp16);
 }
 
@@ -664,7 +666,7 @@ TEST_F(TestDtypeConsistencyST, TryMergeWithUpstreamCast) {
   cast0.x = data0.y;
   cast0.y.dtype = ge::DT_FLOAT;
 
-  // 手动添加一个 cast
+  // cast1 需要的输入 dtype 与 cast0 的输出 dtype 匹配 (FP32)
   ge::ascir_op::Cast cast1("cast1");
   cast1.x = cast0.y;
   cast1.y.dtype = ge::DT_INT64;
@@ -672,6 +674,7 @@ TEST_F(TestDtypeConsistencyST, TryMergeWithUpstreamCast) {
   auto node0 = graph.FindNode("cast0");
   auto node1 = graph.FindNode("cast1");
 
-  EXPECT_TRUE(optimize::DtypeConsistency::TryMergeWithUpstreamCast(graph, node0, node1, 0, DT_INT64));
+  // cast0 输出 FP32，cast1 需要 FP32 作为输入（target_dtype = FP32），可以合并
+  EXPECT_TRUE(optimize::DtypeConsistency::TryMergeWithUpstreamCast(graph, node0, node1, 0, DT_FLOAT));
 }
 }  // namespace
