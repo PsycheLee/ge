@@ -137,3 +137,24 @@ TEST(UtestCustomOpFactory, load_custom_kernels_partition_deserialize_fail_propag
   payload.back() = 0x9U;
   EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
 }
+
+
+TEST(UtestCustomOpFactory, test_compilable_op) {
+  const auto my_custom_op_2 = CustomOpFactory::CreateCustomOp("MyCustomOp2");
+  const auto my_custom_op_3 = CustomOpFactory::CreateCustomOp("MyCustomOp3");
+  const auto compilable_op_2 = dynamic_cast<CompilableOp *>(my_custom_op_2);
+  const auto compilable_op_3 = dynamic_cast<CompilableOp *>(my_custom_op_3);
+  EXPECT_EQ(true, compilable_op_2 == nullptr);
+  EXPECT_EQ(true, compilable_op_3 != nullptr);
+  compilable_op_3->Compile(nullptr);
+  const auto casted_my_custom_op_3 = dynamic_cast<MyCustomOp3 *>(my_custom_op_3);
+  std::string res;
+  casted_my_custom_op_3->GetStubCompiledPath(res);
+  EXPECT_EQ("stub_compiled_path", res);
+}
+
+TEST(UtestCustomOpFactory, duplicate_instance_equal) {
+  const auto base_custom_op = CustomOpFactory::CreateCustomOp("MyCustomOp");
+  const auto base_custom_op2 = CustomOpFactory::CreateCustomOp("MyCustomOp");
+  EXPECT_EQ(true, base_custom_op == base_custom_op2);
+}
