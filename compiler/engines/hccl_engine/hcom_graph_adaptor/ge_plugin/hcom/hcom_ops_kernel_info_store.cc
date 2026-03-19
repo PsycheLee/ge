@@ -1077,7 +1077,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherVOpKernel(const ge::GETaskInfo &
  	CHK_RET(IsUsingOpenSource(openSourceTag));
  	if (openSourceTag) {      
  	  HCCL_INFO("[HcomAllGatherVOpKernel] enter opensource produce, call HcceAllGatherVGraphMode");
- 	  CHK_PRT(HcceAllGatherVGraphMode(inputDataPtr, sendCounts, outputDataPtr, recvCounts, recvDispls, dataType, reduceType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+ 	  CHK_PRT(HcceAllGatherVGraphMode(inputDataPtr, sendCounts, outputDataPtr, recvCounts, recvDispls, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
  	  HCCL_INFO("[HcomAllGatherVOpKernel] HcceAllGatherVGraphMode end");
  	} else {
  	  // 执行 hcom 算子
