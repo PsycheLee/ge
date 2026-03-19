@@ -185,6 +185,9 @@ class CastAscIrCodegenImpl : public AscIrCodegen {
 
 class AbsAscIrCodegenImpl : public AscIrCodegen {
  public:
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcAbsTmpSize(node);
+  }
   std::string GetApiCallName() const override {
     return "UnaryApiCall";
   }
@@ -1286,6 +1289,33 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
     };
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
+                      node.GetTypePtr(), node.GetNamePtr());
+    return true;
+  }
+};
+
+class RemainderAscIrCodegenImpl : public AscIrCodegen {
+ public:
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcRemainderTmpSize(node);
+  }
+  std::string GetApiCallName() const override {
+    return "BinaryTmpApiCall";
+  }
+  std::string GetApiName() const override {
+    return "Remainder";
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
+      "basic_api/kernel_operator_vec_duplicate_intf.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
     GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
                       node.GetTypePtr(), node.GetNamePtr());
     return true;
