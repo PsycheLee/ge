@@ -802,6 +802,14 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   u64 opMemSize;
   u32 taskNum;
   u32 aivCoreNum = 0;
+  // aiv参数
+  int64_t comm = 0;
+  u64 count = 0;
+  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
+  HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+  HcclCMDType opType = HcclCMDType::HCCL_CMD_INVALID;
+  u32 aivCoreLimit = 0;
+  bool ifAiv = false;
   CHK_RET(SetHcomOpParam(node, &hcomOpParam, sCollectiveType, sGroup, socVersion, sendCountMatrix, sendCounts,
                         sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
   bool openSourceTag = false;
@@ -809,8 +817,11 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   if (openSourceTag) {
     // 创建 OpParamGraphMode
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
+    // 计算Aiv参数
+    CHK_RET(GetAivParam(node, sCollectiveType, comm, sGroup, count, dataType, reduction, opType, aivCoreLimit, ifAiv));
     // 新流程设置Op参数
-    CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType));
+    CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType, comm, sGroup.c_str(), 
+            count, nullptr, dataType, reduction, opType, aivCoreLimit, ifAiv));
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));
@@ -1827,7 +1838,9 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType) {
+HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType,
+                                              s64 comm, const char* group, u64 count, void* counts, HcclDataType dataType, 
+                                              HcclReduceOp op, HcclCMDType opType, u32 &aivCoreLimit, bool &ifAiv) {
   HCCL_INFO("[Calc][SetHcclOpParam] with [%s].", sCollectiveType.c_str());
   HcclResult ret;
   sCollectiveType = node.GetOpDesc()->GetType();
@@ -1841,6 +1854,12 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGra
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      ret);
+  // 设置 aiv参数
+  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, comm, group, count, counts, dataType, op, opType, aivCoreLimit, ifAiv);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", ret),
       ret);
   return HCCL_SUCCESS;
 }
