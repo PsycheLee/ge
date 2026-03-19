@@ -865,7 +865,10 @@ class OpsOperator {
     self->op = op;
     self->attr = AscNodeAttr::FromAscNode<OpType>(op->attr, op_type.GetString());
     if (has_dynamic_output) {
-      PY_ASSERT(SetupOutputs<OpType>(self_pyobject, op));
+      if (!SetupOutputs<OpType>(self_pyobject, op)) {
+		delete op;
+		return -1;
+	  }
       return 0;
     }
     for (size_t i = 0UL; i < op->GetOutputsSize(); ++i) {
