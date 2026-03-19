@@ -11,9 +11,9 @@
 #include "graph_optimizer/fe_graph_optimizer.h"
 
 #include <cfloat>
-#include <memory>
 #include <mutex>
 #include <vector>
+#include <string>
 #include <iostream>
 #include "common/fe_inner_attr_define.h"
 #include "common/fe_utils.h"
@@ -45,6 +45,8 @@
 #include "trace_handle_manager/trace_handle_manager.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "register/optimization_option_registry.h"
+
+using StringVector = std::vector<std::string>;
 
 namespace fe {
 namespace {
