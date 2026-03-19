@@ -319,6 +319,7 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         DESTINATION ${BUILD_COMPONENT}/include/acl/ops COMPONENT ${BUILD_COMPONENT}
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/exe_graph/runtime/eager_op_execution_context.h
+            ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/exe_graph/runtime/op_compile_context.h
             DESTINATION ${BUILD_COMPONENT}/include/exe_graph/runtime COMPONENT ${BUILD_COMPONENT}
     )
     set(EXTERNAL_GRAPH_FILES
