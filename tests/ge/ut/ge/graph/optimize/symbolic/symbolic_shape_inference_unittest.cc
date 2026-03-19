@@ -284,7 +284,8 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslice_infershape) {
 }
 
 TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  const auto data0 = EsCreateGraphInputWithDetails(
+      graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
   // begin
   std::vector<int64_t> data1_value = {0, 1, 2, 3};

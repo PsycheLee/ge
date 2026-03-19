@@ -58,6 +58,7 @@ Operator OperatorFactoryImpl::CreateOperator(const std::string &operator_name, c
     const std::map<std::string, ge::OpCreatorV2>::const_iterator
         it_v2 = operator_creators_v2_->find(operator_type);
     if (it_v2 != operator_creators_v2_->cend()) {
+      GELOGW("[Create][Operator] Some op_proto of [%s] registered by AscendString.", operator_type.c_str());
       return it_v2->second(operator_name.c_str());
     } else {
       GELOGW("[Create][Operator] No op_proto of [%s] registered by AscendString.", operator_type.c_str());
@@ -228,7 +229,7 @@ graphStatus OperatorFactoryImpl::RegisterOperatorCreator(const std::string &oper
     return GRAPH_FAILED;
   }
   (void)operator_creators_v2_->emplace(operator_type, op_creator);
-  GELOGD("Register creator v2 for %s.", operator_type.c_str());
+  GELOGE(1, "Register creator v2 for %s.", operator_type.c_str());
   return GRAPH_SUCCESS;
 }
 
