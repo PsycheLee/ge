@@ -1082,7 +1082,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
   
   if (task.needRefresh) {
     CHK_RET(
-        HcomAllGatherLoop(tagVec, shapeType, comm, group, inputDataPtr, outputDataPtr, count, dataType, streamMain, tag, streams, scratchMemAddr, scratchMemSize));
+        HcomAllGatherLoop(tagVec, shapeType, comm, group, inputDataPtr, outputDataPtr, count, dataType, streamMain, streams, scratchMemAddr, scratchMemSize));
   } else {
     const char *groupName = nullptr;
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
@@ -1149,7 +1149,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherVOpKernel(const ge::GETaskInfo &
 HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType,
                                                      const int64_t &comm, const std::string &group, void *&inputDataPtr,
                                                      void *&outputDataPtr, u64 count, HcclDataType dataType,
-                                                     rtStream_t streamMain, const char* tag, std::vector<aclrtStream> &streams, void* scratchMemAddr, uint64_t scratchMemSize) {
+                                                     rtStream_t streamMain, std::vector<aclrtStream> &streams, void* scratchMemAddr, uint64_t scratchMemSize) {
   // 获取 out ccl buf
   u64 commOutputSize;
   GetHcomOutCCLbufferSize(commOutputSize, shapeType, comm, group);
@@ -1219,10 +1219,11 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
       if (streamCount > 0) {
           streamArray = streams.data();
       }
-      CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+      CHK_PRT(HcceAllGatherGraphMode(commInputPtr, commOutputPtr, curCount, dataType, groupName, streamMain, tagVec[loopTime].c_str(),
+                                     streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomAllGatherLoop] HcceAllGatherGraphMode end");
     } else {
-      CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain));
+      CHK_RET(HcomAllGather(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, groupName, streamMain));
     }
 
     // 将结果拷回二级指针上
@@ -3288,7 +3289,11 @@ HcclResult HcomOpsKernelInfoStore::IsUsingOpenSource(bool &opensource) const {
 #ifndef OPEN_BUILD_PROJECT
 HcclResult HcomOpsKernelInfoStore::CleanInterMemory(DevType devType, std::vector<std::int64_t> &crackSize,
                                                     std::vector<std::int64_t> &crackAddr, rtStream_t stream) {
+#ifdef MACRO_DEV_TYPE_NEW
+  if (devType == DevType::DEV_TYPE_950) {
+#else
   if (devType == DevType::DEV_TYPE_910_95) {
+#endif
     // 遍历内存块列表
     for (size_t i = 0; i < crackSize.size();) {
       int64_t currentSize = crackSize[i];
