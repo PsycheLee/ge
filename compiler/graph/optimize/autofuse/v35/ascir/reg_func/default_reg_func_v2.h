@@ -39,6 +39,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDigammaTmpSizeV2(const ge::AscN
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcErfcTmpSizeV2(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcAcoshTmpSizeV2(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcCeilTmpSizeV2(const ge::AscNode &node);
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcLgammaTmpSizeV2(const ge::AscNode &node);
 }  // namespace ascir
 }  // namespace ge
 #endif  // __ASCIR_REG_FUNC_DEFAULT_REG_FUNC_V2_H__

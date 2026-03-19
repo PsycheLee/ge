@@ -8736,4 +8736,67 @@ ge::ComputeGraphPtr ShareGraph::ErfcBf16FusedGraph(size_t dims_size) {
   ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
   return compute_graph;
 }
+
+/**
+ *        input0
+ *          |
+ *         Load
+ *          |
+ *        Lgamma
+ *          |
+ *         Store
+ *          |
+ *        output0
+ */
+static void CreateLgammaFloat32AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Lgamma lgamma0("lgamma0");
+  lgamma0.x = x1Local.y;
+
+  ge::ascir_op::Store lgamma0_store("store");
+  lgamma0_store.x = lgamma0.y;
+
+  ge::ascir_op::Output y("output");
+  y.x = lgamma0_store.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *         |
+ *       data0
+ */
+ge::ComputeGraphPtr ShareGraph::lgamma_float32FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("lgamma_float32_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("lgamma_float32");
+  CreateLgammaFloat32AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
 }

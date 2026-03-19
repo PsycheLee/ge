@@ -245,6 +245,7 @@ inline const std::string kAcos = "Acos";
 inline const std::string kCosh = "Cosh";
 inline const std::string kDigamma = "Digamma";
 inline const std::string kErfc = "Erfc";
+inline const std::string kLgamma = "Lgamma";
 inline const std::string kLogicalAnd = "LogicalAnd";
 inline const std::string kLogicalOr = "LogicalOr";
 inline const std::string kLogicalNot = "LogicalNot";

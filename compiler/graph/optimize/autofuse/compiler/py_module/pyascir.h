@@ -69,6 +69,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Atanh)            \
   OP(Digamma)          \
   OP(Erfc)             \
+  OP(Lgamma)           \
   OP(RShift)           \
   OP(Isnan)            \
   OP(Max)              \

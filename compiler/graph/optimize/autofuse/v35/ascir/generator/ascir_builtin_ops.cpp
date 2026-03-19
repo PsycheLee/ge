@@ -550,6 +550,15 @@ REG_ASC_IR(Erfc)
                             ge::ascir::AscIrImplCreator<ge::ascir::ErfcAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_FLOAT, DT_FLOAT16, DT_BF16}}}});
 
+REG_ASC_IR(Lgamma)
+    .Input("x", "T")
+    .Output("y", "T")
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .DataType("T", TensorType{DT_FLOAT, DT_FLOAT16})
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::LgammaAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::LgammaAscIrCodegenImplV2>(),
+                            {{"T", TensorType{DT_FLOAT, DT_FLOAT16}}}});
+
 REG_ASC_IR(Gather)
     .Impl(v2_soc_versions,
           {ge::ascir::AscIrImplCreator<ge::ascir::GatherAscIrAttImplV2>(),

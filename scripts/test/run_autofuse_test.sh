@@ -704,7 +704,8 @@ codegen_e2e_st() {
                       atanh_bf16_test_e2e_v2 \
                       cosh_bf16_test_e2e_v2 \
                       digamma_bf16_test_e2e_v2 \
-                      erfc_bf16_test_e2e_v2"
+                      erfc_bf16_test_e2e_v2 \
+                      lgamma_float32_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
@@ -852,7 +853,8 @@ build_backend() {
                       load_compare_scalar_where_store_test_e2e_v2 \
                       load_compare_where_store_test_e2e_v2 \
                       binary_api_scalar_test_e2e_v2 \
-                      acos_bf16_test_e2e_v2"
+                      acos_bf16_test_e2e_v2 \
+                      lgamma_float32_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
