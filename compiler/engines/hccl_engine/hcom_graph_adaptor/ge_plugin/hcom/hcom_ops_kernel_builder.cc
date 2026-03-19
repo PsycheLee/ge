@@ -743,8 +743,11 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   if (openSourceTag) {
     // 创建 OpParamGraphMode
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
+    // 计算AivCoreLimit
+    u32 aivCoreLimit = 0;
+    CHK_RET(HcomOpUtils::GetAivCoreLimit(node.GetOpDesc(), sCollectiveType, aivCoreLimit));
     // 新流程设置Op参数
-    CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType));
+    CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType, aivCoreLimit));
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));
@@ -1762,7 +1765,8 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType) {
+HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType,
+                                                u32 &aivCoreLimit) {
   HCCL_INFO("[Calc][SetHcclOpParam] with [%s].", sCollectiveType.c_str());
   HcclResult ret;
   sCollectiveType = node.GetOpDesc()->GetType();
@@ -1776,6 +1780,12 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGra
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      ret);
+  // 设置 aiv参数
+  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, comm, group, count, counts, dataType, op, opType, aivCoreLimit, ifAiv);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", ret),
       ret);
   return HCCL_SUCCESS;
 }
