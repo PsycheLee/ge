@@ -198,6 +198,7 @@ Status ConstructComputeSymbolShapeContextInputs(const NodePtr &node,
 
 std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &op, const OpDescPtr &op_desc, size_t idx,
                                                                bool is_data_dependency) {
+  GELOGI("Mark with is_data_dependency %u.", (uint32_t)is_data_dependency);
   const auto &input_desc = op_desc->GetInputDesc(idx);
   auto input_holder = ge::ComGraphMakeUnique<gert::SymbolTensor>();
   GE_ASSERT_NOTNULL(input_holder);
@@ -251,7 +252,7 @@ Status ConstructInferSymbolShapeContextInputs(const NodePtr &node, const gert::O
   size_t invalid_index_num = 0UL;
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
     if (!IsInputDescValid(op_desc->GetInputDesc(i), invalid_index_num)) {
-      GELOGD("input desc is not valid, skip add input[%zu] into context inputs.", i);
+      GELOGI("input desc is not valid, skip add input[%zu] into context inputs.", i);
       continue;
     }
 
@@ -426,6 +427,7 @@ Status SymbolicShapeInference::UseStaticShapeIfWeCan(OpDescPtr &op_desc) const {
 
 Status SymbolicShapeInference::DoInferAndUpdate(const NodePtr &node, const OpDescPtr &op_desc,
                                                 const gert::OpImplKernelRegistry::OpImplFunctionsV2 *func) const {
+  GELOGI("Mark.");
   GE_ASSERT_NOTNULL(func);
   GE_ASSERT_NOTNULL(func->infer_symbol_shape);
   std::vector<std::unique_ptr<gert::SymbolTensor>> inputs_holder;
