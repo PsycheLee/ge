@@ -160,6 +160,37 @@ std::map<HcclCMDType, std::map<std::string, std::pair<std::string, std::string>>
     {HcclCMDType::HCCL_CMD_ALLREDUCE, AivAllReduceSuperKernelDeterMap},
 };
 
+std::map<std::string, std::pair<std::string, std::string>> AivAlltoAllSuperKernelMapV2 = {
+    {"AlltoAllMeshAivSmallCountExecutor", {"/hccl_a2a_superkernel",  "sk_alltoall"}},
+    {"AlltoAllMeshAivExecutor", {"/hccl_a2a_superkernel", "sk_alltoall"}},
+    {"AlltoAllMeshAivFor91093Executor", {"/hccl_sk_a2a_crossnode",  "sk_alltoall_crossnode"}},
+};
+ 
+std::map<std::string, std::pair<std::string, std::string>> AivAllGatherSuperKernelMapV2 = {
+    {"AllGatherMeshAivSmallCountExecutor", {"/hccl_ag_superkernel",  "sk_allgather"}},
+    {"AllGatherMeshAivExecutor", {"/hccl_ag_superkernel", "sk_allgather"}},
+    {"AllGatherMeshAivFor91093Executor", {"/hccl_sk_ag_crossnode",  "sk_allgather_crossnode"}},
+};
+ 
+std::map<std::string, std::pair<std::string, std::string>> AivReduceScatterSuperKernelMapV2 = {
+    {"ReduceScatterMeshAivSmallCountExecutor", {"/hccl_rs_superkernel",  "sk_reducescatter"}},
+    {"ReduceScatterMeshAivExecutor", {"/hccl_rs_superkernel",  "sk_reducescatter"}},
+    {"ReduceScatterMeshAivFor91093Executor", {"/hccl_sk_rs_crossnode",  "sk_reducescatter_crossnode"}},
+};
+ 
+std::map<std::string, std::pair<std::string, std::string>> AivAllReduceSuperKernelMapV2 = {
+    {"AllReduceMeshAivSmallCountExecutor", {"/hccl_ar_superkernel",  "sk_allreduce"}},
+    {"AllReduceMeshAivExecutor", {"/hccl_ar_superkernel", "sk_allreduce"}},
+    {"AllReduceMeshAivFor91093Executor", {"/hccl_sk_ar_crossnode",  "sk_all_reduce_crossnode"}},
+};
+ 
+std::map<HcclCMDType, std::map<std::string, std::pair<std::string, std::string>>> AivSuperKernelMapV2 = {
+    {HcclCMDType::HCCL_CMD_ALLTOALL, AivAlltoAllSuperKernelMapV2},
+    {HcclCMDType::HCCL_CMD_ALLGATHER, AivAllGatherSuperKernelMapV2},
+    {HcclCMDType::HCCL_CMD_REDUCE_SCATTER, AivReduceScatterSuperKernelMapV2},
+    {HcclCMDType::HCCL_CMD_ALLREDUCE, AivAllReduceSuperKernelMapV2},
+};
+
 // 返回运行参数，包括workspace 、stream数量以及atomic标志位
 ge::Status HcomOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   HcclWorkflowMode lastWorkflowMode = HcomGetWorkflowMode();
@@ -230,13 +261,16 @@ HcclResult HcomOpsKernelBuilder::CheckSuperKernelEligibility(ge::Node &node, con
   
   // 步骤1：检查算子描述是否有效
   if (!opDescPtr) {
-    HCCL_ERROR("desc of node[%s] is null.", node.GetName().c_str());
-    return HCCL_E_PTR;
+    HCCL_WARNING("desc of node[%s] is null.", node.GetName().c_str());
+    return HCCL_SUCCESS;
   }
 
   // 步骤2：检查算子类型是否支持
   sCollectiveType = opDescPtr->GetType();
-  CHK_RET(CheckSupportedOP(sCollectiveType));
+  if (CheckSupportedOP(sCollectiveType) != HCCL_SUCCESS) {
+    HCCL_WARNING("op type[%s] not support super kernel", sCollectiveType.c_str());
+    return HCCL_SUCCESS;
+  }
   HcclCMDType supportedType = GetOpType(sCollectiveType);
 
   // 步骤3：检查是否具有super_kernel_scope属性
@@ -286,42 +320,65 @@ HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrs(const ge::OpDescPt
   std::string funcName;
   CHK_RET(SKGetAlgPath(opType, binPath));
 
-  // 步骤2：根据确定性配置选择不同的二进制文件路径
-  u8 deterministic = DETERMINISTIC_DISABLE;
-  CHK_RET(GetDeterministic(deterministic));
-  
-  // 分支1：确定性模式（仅支持ALLREDUCE和REDUCESCATTER）
-  if (deterministic != DETERMINISTIC_DISABLE && 
-    (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER)) {
-    auto itMap = AivSuperKernelDeterMap.find(opType);
+  // 步骤2：获取SOC_VERSION
+  std::string socVersion{};
+  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
+    HCCL_ERROR("[HcomOpsKernelBuilder][SetAivSuperKernelBinaryAttrs] get soc version failed");
+    return HCCL_E_NOT_FOUND;
+  }
+
+  // 步骤3：根据SOC_VERSION和确定性配置选择不同的二进制文件路径
+  if (socVersion.find("Ascend950") != std::string::npos) {
+    auto itMap = AivSuperKernelMapV2.find(opType);
     auto it = (itMap->second).find(algName);
     if (it != (itMap->second).end()) {
-      std::string binFilePath = binPath + it->second.first + ".o";
+      std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
+      ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+      ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
       funcName = it->second.second;
-      SetBinaryPathAttrs(opDescPtr, binFilePath, funcName);
+      ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName + "_" + GetDataTypeEnumStr(dataType));
     } else {
-      HCCL_WARNING("[%s] no support aiv, del superKernelScope attr", __func__);
+      HCCL_WARNING("no support alg, del superKernelScope attr");
       opDescPtr->DelAttr("_super_kernel_scope");
     }
   } else {
-    // 分支2：普通模式
-    auto itMap = AivSuperKernelMap.find(opType);
-    auto it = (itMap->second).find(algName);
-    if (it != (itMap->second).end()) {
-      // 子分支2.1：非91093设备，文件名包含数据类型后缀
-      if (algName.find("91093") == std::string::npos) {
-        std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
-        funcName = it->second.second + "_" + GetDataTypeEnumStr(dataType);
-        SetBinaryPathAttrs(opDescPtr, binFilePath, funcName);
-      } else {
-        // 子分支2.2：91093设备，文件名不包含数据类型后缀
+    u8 deterministic = DETERMINISTIC_DISABLE;
+    CHK_RET(GetDeterministic(deterministic));
+    bool isDeterOptype = (opType == HCCL_CMD_ALLREDUCE || opType == HCCL_CMD_REDUCE_SCATTER);
+    if (deterministic != DETERMINISTIC_DISABLE && isDeterOptype) {
+      auto itMap = AivSuperKernelDeterMap.find(opType);
+      auto it = (itMap->second).find(algName);
+      if (it != (itMap->second).end()) {
         std::string binFilePath = binPath + it->second.first + ".o";
+        ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+        ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
         funcName = it->second.second;
-        SetBinaryPathAttrs(opDescPtr, binFilePath, funcName);
+        ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
+      } else {
+        HCCL_WARNING("no support aiv, del superKernelScope attr");
+        opDescPtr->DelAttr("_super_kernel_scope");
       }
     } else {
-      HCCL_WARNING("[%s] no support aiv, del superKernelScope attr", __func__);
-      opDescPtr->DelAttr("_super_kernel_scope");
+      auto itMap = AivSuperKernelMap.find(opType);
+      auto it = (itMap->second).find(algName);
+      if (it != (itMap->second).end()) {
+        if (std::string(algName).find("91093") == std::string::npos) {
+          std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
+          ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+          ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+          funcName = it->second.second;
+          ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName + "_" + GetDataTypeEnumStr(dataType));
+        } else {
+          std::string binFilePath = binPath + it->second.first + ".o";
+          ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+          ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+          funcName = it->second.second;
+          ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
+        }
+      } else {
+        HCCL_WARNING("no support aiv, del superKernelScope attr");
+        opDescPtr->DelAttr("_super_kernel_scope");
+      }
     }
   }
   return HCCL_SUCCESS;
