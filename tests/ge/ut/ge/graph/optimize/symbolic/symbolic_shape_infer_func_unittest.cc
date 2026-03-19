@@ -5550,7 +5550,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
   AttrUtils::SetInt(op_desc, "end_axis", -1);
   auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto expect_shape = gert::SymbolShape({s0 * s1 * s2});
+  auto expect_shape = gert::SymbolShape({s0, s1 * s2});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 }
 } // namespace ge
