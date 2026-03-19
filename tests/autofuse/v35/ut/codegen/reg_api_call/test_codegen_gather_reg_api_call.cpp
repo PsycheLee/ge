@@ -109,6 +109,7 @@ void CreateManyAxisGraph(ge::AscGraph &graph, std::vector<ge::Axis> &axes, std::
   *gather.y.repeats = {exps[2], exps[3]};
   *gather.y.strides = {exps[3], exps[4]};
   gather.ir_attr.SetAxis(1);
+  gather.ir_attr.SetNegative_index_support(false);
 
   store.x = gather.y;
   store.attr.sched.axis = {axes[2].id, axes[3].id};
@@ -164,6 +165,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsNotLastAxisAndOneVecAxis(ge::AscGra
   gather_.x1 = x1_.y;
   gather_.x2 = x2_.y;
   gather_.ir_attr.SetAxis(gather_axis);
+  gather_.ir_attr.SetNegative_index_support(false);
   gather_.attr.sched.axis = {z0.id, z1.id, z5.id, z6.id, z3.id, z4.id};
   *gather_.y.axis = {z0.id, z1.id, z5.id, z6.id, z3.id, z4.id};
   *gather_.y.repeats = {s0, s1, s5, s6, s3, s4};
@@ -340,6 +342,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsNotLastAxisAndTwoVecAxis(ge::AscGra
   gather_.x1 = x1_.y;
   gather_.x2 = x2_.y;
   gather_.ir_attr.SetAxis(gather_axis);
+  gather_.ir_attr.SetNegative_index_support(false);
   gather_.attr.sched.axis = {z0.id, z1.id, z5.id, z6.id, z3.id, z4.id};
   *gather_.y.axis = {z0.id, z1.id, z5.id, z6.id, z3.id, z4.id};
   *gather_.y.repeats = {s0, s1, s5, s6, s3, s4};
@@ -519,6 +522,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasMoreThanOneAxis(
   gather_.x1 = x1_.y;
   gather_.x2 = x2_.y;
   gather_.ir_attr.SetAxis(gather_axis);
+  gather_.ir_attr.SetNegative_index_support(false);
   gather_.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z5.id, z6.id};
   *gather_.y.axis = {z0.id, z1.id, z2.id, z3.id, z5.id, z6.id};
   *gather_.y.repeats = {s0, s1, s2, s3, s5, s6};
@@ -1485,6 +1489,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasOnlyOneAxis(ge::
   gather_.x1 = x1_.y;
   gather_.x2 = x2_.y;
   gather_.ir_attr.SetAxis(gather_axis);
+  gather_.ir_attr.SetNegative_index_support(false);
   gather_.attr.sched.axis = {z1.id};
   *gather_.y.axis = {z1.id};
   *gather_.y.repeats = {s1};
