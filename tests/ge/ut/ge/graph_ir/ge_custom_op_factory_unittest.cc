@@ -50,6 +50,7 @@ TEST(UtestCustomOpFactory, get_all_ops) {
       [](const AscendString &op_name) { return op_name == "MyPortableOp"; });
   EXPECT_EQ(true, has_my_custom_op);
   EXPECT_EQ(true, has_my_serializable_custom_op);
+  EXPECT_EQ(3, all_registered_ops.size());
 }
 
 TEST(UtestCustomOpFactory, register_custom_op_creator) {
@@ -64,11 +65,33 @@ TEST(UtestCustomOpFactory, register_custom_op_creator) {
 
 TEST(UtestCustomOpFactory, creator_register) {
   CustomOpCreatorRegister(
-      "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyCustomOp>(); });
+      "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return nullptr; });
   CustomOpCreatorRegister(
-      "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyCustomOp>(); });
+    "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return nullptr; });
   EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyCustomOp5"));
+  EXPECT_EQ(nullptr, CustomOpFactory::CreateOrGetCustomOp("MyCustomOp5"));
 }
+
+TEST(UtestCustomOpFactory, test_compilable_op) {
+  const auto my_custom_op_2 = CustomOpFactory::CreateCustomOp("MyCustomOp2");
+  const auto my_custom_op_3 = CustomOpFactory::CreateCustomOp("MyCustomOp3");
+  const auto compilable_op_2 = dynamic_cast<CompilableOp *>(my_custom_op_2);
+  const auto compilable_op_3 = dynamic_cast<CompilableOp *>(my_custom_op_3);
+  EXPECT_EQ(true, compilable_op_2 == nullptr);
+  EXPECT_EQ(true, compilable_op_3 != nullptr);
+  compilable_op_3->Compile(nullptr);
+  const auto casted_my_custom_op_3 = dynamic_cast<MyCustomOp3 *>(my_custom_op_3);
+  std::string res;
+  casted_my_custom_op_3->GetStubCompiledPath(res);
+  EXPECT_EQ("stub_compiled_path", res);
+}
+
+TEST(UtestCustomOpFactory, duplicate_instance_equal) {
+  const auto base_custom_op = CustomOpFactory::CreateCustomOp("MyCustomOp");
+  const auto base_custom_op2 = CustomOpFactory::CreateCustomOp("MyCustomOp");
+  EXPECT_EQ(true, base_custom_op == base_custom_op2);
+}
+
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_invalid_data) {
   uint8_t payload[1] = {0U};
