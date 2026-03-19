@@ -457,6 +457,8 @@ target_link_libraries(ge_compiler
         unified_dlog
         runtime_headers
         aihac_symbolizer
+        aicore_utils
+        $<$<OR:$<BOOL:${BUILD_OPEN_PROJECT}>,$<BOOL:${ENABLE_OPEN_SRC}>>:op_compile_adapter>
         -Wl,--as-needed
         json
         -lrt
