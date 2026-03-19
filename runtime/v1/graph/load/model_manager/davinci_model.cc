@@ -742,7 +742,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, stream, kModelLoadStage));
     args_manager_.InitDfxStatsticsEnd();
     args_manager_.PrintDfxStatistics(kModelLoadStage);
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
     GELOGI("Sync stream successfully, model_id: %u", model_id_);
   } else if ((!feature_base_refreshable_) || (host_input_size_ > 0U)) {
     GELOGI("Update static model args, model_id: %u", model_id_);
@@ -878,11 +878,11 @@ Status DavinciModel::RecoverModel() {
     // 从流清理
     if (main_follow_stream_mapping_.find(pair.first) != main_follow_stream_mapping_.end()) {
       for (auto &follow_stream : main_follow_stream_mapping_[pair.first]) {
-        GE_CHK_RT_RET(rtStreamTaskClean(follow_stream));
+        GE_CHK_RT_RET(aclrtPersistentTaskClean(follow_stream));
       }
     }
 
-    GE_CHK_RT_RET(rtStreamTaskClean(ge::ValueToPtr(pair.first)));
+    GE_CHK_RT_RET(aclrtPersistentTaskClean(ge::ValueToPtr(pair.first)));
     for (auto &task_index : pair.second) {
       const auto &task_info = task_list_.at(static_cast<size_t>(task_index));
       GE_ASSERT_NOTNULL(task_info);
@@ -9037,7 +9037,7 @@ Status DavinciModel::LaunchFromPlatformSo(const std::string &platform_so_path) {
     GELOGI("Launch custom platform infos: so_path[%s], kernel_name[%s], stream[%" PRIu64 "].",
            platform_so_path.c_str(), kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
     cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
     GELOGI("Succeed to launch custom platform infos task.");
   }
   cust_platform_infos_addr_to_launch_.clear();
@@ -9077,7 +9077,7 @@ Status DavinciModel::LaunchFromOpMasterSo() {
     cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
     GELOGI("Launch custom platform infos: kernel_name[%s], stream[%" PRIu64 "].",
         kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
     GELOGI("Succeed to launch custom platform infos task.");
   }
   cust_platform_infos_addr_to_launch_.clear();
