@@ -5583,7 +5583,7 @@ void DavinciModel::Run() {
     }
     GELOGI("rtModelExecute end, model id:%u.", model_id_);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
-     GE_IF_BOOL_EXEC(is_first_execute_, GE_TIMESTAMP_EVENT_END(rtModelExecute, "rtModelExecute"));
+    GE_IF_BOOL_EXEC(is_first_execute_, GE_TIMESTAMP_EVENT_END(rtModelExecute, "rtModelExecute"));
     iterator_count_++;
 
     GE_TIMESTAMP_START(rtStreamSynchronizeWithTimeout);
