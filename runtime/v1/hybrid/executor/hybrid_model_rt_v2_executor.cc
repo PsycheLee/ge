@@ -33,6 +33,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "ge/ge_api_types.h"
 #include "utils/utils.h"
+#include "core/utils/acl_rt_api_compat.h"
 #include "core/utils/tensor_utils.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
@@ -1031,7 +1032,7 @@ Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t strea
   if (!run_ctx_.aicore_num_str_.empty()) {
     GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(AICORE_NUM), run_ctx_.aicore_num_str_, 0, INT32_MAX, aicore_num));
     if (aicore_num > 0) {
-      GE_CHK_RT_RET(aclrtSetStreamResLimit(stream, ACL_RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(aicore_num)));
+      GE_CHK_RT_RET(ge::aclrtcompat::SetStreamResLimit(stream, ACL_RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(aicore_num)));
       update_stream_core_num = true;
     }
   }
@@ -1039,13 +1040,13 @@ Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t strea
   if (!run_ctx_.vectorcore_num_str_.empty()) {
     GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(kVectorcoreNum), run_ctx_.vectorcore_num_str_, 0, INT32_MAX, vectorcore_num));
     if (vectorcore_num > 0) {
-      GE_CHK_RT_RET(aclrtSetStreamResLimit(stream, ACL_RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(vectorcore_num)));
+      GE_CHK_RT_RET(ge::aclrtcompat::SetStreamResLimit(stream, ACL_RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(vectorcore_num)));
       update_stream_core_num = true;
     }
   }
 
   if (update_stream_core_num) {
-    GE_CHK_RT_RET(aclrtUseStreamResInCurrentThread(stream));
+    GE_CHK_RT_RET(ge::aclrtcompat::UseStreamResInCurrentThread(stream));
     GELOGI("Bind stream resource limit in caller thread success, configured(cube=%d, vector=%d).",
            aicore_num, vectorcore_num);
   }

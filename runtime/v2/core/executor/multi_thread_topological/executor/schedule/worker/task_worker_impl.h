@@ -20,6 +20,7 @@
 #include "core/executor/multi_thread_topological/executor/schedule/config/task_worker_config.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/task_package.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task.h"
+#include "core/utils/acl_rt_api_compat.h"
 #include "acl/acl_rt.h"
 #include "runtime/context.h"
 #include "runtime/rt.h"
@@ -249,7 +250,7 @@ class TaskWorkerImpl : public TaskWorker {
       return;
     }
     if (bound_stream != nullptr) {
-      const auto acl_error = aclrtUnuseStreamResInCurrentThread(bound_stream);
+      const auto acl_error = ge::aclrtcompat::UnuseStreamResInCurrentThread(bound_stream);
       if (acl_error != ACL_SUCCESS) {
         GELOGW("Failed to unbind stream resource limit in thread, stream %p, ret %d", bound_stream, acl_error);
       } else {
@@ -261,7 +262,7 @@ class TaskWorkerImpl : public TaskWorker {
     if (execute_stream == nullptr) {
       return;
     }
-    const auto acl_error = aclrtUseStreamResInCurrentThread(execute_stream);
+    const auto acl_error = ge::aclrtcompat::UseStreamResInCurrentThread(execute_stream);
     if (acl_error != ACL_SUCCESS) {
       GELOGW("Failed to bind stream resource limit in thread, stream %p, ret %d", execute_stream, acl_error);
       return;
@@ -306,7 +307,7 @@ class TaskWorkerImpl : public TaskWorker {
       }
     }
     if (bound_stream != nullptr) {
-      const auto acl_error = aclrtUnuseStreamResInCurrentThread(bound_stream);
+      const auto acl_error = ge::aclrtcompat::UnuseStreamResInCurrentThread(bound_stream);
       if (acl_error != ACL_SUCCESS) {
         GELOGW("Failed to unbind stream resource limit on thread exit, stream %p, ret %d", bound_stream, acl_error);
       }

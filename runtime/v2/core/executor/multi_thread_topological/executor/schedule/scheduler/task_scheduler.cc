@@ -13,8 +13,8 @@
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task.h"
 #include "common/checker.h"
 #include "core/executor_error_code.h"
+#include "core/utils/acl_rt_api_compat.h"
 #include "core/utils/executor_utils.h"
-#include "acl/acl_rt.h"
 #include "securectype.h"
 #include "runtime/subscriber/global_profiler.h"
 
@@ -167,7 +167,7 @@ void TaskScheduler::SetExecuteStreamForWorkers() {
   const auto stream = GetExecuteMainStream();
   int32_t stream_id = -1;
   if (stream != nullptr) {
-    (void)aclrtStreamGetId(stream, &stream_id);
+    (void)ge::aclrtcompat::StreamGetId(stream, &stream_id);
   }
   GELOGI("Scheduler dispatch stream %p (id=%d) to %zu worker groups.", stream, stream_id, worker_groups_.size());
   for (auto &worker_group : worker_groups_) {
