@@ -97,6 +97,7 @@ class SymbolTensor {
    * @return 只读的symbol tensor符号值;
    */
   const std::vector<ge::Expression> *GetSymbolicValue() const {
+    GELOGE(1, "[xxx debug]Try symbolic_values %p for %p.", symbolic_values_.get(), this);
     return symbolic_values_.get();
   }
   /**
@@ -105,6 +106,7 @@ class SymbolTensor {
    */
   void SetSymbolicValue(std::unique_ptr<std::vector<ge::Expression>> symbolic_values) {
     symbolic_values_ = std::move(symbolic_values);
+    GELOGE(1, "[xxx debug]Set symbolic_values for %p.", this);
   }
   /**
    * 获取tensor data
@@ -113,6 +115,7 @@ class SymbolTensor {
   std::vector<ge::Expression> *MutableSymbolicValue() {
     if (!symbolic_values_) {
       symbolic_values_ = ge::ComGraphMakeUnique<std::vector<ge::Expression>>();
+      GELOGE(1, "[xxx debug]Create symbolic_values for %p.", this);
     }
 
     if (!symbolic_values_) {
