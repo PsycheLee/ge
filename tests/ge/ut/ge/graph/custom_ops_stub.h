@@ -25,7 +25,18 @@ class MyCustomOp2 : public EagerExecuteOp {
     return GRAPH_SUCCESS;
   };
 };
+class MyCustomOp3 : public EagerExecuteOp, CompilableOp {
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    (void)ctx;
+    return GRAPH_SUCCESS;
+  };
+  graphStatus Compile(gert::OpCompileContext *ctx) override {
+    return GRAPH_SUCCESS;
+  }
+};
+
 
 REG_AUTO_MAPPING_OP(MyCustomOp);
 REG_AUTO_MAPPING_OP(MyCustomOp2);
+REG_AUTO_MAPPING_OP(MyCustomOp3);
 #endif

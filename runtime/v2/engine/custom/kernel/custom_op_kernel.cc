@@ -67,7 +67,6 @@ ge::graphStatus FindCustomOpFunc(KernelContext *context) {
   GE_ASSERT_NOTNULL(custom_op_ptr);
   auto chain = context->GetOutput(0);
   GE_ASSERT_NOTNULL(chain);
-  chain->SetWithDefaultDeleter(custom_op_ptr.release());
   return ge::GRAPH_SUCCESS;
 }
 
