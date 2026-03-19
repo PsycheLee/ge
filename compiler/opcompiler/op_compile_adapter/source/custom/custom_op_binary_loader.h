@@ -16,6 +16,7 @@
 #include <vector>
 #include <memory>
 #include "graph/op_kernel_bin.h"
+#include "ge_common/ge_api_types.h"
 #include "nlohmann/json.hpp"
 
 namespace ge {

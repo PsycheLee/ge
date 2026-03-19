@@ -42,7 +42,7 @@ Status CustomOpBinaryLoader::Initialize(const std::string& custom_op_path) {
 
     GELOGI("CustomOpBinaryLoader initializing with path: %s", custom_op_path.c_str());
 
-    std::string real_path = op_compile_adapter::RealPath(custom_op_path.c_str());
+    std::string real_path = te::fusion::RealPath(custom_op_path.c_str());
     if (real_path.empty()) {
         GELOGW("Custom op path does not exist: %s", custom_op_path.c_str());
         return SUCCESS;
