@@ -55,3 +55,19 @@ TEST(UtestCustomOpFactory, creator_register) {
     "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyCustomOp>(); });
   EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyCustomOp5"));
 }
+
+TEST(UtestCustomOpFactory, test_temp_placement) {
+  EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyCustomOp5"));
+}
+
+TEST(UtestCustomOpFactory, duplicate_instance_equal) {
+  const auto base_custom_op = CustomOpFactory::CreateCustomOp("MyCustomOp");
+  const auto base_custom_op2 = CustomOpFactory::CreateCustomOp("MyCustomOp");
+  EXPECT_EQ(true, base_custom_op == base_custom_op2);
+}
+
+// custom_op.Serialize();
+// custom_op.Deserialize();
+// After deserialized, custom_op should be handled to CustomOpFactory;
+// std::unique_ptr<BaseCustomOp> up1(raw)
+// CustomOpFactory

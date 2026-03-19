@@ -25,14 +25,22 @@ Status CustomOpFactoryImpl::RegisterCustomOpCreator(const AscendString &op_type,
   return GRAPH_SUCCESS;
 }
 
-std::unique_ptr<BaseCustomOp> CustomOpFactoryImpl::CreateCustomOp(const AscendString &op_type) {
-  const auto it = custom_op_creators_.find(op_type);
-  if (it != custom_op_creators_.cend()) {
-    return it->second();
+BaseCustomOp *CustomOpFactoryImpl::CreateCustomOp(const AscendString &op_type) {
+  if (const auto it = custom_ops_.find(op_type); it != custom_ops_.cend()) {
+    return it->second.get();
+  }
+  if (const auto op_creator_it = custom_op_creators_.find(op_type); op_creator_it != custom_op_creators_.cend()) {
+    auto base_custom_op = op_creator_it->second();
+    auto [ops_it, success] = custom_ops_.emplace(op_type, std::move(base_custom_op));
+    if (success) {
+      return ops_it->second.get();
+    }
+    GELOGW("[CUSTOM OP] custom op instance found, get failed for %s.", op_type.GetString());
   }
   GELOGW("[CUSTOM OP] get custom operator creator failed for %s.", op_type.GetString());
   return nullptr;
 }
+
 Status CustomOpFactoryImpl::GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops) {
   for (const auto &op_creator : custom_op_creators_) {
     all_registered_ops.push_back(op_creator.first);
