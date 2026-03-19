@@ -398,6 +398,8 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B8) {
   EXPECT_EQ(call.Init(concat), 0);
   codegen::ApiTensor x1;
   codegen::ApiTensor x2;
+  load->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.que.id = 1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
   call.inputs.push_back(&x1);
@@ -435,6 +437,8 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B8ToB16) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
+  load->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.que.id = 1;
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
@@ -468,6 +472,8 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B16) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
+  load->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.que.id = 1;
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
@@ -501,6 +507,8 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B32) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
+  load->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.que.id = 1;
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
@@ -534,6 +542,8 @@ TEST_F(ConcatRegApiCallUTest, Unalign_B64) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
+  load->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.que.id = 1;
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 

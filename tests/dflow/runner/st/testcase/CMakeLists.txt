@@ -9,8 +9,6 @@
 # -----------------------------------------------------------------------------------------------------------
 
 include_directories(${AIR_CODE_DIR}/tests/)
-include_directories(${AIR_CODE_DIR}/tests/ge/ut)
-include_directories(${AIR_CODE_DIR}/tests/ge/ut/ge)
 
 MESSAGE("copy st run data from ${AIR_CODE_DIR}/tests/dflow/runner/st/st_run_data to ${CMAKE_CURRENT_BINARY_DIR}/")
 file(COPY ${AIR_CODE_DIR}/tests/dflow/runner/st/st_run_data DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/)
@@ -19,6 +17,8 @@ file(COPY ${AIR_CODE_DIR}/tests/dflow/runner/st/st_run_data DESTINATION ${CMAKE_
 # build helper_runtime_test
 add_executable(helper_runtime_test
     test_main.cc
+    build_cache_system_test.cc
+    test_heterogeneous_runtime.cc
     test_helper_runtime.cc
     test_helper_planner.cc
     test_deployer_daemon.cc
@@ -46,18 +46,11 @@ target_include_directories(helper_runtime_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/dflow/deployer
-    ${AIR_CODE_DIR}/runtime/v2
-    ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
-    ${AIR_CODE_DIR}/runtime/deploy/abnormal_status_handler
-    ${CMAKE_BINARY_DIR}/proto/ge
-    ${CMAKE_BINARY_DIR}/proto/ge/proto
     ${CMAKE_BINARY_DIR}/proto/deployer_proto/
-    ${ASCGEN_DIR}/inc
     ${AIR_CODE_DIR}/inc
-    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${AIR_CODE_DIR}/dflow/base
-    ${AIR_CODE_DIR}/dflow/base/exec_runtime
-    ${ASCEND_3RD_LIB_PATH}/openssl/include
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
     ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto/proto
@@ -81,7 +74,6 @@ target_link_libraries(helper_runtime_test
     intf_llt_pub
     -Wl,-z,muldefs
     model_deployer
-    udf_static
     dflow_runner
     ge_compiler
     flow_graph
@@ -96,10 +88,7 @@ target_link_libraries(helper_runtime_test
     hybrid_executor
     davinci_executor
     mmpa
-    aihacb_autofusion_stub
-    crypto_static
     -Wl,--whole-archive
-    rt2_registry_static
     df_memset_stubs
     -Wl,--no-whole-archive
     ge_graph_dsl df_st_stubs ge_running_env ge_runtime_stub ascendcl_stub

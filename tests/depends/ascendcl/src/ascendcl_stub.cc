@@ -765,6 +765,11 @@ aclError AclRuntimeStub::aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId,
   return ACL_ERROR_NONE;
 }
 
+aclError AclRuntimeStub::aclrtGetLogicDevIdByUserDevId(const int32_t userDevid, int32_t *const logicDevId) {
+  *logicDevId = 0;
+  return ACL_ERROR_NONE;
+}
+
 aclError AclRuntimeStub::aclrtGetDeviceCount(uint32_t *count) {
   *count = 1U;
   return ACL_SUCCESS;
@@ -891,6 +896,32 @@ aclError AclRuntimeStub::aclrtGetStreamAvailableNum(uint32_t *streamCount) {
     return 1; // SOME ERROR
   }
   *streamCount = g_free_stream_num;
+  return ACL_SUCCESS;
+}
+
+aclError AclRuntimeStub::aclrtSetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, uint32_t value) {
+  if (std::string(__FUNCTION__) == g_acl_stub_mock) {
+    return ACL_ERROR_RT_INTERNAL_ERROR;
+  }
+  (void) stream;
+  (void) type;
+  (void) value;
+  return ACL_SUCCESS;
+}
+
+aclError AclRuntimeStub::aclrtUseStreamResInCurrentThread(aclrtStream stream) {
+  if (std::string(__FUNCTION__) == g_acl_stub_mock) {
+    return ACL_ERROR_RT_INTERNAL_ERROR;
+  }
+  (void) stream;
+  return ACL_SUCCESS;
+}
+
+aclError AclRuntimeStub::aclrtUnuseStreamResInCurrentThread(aclrtStream stream) {
+  if (std::string(__FUNCTION__) == g_acl_stub_mock) {
+    return ACL_ERROR_RT_INTERNAL_ERROR;
+  }
+  (void) stream;
   return ACL_SUCCESS;
 }
 
@@ -1545,6 +1576,10 @@ aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const 
   return ge::AclRuntimeStub::GetInstance()->aclrtGetUserDevIdByLogicDevId(logicDevId, userDevid);
 }
 
+aclError aclrtGetLogicDevIdByUserDevId(const int32_t userDevid, int32_t *const logicDevId) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtGetLogicDevIdByUserDevId(userDevid, logicDevId);
+}
+
 aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout) {
   return ge::AclRuntimeStub::GetInstance()->aclrtSetOpExecuteTimeOutWithMs(timeout);
 }
@@ -1555,6 +1590,18 @@ aclError aclrtSetOpExecuteTimeOutV2(uint64_t timeout, uint64_t *actualTimeout) {
 
 aclError aclrtGetStreamAvailableNum(uint32_t *streamCount) {
   return ge::AclRuntimeStub::GetInstance()->aclrtGetStreamAvailableNum(streamCount);
+}
+
+aclError aclrtSetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, uint32_t value) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtSetStreamResLimit(stream, type, value);
+}
+
+aclError aclrtUseStreamResInCurrentThread(aclrtStream stream) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtUseStreamResInCurrentThread(stream);
+}
+
+aclError aclrtUnuseStreamResInCurrentThread(aclrtStream stream) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtUnuseStreamResInCurrentThread(stream);
 }
 
 aclError aclrtGetEventId(aclrtEvent event, uint32_t *eventId) {

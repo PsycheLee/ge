@@ -48,6 +48,7 @@ protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
 add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_static_graph_profiling.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_fm_memory_refresh.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_custom_op.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_external_allocator_graph.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_summary_and_checkpoint.cc"
     "${AIR_CODE_DIR}/tests/ge/ut/ge/ffts_plus_proto_tools.cc"
@@ -107,7 +108,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_om2.cc"
 )
 
-add_dependencies(graph_engine_test mdat fmk_parser)
+add_dependencies(graph_engine_test mdat fmk_parser engine optimizer_priority_pbtxt)
 
 target_compile_definitions(graph_engine_test PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
@@ -136,7 +137,7 @@ target_include_directories(graph_engine_test PRIVATE
 )
 
 target_link_libraries(graph_engine_test
-    intf_pub
+    intf_llt_pub
     ascendcl_stub
     -Wl,-z,muldefs
     ge_compiler

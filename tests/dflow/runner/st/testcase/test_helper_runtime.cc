@@ -26,7 +26,6 @@
 #include "common/profiling/profiling_properties.h"
 #include "framework/common/debug/ge_log.h"
 #include "ge/ge_api_error_codes.h"
-#include "runtime/rt_mem_queue.h"
 
 #include "macro_utils/dt_public_scope.h"
 #include "executor/cpu_sched_event_dispatcher.h"
@@ -101,11 +100,13 @@
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/env_path.h"
 #include "common/util/sanitizer_options.h"
+#include "compiler/session/dflow_api.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
 #include "dflow/compiler/pne/cpu/cpu_process_node_engine.h"
 #include "dflow/base/model/flow_model_om_loader.h"
+#include "depends/ascendcl/src/ascendcl_stub.h"
 
 using namespace std;
 using namespace ::testing;
@@ -171,12 +172,6 @@ namespace {
 vector<int8_t> placeholder(224U * 224U * sizeof(int64_t) * 10);
 bool enqueue_dequeue_error_flag = false;
 bool is_auto_malloc_test = false;
-rtError_t rtMemQueueEnQueueBuff(int32_t devId, uint32_t qid, rtMemQueueBuff_t *inBuf, int32_t timeout) {
-  if (!enqueue_dequeue_error_flag) {
-    return 0;
-  }
-  return 207014;
-}
 namespace ge {
 void *mock_handle = nullptr;
 void *mock_method = nullptr;
@@ -214,13 +209,20 @@ class MockRuntime : public RuntimeStub {
   }
 
   rtError_t rtMemQueuePeek(int32_t device, uint32_t qid, size_t *bufLen, int32_t timeout) {
-    *bufLen = sizeof(RuntimeTensorDesc) + 224U * 224U;
+    *bufLen = sizeof(RuntimeTensorDesc) + 4 * 224U * 224U * sizeof(uint64_t);
     return 0;
   }
 
   rtError_t rtMbufGetBuffAddr(rtMbufPtr_t mbuf, void **databuf) {
     *databuf = mbuf;
     return 0;
+  }
+
+  rtError_t rtMemQueueEnQueueBuff(int32_t devId, uint32_t qid, rtMemQueueBuff_t *inBuf, int32_t timeout) {
+    if (!enqueue_dequeue_error_flag) {
+      return 0;
+    }
+    return 207014;
   }
 
   rtError_t rtMemQueueEnQueue(int32_t devId, uint32_t qid, void *mbuf) {
@@ -283,6 +285,13 @@ class ModelHandleMock2 : public ExecutorContext::ModelHandle {
 class RuntimeMock : public RuntimeStub {
  public:
   rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) override {
+    return 10;
+  }
+};
+
+class AclRuntimeMock : public AclRuntimeStub {
+ public:
+  aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) override {
     return 10;
   }
 };
@@ -999,8 +1008,11 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
   }
 
   void SetUp() {
-    env = getenv("LD_PRELOAD");
-    unsetenv("LD_PRELOAD");
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
     st_dir_path = PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/dflow/runner/st/"});
     hybrid::NodeExecutorManager::GetInstance().
         engine_mapping_.emplace("AiCoreLib", hybrid::NodeExecutorManager::ExecutorType::AICORE);
@@ -1013,7 +1025,6 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
     // default config
     auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
     setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-    ReInitGe();
   }
   void TearDown() {
     MemoryGroupManager::GetInstance().Finalize();
@@ -1033,8 +1044,8 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
     MmpaStub::GetInstance().Reset();
     RuntimeStub::Reset();
     unsetenv("RESOURCE_CONFIG_PATH");
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
 
@@ -1099,7 +1110,7 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
 
  protected:
   std::string st_dir_path;
-  const char *env;
+  std::string env;
 };
 namespace {
   PneModelPtr BuildPneModel(ComputeGraphPtr root_graph) {
@@ -1367,7 +1378,7 @@ TEST_F(STEST_helper_runtime, TestDeployModel) {
 
 TEST_F(STEST_helper_runtime, TestDeployModelWithFileConstant) {
   mock_handle = (void *) 0xffffffff;
-  mock_method = (void *) &MockInitializeHeterogeneousRuntime2;
+  mock_method = (void *) &MockInitializeHeterogeneousRuntime;
   std::map<std::string, std::string> options_runtime;
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
 
@@ -2027,7 +2038,7 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelOnServer) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
@@ -2080,7 +2091,6 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelOnServer) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2113,7 +2123,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServer) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  dflow::DFlowFinalize();
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
@@ -2168,7 +2178,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServer) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2201,9 +2211,8 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServerWithHostFlowgw) 
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server_4dev.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   Session session0(options);
@@ -2260,7 +2269,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServerWithHostFlowgw) 
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2369,7 +2378,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnDiffServerWithHostFlow
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   // 4. Cleanup
@@ -2412,9 +2421,8 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelsOnServerWithHostFlowgw) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server_4dev.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   Session session0(options);
@@ -2486,7 +2494,7 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelsOnServerWithHostFlowgw) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2526,9 +2534,8 @@ TEST_F(STEST_helper_runtime, TestDeployNpuUdfModelsOnServerWithHostFlowgw) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server_4dev.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   Session session0(options);
@@ -2600,7 +2607,7 @@ TEST_F(STEST_helper_runtime, TestDeployNpuUdfModelsOnServerWithHostFlowgw) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2640,9 +2647,8 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelWriteTarSuccessByMultiTimes) {
   // 2. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   Session session0(options);
@@ -2694,7 +2700,7 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelWriteTarSuccessByMultiTimes) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
@@ -2705,29 +2711,29 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelWriteTarSuccessByMultiTimes) {
 }
 
 TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
-  ge::GEFinalize();
+  dflow::DFlowFinalize();
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GEFinalize();
+  dflow::DFlowFinalize();
   std::map<AscendString, AscendString> options;
 
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host_invalid";
   // has no local node
   std::string config_file = real_path + std::string("/numa_config_without_local_node.json");
   setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  EXPECT_EQ(dflow::DFlowInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("RESOURCE_CONFIG_PATH");
-  GEFinalize();
+  dflow::DFlowFinalize();
   // invalid cluster
   config_file = real_path + std::string("/numa_config_invalid_cluster.json");
   setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  EXPECT_EQ(dflow::DFlowInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("RESOURCE_CONFIG_PATH");
-  GEFinalize();
+  dflow::DFlowFinalize();
   // invalid resource type
   config_file = real_path + std::string("/numa_config_invalid_resource.json");
   setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  EXPECT_EQ(dflow::DFlowInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("RESOURCE_CONFIG_PATH");
 
   ge::NumaConfig numa_config;
@@ -2744,7 +2750,7 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
   // invalid num
   config_file = real_path + std::string("/numa_config_invalid_num.json");
   ASSERT_EQ(ge::ConfigParser::InitNumaConfig(config_file, numa_config), ACL_ERROR_GE_PARAM_INVALID);
-  GEFinalize();
+  dflow::DFlowFinalize();
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2755,9 +2761,8 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
 
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
 
@@ -2788,7 +2793,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
   ASSERT_EQ(output_tensors.size(), 1);
 
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
@@ -2798,7 +2803,6 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
 TEST_F(STEST_helper_runtime, TestDeployWithCompileRes) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GEFinalize();
   // 1. start server
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device/numa_config_2server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
@@ -2886,7 +2890,6 @@ TEST_F(STEST_helper_runtime, TestDeployWithCompileRes) {
 TEST_F(STEST_helper_runtime, TestDeployWithFlow) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GEFinalize();
   // 1. start server
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device/numa_config_2server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
@@ -2948,7 +2951,7 @@ TEST_F(STEST_helper_runtime, TestDeployHostCpuDynamicModel) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   ge::ProcessNodeEngineRegisterar cpu_engine_register __attribute__((unused)) (
       PNE_ID_CPU, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); });
   std::map<AscendString, AscendString> options;
@@ -3013,7 +3016,7 @@ TEST_F(STEST_helper_runtime, TestDeployHostCpuDynamicModel) {
   subevent_info.modelId = 1023 - 2;
   CpuSchedEventDispatcher::GetInstance().OnInputsReady(event_info);
 
-  GEFinalize();
+  dflow::DFlowFinalize();
   CpuSchedEventDispatcher::GetInstance().Finalize();
   rtMbufFree(input_mbuf);
 }
@@ -3123,9 +3126,8 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelMaintenanceCfg) {
   // 2. Init master
   real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_2server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
 
@@ -3143,7 +3145,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelMaintenanceCfg) {
 
   std::vector<Tensor> inputs{tensor};
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   grpc_server.Finalize();
@@ -3164,7 +3166,7 @@ TEST_F(STEST_helper_runtime, TestDeployServerModel) {
 
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
@@ -3186,7 +3188,7 @@ TEST_F(STEST_helper_runtime, TestDeployServerModel) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
@@ -3530,7 +3532,6 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousRegCallback) {
   CallbackManager::GetInstance().Call("NpuExe", &exceptionInfo);
   exceptionInfo.retcode = 555U;
   CallbackManager::GetInstance().Call("NpuExe", &exceptionInfo);
-  engine_daemon.rt_context_ = (rtContext_t)1;
   engine_daemon.Finalize();
   MmpaStub::GetInstance().Reset();
 }
@@ -4644,6 +4645,8 @@ TEST_F(STEST_helper_runtime, TestEventHandlerClearModel) {
 
   auto runtime_stub = std::make_shared<RuntimeMock>();
   RuntimeStub::SetInstance(runtime_stub);
+  auto alc_runtime_stub = std::make_shared<AclRuntimeMock>();
+  AclRuntimeStub::SetInstance(alc_runtime_stub);
 
   auto mock_get_clear_model_handle3 =
     [](std::vector<uint32_t> &davinci_model_runtime_ids,
@@ -4673,6 +4676,7 @@ TEST_F(STEST_helper_runtime, TestEventHandlerClearModel) {
   EXPECT_EQ(response.error_code(), FAILED);
 
   RuntimeStub::Reset();
+  AclRuntimeStub::Reset();
 
   auto model_handle = MakeShared<ExecutorContext::ModelHandle>();
   std::vector<uint32_t> davinci_model_runtime_ids;
@@ -5474,7 +5478,6 @@ TEST_F(STEST_helper_runtime, TestHostCpuEngineModel_Execute_Success) {
 TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlow) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GEFinalize();
 
   DeployerProxy::GetInstance().deployers_.clear();
   ResourceManager::GetInstance().Finalize();

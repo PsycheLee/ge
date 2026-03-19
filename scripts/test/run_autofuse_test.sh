@@ -426,12 +426,6 @@ build_st_codegen() {
     return 1
   fi
 
-  METADEF_SOS=$(find ${BUILD_PATH}/graph_metadef -name *.so)
-  for METADEF_SO in ${METADEF_SOS}
-  do
-    cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}
-    echo "cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}"
-  done
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}
   cp ${BUILD_PATH}/tests/autofuse/st/codegen/codegen_st  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/codegen_st && ${RUN_TEST_CASE}
@@ -591,6 +585,38 @@ codegen_e2e_st() {
                     load_rsum_invalid_axis_store_e2e \
                     load_gather_first_axis_split_b_t_abs_store_e2e \
                     load_logicalnot_store_e2e"
+    # backend_e2e_st
+  MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
+                    add_abs_test_e2e \
+                    axpy_abs_test_e2e \
+                    sub_abs_test_e2e \
+                    scalar_float_inf_test_e2e \
+                    scalar_div_inf_test_e2e \
+                    add_gelu_test_e2e \
+                    compare_test_e2e \
+                    compare_x2_tensor_test_e2e \
+                    compare_x2_tensor_int32_test_e2e \
+                    compare_x2_tensor_int64_eq_test_e2e \
+                    compare_x2_tensor_int64_gt_test_e2e \
+                    load_to_store_and_abs_test_e2e \
+                    concat_test_e2e \
+                    concat_all_aligned_test_e2e \
+                    concat_to_stores_test_e2e \
+                    load_unalign_pad_test_e2e \
+                    brc_inline_test_e2e \
+                    add_neg_test_e2e \
+                    load_where_store_test_e2e \
+                    load_where_x2_x3_is_ubscalar_store_test_e2e \
+                    load_where_x2_is_ubscalar_store_test_e2e \
+                    load_where_x3_is_ubscalar_store_test_e2e \
+                    add_rsqrt_test_e2e \
+                    load_pow_all_input_is_scalar_store_test_e2e \
+                    axpy_abs_half_test_e2e \
+                    pgo_add_abs_test_e2e \
+                    pgo_sub_transpose_abs_test_e2e \
+                    matmul_elemwise_test_e2e \
+                    axpy_abs_test_e2e \
+                    load_logical_not_store_test_e2e"
   if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
                       load_abs_store_expect_code_e2e_v2 \
@@ -601,6 +627,84 @@ codegen_e2e_st() {
                       load_scalar_div_store_expect_code_e2e_v2 \
                       load_switch_scalar_sub_store_expect_code_e2e_v2 \
                       load_nan_out_for_store_expect_code_e2e_v2"
+    # backend_e2e_st
+    MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
+                      load_loop_mode_test_e2e_v2\
+                      add_abs_test_e2e_v2 \
+                      concat_test_e2e_v2 \
+                      slice_concat_test_e2e_v2 \
+                      continues_brc_test_e2e_v2 \
+                      scalar_brc_test_e2e_v2 \
+                      brc_reduce_test_e2e_v2 \
+                      load_brc_test_e2e_v2 \
+                      cast_abs_test_e2e_v2 \
+                      cast_nan_test_e2e_v2 \
+                      split_test_e2e_v2 \
+                      load_leaky_relu_store_test_e2e_v2 \
+                      cast_abs_float16_float_test_e2e_v2 \
+                      add_abs_int8_scalar_test_e2e_v2 \
+                      add_abs_half_scalar_test_e2e_v2 \
+                      add_abs_float_scalar_test_e2e_v2 \
+                      abs_brc_add_test_e2e_v2 \
+                      ub_scalar_brc_abs_add_test_e2e_v2 \
+                      abs_fma_bf16_test_e2e_v2 \
+                      abs_fma_test_e2e_v2 \
+                      add_exp_bf16_test_e2e_v2 \
+                      add_exp2_test_e2e_v2 \
+                      add_floor_bf16_test_e2e_v2 \
+                      add_floor_test_e2e_v2 \
+                      floordiv_abs_test_e2e_v2 \
+                      floordiv_mul_le_select_test_e2e_v2 \
+                      load_bitwise_and_store_test_e2e_v2 \
+                      tail_brc_tail_reduce_test_e2e_v2 \
+                      int32_logical_not_test_e2e_v2 \
+                      int16_logical_not_test_e2e_v2 \
+                      float_logical_not_test_e2e_v2 \
+                      half_logical_not_test_e2e_v2 \
+                      uint8_logical_not_test_e2e_v2 \
+                      abs_clip_by_value_test_e2e_v2 \
+                      acos_bf16_test_e2e_v2 \
+                      load_logicalor_store_test_e2e_v2 \
+                      load_logicaland_store_test_e2e_v2 \
+                      load_gather_split_b_t_abs_store_test_e2e_v2 \
+                      load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
+                      load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
+                      load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
+                      gather_reduce_store_test_e2e_v2 \
+                      load_where_store_test_e2e_v2 \
+                      load_where_x2_is_ubscalar_store_test_e2e_v2 \
+                      load_where_x3_is_ubscalar_store_test_e2e_v2 \
+                      load_tanh_store_test_e2e_v2 \
+                      load_compare_store_test_e2e_v2 \
+                      load_compare_cast_sum_store_test_e2e_v2 \
+                      scalar_div_inf_test_e2e_v2 \
+                      matmul_elemwise_brc_test_e2e_v2 \
+                      matmul_compare_scalar_test_e2e_v2 \
+                      div_abs_test_e2e_v2 \
+                      load_log2_store_test_e2e_v2 \
+                      mod_test_e2e_v2 \
+                      load_lshift_store_test_e2e_v2 \
+                      bf16_add_test_e2e_v2 \
+                      bf16_nddma_add_test_e2e_v2 \
+                      abs_bf16_test_e2e_v2 \
+                      abs_uint8_test_e2e_v2 \
+                      erf_bf16_test_e2e_v2 \
+                      load_bitwise_not_store_test_e2e_v2 \
+                      load_bitwise_or_store_test_e2e_v2 \
+                      load_bitwise_xor_store_test_e2e_v2 \
+                      ceil_bf16_test_e2e_v2 \
+                      cos_bf16_test_e2e_v2 \
+                      load_compare_scalar_where_store_test_e2e_v2 \
+                      load_compare_where_store_test_e2e_v2 \
+                      binary_api_scalar_test_e2e_v2 \
+                      acosh_bf16_test_e2e_v2 \
+                      asin_bf16_test_e2e_v2 \
+                      asinh_bf16_test_e2e_v2 \
+                      atan_bf16_test_e2e_v2 \
+                      atanh_bf16_test_e2e_v2 \
+                      cosh_bf16_test_e2e_v2 \
+                      digamma_bf16_test_e2e_v2 \
+                      erfc_bf16_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
@@ -611,14 +715,12 @@ codegen_e2e_st() {
   echo "$(date '+%F %T') make codegen_e2e_st end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  for a_target in $MAKE_TARGET_LIST; do
-    run_codegen_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
-      return 1
-    fi
-  done
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/ctest_codegen_e2e_st.log
+  if [ $? -ne 0 ]; then
+    echo "execute command: run codegen e2e st failed."
+    return 1
+  fi
   unset LD_LIBRARY_PATH
   echo "$(date '+%F %T') codegen e2e_st execute success!"
 }
@@ -749,7 +851,8 @@ build_backend() {
                       cos_bf16_test_e2e_v2 \
                       load_compare_scalar_where_store_test_e2e_v2 \
                       load_compare_where_store_test_e2e_v2 \
-                      binary_api_scalar_test_e2e_v2"
+                      binary_api_scalar_test_e2e_v2 \
+                      acos_bf16_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
@@ -759,16 +862,13 @@ build_backend() {
   fi
   echo "$(date '+%F %T') make backend_e2e_st end"
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  for a_target in $MAKE_TARGET_LIST; do
-    run_backend_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
-      return 1
-    fi
-  done
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L backend_e2e_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/ctest_backend_e2e_st.log
+  if [ $? -ne 0 ]; then
+    echo "execute command: run backend e2e st failed."
+    return 1
+  fi
   unset LD_LIBRARY_PATH
-
   echo "$(date '+%F %T') backend e2e_st execute success!"
 }
 
@@ -846,12 +946,6 @@ build_ut_att() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
-  METADEF_SOS=$(find ${BUILD_PATH}/graph_metadef -name *.so)
-  for METADEF_SO in ${METADEF_SOS}
-  do
-    cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}
-    echo "cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}"
-  done
   ldd -r ${OUTPUT_PATH}/att_ut
   RUN_TEST_CASE=${OUTPUT_PATH}/att_ut && ${RUN_TEST_CASE}
 
@@ -977,7 +1071,6 @@ build_st() {
       build_test_ascir_st || { echo "run ascir st failed."; exit 1; }
       build_st_codegen || { echo "run codegen st failed."; exit 1; }
       codegen_e2e_st || { echo "test build e2e st code generator failed."; exit 1; }
-      build_backend || { echo "run backend st failed."; exit 1; }
       build_kernel_tool || { echo "test kernel tool failed."; exit 1; }
       ;;
     "framework")
@@ -995,7 +1088,6 @@ build_st() {
       build_st_common || { echo "run common st failed."; exit 1; }
       build_st_optimize || { echo "run optimize st failed."; exit 1; }
       codegen_e2e_st || { echo "test build e2e st code generator failed."; exit 1; }
-      build_backend || { echo "run backend st failed."; exit 1; }
       build_kernel_tool || { echo "test kernel tool failed."; exit 1; }
       py_module_st || { echo "run py module st failed."; exit 1; }
       ;;
@@ -1022,6 +1114,13 @@ main() {
   echo "---------------- build third party packages finished ----------------"
 
   build_ascgen-dev || { echo "ascgen-dev build failed."; exit 1; }
+
+  METADEF_SOS=$(find ${BUILD_PATH}/graph_metadef -name *.so)
+  for METADEF_SO in ${METADEF_SOS}
+  do
+    cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}
+    echo "cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}"
+  done
 
   if [[ "X$ENABLE_UT" = "Xon" ]]; then
     echo "---------------- ascgen-dev build finished ----------------"
