@@ -521,8 +521,7 @@ codegen_e2e_st() {
             -D ENABLE_PKG=${ENABLE_PKG} \
             -D ENABLE_TEST=True \
             -D ENABLE_GE_ST=on \
-            -D ENABLE_LLT_PKG=ON \
-            -D CMAKE_BUILD_PARALLEL_LEVEL=${THREAD_NUM}"
+            -D ENABLE_LLT_PKG=ON"
 
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
   unset LD_LIBRARY_PATH
