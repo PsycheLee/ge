@@ -66,6 +66,8 @@ typedef void *OpParamGraphModePtr;
 HcclResult HcceCreateOpParamGraphMode(OpParamGraphModePtr *opParam);
 HcclResult HcceDestroyOpParamGraphMode(OpParamGraphModePtr opParam);
 HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType);
+HcclResult HcceSetAivSelectOpParamGraphMode(OpParamGraphModePtr opParam, const char *group, uint64_t count, void *counts, 
+                                       HcclDataType dataType, HcclReduceOp op, const HcclCMDType *opType, const u32 *aivCoreLimit, bool ifAiv);
 
 // 资源计算函数
 HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
@@ -73,6 +75,9 @@ HcclResult HcceCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemS
 
 // 图模式算子函数
 HcclResult HcceAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+
+HcclResult HcceSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit);
+HcclResult HcceClearAivSyncBufGraphMode(const char *group, bool aivClearEnable);
 
 #ifdef __cplusplus
 }
