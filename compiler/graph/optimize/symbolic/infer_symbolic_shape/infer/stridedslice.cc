@@ -424,9 +424,7 @@ Status ConstructBeginList(const gert::InferSymbolShapeContext *context, size_t d
   GE_ASSERT_NOTNULL(begin_tensor);
   std::vector<Expression> begin_values;
   GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kStartInputIndex, begin_values));
-  size_t begin_size;
-  GE_ASSERT_SUCCESS(begin_tensor->GetOriginSymbolShape().GetSymbolShapeSize().GetConstValue(begin_size));
-  for (size_t i = 0UL; i < axes.size() && i < begin_size; i++) {
+  for (size_t i = 0UL; i < axes.size() && i < dim_num; i++) {
     start_indexes[axes[i]] = begin_values[i];
   }
 
@@ -444,9 +442,7 @@ Status ConstructEndList(const gert::InferSymbolShapeContext *context, const gert
   GE_ASSERT_NOTNULL(end_tensor);
   std::vector<Expression> end_values;
   GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kEndInputIndex, end_values));
-  size_t end_size;
-  GE_ASSERT_SUCCESS(end_tensor->GetOriginSymbolShape().GetSymbolShapeSize().GetConstValue(end_size));
-  for (size_t i = 0UL; i < axes.size() && i < end_size; i++) {
+  for (size_t i = 0UL; i < axes.size() && i < x_dims.size(); i++) {
     end_indexes[axes[i]] = end_values[i];
   }
 
