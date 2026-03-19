@@ -233,7 +233,7 @@ const OpImplKernelRegistry::OpImplFunctionsV2 *DataDependentInterpreter::GetOpIm
   std::string type;
   GE_ASSERT_SUCCESS(ge::OpTypeUtils::GetOriginalType(op_desc_, type), "Failed to get original type from %s(%s).",
                     op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
-  GELOGD("GetOpImplFunctionsV2, node name %s, type %s", op_desc_->GetNamePtr(), type.c_str());
+  GELOGI("GetOpImplFunctionsV2, node name %s, type %s", op_desc_->GetNamePtr(), type.c_str());
 
   GE_ASSERT_TRUE(space_registries_v2_.size() > static_cast<size_t>(op_desc_->GetOppImplVersion()));
   auto space_registry_v2 = space_registries_v2_[static_cast<size_t>(op_desc_->GetOppImplVersion())];
