@@ -181,6 +181,8 @@ target_compile_definitions(register_static PRIVATE
 )
 
 target_include_directories(register_static PUBLIC
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/include/
@@ -192,8 +194,6 @@ target_include_directories(register_static PUBLIC
     ${TOP_DIR}/runtime/pkg_inc/runtime
     ${TOP_DIR}/metadef/inc
     ${ASCEND_INSTALL_PATH}/include/graph
-    ${TOP_DIR}/runtime/include/external
-    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_include_directories(register_static PRIVATE
