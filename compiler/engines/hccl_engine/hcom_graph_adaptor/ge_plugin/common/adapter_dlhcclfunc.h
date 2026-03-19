@@ -69,7 +69,7 @@ HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char
 HcclResult HcceSetOpParamGraphModeDataCount(OpParamGraphModePtr opParam, const u64 *dataCount);
 HcclResult HcceSetOpParamGraphModeDataType(OpParamGraphModePtr opParam, HcclDataType *dataType);
 HcclResult HcceSetOpParamGraphModeRankSize(OpParamGraphModePtr opParam, const u32 *rankSize);
-HcclResult HcceSetOpParamGraphModeRankSize(OpParamGraphModePtr opParam, const u64 *hcclBufferSize);
+HcclResult HcceSetOpParamGraphModeHCCLBufferSize(OpParamGraphModePtr opParam, const u64 *hcclBufferSize);
 
 // 资源计算函数
 HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
