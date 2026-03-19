@@ -9,9 +9,12 @@
  */
 
 #include "custom_graph_optimizer.h"
+
+#include "custom_op_factory.h"
 #include "common/ge_common/ge_types.h"
 #include "graph/utils/attr_utils.h"
 #include "common/checker.h"
+#include "lowering/kernel_run_context_builder.h"
 
 namespace ge {
 CustomGraphOptimizer::~CustomGraphOptimizer() = default;
@@ -47,4 +50,21 @@ ge::Status CustomGraphOptimizer::GetAttributes(ge::GraphOptimizerAttribute &attr
   return SUCCESS;
 }
 
+Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
+  GELOGI("entering optimize subgraph post proc");
+  for (const auto& node : graph.GetAllNodes()) {
+    auto op_type = node->GetType();
+    AscendString op_type_(op_type.c_str());
+    if (CustomOpFactory::IsExistOp(op_type_)) {
+      GELOGI("during optimize subgraph post proc, %s is custom op", op_type_.GetString());
+      auto* base_custom_op_ptr = CustomOpFactory::CreateCustomOp(op_type_);
+      auto* compilable_op_ptr = dynamic_cast<CompilableOp*>(base_custom_op_ptr);
+      const auto op_compile_context_holder = gert::KernelRunContextBuilder().Build(node->GetOpDesc());
+      const auto op_compile_context = reinterpret_cast<gert::OpCompileContext *>(op_compile_context_holder.context_);
+      GELOGI("call compile for custom op %s", op_type_.GetString());
+      compilable_op_ptr->Compile(op_compile_context);
+    }
+  }
+  return SUCCESS;
+}
 } // namespace ge
