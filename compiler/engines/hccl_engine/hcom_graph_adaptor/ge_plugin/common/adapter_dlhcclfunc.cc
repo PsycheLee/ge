@@ -142,6 +142,14 @@ HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char
   return DlHcclFunction::get_instance().dlHcclSetOpParamGraphModeOpType(opParam, opType);
 }
 
+HcclResult HcceSetAivOpParamGraphMode(OpParamGraphModePtr opParam, HcclComm comm, const char *group, uint64_t count, uint64_t *counts, 
+                                      HcclDataType dataType, HcclReduceOp op, const char *opType, const u32 *aivCoreLimit, bool ifAiv) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+
+  return DlHcclFunction::get_instance().dlHcclSetAivOpParamGraphMode(opParam, comm, group, count, counts, dataType, op, opType, aivCoreLimit, ifAiv);
+}
+
 HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
   CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
               HCCL_E_PARA);
