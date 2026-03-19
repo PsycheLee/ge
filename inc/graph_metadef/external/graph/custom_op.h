@@ -12,20 +12,36 @@
 #define METADEF_CXX_INC_GRAPH_BASE_CUSTOM_OP_H
 #include "exe_graph/runtime/eager_op_execution_context.h"
 #include "exe_graph/runtime/sinkable_op_execution_context.h"
+#include "exe_graph/runtime/op_compile_context.h"
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
+#include "graph/ge_error_codes.h"
 
 namespace ge {
 class BaseCustomOp {
  public:
-  virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
   virtual graphStatus PrepareExecute(gert::SinkableOpExecutionContext *ctx) = 0;
   virtual ~BaseCustomOp() = default;
 };
+class CompilableOp : virtual public BaseCustomOp {
+  public:
+  ~CompilableOp() override = default;
+  /**
+   * CompilableOp类自定义OP的算子编译函数
+   * @param ctx 算子编译上下文
+   * @return 状态码
+   */
+  virtual graphStatus Compile(gert::OpCompileContext *ctx) = 0;
+};
 
-class EagerExecuteOp : public BaseCustomOp {
+class EagerExecuteOp : virtual public BaseCustomOp {
  public:
   /**
    * Eager类自定义OP的执行函数
-   * @param ctx。执行时上下文，可通过上下文获取input tensor，分配输出内存，分配workspace等
+   * @param ctx 执行时上下文，可通过上下文获取input tensor，分配输出内存，分配workspace等
    * @return 状态码
    */
   virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;

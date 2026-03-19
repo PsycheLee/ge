@@ -60,6 +60,8 @@ class CustomGraphOptimizer : public ge::GraphOptimizer {
    * @return status whether success
    */
   ge::Status GetAttributes(ge::GraphOptimizerAttribute &attrs) const override;
+
+  Status OptimizeSubgraphPostProc(ComputeGraph &graph) override;
 };
 } // namespace ge
 
