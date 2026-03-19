@@ -111,9 +111,9 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev1) {
   // 存在外抛
   const auto ternary_ops = perf_res.ternary_ops;
   const auto ret = ConcursiveReplaceVars(ternary_ops);
-  // LoadStride calculation: k=0.005, block_count=z0t_size*z1t_size, stride_used=min(448*4, 4096)=1792
-  // Result: 0.005 * z0t_size * z1t_size * 1792 = 8.96 * z0t_size * z1t_size
-  const std::string expect_stride = "(8.95999979972839 * z0t_size * z1t_size)";
+  // LoadStride calculation: k=0.00125(float32), block_count=z0t_size*z1t_size, stride_used=min(448*4, 4096)=1792
+  // Result: 0.00125 * z0t_size * z1t_size * 1792 = 2.24 * z0t_size * z1t_size
+  const std::string expect_stride = "(2.23999994982014 * z0t_size * z1t_size)";
   const std::string load_perf =
       "(256 * z0t_size * z1t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236)))";
   // Note: The order of terms in the output is (load_perf + stride + 160.0)
