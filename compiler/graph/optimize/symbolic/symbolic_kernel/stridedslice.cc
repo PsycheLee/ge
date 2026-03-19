@@ -458,7 +458,7 @@ Status HandleMaskAttr(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
 
 static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
   GE_ASSERT_NOTNULL(context);
-  GELOGD("StridedSlice Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
+  GELOGW("StridedSlice Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   StrdedSliceIndexInputs index_input;
   Status ret = PARAM_INVALID;
   if (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0) {
