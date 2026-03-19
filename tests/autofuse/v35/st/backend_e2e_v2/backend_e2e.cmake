@@ -57,6 +57,10 @@ function(do_backend_e2e_st_test)
                           GTest::gtest
                           GTest::gtest_main
                           autofuse_runtime_stub)
+    target_link_options(${E2E_ST1_GENERATOR_EXE_NAME} PRIVATE
+        -Wl,--as-needed  # 只链接实际使用的符号
+        -Wl,--gc-sections # 链接时垃圾回收
+    )
     target_compile_options(${E2E_ST1_GENERATOR_EXE_NAME} PRIVATE
         -O0  # 优化级别
     )
