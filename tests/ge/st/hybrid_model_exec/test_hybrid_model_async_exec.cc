@@ -424,6 +424,14 @@ TEST_F(HybridModelAsyncTest, test_ascend_aicpu_load_success) {
   ge::diagnoseSwitch::DisableDumper();
 }
 
+REG_OP(SqueezeV3)
+    .INPUT(x, TensorType::ALL())
+    .OPTIONAL_INPUT(axes, TensorType({DT_INT64}))
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(SqueezeV3)
+    
+IMPL_OP(SqueezeV3).InputsDataDependency({1});
+
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().SetLevelDebug();
