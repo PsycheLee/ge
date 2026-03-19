@@ -14,6 +14,7 @@
 #include "common/checker.h"
 #include "core/executor_error_code.h"
 #include "core/utils/executor_utils.h"
+#include "acl/acl_rt.h"
 #include "runtime/rts/rts_stream.h"
 #include "securectype.h"
 #include "runtime/subscriber/global_profiler.h"

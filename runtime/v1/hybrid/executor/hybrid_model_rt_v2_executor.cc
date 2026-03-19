@@ -39,6 +39,7 @@
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/model/external_allocator_manager.h"
 #include "graph/manager/active_memory_allocator.h"
+#include "acl/acl_rt.h"
 #include "runtime/rts/rts_stream.h"
 #include "register/core_num_utils.h"
 

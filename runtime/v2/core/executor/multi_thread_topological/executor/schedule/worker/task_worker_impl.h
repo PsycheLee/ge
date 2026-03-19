@@ -20,6 +20,7 @@
 #include "core/executor/multi_thread_topological/executor/schedule/config/task_worker_config.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/task_package.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task.h"
+#include "acl/acl_rt.h"
 #include "runtime/context.h"
 #include "runtime/rt.h"
 #include "runtime/rts/rts_stream.h"
