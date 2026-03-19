@@ -155,7 +155,7 @@ class DlHcclFunction {
   std::function<HcclResult(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAllGatherGraphModeFunc;
   std::function<HcclResult(void *, void *, uint64_t, const void *, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
- 	  dlHcclAllGatheVrGraphModeFunc;
+ 	  dlHcclAllGatherVGraphModeFunc;
 };
 
 #endif
