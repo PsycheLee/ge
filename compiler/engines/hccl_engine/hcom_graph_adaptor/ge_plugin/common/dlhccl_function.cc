@@ -122,6 +122,9 @@ HcclResult DlHcclFunction::init() {
   dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherGraphMode");
   CHK_PTR_NULL(dlHcclAllGatherGraphModeFunc);
 
+  dlHcclReduceScatterVGraphModeFunc = (HcclResult (*)(void *, const void *, const void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclReduceScatterVGraphMode");
+  CHK_PTR_NULL(dlHcclReduceScatterVGraphModeFunc);
+
   return HCCL_SUCCESS;
 }
 
