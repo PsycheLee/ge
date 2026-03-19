@@ -997,7 +997,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
     HCCL_INFO("[HcomAllGatherOpKernel] groupName: [%s]", groupName);
     bool openSourceTag = false;
     CHK_RET(IsUsingOpenSource(openSourceTag));
-    if (openSourceTag) {      
+    if (openSourceTag) {
       HCCL_INFO("[HcomAllGatherOpKernel] enter opensource produce, call HcceAllGatherGraphMode");
       CHK_RET(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomAllGatherOpKernel] HcceAllGatherGraphMode end");
@@ -2943,14 +2943,22 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
     if (graphIdByGroup_.find(group) == graphIdByGroup_.end() || graphIdByGroup_[group] != privateDefBuf->graphId) {
       graphIdByGroup_[group] = privateDefBuf->graphId;
-      CHK_RET(HcomClearAivSyncBuf(group.c_str(), true));
+      if (openSourceTag) {
+        CHK_RET(HcceClearAivSyncBufGraphMode(group.c_str(), true));
+      } else {
+        CHK_RET(HcomClearAivSyncBuf(group.c_str(), true));
+      }
     }
   } else {
     if (graphIdByCommId_.find(comm) == graphIdByCommId_.end() || graphIdByCommId_[comm] != privateDefBuf->graphId) {
       graphIdByCommId_[comm] = privateDefBuf->graphId;
       char *groupname = nullptr;
       CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
-      CHK_RET(HcomClearAivSyncBuf(groupname, true));
+      if (openSourceTag) {
+        CHK_RET(HcceClearAivSyncBufGraphMode(groupname, true));
+      } else {
+        CHK_RET(HcomClearAivSyncBuf(groupname, true));
+      }
     }
   }
   CHK_RET(SetAivCoreLimit(task));
@@ -3157,13 +3165,23 @@ HcclResult HcomOpsKernelInfoStore::SetAivCoreLimit(const ge::GETaskInfo &task) {
   CHK_PRT_RET(privateDefBuf->aivCoreLimit == 0,
               HCCL_ERROR("[HcomOpsKernelInfoStore][SetAivCoreLimit] aivCoreLimit shouledn't be 0"), HCCL_E_PARA);
   CHK_RET(GetCommFromTaskInfo(task, comm));
+  bool openSourceTag = false;
+  CHK_RET(IsUsingOpenSource(openSourceTag));
   if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
     CHK_RET(GetGroupFromTaskInfo(task, group));
-    CHK_RET(HcomSetAivCoreLimit(group.c_str(), privateDefBuf->aivCoreLimit));
+    if (openSourceTag) {
+      CHK_RET(HcceSetAivCoreLimitGraphMode(group.c_str(), privateDefBuf->aivCoreLimit));
+    } else {
+      CHK_RET(HcomSetAivCoreLimit(group.c_str(), privateDefBuf->aivCoreLimit));
+    }
   } else {
     char *groupname = nullptr;
     CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
-    CHK_RET(HcomSetAivCoreLimit(groupname, privateDefBuf->aivCoreLimit));
+    if (openSourceTag) {
+      CHK_RET(HcceSetAivCoreLimitGraphMode(groupname, privateDefBuf->aivCoreLimit));
+    } else {
+      CHK_RET(HcomSetAivCoreLimit(groupname, privateDefBuf->aivCoreLimit));
+    }
   }
 
   return HCCL_SUCCESS;
