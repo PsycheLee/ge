@@ -795,6 +795,9 @@ aclError AclRuntimeStub::aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t fl
 }
 
 aclError AclRuntimeStub::aclrtResetEvent(aclrtEvent event, aclrtStream stream) {
+  if (std::string(__FUNCTION__) == g_acl_stub_mock) {
+    return -1;
+  }
   return ACL_SUCCESS;
 }
 
@@ -1029,6 +1032,9 @@ aclError AclRuntimeStub::aclrtProfTrace(void *userdata, int32_t length, aclrtStr
   char record_path[MMPA_MAX_PATH] = {};
   (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
   if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+  if (std::string(__FUNCTION__) == g_acl_stub_mock) {
     return -1;
   }
   return ACL_SUCCESS;
