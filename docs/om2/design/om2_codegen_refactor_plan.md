@@ -669,6 +669,7 @@ git commit -m "refactor: migrate om2 args manager generation to renderer"
 1. 创建 `Om2Document`
 2. 调用各 renderer
 3. 调用 `ProgramWriter`
+4. 在本 task 中一并接管 `resources.cpp` 和 `interface.h` 的生成，不再单独设迁移 task
 
 - [ ] **Step 2: 保留兼容 facade**
 
