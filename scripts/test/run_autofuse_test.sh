@@ -594,7 +594,8 @@ codegen_e2e_st() {
                     pgo_add_abs_test_e2e \
                     matmul_elemwise_test_e2e \
                     axpy_abs_test_e2e \
-                    load_logical_not_store_test_e2e"
+                    load_logical_not_store_test_e2e \
+                    scalar_cast_add_test_e2e"
   if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
                       load_abs_store_expect_code_e2e_v2 \
@@ -678,6 +679,7 @@ codegen_e2e_st() {
                       asinh_bf16_test_e2e_v2 \
                       atan_bf16_test_e2e_v2 \
                       atanh_bf16_test_e2e_v2 \
+                      scalar_cast_add_test_e2e_v2 \
                       cosh_bf16_test_e2e_v2 \
                       digamma_bf16_test_e2e_v2 \
                       erfc_bf16_test_e2e_v2 \
