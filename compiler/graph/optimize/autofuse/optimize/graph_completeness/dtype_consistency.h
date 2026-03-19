@@ -59,6 +59,9 @@ class DtypeConsistency {
 
   // Remove Cast(A->A) redundancy
   static ge::Status CancelIdentityCast(ge::AscGraph &graph);
+
+  // Cancel adjacent inverse Casts: Cast(A->B) -> Cast(B->A) => removed
+  static ge::Status SimplifyAdjacentCasts(ge::AscGraph &graph);
 };
 
 }  // namespace optimize

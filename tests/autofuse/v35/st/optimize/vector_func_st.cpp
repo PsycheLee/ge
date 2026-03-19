@@ -495,7 +495,7 @@ TEST_F(VectorFuncSt, cast_bit_with) {
   std::vector<ge::AscGraph> asc_graphs;
   fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllSubGraphs(
       asc_graphs);
-  EXPECT_EQ(asc_graphs.size(), 2UL);
+  EXPECT_EQ(asc_graphs.size(), 1UL);
 }
 
 TEST_F(VectorFuncSt, cycle_bugfix) {
