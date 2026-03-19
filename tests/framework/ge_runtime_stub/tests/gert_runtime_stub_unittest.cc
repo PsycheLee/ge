@@ -50,11 +50,11 @@ TEST_F(GertRuntimeStubUT, test_rt_kernel_launch_with_flag_success) {
   ASSERT_EQ(rtKernelLaunchWithFlag(stubFunc, 0, &args, &smDesc, stream, 0), RT_ERROR_NONE);
 }
 
-TEST_F(GertRuntimeStubUT, test_aclrt_unuse_stream_res_in_current_thread_success) {
+TEST_F(GertRuntimeStubUT, test_rts_not_use_stream_res_in_current_thread_success) {
   GertRuntimeStub runtime;
-  aclrtStream stream = nullptr;
+  rtStream_t stream = nullptr;
 
-  ASSERT_EQ(aclrtUnuseStreamResInCurrentThread(stream), ACL_SUCCESS);
+  ASSERT_EQ(rtsNotUseStreamResInCurrentThread(stream), RT_ERROR_NONE);
 }
 
 TEST_F(GertRuntimeStubUT, test_stub_kernel_launch_with_handle_return_failed) {

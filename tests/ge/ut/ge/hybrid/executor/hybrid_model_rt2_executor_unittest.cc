@@ -1359,17 +1359,17 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
   ret = executor_rt_v2.ExecuteWithStreamAsync(input_tensors, output_tensors, stream);
   EXPECT_EQ(ret, SUCCESS);
 
-  const auto &stream_res_limit_records = runtime_stub.GetAclRuntimeStub().GetStreamResLimitRecords();
-  const auto &use_stream_res_records = runtime_stub.GetAclRuntimeStub().GetUseStreamResRecords();
-  auto has_stream_res_limit = [stream, &stream_res_limit_records](const aclrtDevResLimitType type,
+  const auto &stream_res_limit_records = runtime_stub.GetRtsRuntimeStub().GetStreamResLimitRecords();
+  const auto &use_stream_res_records = runtime_stub.GetRtsRuntimeStub().GetUseStreamResRecords();
+  auto has_stream_res_limit = [stream, &stream_res_limit_records](const rtDevResLimitType_t type,
                                                                   const uint32_t value) {
     return std::find_if(stream_res_limit_records.begin(), stream_res_limit_records.end(),
                         [stream, type, value](const auto &record) {
                           return (record.stream == stream) && (record.type == type) && (record.value == value);
                         }) != stream_res_limit_records.end();
   };
-  EXPECT_TRUE(has_stream_res_limit(ACL_RT_DEV_RES_CUBE_CORE, 1U));
-  EXPECT_TRUE(has_stream_res_limit(ACL_RT_DEV_RES_VECTOR_CORE, 1U));
+  EXPECT_TRUE(has_stream_res_limit(RT_DEV_RES_CUBE_CORE, 1U));
+  EXPECT_TRUE(has_stream_res_limit(RT_DEV_RES_VECTOR_CORE, 1U));
   EXPECT_NE(std::find(use_stream_res_records.begin(), use_stream_res_records.end(), stream),
             use_stream_res_records.end());
 
