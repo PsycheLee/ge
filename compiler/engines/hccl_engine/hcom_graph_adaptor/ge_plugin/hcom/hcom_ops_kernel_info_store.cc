@@ -997,7 +997,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
     HCCL_INFO("[HcomAllGatherOpKernel] groupName: [%s]", groupName);
     bool openSourceTag = false;
     CHK_RET(IsUsingOpenSource(openSourceTag));
-    if (openSourceTag) {      
+    if (openSourceTag) {
       HCCL_INFO("[HcomAllGatherOpKernel] enter opensource produce, call HcceAllGatherGraphMode");
       CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomAllGatherOpKernel] HcceAllGatherGraphMode end");

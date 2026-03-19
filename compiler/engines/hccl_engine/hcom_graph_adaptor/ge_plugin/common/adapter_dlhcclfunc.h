@@ -66,6 +66,8 @@ typedef void *OpParamGraphModePtr;
 HcclResult HcceCreateOpParamGraphMode(OpParamGraphModePtr *opParam);
 HcclResult HcceDestroyOpParamGraphMode(OpParamGraphModePtr opParam);
 HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType);
+HcclResult HcceSetAivOpParamGraphMode(OpParamGraphModePtr opParam, HcclComm comm, const char *group, uint64_t count, uint64_t *counts, 
+                                       HcclDataType dataType, HcclReduceOp op, const char *opType, const u32 *aivCoreLimit, bool ifAiv);
 
 // 资源计算函数
 HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
