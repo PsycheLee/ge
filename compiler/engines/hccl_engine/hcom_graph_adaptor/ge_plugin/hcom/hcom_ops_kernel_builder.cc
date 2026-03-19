@@ -369,8 +369,20 @@ HcclResult HcomOpsKernelBuilder::SetSuperKernelScopeAttr(ge::Node &node) {
   
   // 调用JudgeIsAivMode函数获后续SetAivSuperKernelBinaryAttrs和SetSuperKernelBlockDim接口所需参数
   bool ifAiv = false;
+    #ifdef MACRO_DEV_TYPE_NEW
+  if (devType != DevType::DEV_TYPE_950) {
+  #else
+  if (devType != DevType::DEV_TYPE_910_95) {
+  #endif
   CHK_RET(JudgeIsAivMode(node, sCollectiveType, ifAiv, comm, group, rankSize,
                          count, dataType, opType, reduction, aivCoreLimit, algName));
+  } else {
+    // 950按照原先流程
+    auto const opDesc = node.GetOpDesc();
+    CHK_RET(GetSuperKernelFromDesc(opDesc, superKernel));
+    ifAiv = superKernel == "" ? true : false;
+    HCCL_INFO("[%s] SPK, superkernel is %s ifAiv[%d]", __func__, superKernel.c_str(), ifAiv);
+  }
   if (!ifAiv) {
     HCCL_INFO("no support aiv, del superKernelScope attr");
     opDescPtr->DelAttr("_super_kernel_scope");
