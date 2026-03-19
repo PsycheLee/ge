@@ -178,6 +178,7 @@ Status PluginManager::GetOppPath(std::string &opp_path) {
     opp_path = opp_path.substr(0, opp_path.rfind('/') + 1U);
     opp_path += "ops/";
   }
+  GELOGD("Leave get opp path schedule, opp_path:%s", opp_path.c_str());
   return SUCCESS;
 }
 
@@ -350,10 +351,21 @@ bool PluginManager::GetRequiredOppAbiVersion(std::vector<std::pair<uint32_t, uin
 }
 
 bool PluginManager::GetEffectiveVersion(const std::string &opp_version, uint32_t &effective_version) {
-  const auto split_version = StringUtils::Split(opp_version, '.');
+  auto split_version = StringUtils::Split(opp_version, '.');
   GE_ASSERT_TRUE(split_version.size() >= kEffectiveVersionNum);
   std::stringstream ss;
   ss << split_version[0];        // Cann version
+  const size_t c_effective_version_max_num = 5;
+  const size_t c_effective_version_size = split_version[1].size();
+  if (c_effective_version_max_num > c_effective_version_size) {
+    // C version 的数字个数要拉齐，不然配 3.20~9.0 之类的会取到空集
+    split_version[1].append(c_effective_version_max_num - c_effective_version_size, '0');
+  } else {
+    GELOGW(
+        "c_effective_version_size:%zu, will reach or over max num:%zu, Ensure that the range of valid version is not "
+        "empty",
+        c_effective_version_size, c_effective_version_max_num);
+  }
   ss << split_version[1];        // C version
   ss >> effective_version;
   if (ss.fail() || !ss.eof()) {
@@ -366,6 +378,7 @@ bool PluginManager::GetEffectiveVersion(const std::string &opp_version, uint32_t
 
 bool PluginManager::IsVendorVersionValid(const std::string &vendor_path) {
   // opp_kernel包支持独立升级，不进行版本号校验
+  GELOGD("CheckVersionValid, vendor_path:%s", vendor_path.c_str());
   if (vendor_path.find(kOppLatest) != std::string::npos) {
     GELOGW("Will not verify version for [%s] as the opp kernel is independent upgrade.", vendor_path.c_str());
     return true;
@@ -593,16 +606,18 @@ bool PluginManager::IsSplitOpp() {
  * @return
  */
 Status PluginManager::GetOpsProtoPath(std::string &opsproto_path) {
-  GELOGI("Enter GetOpsProtoPath schedule");
+  Status ret = 0; 
   std::string opp_path;
   GE_ASSERT_TRUE(GetOppPath(opp_path) == SUCCESS, "Failed to get opp path!");
   if (!IsNewOppPathStruct(opp_path)) {
-    GELOGI("Opp plugin path structure is old version!");
-    return GetOppPluginPathOld(opp_path, "op_proto/%s/", opsproto_path);
+    ret = GetOppPluginPathOld(opp_path, "op_proto/%s/", opsproto_path);
+    GELOGI("Opp plugin path structure is old version! opsproto_path:%s",opsproto_path.c_str());
+    return ret;
   } else {
-    GELOGI("Opp plugin path structure is new version!");
     GetPluginPathFromCustomOppPath("op_proto/", opsproto_path);
-    return GetOppPluginPathNew(opp_path, "%s/op_proto/", opsproto_path, "op_proto/custom/");
+    ret = GetOppPluginPathNew(opp_path, "%s/op_proto/", opsproto_path, "op_proto/custom/");
+    GELOGI("Opp plugin path structure is new version! opsproto_path:%s",opsproto_path.c_str());
+    return ret;
   }
 }
 
