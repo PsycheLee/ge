@@ -48,6 +48,11 @@ file -> ProgramGenerator method -> helper methods -> task generator dependencies
 
 目标：明确哪些用例是文本兼容性基线。
 
+额外要求：
+
+1. 将 `kernel_reg.cpp` 和 `args_manager.cpp` 的 golden string 断言明确标记为基线看护点。
+2. 如有必要，将当前混合断言 case 拆分为更细粒度的独立 case，但不以“重写测试结构”为本阶段目标。
+
 - [ ] **Step 4: 运行基线测试**
 
 Run: `ctest -R program_generator --output-on-failure`
@@ -255,6 +260,11 @@ using TemplateData = std::unordered_map<std::string, std::string>;
 1. `{{name}}` 形式变量
 2. 缺失变量报错
 3. 渲染后残留占位符报错
+
+说明：
+
+1. 本轮先沿用 `{{name}}` 定界符，不为潜在多语言扩展提前引入更重的模板语法。
+2. 若后续出现真实冲突案例，再统一引入转义约定或替换定界符。
 
 - [ ] **Step 3: 编写模板渲染单测**
 
@@ -602,9 +612,49 @@ git add base/common/om2/codegen/program_generator.cc \
 git commit -m "refactor: migrate om2 load and run generation to renderer"
 ```
 
+### Task 13: 迁移 `args_manager.cpp`
+
+**Files:**
+- Modify: `base/common/om2/codegen/program_generator.cc`
+- Modify: `base/common/om2/codegen/render/args_manager_source_renderer.*`
+- Modify: `base/common/om2/codegen/analysis/om2_document_builder.*`
+- Test: `base/common/om2/codegen/program_generator_unittest.cc`
+
+- [ ] **Step 1: 将 `args_manager` 所需的 args table 语义完整收口到 `Om2Document`**
+
+重点确认：
+
+1. args block 顺序
+2. entry offset / size
+3. iow 地址映射顺序
+
+- [ ] **Step 2: 用 renderer 替代 `GenerateArgsManagerSource` 的文本拼接**
+
+- [ ] **Step 3: 对比生成结果**
+
+重点看护：
+
+1. include 顺序
+2. args 表定义顺序
+3. helper / impl 输出顺序
+
+- [ ] **Step 4: 运行重点 UT**
+
+Run: `ctest -R "program_generator|om2" --output-on-failure`
+
+- [ ] **Step 5: 提交 `args_manager` 迁移**
+
+```bash
+git add base/common/om2/codegen/program_generator.cc \
+        base/common/om2/codegen/render/args_manager_source_renderer.* \
+        base/common/om2/codegen/analysis/om2_document_builder.* \
+        base/common/om2/codegen/program_generator_unittest.cc
+git commit -m "refactor: migrate om2 args manager generation to renderer"
+```
+
 ## Chunk 7: 完整接线与清理
 
-### Task 13: 用新架构接管 `ProgramGenerator`
+### Task 14: 用新架构接管 `ProgramGenerator`
 
 **Files:**
 - Modify: `base/common/om2/codegen/program_generator.h`
@@ -624,15 +674,23 @@ git commit -m "refactor: migrate om2 load and run generation to renderer"
 
 避免一次性大范围影响调用侧。
 
-- [ ] **Step 3: 删除已废弃的直接字符串拼接辅助函数**
+- [ ] **Step 3: 明确 AST/Emitter/CodePrinter 的退场时机**
+
+要求写清：
+
+1. `Program` 仅在双轨对比阶段保留，不再作为新主路径产物。
+2. `CppEmitter` 与 `Om2CodePrinter` 只服务于旧路径或对比路径；当五个目标文件全部切到 renderer + `ProgramWriter` 后，从主链路退出。
+3. `Om2Codegen::Om2CodegenAndCompile()` 中需要明确新旧路径切换方式，是构建开关、调试开关，还是仅在测试中保留双轨比较。
+
+- [ ] **Step 4: 删除已废弃的直接字符串拼接辅助函数**
 
 只删已完全迁移的逻辑。
 
-- [ ] **Step 4: 跑全量相关测试**
+- [ ] **Step 5: 跑全量相关测试**
 
 Run: `ctest -R "program_generator|om2|codegen" --output-on-failure`
 
-- [ ] **Step 5: 提交总接线**
+- [ ] **Step 6: 提交总接线**
 
 ```bash
 git add base/common/om2/codegen/program_generator.h \
@@ -641,7 +699,7 @@ git add base/common/om2/codegen/program_generator.h \
 git commit -m "refactor: wire om2 codegen through document and renderers"
 ```
 
-### Task 14: 清理遗留接口与补全文档
+### Task 15: 清理遗留接口与补全文档
 
 **Files:**
 - Modify: `base/common/om2/codegen/...`
@@ -699,5 +757,14 @@ git commit -m "docs: finalize om2 codegen refactor plan and cleanup"
 3. 静态 helper 从 C++ 业务逻辑中剥离为资产文件。
 4. 至少有一个文件级模板和一个静态片段资产已在正式链路中使用。
 5. `program_generator` 相关看护测试持续通过。
+
+## 后续跟踪项
+
+以下事项不纳入本轮实现范围，但建议在后续多语言扩展时优先处理：
+
+1. 将 `LaunchConfigSemantic::engine_type` 一类带 C++/ACL 常量名的字段逐步收敛为语言无关语义值或枚举。
+2. 明确 `symbol_hint` 只作为语义命名提示，不作为最终目标语言变量名承诺。
+3. 将 `required_snippets` 统一视为语义能力依赖，由 `AssetRepository` 在目标语言维度完成映射。
+4. 若未来正式支持 Python codegen，再在入口层引入 `TargetLanguage` 并为资产目录补齐语言分层。
 
 Plan complete and saved to `docs/om2/design/om2_codegen_refactor_plan.md`. Ready to execute?

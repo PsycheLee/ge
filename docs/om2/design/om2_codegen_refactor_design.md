@@ -156,7 +156,7 @@ OM2 本次重构不需要引入：
 
 ## 6. 推荐方案的总体架构
 
-### 7.1 逻辑分层
+### 6.1 逻辑分层
 
 ```mermaid
 flowchart TD
@@ -169,7 +169,7 @@ flowchart TD
     G --> H[Output Files]
 ```
 
-### 7.2 核心职责边界
+### 6.2 核心职责边界
 
 1. `Om2DocumentBuilder`
    - 负责从 `GeModel` 提取与 codegen 相关的业务语义。
@@ -219,6 +219,8 @@ struct Om2Document {
   std::vector<TaskSemanticContribution> tasks;
 };
 ```
+
+`Om2Document` 在 builder 构建完成后应视为只读语义对象。后续 renderer 只通过 `const Om2Document &` 消费，不在渲染阶段回写或补充分析结果。
 
 字段说明：
 
@@ -684,7 +686,7 @@ using TaskSemanticContribution = std::variant<
 
 ## 8. 推荐方案中的模板与静态片段设计
 
-### 9.1 资产类型划分
+### 8.1 资产类型划分
 
 建议引入两类静态资产：
 
@@ -715,7 +717,7 @@ base/common/om2/codegen/assets/
     kernel_reg_helpers.inc
 ```
 
-### 9.2 模板粒度
+### 8.2 模板粒度
 
 本方案采用：
 
@@ -753,7 +755,7 @@ aclError AssembleAicpuExtInfo(...) {
 }
 ```
 
-### 9.3 资产装载方式
+### 8.3 资产装载方式
 
 推荐采用“**构建期转 raw string**”的方式，而不是运行时读文件。
 
@@ -794,7 +796,7 @@ class AssetRepository {
 
 ## 9. 推荐方案中的业务分析层设计
 
-### 10.1 核心思想
+### 9.1 核心思想
 
 业务分析层只回答一个问题：**最终需要生成哪些语义元素**。
 
@@ -804,7 +806,7 @@ class AssetRepository {
 2. 静态代码骨架。
 3. 文件写出细节。
 
-### 10.2 建议的分析器拆分
+### 9.2 建议的分析器拆分
 
 ```mermaid
 classDiagram
@@ -832,7 +834,7 @@ classDiagram
     TaskLaunchAnalyzer --> TaskTypeCodegenHandler
 ```
 
-### 10.3 与现有 `TaskCodeGenerator` 的关系
+### 9.3 与现有 `TaskCodeGenerator` 的关系
 
 现有 `TaskCodeGenerator` 不建议一步删除，而建议先转型为 **TaskTypeCodegenHandler**。
 一个 handler 可以同时覆盖多个 `ModelTaskType`，例如 `KernelTaskCodegenHandler` 可同时承接
@@ -854,6 +856,8 @@ classDiagram
 3. `Contribute()` 只产出语义对象，`Render()` 只消费语义对象生成代码文本。
 4. 架构依赖上，builder 流程只使用 `Contribute()`；`Render()` 仅在渲染阶段被调用，不参与分析层依赖收敛。
 
+这里将 `Contribute()` 和 `Render()` 放在同一个 handler 中是有意为之：两者的分派键完全相同，都是 `ModelTaskType -> handler`。若拆成两套接口体系，会引入重复的注册、查找和覆盖关系维护。分层约束通过调用时机保证，而不是通过额外类型层次强行拆开。
+
 伪代码示意：
 
 ```cpp
@@ -869,7 +873,7 @@ class TaskTypeCodegenHandler {
 
 ## 10. 推荐方案中的渲染层设计
 
-### 11.1 文件渲染器划分
+### 10.1 文件渲染器划分
 
 建议按输出文件划分 renderer：
 
@@ -887,7 +891,7 @@ class TaskTypeCodegenHandler {
 4. 插入静态片段。
 5. 产出完整文本。
 
-### 11.2 Fragment renderer 的使用原则
+### 10.2 Fragment renderer 的使用原则
 
 fragment renderer 只用于：
 
@@ -922,7 +926,7 @@ class LoadAndRunSourceRenderer {
 };
 ```
 
-### 11.3 为什么不能只做 `ReplaceAll`
+### 10.3 为什么不能只做 `ReplaceAll`
 
 如果上层代码直接手写：
 
@@ -967,7 +971,7 @@ class ProgramWriter {
 
 ## 12. 关键流程时序
 
-### 13.1 总体时序
+### 12.1 总体时序
 
 ```mermaid
 sequenceDiagram
@@ -987,7 +991,7 @@ sequenceDiagram
     Writer-->>Entry: output file paths
 ```
 
-### 13.2 任务代码生成时序
+### 12.2 任务代码生成时序
 
 ```mermaid
 sequenceDiagram
@@ -1006,7 +1010,7 @@ sequenceDiagram
 
 ## 13. 关键伪代码
 
-### 14.1 入口流程伪代码
+### 13.1 入口流程伪代码
 
 ```cpp
 Status Om2Codegen::Generate(const GeModelPtr &ge_model,
@@ -1048,7 +1052,7 @@ Status Om2Codegen::Generate(const GeModelPtr &ge_model,
 }
 ```
 
-### 14.2 文档模型构建伪代码
+### 13.2 文档模型构建伪代码
 
 ```cpp
 Status Om2DocumentBuilder::Build(const GeModelPtr &ge_model, Om2Document &doc) {
@@ -1064,7 +1068,7 @@ Status Om2DocumentBuilder::Build(const GeModelPtr &ge_model, Om2Document &doc) {
 }
 ```
 
-### 14.3 Kernel family 语义构建伪代码
+### 13.3 Kernel family 语义构建伪代码
 
 ```cpp
 Status KernelTaskCodegenHandler::Contribute(const TaskAnalyzeContext &ctx,
@@ -1098,7 +1102,7 @@ Status KernelTaskCodegenHandler::Contribute(const TaskAnalyzeContext &ctx,
 }
 ```
 
-### 14.4 控制类 task 语义构建伪代码
+### 13.4 控制类 task 语义构建伪代码
 
 ```cpp
 Status FusionBoundaryTaskCodegenHandler::Contribute(const TaskAnalyzeContext &ctx,
@@ -1122,7 +1126,7 @@ Status FusionBoundaryTaskCodegenHandler::Contribute(const TaskAnalyzeContext &ct
 }
 ```
 
-### 14.5 task 渲染分派伪代码
+### 13.5 task 渲染分派伪代码
 
 ```cpp
 std::string LoadAndRunFragmentRenderer::RenderTaskSemantic(
@@ -1135,7 +1139,7 @@ std::string LoadAndRunFragmentRenderer::RenderTaskSemantic(
 }
 ```
 
-### 14.6 文件渲染伪代码
+### 13.6 文件渲染伪代码
 
 ```cpp
 std::string KernelRegSourceRenderer::Render(const Om2Document &doc) const {
@@ -1198,7 +1202,7 @@ base/common/om2/codegen/
 
 ## 15. 兼容性设计
 
-### 16.1 产物兼容性
+### 15.1 产物兼容性
 
 本次重构优先保证：
 
@@ -1208,7 +1212,7 @@ base/common/om2/codegen/
 4. 静态 helper 文本尽量保持一致。
 5. task launch、args、resource 生成顺序不变。
 
-### 16.2 内部接口兼容性
+### 15.2 内部接口兼容性
 
 内部接口允许调整，包括：
 
@@ -1216,7 +1220,7 @@ base/common/om2/codegen/
 2. `TaskCodeGenerator` 可逐步迁移为 contributor。
 3. 新增 `Om2DocumentBuilder` 和各类 renderer。
 
-### 16.3 迁移兼容策略
+### 15.3 迁移兼容策略
 
 推荐采用“双轨比较”的迁移方式：
 
@@ -1226,7 +1230,7 @@ base/common/om2/codegen/
 
 ## 16. 错误处理设计
 
-### 17.1 Builder 层
+### 16.1 Builder 层
 
 Builder 层错误应聚焦语义问题：
 
@@ -1235,7 +1239,7 @@ Builder 层错误应聚焦语义问题：
 3. op index 解析失败。
 4. ext info/args 解析失败。
 
-### 17.2 Renderer 层
+### 16.2 Renderer 层
 
 Renderer 层错误应聚焦渲染问题：
 
@@ -1243,20 +1247,20 @@ Renderer 层错误应聚焦渲染问题：
 2. 缺失静态片段。
 3. 模型字段不满足渲染前提。
 
-### 17.3 Lowering 层
+### 16.3 Lowering 层
 
 Lowering 层只做薄转换，应尽量不引入复杂失败点。
 
 ## 17. 测试与验证策略
 
-### 18.1 回归测试
+### 17.1 回归测试
 
 必须保留并强化：
 
 1. `program_generator_unittest.cc` 现有用例。
 2. 关键输出文件的 golden string 比对。
 
-### 18.2 新增测试建议
+### 17.2 新增测试建议
 
 1. `Om2DocumentBuilder` 单测
    - 校验中间模型字段。
@@ -1273,7 +1277,7 @@ Lowering 层只做薄转换，应尽量不引入复杂失败点。
 5. 端到端对比测试
    - 同一模型下比对新旧 codegen 产物。
 
-### 18.3 验证优先级
+### 17.3 验证优先级
 
 优先保证：
 
@@ -1285,7 +1289,7 @@ Lowering 层只做薄转换，应尽量不引入复杂失败点。
 
 ## 18. 风险分析
 
-### 19.1 风险一：模板化过度
+### 18.1 风险一：模板化过度
 
 若将复杂动态逻辑强行塞入模板变量，最终只会形成新的字符串拼接地狱。
 
@@ -1294,7 +1298,7 @@ Lowering 层只做薄转换，应尽量不引入复杂失败点。
 1. 模板只负责骨架。
 2. fragment renderer 负责动态复杂区。
 
-### 19.2 风险二：模型字段设计不稳
+### 18.2 风险二：模型字段设计不稳
 
 若中间模型直接混入过多文本字段，可能失去分析层价值。
 
@@ -1303,7 +1307,7 @@ Lowering 层只做薄转换，应尽量不引入复杂失败点。
 1. 优先存语义字段。
 2. 只有 task 级复杂动态代码允许先以小片段字符串承载。
 
-### 19.3 风险三：迁移过程中文本顺序变化
+### 18.3 风险三：迁移过程中文本顺序变化
 
 即使语义正确，输出文本顺序变化也可能导致 UT 失败。
 
@@ -1312,7 +1316,7 @@ Lowering 层只做薄转换，应尽量不引入复杂失败点。
 1. 首批迁移严格对齐旧实现顺序。
 2. 每迁一个文件都做产物对比。
 
-### 19.4 风险四：静态资产部署方式不稳
+### 18.4 风险四：静态资产部署方式不稳
 
 若运行时读取模板文件，UT 和部署环境容易脆弱。
 
@@ -1321,7 +1325,97 @@ Lowering 层只做薄转换，应尽量不引入复杂失败点。
 1. 优先采用构建期转 raw string。
 2. 不引入运行时路径依赖。
 
-## 19. 最终结论
+## 19. Python Codegen 未来扩展
+
+本次重构的直接目标仍然是稳定替换当前 C++ codegen 主路径。Python codegen 不属于本轮交付范围，但当前架构应避免把未来扩展路径堵死。
+
+本节只定义“未来若支持 Python codegen，当前方案需要满足的边界条件和预留点”，不要求本轮实现 Python renderer、Python 资产或多语言入口。
+
+### 19.1 扩展目标
+
+未来若支持 Python codegen，期望复用以下主体能力：
+
+1. `Om2DocumentBuilder`
+2. `Om2Document`
+3. `ProgramWriter`
+4. task family 的 contribution 分派机制
+
+理想形态应是：
+
+1. 同一份语义分析结果
+2. 按目标语言切换 `AssetRepository` / `FileRenderer`
+3. 最终仍然输出完整文件文本
+
+而不是重新复制一套模型分析链路。
+
+### 19.2 语言无关边界
+
+当前方案中，大部分中间模型字段都应保持“描述语义，而不是描述 C++ 代码写法”的原则。例如：
+
+1. 资源数量、offset、size、op index、stream id 等纯数值信息，应保持语言无关。
+2. `TaskSemanticHeader`、`KernelRegistrySemantic`、`ArgsTableSemantic` 这类结构，应表达“生成什么”，而不是“C++ 里怎么写”。
+3. `symbol_hint` 应视为语义标识提示，renderer 可按目标语言命名规范重新格式化，而不应把它视为最终变量名。
+4. `required_snippets` 应视为语义能力依赖，例如“需要 AICPU ext info helper”，而不是“必须引用某个 C++ 片段文件名”。
+
+这意味着未来 Python renderer 可以复用同一份 `Om2Document`，但使用 Python 版模板和 snippets 输出不同语言的代码。
+
+### 19.3 需要预留的扩展点
+
+为了避免未来支持 Python 时回头拆主干架构，当前设计建议显式预留以下两个扩展点：
+
+1. `AssetRepository` 未来可增加目标语言维度，例如：
+
+```cpp
+enum class TargetLanguage { kCpp, kPython };
+
+class AssetRepository {
+ public:
+  const std::string &GetTemplate(TargetLanguage lang, TemplateId id) const;
+  const std::string &GetSnippet(TargetLanguage lang, SnippetId id) const;
+};
+```
+
+2. `Om2Codegen` 入口未来可增加语言选择参数，例如：
+
+```cpp
+Status Om2Codegen::Generate(const GeModelPtr &ge_model,
+                            TargetLanguage lang,
+                            std::vector<GeneratedFile> &files);
+```
+
+本轮实现仍然可以只保留 C++ 单语言入口，但设计上不应把接口写死到“永远只可能有一套资产和一套 renderer”。
+
+### 19.4 当前不要求处理的事项
+
+以下事项属于未来 Python codegen 的专项工作，不应反向扩大本轮重构范围：
+
+1. 不要求现在就落地 Python 模板目录。
+2. 不要求现在就实现 Python snippets。
+3. 不要求现在就把所有语义字段彻底抽象到多语言完美形态。
+4. 不要求现在为多语言扩展引入额外注册体系。
+
+当前阶段更合理的要求是：
+
+1. 不主动把语义模型绑定死到 C++ 文本形态。
+2. 在接口和文档中留出未来扩展点。
+3. 保持本轮目标聚焦在 C++ codegen 重构和文本兼容性。
+
+### 19.5 当前已知的语言耦合点
+
+当前设计里仍有少量字段带有明显的 C++/ACL 符号名痕迹，例如：
+
+```cpp
+std::string engine_type = "ACL_RT_ENGINE_TYPE_AIC";
+```
+
+这类字段短期内可以保留，以避免本轮重构范围继续膨胀；但从长期看，更合理的方向是把它收敛为语言无关枚举或语义值，再由 renderer 负责映射到目标语言里的常量表达。
+
+因此，本方案对这类字段的处理原则是：
+
+1. 本轮不把它作为阻塞项扩大改造范围。
+2. 在设计上明确它属于未来多语言适配时应优先收敛的耦合点。
+
+## 20. 最终结论
 
 本次 OM2 codegen 重构的推荐方向是：
 
