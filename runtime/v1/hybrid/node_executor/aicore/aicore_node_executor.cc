@@ -298,7 +298,7 @@ Status AiCoreNodeTask::CheckOverflow(TaskContext &context) const {
     const auto rt_ret = rtStreamSynchronizeWithTimeout(context.GetStream(), timeout);
     if ((rt_ret == ACL_ERROR_RT_AICORE_OVER_FLOW) || (rt_ret == ACL_ERROR_RT_AIVEC_OVER_FLOW)) {
       context.SetOverFlow(true);
-      (void)rtsGetThreadLastTaskId(context.MutableTaskId());
+      (void)aclrtGetThreadLastTaskId(context.MutableTaskId());
       (void)rtsStreamGetId(context.GetStream(), reinterpret_cast<int32_t*>(context.MutableStreamId()));
       GELOGW("Dynamic shape op %s is over flow", context.GetNodeName());
       return SUCCESS;
@@ -307,8 +307,8 @@ Status AiCoreNodeTask::CheckOverflow(TaskContext &context) const {
       REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_ret);
       return FAILED;
     } else if (rt_ret != RT_ERROR_NONE) {
-      GELOGE(RT_FAILED, "[Invoke][RtStreamSynchronize] failed, ret:%d.", rt_ret);
-      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
+      GELOGE(RT_FAILED, "[Invoke][aclrtSynchronizeStream] failed, ret:%d.", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "aclrtSynchronizeStream failed, ret:%d.", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     } else {
       // add for misra rule 6-4-2

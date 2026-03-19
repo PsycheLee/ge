@@ -199,8 +199,8 @@ Status NodeDoneCallback::DumpDynamicNode() {
     return FAILED;
   }
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Call][RtStreamSynchronize] failed, ret = %d.", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "call rtStreamSynchronize failed, ret = %d.", rt_ret);
+    GELOGE(RT_FAILED, "[Call][aclrtSynchronizeStream] failed, ret = %d.", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "call aclrtSynchronizeStream failed, ret = %d.", rt_ret);
     return static_cast<uint32_t>(rt_ret);
   }
   return SUCCESS;

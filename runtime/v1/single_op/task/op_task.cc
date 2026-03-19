@@ -140,7 +140,7 @@ Status OpTask::OpenDump(rtStream_t const stream) {
 
 Status OpTask::GetTaskIdAndStreamId(rtStream_t const stream) {
   if (ProfilingManager::Instance().ProfilingModelLoadOn()) {
-    GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id_));
+    GE_CHK_RT_RET(aclrtGetThreadLastTaskId(&task_id_));
     GE_CHK_RT_RET(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id_)));
   }
   return SUCCESS;
@@ -158,7 +158,7 @@ void OpTask::SetTaskTag() const {
 Status OpTask::PostProcess(rtStream_t const stream) {
   GE_CHK_STATUS_RET(OpenDump(stream), "[Open][Dump]failed, single op:%s.",
                     GetOpdesc()->GetName().c_str());
-  GE_ASSERT_RT_OK(rtsGetThreadLastTaskId(&task_id_));
+  GE_ASSERT_RT_OK(aclrtGetThreadLastTaskId(&task_id_));
   GE_ASSERT_RT_OK(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id_)));
   ErrorTracking::GetInstance().SaveSingleOpTaskOpdescInfo(op_desc_, task_id_, stream_id_);
   GE_CHK_STATUS(SaveExceptionDumpInfo(), "Save Exception dump failed.");
@@ -1349,7 +1349,7 @@ Status AiCpuCCTask::CopyDataToHbm(std::vector<DataBuffer> &outputs,
                                              block_dim_, &args_ex,
                                              nullptr, stream, RT_KERNEL_DEFAULT);
   GE_CHK_RT_RET(ret);
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   return SUCCESS;
 }
 
@@ -1359,7 +1359,7 @@ Status AiCpuTask::CopyDataToHbm(std::vector<DataBuffer> &outputs,
 
   GE_CHK_RT_RET(rtKernelLaunchEx(copy_task_args_buf_, static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL)),
                                  RT_KERNEL_DEFAULT, stream));
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   return SUCCESS;
 }
 
@@ -1513,10 +1513,10 @@ Status AiCpuTask::LaunchKernel(const std::vector<GeTensorDesc> &input_desc,
 
   GE_CHK_STATUS_RET_NOLOG(LaunchKernel(stream));
   if (unknown_type_ == DEPEND_SHAPE_RANGE) {
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
     GE_CHK_STATUS_RET_NOLOG(UpdateOutputShape(output_desc));
   } else if (unknown_type_ == DEPEND_COMPUTE) {
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
     GE_CHK_STATUS_RET_NOLOG(UpdateShapeAndDataByResultSummary(output_desc, output_buffers, stream));
   } else {
     // something else
@@ -1543,10 +1543,10 @@ Status AiCpuCCTask::LaunchKernel(const std::vector<GeTensorDesc> &input_desc,
 
   GE_CHK_STATUS_RET_NOLOG(LaunchKernel(stream));
   if (unknown_type_ == DEPEND_SHAPE_RANGE) {
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
     GE_CHK_STATUS_RET_NOLOG(UpdateOutputShape(output_desc));
   } else if (unknown_type_ == DEPEND_COMPUTE) {
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
     GE_CHK_STATUS_RET_NOLOG(UpdateShapeAndDataByResultSummary(output_desc, output_buffers, stream));
   } else {
     // something else

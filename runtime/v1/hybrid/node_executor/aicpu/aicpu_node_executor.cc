@@ -421,18 +421,18 @@ Status AicpuNodeTaskBase::CheckOverflow(TaskContext &context) const {
   bool is_debug_open = context.GetDumpProperties().IsOpDebugOpen();
   GELOGD("Op %s is debug open: %s", context.GetNodeName(), is_debug_open ? "true" : "false");
   if (is_debug_open) {
-    const auto rt_ret = rtStreamSynchronize(context.GetStream());
+    const auto rt_ret = aclrtSynchronizeStream(context.GetStream());
     // AICPU is responsible for dump itself. This code is only reserved code for future solution.
     if (rt_ret == ACL_ERROR_RT_OVER_FLOW) {
       context.SetOverFlow(true);
-      (void)rtsGetThreadLastTaskId(context.MutableTaskId());
+      (void)aclrtGetThreadLastTaskId(context.MutableTaskId());
       (void)rtsStreamGetId(context.GetStream(), reinterpret_cast<int32_t*>(context.MutableStreamId()));
       GELOGW("TaskBase Dynamic shape op %s is over flow", context.GetNodeName());
       return SUCCESS;
     }
     if (rt_ret != RT_ERROR_NONE) {
-      GELOGE(RT_FAILED, "[Invoke][RtStreamSynchronize] failed TaskBase, ret:%d.", rt_ret);
-      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
+      GELOGE(RT_FAILED, "[Invoke][aclrtSynchronizeStream] failed TaskBase, ret:%d.", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "aclrtSynchronizeStream failed, ret:%d.", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
   }
@@ -1359,7 +1359,7 @@ Status AicpuNodeTask::CheckOverflow(TaskContext &context) const {
     // AICPU is responsible for dump itself. This code is only reserved code for future solution.
     if (rt_ret == ACL_ERROR_RT_OVER_FLOW) {
       context.SetOverFlow(true);
-      (void)rtsGetThreadLastTaskId(context.MutableTaskId());
+      (void)aclrtGetThreadLastTaskId(context.MutableTaskId());
       (void)rtsStreamGetId(context.GetStream(), reinterpret_cast<int32_t*>(context.MutableStreamId()));
       GELOGW("Dynamic shape op %s is over flow", context.GetNodeName());
       return SUCCESS;
@@ -1370,8 +1370,8 @@ Status AicpuNodeTask::CheckOverflow(TaskContext &context) const {
       return FAILED;
     }
     if (rt_ret != RT_ERROR_NONE) {
-      GELOGE(RT_FAILED, "[Invoke][RtStreamSynchronize] failed, ret:%d.", rt_ret);
-      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
+      GELOGE(RT_FAILED, "[Invoke][aclrtSynchronizeStream] failed, ret:%d.", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "aclrtSynchronizeStream failed, ret:%d.", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
     return SUCCESS;
