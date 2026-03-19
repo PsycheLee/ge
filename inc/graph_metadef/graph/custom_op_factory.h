@@ -10,10 +10,6 @@
 
 #ifndef CANN_GRAPH_ENGINE_CUSTOM_OP_REGISTRY_H
 #define CANN_GRAPH_ENGINE_CUSTOM_OP_REGISTRY_H
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <memory>
 #include <vector>
 
 #include "graph/custom_op.h"
@@ -22,13 +18,12 @@
 
 
 namespace ge {
-using BaseOpCreator = std::function<std::unique_ptr<BaseCustomOp>()>;
 
 class CustomOpFactory {
 public:
   static graphStatus RegisterCustomOpCreator(const AscendString &op_type, const BaseOpCreator &op_creator);
 
-  static std::unique_ptr<BaseCustomOp> CreateCustomOp(const AscendString &op_type);
+  static BaseCustomOp *CreateCustomOp(const AscendString &op_type);
 
   static graphStatus GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops);
 
