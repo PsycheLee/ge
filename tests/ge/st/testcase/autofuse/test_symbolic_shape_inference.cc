@@ -7447,7 +7447,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlattenV2) {
   ASSERT_NE(data0.GetCTensorHolder(), nullptr);
   data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
 
-  auto flattenV2 = es::FlattenV2(data0, 1, -1);
+  int64_t axis = 2;
+  int64_t end_axis = 3;
+  auto flattenV2 = es::FlattenV2(data0, axis, end_axis);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(flattenV2, 0), 0);
   auto graph = builder_->BuildAndReset();
 
@@ -7467,7 +7469,6 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlattenV2) {
 
   const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
-  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1 * s2 * s3}));
-
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2 * s3}));
 }
 }  // namespace ge
