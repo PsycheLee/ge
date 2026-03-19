@@ -226,7 +226,7 @@ RETURN_STATEMENTS = {
     'std::unique_ptr<BaseCustomOp>': 'return nullptr;',
     'std::map<size_t, std::pair<size_t, size_t>>': '    return {};',
     'GeTensor': '    return GeTensor();',
-    'GeTensorPtr': '    return nullptr;',
+    'GeTensorPtr': '    return nullptr; ',
     'ConstGeTensorPtr': '    return nullptr;',
     'ConstNodePtr': '    return nullptr;',
     'ComputeGraphPtr': '    return nullptr;',
