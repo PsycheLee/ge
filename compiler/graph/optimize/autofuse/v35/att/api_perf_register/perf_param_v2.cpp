@@ -806,11 +806,11 @@ const std::string kParamV2Info = R"(
     "LoadStride": {
         "model_type": "LoadStoreStrideV2Func",
         "model_params": {
-            "int64toint64": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0},
-            "float16tofloat16": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0},
-            "float32tofloat32": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0},
+            "int64toint64": {"k": 0.000625, "u": 4096.0, "penalty_coeff": 0.0},
+            "float16tofloat16": {"k": 0.0025, "u": 4096.0, "penalty_coeff": 0.0},
+            "float32tofloat32": {"k": 0.00125, "u": 4096.0, "penalty_coeff": 0.0},
             "uint8touint8": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0},
-            "bfloat16tobfloat16": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0}
+            "bfloat16tobfloat16": {"k": 0.0025, "u": 4096.0, "penalty_coeff": 0.0}
         }
     },
     "NddmaStride": {

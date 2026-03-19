@@ -646,7 +646,19 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
   }
   if (filtered_dim_size == 1 || filtered_strides.empty()) {
     bool is_stride_zero = filtered_strides.empty() || (filtered_strides.back() == 0);
-    auto stride = is_stride_zero ? CreateExpr(0) : (filtered_strides.back() - CreateExpr(1)) * filtered_repeats.back();
+    Expr stride = CreateExpr(0);
+    if (!is_stride_zero) {
+      auto raw_stride = (filtered_strides.back() - CreateExpr(1)) * filtered_repeats.back();
+      // 负数时取绝对值
+      if (raw_stride.IsConstExpr()) {
+        int64_t stride_val = 0;
+        if (raw_stride.GetConstValue(stride_val)) {
+          stride = CreateExpr(std::abs(stride_val));
+        }
+      } else {
+        stride = ge::sym::Abs(raw_stride);
+      }
+    }
     GELOGD("%s, total len is %d, is_stride_zero=%d, stride=%s", node_info.ToString().c_str(), filtered_dim_size,
            is_stride_zero, Str(stride).c_str());
     return StrideResult(stride, 0);
@@ -671,17 +683,30 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
     }
   } else {
     // 动态shape：使用TernaryOp
-    auto normal_stride = ge::sym::Sub(filtered_strides[block_count_idx],
+    auto raw_stride = ge::sym::Sub(filtered_strides[block_count_idx],
                                       filtered_repeats[filtered_dim_size - 1]);
+    // 负数时取绝对值
+    auto normal_stride = ge::sym::Abs(raw_stride);
     auto result = CreateDynamicStrideResult(last_stride, normal_stride, block_count_idx, is_ub_stride);
-    GELOGD("%s, dynamic stride select, last_stride=%s", node_info.ToString().c_str(),
-           last_stride.Str().get());
+    GELOGD("%s, dynamic stride select, last_stride=%s, raw_stride=%s, normal_stride=%s",
+           node_info.ToString().c_str(), Str(last_stride).c_str(), Str(raw_stride).c_str(),
+           Str(normal_stride).c_str());
     return result;
   }
-  auto expr = ge::sym::Sub(filtered_strides[block_count_idx], filtered_repeats[filtered_dim_size - 1]);
-  GELOGD("[STRIDE_CALC] %s: %s, block_count_idx=%d, stride=%s, need_swap=%d, actually_swap=%d, filtered_dim_size=%d",
-         node_info.ToString().c_str(), stride_type, block_count_idx, Str(expr).c_str(), need_swap, actually_swap,
-         filtered_dim_size);
+  auto raw_stride = ge::sym::Sub(filtered_strides[block_count_idx], filtered_repeats[filtered_dim_size - 1]);
+  // 负数时取绝对值
+  Expr expr = CreateExpr(0);
+  if (raw_stride.IsConstExpr()) {
+    int64_t stride_val = 0;
+    if (raw_stride.GetConstValue(stride_val)) {
+      expr = CreateExpr(std::abs(stride_val));
+    }
+  } else {
+    expr = ge::sym::Abs(raw_stride);
+  }
+  GELOGD("[STRIDE_CALC] %s: %s, block_count_idx=%d, stride=%s, raw_stride=%s, need_swap=%d, actually_swap=%d, filtered_dim_size=%d",
+         node_info.ToString().c_str(), stride_type, block_count_idx, Str(expr).c_str(), Str(raw_stride).c_str(),
+         need_swap, actually_swap, filtered_dim_size);
   return StrideResult(expr, block_count_idx);
 }
 
