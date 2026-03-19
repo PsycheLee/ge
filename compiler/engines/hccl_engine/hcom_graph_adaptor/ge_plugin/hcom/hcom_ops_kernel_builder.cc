@@ -225,7 +225,7 @@ HcclCMDType HcomOpsKernelBuilder::GetOpType(const std::string &sCollectiveType) 
 HcclResult HcomOpsKernelBuilder::CheckSuperKernelEligibility(ge::Node &node, const ge::OpDescPtr &opDescPtr,
                                                             std::string &sCollectiveType,
                                                             std::string &superKernelScope, HcclCMDType &opType,
-                                                            bool &needProcess) {
+                                                            bool &needProcess) const {
   needProcess = false;
   
   // 步骤1：检查算子描述是否有效
@@ -329,11 +329,11 @@ HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrs(const ge::OpDescPt
 
 // 设置SuperKernel Block维度以计算并设置AIV核数（block维度）
 HcclResult HcomOpsKernelBuilder::SetSuperKernelBlockDim(const ge::OpDescPtr &opDescPtr, const std::string &group,
-                                                        HcclCMDType opType, u64 count, HcclDataType dataType,
-                                                        u32 aivCoreLimit, char *algName, u32 rankSize) {
+                                                        HcclCMDType opType, u64 count, void *counts, HcclDataType dataType,
+                                                        u32 aivCoreLimit, char *algName, u32 rankSize) const {
   // 计算AIV核数
   u32 blockDim;
-  CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, 0, dataType, aivCoreLimit, algName, &blockDim));
+  CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, counts, dataType, aivCoreLimit, algName, &blockDim));
   
   // 设置block维度属性
   ge::AttrUtils::SetInt(opDescPtr, "hcom_block_dim", blockDim);
@@ -367,7 +367,7 @@ HcclResult HcomOpsKernelBuilder::SetSuperKernelScopeAttr(ge::Node &node) {
   u32 aivCoreLimit = 0;
   char algName[ALG_NAME_MAX_LEN];
   
-  // 调用JudgeIsAivMode函数获后续SetAivSuperKernelBinaryAttrs和SetSuperKernelBlockDim接口所需参数
+  // 步骤3：调用JudgeIsAivMode函数获后续SetAivSuperKernelBinaryAttrs和SetSuperKernelBlockDim接口所需参数
   bool ifAiv = false;
   CHK_RET(JudgeIsAivMode(node, sCollectiveType, ifAiv, comm, group, rankSize,
                          count, dataType, opType, reduction, aivCoreLimit, algName));
@@ -377,14 +377,17 @@ HcclResult HcomOpsKernelBuilder::SetSuperKernelScopeAttr(ge::Node &node) {
     return HCCL_SUCCESS;
   }
 
+  void *counts = nullptr;
+  CHK_RET(GetCountsFromOpDesc(node, counts, opType));
+
   // 步骤4：设置superkernel二进制属性并计算block维度
   CHK_RET(SetAivSuperKernelBinaryAttrs(opDescPtr, opType, dataType, algName));
-  CHK_RET(SetSuperKernelBlockDim(opDescPtr, group, opType, count, dataType, aivCoreLimit, algName, rankSize));
+  CHK_RET(SetSuperKernelBlockDim(opDescPtr, group, opType, count, counts, dataType, aivCoreLimit, algName, rankSize));
   return HCCL_SUCCESS;
 }
 
 // 获取SuperKernel算法路径以AIV SuperKernel二进制文件的存放路径
-HcclResult HcomOpsKernelBuilder::SKGetAlgPath(HcclCMDType opType, std::string &binaryPath) {
+HcclResult HcomOpsKernelBuilder::SKGetAlgPath(HcclCMDType opType, std::string &binaryPath) const {
   HCCL_DEBUG("[AIV][SKGetAlgPath] opType[%d] binaryPath[%s]", opType, binaryPath.c_str());
   std::string libPath;
   CHK_RET(GetLdLibraryPath(libPath));
