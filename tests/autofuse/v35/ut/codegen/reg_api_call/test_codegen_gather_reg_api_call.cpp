@@ -1486,8 +1486,8 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasOnlyOneAxis(ge::
   graph.AddNode(gather_);
   gather_.x1 = x1_.y;
   gather_.x2 = x2_.y;
-  gather_.ir_attr.SetAxis(gather_axis);
-  gather_.ir_attr.SetNegative_index_support(false);
+  // gather_.ir_attr.SetAxis(gather_axis);
+  // gather_.ir_attr.SetNegative_index_support(false);
   gather_.attr.sched.axis = {z1.id};
   *gather_.y.axis = {z1.id};
   *gather_.y.repeats = {s1};
