@@ -21,6 +21,7 @@
 #include "acl/acl.h"
 #include "acl/acl_base.h"
 #include "acl/acl_dump.h"
+#include "acl/acl_rt.h"
 #include "common/ge_common/ge_types.h"
 #include "graph/small_vector.h"
 #include "graph/any_value.h"

@@ -17,7 +17,7 @@
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "core/utils/tensor_utils.h"
 #include "core/debug/kernel_tracing.h"
-#include "rts/rts_stream.h"
+#include "runtime/rts/rts_stream.h"
 #include "kernel/common_kernel_impl/platform.h"
 
 namespace gert {
