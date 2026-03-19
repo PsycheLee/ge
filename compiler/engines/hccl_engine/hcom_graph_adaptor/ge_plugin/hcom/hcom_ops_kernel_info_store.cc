@@ -1042,8 +1042,48 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherVOpKernel(const ge::GETaskInfo &
   void *inputDataPtr = reinterpret_cast<void *>(inputAddr);
   void *outputDataPtr = reinterpret_cast<void *>(outputAddr);
 
-  CHK_RET(HcomAllGatherV(tagVec[0].c_str(), inputDataPtr, sendCount, outputDataPtr, recvCounts, recvDispls, dataType,
-                         group.c_str(), streamMain));
+  // 准备平铺参数
+ 	char tag[TAG_LENGTH];
+ 	int ret = sprintf_s(tag, sizeof(tag), "%s", tagVec[0].c_str());
+ 	if (ret <= 0) {
+ 	  HCCL_ERROR("failed to fill tag");
+ 	  return HCCL_E_INTERNAL;
+ 	}
+ 	  	   
+ 	// 获取 streams
+ 	std::vector<rtStream_t> streams;
+ 	CHK_RET(GetStreamsFromTaskInfo(hcclInfo, streams));
+ 	void** streamArray = nullptr;
+ 	size_t streamCount = streams.size();
+ 	if (streamCount > 0) {
+ 	  streamArray = streams.data();
+ 	}
+ 	  	 
+ 	// 获取工作空间
+ 	void* scratchMemAddr = nullptr;
+ 	uint64_t scratchMemSize = 0;
+ 	CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &scratchMemAddr, scratchMemSize));
+ 	  	 
+  const char *groupName = nullptr;
+ 	if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
+ 	  groupName = group.c_str();
+ 	} else {
+ 	  char *tmp = nullptr;
+ 	  CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
+ 	  groupName = tmp;
+ 	}
+ 	HCCL_INFO("[HcomAllGatherVOpKernel] groupName: [%s]", groupName);
+ 	bool openSourceTag = false;
+ 	CHK_RET(IsUsingOpenSource(openSourceTag));
+ 	if (openSourceTag) {      
+ 	HCCL_INFO("[HcomAllGatherVOpKernel] enter opensource produce, call HcceAllGatherVGraphMode");
+ 	CHK_PRT(HcceAllGatherVGraphMode(inputDataPtr, outputDataPtr, sendCount, recvCounts, recvDispls, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+ 	HCCL_INFO("[HcomAllGatherVOpKernel] HcceAllGatherVGraphMode end");
+ 	} else {
+ 	  // 执行 hcom 算子
+ 	  CHK_RET(HcomAllGatherV(tagVec[0].c_str(), inputDataPtr, sendCount, outputDataPtr, recvCounts, recvDispls, dataType,
+ 	                      group.c_str(), streamMain));
+ 	}
 
   return HCCL_SUCCESS;
 }
