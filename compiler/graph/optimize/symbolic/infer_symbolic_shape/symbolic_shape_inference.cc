@@ -589,7 +589,7 @@ graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const 
         continue;
       }
       if (IsSameSymbolicTensor(output_tensor_desc, peer_input_desc)) {
-        GELOGD("Peer dst symbolic tensor is same as src symbolic tensor. No need update.");
+        GELOGW("[xxx debug]Peer dst symbolic tensor is same as src symbolic tensor. No need update.");
         continue;
       }
       // src tensor属性调用Get接口，dst tensor属性调用GetOrCreate接口
@@ -603,8 +603,8 @@ graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const 
           symbolic_value = ge::MakeUnique<std::vector<Expression>>(*src_attr->symbolic_tensor.GetSymbolicValue());
         }
         dst_attr->symbolic_tensor.SetSymbolicValue(std::move(symbolic_value));
-        GELOGD(
-            "UpdatePeerInputDesc from src Node: [%s], origin symbol shape %s, "
+        GELOGW(
+            "[xxx debug]UpdatePeerInputDesc from src Node: [%s], origin symbol shape %s, "
             "To dst Node [%s]: origin symbol shape %s.",
             op_desc->GetName().c_str(),
             SymbolicInferUtil::VectorExpressionToStr(src_attr->symbolic_tensor.GetOriginSymbolShape().GetDims()).c_str(),
