@@ -48,6 +48,9 @@ function(do_backend_e2e_st_test)
                           json
                           GTest::gtest
                           GTest::gtest_main)
+    target_compile_options(${E2E_ST1_GENERATOR_EXE_NAME} PRIVATE
+        -O0  # 优化级别
+    )
 
 
     list (JOIN ARG_KERNEL_SRC ":" KERNEL_SRC_LIST)
@@ -77,7 +80,8 @@ function(do_backend_e2e_st_test)
     target_include_directories(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE ${ARG_WORKDIR})
     target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} -Wl,--start-group dl platform graph metadef graph_base tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main -Wl,--end-group)
     target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} unified_dlog)
-    target_compile_options(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE -DAUTO_FUSE_DEVICE=1 -DTILING_KEY_VAR=${ARG_TILING_KEY})
+    target_compile_options(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE -DAUTO_FUSE_DEVICE=1
+        -O0 -DTILING_KEY_VAR=${ARG_TILING_KEY})
     #gtest_discover_tests(${E2E_ST2_EXE_KERNEL_EXE_NAME})
     add_test(NAME ${E2E_ST2_EXE_KERNEL_EXE_NAME} COMMAND ${E2E_ST2_EXE_KERNEL_EXE_NAME} --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/${E2E_ST2_EXE_KERNEL_EXE_NAME}.xml)
     set_tests_properties(${E2E_ST2_EXE_KERNEL_EXE_NAME} PROPERTIES LABELS "st;codegen_e2e_st_test2;${E2E_ST2_EXE_KERNEL_EXE_NAME}")
