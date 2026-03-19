@@ -5553,20 +5553,20 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
   auto expect_shape = gert::SymbolShape({s0, s1 * s2});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
-  // 正常场景1：传入axis和end_axis值，展平所有维度
+  // 正常场景2：传入axis和end_axis值，展平所有维度
   // input_shape={s0, s1, s2, s3}  axis=2, end_axis=3
   // 期望out_shape={s0, s1, s2 * s3}
   builder.Destroy();
   auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
   input_shape = gert::SymbolShape({s0, s1, s2, s3});
-  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("axis");
   AttrUtils::SetInt(op_desc, "axis", 2);
   op_desc->AppendIrAttrName("end_axis");
   AttrUtils::SetInt(op_desc, "end_axis", 3);
-  auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto expect_shape = gert::SymbolShape({s0, s1, s2 * s3});
+  expect_shape = gert::SymbolShape({s0, s1, s2 * s3});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
   // 异常场景1：axis值超出范围
