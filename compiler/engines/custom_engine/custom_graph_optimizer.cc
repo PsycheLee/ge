@@ -138,7 +138,7 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   for (auto &task : compile_tasks) {
     compile_tasks_by_op[task.compilable_op_ptr].push_back(&task);
   }
-  
+
   for (auto &compile_task_group : compile_tasks_by_op) {
     std::future<Status> f = executor.commit(CompileCustomOpSerially, &compile_task_group.second);
     if (!f.valid()) {
@@ -147,7 +147,7 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
     }
     vector_future.emplace_back(std::move(f));
   }
-  
+
   for (auto &f : vector_future) {
     const Status ret = f.get();
     if (ret != SUCCESS) {
