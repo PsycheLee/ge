@@ -44,9 +44,8 @@
 
     - `${cann_version}`：表示CANN包版本号。
     - `${arch}`：表示CPU架构，如`aarch64`、`x86_64`。
-    - `${soc_name}`：表示NPU型号名称。
     - `${install_path}`：表示指定安装路径，需要与toolkit包安装在相同路径，root用户默认安装在`/usr/local/Ascend`目录。
-
+    
 2. 安装社区版CANN ops包（可选，仅运行[样例](../examples/README.md)依赖）。
 
     ```bash
@@ -55,7 +54,7 @@
     # 安装命令
     ./Ascend-cann-${soc_name}-ops_${cann_version}_linux-${arch}.run --install --install-path=${install_path}
     ```
-    `${soc_name}`：表示NPU型号名称。
+    其中`${soc_name}`表示NPU型号名称。
 
 ## 2. 环境验证
 
