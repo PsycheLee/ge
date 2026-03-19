@@ -540,6 +540,7 @@ ge::Status AddKernelBinToManager(const ge::GeModelPtr& ge_model,
     ge::mobile::KernelBinManager& kernelbin_manager,
     std::shared_ptr<ge::mobile::proto::ModelTaskDef>& mobile_model_task_def)
 {
+    // 关键：tbe_kernel_store里面存储了kernel_name和对应的kernel_bin数据，需要找到他的来源
     const auto &tbe_kernel_store = ge_model->GetTBEKernelStore();
     // -> <name, offset>
     const auto& graph = ge_model->GetGraph();
@@ -547,6 +548,7 @@ ge::Status AddKernelBinToManager(const ge::GeModelPtr& ge_model,
     for (const ge::NodePtr& node : graph->GetNodes(graph->GetGraphUnknownFlag())) {
         const std::string kernel_name_str = "_kernelname";
         std::string kernel_name = "";
+        // 关键：kernel_name是从node的属性_kernelname中获取的，和tbe_kernel_store中的kernel_name对应，需要找到写入_kernelname属性的地方
         const string *kernel_name_ptr = ge::AttrUtils::GetStr(node->GetOpDesc(), kernel_name_str);
         if (kernel_name_ptr != nullptr) {
             kernel_name = *kernel_name_ptr;
@@ -645,7 +647,7 @@ ge::CompiledTargetPtr ConstructCompiledTarget(const ge::GeModelPtr& ge_model)
     GE_ASSERT_TRUE(AddCompatibleInfoToCompiledTarget(compiled_target) == ge::SUCCESS,
         "add compatible info to compiled target failed.");
 
-    // add kernelbin section
+    // 关键：add kernelbin section
     ge::mobile::KernelBinManager kernelbin_manager;
     GE_ASSERT_TRUE(AddKernelBinToManager(ge_model, kernelbin_manager,
         mobile_model_task_def) == ge::SUCCESS, "add kernel bin to manager failed.");
@@ -714,6 +716,7 @@ Status MobileModelHelper::SaveToOmModel(
         return FAILED;
     }
 
+    // 关键：compiled_targets_在CompiledModel中是以vector形式存在的，当前MobileModelHelper设计为每个模型只生成一个CompiledTarget，因此直接AddCompiledTarget即可。
     auto compiled_model_ptr = ConstructCompiledModel(ge_model);
     GE_ASSERT_NOTNULL(compiled_model_ptr, "[Mobile] compiled_model_ptr is nullptr");
     GELOGI("[Mobile] output file: %s", output_file.c_str());

@@ -279,6 +279,7 @@ Status CompiledModel::SaveToBuffer(
     std::map<std::string, ge::BaseBuffer>* weights_list_external)
 {
     // convert computer graph and set attr
+    // 关键：GE Model → ge::proto::ModelDef
     ge_model_->SetGraph(ConvertComputeGraphToMobile(
         ge_model_->GetGraph(), weights_list_, compiled_targets_));
 
@@ -293,6 +294,7 @@ Status CompiledModel::SaveToBuffer(
     ge::proto::ModelDef model_def;
     GE_ASSERT_TRUE((model->Save(model_def) == ge::SUCCESS),
         "[Mobile] save to model def failed.");
+    // 关键：ge::proto::ModelDef → ge::mobile::proto::ModelDef
     GE_ASSERT_TRUE(
         ge::MobileModel::ConvertToMobileModelDef(model_def, mobile_model_def_) == ge::SUCCESS,
         "[Mobile] convert to mobile model def failed.");

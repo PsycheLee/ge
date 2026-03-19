@@ -117,6 +117,8 @@ target_link_libraries(atc_static PRIVATE
         metadef
         error_manager
         ge_compiler
+        aicore_utils
+        $<$<OR:$<BOOL:${BUILD_OPEN_PROJECT}>,$<BOOL:${ENABLE_OPEN_SRC}>>:op_compile_adapter>
         ascend_hal_stub
         parser_common
         json

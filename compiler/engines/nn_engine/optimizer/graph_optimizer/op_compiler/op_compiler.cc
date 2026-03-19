@@ -34,6 +34,7 @@
 #include "common/sgt_slice_type.h"
 #include "common/graph/fe_graph_utils.h"
 #include "graph_optimizer/op_compiler/op_format_tune.h"
+#include "common/tbe_handle_store/kernel_store.h"
 
 namespace fe {
 namespace {
@@ -380,6 +381,13 @@ Status OpCompiler::VerifyScopeIdAttr(const int64_t &scope_id, const bool &is_l1_
 Status OpCompiler::AddNormalTbeNodeIntoMap(ge::NodePtr node, ge::OpDescPtr op_desc_ptr,
                                            ScopeNodeIdMap &fusion_node_map,
                                            std::map<int64_t, bool> &fusion_scope_type_map) {
+  ge::TBEKernelPtr existing_kernel = op_desc_ptr->TryGetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, ge::TBEKernelPtr());
+  if (existing_kernel != nullptr) {
+    FE_LOGD("Node [%s, %s] already has prebuilt kernel, skip compilation.", 
+            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
+    return SUCCESS;
+  }
+
   int64_t scope_id = 0;
   bool is_l1_fusion = false;
   bool has_scope_id = GetFusionScopeAttr(op_desc_ptr, scope_id, is_l1_fusion);

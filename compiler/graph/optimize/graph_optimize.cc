@@ -24,15 +24,87 @@
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "base/err_msg.h"
 #include "graph/fusion/pass/fusion_pass_executor.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/op_kernel_bin.h"
+#include "opcompiler/op_compile_adapter/source/custom/custom_op_binary_loader.h"
 
 namespace {
 const char *const kVectorCore = "VectorCore";
 const char *const kVectorEngine = "VectorEngine";
 const char *const kAicoreEngine = "AIcoreEngine";
 const char *const kHostCpuEngine = "DNN_VM_HOST_CPU";
+constexpr int64_t kFeImplyTypeCustomTbe = 2;
+constexpr int64_t kFeImplyTypeNonPersistentCustomTbe = 10;
 }  // namespace
 
 namespace ge {
+namespace {
+
+bool IsCustomOpByImplyType(int64_t imply_type) {
+    int64_t main_type = imply_type & 0xFFFFFFFF;
+    return main_type == kFeImplyTypeCustomTbe || main_type == kFeImplyTypeNonPersistentCustomTbe;
+}
+
+Status InjectCustomOpKernelBin(const ComputeGraphPtr &compute_graph) {
+    if (compute_graph == nullptr) {
+        return SUCCESS;
+    }
+
+    auto &loader = cust::CustomOpBinaryLoader::Instance();
+    if (!loader.IsInitialized()) {
+        GELOGD("CustomOpBinaryLoader not initialized, skip custom op injection");
+        return SUCCESS;
+    }
+
+    for (auto &node : compute_graph->GetDirectNode()) {
+        if (node == nullptr) {
+            continue;
+        }
+        auto op_desc = node->GetOpDesc();
+        if (op_desc == nullptr) {
+            continue;
+        }
+
+        TBEKernelPtr existing_kernel = op_desc->TryGetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, TBEKernelPtr());
+        if (existing_kernel != nullptr) {
+            continue;
+        }
+
+        int64_t imply_type = 0;
+        if (!AttrUtils::GetInt(op_desc, "_fe_imply_type", imply_type)) {
+            continue;
+        }
+
+        if (!IsCustomOpByImplyType(imply_type)) {
+            continue;
+        }
+
+        std::string kernel_name;
+        if (!AttrUtils::GetStr(op_desc, "_kernelname", kernel_name)) {
+            kernel_name = op_desc->GetName();
+        }
+
+        OpKernelBinPtr kernel_bin = loader.GetCustomOpKernel(kernel_name);
+        if (kernel_bin == nullptr) {
+            GELOGD("Custom op kernel not found for: %s, kernel_name: %s", 
+                   op_desc->GetName().c_str(), kernel_name.c_str());
+            continue;
+        }
+
+        if (!op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin)) {
+            GELOGW("Failed to set OP_EXTATTR_NAME_TBE_KERNEL for node: %s", op_desc->GetName().c_str());
+            continue;
+        }
+
+        AttrUtils::SetStr(op_desc, "_kernelname", kernel_bin->GetName());
+        GELOGI("Injected custom op kernel for node: %s, kernel_name: %s, size: %zu",
+               op_desc->GetName().c_str(), kernel_bin->GetName().c_str(), kernel_bin->GetBinDataSize());
+    }
+
+    return SUCCESS;
+}
+
+}  // namespace
 GraphOptimize::GraphOptimize()
     : optimize_type_(domi::FrameworkType::TENSORFLOW),
       cal_config_(""),
@@ -183,7 +255,6 @@ Status GraphOptimize::OptimizeOriginalGraph(const ComputeGraphPtr &compute_graph
   if (ret == SUCCESS) {
     for (auto iter = graph_optimizer.begin(); iter != graph_optimizer.end(); ++iter) {
       if (hostExecFlag && (iter->first != kHostCpuEngine)) {
-        // graph exec on host, no need OptimizeOriginalGraph for other engine.
         continue;
       }
       ret = (iter->second)->OptimizeOriginalGraph(*compute_graph);
@@ -197,6 +268,9 @@ Status GraphOptimize::OptimizeOriginalGraph(const ComputeGraphPtr &compute_graph
       }
     }
   }
+
+  (void)InjectCustomOpKernelBin(compute_graph);
+
   fusion::FusionPassExecutor fusion_pass_executor;
   GE_TRACE_START(RunCustomPassAfterBuiltinFusionPass);
   GE_ASSERT_SUCCESS(fusion_pass_executor.RunPassesWithLegacyCustom(compute_graph, CustomPassStage::kAfterBuiltinFusionPass),
