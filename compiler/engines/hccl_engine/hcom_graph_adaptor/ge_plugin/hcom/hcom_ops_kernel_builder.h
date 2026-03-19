@@ -36,7 +36,9 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
                             std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
-  HcclResult SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParam, std::string &sCollectiveType);
+  HcclResult SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParam, std::string &sCollectiveType,
+                            const char* group, u64 count, void* counts, HcclDataType dataType, 
+                            HcclReduceOp op, HcclCMDType opType, u32 &aivCoreLimit, bool &ifAiv);
   HcclResult SetOpWorkerSpaceForKnowShape(ge::Node &node, u64 &opMemSize);
   HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const override;
   HcclResult SetOpMemAttr(ge::Node &node, const std::string &sCollectiveType, const u64 &opMemSize) override;
