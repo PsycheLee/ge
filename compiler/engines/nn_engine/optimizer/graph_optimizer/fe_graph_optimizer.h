@@ -59,6 +59,8 @@
 #include "base/err_msg.h"
 #include "cmo/generate_cmo_type_manager.h"
 
+using StringVector = std::vector<std::string>;
+
 namespace fe {
 extern const string kStagePrepare;
 extern const string kStageBeforeQuant;
