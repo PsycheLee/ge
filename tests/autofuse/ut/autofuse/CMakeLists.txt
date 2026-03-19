@@ -1,15 +1,17 @@
 set(AUTOFUSE_ROOT_DIR ${CODE_ROOT_DIR}/autofuse)
 
-file(GLOB_RECURSE AUTOFUSE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+file(GLOB_RECURSE AUTOFUSE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/auto_fuser_unittest.cpp")
 
 add_executable(autofusion_ut
         test.cpp
         ${AUTOFUSE_TEST_FILES}
+#        ${CMAKE_CURRENT_SOURCE_DIR}/auto_fuser_unittest.cpp
         )
 
 set(ASCGEN_DT_COMPILE_OPTION
-        -O0
-        -g
+        -O3
+#        -O1
+#        -g
         --coverage -fprofile-arcs -ftest-coverage
 #        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
         )

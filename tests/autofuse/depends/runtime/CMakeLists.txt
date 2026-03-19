@@ -14,7 +14,7 @@ target_compile_options(autofuse_runtime_stub PRIVATE -g)
 target_include_directories(autofuse_runtime_stub PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)
 target_link_libraries(autofuse_runtime_stub
         PRIVATE
-        intf_llt_pub
+        $<$<NOT:$<STREQUAL:${ENABLE_OPEN_SRC},True>>:intf_llt_pub>
         c_sec
         PUBLIC
         runtime_headers

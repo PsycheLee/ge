@@ -21,7 +21,7 @@ target_compile_options(atrace_stub PRIVATE
 
 target_link_libraries(atrace_stub
     PRIVATE
-        intf_llt_pub
+        $<$<NOT:$<STREQUAL:${ENABLE_OPEN_SRC},True>>:intf_llt_pub>
         c_sec
     PUBLIC
         atrace_headers
