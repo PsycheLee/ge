@@ -115,6 +115,10 @@ Status SymbolicCondRemovePass::GetCondIndexSymbol(const NodePtr &cond_input, Exp
       cond_index_sym = created_sym[data_index];
     } else {
       auto cond_value = CondRemovePass::GetCondIndex(&tensor);
+      if (cond_value < 0) {
+        GELOGW("Get cond index[%d] from node[%s][%s] failed, cond_index is negative.", cond_value, cond_input->GetNamePtr(), cond_input->GetTypePtr());
+        return UNSUPPORTED;
+      }
       GELOGD("Get cond index[%d] from node[%s][%s] success, ", cond_value, cond_input->GetNamePtr(), cond_input->GetTypePtr());
       auto value_source = MakeShared<InputValueForCondSource>(data_index, cond_value);
       auto shape_env = GetCurShapeEnvContext();
@@ -149,6 +153,9 @@ Status SymbolicCondRemovePass::Run(NodePtr &node) {
   }
 
   Expression cond_index_sym;
+  if (GetCondIndexSymbol(cond_input_node, cond_index_sym) == UNSUPPORTED) {
+    return SUCCESS;
+  }
   GE_ASSERT_SUCCESS(GetCondIndexSymbol(cond_input_node, cond_index_sym));
 
   const auto &node_type = node->GetType();
