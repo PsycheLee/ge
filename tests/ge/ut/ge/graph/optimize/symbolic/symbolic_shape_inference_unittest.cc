@@ -294,7 +294,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape) {
   std::vector<int64_t> data2_value = {5, 5, 5, 5};
   auto data2 = EsCreateVectorInt64(graph_, data2_value.data(), 4);
   // axes
-  std::vector<int64_t> data3_value = {0, 1, 2, 4};
+  std::vector<int64_t> data3_value = {0, 1, 2, 3};
   auto data3 = EsCreateVectorInt64(graph_, data3_value.data(), 4);
   // strides
   std::vector<int64_t> data4_value = {1, 1, 1, 1};
