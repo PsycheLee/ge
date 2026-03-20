@@ -649,7 +649,7 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
     Expr stride = CreateExpr(0);
     if (!is_stride_zero) {
       auto raw_stride = (filtered_strides.back() - CreateExpr(1)) * filtered_repeats.back();
-      // 静态shape时如果为负数取绝对值
+      // 静态shape时如果为负数取绝对值，动态shape使用ge::sym::Abs
       if (raw_stride.IsConstExpr()) {
         int64_t stride_val = 0;
         if (raw_stride.GetConstValue(stride_val) && stride_val < 0) {
@@ -658,7 +658,7 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
           stride = raw_stride;
         }
       } else {
-        stride = raw_stride;
+        stride = ge::sym::Abs(raw_stride);
       }
     }
     GELOGD("%s, total len is %d, is_stride_zero=%d, stride=%s", node_info.ToString().c_str(), filtered_dim_size,
@@ -684,11 +684,10 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
       return StrideResult(last_stride, block_count_idx);
     }
   } else {
-    // 动态shape：使用TernaryOp
+    // 动态shape：使用Abs包裹stride表达式
     auto raw_stride = ge::sym::Sub(filtered_strides[block_count_idx],
                                       filtered_repeats[filtered_dim_size - 1]);
-    // 保持原表达式结构，不使用Abs
-    auto normal_stride = raw_stride;
+    auto normal_stride = ge::sym::Abs(raw_stride);
     auto result = CreateDynamicStrideResult(last_stride, normal_stride, block_count_idx, is_ub_stride);
     GELOGD("%s, dynamic stride select, last_stride=%s, raw_stride=%s, normal_stride=%s",
            node_info.ToString().c_str(), Str(last_stride).c_str(), Str(raw_stride).c_str(),
@@ -696,15 +695,17 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
     return result;
   }
   auto raw_stride = ge::sym::Sub(filtered_strides[block_count_idx], filtered_repeats[filtered_dim_size - 1]);
-  // 静态shape时如果为负数取绝对值，动态shape保持原表达式结构
+  // 静态shape时如果为负数取绝对值，动态shape使用ge::sym::Abs
   Expr expr = raw_stride;
   if (raw_stride.IsConstExpr()) {
     int64_t stride_val = 0;
     if (raw_stride.GetConstValue(stride_val) && stride_val < 0) {
       expr = CreateExpr(std::abs(stride_val));
     }
+  } else {
+    // 动态Shape: 使用ge::sym::Abs
+    expr = ge::sym::Abs(raw_stride);
   }
-  // 动态shape不处理，保持原表达式结构，让Mod操作自然处理负数
   GELOGD("[STRIDE_CALC] %s: %s, block_count_idx=%d, stride=%s, raw_stride=%s, need_swap=%d, actually_swap=%d, filtered_dim_size=%d",
          node_info.ToString().c_str(), stride_type, block_count_idx, Str(expr).c_str(), Str(raw_stride).c_str(),
          need_swap, actually_swap, filtered_dim_size);

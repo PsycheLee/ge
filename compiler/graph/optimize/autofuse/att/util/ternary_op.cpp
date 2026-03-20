@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "ternary_op.h"
+#include "../generator/solver_pass_gen/solver_gen.h"
 #include <cmath>
 
 namespace att {
@@ -283,15 +284,15 @@ constexpr size_t kLeafExprMaxInlineLen = 60U;
 
 std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
   if (type == CondType::K_EQ) {
-    return "IsEqual(" + Str(left) + ", " + Str(right) + ")";
+    return "IsEqual(" + GetSmoothString(Str(left)) + ", " + GetSmoothString(Str(right)) + ")";
   } else if (type == CondType::K_LT) {
-    return Str(left) + " < " + Str(right);
+    return GetSmoothString(Str(left)) + " < " + GetSmoothString(Str(right));
   } else if (type == CondType::K_GT) {
-    return Str(left) + " > " + Str(right);
+    return GetSmoothString(Str(left)) + " > " + GetSmoothString(Str(right));
   } else if (type == CondType::K_LE) {
-    return Str(left) + " <= " + Str(right);
+    return GetSmoothString(Str(left)) + " <= " + GetSmoothString(Str(right));
   } else {
-    return Str(left) + " >= " + Str(right);
+    return GetSmoothString(Str(left)) + " >= " + GetSmoothString(Str(right));
   }
 }
 
@@ -347,7 +348,7 @@ bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &
 std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &counter,
                              std::string &preamble, bool is_root = false) {
   if (node.IsLeaf()) {
-    std::string leaf_expr = Str(node.GetExpr());
+    std::string leaf_expr = GetSmoothString(Str(node.GetExpr()));
     if (leaf_expr.length() <= kLeafExprMaxInlineLen) {
       return leaf_expr;
     }

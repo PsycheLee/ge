@@ -258,7 +258,7 @@ std::string AxesReorderSolverGen::GenOriginExpr(const std::vector<Expr> &exprs, 
     }
   }
   for (const auto &pair : container_args) {
-    res += indent + "double " + Str(pair.first) + " = " + Str(pair.second) + ";\n";
+    res += indent + "double " + Str(pair.first) + " = " + GetSmoothString(Str(pair.second)) + ";\n";
   }
   return res;
 }
@@ -858,7 +858,7 @@ std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_t
     strs += "      int64_t value = " + func_return_expr + "- rel_hw_spec;\n";
   } else if (cons_type == ConsType::CUT) {
     strs += GenOriginExpr({cons}, "      ");
-    strs += "      int64_t value = " + Str(cons) + ";\n";
+    strs += "      int64_t value = " + GetSmoothString(Str(cons)) + ";\n";
   }
   strs += "      return value;\n";  
   strs += "    };\n"; 

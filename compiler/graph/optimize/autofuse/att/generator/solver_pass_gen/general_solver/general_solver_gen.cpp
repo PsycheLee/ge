@@ -449,7 +449,7 @@ bool GeneralSolverGen::GenBuffFunc() {
     impl_codes_ += "::Get" + pair.first + "Cost(uint64_t* vars)\n";
     impl_codes_ += "{\n";
     impl_codes_ += GetDoubleVars("    ", {pair.second});
-    impl_codes_ += "    return " + Str(pair.second) + ";\n";
+    impl_codes_ += "    return " + GetSmoothString(Str(pair.second)) + ";\n";
     impl_codes_ += "}\n";
     impl_codes_ += "\n";
 
@@ -479,7 +479,7 @@ bool GeneralSolverGen::GenSubFunc(const std::map<std::string, Expr> &funcs) {
       continue;
     }
     Expr expr = pair.second.Replace(replace_vars_);
-    impl_codes_ += "    double " + pair.first + " = " + Str(expr) + ";\n";
+    impl_codes_ += "    double " + pair.first + " = " + GetSmoothString(Str(expr)) + ";\n";
     impl_codes_ += "    OP_LOGD(OP_NAME, \"" + pair.first + " = %f\", " + pair.first + ");\n";
     impl_codes_ += "    OP_LOGD(OP_NAME, \"The expression of " + pair.first + " is " + Str(expr) + "\");\n";
   }
@@ -549,7 +549,7 @@ bool GeneralSolverGen::GenGetFunc(FuncType func_type) {
     } else if (func_type == FuncType::BUFFER) {
       GenBuffExpr();
     }
-    impl_codes_ += "    return " + Str(expr) + ";\n";
+    impl_codes_ += "    return " + GetSmoothString(Str(expr)) + ";\n";
   } else {
     impl_codes_ += "    return 0;\n";
   }
@@ -587,7 +587,7 @@ bool GeneralSolverGen::GenGetSmoothObj() {
     related_expr.emplace_back(head_cost_);
     impl_codes_ += GetDoubleVars("    ", related_expr);
     impl_codes_ += pipe_strs;
-    impl_codes_ += "    return " + Str(expr) + ";\n";
+    impl_codes_ += "    return " + GetSmoothString(Str(expr)) + ";\n";
   } else {
     impl_codes_ += "    return 0;\n";
   }
@@ -754,7 +754,7 @@ bool GeneralSolverGen::GenMapVarVal() {
     if (!IsValid(pair.first) || !IsValid(pair.second)) {
       continue;
     }
-    impl_codes_ += "    tiling_data.set_" + Str(pair.first) + "(static_cast<uint64_t>(" + Str(pair.second) + "));\n";
+    impl_codes_ += "    tiling_data.set_" + Str(pair.first) + "(static_cast<uint64_t>(" + GetSmoothString(Str(pair.second)) + "));\n";
     impl_codes_ += "    OP_LOGD(OP_NAME, \"" + Str(pair.first) + " = %u\", tiling_data.get_" + Str(pair.first) + "());\n";
   }
   impl_codes_ += "}\n\n";
@@ -789,7 +789,7 @@ bool GeneralSolverGen::GenDisplayVarVal() {
       continue;
     }
     impl_codes_ +=
-        "    OP_LOGD(OP_NAME, \"" + Str(pair.first) + " = %lu\", static_cast<uint64_t>(" + Str(pair.second) + "));\n";
+        "    OP_LOGD(OP_NAME, \"" + Str(pair.first) + " = %lu\", static_cast<uint64_t>(" + GetSmoothString(Str(pair.second)) + "));\n";
   }
   impl_codes_ += "}\n\n";
   return true;

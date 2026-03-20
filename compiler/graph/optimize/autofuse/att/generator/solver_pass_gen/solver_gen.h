@@ -17,11 +17,23 @@ constexpr char kSolverGenError[] = "Solver Gen Error";
 constexpr uint32_t kMaxL0VarNum = 3u;
 inline std::string GetSmoothString(std::string str) {
   std::string ret;
-  std::string target = "Ceiling";
+  // 替换 Abs 为 std::abs
+  std::string abs_target = "Abs(";
   size_t pos = 0;
-  while ((pos = str.find(target)) != std::string::npos) {
+  while ((pos = str.find(abs_target)) != std::string::npos) {
+    ret += str.substr(0, pos) + "std::abs(";
+    str.erase(0, pos + abs_target.length());
+  }
+  ret += str;
+  str = ret;
+  ret.clear();
+
+  // 替换 Ceiling 为空（保持原有逻辑）
+  std::string ceiling_target = "Ceiling";
+  pos = 0;
+  while ((pos = str.find(ceiling_target)) != std::string::npos) {
     ret += str.substr(0, pos);
-    str.erase(0, pos + target.length());
+    str.erase(0, pos + ceiling_target.length());
   }
   ret += str;
   return ret;
