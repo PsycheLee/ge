@@ -3807,48 +3807,92 @@ void BlockMemAssigner::ReleaseInputNodeOutMemory(const NodePtr &node) {
     ReleaseMemory(block, reusable_memory[block->stream_id_], stream_id,
                   symbol, is_no_release_node_out_block);
     if (block->ref_count_ == 0 && (stream_id == block->stream_id_)) {
-      // Skip lifecycle marking for memory blocks that contain input reuse Data nodes.
-      // Setting is_end_of_inputmem_lifecycle=true triggers L2 Cache READ_INVALID / CMO Invalid,
-      // which can cause cache incoherency when STATIC_MEMORY_POLICY=2 remaps physical pages.
-      // Note: must check all nodes in the block (not just in_data_node), because the block may
-      // be shared via offset reuse — in_data_node is the direct upstream (e.g. MatMul), but the
-      // block's node_type_index_list_ contains the original Data node that owns the memory.
-      bool is_input_reuse_mem = false;
+      // Defer lifecycle marking to after offset assignment, so we can filter by
+      // offset overlap with input reuse Data nodes. Two independent MemoryBlocks
+      // can share the same offset (lifetime-based reuse), and READ_INVALID on one
+      // affects the same physical address used by the other in SMP=2.
       if (!input_index_to_reuse_mem_flag_.empty()) {
-        for (const auto &nti : block->NodeTypeIndexList()) {
-          if (nti.node_ == nullptr) {
-            continue;
-          }
-          const auto *nti_op_desc = nti.node_->GetOpDescBarePtr();
-          if (nti_op_desc == nullptr) {
-            continue;
-          }
-          // Only Data nodes have ATTR_NAME_INDEX
-          int32_t data_index = 0;
-          if (ge::AttrUtils::GetInt(nti_op_desc, ATTR_NAME_INDEX, data_index) &&
-              (data_index >= 0) &&
-              (static_cast<size_t>(data_index) < input_index_to_reuse_mem_flag_.size()) &&
-              input_index_to_reuse_mem_flag_[data_index]) {
-            is_input_reuse_mem = true;
-            GELOGI("[InputReuseMem] Block contains input reuse Data node: data_index=%d, "
-                   "block owner=%s, current consumer=%s input[%d], peer=%s output[%d]. "
-                   "Skipping is_end_of_inputmem_lifecycle.",
-                   data_index, nti.node_->GetNamePtr(), node->GetNamePtr(), in_anchor->GetIdx(),
-                   in_data_node->GetNamePtr(), in_data_node_out_index);
-            break;
-          }
-        }
-      }
-      if (!is_input_reuse_mem) {
-        GELOGD("[InputReuseMem] Setting is_end_of_inputmem_lifecycle: consumer=%s input[%d], "
-               "peer=%s output[%d], block node_count=%zu",
-               node->GetNamePtr(), in_anchor->GetIdx(),
-               in_data_node->GetNamePtr(), in_data_node_out_index,
-               block->NodeTypeIndexList().size());
+        lifecycle_end_candidates_.push_back({node, in_anchor->GetIdx(), block});
+      } else {
         SetLastUsedInputMemAttr(node, in_anchor->GetIdx(), bool_attr_);
       }
     }
   }
+}
+
+void BlockMemAssigner::ApplyDeferredLifecycleEndAttrs() {
+  if (lifecycle_end_candidates_.empty()) {
+    return;
+  }
+
+  // Step 1: Collect offset ranges of input reuse Data nodes' memory blocks.
+  // After ResizeMemoryBlocks, each block has a valid HeadOffset.
+  struct OffsetRange {
+    int64_t start;
+    int64_t end;
+    uint64_t memory_type;
+  };
+  std::vector<OffsetRange> input_reuse_ranges;
+  for (const auto *block : memory_blocks_) {
+    if (block == nullptr) {
+      continue;
+    }
+    for (const auto &nti : block->NodeTypeIndexList()) {
+      if (nti.node_ == nullptr) {
+        continue;
+      }
+      const auto *op_desc = nti.node_->GetOpDescBarePtr();
+      if (op_desc == nullptr) {
+        continue;
+      }
+      int32_t data_index = 0;
+      if (ge::AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, data_index) &&
+          (data_index >= 0) &&
+          (static_cast<size_t>(data_index) < input_index_to_reuse_mem_flag_.size()) &&
+          input_index_to_reuse_mem_flag_[data_index]) {
+        const int64_t head = static_cast<int64_t>(block->HeadOffset());
+        const int64_t tail = head + static_cast<int64_t>(block->Size());
+        input_reuse_ranges.push_back({head, tail, block->memory_type_});
+        GELOGI("[InputReuseMem] Input reuse Data block: data_index=%d, node=%s, "
+               "offset=[%ld, %ld), memtype=%lu, block_size=%zu",
+               data_index, nti.node_->GetNamePtr(), head, tail, block->memory_type_, block->Size());
+        break;
+      }
+    }
+  }
+
+  if (input_reuse_ranges.empty()) {
+    // No input reuse Data blocks found; apply all candidates normally.
+    for (const auto &c : lifecycle_end_candidates_) {
+      SetLastUsedInputMemAttr(c.node, c.input_index, bool_attr_);
+    }
+    lifecycle_end_candidates_.clear();
+    return;
+  }
+
+  // Step 2: For each candidate, check if its block's offset overlaps with any input reuse range.
+  for (const auto &c : lifecycle_end_candidates_) {
+    const int64_t block_start = static_cast<int64_t>(c.block->HeadOffset());
+    const int64_t block_end = block_start + static_cast<int64_t>(c.block->Size());
+    bool overlaps_reuse = false;
+    for (const auto &r : input_reuse_ranges) {
+      if (c.block->memory_type_ == r.memory_type && block_start < r.end && r.start < block_end) {
+        overlaps_reuse = true;
+        GELOGI("[InputReuseMem] Skip lifecycle: consumer=%s input[%d], "
+               "block offset=[%ld, %ld) overlaps input reuse range [%ld, %ld), memtype=%lu",
+               c.node->GetNamePtr(), c.input_index, block_start, block_end,
+               r.start, r.end, r.memory_type);
+        break;
+      }
+    }
+    if (!overlaps_reuse) {
+      GELOGD("[InputReuseMem] Apply lifecycle: consumer=%s input[%d], "
+             "block offset=[%ld, %ld), memtype=%lu",
+             c.node->GetNamePtr(), c.input_index, block_start, block_end, c.block->memory_type_);
+      SetLastUsedInputMemAttr(c.node, c.input_index, bool_attr_);
+    }
+  }
+  lifecycle_end_candidates_.clear();
 }
 
 void SplitStringByComma(const std::string &str, std::vector<std::string> &sub_str_vec) {
@@ -4266,6 +4310,11 @@ Status BlockMemAssigner::AssignMemoryWithReuse(std::vector<int64_t> &ranges) {
 
   GELOGD("Memory blocks after resize:");
   PrintMemBlock();
+
+  // After offset assignment: resolve deferred lifecycle-end candidates.
+  // Filter out candidates whose block offset overlaps with input reuse Data blocks.
+  ApplyDeferredLifecycleEndAttrs();
+
   return SUCCESS;
 }
 

@@ -951,6 +951,18 @@ class BlockMemAssigner : public MemAssigner {
   std::vector<bool> input_index_to_reuse_mem_flag_;
   std::vector<bool> output_index_to_reuse_mem_flag_;
 
+  // Deferred lifecycle-end candidates: collected during topo walk, resolved after offset assignment.
+  // When input reuse is enabled, lifecycle marking must be deferred because two independent
+  // MemoryBlocks can be assigned the same offset (lifetime-based reuse). Only after offset
+  // assignment can we check whether a block's offset overlaps with input reuse Data blocks.
+  struct LifecycleEndCandidate {
+    NodePtr node;           // consumer node (e.g. NetOutput)
+    int32_t input_index;    // consumer's input anchor index
+    MemoryBlock *block;     // the memory block whose ref_count reached 0
+  };
+  std::vector<LifecycleEndCandidate> lifecycle_end_candidates_;
+  void ApplyDeferredLifecycleEndAttrs();
+
   std::unordered_map<OutDataAnchor *, std::list<OutDataAnchor *> *> same_out_group_;
   std::list<std::list<OutDataAnchor *>> same_out_group_holder_;
   bool is_static_model_addr_fixed_ = false;
