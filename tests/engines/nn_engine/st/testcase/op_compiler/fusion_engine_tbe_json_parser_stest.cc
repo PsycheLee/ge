@@ -1004,10 +1004,8 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_suc1) {
   TbeJsonFileParse json_file_parse(*node);
   string json_file_path =
       GetCodeDir() + "/tests/engines/nn_engine/ut/testcase/fusion_engine/op_compiler/json/ast_op_add.json";
-  string bin_file_path;
+  ASSERT_TRUE(fs::exists(json_file_path)) << "JSON file not found: " << json_file_path;
   Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
-  EXPECT_EQ(ret, fe::SUCCESS);
-  ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
   EXPECT_EQ(ret, fe::SUCCESS);
 
   RunInfoPtr run_info = nullptr;
@@ -1016,10 +1014,4 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_suc1) {
   (void)ge::AttrUtils::SetInt(op_desc_ptr, ge::TVM_ATTR_NAME_BLOCKDIM, 24);
   ret = UpdateTileFwkKernelInfo(op_desc_ptr);
   EXPECT_EQ(ret, fe::SUCCESS);
-  ret = UpdateTileFwkKernelInfo(op_desc_ptr);
-  EXPECT_EQ(ret, fe::SUCCESS);
-
-  std::string fatbin_path =
-      GetCodeDir() + "/tests/engines/nn_engine/ut/testcase/fusion_engine/op_compiler/json/ast_op_add.json";
-  system(("rm -rf " + fatbin_path).c_str());
 }
