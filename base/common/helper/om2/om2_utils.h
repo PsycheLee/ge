@@ -12,7 +12,6 @@
 #define BASE_COMMON_HELPER_OM2_OM2_UTILS
 
 #include <string>
-#include "common/opskernel/ops_kernel_info_types.h"
 #include "ge_common/ge_api_types.h"
 
 namespace ge {

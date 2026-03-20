@@ -70,7 +70,7 @@ bool Om2CodegenUtils::IsSupportedTask(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_FUSION_END;
 }
 
-bool Om2CodegenUtils::RequireBinaryKernel(ModelTaskType model_task_type) {
+bool Om2CodegenUtils::RequireBinaryKernel(const ModelTaskType model_task_type) {
   return model_task_type == ModelTaskType::MODEL_TASK_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL ||

@@ -7,8 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-
 #include <fstream>
+#include <filesystem>
 #include "om2_code_printer.h"
 #include "common/checker.h"
 
@@ -38,7 +38,7 @@ Status Om2CodePrinter::WriteFiles(const std::string &target_path) {
     if (generated_file_info.file_name.empty()) {
       continue;
     }
-    const auto &file_path = target_path + generated_file_info.file_name;
+    const auto &file_path = std::filesystem::canonical(target_path + generated_file_info.file_name);
     const auto &file_content = generated_file_info.content.str();
     {
       std::ofstream om2_file(file_path);

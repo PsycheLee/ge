@@ -817,8 +817,8 @@ Status ProgramGenerator::GenArgsTableImpl(std::vector<AstNode *> &ast_nodes) {
   return SUCCESS;
 }
 
-Status ProgramGenerator::Init(const GeModelPtr &model) {
-  ge_model_ = model;
+Status ProgramGenerator::Init(const GeModelPtr &ge_model) {
+  ge_model_ = ge_model;
   runtime_param_ = {};
   op_list_.clear();
   task_code_generator_list_.clear();
