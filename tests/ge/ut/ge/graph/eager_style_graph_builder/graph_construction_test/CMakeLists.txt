@@ -62,7 +62,7 @@ target_link_libraries(ut_graph_construction
         ascend_protobuf
         c_sec
         aihac_symbolizer
-        unified_dlog
+        ascendalog
         metadef
         )
 set_target_properties(ut_graph_construction PROPERTIES CXX_STANDARD 17)
