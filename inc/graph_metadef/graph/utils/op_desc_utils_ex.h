@@ -17,7 +17,7 @@ namespace ge {
 class OpDescUtilsEx {
  public:
   // Detach from OpDesc
-  static graphStatus CallInferFunc(const OpDescPtr &op_desc, Operator &op);
+  __attribute__((weak))  static graphStatus CallInferFunc(const OpDescPtr &op_desc, Operator &op);
   static graphStatus CallInferFormatFunc(const OpDescPtr &op_desc, Operator &op);
   static graphStatus CallInferValueRangeFunc(const OpDescPtr &op_desc, Operator &op);
   static graphStatus OpVerify(const OpDescPtr &op_desc);
