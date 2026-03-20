@@ -519,11 +519,11 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto squeezev3 = compute_graph->FindNode("SqueezeV3");
   std::map<string, uint32_t> names;
-  names["input0"] = 0;
+  names["x"] = 0;
   names["axes"] = 1;
   squeezev3->GetOpDesc()->UpdateInputName(names);
   // 正确添加 IR 输入配置
-  squeezev3->GetOpDesc()->AppendIrInput("input0", ge::kIrInputRequired);
+  squeezev3->GetOpDesc()->AppendIrInput("x", ge::kIrInputRequired);
   squeezev3->GetOpDesc()->AppendIrInput("axes", ge::kIrInputOptional);
   auto axes_desc = squeezev3->GetOpDesc()->MutableInputDesc(1);
   GeTensor weight;
@@ -604,9 +604,11 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto unsqueezev3 = compute_graph->FindNode("UnsqueezeV3");
   std::map<string, uint32_t> names;
-  names["input0"] = 0;
+  names["x"] = 0;
   names["axes"] = 1;
   unsqueezev3->GetOpDesc()->UpdateInputName(names);
+  unsqueezev3->GetOpDesc()->AppendIrInput("x", ge::kIrInputRequired);
+  unsqueezev3->GetOpDesc()->AppendIrInput("axes", ge::kIrInputRequired);
   auto axes_desc = unsqueezev3->GetOpDesc()->MutableInputDesc(1);
   GeTensor weight;
   int64_t data = 0;
