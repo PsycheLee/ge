@@ -20,6 +20,50 @@
 using namespace ge::ascir_op;
 
 namespace {
+bool IsSignedIntegerType(ge::DataType dtype) {
+  return (dtype == ge::DT_INT8) || (dtype == ge::DT_INT16) ||
+         (dtype == ge::DT_INT32) || (dtype == ge::DT_INT64) ||
+         (dtype == ge::DT_INT4) || (dtype == ge::DT_INT2);
+}
+
+bool IsUnsignedIntegerType(ge::DataType dtype) {
+  return (dtype == ge::DT_UINT8) || (dtype == ge::DT_UINT16) ||
+         (dtype == ge::DT_UINT32) || (dtype == ge::DT_UINT64) ||
+         (dtype == ge::DT_UINT1) || (dtype == ge::DT_UINT2);
+}
+
+bool IsFloatingType(ge::DataType dtype) {
+  return (dtype == ge::DT_FLOAT16) || (dtype == ge::DT_FLOAT) ||
+         (dtype == ge::DT_DOUBLE) || (dtype == ge::DT_BF16);
+}
+
+int32_t GetDTypeSize(ge::DataType dtype) {
+  return ge::GetSizeByDataType(dtype);
+}
+
+// 判断 from_type -> to_type 的 Cast 是否保持所有值不变
+bool IsCastPreservesValues(ge::DataType from_type, ge::DataType to_type) {
+  if (from_type == to_type) {
+    return true;
+  }
+
+  // 浮点类型扩展：fp16 -> fp32 -> fp64 保持值
+  if (IsFloatingType(from_type) && IsFloatingType(to_type)) {
+    return GetDTypeSize(from_type) <= GetDTypeSize(to_type);
+  }
+
+  // 有符号整数扩展：int8 -> int16 -> int32 -> int64 保持值
+  if (IsSignedIntegerType(from_type) && IsSignedIntegerType(to_type)) {
+    return GetDTypeSize(from_type) <= GetDTypeSize(to_type);
+  }
+
+  // 无符号整数扩展：uint8 -> uint16 -> uint32 -> uint64 保持值
+  if (IsUnsignedIntegerType(from_type) && IsUnsignedIntegerType(to_type)) {
+    return GetDTypeSize(from_type) <= GetDTypeSize(to_type);
+  }
+  return false;
+}
+
 Status RemoveDuplicateCast(const ge::AscNodePtr &keep_cast, const ge::AscNodePtr &remove_cast,
                            const ge::OutDataAnchorPtr &src_out_anchor) {
   auto keep_out_anchor = keep_cast->GetOutDataAnchor(0);
@@ -62,7 +106,7 @@ Status DtypeConsistency::CollectDtypeRequirements(ge::AscGraph &graph,
                                                   std::vector<NodeDtypeRequirement> &requirements) {
   auto all_nodes = graph.GetAllNodes();
   for (const auto &node : all_nodes) {
-    if (ScheduleUtils::IsBuffer(node) || ge::ops::IsOps<Cast>(node)) {
+    if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
     GE_ASSERT_NOTNULL(node);
@@ -152,6 +196,24 @@ bool DtypeConsistency::TryMergeWithUpstreamCast(ge::AscGraph &graph, const ge::A
                                                 const ge::AscNodePtr &downstream_node, size_t input_idx,
                                                 ge::DataType target_dtype) {
   auto orig_src_dtype = upstream_cast->inputs[0].attr.dtype;
+  auto intermediate_dtype = upstream_cast->outputs[0].attr.dtype;
+  // 只有当两个 Cast 都保持值不变时才能安全合并
+  if (!IsCastPreservesValues(orig_src_dtype, intermediate_dtype)) {
+    GELOGD("Skip merge cast for node [%s] input [%zu]: cast from [%s] to [%s] does not preserve values",
+           downstream_node->GetNamePtr(), input_idx,
+           ge::TypeUtils::DataTypeToSerialString(orig_src_dtype).c_str(),
+           ge::TypeUtils::DataTypeToSerialString(intermediate_dtype).c_str());
+    return false;
+  }
+
+  if (!IsCastPreservesValues(orig_src_dtype, target_dtype)) {
+    GELOGD("Skip merge cast for node [%s] input [%zu]: merged cast from [%s] to [%s] does not preserve values",
+           downstream_node->GetNamePtr(), input_idx,
+           ge::TypeUtils::DataTypeToSerialString(orig_src_dtype).c_str(),
+           ge::TypeUtils::DataTypeToSerialString(target_dtype).c_str());
+    return false;
+  }
+
   std::vector<ge::DataType> merge_input_dtypes = {orig_src_dtype};
   std::vector<ge::DataType> merge_output_dtypes = {target_dtype};
   if ((orig_src_dtype != target_dtype) &&
