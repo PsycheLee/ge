@@ -18,6 +18,7 @@ target_compile_definitions(intf_llt_pub INTERFACE
         FUNC_VISIBILITY
         FMK_SUPPORT_DUMP
         FWK_SUPPORT_TRAINING_TRACE
+        LOG_CPP
         )
 
 target_compile_options(intf_llt_pub INTERFACE
