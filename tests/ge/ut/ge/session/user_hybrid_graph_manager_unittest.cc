@@ -312,7 +312,6 @@ TEST_F(UserHybridGraphManagerlUT, RunGraphAsyncTest) {
   ge_env.Install(FakeOp("GetShape").InferShape(GetShapeInferShape).InfoStoreAndBuilder("AiCoreLib"));
   ge_env.Install(FakeOp(CONCAT).InfoStoreAndBuilder("AiCoreLib"));
   ge_env.Install(FakeOp(CONCATV2).InfoStoreAndBuilder("AiCoreLib"));
-
   EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   EXPECT_FALSE(session.IsGraphNeedRebuild(graph_id));
