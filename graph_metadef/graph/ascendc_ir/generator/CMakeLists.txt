@@ -1,4 +1,4 @@
-include(${AIR_CODE_DIR}/cmake/build_type.cmake)
+
 add_library(aihac_ir_register SHARED
         ascir_register.cc
         ascir_registry.cc

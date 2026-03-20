@@ -8,8 +8,10 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
+message(STATUS "intf_pub_linux.cmake")
 include_guard(GLOBAL)
 if (TARGET intf_pub)
+    message(STATUS "found intf_pub")
     return()
 endif()
 
@@ -69,7 +71,7 @@ target_link_libraries(intf_pub_base INTERFACE
 ########## intf_pub ##########
 add_library(intf_pub INTERFACE)
 
-target_compile_options(intf_pub INTERFACE
+target_compile_options(intf_pub INTERFACE intf_pub_base
     $<$<CONFIG:Debug>:-g>
     $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
     $<$<BOOL:${ENABLE_ASAN}>:-Wno-maybe-uninitialized -fsanitize=address -fsanitize=leak
@@ -77,9 +79,7 @@ target_compile_options(intf_pub INTERFACE
     $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
 
-target_link_libraries(intf_pub INTERFACE
-    $<BUILD_INTERFACE:intf_pub_base>
-)
+target_link_libraries(intf_pub INTERFACE intf_pub_base)
 
 ########## intf_pub c++11 ##########
 add_library(intf_pub_cxx11 INTERFACE)
@@ -141,3 +141,10 @@ if (CCACHE_FOUND)
 endif()
 message(STATUS "CMAKE_C_COMPILER_LAUNCHER:${CMAKE_C_COMPILER_LAUNCHER}")
 message(STATUS "CMAKE_CXX_COMPILER_LAUNCHER:${CMAKE_CXX_COMPILER_LAUNCHER}")
+
+get_target_property(BASE_OPTIONS intf_pub_base INTERFACE_COMPILE_OPTIONS)
+get_target_property(PUB_OPTIONS intf_pub INTERFACE_COMPILE_OPTIONS)
+get_target_property(PUB_LIBS intf_pub INTERFACE_LINK_LIBRARIES)
+message(STATUS ">>> intf_pub_base COMPILE_OPTIONS: ${BASE_OPTIONS}")
+message(STATUS ">>> intf_pub COMPILE_OPTIONS: ${PUB_OPTIONS}")
+message(STATUS ">>> intf_pub LINK_LIBRARIES: ${PUB_LIBS}")
