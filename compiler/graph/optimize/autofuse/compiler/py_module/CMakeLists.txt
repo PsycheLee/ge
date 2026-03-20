@@ -20,6 +20,8 @@ target_link_options(pyautofuse PRIVATE
         $<$<CONFIG:Release>:-s>
 )
 
+target_link_libraries(pyautofuse PRIVATE $<BUILD_INTERFACE:intf_pub>)
+
 if (ENABLE_OPEN_SRC)
     target_link_libraries(pyautofuse PUBLIC
         -Wl,--no-as-needed
