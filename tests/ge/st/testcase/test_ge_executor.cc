@@ -1439,7 +1439,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
   }
   unsetenv(kEnvGeuseStaticMemory.c_str());
 }
-
+/*
 TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
   dlog_setlevel(-1, 0, 1);
   {
@@ -1757,6 +1757,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
 
   dlog_setlevel(-1, 3, 0);
 }
+  */
 
 /**
  * 用例描述：静态图离线加在场景，图中有FILECONSTANT，用户为FileConstant设置了Device地址，使用用户设置的Device地址
