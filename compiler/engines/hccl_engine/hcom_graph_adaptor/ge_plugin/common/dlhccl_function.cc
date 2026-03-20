@@ -122,6 +122,9 @@ HcclResult DlHcclFunction::init() {
   dlHcclSetOpParamGraphModeRankSizeFunc = (HcclResult (*)(OpParamGraphModePtr, const u64 *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeRankSize");
   CHK_PTR_NULL(dlHcclSetOpParamGraphModeRankSizeFunc);
 
+  dlHcclSetOpParamGraphModeHCCLBufferSizeFunc = (HcclResult (*)(OpParamGraphModePtr, const u64 *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeRankSize");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeHCCLBufferSizeFunc);
+
   dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOfflineGraphMode");
   CHK_PTR_NULL(dlHcclCalcOpResOfflineGraphModeFunc);
 
@@ -245,6 +248,10 @@ HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeRankSizeFunc(OpParamGraphMod
 
 HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeRankSizeFunc(OpParamGraphModePtr opParam, const u64 *hcclBufferSize) {
   return dlHcclSetOpParamGraphModeRankSizeFunc(opParam, rankSize);
+}
+
+HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeHCCLBufferSizeFunc(OpParamGraphModePtr opParam, const u64 *hcclBufferSize) {
+  return dlHcclSetOpParamGraphModeHCCLBufferSizeFunc(opParam, rankSize);
 }
 
 HcclResult DlHcclFunction::dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
