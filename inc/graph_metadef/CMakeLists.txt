@@ -8,6 +8,9 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
+include(${AIR_CODE_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/intf_pub_linux.cmake)
+
 if (NOT DEFINED GE_METADEF_INC_DIR)
     # 开发环境编译兼容处理
     set(METADEF_DIR ${TOP_DIR}/metadef)
