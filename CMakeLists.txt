@@ -125,8 +125,6 @@ else()
 endif()
 
 if (ENABLE_ACL_UT)
-    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/base/metadef)
-
     include(cmake/intf_pub_linux.cmake)
     find_package(GTest CONFIG REQUIRED)
     find_package(securec MODULE REQUIRED)
@@ -224,6 +222,7 @@ if(BUILD_COMPONENT)
 endif()
 add_version_info_targets()
 
+include(cmake/intf_pub_linux.cmake)
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     if (NOT DEFINED HI_PYTHON)
         set(HI_PYTHON python3)
@@ -237,7 +236,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     set(PARSER_DIR ${AIR_CODE_DIR}/parser)
     set(ASCGEN_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
 
-    include(cmake/intf_pub_linux.cmake)
     include(cmake/test_utils.cmake)
 else ()
     set(PARSER_DIR ${TOP_DIR}/parser)
@@ -262,7 +260,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     add_subdirectory(${AIR_CODE_DIR}/inc/graph_metadef)
 endif()
 
-if ((BUILD_METADEF) AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
+if (BUILD_METADEF)
     add_subdirectory(${GE_METADEF_DIR})
 endif()
 
