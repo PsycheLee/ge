@@ -18,6 +18,9 @@ else ()
     add_library(metadef_headers INTERFACE)
 endif ()
 
+include(${AIR_CODE_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/intf_pub_linux.cmake)
+
 # 影响sdk包导出cmake，增加时必须包含BUILD_INTERFACE
 target_include_directories(metadef_headers INTERFACE
     $<BUILD_INTERFACE:${METADEF_DIR}/inc/external>
