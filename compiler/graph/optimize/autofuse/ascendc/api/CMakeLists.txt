@@ -36,6 +36,12 @@ set(ascendc_api_extend_src
     scalar_mul.h
     scalar_maximum.h
     scalar_minimum.h
+    abs.h
+    reduce_any.h
+    reduce_max.h
+    remainder.h
+    true_div.h
+    argmax.h
     )
 
 set(generated_files)
