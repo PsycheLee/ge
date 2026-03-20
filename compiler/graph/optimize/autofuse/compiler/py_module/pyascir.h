@@ -65,6 +65,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Acosh)            \
   OP(Asinh)            \
   OP(Asin)             \
+  OP(Sinh)             \
   OP(Atan)             \
   OP(Atanh)            \
   OP(Digamma)          \
