@@ -304,7 +304,7 @@ aclError AclOpResourceManager::RegisterModel(OpModelDef &&modelConfig,
     return ACL_SUCCESS;
 }
 
-aclError AclOpResourceManager::SetTensorConst(aclTensorDesc *const desc, const aclDataBuffer *const dataBuffer)
+aclError AclOpResourceManager::SetTensorConst(const aclTensorDesc *const desc, const aclDataBuffer *const dataBuffer)
 {
     ACL_REQUIRES_NOT_NULL(desc);
     ACL_REQUIRES_NOT_NULL(dataBuffer);
@@ -328,7 +328,7 @@ aclError AclOpResourceManager::SetHostMemToConst(const AclOp &aclopHostMemToCons
             (!aclopHostMemToConst.inputDesc[i]->isConst)) {
             isExistConst = true;
             // HostMem needs to be constructed as constTensor
-            ACL_REQUIRES_OK(SetTensorConst(const_cast<aclTensorDesc *>(aclopHostMemToConst.inputDesc[i]),
+            ACL_REQUIRES_OK(SetTensorConst(aclopHostMemToConst.inputDesc[i],
                                            aclopHostMemToConst.inputs[i]));
         }
     }
@@ -337,7 +337,7 @@ aclError AclOpResourceManager::SetHostMemToConst(const AclOp &aclopHostMemToCons
             (!aclopHostMemToConst.outputDesc[i]->isConst)) {
             isExistConst = true;
             // HostMem needs to be constructed as constTensor
-            ACL_REQUIRES_OK(SetTensorConst(const_cast<aclTensorDesc *>(aclopHostMemToConst.outputDesc[i]),
+            ACL_REQUIRES_OK(SetTensorConst(aclopHostMemToConst.outputDesc[i],
                                            aclopHostMemToConst.outputs[i]));
         }
     }
