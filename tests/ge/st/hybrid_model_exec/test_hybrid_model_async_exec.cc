@@ -547,8 +547,10 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
 
   // set input desc
   input_desc[0].SetShape(GeShape({1, 1, 3, 4}));
+  input_desc[0].SetName("x");
   input_desc[0].SetDataType(DT_FLOAT);
   input_desc[1].SetShape(GeShape({1}));
+  input_desc[1].SetName("axes");
   input_desc[1].SetDataType(DT_INT64);
 
   buffers[0].data = nullptr;
