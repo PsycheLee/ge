@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -64,9 +64,11 @@ Status MemcpyAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
     davinci_model_->SetZeroCopyAddr(op_desc, addrs, io_addrs_.data(), static_cast<uintptr_t>(PtrToValue(src_)),
                                     (sizeof(void *) * 2U), 0U, {});
 
-    GELOGI("MemcpyAsyncTaskInfo Init Success, op name %s, src:%p, dst:%p, args_placement:%d, max:%" PRIu64
-           ", count:%" PRIu64 ".logic stream id: %u, stream: %p.", op_desc->GetName().c_str(), src_, dst_,
-           static_cast<int32_t>(args_placement), dst_max_, count_, task_def.stream_id(), stream_);
+    GEEVENT("MemcpyAsyncTaskInfo Init Success, op name %s, src:%p, dst:%p, inner src:%p, inner dst:%p, "
+            "args_placement:%d, max:%" PRIu64 ", count:%" PRIu64 ".logic stream id: %u, stream: %p.",
+            op_desc->GetName().c_str(), src_, dst_,
+            iow_addrs.input_logic_addrs[0U].logic_addr, iow_addrs.output_logic_addrs[0U].logic_addr,
+            static_cast<int32_t>(args_placement), dst_max_, count_, task_def.stream_id(), stream_);
     return SUCCESS;
   }
 
