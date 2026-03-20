@@ -3807,7 +3807,21 @@ void BlockMemAssigner::ReleaseInputNodeOutMemory(const NodePtr &node) {
     ReleaseMemory(block, reusable_memory[block->stream_id_], stream_id,
                   symbol, is_no_release_node_out_block);
     if (block->ref_count_ == 0 && (stream_id == block->stream_id_)) {
-      SetLastUsedInputMemAttr(node, in_anchor->GetIdx(), bool_attr_);
+      // Skip lifecycle marking for input Data nodes with reuse enabled.
+      // Setting is_end_of_inputmem_lifecycle=true triggers L2 Cache READ_INVALID / CMO Invalid,
+      // which can cause cache incoherency when STATIC_MEMORY_POLICY=2 remaps physical pages.
+      bool is_input_reuse_mem = false;
+      if (!input_index_to_reuse_mem_flag_.empty()) {
+        int32_t data_index = 0;
+        if (ge::AttrUtils::GetInt(in_data_node->GetOpDescBarePtr(), ATTR_NAME_INDEX, data_index) &&
+            (data_index >= 0) &&
+            (static_cast<size_t>(data_index) < input_index_to_reuse_mem_flag_.size())) {
+          is_input_reuse_mem = input_index_to_reuse_mem_flag_[data_index];
+        }
+      }
+      if (!is_input_reuse_mem) {
+        SetLastUsedInputMemAttr(node, in_anchor->GetIdx(), bool_attr_);
+      }
     }
   }
 }
