@@ -66,7 +66,7 @@ graphStatus AddDataNodeForConstructGraph(const Node *const &node, const ComputeG
     }
     OutDataAnchorPtr peer_out_anchor = origin_input->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(peer_out_anchor);
-    NodePtr input_node = peer_out_anchor->GetOwnerNode();
+    NodePtr input_node = peer_out_anchor->GetOwnerNodeBarePtr();
     GE_CHECK_NOTNULL(input_node);
     auto iter = origin_to_replaced.find(input_node->GetOutDataAnchor(peer_out->GetIdx()).get());
     if (iter == origin_to_replaced.end()) {
@@ -98,7 +98,7 @@ void LoweringUtils::PrintReadableAscGraph(const AscGraph &asc_graph) {
   GELOGI("AscGraph(%s, axis=%s)", asc_graph.GetName().c_str(), kAxisStr(asc_graph.GetAllAxis()).c_str());
   for (const auto &node : asc_graph.GetAllNodes()) {
     std::vector<std::string> input_names;
-    for (const auto &anchor : node->GetAllInDataAnchors()) {
+    for (const auto &anchor : node->GetAllInDataAnchorsPtr()) {
       const auto peer = anchor->GetPeerOutAnchor();
       if (peer != nullptr) {
         input_names.emplace_back(anchor_name[peer]);
@@ -106,7 +106,7 @@ void LoweringUtils::PrintReadableAscGraph(const AscGraph &asc_graph) {
     }
     std::vector<std::string> output_names;
     std::map<std::string, std::string> output_loop;
-    for (auto &anchor : node->GetAllOutDataAnchors()) {
+    for (auto &anchor : node->GetAllOutDataAnchorsPtr()) {
       output_names.emplace_back("tmp" + std::to_string(anchor_name.size()));
       anchor_name[anchor] = output_names.back();
       const auto loop = GetAscTensorDescStr(anchor);
@@ -147,23 +147,21 @@ bool LoweringUtils::IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_
 bool LoweringUtils::IsNodeCoreNumDif(const NodePtr &node) {
   int32_t cur_node_aiv_cnt = -1;
   if (ge::AttrUtils::HasAttr(node->GetOpDesc(), aiv_cnt_key)) {
-    std::string aiv_cnt_value;
-    (void)ge::AttrUtils::GetStr(node->GetOpDesc(), aiv_cnt_key, aiv_cnt_value);
+    const std::string *aiv_cnt_value = ge::AttrUtils::GetStr(node->GetOpDesc(), aiv_cnt_key);
     GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(aiv_cnt_value, cur_node_aiv_cnt));
   }
   int32_t preorder_node_aiv_cnt = -1;
-  for (auto &anchor : node->GetAllInDataAnchors()) {
+  for (auto &anchor : node->GetAllInDataAnchorsPtr()) {
     if ((anchor != nullptr) && (anchor->GetPeerOutAnchor() != nullptr)) {
       OutDataAnchorPtr peer_out_anchor = anchor->GetPeerOutAnchor();
-      NodePtr input_node = peer_out_anchor->GetOwnerNode();
+      NodePtr input_node = peer_out_anchor->GetOwnerNodeBarePtr();
       GE_CHECK_NOTNULL(input_node);
       if (OpTypeUtils::IsConstNode(input_node->GetType()) || OpTypeUtils::IsDataNode(input_node->GetType())) {
         continue;
       }
 
       if (ge::AttrUtils::HasAttr(input_node->GetOpDesc(), aiv_cnt_key)) {
-        std::string front_aiv_cnt_value;
-        (void)ge::AttrUtils::GetStr(input_node->GetOpDesc(), aiv_cnt_key, front_aiv_cnt_value);
+        const std::string *front_aiv_cnt_value = ge::AttrUtils::GetStr(input_node->GetOpDesc(), aiv_cnt_key);
         GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(front_aiv_cnt_value, preorder_node_aiv_cnt));
       }
       if (preorder_node_aiv_cnt != cur_node_aiv_cnt) {
@@ -182,8 +180,7 @@ graphStatus LoweringUtils::SetAttrCoreNum(OpDescPtr &asc_desc, loop::KernelBox &
   auto one_ge_node = kernel_box.GetAscendIrNodes().at(0);
   int32_t cur_node_aiv_cnt = 0;
   if (ge::AttrUtils::HasAttr(one_ge_node->GetOpDesc(), aiv_cnt_key)) {
-    std::string aiv_cnt_value;
-    (void)ge::AttrUtils::GetStr(one_ge_node->GetOpDesc(), aiv_cnt_key, aiv_cnt_value);
+    const std::string *aiv_cnt_value = ge::AttrUtils::GetStr(one_ge_node->GetOpDesc(), aiv_cnt_key);
     GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(aiv_cnt_value, cur_node_aiv_cnt));
   }
   fuse_attrs->SetVectorCoreNum(cur_node_aiv_cnt);
@@ -203,7 +200,7 @@ graphStatus LoweringUtils::GetOriginToReplaced(const Node *const &node, const Co
     auto origin_input = node->GetInDataAnchor(static_cast<int32_t>(i));
     auto peer_out = origin_input->GetPeerOutAnchor().get();
     if (peer_out != nullptr) {
-      NodePtr input_node = origin_input->GetPeerOutAnchor()->GetOwnerNode();
+      NodePtr input_node = origin_input->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
       GE_CHECK_NOTNULL(input_node);
       if (std::find(input_node_names.begin(), input_node_names.end(),
                     input_node->GetName()) != input_node_names.end()) {
@@ -288,7 +285,7 @@ graphStatus LoweringUtils::AddDataEdgesForAscNode(const NodePtr &asc_node, const
                                                   ge::OutDataAnchor *origin_output, std::set<const ge::Node *> &used_in_nodes) {
   const auto asc_out_anchor = asc_node->GetOutDataAnchor(0);
   GE_ASSERT_NOTNULL(asc_out_anchor);
-  for (const auto &dst_anchor : origin_output->GetPeerInDataAnchors()) {
+  for (const auto &dst_anchor : origin_output->GetPeerInDataAnchorsPtr()) {
     GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(origin_output).c_str(),
            loop::BufferName(dst_anchor).c_str(), loop::BufferName(asc_out_anchor).c_str());
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(origin_output->shared_from_this(), dst_anchor));
@@ -298,7 +295,7 @@ graphStatus LoweringUtils::AddDataEdgesForAscNode(const NodePtr &asc_node, const
   for (size_t i = 0U; i < inputs.size(); i++) {
     const auto ascend_out = const_cast<ge::OutDataAnchor *>(inputs[i]);
     GE_ASSERT_NOTNULL(ascend_out);
-    used_in_nodes.insert(ascend_out->GetOwnerNode().get());
+    used_in_nodes.insert(ascend_out->GetOwnerNodeBarePtr().get());
     auto asc_input_anchor = asc_node->GetInDataAnchor(static_cast<int32_t>(i));
     GELOGD("Add new data edge %s->%s", loop::BufferName(ascend_out).c_str(),
            loop::BufferName(asc_input_anchor).c_str());
@@ -312,7 +309,7 @@ graphStatus LoweringUtils::GetUnusedInNodes(loop::KernelBox &kernel_box, const s
   GELOGD("Start get unused in nodes for kernel box %s", kernel_box.Name().c_str());
   const std::vector<const ge::Node *> fused_nodes = kernel_box.GetAscendIrNodes();
   std::stack<NodePtr> stack;
-  stack.push(kernel_box.TargetBuffer()->GetOwnerNode());
+  stack.push(kernel_box.TargetBuffer()->GetOwnerNodeBarePtr());
   while (!stack.empty()) {
     GELOGD("Start find unused in nodes of node %s", stack.top()->GetName().c_str());
     const auto current = stack.top();
