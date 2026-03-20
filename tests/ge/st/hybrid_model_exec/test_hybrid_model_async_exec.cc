@@ -534,10 +534,16 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   input_desc[1].SetShape(GeShape({1}));
   input_desc[1].SetDataType(DT_INT64);
 
-   // set input data
-  buffers[0].SetData(nullptr, 1 * 1 * 3 * 4 * sizeof(float));
+  buffers[0].data = nullptr;
+  buffers[0].length = 1 * 1 * 3 * 4 * sizeof(float);
+  buffers[0].isDataSupportMemShare = false;
+  buffers[0].placement = 0;
+
   int64_t axes_data = 0;
-  buffers[1].SetData(reinterpret_cast<uint8_t*>(&axes_data), sizeof(int64_t));
+  buffers[1].data = reinterpret_cast<void*>(&axes_data);
+  buffers[1].length = sizeof(int64_t);
+  buffers[1].isDataSupportMemShare = false;
+  buffers[1].placement = 0;
 
   std::vector<DataBuffer> input_buffers{buffers[0], buffers[1]};
   auto output_desc = TensorDescs(1).Value();
@@ -615,9 +621,16 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
   input_desc[1].SetShape(GeShape({1}));
   input_desc[1].SetDataType(DT_INT64);
 
-  buffers[0].SetData(nullptr, 3 * 4 * sizeof(float));
+  buffers[0].data = nullptr;
+  buffers[0].length = 3 * 4 * sizeof(float);
+  buffers[0].isDataSupportMemShare = false;
+  buffers[0].placement = 0;
+
   int64_t axes_data = 0;
-  buffers[1].SetData(reinterpret_cast<uint8_t*>(&axes_data), sizeof(int64_t));
+  buffers[1].data = reinterpret_cast<void*>(&axes_data);
+  buffers[1].length = sizeof(int64_t);
+  buffers[1].isDataSupportMemShare = false;
+  buffers[1].placement = 0;
 
   std::vector<DataBuffer> input_buffers;
   input_buffers.emplace_back(buffers[0]);
