@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-#include "./ge_error_codes.h"
+#include "graph/ge_error_codes.h"
 #include "ascend_string.h"
 #include "tensor.h"
 #include "types.h"
