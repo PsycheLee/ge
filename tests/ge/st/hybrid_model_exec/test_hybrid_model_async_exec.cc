@@ -426,6 +426,8 @@ TEST_F(HybridModelAsyncTest, test_ascend_aicpu_load_success) {
 }
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelDebug();
   ProfilingProperties::Instance().SetLoadProfiling(false);
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)
@@ -518,9 +520,12 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto squeezev3 = compute_graph->FindNode("SqueezeV3");
   std::map<string, uint32_t> names;
-  names["input0"] = 0;
+  names["x"] = 0;
   names["axes"] = 1;
   squeezev3->GetOpDesc()->UpdateInputName(names);
+  // 正确添加 IR 输入配置
+  squeezev3->GetOpDesc()->AppendIrInput("x", ge::kIrInputRequired);
+  squeezev3->GetOpDesc()->AppendIrInput("axes", ge::kIrInputOptional);
   auto axes_desc = squeezev3->GetOpDesc()->MutableInputDesc(1);
   GeTensor weight;
   int64_t data = 0;
@@ -545,13 +550,16 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   std::vector<DataBuffer> output_buffers{buffers[2]};
 
   ge::DynamicSingleOp *singleOp = nullptr;
-  EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
-
   OperatorFactoryImpl::operator_infershape_funcs_->emplace("SqueezeV3", ShapeInfer);
+
+  EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
+  
   EXPECT_EQ(singleOp->ExecuteAsync(input_desc, input_buffers, output_desc, output_buffers), SUCCESS);
 }
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelDebug();
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)
                       .InCnt(1)
@@ -598,9 +606,11 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto unsqueezev3 = compute_graph->FindNode("UnsqueezeV3");
   std::map<string, uint32_t> names;
-  names["input0"] = 0;
+  names["x"] = 0;
   names["axes"] = 1;
   unsqueezev3->GetOpDesc()->UpdateInputName(names);
+  unsqueezev3->GetOpDesc()->AppendIrInput("x", ge::kIrInputRequired);
+  unsqueezev3->GetOpDesc()->AppendIrInput("axes", ge::kIrInputRequired);
   auto axes_desc = unsqueezev3->GetOpDesc()->MutableInputDesc(1);
   GeTensor weight;
   int64_t data = 0;
@@ -628,9 +638,10 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
   output_buffers.emplace_back(buffers[2]);
 
   ge::DynamicSingleOp *singleOp = nullptr;
-  EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
-
   OperatorFactoryImpl::operator_infershape_funcs_->emplace("UnsqueezeV3", ShapeInfer);
+
+  EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
+  
   EXPECT_EQ(singleOp->ExecuteAsync(input_desc, input_buffers, output_desc, output_buffers), SUCCESS);
 }
 
