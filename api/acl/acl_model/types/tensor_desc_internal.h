@@ -46,22 +46,22 @@ struct ACL_FUNC_VISIBILITY aclTensorDesc {
     ~aclTensorDesc() = default;
     aclDataType dataType;
     aclFormat storageFormat = ACL_FORMAT_UNDEFINED;
-    aclFormat format;
-    ge::SmallVector<int64_t, static_cast<size_t>(ge::kDefaultMaxInputNum)> dims;
-    ge::SmallVector<int64_t, static_cast<size_t>(ge::kDefaultMaxInputNum)> dimsBackup;
-    ge::SmallVector<int64_t, static_cast<size_t>(ge::kDefaultMaxInputNum)> storageDims;
-    ge::SmallVector<int64_t, static_cast<size_t>(ge::kDefaultMaxInputNum)> storageDimsBackup;
+    mutable aclFormat format;
+    mutable ge::SmallVector<int64_t, static_cast<size_t>(ge::kDefaultMaxInputNum)> dims;
+    mutable ge::SmallVector<int64_t, static_cast<size_t>(ge::kDefaultMaxInputNum)> dimsBackup;
+    mutable ge::SmallVector<int64_t, static_cast<size_t>(ge::kDefaultMaxInputNum)> storageDims;
+    mutable ge::SmallVector<int64_t, static_cast<size_t>(ge::kDefaultMaxInputNum)> storageDimsBackup;
     std::string name;
-    std::vector<std::pair<int64_t, int64_t>> shapeRange;
-    std::vector<std::pair<int64_t, int64_t>> shapeRangeBackup;
+    mutable std::vector<std::pair<int64_t, int64_t>> shapeRange;
+    mutable std::vector<std::pair<int64_t, int64_t>> shapeRangeBackup;
     void *address = nullptr;
     std::string dynamicInputName;
-    bool isConst = false;
-    std::shared_ptr<void> constDataBuf;
-    size_t constDataLen = 0U;
-    bool isConstBackup = false;
-    std::shared_ptr<void> constDataBufBackup;
-    size_t constDataLenBackup = 0U;
+    mutable bool isConst = false;
+    mutable std::shared_ptr<void> constDataBuf;
+    mutable size_t constDataLen = 0U;
+    mutable bool isConstBackup = false;
+    mutable std::shared_ptr<void> constDataBufBackup;
+    mutable size_t constDataLenBackup = 0U;
     aclMemType memtype = ACL_MEMTYPE_DEVICE;
     // valRange is set from aclSetTensorValueRange
     std::vector<std::pair<int64_t, int64_t>> valRange;
@@ -92,10 +92,10 @@ struct ACL_FUNC_VISIBILITY aclTensorDesc {
     }
 
     bool operator==(const aclTensorDesc *const other) const;
-    void BackupDimsAndShapeRanges();
-    void RecoverDimsAndShapeRanges();
-    void BackupConst();
-    void RecoverConst();
+    void BackupDimsAndShapeRanges() const;
+    void RecoverDimsAndShapeRanges() const;
+    void BackupConst() const;
+    void RecoverConst() const;
 
 private:
     mutable std::string cachedKey;
