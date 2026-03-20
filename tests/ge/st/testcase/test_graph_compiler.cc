@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -2899,13 +2899,13 @@ TEST_F(GraphCompilerTest, test_origin_hccl_order) {
 
 /**
 * 用例描述：验证变量初始化功能是否正常，当变量具有合法的初始值（init_value）时，是否能正确地将初始值拷贝到设备内存中，并且拷贝后的值与原始值一致。
-* 
+*
 * test_var_match
 * \
 * 变量初始化（具有 init_value 属性）
 * \
 * 变量内存分配与初始化
-* 
+*
 * 测试步骤：
 * 1. 初始化内存管理器和 VarManager
 * 2. 创建变量描述（shape、data_type、format）
@@ -2914,7 +2914,7 @@ TEST_F(GraphCompilerTest, test_origin_hccl_order) {
 * 5. 创建 OpDesc 并分配变量内存
 * 6. 获取变量的逻辑地址和设备地址
 * 7. 触发 InitVarIfHasInitValue，将 init_value 拷贝到设备内存
-* 
+*
 * 预期结果：
 * 1. 变量内存分配成功
 * 2. GetVarMemoryAddr 返回有效的设备地址
@@ -2930,15 +2930,15 @@ TEST_F(GraphCompilerTest, test_var_init_with_init_value) {
     EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
 
     // Create variable tensor with placement device
-    std::vector<int64_t> var_shape{1, 1, 1, 1, 10}; 
+    std::vector<int64_t> var_shape{1, 1, 1, 1, 10};
     GeShape shape(var_shape);
     GeTensorDesc tensor_desc(shape);
     tensor_desc.SetDataType(DT_FLOAT);
     tensor_desc.SetFormat(FORMAT_NCHW);
-    TensorUtils::SetSize(tensor_desc, 10 * sizeof(float)); 
+    TensorUtils::SetSize(tensor_desc, 10 * sizeof(float));
 
     // Create init_value tensor with matching format and type
-    std::vector<float> init_data(10, 1.0f); 
+    std::vector<float> init_data(10, 1.0f);
     auto init_tensor = std::make_shared<GeTensor>();
     GeTensorDesc init_desc(GeShape(var_shape), FORMAT_NCHW, DT_FLOAT);
     init_tensor->SetData(reinterpret_cast<uint8_t*>(init_data.data()), init_data.size() * sizeof(float));
@@ -4008,7 +4008,7 @@ TEST_F(GraphCompilerTest, test_build_memory_atomic_transdata) {
   auto op_desc = trans2->GetOpDesc();
   (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
   ge::AttrUtils::SetStr(trans2->GetOpDesc()->MutableOutputDesc(0), REF_VAR_SRC_VAR_NAME, "variable");
-  
+
   map<std::string, std::string> options{{ge::ATOMIC_CLEAN_POLICY, "0"}};
   Session session(options);
   session.AddGraph(1, graph, options);
@@ -5182,7 +5182,7 @@ TEST_F(GraphCompilerTest, test_build_memory_continuous_nopading_cascade) {
  *      data  data
  *        \   /
  *      NETOUTPUT
- * 
+ *
  */
 TEST_F(GraphCompilerTest, test_build_memory_ddr) {
   putenv("OP_NO_REUSE_MEM=data_1,data_2");

@@ -2041,7 +2041,6 @@ Status GraphPrepare::NormalizeGraph(const ComputeGraphPtr &compute_graph,
   PP_RUN_AND_DUMP("CheckAndUpdateInput", CheckAndUpdateInput, user_input, options);
   PP_RUN_AND_DUMP("GraphEquivalentTransformation", GraphEquivalentTransformation);
   PP_RUN_AND_DUMP("ProcessOutput", ProcessNetOutput);
-  PP_RUN_AND_DUMP("ProcessNullableOutput", ProcessNullableOutput);
   GraphLint graph_lint;
   (void)graph_lint.Verify(compute_graph);
 
@@ -2624,53 +2623,6 @@ Status GraphPrepare::ProcessNetOutput() const {
   if ((ret != SUCCESS) && (ret != NOT_CHANGED)) {
     GELOGE(ret, "[Run][GraphPasses] before Infershape failed, ret:%d.", ret);
     return ret;
-  }
-  return SUCCESS;
-}
-
-Status GraphPrepare::ProcessNullableOutput() const {
-  for (const auto &node : compute_graph_->GetAllNodes()) {
-    if (node != nullptr && node->GetOpDesc() != nullptr) {
-      auto op_desc = node->GetOpDesc();
-      const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
-        static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
-      if (space_registry == nullptr) {
-        continue;
-      }
-      const auto op_impl = space_registry->GetOpImpl(op_desc->GetType().c_str());
-      if (op_impl == nullptr) {
-        continue;
-      }
-
-      size_t out_data_anchors_size = node->GetAllOutDataAnchors().size();
-      for (size_t i = 0; i < out_data_anchors_size; i++) {
-        auto out_anchor = node->GetOutDataAnchor(i);
-        GE_ASSERT_NOTNULL(out_anchor);
-        if (out_anchor->GetPeerInDataNodesSize() != 0) {
-          continue;
-        }
-
-        size_t ir_index;
-        GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetOutputIrIndexByInstanceIndex(op_desc, i, ir_index));
-        if (ir_index == std::numeric_limits<size_t>::max()) {
-          continue;
-        }
-
-        // ir index 和 instacne不一致的是什么情况？ 动态输出？
-        // 可选输出场景ir index 和 instacne应该是一致的
-        if (!op_impl->IsNullableOutput(ir_index)) {
-          continue;
-        }
-
-        auto output_desc = node->GetOpDesc()->MutableOutputDesc(i);
-        if (output_desc == nullptr) {
-          continue;
-        }
-
-        GELOGI("Node [%s]'s [%zu]th output is nullable, ir index[zu%].", op_desc->GetName().c_str(), i, ir_index);
-        (void)ge::AttrUtils::SetBool(output_desc, ge::ATTR_NAME_IS_NULL_OUTPUT, true);
-      }
-    }
   }
   return SUCCESS;
 }
