@@ -10,27 +10,9 @@
 
 if (CMAKE_BUILD_TYPE MATCHES GCOV)
     message("GCOV test mode")
-    set(AIR_COMMON_COMPILE_OPTION
-            -O0
-            -g
-            --coverage -fprofile-arcs -ftest-coverage
-            -fsanitize=address -fsanitize=leak -fsanitize-recover=address
-            )
-    set(AIR_COV_COMPILE_OPTION
-            --coverage -fprofile-arcs -ftest-coverage
-            )
+    set(AIR_COMMON_COMPILE_OPTION "")
     set(AIR_COMMON_DYNAMIC_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION})
-    if (TARGET_SYSTEM_NAME STREQUAL "Android")
-        set(AIR_COMMON_LINK_OPTION
-                -fsanitize=address -fsanitize=leak -fsanitize-recover=address
-                -ldl -lgcov
-                )
-    else ()
-        set(AIR_COMMON_LINK_OPTION
-                -fsanitize=address -fsanitize=leak -fsanitize-recover=address
-                -lrt -ldl -lgcov
-                )
-    endif ()
+    set(AIR_COMMON_LINK_OPTION "")
 elseif(CMAKE_BUILD_TYPE MATCHES DT)
     message("Dump graph test mode")
     set(AIR_COMMON_COMPILE_OPTION -O0 -g)

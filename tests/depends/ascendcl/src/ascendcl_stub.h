@@ -21,6 +21,7 @@
 #include "acl/acl.h"
 #include "acl/acl_base.h"
 #include "acl/acl_dump.h"
+#include "acl/acl_rt.h"
 #include "common/ge_common/ge_types.h"
 #include "graph/small_vector.h"
 #include "graph/any_value.h"
@@ -114,6 +115,7 @@ public:
   virtual uint32_t aclrtGetDeviceIdFromExceptionInfo(const aclrtExceptionInfo *info);
   virtual uint32_t aclrtGetErrorCodeFromExceptionInfo(const aclrtExceptionInfo *info);
   virtual aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const userDevid);
+  virtual aclError aclrtGetLogicDevIdByUserDevId(const int32_t userDevid, int32_t *const logicDevId);
   virtual aclError aclrtSetTsDevice(aclrtTsId tsId);
   virtual aclError aclrtGetDeviceCount(uint32_t *count);
   virtual aclError aclrtGetDeviceCapability(int32_t deviceId, aclrtDevFeatureType devFeatureType, int32_t *value);
@@ -140,6 +142,9 @@ public:
   virtual aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout);
   virtual aclError aclrtSetOpExecuteTimeOutV2(uint64_t timeout, uint64_t *actualTimeout);
   virtual aclError aclrtGetStreamAvailableNum(uint32_t *streamCount);
+  virtual aclError aclrtSetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, uint32_t value);
+  virtual aclError aclrtUseStreamResInCurrentThread(aclrtStream stream);
+  virtual aclError aclrtUnuseStreamResInCurrentThread(aclrtStream stream);
   virtual aclError aclrtGetEventId(aclrtEvent event, uint32_t *eventId);
   virtual aclError aclrtCreateEventExWithFlag(aclrtEvent *event, uint32_t flag);
   virtual aclError aclrtGetEventAvailNum(uint32_t *eventCount);
@@ -231,7 +236,6 @@ public:
   virtual aclError aclmdlDestroyConfigHandle(aclmdlConfigHandle *handle);
   virtual void aclDestroyTensorDesc(const aclTensorDesc *desc);
   virtual aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer);
-  virtual const char* acldumpGetPath(acldumpType dumpType);
 
 private:
   static std::mutex mutex_;

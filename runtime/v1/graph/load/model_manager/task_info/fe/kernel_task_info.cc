@@ -33,6 +33,7 @@
 #include "register/op_tiling/op_tiling_constants.h"
 #include "common/kernel_handles_manager/kernel_handle_utils.h"
 #include "graph/load/model_manager/kernel/kernel_register_info_builder.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 namespace {
@@ -569,8 +570,8 @@ Status KernelTaskInfo::DistributeTask() {
   launch_kernel_param.args = args_;
   launch_kernel_param.args_size =
       customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
-  // aicore算子设置成block_dim，其他类型的算子设置为1
-  if (IsAllKernel(task_type_) || ModelUtils::IsAICoreKernel(kernel_type_)) {
+  // aicore和aicpu_kfc算子设置成block_dim，其他类型的算子设置为1
+  if (IsAllKernel(task_type_) || ModelUtils::IsAICoreKernel(kernel_type_) || kernel_type_ == ccKernelType::AI_CPU_KFC) {
     launch_kernel_param.block_dim = block_dim_;
     GE_ASSERT_SUCCESS(ReportL0ExceptionDumpInfo(op_desc_, l0_dump_list_), "[%s] report l0 exception dump addr failed",
                       op_desc_->GetNamePtr());
@@ -589,7 +590,7 @@ Status KernelTaskInfo::DistributeTask() {
   bool op_exec_never_timeout = false;
   if (AttrUtils::GetBool(op_desc_, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout)
       && op_exec_never_timeout) {
-    launch_kernel_param.launch_config.time_out = op_exec_never_timeout;
+    launch_kernel_param.launch_config.time_out = 0;
     GELOGI("op %s type %s set never timeout", op_name.c_str(), op_desc_->GetTypePtr());
   }
   GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle_, launch_kernel_param));
@@ -621,19 +622,19 @@ Status KernelTaskInfo::Distribute() {
   const bool is_built_tiling_device = (kernel_type_ == ccKernelType::AI_CPU)
       && (task_type_ == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL);
   if (is_built_tiling_device) {
-    // Use the 5th and 6th bits of dump_flag_ indicate the value of topic_type.	
-    // xxxxxxxx xxxxxxxx xxxxxxxx xx00xxxx: DEVICE_ONLY	
-    // xxxxxxxx xxxxxxxx xxxxxxxx xx01xxxx: DEVICE_FIRST	
-    // xxxxxxxx xxxxxxxx xxxxxxxx xx10xxxx: HOST_ONLY	
-    // xxxxxxxx xxxxxxxx xxxxxxxx xx11xxxx: HOST_FIRST	
-    dump_flag_ = dump_flag_ | static_cast<uint32_t>(deploy_type_flag_);	
-    // Use the 9th-11th bits of dump_flag_ indicate the value of qos. 12th indicate qos on/off	
-    // xxxxxxxx xxxxxxxx xxxx0000 xxxxxxxx: qos off	
-    // xxxxxxxx xxxxxxxx xxxx1000 xxxxxxxx: qos on, level=0(min level)	
-    // xxxxxxxx xxxxxxxx xxxx1111 xxxxxxxx: qos on, level=7(max level)	
-    dump_flag_ = dump_flag_ | qos_level_flag_;	
-    GELOGI("distribute task info kernel_type: %d, flag: %u", static_cast<int32_t>(kernel_type_), dump_flag_);	
-    GE_RETURN_IF_ERROR(AssembleKernelNamesAndLaunch());	
+    // Use the 5th and 6th bits of dump_flag_ indicate the value of topic_type.
+    // xxxxxxxx xxxxxxxx xxxxxxxx xx00xxxx: DEVICE_ONLY
+    // xxxxxxxx xxxxxxxx xxxxxxxx xx01xxxx: DEVICE_FIRST
+    // xxxxxxxx xxxxxxxx xxxxxxxx xx10xxxx: HOST_ONLY
+    // xxxxxxxx xxxxxxxx xxxxxxxx xx11xxxx: HOST_FIRST
+    dump_flag_ = dump_flag_ | static_cast<uint32_t>(deploy_type_flag_);
+    // Use the 9th-11th bits of dump_flag_ indicate the value of qos. 12th indicate qos on/off
+    // xxxxxxxx xxxxxxxx xxxx0000 xxxxxxxx: qos off
+    // xxxxxxxx xxxxxxxx xxxx1000 xxxxxxxx: qos on, level=0(min level)
+    // xxxxxxxx xxxxxxxx xxxx1111 xxxxxxxx: qos on, level=7(max level)
+    dump_flag_ = dump_flag_ | qos_level_flag_;
+    GELOGI("distribute task info kernel_type: %d, flag: %u", static_cast<int32_t>(kernel_type_), dump_flag_);
+    GE_RETURN_IF_ERROR(AssembleKernelNamesAndLaunch());
   } else {
     GE_ASSERT_SUCCESS(DistributeTask());
   }
@@ -695,7 +696,7 @@ void KernelTaskInfo::PostProcess(const domi::TaskDef &task_def) {
 
 Status KernelTaskInfo::CheckDeviceSupportBlockingAicpuOpProcess(bool &is_support) const {
   int32_t device_id = 0;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
 
   int32_t val = 0;
   GE_CHK_RT_RET(rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &val));
@@ -1596,8 +1597,8 @@ Status KernelTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_ba
 }
 
 Status KernelTaskInfo::Release() {
-  rtContext_t ctx = nullptr;
-  GE_CHK_RT(rtCtxGetCurrent(&ctx));
+  aclrtContext ctx = nullptr;
+  GE_CHK_RT(aclrtGetCurrentContext(&ctx));
 
   args_ = nullptr;
   kernel_name_arg_ = nullptr;

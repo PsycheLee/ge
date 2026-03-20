@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(../graph_metadef/cmake/common_funcs.cmake)
+include(../cmake/function.cmake)
 add_subdirectory(slice)
 if (BUILD_METADEF AND (${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
     add_subdirectory(metadef)
@@ -40,14 +40,14 @@ set(SRC_FORMAT_TRANSFERS
 )
 
 set(SRC_LIST
-    "common/b_cast.cc"
+    "common/b_cast/b_cast.cc"
     "common/plugin/runtime_plugin_loader.cc"
     "common/plugin/plugin_caller.cc"
-    "common/omg_util.cc"
+    "common/omg_util/omg_util.cc"
     "common/context/properties_manager.cc"
     "common/op/transop_util.cc"
     "common/single_op_parser.cc"
-    "common/platform_info_util.cc"
+    "common/platform_info_util/platform_info_util.cc"
     "common/op_tiling/op_tiling_rt2.cc"
     "common/op_tiling/tiling_memcheck.cc"
     "common/op_tiling/tiling_dfx.cc"
@@ -56,9 +56,15 @@ set(SRC_LIST
     "graph/bin_cache/node_compile_cache_module.cc"
     "graph/bin_cache/op_binary_cache.cc"
     "host_cpu_engine/host_cpu_engine.cc"
-    "common/option_supportion_checker.cc"
+    "common/option_supportion_checker/option_supportion_checker.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/pass/fusion_pass_reg.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/pass/pass_registry.cc"
+)
+
+file(GLOB_RECURSE OM2_SRCS CONFIGURE_DEPENDS
+        "common/om2/*.cc"
+        "common/helper/om2/*.cc"
+        "common/helper/om2_package_helper.cc"
 )
 
 set(SRC_BASE_LIST
@@ -72,9 +78,9 @@ set(SRC_BASE_LIST
     "common/dump/exception_dumper.cc"
     "common/dump/dump_properties.cc"
     "common/fmk_error_codes.cc"
-    "common/const_place_holder_utils.cc"
-    "common/datatype_transfer.cc"
-    "common/fp16_t.cc"
+    "common/const_place_holder_utils/const_place_holder_utils.cc"
+    "common/datatype_transfer/datatype_transfer.cc"
+    "common/fp16_t/fp16_t.cc"
     "common/math/hif8_t.cc"
     "common/plugin/datatype_util.cc"
     "common/plugin/op_tiling_manager.cc"
@@ -104,11 +110,11 @@ set(SRC_BASE_LIST
     "common/kernel_handles_manager/cust_aicpu_kernel_handles_manager.cc"
     "common/kernel_handles_manager/kernel_handles_manager.cc"
     "common/kernel_handles_manager/kernel_handle_utils.cc"
-    "common/thread_pool.cc"
+    "common/thread_pool/thread_pool.cc"
     "common/types.cc"
     "common/util.cc"
-    "common/proto_util.cc"
-    "common/file_constant_utils.cc"
+    "common/proto_util/proto_util.cc"
+    "common/file_constant_utils/file_constant_utils.cc"
     "common/tbe_handle_store/tbe_handle_store.cc"
     "common/tbe_handle_store/bin_register_utils.cc"
     "graph/manager/graph_var_manager.cc"
@@ -172,6 +178,7 @@ if (NOT ENABLE_D AND NOT ENABLE_ACL)
 ############ libge_common.so ############
 add_library(ge_common SHARED
     ${SRC_LIST}
+    ${OM2_SRCS}
 )
 
 add_dependencies(ge_common
@@ -218,6 +225,8 @@ target_link_libraries(ge_common
         intf_pub
         msprof_headers
         runtime_headers
+        $<$<TARGET_EXISTS:cce_headers>:cce_headers>
+        $<$<TARGET_EXISTS:aicpu_headers>:aicpu_headers>
         $<$<TARGET_EXISTS:datagw_headers>:datagw_headers>
         static_mmpa
         -Wl,--no-as-needed
@@ -230,8 +239,10 @@ target_link_libraries(ge_common
         platform
         -Wl,--as-needed
         json
+        minizip_static
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         $<BUILD_INTERFACE:air_headers>
         $<BUILD_INTERFACE:metadef_headers>
@@ -295,6 +306,7 @@ target_link_libraries(ge_common_base
         graph_base
         ascend_protobuf
         c_sec
+        acl_rt
         error_manager
         unified_dlog
         platform
@@ -305,6 +317,7 @@ target_link_libraries(ge_common_base
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         air_headers
         metadef_headers
@@ -418,6 +431,7 @@ target_link_libraries(ge_common
         graph
         ge_common_base
         c_sec
+        acl_rt
         error_manager
         unified_dlog
         platform
@@ -426,6 +440,7 @@ target_link_libraries(ge_common
         json
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         air_headers
 )
@@ -496,6 +511,7 @@ target_link_libraries(ge_common_base
         json
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         air_headers
         metadef_headers
@@ -526,14 +542,14 @@ endif ()
 #############################################
 set(STUB_HEADER_LIST
     ${AIR_CODE_DIR}/base/common/error_tracking/error_tracking.h
-    ${AIR_CODE_DIR}/base/common/omg_util.h
+    ${AIR_CODE_DIR}/base/common/omg_util/omg_util.h
     ${AIR_CODE_DIR}/base/common/op_tiling/op_tiling_rt2.h
     ${AIR_CODE_DIR}/base/common/op_tiling/tiling_memcheck.h
     ${AIR_CODE_DIR}/base/common/op_tiling/tiling_dfx.h
     ${AIR_CODE_DIR}/base/common/plugin/runtime_plugin_loader.h
     ${AIR_CODE_DIR}/base/common/tbe_handle_store/bin_register_utils.h
     ${AIR_CODE_DIR}/base/host_cpu_engine/host_cpu_engine.h
-    ${AIR_CODE_DIR}/base/common/platform_info_util.h
+    ${AIR_CODE_DIR}/base/common/platform_info_util/platform_info_util.h
 )
 
 list(TRANSFORM STUB_HEADER_LIST
@@ -580,6 +596,7 @@ target_compile_definitions(ge_common_stub PRIVATE
 target_compile_options(ge_common_stub PRIVATE
     -fvisibility=default -O2 -fno-common -Wfloat-equal
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 target_include_directories(ge_common_stub PRIVATE

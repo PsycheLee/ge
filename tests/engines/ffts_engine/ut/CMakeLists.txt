@@ -113,6 +113,7 @@ target_include_directories(ffts_ut PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
+        ${AIR_CODE_DIR}/compiler/engines
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines
         ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc
         ${AIR_CODE_DIR}/compiler/engines/nn_engine/utils
@@ -137,7 +138,7 @@ target_link_directories(ffts_ut PRIVATE
 )
 
 target_link_libraries(ffts_ut PRIVATE
-        intf_pub
+        intf_llt_pub
         slog_headers
         msprof_headers
         runtime_headers

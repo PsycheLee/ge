@@ -14,13 +14,14 @@ file(GLOB_RECURSE ASCENDALOG_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "src
 
 add_library(slog_common SHARED ${SLOG_SRC_FILES})
 target_compile_options(slog_common PRIVATE -g -O0)
-target_link_libraries(slog_common PRIVATE intf_pub
+target_link_libraries(slog_common PRIVATE intf_llt_pub
         PUBLIC slog_headers
         )
 
 add_library(ascendalog SHARED ${ASCENDALOG_SRC_FILES})
+target_compile_definitions(ascendalog PRIVATE LOG_CPP)
 target_compile_options(ascendalog PRIVATE -g -O0)
-target_link_libraries(ascendalog PRIVATE intf_pub
+target_link_libraries(ascendalog PRIVATE intf_llt_pub
         PUBLIC slog_headers
         slog_common
         )
@@ -28,6 +29,7 @@ target_link_libraries(ascendalog PRIVATE intf_pub
 # Only create unified_dlog target if it doesn't already exist (e.g., from CANN package)
 if(NOT TARGET unified_dlog)
 add_library(unified_dlog SHARED ${UNIFIED_DLOG_SRC_FILES})
+target_compile_definitions(ascendalog PRIVATE LOG_CPP)
 target_compile_options(unified_dlog PRIVATE -g -O0)
 target_link_libraries(unified_dlog PRIVATE
         PUBLIC slog_headers
@@ -38,3 +40,4 @@ endif()
 stub_module(slog ascendalog)
 stub_module(slog_stub ascendalog)
 stub_module(parser_slog_stub ascendalog)
+stub_module(alog ascendalog)

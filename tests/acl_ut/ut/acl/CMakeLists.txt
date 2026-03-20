@@ -86,7 +86,7 @@ set(OP_EXEC_SRC_FILES
     "${BASE_DIR}/api/acl/acl_op_executor/single_op/executor/op_task.cpp"
     "${BASE_DIR}/api/acl/acl_op_executor/types/op_attr.cpp"
     "${BASE_DIR}/api/acl/acl_op_executor/types/op_model.cpp"
-    "${BASE_DIR}/api/acl/acl_op_executor/types/acl_op.cpp"
+    "${BASE_DIR}/api/acl/acl_op_executor/types/acl_op_inner.cpp"
     "${BASE_DIR}/api/acl/common/common_inner.cpp"
     "${BASE_DIR}/api/acl/common/log_inner.cpp"
     "${BASE_DIR}/api/acl/common/json_parser.cpp"
@@ -122,13 +122,13 @@ target_include_directories(ut_acl_model_src PRIVATE
     ${ASCEND_INSTALL_PATH}/include/graph
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
     ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
 )
 
 target_compile_definitions(ut_acl_model_src PRIVATE
     google=ascend_private
-    ENABLE_DVPP_INTERFACE
     RUN_TEST
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
@@ -141,10 +141,11 @@ target_compile_options(ut_acl_model_src PRIVATE
 )
 
 target_link_libraries(ut_acl_model_src PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     c_sec
     json
+    ge_stub
     -lgcov
 )
 
@@ -175,7 +176,6 @@ target_include_directories(ut_acl_cblas_src PRIVATE
 
 target_compile_definitions(ut_acl_cblas_src PRIVATE
     google=ascend_private
-    ENABLE_DVPP_INTERFACE
     RUN_TEST
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
@@ -188,7 +188,7 @@ target_compile_options(ut_acl_cblas_src PRIVATE
 )
 
 target_link_libraries(ut_acl_cblas_src PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     ut_acl_model_src
     c_sec
@@ -219,6 +219,7 @@ target_include_directories(ut_acl_op_exec_src PRIVATE
     ${ASCEND_INSTALL_PATH}/include/graph
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
     ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
     ${ASCEND_INSTALL_PATH}/pkg_inc/watchdog
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
@@ -226,7 +227,6 @@ target_include_directories(ut_acl_op_exec_src PRIVATE
 
 target_compile_definitions(ut_acl_op_exec_src PRIVATE
     google=ascend_private
-    ENABLE_DVPP_INTERFACE
     RUN_TEST
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
@@ -239,7 +239,7 @@ target_compile_options(ut_acl_op_exec_src PRIVATE
 )
 
 target_link_libraries(ut_acl_op_exec_src PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     ut_acl_model_src
     c_sec
@@ -279,7 +279,6 @@ target_include_directories(ut_acl_op_compiler_src PRIVATE
 
 target_compile_definitions(ut_acl_op_compiler_src PRIVATE
     google=ascend_private
-    ENABLE_DVPP_INTERFACE
     RUN_TEST
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
@@ -292,7 +291,7 @@ target_compile_options(ut_acl_op_compiler_src PRIVATE
 )
 
 target_link_libraries(ut_acl_op_compiler_src PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     ut_acl_op_exec_src
     c_sec
@@ -342,13 +341,12 @@ target_compile_options(acl_utest PRIVATE
 
 target_compile_definitions(acl_utest PRIVATE
     google=ascend_private
-    ENABLE_DVPP_INTERFACE
     RUN_TEST
     ACL_BASE_DIR=\"${BASE_DIR}\"
 )
 
 target_link_libraries(acl_utest PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     -Wl,--whole-archive
     c_sec

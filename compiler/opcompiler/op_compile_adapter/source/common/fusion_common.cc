@@ -148,7 +148,8 @@ void GenerateExtraInfoForFusionOpContext(const std::vector<ge::Node *> &oriNodes
     });
 }
 
-void GenerateExtraInfoForContext(const TbeOpInfo &opInfo, const ge::OpDescPtr &opDescPtr, PyObject *pyContextDict)
+void GenerateExtraInfoForContext([[maybe_unused]] const TbeOpInfo &opInfo, const ge::OpDescPtr &opDescPtr,
+                                 PyObject *pyContextDict)
 {
     std::string custAicNum;
     ge::AttrUtils::GetStr(opDescPtr, kAicCntKeyOp, custAicNum);
@@ -664,7 +665,9 @@ void GetNodeListStr(const std::vector<ge::Node *> &teGraphNode, std::string &opN
         });
         opNameStr = "";
         OriginalOpNamesSplicing(originalOpNames, opNameStr);
-        opNames = opNames + "," + opNameStr;
+        if (!opNameStr.empty()) {
+            opNames = opNames + "," + opNameStr;
+        }
         nodeIdx++;
     }
 }

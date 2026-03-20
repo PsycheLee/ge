@@ -21,12 +21,11 @@ target_link_options(hccl_stub PRIVATE
 
 target_link_libraries(hccl_stub
     PRIVATE
-        intf_pub
+        intf_llt_pub
         slog_headers
         cce_headers
         runtime_headers
         msprof_headers
-        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         hccl_headers
 )

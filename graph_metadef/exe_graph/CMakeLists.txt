@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${GE_METADEF_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/build_type.cmake)
 
 set(LOWERING_SRCS
     lowering/data_dependent_interpreter.cc
@@ -127,6 +127,7 @@ target_compile_options(stub_lowering PRIVATE
     -fno-common
     -Os
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 target_link_libraries(stub_lowering
@@ -151,6 +152,7 @@ if (NOT ENABLE_OPEN_SRC)
     target_compile_options(stub_lowering_static PRIVATE
         -ffunction-sections
         -fdata-sections
+        -Wno-unused-parameter
     )
     set_target_properties(stub_lowering_static PROPERTIES
         OUTPUT_NAME lowering

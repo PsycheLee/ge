@@ -41,6 +41,7 @@ const std::string kSqueezeType = "Squeeze";
 const std::string kUnsqueezeType = "Unsqueeze";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
+const std::set kPureSplitIncludedAscirNodeTypes({kSplitType, kDataType, kLoadType, kStoreType, kOutputType});
 
 struct NodeFuseInfo;
 struct ComparePairs;
@@ -821,6 +822,8 @@ class BackendUtils {
   static bool HasTypesInAscgraph(const NodePtr &node, const std::vector<std::string> &target_types);
   // 判断node的ascgraph是否除了data load store output只有某些节点type
   static bool OnlyHasTypesInAscgraph(const NodePtr &node, const std::vector<std::string> &target_types);
+  static void SetReduceOriginalAxisInfo(AutofuseInnerAttrs &attr_new, const AutofuseInnerAttrs &attr1,
+                                        const AutofuseInnerAttrs &attr2);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,

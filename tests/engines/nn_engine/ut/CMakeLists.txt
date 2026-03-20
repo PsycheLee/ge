@@ -209,6 +209,7 @@ target_include_directories(fe_ut PRIVATE
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
+        ${AIR_CODE_DIR}/compiler/graph/fusion/pass
         ${GTEST_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/fe_ut
         ${AIR_CODE_DIR}/compiler/opcompiler/op_compile_adapter/source
@@ -268,6 +269,6 @@ target_link_libraries(fe_ut PRIVATE
         cann_kb_stub
         easy_graph
         ge_graph_dsl
-        intf_pub
+        intf_llt_pub
  	GTest::gmock
  	mockcpp_static)
