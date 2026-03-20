@@ -182,7 +182,7 @@ IMPL_OP(SquareSumV1);
 IMPL_OP(Squeeze);
 IMPL_OP(StridedSliceD);
 IMPL_OP(StridedSlice);
-IMPL_OP(StridedSliceV2);
+//IMPL_OP(StridedSliceV2);
 IMPL_OP(Tile);
 IMPL_OP(TileD);
 IMPL_OP(Transpose);
