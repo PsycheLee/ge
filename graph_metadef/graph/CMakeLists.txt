@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${AIR_CODE_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/intf_pub_linux.cmake)
 
 ######### for base #############
 set(GRAPH_BASE_SOURCE_LIST
@@ -190,7 +190,7 @@ target_link_libraries(graph_base
 )
 
 target_link_libraries(graph_base PRIVATE ascend_protobuf error_manager)
-target_compile_options(graph_base PRIVATE -O2 -Werror -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph_base PRIVATE -DNO_METADEF_ABI_COMPATIABLE)
 
 ######### libgraph_base.a #############
 if (NOT ENABLE_OPEN_SRC)
@@ -262,7 +262,6 @@ target_link_libraries(graph
 )
 
 target_link_libraries(graph PRIVATE graph_base error_manager)
-target_compile_options(graph PRIVATE -O2 -Werror)
 
 if (${ENABLE_OPEN_SRC} STREQUAL "True")
 else()
@@ -322,9 +321,6 @@ else()
 
     target_link_libraries(graph_share PRIVATE ascend_protobuf error_manager)
     target_link_libraries(graph_static PRIVATE ascend_protobuf_static)
-
-    target_compile_options(graph_share PRIVATE -O2)
-    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-O2 -fPIC -Wextra -Wfloat-equal>)
 
     set_target_properties(graph_static PROPERTIES
             WINDOWS_EXPORT_ALL_SYMBOLS TRUE
