@@ -36,7 +36,7 @@ constexpr uint32_t REMAINDER_TMP_BUF_FACTOR = 3U;  // Need 3 temp buffers for di
  *   Caller should ensure divisor does not contain zero values if undefined behavior is not desired.
  */
 template <typename T, bool isReuseSource = false>
-__aicore__ inline void Remainder(const LocalTensor<T> &dst, const LocalTensor<T> &dividend,
+__aicore__ inline void RemainderExtend(const LocalTensor<T> &dst, const LocalTensor<T> &dividend,
                                  const LocalTensor<T> &divisor, const LocalTensor<uint8_t> &tmp_buf,
                                  const uint32_t calCount) {
   // Static type check: only support float and int32
