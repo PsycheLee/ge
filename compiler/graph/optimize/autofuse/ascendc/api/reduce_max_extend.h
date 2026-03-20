@@ -1,7 +1,7 @@
 /**
 * Copyright (c) 2025 Huawei Technologies Co., Ltd.
 * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
-* CANN Open Software License Agreement Version 2.0 (the "License").
+* CANN Open Source License Agreement Version 2.0 (the "License").
 * Please refer to the License for details. You may not use this file except in compliance with the License.
 * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
@@ -9,25 +9,22 @@
 */
 
 /**
- * @file reduce_max_int32_impl.h
- * @brief int32_t ReduceMax implementation using vmax binary reduction.
+ * @file reduce_max_extend.h
+ * @brief ReduceMaxExtend implementation for int32_t data type.
  * 
- * Since vcgmax does not support int32_t, we use vmax (dual-input comparison)
- * with a binary reduction strategy.
+ * This implementation uses vmax-based binary reduction for int32_t type,
+ * since vcgmax does not support int32_t.
  * 
- * Key constants for int32_t (4 bytes per element):
- * - ONE_BLK_SIZE = 32 bytes = 8 int32_t elements per block
- * - ONE_REPEAT_BYTE_SIZE = 256 bytes = 64 int32_t elements per repeat
- * - DEFAULT_BLK_NUM = 8 blocks per repeat
+ * Key points:
+ * - vmax: Dual-input comparison instruction (element-wise max)
+ * - Uses Brcb for small data expansion and binary reduction strategy
  * 
- * vmax instruction signature:
- * vmax(dst, src0, src1, repeatTime, 
- *      dstBlkStride, src0BlkStride, src1BlkStride, 
- *      dstRepStride, src0RepStride, src1RepStride)
+ * Supported types: int32_t
+ * Supported patterns: Pattern::Reduce::AR, Pattern::Reduce::RA
  */
 
-#ifndef IMPL_REDUCE_MAX_V3_REDUCE_MAX_INT32_IMPL_H_
-#define IMPL_REDUCE_MAX_V3_REDUCE_MAX_INT32_IMPL_H_
+#ifndef IMPL_REDUCE_MAX_EXTEND_H_
+#define IMPL_REDUCE_MAX_EXTEND_H_
 
 // Include necessary interfaces
 #include "kernel_operator_vec_binary_scalar_intf_impl.h"  // For Adds
@@ -198,7 +195,7 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
         // CRITICAL: Duplicate() internally calls SetMaskNorm(), must re-enable Count mode
         SetMaskCount();
 
-        // Copy valid data (overwrites the MIN_VAL padding)
+        // Copy valid data (overwrites MIN_VAL padding)
         SetVectorMask<T, MaskMode::COUNTER>(0, count);
         Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
         PipeBarrier<PIPE_V>();
@@ -351,7 +348,7 @@ __aicore__ inline void BinaryReduceToSingle(const LocalTensor<T>& dst,
 // 
 // Process:
 // 1. Use Brcb to broadcast 8 values to 8 blocks (each block has one value duplicated)
-// 2. Use Max to find the maximum across blocks
+// 2. Use Max to find maximum across blocks
 template <typename T>
 __aicore__ inline void BlockLevelReduce(const LocalTensor<T>& dst,
                                          const LocalTensor<T>& src,
@@ -372,7 +369,7 @@ __aicore__ inline void BlockLevelReduce(const LocalTensor<T>& dst,
     
     PipeBarrier<PIPE_V>();
     
-    // Step 2: Binary reduce within the 8 blocks
+    // Step 2: Binary reduce within 8 blocks
     // Each block has one unique value, need to find max across all 8
     // We can use binary reduction: compare first 4 blocks with last 4 blocks
     // Then compare first 2 blocks with next 2 blocks, etc.
@@ -699,7 +696,76 @@ inline void GetReduceMaxInt32TmpSize(const uint32_t srcShape[2],
     }
 }
 
+// ============================================================================
+// ReduceMaxExtendImpl - Implementation for int32_t type
+// ============================================================================
+template <class T, class pattern, bool isReuseSource = false>
+__aicore__ inline void ReduceMaxExtendImpl(const LocalTensor<T>& dstTensor,
+                                           const LocalTensor<T>& srcTensor,
+                                           const LocalTensor<uint8_t>& sharedTmpBuffer,
+                                           const uint32_t srcShape[],
+                                           bool srcInnerPad)
+{
+    // Type check: only support int32_t
+    static_assert(IsSameType<T, int32_t>::value,
+        "ReduceMaxExtend: unsupported data type! Only int32_t is supported.");
+    
+    // Pattern check: only support AR and RA
+    static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(),
+        "ReduceMaxExtend: unsupported pattern! Only AR and RA patterns are supported.");
+
+    // Use vmax-based implementation for int32_t
+    ReduceMaxInt32Impl<pattern, isReuseSource>(
+        dstTensor, srcTensor, sharedTmpBuffer, srcShape, srcInnerPad);
+}
+
+// ============================================================================
+// GetReduceMaxExtendTmpSize - Get temporary buffer size for ReduceMaxExtend
+// ============================================================================
+// Tmp size calculation for int32_t type
+template <class T>
+inline void GetReduceMaxExtendTmpSize(const uint32_t srcShape[2],
+                                      bool srcInnerPad,
+                                      bool isReuseSource,
+                                      ReducePattern pattern,
+                                      uint32_t& maxValue,
+                                      uint32_t& minValue)
+{
+    static_assert(IsSameType<T, int32_t>::value,
+        "GetReduceMaxExtendTmpSize: unsupported data type! Only int32_t is supported.");
+    
+    GetReduceMaxInt32TmpSize(srcShape, srcInnerPad, isReuseSource, 
+                             pattern, maxValue, minValue);
+}
+
+// ============================================================================
+// ReduceMaxExtend - Public API (with sharedTmpBuffer)
+// ============================================================================
+template <class T, class pattern, bool isReuseSource = false>
+__aicore__ inline void ReduceMaxExtend(const LocalTensor<T>& dstTensor,
+                                       const LocalTensor<T>& srcTensor,
+                                       const LocalTensor<uint8_t>& sharedTmpBuffer,
+                                       const uint32_t srcShape[],
+                                       bool srcInnerPad = false)
+{
+    // Only for AI Vector Core
+    if ASCEND_IS_AIC {
+        return;
+    }
+    
+    // Type check
+    static_assert(IsSameType<T, int32_t>::value,
+        "ReduceMaxExtend: unsupported data type! Only int32_t is supported.");
+    
+    // Pattern check
+    static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(),
+        "ReduceMaxExtend: unsupported pattern! Only AR and RA patterns are supported.");
+    
+    ReduceMaxExtendImpl<T, pattern, isReuseSource>(
+        dstTensor, srcTensor, sharedTmpBuffer, srcShape, srcInnerPad);
+}
+
 } // namespace Internal
 } // namespace AscendC
 
-#endif // IMPL_REDUCE_MAX_V3_REDUCE_MAX_INT32_IMPL_H_
+#endif // IMPL_REDUCE_MAX_EXTEND_H_
