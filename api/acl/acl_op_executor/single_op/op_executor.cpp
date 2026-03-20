@@ -119,10 +119,10 @@ static void RefreshOutput(const AclOp &aclOp, const size_t filterOutNum,
                 continue;
             }
             const gert::Shape outputShape = outputTensorPtr[outCnt]->GetStorageShape();
-            const_cast<aclTensorDesc *>(aclOp.outputDesc[i])->dims.resize(outputShape.GetDimNum());
+            aclOp.outputDesc[i]->dims.resize(outputShape.GetDimNum());
             for (size_t j = 0U; j < outputShape.GetDimNum(); ++j) {
                 ACL_LOG_INFO("update outputDesc[%d], dims[%zu] = %zu", i, j, outputShape.GetDim(j));
-                const_cast<aclTensorDesc *>(aclOp.outputDesc[i])->dims[j] = outputShape.GetDim(j);
+                aclOp.outputDesc[i]->dims[j] = outputShape.GetDim(j);
             }
             ++outCnt;
         }
@@ -137,10 +137,10 @@ static void RefreshOutput(const AclOp &aclOp, const size_t filterOutNum,
                 continue;
             }
             const gert::Shape outputShape = outputTensorPtr[outCnt]->GetOriginShape();
-            const_cast<aclTensorDesc *>(aclOp.outputDesc[i])->dims.resize(outputShape.GetDimNum());
+            aclOp.outputDesc[i]->dims.resize(outputShape.GetDimNum());
             for (size_t j = 0U; j < outputShape.GetDimNum(); ++j) {
                 ACL_LOG_INFO("update outputDesc[%d], dims[%zu] = %zu", i, j, outputShape.GetDim(j));
-                const_cast<aclTensorDesc *>(aclOp.outputDesc[i])->dims[j] = outputShape.GetDim(j);
+                aclOp.outputDesc[i]->dims[j] = outputShape.GetDim(j);
             }
             ++outCnt;
         }
@@ -319,7 +319,7 @@ aclError OpExecutor::DoExecuteAsync(ge::DynamicSingleOp *const singleOp,
             const ge::GeShape outputShape = (*outputDesc)[i].GetShape();
             const std::vector<int64_t> outputDims = outputShape.GetDims();
             ACL_LOG_INFO("update outputDesc[%zu] dims is [%s]", i, StringUtils::VectorToString(outputDims).c_str());
-            ConvertVecToSvec(outputDims, const_cast<aclTensorDesc *>(aclOp.outputDesc[i])->dims);
+            ConvertVecToSvec(outputDims, aclOp.outputDesc[i]->dims);
         }
         ACL_LOG_INFO("update outputDesc successfully");
     }
@@ -331,7 +331,7 @@ aclError OpExecutor::DoExecuteAsync(ge::DynamicSingleOp *const singleOp,
             const std::vector<int64_t> outputOriShape = (*outputDesc)[i].GetOriginShape().GetDims();
             ACL_LOG_INFO("update outputDesc[%zu] dims is [%s]", i,
                 StringUtils::VectorToString(outputOriShape).c_str());
-            ConvertVecToSvec(outputOriShape, const_cast<aclTensorDesc *>(aclOp.outputDesc[i])->dims);
+            ConvertVecToSvec(outputOriShape, aclOp.outputDesc[i]->dims);
         }
         ACL_LOG_INFO("update outputDesc origin shape successfully");
     }
