@@ -157,7 +157,7 @@ __simd_vf__ inline void ReduceInitUnalignImpl(__local_mem__ T* dstUb, uint32_t r
 template <typename T, int32_t ReduceType, bool isTailLast>
 __aicore__ inline void ReduceInit(const LocalTensor<T> &dstTensor, const uint32_t dim_a, const uint32_t dim_r,
                                   const uint32_t dim_r_current, const uint32_t inner_r){
-    static_assert(SupportType<T, half, float, uint8_t, int8_t, uint16_t, int16_t, uint32_t, int32_t, uint64_t, int64_t>());
+    static_assert(SupportType<T, half, float, bfloat16_t, uint8_t, int8_t, uint16_t, int16_t, uint32_t, int32_t, uint64_t, int64_t>());
     constexpr bool is_b64 = AscendC::Std::is_same<T, int64_t>::value || AscendC::Std::is_same<T, uint64_t>::value;
     uint16_t inner_r_upper;
     uint16_t inner_r_down;
