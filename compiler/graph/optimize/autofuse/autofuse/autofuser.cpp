@@ -135,7 +135,7 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   }
 
   ge::PatternFusion patter_fusion;
-  GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph, graph_passes_));
+  GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph));
   GE_DUMP(graph, "AutoFuser_AfterPatternFusion");
 
   GE_ASSERT_GRAPH_SUCCESS(graph->TopologicalSorting());
@@ -147,11 +147,13 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
           std::chrono::duration_cast<std::chrono::microseconds>(end_lowering - start_lowering).count());
   GE_DUMP(graph, "AutoFuser_AfterLowering");
 
+  AutofuseUtils::ClearUniqueNumber();
+  // fuse前做反推，保证反推后的ascgraph跟torch一致
   GE_ASSERT_SUCCESS(asc_adapt::GeFallback(graph));
+  GE_ASSERT_SUCCESS(asc_adapt::SaveReduceOriginalAxisToFuseAttr(graph));
   bool disable_can_fuse = HasUnsupportedControlOp(graph);
   if (!disable_can_fuse) {
     ge::FusionStrategySolver fusion_strategy_solver(counter_);
-    // fuse前做反推，保证反推后的ascgraph跟torch一致，参照torch实现反推transpose和broadcast
     GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
     GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
   } else {
@@ -180,6 +182,8 @@ ge::Status Autofuser::FuseLite(const ge::ComputeGraphPtr &graph) const {
       std::numeric_limits<uint32_t>::max();
   // torch fusegraph 没有输入输出信息，后端融合需要使用，此处补填
   GE_ASSERT_SUCCESS(InitFuseGraphOpTensor(graph));
+  AutofuseUtils::ClearUniqueNumber();
+  GE_ASSERT_SUCCESS(asc_adapt::SaveReduceOriginalAxisToFuseAttr(graph));
   ge::FusionStrategySolver fusion_strategy_solver;
   GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
   GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
@@ -190,10 +194,6 @@ ge::Status Autofuser::FuseLite(const ge::ComputeGraphPtr &graph) const {
   return ge::SUCCESS;
 }
 
-void Autofuser::SetGraphPasses(const GraphPasses &graph_passes) {
-  graph_passes_ = graph_passes;
-}
-
 extern "C" {
 ge::Status LoweringAndCanFuse(const ge::ComputeGraphPtr &graph) {
   AutofuserOptions options;
@@ -201,11 +201,9 @@ ge::Status LoweringAndCanFuse(const ge::ComputeGraphPtr &graph) {
   return autofuser.Fuse(graph);
 }
 
-ge::Status LoweringAndCanFuseWithCounter(const ge::ComputeGraphPtr &graph, CounterPtr counter,
-                                         const GraphPasses &graph_passes) {
+ge::Status LoweringAndCanFuseWithCounter(const ge::ComputeGraphPtr &graph, CounterPtr counter) {
   AutofuserOptions options;
   Autofuser autofuser(options, counter);
-  autofuser.SetGraphPasses(graph_passes);
   return autofuser.Fuse(graph);
 }
 }

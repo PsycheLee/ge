@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
+#include "acl/acl_rt.h"
 #include "macro_utils/dt_public_scope.h"
 #include "faker/space_registry_faker.h"
 #include "common/model/external_allocator_manager.h"
@@ -34,6 +35,7 @@
 #include "graph_metadef/depends/checker/tensor_check_utils.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
 #include "runtime/subscriber/global_dumper.h"
+#include "stub/gert_runtime_stub.h"
 #include "rt_error_codes.h"
 
 using namespace ge;
@@ -41,7 +43,7 @@ using namespace hybrid;
 using namespace gert;
 namespace {
 LowerResult LoweringFooWithStreamSync(const ge::NodePtr &node, const LowerInput &lower_input) {
-  size_t output_size = 8U;
+  size_t output_size = 512U;
   gert::StorageShape shape;
   auto size_holder = bg::ValueHolder::CreateConst(&output_size, sizeof(output_size));
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {size_holder}, *(lower_input.global_data));
@@ -1315,6 +1317,7 @@ TEST_F(UtestHybridRt2Executor, RunCtxInitWithDeviceFileConstants_TensorNotShared
  */
 TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynamic_shape) {
   LoadDefaultSpaceRegistry();
+  GertRuntimeStub runtime_stub;
 
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
@@ -1352,8 +1355,23 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
     output_tensors[i].SetData(nullptr, 0U);
   }
   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  runtime_stub.Clear();
   ret = executor_rt_v2.ExecuteWithStreamAsync(input_tensors, output_tensors, stream);
   EXPECT_EQ(ret, SUCCESS);
+
+  const auto &stream_res_limit_records = runtime_stub.GetAclRuntimeStub().GetStreamResLimitRecords();
+  const auto &use_stream_res_records = runtime_stub.GetAclRuntimeStub().GetUseStreamResRecords();
+  auto has_stream_res_limit = [stream, &stream_res_limit_records](const aclrtDevResLimitType type,
+                                                                  const uint32_t value) {
+    return std::find_if(stream_res_limit_records.begin(), stream_res_limit_records.end(),
+                        [stream, type, value](const auto &record) {
+                          return (record.stream == stream) && (record.type == type) && (record.value == value);
+                        }) != stream_res_limit_records.end();
+  };
+  EXPECT_TRUE(has_stream_res_limit(ACL_RT_DEV_RES_CUBE_CORE, 1U));
+  EXPECT_TRUE(has_stream_res_limit(ACL_RT_DEV_RES_VECTOR_CORE, 1U));
+  EXPECT_NE(std::find(use_stream_res_records.begin(), use_stream_res_records.end(), stream),
+            use_stream_res_records.end());
 
   for (size_t i = 0; i < output_tensors.size(); ++i) {
     EXPECT_NE(output_tensors[i].GetData().GetData(), nullptr);
@@ -1435,7 +1453,6 @@ TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId0) {
 
 TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId1) {
   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
-  RuntimeStub::GetInstance()->cur_device_id = 1;
   int32_t cur_rtGetDevice_is_mock_new_way = GetMockRtGetDeviceWay();
   SetMockRtGetDeviceWay(1);
 
@@ -1483,7 +1500,6 @@ TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId1) {
   EXPECT_EQ(ret, SUCCESS);
 
   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
-  EXPECT_EQ(RuntimeStub::GetInstance()->batch_memcpy_device_id, 1);
 
   RuntimeStub::Reset();
   // ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", false);

@@ -339,10 +339,10 @@ Status GraphVarVisitor::AssembleDeviceSharedConstants(const vector<ge::NodePtr> 
 
 Status GraphVarVisitor::CopySharedConstant(const std::shared_ptr<ge::VarManager> &var_manager, uint32_t device_id,
                                            const std::vector<SharedConstantCopyHelper> &helpers) const {
-  // every thread needs to rtSetDevice
-  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  // every thread needs to aclrtSetDevice
+  GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(device_id)));
   GE_MAKE_GUARD(reset_device, [device_id]() {
-      GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+      GE_CHK_RT(aclrtResetDevice(static_cast<int32_t>(device_id)));
   });
 
   for (const auto &helper : helpers) {
@@ -505,10 +505,10 @@ Status GraphVarVisitor::PreLoadFileConstant(const ge::OpDescPtr &op_desc, const 
 
 Status GraphVarVisitor::LoadFileConstantToDevice(const ExternalWeightManagerPtr &manager, const uint32_t device_id,
                                                  std::vector<H2DCopyHelper> &node_infos) const {
-  // every thread needs to rtSetDevice
-  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  // every thread needs to aclrtSetDevice
+  GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(device_id)));
   GE_MAKE_GUARD(reset_device, [device_id]() {
-    GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+    GE_CHK_RT(aclrtResetDevice(static_cast<int32_t>(device_id)));
   });
 
   for (auto &helper : node_infos) {
@@ -1026,27 +1026,28 @@ static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_
 
 Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t stream) {
   bool update_stream_core_num = false;
+  int32_t aicore_num = -1;
+  int32_t vectorcore_num = -1;
   if (!run_ctx_.aicore_num_str_.empty()) {
-    int32_t aicore_num = -1;
     GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(AICORE_NUM), run_ctx_.aicore_num_str_, 0, INT32_MAX, aicore_num));
     if (aicore_num > 0) {
-      GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(aicore_num)));
+      GE_CHK_RT_RET(aclrtSetStreamResLimit(stream, ACL_RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(aicore_num)));
       update_stream_core_num = true;
     }
   }
 
   if (!run_ctx_.vectorcore_num_str_.empty()) {
-    int32_t vectorcore_num = -1;
     GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(kVectorcoreNum), run_ctx_.vectorcore_num_str_, 0, INT32_MAX, vectorcore_num));
     if (vectorcore_num > 0) {
-      GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(vectorcore_num)));
+      GE_CHK_RT_RET(aclrtSetStreamResLimit(stream, ACL_RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(vectorcore_num)));
       update_stream_core_num = true;
     }
   }
 
   if (update_stream_core_num) {
-    GE_CHK_RT_RET(rtsUseStreamResInCurrentThread(stream));
-    GELOGI("Update stream core limits success.");
+    GE_CHK_RT_RET(aclrtUseStreamResInCurrentThread(stream));
+    GELOGI("Bind stream resource limit in caller thread success, configured(cube=%d, vector=%d).",
+           aicore_num, vectorcore_num);
   }
 
   return SUCCESS;
@@ -1261,7 +1262,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   int32_t cur_device_id = -1;
   if (run_ctx_.enable_input_batch_cpy_) {
     ResetMemcpyBatchParams();
-    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+    GE_CHK_RT_RET(aclrtGetDevice(&cur_device_id));
   }
   size_t idx = 0;
   for (size_t i = 0U; i < num_inputs_; ++i) {
@@ -1407,7 +1408,7 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
   int32_t cur_device_id = -1;
   if (run_ctx_.enable_input_batch_cpy_) {
     ResetMemcpyBatchParams();
-    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+    GE_CHK_RT_RET(aclrtGetDevice(&cur_device_id));
   }
   size_t idx = 0;
   for (size_t i = 0U; i < num_inputs_; ++i) {

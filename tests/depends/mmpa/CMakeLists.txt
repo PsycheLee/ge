@@ -21,12 +21,13 @@ target_include_directories(mmpa_stub PRIVATE
 )
 target_link_libraries(mmpa_stub
     PRIVATE
-        intf_pub
+        intf_llt_pub
         metadef_headers
         runtime_headers
         msprof_headers
         slog_headers
         c_sec
+        unified_dlog
         -ldl
     PUBLIC
         mmpa_headers

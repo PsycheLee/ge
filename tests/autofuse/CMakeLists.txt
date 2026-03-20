@@ -181,7 +181,7 @@ if (ENABLE_OPEN_SRC)
     )
 else ()
     target_link_libraries(ascgen_common PUBLIC
-            $<BUILD_INTERFACE:intf_pub_cxx17>
+            $<BUILD_INTERFACE:intf_llt_pub>
             $<BUILD_INTERFACE:mmpa_headers>
             $<BUILD_INTERFACE:msprof_headers>
             $<BUILD_INTERFACE:runtime_headers>
@@ -228,6 +228,7 @@ file(GLOB SOURCES
     ${ATT_DIR}/gen_model_info/parser/*.cpp
     ${ATT_DIR}/gen_model_info/pass/*.cpp
     ${ATT_DIR}/gen_model_info/reuse_group_utils/*.cpp
+    ${ATT_DIR}/gen_model_info/utils/*.cpp
     ${ATT_DIR}/gen_model_info/*.cpp
     ${ATT_DIR}/gen_model_info/axes_priority_reg/*.cpp
     ${ATT_DIR}/gen_model_info/api_tiling_gen/*.cpp

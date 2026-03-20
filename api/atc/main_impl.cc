@@ -46,10 +46,12 @@ using json = nlohmann::json;
 using amctStatus = int32_t;
 static bool is_dynamic_input = false;
 const char *const kAmctSo = "libamctacl.so";
-const char *const kModeSupport = "The value must be selected from the following: 0(model to framework model), "
-                                 "1(framework model to json), 3(only pre-check), "
-                                 "5(pbtxt to json), 6(display model info),"
-                                 "30(model to execute-om for nano, an .om file for nano chips).";
+const char *const kModeSupport =
+    "The value must be selected from the following: 0(model to framework model), "
+    "1(framework model to json), 3(only pre-check), "
+    "5(pbtxt to json), 6(display model info), "
+    "7(convert a model to the OM2 format), "
+    "30(model to execute-om for nano, an .om file for nano chips).";
 const char *const kModelToJsonSupport =
     "The framework must be selected from {0(Caffe), 3(TensorFlow), 5(Onnx)} when model is set to 1(JSON).";
 const char *const kCaffeFormatSupport = "The value must be NCHW or ND in Caffe model.";
@@ -62,7 +64,13 @@ const long kMinAvailableMem = 2097152;  // 2 * 1024 * 1024
 
 const std::string kFilePreffix(".om");
 const std::string kPreloadFilePreffix(".exeom");
+const std::string kOm2FilePreffix(".om2");
 const std::string dbgSuffix(".dbg");
+
+const std::map<ge::RunMode, std::string> kFilePrefixMap = {
+    {ge::GEN_EXE_OM_FOR_NANO, kPreloadFilePreffix},
+    {ge::GEN_OM2_MODEL, kOm2FilePreffix},
+};
 
 const int64_t kEnableFlag = 1;
 const int32_t kBaseOfIntergerValue = 10;
@@ -394,6 +402,34 @@ DEFINE_string(is_weight_clip, "1",
 
 DEFINE_string(oo_level, "O3", "Optional; The optimization level of the graph optimizer");
 
+const std::unordered_set<std::string> kOm2UnsuppotedFlag = {
+    "input_hint_shape",
+    "dynamic_batch_size",
+    "dynamic_image_size",
+    "dynamic_dims",
+    "om",
+    "singleop",
+    "check_report",
+    "json",
+    "host_env_os",
+    "host_env_cpu",
+    "virtual_type",
+    "insert_op_conf",
+    "external_weight",
+    "op_name_map",
+    "enable_small_channel",
+    "quant_dumpable",
+    "ac_parallel_enable",
+    "tiling_schedule_optimize",
+    "dump_mode",
+    "display_model_info",
+    "atomic_clean_policy",
+    "status_check",
+    "save_original_model",
+    "compress_weight_conf",
+    "enable_compress_weight",
+};
+
 namespace ge {
 class GFlagUtils {
  public:
@@ -628,9 +664,13 @@ class GFlagUtils {
   }
 
   static bool CheckOutputPathWithSuffix(const std::string &path, const std::string &atc_param) {
-    const std::string file_path = (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO))
-                                  ? (path + kPreloadFilePreffix)
-                                  : (path + kFilePreffix);
+    std::string file_path(path);
+    const auto it = kFilePrefixMap.find(static_cast<RunMode>(FLAGS_mode));
+    if (it == kFilePrefixMap.end()) {
+      file_path += kFilePreffix;
+    } else {
+      file_path += it->second;
+    }
     return CheckOutputPathValid(file_path, atc_param);
   }
 
@@ -688,10 +728,25 @@ class GFlagUtils {
     return true;
   }
 
+  static Status CheckOm2UserOptionsValid(std::unordered_map<std::string, std::string> &user_options) {
+    for (const auto &opt : user_options) {
+      GELOGI("start to check option[%s], value[%s]", opt.first.c_str(), opt.second.c_str());
+      if (kOm2UnsuppotedFlag.find(opt.first) != kOm2UnsuppotedFlag.end()) {
+        REPORT_PREDEFINED_ERR_MSG(
+            "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+            std::vector<const char *>({opt.first.c_str(), opt.second.c_str(),
+                                       "this option is not supported in om2 mode."}));
+        GELOGE(ge::PARAM_INVALID, "[Check][Option]option [%s] is not supported in om2 mode.", opt.first.c_str());
+        return ge::PARAM_INVALID;
+      }
+    }
+    return ge::SUCCESS;
+  }
+  
   static Status CheckFlags() {
     const bool is_mode_om = ((FLAGS_mode == static_cast<int32_t>(RunMode::GEN_OM_MODEL)) ||
-                             (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO))
-                            );
+                             (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO)) ||
+                             (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_OM2_MODEL)));
 
     const bool is_dbg = (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO));
 
@@ -842,6 +897,9 @@ class GFlagUtils {
     GE_ASSERT_SUCCESS(CheckQuantDumpableParamValid(FLAGS_quant_dumpable), "[Check][QuantDumpable] failed!");
     GE_CHK_BOOL_EXEC(CheckAttrCompressionParamValid(FLAGS_enable_attr_compression) == SUCCESS,
                      return FAILED, "[Check][AttrCompression]failed!");
+    if (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_OM2_MODEL)) {
+      GE_ASSERT_SUCCESS(CheckOm2UserOptionsValid(ge::flgs::GetUserOptions()), "[Check][OM2][UserOptions] failed!");
+    }
     return SUCCESS;
   }
 
@@ -1161,84 +1219,110 @@ void SaveCustomCaffeProtoPath() {
 
 #endif
 
-Status ConstructAndUpdateInputTensors(const NodePtr input_node, int64_t &index, std::vector<GeTensor> &inputs) {
-  GE_CHECK_NOTNULL(input_node);
-  const auto op = input_node->GetOpDesc();
+Status ConstructAndUpdateInputTensors(const OpDescPtr &op, const int64_t index, std::vector<GeTensor> &inputs) {
   GE_CHECK_NOTNULL(op);
-  if (OpTypeUtils::IsDataNode(op->GetType())) {
-    if (!op->HasAttr(ATTR_NAME_INDEX)) {
-      (void)AttrUtils::SetInt(op, ATTR_NAME_INDEX, index);
-      GELOGD("Set attr index:%ld for data op:%s", index, op->GetName().c_str());
-    }
-    index++;
-    GELOGI("Data op inputDesc size is: %zu", op->GetAllInputsSize());
-    GeTensorDesc data_tensor_desc = op->GetInputDesc(0);
-    const std::string &data_op_name = op->GetName();
-    GELOGI("Data op name is: %s", data_op_name.c_str());
-    GeShape data_shape;
-    auto iter = domi::GetContext().input_dims.find(data_op_name);
-    if (iter != domi::GetContext().input_dims.end()) {
-      data_shape = GeShape(iter->second);
-      GELOGI("Refresh data %s shape from Context.", op->GetNamePtr());
-      GE_CHECK_NOTNULL(op->MutableInputDesc(0));
-      op->MutableInputDesc(0)->SetShape(data_shape);
-      GE_CHECK_NOTNULL(op->MutableOutputDesc(0));
-      op->MutableOutputDesc(0)->SetShape(data_shape);
-    } else {
-      data_shape = data_tensor_desc.GetShape();
-      GELOGI("Data op get shape from InputDesc in geir graph.");
-    }
-
-    DataType data_type = data_tensor_desc.GetDataType();
-    std::string data_type_str = TypeUtils::DataTypeToSerialString(data_type);
-    GELOGI("Data op get data type:%s from InputDesc in geir graph.", data_type_str.c_str());
-
-    GeTensorDesc desc;
-    // 输入私有格式特性在MS和torchair的在线场景都有使能
-    // 存量网络中ms导出的air模型携带了私有格式配置，但离线推理不使能私有格式
-    // torchair导出的air模型也携带了私有格式配置，希望在离线推理使能输入私有格式。因此通过该属性是否存在，用来区分离线推理是否使能私有格式
-    // 该属性为torchair在私有格式场景配置的，用于配置输入的私有格式是否扩散
-    bool has_storage_format_spread_attr = AttrUtils::HasAttr(op, "_enable_storage_format_spread");
-    bool is_origin_format_set = false;
-    (void)AttrUtils::GetBool(data_tensor_desc, ATTR_NAME_ORIGIN_FORMAT_IS_SET, is_origin_format_set);
-    if (has_storage_format_spread_attr && data_tensor_desc.IsOriginShapeInitialized() && is_origin_format_set) {
-      GELOGI(
-          "Input %s[%ld] enable running format. StorageFormat[%s], OriginFormat[%s], StorageShape[%s], OriginShape[%s]",
-          input_node->GetNamePtr(), index,
-          ge::TypeUtils::FormatToSerialString(data_tensor_desc.GetFormat()).c_str(),
-          ge::TypeUtils::FormatToSerialString(data_tensor_desc.GetOriginFormat()).c_str(),
-          data_shape.ToString().c_str(),
-          data_tensor_desc.GetOriginShape().ToString().c_str());
-      desc.SetShape(data_shape);
-      desc.SetOriginShape(data_tensor_desc.GetOriginShape());
-      desc.SetFormat(data_tensor_desc.GetFormat());
-      desc.SetOriginFormat(data_tensor_desc.GetOriginFormat());
-      (void)AttrUtils::SetBool(desc, ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
-      desc.SetDataType(data_type);
-    } else {
-      desc.SetShape(data_shape);
-      desc.SetFormat(Format(domi::GetContext().format));
-      desc.SetDataType(data_type);
-    }
-    GeTensor input_tensor;
-    input_tensor.SetTensorDesc(desc);
-    auto normalized_tensor = TensorAdapter::NormalizeGeTensor(input_tensor);
-    GELOGI("Normalize input %s[index:%ld] %s[%s] -> %s[%s]", input_node->GetNamePtr(), index,
-           ge::TypeUtils::FormatToSerialString(input_tensor.GetTensorDesc().GetFormat()).c_str(),
-           input_tensor.GetTensorDesc().GetShape().ToString().c_str(),
-           ge::TypeUtils::FormatToSerialString(normalized_tensor.MutableTensorDesc().GetFormat()).c_str(),
-           normalized_tensor.MutableTensorDesc().GetShape().ToString().c_str());
-    inputs.push_back(normalized_tensor);
+  const std::string &data_op_name = op->GetName();
+  GE_ASSERT_TRUE(index < static_cast<int64_t>(inputs.size()),
+                 "input[%s] data index[%" PRId64 "] out of inputs range[%zu]", data_op_name.c_str(), index,
+                 inputs.size());
+  GELOGI("Begin to build input tensor for Data op[%s], index %" PRId64, data_op_name.c_str(), index);
+  const GeTensorDesc data_tensor_desc = op->GetInputDesc(0);
+  GeShape data_shape;
+  const auto iter = domi::GetContext().input_dims.find(data_op_name);
+  if (iter != domi::GetContext().input_dims.end()) {
+    data_shape = GeShape(iter->second);
+    GELOGI("Refresh Data op[%s] from context, input shape [%s]", op->GetNamePtr(), data_shape.ToString().c_str());
+    GE_CHECK_NOTNULL(op->MutableInputDesc(0));
+    op->MutableInputDesc(0)->SetShape(data_shape);
+    GE_CHECK_NOTNULL(op->MutableOutputDesc(0));
+    op->MutableOutputDesc(0)->SetShape(data_shape);
+  } else {
+    data_shape = data_tensor_desc.GetShape();
+    GELOGI("Data op[%s] get shape [%s] from InputDesc in geir graph.", op->GetNamePtr(), data_shape.ToString().c_str());
   }
+
+  const DataType data_type = data_tensor_desc.GetDataType();
+  const std::string data_type_str = TypeUtils::DataTypeToSerialString(data_type);
+  GELOGI("Data op[%s]  get data type:%s from InputDesc in geir graph.", op->GetNamePtr(), data_type_str.c_str());
+
+  GeTensorDesc desc;
+  // 输入私有格式特性在MS和torchair的在线场景都有使能
+  // 存量网络中ms导出的air模型携带了私有格式配置，但离线推理不使能私有格式
+  // torchair导出的air模型也携带了私有格式配置，希望在离线推理使能输入私有格式。因此通过该属性是否存在，用来区分离线推理是否使能私有格式
+  // 该属性为torchair在私有格式场景配置的，用于配置输入的私有格式是否扩散
+  bool has_storage_format_spread_attr = AttrUtils::HasAttr(op, "_enable_storage_format_spread");
+  bool is_origin_format_set = false;
+  (void)AttrUtils::GetBool(data_tensor_desc, ATTR_NAME_ORIGIN_FORMAT_IS_SET, is_origin_format_set);
+  if (has_storage_format_spread_attr && data_tensor_desc.IsOriginShapeInitialized() && is_origin_format_set) {
+    GELOGI(
+        "Input %s[%ld] enable running format. StorageFormat[%s], OriginFormat[%s], StorageShape[%s], OriginShape[%s]",
+        op->GetNamePtr(), index, ge::TypeUtils::FormatToSerialString(data_tensor_desc.GetFormat()).c_str(),
+        ge::TypeUtils::FormatToSerialString(data_tensor_desc.GetOriginFormat()).c_str(), data_shape.ToString().c_str(),
+        data_tensor_desc.GetOriginShape().ToString().c_str());
+    desc.SetShape(data_shape);
+    desc.SetOriginShape(data_tensor_desc.GetOriginShape());
+    desc.SetFormat(data_tensor_desc.GetFormat());
+    desc.SetOriginFormat(data_tensor_desc.GetOriginFormat());
+    (void)AttrUtils::SetBool(desc, ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    desc.SetDataType(data_type);
+  } else {
+    desc.SetShape(data_shape);
+    desc.SetFormat(Format(domi::GetContext().format));
+    desc.SetDataType(data_type);
+  }
+  GeTensor input_tensor;
+  input_tensor.SetTensorDesc(desc);
+  auto normalized_tensor = TensorAdapter::NormalizeGeTensor(input_tensor);
+  GELOGI("Normalize input %s[index:%ld] %s[%s] -> %s[%s]", op->GetNamePtr(), index,
+         ge::TypeUtils::FormatToSerialString(input_tensor.GetTensorDesc().GetFormat()).c_str(),
+         input_tensor.GetTensorDesc().GetShape().ToString().c_str(),
+         ge::TypeUtils::FormatToSerialString(normalized_tensor.MutableTensorDesc().GetFormat()).c_str(),
+         normalized_tensor.MutableTensorDesc().GetShape().ToString().c_str());
+  inputs[index] = std::move(normalized_tensor);
+
   return SUCCESS;
 }
 
 Status CreateInputsForInference(const Graph &graph, std::vector<GeTensor> &inputs) {
   const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
-  int64_t index = 0;
-  for (const auto &input_node : compute_graph->GetAllNodes()) {
-    GE_ASSERT_SUCCESS(ConstructAndUpdateInputTensors(input_node, index, inputs), "Construct input tensors failed.");
+  std::vector<OpDescPtr> data_op_desc;
+  std::set<int64_t> indexes;
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    GE_ASSERT_NOTNULL(node);
+    auto op = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op);
+    if (OpTypeUtils::IsDataNode(op->GetType())) {
+      int64_t index = std::numeric_limits<int64_t>::max();
+      (void) AttrUtils::GetInt(op, ATTR_NAME_INDEX, index);
+      (void)indexes.insert(index);
+      data_op_desc.emplace_back(op);
+    }
+  }
+
+  if (data_op_desc.empty()) {
+    // 没有 Data 节点, 跳过下面的处理流程
+    return SUCCESS;
+  }
+
+  const auto min_index = indexes.begin();
+  auto max_index = indexes.end();
+  --max_index;
+  const auto data_op_size = static_cast<int64_t>(data_op_desc.size());
+  if (indexes.size() != data_op_desc.size() || *min_index != 0 || *max_index != data_op_size - 1) {
+    GELOGI("Graph[%s] has invalid input data index, set data index by topo order", compute_graph->GetName().c_str());
+    int64_t index = 0;
+    for (auto &op : data_op_desc) {
+      (void)AttrUtils::SetInt(op, ATTR_NAME_INDEX, index++);
+    }
+  }
+
+  inputs.resize(data_op_desc.size());
+  for (const auto &input_op : data_op_desc) {
+    int64_t index = 0;
+    GE_ASSERT_TRUE(AttrUtils::GetInt(input_op, ATTR_NAME_INDEX, index));
+    GE_ASSERT_SUCCESS(ConstructAndUpdateInputTensors(input_op, index, inputs),
+                      "Construct input tensor failed, op[%s], index[%" PRId64 "]", input_op->GetNamePtr(), index);
   }
   GELOGI("Build ME model, inputs size is: %zu", inputs.size());
   return SUCCESS;
@@ -1357,7 +1441,8 @@ namespace {
 static Status GenerateOfflineModel(GeGenerator &ge_generator, Graph graph,
                                    std::string output, std::vector<GeTensor> inputs) {
   std::map<int32_t, OfflineModelFormat> flags_mode_map = {
-    {GEN_EXE_OM_FOR_NANO, OfflineModelFormat::OM_FORMAT_NANO}
+    {GEN_EXE_OM_FOR_NANO, OfflineModelFormat::OM_FORMAT_NANO},
+    {GEN_OM2_MODEL, OfflineModelFormat::OM_FORMAT_OM2},
   };
 
   if (flags_mode_map.find(FLAGS_mode) != flags_mode_map.end()) {
@@ -1782,8 +1867,13 @@ Status GenerateOmModel() {
 
   // When the ATC module is transferred to a model, the suffix ".om" is automatically added to the model name
   // For Nano the suffix is ".exeom"
-  FLAGS_output +=
-      (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO)) ? kPreloadFilePreffix : kFilePreffix;
+  const auto it = kFilePrefixMap.find(static_cast<RunMode>(FLAGS_mode));
+  if (it == kFilePrefixMap.end()) {
+    FLAGS_output += kFilePreffix;
+  } else {
+    FLAGS_output += it->second;
+  }
+
   ret = GenerateModel(options, FLAGS_output);
   if (ret != SUCCESS) {
     return FAILED;
@@ -1949,6 +2039,7 @@ Status CheckRet(Status ret) {
     {RunMode::GEN_EXE_OM, "ATC generate execute-om "},
     {RunMode::MODEL_TO_EXE_OM, "ATC convert model to execute-om "},
     {RunMode::GEN_EXE_OM_FOR_NANO, "ATC generate execute-om for nano "},
+    {RunMode::GEN_OM2_MODEL, "ATC generate OM2 model "},
   };
   string info = "";
   if (flags_mode_info_map.find(FLAGS_mode) != flags_mode_info_map.end()) {
@@ -2029,7 +2120,8 @@ int32_t main_impl(int32_t argc, char* argv[]) {
     if (FLAGS_mode == (static_cast<int32_t>(RunMode::GEN_OM_MODEL)) ||
         FLAGS_mode == (static_cast<int32_t>(RunMode::GEN_EXE_OM)) ||
         FLAGS_mode == (static_cast<int32_t>(RunMode::ONLY_PRE_CHECK)) ||
-        FLAGS_mode == (static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO))) {
+        FLAGS_mode == (static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO)) ||
+        FLAGS_mode == (static_cast<int32_t>(RunMode::GEN_OM2_MODEL))) {
       GE_IF_BOOL_EXEC(GenerateOmModel() != SUCCESS, ret = FAILED;
           break);
     } else if (FLAGS_mode == static_cast<int32_t>(RunMode::MODEL_TO_JSON)) {  // Mode 1, transfer model to JSON

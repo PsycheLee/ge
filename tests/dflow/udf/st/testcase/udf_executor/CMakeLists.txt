@@ -38,17 +38,18 @@ set(proto_src_files
         ${UDF_SRC_PATH}/proto/ff_udf_def.proto
         ${UDF_SRC_PATH}/proto/ff_deployer.proto
         ${UDF_SRC_PATH}/proto/ff_dynamic_sched.proto
-        ${UDF_SRC_PATH}/proto/ff_dump_data.proto
 )
 
 protobuf_generate(udf_exe PROTO_SRCS PROTO_HDRS ${proto_src_files})
 
 add_executable(st_flow_func_executor
         ${PROTO_SRCS}
-        ${LOCAL_SRC_FILES}
         ${LOCAL_STUB_FILES}
         ${LOCAL_TEST_CASE_FILES}
+        ${UDF_SRC_PATH}/toolchain/dump/udf_dump_task_device.cpp
 )
+
+add_dependencies(st_flow_func_executor dumpdata)
 
 target_include_directories(st_flow_func_executor PRIVATE
         ../../
@@ -59,14 +60,21 @@ target_include_directories(st_flow_func_executor PRIVATE
         ${UDF_SRC_PATH}/inc/external
         ${UDF_SRC_PATH}/
         ${CMAKE_BINARY_DIR}/proto/udf_exe/proto
+        ${CMAKE_BINARY_DIR}/proto/dumpdata/proto
         ../../../stub
         ../../..
 )
 
-target_link_libraries(st_flow_func_executor PRIVATE ${AIR_COMMON_LINK_OPTION}
+target_link_libraries(st_flow_func_executor PRIVATE
         c_sec
         ascend_protobuf
+        flow_func
+        udf_static
+        udf_dump
+        reader_writer
+        udf_profiling
         -rdynamic
+        mockcpp_static
         $<BUILD_INTERFACE:intf_llt_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:mmpa_headers>
@@ -75,7 +83,7 @@ target_link_libraries(st_flow_func_executor PRIVATE ${AIR_COMMON_LINK_OPTION}
         GTest::gtest GTest::gmock GTest::gmock_main
 )
 
-target_compile_options(st_flow_func_executor PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+target_compile_options(st_flow_func_executor PRIVATE
         -rdynamic
         -fpermissive
         -Werror=format
