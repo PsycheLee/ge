@@ -98,7 +98,7 @@ void RegisterAllOpCreator() {
   RegisterOpCreatorV2("SliceD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("StridedSliceD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("StridedSlice", {"x1", "x2", "x3", "x4"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
-  RegisterOpCreatorV2("StridedSliceV2", {"x1", "x2", "x3"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+//  RegisterOpCreatorV2("StridedSliceV2", {"x1", "x2", "x3"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("SplitD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputDynamic, {});
   RegisterOpCreatorV2("SplitV", {"x","size_splits", "split_dim"}, ge::kIrInputRequired, {"y"}, kIrOutputDynamic, {});
   RegisterOpCreatorV2("LeakyRelu", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
