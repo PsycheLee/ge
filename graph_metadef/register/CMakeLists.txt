@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${AIR_CODE_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/intf_pub_linux.cmake)
 set(SRC_LIST
     "register.cpp"
     "register_custom_pass.cpp"
@@ -342,9 +342,9 @@ target_include_directories(stub_register PRIVATE
     ${AIR_CODE_DIR}/inc
 )
 
-target_compile_options(stub_register PRIVATE
-    -Wfloat-equal
-    -fno-common
+add_library(stub_register_options INTERFACE)
+
+target_compile_options(stub_register_options INTERFACE
     -Os
     -Werror=return-type
     -Wno-unused-parameter
@@ -353,6 +353,7 @@ target_compile_options(stub_register PRIVATE
 target_link_libraries(stub_register
     PRIVATE
         intf_pub
+        stub_register_options
         slog_headers
         msprof_headers
         runtime_headers
