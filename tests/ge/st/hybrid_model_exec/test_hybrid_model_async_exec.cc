@@ -476,8 +476,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
     output_desc->SetDataType(input_desc_x->GetDataType());
     output_desc->SetOriginDataType(input_desc_x->GetDataType());
 
-    const std::vector<string> dep_inputs = {"axes"};
-    op_desc->SetOpInferDepends(dep_inputs);
+
     std::vector<int64_t> axes_val;
     const auto axes_idx = static_cast<uint32_t>(op_desc->GetInputIndexByName("axes"));
     const GeTensor *tensor = OpDescUtils::GetInputConstData(op, axes_idx);
