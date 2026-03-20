@@ -74,3 +74,4 @@ endfunction()
 macro(add_codegen_e2e_st_test)
     do_add_codegen_e2e_st_test(${ARGV}  WORKDIR ${CMAKE_CURRENT_BINARY_DIR})
 endmacro()
+
