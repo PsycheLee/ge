@@ -275,7 +275,7 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_multiStream_execute_by_runGraph_with_
     rtStream_t stream = (void *)0x01;
     EXPECT_EQ(executor.Init(stream), SUCCESS);
     EXPECT_NE(executor.executor_, nullptr);
-    ASSERT_EQ(runtime_stub.GetAclRuntimeStub().GetAllRtStreams().size(), 1);  // require 1 sub stream when load
+    ASSERT_EQ(runtime_stub.GetRtsRuntimeStub().GetAllRtStreams().size(), 1);  // require 1 sub stream when load
 
     std::vector<GeTensor> inputs;
     const std::vector<uint8_t> tensor_data{1, 212, 32, 32};
@@ -290,7 +290,7 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_multiStream_execute_by_runGraph_with_
     TensorTransUtils::GeTensors2GertTensors(inputs, gert_inputs_pro);
     std::vector<gert::Tensor> gert_outputs_pro;
     ASSERT_EQ(executor.Execute(gert_inputs_pro, gert_outputs_pro), SUCCESS);
-    auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
+    auto all_rt_streams = runtime_stub.GetRtsRuntimeStub().GetAllRtStreams();
     ASSERT_EQ(all_rt_streams.size(), stream_num - 1); // // total require 1 sub stream when executing
     EXPECT_EQ(executor.Init(stream), SUCCESS);
     ASSERT_EQ(executor.ExecuteWithStreamAsync(inputs, outputs, stream), SUCCESS);
