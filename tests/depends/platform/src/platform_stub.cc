@@ -194,3 +194,37 @@ bool fe::PlatFormInfos::LoadFromBuffer(const char *buf_ptr, const size_t buf_len
 uint32_t fe::PlatFormInfos::GetCoreNumByType(const std::string &core_type) {
   return 8U;
 }
+
+void fe::PlatFormInfos::GetLocalMemSize(const LocalMemType&, unsigned long&)
+{
+  return;
+}
+
+class PlatformManagerV2 {
+ public:
+  PlatformManagerV2(const PlatformManagerV2 &) = delete;
+  PlatformManagerV2 &operator=(const PlatformManagerV2 &) = delete;
+  static PlatformManagerV2 &Instance();
+  uint32_t GetSocSpec(const std::string &soc_version, const std::string &label, const std::string &key, std::string &value);
+
+ private:
+  PlatformManagerV2() = default;
+  ~PlatformManagerV2() = default;
+};
+
+uint32_t PlatformManagerV2::GetSocSpec(const std::string &soc_version, const std::string &label,
+    const std::string &key, std::string &value)
+{
+  value = "test";
+  return 0U;
+}
+
+PlatformManagerV2 &PlatformManagerV2::Instance() {
+  static PlatformManagerV2 platform_info;
+  return platform_info;
+}
+
+void fe::PlatFormInfos::GetLocalMemBw(const LocalMemType&, unsigned long&)
+{
+  return;
+}
