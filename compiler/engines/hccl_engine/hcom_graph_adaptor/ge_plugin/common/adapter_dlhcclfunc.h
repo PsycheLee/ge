@@ -59,6 +59,25 @@ HcclResult HcceReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 
 HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfo, s32 *len);
 
+// 图模式相关函数
+typedef void *OpParamGraphModePtr;
+
+// OpParamGraphModePtr 操作函数
+HcclResult HcceCreateOpParamGraphMode(OpParamGraphModePtr *opParam);
+HcclResult HcceDestroyOpParamGraphMode(OpParamGraphModePtr opParam);
+HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType);
+HcclResult HcceSetOpParamGraphModeDataCount(OpParamGraphModePtr opParam, const u64 *dataCount);
+HcclResult HcceSetOpParamGraphModeDataType(OpParamGraphModePtr opParam, HcclDataType *dataType);
+HcclResult HcceSetOpParamGraphModeRankSize(OpParamGraphModePtr opParam, const u32 *rankSize);
+HcclResult HcceSetOpParamGraphModeHCCLBufferSize(OpParamGraphModePtr opParam, const u64 *hcclBufferSize);
+
+// 资源计算函数
+HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
+HcclResult HcceCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
+
+// 图模式算子函数
+HcclResult HcceAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+
 #ifdef __cplusplus
 }
 #endif  // __cplusplus

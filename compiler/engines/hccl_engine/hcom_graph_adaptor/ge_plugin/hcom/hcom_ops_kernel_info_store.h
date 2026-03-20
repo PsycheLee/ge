@@ -20,6 +20,7 @@
 #include "acl/acl_rt.h"
 #include "hcom_acl_adapter.h"
 #include "hccl/hcom.h"
+#include "common/adapter_dlhcclfunc.h"
 
 namespace hccl {
 constexpr u32 CRACK_MEMORY_SIZE = 32;        // 申请32B内存，当缝隙SIZE小于32B时，用D2D Memcopy进行清零操作
@@ -144,7 +145,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
 
   HcclResult HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, void *&outputDataPtr, u64 count,
-                               HcclDataType dataType, rtStream_t streamMain);
+                               HcclDataType dataType, rtStream_t streamMain, std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
                                u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain);
@@ -204,11 +205,12 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomAicpuStreamUnRegister(ge::GETaskInfo &task);
   HcclResult SetAivCoreLimit(const ge::GETaskInfo &task);
   HcclResult SetGlobalWorkSpace(const int64_t &hcomComm, const string &sGroup, std::vector<void *> globalWorkSpaceAddr);
+  HcclResult IsUsingOpenSource(bool &opensource) const;
+
 #ifndef OPEN_BUILD_PROJECT
   HcclResult CleanInterMemory(DevType devType, std::vector<std::int64_t> &crackSize,
                               std::vector<std::int64_t> &crackAddr, rtStream_t stream);
 #endif
-
   std::mutex workSpaceMemMutex_;
   std::map<std::string, std::tuple<void *, u64>> workSpaceMemInfo_;  // key:group name,value:workSpace mem ptr and size
   std::mutex taskIDtoTagMutex_;
