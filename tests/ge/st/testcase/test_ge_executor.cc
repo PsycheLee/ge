@@ -73,11 +73,14 @@ class GeExecutorTest : public testing::Test {
     actual_info_type.clear();
     ModelManager::GetInstance().cust_aicpu_so_.clear();
     VarManagerPool::Instance().Destory();
+    auto mock_acl_runtime = std::make_shared<AclRuntimeStub>();
+    ge::AclRuntimeStub::SetInstance(mock_acl_runtime);
   }
   void TearDown() override {
     actual_info_type.clear();
     ModelManager::GetInstance().cust_aicpu_so_.clear();
     VarManagerPool::Instance().Destory();
+    ge::AclRuntimeStub::Reset();
   }
 
  public:
