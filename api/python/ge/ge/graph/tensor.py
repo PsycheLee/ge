@@ -258,28 +258,6 @@ class Tensor:
     def size(self) -> int:
         return self.get_size()
 
-    def set_data(self, data_ptr: ctypes.c_void_p, size: int) -> 'Tensor':
-        """Bind external memory to tensor data."""
-        if not data_ptr:
-            raise ValueError("Data pointer cannot be None")
-        if not isinstance(size, int):
-            raise TypeError("size must be an integer")
-
-        ret = graph_lib.GeApiWrapper_Tensor_SetData(self._handle, data_ptr, size)
-        if ret != 0:
-            raise RuntimeError(f"Failed to set tensor data, ret={ret}")
-        return self
-
-    def set_placement(self, placement: Placement) -> 'Tensor':
-        """Set tensor placement."""
-        if not isinstance(placement, Placement):
-            raise TypeError("placement must be a Placement")
-
-        ret = graph_lib.GeApiWrapper_Tensor_SetPlacement(self._handle, placement.value)
-        if ret != 0:
-            raise RuntimeError(f"Failed to set tensor placement, ret={ret}")
-        return self
-
     def get_shape(self) -> List[int]:
         """Get shape of tensor.
 
@@ -300,6 +278,18 @@ class Tensor:
     @property
     def shape(self) -> List[int]:
         return self.get_shape()
+
+    def set_data(self, data_ptr: ctypes.c_void_p, size: int) -> 'Tensor':
+        """Bind external memory to tensor data."""
+        if not data_ptr:
+            raise ValueError("Data pointer cannot be None")
+        if not isinstance(size, int):
+            raise TypeError("size must be an integer")
+
+        ret = graph_lib.GeApiWrapper_Tensor_SetData(self._handle, data_ptr, size)
+        if ret != 0:
+            raise RuntimeError(f"Failed to set tensor data, ret={ret}")
+        return self
 
     def get_data(self) -> 'TensorLike':
         """Get tensor data.
@@ -323,6 +313,27 @@ class Tensor:
     @property
     def data(self) -> 'TensorLike':
         return self.get_data()
+
+    def get_data_ptr(self) -> int:
+        """Get raw data pointer of tensor."""
+        ptr = graph_lib.GeApiWrapper_Tensor_GetDataPtr(self._handle)
+        if not ptr:
+            raise RuntimeError("Failed to get Tensor data pointer")
+        return ptr
+
+    @property
+    def data_ptr(self) -> int:
+        return self.get_data_ptr()
+
+    def set_placement(self, placement: Placement) -> 'Tensor':
+        """Set tensor placement."""
+        if not isinstance(placement, Placement):
+            raise TypeError("placement must be a Placement")
+
+        ret = graph_lib.GeApiWrapper_Tensor_SetPlacement(self._handle, placement.value)
+        if ret != 0:
+            raise RuntimeError(f"Failed to set tensor placement, ret={ret}")
+        return self
 
 
 def _parse_str_list(list_str: str) -> List['Number']:

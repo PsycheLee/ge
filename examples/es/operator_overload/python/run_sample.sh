@@ -98,7 +98,13 @@ if [[ ! -d "${BUILD_DIR}" ]]; then
 fi
 
 # ----------  设置 LD_LIBRARY_PATH ----------
+# 与 C++ 示例中 -Wl,--no-as-needed 等价：Python 无链接 step，需在运行时能加载到 libes_all.so，
+# 故将构建产出的 lib64（含 libes_all.so）加入 LD_LIBRARY_PATH，避免弱符号/找不到 so。
 export LD_LIBRARY_PATH="${ASCEND_LIB_DIR}:${LD_LIBRARY_PATH:-}"
+if [[ -d "${BUILD_DIR}/output/lib64" ]]; then
+  export LD_LIBRARY_PATH="$PWD/${BUILD_DIR}/output/lib64:${LD_LIBRARY_PATH}"
+  echo "[Info] 已加入 ES 库路径: $PWD/${BUILD_DIR}/output/lib64"
+fi
 echo "[Info] LD_LIBRARY_PATH 已设置为: ${LD_LIBRARY_PATH}"
 # ----------  运行 python 图构建代码 ----------
 
@@ -116,6 +122,15 @@ dump_and_run_python_graph(){
       echo "[Info] PYTHONPATH = ${PYTHONPATH}"
   else
       echo "[Warning] 未找到有效的临时生成的Es Python模块路径"
+  fi
+  # 强制先加载 libes_all.so，使加号等弱符号解析到 esAdd 等强符号，而不是 base 里的默认实现
+  ES_ALL_SO="$PWD/${BUILD_DIR}/output/lib64/libes_all.so"
+  if [[ -f "${ES_ALL_SO}" ]]; then
+    export LD_PRELOAD="${ES_ALL_SO}"
+    echo "[Info] 已设置 LD_PRELOAD=${LD_PRELOAD}，使 operator+ 走 libes_all 中的 esAdd"
+  else
+    unset -v LD_PRELOAD 2>/dev/null || true
+    echo "[Warning] 未找到 ${ES_ALL_SO}，若加号仍走弱符号请先完成 build_es_all"
   fi
   echo "[Info] LD_LIBRARY_PATH = ${LD_LIBRARY_PATH}"
   if [[ ! -d "${SHOWCASE_DIR}" ]]; then

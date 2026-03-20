@@ -53,7 +53,7 @@ graphStatus GeApiWrapper_Tensor_SetData(EsCTensor *tensor, void *data, size_t si
   }
 
   auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
-  return ts->SetData(static_cast<uint8_t *>(data), size, [](uint8_t *) {});
+  return ts->SetData(static_cast<uint8_t *>(data), size);
 }
 
 graphStatus GeApiWrapper_Tensor_SetPlacement(EsCTensor *tensor, int32_t placement) {
@@ -84,6 +84,11 @@ size_t GeApiWrapper_Tensor_GetSize(EsCTensor *tensor) {
   return ts->GetSize();
 }
 
+void *GeApiWrapper_Tensor_GetDataPtr(EsCTensor *tensor) {
+  GE_ASSERT_NOTNULL(tensor);
+  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
+  return static_cast<void *>(ts->GetData());
+}
 
 graphStatus GeApiWrapper_Tensor_GetShape(EsCTensor *tensor, int64_t **dims, size_t *dims_num) {
   auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));

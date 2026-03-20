@@ -245,6 +245,7 @@ ge::Format GeApiWrapper_Tensor_GetFormat(EsCTensor *tensor);
 EsCTensor *GeApiWrapper_Tensor_CreateTensor();
 void GeApiWrapper_Tensor_DestroyEsCTensor(EsCTensor *tensor);
 size_t GeApiWrapper_Tensor_GetSize(EsCTensor *tensor);
+void *GeApiWrapper_Tensor_GetDataPtr(EsCTensor *tensor);
 ge::graphStatus GeApiWrapper_Tensor_SetFormat(EsCTensor *tensor, const ge::Format &format);
 ge::DataType GeApiWrapper_Tensor_GetDataType(EsCTensor *tensor);
 ge::graphStatus GeApiWrapper_Tensor_SetDataType(EsCTensor *tensor, const ge::DataType &dtype);

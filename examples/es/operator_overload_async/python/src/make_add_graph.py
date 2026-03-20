@@ -13,10 +13,7 @@
 import traceback
 
 import acl
-from utils import (
-    create_device_input_tensor,
-    copy_device_output_to_host,
-)
+from utils import copy_device_output_to_host, create_device_input_tensor
 from ge.es.graph_builder import GraphBuilder
 from ge.ge_global import GeApi
 from ge.graph import DumpFormat
@@ -70,7 +67,6 @@ def run_graph(graph) -> int:
     session = None
     stream = None
     device_ptrs = []
-    host_ptrs = []
     graph_added = False
     acl_initialized = False
     device_set = False
@@ -79,10 +75,15 @@ def run_graph(graph) -> int:
         ge_api.ge_initialize(config)
         print(f"GE环境初始化成功 (Device ID: {DEVICE_ID})")
 
-        acl.init()
+        ret = acl.init()
+        if ret != 0:
+            raise RuntimeError(f"acl.init failed, ret={ret}")
         acl_initialized = True
         print("ACL环境初始化成功")
-        acl.rt.set_device(DEVICE_ID)
+        ret = acl.rt.set_device(DEVICE_ID)
+        if ret != 0:
+            raise RuntimeError(f"acl.rt.set_device failed, ret={ret}")
+        device_set = True
         print("ACL设备设置成功 (Device ID: 0)")
 
         session = Session()
@@ -90,16 +91,28 @@ def run_graph(graph) -> int:
         graph_added = True
         session.compile_graph(GRAPH_ID)
 
-        input0, input0_ptr = create_device_input_tensor([1.0, 1.0, 2.0, 2.0, 3.0, 3.0], DataType.DT_FLOAT, [2, 3])
-        input1, input1_ptr = create_device_input_tensor([1, 1, 2, 2, 3, 3], DataType.DT_INT64, [2, 3])
-        input2, input2_ptr = create_device_input_tensor([1, 1, 2, 2, 3, 3], DataType.DT_INT64, [2, 3])
+        ok, input0, input0_ptr = create_device_input_tensor([1.0, 1.0, 2.0, 2.0, 3.0, 3.0], DataType.DT_FLOAT, [2, 3])
+        if not ok or input0 is None:
+            raise RuntimeError("create_device_input_tensor for input0 failed")
+        ok, input1, input1_ptr = create_device_input_tensor([1, 1, 2, 2, 3, 3], DataType.DT_INT64, [2, 3])
+        if not ok or input1 is None:
+            raise RuntimeError("create_device_input_tensor for input1 failed")
+        ok, input2, input2_ptr = create_device_input_tensor([1, 1, 2, 2, 3, 3], DataType.DT_INT64, [2, 3])
+        if not ok or input2 is None:
+            raise RuntimeError("create_device_input_tensor for input2 failed")
         device_ptrs.extend([input0_ptr, input1_ptr, input2_ptr])
 
-        stream = acl.rt.create_stream()
+        stream, ret = acl.rt.create_stream()
+        if ret != 0:
+            raise RuntimeError(f"acl.rt.create_stream failed, ret={ret}")
         outputs = session.run_graph_with_stream_async(GRAPH_ID, stream, [input0, input1, input2])
-        acl.rt.synchronize_stream(stream)
+        ret = acl.rt.synchronize_stream(stream)
+        if ret != 0:
+            raise RuntimeError(f"acl.rt.synchronize_stream failed, ret={ret}")
         print("[Info] 图运行成功！")
-        host_outputs, host_ptrs = copy_device_output_to_host(outputs)
+        ok, host_outputs = copy_device_output_to_host(outputs)
+        if not ok:
+            raise RuntimeError("copy_device_output_to_host failed")
         for idx, tensor in enumerate(host_outputs, start=1):
             print(f"Tensor{idx}详情：{tensor}")
 
@@ -110,19 +123,25 @@ def run_graph(graph) -> int:
         return -1
     finally:
         print("[Info] 清理GE环境...")
-        for host_ptr in reversed(host_ptrs):
-            acl.rt.free_host(host_ptr)
         for device_ptr in reversed(device_ptrs):
-            acl.rt.free(device_ptr)
+            ret = acl.rt.free(device_ptr)
+            if ret != 0:
+                print(f"[Warn] acl.rt.free failed, ret={ret}")
         if stream is not None:
-            acl.rt.destroy_stream(stream)
+            ret = acl.rt.destroy_stream(stream)
+            if ret != 0:
+                print(f"[Warn] acl.rt.destroy_stream failed, ret={ret}")
         if graph_added and session is not None:
             session.remove_graph(GRAPH_ID)
-        ge_api.ge_finalize()
         if device_set:
-            acl.rt.reset_device(DEVICE_ID)
+            ret = acl.rt.reset_device(DEVICE_ID)
+            if ret != 0:
+                print(f"[Warn] acl.rt.reset_device failed, ret={ret}")
         if acl_initialized:
-            acl.finalize()
+            ret = acl.finalize()
+            if ret != 0:
+                print(f"[Warn] acl.finalize failed, ret={ret}")
+        ge_api.ge_finalize()
         print("[Success] GE环境已清理")
 
 
