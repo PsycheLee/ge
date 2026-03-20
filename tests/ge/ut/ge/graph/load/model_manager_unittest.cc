@@ -39,6 +39,7 @@
 #include "runtime/v1/graph/manager/mem_manager.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "common/env_path.h"
+#include "stub/gert_runtime_stub.h"
 
 using namespace std;
 using namespace testing;
@@ -65,6 +66,26 @@ class MockRuntime : public RuntimeStub {
   rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim,
       rtStream_t stm, rtKernelLaunchCfg_t * cfg, void * hostArgs, uint32_t argsSize,
       rtPlaceHolderInfo_t * placeHolderArray, uint32_t placeHolderNum) {
+    return -1;
+  }
+
+  MOCK_METHOD3(rtStreamCreateWithFlags, rtError_t(rtStream_t *, int32_t, uint32_t));
+};
+
+class MockAclRuntime : public AclRuntimeStub {
+public:
+  rtError_t rtKernelLaunchEx(void *args, uint32_t args_size, uint32_t flags, rtStream_t stream) override {
+    return -1;
+  }
+
+  aclError aclrtLaunchKernelWithHostArgs(aclrtFuncHandle funcHandle, uint32_t numBlocks,
+      aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize,
+      aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum) {
+    return -1;
+  }
+
+  aclError AclRuntimeStubImpl::aclrtLaunchKernelV2(aclrtFuncHandle funcHandle, uint32_t numBlocks,
+      const void *argsData, size_t argsSize, aclrtLaunchKernelCfg *cfg, aclrtStream stream) {
     return -1;
   }
 
@@ -1149,13 +1170,13 @@ TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionMultiDeviceSuccess) {
 }
 
 TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionMultiDeviceFailed) {
-  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
+  AclRuntimeStub::SetInstance(std::make_shared<MockAclRuntime>());
   ModelManager mm;
   GetContext().SetCtxDeviceId(0);
   mm.sess_id_to_device_ids_[0] = {0};
   mm.DestroyAicpuSession(0, false);
   EXPECT_EQ(mm.sess_id_to_device_ids_.size(), 1);
-  RuntimeStub::Reset();
+  AclRuntimeStub::Reset();
 }
 
 TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionWithSocketClosed) {
