@@ -115,6 +115,9 @@ struct ShareGraph {
   static ge::ComputeGraphPtr AsinBf16FusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AsinhBf16FusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AtanBf16FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr Atan2Bf16FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr CopysignBf16FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr Ceil2intBf16FusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif
