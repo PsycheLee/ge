@@ -7,6 +7,7 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
+include(intf_pub_linux.cmake)
 
 if (CMAKE_BUILD_TYPE MATCHES GCOV)
     message("GCOV test mode")
@@ -26,8 +27,8 @@ else ()
         endif ()
 
     else ()
-        set(AIR_COMMON_COMPILE_OPTION -fvisibility=hidden -O2 -Werror -fno-common -Wextra -Wfloat-equal)
-        set(AIR_COMMON_DYNAMIC_COMPILE_OPTION -fvisibility=default -O2 -Werror -fno-common -Wextra -Wfloat-equal)
+        set(AIR_COMMON_COMPILE_OPTION ${OPTIMIZE_OPTION} -fvisibility=hidden)
+        set(AIR_COMMON_DYNAMIC_COMPILE_OPTION ${OPTIMIZE_OPTION} -fvisibility=default)
     endif ()
 
 endif (CMAKE_BUILD_TYPE MATCHES GCOV)
