@@ -527,14 +527,27 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   auto data_buffers = DataBuffers(3, true);
   auto buffers = data_buffers.Value();
   auto input_desc = TensorDescs(2).Value();
+
+  // set input desc
+  input_desc[0].SetShape(GeShape({1, 1, 3, 4}));
+  input_desc[0].SetDataType(DT_FLOAT);
+  input_desc[1].SetShape(GeShape({1}));
+  input_desc[1].SetDataType(DT_INT64);
+
+   // set input data
+  buffers[0].SetData(nullptr, 1 * 1 * 3 * 4 * sizeof(float));
+  int64_t axes_data = 0;
+  buffers[1].SetData(reinterpret_cast<uint8_t*>(&axes_data), sizeof(int64_t));
+
   std::vector<DataBuffer> input_buffers{buffers[0], buffers[1]};
   auto output_desc = TensorDescs(1).Value();
   std::vector<DataBuffer> output_buffers{buffers[2]};
 
   ge::DynamicSingleOp *singleOp = nullptr;
-  EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
-
   OperatorFactoryImpl::operator_infershape_funcs_->emplace("SqueezeV3", SqueezeV3ShapeInfer);
+
+  EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
+  
   EXPECT_EQ(singleOp->ExecuteAsync(input_desc, input_buffers, output_desc, output_buffers), SUCCESS);
 }
 
@@ -596,6 +609,16 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
   auto data_buffers = DataBuffers(3, true);
   auto buffers = data_buffers.Value();
   auto input_desc = TensorDescs(2).Value();
+
+  input_desc[0].SetShape(GeShape({3, 4}));
+  input_desc[0].SetDataType(DT_FLOAT);
+  input_desc[1].SetShape(GeShape({1}));
+  input_desc[1].SetDataType(DT_INT64);
+
+  buffers[0].SetData(nullptr, 3 * 4 * sizeof(float));
+  int64_t axes_data = 0;
+  buffers[1].SetData(reinterpret_cast<uint8_t*>(&axes_data), sizeof(int64_t));
+
   std::vector<DataBuffer> input_buffers;
   input_buffers.emplace_back(buffers[0]);
   input_buffers.emplace_back(buffers[1]);
@@ -604,9 +627,11 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
   output_buffers.emplace_back(buffers[2]);
 
   ge::DynamicSingleOp *singleOp = nullptr;
-  EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
 
   OperatorFactoryImpl::operator_infershape_funcs_->emplace("UnsqueezeV3", ShapeInfer);
+
+  EXPECT_EQ(ge::GeExecutor::LoadDynamicSingleOpV2("dynamic_op", modelData, nullptr, &singleOp, 1), SUCCESS);
+
   EXPECT_EQ(singleOp->ExecuteAsync(input_desc, input_buffers, output_desc, output_buffers), SUCCESS);
 }
 
