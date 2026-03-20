@@ -12,8 +12,6 @@
 #include "mmpa/mmpa_api.h"
 #include "common/utils/rts_api_utils.h"
 #include "executor/dynamic_model_executor.h"
-#include "runtime/rt_mem_queue.h"
-#include "rt_error_codes.h"
 #include "aicpu/aicpu_schedule/aicpusd_interface.h"
 #include "graph/ge_context.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
@@ -182,5 +180,10 @@ void CpuSchedEventDispatcher::Register(uint32_t model_id, DynamicModelExecutor *
 void CpuSchedEventDispatcher::Deregister(uint32_t model_id) {
   std::lock_guard<std::mutex> lk(mu_);
   models_.erase(model_id);
+}
+
+CpuSchedEventDispatcher &CpuSchedEventDispatcher::GetInstance() {
+  static CpuSchedEventDispatcher instance;
+  return instance;
 }
 }  // namespace ge
