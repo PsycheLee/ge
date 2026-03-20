@@ -12,6 +12,7 @@
 
 #include "framework/runtime/stream_allocator.h"
 #include "depends/runtime/src/runtime_stub.h"
+#include "depends/ascendcl/src/ascendcl_stub.h"
 #include "framework/common/ge_inner_error_codes.h"
 
 namespace gert {
