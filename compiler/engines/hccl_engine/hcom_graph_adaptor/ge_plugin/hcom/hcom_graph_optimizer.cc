@@ -267,6 +267,175 @@ HcclResult HcomGraphOptimizer::HcomOptimizeOriginalGraph(ge::ComputeGraph &graph
   return HCCL_SUCCESS;
 }
 
+HcclResult HcomGraphOptimizer::SetSuperKernelScopeAttr(ge::ComputeGraph &graph) {
+  HCCL_INFO("SPK, start set SuperKernelScopeAttr.");
+  std::string superKernelScope;
+  HcclResult ret;
+  /* 遍历原图所有算子，对符合Superkernel条件的算子，做适配动作 */
+  for (auto nodePtr : graph.GetAllNodes()) {
+    if (!nodePtr) {
+      HCCL_WARNING("null node exists.");
+      continue;
+    }
+    auto opDescPtr = nodePtr->GetOpDesc();
+    if (!opDescPtr) {
+      HCCL_WARNING("desc of node[%s] is null.", nodePtr->GetName().c_str());
+      continue;
+    }
+    std::string sCollectiveType = opDescPtr->GetType();
+    if (CheckSupportedOP(sCollectiveType) != HCCL_SUCCESS) {
+      continue;
+    }
+
+    /* 判断当前算子是否是superkernel属性，如果不是，则跳过 */
+    bool bRet = ge::AttrUtils::HasAttr(opDescPtr, "_super_kernel_scope");
+    if (!bRet) {
+      HCCL_INFO("SPK, [HcomGraphOptimizer][SetSuperKernelScopeAttr]node [%s] op type [%s] has no superKernelScope attr",
+                nodePtr->GetName().c_str(), sCollectiveType.c_str());
+      continue;
+    }
+
+    /* 获取当前算子的superKernelScope属性，向算子获取对应模式和资源 */
+    bRet = ge::AttrUtils::GetStr(opDescPtr, "_super_kernel_scope", superKernelScope);
+    HCCL_INFO("SPK, [HcomGraphOptimizer][SetSuperKernelScopeAttr]node [%s] op type [%s] has superKernelScope attr[%s]",
+              nodePtr->GetName().c_str(), sCollectiveType.c_str(), superKernelScope.c_str());
+    CHK_PRT_RET(
+        !bRet,
+        HCCL_ERROR("[HcomGraphOptimizer][SetSuperKernelScopeAttr]node [%s] GetStr superKernelScope failed, op type[%s]",
+                   nodePtr->GetName().c_str(), sCollectiveType.c_str()),
+        HCCL_E_PARA);
+
+    /* 获取当前算子对应的模式和资源 */
+    u64 count = 0;
+    HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
+    /* op 只有reduce算子会用  AIV怎么用 暂时没看到用途，穿刺版本保留，值填写为无效值，先打桩 */
+    auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
+    HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
+
+    bool isSupportOP = AivSuperKernelMap.find(opType) != AivSuperKernelMap.end();
+    if (!isSupportOP || optionFeatureBaseRefreshable_ == 1) {
+      HCCL_WARNING("super kernel not support opType[%d] optionFeatureBaseRefreshable_[%d]", opType,
+                   optionFeatureBaseRefreshable_);
+      opDescPtr->DelAttr("_super_kernel_scope");
+      continue;
+    }
+
+    ret = HcomOpUtils::ConversionOpDataType(opDescPtr, sCollectiveType, dataType);
+    CHK_PRT_RET(
+        ret != HCCL_SUCCESS,
+        HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret),
+        ret);
+
+    std::string group;
+    int64_t comm = 0;
+    bool ifAiv = false;
+    char algName[ALG_NAME_MAX_LEN];
+    CHK_RET(GetCommFromOpDesc(opDescPtr, comm, group));
+
+    u32 rankSize = 0;
+    CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
+    // 通过opDesc 获取准确的count
+    ret = HcomOpUtils::GetCountFromOpDescSuperkernel(opDescPtr, sCollectiveType, dataType, count, rankSize);
+    CHK_PRT_RET(
+        ret != HCCL_SUCCESS,
+        HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+        ret);
+
+    HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+    if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
+      CHK_RET(HcomOpUtils::GetReduction(opDescPtr, reduction));
+    }
+    u32 aivCoreLimit;
+    CHK_RET(HcomOpUtils::GetAivCoreLimit(opDescPtr, sCollectiveType, aivCoreLimit));
+    CHK_RET(
+        HcomSelectAlg(comm, group.c_str(), count, nullptr, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
+    /* 判断获取出来的算子模式是否是AIV，如果不是，则将此算子的superkernel属性置为空 */
+    if (!ifAiv) {
+      HCCL_INFO("no support aiv, del superKernelScope attr");
+      opDescPtr->DelAttr("_super_kernel_scope");
+      continue;
+    }
+
+    /* 将算子的superKernelScope属性设置为AIV */
+    ge::AttrUtils::SetBool(opDescPtr, "_hccl", true);
+    std::string binPath{};
+    std::string funcName{};
+    CHK_RET(SKGetAlgPath(opType, binPath));
+
+    std::string socVersion{};
+    if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
+      HCCL_ERROR("[HcomGraphOptimizer][SetSuperKernelScopeAttr] get soc version failed");
+      return HCCL_E_NOT_FOUND;
+    }
+
+    if (socVersion.find("Ascend950") != std::string::npos) {
+      auto itMap = AivSuperKernelMapV2.find(opType);
+      auto it = (itMap->second).find(algName);
+      if (it != (itMap->second).end()) {
+        std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
+        ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+        ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+        funcName = it->second.second;
+        ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName + "_" + GetDataTypeEnumStr(dataType));
+      } else {
+        HCCL_WARNING("no support alg, del superKernelScope attr");
+        opDescPtr->DelAttr("_super_kernel_scope");
+      }
+    } else {
+      bool isDeterOptype = (opType == HCCL_CMD_ALLREDUCE || opType == HCCL_CMD_REDUCE_SCATTER);
+      u8 deterministic = DETERMINISTIC_DISABLE;
+      CHK_RET(GetDeterministic(deterministic));
+      if (deterministic != DETERMINISTIC_DISABLE && isDeterOptype) {
+        auto itMap = AivSuperKernelDeterMap.find(opType);
+        auto it = (itMap->second).find(algName);
+        if (it != (itMap->second).end()) {
+          std::string binFilePath = binPath + it->second.first + ".o";
+          ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+          ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+          funcName = it->second.second;
+          ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
+        } else {
+          HCCL_WARNING("no support aiv, del superKernelScope attr");
+          opDescPtr->DelAttr("_super_kernel_scope");
+        }
+      } else {
+        auto itMap = AivSuperKernelMap.find(opType);
+        auto it = (itMap->second).find(algName);
+        if (it != (itMap->second).end()) {
+          if (std::string(algName).find("91093") == std::string::npos) {
+            std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
+            ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+            ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+            funcName = it->second.second;
+            ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName + "_" + GetDataTypeEnumStr(dataType));
+          } else {
+            std::string binFilePath = binPath + it->second.first + ".o";
+            ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+            ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+            funcName = it->second.second;
+            ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
+          }
+        } else {
+          HCCL_WARNING("no support aiv, del superKernelScope attr");
+          opDescPtr->DelAttr("_super_kernel_scope");
+        }
+      }
+    }
+    // 将NumBlocks包装成Hcom层接口，层层下发参数，到Hccl communictor里计算结果并返回到这一层。
+    u32 numBlocks{};
+    CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, 0, dataType, aivCoreLimit, algName, &numBlocks));
+    ge::AttrUtils::SetInt(opDescPtr, "hcom_block_dim", numBlocks);
+
+    HCCL_INFO("[HcomGraphOptimizer][SetSuperKernelScopeAttr] rankSize[%u] aivCoreLimit[%u] numBlocks[%u]", rankSize,
+              aivCoreLimit, numBlocks);
+
+    HCCL_INFO("[HcomGraphOptimizer][SetSuperKernelScopeAttr] Support SPK Optype[%s] funcName[%s]",
+              sCollectiveType.c_str(), funcName.c_str());
+  }
+
+  return HCCL_SUCCESS;
+}
+
 ge::Status HcomGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph) {
   HcclResult ret;
   bool uknownShapeGraph = false;
@@ -736,175 +905,6 @@ HcclResult SKGetAlgPath(HcclCMDType opType, std::string &binaryPath) {
     }
     binaryPath = libPath.substr(libPath.rfind(":", mid) + 1, diff - 1);
   }
-  return HCCL_SUCCESS;
-}
-
-HcclResult HcomGraphOptimizer::SetSuperKernelScopeAttr(ge::ComputeGraph &graph) {
-  HCCL_INFO("SPK, start set SuperKernelScopeAttr.");
-  std::string superKernelScope;
-  HcclResult ret;
-  /* 遍历原图所有算子，对符合Superkernel条件的算子，做适配动作 */
-  for (auto nodePtr : graph.GetAllNodes()) {
-    if (!nodePtr) {
-      HCCL_WARNING("null node exists.");
-      continue;
-    }
-    auto opDescPtr = nodePtr->GetOpDesc();
-    if (!opDescPtr) {
-      HCCL_WARNING("desc of node[%s] is null.", nodePtr->GetName().c_str());
-      continue;
-    }
-    std::string sCollectiveType = opDescPtr->GetType();
-    if (CheckSupportedOP(sCollectiveType) != HCCL_SUCCESS) {
-      continue;
-    }
-
-    /* 判断当前算子是否是superkernel属性，如果不是，则跳过 */
-    bool bRet = ge::AttrUtils::HasAttr(opDescPtr, "_super_kernel_scope");
-    if (!bRet) {
-      HCCL_INFO("SPK, [HcomGraphOptimizer][SetSuperKernelScopeAttr]node [%s] op type [%s] has no superKernelScope attr",
-                nodePtr->GetName().c_str(), sCollectiveType.c_str());
-      continue;
-    }
-
-    /* 获取当前算子的superKernelScope属性，向算子获取对应模式和资源 */
-    bRet = ge::AttrUtils::GetStr(opDescPtr, "_super_kernel_scope", superKernelScope);
-    HCCL_INFO("SPK, [HcomGraphOptimizer][SetSuperKernelScopeAttr]node [%s] op type [%s] has superKernelScope attr[%s]",
-              nodePtr->GetName().c_str(), sCollectiveType.c_str(), superKernelScope.c_str());
-    CHK_PRT_RET(
-        !bRet,
-        HCCL_ERROR("[HcomGraphOptimizer][SetSuperKernelScopeAttr]node [%s] GetStr superKernelScope failed, op type[%s]",
-                   nodePtr->GetName().c_str(), sCollectiveType.c_str()),
-        HCCL_E_PARA);
-
-    /* 获取当前算子对应的模式和资源 */
-    u64 count = 0;
-    HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
-    /* op 只有reduce算子会用  AIV怎么用 暂时没看到用途，穿刺版本保留，值填写为无效值，先打桩 */
-    auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
-    HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
-
-    bool isSupportOP = AivSuperKernelMap.find(opType) != AivSuperKernelMap.end();
-    if (!isSupportOP || optionFeatureBaseRefreshable_ == 1) {
-      HCCL_WARNING("super kernel not support opType[%d] optionFeatureBaseRefreshable_[%d]", opType,
-                   optionFeatureBaseRefreshable_);
-      opDescPtr->DelAttr("_super_kernel_scope");
-      continue;
-    }
-
-    ret = HcomOpUtils::ConversionOpDataType(opDescPtr, sCollectiveType, dataType);
-    CHK_PRT_RET(
-        ret != HCCL_SUCCESS,
-        HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret),
-        ret);
-
-    std::string group;
-    int64_t comm = 0;
-    bool ifAiv = false;
-    char algName[ALG_NAME_MAX_LEN];
-    CHK_RET(GetCommFromOpDesc(opDescPtr, comm, group));
-
-    u32 rankSize = 0;
-    CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
-    // 通过opDesc 获取准确的count
-    ret = HcomOpUtils::GetCountFromOpDescSuperkernel(opDescPtr, sCollectiveType, dataType, count, rankSize);
-    CHK_PRT_RET(
-        ret != HCCL_SUCCESS,
-        HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
-        ret);
-
-    HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
-    if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
-      CHK_RET(HcomOpUtils::GetReduction(opDescPtr, reduction));
-    }
-    u32 aivCoreLimit;
-    CHK_RET(HcomOpUtils::GetAivCoreLimit(opDescPtr, sCollectiveType, aivCoreLimit));
-    CHK_RET(
-        HcomSelectAlg(comm, group.c_str(), count, nullptr, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
-    /* 判断获取出来的算子模式是否是AIV，如果不是，则将此算子的superkernel属性置为空 */
-    if (!ifAiv) {
-      HCCL_INFO("no support aiv, del superKernelScope attr");
-      opDescPtr->DelAttr("_super_kernel_scope");
-      continue;
-    }
-
-    /* 将算子的superKernelScope属性设置为AIV */
-    ge::AttrUtils::SetBool(opDescPtr, "_hccl", true);
-    std::string binPath{};
-    std::string funcName{};
-    CHK_RET(SKGetAlgPath(opType, binPath));
-
-    std::string socVersion{};
-    if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
-      HCCL_ERROR("[HcomGraphOptimizer][SetSuperKernelScopeAttr] get soc version failed");
-      return HCCL_E_NOT_FOUND;
-    }
-
-    if (socVersion.find("Ascend950") != std::string::npos) {
-      auto itMap = AivSuperKernelMapV2.find(opType);
-      auto it = (itMap->second).find(algName);
-      if (it != (itMap->second).end()) {
-        std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
-        ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
-        ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
-        funcName = it->second.second;
-        ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName + "_" + GetDataTypeEnumStr(dataType));
-      } else {
-        HCCL_WARNING("no support alg, del superKernelScope attr");
-        opDescPtr->DelAttr("_super_kernel_scope");
-      }
-    } else {
-      bool isDeterOptype = (opType == HCCL_CMD_ALLREDUCE || opType == HCCL_CMD_REDUCE_SCATTER);
-      u8 deterministic = DETERMINISTIC_DISABLE;
-      CHK_RET(GetDeterministic(deterministic));
-      if (deterministic != DETERMINISTIC_DISABLE && isDeterOptype) {
-        auto itMap = AivSuperKernelDeterMap.find(opType);
-        auto it = (itMap->second).find(algName);
-        if (it != (itMap->second).end()) {
-          std::string binFilePath = binPath + it->second.first + ".o";
-          ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
-          ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
-          funcName = it->second.second;
-          ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
-        } else {
-          HCCL_WARNING("no support aiv, del superKernelScope attr");
-          opDescPtr->DelAttr("_super_kernel_scope");
-        }
-      } else {
-        auto itMap = AivSuperKernelMap.find(opType);
-        auto it = (itMap->second).find(algName);
-        if (it != (itMap->second).end()) {
-          if (std::string(algName).find("91093") == std::string::npos) {
-            std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
-            ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
-            ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
-            funcName = it->second.second;
-            ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName + "_" + GetDataTypeEnumStr(dataType));
-          } else {
-            std::string binFilePath = binPath + it->second.first + ".o";
-            ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
-            ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
-            funcName = it->second.second;
-            ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
-          }
-        } else {
-          HCCL_WARNING("no support aiv, del superKernelScope attr");
-          opDescPtr->DelAttr("_super_kernel_scope");
-        }
-      }
-    }
-    // 将NumBlocks包装成Hcom层接口，层层下发参数，到Hccl communictor里计算结果并返回到这一层。
-    u32 numBlocks{};
-    CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, 0, dataType, aivCoreLimit, algName, &numBlocks));
-    ge::AttrUtils::SetInt(opDescPtr, "hcom_block_dim", numBlocks);
-
-    HCCL_INFO("[HcomGraphOptimizer][SetSuperKernelScopeAttr] rankSize[%u] aivCoreLimit[%u] numBlocks[%u]", rankSize,
-              aivCoreLimit, numBlocks);
-
-    HCCL_INFO("[HcomGraphOptimizer][SetSuperKernelScopeAttr] Support SPK Optype[%s] funcName[%s]",
-              sCollectiveType.c_str(), funcName.c_str());
-  }
-
   return HCCL_SUCCESS;
 }
 
@@ -1668,6 +1668,85 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, OpParamGraph
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
       ret);
+
+  // 补充参数
+  // 设置 dataType
+  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
+  ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret), ret);
+
+  ret = HcceSetOpParamGraphModeDataType(opParamPtr, &dataType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set data type failed.", ret),
+      ret);
+
+  // 设置 DataCount
+  u64 count = 0;
+  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+              ret);
+  ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
+      ret);
+
+  // 设置 rankSize
+  int64_t hcomComm = 0;
+  std::string sGroup;
+  ret = GetCommFromOpDesc(node.GetOpDesc(), hcomComm, sGroup);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: GetGroupFromOpDesc failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+  if (hcomComm != static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
+    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &(hcomOpParam->group)));
+  } else {
+    hcomOpParam->group = const_cast<char *>(sGroup.c_str());
+  }
+
+  u32 rankSize = 0;
+  if (!IsOfflineCompilation()) {
+    if (hcomComm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
+      CHK_RET(HcomGetRankSize(sGroup.c_str(), &rankSize));
+    } else {
+      char *group = nullptr;
+      CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+      CHK_RET(HcomGetRankSize(group, &rankSize));
+    }
+  } else {
+    // 离线编译ranksize在HcomCalcOpResOffline中计算
+  }
+  if ((sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) || (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER)) {
+    CHK_PRT_RET((!ge::AttrUtils::GetInt(node.GetOpDesc(), HCOM_ATTR_RANK_SIZE, rankSize)),
+                HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s] get  attr[%s] failed.", sCollectiveType.c_str(),
+                           HCOM_ATTR_RANK_SIZE.c_str()),
+                HCCL_E_PARA);
+    CHK_PRT_RET((rankSize <= 0),
+                HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: rank_size[%d] should be "
+                           "greater than 0.",
+                           sCollectiveType.c_str(), rankSize),
+                HCCL_E_PARA);
+  }
+  ret = HcceSetOpParamGraphModeRankSize(opParamPtr, &rankSize);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set rank_size[%d] failed.", ret, rankSize),
+      ret);
+  
+  // 获取cclbuffer size
+  u64 cclBuffSize;
+  CHK_RET(GetCCLBufferAvailableSize(cclBuffSize));
+  ret = HcceSetOpParamGraphModeHCCLBufferSize(opParamPtr, &cclBuffSize);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      ret);
+
   return HCCL_SUCCESS;
 }
 
