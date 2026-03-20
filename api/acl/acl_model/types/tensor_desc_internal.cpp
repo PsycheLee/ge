@@ -616,28 +616,28 @@ aclError aclSetTensorPlaceMentImpl(aclTensorDesc *desc, aclMemType memType)
     return ACL_SUCCESS;
 }
 
-void aclTensorDesc::BackupDimsAndShapeRanges()
+void aclTensorDesc::BackupDimsAndShapeRanges() const
 {
     dimsBackup = dims;
     storageDimsBackup = storageDims;
     shapeRangeBackup = shapeRange;
 }
 
-void aclTensorDesc::RecoverDimsAndShapeRanges()
+void aclTensorDesc::RecoverDimsAndShapeRanges() const
 {
     dims = dimsBackup;
     storageDims = storageDimsBackup;
     shapeRange = shapeRangeBackup;
 }
 
-void aclTensorDesc::BackupConst()
+void aclTensorDesc::BackupConst() const
 {
     isConstBackup = isConst;
     constDataBufBackup = constDataBuf;
     constDataLenBackup = constDataLen;
 }
 
-void aclTensorDesc::RecoverConst()
+void aclTensorDesc::RecoverConst() const
 {
     isConst = isConstBackup;
     constDataBuf = constDataBufBackup;

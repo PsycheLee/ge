@@ -81,7 +81,7 @@ public:
 
     aclError SetHostMemToConst(const AclOp &aclopHostMemToConst, bool &isExistConst) const;
 
-    static aclError SetTensorConst(aclTensorDesc *const desc, const aclDataBuffer *const dataBuffer);
+    static aclError SetTensorConst(const aclTensorDesc *const desc, const aclDataBuffer *const dataBuffer);
 
     void SetMaxOpNum(const uint64_t maxOpNum);
 
