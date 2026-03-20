@@ -3814,7 +3814,46 @@ void BlockMemAssigner::ReleaseInputNodeOutMemory(const NodePtr &node) {
     ReleaseMemory(block, reusable_memory[block->stream_id_], stream_id,
                   symbol, is_no_release_node_out_block);
     if (block->ref_count_ == 0 && (stream_id == block->stream_id_)) {
-      SetLastUsedInputMemAttr(node, in_anchor->GetIdx(), bool_attr_);
+      // Skip lifecycle marking for memory blocks that contain input reuse Data nodes.
+      // Setting is_end_of_inputmem_lifecycle=true triggers L2 Cache READ_INVALID / CMO Invalid,
+      // which can cause cache incoherency when STATIC_MEMORY_POLICY=2 remaps physical pages.
+      // Note: must check all nodes in the block (not just in_data_node), because the block may
+      // be shared via offset reuse — in_data_node is the direct upstream (e.g. MatMul), but the
+      // block's node_type_index_list_ contains the original Data node that owns the memory.
+      bool is_input_reuse_mem = false;
+      if (!input_index_to_reuse_mem_flag_.empty()) {
+        for (const auto &nti : block->NodeTypeIndexList()) {
+          if (nti.node_ == nullptr) {
+            continue;
+          }
+          const auto *nti_op_desc = nti.node_->GetOpDescBarePtr();
+          if (nti_op_desc == nullptr) {
+            continue;
+          }
+          // Only Data nodes have ATTR_NAME_INDEX
+          int32_t data_index = 0;
+          if (ge::AttrUtils::GetInt(nti_op_desc, ATTR_NAME_INDEX, data_index) &&
+              (data_index >= 0) &&
+              (static_cast<size_t>(data_index) < input_index_to_reuse_mem_flag_.size()) &&
+              input_index_to_reuse_mem_flag_[data_index]) {
+            is_input_reuse_mem = true;
+            GELOGI("[InputReuseMem] Block contains input reuse Data node: data_index=%d, "
+                   "block owner=%s, current consumer=%s input[%d], peer=%s output[%d]. "
+                   "Skipping is_end_of_inputmem_lifecycle.",
+                   data_index, nti.node_->GetNamePtr(), node->GetNamePtr(), in_anchor->GetIdx(),
+                   in_data_node->GetNamePtr(), in_data_node_out_index);
+            break;
+          }
+        }
+      }
+      if (!is_input_reuse_mem) {
+        GELOGD("[InputReuseMem] Setting is_end_of_inputmem_lifecycle: consumer=%s input[%d], "
+               "peer=%s output[%d], block node_count=%zu",
+               node->GetNamePtr(), in_anchor->GetIdx(),
+               in_data_node->GetNamePtr(), in_data_node_out_index,
+               block->NodeTypeIndexList().size());
+        SetLastUsedInputMemAttr(node, in_anchor->GetIdx(), bool_attr_);
+      }
     }
   }
 }
