@@ -397,7 +397,7 @@ aclError AclRuntimeStub::aclrtCreateStream(aclrtStream *stream) {
   if(g_free_stream_num <= 0) {
     return ACL_ERROR_RT_INTERNAL_ERROR;
   }
-  g_free_stream_num--;
+  // g_free_stream_num--;
   *stream = new uint32_t;
   return ACL_SUCCESS;
 }
@@ -406,7 +406,7 @@ aclError AclRuntimeStub::aclrtCreateStreamWithConfig(aclrtStream *stream, uint32
   if(g_free_stream_num <= 0) {
     return ACL_ERROR_RT_INTERNAL_ERROR;
   }
-  g_free_stream_num--;
+  // g_free_stream_num--;
   *stream = new uint32_t;
   return ACL_SUCCESS;
 }
@@ -415,7 +415,7 @@ aclError AclRuntimeStub::aclrtDestroyStream(aclrtStream stream) {
   if (stream != nullptr) {
     delete (uint32_t *)stream;
   }
-  g_free_stream_num++;
+  // g_free_stream_num++;
   return ACL_SUCCESS;
 }
 
@@ -423,7 +423,7 @@ aclError AclRuntimeStub::aclrtDestroyStreamForce(aclrtStream stream) {
   if (stream != nullptr) {
     delete (uint32_t *)stream;
   }
-  g_free_stream_num++;
+  // g_free_stream_num++;
   return ACL_SUCCESS;
 }
 
