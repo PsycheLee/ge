@@ -81,8 +81,8 @@ uint8_t AscSubgraphNodeCount(const NodePtr & AscNode , const string &node_type) 
 }  // namespace
 
 class LoweringAndCanfuseUT : public testing::Test {
- public:
- protected:
+  public:
+  protected:
   void SetUp() override {
     AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
@@ -97,6 +97,117 @@ class LoweringAndCanfuseUT : public testing::Test {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
   std::unique_ptr<es::Graph> es_graph_;
+
+  void BuildReluCastReshapeMultiRefConcatGraph() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"512", "32"});
+
+    auto data4 = es_graph_->CreateInput(1, "data4", nullptr);
+    data4.SetSymbolShape({"512", "1", "32"});
+    auto data5 = es_graph_->CreateInput(2, "data5", nullptr);
+    data5.SetSymbolShape({"512", "1", "32"});
+    auto data6 = es_graph_->CreateInput(3, "data6", nullptr);
+    data6.SetSymbolShape({"512", "1", "32"});
+
+    auto relu = es::Relu(data0);
+    relu.SetSymbolShape({"512", "32"});
+    auto cast1 = es::Cast(relu, ge::DT_FLOAT16);
+    cast1.SetSymbolShape({"512", "32"});
+
+    auto expand_axis2 = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{2});
+    expand_axis2.SetSymbolShape({"1"});
+    auto expand2 = es::ExpandDims(cast1, expand_axis2);
+    expand2.SetSymbolShape({"512", "32", "1"});
+
+    auto cast3 = es::Cast(expand2, ge::DT_FLOAT);
+    cast3.SetSymbolShape({"512", "32", "1"});
+
+    auto expand_axis1 = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    expand_axis1.SetSymbolShape({"1"});
+    auto expand1 = es::ExpandDims(cast1, expand_axis1);
+    expand1.SetSymbolShape({"512", "1", "32"});
+
+    auto cast2 = es::Cast(expand1, ge::DT_FLOAT);
+    cast2.SetSymbolShape({"512", "1", "32"});
+    auto concat = es::ConcatD({cast2, data4, data5, data6}, 1);
+    concat.SetSymbolShape({"512", "4", "32"});
+
+    es_graph_->SetOutput(concat, 0);
+    es_graph_->SetOutput(cast3, 1);
+  }
+
+  void PrintComputeGraphNodes(const ComputeGraphPtr &cg) {
+    for (const auto &node : cg->GetAllNodes()) {
+      std::cout << "Node: " << node->GetName() << ", Type: " << node->GetType() << std::endl;
+    }
+  }
+
+  void PrintAscBackendNodesInfo(const ComputeGraphPtr &cg) {
+    for (const auto &node : cg->GetDirectNode()) {
+      if (node->GetType() == "AscBackend") {
+        auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
+        ASSERT_NE(autofuse_attr, nullptr);
+
+        bool is_concat = autofuse_attr->HasFuseType(loop::FuseType::kConcat);
+        std::cout << "=== AscBackend: " << node->GetName() << ", is_concat: " << is_concat << " ===" << std::endl;
+
+        const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
+        ASSERT_NE(attr, nullptr);
+        ASSERT_NE(attr->GetAscGraph(), nullptr);
+
+        for (const auto &asc_node : attr->GetAscGraph()->GetAllNodes()) {
+          asc_adapt::TensorInfo tensor_desc;
+          ASSERT_EQ(asc_adapt::GetTensorInfo(asc_node, tensor_desc), SUCCESS);
+          std::cout << "  AscNode: " << asc_node->GetName() << ", Type: " << asc_node->GetType()
+                    << ", Repeats: " << AutofuseUtils::VectorToStr(tensor_desc.repeats) << std::endl;
+        }
+      }
+    }
+  }
+
+  void VerifyAscNodeNoSizeOneAxis(const NodePtr &asc_node, bool is_concat) {
+    asc_adapt::TensorInfo tensor_desc;
+    ASSERT_EQ(asc_adapt::GetTensorInfo(asc_node, tensor_desc), SUCCESS);
+    std::cout << "  AscNode: " << asc_node->GetName() << ", Type: " << asc_node->GetType()
+              << ", Repeats: " << AutofuseUtils::VectorToStr(tensor_desc.repeats) << std::endl;
+    if (!is_concat) {
+      for (size_t i = 0; i < tensor_desc.repeats.size(); ++i) {
+        EXPECT_NE(tensor_desc.repeats[i], 1) << "Found size=1 axis in " << asc_node->GetName();
+      }
+    }
+  }
+
+  void VerifyAscBackendNode(const NodePtr &node) {
+    auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
+    ASSERT_NE(autofuse_attr, nullptr);
+
+    bool is_concat = autofuse_attr->HasFuseType(loop::FuseType::kConcat);
+    std::cout << "=== AscBackend: " << node->GetName() << ", is_concat: " << is_concat << " ===" << std::endl;
+
+    const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
+    ASSERT_NE(attr, nullptr);
+    ASSERT_NE(attr->GetAscGraph(), nullptr);
+
+    for (const auto &asc_node : attr->GetAscGraph()->GetAllNodes()) {
+      VerifyAscNodeNoSizeOneAxis(asc_node, is_concat);
+    }
+  }
+
+  void VerifyFusedAscBackendNodes(const ComputeGraphPtr &cg) {
+    for (const auto &node : cg->GetDirectNode()) {
+      if (node->GetType() != "FusedAscBackend") {
+        continue;
+      }
+      std::cout << "=== FusedAscBackend: " << node->GetName() << " ===" << std::endl;
+      const auto attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
+      auto ge_or_fused_asc_backend_graph = attr->GetFuseComputeGraph();
+      for (const auto &node : ge_or_fused_asc_backend_graph->GetAllNodes()) {
+        if (node->GetType() == "AscBackend") {
+          VerifyAscBackendNode(node);
+        }
+      }
+    }
+  }
 };
 
 TEST_F(LoweringAndCanfuseUT, EleAndEleLoweringCanfuse) {
@@ -1163,6 +1274,198 @@ TEST_F(LoweringAndCanfuseUT, SliceAndElemAndConcat) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
+void VerifyBroadcastNode(const NodePtr &broadcast_node, const Symbol &s0, const Symbol &s1, const Symbol &s2) {
+  NodePtr broadcast_input_node;
+  ASSERT_EQ(asc_adapt::GetPeerOutNode(broadcast_node, broadcast_input_node, 0), SUCCESS);
+  ASSERT_EQ(broadcast_input_node->GetType(), "Broadcast");
+
+  GeTensorDescPtr broadcast_tensor_desc;
+  ASSERT_EQ(asc_adapt::GetOutputTensorDesc(broadcast_node, broadcast_tensor_desc), SUCCESS);
+  auto broadcast_attr = broadcast_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+  ASSERT_NE(broadcast_attr, nullptr);
+  ASSERT_EQ(broadcast_attr->repeats.size(), 3);
+  ASSERT_EQ(broadcast_attr->repeats[0], s0);
+  ASSERT_EQ(broadcast_attr->repeats[1], s1);
+  ASSERT_EQ(broadcast_attr->repeats[2], s2);
+}
+
+void VerifyReduceNode(const NodePtr &reduce_node, const Symbol &ONE, const Symbol &s1, const Symbol &s2) {
+  NodePtr reduce_input_node;
+  ASSERT_EQ(asc_adapt::GetPeerOutNode(reduce_node, reduce_input_node, 0), SUCCESS);
+  ASSERT_EQ(reduce_input_node->GetType(), "Broadcast");
+
+  GeTensorDescPtr reduce_tensor_desc;
+  ASSERT_EQ(asc_adapt::GetOutputTensorDesc(reduce_node, reduce_tensor_desc), SUCCESS);
+  auto reduce_attr = reduce_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+  ASSERT_NE(reduce_attr, nullptr);
+  ASSERT_EQ(reduce_attr->repeats.size(), 3);
+  ASSERT_EQ(reduce_attr->repeats[0], ONE);
+  ASSERT_EQ(reduce_attr->repeats[1], s1);
+  ASSERT_EQ(reduce_attr->repeats[2], s2);
+}
+
+void VerifyAscBackendNode(const NodePtr &node, size_t &broadcast_cnt, bool &found_reduce, 
+                          NodePtr &reduce_node, NodePtr &broadcast_node) {
+  cout << kAscBackendType << "    " << node->GetName() << endl;
+  const auto &op_desc = node->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+  EXPECT_NE(attr, nullptr);
+  EXPECT_NE(attr->GetAscGraph(), nullptr);
+  for (auto asc_node : AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()))->GetDirectNode()) {
+    asc_adapt::TensorInfo tensor_desc;
+    ASSERT_EQ(asc_adapt::GetTensorInfo(asc_node, tensor_desc), SUCCESS);
+    cout << "ascgraph node: " << asc_node->GetName() << AutofuseUtils::VectorToStr(tensor_desc.repeats).c_str() << endl;
+    if (asc_node->GetType() == "Sum") {
+      found_reduce = true;
+      reduce_node = asc_node;
+    }
+    if (asc_node->GetType() == "Broadcast") {
+      broadcast_cnt++;
+      broadcast_node = asc_node;
+    }
+  }
+}
+
+void VerifyBroadcastAndReduceNodes(const ComputeGraphPtr &cg, const Symbol &s0, const Symbol &s1, const Symbol &s2,
+                                     const Symbol &ONE) {
+  size_t broadcast_cnt = 0;
+  bool found_reduce = false;
+  NodePtr reduce_node = nullptr;
+  NodePtr broadcast_node = nullptr;
+
+  for (const auto &node : cg->GetDirectNode()) {
+    cout << node->GetName() << endl;
+    if (node->GetType() == kAscBackendType) {
+      VerifyAscBackendNode(node, broadcast_cnt, found_reduce, reduce_node, broadcast_node);
+
+      ASSERT_TRUE(found_reduce);
+      ASSERT_EQ(broadcast_cnt, 3);
+      ASSERT_NE(broadcast_node, nullptr);
+
+      VerifyBroadcastNode(broadcast_node, s0, s1, s2);
+      VerifyReduceNode(reduce_node, ONE, s1, s2);
+    }
+  }
+}
+
+void RunCommonProcessing(const ComputeGraphPtr &cg) {
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::SaveReduceOriginalAxisToFuseAttr(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+}
+
+// reduce不支持后融合带broadcast的elewise,不经过canfuse融合更新Fuseattr的reduce前的轴信息验证
+TEST_F(LoweringAndCanfuseUT, BroadcastWithReduceInSameAxis) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1", "1", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto broadcast = es::BroadcastTo(data0, data1);
+    broadcast.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(broadcast, {0}, true);
+    reduce.SetSymbolShape({"1", "s1", "s2"});
+    auto add = es::Add(reduce, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(add, 0);
+  }();
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(16, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(32, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  RunCommonProcessing(cg);
+  SetCurShapeEnvContext(nullptr);
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+
+  VerifyBroadcastAndReduceNodes(cg, s0, s1, s2, ONE);
+}
+
+// reduce后融合纯elewise（不带broadcast）在canfuse做融合后的Fuseattr是否有reduce前的轴信息保存验证
+TEST_F(LoweringAndCanfuseUT, BroadcastWithReduceInSameAxis2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1", "1", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"1", "s1", "s2"});
+    auto broadcast = es::BroadcastTo(data0, data1);
+    broadcast.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSumD(broadcast, {0}, true);
+    reduce.SetSymbolShape({"1", "s1", "s2"});
+    auto add = es::Add(reduce, data2);
+    add.SetSymbolShape({"1", "s1", "s2"});
+    es_graph_->SetOutput(add, 0);
+  }();
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(16, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(32, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  for (const auto &node : cg->GetDirectNode()) {
+    cout << "lowering:" << node->GetName() << endl;
+  }
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::SaveReduceOriginalAxisToFuseAttr(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+
+  VerifyBroadcastAndReduceNodes(cg, s0, s1, s2, ONE);
+}
+
+TEST_F(LoweringAndCanfuseUT, ReluCastReshapeMultiRefConcat) {
+  BuildReluCastReshapeMultiRefConcatGraph();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  std::cout << "=== Before Lowering ===" << std::endl;
+  PrintComputeGraphNodes(cg);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  PrintAscBackendNodesInfo(cg);
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  std::cout << "=== After Post Process ===" << std::endl;
+  PrintComputeGraphNodes(cg);
+  VerifyFusedAscBackendNodes(cg);
+
   SetCurShapeEnvContext(nullptr);
 }
 }  // namespace ge
