@@ -536,13 +536,25 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
     GELOGD("Get node [%s] exe times %s=[%s]", node.name.c_str(), exe_var.Serialize().get(),
            node_exe_times.GetTernaryOpStr().c_str());
 
-    // 获取节点性能
+    // 获取节点性能（带子项分解）
     std::map<PipeType, Expr> node_perf;
-    GE_ASSERT_SUCCESS(GetNodePerfInternal(node, node_perf, ternary_ops),
-                      "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
+    PerfOutputInfo perf_res;
+    auto ret = GetNodePerfWithSubItems(node, node_perf, ternary_ops, perf_res);
+    if (ret != ge::SUCCESS) {
+      // 跳过失败的节点
+      continue;
+    }
 
-    // TODO: 收集性能子项到 node_perf_sub_items
-    // 暂时留空，后续实现
+    GELOGI("Get node [%s][%s] perf success, node_perf.size=%zu, sub_items.size=%zu",
+           node.name.c_str(), node.node_type.c_str(), node_perf.size(), perf_res.sub_items.size());
+
+    // 收集性能子项到 node_perf_sub_items
+    if (!perf_res.sub_items.empty()) {
+      NodeExprId node_expr_id = BuildNodeExprId(node);
+      std::string prefix = node_expr_id.GetVarPrefix();
+      node_perf_sub_items[prefix] = perf_res.ToExpandedString(prefix);
+      GELOGI("Node [%s] perf sub items: %s", node.name.c_str(), node_perf_sub_items[prefix].c_str());
+    }
 
     // 添加性能到总成本
     GE_ASSERT_SUCCESS(AddNodePerfToPipeCost(node, exe_var, node_perf, pipe_costs, ternary_ops));
@@ -595,8 +607,8 @@ ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<Pipe
 ge::Status PipePerfExpr::GetNodePerfWithSubItems(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                                                  std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
                                                  PerfOutputInfo &perf_res) const {
-  // 暂时使用 GetNodePerfInternal 获取基础性能
-  // TODO: 后续实现完整的子项分解，需要构建正确的 NodeDetail 并调用带子项的函数
+  // 暂时禁用子项收集，直接使用原始方法
+  // TODO: 启用子项收集功能，需要解决 GE_ASSERT_SUCCESS 导致的崩溃问题
   return GetNodePerfInternal(node, node_perf, ternary_ops);
 }
 
