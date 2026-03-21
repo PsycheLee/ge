@@ -281,7 +281,6 @@ bool IsSocVersion91093(std::string socVersion) {
          socVersion == "Ascend910_9382" || socVersion == "Ascend910_9372" || socVersion == "Ascend910_9362";
 }
 
-void SetThreadName(const std::string &threadStr) {
   // 线程名应限制在15个字符内，防止被截断
   s32 sRet = pthread_setname_np(pthread_self(), threadStr.c_str());
   CHK_PRT_CONT(sRet != 0, HCCL_WARNING("err[%d] link[%s] nameSet failed.", sRet, threadStr.c_str()));
@@ -368,4 +367,25 @@ HcclResult SalParseInformation(nlohmann::json &parseInformation, const std::stri
   }
   return HCCL_SUCCESS;
 }
+
+HcclResult IsUsingOpenSource(bool &openSource) {
+  std::string socVersion{};
+  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
+    HCCL_ERROR("[HcomBaseFuns][IsUsingOpenSource] get soc version failed");
+    return HCCL_E_NOT_FOUND;
+  }
+  HCCL_INFO("[HcomBaseFuns] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
+  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
+
+  if (socVersion.find("Ascend950") == std::string::npos) {
+    openSource = false;
+  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
+    openSource = true;
+  } else {
+    openSource = false;
+  }
+  return HCCL_SUCCESS;
+}
+
+
 }  // namespace hccl

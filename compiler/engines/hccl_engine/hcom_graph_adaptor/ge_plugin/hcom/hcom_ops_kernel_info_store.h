@@ -205,7 +205,6 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomAicpuStreamUnRegister(ge::GETaskInfo &task);
   HcclResult SetAivCoreLimit(const ge::GETaskInfo &task);
   HcclResult SetGlobalWorkSpace(const int64_t &hcomComm, const string &sGroup, std::vector<void *> globalWorkSpaceAddr);
-  HcclResult IsUsingOpenSource(bool &opensource) const;
 
 #ifndef OPEN_BUILD_PROJECT
   HcclResult CleanInterMemory(DevType devType, std::vector<std::int64_t> &crackSize,

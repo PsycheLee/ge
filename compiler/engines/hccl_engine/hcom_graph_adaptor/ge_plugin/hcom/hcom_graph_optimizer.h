@@ -83,7 +83,6 @@ class HcomGraphOptimizer : public ge::GraphOptimizer {
   HcclResult SetOpWorkerSpaceForKnowShape(ge::Node &node, u64 &opMemSize);
   HcclResult GetOriginalGraphShapeTypeFromDesc(const ge::OpDescPtr &op, u32 &shapeType);
   HcclResult CheckForceUnknown(const ge::Node &node, u32 &taskNum);
-  HcclResult IsUsingOpenSource(bool &opensource) const;
 
   bool IsSubgraphMultiBatch(ge::ComputeGraph &graph);
 
