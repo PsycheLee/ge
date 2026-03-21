@@ -243,6 +243,7 @@ inline const std::string kCeil = "Ceil";
 inline const std::string kCos = "Cos";
 inline const std::string kAcos = "Acos";
 inline const std::string kCosh = "Cosh";
+inline const std::string kSinh = "Sinh";
 inline const std::string kDigamma = "Digamma";
 inline const std::string kErfc = "Erfc";
 inline const std::string kLogicalAnd = "LogicalAnd";
