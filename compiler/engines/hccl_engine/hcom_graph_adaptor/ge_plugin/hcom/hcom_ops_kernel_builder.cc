@@ -355,7 +355,8 @@ HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrs(const ge::OpDescPt
     u8 deterministic = DETERMINISTIC_DISABLE;
     CHK_RET(GetDeterministic(deterministic));
     bool isDeterOptype = (opType == HCCL_CMD_ALLREDUCE || opType == HCCL_CMD_REDUCE_SCATTER);
-    if (deterministic != DETERMINISTIC_DISABLE && isDeterOptype) {
+    // 需要先判断是否确定性使能，再判断是否为确定性算子
+    if ((deterministic != DETERMINISTIC_DISABLE) && isDeterOptype) {
       // 确定性算子，使用AIV SuperKernelDeterMap进行二进制文件路径设置
       CHK_RET(SetAivSuperKernelBinaryAttrForDeter(opDescPtr, opType, algName, funcName, binPath));
     } else {
