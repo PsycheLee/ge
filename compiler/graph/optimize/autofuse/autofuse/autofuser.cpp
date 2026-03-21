@@ -154,7 +154,18 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   bool disable_can_fuse = HasUnsupportedControlOp(graph);
   if (!disable_can_fuse) {
     ge::FusionStrategySolver fusion_strategy_solver(counter_);
+    // 先处理根图的融合
     GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
+    // 再遍历子图并执行融合
+    for (const auto &node : graph->GetDirectNode()) {
+      const auto &subgraph_names = node->GetOpDesc()->GetSubgraphInstanceNames();
+      for (const auto &subgraph_name : subgraph_names) {
+        const auto &src_subgraph = node->GetOwnerComputeGraph()->GetSubgraph(subgraph_name);
+        if (src_subgraph != nullptr) {
+          GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(src_subgraph));
+        }
+      }
+    }
     GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
   } else {
     GELOGI("Skip can_fuse for graph %s as it contains v1 control types op", graph->GetName().c_str());
