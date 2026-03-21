@@ -602,6 +602,59 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   return ge::SUCCESS;
 }
 
+// 带子项的 GetPerf 函数
+ge::Status GetPerfWithSubItems(const NodePerfInfo &node_perf_info, Expr &res, PerfOutputInfo &perf_res) {
+  std::string optype = node_perf_info.optype;
+  std::string input_dtype = node_perf_info.input_dtype;
+  std::string output_dtype = node_perf_info.output_dtype;
+  GELOGD("GetPerfWithSubItems: optype=[%s], input_dtype=[%s], output_dtype=[%s], block_count_idx=%d", optype.c_str(),
+         input_dtype.c_str(), output_dtype.c_str(), node_perf_info.block_count_idx);
+  const auto perf_table = GetParamPerfTable();
+  GE_ASSERT_NOTNULL(perf_table);
+  const auto ascend_api_perf_table = perf_table->GetAscendCApiPerfTable();
+  GE_ASSERT_NOTNULL(ascend_api_perf_table);
+  Json params_data;
+  GE_ASSERT_SUCCESS(StringToJson(*ascend_api_perf_table, params_data));
+  const auto &opt_type_param = params_data.find(optype);
+  GE_ASSERT_TRUE(opt_type_param != params_data.end(), "Optype[%s] not found! json: %s", optype.c_str(),
+                 params_data.dump().c_str());
+  auto op_model = opt_type_param.value();
+  const auto &model_type_param = op_model.find("model_type");
+  std::string model_type = model_type_param.value();
+  auto model_params_it = op_model.find("model_params");
+  GE_ASSERT_TRUE(model_params_it != op_model.end(), "model_params not found in op_model for optype[%s]!",
+                 optype.c_str());
+  auto model_params = model_params_it.value();
+  std::string dtype = input_dtype + "to" + output_dtype;
+  if (model_params.find(dtype) == model_params.end()) {
+    GELOGW("Dtype[%s] is not registered for optype[%s]!", dtype.c_str(), optype.c_str());
+    dtype = GetDefaultDataType(input_dtype) + "to" + GetDefaultDataType(output_dtype);
+    GELOGD("Use default dtype[%s] for optype[%s].", dtype.c_str(), optype.c_str());
+  }
+  const auto used_params = model_params.find(dtype);
+  GE_ASSERT_TRUE(used_params != model_params.end(), "Dtype[%s] for optype[%s] not found! json: %s", dtype.c_str(),
+                 optype.c_str(), params_data.dump().c_str());
+
+  // 获取 JSON 参数并使用辅助函数进行参数增强
+  std::map<std::string, float> base_params = used_params.value();
+  std::map<std::string, float> param_map = EnrichParamMapForModel(base_params, node_perf_info, input_dtype);
+
+  // 调用带子项的性能函数（如果模型类型支持）
+  if (model_type == "LoadStoreFunc") {
+    // LoadStoreFunc 有带子项的版本
+    GE_ASSERT_SUCCESS(LoadStoreFuncWithSubItems(param_map, node_perf_info.dims, node_perf_info.gm_stride, res, perf_res),
+                      "Get Perf Func with sub items failed! json: %s", params_data.dump().c_str());
+  } else {
+    // 其他模型类型暂时使用原始函数，不收集子项
+    const auto &perf_func = kModelMap.find(model_type);
+    GE_ASSERT_TRUE(perf_func != kModelMap.end(), "Model type[%s] for optype[%s] not found! json: %s",
+                    model_type.c_str(), optype.c_str(), params_data.dump().c_str());
+    GE_ASSERT_SUCCESS(perf_func->second(param_map, node_perf_info.dims, node_perf_info.gm_stride, res),
+                      "Get Perf Func failed! json: %s", params_data.dump().c_str());
+  }
+  return ge::SUCCESS;
+}
+
 inline void FilterStridesAndRepeats(const std::vector<Expr>& strides,
                                     const std::vector<Expr>& repeats,
                                     std::vector<Expr>& filtered_strides,  // 输出：过滤后的strides
@@ -982,42 +1035,24 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
 
 // 获取性能表达式并分解为子项（用于代码注释生成）
 ge::Status GetPerfWithSubItems(const NodeDetail &node_info, PerfOutputInfo &perf_res) {
-  // 根据节点类型获取性能模型
-  auto api_perf = GetApiPerf(node_info.optype);
-  GE_ASSERT_TRUE(api_perf != nullptr, "Api perf for %s not found.", node_info.optype.c_str());
+  // 构建 NodePerfInfo
+  NodePerfInfo node_perf_info;
+  node_perf_info.optype = node_info.optype;
+  node_perf_info.input_dtype = node_info.input_dtype.empty() ? "" : node_info.input_dtype[0];
+  node_perf_info.output_dtype = node_info.output_dtype.empty() ? "" : node_info.output_dtype[0];
+  node_perf_info.dims = node_info.input_dims;
+  node_perf_info.gm_stride = node_info.gm_stride;
+  node_perf_info.block_count_idx = node_info.block_count_idx;
 
-  // 构建输入输出形状信息
-  std::vector<TensorShapeInfo> input_shapes;
-  std::vector<TensorShapeInfo> output_shapes;
+  Expr res;
+  GE_ASSERT_SUCCESS(GetPerfWithSubItems(node_perf_info, res, perf_res),
+                    "Get perf with sub items failed for node %s.", node_info.name.c_str());
 
-  // 将 NodeDetail 转换为 TensorShapeInfo
-  for (size_t i = 0; i < node_info.input_dims.size(); ++i) {
-    TensorShapeInfo shape_info;
-    shape_info.dims = node_info.input_dims;
-    shape_info.data_type = i < node_info.input_dtype.size() ? node_info.input_dtype[i] : "";
-    // NodeDetail 使用单个 gm_stride，转换为 gm_strides 向量
-    shape_info.gm_strides.push_back(node_info.gm_stride);
-    input_shapes.push_back(shape_info);
+  // 将结果放入 pipe_res（默认使用 AIV_MTE2 或 AIV_VEC）
+  // TODO: 根据节点类型选择正确的 PipeType
+  if (res.IsValid()) {
+    perf_res.pipe_res[PipeType::AIV_MTE2] = res;
   }
-
-  for (size_t i = 0; i < node_info.output_dims.size(); ++i) {
-    TensorShapeInfo shape_info;
-    shape_info.dims = node_info.output_dims;
-    shape_info.data_type = i < node_info.output_dtype.size() ? node_info.output_dtype[i] : "";
-    output_shapes.push_back(shape_info);
-  }
-
-  // 调用 Perf 接口获取性能
-  NodeInfo node;
-  node.name = node_info.name;
-  node.node_type = node_info.optype;
-  Perf perf_func = api_perf->GetPerfFunc();
-  GE_ASSERT_SUCCESS(perf_func(input_shapes, output_shapes, node, perf_res),
-                    "Get perf failed for node %s.", node_info.name.c_str());
-
-  // 分解性能子项
-  // TODO: 根据不同的性能模型类型分解子项
-  // 目前暂时只记录总性能，后续可以根据需要添加子项分解
 
   return ge::SUCCESS;
 }

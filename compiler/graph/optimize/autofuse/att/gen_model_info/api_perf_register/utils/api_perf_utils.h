@@ -82,6 +82,9 @@ using AscendCApiPerfFuncWithSubItems = ge::Status (*)(const std::map<std::string
                                                       const std::vector<Expr> &dims, const Expr &gm_stride,
                                                       Expr &res, PerfOutputInfo &perf_res);
 
+// 带子项的 GetPerf 函数
+ge::Status GetPerfWithSubItems(const NodePerfInfo &node_perf_info, Expr &res, PerfOutputInfo &perf_res);
+
 // 带子项的 LoadStoreFunc 性能模型
 ge::Status LoadStoreFuncWithSubItems(const std::map<std::string, float> &param_map,
                                      const std::vector<Expr> &dims, const Expr &gm_stride,
