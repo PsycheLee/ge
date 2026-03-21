@@ -355,7 +355,8 @@ HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrs(const ge::OpDescPt
     u8 deterministic = DETERMINISTIC_DISABLE;
     CHK_RET(GetDeterministic(deterministic));
     bool isDeterOptype = (opType == HCCL_CMD_ALLREDUCE || opType == HCCL_CMD_REDUCE_SCATTER);
-    if (deterministic != DETERMINISTIC_DISABLE && isDeterOptype) {
+    // 需要先判断是否确定性使能，再判断是否为确定性算子
+    if ((deterministic != DETERMINISTIC_DISABLE) && isDeterOptype) {
       // 确定性算子，使用AIV SuperKernelDeterMap进行二进制文件路径设置
       CHK_RET(SetAivSuperKernelBinaryAttrForDeter(opDescPtr, opType, algName, funcName, binPath));
     } else {
@@ -914,12 +915,10 @@ HcclResult HcomOpsKernelBuilder::JudgeIsAivMode(ge::Node &node, const std::strin
   CHK_RET(PrepareSelectAivParam(node, sCollectiveType, hcomComm, sGroup, rankSize,
           count, counts, dataType, opType, reduction, aivCoreLimit));
   // 判断是否走 Aiv
-    DevType devType = HcomGetDeviceType();
-#ifdef MACRO_DEV_TYPE_NEW
-  if (devType != DevType::DEV_TYPE_950) {
-#else
-  if (devType != DevType::DEV_TYPE_910_95) {
-#endif
+  DevType devType = HcomGetDeviceType();
+  // 暂时先使用const 950的判断逻辑
+  constexpr u8 DEV_TYPE_for_950 = 6;
+  if (static_cast<u8>(devType) != DEV_TYPE_for_950) {
     CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, counts, dataType, reduction, opType, aivCoreLimit, ifAiv,
                           algName));
   } else {
