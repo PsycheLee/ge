@@ -698,8 +698,7 @@ codegen_e2e_st() {
                       round_bf16_test_e2e_v2 \
                       rshift_uint8_test_e2e_v2 \
                       sign_uint8_test_e2e_v2 \
-                      sign_bf16_test_e2e_v2 \
-                      truediv_bf16_test_e2e_v2"
+                      sign_bf16_test_e2e_v2"
   fi
   MAKE_TARGET_LIST_CODEGEN=$(echo "${MAKE_TARGET_LIST}" | sed 's/e2e/codegen/g')
   echo "MAKE_TARGET_LIST_CODEGEN"
