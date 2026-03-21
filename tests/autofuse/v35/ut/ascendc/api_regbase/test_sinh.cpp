@@ -32,15 +32,17 @@ class TestRegbaseApiSinhUT : public testing::Test {
   template <typename T>
   static void InvokeTensorTensorKernel(SinhInputParam<T> &param) {
     TPipe tpipe;
-    TBuf<TPosition::VECCALC> xbuf, ybuf;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
     tpipe.InitBuffer(xbuf, sizeof(T) * param.size);
     tpipe.InitBuffer(ybuf, sizeof(T) * AlignUp(param.size, ONE_BLK_SIZE / sizeof(T)));
+    tpipe.InitBuffer(tmp, TMP_UB_SIZE);
 
     LocalTensor<T> l_x = xbuf.Get<T>();
     LocalTensor<T> l_y = ybuf.Get<T>();
+    LocalTensor<uint8_t> l_tmp = tmp.Get<uint8_t>();
 
     GmToUb(l_x, param.x, param.size);
-    Sinh(l_y, l_x, param.size);
+    AscendC::Sinh(l_y, l_x, param.size, l_tmp);
     UbToGm(param.y, l_y, param.size);
   }
 
