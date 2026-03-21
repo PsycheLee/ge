@@ -1330,4 +1330,119 @@ TEST_F(LoweringAndCanfuseUT, BroadcastWithReduceInSameAxis2) {
   VerifyBroadcastAndReduceNodes(cg, s0, s1, s2, ONE);
 }
 
+class GraphBuilder {
+ public:
+  GraphBuilder(const std::string &name) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+  }
+
+  NodePtr AddNode(const std::string &name, const std::string &type, int in_cnt, int out_cnt,
+                  Format format = FORMAT_NCHW, DataType data_type = DT_FLOAT,
+                  std::vector<int64_t> shape = {1, 1, 1, 1}) {
+    auto tensor_desc = std::make_shared<GeTensorDesc>();
+    tensor_desc->SetShape(GeShape(std::move(shape)));
+    tensor_desc->SetFormat(format);
+    tensor_desc->SetDataType(data_type);
+    tensor_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+
+    auto op_desc = std::make_shared<OpDesc>(name, type);
+    for (int i = 0; i < in_cnt; ++i) {
+      op_desc->AddInputDesc(tensor_desc->Clone());
+    }
+    for (int i = 0; i < out_cnt; ++i) {
+      op_desc->AddOutputDesc(tensor_desc->Clone());
+    }
+    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+    return graph_->AddNode(op_desc);
+  }
+
+  void AddDataEdge(const NodePtr &src_node, int src_idx, const NodePtr &dst_node, int dst_idx) {
+    GraphUtils::AddEdge(src_node->GetOutDataAnchor(src_idx), dst_node->GetInDataAnchor(dst_idx));
+  }
+
+  ComputeGraphPtr GetGraph() {
+    graph_->TopologicalSorting();
+    return graph_;
+  }
+
+  static void AddSubgraph(const ComputeGraphPtr &graph, const string &call_name, const ComputeGraphPtr &subgraph) {
+    const auto &call_node = graph->FindNode(call_name);
+    if (call_node == nullptr) {
+      return;
+    }
+    call_node->GetOpDesc()->RegisterSubgraphIrName("f", SubgraphType::kStatic);
+    size_t index = call_node->GetOpDesc()->GetSubgraphInstanceNames().size();
+    call_node->GetOpDesc()->AddSubgraphName(subgraph->GetName());
+    call_node->GetOpDesc()->SetSubgraphInstanceName(index, subgraph->GetName());
+    subgraph->SetParentNode(call_node);
+    subgraph->SetParentGraph(graph);
+    GraphUtils::FindRootGraph(graph)->AddSubgraph(subgraph);
+  }
+
+ private:
+  ComputeGraphPtr graph_;
+};
+
+ComputeGraphPtr BuildGraphWithSubGraph() {
+  auto root_builder = GraphBuilder("root");
+  const auto &data0 = root_builder.AddNode("data0", "Data", 0, 1);
+  const auto &case0 = root_builder.AddNode("case0", "Case", 1, 1);
+  const auto &relu0 = root_builder.AddNode("relu0", "Relu", 1, 1);
+  const auto &relu1 = root_builder.AddNode("relu1", "Relu", 1, 1);
+  const auto &netoutput = root_builder.AddNode("netoutput", "NetOutput", 1, 1);
+  const auto &root_graph = root_builder.GetGraph();
+  root_builder.AddDataEdge(data0, 0, case0, 0);
+  root_builder.AddDataEdge(case0, 0, relu0, 0);
+  root_builder.AddDataEdge(relu0, 0, relu1, 0);
+  root_builder.AddDataEdge(relu1, 0, netoutput, 0);
+
+  auto sub_builder1 = GraphBuilder("sub1");
+  const auto &data1 = sub_builder1.AddNode("data1", "Data", 0, 1);
+  const auto &sub_graph1 = sub_builder1.GetGraph();
+  root_graph->AddSubGraph(sub_graph1);
+  sub_graph1->SetParentNode(case0);
+  sub_graph1->SetParentGraph(root_graph);
+  case0->GetOpDesc()->AddSubgraphName("branch1");
+  case0->GetOpDesc()->SetSubgraphInstanceName(0, "sub1");
+
+  auto sub_builder2 = GraphBuilder("sub2");
+  const auto &data2 = sub_builder2.AddNode("data2", "Data", 0, 1);
+  const auto &sub_graph2 = sub_builder2.GetGraph();
+  root_graph->AddSubGraph(sub_graph2);
+  sub_graph2->SetParentNode(case0);
+  sub_graph2->SetParentGraph(root_graph);
+  case0->GetOpDesc()->AddSubgraphName("branch2");
+  case0->GetOpDesc()->SetSubgraphInstanceName(1, "sub2");
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+TEST_F(LoweringAndCanfuseUT, SubgraphFusion) {
+  auto cg = BuildGraphWithSubGraph();
+  ASSERT_NE(cg, nullptr);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::SaveReduceOriginalAxisToFuseAttr(cg), GRAPH_SUCCESS);
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  for (const auto &subgraph : cg->GetAllSubgraphs()) {
+    ASSERT_NE(subgraph, nullptr);
+    size_t asc_backend_node_count = 0;
+    for (const auto &node : subgraph->GetDirectNode()) {
+      if (node->GetType() == kAscBackendType) {
+        asc_backend_node_count++;
+      }
+    }
+  }
+}
+
 }  // namespace ge
