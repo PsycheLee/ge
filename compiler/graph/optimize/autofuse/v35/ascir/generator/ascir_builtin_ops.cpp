@@ -687,6 +687,15 @@ REG_ASC_IR(Atanh)
                             ge::ascir::AscIrImplCreator<ge::ascir::AtanhAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_FLOAT, DT_FLOAT16, DT_BF16}}}});
 
+REG_ASC_IR(Sinh)
+    .Input("x", "T")
+    .Output("y", "T")
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .DataType("T", TensorType{DT_FLOAT, DT_FLOAT16, DT_BF16})
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::SinhAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::SinhAscIrCodegenImplV2>(),
+                            {{"T", TensorType{DT_FLOAT, DT_FLOAT16, DT_BF16}}}});
+
 REG_ASC_IR(RShift)
     .Input("x1", "T1")
     .Input("x2", "T2")
