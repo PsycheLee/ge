@@ -294,6 +294,7 @@ inline const std::string kLShift = "LShift";
 inline const std::string kMod = "Mod";
 inline const std::string kIsnan = "Isnan";
 inline const std::string kSin = "Sin";
+inline const std::string kTan = "Tan";
 inline const std::string kAcosh = "Acosh";
 inline const std::string kAsin = "Asin";
 inline const std::string kAsinh = "Asinh";
