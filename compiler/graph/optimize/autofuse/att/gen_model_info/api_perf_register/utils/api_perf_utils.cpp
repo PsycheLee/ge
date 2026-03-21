@@ -980,4 +980,47 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
   return ge::SUCCESS;
 }
 
+// 获取性能表达式并分解为子项（用于代码注释生成）
+ge::Status GetPerfWithSubItems(const NodeDetail &node_info, PerfOutputInfo &perf_res) {
+  // 根据节点类型获取性能模型
+  auto api_perf = GetApiPerf(node_info.optype);
+  GE_ASSERT_TRUE(api_perf != nullptr, "Api perf for %s not found.", node_info.optype.c_str());
+
+  // 构建输入输出形状信息
+  std::vector<TensorShapeInfo> input_shapes;
+  std::vector<TensorShapeInfo> output_shapes;
+
+  // 将 NodeDetail 转换为 TensorShapeInfo
+  for (size_t i = 0; i < node_info.input_dims.size(); ++i) {
+    TensorShapeInfo shape_info;
+    shape_info.dims = node_info.input_dims;
+    shape_info.dtype = i < node_info.input_dtype.size() ? node_info.input_dtype[i] : "";
+    shape_info.stride = node_info.gm_stride;
+    shape_info.ub_stride = node_info.ub_stride;
+    shape_info.block_count_idx = node_info.block_count_idx;
+    input_shapes.push_back(shape_info);
+  }
+
+  for (size_t i = 0; i < node_info.output_dims.size(); ++i) {
+    TensorShapeInfo shape_info;
+    shape_info.dims = node_info.output_dims;
+    shape_info.dtype = i < node_info.output_dtype.size() ? node_info.output_dtype[i] : "";
+    output_shapes.push_back(shape_info);
+  }
+
+  // 调用 Perf 接口获取性能
+  NodeInfo node;
+  node.name = node_info.name;
+  node.node_type = node_info.optype;
+  Perf perf_func = api_perf->GetPerfFunc();
+  GE_ASSERT_SUCCESS(perf_func(input_shapes, output_shapes, node, perf_res),
+                    "Get perf failed for node %s.", node_info.name.c_str());
+
+  // 分解性能子项
+  // TODO: 根据不同的性能模型类型分解子项
+  // 目前暂时只记录总性能，后续可以根据需要添加子项分解
+
+  return ge::SUCCESS;
+}
+
 }  // namespace att

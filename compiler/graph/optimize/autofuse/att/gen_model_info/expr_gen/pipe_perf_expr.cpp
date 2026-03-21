@@ -514,6 +514,45 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
   return ge::SUCCESS;
 }
 
+// 获取性能表达式（带节点性能子项，用于代码注释生成）
+ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
+                                     std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
+                                     Expr &head_cost,
+                                     std::map<std::string, std::string> &node_perf_sub_items) {
+  ExeTimePassManager exe_time_mgr(tuning_space_);
+
+  std::unordered_set<std::string> skip_node_types = {kData, kWorkspace, kOutput, kTbufData, kScalar};
+  for (const auto &node : tuning_space_->node_infos) {
+    if (skip_node_types.count(node.node_type) != 0U) {
+      continue;
+    }
+
+    // 获取节点执行时间
+    TernaryOp node_exe_times;
+    GE_ASSERT_SUCCESS(GetNodeExeTime(node, exe_time_mgr, node_exe_times),
+                      "Get node [%s] exec times failed.", node.name.c_str());
+    Expr exe_var = node_exe_times.GetVariable();
+    ternary_ops[exe_var] = node_exe_times;
+    GELOGD("Get node [%s] exe times %s=[%s]", node.name.c_str(), exe_var.Serialize().get(),
+           node_exe_times.GetTernaryOpStr().c_str());
+
+    // 获取节点性能
+    std::map<PipeType, Expr> node_perf;
+    GE_ASSERT_SUCCESS(GetNodePerfInternal(node, node_perf, ternary_ops),
+                      "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
+
+    // TODO: 收集性能子项到 node_perf_sub_items
+    // 暂时留空，后续实现
+
+    // 添加性能到总成本
+    GE_ASSERT_SUCCESS(AddNodePerfToPipeCost(node, exe_var, node_perf, pipe_costs, ternary_ops));
+  }
+
+  GE_ASSERT_SUCCESS(UpdatePipeHead(pipe_costs, ternary_ops));
+  GE_ASSERT_SUCCESS(GetOpHeadCost(head_cost));
+  return ge::SUCCESS;
+}
+
 // 获取节点性能（内部方法，包含VectorFunc特殊处理）
 ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                                               std::map<Expr, TernaryOp, ExprCmp> &ternary_ops) const {
@@ -549,6 +588,53 @@ ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<Pipe
     GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, ternary_ops),
                       "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
   }
+  return ge::SUCCESS;
+}
+
+// 获取节点性能（带子项分解）
+ge::Status PipePerfExpr::GetNodePerfWithSubItems(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
+                                                 std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
+                                                 PerfOutputInfo &perf_res) const {
+  // 获取节点详细信息用于子项分解
+  std::vector<TensorShapeInfo> input_shapes;
+  std::vector<TensorShapeInfo> output_shapes;
+  GE_ASSERT_SUCCESS(GetTensorShapes(node, input_shapes, output_shapes, ternary_ops, false),
+                    "Get tensor shapes failed.");
+
+  // 构建 NodeDetail
+  NodeDetail node_detail;
+  node_detail.name = node.name;
+  node_detail.optype = node.node_type;
+  for (const auto &input : node.inputs) {
+    if (!input->dtype.empty()) {
+      node_detail.input_dtype.push_back(input->dtype);
+    }
+  }
+  for (const auto &output : node.outputs) {
+    if (!output->dtype.empty()) {
+      node_detail.output_dtype.push_back(output->dtype);
+    }
+  }
+  node_detail.repeats = node.inputs.empty() ? std::vector<Expr>() : node.inputs[0]->repeats;
+  node_detail.input_dims = node.inputs.empty() ? std::vector<Expr>() : node.inputs[0]->dim_info_exprs;
+  node_detail.output_dims = node.outputs.empty() ? std::vector<Expr>() : node.outputs[0]->dim_info_exprs;
+  node_detail.gm_stride = node.inputs.empty() ? CreateExpr(0) : node.inputs[0]->gm_stride;
+  node_detail.ub_stride = node.inputs.empty() ? CreateExpr(0) : node.inputs[0]->ub_stride;
+  node_detail.block_count_idx = node.inputs.empty() ? 0 : node.inputs[0]->block_count_idx;
+  node_detail.ternary_ops = ternary_ops;
+
+  // 调用 GetPerfWithSubItems 填充子项
+  GE_ASSERT_SUCCESS(GetPerfWithSubItems(node_detail, perf_res),
+                    "Get perf with sub items failed for node [%s].", node.name.c_str());
+
+  // 将 perf_res.pipe_res 复制到 node_perf
+  node_perf = perf_res.pipe_res;
+
+  // 将新的 ternary_ops 合并到传入的 map 中
+  for (const auto &pair : perf_res.ternary_ops) {
+    ternary_ops[pair.first] = pair.second;
+  }
+
   return ge::SUCCESS;
 }
 

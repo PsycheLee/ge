@@ -38,6 +38,10 @@ class PipePerfExpr {
 public:
   explicit PipePerfExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~PipePerfExpr() = default;
+  // 获取性能表达式（带节点性能子项，用于代码注释生成）
+  ge::Status GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
+                         Expr &head_cost, std::map<std::string, std::string> &node_perf_sub_items);
+  // 获取性能表达式（不含节点性能子项，用于性能计算）
   ge::Status GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
                          Expr &head_cost);
 
@@ -68,6 +72,10 @@ private:
   // 获取节点性能（内部方法，包含VectorFunc特殊处理）
   ge::Status GetNodePerfInternal(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                                   std::map<Expr, TernaryOp, ExprCmp> &ternary_ops) const;
+  // 获取节点性能（带子项分解）
+  ge::Status GetNodePerfWithSubItems(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
+                                     std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
+                                     PerfOutputInfo &perf_res) const;
   // 添加节点性能到pipe_costs
   ge::Status AddNodePerfToPipeCost(const NodeInfo &node, const Expr &exe_var,
                                    const std::map<PipeType, Expr> &node_perf,

@@ -158,7 +158,8 @@ TEST_F(TestPipePerfExpr, case0)
   std::map<PipeType, Expr> pipe_costs;
   std::map<Expr, TernaryOp, ExprCmp> exe_times;
   Expr head_cost;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost), ge::SUCCESS);
+  std::map<std::string, std::string> node_perf_sub_items;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost, node_perf_sub_items), ge::SUCCESS);
 }
 
 namespace {
@@ -211,7 +212,8 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   std::map<PipeType, Expr> pipe_costs;
   std::map<Expr, TernaryOp, ExprCmp> exe_times;
   Expr head_cost;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost), ge::SUCCESS);
+  std::map<std::string, std::string> node_perf_sub_items;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost, node_perf_sub_items), ge::SUCCESS);
   ASSERT_EQ(pipe_costs.size(), 3);
 
   // 验证 exe_time 格式
@@ -545,7 +547,8 @@ TEST_F(TestPipePerfExpr, TestVectorFuncPerfAnnotation) {
   std::map<PipeType, Expr> pipe_costs;
   std::map<Expr, TernaryOp, ExprCmp> ternary_ops;
   Expr head_cost;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, ternary_ops, head_cost), ge::SUCCESS);
+  std::map<std::string, std::string> node_perf_sub_items;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, ternary_ops, head_cost, node_perf_sub_items), ge::SUCCESS);
 
   // 验证ternary_ops中包含VectorFunc性能变量
   bool found_vector_func_perf = false;
