@@ -27,8 +27,8 @@
 #define IMPL_REDUCE_MAX_EXTEND_H_
 
 // Include necessary interfaces
-#include "kernel_operator_vec_binary_scalar_intf_impl.h"  // For Adds
-#include "kernel_operator_vec_brcb_intf_impl.h"     // For Brcb
+#include "kernel_operator_vec_binary_scalar_intf.h"  // For Adds
+#include "kernel_operator_vec_brcb_intf.h"     // For Brcb
 #include "kernel_basic_intf.h"                       // For SetMaskNorm, ResetMask, PipeBarrier
 
 namespace AscendC {
@@ -47,7 +47,7 @@ constexpr uint32_t INT32_ELEM_PER_REPEAT = ONE_REPEAT_BYTE_SIZE / INT32_BYTES;  
 // Performs: dst = vmax(src0, src1) element-wise
 // NOTE: This function does NOT set mask internally. Caller is responsible for:
 //   1. Setting mask mode: SetMaskCount()
-//   2. Setting vector mask: SetVectorMask<T, MaskMode::COUNTER>(0, count)
+//   2. Setting vector mask: SetVectorMask<T, MaskMode::COUNTER>(count)
 //   3. Using MASK_PLACEHOLDER as mask parameter
 //   4. Calling PipeBarrier<PIPE_V>() after this function
 template <typename T>
@@ -69,53 +69,6 @@ __aicore__ inline void VMaxImpl(const LocalTensor<T>& dst,
          repeatParams.dstRepStride,
          repeatParams.src0RepStride,
          repeatParams.src1RepStride);
-}
-
-// ============================================================================
-// BinaryReduceMax - Core function for binary reduction using vmax
-// ============================================================================
-// Performs: dst = vmax(src0, src1) element-wise
-// This is used as the building block for binary reduction
-// NOTE: Caller must set mask before calling this function
-template <typename T>
-__aicore__ inline void BinaryReduceMax(const LocalTensor<T>& dst,
-                                        const LocalTensor<T>& src0,
-                                        const LocalTensor<T>& src1,
-                                        uint64_t mask,
-                                        const uint8_t repeatTime,
-                                        const BinaryRepeatParams& repeatParams)
-{
-    VMaxImpl<T>(dst, src0, src1, mask, repeatTime, repeatParams);
-}
-
-// ============================================================================
-// BinaryReduceHalf - Reduce by comparing first half with second half
-// ============================================================================
-// Input:  src with `count` elements (must be power of 2)
-// Output: dst with count/2 elements (max of each pair)
-// 
-// Example: count=8, src=[a,b,c,d,e,f,g,h]
-//          dst = [max(a,e), max(b,f), max(c,g), max(d,h)]
-//          (comparing elements offset by count/2)
-// NOTE: Caller must set mask before calling this function
-template <typename T>
-__aicore__ inline void BinaryReduceHalf(const LocalTensor<T>& dst,
-                                         const LocalTensor<T>& src,
-                                         uint32_t count,
-                                         uint64_t mask,
-                                         const uint8_t repeatTime,
-                                         const BinaryRepeatParams& repeatParams)
-{
-    // Validate: count must be power of 2 and at least 2
-    // Compare first half with second half
-    uint32_t halfCount = count / 2;
-    
-    // src0 points to first half, src1 points to second half
-    // dst[i] = max(src[i], src[i + halfCount])
-    LocalTensor<T> src0 = src;
-    LocalTensor<T> src1 = src[halfCount];
-    
-    BinaryReduceMax<T>(dst, src0, src1, mask, repeatTime, repeatParams);
 }
 
 // ============================================================================
@@ -165,7 +118,7 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
     if (count == 1) {
         // Single element: use Adds with mask to handle non-32B-aligned dst
         SetMaskCount();
-        SetVectorMask<T, MaskMode::COUNTER>(0, 1);
+        SetVectorMask<T, MaskMode::COUNTER>(1);
         // Add 0 is equivalent to copy, works with any alignment
         Adds<T, false>(dst, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
         PipeBarrier<PIPE_V>();
@@ -188,7 +141,7 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
         T minVal = static_cast<T>(-2147483647 - 1);  // INT32_MIN for int32_t, safe for other types
 
         // Use Duplicate to fill 8 elements with MIN_VAL
-        SetVectorMask<T, MaskMode::COUNTER>(0, 8);
+        SetVectorMask<T, MaskMode::COUNTER>(8);
         Duplicate<T>(prepareBuffer, minVal, 8);
         PipeBarrier<PIPE_V>();
 
@@ -196,12 +149,12 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
         SetMaskCount();
 
         // Copy valid data (overwrites MIN_VAL padding)
-        SetVectorMask<T, MaskMode::COUNTER>(0, count);
+        SetVectorMask<T, MaskMode::COUNTER>(count);
         Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
         PipeBarrier<PIPE_V>();
     } else {
         // count >= 8: copy first 8 elements directly
-        SetVectorMask<T, MaskMode::COUNTER>(0, 8);
+        SetVectorMask<T, MaskMode::COUNTER>(8);
         Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
         PipeBarrier<PIPE_V>();
     }
@@ -227,26 +180,26 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
     
     // Round 1: Compare Block 0-3 with Block 4-7 -> Result in Block 0-3
     uint32_t halfElems = 4 * INT32_ELEM_PER_BLK;  // 32 elements (4 datablocks)
-    SetVectorMask<T, MaskMode::COUNTER>(0, halfElems);
+    SetVectorMask<T, MaskMode::COUNTER>(halfElems);
     VMaxImpl<T>(brcbDst, brcbDst, brcbDst[halfElems], MASK_PLACEHOLDER, 1, smallDataParam);
     PipeBarrier<PIPE_V>();
     
     // Round 2: Compare Block 0-1 with Block 2-3 -> Result in Block 0-1
     halfElems = 2 * INT32_ELEM_PER_BLK;  // 16 elements
-    SetVectorMask<T, MaskMode::COUNTER>(0, halfElems);
+    SetVectorMask<T, MaskMode::COUNTER>(halfElems);
     VMaxImpl<T>(brcbDst, brcbDst, brcbDst[halfElems], MASK_PLACEHOLDER, 1, smallDataParam);
     PipeBarrier<PIPE_V>();
     
     // Round 3: Compare Block 0 with Block 1 -> Result in Block 0
     halfElems = INT32_ELEM_PER_BLK;  // 8 elements
-    SetVectorMask<T, MaskMode::COUNTER>(0, halfElems);
+    SetVectorMask<T, MaskMode::COUNTER>(halfElems);
     VMaxImpl<T>(brcbDst, brcbDst, brcbDst[halfElems], MASK_PLACEHOLDER, 1, smallDataParam);
     PipeBarrier<PIPE_V>();
     
     // Step 4: Write result to dst using Adds (dst is guaranteed 32B aligned by caller)
     // Result is in brcbDst[0], copy to dst[0]
     SetMaskCount();
-    SetVectorMask<T, MaskMode::COUNTER>(0, 1);
+    SetVectorMask<T, MaskMode::COUNTER>(1);
     Adds<T, false>(dst, brcbDst, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
     PipeBarrier<PIPE_V>();
 }
@@ -258,7 +211,6 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
 // Output: dst[0] contains the maximum value
 // Uses tmpBuffer for intermediate results
 // IMPORTANT: This function does NOT use recursion (Ascend C does not support it)
-// Reference: BinaryReduceByFirstAxis in reduce_common_util_v220_impl.h
 //
 // Modification: For count <= 8, uses BrcbReduceToSingle for correctness
 // (handles non-power-of-2 counts correctly)
@@ -276,7 +228,7 @@ __aicore__ inline void BinaryReduceToSingle(const LocalTensor<T>& dst,
         if (count == 1) {
             // Use Adds instead of SetValue for mask consistency
             SetMaskCount();
-            SetVectorMask<T, MaskMode::COUNTER>(0, 1);
+            SetVectorMask<T, MaskMode::COUNTER>(1);
             Adds<T, false>(dst, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
             PipeBarrier<PIPE_V>();
         }
@@ -308,7 +260,7 @@ __aicore__ inline void BinaryReduceToSingle(const LocalTensor<T>& dst,
         uint32_t halfCount = currentCount / 2;
         
         // Set mask for this iteration
-        SetVectorMask<T, MaskMode::COUNTER>(0, halfCount);
+        SetVectorMask<T, MaskMode::COUNTER>(halfCount);
         
         // Perform binary reduction: compare first half with second half
         LocalTensor<T> src0 = currentSrc;
@@ -341,76 +293,10 @@ __aicore__ inline void BinaryReduceToSingle(const LocalTensor<T>& dst,
 }
 
 // ============================================================================
-// BlockLevelReduce - Reduce 8 values using Brcb + Max
-// ============================================================================
-// Input:  src with 8 elements (one from each block position)
-// Output: dst[0] contains the maximum value
-// 
-// Process:
-// 1. Use Brcb to broadcast 8 values to 8 blocks (each block has one value duplicated)
-// 2. Use Max to find maximum across blocks
-template <typename T>
-__aicore__ inline void BlockLevelReduce(const LocalTensor<T>& dst,
-                                         const LocalTensor<T>& src,
-                                         const LocalTensor<T>& tmpBuffer)
-{
-    BinaryRepeatParams defaultParam;
-    UnaryRepeatParams defaultUnaryParam;
-    
-    // Step 1: Use Brcb to broadcast 8 elements to 8 blocks
-    // Brcb takes 8 elements and broadcasts each to a 32-byte block
-    // Result: 8 blocks, each containing 8 copies of one element
-    BrcbRepeatParams brcbParams;
-    brcbParams.dstBlkStride = 1;  // Blocks are consecutive
-    brcbParams.dstRepStride = 8;  // 8 blocks stride between repeats
-    
-    // Broadcast 8 elements to tmpBuffer (8 blocks = 256 bytes)
-    Brcb<T>(tmpBuffer, src, 1, brcbParams);
-    
-    PipeBarrier<PIPE_V>();
-    
-    // Step 2: Binary reduce within 8 blocks
-    // Each block has one unique value, need to find max across all 8
-    // We can use binary reduction: compare first 4 blocks with last 4 blocks
-    // Then compare first 2 blocks with next 2 blocks, etc.
-    
-    SetMaskCount();
-    
-    uint32_t halfElems = 4 * INT32_ELEM_PER_BLK;  // 32 elements (4 blocks)
-    
-    // Compare first 4 blocks with last 4 blocks
-    SetVectorMask<T, MaskMode::COUNTER>(0, halfElems);
-    VMaxImpl<T>(tmpBuffer, tmpBuffer, tmpBuffer[halfElems], MASK_PLACEHOLDER, 1, defaultParam);
-    
-    PipeBarrier<PIPE_V>();
-    
-    // Now we have 4 blocks of results, compare first 2 blocks with next 2 blocks
-    halfElems = 2 * INT32_ELEM_PER_BLK;  // 16 elements
-    SetVectorMask<T, MaskMode::COUNTER>(0, halfElems);
-    VMaxImpl<T>(tmpBuffer, tmpBuffer, tmpBuffer[halfElems], MASK_PLACEHOLDER, 1, defaultParam);
-    
-    PipeBarrier<PIPE_V>();
-    
-    // Now we have 2 blocks, compare first block with second block
-    halfElems = INT32_ELEM_PER_BLK;  // 8 elements
-    SetVectorMask<T, MaskMode::COUNTER>(0, halfElems);
-    VMaxImpl<T>(tmpBuffer, tmpBuffer, tmpBuffer[halfElems], MASK_PLACEHOLDER, 1, defaultParam);
-    
-    PipeBarrier<PIPE_V>();
-    
-    // Now first element of tmpBuffer contains the maximum value
-    // Use Adds for single element extraction
-    SetVectorMask<T, MaskMode::COUNTER>(0, 1);
-    Adds<T, false>(dst, tmpBuffer, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
-    PipeBarrier<PIPE_V>();
-}
-
-// ============================================================================
 // ReduceMaxInt32AR - Reduce by last axis (AR pattern)
 // ============================================================================
 // Pattern AR: [M, N] -> [M, 1], reduce along the last axis (N)
 // Each row is reduced to a single maximum value
-// Reference: reduce_prod_v220_impl.h ReduceProdByLastAxis
 template <bool isReuseSource = false>
 __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
                                          const LocalTensor<int32_t>& srcTensor,
@@ -424,7 +310,6 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
     UnaryRepeatParams defaultUnaryParam;
     
     // Allocate buffers based on isReuseSource
-    // Reference: reduce_prod_v220_impl.h line 83
     LocalTensor<int32_t> rowResults = tmpTensor;
     LocalTensor<int32_t> workBuffer = isReuseSource ? tmpTensor : tmpTensor[firstAxis * elePerBlk];
     
@@ -452,7 +337,7 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
             if (lastAxis == 1) {
                 // Use Adds for single element
                 SetMaskCount();
-                SetVectorMask<int32_t, MaskMode::COUNTER>(0, 1);
+                SetVectorMask<int32_t, MaskMode::COUNTER>(1);
                 Adds<int32_t, false>(rowDst, rowSrc, static_cast<int32_t>(0), 
                                      MASK_PLACEHOLDER, 1, defaultUnaryParam);
                 PipeBarrier<PIPE_V>();
@@ -469,7 +354,7 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
             LocalTensor<int32_t> accumBuffer = workBuffer;
             
             SetMaskCount();
-            SetVectorMask<int32_t, MaskMode::COUNTER>(0, elePerBlk);
+            SetVectorMask<int32_t, MaskMode::COUNTER>(elePerBlk);
             Adds<int32_t, false>(accumBuffer, rowSrc, static_cast<int32_t>(0), 
                                  MASK_PLACEHOLDER, 1, defaultUnaryParam);
             PipeBarrier<PIPE_V>();
@@ -477,7 +362,7 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
             // Accumulate max from each subsequent block
             for (uint32_t blk = 1; blk < blkCount; blk++) {
                 LocalTensor<int32_t> blkSrc = rowSrc[blk * elePerBlk];
-                SetVectorMask<int32_t, MaskMode::COUNTER>(0, elePerBlk);
+                SetVectorMask<int32_t, MaskMode::COUNTER>(elePerBlk);
                 VMaxImpl<int32_t>(accumBuffer, accumBuffer, blkSrc, 
                                   MASK_PLACEHOLDER, 1, defaultParam);
                 PipeBarrier<PIPE_V>();
@@ -487,7 +372,7 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
             if (blkTail > 0) {
                 // Compare accumBuffer[0:blkTail] with tail elements
                 LocalTensor<int32_t> tailSrc = rowSrc[blkCount * elePerBlk];
-                SetVectorMask<int32_t, MaskMode::COUNTER>(0, blkTail);
+                SetVectorMask<int32_t, MaskMode::COUNTER>(blkTail);
                 VMaxImpl<int32_t>(accumBuffer, accumBuffer, tailSrc, 
                                   MASK_PLACEHOLDER, 1, defaultParam);
                 PipeBarrier<PIPE_V>();
@@ -501,10 +386,9 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
     }
     
     // Finally, extract all row results to dstTensor using GatherMask
-    // Reference: reduce_prod_v220_impl.h lines 126-131
     LocalTensor<uint32_t> patternTensor = workBuffer.template ReinterpretCast<uint32_t>();
     SetMaskCount();
-    SetVectorMask<uint32_t, MaskMode::COUNTER>(0, elePerBlk);
+    SetVectorMask<uint32_t, MaskMode::COUNTER>(elePerBlk);
     Duplicate<uint32_t>(patternTensor, 1u, elePerBlk);
     PipeBarrier<PIPE_V>();
     
@@ -528,7 +412,6 @@ __aicore__ inline void ReduceMaxInt32RA(const LocalTensor<int32_t>& dstTensor,
     BinaryRepeatParams defaultParam;
     UnaryRepeatParams defaultUnaryParam;
     
-    // Reference: BinaryReduceByFirstAxis line 475
     // isReuseSource = true: work directly on srcTensor
     // isReuseSource = false: use tmpTensor as work buffer
     LocalTensor<int32_t> currBuff = isReuseSource ? srcTensor : tmpTensor;
@@ -545,7 +428,7 @@ __aicore__ inline void ReduceMaxInt32RA(const LocalTensor<int32_t>& dstTensor,
         // Handle remaining rows (non-power-of-2 case)
         if (remain != 0) {
             // Combine remaining rows with the main block
-            SetVectorMask<int32_t, MaskMode::COUNTER>(0, padLast * remain);
+            SetVectorMask<int32_t, MaskMode::COUNTER>(padLast * remain);
             VMaxImpl<int32_t>(srcTensor, srcTensor, srcTensor[splitK * padLast], 
                               MASK_PLACEHOLDER, 1, defaultParam);
             PipeBarrier<PIPE_V>();
@@ -555,25 +438,25 @@ __aicore__ inline void ReduceMaxInt32RA(const LocalTensor<int32_t>& dstTensor,
         // Handle remaining rows (non-power-of-2 case)
         if (remain != 0) {
             // First copy main block to tmpTensor
-            SetVectorMask<int32_t, MaskMode::COUNTER>(0, splitK * padLast);
+            SetVectorMask<int32_t, MaskMode::COUNTER>(splitK * padLast);
             Adds<int32_t, false>(tmpTensor, srcTensor, static_cast<int32_t>(0), 
                                  MASK_PLACEHOLDER, 1, defaultUnaryParam);
             PipeBarrier<PIPE_V>();
             // Combine remaining rows
-            SetVectorMask<int32_t, MaskMode::COUNTER>(0, padLast * remain);
+            SetVectorMask<int32_t, MaskMode::COUNTER>(padLast * remain);
             VMaxImpl<int32_t>(tmpTensor, tmpTensor, srcTensor[splitK * padLast], 
                               MASK_PLACEHOLDER, 1, defaultParam);
             PipeBarrier<PIPE_V>();
         } else if (splitK > 1) {
             // Binary reduce from srcTensor to tmpTensor
             splitK >>= 1;
-            SetVectorMask<int32_t, MaskMode::COUNTER>(0, padLast * splitK);
+            SetVectorMask<int32_t, MaskMode::COUNTER>(padLast * splitK);
             VMaxImpl<int32_t>(tmpTensor, srcTensor, srcTensor[splitK * padLast], 
                               MASK_PLACEHOLDER, 1, defaultParam);
             PipeBarrier<PIPE_V>();
         } else {
             // Single row, copy directly to dstTensor
-            SetVectorMask<int32_t, MaskMode::COUNTER>(0, lastAxis);
+            SetVectorMask<int32_t, MaskMode::COUNTER>(lastAxis);
             Adds<int32_t, false>(dstTensor, srcTensor, static_cast<int32_t>(0), 
                                  MASK_PLACEHOLDER, 1, defaultUnaryParam);
             PipeBarrier<PIPE_V>();
@@ -584,24 +467,24 @@ __aicore__ inline void ReduceMaxInt32RA(const LocalTensor<int32_t>& dstTensor,
     // Binary reduce the remaining 2^k rows
     while (splitK > 1) {
         splitK >>= 1;
-        SetVectorMask<int32_t, MaskMode::COUNTER>(0, padLast * splitK);
+        SetVectorMask<int32_t, MaskMode::COUNTER>(padLast * splitK);
         VMaxImpl<int32_t>(currBuff, currBuff, currBuff[splitK * padLast], 
                           MASK_PLACEHOLDER, 1, defaultParam);
         PipeBarrier<PIPE_V>();
     }
     
     // Copy final result to dstTensor
-    SetVectorMask<int32_t, MaskMode::COUNTER>(0, lastAxis);
+    SetVectorMask<int32_t, MaskMode::COUNTER>(lastAxis);
     Adds<int32_t, false>(dstTensor, currBuff, static_cast<int32_t>(0), 
                          MASK_PLACEHOLDER, 1, defaultUnaryParam);
     PipeBarrier<PIPE_V>();
 }
 
 // ============================================================================
-// ReduceMaxInt32Impl - Main entry point for int32_t ReduceMax
+// ReduceMaxExtendImpl - Main entry point for int32_t ReduceMax
 // ============================================================================
 template <class pattern, bool isReuseSource = false>
-__aicore__ inline void ReduceMaxInt32Impl(const LocalTensor<int32_t>& dstTensor,
+__aicore__ inline void ReduceMaxExtendImpl(const LocalTensor<int32_t>& dstTensor,
                                            const LocalTensor<int32_t>& srcTensor,
                                            const LocalTensor<uint8_t>& sharedTmpBuffer,
                                            const uint32_t srcShape[],
@@ -635,29 +518,6 @@ __aicore__ inline void ReduceMaxInt32Impl(const LocalTensor<int32_t>& dstTensor,
 }
 
 // ============================================================================
-// ReduceMaxExtendImpl - Implementation for int32_t type
-// ============================================================================
-template <class T, class pattern, bool isReuseSource = false>
-__aicore__ inline void ReduceMaxExtendImpl(const LocalTensor<T>& dstTensor,
-                                           const LocalTensor<T>& srcTensor,
-                                           const LocalTensor<uint8_t>& sharedTmpBuffer,
-                                           const uint32_t srcShape[],
-                                           bool srcInnerPad)
-{
-    // Type check: only support int32_t
-    static_assert(IsSameType<T, int32_t>::value,
-        "ReduceMaxExtend: unsupported data type! Only int32_t is supported.");
-    
-    // Pattern check: only support AR and RA
-    static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(),
-        "ReduceMaxExtend: unsupported pattern! Only AR and RA patterns are supported.");
-
-    // Use vmax-based implementation for int32_t
-    ReduceMaxInt32Impl<pattern, isReuseSource>(
-        dstTensor, srcTensor, sharedTmpBuffer, srcShape, srcInnerPad);
-}
-
-// ============================================================================
 // ReduceMaxExtend - Public API (with sharedTmpBuffer)
 // ============================================================================
 template <class T, class pattern, bool isReuseSource = false>
@@ -680,7 +540,8 @@ __aicore__ inline void ReduceMaxExtend(const LocalTensor<T>& dstTensor,
     static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(),
         "ReduceMaxExtend: unsupported pattern! Only AR and RA patterns are supported.");
     
-    ReduceMaxExtendImpl<T, pattern, isReuseSource>(
+    // Use vmax-based implementation for int32_t
+    ReduceMaxExtendImpl<pattern, isReuseSource>(
         dstTensor, srcTensor, sharedTmpBuffer, srcShape, srcInnerPad);
 }
 
