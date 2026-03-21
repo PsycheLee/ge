@@ -738,7 +738,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslice_infershape) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape) {
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_1) {
   const auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
@@ -836,7 +836,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_2) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape) {
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_1) {
   const auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
@@ -876,6 +876,48 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape) {
                                                        Symbol(3),
                                                        Symbol(2),
                                                        Symbol("s4")};
+  ExpectNodeInfo expect_node(STRIDEDSLICEV3, expect_output_shape, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_2) {
+  const auto data0 = EsCreateGraphInputWithDetails(
+      graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0"}).data(), 1), 0);
+
+  // begin
+  std::vector<int64_t> data1_value = {9};
+  auto data1 = EsCreateVectorInt64(graph_, data1_value.data(), data1_value.size());
+  // end
+  std::vector<int64_t> data2_value = {-5};
+  auto data2 = EsCreateVectorInt64(graph_, data2_value.data(), data2_value.size());
+  // axes
+  std::vector<int64_t> data3_value = {0};
+  auto data3 = EsCreateVectorInt64(graph_, data3_value.data(), data3_value.size());
+  // strides
+  std::vector<int64_t> data4_value = {17};
+  auto data4 = EsCreateVectorInt64(graph_, data4_value.data(), data4_value.size());
+
+  auto strided_slice = EsStridedSliceV3(data0, data1, data2, data3, data4);
+  ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
+
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  // 跳过hostcompute
+  DataInfo di = {ge::FORMAT_ND, DT_INT64, {-1}};
+  SetNoStorage(cg, "data_0", di, 0);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2147483649};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+  const std::vector<Expression> expect_output_shape = {sym::Ceiling((Symbol("s0") - Symbol(5) - Symbol(9)) / Symbol(17))};
   ExpectNodeInfo expect_node(STRIDEDSLICEV3, expect_output_shape, {}, {}, {});
   std::vector<ExpectNodeInfo> expect_node_vec;
   expect_node_vec.push_back(expect_node);
