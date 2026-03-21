@@ -62,6 +62,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Sign)             \
   OP(Tanh)             \
   OP(Sin)              \
+  OP(Tan)              \
   OP(Acosh)            \
   OP(Asinh)            \
   OP(Asin)             \
