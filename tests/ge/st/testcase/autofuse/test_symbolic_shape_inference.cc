@@ -2287,14 +2287,6 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   ASSERT_EQ(out_shape.GetDim(4), Symbol("s4") - Symbol(4));
 }
 
-//EsTensorHolder CreateConst(const std::vector<int64_t> &value, const std::vector<int64_t> dims) {
-//  return EsCreateConstInt64(graph_builder_.get(), value.data(), dims.data(), dims.size());
-//}
-//EsTensorHolder CreateVector(const std::vector<int64_t> &value) {
-//  return EsCreateVectorInt64(graph_builder_.get(), value.data(), static_cast<int64_t>(value.size()));
-//}
-//std::vector<int64_t> data1_value = {0, 1, 2, 3};
-//auto data1 = EsCreateVectorInt64(graph_, data1_value.data(), data1_value.size());
 TEST_F(SymbolicShapeInferenceST, test_stridedslicev2_infershape) {
   auto data0 = builder_->CreateInput(0, "data_0");
   // begin
@@ -2324,6 +2316,7 @@ TEST_F(SymbolicShapeInferenceST, test_stridedslicev2_infershape) {
   auto strided_sliced_node = cg->FindFirstNodeMatchType("StridedSliceV2");
   ASSERT_NE(strided_sliced_node, nullptr);
   auto op_desc = strided_sliced_node->GetOpDesc();
+  GELOGE(1, "ops %s attr size %zu.", op_desc->GetTypePtr(), op_desc->GetAllAttrs().size());
   // 跳过hostcompute
   auto data_node0 = cg->FindNode("data_0");
   ASSERT_NE(data_node0, nullptr);
@@ -2377,6 +2370,7 @@ TEST_F(SymbolicShapeInferenceST, test_stridedslicev3_infershape) {
   auto strided_sliced_node = cg->FindFirstNodeMatchType("StridedSliceV3");
   ASSERT_NE(strided_sliced_node, nullptr);
   auto op_desc = strided_sliced_node->GetOpDesc();
+  GELOGE(1, "ops %s attr size %zu.", op_desc->GetTypePtr(), op_desc->GetAllAttrs().size());
   // 跳过hostcompute
   auto data_node0 = cg->FindNode("data_0");
   ASSERT_NE(data_node0, nullptr);
