@@ -61,4 +61,10 @@ inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const A
     }
 }
 
+template <typename T>
+inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
+                                    const AscendC::LocalTensor<T> &src2, const uint32_t size) {
+    AscendC::Div(dst, src1, src2, size);
+}
+
 #endif  // __ASCENDC_API_TRUE_DIV_H__
