@@ -74,6 +74,9 @@ class HcomGraphOptimizer : public ge::GraphOptimizer {
   HcclResult SetOpAtomicInputIndex(ge::Node &node, const std::string &sCollectiveType);
   HcclResult GetHcomReceiveOpOutputSize(const ge::OpDescPtr &op, u32 dataTypeSize, u64 &outputSize);
   HcclResult HcomCalcOpRunningParam(ge::Node &node, bool uknownShapeGraph);
+  HcclResult CalculateOpParams(ge::Node &node, HcomOpParam &hcomOpParam, std::string &sCollectiveType, std::string &sGroup, u32 &streamNum, u64 &opMemSize, u32 &taskNum, u32 &aivCoreNum);
+  HcclResult SetOpParams(ge::Node &node, const std::string &sCollectiveType, u32 &streamNum, u64 opMemSize);
+  HcclResult HandleUnknownShapeGraph(ge::Node &node, const std::string &sCollectiveType, u32 &taskNum);
   HcclResult SetHcomOpParam(const ge::Node &node, HcomOpParam *hcomOpParam, std::string &sCollectiveType,
                             std::string &sGroup, std::string &socVersion, std::vector<int64_t> &sendCountMatrix,
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,

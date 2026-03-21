@@ -104,6 +104,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
                            const std::vector<std::string> &tagVec);
   HcclResult HcomBroadcastOpKernel(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec);
   HcclResult HcomAllReduceOpKernel(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec);
+  HcclResult PrepareAllGatherParams(const ge::GETaskInfo &task, std::string &group, int64_t &comm, rtStream_t &streamMain, HcclDataType &dataType, void* &inputDataPtr, void* &outputDataPtr, u64 &count, u32 &shapeType, char tag[TAG_LENGTH], const std::vector<std::string> &tagVec, std::vector<rtStream_t> &streams, void** &streamArray, size_t &streamCount, void* &scratchMemAddr, uint64_t &scratchMemSize);
   HcclResult HcomAllGatherOpKernel(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec);
   HcclResult HcomAllGatherVOpKernel(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec);
   HcclResult HcomReduceScatterOpKernel(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec);
@@ -143,6 +144,9 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult GetJsonProperty(const nlohmann::json &obj, const char *propName, nlohmann::json &propValue);
   HcclResult CheckOfflineDevTypeIsSame(const ge::GETaskInfo &task);
 
+  HcclResult GetRankSize(const int64_t &comm, const std::string &group, u32 &rankSize);
+  HcclResult GetGroupName(const int64_t &comm, const std::string &group, const char* &groupName);
+  HcclResult ExecuteAllGather(const std::string &tag, void *commInputPtr, void *commOutputPtr, u64 curCount, HcclDataType dataType, const char* groupName, rtStream_t streamMain, std::vector<aclrtStream> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, void *&outputDataPtr, u64 count,
                                HcclDataType dataType, rtStream_t streamMain, std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
