@@ -242,6 +242,33 @@ class AutoFuseConfig {
     }
     recomputation_threshold = 1U;
   }
+
+  void UpdateMaxFusionSizeConfig(const std::unordered_map<std::string, std::string> &all_flags) {
+    auto max_fusion_size_flag = all_flags.find("--max_fusion_size");
+    if (max_fusion_size_flag != all_flags.end()) {
+      const std::string &input = max_fusion_size_flag->second;
+      bool valid = true;
+      for (char c : input) {
+        if (!std::isdigit(c) && !std::ispunct(c)) {
+          valid = false;
+          break;
+        }
+      }
+      if (!valid) {
+        GELOGW("Invalid max_fusion_size value: %s. Valid range: 0-18446744073709551615", input.c_str());
+        return;
+      }
+      std::stringstream ss(input);
+      uint64_t value;
+      ss >> value;
+      if (ss.fail()) {
+        GELOGW("Invalid max_fusion_size value: %s. Valid range: 0-18446744073709551615", input.c_str());
+        return;
+      }
+      this->fusion_strategy_solver_.max_fusion_size = value;
+    }
+  }
+
   void UpdateAutoFuseConfigByEnv() {
     std::unordered_map<std::string, std::string> all_flags;
     (void)ReadAutoFuseEnv(all_flags);
@@ -272,6 +299,7 @@ class AutoFuseConfig {
     this->lowering_strategy_config_.experimental_lowering_matmul = enable_lowering_matmul;
     this->lowering_strategy_config_.recomputation_threshold = recomputation_threshold;
     UpdateImprovePrecisionBlacklist(all_flags);
+    UpdateMaxFusionSizeConfig(all_flags);
     return;
   }
 
