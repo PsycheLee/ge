@@ -335,6 +335,7 @@ Status SymbolizeRootGraph(const ComputeGraphPtr &graph, const std::vector<GeTens
     } else {
       ge_shape = info.dataShape;
     }
+    GELOGW("Get node %s dim %zu.", op_desc->GetName().c_str(), ge_shape.GetDimNum());
     const auto symbolic_desc_attr = op_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
     GE_ASSERT_SUCCESS(SymbolizeShape(info, op_desc, shape_env_attr, symbolic_desc_attr, ge_shape));
 
