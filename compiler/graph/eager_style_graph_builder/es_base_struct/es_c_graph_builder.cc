@@ -38,6 +38,7 @@ std::string Join(Iterator begin, Iterator end, const std::string &sep = ",") {
 
 GNode CreateCompliantData(const char_t *name, const char_t *type, int64_t index, Graph *const graph,
                           C_DataType data_type, C_Format format, const int64_t *dims, int64_t dim_num) {
+  GELOGW("Node %s dim %lld.", name, dim_num);
   std::vector<int64_t> dims_vec;
   if (dims != nullptr) {
     dims_vec.assign(dims, dims + dim_num);
@@ -112,8 +113,8 @@ graphStatus EsUpdateDataNodeInputDesc(const Graph &graph) {
       GE_ASSERT_GRAPH_SUCCESS(node.UpdateInputDesc(0, tensor_desc));
       AscendString node_name;
       GE_ASSERT_GRAPH_SUCCESS(node.GetName(node_name));
-      GELOGI("Update input desc from output desc for %s type node %s in graph %s",
-             node_type.GetString(), node_name.GetString(), graph_name.GetString());
+      GELOGI("Update input desc from output desc for %s type node %s in graph %s, dim number %zu.",
+             node_type.GetString(), node_name.GetString(), graph_name.GetString(), tensor_desc.GetShape().GetDimNum());
     }
   }
 
