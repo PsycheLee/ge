@@ -690,6 +690,7 @@ codegen_e2e_st() {
                       atan_bf16_test_e2e_v2 \
                       atanh_bf16_test_e2e_v2 \
                       cosh_bf16_test_e2e_v2 \
+                      sinh_bf16_test_e2e_v2 \
                       digamma_bf16_test_e2e_v2 \
                       erfc_bf16_test_e2e_v2 \
                       pow_bf16_test_e2e_v2 \
