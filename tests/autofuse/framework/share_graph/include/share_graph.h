@@ -126,6 +126,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr SignBf16FusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr SinhBf16FusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr TanBf16FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr SquareUint8FusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

@@ -410,6 +410,26 @@ ge::Status TanApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
   return ge::SUCCESS;
 }
 
+ge::Status SquareApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                     [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                     [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  // Square 使用 Mul 的性能评估函数
+  GE_ASSERT_SUCCESS(ascendcperf_v2::MulPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status RoundToIntApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                          [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                          [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  // RoundToInt 使用 Cast 的性能评估函数
+  GE_ASSERT_SUCCESS(ascendcperf_v2::CastPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
 ge::Status SigmoidApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
                    [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
@@ -525,6 +545,8 @@ REGISTER_EVAL_FUNC_TAG(kPow, V2, ascir_v2::PowApi);
 REGISTER_EVAL_FUNC_TAG(kErf, V2, ascir_v2::ErfApi);
 REGISTER_EVAL_FUNC_TAG(kTanh, V2, ascir_v2::TanhApi);
 REGISTER_EVAL_FUNC_TAG(kTan, V2, ascir_v2::TanApi);
+REGISTER_EVAL_FUNC_TAG(kSquare, V2, ascir_v2::SquareApi);
+REGISTER_EVAL_FUNC_TAG(kRoundToInt, V2, ascir_v2::RoundToIntApi);
 REGISTER_EVAL_FUNC_TAG(kSigmoid, V2, ascir_v2::SigmoidApi);
 REGISTER_EVAL_FUNC_TAG(kGelu, V2, ascir_v2::GeluApi);
 REGISTER_EVAL_FUNC_TAG(kSign, V2, ascir_v2::SignApi);

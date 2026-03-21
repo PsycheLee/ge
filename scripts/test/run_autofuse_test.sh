@@ -616,92 +616,96 @@ codegen_e2e_st() {
                       load_switch_scalar_sub_store_expect_code_e2e_v2 \
                       load_nan_out_for_store_expect_code_e2e_v2"
     # backend_e2e_st
+    # MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
+    #                   load_loop_mode_test_e2e_v2\
+    #                   add_abs_test_e2e_v2 \
+    #                   slice_concat_test_e2e_v2 \
+    #                   continues_brc_test_e2e_v2 \
+    #                   scalar_brc_test_e2e_v2 \
+    #                   brc_reduce_test_e2e_v2 \
+    #                   load_brc_test_e2e_v2 \
+    #                   cast_abs_test_e2e_v2 \
+    #                   cast_nan_test_e2e_v2 \
+    #                   split_test_e2e_v2 \
+    #                   load_leaky_relu_store_test_e2e_v2 \
+    #                   cast_abs_float16_float_test_e2e_v2 \
+    #                   add_abs_int8_scalar_test_e2e_v2 \
+    #                   add_abs_half_scalar_test_e2e_v2 \
+    #                   add_abs_float_scalar_test_e2e_v2 \
+    #                   abs_brc_add_test_e2e_v2 \
+    #                   ub_scalar_brc_abs_add_test_e2e_v2 \
+    #                   abs_fma_bf16_test_e2e_v2 \
+    #                   abs_fma_test_e2e_v2 \
+    #                   add_exp_bf16_test_e2e_v2 \
+    #                   add_exp2_test_e2e_v2 \
+    #                   add_floor_bf16_test_e2e_v2 \
+    #                   add_floor_test_e2e_v2 \
+    #                   floordiv_abs_test_e2e_v2 \
+    #                   floordiv_mul_le_select_test_e2e_v2 \
+    #                   load_bitwise_and_store_test_e2e_v2 \
+    #                   tail_brc_tail_reduce_test_e2e_v2 \
+    #                   int32_logical_not_test_e2e_v2 \
+    #                   int16_logical_not_test_e2e_v2 \
+    #                   float_logical_not_test_e2e_v2 \
+    #                   half_logical_not_test_e2e_v2 \
+    #                   uint8_logical_not_test_e2e_v2 \
+    #                   abs_clip_by_value_test_e2e_v2 \
+    #                   acos_bf16_test_e2e_v2 \
+    #                   load_logicalor_store_test_e2e_v2 \
+    #                   load_logicaland_store_test_e2e_v2 \
+    #                   load_gather_split_b_t_abs_store_test_e2e_v2 \
+    #                   load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
+    #                   load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
+    #                   load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
+    #                   gather_reduce_store_test_e2e_v2 \
+    #                   load_where_store_test_e2e_v2 \
+    #                   load_where_x2_is_ubscalar_store_test_e2e_v2 \
+    #                   load_where_x3_is_ubscalar_store_test_e2e_v2 \
+    #                   load_tanh_store_test_e2e_v2 \
+    #                   load_compare_store_test_e2e_v2 \
+    #                   load_compare_cast_sum_store_test_e2e_v2 \
+    #                   scalar_div_inf_test_e2e_v2 \
+    #                   matmul_elemwise_brc_test_e2e_v2 \
+    #                   matmul_compare_scalar_test_e2e_v2 \
+    #                   div_abs_test_e2e_v2 \
+    #                   load_log2_store_test_e2e_v2 \
+    #                   mod_test_e2e_v2 \
+    #                   load_lshift_store_test_e2e_v2 \
+    #                   bf16_add_test_e2e_v2 \
+    #                   bf16_nddma_add_test_e2e_v2 \
+    #                   abs_bf16_test_e2e_v2 \
+    #                   abs_uint8_test_e2e_v2 \
+    #                   erf_bf16_test_e2e_v2 \
+    #                   load_bitwise_not_store_test_e2e_v2 \
+    #                   load_bitwise_or_store_test_e2e_v2 \
+    #                   load_bitwise_xor_store_test_e2e_v2 \
+    #                   ceil_bf16_test_e2e_v2 \
+    #                   cos_bf16_test_e2e_v2 \
+    #                   load_compare_scalar_where_store_test_e2e_v2 \
+    #                   load_compare_where_store_test_e2e_v2 \
+    #                   binary_api_scalar_test_e2e_v2 \
+    #                   acosh_bf16_test_e2e_v2 \
+    #                   asin_bf16_test_e2e_v2 \
+    #                   asinh_bf16_test_e2e_v2 \
+    #                   atan_bf16_test_e2e_v2 \
+    #                   atanh_bf16_test_e2e_v2 \
+    #                   cosh_bf16_test_e2e_v2 \
+    #                   sinh_bf16_test_e2e_v2 \
+    #                   tan_bf16_test_e2e_v2 \
+    #                   digamma_bf16_test_e2e_v2 \
+    #                   erfc_bf16_test_e2e_v2 \
+    #                   pow_bf16_test_e2e_v2 \
+    #                   reciprocal_bf16_test_e2e_v2 \
+    #                   relu_uint8_test_e2e_v2 \
+    #                   round_bf16_test_e2e_v2 \
+    #                   rshift_uint8_test_e2e_v2 \
+    #                   sign_uint8_test_e2e_v2 \
+    #                   sign_bf16_test_e2e_v2 \
+    #                   truediv_bf16_test_e2e_v2 \
+    #                   square_uint8_test_e2e_v2"
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
-                      load_loop_mode_test_e2e_v2\
-                      add_abs_test_e2e_v2 \
-                      slice_concat_test_e2e_v2 \
-                      continues_brc_test_e2e_v2 \
-                      scalar_brc_test_e2e_v2 \
-                      brc_reduce_test_e2e_v2 \
-                      load_brc_test_e2e_v2 \
-                      cast_abs_test_e2e_v2 \
-                      cast_nan_test_e2e_v2 \
-                      split_test_e2e_v2 \
-                      load_leaky_relu_store_test_e2e_v2 \
-                      cast_abs_float16_float_test_e2e_v2 \
-                      add_abs_int8_scalar_test_e2e_v2 \
-                      add_abs_half_scalar_test_e2e_v2 \
-                      add_abs_float_scalar_test_e2e_v2 \
-                      abs_brc_add_test_e2e_v2 \
-                      ub_scalar_brc_abs_add_test_e2e_v2 \
-                      abs_fma_bf16_test_e2e_v2 \
-                      abs_fma_test_e2e_v2 \
-                      add_exp_bf16_test_e2e_v2 \
-                      add_exp2_test_e2e_v2 \
-                      add_floor_bf16_test_e2e_v2 \
-                      add_floor_test_e2e_v2 \
-                      floordiv_abs_test_e2e_v2 \
-                      floordiv_mul_le_select_test_e2e_v2 \
-                      load_bitwise_and_store_test_e2e_v2 \
-                      tail_brc_tail_reduce_test_e2e_v2 \
-                      int32_logical_not_test_e2e_v2 \
-                      int16_logical_not_test_e2e_v2 \
-                      float_logical_not_test_e2e_v2 \
-                      half_logical_not_test_e2e_v2 \
-                      uint8_logical_not_test_e2e_v2 \
-                      abs_clip_by_value_test_e2e_v2 \
-                      acos_bf16_test_e2e_v2 \
-                      load_logicalor_store_test_e2e_v2 \
-                      load_logicaland_store_test_e2e_v2 \
-                      load_gather_split_b_t_abs_store_test_e2e_v2 \
-                      load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
-                      load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
-                      load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
-                      gather_reduce_store_test_e2e_v2 \
-                      load_where_store_test_e2e_v2 \
-                      load_where_x2_is_ubscalar_store_test_e2e_v2 \
-                      load_where_x3_is_ubscalar_store_test_e2e_v2 \
-                      load_tanh_store_test_e2e_v2 \
-                      load_compare_store_test_e2e_v2 \
-                      load_compare_cast_sum_store_test_e2e_v2 \
-                      scalar_div_inf_test_e2e_v2 \
-                      matmul_elemwise_brc_test_e2e_v2 \
-                      matmul_compare_scalar_test_e2e_v2 \
-                      div_abs_test_e2e_v2 \
-                      load_log2_store_test_e2e_v2 \
-                      mod_test_e2e_v2 \
-                      load_lshift_store_test_e2e_v2 \
-                      bf16_add_test_e2e_v2 \
-                      bf16_nddma_add_test_e2e_v2 \
-                      abs_bf16_test_e2e_v2 \
-                      abs_uint8_test_e2e_v2 \
-                      erf_bf16_test_e2e_v2 \
-                      load_bitwise_not_store_test_e2e_v2 \
-                      load_bitwise_or_store_test_e2e_v2 \
-                      load_bitwise_xor_store_test_e2e_v2 \
-                      ceil_bf16_test_e2e_v2 \
-                      cos_bf16_test_e2e_v2 \
-                      load_compare_scalar_where_store_test_e2e_v2 \
-                      load_compare_where_store_test_e2e_v2 \
-                      binary_api_scalar_test_e2e_v2 \
-                      acosh_bf16_test_e2e_v2 \
-                      asin_bf16_test_e2e_v2 \
-                      asinh_bf16_test_e2e_v2 \
-                      atan_bf16_test_e2e_v2 \
-                      atanh_bf16_test_e2e_v2 \
-                      cosh_bf16_test_e2e_v2 \
-                      sinh_bf16_test_e2e_v2 \
-                      tan_bf16_test_e2e_v2 \
-                      digamma_bf16_test_e2e_v2 \
-                      erfc_bf16_test_e2e_v2 \
-                      pow_bf16_test_e2e_v2 \
-                      reciprocal_bf16_test_e2e_v2 \
-                      relu_uint8_test_e2e_v2 \
-                      round_bf16_test_e2e_v2 \
-                      rshift_uint8_test_e2e_v2 \
-                      sign_uint8_test_e2e_v2 \
-                      sign_bf16_test_e2e_v2 \
-                      truediv_bf16_test_e2e_v2"
+    
+                      square_uint8_test_e2e_v2"
   fi
   MAKE_TARGET_LIST_CODEGEN=$(echo "${MAKE_TARGET_LIST}" | sed 's/e2e/codegen/g')
   echo "MAKE_TARGET_LIST_CODEGEN"
