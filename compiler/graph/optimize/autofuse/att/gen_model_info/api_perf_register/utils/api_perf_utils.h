@@ -76,6 +76,16 @@ inline std::string GetNodeOutTensorName(const ge::AscNodePtr &node, const uint32
 [[nodiscard]] ge::Status GetOpHeadCost(Expr &head_cost);
 // 获取性能表达式并分解为子项（用于代码注释生成）
 ge::Status GetPerfWithSubItems(const NodeDetail &node_info, PerfOutputInfo &perf_res);
+
+// 支持子项收集的性能函数类型
+using AscendCApiPerfFuncWithSubItems = ge::Status (*)(const std::map<std::string, float> &param_map,
+                                                      const std::vector<Expr> &dims, const Expr &gm_stride,
+                                                      Expr &res, PerfOutputInfo &perf_res);
+
+// 带子项的 LoadStoreFunc 性能模型
+ge::Status LoadStoreFuncWithSubItems(const std::map<std::string, float> &param_map,
+                                     const std::vector<Expr> &dims, const Expr &gm_stride,
+                                     Expr &res, PerfOutputInfo &perf_res);
 }
 #endif  // ATT_UTIL_TOOL_FUNC_H_
 

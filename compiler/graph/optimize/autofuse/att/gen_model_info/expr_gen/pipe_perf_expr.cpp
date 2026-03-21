@@ -595,47 +595,9 @@ ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<Pipe
 ge::Status PipePerfExpr::GetNodePerfWithSubItems(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                                                  std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
                                                  PerfOutputInfo &perf_res) const {
-  // 获取节点详细信息用于子项分解
-  std::vector<TensorShapeInfo> input_shapes;
-  std::vector<TensorShapeInfo> output_shapes;
-  GE_ASSERT_SUCCESS(GetTensorShapes(node, input_shapes, output_shapes, ternary_ops, false),
-                    "Get tensor shapes failed.");
-
-  // 构建 NodeDetail
-  NodeDetail node_detail;
-  node_detail.name = node.name;
-  node_detail.optype = node.node_type;
-  for (const auto &input : node.inputs) {
-    if (!input->dtype.empty()) {
-      node_detail.input_dtype.push_back(input->dtype);
-    }
-  }
-  for (const auto &output : node.outputs) {
-    if (!output->dtype.empty()) {
-      node_detail.output_dtype.push_back(output->dtype);
-    }
-  }
-  node_detail.repeats = node.inputs.empty() ? std::vector<Expr>() : node.inputs[0]->repeats;
-  node_detail.input_dims = node.inputs.empty() ? std::vector<Expr>() : node.inputs[0]->dim_info_exprs;
-  node_detail.output_dims = node.outputs.empty() ? std::vector<Expr>() : node.outputs[0]->dim_info_exprs;
-  node_detail.gm_stride = node.inputs.empty() ? CreateExpr(0) : node.inputs[0]->gm_stride;
-  node_detail.ub_stride = node.inputs.empty() ? CreateExpr(0) : node.inputs[0]->ub_stride;
-  node_detail.block_count_idx = node.inputs.empty() ? 0 : node.inputs[0]->block_count_idx;
-  node_detail.ternary_ops = ternary_ops;
-
-  // 调用 GetPerfWithSubItems 填充子项
-  GE_ASSERT_SUCCESS(GetPerfWithSubItems(node_detail, perf_res),
-                    "Get perf with sub items failed for node [%s].", node.name.c_str());
-
-  // 将 perf_res.pipe_res 复制到 node_perf
-  node_perf = perf_res.pipe_res;
-
-  // 将新的 ternary_ops 合并到传入的 map 中
-  for (const auto &pair : perf_res.ternary_ops) {
-    ternary_ops[pair.first] = pair.second;
-  }
-
-  return ge::SUCCESS;
+  // 暂时使用 GetNodePerfInternal 获取基础性能
+  // TODO: 后续实现完整的子项分解，需要构建正确的 NodeDetail 并调用带子项的函数
+  return GetNodePerfInternal(node, node_perf, ternary_ops);
 }
 
 // 添加节点性能到pipe_costs

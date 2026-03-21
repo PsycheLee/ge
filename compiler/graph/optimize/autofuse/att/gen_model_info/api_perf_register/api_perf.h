@@ -47,10 +47,106 @@ struct NodeDetail {
   }
 };
 using TernaryOpMap = std::map<Expr, TernaryOp, ExprCmp>;
+
+// 性能子项结构
+struct PerfSubItem {
+  std::string name;      // 子项名称，如 "base_cycles", "head_cost"
+  std::string formula;   // 公式描述，如 "data_size / throughput"
+  Expr value;            // 子项值表达式
+};
+
 struct PerfOutputInfo {
   std::map<PipeType, Expr> pipe_res;
   TernaryOpMap ternary_ops;
   vector<CacheLineConfig> *cache_line_config{nullptr};
+  vector<PerfSubItem> sub_items;  // 性能子项列表
+
+  // 添加子项（自动过滤静态零值）
+  void AddSubItem(const std::string &name, const std::string &formula, const Expr &value) {
+    // 检查是否为静态零值
+    if (value.IsConstExpr()) {
+      int64_t val = 0;
+      if (value.GetConstValue(val) && val == 0) {
+        return;  // 跳过零值子项
+      }
+    }
+    sub_items.push_back({name, formula, value});
+  }
+
+  // 紧凑型输出：base_cycles=172 + head_cost=27 = 199
+  std::string ToCompactString() const {
+    std::string res;
+    auto replace_vars = ConcursiveReplaceVars(ternary_ops);
+
+    for (const auto &pair : pipe_res) {
+      auto pipe_iter = PipeType2Str.find(pair.first);
+      if (pipe_iter == PipeType2Str.end()) {
+        continue;
+      }
+
+      res += pipe_iter->second + " = ";
+
+      if (!sub_items.empty()) {
+        std::vector<std::string> item_strs;
+        for (const auto &item : sub_items) {
+          Expr replaced = item.value.Replace(replace_vars);
+          item_strs.push_back(item.name + "=" + Str(replaced));
+        }
+        res += "(" + join_strings(item_strs, " + ") + ")";
+
+        // 添加最终结果
+        Expr final_res = pair.second.Replace(replace_vars);
+        res += " = " + Str(final_res);
+      } else {
+        res += Str(pair.second.Replace(replace_vars));
+      }
+    }
+    return res;
+  }
+
+  // 展开型输出（用于代码注释）
+  std::string ToExpandedString(const std::string &prefix) const {
+    std::string res;
+    auto replace_vars = ConcursiveReplaceVars(ternary_ops);
+
+    for (const auto &pair : pipe_res) {
+      auto pipe_iter = PipeType2Str.find(pair.first);
+      if (pipe_iter == PipeType2Str.end()) {
+        continue;
+      }
+
+      res += " * " + prefix + "_" + pipe_iter->second + "_perf:\n";
+
+      // 输出子项（带公式和结果）
+      for (const auto &item : sub_items) {
+        Expr replaced = item.value.Replace(replace_vars);
+        std::string expr_str = Str(item.value);
+        std::string result_str = Str(replaced);
+
+        // 如果表达式和结果相同，只显示一个
+        if (expr_str == result_str) {
+          res += " *   " + item.name + " = " + result_str + "\n";
+        } else {
+          res += " *   " + item.name + " = " + expr_str + " = " + result_str + "\n";
+        }
+      }
+
+      // 输出最终公式
+      if (!sub_items.empty()) {
+        std::string formula;
+        for (const auto &item : sub_items) {
+          if (!formula.empty()) {
+            formula += " + ";
+          }
+          formula += item.name;
+        }
+        Expr final_res = pair.second.Replace(replace_vars);
+        res += " *   perf = " + formula + " = " + Str(final_res) + "\n";
+      }
+    }
+    return res;
+  }
+
   std::string ToString() {
     std::string res;
     auto replace_vars = ConcursiveReplaceVars(ternary_ops);
@@ -58,6 +154,18 @@ struct PerfOutputInfo {
       res += PipeType2Str.at(pair.first) + ":" + Str(pair.second.Replace(replace_vars)) + ",";
     }
     return res;
+  }
+
+private:
+  static std::string join_strings(const std::vector<std::string> &strs, const std::string &delimiter) {
+    std::string result;
+    for (size_t i = 0; i < strs.size(); ++i) {
+      if (i > 0) {
+        result += delimiter;
+      }
+      result += strs[i];
+    }
+    return result;
   }
 };
 using MicroPerfFunc = ge::Status (*)(const std::vector<NodePerfInfo> &node_perf_infos, Expr &res);

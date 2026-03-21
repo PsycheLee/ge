@@ -994,17 +994,16 @@ ge::Status GetPerfWithSubItems(const NodeDetail &node_info, PerfOutputInfo &perf
   for (size_t i = 0; i < node_info.input_dims.size(); ++i) {
     TensorShapeInfo shape_info;
     shape_info.dims = node_info.input_dims;
-    shape_info.dtype = i < node_info.input_dtype.size() ? node_info.input_dtype[i] : "";
-    shape_info.stride = node_info.gm_stride;
-    shape_info.ub_stride = node_info.ub_stride;
-    shape_info.block_count_idx = node_info.block_count_idx;
+    shape_info.data_type = i < node_info.input_dtype.size() ? node_info.input_dtype[i] : "";
+    // NodeDetail 使用单个 gm_stride，转换为 gm_strides 向量
+    shape_info.gm_strides.push_back(node_info.gm_stride);
     input_shapes.push_back(shape_info);
   }
 
   for (size_t i = 0; i < node_info.output_dims.size(); ++i) {
     TensorShapeInfo shape_info;
     shape_info.dims = node_info.output_dims;
-    shape_info.dtype = i < node_info.output_dtype.size() ? node_info.output_dtype[i] : "";
+    shape_info.data_type = i < node_info.output_dtype.size() ? node_info.output_dtype[i] : "";
     output_shapes.push_back(shape_info);
   }
 
@@ -1019,6 +1018,54 @@ ge::Status GetPerfWithSubItems(const NodeDetail &node_info, PerfOutputInfo &perf
   // 分解性能子项
   // TODO: 根据不同的性能模型类型分解子项
   // 目前暂时只记录总性能，后续可以根据需要添加子项分解
+
+  return ge::SUCCESS;
+}
+
+// 带子项的 LoadStoreFunc 性能模型实现
+ge::Status LoadStoreFuncWithSubItems(const std::map<std::string, float> &param_map,
+                                     const std::vector<Expr> &dims, const Expr &gm_stride,
+                                     Expr &res, PerfOutputInfo &perf_res) {
+  (void)gm_stride;
+  GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+  GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("a") != param_map.end(), "Param a not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("hl") != param_map.end(), "Param hl not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("data_type_size") != param_map.end(), "Param data_type_size not found in param_map.");
+
+  Expr h = CreateExpr(param_map.at("h"));
+  Expr a = CreateExpr(param_map.at("a"));
+  Expr b = CreateExpr(param_map.at("b"));
+  Expr hl = CreateExpr(param_map.at("hl"));
+  Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
+  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+  Expr ub_align = CreateExpr(32);
+  Expr blockdim = CreateExpr("block_dim");
+
+  // 子项1: data_size
+  Expr data_size = ge::sym::Mul(dim_product, data_type_size);
+  perf_res.AddSubItem("data_size", "dim_product * data_type_size", data_size);
+
+  // 子项2: throughput (t = a + b/block_dim)
+  Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
+  perf_res.AddSubItem("throughput", "a + b/block_dim", t);
+
+  // 子项3: cycles = data_size / t
+  auto cycles = ge::sym::Div(data_size, t);
+  perf_res.AddSubItem("cycles", "data_size / throughput", cycles);
+
+  // 子项4: head_cost (h)
+  perf_res.AddSubItem("head_cost", "h", h);
+
+  // 子项5: penalty (32B非对齐惩罚项)
+  // penalty = (512 / 2 - (h + 512 / t)) * hl
+  Expr penalty = hl * (CreateExpr(256) - (h + ge::sym::Div(CreateExpr(512), t)));
+  perf_res.AddSubItem("penalty", "(256 - (h + 512/t)) * hl", penalty);
+
+  // 最终结果 = cycles + h + penalty
+  res = ge::sym::Add(ge::sym::Add(cycles, h), penalty);
+  perf_res.AddSubItem("total", "cycles + head_cost + penalty", res);
 
   return ge::SUCCESS;
 }
