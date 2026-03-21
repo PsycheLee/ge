@@ -337,6 +337,24 @@ REG_ASC_IR(Mul)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MulAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_INT8, DT_UINT8, DT_BF16, DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_INT64}}}});
+REG_ASC_IR(Square)
+    .Input("x", "T")
+    .Output("y", "T")
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::SquareAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::SquareAscIrCodegenImplV2>(),
+                            {{"T", TensorType{DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64, DT_BF16, DT_UINT8}}}});
+
+REG_ASC_IR(RoundToInt)
+    .Input("x", "T1")
+    .Output("y", "T2")
+    .DataType("T", TensorType{DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT16, DT_INT32, DT_INT64, DT_INT8, DT_UINT8})
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .Impl(v2_soc_versions,
+          {ge::ascir::AscIrImplCreator<ge::ascir::RoundToIntAscIrAttImplV2>(),
+           ge::ascir::AscIrImplCreator<ge::ascir::RoundToIntAscIrCodegenImplV2>(),
+           {{{"T1", OrderedTensorTypeList{DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_BF16, DT_BF16}},
+             {"T2", OrderedTensorTypeList{DT_FLOAT, DT_FLOAT16, DT_INT64, DT_INT32, DT_INT16, DT_BF16, DT_BF16, DT_INT16, DT_INT32, DT_INT8, DT_UINT8, DT_FLOAT16, DT_INT32}}}}});
 
 REG_ASC_IR(Minimum)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MinimumAscIrAttImplV2>(),
