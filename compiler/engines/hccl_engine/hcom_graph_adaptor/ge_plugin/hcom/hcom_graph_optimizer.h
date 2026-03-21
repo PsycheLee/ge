@@ -16,6 +16,7 @@
 #include <vector>
 #include "common/optimizer/graph_optimizer.h"
 #include "common/optimizer/graph_optimizer_types.h"
+#include "common/adapter_dlhcclfunc.h"
 #include "graph/compute_graph.h"
 #include "hccl/hccl_types.h"
 #include "hccl/base.h"
@@ -78,9 +79,11 @@ class HcomGraphOptimizer : public ge::GraphOptimizer {
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
                             std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
+  HcclResult SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParam, std::string &sCollectiveType);
   HcclResult SetOpWorkerSpaceForKnowShape(ge::Node &node, u64 &opMemSize);
   HcclResult GetOriginalGraphShapeTypeFromDesc(const ge::OpDescPtr &op, u32 &shapeType);
   HcclResult CheckForceUnknown(const ge::Node &node, u32 &taskNum);
+  HcclResult IsUsingOpenSource(bool &opensource) const;
 
   bool IsSubgraphMultiBatch(ge::ComputeGraph &graph);
 
