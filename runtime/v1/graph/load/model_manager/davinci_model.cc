@@ -1431,19 +1431,12 @@ Status DavinciModel::InitRuntimeResource() {
       TransStrToMap(split_stream_2_logical_stream_str, split_logic_stream_2_origin_logic_stream_));
   const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());
 
-  const bool isOverflowDetectionOpen = GetContext().IsOverflowDetectionOpen();
   GE_CHECK_NOTNULL(reusable_stream_allocator_);
   for (uint32_t i = 0U; i < runtime_param_.stream_num; ++i) {
-    uint32_t stream_flags = RT_STREAM_PERSISTENT;
+    uint32_t stream_flags = ACL_STREAM_FAST_SYNC | ACL_STREAM_PERSISTENT;
     if (huge_streams.count(static_cast<int32_t>(i)) > 0U) {
       GELOGI("Stream %u is huge stream.", i);
-      stream_flags |= RT_STREAM_HUGE;
-    }
-    if (hcom_streams_.count(i) > 0U || hcom_attach_streams_.count(i) > 0U) {
-      stream_flags |= RT_STREAM_FORCE_COPY;
-    }
-    if (isOverflowDetectionOpen) {
-      stream_flags |= RT_STREAM_OVERFLOW;
+      stream_flags |= ACL_STREAM_HUGE;
     }
 
     aclrtStream stream = nullptr;
@@ -3431,8 +3424,9 @@ Status DavinciModel::LoadWithHardwareQueue() {
   }
   GELOGI("this is hardware queue, use runtime api");
   // create control stream
+  uint32_t stream_flag = ACL_STREAM_FAST_SYNC | ACL_STREAM_PERSISTENT;
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
-                                                                    RT_STREAM_DQS_CTRL));
+                                                                    stream_flag));
   // single input or multi input
   rtDqsSchedConfig_t cfg {};
   cfg.type = static_cast<uint8_t>(RT_DQS_SCHED_TYPE_NN);
@@ -5660,7 +5654,7 @@ Status DavinciModel::ModelRunStart() {
   run_flg_ = true;
 
   // create stream instance which rt_model_handel is running on
-  const uint32_t stream_flags = (GetContext().IsOverflowDetectionOpen()) ? RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT;
+  const uint32_t stream_flags = ACL_STREAM_FAST_SYNC | ACL_STREAM_PERSISTENT;
   GE_CHECK_NOTNULL(reusable_stream_allocator_);
   GE_ASSERT_SUCCESS(
       reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
@@ -7558,10 +7552,7 @@ Status DavinciModel::InitModelStream(aclrtStream const stream) {
   }
 
   if (rt_model_stream_ == nullptr) {
-    uint32_t stream_flags = RT_STREAM_FORBIDDEN_DEFAULT;
-    if (GetContext().IsOverflowDetectionOpen()) {
-      stream_flags |= RT_STREAM_OVERFLOW;
-    }
+    uint32_t stream_flags = ACL_STREAM_FAST_SYNC | ACL_STREAM_PERSISTENT;
     // only static model need to create model stream, rt2 is certain to pass stream
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(
@@ -7828,7 +7819,7 @@ Status DavinciModel::AddHeadStream() {
     GELOGI("Multiple active stream: %zu, create head stream.", active_stream_list_.size());
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_head_stream_, runtime_model_id_, priority_,
-                                                                      RT_STREAM_PERSISTENT));
+                                                                      ACL_STREAM_PERSISTENT));
     GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_head_stream_, static_cast<uint32_t>(RT_INVALID_FLAG)));
     is_pure_head_stream_ = true;
 
@@ -7847,7 +7838,7 @@ Status DavinciModel::AddHeadStream() {
 
   // Create entry stream active head stream. AICPU stream.
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
-                                                                    RT_STREAM_AICPU));
+                                                                    ACL_STREAM_CPU_SCHEDULE | ACL_STREAM_PERSISTENT));
   GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_entry_stream_, static_cast<uint32_t>(RT_HEAD_STREAM)));
   return SUCCESS;
 }
