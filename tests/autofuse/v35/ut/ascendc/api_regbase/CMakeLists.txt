@@ -20,6 +20,7 @@ add_library(test_regbase_ascendc OBJECT
     ./test_relu.cpp
     ./test_round.cpp
     ./test_sinh.cpp
+    ./test_tan.cpp
     )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
