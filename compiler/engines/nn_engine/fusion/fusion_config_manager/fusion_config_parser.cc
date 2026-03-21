@@ -119,6 +119,7 @@ bool FusionConfigParser::GetPassSwitchByPassName(const std::string &pass_name, c
   auto all_iter = iter->second.find(kPassSwitchAll);
   if (all_iter != iter->second.end()) {
     pass_switch = all_iter->second;
+    FE_LOGE("ALL is Configured, switch is [%d]", pass_switch);
     return true;
   }
   FE_LOGD("The switch of pass[%s] is not configured.", pass_name.c_str());
