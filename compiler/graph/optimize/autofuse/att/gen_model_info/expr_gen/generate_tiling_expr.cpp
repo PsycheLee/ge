@@ -73,6 +73,15 @@ ge::Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe
   return ge::SUCCESS;
 }
 
+ge::Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object,
+                                                  std::map<Expr, TernaryOp, ExprCmp> &ternary_ops, Expr &head_cost,
+                                                  std::map<std::string, std::string> &node_perf_sub_items) {
+  PipePerfExpr pipe_perf(tuning_space_);
+  GE_ASSERT_SUCCESS(pipe_perf.GetPerfExpr(pipe_perf_object, ternary_ops, head_cost, node_perf_sub_items),
+                    "Get tiling performance with sub items failed.");
+  return ge::SUCCESS;
+}
+
 ge::Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons) {
   Expr block_dim_max_expr = CreateExpr(0U);
   // 所有block dim取最大值
@@ -606,7 +615,8 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GE_ASSERT_SUCCESS(GetReservedUbSize(model_info.reserved_ub_size), "Get reserved ub size failed.");
   GELOGD("Get reserved ub size success.");
 
-  GE_ASSERT_SUCCESS(GetPipePerformance(model_info.objects, model_info.ternary_op_map, model_info.head_cost),
+  GE_ASSERT_SUCCESS(GetPipePerformance(model_info.objects, model_info.ternary_op_map, model_info.head_cost,
+                                       model_info.node_perf_sub_items),
                     "Get perf objects failed.");
   model_info.tiling_schedule_config_table = tuning_space_->tiling_schedule_config_table;
 
