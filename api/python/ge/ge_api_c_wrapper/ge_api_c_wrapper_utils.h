@@ -236,7 +236,8 @@ ge::graphStatus GeApiWrapper_Graph_RemoveSubgraph(ge::Graph *graph, const char *
 ge::Session *GeApiWrapper_Session_CreateSession();
 ge::Tensor** GeApiWrapper_Session_RunGraph(ge::Session *session, uint32_t graph_id, void **inputs, int input_count, size_t *tensor_num);
 ge::Tensor** GeApiWrapper_Session_RunGraphWithStreamAsync(ge::Session *session, uint32_t graph_id, void *stream,
-                                                          void **inputs, int input_count, size_t *tensor_num);
+                                                          void **inputs, int input_count, void **outputs,
+                                                          int output_count, size_t *tensor_num);
 ge::Status GeApiWrapper_Session_AddGraph(ge::Session *session, uint32_t graph_id, ge::Graph *graph);
 ge::Status GeApiWrapper_Session_CompileGraph(ge::Session *session, uint32_t graph_id);
 ge::Status GeApiWrapper_Session_RemoveGraph(ge::Session *session, uint32_t graph_id);

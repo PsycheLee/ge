@@ -53,7 +53,7 @@ graphStatus GeApiWrapper_Tensor_SetData(EsCTensor *tensor, void *data, size_t si
   }
 
   auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
-  return ts->SetData(static_cast<uint8_t *>(data), size);
+  return ts->SetData(static_cast<uint8_t *>(data), size, [](uint8_t *) {});
 }
 
 graphStatus GeApiWrapper_Tensor_SetPlacement(EsCTensor *tensor, int32_t placement) {

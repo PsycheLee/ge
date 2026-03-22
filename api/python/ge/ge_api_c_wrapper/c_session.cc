@@ -88,7 +88,8 @@ Tensor** GeApiWrapper_Session_RunGraph(Session *session, uint32_t graph_id, void
 }
 
 Tensor** GeApiWrapper_Session_RunGraphWithStreamAsync(Session *session, uint32_t graph_id, void *stream, void **inputs,
-                                                      int input_count, size_t *tensor_num) {
+                                                      int input_count, void **outputs, int output_count,
+                                                      size_t *tensor_num) {
   GE_ASSERT_NOTNULL(session);
   GE_ASSERT_NOTNULL(stream);
   GE_ASSERT_NOTNULL(inputs);
@@ -102,6 +103,14 @@ Tensor** GeApiWrapper_Session_RunGraphWithStreamAsync(Session *session, uint32_t
   }
 
   std::vector<Tensor> outputs_vector;
+  if (outputs != nullptr) {
+    outputs_vector.reserve(static_cast<size_t>(output_count));
+    for (int i = 0; i < output_count; i++) {
+      GE_ASSERT_NOTNULL(outputs[i]);
+      auto *tn = static_cast<Tensor *>(outputs[i]);
+      outputs_vector.push_back(*tn);
+    }
+  }
   GE_ASSERT_GRAPH_SUCCESS(session->RunGraphWithStreamAsync(graph_id, stream, inputs_vector, outputs_vector));
   return VecTensorToArray(outputs_vector, tensor_num);
 }

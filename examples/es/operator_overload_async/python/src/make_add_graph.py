@@ -87,13 +87,14 @@ def run_graph(graph) -> int:
         print("ACL设备设置成功 (Device ID: 0)")
 
         session = Session()
-        session.add_graph(GRAPH_ID, graph)
-        graph_added = True
-        session.compile_graph(GRAPH_ID)
 
+        ret = acl.rt.set_device(DEVICE_ID)
+        if ret != 0:
+            raise RuntimeError(f"acl.rt.set_device failed after Session, ret={ret}")
         ok, input0, input0_ptr = create_device_input_tensor([1.0, 1.0, 2.0, 2.0, 3.0, 3.0], DataType.DT_FLOAT, [2, 3])
         if not ok or input0 is None:
             raise RuntimeError("create_device_input_tensor for input0 failed")
+        print("input0 设置成功")
         ok, input1, input1_ptr = create_device_input_tensor([1, 1, 2, 2, 3, 3], DataType.DT_INT64, [2, 3])
         if not ok or input1 is None:
             raise RuntimeError("create_device_input_tensor for input1 failed")
@@ -101,11 +102,24 @@ def run_graph(graph) -> int:
         if not ok or input2 is None:
             raise RuntimeError("create_device_input_tensor for input2 failed")
         device_ptrs.extend([input0_ptr, input1_ptr, input2_ptr])
+        print("input设置成功")
 
+
+        session.add_graph(GRAPH_ID, graph)
+        graph_added = True
+        session.compile_graph(GRAPH_ID)
+        print("session 编译成功")
+
+
+        ret = acl.rt.set_device(DEVICE_ID)
         stream, ret = acl.rt.create_stream()
         if ret != 0:
             raise RuntimeError(f"acl.rt.create_stream failed, ret={ret}")
-        outputs = session.run_graph_with_stream_async(GRAPH_ID, stream, [input0, input1, input2])
+        print("stream 创建成功")
+
+        ret = acl.rt.set_device(DEVICE_ID)
+        outputs = session.run_graph_with_stream_async(GRAPH_ID, ctypes.c_void_p(stream), [input0, input1, input2])
+        print("session 异步执行成功")
         ret = acl.rt.synchronize_stream(stream)
         if ret != 0:
             raise RuntimeError(f"acl.rt.synchronize_stream failed, ret={ret}")

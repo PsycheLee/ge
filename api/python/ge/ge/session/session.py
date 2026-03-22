@@ -135,7 +135,8 @@ class Session:
             raise RuntimeError(f"Failed to run graph, graph_id is {graph_id}")
         return [Tensor._create_from(output_tensors[i]) for i in range(tensor_num.value)]
 
-    def run_graph_with_stream_async(self, graph_id: int, stream: ctypes.c_void_p, inputs: List[Tensor]) -> List[Tensor]:
+    def run_graph_with_stream_async(self, graph_id: int, stream: ctypes.c_void_p, inputs: List[Tensor],
+                                    outputs: List[Tensor] = None) -> List[Tensor]:
         if not isinstance(graph_id, int):
             raise TypeError("Graph_id must be an integer")
         if not stream:
@@ -144,9 +145,12 @@ class Session:
             raise TypeError("All elements in inputs must be the type of Tensor")
 
         input_arr = _tensor_list_to_c_array(inputs)
+        output_arr = _tensor_list_to_c_array(outputs) if outputs else None
+        output_count = len(outputs) if outputs else 0
         tensor_num = ctypes.c_size_t()
         output_tensors = session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync(
-            self._handle, ctypes.c_uint32(graph_id), stream, input_arr, len(inputs), ctypes.byref(tensor_num)
+            self._handle, ctypes.c_uint32(graph_id), stream, input_arr, len(inputs),
+            output_arr, output_count, ctypes.byref(tensor_num)
         )
         if not output_tensors:
             raise RuntimeError(f"Failed to run graph with stream async, graph_id is {graph_id}")
