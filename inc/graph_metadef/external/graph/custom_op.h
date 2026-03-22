@@ -10,13 +10,48 @@
 
 #ifndef METADEF_CXX_INC_GRAPH_BASE_CUSTOM_OP_H
 #define METADEF_CXX_INC_GRAPH_BASE_CUSTOM_OP_H
-#include "exe_graph/runtime/eager_op_execution_context.h"
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
+#include "./ge_error_codes.h"
+
+namespace gert {
+class EagerOpExecutionContext;
+}
 
 namespace ge {
+class AscendString;
+
 class BaseCustomOp {
  public:
   virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
   virtual ~BaseCustomOp() = default;
+};
+
+class SerializableCustomOp : public BaseCustomOp {
+ public:
+  /**
+   * 序列化自定义算子的 kernel bin 数据
+   * @param out 输出的二进制数据，由算子自定义格式，GE 不解析只透传
+   * @return 状态码，默认实现返回 GRAPH_SUCCESS
+   */
+  virtual graphStatus Serialize(std::vector<uint8_t> &out) {
+    return GRAPH_SUCCESS;
+  }
+
+  /**
+   * 反序列化自定义算子的 kernel bin 数据
+   * @param data 输入的二进制数据指针
+   * @param len 数据长度
+   * @return 状态码，默认实现返回 GRAPH_SUCCESS
+   */
+  virtual graphStatus Deserialize(const uint8_t *data, size_t len) {
+    return GRAPH_SUCCESS;
+  }
+
+  ~SerializableCustomOp() override = default;
 };
 
 class EagerExecuteOp : public BaseCustomOp {
