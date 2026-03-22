@@ -59,6 +59,7 @@ Expr PerfParamTableV1::GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, 
     GetPerfVar("mte2_pipe_head", mte2_pipe_head, ternary_ops);
     TernaryOp ternary_op = TernaryOp(CondType::K_LT, max_data_size, kMTE2Thres, small_head_cost, normal_head_cost);
     ternary_op.SetVariable(mte2_pipe_head);
+    ternary_op.SetCondLabel("small_mte2_head");  // max_data_size < kMTE2Thres: 小数据量MTE2 pipe头路径
     ternary_ops[mte2_pipe_head] = ternary_op;
   }
   return mte2_pipe_head;

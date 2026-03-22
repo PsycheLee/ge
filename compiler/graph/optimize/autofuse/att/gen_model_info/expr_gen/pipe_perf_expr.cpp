@@ -514,64 +514,6 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
   return ge::SUCCESS;
 }
 
-// 获取性能表达式（带节点性能子项，用于代码注释生成）
-ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
-                                     std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
-                                     Expr &head_cost,
-                                     std::map<std::string, std::string> &node_perf_sub_items) {
-  ExeTimePassManager exe_time_mgr(tuning_space_);
-
-  std::unordered_set<std::string> skip_node_types = {kData, kWorkspace, kOutput, kTbufData, kScalar};
-  for (const auto &node : tuning_space_->node_infos) {
-    if (skip_node_types.count(node.node_type) != 0U) {
-      continue;
-    }
-
-    // 获取节点执行时间
-    TernaryOp node_exe_times;
-    GE_ASSERT_SUCCESS(GetNodeExeTime(node, exe_time_mgr, node_exe_times),
-                      "Get node [%s] exec times failed.", node.name.c_str());
-    Expr exe_var = node_exe_times.GetVariable();
-    ternary_ops[exe_var] = node_exe_times;
-    GELOGD("Get node [%s] exe times %s=[%s]", node.name.c_str(), exe_var.Serialize().get(),
-           node_exe_times.GetTernaryOpStr().c_str());
-
-    // 获取节点性能（带子项分解）
-    std::map<PipeType, Expr> node_perf;
-    PerfOutputInfo perf_res;
-    auto ret = GetNodePerfWithSubItems(node, node_perf, ternary_ops, perf_res);
-    if (ret != ge::SUCCESS) {
-      // 跳过失败的节点
-      continue;
-    }
-
-    GELOGI("Get node [%s][%s] perf success, node_perf.size=%zu, sub_items.size=%zu",
-           node.name.c_str(), node.node_type.c_str(), node_perf.size(), perf_res.sub_items.size());
-
-    // 收集性能子项到 node_perf_sub_items
-    if (!perf_res.sub_items.empty()) {
-      NodeExprId node_expr_id = BuildNodeExprId(node);
-      std::string prefix = node_expr_id.GetVarPrefix();
-      // 若 pipe_res 为空（子项由非标准路径收集），用 node_perf 补充
-      if (perf_res.pipe_res.empty()) {
-        perf_res.pipe_res = node_perf;
-      }
-      node_perf_sub_items[prefix] = perf_res.ToExpandedString(prefix);
-      GELOGI("Node [%s] perf sub items: %s", node.name.c_str(), node_perf_sub_items[prefix].c_str());
-    }
-
-    // 添加性能到总成本
-    GE_ASSERT_SUCCESS(AddNodePerfToPipeCost(node, exe_var, node_perf, pipe_costs, ternary_ops));
-  }
-
-  GE_ASSERT_SUCCESS(UpdatePipeHead(pipe_costs, ternary_ops));
-  GE_ASSERT_SUCCESS(GetOpHeadCost(head_cost));
-
-  // 记录收集的性能子项总数
-  GELOGI("PipePerfExpr collected %zu node performance sub-items in total.", node_perf_sub_items.size());
-
-  return ge::SUCCESS;
-}
 
 // 获取节点性能（内部方法，包含VectorFunc特殊处理）
 ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
@@ -608,61 +550,6 @@ ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<Pipe
     GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, ternary_ops),
                       "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
   }
-  return ge::SUCCESS;
-}
-
-// 获取节点性能（带子项分解）
-ge::Status PipePerfExpr::GetNodePerfWithSubItems(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
-                                                 std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
-                                                 PerfOutputInfo &perf_res) const {
-  // 首先调用内部方法获取基础性能信息
-  auto ret = GetNodePerfInternal(node, node_perf, ternary_ops);
-  if (ret != ge::SUCCESS) {
-    GELOGW("GetNodePerfInternal failed for node %s, ret=%d", node.name.c_str(), ret);
-    return ret;
-  }
-
-  // 尝试收集性能子项（仅支持 Load/Store 节点）
-  if (node.node_type == kLoad || node.node_type == kStore) {
-    PerfOutputInfo sub_items_perf;
-    NodeDetail node_detail;
-    
-    // 构建 NodeDetail
-    std::vector<TensorShapeInfo> inputs;
-    std::vector<TensorShapeInfo> outputs;
-    ret = GetTensorShapes(node, inputs, outputs, ternary_ops, false);
-    if (ret != ge::SUCCESS) {
-      GELOGW("GetTensorShapes failed for node %s, skip sub-items collection", node.name.c_str());
-      return ge::SUCCESS;  // 已经获取了基础性能，这里返回成功
-    }
-    
-    ret = SetNodeDetail(inputs, outputs, node_detail);
-    if (ret != ge::SUCCESS) {
-      GELOGW("SetNodeDetail failed for node %s, skip sub-items collection", node.name.c_str());
-      return ge::SUCCESS;
-    }
-    
-    node_detail.name = node.name;
-    node_detail.optype = node.node_type;
-    
-    // 计算 stride（如果需要）
-    ret = SetStride(inputs[0], node_detail, 2, false);
-    if (ret != ge::SUCCESS) {
-      GELOGW("SetStride failed for node %s, skip sub-items collection", node.name.c_str());
-      return ge::SUCCESS;
-    }
-    
-    // 获取带子项的性能
-    ret = GetPerfWithSubItems(node_detail, sub_items_perf);
-    if (ret == ge::SUCCESS && !sub_items_perf.sub_items.empty()) {
-      // 成功获取子项，复制到 perf_res（包含 pipe_res 用于 ToExpandedString 输出）
-      perf_res.sub_items = sub_items_perf.sub_items;
-      perf_res.pipe_res = sub_items_perf.pipe_res;
-      GELOGI("Successfully collected %zu sub-items for node %s", perf_res.sub_items.size(), node.name.c_str());
-    }
-    // 即使获取子项失败，也已经通过 GetNodePerfInternal 获取了基础性能，所以返回成功
-  }
-  
   return ge::SUCCESS;
 }
 

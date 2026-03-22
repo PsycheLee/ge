@@ -13,6 +13,7 @@
 #include "solver_pass_manager.h"
 #include "common/checker.h"
 #include <map>
+#include <sstream>
 #include <vector>
 #include "base/model_info.h"
 #include "att_utils.h"
@@ -184,13 +185,8 @@ ge::Status AxesReorderTilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_i
 }
 
 ge::Status AxesReorderTilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
-  Expr expression;
-  std::vector<Expr> funcs;
-  Expr expr;
-  std::string codes;
   ArgsManager args_manager(model_info);
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-  Expr head_cost = args_manager.GetHeadCost();
   tiling_func_.AddLine("  double GetPerf(" + config_.tiling_data_type_name + "& tiling_data) {");
   tiling_func_.AddLine("    return AxesReorderSolvercase" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) +
       "::GetTilingDataPerfStatic(PipeType::ALL, tiling_data);");

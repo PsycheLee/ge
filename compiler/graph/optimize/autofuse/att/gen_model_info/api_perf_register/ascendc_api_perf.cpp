@@ -58,6 +58,7 @@ ge::Status RptElementwisePerf(const NodeDetail &node_info, const Expr &aligned_r
     GE_ASSERT_NOTNULL(branch_b);
     TernaryOp ternary_op = TernaryOp(CondType::K_EQ, aligned_case, CreateExpr(0), std::move(branch_a), std::move(branch_b));
     ternary_op.SetVariable(res);
+    ternary_op.SetCondLabel("vec_aligned");  // aligned_case == 0: VEC对齐路径
     perf.ternary_ops[res] = ternary_op;
     perf.pipe_res[PipeType::AIV_VEC] = res;
   }

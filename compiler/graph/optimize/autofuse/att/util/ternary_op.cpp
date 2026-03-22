@@ -54,7 +54,9 @@ std::shared_ptr<IfCase> IfCase::DeepCopy() const {
   if (choice_b_ == nullptr) {
     return std::make_shared<IfCase>(expr_);
   }
-  return std::make_shared<IfCase>(cond_type_, cond_left_, cond_right_, choice_a_->DeepCopy(), choice_b_->DeepCopy());
+  auto copy = std::make_shared<IfCase>(cond_type_, cond_left_, cond_right_, choice_a_->DeepCopy(), choice_b_->DeepCopy());
+  copy->SetCondLabel(cond_label_);
+  return copy;
 }
 
 void IfCase::GetUsedArgs(std::vector<Expr> &used_args) const {
@@ -122,6 +124,10 @@ std::string TernaryOp::GetDescription() const {
   return description_;
 }
 
+void TernaryOp::SetCondLabel(const std::string &label) {
+  cond_label_ = label;
+}
+
 Expr TernaryOp::GetVariable() const {
   return variable_;
 }
@@ -177,7 +183,8 @@ std::vector<Expr> TernaryOp::GetRelatedVars() const {
 
 TernaryOp TernaryOp::DeepCopy() const {
   TernaryOp copy(variable_, ternary_op_->DeepCopy(), related_vars_);
-  copy.description_ = description_;  // 复制描述信息
+  copy.description_ = description_;
+  copy.cond_label_ = cond_label_;
   return copy;
 }
 
@@ -280,6 +287,50 @@ void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, Terna
 namespace {
 // 叶子节点表达式超过此长度时提取为命名变量，避免内联过长
 constexpr size_t kLeafExprMaxInlineLen = 60U;
+// 条件表达式转为合法 C++ 标识符的最大长度
+constexpr size_t kCondNameMaxLen = 40U;
+
+// 将条件表达式字符串化简为合法 C++ 标识符片段，保留语义关键词
+std::string CondExprToId(const std::string &cond_str) {
+  // 替换常见操作符和函数名为可读缩写
+  std::string s = cond_str;
+  auto replace_all = [](std::string &str, const std::string &from, const std::string &to) {
+    size_t pos = 0;
+    while ((pos = str.find(from, pos)) != std::string::npos) {
+      str.replace(pos, from.size(), to);
+      pos += to.size();
+    }
+  };
+  replace_all(s, "IsEqual(", "eq_");
+  replace_all(s, "Mod(", "mod_");
+  replace_all(s, ", 0)", "_0");
+  replace_all(s, " < ", "_lt_");
+  replace_all(s, " > ", "_gt_");
+  replace_all(s, " <= ", "_le_");
+  replace_all(s, " >= ", "_ge_");
+  // 将非字母数字下划线的字符替换为下划线
+  std::string result;
+  result.reserve(s.size());
+  bool prev_under = false;
+  for (char c : s) {
+    if (std::isalnum(static_cast<unsigned char>(c)) || c == '_') {
+      result += c;
+      prev_under = (c == '_');
+    } else if (!prev_under) {
+      result += '_';
+      prev_under = true;
+    }
+  }
+  // 去掉首尾下划线
+  while (!result.empty() && result.front() == '_') result.erase(result.begin());
+  while (!result.empty() && result.back() == '_') result.pop_back();
+  // 截断到最大长度
+  if (result.size() > kCondNameMaxLen) {
+    result = result.substr(0, kCondNameMaxLen);
+    while (!result.empty() && result.back() == '_') result.pop_back();
+  }
+  return result.empty() ? "cond" : result;
+}
 
 std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
   if (type == CondType::K_EQ) {
@@ -344,35 +395,49 @@ bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &
 // 叶子节点表达式超过 kLeafExprMaxInlineLen 时也提取为命名 double 变量。
 // is_root=true 时，返回完整 TernaryOp 表达式供调用者赋值给外层变量（不额外包一层）。
 // is_root=false 时，生成一个 double 子变量，返回该变量名（避免嵌套字面量）。
+// cond_ctx 传递父条件的语义片段，用于子节点命名（空串表示无父条件上下文）。
 std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &counter,
-                             std::string &preamble, bool is_root = false) {
+                             std::string &preamble, bool is_root = false,
+                             const std::string &cond_ctx = "") {
   if (node.IsLeaf()) {
     std::string leaf_expr = Str(node.GetExpr());
     if (leaf_expr.length() <= kLeafExprMaxInlineLen) {
       return leaf_expr;
     }
-    // 叶子表达式过长：提取为命名变量 _caseN
-    std::string case_var = prefix + "_case" + std::to_string(counter++);
-    preamble += "  double " + case_var + " = " + leaf_expr + ";\n";
-    return case_var;
+    // 叶子表达式过长：提取为命名变量，用父条件语义命名（如 _if_small_data / _if_large_data）
+    std::string var_name = cond_ctx.empty()
+        ? prefix + "_val" + std::to_string(counter++)
+        : prefix + "_" + cond_ctx;
+    preamble += "  double " + var_name + " = " + leaf_expr + ";\n";
+    return var_name;
   }
   // 常量条件折叠：若 cond 两侧均为常量，直接取对应分支，不生成 bool/TernaryOp
   if (bool const_result = false; TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(),
                                                   const_result)) {
     const IfCase &taken = const_result ? *node.GetChoiceA() : *node.GetChoiceB();
-    return DecomposeIfCase(taken, prefix, counter, preamble, is_root);
+    return DecomposeIfCase(taken, prefix, counter, preamble, is_root, cond_ctx);
   }
-  const std::string cond_name = prefix + "_cond" + std::to_string(counter++);
-  preamble += "  bool " + cond_name + " = " +
-              CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()) + ";\n";
-  const std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble);
-  const std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble);
+  // 用条件表达式生成有语义的条件变量名；优先级：IfCase自身标签 > 根节点调用方标签 > 表达式推导
+  const std::string cond_expr_str = CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight());
+  const std::string &node_label = node.GetCondLabel();
+  const std::string cond_id = !node_label.empty() ? node_label
+                              : (is_root && !cond_ctx.empty()) ? cond_ctx
+                              : CondExprToId(cond_expr_str);
+  const std::string cond_name = prefix + "_if_" + cond_id;
+  preamble += "  bool " + cond_name + " = " + cond_expr_str + ";\n";
+  // 子节点用 true/false 上下文命名（加 _yes/_no 后缀避免与 cond 变量名冲突）
+  const std::string true_ctx = "if_" + cond_id + "_yes";
+  const std::string false_ctx = "if_" + cond_id + "_no";
+  const std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble, false, true_ctx);
+  const std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble, false, false_ctx);
   const std::string tenary_str = "TernaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
   if (is_root) {
     return tenary_str;
   }
-  // 非根节点：提取为命名 double 变量，避免嵌套字面量
-  std::string sub_var = prefix + "_branch" + std::to_string(counter++);
+  // 非根节点：提取为命名 double 变量
+  std::string sub_var = cond_ctx.empty()
+      ? prefix + "_branch" + std::to_string(counter++)
+      : prefix + "_" + cond_ctx;
   preamble += "  double " + sub_var + " = " + tenary_str + ";\n";
   return sub_var;
 }
@@ -381,6 +446,6 @@ std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &
 void TernaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
                                    std::string &tenary_expr) const {
   int counter = 0;
-  tenary_expr = DecomposeIfCase(*ternary_op_, var_prefix, counter, preamble, true);
+  tenary_expr = DecomposeIfCase(*ternary_op_, var_prefix, counter, preamble, true, cond_label_);
 }
 }  // namespace att

@@ -46,11 +46,6 @@ private:
   ge::Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object,
                                 std::map<Expr, TernaryOp, ExprCmp> &ternary_ops, Expr &head_cost);
 
-  // 获取算子流水约束（带节点性能子项）
-  ge::Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object,
-                                std::map<Expr, TernaryOp, ExprCmp> &ternary_ops, Expr &head_cost,
-                                std::map<std::string, std::string> &node_perf_sub_items);
-
   // 获取block dim约束
   ge::Status GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons);
 

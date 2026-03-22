@@ -202,6 +202,7 @@ StrideResult CreateDynamicStrideResult(const Expr &last_stride,
   TernaryOp ternary_op = TernaryOp(CondType::K_GT, last_stride, CreateExpr(kContinueLastStrideVal),
                                 std::move(non_continuous_case), std::move(normal_case));
   ternary_op.SetVariable(res);
+  ternary_op.SetCondLabel("non_continuous");  // last_stride > 1: 尾轴非连续访存路径
 
   StrideResult result(res, block_count_idx);
   result.ternary_ops[res] = ternary_op;
@@ -477,6 +478,7 @@ ge::Status UpdateSwapPerf(const NodeDetail &node_info, const int32_t supported_m
                                         node_info.input_dims[dim_size - supported_max_dma_len - 1],
                                         GetPipeCost(swap_perf, pipe_type), GetPipeCost(non_swap_perf, pipe_type));
     perf_res.ternary_ops[res].SetVariable(res);
+    perf_res.ternary_ops[res].SetCondLabel("need_swap");  // inner_dim < outer_dim: 交换轴以提升DMA效率
     perf_res.pipe_res[pipe_type] = res;
   }
   return ge::SUCCESS;
@@ -599,89 +601,6 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
 
   GE_ASSERT_SUCCESS(perf_func->second(param_map, node_perf_info.dims, node_perf_info.gm_stride, res),
                     "Get Perf Func failed! json: %s", params_data.dump().c_str());
-  return ge::SUCCESS;
-}
-
-// 带子项的 GetPerf 函数
-ge::Status GetPerfWithSubItems(const NodePerfInfo &node_perf_info, Expr &res, PerfOutputInfo &perf_res) {
-  std::string optype = node_perf_info.optype;
-  std::string input_dtype = node_perf_info.input_dtype;
-  std::string output_dtype = node_perf_info.output_dtype;
-  GELOGD("GetPerfWithSubItems: optype=[%s], input_dtype=[%s], output_dtype=[%s], block_count_idx=%d", optype.c_str(),
-         input_dtype.c_str(), output_dtype.c_str(), node_perf_info.block_count_idx);
-  const auto perf_table = GetParamPerfTable();
-  if (perf_table == nullptr) {
-    GELOGE(ge::INTERNAL_ERROR, "perf_table is nullptr");
-    return ge::INTERNAL_ERROR;
-  }
-  const auto ascend_api_perf_table = perf_table->GetAscendCApiPerfTable();
-  if (ascend_api_perf_table == nullptr) {
-    GELOGE(ge::INTERNAL_ERROR, "ascend_api_perf_table is nullptr");
-    return ge::INTERNAL_ERROR;
-  }
-  Json params_data;
-  auto ret = StringToJson(*ascend_api_perf_table, params_data);
-  if (ret != ge::SUCCESS) {
-    GELOGE(ret, "StringToJson failed");
-    return ret;
-  }
-  const auto &opt_type_param = params_data.find(optype);
-  if (opt_type_param == params_data.end()) {
-    GELOGE(ge::PARAM_INVALID, "Optype[%s] not found! json: %s", optype.c_str(), params_data.dump().c_str());
-    return ge::PARAM_INVALID;
-  }
-  auto op_model = opt_type_param.value();
-  const auto &model_type_param = op_model.find("model_type");
-  if (model_type_param == op_model.end()) {
-    GELOGE(ge::PARAM_INVALID, "model_type not found in op_model for optype[%s]!", optype.c_str());
-    return ge::PARAM_INVALID;
-  }
-  std::string model_type = model_type_param.value();
-  auto model_params_it = op_model.find("model_params");
-  if (model_params_it == op_model.end()) {
-    GELOGE(ge::PARAM_INVALID, "model_params not found in op_model for optype[%s]!", optype.c_str());
-    return ge::PARAM_INVALID;
-  }
-  auto model_params = model_params_it.value();
-  std::string dtype = input_dtype + "to" + output_dtype;
-  if (model_params.find(dtype) == model_params.end()) {
-    GELOGW("Dtype[%s] is not registered for optype[%s]!", dtype.c_str(), optype.c_str());
-    dtype = GetDefaultDataType(input_dtype) + "to" + GetDefaultDataType(output_dtype);
-    GELOGD("Use default dtype[%s] for optype[%s].", dtype.c_str(), optype.c_str());
-  }
-  const auto used_params = model_params.find(dtype);
-  if (used_params == model_params.end()) {
-    GELOGE(ge::PARAM_INVALID, "Dtype[%s] for optype[%s] not found! json: %s", 
-           dtype.c_str(), optype.c_str(), params_data.dump().c_str());
-    return ge::PARAM_INVALID;
-  }
-
-  // 获取 JSON 参数并使用辅助函数进行参数增强
-  std::map<std::string, float> base_params = used_params.value();
-  std::map<std::string, float> param_map = EnrichParamMapForModel(base_params, node_perf_info, input_dtype);
-
-  // 调用带子项的性能函数（如果模型类型支持）
-  if (model_type == "LoadStoreFunc") {
-    // LoadStoreFunc 有带子项的版本
-    ret = LoadStoreFuncWithSubItems(param_map, node_perf_info.dims, node_perf_info.gm_stride, res, perf_res);
-    if (ret != ge::SUCCESS) {
-      GELOGE(ret, "LoadStoreFuncWithSubItems failed! json: %s", params_data.dump().c_str());
-      return ret;
-    }
-  } else {
-    // 其他模型类型暂时使用原始函数，不收集子项
-    const auto &perf_func = kModelMap.find(model_type);
-    if (perf_func == kModelMap.end()) {
-      GELOGE(ge::PARAM_INVALID, "Model type[%s] for optype[%s] not found! json: %s",
-             model_type.c_str(), optype.c_str(), params_data.dump().c_str());
-      return ge::PARAM_INVALID;
-    }
-    ret = perf_func->second(param_map, node_perf_info.dims, node_perf_info.gm_stride, res);
-    if (ret != ge::SUCCESS) {
-      GELOGE(ret, "Get Perf Func failed! json: %s", params_data.dump().c_str());
-      return ret;
-    }
-  }
   return ge::SUCCESS;
 }
 
@@ -1060,100 +979,6 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
   for (const auto &ternary_op : node_info.ternary_ops) {
     perf_res.ternary_ops[ternary_op.first] = ternary_op.second;
   }
-  return ge::SUCCESS;
-}
-
-// 获取性能表达式并分解为子项（用于代码注释生成）
-ge::Status GetPerfWithSubItems(const NodeDetail &node_info, PerfOutputInfo &perf_res) {
-  // 构建 NodePerfInfo
-  NodePerfInfo node_perf_info;
-  node_perf_info.optype = node_info.optype;
-  node_perf_info.input_dtype = node_info.input_dtype.empty() ? "" : node_info.input_dtype[0];
-  node_perf_info.output_dtype = node_info.output_dtype.empty() ? "" : node_info.output_dtype[0];
-  node_perf_info.dims = node_info.input_dims;
-  node_perf_info.gm_stride = node_info.gm_stride;
-  node_perf_info.block_count_idx = node_info.block_count_idx;
-
-  Expr res;
-  auto ret = GetPerfWithSubItems(node_perf_info, res, perf_res);
-  if (ret != ge::SUCCESS) {
-    GELOGW("Get perf with sub items failed for node %s, ret=%d", node_info.name.c_str(), ret);
-    return ret;
-  }
-
-  // 将结果放入 pipe_res（默认使用 AIV_MTE2 或 AIV_VEC）
-  // TODO: 根据节点类型选择正确的 PipeType
-  if (res.IsValid()) {
-    perf_res.pipe_res[PipeType::AIV_MTE2] = res;
-  }
-
-  return ge::SUCCESS;
-}
-
-// 带子项的 LoadStoreFunc 性能模型实现
-ge::Status LoadStoreFuncWithSubItems(const std::map<std::string, float> &param_map,
-                                     const std::vector<Expr> &dims, const Expr &gm_stride,
-                                     Expr &res, PerfOutputInfo &perf_res) {
-  (void)gm_stride;
-  // 参数验证：检查必需参数是否存在
-  if (dims.empty()) {
-    GELOGE(ge::PARAM_INVALID, "Dims is empty.");
-    return ge::PARAM_INVALID;
-  }
-  
-  auto check_param = [&param_map](const std::string &param_name) -> ge::Status {
-    if (param_map.find(param_name) == param_map.end()) {
-      GELOGE(ge::PARAM_INVALID, "Param %s not found in param_map.", param_name.c_str());
-      return ge::PARAM_INVALID;
-    }
-    return ge::SUCCESS;
-  };
-  
-  // 检查所有必需参数
-  auto status = check_param("h");
-  if (status != ge::SUCCESS) return status;
-  status = check_param("a");
-  if (status != ge::SUCCESS) return status;
-  status = check_param("b");
-  if (status != ge::SUCCESS) return status;
-  status = check_param("hl");
-  if (status != ge::SUCCESS) return status;
-  status = check_param("data_type_size");
-  if (status != ge::SUCCESS) return status;
-
-  Expr h = CreateExpr(param_map.at("h"));
-  Expr a = CreateExpr(param_map.at("a"));
-  Expr b = CreateExpr(param_map.at("b"));
-  Expr hl = CreateExpr(param_map.at("hl"));
-  Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
-  Expr ub_align = CreateExpr(32);
-  Expr blockdim = CreateExpr("block_dim");
-
-  // 子项1: data_size
-  Expr data_size = ge::sym::Mul(dim_product, data_type_size);
-  perf_res.AddSubItem("data_size", "dim_product * data_type_size", data_size);
-
-  // 子项2: throughput (t = a + b/block_dim)
-  Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
-  perf_res.AddSubItem("throughput", "a + b/block_dim", t);
-
-  // 子项3: cycles = data_size / t
-  auto cycles = ge::sym::Div(data_size, t);
-  perf_res.AddSubItem("cycles", "data_size / throughput", cycles);
-
-  // 子项4: head_cost (h)
-  perf_res.AddSubItem("head_cost", "h", h);
-
-  // 子项5: penalty (32B非对齐惩罚项)
-  // penalty = (512 / 2 - (h + 512 / t)) * hl
-  Expr penalty = hl * (CreateExpr(256) - (h + ge::sym::Div(CreateExpr(512), t)));
-  perf_res.AddSubItem("penalty", "(256 - (h + 512/t)) * hl", penalty);
-
-  // 最终结果 = cycles + h + penalty
-  res = ge::sym::Add(ge::sym::Add(cycles, h), penalty);
-  perf_res.AddSubItem("total", "data_size / throughput + head_cost", res);
-
   return ge::SUCCESS;
 }
 

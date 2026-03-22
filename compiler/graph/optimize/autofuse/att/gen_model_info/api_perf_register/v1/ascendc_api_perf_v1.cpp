@@ -149,6 +149,7 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
     GE_ASSERT_NOTNULL(res_case);
     TernaryOp ternary_op = TernaryOp(CondType::K_LT, data_size, kLoadExprThres, std::move(res_case), std::move(normal_case));
     ternary_op.SetVariable(res);
+    ternary_op.SetCondLabel("small_load");  // data_size < 25000B: 小数据量加载路径
     perf.ternary_ops[res] = ternary_op;
     perf.pipe_res[PipeType::AIV_MTE2] = res;
   }
@@ -202,13 +203,16 @@ ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
     std::shared_ptr<IfCase> branch_c =
         std::make_shared<IfCase>(CondType::K_LT, case2, CreateExpr(0), std::move(branch_b_1), std::move(branch_b_2));
     GE_ASSERT_NOTNULL(branch_c);
+    branch_c->SetCondLabel("lt_32b");  // blocklen < 32B
     // blocklen < 512B时走branch_c；否则走branch_b_3
     std::shared_ptr<IfCase> branch_b =
         std::make_shared<IfCase>(CondType::K_LT, case3, CreateExpr(0), std::move(branch_c), std::move(branch_b_3));
     GE_ASSERT_NOTNULL(branch_b);
+    branch_b->SetCondLabel("lt_512b");  // blocklen < 512B
     // blocklen对齐32B时走branch_a；否则走branch_b
     TernaryOp ternary_op = TernaryOp(CondType::K_EQ, case1, CreateExpr(0), std::move(branch_a), std::move(branch_b));
     ternary_op.SetVariable(res);
+    ternary_op.SetCondLabel("aligned_32b");  // blocklen % 32B == 0: 对齐路径
     perf.ternary_ops[res] = ternary_op;
     perf.pipe_res[PipeType::AIV_MTE3] = res;
   }

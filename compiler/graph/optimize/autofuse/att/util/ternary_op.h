@@ -46,11 +46,14 @@ class IfCase {
   CondType GetCondType() const { return cond_type_; }
   std::shared_ptr<IfCase> GetChoiceA() const { return choice_a_; }
   std::shared_ptr<IfCase> GetChoiceB() const { return choice_b_; }
+  void SetCondLabel(const std::string &label) { cond_label_ = label; }
+  const std::string &GetCondLabel() const { return cond_label_; }
  private:
   CondType cond_type_{};
   Expr cond_left_;
   Expr cond_right_;
   Expr expr_;
+  std::string cond_label_;
   std::shared_ptr<IfCase> choice_a_;
   std::shared_ptr<IfCase> choice_b_;
 };
@@ -75,12 +78,14 @@ public:
   void SetVariable(const Expr &expr);
   void SetDescription(const std::string &desc);
   std::string GetDescription() const;
+  void SetCondLabel(const std::string &label);
   void UpdateRelatedVars(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   void Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   void DecomposeNamedVars(const std::string &var_prefix, std::string &preamble, std::string &tenary_expr) const;
 private:
   Expr variable_;
   std::string description_;  // 描述信息（包含形状），用于注释显示
+  std::string cond_label_;   // 根条件语义标签，用于 DecomposeNamedVars 命名
   std::shared_ptr<IfCase> ternary_op_;
   std::vector<Expr> related_vars_;
 };

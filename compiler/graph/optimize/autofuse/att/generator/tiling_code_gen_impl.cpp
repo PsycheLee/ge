@@ -31,7 +31,7 @@ namespace att {
  namespace {
  constexpr size_t kLogLength = 200;
  constexpr uint32_t kMaxDepth = 20U;
- constexpr size_t kPerfAnnotationMaxExprLen = 80U;
+
  constexpr ge::char_t kLogLevelStr[] = "ASCEND_GLOBAL_LOG_LEVEL";
  constexpr ge::char_t kEventEnableStr[] = "ASCEND_GLOBAL_EVENT_ENABLE";
  constexpr ge::char_t kInlineStr[] = "inline ";
@@ -305,13 +305,7 @@ inline bool UpdateCurPerfAndBlockByGroup(std::pair<uint32_t, double> group_block
    return ge::SUCCESS;
  }
 
- // 检查变量名是否以指定后缀结尾
- bool CheckPerf(const std::string suffix, const std::string &var_name) {
-   if (var_name.length() < suffix.length()) {
-     return false;
-   }
-   return var_name.substr(var_name.length() - suffix.length()) == suffix;
- }
+
 
  inline std::string GenCallUpdateBetterTiling(bool is_uniq_group) {
    std::string workspace_param;
@@ -1480,58 +1474,6 @@ enum class PipeType : uint8_t {
    return ge::SUCCESS;
  }
  
- ge::Status TilingCodeGenImpl::GenVariableAnnotation(const ArgsManager &args_manager) {
-   const std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
-   std::string annotations;
-   const auto variable_names = args_manager.GetContainerNames();
-   if (config_.do_variable_replace && !variable_names.empty()) {
-     annotations += " Tensor used for tiling case " + tiling_id + " is:\n";
-     for (const auto &pair : variable_names) {
-       annotations += "  " + Str(pair.first) + ":" + pair.second + "\n";
-     }
-   }
-   // 输出性能相关变量（包括 _perf、_exe_time 和 _contrib 结尾的变量）
-   if (const auto &ternary_ops = args_manager.GetTernaryOps(); !ternary_ops.empty()) {
-     annotations += " Exe time & Perf time used for tiling case " + tiling_id + " is:\n";
-     for (const auto &[fst, snd] : ternary_ops) {
-       std::string variable_name = Str(fst);
-       const bool is_perf = CheckPerf("_perf", variable_name);
-       const bool is_exe_time = CheckPerf("_exe_time", variable_name);
-       const bool is_contrib = CheckPerf("_contrib", variable_name);
-       if (!is_perf && !is_exe_time && !is_contrib) {
-         continue;
-       }
-       std::string display_name = variable_name;
-       if (is_perf) {
-         if (std::string desc = snd.GetDescription(); !desc.empty()) {
-           display_name = desc;
-         }
-       }
-       std::string var_preamble;
-       std::string ternary_expr;
-       snd.DecomposeNamedVars(variable_name, var_preamble, ternary_expr);
-       if (std::string full_expr = var_preamble + ternary_expr; full_expr.length() <= kPerfAnnotationMaxExprLen) {
-         annotations += "  " + display_name + ":" + ternary_expr + "\n";
-       } else {
-         // 对 preamble 每行增加 2 空格，与变量名标题行缩进区分
-         std::string indented_preamble;
-         std::istringstream ss(var_preamble);
-         std::string line;
-         while (std::getline(ss, line)) {
-           indented_preamble += "  " + line + "\n";
-         }
-         annotations += "  " + display_name + ":\n" + indented_preamble;
-         annotations += "    " + variable_name + " = " + ternary_expr + "\n";
-       }
-     }
-   }
-   if (!annotations.empty()) {
-     tiling_func_.AddLine("/*");
-     tiling_func_.AddLine(annotations);
-     tiling_func_.AddLine("*/");
-   }
-   return ge::SUCCESS;
- }
 
  std::string TilingCodeGenImpl::GenLaunchLikeInputOutputDef(bool is_define) {
   std::stringstream ss;
@@ -1556,7 +1498,6 @@ enum class PipeType : uint8_t {
    ArgsManager args_manager(model_info);
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
    std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
-   GE_ASSERT_SUCCESS(GenVariableAnnotation(args_manager));
    tiling_func_.AddLine("class TilingCase" + model_info.sub_case_tag + tiling_id + "Impl : public TilingCaseImpl {");
    tiling_func_.AddLine(" public:");
    tiling_func_.AddLine("  TilingCase" + model_info.sub_case_tag + tiling_id + "Impl(uint32_t corenum) : TilingCaseImpl(corenum) {\n");
@@ -1745,28 +1686,6 @@ enum class PipeType : uint8_t {
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
    Expr head_cost = args_manager.GetHeadCost();
    tiling_func_.AddLine("  double GetPerf(" + config_.tiling_data_type_name + "& tiling_data) {");
-
-   // 添加性能子项注释
-   if (!model_info.node_perf_sub_items.empty()) {
-     tiling_func_.AddLine("    /*");
-     tiling_func_.AddLine("     * 性能公式子项分解");
-     tiling_func_.AddLine("     * Perf formula sub-item decomposition:");
-     for (const auto &sub_item_pair : model_info.node_perf_sub_items) {
-       std::string comment_line = "     * " + sub_item_pair.first;
-       std::istringstream sub_item_stream(sub_item_pair.second);
-       std::string sub_item_line;
-       while (std::getline(sub_item_stream, sub_item_line)) {
-         if (!sub_item_line.empty()) {
-           tiling_func_.AddLine("     * " + sub_item_line);
-         }
-       }
-     }
-     tiling_func_.AddLine("     */");
-   } else {
-     // 添加调试信息，表明子项为空
-     GELOGD("model_info.node_perf_sub_items is empty for tiling_case_id %u, graph_name %s",
-            model_info.tiling_case_id, model_info.graph_name.c_str());
-   }
 
    for (const auto &pair : args_manager.GetObjectFunc()) {
      auto iter = kPipetypeNameMap.find(pair.first);
