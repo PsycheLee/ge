@@ -95,17 +95,17 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
     // 5. 创建算子实例
     auto op = CreateCustomOp(AscendString(kernel_name.c_str()));
     if (op == nullptr) {
-      GELOGW("[CUSTOM OP] Custom op '%s' not found, skipping", kernel_name.c_str());
-      offset += entry_size;
-      continue;
+      GELOGE(GRAPH_FAILED, "[Load][CustomKernelsPartition] Custom op '%s' not found in registry, "
+             "environment mismatch detected", kernel_name.c_str());
+      return GRAPH_FAILED;
     }
 
     // 6. 能力检测
     auto *serializable_op = dynamic_cast<SerializableCustomOp *>(op.get());
     if (serializable_op == nullptr) {
-      GELOGI("[CUSTOM OP] Custom op '%s' is not serializable, skipping", kernel_name.c_str());
-      offset += entry_size;
-      continue;
+      GELOGE(GRAPH_FAILED, "[Load][CustomKernelsPartition] Custom op '%s' is not SerializableCustomOp, "
+             "type mismatch or version inconsistency detected", kernel_name.c_str());
+      return GRAPH_FAILED;
     }
 
     // 7. 调用反序列化
