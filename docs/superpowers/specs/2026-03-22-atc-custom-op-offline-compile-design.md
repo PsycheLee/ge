@@ -235,22 +235,143 @@ struct CustomKernelItemHeader {
 - `kernel_name`：算子名称字符串（name_len 字节，不 null-terminated）
 - `kernel_bin`：算子的序列化数据（bin_len 字节，**格式由算子自定义，GE 不解析**）
 
-### 6.4 分区层（GE侧）
+### 6.4 SO_BINS 分区（算子 so 文件）
 
-**保存流程时序图**：
+**分区用途**：
+- 存储算子的动态库文件（.so 文件）
+- 包含内置算子和自定义算子的 so 文件
+- 支持三种 SoBinType：SpaceRegistry、OpMasterDevice、Autofuse
+
+**自定义算子 so 文件收集机制**：
+
+自定义算子的 so 文件与内置算子使用**完全相同的收集和保存机制**，通过环境变量驱动的路径扫描方式收集。
+
+**路径扫描优先级**（由 `PluginManager::GetPackageSoPath` 定义）：
+```cpp
+// 优先级从高到低：
+// 1. ASCEND_CUSTOM_OPP_PATH（自定义算子包路径，最高优先级）
+// 2. ASCEND_OPP_PATH/vendors/厂商名（第三方算子包）
+// 3. ASCEND_OPP_PATH/built-in（内置算子包，最低优先级）
+```
+
+**自定义算子目录结构要求**：
+```
+$ASCEND_CUSTOM_OPP_PATH/
+├── op_proto/lib/{os}/{cpu}/
+│   └── libcustom_ops_proto_rt2.0.so    ← op_proto so 文件
+├── op_impl/ai_core/tbe/op_tiling/lib/{os}/{cpu}/
+│   └── libcustom_ops_master_rt2.0.so   ← op_master so 文件
+└── version.info                         ← 版本信息文件
+    └── compiler_version=1.0.0
+```
+
+**OpSoStore 数据结构**：
+```
+SoStoreHead (4 bytes)
+  └─ so_num: uint32_t
+
+[SoStoreItemHead + so_name + vendor_name + bin_data] × N
+  └─ SoStoreItemHead (12 bytes)
+     ├─ magic: uint32_t (0x5D776EFD)
+     ├─ so_name_len: uint16_t
+     ├─ so_bin_type: uint16_t (SpaceRegistry=0, OpMasterDevice=1, Autofuse=2)
+     ├─ vendor_name_len: uint32_t
+     └─ bin_len: uint32_t
+```
+
+**与内置算子的区别**：
+
+| 特性 | 内置算子 | 自定义算子 |
+|------|---------|-----------|
+| **路径来源** | `ASCEND_OPP_PATH/built-in` | `ASCEND_CUSTOM_OPP_PATH` |
+| **扫描优先级** | 最低（第3优先级） | 最高（第1优先级） |
+| **版本号记录** | 不记录 | 记录到 `custom_compiler_versions_` |
+| **路径判断** | `vendors[i].find("built-in") != npos` | `vendors[i].find("built-in") == npos` |
+| **收集机制** | 完全相同 | 完全相同 |
+
+### 6.5 CUSTOM_KERNELS 分区（算子序列化数据）
+
+**分区用途**：
+- 存储自定义算子的序列化数据（kernel bin）
+- 由算子自定义格式，GE 仅透传
+- 用于恢复算子的内部状态
+
+**分区格式**：
+```
+[Entry 1: CustomKernelItemHeader][kernel_name_1][kernel_bin_1]
+[Entry 2: CustomKernelItemHeader][kernel_name_2][kernel_bin_2]
+...
+[Entry N: CustomKernelItemHeader][kernel_name_N][kernel_bin_N]
+```
+
+**CustomKernelItemHeader 结构体定义**（位于 `inc/framework/common/types.h`）：
+```cpp
+struct CustomKernelItemHeader {
+  uint32_t magic;        // 0x4B43534B ("KCSK")
+  uint32_t name_len;     // kernel_name 长度（字节）
+  uint32_t bin_len;      // kernel_bin 长度（字节）
+};
+```
+
+**字段说明**：
+- `magic`：固定值 0x4B43534B，用于校验数据完整性
+- `name_len`：kernel_name 字符串的长度（不包含 null terminator）
+- `bin_len`：kernel_bin 数据的长度
+- `kernel_name`：算子名称字符串（name_len 字节，不 null-terminated）
+- `kernel_bin`：算子的序列化数据（bin_len 字节，**格式由算子自定义，GE 不解析**）
+
+### 6.6 分区层（GE侧）
+
+**保存流程时序图**（整合 SO_BINS 和 CUSTOM_KERNELS）：
 
 ```mermaid
 sequenceDiagram
     participant ATC as ATC编译器
     participant MH as ModelHelper
+    participant PM as PluginManager
+    participant OSS as OpSoStore
     participant COF as CustomOpFactory
     participant SCO as SerializableCustomOp
     participant OM as OmFileSaveHelper
 
     ATC->>MH: SaveToOmModel(ge_model)
-    MH->>MH: SaveSoStoreModelPartitionInfo()
-    Note over MH: 保存 SO_BINS 分区
 
+    rect rgb(240, 248, 255)
+    Note over MH,OM: SO_BINS 分区保存流程
+    MH->>MH: SaveSoStoreModelPartitionInfo()
+
+    MH->>PM: GetPackageSoPath(vendors)
+    Note over PM: 按优先级收集路径：<br/>1. ASCEND_CUSTOM_OPP_PATH<br/>2. ASCEND_OPP_PATH/vendors<br/>3. ASCEND_OPP_PATH/built-in
+    PM-->>MH: vendors 列表
+
+    MH->>MH: GetSoBinData(cpu_info, os_info)
+
+    loop 遍历每个 vendor 路径
+        MH->>MH: 扫描 op_proto/lib/{os}/{cpu}
+        MH->>MH: 扫描 op_impl/.../op_tiling/lib/{os}/{cpu}
+
+        loop 遍历每个 .so 文件
+            MH->>MH: GetBinDataFromFile(so_path)
+            MH->>OSS: AddKernel(OpSoBin)
+            Note over OSS: 添加到 OpSoStore<br/>记录 so_name, vendor_name, bin_data
+        end
+
+        alt 是自定义算子包（非 built-in）
+            MH->>MH: 记录 compiler_version
+            Note over MH: 保存到 custom_compiler_versions_
+        end
+    end
+
+    MH->>OSS: Build()
+    Note over OSS: 构建 SO_BINS 二进制数据
+    OSS-->>MH: 二进制数据
+
+    MH->>OM: SaveModelPartition(SO_BINS, data, size)
+    OM-->>MH: SUCCESS
+    end
+
+    rect rgb(255, 250, 240)
+    Note over MH,OM: CUSTOM_KERNELS 分区保存流程
     MH->>MH: SaveCustomKernelsPartition(ge_root_model)
 
     Note over MH: 遍历主图和所有子图<br/>收集实际使用的自定义算子类型
@@ -292,39 +413,68 @@ sequenceDiagram
     else merged_kernels 为空
         Note over MH: 跳过分区写入
     end
+    end
 
     MH->>MH: SaveTilingData()
     Note over MH: 保存 TILING_DATA 分区
 ```
 
-**写入策略**：
-- 新增分区类型：`CUSTOM_KERNELS`（命名可按现有枚举风格调整）。
-- 写入策略：
-  1. **收集图中实际使用的自定义算子**：
-     - 遍历主图（`ge_root_model->GetRootGraph()`）的所有节点
-     - 遍历所有子图（`ge_root_model->GetSubgraphInstanceNameToModel()`）的所有节点
-     - 对每个节点，获取其算子类型（`node->GetType()`）
-     - 检查是否为已注册的自定义算子（`CustomOpFactory::IsExistOp()`）
-     - 使用 `std::set` 收集算子类型并自动去重
-  2. 如果没有使用任何自定义算子，直接返回成功（不写入分区）。
+**SO_BINS 分区写入策略**：
+1. **路径收集**（`GetPackageSoPath`）：
+   - 按优先级收集 vendor 路径：
+     - 第1优先级：`ASCEND_CUSTOM_OPP_PATH`（自定义算子包）
+     - 第2优先级：`ASCEND_OPP_PATH/vendors/厂商名`（第三方算子包）
+     - 第3优先级：`ASCEND_OPP_PATH/built-in`（内置算子包）
+
+2. **so 文件扫描**（`GetSoBinData`）：
+   - 对每个 vendor 路径，扫描以下目录：
+     - `op_proto/lib/{os}/{cpu}/` - 扫描 op_proto so 文件
+     - `op_impl/ai_core/tbe/op_tiling/lib/{os}/{cpu}/` - 扫描 op_master so 文件
+   - 对于自定义算子包（非 built-in 路径）：
+     - 记录 `compiler_version` 到 `custom_compiler_versions_`
+     - 用于后续写入模型属性
+
+3. **so 文件加载**（`LoadAndStoreOppSo`）：
+   - 读取每个 .so 文件的二进制数据（`GetBinDataFromFile`）
+   - 提取 so_name 和 vendor_name（从路径分割）
+   - 创建 `OpSoBin` 对象（包含 so_name, vendor_name, bin_data, bin_len, so_bin_type）
+   - 添加到 `OpSoStore`（`op_so_store_.AddKernel()`）
+
+4. **构建与写入**：
+   - 调用 `op_so_store_.Build()` 构建 SO_BINS 二进制数据
+   - 调用 `SaveModelPartition(SO_BINS, data, size)` 写入 OM 文件
+
+**CUSTOM_KERNELS 分区写入策略**：
+1. **收集图中实际使用的自定义算子**：
+   - 遍历主图（`ge_root_model->GetRootGraph()`）的所有节点
+   - 遍历所有子图（`ge_root_model->GetSubgraphInstanceNameToModel()`）的所有节点
+   - 对每个节点，获取其算子类型（`node->GetType()`）
+   - 检查是否为已注册的自定义算子（`CustomOpFactory::IsExistOp()`）
+   - 使用 `std::set` 收集算子类型并自动去重
+
+2. 如果没有使用任何自定义算子，直接返回成功（不写入分区）。
   3. 对于每个实际使用的算子类型：
-     - 通过 `dynamic_cast` 识别具备序列化能力的算子（`SerializableCustomOp`）
-     - 对于不支持序列化的算子，跳过该算子（记录信息日志）
-     - 对于可序列化算子，调用 `Serialize` 获取 kernel_bin
-  4. 构造 `CustomKernelItemHeader`：
-     - `magic = 0x4B43534B`
-     - `name_len = op_name.size()`
-     - `bin_len = kernel_bin.size()`
-  5. 按顺序写入：`[header][op_name][kernel_bin]`。
-  6. 追加到 merged_kernels 缓冲区。
-  7. 最终将 merged_kernels 写入 CUSTOM_KERNELS 分区。
+   - 通过 `dynamic_cast` 识别具备序列化能力的算子（`SerializableCustomOp`）
+   - 对于不支持序列化的算子，跳过该算子（记录信息日志）
+   - 对于可序列化算子，调用 `Serialize` 获取 kernel_bin
+
+4. 构造 `CustomKernelItemHeader`：
+   - `magic = 0x4B43534B`
+   - `name_len = op_name.size()`
+   - `bin_len = kernel_bin.size()`
+
+5. 按顺序写入：`[header][op_name][kernel_bin]`
+
+6. 追加到 merged_kernels 缓冲区
+
+7. 最终将 merged_kernels 写入 CUSTOM_KERNELS 分区
 
 **优化效果**：
 - **减小 OM 文件大小**：只保存图中实际使用的算子，避免包含未使用的算子数据
 - **提高加载效率**：减少需要反序列化的数据量
 - **精确性**：确保 OM 文件只包含必要的算子信息
 
-### 6.5 加载层（GE侧）
+### 6.7 加载层（GE侧）
 
 **加载流程时序图**：
 
