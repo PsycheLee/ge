@@ -42,6 +42,7 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "register/core_num_utils.h"
 #include "acl/acl_rt.h"
+#include "framework/common/types.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -629,16 +630,35 @@ Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper>
       continue;
     }
 
-    std::vector<uint8_t> one_kernel;
-    const auto ret = serializable_op->Serialize(one_kernel);
+    // 调用算子的 Serialize 获取 kernel_bin
+    std::vector<uint8_t> kernel_bin;
+    const auto ret = serializable_op->Serialize(kernel_bin);
     if (ret != GRAPH_SUCCESS) {
       GELOGE(ret, "[Save][CustomKernelsPartition] serialize failed, op_type:%s", op_type.GetString());
       return ret;
     }
 
-    if (!one_kernel.empty()) {
-      merged_kernels.insert(merged_kernels.end(), one_kernel.begin(), one_kernel.end());
+    if (kernel_bin.empty()) {
+      continue;  // 跳过空数据
     }
+
+    // 构造 entry: [header][kernel_name][kernel_bin]
+    const std::string kernel_name = op_type.GetString();
+
+    CustomKernelItemHeader header;
+    header.magic = kCustomKernelItemMagic;
+    header.name_len = static_cast<uint32_t>(kernel_name.size());
+    header.bin_len = static_cast<uint32_t>(kernel_bin.size());
+
+    // 写入 header
+    const auto *header_ptr = reinterpret_cast<const uint8_t *>(&header);
+    merged_kernels.insert(merged_kernels.end(), header_ptr, header_ptr + sizeof(header));
+
+    // 写入 kernel_name
+    merged_kernels.insert(merged_kernels.end(), kernel_name.begin(), kernel_name.end());
+
+    // 写入 kernel_bin
+    merged_kernels.insert(merged_kernels.end(), kernel_bin.begin(), kernel_bin.end());
   }
 
   if (merged_kernels.empty()) {
