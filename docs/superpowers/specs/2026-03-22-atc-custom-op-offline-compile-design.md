@@ -92,25 +92,28 @@
 
 ## 5. Payload格式归属方案对比（关键设计决策）
 
-### 5.1 方案A：GE定义统一header（备选）
+### 5.1 方案A：GE定义统一header（**当前选择**）
 
 **设计**：
-- GE 在代码中定义 `CustomKernelItemHeader{magic,name_len,bin_len}`。
-- 自定义算子 `Serialize` 必须按此格式输出 entry。
-- GE 加载时解析 header 并路由到对应算子。
+- GE 在代码中定义 `CustomKernelItemHeader{magic,name_len,bin_len}`（位于 `inc/framework/common/types.h`）。
+- GE 负责解析 header 和 kernel_name 进行路由。
+- GE **不解析** kernel_bin 的内容，这是算子的私有格式。
+- 自定义算子 `Serialize` 只需返回 kernel_bin 数据，header 由 GE 构造。
 
 **优点**：
-- 格式统一，GE 可做完整性校验。
-- 路由逻辑清晰（基于 KernelName）。
+- 格式统一，GE 可做完整性校验（magic 值验证）。
+- 路由逻辑清晰（基于 kernel_name）。
+- 职责边界明确：GE 负责路由，算子负责序列化内容。
 
-**缺点**：
-- 违背"GE 不构造 payload"原则。
-- 自定义算子失去格式自由度。
-- GE 需要感知并解析 header 结构。
+**职责边界**：
+- **GE 的职责**：定义 header 结构、解析 header、读取 kernel_name、路由到对应算子
+- **算子的职责**：定义 kernel_bin 的内部格式、实现 Serialize/Deserialize
+
+**关键点**：GE 不关心也不解析 kernel_bin 的内容，这是算子的私有格式。
 
 ---
 
-### 5.2 方案B：完全由算子自治（**当前选择**）
+### 5.2 方案B：完全由算子自治（备选）
 
 **设计**：
 - GE **不定义** header 结构。
@@ -123,19 +126,33 @@
 **优点**：
 - GE 真正只透传，不感知内容。
 - 算子格式完全自由。
-- 符合"GE 不构造 payload"原则。
 
 **缺点**：
 - 需要一个"自定义算子加载器"角色负责分区内路由。
 - 或要求算子社区约定统一格式（但不由 GE 强制）。
 
-**V1 实现选择**：采用方案B，由自定义算子社区约定 header 格式（建议格式见 6.2），GE 不在代码中定义该结构。
-
 ---
 
-## 6. 总体方案（基于方案B）
+## 6. 总体方案（基于方案A）
 
-### 6.1 接口层（自定义算子侧）
+### 6.1 职责边界
+
+**GE 的职责**：
+- 定义 `CustomKernelItemHeader` 结构体（在 `inc/framework/common/types.h`）
+- 解析 header 中的 magic、name_len、bin_len 字段
+- 读取 kernel_name 字符串
+- 根据 kernel_name 创建对应的算子实例（`CustomOpFactory::CreateCustomOp`）
+- 检测算子是否支持序列化（`dynamic_cast<SerializableCustomOp*>`）
+- 将 kernel_bin 数据透传给算子的 `Deserialize` 方法
+
+**算子的职责**：
+- 定义自己的序列化格式（kernel_bin 的内部结构）
+- 实现 `Serialize` 方法，将内部状态序列化为 `std::vector<uint8_t>`
+- 实现 `Deserialize` 方法，从 `const uint8_t*` 和 `size_t len` 恢复内部状态
+
+**关键点**：GE 不关心也不解析 kernel_bin 的内容，这是算子的私有格式。
+
+### 6.2 接口层（自定义算子侧）
 
 **类型层次设计**：
 
@@ -183,14 +200,42 @@ classDiagram
 **接口说明**：
 
 - `graphStatus Serialize(std::vector<uint8_t> &out)`
-  - 输出该算子对应的自定义 kernel 序列化数据（可包含多段条目）。
+  - 输出该算子对应的自定义 kernel 序列化数据（kernel_bin）。
+  - 算子自主定义 kernel_bin 的内部格式，GE 不解析。
   - 默认实现返回 `GRAPH_SUCCESS`（空操作）。
 - `graphStatus Deserialize(const uint8_t *data, size_t len)`
-  - 输入来自 `custom_kernels` 分区的对应数据片段。
+  - 输入来自 `custom_kernels` 分区的 kernel_bin 数据片段。
+  - 算子自主解析 kernel_bin 格式并恢复内部状态。
   - 反序列化资源（文件、内存、映射句柄等）由算子自身管理。
   - 默认实现返回 `GRAPH_SUCCESS`（空操作）。
 
-### 6.2 分区层（GE侧）
+### 6.3 Custom Kernels 分区格式
+
+**分区整体布局**：
+```
+[Entry 1: CustomKernelItemHeader][kernel_name_1][kernel_bin_1]
+[Entry 2: CustomKernelItemHeader][kernel_name_2][kernel_bin_2]
+...
+[Entry N: CustomKernelItemHeader][kernel_name_N][kernel_bin_N]
+```
+
+**CustomKernelItemHeader 结构体定义**（位于 `inc/framework/common/types.h`）：
+```cpp
+struct CustomKernelItemHeader {
+  uint32_t magic;        // 0x4B43534B ("KCSK")
+  uint32_t name_len;     // kernel_name 长度（字节）
+  uint32_t bin_len;      // kernel_bin 长度（字节）
+};
+```
+
+**字段说明**：
+- `magic`：固定值 0x4B43534B，用于校验数据完整性
+- `name_len`：kernel_name 字符串的长度（不包含 null terminator）
+- `bin_len`：kernel_bin 数据的长度
+- `kernel_name`：算子名称字符串（name_len 字节，不 null-terminated）
+- `kernel_bin`：算子的序列化数据（bin_len 字节，**格式由算子自定义，GE 不解析**）
+
+### 6.4 分区层（GE侧）
 
 **保存流程时序图**：
 
@@ -216,10 +261,12 @@ sequenceDiagram
 
         MH->>MH: dynamic_cast<SerializableCustomOp*>
         alt 是 SerializableCustomOp
-            MH->>SCO: Serialize(out)
-            SCO-->>MH: kernel_data (自定义格式)
-            Note over SCO: 算子自主定义格式<br/>GE不解析
-            MH->>MH: merged_kernels.append(kernel_data)
+            MH->>SCO: Serialize(kernel_bin)
+            SCO-->>MH: kernel_bin (算子自定义格式)
+            Note over SCO: 算子自主定义 kernel_bin 格式<br/>GE 不解析
+            MH->>MH: 构造 CustomKernelItemHeader
+            Note over MH: magic = 0x4B43534B<br/>name_len = op_type.size()<br/>bin_len = kernel_bin.size()
+            MH->>MH: merged_kernels.append([header][op_type][kernel_bin])
         else 是普通 BaseCustomOp
             Note over MH: 跳过，不参与序列化
         end
@@ -241,10 +288,17 @@ sequenceDiagram
 - 写入策略：
   1. 枚举所有已注册的自定义算子。
   2. 通过 `dynamic_cast` 识别具备序列化能力的算子（`SerializableCustomOp`）。
-  3. 仅对可序列化算子调用 `Serialize` 获取 buffer（格式由算子自定义）。
-  4. 拼接所有 buffer 并原样写入 `custom_kernels` 分区（**GE 不解析、不改写内容**）。
+  3. 对于不支持序列化的算子，跳过该算子（记录信息日志）。
+  4. 对于可序列化算子，调用 `Serialize` 获取 kernel_bin。
+  5. 构造 `CustomKernelItemHeader`：
+     - `magic = 0x4B43534B`
+     - `name_len = op_name.size()`
+     - `bin_len = kernel_bin.size()`
+  6. 按顺序写入：`[header][op_name][kernel_bin]`。
+  7. 追加到 merged_kernels 缓冲区。
+  8. 最终将 merged_kernels 写入 CUSTOM_KERNELS 分区。
 
-### 6.3 加载层（GE侧）
+### 6.5 加载层（GE侧）
 
 **加载流程时序图**：
 
@@ -268,25 +322,34 @@ sequenceDiagram
         OM-->>MH: partition_data
 
         MH->>COF: LoadCustomKernelsPartition(data, len)
-        COF->>COF: GetAllRegisteredOps()
 
-        loop 遍历每个已注册算子
-            COF->>COF: CreateCustomOp(op_type)
-            COF->>COF: dynamic_cast<SerializableCustomOp*>
+        loop 循环直到 offset >= partition_len
+            COF->>COF: 解析 CustomKernelItemHeader
+            Note over COF: 检查 magic = 0x4B43534B
+            COF->>COF: 读取 kernel_name (name_len 字节)
+            COF->>COF: CreateCustomOp(kernel_name)
 
-            alt 是 SerializableCustomOp
-                COF->>SCO: Deserialize(data, len)
-                SCO->>SCO: 解析并恢复 kernel bin
-                Note over SCO: 算子自主解析格式<br/>GE不参与
-                SCO-->>COF: GRAPH_SUCCESS / GRAPH_FAILED
+            alt 算子不存在
+                Note over COF: 记录警告，跳过该 entry
+            else 算子存在
+                COF->>COF: dynamic_cast<SerializableCustomOp*>
 
-                alt Deserialize 失败
-                    COF-->>MH: 错误码
-                    MH-->>RT: 加载失败
+                alt 是 SerializableCustomOp
+                    COF->>SCO: Deserialize(kernel_bin, bin_len)
+                    SCO->>SCO: 解析并恢复 kernel bin
+                    Note over SCO: 算子自主解析 kernel_bin 格式<br/>GE 不参与
+                    SCO-->>COF: GRAPH_SUCCESS / GRAPH_FAILED
+
+                    alt Deserialize 失败
+                        COF-->>MH: 错误码
+                        MH-->>RT: 加载失败
+                    end
+                else 是普通 BaseCustomOp
+                    Note over COF: 记录信息日志，跳过该 entry
                 end
-            else 是普通 BaseCustomOp
-                Note over COF: 跳过，不参与反序列化
             end
+
+            COF->>COF: offset += sizeof(header) + name_len + bin_len
         end
 
         COF-->>MH: GRAPH_SUCCESS
@@ -301,25 +364,33 @@ sequenceDiagram
 ```
 
 **加载策略**：
-- 读取 `custom_kernels` 分区后执行：
-  1. 将整个分区数据传递给 `CustomOpFactory::LoadCustomKernelsPartition` 统一入口。
-  2. 工厂内部遍历所有已注册算子：
-     - 通过 `dynamic_cast` 识别 `SerializableCustomOp`
-     - 仅对可序列化算子调用 `Deserialize` 接口
-     - 普通 `BaseCustomOp` 跳过，不参与反序列化
-  3. GE 不参与分区内容解析与路由，完全由算子自身管理。
+- 从 CUSTOM_KERNELS 分区加载：
+  1. 初始化 offset = 0
+  2. 循环直到 offset >= partition_len：
+     a. 解析 `CustomKernelItemHeader`（检查 magic 值）
+     b. 读取 kernel_name（name_len 字节）
+     c. 调用 `CreateCustomOp(kernel_name)` 创建算子实例
+     d. 如果算子不存在，记录警告，跳过该 entry
+     e. 使用 `dynamic_cast<SerializableCustomOp*>` 检测序列化能力
+     f. 如果不支持序列化，记录信息日志，跳过该 entry
+     g. 如果支持，调用 `Deserialize(kernel_bin, bin_len)`
+     h. 如果 Deserialize 失败，返回错误
+     i. offset += sizeof(header) + name_len + bin_len
+  3. 返回成功
 
 **加载顺序约束**：
 1. `LoadOpSoBin()` - 先加载 SO，确保符号可见
 2. `LoadCustomKernels()` - 再恢复 custom kernels 数据
 3. `LoadTilingData()` - 最后加载 tiling 数据
 
-**加载器实现方式**：
-- 采用方式1：在 `CustomOpFactory` 中增加统一加载入口 `LoadCustomKernelsPartition(data, len)`。
+**路由机制**：
+- GE 负责解析 header 和 kernel_name，根据 kernel_name 路由到对应算子
+- GE 将 kernel_bin 数据透传给算子的 `Deserialize` 方法
+- GE 不解析 kernel_bin 的内容，这是算子的私有格式
 
 ---
 
-### 6.4 能力识别机制
+### 6.6 能力识别机制
 
 **能力识别流程图**：
 
@@ -373,41 +444,40 @@ flowchart TD
 
 ---
 
-## 7. 数据格式定义（V1）
+## 7. 兼容性说明
 
-### 7.1 分区数据归属
+### 7.1 算子兼容性
 
-**重要原则**：`custom_kernels` 分区的数据格式**完全由可序列化自定义算子自治定义**，GE 仅负责透传整段字节流。
+**普通 BaseCustomOp 算子**：
+- 可以正常注册和执行
+- 不参与离线编译（不会被序列化到 custom_kernels 分区）
+- 保持向后兼容，不影响现有算子
 
-- GE **不定义**统一的 header 结构
-- GE **不解析**分区内容
-- GE **不校验**数据格式合法性（magic/长度等）
-- 算子社区可自行约定格式规范（建议但不强制）
+**SerializableCustomOp 算子**：
+- 继承 `BaseCustomOp` 并实现 `Serialize/Deserialize` 接口
+- 参与离线编译，会被序列化到 custom_kernels 分区
+- 加载时会调用 `Deserialize` 恢复内部状态
 
-### 7.2 建议格式（供算子社区参考）
+### 7.2 加载兼容性
 
-如果算子社区希望统一格式以便互操作，可参考以下建议格式：
+**加载时遇到不支持序列化的算子**：
+- GE 会跳过该算子，记录信息日志
+- 不影响其他算子的加载
+- 不影响模型的正常执行
 
-**分区整体布局**：
-```
-entry_0 | entry_1 | ... | entry_n
-```
+**加载时遇到未注册的算子名称**：
+- GE 会记录警告日志
+- 跳过该 entry，继续处理后续 entry
+- 如果该算子在模型中被使用，执行时会报错
 
-**每条 entry**：
-```
-header(magic, name_len, bin_len) | kernel_name_bytes | kernel_bin_bytes
-```
+**老模型（无 custom_kernels 分区）**：
+- 加载不受影响
+- 跳过 custom_kernels 加载步骤
+- 保持向后兼容
 
-**建议 header 定义**：
-```c
-struct CustomKernelItemHeader {
-  uint32_t magic;        // 条目标识，防止误读
-  uint32_t name_len;     // kernel_name_bytes 长度
-  uint32_t bin_len;      // kernel_bin_bytes 长度
-};
-```
-
-**注意**：此格式仅为建议，算子实现可完全自定义。
+**新模型在无对应自定义算子环境下**：
+- 加载时会给出明确错误
+- 提示缺少对应的自定义算子
 
 ---
 
@@ -472,11 +542,13 @@ struct CustomKernelItemHeader {
 2. 生成的条目越界或 header 非法 -> 编译失败。
 3. `custom_kernels` 分区写入失败 -> 编译失败。
 
-### 9.2 加载期
+### 10.2 加载期
 
-1. 分区损坏（magic/长度非法） -> 模型加载失败。
-2. 找不到对应算子 `Deserialize` -> 模型加载失败。
-3. `Deserialize` 返回失败 -> 模型加载失败。
+1. 分区损坏（magic 值非法） -> 模型加载失败。
+2. header 中的 name_len/bin_len 越界 -> 模型加载失败。
+3. 找不到对应算子 -> 记录警告，跳过该 entry，继续加载。
+4. 算子不支持序列化 -> 记录信息日志，跳过该 entry，继续加载。
+5. `Deserialize` 返回失败 -> 模型加载失败。
 
 ---
 
