@@ -251,11 +251,25 @@ sequenceDiagram
     MH->>MH: SaveSoStoreModelPartitionInfo()
     Note over MH: 保存 SO_BINS 分区
 
-    MH->>MH: SaveCustomKernelsPartition()
-    MH->>COF: GetAllRegisteredOps()
-    COF-->>MH: [op_type1, op_type2, ...]
+    MH->>MH: SaveCustomKernelsPartition(ge_root_model)
 
-    loop 遍历每个已注册算子
+    Note over MH: 遍历主图和所有子图<br/>收集实际使用的自定义算子类型
+    MH->>MH: 遍历 ge_root_model->GetRootGraph()
+    MH->>MH: 遍历 ge_root_model->GetSubgraphInstanceNameToModel()
+
+    loop 遍历每个图的所有节点
+        MH->>MH: node->GetType()
+        MH->>COF: IsExistOp(op_type)
+        alt 是自定义算子
+            Note over MH: 记录到 used_custom_op_types (set 去重)
+        end
+    end
+
+    alt used_custom_op_types 为空
+        Note over MH: 没有使用任何自定义算子<br/>直接返回成功
+    end
+
+    loop 遍历每个实际使用的算子类型
         MH->>COF: CreateCustomOp(op_type)
         COF-->>MH: BaseCustomOp*
 
@@ -286,17 +300,29 @@ sequenceDiagram
 **写入策略**：
 - 新增分区类型：`CUSTOM_KERNELS`（命名可按现有枚举风格调整）。
 - 写入策略：
-  1. 枚举所有已注册的自定义算子。
-  2. 通过 `dynamic_cast` 识别具备序列化能力的算子（`SerializableCustomOp`）。
-  3. 对于不支持序列化的算子，跳过该算子（记录信息日志）。
-  4. 对于可序列化算子，调用 `Serialize` 获取 kernel_bin。
-  5. 构造 `CustomKernelItemHeader`：
+  1. **收集图中实际使用的自定义算子**：
+     - 遍历主图（`ge_root_model->GetRootGraph()`）的所有节点
+     - 遍历所有子图（`ge_root_model->GetSubgraphInstanceNameToModel()`）的所有节点
+     - 对每个节点，获取其算子类型（`node->GetType()`）
+     - 检查是否为已注册的自定义算子（`CustomOpFactory::IsExistOp()`）
+     - 使用 `std::set` 收集算子类型并自动去重
+  2. 如果没有使用任何自定义算子，直接返回成功（不写入分区）。
+  3. 对于每个实际使用的算子类型：
+     - 通过 `dynamic_cast` 识别具备序列化能力的算子（`SerializableCustomOp`）
+     - 对于不支持序列化的算子，跳过该算子（记录信息日志）
+     - 对于可序列化算子，调用 `Serialize` 获取 kernel_bin
+  4. 构造 `CustomKernelItemHeader`：
      - `magic = 0x4B43534B`
      - `name_len = op_name.size()`
      - `bin_len = kernel_bin.size()`
-  6. 按顺序写入：`[header][op_name][kernel_bin]`。
-  7. 追加到 merged_kernels 缓冲区。
-  8. 最终将 merged_kernels 写入 CUSTOM_KERNELS 分区。
+  5. 按顺序写入：`[header][op_name][kernel_bin]`。
+  6. 追加到 merged_kernels 缓冲区。
+  7. 最终将 merged_kernels 写入 CUSTOM_KERNELS 分区。
+
+**优化效果**：
+- **减小 OM 文件大小**：只保存图中实际使用的算子，避免包含未使用的算子数据
+- **提高加载效率**：减少需要反序列化的数据量
+- **精确性**：确保 OM 文件只包含必要的算子信息
 
 ### 6.5 加载层（GE侧）
 
