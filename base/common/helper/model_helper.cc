@@ -43,6 +43,9 @@
 #include "register/core_num_utils.h"
 #include "acl/acl_rt.h"
 #include "framework/common/types.h"
+#include "graph/compute_graph.h"
+#include "graph/node.h"
+#include <set>
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -610,13 +613,47 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
   return SUCCESS;
 }
 
-Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper) {
-  std::vector<AscendString> all_registered_ops;
-  GE_CHK_STATUS_RET(CustomOpFactory::GetAllRegisteredOps(all_registered_ops),
-                    "Get all registered custom ops failed.");
+Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                               const GeRootModelPtr &ge_root_model) {
+  // 收集图中实际使用的自定义算子类型（去重）
+  std::set<std::string> used_custom_op_types;
+
+  // 遍历主图
+  if (ge_root_model->GetRootGraph() != nullptr) {
+    const auto &root_graph = ge_root_model->GetRootGraph();
+    for (const auto &node : root_graph->GetAllNodes()) {
+      const std::string op_type = node->GetType();
+      if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
+        used_custom_op_types.insert(op_type);
+      }
+    }
+  }
+
+  // 遍历所有子图
+  const auto &subgraph_map = ge_root_model->GetSubgraphInstanceNameToModel();
+  for (const auto &subgraph_pair : subgraph_map) {
+    const auto &ge_model = subgraph_pair.second;
+    if (ge_model == nullptr || ge_model->GetGraph() == nullptr) {
+      continue;
+    }
+    const auto &graph = ge_model->GetGraph();
+    for (const auto &node : graph->GetAllNodes()) {
+      const std::string op_type = node->GetType();
+      if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
+        used_custom_op_types.insert(op_type);
+      }
+    }
+  }
+
+  // 如果没有使用任何自定义算子，直接返回
+  if (used_custom_op_types.empty()) {
+    GELOGI("[CUSTOM OP] No custom ops used in graph, skip saving custom kernels partition.");
+    return SUCCESS;
+  }
 
   std::vector<uint8_t> merged_kernels;
-  for (const auto &op_type : all_registered_ops) {
+  for (const auto &op_type_str : used_custom_op_types) {
+    const AscendString op_type(op_type_str.c_str());
     auto op = CustomOpFactory::CreateCustomOp(op_type);
     if (op == nullptr) {
       GELOGW("[CUSTOM OP] create custom op failed when saving custom kernels, op_type:%s", op_type.GetString());
@@ -758,7 +795,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
     if (is_offline_) {
       GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model, output_file_name, ge_model),
                         "[SaveSoStoreModelPartition]Failed");
-      GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper),
+      GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper, ge_root_model),
                         "[Save][CustomKernelsPartition]Failed");
     }
     GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model), "Save tiling data to model failed.");
@@ -869,7 +906,7 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   if (is_offline_ || has_asc_node) {
     GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model,
         output_file_name, first_ge_model), "[SaveSoStoreModelPartitionInfo]Failed");
-    GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper),
+    GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper, ge_root_model),
                       "[Save][CustomKernelsPartition]Failed");
   }
   GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model));
