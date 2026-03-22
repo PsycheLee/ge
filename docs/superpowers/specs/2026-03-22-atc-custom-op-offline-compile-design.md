@@ -330,7 +330,9 @@ sequenceDiagram
             COF->>COF: CreateCustomOp(kernel_name)
 
             alt 算子不存在
-                Note over COF: 记录警告，跳过该 entry
+                Note over COF: 环境不一致错误<br/>返回 GRAPH_FAILED
+                COF-->>MH: GRAPH_FAILED
+                MH-->>RT: 加载失败
             else 算子存在
                 COF->>COF: dynamic_cast<SerializableCustomOp*>
 
@@ -345,7 +347,9 @@ sequenceDiagram
                         MH-->>RT: 加载失败
                     end
                 else 是普通 BaseCustomOp
-                    Note over COF: 记录信息日志，跳过该 entry
+                    Note over COF: 类型不匹配错误<br/>返回 GRAPH_FAILED
+                    COF-->>MH: GRAPH_FAILED
+                    MH-->>RT: 加载失败
                 end
             end
 
@@ -370,13 +374,18 @@ sequenceDiagram
      a. 解析 `CustomKernelItemHeader`（检查 magic 值）
      b. 读取 kernel_name（name_len 字节）
      c. 调用 `CreateCustomOp(kernel_name)` 创建算子实例
-     d. 如果算子不存在，记录警告，跳过该 entry
+     d. **如果算子不存在，返回 `GRAPH_FAILED`（环境不一致错误）**
      e. 使用 `dynamic_cast<SerializableCustomOp*>` 检测序列化能力
-     f. 如果不支持序列化，记录信息日志，跳过该 entry
+     f. **如果不支持序列化，返回 `GRAPH_FAILED`（类型不匹配错误）**
      g. 如果支持，调用 `Deserialize(kernel_bin, bin_len)`
      h. 如果 Deserialize 失败，返回错误
      i. offset += sizeof(header) + name_len + bin_len
   3. 返回成功
+
+**错误处理原则**：
+- **严格校验**：custom_kernels 分区中的数据必须能被正确加载，任何异常都应立即报错
+- **早期发现**：在加载阶段就发现环境不一致或类型不匹配问题，避免延迟到运行时
+- **数据完整性**：确保模型依赖的所有算子都能正确恢复状态
 
 **加载顺序约束**：
 1. `LoadOpSoBin()` - 先加载 SO，确保符号可见
@@ -458,17 +467,21 @@ flowchart TD
 - 参与离线编译，会被序列化到 custom_kernels 分区
 - 加载时会调用 `Deserialize` 恢复内部状态
 
-### 7.2 加载兼容性
+### 7.2 加载兼容性与错误处理
 
 **加载时遇到不支持序列化的算子**：
-- GE 会跳过该算子，记录信息日志
-- 不影响其他算子的加载
-- 不影响模型的正常执行
+- **严格错误处理**：返回 `GRAPH_FAILED` 并中断加载
+- **原因**：custom_kernels 分区中存在该算子数据，说明保存时它是 `SerializableCustomOp`
+- **问题本质**：代码版本不一致或数据损坏，算子类型降级为普通 `BaseCustomOp`
+- **影响**：算子内部状态无法恢复，模型行为可能不正确
+- **设计理念**：早期发现问题，避免运行时才暴露错误
 
 **加载时遇到未注册的算子名称**：
-- GE 会记录警告日志
-- 跳过该 entry，继续处理后续 entry
-- 如果该算子在模型中被使用，执行时会报错
+- **严格错误处理**：返回 `GRAPH_FAILED` 并中断加载
+- **原因**：custom_kernels 分区中存在该算子数据，说明保存时该算子是存在且重要的
+- **问题本质**：环境不一致（算子库未加载、版本不匹配、算子名称变更等）
+- **影响**：模型依赖的算子不存在，无法正确执行
+- **设计理念**：确保环境一致性，在加载阶段就发现配置问题
 
 **老模型（无 custom_kernels 分区）**：
 - 加载不受影响
