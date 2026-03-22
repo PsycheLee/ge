@@ -22,6 +22,9 @@
 .idea
 cmake-build-debug
 cmake-build-gcov
+.claude
+.cache
+.serena
 
 deps
 cmake-build-debugindocker/

@@ -610,20 +610,38 @@ ge::Status GetPerfWithSubItems(const NodePerfInfo &node_perf_info, Expr &res, Pe
   GELOGD("GetPerfWithSubItems: optype=[%s], input_dtype=[%s], output_dtype=[%s], block_count_idx=%d", optype.c_str(),
          input_dtype.c_str(), output_dtype.c_str(), node_perf_info.block_count_idx);
   const auto perf_table = GetParamPerfTable();
-  GE_ASSERT_NOTNULL(perf_table);
+  if (perf_table == nullptr) {
+    GELOGE(ge::INTERNAL_ERROR, "perf_table is nullptr");
+    return ge::INTERNAL_ERROR;
+  }
   const auto ascend_api_perf_table = perf_table->GetAscendCApiPerfTable();
-  GE_ASSERT_NOTNULL(ascend_api_perf_table);
+  if (ascend_api_perf_table == nullptr) {
+    GELOGE(ge::INTERNAL_ERROR, "ascend_api_perf_table is nullptr");
+    return ge::INTERNAL_ERROR;
+  }
   Json params_data;
-  GE_ASSERT_SUCCESS(StringToJson(*ascend_api_perf_table, params_data));
+  auto ret = StringToJson(*ascend_api_perf_table, params_data);
+  if (ret != ge::SUCCESS) {
+    GELOGE(ret, "StringToJson failed");
+    return ret;
+  }
   const auto &opt_type_param = params_data.find(optype);
-  GE_ASSERT_TRUE(opt_type_param != params_data.end(), "Optype[%s] not found! json: %s", optype.c_str(),
-                 params_data.dump().c_str());
+  if (opt_type_param == params_data.end()) {
+    GELOGE(ge::PARAM_INVALID, "Optype[%s] not found! json: %s", optype.c_str(), params_data.dump().c_str());
+    return ge::PARAM_INVALID;
+  }
   auto op_model = opt_type_param.value();
   const auto &model_type_param = op_model.find("model_type");
+  if (model_type_param == op_model.end()) {
+    GELOGE(ge::PARAM_INVALID, "model_type not found in op_model for optype[%s]!", optype.c_str());
+    return ge::PARAM_INVALID;
+  }
   std::string model_type = model_type_param.value();
   auto model_params_it = op_model.find("model_params");
-  GE_ASSERT_TRUE(model_params_it != op_model.end(), "model_params not found in op_model for optype[%s]!",
-                 optype.c_str());
+  if (model_params_it == op_model.end()) {
+    GELOGE(ge::PARAM_INVALID, "model_params not found in op_model for optype[%s]!", optype.c_str());
+    return ge::PARAM_INVALID;
+  }
   auto model_params = model_params_it.value();
   std::string dtype = input_dtype + "to" + output_dtype;
   if (model_params.find(dtype) == model_params.end()) {
@@ -632,8 +650,11 @@ ge::Status GetPerfWithSubItems(const NodePerfInfo &node_perf_info, Expr &res, Pe
     GELOGD("Use default dtype[%s] for optype[%s].", dtype.c_str(), optype.c_str());
   }
   const auto used_params = model_params.find(dtype);
-  GE_ASSERT_TRUE(used_params != model_params.end(), "Dtype[%s] for optype[%s] not found! json: %s", dtype.c_str(),
-                 optype.c_str(), params_data.dump().c_str());
+  if (used_params == model_params.end()) {
+    GELOGE(ge::PARAM_INVALID, "Dtype[%s] for optype[%s] not found! json: %s", 
+           dtype.c_str(), optype.c_str(), params_data.dump().c_str());
+    return ge::PARAM_INVALID;
+  }
 
   // 获取 JSON 参数并使用辅助函数进行参数增强
   std::map<std::string, float> base_params = used_params.value();
@@ -642,15 +663,24 @@ ge::Status GetPerfWithSubItems(const NodePerfInfo &node_perf_info, Expr &res, Pe
   // 调用带子项的性能函数（如果模型类型支持）
   if (model_type == "LoadStoreFunc") {
     // LoadStoreFunc 有带子项的版本
-    GE_ASSERT_SUCCESS(LoadStoreFuncWithSubItems(param_map, node_perf_info.dims, node_perf_info.gm_stride, res, perf_res),
-                      "Get Perf Func with sub items failed! json: %s", params_data.dump().c_str());
+    ret = LoadStoreFuncWithSubItems(param_map, node_perf_info.dims, node_perf_info.gm_stride, res, perf_res);
+    if (ret != ge::SUCCESS) {
+      GELOGE(ret, "LoadStoreFuncWithSubItems failed! json: %s", params_data.dump().c_str());
+      return ret;
+    }
   } else {
     // 其他模型类型暂时使用原始函数，不收集子项
     const auto &perf_func = kModelMap.find(model_type);
-    GE_ASSERT_TRUE(perf_func != kModelMap.end(), "Model type[%s] for optype[%s] not found! json: %s",
-                    model_type.c_str(), optype.c_str(), params_data.dump().c_str());
-    GE_ASSERT_SUCCESS(perf_func->second(param_map, node_perf_info.dims, node_perf_info.gm_stride, res),
-                      "Get Perf Func failed! json: %s", params_data.dump().c_str());
+    if (perf_func == kModelMap.end()) {
+      GELOGE(ge::PARAM_INVALID, "Model type[%s] for optype[%s] not found! json: %s",
+             model_type.c_str(), optype.c_str(), params_data.dump().c_str());
+      return ge::PARAM_INVALID;
+    }
+    ret = perf_func->second(param_map, node_perf_info.dims, node_perf_info.gm_stride, res);
+    if (ret != ge::SUCCESS) {
+      GELOGE(ret, "Get Perf Func failed! json: %s", params_data.dump().c_str());
+      return ret;
+    }
   }
   return ge::SUCCESS;
 }
@@ -1045,8 +1075,11 @@ ge::Status GetPerfWithSubItems(const NodeDetail &node_info, PerfOutputInfo &perf
   node_perf_info.block_count_idx = node_info.block_count_idx;
 
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerfWithSubItems(node_perf_info, res, perf_res),
-                    "Get perf with sub items failed for node %s.", node_info.name.c_str());
+  auto ret = GetPerfWithSubItems(node_perf_info, res, perf_res);
+  if (ret != ge::SUCCESS) {
+    GELOGW("Get perf with sub items failed for node %s, ret=%d", node_info.name.c_str(), ret);
+    return ret;
+  }
 
   // 将结果放入 pipe_res（默认使用 AIV_MTE2 或 AIV_VEC）
   // TODO: 根据节点类型选择正确的 PipeType
@@ -1062,12 +1095,31 @@ ge::Status LoadStoreFuncWithSubItems(const std::map<std::string, float> &param_m
                                      const std::vector<Expr> &dims, const Expr &gm_stride,
                                      Expr &res, PerfOutputInfo &perf_res) {
   (void)gm_stride;
-  GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
-  GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
-  GE_ASSERT_TRUE(param_map.find("a") != param_map.end(), "Param a not found in param_map.");
-  GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
-  GE_ASSERT_TRUE(param_map.find("hl") != param_map.end(), "Param hl not found in param_map.");
-  GE_ASSERT_TRUE(param_map.find("data_type_size") != param_map.end(), "Param data_type_size not found in param_map.");
+  // 参数验证：检查必需参数是否存在
+  if (dims.empty()) {
+    GELOGE(ge::PARAM_INVALID, "Dims is empty.");
+    return ge::PARAM_INVALID;
+  }
+  
+  auto check_param = [&param_map](const std::string &param_name) -> ge::Status {
+    if (param_map.find(param_name) == param_map.end()) {
+      GELOGE(ge::PARAM_INVALID, "Param %s not found in param_map.", param_name.c_str());
+      return ge::PARAM_INVALID;
+    }
+    return ge::SUCCESS;
+  };
+  
+  // 检查所有必需参数
+  auto status = check_param("h");
+  if (status != ge::SUCCESS) return status;
+  status = check_param("a");
+  if (status != ge::SUCCESS) return status;
+  status = check_param("b");
+  if (status != ge::SUCCESS) return status;
+  status = check_param("hl");
+  if (status != ge::SUCCESS) return status;
+  status = check_param("data_type_size");
+  if (status != ge::SUCCESS) return status;
 
   Expr h = CreateExpr(param_map.at("h"));
   Expr a = CreateExpr(param_map.at("a"));

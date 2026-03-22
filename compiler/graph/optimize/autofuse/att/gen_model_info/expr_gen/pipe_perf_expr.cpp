@@ -607,9 +607,54 @@ ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<Pipe
 ge::Status PipePerfExpr::GetNodePerfWithSubItems(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                                                  std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
                                                  PerfOutputInfo &perf_res) const {
-  // 暂时禁用子项收集，直接使用原始方法
-  // TODO: 启用子项收集功能，需要解决 GE_ASSERT_SUCCESS 导致的崩溃问题
-  return GetNodePerfInternal(node, node_perf, ternary_ops);
+  // 首先调用内部方法获取基础性能信息
+  auto ret = GetNodePerfInternal(node, node_perf, ternary_ops);
+  if (ret != ge::SUCCESS) {
+    GELOGW("GetNodePerfInternal failed for node %s, ret=%d", node.name.c_str(), ret);
+    return ret;
+  }
+
+  // 尝试收集性能子项（仅支持 Load/Store 节点）
+  if (node.node_type == kLoad || node.node_type == kStore) {
+    PerfOutputInfo sub_items_perf;
+    NodeDetail node_detail;
+    
+    // 构建 NodeDetail
+    std::vector<TensorShapeInfo> inputs;
+    std::vector<TensorShapeInfo> outputs;
+    ret = GetTensorShapes(node, inputs, outputs, ternary_ops, false);
+    if (ret != ge::SUCCESS) {
+      GELOGW("GetTensorShapes failed for node %s, skip sub-items collection", node.name.c_str());
+      return ge::SUCCESS;  // 已经获取了基础性能，这里返回成功
+    }
+    
+    ret = SetNodeDetail(inputs, outputs, node_detail);
+    if (ret != ge::SUCCESS) {
+      GELOGW("SetNodeDetail failed for node %s, skip sub-items collection", node.name.c_str());
+      return ge::SUCCESS;
+    }
+    
+    node_detail.name = node.name;
+    node_detail.optype = node.node_type;
+    
+    // 计算 stride（如果需要）
+    ret = SetStride(inputs[0], node_detail, 2, false);
+    if (ret != ge::SUCCESS) {
+      GELOGW("SetStride failed for node %s, skip sub-items collection", node.name.c_str());
+      return ge::SUCCESS;
+    }
+    
+    // 获取带子项的性能
+    ret = GetPerfWithSubItems(node_detail, sub_items_perf);
+    if (ret == ge::SUCCESS && !sub_items_perf.sub_items.empty()) {
+      // 成功获取子项，复制到 perf_res
+      perf_res.sub_items = sub_items_perf.sub_items;
+      GELOGI("Successfully collected %zu sub-items for node %s", perf_res.sub_items.size(), node.name.c_str());
+    }
+    // 即使获取子项失败，也已经通过 GetNodePerfInternal 获取了基础性能，所以返回成功
+  }
+  
+  return ge::SUCCESS;
 }
 
 // 添加节点性能到pipe_costs
