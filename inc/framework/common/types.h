@@ -720,7 +720,8 @@ enum ModelPartitionType {
   PRE_KERNEL_ARGS = 22,
   PRE_MODEL_DESC_EXTEND = 23,
   BUNDLE_MODEL_INFO = 24,
-  BUNDLE_MODEL_VAR_INFO = 25
+  BUNDLE_MODEL_VAR_INFO = 25,
+  CUSTOM_KERNELS = 26
 };
 
 enum ModelHeaderType {

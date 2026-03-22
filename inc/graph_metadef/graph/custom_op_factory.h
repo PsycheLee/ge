@@ -10,6 +10,12 @@
 
 #ifndef CANN_GRAPH_ENGINE_CUSTOM_OP_REGISTRY_H
 #define CANN_GRAPH_ENGINE_CUSTOM_OP_REGISTRY_H
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
+
 #include "graph/custom_op.h"
 #include "graph/ascend_string.h"
 #include "graph/ge_error_codes.h"
@@ -27,6 +33,8 @@ public:
   static graphStatus GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops);
 
   static bool IsExistOp(const AscendString &op_type);
+
+  static graphStatus LoadCustomKernelsPartition(const uint8_t *data, size_t len);
 };
 } // namespace ge
 #endif  // CANN_GRAPH_ENGINE_CUSTOM_OP_REGISTRY_H

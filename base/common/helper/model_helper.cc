@@ -30,6 +30,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "graph/manager/graph_var_manager.h"
+#include "graph/custom_op_factory.h"
 #include "common/math/math_util.h"
 #include "common/file_constant_utils/file_constant_utils.h"
 #include "common/helper/file_saver.h"
@@ -608,6 +609,48 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
   return SUCCESS;
 }
 
+Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper) {
+  std::vector<AscendString> all_registered_ops;
+  GE_CHK_STATUS_RET(CustomOpFactory::GetAllRegisteredOps(all_registered_ops),
+                    "Get all registered custom ops failed.");
+
+  std::vector<uint8_t> merged_kernels;
+  for (const auto &op_type : all_registered_ops) {
+    auto op = CustomOpFactory::CreateCustomOp(op_type);
+    if (op == nullptr) {
+      GELOGW("[CUSTOM OP] create custom op failed when saving custom kernels, op_type:%s", op_type.GetString());
+      continue;
+    }
+
+    auto serializable_op = dynamic_cast<SerializableCustomOp *>(op.get());
+    if (serializable_op == nullptr) {
+      GELOGI("[CUSTOM OP] custom op has no serializable capability, skip saving custom kernels, op_type:%s",
+             op_type.GetString());
+      continue;
+    }
+
+    std::vector<uint8_t> one_kernel;
+    const auto ret = serializable_op->Serialize(one_kernel);
+    if (ret != GRAPH_SUCCESS) {
+      GELOGE(ret, "[Save][CustomKernelsPartition] serialize failed, op_type:%s", op_type.GetString());
+      return ret;
+    }
+
+    if (!one_kernel.empty()) {
+      merged_kernels.insert(merged_kernels.end(), one_kernel.begin(), one_kernel.end());
+    }
+  }
+
+  if (merged_kernels.empty()) {
+    GELOGI("[CUSTOM OP] no custom kernels serialized, skip saving custom_kernels partition.");
+    return SUCCESS;
+  }
+
+  GELOGI("[CUSTOM OP] custom kernels partition size:%zu", merged_kernels.size());
+  return SaveModelPartition(om_file_save_helper, ModelPartitionType::CUSTOM_KERNELS,
+                            merged_kernels.data(), merged_kernels.size(), 0U);
+}
+
 Status ModelHelper::SaveTilingData(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                    const GeRootModelPtr &ge_root_model) {
   const HostResourceCenterPtr &host_resource_center = ge_root_model->GetHostResourceCenterPtr();
@@ -695,6 +738,8 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
     if (is_offline_) {
       GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model, output_file_name, ge_model),
                         "[SaveSoStoreModelPartition]Failed");
+      GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper),
+                        "[Save][CustomKernelsPartition]Failed");
     }
     GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model), "Save tiling data to model failed.");
   }
@@ -804,6 +849,8 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   if (is_offline_ || has_asc_node) {
     GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model,
         output_file_name, first_ge_model), "[SaveSoStoreModelPartitionInfo]Failed");
+    GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper),
+                      "[Save][CustomKernelsPartition]Failed");
   }
   GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model));
 
@@ -1271,6 +1318,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
     GE_ASSERT_SUCCESS(root_model_->Initialize(model_->GetGraph()));
     root_model_->SetModelName(model_->GetName());
     GE_CHK_STATUS_RET(LoadOpSoBin(om_load_helper, root_model_), "[Generate][LoadOpSoBin]Failed");
+    GE_CHK_STATUS_RET(LoadCustomKernels(om_load_helper), "[Generate][LoadCustomKernels]Failed");
     GE_CHK_STATUS_RET(LoadTilingData(om_load_helper, root_model_), "[Generate][LoadTilingData]Failed");
     root_model_->SetSubgraphInstanceNameToModel(model_->GetGraph()->GetName(), model_);
     return SUCCESS;
@@ -1284,6 +1332,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
       root_model_->SetModelName(cur_model->GetName());
       model_ = cur_model;
       GE_CHK_STATUS_RET(LoadOpSoBin(om_load_helper, root_model_), "[Generate][LoadOpSoBin]Failed");
+      GE_CHK_STATUS_RET(LoadCustomKernels(om_load_helper), "[Generate][LoadCustomKernels]Failed");
       GE_CHK_STATUS_RET(LoadTilingData(om_load_helper, root_model_), "[Generate][LoadTilingData]Failed");
       if (IsPartitionedGraph(cur_model)) {
         if (!gert::GraphUnfolder::IsGraphNeedUnfold(cur_model->GetGraph())) {
@@ -1460,6 +1509,24 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
       GELOGW("Load so bin store unsuccessful");
     }
   }
+  return SUCCESS;
+}
+
+Status ModelHelper::LoadCustomKernels(const OmFileLoadHelper &om_load_helper) const {
+  ModelPartition custom_kernel_partition;
+  if (om_load_helper.GetModelPartition(ModelPartitionType::CUSTOM_KERNELS, custom_kernel_partition, 0U) != SUCCESS) {
+    GELOGI("[CUSTOM OP] custom kernels partition not found, skip load.");
+    return SUCCESS;
+  }
+
+  if ((custom_kernel_partition.data == nullptr) || (custom_kernel_partition.size == 0U)) {
+    GELOGI("[CUSTOM OP] custom kernels partition is empty, skip load.");
+    return SUCCESS;
+  }
+
+  GE_CHK_STATUS_RET(CustomOpFactory::LoadCustomKernelsPartition(custom_kernel_partition.data,
+                                                                 custom_kernel_partition.size),
+                    "Load custom kernels partition failed.");
   return SUCCESS;
 }
 
