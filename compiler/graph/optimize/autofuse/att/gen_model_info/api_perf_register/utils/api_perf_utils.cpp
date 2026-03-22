@@ -1152,7 +1152,7 @@ ge::Status LoadStoreFuncWithSubItems(const std::map<std::string, float> &param_m
 
   // 最终结果 = cycles + h + penalty
   res = ge::sym::Add(ge::sym::Add(cycles, h), penalty);
-  perf_res.AddSubItem("total", "cycles + head_cost + penalty", res);
+  perf_res.AddSubItem("total", "data_size / throughput + head_cost", res);
 
   return ge::SUCCESS;
 }

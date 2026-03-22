@@ -1745,6 +1745,29 @@ enum class PipeType : uint8_t {
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
    Expr head_cost = args_manager.GetHeadCost();
    tiling_func_.AddLine("  double GetPerf(" + config_.tiling_data_type_name + "& tiling_data) {");
+
+   // 添加性能子项注释
+   if (!model_info.node_perf_sub_items.empty()) {
+     tiling_func_.AddLine("    /*");
+     tiling_func_.AddLine("     * 性能公式子项分解");
+     tiling_func_.AddLine("     * Perf formula sub-item decomposition:");
+     for (const auto &sub_item_pair : model_info.node_perf_sub_items) {
+       std::string comment_line = "     * " + sub_item_pair.first;
+       std::istringstream sub_item_stream(sub_item_pair.second);
+       std::string sub_item_line;
+       while (std::getline(sub_item_stream, sub_item_line)) {
+         if (!sub_item_line.empty()) {
+           tiling_func_.AddLine("     * " + sub_item_line);
+         }
+       }
+     }
+     tiling_func_.AddLine("     */");
+   } else {
+     // 添加调试信息，表明子项为空
+     GELOGD("model_info.node_perf_sub_items is empty for tiling_case_id %u, graph_name %s",
+            model_info.tiling_case_id, model_info.graph_name.c_str());
+   }
+
    for (const auto &pair : args_manager.GetObjectFunc()) {
      auto iter = kPipetypeNameMap.find(pair.first);
      if (iter != kPipetypeNameMap.end()) {

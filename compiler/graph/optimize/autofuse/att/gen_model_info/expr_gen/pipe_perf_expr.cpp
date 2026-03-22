@@ -552,6 +552,10 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
     if (!perf_res.sub_items.empty()) {
       NodeExprId node_expr_id = BuildNodeExprId(node);
       std::string prefix = node_expr_id.GetVarPrefix();
+      // 若 pipe_res 为空（子项由非标准路径收集），用 node_perf 补充
+      if (perf_res.pipe_res.empty()) {
+        perf_res.pipe_res = node_perf;
+      }
       node_perf_sub_items[prefix] = perf_res.ToExpandedString(prefix);
       GELOGI("Node [%s] perf sub items: %s", node.name.c_str(), node_perf_sub_items[prefix].c_str());
     }
@@ -562,6 +566,10 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
 
   GE_ASSERT_SUCCESS(UpdatePipeHead(pipe_costs, ternary_ops));
   GE_ASSERT_SUCCESS(GetOpHeadCost(head_cost));
+
+  // 记录收集的性能子项总数
+  GELOGI("PipePerfExpr collected %zu node performance sub-items in total.", node_perf_sub_items.size());
+
   return ge::SUCCESS;
 }
 
@@ -647,8 +655,9 @@ ge::Status PipePerfExpr::GetNodePerfWithSubItems(const NodeInfo &node, std::map<
     // 获取带子项的性能
     ret = GetPerfWithSubItems(node_detail, sub_items_perf);
     if (ret == ge::SUCCESS && !sub_items_perf.sub_items.empty()) {
-      // 成功获取子项，复制到 perf_res
+      // 成功获取子项，复制到 perf_res（包含 pipe_res 用于 ToExpandedString 输出）
       perf_res.sub_items = sub_items_perf.sub_items;
+      perf_res.pipe_res = sub_items_perf.pipe_res;
       GELOGI("Successfully collected %zu sub-items for node %s", perf_res.sub_items.size(), node.name.c_str());
     }
     // 即使获取子项失败，也已经通过 GetNodePerfInternal 获取了基础性能，所以返回成功

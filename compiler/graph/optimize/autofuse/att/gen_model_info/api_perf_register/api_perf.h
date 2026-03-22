@@ -120,14 +120,18 @@ struct PerfOutputInfo {
       // 输出子项（带公式和结果）
       for (const auto &item : sub_items) {
         Expr replaced = item.value.Replace(replace_vars);
-        std::string expr_str = Str(item.value);
         std::string result_str = Str(replaced);
 
-        // 如果表达式和结果相同，只显示一个
-        if (expr_str == result_str) {
-          res += " *   " + item.name + " = " + result_str + "\n";
+        // 有 formula 时：name = formula = result；否则回退到 expr_str
+        if (!item.formula.empty()) {
+          res += " *   " + item.name + " = " + item.formula + " = " + result_str + "\n";
         } else {
-          res += " *   " + item.name + " = " + expr_str + " = " + result_str + "\n";
+          std::string expr_str = Str(item.value);
+          if (expr_str == result_str) {
+            res += " *   " + item.name + " = " + result_str + "\n";
+          } else {
+            res += " *   " + item.name + " = " + expr_str + " = " + result_str + "\n";
+          }
         }
       }
 
