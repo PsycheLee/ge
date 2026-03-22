@@ -142,6 +142,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   Status SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                        const GeRootModelPtr &ge_root_model, string &output_file_name,
                                        const GeModelPtr &first_ge_model);
+  Status SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper);
   Status SaveModelHeader(shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeModelPtr &ge_model,
                          const size_t model_num = 1U, const bool need_check_os_cpu = false,
                          const bool is_unknow_shape = false) const;
@@ -217,6 +218,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
                               Buffer &model_buffer, Buffer &task_buffer, const size_t model_index = 0U) const;
 
   Status LoadOpSoBin(const OmFileLoadHelper &om_load_helper, const GeRootModelPtr &ge_root_model) const;
+  Status LoadCustomKernels(const OmFileLoadHelper &om_load_helper) const;
   Status LoadTilingData(const OmFileLoadHelper &om_load_helper, const GeRootModelPtr &ge_root_model) const;
   Status SaveTilingData(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeRootModelPtr &ge_root_model);
   void SaveOpSoInfo(const GeRootModelPtr &ge_root_model) const;
