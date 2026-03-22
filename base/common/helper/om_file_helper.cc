@@ -21,7 +21,7 @@
 
 namespace {
 constexpr uint32_t kOptionalNum = 2U;
-constexpr uint32_t kMaxIncreasePartitionNum = 2U;  // 新增partition类型时需要修改
+constexpr uint32_t kMaxIncreasePartitionNum = 3U;  // 新增partition类型时需要修改
 constexpr const char *kSocVersion = "soc_version";
 constexpr const char *kArchType = "arch_type";
 }
@@ -113,9 +113,9 @@ Status OmFileLoadHelper::GetModelPartition(const ModelPartitionType type,
   }
 
   static const std::set<ModelPartitionType> model_partitions = {
-      ModelPartitionType::TBE_KERNELS, ModelPartitionType::WEIGHTS_DATA,     ModelPartitionType::CUST_AICPU_KERNELS,
-      ModelPartitionType::SO_BINS,     ModelPartitionType::MODEL_INOUT_INFO, ModelPartitionType::TASK_INFO,
-      ModelPartitionType::TILING_DATA,
+      ModelPartitionType::TBE_KERNELS,      ModelPartitionType::WEIGHTS_DATA,      ModelPartitionType::CUST_AICPU_KERNELS,
+      ModelPartitionType::SO_BINS,          ModelPartitionType::MODEL_INOUT_INFO,  ModelPartitionType::TASK_INFO,
+      ModelPartitionType::TILING_DATA,      ModelPartitionType::CUSTOM_KERNELS,
   };
 
   if (model_partitions.count(type) == 0UL) {
