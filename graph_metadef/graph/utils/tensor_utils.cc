@@ -11,6 +11,7 @@
 #include "graph/utils/tensor_utils.h"
 
 #include <cmath>
+#include <mutex>
 
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/type_utils.h"
