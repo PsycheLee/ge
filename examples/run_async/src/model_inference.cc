@@ -216,10 +216,15 @@ ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs
   // h2d拷贝
   std::vector<gert::Tensor> device_inputs;
   if (ConstructInputDeviceTensor(host_inputs, device_inputs) != ge::SUCCESS) {
-    std::cout << "Construct device tensor failed" << std::endl;
+    std::cout << "Construct input device tensor failed" << std::endl;
     return ge::FAILED;
   }
   std::vector<gert::Tensor> device_outputs;
+  if (!host_outputs.empty()) {
+    if (!MakeDeviceTensorFromHost(host_outputs, device_outputs)) {
+      return ge::FAILED;
+    }
+  }
   // 模型异步执行
   ret = session_->ExecuteGraphWithStreamAsync(graph_id_, stream, device_inputs, device_outputs);
   if (ret != ge::SUCCESS) {
