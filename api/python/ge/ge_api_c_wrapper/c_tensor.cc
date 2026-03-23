@@ -46,6 +46,34 @@ ge::DataType GeApiWrapper_Tensor_GetDataType(EsCTensor *tensor) {
   return ts->GetDataType();
 }
 
+graphStatus GeApiWrapper_Tensor_SetShape(EsCTensor *tensor, const int64_t *dims, size_t dims_num) {
+  GE_ASSERT_NOTNULL(tensor);
+  if ((dims_num != 0U) && (dims == nullptr)) {
+    return GRAPH_PARAM_INVALID;
+  }
+
+  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
+  auto ret = ts->SetShapeDimNum(dims_num);
+  if (ret != GRAPH_SUCCESS) {
+    return ret;
+  }
+  ret = ts->SetOriginShapeDimNum(dims_num);
+  if (ret != GRAPH_SUCCESS) {
+    return ret;
+  }
+  for (size_t i = 0U; i < dims_num; ++i) {
+    ret = ts->SetShapeDim(i, dims[i]);
+    if (ret != GRAPH_SUCCESS) {
+      return ret;
+    }
+    ret = ts->SetOriginShapeDim(i, dims[i]);
+    if (ret != GRAPH_SUCCESS) {
+      return ret;
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
 graphStatus GeApiWrapper_Tensor_SetData(EsCTensor *tensor, void *data, size_t size) {
   GE_ASSERT_NOTNULL(tensor);
   if (data == nullptr || size == 0U) {

@@ -117,41 +117,39 @@ def create_device_output_tensor(data_type: DataType, shape: Sequence[int]) -> Tu
 
 
 def copy_device_output_to_host(device_outputs: List[Tensor]) -> Tuple[bool, List[Tensor]]:
-    try:
-        host_outputs = []
-        for device_output in device_outputs:
-            size = device_output.get_size()
-            if size == 0:
-                host_tensor = Tensor([], None, device_output.data_type, device_output.format, device_output.shape)
-                if host_tensor.set_placement(Placement.PLACEMENT_HOST) is None:
-                    return False, []
-                host_outputs.append(host_tensor)
-                continue
-
-            shape = device_output.shape
-            element_count = get_element_count(shape)
-            data_type_size = get_data_type_size(device_output.data_type)
-            if element_count == 0 or data_type_size == 0 or element_count * data_type_size != size:
+    host_outputs = []
+    for device_output in device_outputs:
+        size = device_output.get_size()
+        if size == 0:
+            host_tensor = Tensor([], None, device_output.data_type, device_output.format, device_output.shape)
+            if host_tensor.set_placement(Placement.PLACEMENT_HOST) is None:
                 return False, []
-
-            host_buffer = ctypes.create_string_buffer(size)
-            host_ptr = ctypes.addressof(host_buffer)
-            device_ptr = device_output.get_data_ptr()
-            ret = acl.rt.memcpy(host_ptr, size, device_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST)
-            if ret != 0:
-                return False, []
-
-            host_array = np.frombuffer(host_buffer, dtype=_numpy_dtype(device_output.data_type), count=element_count)
-            host_array = host_array.reshape(()) if len(shape) == 0 else host_array.reshape(shape)
-            host_tensor = Tensor(
-                _flatten_values(host_array),
-                None,
-                device_output.data_type,
-                device_output.format,
-                shape,
-            )
-            host_tensor.set_placement(Placement.PLACEMENT_HOST)
             host_outputs.append(host_tensor)
-        return True, host_outputs
-    except Exception:
-        return False, []
+            continue
+
+        shape = device_output.shape
+        element_count = get_element_count(shape)
+        data_type_size = get_data_type_size(device_output.data_type)
+        if element_count == 0 or data_type_size == 0 or element_count * data_type_size != size:
+            print(f"Invalid device output size: {size}, element_count: {element_count}, data_type_size: {data_type_size}")
+            return False, []
+
+        host_buffer = ctypes.create_string_buffer(size)
+        host_ptr = ctypes.addressof(host_buffer)
+        device_ptr = device_output.get_data_ptr()
+        ret = acl.rt.memcpy(host_ptr, size, device_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST)
+        if ret != 0:
+            return False, []
+
+        host_array = np.frombuffer(host_buffer, dtype=_numpy_dtype(device_output.data_type), count=element_count)
+        host_array = host_array.reshape(()) if len(shape) == 0 else host_array.reshape(shape)
+        host_tensor = Tensor(
+            _flatten_values(host_array),
+            None,
+            device_output.data_type,
+            device_output.format,
+            shape,
+        )
+        host_tensor.set_placement(Placement.PLACEMENT_HOST)
+        host_outputs.append(host_tensor)
+    return True, host_outputs

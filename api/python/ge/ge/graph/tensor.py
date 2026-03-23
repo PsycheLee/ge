@@ -258,6 +258,18 @@ class Tensor:
     def size(self) -> int:
         return self.get_size()
 
+    def set_shape(self, shape: List[int]) -> 'Tensor':
+        """Set shape of tensor."""
+        if not isinstance(shape, list) or not all(isinstance(dim, int) for dim in shape):
+            raise TypeError("Shape must be a list of integers")
+
+        dim_num = len(shape)
+        dims_arr = (ctypes.c_int64 * dim_num)(*shape) if dim_num > 0 else None
+        ret = graph_lib.GeApiWrapper_Tensor_SetShape(self._handle, dims_arr, dim_num)
+        if ret != 0:
+            raise RuntimeError(f"Failed to set shape {shape}")
+        return self
+
     def get_shape(self) -> List[int]:
         """Get shape of tensor.
 

@@ -250,6 +250,7 @@ void *GeApiWrapper_Tensor_GetDataPtr(EsCTensor *tensor);
 ge::graphStatus GeApiWrapper_Tensor_SetFormat(EsCTensor *tensor, const ge::Format &format);
 ge::DataType GeApiWrapper_Tensor_GetDataType(EsCTensor *tensor);
 ge::graphStatus GeApiWrapper_Tensor_SetDataType(EsCTensor *tensor, const ge::DataType &dtype);
+ge::graphStatus GeApiWrapper_Tensor_SetShape(EsCTensor *tensor, const int64_t *dims, size_t dims_num);
 ge::graphStatus GeApiWrapper_Tensor_SetData(EsCTensor *tensor, void *data, size_t size);
 ge::graphStatus GeApiWrapper_Tensor_SetPlacement(EsCTensor *tensor, int32_t placement);
 #ifdef __cplusplus
