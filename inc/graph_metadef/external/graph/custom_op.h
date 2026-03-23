@@ -27,7 +27,7 @@ class CompilableOp {
    * @param ctx 算子编译上下文
    * @return 状态码
    */
-  virtual graphStatus Compile(gert::OpCompileContext *ctx);
+  virtual graphStatus Compile(gert::OpCompileContext *ctx) = 0;
 };
 class EagerExecuteOp : public BaseCustomOp {
  public:
