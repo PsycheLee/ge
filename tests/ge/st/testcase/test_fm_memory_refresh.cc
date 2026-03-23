@@ -3738,6 +3738,9 @@ TEST_F(FmMemoryRefreshTest, ann_data_reuse_mem_01)  {
  * 1.argstable的一致性和正确性均为成功，Add不发生args table刷新
  */
 TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
+  auto mock_acl_runtime = std::make_shared<AclRuntimeStub>();
+  ge::AclRuntimeStub::SetInstance(mock_acl_runtime);
+
   MockForGenerateTask("RTSLib", GenerateTaskForMemCopyAync);
   DUMP_GRAPH_WHEN("PreRunAfterBuild");
 
