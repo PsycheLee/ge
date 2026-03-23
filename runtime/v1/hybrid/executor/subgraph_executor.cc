@@ -44,7 +44,7 @@ SubgraphExecutor::~SubgraphExecutor() {
     delete pre_run_pool_;
     pre_run_pool_ = nullptr;
   }
-  GELOGD("[%s] SubgraphExecutor destroyed.", graph_item_ != nullptr ? graph_item_->GetName().c_str() : "");
+  GELOGI("[%s] SubgraphExecutor destroyed.", graph_item_ != nullptr ? graph_item_->GetName().c_str() : "");
 }
 
 Status SubgraphExecutor::Init() {
@@ -74,7 +74,7 @@ Status SubgraphExecutor::InitInputsForKnownShape(const std::vector<TensorValue> 
 
     auto &input_tensor = inputs[static_cast<size_t>(parent_input_index)];
     (void)subgraph_context_->SetInput(static_cast<int32_t>(i), input_tensor);
-    GELOGD("[%s] Set input tensor[%zu] with inputs with index = %d, tensor = %s",
+    GELOGI("[%s] Set input tensor[%zu] with inputs with index = %d, tensor = %s",
            graph_item_->GetName().c_str(),
            i,
            parent_input_index,
@@ -87,7 +87,7 @@ Status SubgraphExecutor::InitInputsForKnownShape(const std::vector<TensorValue> 
 Status SubgraphExecutor::ExecuteAsync(const std::vector<TensorValue> &inputs,
                                       const std::vector<ConstGeTensorDescPtr> &input_desc,
                                       const std::vector<TensorValue> &outputs) {
-  GELOGD("[%s] is dynamic = %s", graph_item_->GetName().c_str(), graph_item_->IsDynamic() ? "true" : "false");
+  GELOGI("[%s] is dynamic = %s", graph_item_->GetName().c_str(), graph_item_->IsDynamic() ? "true" : "false");
   GE_CHK_STATUS_RET(InitInputs(inputs, input_desc), "[Invoke][Init]failed for [%s].", graph_item_->GetName().c_str());
   if (!outputs.empty()) {
     GE_CHK_STATUS_RET(EnableOutputZeroCopy(outputs),
@@ -101,7 +101,7 @@ Status SubgraphExecutor::ExecuteAsync(const std::vector<TensorValue> &inputs,
 
   HYBRID_CHK_STATUS_RET(ScheduleTasks(), "[Call][ScheduleTasks] [%s] Failed to execute tasks.",
                         graph_item_->GetName().c_str());
-  GELOGD("[%s] Done executing subgraph successfully.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Done executing subgraph successfully.", graph_item_->GetName().c_str());
   return SUCCESS;
 }
 
@@ -112,7 +112,7 @@ Status SubgraphExecutor::ExecuteAsync(const std::vector<TensorValue> &inputs,
 
 Status SubgraphExecutor::ExecuteAsyncForKnownShape(const std::vector<TensorValue> &inputs) {
   (void)inputs;
-  GELOGD("[%s] subgraph is not dynamic.", graph_item_->GetName().c_str());
+  GELOGI("[%s] subgraph is not dynamic.", graph_item_->GetName().c_str());
   if (graph_item_->GetAllNodes().size() != 1U) {
     REPORT_INNER_ERR_MSG("E19999", "[%s] Invalid known shape subgraph. node size = %zu", graph_item_->GetName().c_str(),
                          graph_item_->GetAllNodes().size());
@@ -133,7 +133,7 @@ Status SubgraphExecutor::ExecuteAsyncForKnownShape(const std::vector<TensorValue
                         "[Call][ExecuteAsync] [%s] Failed to execute node [%s(%s)] for known subgraph.",
                         graph_item_->GetName().c_str(), node_state->GetName().c_str(), node_state->GetType().c_str());
 
-  GELOGD("[%s] Done execute non-dynamic subgraph successfully.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Done execute non-dynamic subgraph successfully.", graph_item_->GetName().c_str());
   return SUCCESS;
 }
 
@@ -164,7 +164,7 @@ BlockingQueue<const NodeItem *> &SubgraphExecutor::GetPrepareQueue(const int32_t
 Status SubgraphExecutor::NodeEnqueue(NodeState *const node_state) {
   if (!ready_queue_.Push(node_state)) {
     if (context_->is_eos_) {
-      GELOGD("Got end of sequence");
+      GELOGI("Got end of sequence");
       return SUCCESS;
     }
     GELOGE(INTERNAL_ERROR, "[Check][State][%s] Error occurs while launching tasks. quit from preparing nodes.",
@@ -174,15 +174,15 @@ Status SubgraphExecutor::NodeEnqueue(NodeState *const node_state) {
     return INTERNAL_ERROR;
   }
 
-  GELOGD("[%s] Push node [%s] to queue.", graph_item_->GetName().c_str(), node_state->GetName().c_str());
+  GELOGI("[%s] Push node [%s] to queue.", graph_item_->GetName().c_str(), node_state->GetName().c_str());
   return SUCCESS;
 }
 
 Status SubgraphExecutor::PrepareNode(const NodeItem &node_item) {
-  GELOGD("[%s] Start to prepare node [%s].", graph_item_->GetName().c_str(), node_item.NodeName().c_str());
+  GELOGI("[%s] Start to prepare node [%s].", graph_item_->GetName().c_str(), node_item.NodeName().c_str());
   // for while op
   if (IsForceInferShape() && (!node_item.is_dynamic)) {
-    GELOGD("[%s] Force infer shape is set, updating node to dynamic.", node_item.NodeName().c_str());
+    GELOGI("[%s] Force infer shape is set, updating node to dynamic.", node_item.NodeName().c_str());
     auto &mutable_node_item = const_cast<NodeItem &>(node_item);
     mutable_node_item.SetToDynamic();
   }
@@ -226,7 +226,7 @@ Status SubgraphExecutor::PrepareNode(const NodeItem &node_item) {
       return NodeEnqueue(p_node_state);
     }
   } else {
-    GELOGD("[%s] Skipping shape inference and compilation for node with static shape.",
+    GELOGI("[%s] Skipping shape inference and compilation for node with static shape.",
            node_item.NodeName().c_str());
   }
   GE_CHK_STATUS_RET_NOLOG(NodeEnqueue(p_node_state));
@@ -267,7 +267,7 @@ Status SubgraphExecutor::ReportTimeoutInfo(const NodeState *const node_state) co
 Status SubgraphExecutor::PrepareNodes(const int32_t group) {
   GE_CHECK_NOTNULL(pre_run_pool_);
   const size_t node_size = graph_item_->GetNodeSize(group);
-  GELOGD("[%s] Start to prepare nodes. group = %d, size = %zu", graph_item_->GetName().c_str(), group, node_size);
+  GELOGI("[%s] Start to prepare nodes. group = %d, size = %zu", graph_item_->GetName().c_str(), group, node_size);
   if (!graph_item_->HasCtrlFlowOp()) {
     for (const auto &node_item : graph_item_->GetAllNodes(group)) {
       RECORD_EXECUTION_EVENT(context_, node_item->NodeName().c_str(), "[PrepareNode] Start");
@@ -276,7 +276,7 @@ Status SubgraphExecutor::PrepareNodes(const int32_t group) {
       RECORD_EXECUTION_EVENT(context_, node_item->NodeName().c_str(), "[PrepareNode] End");
     }
 
-    GELOGD("[%s] Done preparing nodes successfully.", graph_item_->GetName().c_str());
+    GELOGI("[%s] Done preparing nodes successfully.", graph_item_->GetName().c_str());
     return SUCCESS;
   }
 
@@ -292,7 +292,7 @@ Status SubgraphExecutor::PrepareNodes(const int32_t group) {
     node_count++;
   }
 
-  GELOGD("[%s] Done preparing root nodes.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Done preparing root nodes.", graph_item_->GetName().c_str());
   NodeState *tmp_state = nullptr;
   BlockingQueue<const NodeItem *> &prepare_queue = GetPrepareQueue(group);
   while (((group != -1) && (node_count < node_size)) || ((group == -1) && (!node_complete))) {
@@ -303,8 +303,8 @@ Status SubgraphExecutor::PrepareNodes(const int32_t group) {
         return ReportTimeoutInfo(tmp_state);
       }
       if (context_->is_eos_) {
-        GELOGD("[%s] Got end of sequence.", graph_item_->GetName().c_str());
-        GELOGD("[%s] Done preparing nodes successfully.", graph_item_->GetName().c_str());
+        GELOGI("[%s] Got end of sequence.", graph_item_->GetName().c_str());
+        GELOGI("[%s] Done preparing nodes successfully.", graph_item_->GetName().c_str());
         return SUCCESS;
       }
       GELOGW("[Pop][Node] failed, graph:[%s] Context status: %u.",
@@ -313,7 +313,7 @@ Status SubgraphExecutor::PrepareNodes(const int32_t group) {
     }
 
     if (node_item == nullptr) {
-      GELOGD("[%s] Got EOF from queue.", graph_item_->GetName().c_str());
+      GELOGI("[%s] Got EOF from queue.", graph_item_->GetName().c_str());
       break;
     }
 
@@ -327,12 +327,12 @@ Status SubgraphExecutor::PrepareNodes(const int32_t group) {
     tmp_state = subgraph_context_->GetNodeState(node_item);
   }
 
-  GELOGD("[%s] Done preparing nodes successfully.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Done preparing nodes successfully.", graph_item_->GetName().c_str());
   return SUCCESS;
 }
 
 Status SubgraphExecutor::NodeScheduled(NodeState *const node_state) {
-  GELOGD("Graph[%s] After [%s] scheduled, data size: %zu, ctrl size: %zu, switch index: %d, merge index: %d",
+  GELOGI("Graph[%s] After [%s] scheduled, data size: %zu, ctrl size: %zu, switch index: %d, merge index: %d",
          graph_item_->GetName().c_str(), node_state->GetName().c_str(),
          node_state->GetNodeItem().data_send_.size(), node_state->GetNodeItem().ctrl_send_.size(),
          node_state->GetSwitchIndex(), node_state->GetMergeIndex());
@@ -363,7 +363,7 @@ Status SubgraphExecutor::NodeScheduled(NodeState *const node_state) {
   node_state->SetScheduleFuture(std::move(future));
 
   if (context_->is_eos_) {
-    GELOGD("[%s] Got end of sequence", graph_item_->GetName().c_str());
+    GELOGI("[%s] Got end of sequence", graph_item_->GetName().c_str());
   }
 
   return SUCCESS;
@@ -417,7 +417,7 @@ bool SubgraphExecutor::HasOnNodeDoneCallback(const NodeState &node_state) const 
     return false;
   }
   if (task_context->NeedCallback() || (node_state.IsShapeDependence() && graph_item_->HasCtrlFlowOp())) {
-    GELOGD("Node %s has OnNodeDoneCallBack func", node_state.GetName().c_str());
+    GELOGI("Node %s has OnNodeDoneCallBack func", node_state.GetName().c_str());
     return true;
   }
   return false;
@@ -449,7 +449,7 @@ Status SubgraphExecutor::PrepareForExecution(const GraphExecutionContext *const 
   GE_CHK_RT_RET(aclrtSetCurrentContext(ctx->rt_context));
   auto &node_item = node_state.GetNodeItem();
   if (node_item.IsNoOp()) {
-    GELOGD("[%s] Skipping tiling and selectbin for op with empty outputs.", node_state.GetName().c_str());
+    GELOGI("[%s] Skipping tiling and selectbin for op with empty outputs.", node_state.GetName().c_str());
     return SUCCESS;
   }
   TaskContext &task_context = *node_state.GetTaskContext();
@@ -473,7 +473,7 @@ Status SubgraphExecutor::LaunchTasks() {
     }
 
     if (node_state == nullptr) {
-      GELOGD("[%s] Got EOF from queue.", graph_item_->GetName().c_str());
+      GELOGI("[%s] Got EOF from queue.", graph_item_->GetName().c_str());
       return SUCCESS;
     }
 
@@ -482,14 +482,14 @@ Status SubgraphExecutor::LaunchTasks() {
       // after PrepareNodes returned. all output tensors and shapes are valid
       GE_CHK_STATUS_RET_NOLOG(node_state->AwaitDependShapes(*context_));
       GE_CHK_STATUS_RET_NOLOG(node_state->AwaitInputTensors(*context_));
-      GELOGD("[%s] Done executing node successfully.", node_state->GetName().c_str());
+      GELOGI("[%s] Done executing node successfully.", node_state->GetName().c_str());
       continue;
     }
     PROFILING_START(node_state->GetProfilingIndex(), profiling::kWaitForPrepareDone);
     GE_CHK_STATUS_RET_NOLOG(node_state->WaitForPrepareDone());
     PROFILING_END(node_state->GetProfilingIndex(), profiling::kWaitForPrepareDone);
 
-    GELOGD("[%s] Start to execute.", node_state->GetName().c_str());
+    GELOGI("[%s] Start to execute.", node_state->GetName().c_str());
     const auto shared_task_context = node_state->GetTaskContext();
     GE_CHECK_NOTNULL(shared_task_context);
     shared_task_context->SetForceInferShape(IsForceInferShape());
@@ -511,12 +511,12 @@ Status SubgraphExecutor::LaunchTasks() {
     HYBRID_CHK_STATUS_RET(ExecutionEngine::ExecuteAsync(*node_state, shared_task_context, *context_, callback),
                           "[Invoke][ExecuteAsync] failed for [%s(%s)].", node_state->GetName().c_str(),
                           node_state->GetType().c_str());
-    GELOGD("[%s] Done executing node successfully.", node_state->GetName().c_str());
+    GELOGI("[%s] Done executing node successfully.", node_state->GetName().c_str());
   }
 }
 
 Status SubgraphExecutor::ScheduleTasks(const int32_t group) {
-  GELOGD("[%s] Start to schedule prepare workers.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Start to schedule prepare workers.", graph_item_->GetName().c_str());
   subgraph_context_->SetGroup(group);
   GE_CHECK_NOTNULL(pre_run_pool_);
   PROFILING_START(-1, profiling::kCommitInferShapeTask);
@@ -531,7 +531,7 @@ Status SubgraphExecutor::ScheduleTasks(const int32_t group) {
   auto prepare_future = pre_run_pool_->commit(prepare_func, error_message::GetErrMgrContext());
   PROFILING_END(-1, profiling::kCommitInferShapeTask);
 
-  GELOGD("[%s] Start to execute subgraph.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Start to execute subgraph.", graph_item_->GetName().c_str());
   const auto ret = LaunchTasks();
   if (ret != SUCCESS) {
     subgraph_context_->OnError(ret);
@@ -547,7 +547,7 @@ Status SubgraphExecutor::ScheduleTasks(const int32_t group) {
   GE_CHK_STATUS_RET(prepare_future.get(), "[Invoke][get] [%s] Error occurred in task preparation.",
                     graph_item_->GetName().c_str());
 
-  GELOGD("[%s] Done launching all tasks successfully.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Done launching all tasks successfully.", graph_item_->GetName().c_str());
   return SUCCESS;
 }
 
@@ -584,9 +584,9 @@ void SubgraphExecutor::Reset() {
 
 Status SubgraphExecutor::Synchronize() const {
   PROFILING_SCOPE(-1, profiling::kRtStreamSync);
-  GELOGD("[%s] Synchronize start.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Synchronize start.", graph_item_->GetName().c_str());
   GE_CHK_STATUS_RET_NOLOG(context_->Synchronize(context_->stream));
-  GELOGD("[%s] Done synchronizing successfully.", graph_item_->GetName().c_str());
+  GELOGI("[%s] Done synchronizing successfully.", graph_item_->GetName().c_str());
   return SUCCESS;
 }
 
@@ -613,12 +613,12 @@ Status SubgraphExecutor::SetOutputsToParentNode(const TaskContext &task_context)
     const int32_t parent_output_index = graph_item_->GetParentOutputIndex(i);
     GE_CHECK_GE(parent_output_index, 0);
     // update tensor
-    GELOGD("[%s] Updating output[%zu] to parent output[%d]",
+    GELOGI("[%s] Updating output[%zu] to parent output[%d]",
            graph_item_->GetName().c_str(),
            i,
            parent_output_index);
 
-    GELOGD("[%s] Updating output tensor, index = %d, tensor = %s",
+    GELOGI("[%s] Updating output tensor, index = %d, tensor = %s",
            graph_item_->GetName().c_str(),
            parent_output_index,
            outputs[i].DebugString().c_str());
@@ -630,14 +630,14 @@ Status SubgraphExecutor::SetOutputsToParentNode(const TaskContext &task_context)
     const auto &output_desc = output_desc_list[i];
     const auto parent_output_desc = task_context.MutableOutputDesc(parent_output_index);
     GE_CHECK_NOTNULL(parent_output_desc);
-    GELOGD("[%s] Updating output shape[%d] from [%s] to [%s]",
+    GELOGI("[%s] Updating output shape[%d] from [%s] to [%s]",
            graph_item_->GetName().c_str(),
            parent_output_index,
            parent_output_desc->MutableShape().ToString().c_str(),
            output_desc->GetShape().ToString().c_str());
     parent_output_desc->SetShape(output_desc->GetShape());
 
-    GELOGD("[%s] Updating output original shape[%d] from [%s] to [%s]",
+    GELOGI("[%s] Updating output original shape[%d] from [%s] to [%s]",
            graph_item_->GetName().c_str(),
            parent_output_index,
            parent_output_desc->GetOriginShape().ToString().c_str(),
@@ -652,7 +652,7 @@ Status SubgraphExecutor::SetOutputsToParentNode(const TaskContext &task_context)
 }
 
 Status SubgraphExecutor::EnableOutputZeroCopy(const std::vector<TensorValue> &outputs) {
-  GELOGD("To enable zero copy, output number = %zu", outputs.size());
+  GELOGI("To enable zero copy, output number = %zu", outputs.size());
   const auto &output_edges = graph_item_->GetOutputEdges();
   // Op -> MetOutput, set the output tensor of Op that output to the NetOutput node
   if (outputs.size() != output_edges.size()) {
@@ -671,7 +671,7 @@ Status SubgraphExecutor::EnableOutputZeroCopy(const std::vector<TensorValue> &ou
     auto &output_node = output_edges[i].first;
     GE_CHECK_NOTNULL(output_node);
     const int32_t output_idx = output_edges[i].second;
-    GELOGD("[%s] Set output tensor[%zu] to [%s]'s output[%d], tensor = %s",
+    GELOGI("[%s] Set output tensor[%zu] to [%s]'s output[%d], tensor = %s",
            graph_item_->GetName().c_str(),
            i,
            output_node->NodeName().c_str(),
@@ -686,7 +686,7 @@ Status SubgraphExecutor::EnableOutputZeroCopy(const std::vector<TensorValue> &ou
                       graph_item_->GetName().c_str(), i);
   }
 
-  GELOGD("Done enabling zero copy for outputs successfully.");
+  GELOGI("Done enabling zero copy for outputs successfully.");
   return SUCCESS;
 }
 

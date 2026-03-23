@@ -25,7 +25,7 @@ const size_t kValAlignment = 64U;
 Status HybridModelExecutor::InitInputDesc() {
   int32_t input_index = 0;
   for (const auto &input_node : model_->GetRootGraphItem()->GetInputNodes()) {
-    GELOGD("Init input[%u], node = %s, is_dynamic = %d", input_index,
+    GELOGI("Init input[%u], node = %s, is_dynamic = %d", input_index,
            input_node->NodeName().c_str(), static_cast<int32_t>(input_node->is_dynamic));
     auto output_desc = input_node->MutableOutputDesc(kDataOutputFirstIndex);
     GE_CHECK_NOTNULL(output_desc);
@@ -39,7 +39,7 @@ Status HybridModelExecutor::InitInputDesc() {
         GELOGW("[%s] Tensor size == 0", input_node->NodeName().c_str());
         GE_CHK_GRAPH_STATUS_RET(TensorUtils::GetTensorMemorySizeInBytes(*output_desc, tensor_size),
                                 "[Get][TensorMemorySize] Failed to calc tensor size");
-        GELOGD("[%s] Tensor size updated to %ld", input_node->NodeName().c_str(), tensor_size);
+        GELOGI("[%s] Tensor size updated to %ld", input_node->NodeName().c_str(), tensor_size);
       }
     }
 
@@ -63,7 +63,7 @@ Status HybridModelExecutor::SyncVarData() const {
                            v_step.size() * sizeof(uint64_t),
                            RT_MEMCPY_HOST_TO_DEVICE));
   } else {
-    GELOGD("No GLOBAL_STEP variable was found.");
+    GELOGI("No GLOBAL_STEP variable was found.");
   }
   return SUCCESS;
 }
@@ -100,7 +100,7 @@ Status HybridModelExecutor::PrepareDynamicInput(HybridModelExecutor::ExecuteArgs
   }
   tensor_desc->SetShape(shape);
   tensor_desc->SetOriginShape(shape);
-  GELOGD("Update shape[%s] of input[%zu] to [%s]",
+  GELOGI("Update shape[%s] of input[%zu] to [%s]",
          shape.ToString().c_str(), input_index, tensor_desc->MutableShape().ToString().c_str());
   if (tensor_desc->GetDataType() == DT_STRING) {
     tensor_size = static_cast<int64_t>(data_buf.length);
@@ -110,7 +110,7 @@ Status HybridModelExecutor::PrepareDynamicInput(HybridModelExecutor::ExecuteArgs
                             "index = %zu, shape = [%s], model_id = %u.",
                             input_index, tensor_desc->GetShape().ToString().c_str(), model_id_);
   }
-  GELOGD("Input tensor[%zu] size = %ld", input_index, tensor_size);
+  GELOGI("Input tensor[%zu] size = %ld", input_index, tensor_size);
   TensorUtils::SetSize(*tensor_desc, tensor_size);
   args.input_desc[input_index] = tensor_desc;
   return SUCCESS;
@@ -143,7 +143,7 @@ Status HybridModelExecutor::CopyDataToExecutArgs(const int64_t tensor_size, Hybr
   GE_CHECK_NOTNULL(tensor_buffer);
   args.inputs.emplace_back(std::shared_ptr<TensorBuffer>(tensor_buffer.release()));
 
-  GELOGD("To copy input data for input[%zu]", input_index);
+  GELOGI("To copy input data for input[%zu]", input_index);
   if (data_buf.length > 0U) {
     GELOGI("[IMAS]CopyPlainData memcpy graph_%u type[F] output[%zu] memaddr[%p] mem_size[%zu] datasize[%lu]",
            model_->GetRootGraph() != nullptr ? model_->GetRootGraph()->GetGraphID() : 0,
@@ -201,7 +201,7 @@ Status HybridModelExecutor::PrepareExecuteArgs(const InputData &current_data,
 Status HybridModelExecutor::OnComputeDone(const uint32_t data_index, const uint32_t result_code,
                                           std::vector<ge::Tensor> &outputs,
                                           const std::shared_ptr<ModelListener> listener) const {
-  GELOGD("OnComputeDone. model id = %u, data index = %u, execution ret = %u", model_id_, data_index, result_code);
+  GELOGI("OnComputeDone. model id = %u, data index = %u, execution ret = %u", model_id_, data_index, result_code);
   if (listener != nullptr) {
     std::vector<gert::Tensor> gert_outputs;
     GE_ASSERT_SUCCESS(TensorTransUtils::Tensors2GertTensors(outputs, gert_outputs));
@@ -214,7 +214,7 @@ Status HybridModelExecutor::OnComputeDone(const uint32_t data_index, const uint3
 Status HybridModelExecutor::OnComputeDone(const uint32_t data_index, const uint32_t result_code,
                                           std::vector<gert::Tensor> &outputs,
                                           const std::shared_ptr<ModelListener> listener) const {
-  GELOGD("OnComputeDone. model id = %u, data index = %u, execution ret = %u", model_id_, data_index, result_code);
+  GELOGI("OnComputeDone. model id = %u, data index = %u, execution ret = %u", model_id_, data_index, result_code);
   if (listener != nullptr) {
     GE_CHK_STATUS(listener->OnComputeDone(model_id_, data_index, result_code, outputs),
                   "[Invoke][OnComputeDone] failed, model_id = %u.", model_id_);
@@ -243,9 +243,9 @@ Status HybridModelExecutor::CopyOutputs(HybridModelExecutor::ExecuteArgs &args, 
     return INTERNAL_ERROR;
   }
 
-  GELOGD("Number of outputs = %zu", output_tensor_desc_list.size());
+  GELOGI("Number of outputs = %zu", output_tensor_desc_list.size());
   for (size_t i = 0U; i < output_tensors.size(); ++i) {
-    GELOGD("Start to process output[%zu]", i);
+    GELOGI("Start to process output[%zu]", i);
     auto &output_tensor = output_tensors[i];
     auto &tensor_desc = output_tensor_desc_list.at(i);
     GE_CHECK_NOTNULL(tensor_desc);
@@ -263,7 +263,7 @@ Status HybridModelExecutor::CopyOutputs(HybridModelExecutor::ExecuteArgs &args, 
                               TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()).c_str(),
                               TypeUtils::FormatToSerialString(tensor_desc->GetFormat()).c_str());
     }
-    GELOGD("Got tensor size for output[%zu] successfully. shape = [%s], type = %s, format = %s, size = %ld",
+    GELOGI("Got tensor size for output[%zu] successfully. shape = [%s], type = %s, format = %s, size = %ld",
            i,
            tensor_desc->GetShape().ToString().c_str(),
            TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()).c_str(),
@@ -310,7 +310,7 @@ Status HybridModelExecutor::CopyOutputs(HybridModelExecutor::ExecuteArgs &args, 
       auto tensor = TensorAdapter::AsTensor(ge_tensor);
       outputs.emplace_back(std::move(tensor));
     }
-    GELOGD("Output[%zu] added, type = %s, shape = [%s], size = %ld", i,
+    GELOGI("Output[%zu] added, type = %s, shape = [%s], size = %ld", i,
            TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()).c_str(),
            tensor_desc->GetShape().ToString().c_str(), output_size);
   }
@@ -328,7 +328,7 @@ Status HybridModelExecutor::CopyOutputs(const std::vector<gert::Tensor> &executo
   uer_outputs.clear();
   uer_outputs.reserve(executor_outputs.size());
   for (size_t i = 0U; i < executor_outputs.size(); ++i) {
-    GELOGD("Start to process output[%zu]", i);
+    GELOGI("Start to process output[%zu]", i);
     const auto &arg_output = executor_outputs.at(i);
     const auto ge_shape = TensorTransUtils::ContructGeShapeFromRtShape(arg_output.GetShape().GetStorageShape());
     int64_t output_size = -1;
@@ -345,7 +345,7 @@ Status HybridModelExecutor::CopyOutputs(const std::vector<gert::Tensor> &executo
                               TypeUtils::DataTypeToSerialString(arg_output.GetDataType()).c_str(),
                               TypeUtils::FormatToSerialString(arg_output.GetStorageFormat()).c_str());
     }
-    GELOGD("Got tensor size for output[%zu] successfully. shape = [%s], type = %s, format = %s, size = %ld", i,
+    GELOGI("Got tensor size for output[%zu] successfully. shape = [%s], type = %s, format = %s, size = %ld", i,
            ge_shape.ToString().c_str(), TypeUtils::DataTypeToSerialString(arg_output.GetDataType()).c_str(),
            TypeUtils::FormatToSerialString(arg_output.GetStorageFormat()).c_str(), output_size);
 
@@ -392,7 +392,7 @@ Status HybridModelExecutor::CopyOutputs(const std::vector<gert::Tensor> &executo
       GELOGW("Output [%zu] is empty. shape size = [%ld]", i, arg_output.GetStorageShape().GetShapeSize());
       uer_outputs.emplace_back(std::move(copy_tensor));
     }
-    GELOGD("Output[%zu] added, type = %s, shape = [%s], size = %ld", i,
+    GELOGI("Output[%zu] added, type = %s, shape = [%s], size = %ld", i,
            TypeUtils::DataTypeToSerialString(arg_output.GetDataType()).c_str(),
            ge_shape.ToString().c_str(), output_size);
   }
@@ -425,7 +425,7 @@ Status HybridModelExecutor::HandleResult(const Status exec_ret,
                                          HybridModelExecutor::ExecuteArgs &args,
                                          OutputData *const output_data,
                                          std::shared_ptr<ModelListener> listener) const {
-  GELOGD("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
+  GELOGI("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
   std::vector<ge::Tensor> output_tensor_info_list;
   if (args.ctrl_args.is_eos) {
     GELOGI("End of sequence, model id = %u.", model_id_);
@@ -446,7 +446,7 @@ Status HybridModelExecutor::HandleResult(const Status exec_ret,
     return INTERNAL_ERROR;
   }
 
-  GELOGD("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
+  GELOGI("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
   return OnComputeDone(data_id, SUCCESS, output_tensor_info_list, listener);
 }
 
@@ -454,7 +454,7 @@ Status HybridModelExecutor::HandleResult(const Status exec_ret,
 Status HybridModelExecutor::HandleResult(const Status exec_ret, const uint32_t data_id,
   HybridModelExecutor::CtrlArgs &ctrl_args, std::vector<gert::Tensor> &outputs,
   std::shared_ptr<ModelListener> listener) const {
-  GELOGD("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
+  GELOGI("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
   std::vector<gert::Tensor> host_outputs;
   if (ctrl_args.is_eos) {
     GELOGI("End of sequence, model id = %u.", model_id_);
@@ -474,7 +474,7 @@ Status HybridModelExecutor::HandleResult(const Status exec_ret, const uint32_t d
     return INTERNAL_ERROR;
   }
 
-  GELOGD("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
+  GELOGI("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
   return OnComputeDone(data_id, SUCCESS, host_outputs, listener);
 }
 
@@ -483,7 +483,7 @@ void HybridModelExecutor::ParserContextOption(const string &option_name, string 
   if (result != SUCCESS) {
     GELOGW("Can not get %s attr.", option_name.c_str());
   }
-  GELOGD("The %s is %s.", option_name.c_str(), option_value.c_str());
+  GELOGI("The %s is %s.", option_name.c_str(), option_value.c_str());
 }
 
 Status HybridModelExecutor::ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs,
@@ -507,12 +507,12 @@ Status HybridModelExecutor::ExecuteWithStreamAsync(const std::vector<gert::Tenso
 
 Status HybridModelExecutor::BuildDeviceTensor(TensorValue &output_tensor, GeTensorDesc &ge_tensor_desc,
                                               const int64_t output_size, vector<ge::Tensor> &outputs) const {
-  GELOGD("Start to build device tensor with details [%s].", output_tensor.DebugString().c_str());
+  GELOGI("Start to build device tensor with details [%s].", output_tensor.DebugString().c_str());
   const MemStorageType mem_type = output_tensor.GetMemType();
-  GELOGD("Mem type is %d", static_cast<uint32_t>(mem_type));
+  GELOGI("Mem type is %d", static_cast<uint32_t>(mem_type));
   const auto deleter = [this, mem_type](uint8_t *const device_data) {
     if (device_data != nullptr) {
-      GELOGD("Free device addr is %p", device_data);
+      GELOGI("Free device addr is %p", device_data);
       const auto allocator = NpuMemoryAllocator::GetAllocator(device_id_, stream_);
       if (allocator != nullptr) {
         allocator->Deallocate(device_data, mem_type);

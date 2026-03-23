@@ -18,8 +18,8 @@
 namespace ge {
 namespace hybrid {
 namespace {
-constexpr int32_t kDefaultWaitTimeoutInSec = 600;
-constexpr int32_t kDefaultWaitTimeoutInSecForHeterogeneousRuntime = 1800;
+constexpr int32_t kDefaultWaitTimeoutInSec = 6;
+constexpr int32_t kDefaultWaitTimeoutInSecForHeterogeneousRuntime = 18;
 }
 std::string NodeDoneManager::Cond::ts_msg_;
 
@@ -63,6 +63,7 @@ void NodeDoneManager::Cond::Reset() {
 }
 
 void NodeDoneManager::Cond::Release() {
+  GELOGI("Release node %s.", node->GetName().c_str());
   const std::unique_lock<std::mutex> lk(cond_mu_);
   is_released_ = true;
   cv_.notify_all();
@@ -82,7 +83,7 @@ bool NodeDoneManager::Cond::IsRelease() {
 NodeDoneManager::Cond *NodeDoneManager::GetSubject(const NodePtr &node) {
   const std::lock_guard<std::mutex> lk(mu_);
   if (destroyed_) {
-    GELOGD("Already destroyed.");
+    GELOGI("Already destroyed.");
     return nullptr;
   }
 
@@ -95,26 +96,26 @@ NodeDoneManager::Cond *NodeDoneManager::GetSubject(const NodePtr &node) {
 }
 
 void NodeDoneManager::Destroy() {
-  GELOGD("Start to reset NodeDoneManager.");
+  GELOGI("Start to reset NodeDoneManager.");
   const std::lock_guard<std::mutex> lk(mu_);
-  GELOGD("Cond size = %zu.", subjects_.size());
+  GELOGI("Cond size = %zu.", subjects_.size());
   for (auto &sub : subjects_) {
     if (!sub.second.IsRelease()) {
       sub.second.Cancel();
-      GELOGD("[%s] Node canceled.", sub.first->GetName().c_str());
+      GELOGI("[%s] Node canceled.", sub.first->GetName().c_str());
     }
   }
 
   subjects_.clear();
   destroyed_ = true;
-  GELOGD("Done resetting NodeDoneManager successfully.");
+  GELOGI("Done resetting NodeDoneManager successfully.");
 }
 
 void NodeDoneManager::NodeDone(const NodePtr &node) {
   const auto sub = GetSubject(node);
   if (sub != nullptr) {
     sub->Release();
-    GELOGD("[%s] Node released.", node->GetName().c_str());
+    GELOGI("[%s] Node released.", node->GetName().c_str());
   }
 }
 
@@ -124,9 +125,9 @@ bool NodeDoneManager::Await(const NodePtr &node) {
     return false;
   }
 
-  GELOGD("[%s] Await start. is_released = %s", node->GetName().c_str(), sub->IsRelease() ? "true" : "false");
+  GELOGI("[%s] Await start. is_released = %s", node->GetName().c_str(), sub->IsRelease() ? "true" : "false");
   const bool ret = sub->Await();
-  GELOGD("[%s] Await ended. is_released = %s", node->GetName().c_str(), sub->IsRelease() ? "true" : "false");
+  GELOGI("[%s] Await ended. is_released = %s", node->GetName().c_str(), sub->IsRelease() ? "true" : "false");
   return ret;
 }
 
@@ -134,12 +135,12 @@ void NodeDoneManager::Reset(const NodePtr &node) {
   const auto sub = GetSubject(node);
   if (sub != nullptr) {
     sub->Reset();
-    GELOGD("[%s] Node reset.", node->GetName().c_str());
+    GELOGI("[%s] Node reset.", node->GetName().c_str());
   }
 }
 
 void NodeDoneManager::Reset() {
-  GELOGD("NodeDoneManager reset all.");
+  GELOGI("NodeDoneManager reset all.");
   const std::lock_guard<std::mutex> lk(mu_);
   subjects_.clear();
   destroyed_ = false;

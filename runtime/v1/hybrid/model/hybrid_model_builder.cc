@@ -151,7 +151,7 @@ Status CollectDependenciesForFusedGraph(const NodeItem &node_item,
       }
 
       data_deps.emplace_back(src_op_desc.get(), std::make_pair(op_desc.get(), in_anchor->GetIdx()));
-      GELOGD("[%s] Dependent added from input of [%s:%d]",
+      GELOGI("[%s] Dependent added from input of [%s:%d]",
              src_op_desc->GetNamePtr(),
              op_desc->GetNamePtr(),
              in_anchor->GetIdx());
@@ -188,7 +188,7 @@ Status HybridModelBuilder::InitNodeBinMode() {
     }
     hybrid_model_.SetNodeBinMode(static_cast<fuzz_compile::NodeBinMode>(node_bin_mode));
   } else {
-    GELOGD("The RUNTIME_NODE_BIN_MODE not set, run in default mode: one-node-single-bin");
+    GELOGI("The RUNTIME_NODE_BIN_MODE not set, run in default mode: one-node-single-bin");
     hybrid_model_.SetNodeBinMode(fuzz_compile::kOneNodeSingleBinMode);
   }
   return SUCCESS;
@@ -268,7 +268,7 @@ Status HybridModelBuilder::ValidateParams() const {
 }
 
 Status HybridModelBuilder::CopyGraph() const {
-  GELOGD("Copy compute graph begin.");
+  GELOGI("Copy compute graph begin.");
   const auto &root_graph = ge_root_model_->GetRootGraph();
 
   const std::string new_graph_name = ge_root_model_->GetRootGraph()->GetName();
@@ -284,7 +284,7 @@ Status HybridModelBuilder::CopyGraph() const {
   }
   hybrid_model_.root_graph_ = new_root_graph;
 
-  GELOGD("Copy compute graph [%s] success.", new_graph_name.c_str());
+  GELOGI("Copy compute graph [%s] success.", new_graph_name.c_str());
   return SUCCESS;
 }
 
@@ -369,7 +369,7 @@ Status HybridModelBuilder::ResolveRefIo(NodeItem &node_item) {
         GE_CHK_STATUS_RET_NOLOG(node_item.GetCanonicalInputIndex(input.second, input_idx));
         const auto output_idx = static_cast<int32_t>(output.second);
         node_item.reuse_inputs[output_idx] = input_idx;
-        GELOGD("[%s] Output[%d] reuse input[%d]", node_item.NodeName().c_str(), output_idx, input_idx);
+        GELOGI("[%s] Output[%d] reuse input[%d]", node_item.NodeName().c_str(), output_idx, input_idx);
       }
     }
   }
@@ -420,7 +420,7 @@ Status HybridModelBuilder::ParseForceInfershapeNodes(const NodePtr &node, NodeIt
   GE_CHECK_NOTNULL(op_desc);
   // not care result, if no this attr, stand for the op does not need force infershape
   (void)AttrUtils::GetBool(op_desc, kHybridForceInfershape, node_item.is_need_force_infershape);
-  GELOGD("Node [%s] need to do infershape, flag is %d",
+  GELOGI("Node [%s] need to do infershape, flag is %d",
          op_desc->GetName().c_str(),
          static_cast<int32_t>(node_item.is_need_force_infershape));
   return SUCCESS;
@@ -459,7 +459,7 @@ Status HybridModelBuilder::ParseDependencies(NodeItem &node_item,
       int64_t input_type = 0;
       if (AttrUtils::GetInt(input_tensor, ATTR_NAME_PLACEMENT, input_type) &&
           ((input_type == kHybridPlacementHost) || (input_type == kHybridPlacementHostCompileIndependent))) {
-        GELOGD("Skip d2h memcpy, get hostmem from node %s, input_type = %ld.",
+        GELOGI("Skip d2h memcpy, get hostmem from node %s, input_type = %ld.",
                src_node_item->NodeName().c_str(), input_type);
         continue;
       }
@@ -467,7 +467,7 @@ Status HybridModelBuilder::ParseDependencies(NodeItem &node_item,
     (void) src_node_item->to_const_output_id_list.emplace(peer_out_anchor->GetIdx());
     (void) dependent_for_shape_inference.emplace(src_node);
     host_input_value_dependencies_[&node_item].emplace_back(peer_out_anchor->GetIdx(), src_node_item);
-    GELOGD("[%s][%s] infer shape dependent value of output of [%s:%d]",
+    GELOGI("[%s][%s] infer shape dependent value of output of [%s:%d]",
            node_item.NodeName().c_str(),
            node_item.node_type.c_str(),
            src_node_item->NodeName().c_str(),
@@ -485,7 +485,7 @@ Status HybridModelBuilder::ParseDependentInputNodes(NodeItem &node_item) {
     for (const auto &src_node : ge_node->GetInControlNodes()) {
       auto *const src_node_item = MutableNodeItem(src_node);
       if ((src_node_item != nullptr) && src_node_item->IsHcclOp()) {
-        GELOGD("[%s](%s) Add input control dependent node [%s](%s)",
+        GELOGI("[%s](%s) Add input control dependent node [%s](%s)",
                ge_node->GetName().c_str(), ge_node->GetType().c_str(),
                src_node->GetName().c_str(), src_node->GetType().c_str());
         (void)dependent_for_execution.emplace(src_node);
@@ -501,7 +501,7 @@ Status HybridModelBuilder::ParseDependentInputNodes(NodeItem &node_item) {
     auto *const src_node_item = MutableNodeItem(src_node);
     GE_CHECK_NOTNULL(src_node_item);
     (void)dependent_for_execution.emplace(src_node);
-    GELOGD("[%s] Dependent added from %s for control op's cond/branch or data flow source",
+    GELOGI("[%s] Dependent added from %s for control op's cond/branch or data flow source",
            node_item.NodeName().c_str(), src_node_item->NodeName().c_str());
   }
 
@@ -534,7 +534,7 @@ Status HybridModelBuilder::ParseDependentInData(const NodeItem &node_item,
   for (const auto &in_anchor : ge_node->GetAllInDataAnchorsPtr()) {
     const auto &peer_anchor = in_anchor->GetPeerOutAnchor();
     if (peer_anchor == nullptr) {
-      GELOGD("[%s] input [%d] does not have peer anchor", node_item.NodeName().c_str(), in_anchor->GetIdx());
+      GELOGI("[%s] input [%d] does not have peer anchor", node_item.NodeName().c_str(), in_anchor->GetIdx());
       continue;
     }
     auto src_node = peer_anchor->GetOwnerNode();
@@ -546,7 +546,7 @@ Status HybridModelBuilder::ParseDependentInData(const NodeItem &node_item,
 
     if ((src_node_item->shape_inference_type == DEPEND_COMPUTE) || IsFftsKernelNode(*node_item.GetOpDesc()) ||
         node_item.IsHcclOp() || src_node_item->IsHcclOp()) {
-      GELOGD("[%s](%s) Add input data dependent node [%s](%s), shape inference type = %d", ge_node->GetName().c_str(),
+      GELOGI("[%s](%s) Add input data dependent node [%s](%s), shape inference type = %d", ge_node->GetName().c_str(),
              ge_node->GetType().c_str(), src_node->GetName().c_str(), src_node->GetType().c_str(),
              static_cast<int32_t>(src_node_item->shape_inference_type));
       src_node_item->has_observer = true;
@@ -554,7 +554,7 @@ Status HybridModelBuilder::ParseDependentInData(const NodeItem &node_item,
     }
 
     if (src_node_item->shape_inference_type == DEPEND_SHAPE_RANGE) {
-      GELOGD("[%s] Add input shape dependent node [%s] due to inference type = DEPEND_SHAPE_RANGE",
+      GELOGI("[%s] Add input shape dependent node [%s] due to inference type = DEPEND_SHAPE_RANGE",
              node_item.NodeName().c_str(), src_node_item->NodeName().c_str());
       src_node_item->has_observer = true;
       (void)dependent_for_execution.emplace(src_node);
@@ -592,13 +592,13 @@ Status HybridModelBuilder::ParseDependentForFusedSubgraph(const NodeItem &node_i
     GE_CHECK_NOTNULL(src_node);
     NodeItem *src_node_item = nullptr;
     GE_CHK_STATUS_RET_NOLOG(GetOrCreateNodeItem(src_node, src_node_item));
-    GELOGD("[%s::%s] Find the external source nodes that the nodes in the fused subgraph depend on, src_node = %s",
+    GELOGI("[%s::%s] Find the external source nodes that the nodes in the fused subgraph depend on, src_node = %s",
            node_item.NodeName().c_str(),
            dep.second.first->GetName().c_str(),
            src_node_item->NodeName().c_str());
     (void)src_node_item->to_const_output_id_list.emplace(peer_out_anchor->GetIdx());
     (void)dependencies.emplace(src_node);
-    GELOGD("[%s][%s] infer shape dependent value from output of [%s:%d]",
+    GELOGI("[%s][%s] infer shape dependent value from output of [%s:%d]",
            node_item.NodeName().c_str(),
            node_item.NodeType().c_str(),
            src_node_item->NodeName().c_str(),
@@ -658,7 +658,7 @@ Status HybridModelBuilder::DoUnlinkDataAnchors(const OutDataAnchorPtr &out_data_
                           in_data_anchor->GetOwnerNode()->GetName().c_str(),
                           in_data_anchor->GetOwnerNode()->GetType().c_str(), in_data_anchor->GetIdx());
 
-  GELOGD("Succeeded in unlinking %s:%d from %s:%d",
+  GELOGI("Succeeded in unlinking %s:%d from %s:%d",
          out_data_anchor->GetOwnerNode()->GetName().c_str(),
          out_data_anchor->GetIdx(),
          in_data_anchor->GetOwnerNode()->GetName().c_str(),
@@ -675,7 +675,7 @@ Status HybridModelBuilder::DoLinkDataAnchors(const OutDataAnchorPtr &out_data_an
                           in_data_anchor->GetOwnerNode()->GetName().c_str(),
                           in_data_anchor->GetOwnerNode()->GetType().c_str(), in_data_anchor->GetIdx());
 
-  GELOGD("Succeeded in linking %s:%d to %s:%d",
+  GELOGI("Succeeded in linking %s:%d to %s:%d",
          out_data_anchor->GetOwnerNode()->GetName().c_str(),
          out_data_anchor->GetIdx(),
          in_data_anchor->GetOwnerNode()->GetName().c_str(),
@@ -697,7 +697,7 @@ Status HybridModelBuilder::MergeInputNodes(ComputeGraph &compute_graph) {
     for (const auto &in_control_node : wrapped_node->GetInControlNodes()) {
       if ((in_node_set.count(in_control_node) == 0U) &&
           (kHybridMergeInputSkipTypes.count(root_node->GetType()) == 0U)) {
-        GELOGD("[%s] Restore control edge to [%s]", in_control_node->GetName().c_str(), root_node->GetName().c_str());
+        GELOGI("[%s] Restore control edge to [%s]", in_control_node->GetName().c_str(), root_node->GetName().c_str());
         GE_CHECK_NOTNULL(in_control_node->GetOutControlAnchor());
         (void)in_control_node->GetOutControlAnchor()->LinkTo(root_node->GetInControlAnchor());
       }
@@ -760,7 +760,7 @@ Status HybridModelBuilder::MergeNetOutputNode(ComputeGraph &compute_graph) {
   const auto &parent_node = compute_graph.GetParentNode();
   const NodePtr &net_output_node = compute_graph.FindFirstNodeMatchType(NETOUTPUT);
   if (net_output_node == nullptr) {
-    GELOGD("Graph has no netoutput no need to merge");
+    GELOGI("Graph has no netoutput no need to merge");
     return SUCCESS;
   }
   const auto &net_output_desc = net_output_node->GetOpDesc();
@@ -779,13 +779,13 @@ Status HybridModelBuilder::MergeNetOutputNode(ComputeGraph &compute_graph) {
   const std::set<NodePtr> in_node_set(all_in_nodes.begin(), all_in_nodes.end());
   const std::set<NodePtr> out_node_set(all_out_nodes.begin(), all_out_nodes.end());
   for (const auto &src_node : in_node_set) {
-    GELOGD("[%s] process in node.", src_node->GetName().c_str());
+    GELOGI("[%s] process in node.", src_node->GetName().c_str());
     const auto &out_nodes = src_node->GetOutAllNodes();
     const std::set<NodePtr> node_set(out_nodes.begin(), out_nodes.end());
     for (auto &dst_node : out_node_set) {
       if (node_set.count(dst_node) == 0U) {
         (void)src_node->GetOutControlAnchor()->LinkTo(dst_node->GetInControlAnchor());
-        GELOGD("[%s] Restore control edge to [%s]", src_node->GetName().c_str(), dst_node->GetName().c_str());
+        GELOGI("[%s] Restore control edge to [%s]", src_node->GetName().c_str(), dst_node->GetName().c_str());
       }
     }
   }
@@ -845,7 +845,7 @@ Status HybridModelBuilder::UnfoldSubgraphs(const ComputeGraphPtr &root_graph, Co
     const auto &op_type = node->GetType();
     if ((op_type != PARTITIONEDCALL) || (IsFftsGraphNode(*op_desc))) {
       (void)merged_graph->AddNode(node);
-      GELOGD("[%s] Node added to merged graph.", op_desc->GetName().c_str());
+      GELOGI("[%s] Node added to merged graph.", op_desc->GetName().c_str());
       continue;
     }
 
@@ -853,14 +853,14 @@ Status HybridModelBuilder::UnfoldSubgraphs(const ComputeGraphPtr &root_graph, Co
     GE_CHECK_NOTNULL(subgraph);
     if (!subgraph->GetGraphUnknownFlag()) {
       (void)merged_graph->AddNode(node);
-      GELOGD("[%s] Known shape partitioned call added to merged graph.", op_desc->GetName().c_str());
+      GELOGI("[%s] Known shape partitioned call added to merged graph.", op_desc->GetName().c_str());
       continue;
     }
     if (op_desc->HasAttr(ATTR_STAGE_LEVEL)) {
       int64_t stage_level = std::numeric_limits<int64_t>::max();
       if (AttrUtils::GetInt(node->GetOpDesc(), ATTR_STAGE_LEVEL, stage_level)) {
         for (const auto &stage_node : subgraph->GetAllNodes()) {
-          GELOGD("Set ATTR_STAGE_LEVEL on node %s, stage_level=%ld", stage_node->GetName().c_str(), stage_level);
+          GELOGI("Set ATTR_STAGE_LEVEL on node %s, stage_level=%ld", stage_node->GetName().c_str(), stage_level);
           (void)AttrUtils::SetInt(stage_node->GetOpDesc(), ATTR_STAGE_LEVEL, stage_level);
         }
       }
@@ -881,7 +881,7 @@ Status HybridModelBuilder::UnfoldSubgraphs(const ComputeGraphPtr &root_graph, Co
   });
 
   for (auto &remained_subgraph : root_graph->GetAllSubgraphs()) {
-    GELOGD("Adding subgraph [%s] to merged-graph.", remained_subgraph->GetName().c_str());
+    GELOGI("Adding subgraph [%s] to merged-graph.", remained_subgraph->GetName().c_str());
     GE_CHK_GRAPH_STATUS_RET(merged_graph->AddSubgraph(remained_subgraph),
                             "[Invoke][AddSubgraph]Failed to add subgraph [%s]",
                             remained_subgraph->GetName().c_str());
@@ -907,7 +907,7 @@ Status HybridModelBuilder::UnfoldSubgraph(const ComputeGraphPtr &root_graph, con
   GE_CHK_STATUS_RET(MergeNetOutputNode(sub_graph),
                     "[Invoke][MergeNetOutputNode][%s] Failed to merge net output nodes for subgraph",
                     sub_graph.GetName().c_str());
-  GELOGD("[%s] Done merging subgraph inputs and outputs successfully", sub_graph.GetName().c_str());
+  GELOGI("[%s] Done merging subgraph inputs and outputs successfully", sub_graph.GetName().c_str());
 
   for (const auto &sub_node : sub_graph.GetDirectNode()) {
     const auto sub_op_type = sub_node->GetType();
@@ -934,12 +934,12 @@ Status HybridModelBuilder::UnfoldSubgraph(const ComputeGraphPtr &root_graph, con
       }
     }
     (void)parent_graph->AddNode(sub_node);
-    GELOGD("[%s:%s] added to parent graph: [%s].",
+    GELOGI("[%s:%s] added to parent graph: [%s].",
            sub_graph.GetName().c_str(), sub_node->GetName().c_str(), parent_graph->GetName().c_str());
     (void)sub_node->SetOwnerComputeGraph(parent_graph);
   }
 
-  GELOGD("[%s] Done merging subgraph. remove it from root graph", sub_graph.GetName().c_str());
+  GELOGI("[%s] Done merging subgraph. remove it from root graph", sub_graph.GetName().c_str());
   auto anchors = parent_node->GetAllInDataAnchorsPtr();
   std::for_each(anchors.begin(), anchors.end(), [](InDataAnchor *anchor) {
       anchor->UnlinkAll();
@@ -977,7 +977,7 @@ Status HybridModelBuilder::BuildOutputMapping(GraphItem &graph_item,
       // Net output of Subgraph of while do not have parent index
       const auto &input_desc = node_item.op_desc->GetInputDesc(static_cast<uint32_t>(i));
       if (AttrUtils::GetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, p_index)) {
-        GELOGD("[%s] Parent index not set for input[%d].", node_item.NodeName().c_str(), i);
+        GELOGI("[%s] Parent index not set for input[%d].", node_item.NodeName().c_str(), i);
       }
 
       graph_item.output_index_mapping_.emplace_back(p_index);
@@ -1067,7 +1067,7 @@ Status HybridModelBuilder::LoadGraph() {
   GE_CHK_GRAPH_STATUS_RET(ge::RecoverIrDefinitions(root_graph), "Failed to recover ir definitions");
   GE_CHK_STATUS_RET(CheckForObserver(*root_graph),
                     "[Invoke][CheckForObserver]Failed to load root graph, model_name[%s]", ModelName().c_str());
-  GELOGD("Done loading root graph successfully.");
+  GELOGI("Done loading root graph successfully.");
   GE_CHK_STATUS_RET(hybrid_model_.root_graph_item_->GroupNodes(),
                     "[Invoke][GroupNodes]Failed to group nodes for root graph, model_name[%s]", ModelName().c_str());
   GE_CHK_STATUS_RET(SetStageCache(*root_graph, *hybrid_model_.root_graph_item_),
@@ -1075,23 +1075,25 @@ Status HybridModelBuilder::LoadGraph() {
 
   for (const auto &sub_graph : root_graph->GetAllSubgraphs()) {
     GE_CHECK_NOTNULL(sub_graph);
-    GELOGD("Start to load subgraph [%s]", sub_graph->GetName().c_str());
+    GELOGI("Start to load subgraph [%s]", sub_graph->GetName().c_str());
     const auto &parent_node = sub_graph->GetParentNode();
     GE_CHECK_NOTNULL(parent_node);
     auto *const parent_node_item = MutableNodeItem(parent_node);
     // parent node is in another known subgraph
     if (parent_node_item == nullptr) {
-      GELOGD("[%s] Subgraph is in another known shaped subgraph, skip it.", sub_graph->GetName().c_str());
+      GELOGI("[%s] Subgraph is in another known shaped subgraph, skip it.", sub_graph->GetName().c_str());
       continue;
     }
 
     if (sub_graph->GetGraphUnknownFlag()) {
+      GELOGI("[%s] Subgraph is dynamic, load it.", sub_graph->GetName().c_str());
       GE_CHK_STATUS_RET(LoadDynamicSubgraph(sub_graph, false),
                         "[Invoke][LoadDynamicSubgraph]Failed to load subgraph: [%s]",
                         sub_graph->GetName().c_str());
       GE_CHK_STATUS_RET(SetStageCache(*sub_graph, *hybrid_model_.subgraph_items_[sub_graph->GetName()]),
                         "[Set[StageCache]Failed to for sub graph, model_name_:%s.", sub_graph->GetName().c_str());
     } else {
+      GELOGI("[%s] Subgraph is not dynamic, load it.", sub_graph->GetName().c_str());
       // if parent is function control op. need add a virtual partitioned call
       if (parent_node_item->IsControlFlowV2Op()) {
         GE_CHK_STATUS_RET(LoadKnownShapedSubgraph(*sub_graph, *parent_node_item),
@@ -1185,7 +1187,7 @@ Status HybridModelBuilder::AssignUninitializedConstantOps() const {
     GE_CHECK_NOTNULL(tensor_desc);
     if (!var_manager_->IsVarExist(var_name, *tensor_desc)) {
       // allocate constant
-      GELOGD("[%s] Constant not allocated during graph building. now allocate it.", var_name.c_str());
+      GELOGI("[%s] Constant not allocated during graph building. now allocate it.", var_name.c_str());
       const auto &op_desc = var_node->GetOpDesc();
       GE_CHECK_NOTNULL(op_desc);
       GE_CHK_STATUS_RET(var_manager_->AssignVarMem(var_name, op_desc, *tensor_desc, RT_MEMORY_HBM));
@@ -1200,7 +1202,7 @@ Status HybridModelBuilder::AssignUninitializedConstantOps() const {
     GE_CHECK_NOTNULL(tensor_desc);
     if (!var_manager_->IsVarExist(var_name, *tensor_desc)) {
       // allocate constant
-      GELOGD("[%s] Constant not allocated during graph building. now allocate it.", var_name.c_str());
+      GELOGI("[%s] Constant not allocated during graph building. now allocate it.", var_name.c_str());
       const auto &op_desc = var_node->GetOpDesc();
       GE_CHECK_NOTNULL(op_desc);
       GE_CHK_STATUS_RET(var_manager_->AssignVarMem(var_name, op_desc, *tensor_desc, RT_MEMORY_HBM));
@@ -1235,7 +1237,7 @@ Status HybridModelBuilder::InitConstantOps() const {
       // Address for eigen kernel should be aligned with 16 bytes
       // Tensors return by api GetWeights share data with proto, whose addr is not confirmed to be aligned
       GeTensor aligned_tensor = ge_tensor->Clone();
-      GELOGD("Init tensor with host constant %s size = %zu", var_name.c_str(), aligned_tensor.MutableData().GetSize());
+      GELOGI("Init tensor with host constant %s size = %zu", var_name.c_str(), aligned_tensor.MutableData().GetSize());
       if (aligned_tensor.GetData().size() != 0U) {
         auto &mem_instance = MemManager::Instance().HostMemInstance(RT_MEMORY_HBM);
         GE_CHECK_NOTNULL(mem_instance.Malloc(aligned_tensor.GetAlignedPtr(), aligned_tensor.GetData().size()));
@@ -1246,7 +1248,7 @@ Status HybridModelBuilder::InitConstantOps() const {
       GE_CHECK_NOTNULL(var_tensor);
     } else {
       GE_CHK_STATUS_RET_NOLOG(VarNodeToTensor(var_node, var_tensor));
-      GELOGD("Init const op tensor. name = %s, size = %ld", var_name.c_str(), var_tensor->GetSize());
+      GELOGI("Init const op tensor. name = %s, size = %ld", var_name.c_str(), var_tensor->GetSize());
       var_tensor->SetName("ConstOp_" + var_name);
       if (ge_tensor->GetData().size() != 0U) {
         GE_CHK_STATUS_RET_NOLOG(CopyConstantData(var_node, *ge_tensor, var_tensor));
@@ -1328,7 +1330,7 @@ Status HybridModelBuilder::InitFileConstantOps() {
       GE_CHECK_NOTNULL(var_tensor);
     } else {
       GE_CHK_STATUS_RET_NOLOG(VarNodeToTensor(var_node, var_tensor));
-      GELOGD("Init const op tensor. name = %s, size = %ld", var_name.c_str(), var_tensor->GetSize());
+      GELOGI("Init const op tensor. name = %s, size = %ld", var_name.c_str(), var_tensor->GetSize());
       var_tensor->SetName("FileConstOp_" + var_name);
       const auto var_instance = VarManager::Instance(runtime_param_.session_id);
       GE_ASSERT_NOTNULL(var_instance);
@@ -1349,7 +1351,7 @@ void *HybridModelBuilder::GetOrCreateVarMem(const std::string &var_name,
                                             const rtMemType_t memory_type) const {
   const GeTensorDesc &output_tensor = var_desc->GetOutputDesc(0U);
   if (var_manager_->IsVarExist(var_name, output_tensor)) {
-    GELOGD("Skip initialized %s %s with out[0]", var_desc->GetType().c_str(), var_desc->GetName().c_str());
+    GELOGI("Skip initialized %s %s with out[0]", var_desc->GetType().c_str(), var_desc->GetName().c_str());
   } else {
     GELOGI("Assign %s %s logical memory with out[0]", var_desc->GetType().c_str(), var_name.c_str());
     GE_ASSERT_SUCCESS(var_manager_->AssignVarMem(var_name, var_desc, output_tensor, memory_type),
@@ -1367,7 +1369,7 @@ Status HybridModelBuilder::InitVariableTensors() const {
     NodePtr &var_node = it.second;
     std::unique_ptr<TensorValue> tensor;
     GE_CHK_STATUS_RET_NOLOG(VarNodeToTensor(var_node, tensor));
-    GELOGD("Init variable tensor. name = %s, size = %ld, addr = %p",
+    GELOGI("Init variable tensor. name = %s, size = %ld, addr = %p",
            var_name.c_str(),
            tensor->GetSize(),
            tensor->GetData());
@@ -1407,7 +1409,7 @@ Status HybridModelBuilder::InitVariableTensors() const {
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return MEMALLOC_FAILED;
     }
-    GELOGD("Host variable [%s] malloc success, size=%ld, addr=%p.", it.first.c_str(), tensor_size, mem_addr);
+    GELOGI("Host variable [%s] malloc success, size=%ld, addr=%p.", it.first.c_str(), tensor_size, mem_addr);
 
     std::unique_ptr<TensorValue> tensor = MakeUnique<TensorValue>(mem_addr, static_cast<size_t>(tensor_size));
     GE_CHECK_NOTNULL(tensor);
@@ -1424,7 +1426,7 @@ Status HybridModelBuilder::InitWeights() const {
     const auto weight_data = subgraph_model.second->GetWeightData();
     const size_t weight_size = subgraph_model.second->GetWeightSize();
     if (weight_size == 0U) {
-      GELOGD("weight is empty. subgraph_name = %s", subgraph_model.first.c_str());
+      GELOGI("weight is empty. subgraph_name = %s", subgraph_model.first.c_str());
       continue;
     }
 
@@ -1484,7 +1486,7 @@ Status HybridModelBuilder::InitWeights() const {
       GE_CHK_GRAPH_STATUS_RET(TensorUtils::GetDataOffset(tensor_desc, data_offset),
                               "[Invoke][GetDataOffset][%s(%s)] Failed to get data offset",
                               node->GetName().c_str(), node->GetType().c_str());
-      GELOGD("[%s] Start to init Constant node [%s], size = %ld, offset = %ld",
+      GELOGI("[%s] Start to init Constant node [%s], size = %ld, offset = %ld",
              ModelName().c_str(), node->GetName().c_str(), tensor_size, data_offset);
 
       auto tensor_data = TensorBuffer::Create(ValueToPtr(weight_base + static_cast<size_t>(data_offset)),
@@ -1494,7 +1496,7 @@ Status HybridModelBuilder::InitWeights() const {
       GE_CHECK_NOTNULL(constant_tensor);
       constant_tensor->SetName("Constant_" + op_desc->GetName());
       (void)hybrid_model_.constant_tensors_.emplace(node, std::move(constant_tensor));
-      GELOGD("[%s] Constant node [%s] added, size = %ld", ModelName().c_str(), node->GetName().c_str(), tensor_size);
+      GELOGI("[%s] Constant node [%s] added, size = %ld", ModelName().c_str(), node->GetName().c_str(), tensor_size);
     }
   }
   return SUCCESS;
@@ -1502,7 +1504,7 @@ Status HybridModelBuilder::InitWeights() const {
 
 Status HybridModelBuilder::LoadTask(NodeItem &node_item) const {
   const auto &node_ptr = node_item.node;
-  GELOGD("[%s] Start to build kernel task", node_ptr->GetName().c_str());
+  GELOGI("[%s] Start to build kernel task", node_ptr->GetName().c_str());
   const auto load_ret = node_item.node_executor->LoadTask(hybrid_model_,
                                                           node_ptr,
                                                           node_item.kernel_task);
@@ -1514,7 +1516,7 @@ Status HybridModelBuilder::LoadTask(NodeItem &node_item) const {
     return load_ret;
   }
 
-  GELOGD("[%s] Done loading task successfully.", node_ptr->GetName().c_str());
+  GELOGI("[%s] Done loading task successfully.", node_ptr->GetName().c_str());
   return SUCCESS;
 }
 
@@ -1550,12 +1552,12 @@ Status HybridModelBuilder::LoadGeModel(ComputeGraph &sub_graph, const GeModelPtr
   GE_CHECK_NOTNULL(ge_model->GetModelTaskDefPtr());
   const auto op_type = parent_node->GetType();
   if (IsControlFlowV2Op(op_type)) {
-    GELOGD("Set ge_model for control op subgraph: [%s], task_size = %d",
+    GELOGI("Set ge_model for control op subgraph: [%s], task_size = %d",
            sub_graph.GetName().c_str(),
            ge_model->GetModelTaskDefPtr()->task_size());
     (void)subgraph_models_.emplace(sub_graph.GetName(), ge_model);
   } else {
-    GELOGD("Set ge_model for subgraph: [%s], task_size = %d",
+    GELOGI("Set ge_model for subgraph: [%s], task_size = %d",
            sub_graph.GetName().c_str(),
            ge_model->GetModelTaskDefPtr()->task_size());
     (void)hybrid_model_.known_shape_sub_models_.emplace(parent_node, ge_model);
@@ -1586,13 +1588,13 @@ Status HybridModelBuilder::InitHcclExecutorOnDemand(const GeModelPtr &ge_model) 
 
 Status HybridModelBuilder::IndexTaskDefs(const ComputeGraphPtr &sub_graph, const GeModelPtr &ge_model) {
   // index task defs
-  GELOGD("To index tasks for subgraph: %s", sub_graph->GetName().c_str());
+  GELOGI("To index tasks for subgraph: %s", sub_graph->GetName().c_str());
   std::unordered_map<int64_t, NodePtr> node_map;
   for (const auto &node : sub_graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node);
     GE_CHECK_NOTNULL(node->GetOpDesc());
     const auto node_id = node->GetOpDesc()->GetId();
-    GELOGD("op_index = %ld, node_name = %s", node_id, node->GetName().c_str());
+    GELOGI("op_index = %ld, node_name = %s", node_id, node->GetName().c_str());
     (void)node_map.emplace(node_id, node);
     LoadSgtKernelBinToOpDesc(*node->GetOpDesc(), sub_graph, ge_model); // for FFTS Plus.
   }
@@ -1618,10 +1620,10 @@ Status HybridModelBuilder::IndexTaskDefs(const ComputeGraphPtr &sub_graph, const
     } else if (task_type == ModelTaskType::MODEL_TASK_FFTS_PLUS) {
       op_index = task_def.ffts_plus_task().op_index();
     } else {
-      GELOGD("Skip task type: %d", static_cast<int32_t>(task_type));
+      GELOGI("Skip task type: %d", static_cast<int32_t>(task_type));
       continue;
     }
-    GELOGD("op_index = %u, task_type = %d", op_index, task_type);
+    GELOGI("op_index = %u, task_type = %d", op_index, task_type);
 
     const auto iter = node_map.find(static_cast<int64_t>(op_index));
     if (iter == node_map.end()) {
@@ -1632,7 +1634,7 @@ Status HybridModelBuilder::IndexTaskDefs(const ComputeGraphPtr &sub_graph, const
 
     const auto &node = iter->second;
     LoadTbeKernelBinToOpDesc(task_type, ge_model, node); // for offline
-    GELOGD("Task loaded for node: %s, task type = %d, op_index = %u", node->GetName().c_str(), task_type, op_index);
+    GELOGI("Task loaded for node: %s, task type = %d, op_index = %u", node->GetName().c_str(), task_type, op_index);
     hybrid_model_.task_defs_[node].emplace_back(task_def);
   }
 
@@ -1673,13 +1675,13 @@ Status HybridModelBuilder::IndexTaskDefs() {
 }
 
 Status HybridModelBuilder::IndexSpecialNodes() {
-  GELOGD("Start to index special nodes");
+  GELOGI("Start to index special nodes");
   const auto &root_graph = hybrid_model_.root_graph_;
   for (const auto &node : root_graph->GetAllNodes()) {
     GE_CHECK_NOTNULL(node);
     GE_CHECK_NOTNULL(node->GetOpDesc());
     const auto op_type = node->GetType();
-    GELOGD("node name = %s, node type = %s", node->GetName().c_str(), node->GetType().c_str());
+    GELOGI("node name = %s, node type = %s", node->GetName().c_str(), node->GetType().c_str());
     if (op_type == VARIABLE) {
       auto placement = AttrUtils::GetStr(node->GetOpDesc(), ATTR_VARIABLE_PLACEMENT);
       if ((placement != nullptr) && (*placement == "host")) {
@@ -1697,7 +1699,7 @@ Status HybridModelBuilder::IndexSpecialNodes() {
       NodePtr src_node;
       int32_t peer_out_index = -1;
       GE_CHK_STATUS_RET_NOLOG(GetPeerNodeAcrossSubGraphs(node, src_node, peer_out_index));
-      GELOGD("Got peer node for data node %s, peer node = %s(%s)",
+      GELOGI("Got peer node for data node %s, peer node = %s(%s)",
              node->GetName().c_str(), src_node->GetName().c_str(), src_node->GetType().c_str());
 
       const bool is_ref_input = (src_node->GetType() == CONSTANTOP) || (src_node->GetType() == VARIABLE);
@@ -1720,7 +1722,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
                                                       int32_t &peer_out_index) {
   const auto &sub_graph = data_node->GetOwnerComputeGraph();
   GE_CHECK_NOTNULL(sub_graph);
-  GELOGD("To get peer node of %s::%s", sub_graph->GetName().c_str(), data_node->GetName().c_str());
+  GELOGI("To get peer node of %s::%s", sub_graph->GetName().c_str(), data_node->GetName().c_str());
   const auto &wrapped_node = data_node->GetOwnerComputeGraph()->GetParentNodeBarePtr();
   if (wrapped_node == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "parentnode of node:[%s(%s)] in root graph is nullptr.",
@@ -1761,7 +1763,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
   if (src_node_type != PARTITIONEDCALL) {
     peer_node = src_wrapped_node;
     peer_out_index = kHybridVarOutputIndex;
-    GELOGD("[%s] Node is connected to root graph's node: %s",
+    GELOGI("[%s] Node is connected to root graph's node: %s",
            data_node->GetName().c_str(),
            peer_node->GetName().c_str());
     return SUCCESS;
@@ -1780,7 +1782,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
   GE_CHECK_NOTNULL(net_output_desc);
 
   const auto out_index = static_cast<uint32_t>(src_wrapped_node_out_anchor->GetIdx());
-  GELOGD("src graph = %s, src parent output index = %u", src_graph->GetName().c_str(), out_index);
+  GELOGI("src graph = %s, src parent output index = %u", src_graph->GetName().c_str(), out_index);
 
   // link src to outputs of DataNode
   const size_t input_size = net_output_desc->GetAllInputsSize();
@@ -1793,7 +1795,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
       continue;
     }
 
-    GELOGD("NetOutput's input[%u], parent_node_index = %u", i, p_index);
+    GELOGI("NetOutput's input[%u], parent_node_index = %u", i, p_index);
     if (p_index == out_index) {
       const auto &in_anchor = src_net_output_node->GetInDataAnchor(static_cast<int32_t>(i));
       GE_CHECK_NOTNULL(in_anchor);
@@ -1802,7 +1804,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
       peer_node = peer_out_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(peer_node);
       peer_out_index = peer_out_anchor->GetIdx();
-      GELOGD("Found peer node of Data node: %s::%s is %s::%s",
+      GELOGI("Found peer node of Data node: %s::%s is %s::%s",
              sub_graph->GetName().c_str(),
              data_node->GetName().c_str(),
              src_graph->GetName().c_str(),
@@ -1855,10 +1857,10 @@ Status HybridModelBuilder::InitRuntimeParams() {
 }
 
 Status HybridModelBuilder::IdentifyVariableOutputs(NodeItem &node_item, const ComputeGraphPtr &subgraph) {
-  GELOGD("Start to parse outputs of node: %s", node_item.NodeName().c_str());
+  GELOGI("Start to parse outputs of node: %s", node_item.NodeName().c_str());
   const auto &net_output_node = subgraph->FindFirstNodeMatchType(NETOUTPUT);
   if (net_output_node == nullptr) {
-    GELOGD("[%s] Subgraph do not got net output", subgraph->GetName().c_str());
+    GELOGI("[%s] Subgraph do not got net output", subgraph->GetName().c_str());
     return SUCCESS;
   }
   const auto &net_output_desc = net_output_node->GetOpDesc();
@@ -1891,11 +1893,11 @@ Status HybridModelBuilder::IdentifyVariableOutputs(NodeItem &node_item, const Co
     if (ref_var_name.empty()) {
       continue;
     }
-    GELOGD("Data node ref to variable: %s", ref_var_name.c_str());
+    GELOGI("Data node ref to variable: %s", ref_var_name.c_str());
     NodePtr src_node;
     auto var_node = hybrid_model_.GetVariableNode(ref_var_name);
     GE_CHECK_NOTNULL(var_node);
-    GELOGD("Found var node [%s] by ref_var_name [%s]", var_node->GetName().c_str(), ref_var_name.c_str());
+    GELOGI("Found var node [%s] by ref_var_name [%s]", var_node->GetName().c_str(), ref_var_name.c_str());
     int32_t peer_output_index = -1;
     GE_CHK_STATUS_RET_NOLOG(GetPeerNodeAcrossSubGraphs(node, src_node, peer_output_index));
     auto *const src_node_item = MutableNodeItem(src_node);
@@ -1937,7 +1939,7 @@ Status HybridModelBuilder::TransAllVarData() const {
   std::vector<NodePtr> variable_node_list;
   for (const auto &it : hybrid_model_.device_variable_nodes_) {
     variable_node_list.emplace_back(it.second);
-    GELOGD("[%s] added for trans var data", it.first.c_str());
+    GELOGI("[%s] added for trans var data", it.first.c_str());
   }
 
   GE_CHK_STATUS_RET(TransVarDataUtils::TransAllVarData(variable_node_list, runtime_param_.session_id,
@@ -1951,7 +1953,7 @@ Status HybridModelBuilder::TransAllVarData() const {
 Status HybridModelBuilder::CopyVarData() const {
   std::vector<NodePtr> variable_node_list;
   for (const auto &it : hybrid_model_.device_variable_nodes_) {
-    GELOGD("[%s] added for trans var data", it.first.c_str());
+    GELOGI("[%s] added for trans var data", it.first.c_str());
     variable_node_list.emplace_back(it.second);
   }
 
@@ -1964,7 +1966,7 @@ Status HybridModelBuilder::CopyVarData() const {
 }
 
 Status HybridModelBuilder::LoadKnownShapedSubgraph(const ComputeGraph &graph, const NodeItem &parent_node_item) {
-  GELOGD("Start to load known shaped subgraph [%s]", graph.GetName().c_str());
+  GELOGI("Start to load known shaped subgraph [%s]", graph.GetName().c_str());
   auto graph_item = MakeUnique<GraphItem>();
   GE_CHECK_NOTNULL(graph_item);
   graph_item->is_dynamic_ = false;
@@ -1995,12 +1997,12 @@ Status HybridModelBuilder::LoadKnownShapedSubgraph(const ComputeGraph &graph, co
   graph_item->total_inputs_ = node_item->num_inputs;
   graph_item->total_outputs_ = node_item->num_outputs;
 
-  GELOGD("NodeItem create for known shape subgraph [%s], NodeItem = %s",
+  GELOGI("NodeItem create for known shape subgraph [%s], NodeItem = %s",
          graph.GetName().c_str(),
          node_item->DebugString().c_str());
 
   graph_item->SetName(graph.GetName());
-  GELOGD("Done loading known shape subgraph: [%s]", graph_item->GetName().c_str());
+  GELOGI("Done loading known shape subgraph: [%s]", graph_item->GetName().c_str());
   (void)hybrid_model_.subgraph_items_.emplace(graph.GetName(), std::move(graph_item));
   return SUCCESS;
 }
@@ -2064,7 +2066,7 @@ Status HybridModelBuilder::RecoverGraphUnknownFlag() const {
 
 Status HybridModelBuilder::GenerateFpProfilingTask(const OpDescPtr &op_desc,
                                                    std::vector<domi::TaskDef> &task_def_list) {
-  GELOGD("The first FP operator is %s", op_desc->GetName().c_str());
+  GELOGI("The first FP operator is %s", op_desc->GetName().c_str());
 
   domi::TaskDef fp_task_def;
   fp_task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
@@ -2144,7 +2146,7 @@ Status HybridModelBuilder::CreateProfilingNodeBefore(GraphItem &graph_item, cons
     node_ptr = compute_graph->AddNode(fp_desc);
     GE_CHECK_NOTNULL(node_ptr);
     node_task_map[node_ptr] = task_def_list;
-    GELOGD("Create fp profiling node success before.");
+    GELOGI("Create fp profiling node success before.");
   }
   // creat all reduce start node
   bool is_insert_bp_profiling_task = false;
@@ -2154,7 +2156,7 @@ Status HybridModelBuilder::CreateProfilingNodeBefore(GraphItem &graph_item, cons
     std::vector<domi::TaskDef> task_def_list;
     int64_t profiling_log_id = 0;
     (void)AttrUtils::GetInt(op_desc, ATTR_NAME_INSERT_PROFILILNG_TASK_LOG_ID, profiling_log_id);
-    GELOGD("All reduce node profiling task log id: %ld before", profiling_log_id);
+    GELOGI("All reduce node profiling task log id: %ld before", profiling_log_id);
     (void)GenerateArProfilingTask(op_desc, profiling_log_id, task_def_list);
     const std::string op_name = std::string(kHybridProfilingArNode) + std::to_string(profiling_log_id);
     const auto ar_desc_start = MakeShared<OpDesc>(op_name, PROFILINGTRAININGTRACE);
@@ -2163,7 +2165,7 @@ Status HybridModelBuilder::CreateProfilingNodeBefore(GraphItem &graph_item, cons
     node_ptr = compute_graph->AddNode(ar_desc_start);
     GE_CHECK_NOTNULL(node_ptr);
     node_task_map[node_ptr] = task_def_list;
-    GELOGD("Create all reduce start profiling node success before.");
+    GELOGI("Create all reduce start profiling node success before.");
   }
 
   if (!node_task_map.empty()) {
@@ -2188,7 +2190,7 @@ Status HybridModelBuilder::CreateProfilingNodeBefore(GraphItem &graph_item, cons
       ++prev_num;
     }
   } else {
-    GELOGD("No need to create profiling node before.");
+    GELOGI("No need to create profiling node before.");
   }
 
   return SUCCESS;
@@ -2212,7 +2214,7 @@ Status HybridModelBuilder::CreateProfilingNodeAfter(GraphItem &graph_item, const
     std::vector<domi::TaskDef> task_def_list;
     int64_t profiling_log_id = 0;
     (void)AttrUtils::GetInt(op_desc, ATTR_NAME_INSERT_PROFILILNG_TASK_LOG_ID, profiling_log_id);
-    GELOGD("All reduce node profiling task log id: %ld after", profiling_log_id);
+    GELOGI("All reduce node profiling task log id: %ld after", profiling_log_id);
     (void)GenerateArProfilingTask(op_desc, profiling_log_id + 1, task_def_list);
     const std::string op_name = std::string(kHybridProfilingArNode) + std::to_string(profiling_log_id + 1);
     const auto ar_desc_end = MakeShared<OpDesc>(op_name, PROFILINGTRAININGTRACE);
@@ -2221,7 +2223,7 @@ Status HybridModelBuilder::CreateProfilingNodeAfter(GraphItem &graph_item, const
     node_ptr = compute_graph->AddNode(ar_desc_end);
     GE_CHECK_NOTNULL(node_ptr);
     node_task_map[node_ptr] = task_def_list;
-    GELOGD("Create all reduce end profiling node success after.");
+    GELOGI("Create all reduce end profiling node success after.");
   }
   // create bp node
   if ((!is_all_reduce) && is_insert_bp_profiling_task) {
@@ -2233,7 +2235,7 @@ Status HybridModelBuilder::CreateProfilingNodeAfter(GraphItem &graph_item, const
     node_ptr = compute_graph->AddNode(bp_op_desc);
     GE_CHECK_NOTNULL(node_ptr);
     node_task_map[node_ptr] = task_def_list;
-    GELOGD("Create bp profiling node success after.");
+    GELOGI("Create bp profiling node success after.");
   }
   // create end node
   bool is_insert_end_profiling_task = false;
@@ -2247,7 +2249,7 @@ Status HybridModelBuilder::CreateProfilingNodeAfter(GraphItem &graph_item, const
     node_ptr = compute_graph->AddNode(end_desc);
     GE_CHECK_NOTNULL(node_ptr);
     node_task_map[node_ptr] = task_def_list;
-    GELOGD("Create end profiling node success after.");
+    GELOGI("Create end profiling node success after.");
   }
 
   if (!node_task_map.empty()) {
@@ -2271,14 +2273,14 @@ Status HybridModelBuilder::CreateProfilingNodeAfter(GraphItem &graph_item, const
       ++post_num;
     }
   } else {
-    GELOGD("No need to create profiling node after.");
+    GELOGI("No need to create profiling node after.");
   }
 
   return SUCCESS;
 }
 
 Status HybridModelBuilder::LoadDynamicSubgraph(const ComputeGraphPtr &graph, const bool is_root_graph) {
-  GELOGD("Start to load subgraph [%s]", graph->GetName().c_str());
+  GELOGI("Start to load subgraph [%s]", graph->GetName().c_str());
   // for known partitioned call, load all nodes
   auto graph_item = MakeUnique<GraphItem>();
   GE_CHECK_NOTNULL(graph_item);
@@ -2302,11 +2304,11 @@ Status HybridModelBuilder::LoadDynamicSubgraph(const ComputeGraphPtr &graph, con
   GE_CHK_STATUS_RET_NOLOG(BuildProfilingControl(*graph_item, profiling_nodes));
   if (is_root_graph) {
     graph_item->SetName("Root-Graph");
-    GELOGD("Done loading dynamic subgraph: [%s]", graph_item->GetName().c_str());
+    GELOGI("Done loading dynamic subgraph: [%s]", graph_item->GetName().c_str());
     hybrid_model_.root_graph_item_ = std::move(graph_item);
   } else {
     graph_item->SetName(graph->GetName());
-    GELOGD("Done loading dynamic subgraph: [%s]", graph_item->GetName().c_str());
+    GELOGI("Done loading dynamic subgraph: [%s]", graph_item->GetName().c_str());
     (void)hybrid_model_.subgraph_items_.emplace(graph->GetName(), std::move(graph_item));
   }
 
@@ -2329,7 +2331,7 @@ Status HybridModelBuilder::LoadDynamicNodeItem(GraphItem &graph_item, const Node
   GE_CHK_STATUS_RET_NOLOG(BuildControlFlowGroup(graph_item, node, *node_item));
   if (node->GetInAllNodes().empty()) {
     graph_item.root_items_.emplace_back(node_item);
-    GELOGD("[%s] add to root node list", node->GetName().c_str());
+    GELOGI("[%s] add to root node list", node->GetName().c_str());
   }
 
   node_item->input_start = graph_item.total_inputs_;
@@ -2356,7 +2358,7 @@ Status HybridModelBuilder::LoadDynamicNodeItem(GraphItem &graph_item, const Node
   }
   // parse var outputs
   GE_CHK_STATUS_RET_NOLOG(ParseVarOutputs(*node_item));
-  GELOGD("NodeItem created: %s", node_item->DebugString().c_str());
+  GELOGI("NodeItem created: %s", node_item->DebugString().c_str());
 
   // load fused graph as graph_item on hybrid model when fuzz compile mode
   if ((node_item->fused_subgraph != nullptr) &&
@@ -2449,7 +2451,7 @@ Status HybridModelBuilder::CollectParallelGroups(NodeItem &node_item) {
   if (executor_type == NodeExecutorManager::ExecutorType::HCCL) {
     auto parallel_group = AttrUtils::GetStr(node->GetOpDescBarePtr(), ATTR_NAME_PARALLEL_GROUP);
     if (parallel_group != nullptr) {
-      GELOGD("[%s] Got parallel group = [%s]", node_item.NodeName().c_str(), (*parallel_group).c_str());
+      GELOGI("[%s] Got parallel group = [%s]", node_item.NodeName().c_str(), (*parallel_group).c_str());
       (void)parallel_group_to_nodes_[*parallel_group].emplace(&node_item);
       const std::set<std::string> group{*parallel_group};
       (void)node_to_parallel_groups_[&node_item].emplace(*parallel_group);
@@ -2458,16 +2460,16 @@ Status HybridModelBuilder::CollectParallelGroups(NodeItem &node_item) {
 
   if (executor_type == NodeExecutorManager::ExecutorType::COMPILED_SUBGRAPH) {
     std::set<std::string> parallel_groups;
-    GELOGD("[%s] To collect parallel group for known-shaped subgraph", node_item.NodeName().c_str());
+    GELOGI("[%s] To collect parallel group for known-shaped subgraph", node_item.NodeName().c_str());
     for (const auto &subgraph_name : node->GetOpDesc()->GetSubgraphInstanceNames()) {
-      GELOGD("[%s] Start to get parallel group from subgraph: %s",
+      GELOGI("[%s] Start to get parallel group from subgraph: %s",
              node_item.NodeName().c_str(), subgraph_name.c_str());
       const auto &subgraph = hybrid_model_.root_graph_->GetSubgraph(subgraph_name);
       GE_CHECK_NOTNULL(subgraph);
       for (const auto &sub_node : subgraph->GetAllNodes()) {
         std::string parallel_group;
         if (AttrUtils::GetStr(sub_node->GetOpDesc(), ATTR_NAME_PARALLEL_GROUP, parallel_group)) {
-          GELOGD("[%s:%s] Got parallel group = %s",
+          GELOGI("[%s:%s] Got parallel group = %s",
                  subgraph_name.c_str(), sub_node->GetName().c_str(), parallel_group.c_str());
           (void)parallel_groups.emplace(parallel_group);
         }
@@ -2477,7 +2479,7 @@ Status HybridModelBuilder::CollectParallelGroups(NodeItem &node_item) {
     if (!parallel_groups.empty()) {
       for (const auto &parallel_group : parallel_groups) {
         (void)parallel_group_to_nodes_[parallel_group].emplace(&node_item);
-        GELOGD("[%s] has parallel group: %s", node_item.NodeName().c_str(), parallel_group.c_str());
+        GELOGI("[%s] has parallel group: %s", node_item.NodeName().c_str(), parallel_group.c_str());
       }
       (void)node_to_parallel_groups_.emplace(&node_item, std::move(parallel_groups));
     }
@@ -2504,22 +2506,22 @@ Status HybridModelBuilder::ParseDependentByParallelGroup() {
       }
 
       if (nearest_dep_node != nullptr) {
-        GELOGD("[%s] Nearest node = [%s]", node_item->NodeName().c_str(), nearest_dep_node->NodeName().c_str());
+        GELOGI("[%s] Nearest node = [%s]", node_item->NodeName().c_str(), nearest_dep_node->NodeName().c_str());
         const auto src_engine_type = NodeExecutorManager::GetInstance().ResolveExecutorType(*nearest_dep_node);
         if (src_engine_type == dst_executor_type) {
-          GELOGD("No need to add dependency for nodes with same executor type");
+          GELOGI("No need to add dependency for nodes with same executor type");
           continue;
         }
         auto &deps = node_item->dependents_for_execution;
         if (std::find(deps.begin(), deps.end(), nearest_dep_node->node) != deps.end()) {
-          GELOGD("%s->%s Already has dependency, skip it",
+          GELOGI("%s->%s Already has dependency, skip it",
                  nearest_dep_node->node->GetName().c_str(),
                  node_item->NodeName().c_str());
           continue;
         }
         nearest_dep_node->has_observer = true;
         deps.emplace_back(nearest_dep_node->node);
-        GELOGD("Add dependency for nodes with the same parallel group[%s], src = [%s], dst = [%s]",
+        GELOGI("Add dependency for nodes with the same parallel group[%s], src = [%s], dst = [%s]",
                parallel_group.c_str(),
                nearest_dep_node->NodeName().c_str(),
                node_item->NodeName().c_str());
@@ -2542,18 +2544,18 @@ Status HybridModelBuilder::OptimizeDependenciesForConstantInputs() {
       NodePtr constant_node;
       if ((src_node_item->node_type == CONSTANT) || (src_node_item->node_type == CONSTANTOP)) {
         constant_node = src_node_item->node;
-        GELOGD("src node [%s] is a constant", src_node_item->NodeName().c_str());
+        GELOGI("src node [%s] is a constant", src_node_item->NodeName().c_str());
       } else {
         const auto iter = known_subgraph_constant_output_refs_.find(src_node_item);
         if (iter != known_subgraph_constant_output_refs_.end()) {
           constant_node = iter->second[output_idx];
           if (constant_node != nullptr) {
-            GELOGD("Output[%u] of subgraph [%s] is a constant", output_idx, src_node_item->NodeName().c_str());
+            GELOGI("Output[%u] of subgraph [%s] is a constant", output_idx, src_node_item->NodeName().c_str());
           }
         }
       }
       if (constant_node == nullptr) {
-        GELOGD("Output[%u] of [%s] is not a constant", output_idx, src_node_item->NodeName().c_str());
+        GELOGI("Output[%u] of [%s] is not a constant", output_idx, src_node_item->NodeName().c_str());
         continue;
       }
       if (converted[constant_node].count(output_idx) == 0U) {
@@ -2570,7 +2572,7 @@ Status HybridModelBuilder::OptimizeDependenciesForConstantInputs() {
       std::vector<NodePtr> depends_to_keep;
       for (const auto &ref_count_it : ref_counts) {
         if (ref_count_it.second == 0) {
-          GELOGD("[%s] no longer depends on [%s] for shape inference",
+          GELOGI("[%s] no longer depends on [%s] for shape inference",
                  node_item->NodeName().c_str(),
                  ref_count_it.first->NodeName().c_str());
         } else {
@@ -2604,7 +2606,7 @@ Status HybridModelBuilder::Convert2HostTensor(const NodePtr &node, const int64_t
                            copy_size,
                            RT_MEMCPY_DEVICE_TO_HOST));
     (void)ge_tensor->SetData(std::move(buffer));
-    GELOGD("[%s] Copy constant tensor to host successfully, size = %zu", node->GetName().c_str(), copy_size);
+    GELOGI("[%s] Copy constant tensor to host successfully, size = %zu", node->GetName().c_str(), copy_size);
   }
 
   hybrid_model_.host_tensors_[node_id].emplace_back(output_idx, std::move(ge_tensor));
@@ -2616,7 +2618,7 @@ Status HybridModelBuilder::RelinkNextIteration() const {
     const auto &merge = item.second;
     auto node_name = AttrUtils::GetStr(merge->GetOpDesc(), ATTR_NAME_NEXT_ITERATION);
     if (node_name == nullptr) {
-      GELOGD("[%s] no attribute[%s], not in while loop", merge->GetName().c_str(), ATTR_NAME_NEXT_ITERATION.c_str());
+      GELOGI("[%s] no attribute[%s], not in while loop", merge->GetName().c_str(), ATTR_NAME_NEXT_ITERATION.c_str());
       continue;
     }
 
@@ -2709,7 +2711,7 @@ Status HybridModelBuilder::BuildProfilingControl(GraphItem &graph_item,
 
 Status HybridModelBuilder::BuildFrameGroupIndex(NodeItem &node_item) {
   if (node_item.is_root_node_) {
-    GELOGD("[%s] control flow frame group: %ld, parent frame: %ld",
+    GELOGI("[%s] control flow frame group: %ld, parent frame: %ld",
            node_item.node_name.c_str(), node_item.frame_index_, node_item.parent_frame_);
     return SUCCESS;
   }
@@ -2737,12 +2739,12 @@ Status HybridModelBuilder::BuildFrameGroupIndex(NodeItem &node_item) {
 
     const std::map<int64_t, int64_t>::const_iterator it = parent_frame_group_.find(node_item.frame_index_);
     node_item.parent_frame_ = (it != parent_frame_group_.cend()) ? it->second : -1;
-    GELOGD("[%s] control flow frame group: %ld, parent frame: %ld",
+    GELOGI("[%s] control flow frame group: %ld, parent frame: %ld",
            node_item.node_name.c_str(), node_item.frame_index_, node_item.parent_frame_);
     return SUCCESS;
   }
 
-  GELOGD("[%s] control flow frame group: %ld, parent frame: %ld",
+  GELOGI("[%s] control flow frame group: %ld, parent frame: %ld",
          node_item.node_name.c_str(), node_item.frame_index_, node_item.parent_frame_);
   return SUCCESS;
 }
@@ -2758,11 +2760,11 @@ Status HybridModelBuilder::BuildFrameGroupIndexForEnter(NodeItem &node_item, con
       if (src_node_item->IsExitOp()) {
         const std::map<int64_t, int64_t>::const_iterator iter = parent_frame_group_.find(src_node_item->frame_index_);
         parent_frame_group_[node_item.frame_index_] = (iter != parent_frame_group_.cend()) ? iter->second : -1;
-        GELOGD("[%s] frame index: %ld, [%s] is Exit, parent frame index: %ld, real parent frame index: %ld.",
+        GELOGI("[%s] frame index: %ld, [%s] is Exit, parent frame index: %ld, real parent frame index: %ld.",
                node_item.node_name.c_str(), node_item.frame_index_, src_node_item->node_name.c_str(),
                src_node_item->frame_index_, parent_frame_group_[node_item.frame_index_]);
       } else {
-        GELOGD("[%s] frame index: %ld, [%s] parent frame index: %ld", node_item.node_name.c_str(),
+        GELOGI("[%s] frame index: %ld, [%s] parent frame index: %ld", node_item.node_name.c_str(),
                node_item.frame_index_, src_node_item->node_name.c_str(), src_node_item->frame_index_);
         parent_frame_group_[node_item.frame_index_] = src_node_item->frame_index_;
       }
@@ -2772,14 +2774,14 @@ Status HybridModelBuilder::BuildFrameGroupIndexForEnter(NodeItem &node_item, con
 
   const std::map<int64_t, int64_t>::const_iterator it = parent_frame_group_.find(node_item.frame_index_);
   node_item.parent_frame_ = (it != parent_frame_group_.cend()) ? it->second : -1;
-  GELOGD("[%s] control flow frame group: %ld, parent frame: %ld",
+  GELOGI("[%s] control flow frame group: %ld, parent frame: %ld",
          node_item.node_name.c_str(), node_item.frame_index_, node_item.parent_frame_);
   return SUCCESS;
 }
 
 Status HybridModelBuilder::BuildControlFlowGroup(GraphItem &graph_item, const NodePtr &node,
                                                  NodeItem &node_item) const {
-  GELOGD("Build control flow for node %s", node->GetName().c_str());
+  GELOGI("Build control flow for node %s", node->GetName().c_str());
   using GroupBuilder = std::function<Status(const HybridModelBuilder *, const NodePtr &, NodeItem &)>;
   static const std::map<std::string, GroupBuilder> control_flow {
     { STREAMACTIVE, &HybridModelBuilder::CreateStreamActiveGroup },
@@ -2801,7 +2803,7 @@ Status HybridModelBuilder::BuildControlFlowGroup(GraphItem &graph_item, const No
     graph_item.has_ctrl_flow_op_ = true;
     ret = it->second(this, node, node_item);
   }
-  GELOGD("Node: %s, control by: %zu, control for: %zu, switch group: %zu", node->GetName().c_str(),
+  GELOGI("Node: %s, control by: %zu, control for: %zu, switch group: %zu", node->GetName().c_str(),
          node_item.ctrl_recv_.size(), node_item.ctrl_send_.size(), node_item.switch_groups_.size());
   return ret;
 }
