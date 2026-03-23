@@ -250,6 +250,7 @@ IMPL_OP(Transpose).InputsDataDependency({1});
 IMPL_OP(TransposeD).InputsDataDependency({1});
 IMPL_OP(Reshape).InputsDataDependency({1});
 IMPL_OP(Squeeze).InputsDataDependency({});
+IMPL_OP(SqueezeV3).InputsDataDependency({1});
 IMPL_OP(Unsqueeze).InputsDataDependency({});
 IMPL_OP(GatherV2).InputsDataDependency({2});
 IMPL_OP(Pack).InputsDataDependency({});
