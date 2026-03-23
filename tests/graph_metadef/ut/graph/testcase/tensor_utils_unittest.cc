@@ -9,12 +9,14 @@
  */
 
 #include <gtest/gtest.h>
+#include <gmock/gmock.h>
 #include "graph/ge_tensor.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/yuv_subformat.h"
+#include "depends/runtime/src/runtime_stub.h"
 #include <iostream>
 using namespace std;
 
@@ -664,5 +666,119 @@ TEST_F(ge_test_tensor_utils, CalcTensorMemSizeC1HWC0) {
   graphStatus ret = TensorUtils::CalcTensorMemSize(ge_shape, format, data_type, mem_size);
   EXPECT_EQ(mem_size, 1 * 2 * 3 * 4 * 1);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
+}
+
+// Mock RuntimeStub for padding_size tests
+namespace {
+class MockRuntimePaddingSize32 : public RuntimeStub {
+ public:
+  rtError_t rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen) override {
+    if (strcmp(key, "padding_size") == 0) {
+      (void)strncpy_s(value, maxLen, "32", maxLen);
+      return RT_ERROR_NONE;
+    }
+    return RuntimeStub::rtGetSocSpec(label, key, value, maxLen);
+  }
+};
+
+class MockRuntimePaddingSize0 : public RuntimeStub {
+ public:
+  rtError_t rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen) override {
+    if (strcmp(key, "padding_size") == 0) {
+      (void)strncpy_s(value, maxLen, "0", maxLen);
+      return RT_ERROR_NONE;
+    }
+    return RuntimeStub::rtGetSocSpec(label, key, value, maxLen);
+  }
+};
+
+class MockRuntimePaddingSize16 : public RuntimeStub {
+ public:
+  rtError_t rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen) override {
+    if (strcmp(key, "padding_size") == 0) {
+      (void)strncpy_s(value, maxLen, "16", maxLen);
+      return RT_ERROR_NONE;
+    }
+    return RuntimeStub::rtGetSocSpec(label, key, value, maxLen);
+  }
+};
+
+class MockRuntimeGetSocSpecFailed : public RuntimeStub {
+ public:
+  rtError_t rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen) override {
+    if (strcmp(key, "padding_size") == 0) {
+      return RT_ERROR_INVALID_VALUE;
+    }
+    return RuntimeStub::rtGetSocSpec(label, key, value, maxLen);
+  }
+};
+}  // namespace
+
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytes_PaddingSize32) {
+  RuntimeStub stub;
+  auto mock_runtime = std::make_shared<MockRuntimePaddingSize32>();
+  stub.SetInstance(mock_runtime);
+
+  GeTensorDesc tensorDesc(GeShape({2, 3, 4, 5}), FORMAT_NCHW, DT_FLOAT);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  // 2*3*4*5*4 = 480 bytes, 32-align + 32 = 512
+  EXPECT_EQ(size, 512);
+  stub.Reset();
+}
+
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytes_PaddingSize0) {
+  RuntimeStub stub;
+  auto mock_runtime = std::make_shared<MockRuntimePaddingSize0>();
+  stub.SetInstance(mock_runtime);
+
+  GeTensorDesc tensorDesc(GeShape({2, 3, 4, 5}), FORMAT_NCHW, DT_FLOAT);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  // 2*3*4*5*4 = 480 bytes, 32-align only = 480 (already aligned)
+  EXPECT_EQ(size, 480);
+  stub.Reset();
+}
+
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytes_PaddingSize16) {
+  RuntimeStub stub;
+  auto mock_runtime = std::make_shared<MockRuntimePaddingSize16>();
+  stub.SetInstance(mock_runtime);
+
+  GeTensorDesc tensorDesc(GeShape({2, 3, 4, 5}), FORMAT_NCHW, DT_FLOAT);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  // 2*3*4*5*4 = 480 bytes, 32-align + 16 = 512
+  EXPECT_EQ(size, 512);
+  stub.Reset();
+}
+
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytes_RtGetSocSpecFailed) {
+  RuntimeStub stub;
+  auto mock_runtime = std::make_shared<MockRuntimeGetSocSpecFailed>();
+  stub.SetInstance(mock_runtime);
+
+  GeTensorDesc tensorDesc(GeShape({2, 3, 4, 5}), FORMAT_NCHW, DT_FLOAT);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+  stub.Reset();
+}
+
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytes_Size0) {
+  RuntimeStub stub;
+  auto mock_runtime = std::make_shared<MockRuntimePaddingSize32>();
+  stub.SetInstance(mock_runtime);
+
+  GeTensorDesc tensorDesc(GeShape({0}), FORMAT_ND, DT_FLOAT);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  // size=0, (0 + 64 - 1) / 32 * 32 = 32
+  EXPECT_EQ(size, 32);
+  stub.Reset();
 }
 }
