@@ -29,9 +29,10 @@ constexpr const char *kScalar = "Scalar";
 // 魔法数字常量
 constexpr int64_t kInvalidLoopAxis = -1;
 constexpr int64_t kInvalidAxisId = -1;
-constexpr size_t kIndentSpaces = 2; // 循环缩进空格数
-constexpr size_t kPropertyIndent = 8; // 属性缩进空格数 (VIEW 2)
-constexpr size_t kNodeIndent = 4; // 节点缩进空格数
+constexpr size_t kIndentSpaces = 2UL; // 循环缩进空格数
+constexpr size_t kPropertyIndent = 8UL; // 属性缩进空格数 (VIEW 2)
+constexpr size_t kTensorPropertyIndent = 12UL; // tensor 属性缩进空格数 (VIEW 2)
+constexpr size_t kNodeIndent = 4UL; // 节点缩进空格数
 
 /**
  * @brief Dtype 信息结构体

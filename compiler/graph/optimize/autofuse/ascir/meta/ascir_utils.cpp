@@ -735,6 +735,15 @@ static void DumpComputeGraphImpl(const ge::ComputeGraphPtr &compute_graph, const
   }
   std::string file_name = prefix + "ge_onnx_" + FormatDumpIndex(g_current_fused_graph_dump_index)
                          + "_" + compute_graph->GetName() + "_" + suffix + ".pbtxt";
+  char real_path[MMPA_MAX_PATH] = {'\0'};
+  if (mmRealPath(file_name.c_str(), real_path, MMPA_MAX_PATH) != EN_OK) {
+    // 文件不存在时，使用原路径（目录已由 GetDumpGraphPrefixAndCreateDir 创建）
+    if (snprintf(real_path, MMPA_MAX_PATH, "%s", file_name.c_str()) < 0) {
+      GELOGW("[DumpGraph] Format real_path failed");
+      return;
+    }
+  }
+
   // 转换 ComputeGraph 到 onnx ModelProto
   ge::Model model("GE", "");
   model.SetGraph(compute_graph);
@@ -744,8 +753,7 @@ static void DumpComputeGraphImpl(const ge::ComputeGraphPtr &compute_graph, const
     return;
   }
 
-  // 写入文件
-  ge::GraphUtils::WriteProtoToTextFile(model_proto, file_name.c_str());
+  ge::GraphUtils::WriteProtoToTextFile(model_proto, real_path);
 }
 
 void DumpComputeGraph(const ge::ComputeGraphPtr &compute_graph, const std::string &suffix, bool always_dump) {
