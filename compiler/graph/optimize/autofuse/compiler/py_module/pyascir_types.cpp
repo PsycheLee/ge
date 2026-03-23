@@ -559,8 +559,7 @@ PyObject *HintGraph::CreateSize(PyObject *self_pyobject, PyObject *args) {
   return new_size_pyobject;
 }
 
-PyObject *HintGraph::CreateAxis(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
-  (void)kwargs;
+PyObject *HintGraph::CreateAxis(PyObject *self_pyobject, PyObject *args) {
   char *name;
   PyObject *size;
   if (PyArg_ParseTuple(args, "sO", &name, &size) == kPythonFail) {
@@ -692,7 +691,8 @@ PyObject *HintGraph::FromGraph(ge::AscGraph *graph) {
   return reinterpret_cast<PyObject *>(graph_object);
 }
 
-PyObject *HintGraph::InferDtype(PyObject *self_pyobject) {
+PyObject *HintGraph::InferDtype(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   PY_ASSERT_NOTNULL(self);
   auto ascgraph = self->graph;
@@ -714,7 +714,8 @@ bool HintGraph::ProcessSingleNode(const ge::AscNodePtr &node) {
   return DoInference(node, infer_func, input_dtypes, output_dtyps);
 }
 
-PyObject *HintGraph::GetInputNum(PyObject *self_pyobject) {
+PyObject *HintGraph::GetInputNum(PyObject *self_pyobject, PyObject *args) {
+  (void)args;
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   int64_t input_num = 0;
   if (self->graph == nullptr) {
@@ -731,7 +732,8 @@ PyObject *HintGraph::GetInputNum(PyObject *self_pyobject) {
   return PyLong_FromLong(input_num);
 }
 
-PyObject *HintGraph::GetOutputNum(PyObject *self_pyobject) {
+PyObject *HintGraph::GetOutputNum(PyObject *self_pyobject, PyObject *args) {
+  (void)args;
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   int64_t output_num = 0;
   if (self->graph == nullptr) {
@@ -746,7 +748,8 @@ PyObject *HintGraph::GetOutputNum(PyObject *self_pyobject) {
   return PyLong_FromLong(output_num);
 }
 
-PyObject *HintGraph::GetName(PyObject *self_pyobject) {
+PyObject *HintGraph::GetName(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   if (self->graph == nullptr) {
     PyErr_SetString(PyExc_TypeError, "graph is nullptr.");
@@ -812,7 +815,8 @@ int HintComputeGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kw
   return 0;
 }
 
-PyObject *HintComputeGraph::GetInfo(PyObject *self_pyobject) {
+PyObject *HintComputeGraph::GetInfo(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<HintComputeGraph::Object *>(self_pyobject);
   if (self->compute_graph == nullptr) {
     GELOGW("HintComputeGraph is null");
@@ -827,7 +831,8 @@ PyObject *HintComputeGraph::GetInfo(PyObject *self_pyobject) {
   return PyUnicode_FromString(ss.str().c_str());
 }
 
-PyObject *HintComputeGraph::GetName(PyObject *self_pyobject) {
+PyObject *HintComputeGraph::GetName(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<HintComputeGraph::Object *>(self_pyobject);
   GE_ASSERT_NOTNULL(self->compute_graph);
   std::string graph_name = self->compute_graph->GetName();
@@ -980,24 +985,28 @@ int32_t FusedScheduledResult::Init(PyObject *self_pyobject, PyObject *args, PyOb
   return 0;
 }
 
-PyObject *FusedScheduledResult::GetName(PyObject *self_pyobject) {
+PyObject *FusedScheduledResult::GetName(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
   return PyUnicode_FromString(self->fused_schedule_result.fused_graph_name.GetString());
 }
 
-PyObject *FusedScheduledResult::GetInputNum(PyObject *self_pyobject) {
+PyObject *FusedScheduledResult::GetInputNum(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
   int64_t input_num = self->fused_schedule_result.input_nodes.size();
   return PyLong_FromLong(input_num);
 }
 
-PyObject *FusedScheduledResult::GetOutputNum(PyObject *self_pyobject) {
+PyObject *FusedScheduledResult::GetOutputNum(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
   int64_t output_num = self->fused_schedule_result.output_nodes.size();
   return PyLong_FromLong(output_num);
 }
 
-PyObject *FusedScheduledResult::IsCubeType(PyObject *self_pyobject) {
+PyObject *FusedScheduledResult::IsCubeType(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
   if (self == nullptr) {
     return Py_False;
@@ -1012,7 +1021,8 @@ PyObject *FusedScheduledResult::IsCubeType(PyObject *self_pyobject) {
   return Py_False;
 }
 
-PyObject *FusedScheduledResult::GetCubeAttributes(PyObject *self_pyobject) {
+PyObject *FusedScheduledResult::GetCubeAttributes(PyObject *self_pyobject, PyObject* args) {
+  (void)args;
   auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
   PY_ASSERT_NOTNULL(self, "self_pyobject is not ready");
   PyObject *result_dict = PyDict_New();

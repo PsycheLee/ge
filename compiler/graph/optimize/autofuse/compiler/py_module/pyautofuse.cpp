@@ -146,9 +146,9 @@ class Autofuser {
   static PyObject *New(PyTypeObject *type, PyObject *args, PyObject *kwds);
   static int Init(PyObject *self, PyObject *args, PyObject *kwds);
 
-  static PyObject* AutofuseBackend(PyObject *self, PyObject *args, PyObject *kwds);
-  static PyObject* Schedule(PyObject *self, PyObject *args, PyObject *kwds);
-  static PyObject* Codegen(PyObject *self, PyObject *args, PyObject *kwds);
+  static PyObject* AutofuseBackend(PyObject *self, PyObject *args);
+  static PyObject* Schedule(PyObject *self, PyObject *args);
+  static PyObject* Codegen(PyObject *self, PyObject *args);
 };
 
 PyMethodDef Autofuser::methods[] = {
@@ -199,8 +199,7 @@ int Autofuser::Init(PyObject *self, PyObject *args, PyObject *kwds) {
   return 0;
 }
 
-PyObject *Autofuser::Schedule(PyObject *self, PyObject *args, PyObject *kwds) {
-  (void)kwds;
+PyObject *Autofuser::Schedule(PyObject *self, PyObject *args) {
   ascir::AscGraphDumperContext::GetThreadLocalCtx().ClearAllWatchGraphs();
   auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
@@ -247,8 +246,7 @@ PyObject *Autofuser::Schedule(PyObject *self, PyObject *args, PyObject *kwds) {
   }
 }
 
-PyObject *Autofuser::Codegen(PyObject *self, PyObject *args, PyObject *kwds) {
-  (void)kwds;
+PyObject *Autofuser::Codegen(PyObject *self, PyObject *args) {
   DumpGraphGuard guard;
   auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
@@ -270,8 +268,7 @@ PyObject *Autofuser::Codegen(PyObject *self, PyObject *args, PyObject *kwds) {
   return Py_BuildValue("sss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str());
 }
 
-PyObject *Autofuser::AutofuseBackend(PyObject *self, PyObject *args, PyObject *kwds) {
-  (void)kwds;
+PyObject *Autofuser::AutofuseBackend(PyObject *self, PyObject *args) {
   auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
   PyObject *graph_obj = nullptr;
@@ -333,8 +330,8 @@ class Schedule {
   static PyObject *New(PyTypeObject *type, PyObject *args, PyObject *kwds);
   static int Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
 
-  static PyObject* ScheduleV1(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
-  static PyObject* ScheduleV2(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
+  static PyObject* ScheduleV1(PyObject *self_pyobject, PyObject *args);
+  static PyObject* ScheduleV2(PyObject *self_pyobject, PyObject *args);
 };
 
 PyMethodDef Schedule::methods[] = {
@@ -375,8 +372,7 @@ int Schedule::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   return 0;
 }
 
-PyObject *Schedule::ScheduleV1(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
-  (void)kwds;
+PyObject *Schedule::ScheduleV1(PyObject *self_pyobject, PyObject *args) {
   ascir::AscGraphDumperContext::GetThreadLocalCtx().ClearAllWatchGraphs();
   auto self = reinterpret_cast<Schedule::Object *>(self_pyobject);
 
@@ -398,8 +394,7 @@ PyObject *Schedule::ScheduleV1(PyObject *self_pyobject, PyObject *args, PyObject
   return Py_BuildValue("O", fused_schedule_result_obj);
 }
 
-PyObject *Schedule::ScheduleV2(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
-  (void)kwds;
+PyObject *Schedule::ScheduleV2(PyObject *self_pyobject, PyObject *args) {
   ascir::AscGraphDumperContext::GetThreadLocalCtx().ClearAllWatchGraphs();
   auto self = reinterpret_cast<Schedule::Object *>(self_pyobject);
 
@@ -443,10 +438,10 @@ class CodeGen {
   static PyObject *New(PyTypeObject *type, PyObject *args, PyObject *kwds);
   static int Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
 
-  static PyObject* device_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
-  static PyObject* host_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
-  static PyObject* get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, const PyObject *kwds);
-  static PyObject* pgo_code_generator(PyObject *self_pyobject, PyObject *args, const PyObject *kwds);
+  static PyObject* device_code_generator(PyObject *self_pyobject, PyObject *argss);
+  static PyObject* host_code_generator(PyObject *self_pyobject, PyObject *args);
+  static PyObject* get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args);
+  static PyObject* pgo_code_generator(PyObject *self_pyobject, PyObject *args);
 
   static ge::Status HandleDeviceCodeGenForCVFusion(CodeGen::Object *self,
                                                    const ascir::FusedScheduledResult &fused_schedule_result,
@@ -666,8 +661,7 @@ ge::Status CodeGen::HandleHostCodeGenForNonCVFusion(CodeGen::Object *self,
   return ge::SUCCESS;
 }
 
-PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
-  (void)kwds;
+PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args) {
   DumpGraphGuard guard;
   auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
 
@@ -717,8 +711,7 @@ PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args
   return Py_BuildValue("OO", tiling_dict, kernel_dict);
 }
 
-PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
-  (void)kwds;
+PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args) {
   auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
 
   PyObject *list_result_result = nullptr;
@@ -782,8 +775,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   }
 }
 
-PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, const PyObject *kwds) {
-  (void)kwds;
+PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args) {
   auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
   std::string get_kernel;
   const char* kernel_path = nullptr;
@@ -803,8 +795,7 @@ PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObje
   return Py_BuildValue("s", get_kernel.c_str());
 }
 
-PyObject *CodeGen::pgo_code_generator(PyObject *self_pyobject, PyObject *args, const PyObject *kwds) {
-  (void)kwds;
+PyObject *CodeGen::pgo_code_generator(PyObject *self_pyobject, PyObject *args) {
   auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
 
   PyObject *list_result_result = nullptr;
