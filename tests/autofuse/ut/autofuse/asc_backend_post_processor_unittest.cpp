@@ -18577,4 +18577,277 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPass_DtypeNotSupp
   // 确保Broadcast节点数量符合预期
   ASSERT_EQ(broadcast_cnt, 2);
 }
+/**
+ * B8下沉测试图构建：
+ * with_where_brc=true 时 Where 的其他输入都有同轴广播:
+ *   Load0 -> brc0_0 -> Le
+ *   Load1 -> brc1   -> Le
+ *   brc0_0(axis B) 与 brc1(axis B) 同轴
+ *   Le(output B8) -> Where(x1)
+ *   Load3 -> brc0_1 -> Where(x2)
+ *   Load2 -> brc2   -> Where(x3)
+ *   Where(output FLOAT) -> Store
+ *
+ * with_where_brc=false 时 Where 的 x3 输入是 Load（无广播）:
+ *   同上但 Load2 直接连 Where(x3)，无 brc2
+ */
+  // where_brc_mode: 0=无brc, 1=同轴brc, 2=不同轴brc
+  std::shared_ptr<AscGraph> BroadcastBackwardB8WhereAscGraph(ge::AscGraph &graph, int where_brc_mode) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+
+    std::vector<int64_t> abc = {a.id, b.id, c.id};
+    std::vector<Expression> pre_brc_reps = {A, ONE, C};
+    std::vector<Expression> pre_brc_strs = {C, ZERO, ONE};
+    std::vector<Expression> post_brc_reps = {A, B, C};
+    std::vector<Expression> post_brc_strs = {B * C, C, ONE};
+
+    // Load0
+    ge::ascir_op::Data x0("x0", graph);
+    x0.attr.sched.axis = abc;
+    x0.attr.sched.loop_axis = c.id;
+    x0.y.dtype = DT_FLOAT;
+    *x0.y.axis = abc;
+    *x0.y.repeats = pre_brc_reps;
+    *x0.y.strides = pre_brc_strs;
+
+    ge::ascir_op::Load x0Local("x0Local");
+    x0Local.x = x0.y;
+    x0Local.attr.sched.axis = abc;
+    x0Local.y.dtype = DT_FLOAT;
+    *x0Local.y.axis = abc;
+    *x0Local.y.repeats = pre_brc_reps;
+    *x0Local.y.strides = pre_brc_strs;
+
+    // brc0_0: Load0 -> Le
+    ge::ascir_op::Broadcast brc0_0("brc0_0");
+    brc0_0.x = x0Local.y;
+    brc0_0.attr.sched.axis = abc;
+    brc0_0.y.dtype = DT_FLOAT;
+    *brc0_0.y.axis = abc;
+    *brc0_0.y.repeats = post_brc_reps;
+    *brc0_0.y.strides = post_brc_strs;
+
+    // Load3: brc0_1的独立输入，避免与brc0_0共享x0Local导致CSE合并
+    ge::ascir_op::Data x3("x3", graph);
+    x3.attr.sched.axis = abc;
+    x3.attr.sched.loop_axis = c.id;
+    x3.y.dtype = DT_FLOAT;
+    *x3.y.axis = abc;
+    *x3.y.repeats = pre_brc_reps;
+    *x3.y.strides = pre_brc_strs;
+
+    ge::ascir_op::Load x3Local("x3Local");
+    x3Local.x = x3.y;
+    x3Local.attr.sched.axis = abc;
+    x3Local.y.dtype = DT_FLOAT;
+    *x3Local.y.axis = abc;
+    *x3Local.y.repeats = pre_brc_reps;
+    *x3Local.y.strides = pre_brc_strs;
+
+    // brc0_1: Load3 -> Where(x2)
+    ge::ascir_op::Broadcast brc0_1("brc0_1");
+    brc0_1.x = x3Local.y;
+    brc0_1.attr.sched.axis = abc;
+    brc0_1.y.dtype = DT_FLOAT;
+    *brc0_1.y.axis = abc;
+    *brc0_1.y.repeats = post_brc_reps;
+    *brc0_1.y.strides = post_brc_strs;
+
+    // Load1
+    ge::ascir_op::Data x1("x1", graph);
+    x1.attr.sched.axis = abc;
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT;
+    *x1.y.axis = abc;
+    *x1.y.repeats = pre_brc_reps;
+    *x1.y.strides = pre_brc_strs;
+
+    ge::ascir_op::Load x1Local("x1Local");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = abc;
+    x1Local.y.dtype = DT_FLOAT;
+    *x1Local.y.axis = abc;
+    *x1Local.y.repeats = pre_brc_reps;
+    *x1Local.y.strides = pre_brc_strs;
+
+    // brc1: Load1 -> Le
+    ge::ascir_op::Broadcast brc1("brc1");
+    brc1.x = x1Local.y;
+    brc1.attr.sched.axis = abc;
+    brc1.y.dtype = DT_FLOAT;
+    *brc1.y.axis = abc;
+    *brc1.y.repeats = post_brc_reps;
+    *brc1.y.strides = post_brc_strs;
+
+    // Le: compare, output B8
+    ge::ascir_op::Le le("compare_le");
+    le.x1 = brc0_0.y;
+    le.x2 = brc1.y;
+    le.attr.sched.axis = abc;
+    le.y.dtype = DT_UINT8;
+    *le.y.axis = abc;
+    *le.y.repeats = post_brc_reps;
+    *le.y.strides = post_brc_strs;
+
+    // Load2
+    ge::ascir_op::Data x2("x2", graph);
+    x2.attr.sched.axis = abc;
+    x2.attr.sched.loop_axis = c.id;
+    x2.y.dtype = DT_FLOAT;
+    *x2.y.axis = abc;
+    *x2.y.repeats = pre_brc_reps;
+    *x2.y.strides = pre_brc_strs;
+
+    ge::ascir_op::Load x2Local("x2Local");
+    x2Local.x = x2.y;
+    x2Local.attr.sched.axis = abc;
+    x2Local.y.dtype = DT_FLOAT;
+    *x2Local.y.axis = abc;
+    *x2Local.y.repeats = pre_brc_reps;
+    *x2Local.y.strides = pre_brc_strs;
+
+    // Where: x1=Le(B8), x2=brc0_1(FLOAT), x3=brc2 or Load2(FLOAT), output FLOAT
+    ge::ascir_op::Where where("where");
+    where.x1 = le.y;
+    where.x2 = brc0_1.y;
+    if (where_brc_mode == 1) {
+      // 同轴Broadcast：brc2在axis B上广播，与brc0_0/brc1同轴
+      ge::ascir_op::Broadcast brc2("brc2");
+      brc2.x = x2Local.y;
+      brc2.attr.sched.axis = abc;
+      brc2.y.dtype = DT_FLOAT;
+      *brc2.y.axis = abc;
+      *brc2.y.repeats = post_brc_reps;
+      *brc2.y.strides = post_brc_strs;
+      where.x3 = brc2.y;
+    } else if (where_brc_mode == 2) {
+      // 不同轴Broadcast：brc2在axis A上广播，与brc0_0/brc1的axis B不同
+      std::vector<Expression> pre_brc_a_reps = {ONE, B, C};
+      std::vector<Expression> pre_brc_a_strs = {ZERO, C, ONE};
+      *x2.y.repeats = pre_brc_a_reps;
+      *x2.y.strides = pre_brc_a_strs;
+      *x2Local.y.repeats = pre_brc_a_reps;
+      *x2Local.y.strides = pre_brc_a_strs;
+      ge::ascir_op::Broadcast brc2("brc2");
+      brc2.x = x2Local.y;
+      brc2.attr.sched.axis = abc;
+      brc2.y.dtype = DT_FLOAT;
+      *brc2.y.axis = abc;
+      *brc2.y.repeats = post_brc_reps;
+      *brc2.y.strides = post_brc_strs;
+      where.x3 = brc2.y;
+    } else {
+      // 无Broadcast：x2直连Where，需要shape与Where一致，避免OptimizedFallback自动补Broadcast
+      *x2.y.repeats = post_brc_reps;
+      *x2.y.strides = post_brc_strs;
+      *x2Local.y.repeats = post_brc_reps;
+      *x2Local.y.strides = post_brc_strs;
+      where.x3 = x2Local.y;
+    }
+    where.attr.sched.axis = abc;
+    where.y.dtype = DT_FLOAT;
+    *where.y.axis = abc;
+    *where.y.repeats = post_brc_reps;
+    *where.y.strides = post_brc_strs;
+
+    // Store
+    ge::ascir_op::Store x_store("x_store");
+    x_store.x = where.y;
+    x_store.attr.sched.axis = abc;
+    x_store.attr.sched.loop_axis = c.id;
+    x_store.y.dtype = DT_FLOAT;
+    *x_store.y.axis = abc;
+    *x_store.y.repeats = post_brc_reps;
+    *x_store.y.strides = post_brc_strs;
+
+    ge::ascir_op::Output x_out("x_out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = abc;
+    x_out.attr.sched.loop_axis = c.id;
+    x_out.y.dtype = DT_FLOAT;
+    *x_out.y.axis = abc;
+    *x_out.y.repeats = post_brc_reps;
+    *x_out.y.strides = post_brc_strs;
+
+    auto x_out_node = graph.FindNode("x_out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  // 公共辅助：构建B8 Where测试图并执行后处理，返回Le前驱类型和Broadcast数量
+  void RunB8WhereTestAndCheck(int where_brc_mode, const char *graph_name,
+                              const std::string &expected_le_pre_type, size_t expected_brc_cnt) {
+    ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+    EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+    auto addn1 = compute_graph->FindNode("addn1");
+    ASSERT_NE(addn1, nullptr);
+    auto op_desc1 = addn1->GetOpDescBarePtr();
+    ASSERT_NE(op_desc1, nullptr);
+    auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+    ASSERT_NE(attr1, nullptr);
+    std::vector<std::pair<std::string, DataType>> names = {
+        {"const1", DT_FLOAT16}, {"const2", DT_FLOAT16}, {"shape1", DT_FLOAT16}, {"netoutput", DT_FLOAT}};
+    for (auto name : names) {
+      auto node = compute_graph->FindNode(name.first);
+      ASSERT_NE(node, nullptr);
+      auto op_desc = node->GetOpDescBarePtr();
+      ASSERT_NE(op_desc, nullptr);
+      op_desc->SetType("NotAscBc");
+      auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+      ASSERT_NE(attr, nullptr);
+    }
+
+    ge::AscGraph asc_graph(graph_name);
+    attr1->SetAscGraph(BroadcastBackwardB8WhereAscGraph(asc_graph, where_brc_mode));
+    AscBackendPostProcessor post_processor;
+    EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+    auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+    ASSERT_NE(shape_env_attr, nullptr);
+    EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+    size_t broadcast_cnt = 0;
+    for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+      GeTensorDescPtr output_tensor_desc;
+      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+      ASSERT_NE(attr, nullptr);
+      if (node->GetType() == "Broadcast") {
+        broadcast_cnt++;
+      }
+      if (node->GetName() == "compare_le") {
+        NodePtr pre_node;
+        asc_adapt::GetPeerOutNode(node, pre_node, 0);
+        ASSERT_EQ(pre_node->GetType(), expected_le_pre_type);
+      }
+    }
+    ASSERT_EQ(broadcast_cnt, expected_brc_cnt);
+  }
+
+// B8下沉：Le输出B8，Where所有输入都有同轴广播，broadcast应下沉到Where之后
+TEST_F(AscBackendPostProcessorTest, BroadcastBackward_B8WhereWithBrc_Ok) {
+  RunB8WhereTestAndCheck(1, "b8_where", "Load", 1);
+}
+
+// B8下沉：Le输出B8，Where的x3输入无广播，broadcast不应下沉过Le
+TEST_F(AscBackendPostProcessorTest, BroadcastBackward_B8WhereNoBrc_Block) {
+  RunB8WhereTestAndCheck(0, "b8_where_no_brc", "Broadcast", 3);
+}
+
+// B8下沉：Le输出B8，Where的x3输入有不同轴的Broadcast，broadcast不应下沉过Le
+TEST_F(AscBackendPostProcessorTest, BroadcastBackward_B8WhereDiffAxisBrc_Block) {
+  RunB8WhereTestAndCheck(2, "b8_where_diff_axis_brc", "Broadcast", 4);
+}
+
 }  // namespace ge
