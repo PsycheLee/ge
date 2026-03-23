@@ -427,6 +427,10 @@ std::string BuildLeafVarName(BuildStructuredContext &ctx,
   return ctx.namer.Allocate(SanitizeIdentifier(preferred_name, kSemanticNameMaxLen));
 }
 
+PerfValueType ToPerfValueType(SemanticExprValueType value_type) {
+  return value_type == SemanticExprValueType::kInt64 ? PerfValueType::kInt64 : PerfValueType::kDouble;
+}
+
 std::string BuildBranchVarName(BuildStructuredContext &ctx,
                                const std::string &preferred_name) {
   return ctx.namer.Allocate(SanitizeIdentifier(preferred_name, kSemanticNameMaxLen));
@@ -434,6 +438,45 @@ std::string BuildBranchVarName(BuildStructuredContext &ctx,
 
 Expr BuildResultExpr(const std::string &name) {
   return CreateExpr(name.c_str());
+}
+
+Expr BuildSemanticBreakdownExpr(const SemanticExprBreakdown &breakdown,
+                              const std::vector<std::pair<std::string, std::string>> &semantic_var_names) {
+  if (!breakdown.final_expr.IsValid()) {
+    return CreateExpr("0");
+  }
+  std::vector<std::pair<Expr, Expr>> replace_vars;
+  replace_vars.reserve(semantic_var_names.size());
+  for (const auto &semantic_var_name : semantic_var_names) {
+    replace_vars.emplace_back(std::make_pair(CreateExpr(semantic_var_name.first.c_str()),
+                                             CreateExpr(semantic_var_name.second.c_str())));
+  }
+  return breakdown.final_expr.Replace(replace_vars);
+}
+
+Expr BuildLeafExpr(const Expr &leaf_expr,
+                   BuildStructuredContext &ctx,
+                   PerfBlock &block,
+                   const std::string &semantic_label) {
+  const SemanticExprBreakdown breakdown = TryBreakdownPerfExpr(leaf_expr, semantic_label);
+  if (breakdown.matched) {
+    std::vector<std::pair<std::string, std::string>> semantic_var_names;
+    semantic_var_names.reserve(breakdown.items.size());
+    for (const auto &item : breakdown.items) {
+      const std::string item_var_name = BuildBranchVarName(ctx, item.semantic_name);
+      semantic_var_names.emplace_back(item.semantic_name, item_var_name);
+      block.stmts.emplace_back(MakeDeclStmt(item_var_name, ToPerfValueType(item.value_type), item.expr));
+    }
+    return BuildSemanticBreakdownExpr(breakdown, semantic_var_names);
+  }
+
+  if (Str(leaf_expr).length() <= kLeafExprMaxInlineLen) {
+    return leaf_expr;
+  }
+  const PerfValueType leaf_type = DeducePerfValueType(leaf_expr);
+  const std::string leaf_var_name = BuildLeafVarName(ctx, semantic_label, leaf_type);
+  block.stmts.emplace_back(MakeDeclStmt(leaf_var_name, leaf_type, leaf_expr));
+  return BuildResultExpr(leaf_var_name);
 }
 
 Expr BuildTernaryExpr(const std::string &cond_name, const Expr &true_expr, const Expr &false_expr) {
@@ -444,14 +487,7 @@ Expr BuildTernaryExpr(const std::string &cond_name, const Expr &true_expr, const
 Expr BuildStructuredExpr(const IfCase &node, BuildStructuredContext &ctx, PerfBlock &block, bool is_root,
                          const std::string &semantic_label) {
   if (node.IsLeaf()) {
-    const Expr &leaf_expr = node.GetExpr();
-    if (Str(leaf_expr).length() <= kLeafExprMaxInlineLen) {
-      return leaf_expr;
-    }
-    const PerfValueType leaf_type = DeducePerfValueType(leaf_expr);
-    const std::string leaf_var_name = BuildLeafVarName(ctx, semantic_label, leaf_type);
-    block.stmts.emplace_back(MakeDeclStmt(leaf_var_name, leaf_type, leaf_expr));
-    return BuildResultExpr(leaf_var_name);
+    return BuildLeafExpr(node.GetExpr(), ctx, block, semantic_label);
   }
 
   bool const_result = false;

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 #include "util/ternary_op.h"
@@ -20,6 +21,9 @@ namespace att {
 namespace {
 constexpr size_t kDefaultMaxNameLength = 40U;
 constexpr size_t kMinTrimmedLength = 1U;
+constexpr int64_t kUbStrideAlignSize = 32;
+constexpr int64_t kPenaltyBase = 256;
+constexpr int64_t kPenaltyDivisor = 512;
 
 struct SemanticNameConfig {
   const char *label;
@@ -121,7 +125,348 @@ std::string TruncateIdentifier(const std::string &name, size_t max_length) {
   }
   return truncated;
 }
+
+std::string TrimSpaces(const std::string &text) {
+  size_t begin = 0U;
+  while (begin < text.size() && std::isspace(static_cast<unsigned char>(text[begin])) != 0) {
+    ++begin;
+  }
+  size_t end = text.size();
+  while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1U])) != 0) {
+    --end;
+  }
+  return text.substr(begin, end - begin);
+}
+
+bool IsBalancedOuterParens(const std::string &text) {
+  if (text.size() < 2U || text.front() != '(' || text.back() != ')') {
+    return false;
+  }
+  int32_t depth = 0;
+  for (size_t i = 0U; i < text.size(); ++i) {
+    const char ch = text[i];
+    if (ch == '(') {
+      ++depth;
+      continue;
+    }
+    if (ch != ')') {
+      continue;
+    }
+    --depth;
+    if (depth == 0 && i + 1U != text.size()) {
+      return false;
+    }
+  }
+  return depth == 0;
+}
+
+std::string StripOuterParens(const std::string &text) {
+  std::string stripped = TrimSpaces(text);
+  while (IsBalancedOuterParens(stripped)) {
+    stripped = TrimSpaces(stripped.substr(1U, stripped.size() - 2U));
+  }
+  return stripped;
+}
+
+bool IsNumericLiteral(const std::string &text, int64_t expected) {
+  const std::string stripped = StripOuterParens(text);
+  char *end_ptr = nullptr;
+  const long long value = std::strtoll(stripped.c_str(), &end_ptr, 10);
+  return end_ptr != nullptr && *end_ptr == '\0' && value == expected;
+}
+
+std::vector<std::string> SplitTopLevel(const std::string &text, const std::string &sep) {
+  std::vector<std::string> parts;
+  std::string stripped = StripOuterParens(text);
+  if (stripped.empty()) {
+    return parts;
+  }
+
+  int32_t depth = 0;
+  size_t start = 0U;
+  for (size_t i = 0U; i < stripped.size();) {
+    const char ch = stripped[i];
+    if (ch == '(') {
+      ++depth;
+      ++i;
+      continue;
+    }
+    if (ch == ')') {
+      --depth;
+      ++i;
+      continue;
+    }
+    if (depth == 0 && stripped.compare(i, sep.size(), sep) == 0) {
+      parts.emplace_back(StripOuterParens(stripped.substr(start, i - start)));
+      i += sep.size();
+      start = i;
+      continue;
+    }
+    ++i;
+  }
+  if (start == 0U) {
+    parts.emplace_back(stripped);
+    return parts;
+  }
+  parts.emplace_back(StripOuterParens(stripped.substr(start)));
+  return parts;
+}
+
+void FlattenTopLevel(const std::string &text, const std::string &sep, std::vector<std::string> &parts) {
+  const auto split = SplitTopLevel(text, sep);
+  if (split.size() <= 1U) {
+    parts.emplace_back(StripOuterParens(text));
+    return;
+  }
+  for (const auto &part : split) {
+    FlattenTopLevel(part, sep, parts);
+  }
+}
+
+std::vector<std::string> FlattenTopLevel(const std::string &text, const std::string &sep) {
+  std::vector<std::string> parts;
+  FlattenTopLevel(text, sep, parts);
+  return parts;
+}
+
+std::string JoinTopLevel(const std::vector<std::string> &parts, const std::string &sep) {
+  if (parts.empty()) {
+    return "";
+  }
+  std::string joined = parts[0];
+  for (size_t i = 1U; i < parts.size(); ++i) {
+    joined += sep + parts[i];
+  }
+  return joined;
+}
+
+Expr CreateExprFromText(const std::string &text) {
+  return CreateExpr(StripOuterParens(text).c_str());
+}
+
+SemanticExprItem BuildSemanticItem(SemanticExprKind kind,
+                                   SemanticExprValueType value_type,
+                                   const std::string &semantic_name,
+                                   const std::string &expr_text) {
+  SemanticExprItem item;
+  item.kind = kind;
+  item.value_type = value_type;
+  item.semantic_name = semantic_name;
+  item.expr = CreateExprFromText(expr_text);
+  return item;
+}
+
+SemanticExprBreakdown BuildNoMatchBreakdown(const Expr &expr, const std::string &branch_semantic) {
+  SemanticExprBreakdown breakdown;
+  breakdown.matched = false;
+  breakdown.branch_semantic = branch_semantic;
+  breakdown.semantic_kind = SemanticExprKind::kUnknown;
+  breakdown.final_expr = expr;
+  return breakdown;
+}
+
+bool TryMatchPenalty(const std::string &penalty_text,
+                     std::string &hl_text,
+                     std::string &head_cost_text,
+                     std::string &throughput_text) {
+  const auto factors = FlattenTopLevel(penalty_text, " * ");
+  if (factors.size() < 2U) {
+    return false;
+  }
+
+  size_t penalty_inner_index = factors.size();
+  for (size_t i = 0U; i < factors.size(); ++i) {
+    const std::string factor = StripOuterParens(factors[i]);
+    if (factor.rfind("256 - ", 0U) == 0U) {
+      penalty_inner_index = i;
+      break;
+    }
+  }
+  if (penalty_inner_index >= factors.size()) {
+    return false;
+  }
+
+  std::vector<std::string> hl_factors;
+  for (size_t i = 0U; i < factors.size(); ++i) {
+    if (i != penalty_inner_index) {
+      hl_factors.emplace_back(factors[i]);
+    }
+  }
+  hl_text = JoinTopLevel(hl_factors, " * ");
+  if (hl_text.empty()) {
+    return false;
+  }
+
+  std::string penalty_inner = StripOuterParens(factors[penalty_inner_index]);
+  if (penalty_inner.rfind("256 - ", 0U) != 0U) {
+    return false;
+  }
+  penalty_inner = StripOuterParens(penalty_inner.substr(std::string("256 - ").size()));
+  const auto penalty_terms = FlattenTopLevel(penalty_inner, " + ");
+  if (penalty_terms.size() != 2U) {
+    return false;
+  }
+
+  for (const auto &term : penalty_terms) {
+    const auto div_terms = SplitTopLevel(term, " / ");
+    if (div_terms.size() == 2U && IsNumericLiteral(div_terms[0], kPenaltyDivisor)) {
+      throughput_text = div_terms[1];
+    } else {
+      head_cost_text = term;
+    }
+  }
+  return !head_cost_text.empty() && !throughput_text.empty();
+}
+
+bool TryParseBaseDataSize(const std::string &data_size_text,
+                          std::string &dim_product_text,
+                          std::string &data_type_size_text) {
+  const auto mul_terms = FlattenTopLevel(data_size_text, " * ");
+  if (mul_terms.size() < 2U) {
+    return false;
+  }
+  data_type_size_text = mul_terms.back();
+  dim_product_text = JoinTopLevel(std::vector<std::string>(mul_terms.begin(), mul_terms.end() - 1U), " * ");
+  return !dim_product_text.empty() && !data_type_size_text.empty();
+}
+
+bool TryParseAdjustedDataSize(const std::string &data_size_text,
+                              std::string &dim_product_text,
+                              std::string &data_type_size_text,
+                              std::string &block_len_text) {
+  const auto mul_terms = FlattenTopLevel(data_size_text, " * ");
+  if (mul_terms.size() != 2U) {
+    return false;
+  }
+
+  std::string div_term;
+  std::string align_term;
+  if (IsNumericLiteral(mul_terms[0], kUbStrideAlignSize)) {
+    align_term = mul_terms[0];
+    div_term = mul_terms[1];
+  } else if (IsNumericLiteral(mul_terms[1], kUbStrideAlignSize)) {
+    align_term = mul_terms[1];
+    div_term = mul_terms[0];
+  } else {
+    return false;
+  }
+  (void)align_term;
+
+  const auto div_terms = SplitTopLevel(div_term, " / ");
+  if (div_terms.size() != 2U) {
+    return false;
+  }
+  block_len_text = div_terms[1];
+  return TryParseBaseDataSize(div_terms[0], dim_product_text, data_type_size_text);
+}
+
+// Target LoadStore semantic sample:
+// int64_t data_size = ...;
+// double throughput = ...;
+// double cycles = ...;
+// double head_cost = ...;
+// double penalty = ...;
+// branch_perf = cycles + head_cost + penalty;
+//
+// Target LoadUbStride semantic sample (expand_data=true):
+// int64_t block_len = ...;   // if recognizable from expression text
+// int64_t data_size = ...;   // adjusted data size after stride expansion
+// double throughput = ...;
+// double cycles = ...;
+// double head_cost = ...;
+// double penalty = ...;
+// branch_perf = cycles + head_cost + penalty;
+bool TryMatchLoadStoreBreakdown(const Expr &expr,
+                                const std::string &branch_semantic,
+                                SemanticExprBreakdown &breakdown) {
+  const std::string expr_text = StripOuterParens(Str(expr));
+  const auto top_terms = FlattenTopLevel(expr_text, " + ");
+  if (top_terms.size() != 3U) {
+    return false;
+  }
+
+  std::string penalty_text;
+  std::string head_cost_text;
+  std::string throughput_text;
+  size_t penalty_index = top_terms.size();
+  for (size_t i = 0U; i < top_terms.size(); ++i) {
+    if (TryMatchPenalty(top_terms[i], breakdown.branch_semantic, head_cost_text, throughput_text)) {
+      penalty_text = top_terms[i];
+      penalty_index = i;
+      break;
+    }
+  }
+  if (penalty_index >= top_terms.size()) {
+    return false;
+  }
+
+  std::vector<std::string> remain_terms;
+  for (size_t i = 0U; i < top_terms.size(); ++i) {
+    if (i != penalty_index) {
+      remain_terms.emplace_back(top_terms[i]);
+    }
+  }
+
+  std::string cycles_text;
+  std::string data_size_text;
+  bool has_head_cost = false;
+  for (const auto &term : remain_terms) {
+    if (StripOuterParens(term) == StripOuterParens(head_cost_text)) {
+      has_head_cost = true;
+      continue;
+    }
+    const auto div_terms = SplitTopLevel(term, " / ");
+    if (div_terms.size() == 2U && StripOuterParens(div_terms[1]) == StripOuterParens(throughput_text)) {
+      cycles_text = term;
+      data_size_text = div_terms[0];
+    }
+  }
+  if (!has_head_cost || cycles_text.empty() || data_size_text.empty()) {
+    return false;
+  }
+
+  std::string dim_product_text;
+  std::string data_type_size_text;
+  std::string block_len_text;
+  const bool is_adjusted_data =
+      TryParseAdjustedDataSize(data_size_text, dim_product_text, data_type_size_text, block_len_text);
+  if (!is_adjusted_data && !TryParseBaseDataSize(data_size_text, dim_product_text, data_type_size_text)) {
+    return false;
+  }
+  (void)data_type_size_text;
+
+  SemanticExprBreakdown matched = BuildNoMatchBreakdown(expr, branch_semantic);
+  matched.matched = true;
+  matched.semantic_kind = SemanticExprKind::kCycles;
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kDimProduct, SemanticExprValueType::kInt64,
+                                               "dim_product", dim_product_text));
+  if (is_adjusted_data && !block_len_text.empty()) {
+    matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kBlockLen, SemanticExprValueType::kInt64,
+                                                 "block_len", block_len_text));
+  }
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kDataSize, SemanticExprValueType::kInt64,
+                                               "data_size", data_size_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kThroughput, SemanticExprValueType::kDouble,
+                                               "throughput", throughput_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kCycles, SemanticExprValueType::kDouble,
+                                               "cycles", cycles_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kHeadCost, SemanticExprValueType::kDouble,
+                                               "head_cost", head_cost_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kPenalty, SemanticExprValueType::kDouble,
+                                               "penalty", penalty_text));
+  matched.final_expr = CreateExpr("cycles + head_cost + penalty");
+  breakdown = matched;
+  return true;
+}
 }  // namespace
+
+SemanticExprBreakdown TryBreakdownPerfExpr(const Expr &expr, const std::string &branch_semantic) {
+  SemanticExprBreakdown breakdown = BuildNoMatchBreakdown(expr, branch_semantic);
+  if (TryMatchLoadStoreBreakdown(expr, branch_semantic, breakdown)) {
+    return breakdown;
+  }
+  return breakdown;
+}
 
 std::string SanitizeIdentifier(const std::string &raw_name, size_t max_length) {
   std::string result;

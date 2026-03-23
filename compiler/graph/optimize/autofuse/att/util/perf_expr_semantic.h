@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <set>
 #include <string>
+#include <vector>
 #include "base/base_types.h"
 
 namespace att {
@@ -34,6 +35,41 @@ struct SemanticBranchNames {
   std::string true_branch_name;
   std::string false_branch_name;
 };
+
+enum class SemanticExprKind : int32_t {
+  kUnknown = 0,
+  kDimProduct,
+  kBlockLen,
+  kDataSize,
+  kThroughput,
+  kCycles,
+  kHeadCost,
+  kPenalty,
+  kBlockCountStride,
+  kLinear,
+};
+
+enum class SemanticExprValueType : int32_t {
+  kDouble = 0,
+  kInt64,
+};
+
+struct SemanticExprItem {
+  SemanticExprKind kind{SemanticExprKind::kUnknown};
+  SemanticExprValueType value_type{SemanticExprValueType::kDouble};
+  std::string semantic_name;
+  Expr expr;
+};
+
+struct SemanticExprBreakdown {
+  bool matched{false};
+  std::string branch_semantic;
+  SemanticExprKind semantic_kind{SemanticExprKind::kUnknown};
+  std::vector<SemanticExprItem> items;
+  Expr final_expr;
+};
+
+SemanticExprBreakdown TryBreakdownPerfExpr(const Expr &expr, const std::string &branch_semantic);
 
 std::string BuildConditionSemanticName(const std::string &explicit_label,
                                        CondType cond_type,

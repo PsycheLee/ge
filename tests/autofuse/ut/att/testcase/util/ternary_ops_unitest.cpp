@@ -155,26 +155,120 @@ TEST_F(TernaryOpsUtilsUnitTest, TestFallbackSemanticNamingSanitizeTruncateAndCon
   EXPECT_EQ(namer.Allocate("Bad Label###Name"), "bad_label_2");
 }
 
-TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticConditionAndBranchNames) {
-  auto true_case = std::make_shared<IfCase>(
-      CreateExpr("LargeLeafExprAlpha + LargeLeafExprBeta + LargeLeafExprGamma + LargeLeafExprDelta"));
-  auto false_case = std::make_shared<IfCase>(
-      CreateExpr("OtherLargeLeafExprAlpha + OtherLargeLeafExprBeta + OtherLargeLeafExprGamma + OtherLargeLeafExprDelta"));
-  TernaryOp ternary_op(CondType::K_LT, CreateExpr("load_size"), CreateExpr(512), std::move(true_case),
-                       std::move(false_case));
-  ternary_op.SetVariable(CreateExpr("result_perf"));
+TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprMatchLoadStoreFunc) {
+  const Expr expr = CreateExpr("((((x * y) * 2) / (7 + (3 / block_dim))) + 27) + (0 * (256 - (27 + (512 / (7 + (3 / block_dim))))))");
+  const auto breakdown = TryBreakdownPerfExpr(expr, "normal_load_perf");
+
+  ASSERT_TRUE(breakdown.matched);
+  EXPECT_EQ(breakdown.branch_semantic, "normal_load_perf");
+  EXPECT_EQ(breakdown.items.size(), 6U);
+  EXPECT_EQ(breakdown.items[0].semantic_name, "dim_product");
+  EXPECT_EQ(breakdown.items[0].value_type, SemanticExprValueType::kInt64);
+  EXPECT_EQ(Str(breakdown.items[0].expr), "(x * y)");
+  EXPECT_EQ(breakdown.items[1].semantic_name, "data_size");
+  EXPECT_EQ(breakdown.items[1].value_type, SemanticExprValueType::kInt64);
+  EXPECT_EQ(Str(breakdown.items[1].expr), "((x * y) * 2)");
+  EXPECT_EQ(breakdown.items[2].semantic_name, "throughput");
+  EXPECT_EQ(Str(breakdown.items[2].expr), "(7 + (3 / block_dim))");
+  EXPECT_EQ(breakdown.items[3].semantic_name, "cycles");
+  EXPECT_EQ(Str(breakdown.items[3].expr), "(((x * y) * 2) / (7 + (3 / block_dim)))");
+  EXPECT_EQ(breakdown.items[4].semantic_name, "head_cost");
+  EXPECT_EQ(Str(breakdown.items[4].expr), "27");
+  EXPECT_EQ(breakdown.items[5].semantic_name, "penalty");
+  EXPECT_EQ(Str(breakdown.items[5].expr), "(0 * (256 - (27 + (512 / (7 + (3 / block_dim))))))");
+  EXPECT_EQ(Str(breakdown.final_expr), "(cycles + head_cost + penalty)");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprMatchLoadUbStride) {
+  const Expr expr = CreateExpr("(((((((x * y) * 2) / (y * 2)) * 32) / (7 + (3 / block_dim))) + 27) + (1 * (256 - (27 + (512 / (7 + (3 / block_dim)))))))");
+  const auto breakdown = TryBreakdownPerfExpr(expr, "small_load_perf");
+
+  ASSERT_TRUE(breakdown.matched);
+  EXPECT_EQ(breakdown.branch_semantic, "small_load_perf");
+  EXPECT_EQ(breakdown.items.size(), 7U);
+  EXPECT_EQ(breakdown.items[0].semantic_name, "dim_product");
+  EXPECT_EQ(Str(breakdown.items[0].expr), "(x * y)");
+  EXPECT_EQ(breakdown.items[1].semantic_name, "block_len");
+  EXPECT_EQ(breakdown.items[1].value_type, SemanticExprValueType::kInt64);
+  EXPECT_EQ(Str(breakdown.items[1].expr), "(y * 2)");
+  EXPECT_EQ(breakdown.items[2].semantic_name, "data_size");
+  EXPECT_EQ(Str(breakdown.items[2].expr), "((((x * y) * 2) / (y * 2)) * 32)");
+  EXPECT_EQ(breakdown.items[3].semantic_name, "throughput");
+  EXPECT_EQ(Str(breakdown.items[3].expr), "(7 + (3 / block_dim))");
+  EXPECT_EQ(breakdown.items[4].semantic_name, "cycles");
+  EXPECT_EQ(Str(breakdown.items[4].expr), "(((((x * y) * 2) / (y * 2)) * 32) / (7 + (3 / block_dim)))");
+  EXPECT_EQ(breakdown.items[5].semantic_name, "head_cost");
+  EXPECT_EQ(Str(breakdown.items[5].expr), "27");
+  EXPECT_EQ(breakdown.items[6].semantic_name, "penalty");
+  EXPECT_EQ(Str(breakdown.items[6].expr), "(1 * (256 - (27 + (512 / (7 + (3 / block_dim))))))");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprNoMatchFallback) {
+  const Expr expr = CreateExpr("(foo + bar)");
+  const auto breakdown = TryBreakdownPerfExpr(expr, "normal_load_perf");
+
+  EXPECT_FALSE(breakdown.matched);
+  EXPECT_TRUE(breakdown.items.empty());
+  EXPECT_EQ(breakdown.branch_semantic, "normal_load_perf");
+  EXPECT_EQ(Str(breakdown.final_expr), "(foo + bar)");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownWhenMatched) {
+  TernaryOp ternary_op(CondType::K_LT, CreateExpr("load_size"), CreateExpr(512),
+                       CreateExpr("((((((x * y) * 2) / (y * 2)) * 32) / (7 + (3 / block_dim))) + 27) + (1 * (256 - (27 + (512 / (7 + (3 / block_dim)))))))"),
+                       CreateExpr("((((x * y) * 2) / (7 + (3 / block_dim))) + 27) + (0 * (256 - (27 + (512 / (7 + (3 / block_dim))))))"));
+  ternary_op.SetVariable(CreateExpr("branch_perf"));
   ternary_op.SetCondLabel("small_load");
 
-  const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("result_perf");
-  const auto &cond_decl = std::get<PerfDeclStmt>(decl.block.stmts[0]);
-  EXPECT_EQ(cond_decl.var_name, "is_small_load");
+  const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
+  const auto &small_dim_product = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
+  const auto &small_block_len = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[1]);
+  const auto &small_data_size = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[2]);
+  const auto &small_throughput = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[3]);
+  const auto &small_cycles = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[4]);
+  const auto &small_head_cost = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[5]);
+  const auto &small_penalty = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[6]);
+  EXPECT_EQ(small_dim_product.var_name, "dim_product");
+  EXPECT_EQ(small_block_len.var_name, "block_len");
+  EXPECT_EQ(small_data_size.var_name, "data_size");
+  EXPECT_EQ(small_throughput.var_name, "throughput");
+  EXPECT_EQ(small_cycles.var_name, "cycles");
+  EXPECT_EQ(small_head_cost.var_name, "head_cost");
+  EXPECT_EQ(small_penalty.var_name, "penalty");
 
+  const auto &normal_dim_product = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[0]);
+  const auto &normal_data_size = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[1]);
+  const auto &normal_throughput = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[2]);
+  const auto &normal_cycles = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[3]);
+  const auto &normal_head_cost = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[4]);
+  const auto &normal_penalty = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[5]);
+  EXPECT_EQ(normal_dim_product.var_name, "dim_product_1");
+  EXPECT_EQ(normal_data_size.var_name, "data_size_1");
+  EXPECT_EQ(normal_throughput.var_name, "throughput_1");
+  EXPECT_EQ(normal_cycles.var_name, "cycles_1");
+  EXPECT_EQ(normal_head_cost.var_name, "head_cost_1");
+  EXPECT_EQ(normal_penalty.var_name, "penalty_1");
+
+  const auto &assign = std::get<PerfAssignStmt>(decl.block.stmts.back());
+  EXPECT_EQ(Str(assign.expr.expr), "TernaryOp(is_small_load, ((cycles + head_cost) + penalty), ((cycles_1 + head_cost_1) + penalty_1))");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclKeepsFallbackBlockWhenNoMatch) {
+  TernaryOp ternary_op(CondType::K_LT, CreateExpr("load_size"), CreateExpr(512),
+                       CreateExpr("foo + bar + baz + qux + quux + corge + grault"),
+                       CreateExpr("foo + bar + baz + qux + quux + corge + garply"));
+  ternary_op.SetVariable(CreateExpr("branch_perf"));
+  ternary_op.SetCondLabel("small_load");
+
+  const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
   const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
   const auto &true_decl = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
   const auto &false_decl = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[0]);
   EXPECT_EQ(true_decl.var_name, "small_load_perf");
   EXPECT_EQ(false_decl.var_name, "normal_load_perf");
-  EXPECT_NE(true_decl.var_name, "expr1");
-  EXPECT_NE(false_decl.var_name, "expr2");
+  EXPECT_EQ(Str(true_decl.init_expr.expr), "((((((foo + bar) + baz) + qux) + quux) + corge) + grault)");
+  EXPECT_EQ(Str(false_decl.init_expr.expr), "((((((foo + bar) + baz) + qux) + quux) + corge) + garply)");
 }
+
 } //namespace
