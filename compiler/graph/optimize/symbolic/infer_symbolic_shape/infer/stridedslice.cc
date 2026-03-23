@@ -407,7 +407,7 @@ std::vector<int64_t> ConstructAxis(const gert::InferSymbolShapeContext *context,
       } else {
         GELOGW("Invalid axis value %lld, dim number %lld, op node %s.", value, input_dim_num, context->GetNodeName());
       }
-      GELOGD("Get const value %lld and add new axes value %lld for node %s.",
+      GELOGE(1, "Get const value %lld and add new axes value %lld for node %s.",
              value, new_axes.back(), context->GetNodeName());
     } else {
       GELOGW("Failed to get const axis value for node %s.", context->GetNodeName());
@@ -425,7 +425,7 @@ Status ConstructBeginList(const gert::InferSymbolShapeContext *context, size_t d
   std::vector<Expression> begin_values;
   GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kStartInputIndex, begin_values));
   for (size_t i = 0UL; i < axes.size() && i < dim_num; ++i) {
-    GELOGD("Index %zu axe %lld begin %s", i, axes[i], begin_values[i].Serialize().get());
+    GELOGE(1, "Index %zu axe %lld begin %s", i, axes[i], begin_values[i].Serialize().get());
     start_indexes[axes[i]] = begin_values[i];
   }
 
@@ -444,7 +444,7 @@ Status ConstructEndList(const gert::InferSymbolShapeContext *context, const gert
   std::vector<Expression> end_values;
   GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kEndInputIndex, end_values));
   for (size_t i = 0UL; i < axes.size() && i < x_dims.size(); i++) {
-    GELOGD("Index %zu axe %lld end %s", i, axes[i], end_values[i].Serialize().get());
+    GELOGE(1, "Index %zu axe %lld end %s", i, axes[i], end_values[i].Serialize().get());
     end_indexes[axes[i]] = end_values[i];
   }
 
@@ -474,7 +474,7 @@ Status ConstructStrideList(const gert::InferSymbolShapeContext *context, size_t 
   }
   for (size_t i = 0UL; i < axes.size() && i < stride_size; i++) {
     strides_indexes[axes[i]] = stride_values[i];
-    GELOGD("Index %zu axe %lld stride %s", i, axes[i], strides_indexes[i].Serialize().get());
+    GELOGE(1, "Index %zu axe %lld stride %s", i, axes[i], strides_indexes[i].Serialize().get());
   }
 
   return SUCCESS;
@@ -652,7 +652,7 @@ void CalculateOutputDimsForV3(const std::vector<int64_t> &axes, const std::vecto
         CalculateEndValue(index_input.end_indexes[i], input_x_dims[axis_value], step_value) : input_x_dims[axis_value];
     Expression cur_out_size = sym::Ceiling((end_value - begin_value) / step_value);
     cur_out_size = (EXPECT_SYMBOL_LT(cur_out_size, kSymbolZero)) ? kSymbolZero : cur_out_size;
-    GELOGD("Begin %s end %s step %s cur_out_size %s", begin_value.Serialize().get(), end_value.Serialize().get(),
+    GELOGE(1, "Begin %s end %s step %s cur_out_size %s", begin_value.Serialize().get(), end_value.Serialize().get(),
            step_value.Serialize().get(), cur_out_size.Serialize().get());
     output_dims[axis_value] = cur_out_size;
   }
