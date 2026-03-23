@@ -9,6 +9,9 @@
  */
 #include "ternary_op.h"
 #include <cmath>
+#include <memory>
+#include <utility>
+#include "perf_expr_semantic.h"
 
 namespace att {
 namespace {
@@ -285,87 +288,50 @@ void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, Terna
 }
 
 namespace {
-// 叶子节点表达式超过此长度时提取为命名变量，避免内联过长
 constexpr size_t kLeafExprMaxInlineLen = 60U;
-// 条件表达式转为合法 C++ 标识符的最大长度
-constexpr size_t kCondNameMaxLen = 40U;
+constexpr size_t kSemanticNameMaxLen = 40U;
 
-// 将条件表达式字符串化简为合法 C++ 标识符片段，保留语义关键词
-std::string CondExprToId(const std::string &cond_str) {
-  // 替换常见操作符和函数名为可读缩写
-  std::string s = cond_str;
-  auto replace_all = [](std::string &str, const std::string &from, const std::string &to) {
-    size_t pos = 0;
-    while ((pos = str.find(from, pos)) != std::string::npos) {
-      str.replace(pos, from.size(), to);
-      pos += to.size();
-    }
-  };
-  replace_all(s, "IsEqual(", "eq_");
-  replace_all(s, "Mod(", "mod_");
-  replace_all(s, ", 0)", "_0");
-  replace_all(s, " < ", "_lt_");
-  replace_all(s, " > ", "_gt_");
-  replace_all(s, " <= ", "_le_");
-  replace_all(s, " >= ", "_ge_");
-  // 将非字母数字下划线的字符替换为下划线
-  std::string result;
-  result.reserve(s.size());
-  bool prev_under = false;
-  for (char c : s) {
-    if (std::isalnum(static_cast<unsigned char>(c)) || c == '_') {
-      result += c;
-      prev_under = (c == '_');
-    } else if (!prev_under) {
-      result += '_';
-      prev_under = true;
-    }
-  }
-  // 去掉首尾下划线
-  while (!result.empty() && result.front() == '_') result.erase(result.begin());
-  while (!result.empty() && result.back() == '_') result.pop_back();
-  // 截断到最大长度
-  if (result.size() > kCondNameMaxLen) {
-    result = result.substr(0, kCondNameMaxLen);
-    while (!result.empty() && result.back() == '_') result.pop_back();
-  }
-  return result.empty() ? "cond" : result;
-}
+struct BuildStructuredContext {
+  ScopeNamer namer;
+};
 
 std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
   if (type == CondType::K_EQ) {
     return "IsEqual(" + Str(left) + ", " + Str(right) + ")";
-  } else if (type == CondType::K_LT) {
-    return Str(left) + " < " + Str(right);
-  } else if (type == CondType::K_GT) {
-    return Str(left) + " > " + Str(right);
-  } else if (type == CondType::K_LE) {
-    return Str(left) + " <= " + Str(right);
-  } else {
-    return Str(left) + " >= " + Str(right);
   }
+  if (type == CondType::K_LT) {
+    return Str(left) + " < " + Str(right);
+  }
+  if (type == CondType::K_GT) {
+    return Str(left) + " > " + Str(right);
+  }
+  if (type == CondType::K_LE) {
+    return Str(left) + " <= " + Str(right);
+  }
+  return Str(left) + " >= " + Str(right);
 }
 
-// 尝试将字符串解析为数值：处理 "False"/"True" 和纯数字字符串
 bool TryParseConstStr(const std::string &s, double &val) {
-  if (s == "False") { val = 0.0; return true; }
-  if (s == "True")  { val = 1.0; return true; }
+  if (s == "False") {
+    val = 0.0;
+    return true;
+  }
+  if (s == "True") {
+    val = 1.0;
+    return true;
+  }
   try {
     size_t pos = 0;
     val = std::stod(s, &pos);
-    return pos == s.size();  // 整个字符串都被解析
+    return pos == s.size();
   } catch (...) {
     return false;
   }
 }
 
-// 若 cond 两侧均为常量，尝试静态求值；返回 true 并设置 result，否则返回 false
 bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &result) {
   double lv = 0.0;
   double rv = 0.0;
-  // 注意：IsConstExpr() 对 Integer/RealDouble/Rational 均返回 true，
-  // 但 GetConstValue(double) 内部断言只允许 RealDouble/Rational，对 Integer 会 assert。
-  // 因此直接走字符串解析，TryParseConstStr 可以处理所有常量（含 "0", "1", "False", "True"）。
   const bool lv_ok = TryParseConstStr(Str(left), lv);
   const bool rv_ok = TryParseConstStr(Str(right), rv);
   if (!lv_ok || !rv_ok) {
@@ -376,76 +342,235 @@ bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &
       result = std::fabs(lv - rv) < 1e-9;
       break;
     case CondType::K_LT:
-      result = (lv < rv);
+      result = lv < rv;
       break;
     case CondType::K_GT:
-      result = (lv > rv);
+      result = lv > rv;
       break;
     case CondType::K_LE:
-      result = (lv <= rv);
+      result = lv <= rv;
+      break;
+    case CondType::K_GE:
+      result = lv >= rv;
       break;
     default:
-      result = (lv >= rv);
-      break;
+      return false;
   }
   return true;
 }
 
-// 递归分解 IfCase 树，每个非叶节点都提取为独立的 double 变量。
-// 叶子节点表达式超过 kLeafExprMaxInlineLen 时也提取为命名 double 变量。
-// is_root=true 时，返回完整 TernaryOp 表达式供调用者赋值给外层变量（不额外包一层）。
-// is_root=false 时，生成一个 double 子变量，返回该变量名（避免嵌套字面量）。
-// cond_ctx 传递父条件的语义片段，用于子节点命名（空串表示无父条件上下文）。
-std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &counter,
-                             std::string &preamble, bool is_root = false,
-                             const std::string &cond_ctx = "") {
+std::string ResolveSemanticLabel(const IfCase &node, bool is_root, const std::string &fallback_label) {
+  if (!node.GetCondLabel().empty()) {
+    return node.GetCondLabel();
+  }
+  if (is_root && !fallback_label.empty()) {
+    return fallback_label;
+  }
+  return "";
+}
+
+PerfValueType DeducePerfValueType(const Expr &expr) {
+  const std::string expr_str = Str(expr);
+  if (expr_str == "True" || expr_str == "False") {
+    return PerfValueType::kBool;
+  }
+  double dummy = 0.0;
+  if (TryParseConstStr(expr_str, dummy) && expr_str.find('.') == std::string::npos) {
+    return PerfValueType::kInt64;
+  }
+  return PerfValueType::kDouble;
+}
+
+std::shared_ptr<PerfBlock> MakePerfBlock() {
+  return std::make_shared<PerfBlock>();
+}
+
+PerfExprRef MakePerfExprRef(const Expr &expr) {
+  return PerfExprRef{expr};
+}
+
+PerfStmt MakeDeclStmt(const std::string &var_name, PerfValueType value_type, const Expr &expr) {
+  PerfDeclStmt stmt;
+  stmt.var_name = var_name;
+  stmt.value_type = value_type;
+  stmt.init_expr = MakePerfExprRef(expr);
+  stmt.has_init = true;
+  return stmt;
+}
+
+PerfStmt MakeAssignStmt(const std::string &var_name, const Expr &expr) {
+  PerfAssignStmt stmt;
+  stmt.var_name = var_name;
+  stmt.expr = MakePerfExprRef(expr);
+  return stmt;
+}
+
+std::string BuildLeafVarName(BuildStructuredContext &ctx,
+                             const std::string &semantic_label,
+                             PerfValueType value_type) {
+  std::string preferred_name;
+  if (!semantic_label.empty()) {
+    if (value_type == PerfValueType::kBool) {
+      preferred_name = "is_" + semantic_label;
+    } else if (value_type == PerfValueType::kInt64) {
+      preferred_name = semantic_label + "_count";
+    } else {
+      preferred_name = semantic_label + "_perf";
+    }
+  } else if (value_type == PerfValueType::kBool) {
+    preferred_name = "is_semantic";
+  } else if (value_type == PerfValueType::kInt64) {
+    preferred_name = "semantic_count";
+  } else {
+    preferred_name = "semantic_perf";
+  }
+  return ctx.namer.Allocate(SanitizeIdentifier(preferred_name, kSemanticNameMaxLen));
+}
+
+std::string BuildBranchVarName(BuildStructuredContext &ctx,
+                               const std::string &preferred_name) {
+  return ctx.namer.Allocate(SanitizeIdentifier(preferred_name, kSemanticNameMaxLen));
+}
+
+Expr BuildResultExpr(const std::string &name) {
+  return CreateExpr(name.c_str());
+}
+
+Expr BuildTernaryExpr(const std::string &cond_name, const Expr &true_expr, const Expr &false_expr) {
+  const std::string ternary_str = "TernaryOp(" + cond_name + ", " + Str(true_expr) + ", " + Str(false_expr) + ")";
+  return CreateExpr(ternary_str.c_str());
+}
+
+Expr BuildStructuredExpr(const IfCase &node, BuildStructuredContext &ctx, PerfBlock &block, bool is_root,
+                         const std::string &semantic_label) {
   if (node.IsLeaf()) {
-    std::string leaf_expr = Str(node.GetExpr());
-    if (leaf_expr.length() <= kLeafExprMaxInlineLen) {
+    const Expr &leaf_expr = node.GetExpr();
+    if (Str(leaf_expr).length() <= kLeafExprMaxInlineLen) {
       return leaf_expr;
     }
-    // 叶子表达式过长：提取为命名变量，用父条件语义命名（如 _if_small_data / _if_large_data）
-    std::string var_name = cond_ctx.empty()
-        ? prefix + "_val" + std::to_string(counter++)
-        : prefix + "_" + cond_ctx;
-    preamble += "  double " + var_name + " = " + leaf_expr + ";\n";
-    return var_name;
+    const PerfValueType leaf_type = DeducePerfValueType(leaf_expr);
+    const std::string leaf_var_name = BuildLeafVarName(ctx, semantic_label, leaf_type);
+    block.stmts.emplace_back(MakeDeclStmt(leaf_var_name, leaf_type, leaf_expr));
+    return BuildResultExpr(leaf_var_name);
   }
-  // 常量条件折叠：若 cond 两侧均为常量，直接取对应分支，不生成 bool/TernaryOp
-  if (bool const_result = false; TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(),
-                                                  const_result)) {
+
+  bool const_result = false;
+  if (TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(), const_result)) {
     const IfCase &taken = const_result ? *node.GetChoiceA() : *node.GetChoiceB();
-    return DecomposeIfCase(taken, prefix, counter, preamble, is_root, cond_ctx);
+    return BuildStructuredExpr(taken, ctx, block, is_root, semantic_label);
   }
-  // 用条件表达式生成有语义的条件变量名；优先级：IfCase自身标签 > 根节点调用方标签 > 表达式推导
-  const std::string cond_expr_str = CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight());
-  const std::string &node_label = node.GetCondLabel();
-  const std::string cond_id = !node_label.empty() ? node_label
-                              : (is_root && !cond_ctx.empty()) ? cond_ctx
-                              : CondExprToId(cond_expr_str);
-  const std::string cond_name = prefix + "_if_" + cond_id;
-  preamble += "  bool " + cond_name + " = " + cond_expr_str + ";\n";
-  // 子节点用 true/false 上下文命名（加 _yes/_no 后缀避免与 cond 变量名冲突）
-  const std::string true_ctx = "if_" + cond_id + "_yes";
-  const std::string false_ctx = "if_" + cond_id + "_no";
-  const std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble, false, true_ctx);
-  const std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble, false, false_ctx);
-  const std::string tenary_str = "TernaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
+
+  const std::string resolved_label = ResolveSemanticLabel(node, is_root, semantic_label);
+  const std::string cond_name = BuildBranchVarName(
+      ctx,
+      BuildConditionSemanticName(resolved_label, node.GetCondType(), node.GetCondLeft(), node.GetCondRight(),
+                                 kSemanticNameMaxLen));
+  const Expr cond_expr = CreateExpr(CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()).c_str());
+  block.stmts.emplace_back(MakeDeclStmt(cond_name, PerfValueType::kBool, cond_expr));
+
+  auto if_stmt = std::make_shared<PerfIfStmt>();
+  if_stmt->cond_name = cond_name;
+  if_stmt->cond_expr = MakePerfExprRef(cond_expr);
+  if_stmt->true_block = MakePerfBlock();
+  if_stmt->false_block = MakePerfBlock();
+
+  const auto branch_names = BuildBranchSemanticNames(resolved_label, node.GetCondType(), node.GetCondLeft(),
+                                                     node.GetCondRight(), kSemanticNameMaxLen);
+  const Expr true_expr = BuildStructuredExpr(*node.GetChoiceA(), ctx, *if_stmt->true_block, false,
+                                             branch_names.true_branch_name);
+  const Expr false_expr = BuildStructuredExpr(*node.GetChoiceB(), ctx, *if_stmt->false_block, false,
+                                              branch_names.false_branch_name);
+  block.stmts.emplace_back(if_stmt);
+
+  const Expr ternary_expr = BuildTernaryExpr(cond_name, true_expr, false_expr);
   if (is_root) {
-    return tenary_str;
+    return ternary_expr;
   }
-  // 非根节点：提取为命名 double 变量
-  std::string sub_var = cond_ctx.empty()
-      ? prefix + "_branch" + std::to_string(counter++)
-      : prefix + "_" + cond_ctx;
-  preamble += "  double " + sub_var + " = " + tenary_str + ";\n";
-  return sub_var;
+
+  const std::string branch_var_name =
+      BuildBranchVarName(ctx, semantic_label.empty() ? "semantic_perf" : semantic_label);
+  block.stmts.emplace_back(MakeDeclStmt(branch_var_name, PerfValueType::kDouble, ternary_expr));
+  return BuildResultExpr(branch_var_name);
+}
+
+std::string PerfValueTypeToCppType(PerfValueType value_type) {
+  switch (value_type) {
+    case PerfValueType::kBool:
+      return "bool";
+    case PerfValueType::kInt64:
+      return "int64_t";
+    case PerfValueType::kDouble:
+      return "double";
+    default:
+      return "double";
+  }
+}
+
+void AppendIndent(std::string &out, int indent) {
+  out.append(static_cast<size_t>(indent), ' ');
+}
+
+void RenderPerfBlock(const PerfBlock &block, std::string &out, int indent);
+
+void RenderPerfStmt(const PerfStmt &stmt, std::string &out, int indent) {
+  if (std::holds_alternative<PerfDeclStmt>(stmt)) {
+    const auto &decl = std::get<PerfDeclStmt>(stmt);
+    AppendIndent(out, indent);
+    out += PerfValueTypeToCppType(decl.value_type) + " " + decl.var_name;
+    if (decl.has_init) {
+      out += " = " + Str(decl.init_expr.expr);
+    }
+    out += ";\n";
+    return;
+  }
+  if (std::holds_alternative<PerfAssignStmt>(stmt)) {
+    const auto &assign = std::get<PerfAssignStmt>(stmt);
+    AppendIndent(out, indent);
+    out += assign.var_name + " = " + Str(assign.expr.expr) + ";\n";
+    return;
+  }
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(stmt);
+  AppendIndent(out, indent);
+  out += "if (" + if_stmt->cond_name + ") {\n";
+  RenderPerfBlock(*if_stmt->true_block, out, indent + 2);
+  AppendIndent(out, indent);
+  out += "} else {\n";
+  RenderPerfBlock(*if_stmt->false_block, out, indent + 2);
+  AppendIndent(out, indent);
+  out += "}\n";
+}
+
+void RenderPerfBlock(const PerfBlock &block, std::string &out, int indent) {
+  for (const auto &stmt : block.stmts) {
+    RenderPerfStmt(stmt, out, indent);
+  }
+}
+
+std::string RenderStructuredPerfPreamble(const StructuredPerfDecl &decl) {
+  std::string out;
+  RenderPerfBlock(decl.block, out, 2);
+  return out;
 }
 }  // namespace
 
+StructuredPerfDecl TernaryOp::BuildStructuredPerfDecl(const std::string &var_name) const {
+  StructuredPerfDecl decl;
+  decl.result_var_name = var_name;
+  decl.result_type = DeducePerfValueType(variable_);
+  BuildStructuredContext ctx;
+  const Expr result_expr = BuildStructuredExpr(*ternary_op_, ctx, decl.block, true, cond_label_);
+  decl.block.stmts.emplace_back(MakeAssignStmt(var_name, result_expr));
+  return decl;
+}
+
+std::string TernaryOp::GetStructuredPerfCanonicalKey(const StructuredPerfDecl &decl) const {
+  return RenderStructuredPerfPreamble(decl) + "  " + decl.result_var_name + " = " + Str(variable_) + "\n";
+}
+
 void TernaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
                                    std::string &tenary_expr) const {
-  int counter = 0;
-  tenary_expr = DecomposeIfCase(*ternary_op_, var_prefix, counter, preamble, true, cond_label_);
+  const StructuredPerfDecl decl = BuildStructuredPerfDecl(var_prefix);
+  preamble = RenderStructuredPerfPreamble(decl);
+  tenary_expr = Str(std::get<PerfAssignStmt>(decl.block.stmts.back()).expr.expr);
 }
 }  // namespace att

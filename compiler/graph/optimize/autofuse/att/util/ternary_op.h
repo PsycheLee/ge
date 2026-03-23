@@ -11,10 +11,14 @@
 #ifndef ATT_TERNARY_OP_H_
 #define ATT_TERNARY_OP_H_
 
+#include <memory>
 #include <stack>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 #include "base/base_types.h"
 #include "framework/common/debug/ge_log.h"
-#include "ternary_op.h"
 
 namespace att {
 enum class CondType : int32_t {
@@ -58,6 +62,50 @@ class IfCase {
   std::shared_ptr<IfCase> choice_b_;
 };
 
+enum class PerfValueType : int32_t {
+  kBool = 0,
+  kDouble,
+  kInt64,
+};
+
+struct PerfExprRef {
+  Expr expr;
+};
+
+struct PerfIfStmt;
+struct PerfBlock;
+
+struct PerfDeclStmt {
+  std::string var_name;
+  PerfValueType value_type{PerfValueType::kDouble};
+  PerfExprRef init_expr{};
+  bool has_init{false};
+};
+
+struct PerfAssignStmt {
+  std::string var_name;
+  PerfExprRef expr;
+};
+
+using PerfStmt = std::variant<PerfDeclStmt, PerfAssignStmt, std::shared_ptr<PerfIfStmt>>;
+
+struct PerfBlock {
+  std::vector<PerfStmt> stmts;
+};
+
+struct PerfIfStmt {
+  std::string cond_name;
+  PerfExprRef cond_expr;
+  std::shared_ptr<PerfBlock> true_block;
+  std::shared_ptr<PerfBlock> false_block;
+};
+
+struct StructuredPerfDecl {
+  std::string result_var_name;
+  PerfValueType result_type{PerfValueType::kDouble};
+  PerfBlock block;
+};
+
 class TernaryOp {
 public:
   TernaryOp() = default;
@@ -81,11 +129,13 @@ public:
   void SetCondLabel(const std::string &label);
   void UpdateRelatedVars(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   void Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars);
+  StructuredPerfDecl BuildStructuredPerfDecl(const std::string &var_name) const;
+  std::string GetStructuredPerfCanonicalKey(const StructuredPerfDecl &decl) const;
   void DecomposeNamedVars(const std::string &var_prefix, std::string &preamble, std::string &tenary_expr) const;
 private:
   Expr variable_;
   std::string description_;  // 描述信息（包含形状），用于注释显示
-  std::string cond_label_;   // 根条件语义标签，用于 DecomposeNamedVars 命名
+  std::string cond_label_;   // 条件语义标签，structured decomposition 经 perf_expr_semantic 命名
   std::shared_ptr<IfCase> ternary_op_;
   std::vector<Expr> related_vars_;
 };
