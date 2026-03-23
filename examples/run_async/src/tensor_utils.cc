@@ -97,9 +97,19 @@ ge::Status ConstructHostTensor(const gert::StorageShape &shape, gert::Tensor &te
 
 void PrintTensorData(gert::Tensor &tensor) {
   // 当前写死的float类型，如果模型有变更这里可能要修改
+  auto shape = tensor.GetStorageShape();
+  std::cout << "Tensor Shape [";
+  for (size_t i = 0UL; i < shape.GetDimNum(); i++) {
+    std::cout << shape.GetDim(i);
+    if (i < shape.GetDimNum() - 1) {
+      std::cout << ", ";
+    }
+  }
+  std::cout << "]" << std::endl;
+
   float *output_data = reinterpret_cast<float *>(tensor.GetAddr());
   const size_t output_size = tensor.GetSize();
-  std::cout << "[";
+  std::cout << "Tensor Data [";
   for (size_t i = 0UL; i < output_size / sizeof(float); i++) {
     std::cout << output_data[i];
     if (i < output_size / sizeof(float) - 1) {

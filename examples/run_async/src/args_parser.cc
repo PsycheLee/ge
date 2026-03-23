@@ -81,13 +81,14 @@ bool ParseArgs(Args &args, int argc, char **argv) {
     {"device_id", required_argument, 0, 'd'},
     {"input_shapes", required_argument, 0, 'i'},
     {"output_shapes", required_argument, 0, 'o'},
+    {"is_static_model", required_argument, 0, 's'},
     {nullptr, 0, nullptr, 0}
   };
   std::string input_shapes_str;
   std::string output_shapes_str;
   while (true) {
     int option_index = 0;
-    int arg = getopt_long(argc, argv, "hm:t:d:i:o:", long_options, &option_index);
+    int arg = getopt_long(argc, argv, "hm:t:d:i:o:s", long_options, &option_index);
     if (arg == -1) break;
     switch (arg) {
       case 'h':
@@ -108,6 +109,9 @@ bool ParseArgs(Args &args, int argc, char **argv) {
           return false;
         }
         break;
+      case 's':
+        args.is_static_model = (optarg == "true") ? true : false;
+        break;
       case 'o':
         output_shapes_str = optarg;
         if (!ParserStorageShapes(output_shapes_str, args.output_shapes)) {
@@ -118,10 +122,14 @@ bool ParseArgs(Args &args, int argc, char **argv) {
         return false;
     }
   }
-
+  if (args.is_static_model && output_shape_str.empty()) {
+    std::cout << "Static model should set output_shape which used to allocate output memory." << std::endl;
+    return false;
+  }
   std::cout << "model config: model_path=" << args.model_path
       << ", model_type=" << static_cast<int32_t>(args.model_type)
       << ", device_id=" << args.device_id
+      << ", is_static_model=" << args.is_static_model
       << ", input_shapes=" << input_shapes_str
       << ", output_shapes=" << output_shapes_str
       << std::endl;
@@ -135,10 +143,12 @@ void PrintHelpInfo() {
   std::cout << "  --device_id          device_id (default: 0)" << std::endl;
   std::cout << "  --input_shapes       model input shape, example: 0:[1,2];1:[2,2]" << std::endl;
   std::cout << "  --output_shapes      model output shape, example: 0:[1,2];1:[2,2]" << std::endl;
+  std::cout << "  --is_static_model    dyanmic model: false, static model: true" << std::endl;
   std::cout << "  --help               Show this help message" << std::endl;
   std::cout << std::endl;
   std::cout << "Examples:" << std::endl;
-  std::cout << "  ./run_graph_async --model_path=\"./data/resnet50_Opset16.onnx\" --model_type=2 --device_id=1 --input_shapes=\"0:[1,3,224,224]\" --output_shapes=\"0:[1,1000]\"" << std::endl;
+  std::cout << "  ./run_graph_async --model_path=\"./model/conv2d.onnx\" --model_type=2 --device_id=1 --input_shapes=\"0:[1,3,224,224]\" --output_shapes=\"0:[1,1000]\" --is_static_model=\"true\"" << std::endl;
+  std::cout << "  ./run_graph_async --model_path=\"./model/dynamic_conv2d.onnx\" --model_type=2 --device_id=1 --input_shapes=\"0:[1,3,224,224]\" --is_static_model=\"false\"" << std::endl;
   std::cout << "  ./recomand_exec --help" << std::endl;
 }
 }
