@@ -74,25 +74,5 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcRemainderTmpSize(const ge::AscN
   return GetTmpBuffer(totalSize);
 }
 
-/**
- * Get temp buffer factor size for Remainder operation
- * @param typeSize: data type size in bytes (4 for both float and int32)
- * @param maxLiveNodeCount: output, the multiplier for input data size
- * @param extraBuf: output, extra buffer size needed
- * 
- * Supported data types: float (4 bytes), int32 (4 bytes)
- * Both types require the same temp buffer size since computation is done in float.
- */
-void GetRemainderTmpBufferFactorSize(const uint32_t typeSize, uint32_t &maxLiveNodeCount, 
-                                     uint32_t &extraBuf) {
-  // Remainder needs 3 intermediate buffers of same size as input
-  // maxLiveNodeCount = 3 (for div_res, floor_res, mul_res)
-  // extraBuf = 0
-  // This applies to both float and int32 data types
-  (void)typeSize;  // Both float and int32 have size 4, no difference in calculation
-  maxLiveNodeCount = REMAINDER_TMP_BUF_FACTOR;
-  extraBuf = 0;
-}
-
 }  // namespace ascir
 }  // namespace ge
