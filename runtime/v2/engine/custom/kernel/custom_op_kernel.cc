@@ -13,8 +13,6 @@
 #include "common/checker.h"
 #include "graph/custom_op_factory.h"
 #include "graph/custom_op.h"
-#include "exe_graph/runtime/extended_kernel_context.h"
-#include "exe_graph/runtime/eager_op_execution_context.h"
 #include "kernel/memory/multi_stream_mem_block.h"
 #include "graph/def_types.h"
 #include "graph/utils/type_utils.h"
