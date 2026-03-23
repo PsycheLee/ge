@@ -905,4 +905,67 @@ tmp4 = ge.NetOutput(NetOutput, [tmp3])
 ununsed nodes: []
 )");
 }
+
+TEST_F(LoopAscIrLowerPrunerUT, SubgraphRecoverDisabledByDefault) {
+  // 默认 enable_subgraph_recover=false，Lowering 不做深拷贝，pre_lowering_graph_ 为 nullptr
+  // DfxForAscBackendOp 中 DumpSubgraphFromOriginNodes 应跳过落盘，整体流程正常
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(x);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  // 确保 enable_subgraph_recover 为默认值 false
+  ASSERT_FALSE(ge::AutoFuseConfig::LoweringConfig().enable_subgraph_recover);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(x, [])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Exp, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+ununsed nodes: []
+)");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, SubgraphRecoverEnabledDoesNotBreakLowering) {
+  // 使能 enable_subgraph_recover=true，Lowering 会深拷贝原始图
+  // DfxForAscBackendOp 中 DumpSubgraphFromOriginNodes 尝试落盘，但不影响主流程返回值
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(x);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  AutoFuseConfig::MutableLoweringConfig().enable_subgraph_recover = true;
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(x, [])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Exp, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+ununsed nodes: []
+)");
+
+  AutoFuseConfig::MutableLoweringConfig().enable_subgraph_recover = false;
+}
 }  // namespace ge

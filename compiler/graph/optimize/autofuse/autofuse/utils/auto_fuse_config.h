@@ -160,6 +160,7 @@ class AutoFuseConfig {
     bool experimental_lowering_gather{false};
     bool experimental_lowering_matmul{false};
     bool experimental_disable_lifting{false};
+    bool enable_subgraph_recover{false};  // 是否使能融合子图还原落盘（--subgraph_recover=true）
   };
 
  public:
@@ -281,6 +282,9 @@ class AutoFuseConfig {
     bool disable_lifting =
         all_flags.find("--disable_lifting") != all_flags.end() && all_flags["--disable_lifting"] == "true";
     this->lowering_strategy_config_.experimental_disable_lifting = disable_lifting;
+    bool enable_subgraph_recover =
+        all_flags.find("--subgraph_recover") != all_flags.end() && all_flags["--subgraph_recover"] == "true";
+    this->lowering_strategy_config_.enable_subgraph_recover = enable_subgraph_recover;
     return;
   }
   LoweringStrategyConfig lowering_strategy_config_;

@@ -9,6 +9,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <chrono>
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <set>
+#include <string>
 #include <gtest/gtest.h>
 
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
@@ -34,6 +40,26 @@ using namespace testing;
 
 namespace ge {
 namespace {
+bool IsOriginSubgraphOmFile(const std::string &file_name) {
+  constexpr const char *kSuffix = "_origin_subgraph.om";
+  return (file_name.size() >= strlen(kSuffix)) &&
+         (file_name.compare(file_name.size() - strlen(kSuffix), strlen(kSuffix), kSuffix) == 0);
+}
+
+std::set<std::string> CollectOriginSubgraphOmFilesInCwd() {
+  std::set<std::string> files;
+  const auto cwd = std::filesystem::current_path();
+  for (const auto &entry : std::filesystem::directory_iterator(cwd)) {
+    if (!entry.is_regular_file()) {
+      continue;
+    }
+    const auto file_name = entry.path().filename().string();
+    if (IsOriginSubgraphOmFile(file_name)) {
+      files.insert(file_name);
+    }
+  }
+  return files;
+}
 }  // namespace
 
 class FusionStrategySolverST : public testing::Test {
