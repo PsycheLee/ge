@@ -288,6 +288,12 @@ build_test_ascir_st() {
   echo "build test_ascir_st success!"
 
   cp ${BUILD_PATH}/tests/autofuse/st/ascir/test_ascir_st  ${OUTPUT_PATH}
+
+  # Set LD_LIBRARY_PATH to find shared libraries at runtime
+  # Build directories must come first to use the built libraries
+  export LD_LIBRARY_PATH="${BUILD_PATH}/tests/autofuse:${BUILD_PATH}/tests/autofuse/depends/slog:${BUILD_PATH}/tests/autofuse/depends/runtime:${BUILD_PATH}/tests/autofuse/depends/trace:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/meta:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir:${BUILD_PATH}/graph_metadef/graph/expression:${BUILD_PATH}/graph_metadef/graph:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}"
+
+  ldd -r ${OUTPUT_PATH}/test_ascir_st
   RUN_TEST_CASE=${OUTPUT_PATH}/test_ascir_st && ${RUN_TEST_CASE}
 
   if [ $? -ne 0 ]
@@ -353,6 +359,11 @@ build_st_optimize() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/st/optimize/optimize_st  ${OUTPUT_PATH}
+
+  # Set LD_LIBRARY_PATH to find shared libraries at runtime
+  export LD_LIBRARY_PATH="${BUILD_PATH}/tests/autofuse:${BUILD_PATH}/tests/autofuse/depends/slog:${BUILD_PATH}/tests/autofuse/depends/runtime:${BUILD_PATH}/tests/autofuse/depends/trace:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/meta:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir:${BUILD_PATH}/graph_metadef/graph/expression:${BUILD_PATH}/graph_metadef/graph:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}"
+
+  ldd -r ${OUTPUT_PATH}/optimize_st
   RUN_TEST_CASE=${OUTPUT_PATH}/optimize_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
@@ -396,6 +407,11 @@ build_st_autofuse() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/st/autofuse/autofusion_st  ${OUTPUT_PATH}
+
+  # Set LD_LIBRARY_PATH to find shared libraries at runtime
+  export LD_LIBRARY_PATH="${BUILD_PATH}/tests/autofuse:${BUILD_PATH}/tests/autofuse/depends/slog:${BUILD_PATH}/tests/autofuse/depends/runtime:${BUILD_PATH}/tests/autofuse/depends/trace:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/meta:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir:${BUILD_PATH}/graph_metadef/graph/expression:${BUILD_PATH}/graph_metadef/graph:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}"
+
+  ldd -r ${OUTPUT_PATH}/autofusion_st
   RUN_TEST_CASE=${OUTPUT_PATH}/autofusion_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
@@ -449,6 +465,11 @@ build_st_common() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/st/common/test_common_st  ${OUTPUT_PATH}
+
+  # Set LD_LIBRARY_PATH to find shared libraries at runtime
+  export LD_LIBRARY_PATH="${BUILD_PATH}/tests/autofuse:${BUILD_PATH}/tests/autofuse/depends/slog:${BUILD_PATH}/tests/autofuse/depends/runtime:${BUILD_PATH}/tests/autofuse/depends/trace:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/meta:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir:${BUILD_PATH}/graph_metadef/graph/expression:${BUILD_PATH}/graph_metadef/graph:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}"
+
+  ldd -r ${OUTPUT_PATH}/test_common_st
   RUN_TEST_CASE=${OUTPUT_PATH}/test_common_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
@@ -813,6 +834,11 @@ build_ut_att() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
+
+  # Set LD_LIBRARY_PATH to find shared libraries at runtime
+  # Build directories must come first to use the built libraries
+  export LD_LIBRARY_PATH="${BUILD_PATH}/tests/autofuse:${BUILD_PATH}/tests/autofuse/depends/slog:${BUILD_PATH}/tests/autofuse/depends/runtime:${BUILD_PATH}/tests/autofuse/depends/trace:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/meta:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir:${BUILD_PATH}/graph_metadef/graph/expression:${BUILD_PATH}/graph_metadef/graph:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}"
+
   ldd -r ${OUTPUT_PATH}/att_ut
   RUN_TEST_CASE=${OUTPUT_PATH}/att_ut && ${RUN_TEST_CASE}
 
@@ -851,6 +877,12 @@ build_st_att() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/st/att/att_st  ${OUTPUT_PATH}
+
+  # Set LD_LIBRARY_PATH to find shared libraries at runtime
+  # Build directories must come first to use the built libraries
+  export LD_LIBRARY_PATH="${BUILD_PATH}/tests/autofuse:${BUILD_PATH}/tests/autofuse/depends/slog:${BUILD_PATH}/tests/autofuse/depends/runtime:${BUILD_PATH}/tests/autofuse/depends/trace:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/meta:${BUILD_PATH}/compiler/graph/optimize/autofuse/ascir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir/generator:${BUILD_PATH}/graph_metadef/graph/ascendc_ir:${BUILD_PATH}/graph_metadef/graph/expression:${BUILD_PATH}/graph_metadef/graph:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}"
+
+  ldd -r ${OUTPUT_PATH}/att_st
   RUN_TEST_CASE=${OUTPUT_PATH}/att_st && ${RUN_TEST_CASE}
 
   if [ $? -ne 0 ]
