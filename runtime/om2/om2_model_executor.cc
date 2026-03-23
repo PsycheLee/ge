@@ -127,7 +127,11 @@ class Om2ModelExecutor::Impl {
 
     GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
     ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
-    GE_ASSERT_TRUE(archive.IsGood());
+    if (!archive.IsGood()) {
+      GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+             "[Check][Param] Invalid om2 model buffer or model length, archive init failed.");
+      return ACL_ERROR_GE_PARAM_INVALID;
+    }
     const auto file_names = archive.ListFiles();
 
     for (const auto &file_name : file_names) {
