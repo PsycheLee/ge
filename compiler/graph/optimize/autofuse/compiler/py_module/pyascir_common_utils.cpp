@@ -89,10 +89,9 @@ bool ComputeGraphDeserialize(const std::string to_be_deserialized, PyObject* py_
   return true;
 }
 
-PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kwds)
+PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args)
 {
   (void)self_pyobject;
-  (void)kwds;
   std::string type_graph = "asc_graph";
   std::string type_shape_info = "symbol_source_info";
   std::string type_compute_graph = "compute_graph";
@@ -167,17 +166,15 @@ bool PyListToVector(PyObject *list, std::vector<std::string> &vec) {
   return true;
 }
 
-PyObject *UtilsReportDurations(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
+PyObject *UtilsReportDurations(PyObject *self_pyobject, PyObject *args) {
   (void)self_pyobject;
   (void)args;
-  (void)kwds;
   ReportTracingRecordDuration(ge::TracingModule::kAutoFuseBackend);
   Py_RETURN_NONE;
 }
 
-PyObject *UtilsDurationRecord(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
+PyObject *UtilsDurationRecord(PyObject *self_pyobject, PyObject *args) {
   (void)self_pyobject;
-  (void)kwds;
   PyObject* target_list_obj = nullptr;
   long long start;
   long long duration;
@@ -195,9 +192,8 @@ PyObject *UtilsDurationRecord(PyObject *self_pyobject, PyObject *args, PyObject 
   Py_RETURN_NONE;
 }
 
-PyObject *UtilsSetPlatform(const PyObject *self_pyobject, PyObject *args, const PyObject *kwds) {
+PyObject *UtilsSetPlatform(const PyObject *self_pyobject, PyObject *args) {
   (void)self_pyobject;
-  (void)kwds;
   const char *platform = nullptr;
   if (PyArg_ParseTuple(args, "s", &platform) == kPythonFail) {
     return PyErr_Format(PyExc_TypeError, "UtilsSetPlatform param parse failed, expected string");
