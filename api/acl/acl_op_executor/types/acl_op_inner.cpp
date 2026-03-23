@@ -141,48 +141,40 @@ void AclOp::Init(const AclOp& aclOp)
 void AclOp::BackupConst() const
 {
     for (int32_t i = 0; i < numInputs; ++i) {
-        aclTensorDesc **const tmp = const_cast<aclTensorDesc **>(const_cast<aclTensorDesc *const *>(inputDesc));
-        tmp[i]->BackupConst();
+        inputDesc[i]->BackupConst();
     }
     for (int32_t i = 0; i < numOutputs; ++i) {
-        aclTensorDesc **const tmp = const_cast<aclTensorDesc **>(const_cast<aclTensorDesc *const *>(outputDesc));
-        tmp[i]->BackupConst();
+        outputDesc[i]->BackupConst();
     }
 }
 
 void AclOp::RecoverConst() const
 {
     for (int32_t i = 0; i < numInputs; ++i) {
-        aclTensorDesc **const tmp = const_cast<aclTensorDesc **>(const_cast<aclTensorDesc *const *>(inputDesc));
-        tmp[i]->RecoverConst();
+        inputDesc[i]->RecoverConst();
     }
     for (int32_t i = 0; i < numOutputs; ++i) {
-        aclTensorDesc **const tmp = const_cast<aclTensorDesc **>(const_cast<aclTensorDesc *const *>(outputDesc));
-        tmp[i]->RecoverConst();
+        outputDesc[i]->RecoverConst();
     }
 }
 
 void AclOp::BackupDimsAndShapeRanges() const
 {
     for (int32_t i = 0; i < numInputs; ++i) {
-        aclTensorDesc **const tmp = const_cast<aclTensorDesc **>(const_cast<aclTensorDesc *const *>(inputDesc));
-        tmp[i]->BackupDimsAndShapeRanges();
+        inputDesc[i]->BackupDimsAndShapeRanges();
     }
     for (int32_t i = 0; i < numOutputs; ++i) {
-        aclTensorDesc **const tmp = const_cast<aclTensorDesc **>(const_cast<aclTensorDesc *const *>(outputDesc));
-        tmp[i]->BackupDimsAndShapeRanges();
+        outputDesc[i]->BackupDimsAndShapeRanges();
     }
 }
 
 void AclOp::RecoverDimsAndShapeRanges() const
 {
     for (int32_t i = 0; i < numInputs; ++i) {
-        aclTensorDesc **const tmp = const_cast<aclTensorDesc **>(const_cast<aclTensorDesc *const *>(inputDesc));
-        tmp[i]->RecoverDimsAndShapeRanges();
+        inputDesc[i]->RecoverDimsAndShapeRanges();
     }
     for (int32_t i = 0; i < numOutputs; ++i) {
-        aclTensorDesc **const tmp = const_cast<aclTensorDesc **>(const_cast<aclTensorDesc *const *>(outputDesc));
-        tmp[i]->RecoverDimsAndShapeRanges();
+        outputDesc[i]->RecoverDimsAndShapeRanges();
     }
 }
 } // namespace acl
