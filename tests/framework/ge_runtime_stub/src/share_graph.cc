@@ -13476,4 +13476,88 @@ ComputeGraphPtr ShareGraph::BuildCaseWithNestedPartitionedCall() {
   (void)main_graph->AddSubGraph(batch2);
   return main_graph;
 }
+
+/**
+ * Split-Reshape融合测试图
+ * Data -> Split -> Reshape(squeeze) -> Abs -> NetOutput
+ *              |-> Abs -> NetOutput
+ *              |-> Reshape(squeeze) -> ReduceSum -> NetOutput
+ * 测试场景：Split输出经过Reshape squeeze后接不同类型的节点
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticSplitReshapeSqueezeGraph() {
+  DEF_GRAPH(g1) {
+    // Data -> Split
+    CHAIN(NODE("data1", "Data")->NODE("split", "SplitV")->NODE("reshape1", "Reshape")->NODE("abs1", "Abs")->NODE("NetOutput", "NetOutput"));
+    // Split output 1 -> Abs
+    CHAIN(NODE("split", "SplitV")->EDGE(1, 0)->NODE("abs2", "Abs")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+    // Split output 2 -> Reshape -> ReduceSum
+    CHAIN(NODE("split", "SplitV")->EDGE(2, 0)->NODE("reshape2", "Reshape")->NODE("reduce", "ReduceSumD")->EDGE(0, 2)->NODE("NetOutput", "NetOutput"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  // Data node
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 96, 1, 16});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  // SplitV node
+  auto split = graph->FindNode("split");
+  split->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"size_splits", 1}, {"split_dim", 2}};
+  split->GetOpDesc()->MutableAllOutputName() = {{"y0", 0}, {"y1", 1}, {"y2", 2}};
+  AttrUtils::SetInt(split->GetOpDesc(), "num_split", 3);
+  split->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(split->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 32, 1, 16});
+  AddCompileResult(split, false);
+
+  // Reshape1 node (squeeze shape 1 axis)
+  auto reshape1 = graph->FindNode("reshape1");
+  reshape1->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"shape", 1}};
+  reshape1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reshape1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reshape1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 32, 16});
+  AddCompileResult(reshape1, false);
+
+  // Abs1 node
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 32, 16});
+  AddCompileResult(abs1, false);
+
+  // Abs2 node
+  auto abs2 = graph->FindNode("abs2");
+  abs2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 32, 1, 16});
+  AddCompileResult(abs2, false);
+
+  // Reshape2 node (squeeze shape 1 axis)
+  auto reshape2 = graph->FindNode("reshape2");
+  reshape2->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"shape", 1}};
+  reshape2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reshape2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reshape2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 32, 16});
+  AddCompileResult(reshape2, false);
+
+  // ReduceSumD node
+  auto reduce = graph->FindNode("reduce");
+  reduce->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  reduce->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(reduce->GetOpDesc(), "axes", {1});
+  AttrUtils::SetBool(reduce->GetOpDesc(), "keep_dims", true);
+  reduce->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reduce->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 1, 16});
+  AddCompileResult(reduce, false);
+
+  // NetOutput node
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"abs1", "abs2", "reduce"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 0, 0});
+
+  return graph;
+}
 }  // namespace gert
