@@ -177,6 +177,7 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   }
   GE_ASSERT_GRAPH_SUCCESS(ProcessControlEdge(graph));
   const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_CHECK_NOTNULL(backend_spec);
   LoweringConfig config;
   config.max_loop_ops = AutoFuseConfig::LoweringConfig().max_fused_loop_ops;
   config.max_loop_loads = backend_spec->max_load_num;
