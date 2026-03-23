@@ -9,12 +9,51 @@
  */
 
 #include "exe_graph/lowering/shape_utils.h"
+#include <mutex>
 #include "graph/utils/type_utils.h"
 #include "graph/utils/math_util.h"
 #include "common/checker.h"
+#include "runtime/rt_external.h"
 
 namespace gert {
 const Shape g_vec_1_shape = {1};
+
+static std::once_flag g_padding_size_flag;
+static uint64_t g_cached_padding_size = 32UL;
+
+static bool QueryPaddingSizeFromSocSpec(uint64_t &padding_size) {
+  constexpr uint32_t kMaxValueLen = 32U;
+  char padding_size_str[kMaxValueLen] = {0};
+  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
+  if (ret != RT_ERROR_NONE) {
+    GELOGW("[Get][PaddingSize] rtGetSocSpec failed, ret=%d", ret);
+    return false;
+  }
+  // 检查是否以负号开头
+  if (padding_size_str[0] == '-') {
+    GELOGW("[Get][PaddingSize] padding_size is negative: %s", padding_size_str);
+    return false;
+  }
+  char *end_ptr = nullptr;
+  errno = 0;
+  padding_size = static_cast<uint64_t>(strtoull(padding_size_str, &end_ptr, 10));
+  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
+    GELOGW("[Get][PaddingSize] Invalid padding_size value: %s", padding_size_str);
+    return false;
+  }
+  return true;
+}
+
+static uint64_t GetPaddingSizeFromSocSpec() {
+  std::call_once(g_padding_size_flag, []() {
+    uint64_t padding_size = 32UL;
+    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
+      padding_size = 32UL;
+    }
+    g_cached_padding_size = padding_size;
+  });
+  return g_cached_padding_size;
+}
 
 ge::graphStatus CalcAlignedSizeByShape(const Shape &shape, ge::DataType data_type, uint64_t &ret_tensor_size) {
   constexpr uint64_t kAlignBytes = 32U;
@@ -38,7 +77,8 @@ ge::graphStatus CalcAlignedSizeByShape(const Shape &shape, ge::DataType data_typ
   }
 
   // 不可能溢出，因为ret最大值也只有int64的最大值
-  ret_tensor_size = ge::RoundUp(static_cast<uint64_t>(cal_size), kAlignBytes) + kAlignBytes;
+  const uint64_t padding_size = GetPaddingSizeFromSocSpec();
+  ret_tensor_size = ge::RoundUp(static_cast<uint64_t>(cal_size), kAlignBytes) + padding_size;
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace gert
