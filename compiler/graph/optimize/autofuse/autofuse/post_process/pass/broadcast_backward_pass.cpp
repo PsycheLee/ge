@@ -335,12 +335,6 @@ bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nod
            TypeUtils::DataTypeToSerialString(output_dtype).c_str());
     return false;
   }
-
-  if (IsB8WithoutCast(next_node)) {
-    // 节点输出为B8时，需要下一个节点为Cast才允许后移
-    return false;
-  }
-
   if (!asc_adapt::IsSingleInNode(next_node) &&
       !IsMulInputsCanBackward(cur_node, next_node, bro_nodes, graph, mul_input_nodes)) {
     // 多输入场景若且不存在同样的Brc节点能支持后移
