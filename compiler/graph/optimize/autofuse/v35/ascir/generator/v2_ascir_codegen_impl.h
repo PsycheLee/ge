@@ -571,25 +571,32 @@ class RoundToIntAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "RoundToInt";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"basic_api/cast/cast.h"};
+    return {std::string("cast") + std::string("_reg_base.h")};
   }
-  [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
-    return {
-      "basic_api/cast/cast.h",
-      "basic_api/reg_compute/kernel_reg_compute_intf.h",
-    };
-  }
-  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    (void)node;
-    return true;
-  }
-  [[nodiscard]] bool IsInplaceSupported(const ge::AscNode &node) const override {
-    (void)node;
-    return true;
-  }
+
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
-    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
-                   node.GetNamePtr());
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
+                      node.GetNamePtr());
+    return true;
+  }
+};
+
+class TruncToIntAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcVoidTmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "TruncToIntApiCall";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "TruncToInt";
+  }
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {std::string("cast") + std::string("_reg_base.h")};
+  }
+
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] check shape consistency failed", node.GetTypePtr(),
                       node.GetNamePtr());
     return true;
