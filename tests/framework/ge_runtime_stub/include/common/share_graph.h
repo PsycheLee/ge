@@ -263,6 +263,8 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildNestedPartitionedCallTwice();
   static ge::ComputeGraphPtr BuildIfWithNestedPartitionedCall();
   static ge::ComputeGraphPtr BuildCaseWithNestedPartitionedCall();
+  // Split-Reshape fusion test graph
+  static ge::ComputeGraphPtr BuildStaticSplitReshapeSqueezeGraph();
   // TODO value depend, aicpu, ffts, refdata
   };
 
