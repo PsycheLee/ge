@@ -400,6 +400,36 @@ ge::Status TanhApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
   return ge::SUCCESS;
 }
 
+ge::Status TanApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                  [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  // 使用通用的 UnitVector 性能评估函数
+  GE_ASSERT_SUCCESS(ascendcperf_v2::AbsPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status SquareApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                     [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                     [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  // Square 使用 Mul 的性能评估函数
+  GE_ASSERT_SUCCESS(ascendcperf_v2::MulPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
+ge::Status RoundToIntApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                          [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                          [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  // RoundToInt 使用 Cast 的性能评估函数
+  GE_ASSERT_SUCCESS(ascendcperf_v2::CastPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
 ge::Status SigmoidApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
                    [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
@@ -514,6 +544,9 @@ REGISTER_EVAL_FUNC_TAG(kWhere, V2, ascir_v2::WhereApi);
 REGISTER_EVAL_FUNC_TAG(kPow, V2, ascir_v2::PowApi);
 REGISTER_EVAL_FUNC_TAG(kErf, V2, ascir_v2::ErfApi);
 REGISTER_EVAL_FUNC_TAG(kTanh, V2, ascir_v2::TanhApi);
+REGISTER_EVAL_FUNC_TAG(kTan, V2, ascir_v2::TanApi);
+REGISTER_EVAL_FUNC_TAG(kSquare, V2, ascir_v2::SquareApi);
+REGISTER_EVAL_FUNC_TAG(kRoundToInt, V2, ascir_v2::RoundToIntApi);
 REGISTER_EVAL_FUNC_TAG(kSigmoid, V2, ascir_v2::SigmoidApi);
 REGISTER_EVAL_FUNC_TAG(kGelu, V2, ascir_v2::GeluApi);
 REGISTER_EVAL_FUNC_TAG(kSign, V2, ascir_v2::SignApi);
@@ -551,6 +584,9 @@ ApiPerfRegister<ApiPerf> bitwise_or_api_perf_v2(ApiPerfRegisterV2(kBitwiseOr, Ge
 ApiPerfRegister<ApiPerf> bitwise_xor_api_perf_v2(ApiPerfRegisterV2(kBitwiseXor, GetPerfFunc(kUnitVector), nullptr,
                                                                    &perf_param_table_v2, &tiling_schedule_config_table_v2));
 ApiPerfRegister<ApiPerf> ceil_api_perf_v2(ApiPerfRegisterV2(kCeil, GetPerfFunc(kUnitVector), nullptr,
+                                                                   &perf_param_table_v2, &tiling_schedule_config_table_v2));
+
+ApiPerfRegister<ApiPerf> trunc_api_perf_v2(ApiPerfRegisterV2(kTrunc, GetPerfFunc(kUnitVector), nullptr,
                                                                    &perf_param_table_v2, &tiling_schedule_config_table_v2));
 ApiPerfRegister<ApiPerf> cos_api_perf_v2(ApiPerfRegisterV2(kCos, GetPerfFunc(kUnitVector), nullptr,
                                                                    &perf_param_table_v2, &tiling_schedule_config_table_v2));
@@ -593,9 +629,13 @@ ApiPerfRegister<ApiPerf> sub_api_perf_v2(ApiPerfRegisterV2(kSub, GetPerfFunc(kSu
 ApiPerfRegister<ApiPerf> tanh_api_perf_v2(ApiPerfRegisterV2(kTanh, GetPerfFunc(kTanh + "V2"), nullptr, &perf_param_table_v2, &tiling_schedule_config_table_v2));
 ApiPerfRegister<ApiPerf> sin_api_perf_v2(ApiPerfRegisterV2(kSin, GetPerfFunc(kSin + "V2"), nullptr,
                                                            &perf_param_table_v2, &tiling_schedule_config_table_v2));
+ApiPerfRegister<ApiPerf> tan_api_perf_v2(ApiPerfRegisterV2(kTan, GetPerfFunc(kUnitVector), nullptr,
+                                                           &perf_param_table_v2, &tiling_schedule_config_table_v2));
 ApiPerfRegister<ApiPerf> asin_api_perf_v2(ApiPerfRegisterV2(kAsin, GetPerfFunc(kUnitVector), nullptr,
                                                            &perf_param_table_v2, &tiling_schedule_config_table_v2));
 ApiPerfRegister<ApiPerf> asinh_api_perf_v2(ApiPerfRegisterV2(kAsinh, GetPerfFunc(kUnitVector), nullptr,
+                                                           &perf_param_table_v2, &tiling_schedule_config_table_v2));
+ApiPerfRegister<ApiPerf> sinh_api_perf_v2(ApiPerfRegisterV2(kSinh, GetPerfFunc(kUnitVector), nullptr,
                                                            &perf_param_table_v2, &tiling_schedule_config_table_v2));
 ApiPerfRegister<ApiPerf> atan_api_perf_v2(ApiPerfRegisterV2(kAtan, GetPerfFunc(kUnitVector), nullptr,
                                                            &perf_param_table_v2, &tiling_schedule_config_table_v2));
