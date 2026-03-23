@@ -90,7 +90,7 @@ namespace att {
                                         : R"(#define OP_LOGE(name, fmt, ...) GELOGE(-1, "[%s]" fmt, name, ##__VA_ARGS__))";
    std::string event_log_define = "#define OP_EVENT(name, fmt, ...)";
    const std::string event_append_log = (!is_null_log && profiling_enabled) ?
-     R"( GELOGI("[%s]" fmt, name, ##__VA_ARGS__)" : "";
+     R"( GELOGI("[%s]" fmt, name, ##__VA_ARGS__))" : "";
    event_log_define.append(event_append_log);
 
    print.AddLine(extend_define);
