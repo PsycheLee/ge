@@ -214,3 +214,73 @@ TEST_F(UtestPackNotaskPass, pack_tensor_not_aligned_fail) {
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
   EXPECT_EQ(notask, false);
 }
+
+// axis=-1（负轴），等价于 axis=rank，dim0=1 应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_negative_axis_success) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {1, 12288}, {1, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", -1);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
+// axis=rank（末尾插入新维度），前轴全为1，应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_success) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {1, 12288}, {1, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  // axis=2 == rank of {1, 12288}
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 2);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
+// axis=rank，前轴非全1，不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_front_not1_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2, 12288}, {2, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  // axis=2 == rank of {2, 12288}
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 2);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// NCHW -> NC1HWC0 format 转换场景, axis=0 应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_format_nchw_to_nc1hwc0_success) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, {1, 2, 16, 16, 16});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}

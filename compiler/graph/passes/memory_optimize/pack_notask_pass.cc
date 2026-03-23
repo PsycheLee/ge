@@ -89,7 +89,7 @@ bool PackNotaskPass::CheckPackDim(const ge::OpDescPtr &op_desc) const {
     (void)ge::AttrUtils::GetInt(input_tensor, ge::ATTR_NAME_RESHAPE_TYPE_MASK, reshape_type_mask);
 
     if (pack_dim < 0) {
-      GELOGD("Pack_dim[%lld] is nagtive number, change it to positive.", pack_dim);
+      GELOGD("Pack_dim[%lld] is negative number, change it to positive.", pack_dim);
       pack_dim = static_cast<int64_t>(input_orinal_shape.GetDimNum()) + 1 + pack_dim;
     }
     // Pack的axis范围是[0, rank]，axis==rank表示在最后插入新维度
@@ -97,10 +97,6 @@ bool PackNotaskPass::CheckPackDim(const ge::OpDescPtr &op_desc) const {
 
     // axis==0时，前面没有轴，天然满足条件
     if (pack_dim == 0) {
-      continue;
-    }
-    // axis超出原始shape维度范围时跳过
-    if (static_cast<size_t>(pack_dim) > input_orinal_shape.GetDimNum()) {
       continue;
     }
     // pack_dim在[1, rank]范围内，检查[0, pack_dim)的轴

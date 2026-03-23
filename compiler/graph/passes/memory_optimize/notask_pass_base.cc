@@ -318,9 +318,9 @@ void NotaskPassBase::SetNotaskAttr(const ge::NodePtr &node) const {
     if (peer_out_anchor == nullptr) {
       continue;
     }
-    auto outupt_idx = peer_out_anchor->GetIdx();
+    auto output_idx = peer_out_anchor->GetIdx();
     auto peer_node = peer_out_anchor->GetOwnerNode();
-    auto output_tensor_desc = peer_node->GetOpDesc()->MutableOutputDesc(outupt_idx);
+    auto output_tensor_desc = peer_node->GetOpDesc()->MutableOutputDesc(output_idx);
     if (output_tensor_desc != nullptr) {
       ge::AttrUtils::SetBool(output_tensor_desc, lock_attr_name_, false);
     }
@@ -338,7 +338,7 @@ bool NotaskPassBase::InputCheck(const ge::NodePtr &node) {
     if (pre_out_anchor == nullptr) {
       continue;
     }
-    auto outupt_idx = pre_out_anchor->GetIdx();
+    auto output_idx = pre_out_anchor->GetIdx();
     auto pre_node = pre_out_anchor->GetOwnerNode();
     auto pre_op_desc = pre_node->GetOpDesc();
 
@@ -381,7 +381,7 @@ bool NotaskPassBase::InputCheck(const ge::NodePtr &node) {
       return false;
     }
 
-    if (!IsSameInputMemType(pre_op_desc, outupt_idx, mem_types)) {
+    if (!IsSameInputMemType(pre_op_desc, output_idx, mem_types)) {
       GELOGD("Input mem type is not same, [%s] can't optimize.", cur_pro_node_name_.c_str());
       return false;
     }
@@ -450,8 +450,8 @@ bool NotaskPassBase::IsPreNodeTypeValid(const ge::InDataAnchorPtr &in_anchor) {
 
 bool NotaskPassBase::IsPreOutAnchorCanReuse(const ge::OutDataAnchorPtr out_anchor) const {
   auto peer_node = out_anchor->GetOwnerNode();
-  auto outupt_idx = out_anchor->GetIdx();
-  auto output_tensor_desc = peer_node->GetOpDesc()->MutableOutputDesc(outupt_idx);
+  auto output_idx = out_anchor->GetIdx();
+  auto output_tensor_desc = peer_node->GetOpDesc()->MutableOutputDesc(output_idx);
   if (output_tensor_desc == nullptr) {
     return false;
   }
@@ -514,14 +514,14 @@ bool NotaskPassBase::IsPreNodeAttrValid(const ge::OpDescPtr &pre_op_desc) {
   return true;
 }
 
-bool NotaskPassBase::IsSameInputMemType(const ge::OpDescPtr &pre_op_desc, const size_t outupt_idx,
+bool NotaskPassBase::IsSameInputMemType(const ge::OpDescPtr &pre_op_desc, const size_t output_idx,
                          std::set<int64_t> &mem_types) const {
   std::vector<int64_t> output_mem_type;
   int64_t mem_type = RT_MEMORY_HBM;
   (void)ge::AttrUtils::GetListInt(pre_op_desc, ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST, output_mem_type);
-  if (outupt_idx < output_mem_type.size()) {
-    if (MemTypeUtils::IsMemoryTypeSpecial(output_mem_type[outupt_idx])) {
-      mem_type = output_mem_type[outupt_idx];
+  if (output_idx < output_mem_type.size()) {
+    if (MemTypeUtils::IsMemoryTypeSpecial(output_mem_type[output_idx])) {
+      mem_type = output_mem_type[output_idx];
     }
   }
   mem_types.insert(mem_type);

@@ -16,7 +16,7 @@ namespace ge {
 class PackNotaskPass : public NotaskPassBase {
 public:
   PackNotaskPass() : NotaskPassBase("can_reused_for_pack_optimize") {}
-  Status Run(ComputeGraphPtr graph);
+  Status Run(ComputeGraphPtr graph) override;
 private:
   bool CheckPackDim(const ge::OpDescPtr &op_desc) const;
 };

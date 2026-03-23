@@ -89,7 +89,7 @@ bool ConcatNotaskPass::CheckConcatDim(const ge::OpDescPtr &op_desc) const {
     (void)ge::AttrUtils::GetInt(input_tensor, ge::ATTR_NAME_RESHAPE_TYPE_MASK, reshape_type_mask);
 
     if (concat_dim < 0) {
-      GELOGD("Concat_dim[%lld] is nagtive number, change it to positive.", concat_dim);
+      GELOGD("Concat_dim[%lld] is negative number, change it to positive.", concat_dim);
       concat_dim = static_cast<int64_t>(input_orinal_shape.GetDimNum()) + concat_dim;
     }
     GE_ASSERT_TRUE((concat_dim >= 0) && (static_cast<size_t>(concat_dim) < input_orinal_shape.GetDimNum()));

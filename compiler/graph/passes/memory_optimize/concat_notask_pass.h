@@ -16,7 +16,7 @@ namespace ge {
 class ConcatNotaskPass : public NotaskPassBase {
 public:
   ConcatNotaskPass() : NotaskPassBase("can_reused_for_concat_optimize") {}
-  Status Run(ComputeGraphPtr graph);
+  Status Run(ComputeGraphPtr graph) override;
 private:
   bool CheckConcatDim(const ge::OpDescPtr &op_desc) const;
 };
