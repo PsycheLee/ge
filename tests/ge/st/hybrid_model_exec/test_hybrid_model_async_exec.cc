@@ -538,7 +538,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   auto axes_node = compute_graph->FindNode("axes");
   axes_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_INT64);
   axes_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(DT_INT64);
-  axes_node->GetOpDesc()->MutableOutputDesc(0)->SetShape({1});
+  axes_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(ge::GeShape({1}));
   
   auto graph_2 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 
