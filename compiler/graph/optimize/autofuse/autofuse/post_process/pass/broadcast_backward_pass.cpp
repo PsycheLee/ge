@@ -297,21 +297,39 @@ bool IsMulInputsCanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePt
   return true;
 }
 
-bool IsB8WithoutCast(NodePtr &next_node) {
+std::vector<DataType> const b8_dtype = {DT_UINT8, DT_INT8};
+/**
+ * 判断当前节点输出dtype为B8时，Broadcast后移是否安全。
+ * 当前策略：向后看一步，若下一个节点的输出dtype不再是B8则允许后移。
+ *
+ * 未覆盖场景：
+ *   多步B8链（如 Le -> Eq -> cast），当前只看一步，Le看到Eq输出dtype仍是B8会阻止后移，即使最终cast会消除B8。
+ *   若未来出现此类场景，可扩展为有限深度的链式前瞻。
+ */
+bool IsB8WithoutDtypeChange(NodePtr &next_node) {
   GeTensorDescPtr output_tensor_desc;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(next_node, output_tensor_desc));
   DataType dtype = output_tensor_desc->GetDataType();
-  if (dtype != DT_UINT8 && dtype != DT_INT8) {
+  if (std::find(b8_dtype.begin(), b8_dtype.end(), dtype) == b8_dtype.end()) {
     return false;
   }
-  // 判断紧邻的下一个节点是不是cast
+  // 判断紧邻的下一个节点的输出dtype是否不再是B8，若不是B8则允许后移
   NodePtr peek_node;
-  if (GetSingleNextNode(next_node, peek_node) != SUCCESS || peek_node->GetType() != kCastType) {
-    GELOGI("Node %s(%s) output dtype is B8 and next node is not Cast, stop backward.",
+  if (GetSingleNextNode(next_node, peek_node) != SUCCESS) {
+    GELOGI("Node %s(%s) output dtype is B8 and has no single next node, stop backward.",
            next_node->GetName().c_str(), next_node->GetType().c_str());
     return true;
   }
-  return false;
+  GeTensorDescPtr peek_output_tensor_desc;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peek_node, peek_output_tensor_desc));
+  DataType peek_dtype = peek_output_tensor_desc->GetDataType();
+  if (std::find(b8_dtype.begin(), b8_dtype.end(), peek_dtype) == b8_dtype.end()) {
+    return false;
+  }
+  GELOGI("Node %s(%s) output dtype is B8 and next node %s(%s) output dtype is still B8, stop backward.",
+         next_node->GetName().c_str(), next_node->GetType().c_str(),
+         peek_node->GetName().c_str(), peek_node->GetType().c_str());
+  return true;
 }
 
 bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nodes, AscGraph &graph,
@@ -336,8 +354,8 @@ bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nod
     return false;
   }
 
-  if (IsB8WithoutCast(next_node)) {
-    // 节点输出为B8时，需要下一个节点为Cast才允许后移
+  if (IsB8WithoutDtypeChange(next_node)) {
+    // 节点输出为B8时，需要下一个节点输出非B8才允许后移
     return false;
   }
 
