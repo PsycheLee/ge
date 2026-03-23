@@ -22,6 +22,7 @@
 #include "graph/execute/model_executor.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "utils/mock_ops_kernel_builder.h"
@@ -2577,8 +2578,8 @@ struct FakeFmMemoryOpsKernelBuilder : FakeOpsKernelBuilder {
           TypeUtils::DataTypeToSerialString(data_type).c_str());
         return FAILED;
       }
-      // +32 之后做32字节对齐
-      int64_t align_size = (output_mem_size + 32 + 32 - 1UL) / 32 * 32;
+      int64_t align_size = 0;
+      (void)TensorUtils::GetTensorMemorySizeInBytes(output_tensor, align_size);
       GELOGI("**Calc op[%s:%s] out[%zu] mem size is %ld, align_size=%ld, format=%s, data_type=%s.", name.c_str(),
             type.c_str(), i, output_mem_size, align_size, TypeUtils::FormatToSerialString(format).c_str(),
             TypeUtils::DataTypeToSerialString(data_type).c_str());
