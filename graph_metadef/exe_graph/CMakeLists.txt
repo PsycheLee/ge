@@ -94,6 +94,7 @@ endif()
 set(STUB_HEADER_LIST_LOWERING
     ${GE_METADEF_INC_DIR}/exe_graph/lowering/bg_kernel_context_extend.h
     ${GE_METADEF_INC_DIR}/exe_graph/lowering/device_tiling_context_builder.h
+    ${GE_METADEF_DIR}/exe_graph/lowering/kernel_run_context_builder.h
 )
 
 list(TRANSFORM STUB_HEADER_LIST_LOWERING
@@ -127,6 +128,7 @@ target_compile_options(stub_lowering PRIVATE
     -fno-common
     -Os
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 target_link_libraries(stub_lowering
@@ -151,6 +153,7 @@ if (NOT ENABLE_OPEN_SRC)
     target_compile_options(stub_lowering_static PRIVATE
         -ffunction-sections
         -fdata-sections
+        -Wno-unused-parameter
     )
     set_target_properties(stub_lowering_static PROPERTIES
         OUTPUT_NAME lowering
