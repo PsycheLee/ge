@@ -50,7 +50,7 @@ static Graph BuildPackGraph(Format storage_format, Format origin_format,
     relu2->MutableOutputDesc(0)->SetFormat(storage_format);
     relu2->MutableOutputDesc(0)->SetOriginShape(GeShape(origin_shape));
     relu2->MutableOutputDesc(0)->SetShape(GeShape(shape));
-    auto pack = OP_CFG("PackD")
+    auto pack = OP_CFG("Pack")
         .InCnt(2).OutCnt(1).Build("pack");
     pack->MutableInputDesc(0)->SetOriginFormat(origin_format);
     pack->MutableInputDesc(0)->SetFormat(storage_format);
@@ -80,7 +80,7 @@ static Graph BuildPackGraphWithDataInput(Format storage_format, Format origin_fo
         .TensorDesc(storage_format, DT_FLOAT16, shape).Build("data_2");
     data2->MutableOutputDesc(0)->SetOriginFormat(origin_format);
     data2->MutableOutputDesc(0)->SetOriginShape(GeShape(origin_shape));
-    auto pack = OP_CFG("PackD")
+    auto pack = OP_CFG("Pack")
         .InCnt(2).OutCnt(1).Build("pack");
     pack->MutableInputDesc(0)->SetOriginFormat(origin_format);
     pack->MutableInputDesc(0)->SetFormat(storage_format);
@@ -215,8 +215,8 @@ TEST_F(UtestPackNotaskPass, pack_tensor_not_aligned_fail) {
   EXPECT_EQ(notask, false);
 }
 
-// axis=-1（负轴），等价于 axis=rank，dim0=1 应标记NoTask
-TEST_F(UtestPackNotaskPass, pack_negative_axis_success) {
+// axis=-1（负轴），对 rank=2 转换后 pack_dim=2=rank，交错布局，不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_negative_axis_equal_rank_fail) {
   auto train_graph =
       BuildPackGraph(FORMAT_ND, FORMAT_ND, {1, 12288}, {1, 12288});
   auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
@@ -229,18 +229,17 @@ TEST_F(UtestPackNotaskPass, pack_negative_axis_success) {
   EXPECT_EQ(ret, SUCCESS);
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, true);
+  EXPECT_EQ(notask, false);
 }
 
-// axis=rank（末尾插入新维度），前轴全为1，应标记NoTask
-TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_success) {
+// axis=-2（负轴），对 rank=2 转换后 pack_dim=1，dim0=1 应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_negative_axis_not_rank_success) {
   auto train_graph =
       BuildPackGraph(FORMAT_ND, FORMAT_ND, {1, 12288}, {1, 12288});
   auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
   auto pack_node = compute_graph->FindNode("pack");
   auto op_desc = pack_node->GetOpDesc();
-  // axis=2 == rank of {1, 12288}
-  (void)ge::AttrUtils::SetInt(op_desc, "axis", 2);
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", -2);
 
   PackNotaskPass pass;
   auto ret = pass.Run(compute_graph);
@@ -250,14 +249,14 @@ TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_success) {
   EXPECT_EQ(notask, true);
 }
 
-// axis=rank，前轴非全1，不应标记NoTask
-TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_front_not1_fail) {
+// axis=rank（末尾插入新维度），交错布局，不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_fail) {
   auto train_graph =
-      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2, 12288}, {2, 12288});
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {1, 12288}, {1, 12288});
   auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
   auto pack_node = compute_graph->FindNode("pack");
   auto op_desc = pack_node->GetOpDesc();
-  // axis=2 == rank of {2, 12288}
+  // axis=2 == rank of {1, 12288}
   (void)ge::AttrUtils::SetInt(op_desc, "axis", 2);
 
   PackNotaskPass pass;

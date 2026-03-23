@@ -29,7 +29,7 @@ Status PackNotaskPass::Run(ComputeGraphPtr graph) {
     const auto op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
 
-    if (op_desc->GetType() != "PackD") {
+    if (op_desc->GetType() != "Pack") {
       continue;
     }
     GELOGI("pack node [%s] start notask check.", node->GetName().c_str());
@@ -99,12 +99,14 @@ bool PackNotaskPass::CheckPackDim(const ge::OpDescPtr &op_desc) const {
     if (pack_dim == 0) {
       continue;
     }
-    // pack_dim在[1, rank]范围内，检查[0, pack_dim)的轴
-    int64_t check_dim = pack_dim;
+    // axis==rank时，新维度在末尾，输出内存按元素交错排列，无法no-task优化
     if (static_cast<size_t>(pack_dim) == input_orinal_shape.GetDimNum()) {
-      // axis==rank，使用最后一个有效轴索引
-      check_dim = pack_dim - 1;
+      GELOGD("Pack [%s] axis == rank, interleaved layout cannot be no-task optimized.",
+        op_desc->GetName().c_str());
+      return false;
     }
+    // pack_dim在[1, rank-1]范围内，检查[0, pack_dim)的轴
+    int64_t check_dim = pack_dim;
 
     gert::Shape align_shape;
     if (!GetAlignedShape(op_desc, src_shape, reshape_type_mask, input_tensor, align_shape)) {
@@ -124,11 +126,9 @@ bool PackNotaskPass::CheckPackDim(const ge::OpDescPtr &op_desc) const {
     }
 
     // pack轴是否满足轴对齐条件即pack轴不带padding
-    if (static_cast<size_t>(pack_dim) < input_orinal_shape.GetDimNum()) {
-      if (!CheckDimAlignment(op_desc, align_shape, pack_dim, input_orinal_shape)) {
-        GELOGD("Pack notask [%s] check pack dim alignment failed.", op_desc->GetName().c_str());
-        return false;
-      }
+    if (!CheckDimAlignment(op_desc, align_shape, pack_dim, input_orinal_shape)) {
+      GELOGD("Pack notask [%s] check pack dim alignment failed.", op_desc->GetName().c_str());
+      return false;
     }
   }
   return true;

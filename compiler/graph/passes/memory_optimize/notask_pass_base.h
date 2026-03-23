@@ -57,7 +57,7 @@ protected:
   bool IsPreOutAnchorCanReuse(const ge::OutDataAnchorPtr out_anchor) const;
   bool IsPreOutAnchorValidMultiRef(const ge::OutDataAnchorPtr out_anchor) const;
   bool IsPreNodeAttrValid(const ge::OpDescPtr &pre_op_desc);
-  bool IsSameInputMemType(const ge::OpDescPtr &pre_op_desc, const size_t outupt_idx,
+  bool IsSameInputMemType(const ge::OpDescPtr &pre_op_desc, const size_t output_idx,
     std::set<int64_t> &mem_types) const;
   bool IsScalarInput(const ge::NodePtr &node, const size_t input_index) const;
 
