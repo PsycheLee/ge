@@ -203,6 +203,46 @@ TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprMatchLoadUbStride) {
   EXPECT_EQ(Str(breakdown.items[6].expr), "(1 * (256 - (27 + (512 / (7 + (3 / block_dim))))))");
 }
 
+TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprMatchStoreFunc) {
+  const Expr expr = CreateExpr("((((1 * block_dim) + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9");
+  const auto breakdown = TryBreakdownPerfExpr(expr, "store_perf");
+
+  ASSERT_TRUE(breakdown.matched);
+  EXPECT_EQ(breakdown.branch_semantic, "store_perf");
+  EXPECT_EQ(breakdown.items.size(), 9U);
+  EXPECT_EQ(breakdown.items[0].semantic_name, "store_a_slope");
+  EXPECT_EQ(Str(breakdown.items[0].expr), "1");
+  EXPECT_EQ(breakdown.items[1].semantic_name, "store_a_base");
+  EXPECT_EQ(Str(breakdown.items[1].expr), "2");
+  EXPECT_EQ(breakdown.items[2].semantic_name, "store_a");
+  EXPECT_EQ(Str(breakdown.items[2].expr), "((1 * block_dim) + 2)");
+  EXPECT_EQ(breakdown.items[3].semantic_name, "store_b_slope");
+  EXPECT_EQ(Str(breakdown.items[3].expr), "3");
+  EXPECT_EQ(breakdown.items[4].semantic_name, "store_b_base");
+  EXPECT_EQ(Str(breakdown.items[4].expr), "4");
+  EXPECT_EQ(breakdown.items[5].semantic_name, "store_b");
+  EXPECT_EQ(Str(breakdown.items[5].expr), "((3 * block_dim) + 4)");
+  EXPECT_EQ(breakdown.items[6].semantic_name, "block_len");
+  EXPECT_EQ(breakdown.items[6].value_type, SemanticExprValueType::kInt64);
+  EXPECT_EQ(Str(breakdown.items[6].expr), "(y * 2)");
+  EXPECT_EQ(breakdown.items[7].semantic_name, "block_count");
+  EXPECT_EQ(breakdown.items[7].value_type, SemanticExprValueType::kInt64);
+  EXPECT_EQ(Str(breakdown.items[7].expr), "(x * y)");
+  EXPECT_EQ(breakdown.items[8].semantic_name, "head_cost");
+  EXPECT_EQ(Str(breakdown.items[8].expr), "9");
+  EXPECT_EQ(Str(breakdown.final_expr), "(((store_a * block_len) + store_b) * block_count + head_cost)");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprStoreNoMatchFallback) {
+  const Expr expr = CreateExpr("(((block_dim + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9");
+  const auto breakdown = TryBreakdownPerfExpr(expr, "store_perf");
+
+  EXPECT_FALSE(breakdown.matched);
+  EXPECT_TRUE(breakdown.items.empty());
+  EXPECT_EQ(breakdown.branch_semantic, "store_perf");
+  EXPECT_EQ(Str(breakdown.final_expr), "((((block_dim + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9)");
+}
+
 TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprNoMatchFallback) {
   const Expr expr = CreateExpr("(foo + bar)");
   const auto breakdown = TryBreakdownPerfExpr(expr, "normal_load_perf");
@@ -211,6 +251,84 @@ TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprNoMatchFallback) {
   EXPECT_TRUE(breakdown.items.empty());
   EXPECT_EQ(breakdown.branch_semantic, "normal_load_perf");
   EXPECT_EQ(Str(breakdown.final_expr), "(foo + bar)");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownForStorePath) {
+  TernaryOp ternary_op(CondType::K_LT, CreateExpr("store_size"), CreateExpr(512),
+                       CreateExpr("((((1 * block_dim) + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9"),
+                       CreateExpr("foo + bar + baz + qux + quux + corge + garply"));
+  ternary_op.SetVariable(CreateExpr("branch_perf"));
+  ternary_op.SetCondLabel("small_load");
+
+  const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
+  const auto &store_a_slope = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
+  const auto &store_a_base = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[1]);
+  const auto &store_a = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[2]);
+  const auto &store_b_slope = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[3]);
+  const auto &store_b_base = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[4]);
+  const auto &store_b = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[5]);
+  const auto &block_len = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[6]);
+  const auto &block_count = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[7]);
+  const auto &head_cost = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[8]);
+  EXPECT_EQ(store_a_slope.var_name, "store_a_slope");
+  EXPECT_EQ(store_a_base.var_name, "store_a_base");
+  EXPECT_EQ(store_a.var_name, "store_a");
+  EXPECT_EQ(store_b_slope.var_name, "store_b_slope");
+  EXPECT_EQ(store_b_base.var_name, "store_b_base");
+  EXPECT_EQ(store_b.var_name, "store_b");
+  EXPECT_EQ(block_len.var_name, "block_len");
+  EXPECT_EQ(block_count.var_name, "block_count");
+  EXPECT_EQ(head_cost.var_name, "head_cost");
+
+  const auto &assign = std::get<PerfAssignStmt>(decl.block.stmts.back());
+  EXPECT_EQ(Str(assign.expr.expr),
+            "TernaryOp(is_small_load, (((store_a * block_len) + store_b) * block_count + head_cost), normal_load_perf)");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclKeepsStoreFallbackBlockWhenNoMatch) {
+  TernaryOp ternary_op(CondType::K_LT, CreateExpr("store_size"), CreateExpr(512),
+                       CreateExpr("(((block_dim + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9"),
+                       CreateExpr("foo + bar + baz + qux + quux + corge + garply"));
+  ternary_op.SetVariable(CreateExpr("branch_perf"));
+  ternary_op.SetCondLabel("small_load");
+
+  const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
+  const auto &true_decl = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
+  EXPECT_EQ(true_decl.var_name, "small_load_perf");
+  EXPECT_EQ(Str(true_decl.init_expr.expr),
+            "((((block_dim + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9)");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestDecomposeNamedVarsRendersStoreSampleInspection) {
+  TernaryOp ternary_op(CondType::K_LT, CreateExpr("store_size"), CreateExpr(512),
+                       CreateExpr("((((1 * block_dim) + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9"),
+                       CreateExpr("foo + bar + baz + qux + quux + corge + garply"));
+  ternary_op.SetVariable(CreateExpr("branch_perf"));
+  ternary_op.SetCondLabel("small_load");
+
+  std::string preamble;
+  std::string tenary_expr;
+  ternary_op.DecomposeNamedVars("branch_perf", preamble, tenary_expr);
+
+  EXPECT_NE(preamble.find("bool is_small_load = store_size < 512;"), std::string::npos);
+  EXPECT_NE(preamble.find("double store_a_slope = 1;"), std::string::npos);
+  EXPECT_NE(preamble.find("double store_a_base = 2;"), std::string::npos);
+  EXPECT_NE(preamble.find("double store_b_slope = 3;"), std::string::npos);
+  EXPECT_NE(preamble.find("double store_b_base = 4;"), std::string::npos);
+  EXPECT_NE(preamble.find("int64_t block_len = (y * 2);"), std::string::npos);
+  EXPECT_NE(preamble.find("int64_t block_count = (x * y);"), std::string::npos);
+  EXPECT_NE(preamble.find("double head_cost = 9;"), std::string::npos);
+  EXPECT_NE(preamble.find("double normal_load_perf = ((((((foo + bar) + baz) + qux) + quux) + corge) + garply);"),
+            std::string::npos);
+
+  EXPECT_EQ(tenary_expr,
+            "TernaryOp(is_small_load, (((store_a * block_len) + store_b) * block_count + head_cost), normal_load_perf)");
+  EXPECT_NE(tenary_expr.find("is_small_load"), std::string::npos);
+  EXPECT_NE(tenary_expr.find("(((store_a * block_len) + store_b) * block_count + head_cost)"), std::string::npos);
+  EXPECT_NE(tenary_expr.find("normal_load_perf"), std::string::npos);
+  EXPECT_EQ(tenary_expr.find("branch_perf ="), std::string::npos);
 }
 
 TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownWhenMatched) {

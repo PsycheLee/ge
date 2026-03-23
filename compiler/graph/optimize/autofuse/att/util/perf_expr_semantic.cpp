@@ -360,6 +360,123 @@ bool TryParseAdjustedDataSize(const std::string &data_size_text,
   return TryParseBaseDataSize(div_terms[0], dim_product_text, data_type_size_text);
 }
 
+bool TryParseBlockDimLinear(const std::string &text,
+                            std::string &k_text,
+                            std::string &base_text) {
+  const auto add_terms = FlattenTopLevel(text, " + ");
+  if (add_terms.size() != 2U) {
+    return false;
+  }
+
+  for (size_t i = 0U; i < add_terms.size(); ++i) {
+    const size_t other_index = i == 0U ? 1U : 0U;
+    const auto mul_terms = FlattenTopLevel(add_terms[i], " * ");
+    if (mul_terms.size() != 2U) {
+      continue;
+    }
+
+    if (StripOuterParens(mul_terms[0]) == "block_dim") {
+      k_text = mul_terms[1];
+      base_text = add_terms[other_index];
+      return true;
+    }
+    if (StripOuterParens(mul_terms[1]) == "block_dim") {
+      k_text = mul_terms[0];
+      base_text = add_terms[other_index];
+      return true;
+    }
+  }
+  return false;
+}
+
+bool TryParseStoreBody(const std::string &store_body_text,
+                       std::string &a_text,
+                       std::string &b_text,
+                       std::string &block_len_text,
+                       std::string &block_count_text) {
+  const auto body_mul_terms = SplitTopLevel(store_body_text, " * ");
+  if (body_mul_terms.size() != 2U) {
+    return false;
+  }
+
+  block_count_text = body_mul_terms[0];
+  std::string base_expr_text = body_mul_terms[1];
+  if (SplitTopLevel(block_count_text, " * ").size() < 2U && SplitTopLevel(base_expr_text, " * ").size() >= 2U) {
+    std::swap(block_count_text, base_expr_text);
+  }
+
+  const auto base_terms = SplitTopLevel(base_expr_text, " + ");
+  if (base_terms.size() != 2U) {
+    return false;
+  }
+
+  const auto base_mul_terms = SplitTopLevel(base_terms[0], " * ");
+  if (base_mul_terms.size() != 2U) {
+    return false;
+  }
+  a_text = base_mul_terms[0];
+  block_len_text = base_mul_terms[1];
+  b_text = base_terms[1];
+  return true;
+}
+
+bool TryMatchStoreBreakdown(const Expr &expr,
+                            const std::string &branch_semantic,
+                            SemanticExprBreakdown &breakdown) {
+  const std::string expr_text = StripOuterParens(Str(expr));
+  const auto top_terms = FlattenTopLevel(expr_text, " + ");
+  if (top_terms.size() != 2U) {
+    return false;
+  }
+
+  std::string a_text;
+  std::string b_text;
+  std::string block_len_text;
+  std::string block_count_text;
+  std::string head_cost_text;
+  if (TryParseStoreBody(top_terms[0], a_text, b_text, block_len_text, block_count_text)) {
+    head_cost_text = top_terms[1];
+  } else if (TryParseStoreBody(top_terms[1], a_text, b_text, block_len_text, block_count_text)) {
+    head_cost_text = top_terms[0];
+  } else {
+    return false;
+  }
+
+  std::string a_k_text;
+  std::string a_base_text;
+  std::string b_k_text;
+  std::string b_base_text;
+  if (!TryParseBlockDimLinear(a_text, a_k_text, a_base_text) ||
+      !TryParseBlockDimLinear(b_text, b_k_text, b_base_text)) {
+    return false;
+  }
+
+  SemanticExprBreakdown matched = BuildNoMatchBreakdown(expr, branch_semantic);
+  matched.matched = true;
+  matched.semantic_kind = SemanticExprKind::kHeadCost;
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kLinear, SemanticExprValueType::kDouble,
+                                               "store_a_slope", a_k_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kLinear, SemanticExprValueType::kDouble,
+                                               "store_a_base", a_base_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kThroughput, SemanticExprValueType::kDouble,
+                                               "store_a", a_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kLinear, SemanticExprValueType::kDouble,
+                                               "store_b_slope", b_k_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kLinear, SemanticExprValueType::kDouble,
+                                               "store_b_base", b_base_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kThroughput, SemanticExprValueType::kDouble,
+                                               "store_b", b_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kBlockLen, SemanticExprValueType::kInt64,
+                                               "block_len", block_len_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kBlockCountStride, SemanticExprValueType::kInt64,
+                                               "block_count", block_count_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kHeadCost, SemanticExprValueType::kDouble,
+                                               "head_cost", head_cost_text));
+  matched.final_expr = CreateExpr("((store_a * block_len + store_b) * block_count) + head_cost");
+  breakdown = matched;
+  return true;
+}
+
 // Target LoadStore semantic sample:
 // int64_t data_size = ...;
 // double throughput = ...;
@@ -376,6 +493,18 @@ bool TryParseAdjustedDataSize(const std::string &data_size_text,
 // double head_cost = ...;
 // double penalty = ...;
 // branch_perf = cycles + head_cost + penalty;
+//
+// Target Store semantic sample:
+// double store_a_slope = ...;
+// double store_a_base = ...;
+// double store_a = store_a_slope * block_dim + store_a_base;
+// double store_b_slope = ...;
+// double store_b_base = ...;
+// double store_b = store_b_slope * block_dim + store_b_base;
+// int64_t block_len = ...;
+// int64_t block_count = ...;
+// double head_cost = ...;
+// branch_perf = (store_a * block_len + store_b) * block_count + head_cost;
 bool TryMatchLoadStoreBreakdown(const Expr &expr,
                                 const std::string &branch_semantic,
                                 SemanticExprBreakdown &breakdown) {
@@ -463,6 +592,9 @@ bool TryMatchLoadStoreBreakdown(const Expr &expr,
 SemanticExprBreakdown TryBreakdownPerfExpr(const Expr &expr, const std::string &branch_semantic) {
   SemanticExprBreakdown breakdown = BuildNoMatchBreakdown(expr, branch_semantic);
   if (TryMatchLoadStoreBreakdown(expr, branch_semantic, breakdown)) {
+    return breakdown;
+  }
+  if (TryMatchStoreBreakdown(expr, branch_semantic, breakdown)) {
     return breakdown;
   }
   return breakdown;
