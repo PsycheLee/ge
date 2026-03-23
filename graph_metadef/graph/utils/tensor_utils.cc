@@ -11,6 +11,7 @@
 #include "graph/utils/tensor_utils.h"
 
 #include <cmath>
+#include <mutex>
 
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/type_utils.h"
@@ -40,7 +41,10 @@ const int64_t kDataMemAlignSize = 32;
 const char_t *const kShapeRangeInvalid = "The format of the shape range is invalid";
 const char_t *const kShapeRangeSample = "\"[1~20,3,3~6,-1]\"";
 
-static bool GetPaddingSizeFromSocSpec(int64_t &padding_size) {
+static std::once_flag g_padding_size_flag;
+static int64_t g_cached_padding_size = 32;
+
+static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   constexpr uint32_t kMaxValueLen = 32U;
   char padding_size_str[kMaxValueLen] = {0};
 
@@ -64,6 +68,18 @@ static bool GetPaddingSizeFromSocSpec(int64_t &padding_size) {
   }
 
   return true;
+}
+
+static int64_t GetPaddingSizeFromSocSpec() {
+  std::call_once(g_padding_size_flag, []() {
+    int64_t padding_size = 32;
+    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
+      GELOGW("[Util][GetPaddingSize] Query failed, using default value 32");
+      padding_size = 32;
+    }
+    g_cached_padding_size = padding_size;
+  });
+  return g_cached_padding_size;
 }
 }  // namespace
 
@@ -324,12 +340,7 @@ TensorUtils::GetTensorMemorySizeInBytes(const GeTensorDesc &desc_temp, int64_t &
     return GRAPH_FAILED;
   }
 
-  // 动态获取 padding_size
-  int64_t padding_size = 0;
-  if (!GetPaddingSizeFromSocSpec(padding_size)) {
-    GELOGE(GRAPH_FAILED, "[Get][PaddingSize] Failed to get padding_size from soc spec");
-    return GRAPH_FAILED;
-  }
+  const int64_t padding_size = GetPaddingSizeFromSocSpec();
 
   // 计算对齐后的内存大小：32对齐 + padding_size
   const int64_t append_size = kDataMemAlignSize + padding_size;
