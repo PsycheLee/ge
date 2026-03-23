@@ -120,6 +120,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
       CHK_PRT_RET(ret != HCCL_SUCCESS,
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
       std::string sSrcRank = std::to_string(srcRank);
+      HCCL_DEBUG("[Generate][OpTag][Send]: group[%s], sSrTag[%s], srcRank[%s], dstRank[%s]", group, sSrTag, sSrcRank, sDestRank);
       sTag = group + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     } else {
       char *groupname = nullptr;
@@ -129,6 +130,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
       std::string sSrcRank = std::to_string(srcRank);
       identifier = std::string(groupname);
+      HCCL_DEBUG("[Generate][OpTag][Send]: identifier[%s], sSrTag[%s], srcRank[%s], dstRank[%s]", identifier, sSrTag, sSrcRank, sDestRank);
       sTag = identifier + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     }
   } else if (opType == HCCL_KERNEL_OP_TYPE_RECEIVE) {
@@ -141,6 +143,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
       CHK_PRT_RET(ret != HCCL_SUCCESS,
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
       std::string sDestRank = std::to_string(destRank);
+      HCCL_DEBUG("[Generate][OpTag][Recv]: group[%s], srTag[%s], srcRank[%s], dstRank[%s]", group, sSrTag, sSrcRank, sDestRank);
       sTag = group + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     } else {
       char *groupname = nullptr;
@@ -150,6 +153,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
       std::string sDestRank = std::to_string(destRank);
       identifier = std::string(groupname);
+      HCCL_DEBUG("[Generate][OpTag][Recv]: identifier[%s], sSrTag[%s], srcRank[%s], dstRank[%s]", identifier, sSrTag, sSrcRank, sDestRank);
       sTag = identifier + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     }
   } else {
