@@ -49,17 +49,38 @@
 
 1. **ATC 入口参数保持兼容**：不新增 custom-op 离线编译参数；配置来源仅环境变量（沿用现网机制）。
 
-2. `custom_kernels` 分区数据格式由可序列化自定义算子自治定义，GE 仅透传整段字节流。
+2. **职责边界明确**：
+   - **GE 职责**：定义 `CustomKernelItemHeader` 结构体、解析 header 和 kernel_name、路由到对应算子
+   - **算子职责**：定义 kernel_bin 的内部格式、实现 `Serialize/Deserialize` 方法
+   - **关键点**：GE 不解析 kernel_bin 的内容，这是算子的私有格式
 
-3. `HEADER` 字段定义：
+3. **`CustomKernelItemHeader` 字段定义**（位于 `inc/framework/common/types.h`）：
+   ```cpp
+   struct CustomKernelItemHeader {
+     uint32_t magic;        // 0x4B43534B ("KCSK")
+     uint32_t name_len;     // kernel_name 长度（字节）
+     uint32_t bin_len;      // kernel_bin 长度（字节）
+   };
+   ```
 
-   `{magic, name_len, bin_len}`
+4. **分区格式**：
+   - 格式：`[CustomKernelItemHeader][kernel_name][kernel_bin]` 重复多次
+   - Header 由 GE 构造，kernel_bin 由算子 `Serialize` 产出
+   - GE 负责拼接所有 entry，但不解析 kernel_bin 内容
 
-4. **Payload 归属边界**：每条 entry（`HEADER | KernelName | kernelBin`）由自定义算子 `Serialize` 产出，GE 仅拼接/透传分区字节流，不改写 entry 内容。
+5. **保存策略**：
+   - **只保存图中实际使用的算子**：遍历主图和所有子图，收集实际使用的自定义算子类型
+   - **按类型去重**：使用 `std::set<std::string>` 自动去重，同一类型只序列化一次
+   - **序列化粒度**：类型级别（Type-level），相同类型的多个节点实例共享同一份序列化数据
 
-5. 加载阶段 GE 读取分区后调用算子 `Deserialize`，反序列化产物生命周期由算子管理。
+6. **加载策略**：
+   - GE 解析 header 和 kernel_name，根据 kernel_name 路由到对应算子
+   - 调用算子的 `Deserialize` 方法，传入该算子的 kernel_bin 数据
+   - **严格错误处理**：算子不存在或类型不匹配时返回 `GRAPH_FAILED`，确保环境一致性
 
-6. 交叉编译场景下继续依赖现有 host env 机制保证目标架构一致性。
+7. **反序列化产物生命周期**：由算子自行管理。
+
+8. **交叉编译场景**：继续依赖现有 host env 机制保证目标架构一致性。
 
 ---
 
