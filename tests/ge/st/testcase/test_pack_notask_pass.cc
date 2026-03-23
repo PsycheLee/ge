@@ -337,7 +337,11 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   ASSERT_NE(pack_data_node, nullptr);
   ASSERT_NE(pack_const_node, nullptr);
 
-  std::map<AscendString, AscendString> options;
+  // Keep the const-side Pack node in graph and explicitly enable O3 so PackNotaskPass is exercised stably.
+  std::map<AscendString, AscendString> options = {
+      {ge::OO_LEVEL, "O3"},
+      {ge::OO_CONSTANT_FOLDING, "false"}
+  };
   Session session(options);
   ASSERT_EQ(session.AddGraph(1, graph, options), SUCCESS);
 
