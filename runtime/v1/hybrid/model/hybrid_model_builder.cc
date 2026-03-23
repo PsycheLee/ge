@@ -459,7 +459,7 @@ Status HybridModelBuilder::ParseDependencies(NodeItem &node_item,
       int64_t input_type = 0;
       if (AttrUtils::GetInt(input_tensor, ATTR_NAME_PLACEMENT, input_type) &&
           ((input_type == kHybridPlacementHost) || (input_type == kHybridPlacementHostCompileIndependent))) {
-        GELOGD("Skip d2h memcpy, get hostmem from node %s, input_type = %ld.",
+        GELOGI("Skip d2h memcpy, get hostmem from node %s, input_type = %ld.",
                src_node_item->NodeName().c_str(), input_type);
         continue;
       }
@@ -467,7 +467,7 @@ Status HybridModelBuilder::ParseDependencies(NodeItem &node_item,
     (void) src_node_item->to_const_output_id_list.emplace(peer_out_anchor->GetIdx());
     (void) dependent_for_shape_inference.emplace(src_node);
     host_input_value_dependencies_[&node_item].emplace_back(peer_out_anchor->GetIdx(), src_node_item);
-    GELOGD("[%s][%s] infer shape dependent value of output of [%s:%d]",
+    GELOGI("[%s][%s] infer shape dependent value of output of [%s:%d]",
            node_item.NodeName().c_str(),
            node_item.node_type.c_str(),
            src_node_item->NodeName().c_str(),

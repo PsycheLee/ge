@@ -160,6 +160,7 @@ ge::graphStatus DataDependentInterpreter::IsDataDependent(const int32_t index, b
   bool by_ub = false;
   GE_ASSERT_SUCCESS(IsDataDependentByUbGraph(index, by_ub));
   is_data_dependent = GetByIrAndUb(by_ir, by_ub, index);
+  GELOGI("The node %s type %s IsDataDependent", op_desc_->GetNamePtr(), op_desc_->GetType().c_str());
   return ge::GRAPH_SUCCESS;
 }
 ge::graphStatus DataDependentInterpreter::IsDataDependentByIr(int32_t index, bool &is_data_dependent) const {
