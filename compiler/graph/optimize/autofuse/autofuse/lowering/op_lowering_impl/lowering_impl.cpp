@@ -219,6 +219,7 @@ graphStatus ParseConcatDim(const NodePtr &node, int64_t &concat_dim, int64_t &co
 
 graphStatus LowerConcat(const NodePtr &node) {
   constexpr size_t kMaxFreeSymbols = 16;
+  constexpr size_t kConvertToBrcMinInputNum = 6UL;
   int64_t concat_dim = 0;
   int64_t concat_dim_tensor_index = -1L;
   GE_WARN_ASSERT(ParseConcatDim(node, concat_dim, concat_dim_tensor_index) == GRAPH_SUCCESS);
@@ -239,7 +240,7 @@ graphStatus LowerConcat(const NodePtr &node) {
     (void) loop::Store(node->GetOutDataAnchor(0), loop::Load(inputs[0]));
     return GRAPH_SUCCESS;
   }
-  if (ConcatCanBeConvertedToBrc(inputs, concat_dim)) {
+  if ((inputs.size() >= kConvertToBrcMinInputNum) && ConcatCanBeConvertedToBrc(inputs, concat_dim)) {
     GE_WARN_ASSERT_GRAPH_SUCCESS(ConcatToBroadcast(node));
     return GRAPH_SUCCESS;
   }
