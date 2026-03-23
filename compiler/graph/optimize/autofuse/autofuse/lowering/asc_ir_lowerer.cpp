@@ -154,7 +154,7 @@ graphStatus DumpSubgraphFromOriginNodes(const AutoFuseAttrs &fuse_attrs,
   ge::Graph ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(sub_compute_graph);
   
   const std::string file_name = subgraph_name + ".om";
-  const graphStatus ret = ge_graph.SaveToFile(file_name);
+  const graphStatus ret = ge_graph.SaveToFile(file_name.c_str());
   if (ret != GRAPH_SUCCESS) {
     GELOGW("SaveToFile failed for subgraph %s, ret=%d", file_name.c_str(), ret);
   } else {
