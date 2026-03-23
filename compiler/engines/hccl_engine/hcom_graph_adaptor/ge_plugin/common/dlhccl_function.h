@@ -153,6 +153,8 @@ class DlHcclFunction {
       dlHcclCalcOpResOnlineGraphModeFunc;
   std::function<HcclResult(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAllGatherGraphModeFunc;
+  std::function<HcclResult(void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+      dlHcclAllReduceGraphModeFunc;
 };
 
 #endif
