@@ -206,11 +206,13 @@ Status SubgraphExecutor::PrepareNode(const NodeItem &node_item) {
                       p_node_state->GetType().c_str());
     return INTERNAL_ERROR;
   }
+  GELOGI("[%s] Prepare node 2222 %s.", graph_item_->GetName().c_str(), node_item.NodeName().c_str());
 
   // only do shape inference and compilation for nodes with dynamic shapes or ffts sub node.
   if (node_item.is_dynamic || node_item.is_ffts_sub_node_) {
     GE_CHK_STATUS_RET_NOLOG(shape_inference_engine_->InferShape(*p_node_state));
     if (task->IsNeedTilling()) {
+      GELOGI("Prepare node 3333 %s.", node_item.NodeName().c_str());
       PROFILING_START(p_node_state->GetProfilingIndex(), profiling::kCommitTilingTask);
       const auto prepare_func = [this, p_node_state](const error_message::ErrorManagerContext &error_context) -> Status {
         error_message::SetErrMgrContext(error_context);
@@ -273,7 +275,7 @@ Status SubgraphExecutor::PrepareNodes(const int32_t group) {
     for (const auto &node_item : graph_item_->GetAllNodes(group)) {
       GELOGI("[%s] Prepare node %s.", graph_item_->GetName().c_str(), node_item->NodeName().c_str());
     }
-    
+
     for (const auto &node_item : graph_item_->GetAllNodes(group)) {
       RECORD_EXECUTION_EVENT(context_, node_item->NodeName().c_str(), "[PrepareNode] Start");
       GE_CHK_STATUS_RET(PrepareNode(*node_item), "[Prepare][Node] [%s(%s)] failed to prepare task.",

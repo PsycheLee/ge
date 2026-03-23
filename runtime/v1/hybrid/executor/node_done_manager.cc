@@ -18,8 +18,8 @@
 namespace ge {
 namespace hybrid {
 namespace {
-constexpr int32_t kDefaultWaitTimeoutInSec = 6;
-constexpr int32_t kDefaultWaitTimeoutInSecForHeterogeneousRuntime = 18;
+constexpr int32_t kDefaultWaitTimeoutInSec = 60;
+constexpr int32_t kDefaultWaitTimeoutInSecForHeterogeneousRuntime = 180;
 }
 std::string NodeDoneManager::Cond::ts_msg_;
 
