@@ -16,7 +16,7 @@
 #include "utils/math_utils.h"
 #include "utils/attr_utils.h"
 #include <mutex>  // for std::once_flag, std::call_once
-#include "runtime/rt_external.h"
+#include "runtime/base.h"
 
 namespace acl {
 namespace {

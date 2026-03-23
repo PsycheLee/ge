@@ -25,7 +25,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "base/err_msg.h"
-#include "runtime/rt_external.h"
+#include "runtime/base.h"
 
 namespace ge {
 namespace ge_local {
