@@ -636,6 +636,7 @@ codegen_e2e_st() {
                       ub_scalar_brc_abs_add_test_e2e_v2 \
                       abs_fma_bf16_test_e2e_v2 \
                       abs_fma_test_e2e_v2 \
+                      fma_int8_test_e2e_v2 \
                       add_exp_bf16_test_e2e_v2 \
                       add_exp2_test_e2e_v2 \
                       add_floor_bf16_test_e2e_v2 \
@@ -692,6 +693,8 @@ codegen_e2e_st() {
                       cosh_bf16_test_e2e_v2 \
                       digamma_bf16_test_e2e_v2 \
                       erfc_bf16_test_e2e_v2 \
+                      isfinite_bf16_test_e2e_v2 \
+                      isnan_bf16_test_e2e_v2 \
                       pow_bf16_test_e2e_v2 \
                       reciprocal_bf16_test_e2e_v2 \
                       relu_uint8_test_e2e_v2 \
@@ -699,7 +702,8 @@ codegen_e2e_st() {
                       rshift_uint8_test_e2e_v2 \
                       sign_uint8_test_e2e_v2 \
                       sign_bf16_test_e2e_v2 \
-                      truediv_bf16_test_e2e_v2"
+                      truediv_bf16_test_e2e_v2 \
+                      floordiv_uint16_test_e2e_v2"
   fi
   MAKE_TARGET_LIST_CODEGEN=$(echo "${MAKE_TARGET_LIST}" | sed 's/e2e/codegen/g')
   echo "MAKE_TARGET_LIST_CODEGEN"
