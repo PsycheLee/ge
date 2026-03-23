@@ -314,6 +314,7 @@ inline const std::string kTranspose = "Transpose";
 inline const std::string kSplit = "Split";
 inline const std::string kSquare = "Square";
 inline const std::string kRoundToInt = "RoundToInt";
+inline const std::string kTrunc = "Trunc";
 #define JOIN(a, b) a##b
 #define JOIN_A_B_C(a, b, c) a##b##c
 }  // namespace att

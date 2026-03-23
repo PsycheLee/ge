@@ -56,15 +56,9 @@ class TestRegbaseApiRoundToIntUT : public testing::Test {
 
     for (uint32_t i = 0; i < param.size; i++) {
       float val = distr(eng);
-      if constexpr (std::is_same_v<InT, half>) {
-        param.x[i] = static_cast<half>(val);
-      } else if constexpr (std::is_same_v<InT, bfloat16_t>) {
-        param.x[i] = static_cast<bfloat16_t>(val);
-      } else {
-        param.x[i] = static_cast<InT>(val);
-      }
+      param.x[i] = static_cast<InT>(val);
       // 计算期望值：四舍五入取整
-      param.exp[i] = static_cast<OutT>(std::lround(static_cast<float>(param.x[i])));
+      param.exp[i] = static_cast<OutT>(static_cast<float>(std::lround(static_cast<float>(param.x[i]))));
     }
   }
 
