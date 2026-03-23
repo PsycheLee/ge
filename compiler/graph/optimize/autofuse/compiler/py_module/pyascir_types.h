@@ -103,13 +103,13 @@ class HintGraph {
   static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
   static int Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
   static PyObject* CreateSize(PyObject* self_pyobject, PyObject* args);
-  static PyObject* CreateAxis(PyObject* self_pyobject, PyObject* args, PyObject *kwargs);
+  static PyObject* CreateAxis(PyObject* self_pyobject, PyObject* args);
   static PyObject* SetAxisMap(PyObject* self_pyobject, PyObject* args);
   static PyObject* FromGraph(ge::AscGraph* graph);
-  static PyObject* InferDtype(PyObject *self_pyobject);
-  static PyObject* GetInputNum(PyObject *self_pyobject);
-  static PyObject* GetOutputNum(PyObject *self_pyobject);
-  static PyObject* GetName(PyObject *self_pyobject);
+  static PyObject* InferDtype(PyObject *self_pyobject, PyObject* args);
+  static PyObject* GetInputNum(PyObject *self_pyobject, PyObject* args);
+  static PyObject* GetOutputNum(PyObject *self_pyobject, PyObject* args);
+  static PyObject* GetName(PyObject *self_pyobject, PyObject* args);
   static PyObject* SetName(PyObject* self_pyobject, PyObject* args);
   static bool ProcessSingleNode(const ge::AscNodePtr &node);
 };
@@ -129,8 +129,8 @@ class HintComputeGraph {
   static void Dealloc(PyObject* self_pyobject);
   static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
   static int Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
-  static PyObject* GetInfo(PyObject *self_pyobject);
-  static PyObject* GetName(PyObject *self_pyobject);
+  static PyObject* GetInfo(PyObject *self_pyobject, PyObject* args);
+  static PyObject* GetName(PyObject *self_pyobject, PyObject* args);
 };
 
 class FusedGraph {
@@ -179,11 +179,11 @@ class FusedScheduledResult {
   static void Dealloc(PyObject* self_pyobject);
   static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
   static int32_t Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
-  static PyObject* GetInputNum(PyObject *self_pyobject);
-  static PyObject* GetOutputNum(PyObject *self_pyobject);
-  static PyObject* GetName(PyObject *self_pyobject);
-  static PyObject* IsCubeType(PyObject *self_pyobject);
-  static PyObject* GetCubeAttributes(PyObject *self_pyobject);
+  static PyObject* GetInputNum(PyObject *self_pyobject, PyObject* args);
+  static PyObject* GetOutputNum(PyObject *self_pyobject, PyObject* args);
+  static PyObject* GetName(PyObject *self_pyobject, PyObject* args);
+  static PyObject* IsCubeType(PyObject *self_pyobject, PyObject* args);
+  static PyObject* GetCubeAttributes(PyObject *self_pyobject, PyObject* args);
 };
 
 #define SET_DICT_LONG(dict, key, value) do { \
