@@ -269,6 +269,11 @@ Status SubgraphExecutor::PrepareNodes(const int32_t group) {
   const size_t node_size = graph_item_->GetNodeSize(group);
   GELOGI("[%s] Start to prepare nodes. group = %d, size = %zu", graph_item_->GetName().c_str(), group, node_size);
   if (!graph_item_->HasCtrlFlowOp()) {
+
+    for (const auto &node_item : graph_item_->GetAllNodes(group)) {
+      GELOGI("[%s] Prepare node %s.", graph_item_->GetName().c_str(), node_item->NodeName().c_str());
+    }
+    
     for (const auto &node_item : graph_item_->GetAllNodes(group)) {
       RECORD_EXECUTION_EVENT(context_, node_item->NodeName().c_str(), "[PrepareNode] Start");
       GE_CHK_STATUS_RET(PrepareNode(*node_item), "[Prepare][Node] [%s(%s)] failed to prepare task.",
