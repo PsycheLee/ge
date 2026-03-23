@@ -44,7 +44,7 @@ Status RoundToIntApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::
   GE_ASSERT_TRUE(it != this->tmp_buf_id.end(), "RoundToIntApiCall cannot find tmp buffer id to use.");
   id = it->second;
 
-  // 使用 AscendC::Cast 函数，设置 round 模式为 CAST_ROUND
+  // 使用 AscendC::Cast 函数，设置 round 模式为 CAST_RINT
   ss << "AscendC::Cast(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
      << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
      << "AscendC::RoundMode::CAST_RINT, "
