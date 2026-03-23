@@ -64,12 +64,12 @@ Status ShapeInferenceEngine::InitInferShapes(const GraphItem *const graph_item, 
   for (size_t i = 0UL; i < input_nodes.size(); ++i) {
     auto &input_node = input_nodes[i];
     if (input_node == nullptr) {
-      GELOGD("[%s] Input[%zu] is not needed by subgraph, skip it.", graph_item->GetName().c_str(), i);
+      GELOGI("[%s] Input[%zu] is not needed by subgraph, skip it.", graph_item->GetName().c_str(), i);
       continue;
     }
 
     auto &input_tensor = inputs[i];
-    GELOGD("[%s] Set input tensor[%zu] to inputs with index = %d, tensor = %s",
+    GELOGI("[%s] Set input tensor[%zu] to inputs with index = %d, tensor = %s",
            graph_item->GetName().c_str(),
            i,
            input_node->input_start,
@@ -81,17 +81,17 @@ Status ShapeInferenceEngine::InitInferShapes(const GraphItem *const graph_item, 
       tensor_desc = input_desc[i].get();
     }
     if (input_node->has_observer || graph_item->HasCtrlFlowOp()) {
-      GELOGD("[%s] Start to update input[%zu] for subgraph data node.", graph_item->GetName().c_str(), i);
+      GELOGI("[%s] Start to update input[%zu] for subgraph data node.", graph_item->GetName().c_str(), i);
       GE_CHK_STATUS_RET(UpdateShapeAndValue(input_node, &input_tensor, tensor_desc),
                         "[Update][ShapeAndValue] Failed to update shape and value for data node.");
     } else {
-      GELOGD("[%s] Start to propagate input[%zu] value from data node.", graph_item->GetName().c_str(), i);
+      GELOGI("[%s] Start to propagate input[%zu] value from data node.", graph_item->GetName().c_str(), i);
       GE_CHK_STATUS_RET(PropagateOutputs(input_node, &input_tensor, tensor_desc),
                         "[Propagate][Outputs] Failed to propagate outputs for data node.");
     }
   }
 
-  GELOGD("[%s] Done setting inputs.", graph_item->GetName().c_str());
+  GELOGI("[%s] Done setting inputs.", graph_item->GetName().c_str());
   return SUCCESS;
 }
 
@@ -130,7 +130,7 @@ Status ShapeInferenceEngine::UpdateShapeAndValue(const NodeItem *const node_item
                     "[Invoke][SetInput] failed for node[%s] to set input tensor", node_item->NodeName().c_str());
 
   if (IsForceInferShape() || node_item->is_dynamic) {
-    GELOGD("Start to update node [%s] for subgraph data node.", node_item->NodeName().c_str());
+    GELOGI("Start to update node [%s] for subgraph data node.", node_item->NodeName().c_str());
     GE_CHECK_NOTNULL(tensor_desc);
     const auto node_state = subgraph_context_->GetNodeState(node_item);
     GE_CHECK_NOTNULL(node_state);
@@ -167,13 +167,13 @@ Status ShapeInferenceEngine::DoInferShape(const NodeState &node_state) const {
 
   // Skip shape inference for node of type DEPEND_COMPUTE
   if (node_item.shape_inference_type == DEPEND_COMPUTE) {
-    GELOGD("[%s] Skipping node with unknown shape type DEPEND_COMPUTE", node_item.NodeName().c_str());
+    GELOGI("[%s] Skipping node with unknown shape type DEPEND_COMPUTE", node_item.NodeName().c_str());
     return SUCCESS;
   }
 
   // Do shape inference
   // Skipping infer shape of input node.
-  GELOGD("[%s] Start to invoke InferShapeAndType", node_item.NodeName().c_str());
+  GELOGI("[%s] Start to invoke InferShapeAndType", node_item.NodeName().c_str());
   if (!node_state.MaySkipShapeInference()) {
     Operator *const op = node_state.GetOperator(execution_context_->stage_id);
     GE_CHECK_NOTNULL(op);
@@ -191,11 +191,11 @@ Status ShapeInferenceEngine::DoInferShape(const NodeState &node_state) const {
   GE_CHK_STATUS_RET_NOLOG(node_item.CalcOutputTensorSizes(node_item.shape_inference_type == DEPEND_SHAPE_RANGE));
   RECORD_COMPILE_EVENT(execution_context_, node_item.NodeName().c_str(), "[CalcOpRunningParam] End");
 
-  GELOGD("[%s] [HybridTrace] After shape inference. Node = %s",
+  GELOGI("[%s] [HybridTrace] After shape inference. Node = %s",
          node_item.NodeName().c_str(),
          node_item.DebugString().c_str());
 
-  GELOGD("[%s] InferShapeAndType finished successfully.", node_item.NodeName().c_str());
+  GELOGI("[%s] InferShapeAndType finished successfully.", node_item.NodeName().c_str());
   return SUCCESS;
 }
 
@@ -210,19 +210,19 @@ Status ShapeInferenceEngine::PropagateOutputShapes(const NodeState &node_state) 
     GE_CHK_STATUS_RET_NOLOG(const_cast<NodeItem&>(node_item).DoPropagate());
   }
   RECORD_SHAPE_INFERENCE_EVENT(execution_context_, node_item.NodeName().c_str(), "[PropagateOutputShapes] End");
-  GELOGD("[%s] Propagating output shapes finished successfully.", node_item.NodeName().c_str());
+  GELOGI("[%s] Propagating output shapes finished successfully.", node_item.NodeName().c_str());
   return SUCCESS;
 }
 
 Status ShapeInferenceEngine::InferShapeForSubgraph(const NodeItem &node_item,
                                                    const FusedSubgraph &fused_subgraph) const {
-  GELOGD("[%s] Start to infer shape by fused subgraph", node_item.NodeName().c_str());
+  GELOGI("[%s] Start to infer shape by fused subgraph", node_item.NodeName().c_str());
   for (auto &it : fused_subgraph.input_mapping) {
     const auto parent_tensor_desc = node_item.MutableInputDesc(it.first);
     GE_CHECK_NOTNULL(parent_tensor_desc);
-    GELOGD("Start to update shape by input[%d]", it.first);
-    GELOGD("Update shape to [%s]", parent_tensor_desc->GetShape().ToString().c_str());
-    GELOGD("Update original shape to [%s]", parent_tensor_desc->GetOriginShape().ToString().c_str());
+    GELOGI("Start to update shape by input[%d]", it.first);
+    GELOGI("Update shape to [%s]", parent_tensor_desc->GetShape().ToString().c_str());
+    GELOGI("Update original shape to [%s]", parent_tensor_desc->GetOriginShape().ToString().c_str());
     for (auto &tensor_desc : it.second) {
       GE_CHECK_NOTNULL(tensor_desc);
       tensor_desc->SetShape(parent_tensor_desc->GetShape());
@@ -232,29 +232,29 @@ Status ShapeInferenceEngine::InferShapeForSubgraph(const NodeItem &node_item,
 
   GE_CHK_STATUS_RET(SetDependingTensor(fused_subgraph), "[Set][DependingTensor] Failed for set depending tensor.");
   for (size_t i = 0; i < fused_subgraph.nodes.size(); ++i) {
-    GELOGD("[%s] Start to invoke InferShapeAndType", fused_subgraph.nodes[i]->GetName().c_str());
+    GELOGI("[%s] Start to invoke InferShapeAndType", fused_subgraph.nodes[i]->GetName().c_str());
     PROFILING_START(fused_subgraph.name_to_prof_indexes[i], profiling::kInferShape);
     GE_CHK_STATUS_RET(ShapeRefiner::InferShapeAndType(fused_subgraph.nodes[i]));
     PROFILING_END(fused_subgraph.name_to_prof_indexes[i], profiling::kInferShape);
-    GELOGD("[%s] Done invoking InferShapeAndType", fused_subgraph.nodes[i]->GetName().c_str());
+    GELOGI("[%s] Done invoking InferShapeAndType", fused_subgraph.nodes[i]->GetName().c_str());
     GE_CHK_STATUS_RET(UpdatePeerNodeShape(*fused_subgraph.nodes[i]),
         "[Update][PeerNodeShape] failed for [%s].", fused_subgraph.nodes[i]->GetName().c_str());
   }
 
   for (auto &it : fused_subgraph.output_mapping) {
     const int32_t parent_output_idx = it.first;
-    GELOGD("Update parent output[%d]", parent_output_idx);
+    GELOGI("Update parent output[%d]", parent_output_idx);
     const auto &input_desc = it.second;
     GE_CHECK_NOTNULL(input_desc);
     const auto parent_output_tensor_desc = node_item.MutableOutputDesc(parent_output_idx);
     GE_CHECK_NOTNULL(parent_output_tensor_desc);
-    GELOGD("Update shape to [%s]", input_desc->GetShape().ToString().c_str());
-    GELOGD("Update original shape to [%s]", input_desc->GetOriginShape().ToString().c_str());
+    GELOGI("Update shape to [%s]", input_desc->GetShape().ToString().c_str());
+    GELOGI("Update original shape to [%s]", input_desc->GetOriginShape().ToString().c_str());
     parent_output_tensor_desc->SetOriginShape(input_desc->GetOriginShape());
     parent_output_tensor_desc->SetShape(input_desc->GetShape());
   }
 
-  GELOGD("[%s] Done shape inference by subgraph successfully.", node_item.NodeName().c_str());
+  GELOGI("[%s] Done shape inference by subgraph successfully.", node_item.NodeName().c_str());
   return SUCCESS;
 }
 

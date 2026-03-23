@@ -468,6 +468,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   };
 
   const auto ShapeInfer = [](Operator &op) {
+    GELOGI("ShapeInfer SqueezeV3");
     auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
     const auto input_desc_x = op_desc->MutableInputDesc(0);
     const auto &input_shape = input_desc_x->GetShape();
@@ -600,6 +601,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
 
   auto graph = ToGeGraph(dynamic_op);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->TopologicalSorting();
   auto unsqueezev3 = compute_graph->FindNode("UnsqueezeV3");
   std::map<string, uint32_t> names;
   names["input0"] = 0;
