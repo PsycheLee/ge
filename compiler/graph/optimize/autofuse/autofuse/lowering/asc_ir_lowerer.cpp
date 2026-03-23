@@ -148,8 +148,11 @@ graphStatus DumpSubgraphFromOriginNodes(const AutoFuseAttrs &fuse_attrs,
   const std::string subgraph_name = asc_node->GetName() + "_origin_subgraph";
   const ComputeGraphPtr sub_compute_graph = GraphUtils::BuildSubgraphWithNodes(pre_lowering_graph, node_set, subgraph_name);
   GE_ASSERT_NOTNULL(sub_compute_graph);
+  AutofuseUtils::DumpGEGraph(sub_compute_graph, kLoweringDir, subgraph_name);
+  AutofuseUtils::DumpGraphToOnnx(*sub_compute_graph, kLoweringDir, subgraph_name);
 
   ge::Graph ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(sub_compute_graph);
+  
   const std::string file_name = subgraph_name + ".om";
   const graphStatus ret = ge_graph.SaveToFile(file_name);
   if (ret != GRAPH_SUCCESS) {
