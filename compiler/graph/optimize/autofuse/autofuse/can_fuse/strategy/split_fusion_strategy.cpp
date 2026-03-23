@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -14,8 +14,170 @@
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "split_fusion_strategy.h"
 #include "utils/not_fuse_reason_code.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
+#include "lowering/asc_lowerer/loop_common.h"
+#include "graph/symbolizer/symbolic_utils.h"
+#include "graph/attribute_group/attr_group_symbolic_desc.h"
 
 namespace ge {
+namespace {
+// 检查Reshape是否只是削减了shape为1的轴（即squeeze操作）
+// split_output_shape: Split的输出shape（即Reshape的输入shape）
+// reshape_output_shape: Reshape的输出shape
+// 返回true表示只是削减了shape为1的轴，false表示有其他变换
+bool IsReshapeOnlySqueezeDims(const std::vector<ge::Expression> &split_output_shape,
+                              const std::vector<ge::Expression> &reshape_output_shape) {
+  // 如果输出维度大于输入维度，不是squeeze
+  if (reshape_output_shape.size() > split_output_shape.size()) {
+    return false;
+  }
+
+  // 检查输出shape是否是输入shape去掉dim=1的轴后的结果
+  size_t split_idx = 0U;
+  size_t reshape_idx = 0U;
+  const auto kSymbolOne = ge::Symbol(1);
+
+  while (split_idx < split_output_shape.size() && reshape_idx < reshape_output_shape.size()) {
+    // 如果Split输出维度为1，跳过（这是被squeeze掉的维度）
+    if (SymbolicUtils::StaticCheckEq(split_output_shape[split_idx], kSymbolOne) == ge::TriBool::kTrue) {
+      split_idx++;
+      continue;
+    }
+    // 如果Split输出和Reshape输出维度相等，继续检查下一个
+    if (SymbolicUtils::StaticCheckEq(split_output_shape[split_idx], reshape_output_shape[reshape_idx]) ==
+        ge::TriBool::kTrue) {
+      split_idx++;
+      reshape_idx++;
+      continue;
+    }
+    // 不匹配，不是纯squeeze
+    return false;
+  }
+
+  // 检查剩余的Split输出维度是否都为1
+  while (split_idx < split_output_shape.size()) {
+    if (SymbolicUtils::StaticCheckEq(split_output_shape[split_idx], kSymbolOne) != ge::TriBool::kTrue) {
+      return false;
+    }
+    split_idx++;
+  }
+
+  // Reshape输出shape应该已经遍历完
+  return reshape_idx == reshape_output_shape.size();
+}
+
+// 检查Reshape节点的下一个节点是否能被融合
+// 只要有任意一个后继节点能被融合，就返回true
+bool CanReshapeNextNodeFuse(const NodePtr &reshape_node) {
+  const auto &out_nodes = reshape_node->GetOutDataNodes();
+  // 如果没有输出节点，无法判断，不允许融合
+  if (out_nodes.empty()) {
+    GELOGI("Reshape node %s has no output nodes, cannot check next node fusion.",
+           reshape_node->GetName().c_str());
+    return false;
+  }
+
+  // 检查是否有任意一个后继节点能被融合
+  for (const auto &next_node : out_nodes) {
+    GE_ASSERT_NOTNULL(next_node);
+
+    // 如果下一个节点是NetOutput，认为可以融合（输出节点）
+    if (next_node->GetType() == kNetOutputType) {
+      GELOGI("Reshape node %s: next node %s is NetOutput, can fuse.",
+             reshape_node->GetName().c_str(), next_node->GetName().c_str());
+      return true;
+    }
+
+    // 检查下一个节点是否是可融合的节点类型
+    const auto next_attr = BackendUtils::GetNodeAutoFuseAttr(next_node);
+    if (next_attr == nullptr) {
+      continue;
+    }
+
+    // 检查下一个节点是否在黑名单中（不是可融合节点）
+    if (BackendUtils::IsCanFuseBlackList(next_node)) {
+      continue;
+    }
+
+    // 找到一个能融合的后继节点
+    GELOGI("Reshape node %s: next node %s(%s) can potentially fuse.",
+           reshape_node->GetName().c_str(), next_node->GetName().c_str(), next_node->GetType().c_str());
+    return true;
+  }
+
+  GELOGI("Reshape node %s: none of next nodes can fuse.", reshape_node->GetName().c_str());
+  return false;
+}
+
+// 获取节点的符号shape
+bool GetNodeSymbolicOutputShape(const NodePtr &node, std::vector<ge::Expression> &shape) {
+  const auto op_desc = node->GetOpDesc();
+  if (op_desc == nullptr) {
+    return false;
+  }
+  const auto output_desc = op_desc->GetOutputDescPtr(0);
+  if (output_desc == nullptr) {
+    return false;
+  }
+  const auto sym_attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
+  if (sym_attr == nullptr) {
+    return false;
+  }
+  shape = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  return true;
+}
+
+// 检查Split与Reshape融合的特殊场景
+// 当Split与Reshape节点融合时，如果Reshape只是削减了shape为1的轴，
+// 且Reshape的下一个节点不能被融合，则Split不与Reshape融合
+bool CheckSplitReshapeFusion(const NodePtr &split_node, const NodePtr &reshape_node) {
+  // 检查reshape_node是否只包含Reshape操作
+  if (!BackendUtils::OnlyHasTypesInAscgraph(reshape_node, {kReshapeType})) {
+    return true; // 不是纯Reshape节点，允许融合
+  }
+
+  // 获取Split的输出shape（作为Reshape的输入shape）
+  std::vector<ge::Expression> split_output_shape;
+  if (!GetNodeSymbolicOutputShape(split_node, split_output_shape)) {
+    GELOGI("Cannot get Split node %s output shape, allow fusion.", split_node->GetName().c_str());
+    return true;
+  }
+
+  // 获取Reshape的输出shape
+  std::vector<ge::Expression> reshape_output_shape;
+  if (!GetNodeSymbolicOutputShape(reshape_node, reshape_output_shape)) {
+    GELOGI("Cannot get Reshape node %s output shape, allow fusion.", reshape_node->GetName().c_str());
+    return true;
+  }
+
+  GELOGI("Split %s output shape: %s, Reshape %s output shape: %s",
+         split_node->GetName().c_str(), ge::SymbolicUtils::ToString(split_output_shape).c_str(),
+         reshape_node->GetName().c_str(), ge::SymbolicUtils::ToString(reshape_output_shape).c_str());
+
+  // 检查是否只是削减了shape为1的轴
+  if (!IsReshapeOnlySqueezeDims(split_output_shape, reshape_output_shape)) {
+    GELOGI("Reshape node %s is not just squeezing dims with size 1, allow fusion.",
+           reshape_node->GetName().c_str());
+    return true; // 不是纯squeeze，允许融合
+  }
+
+  GELOGI("Reshape node %s is only squeezing dims with size 1, checking next node fusion.",
+         reshape_node->GetName().c_str());
+
+  // 检查Reshape的下一个节点是否能被融合
+  if (CanReshapeNextNodeFuse(reshape_node)) {
+    GELOGI("Reshape next node can fuse, allow Split %s to fuse with Reshape node %s.",
+           split_node->GetName().c_str(), reshape_node->GetName().c_str());
+    return true;
+  }
+
+  GELOGI("Split %s cannot fuse with Reshape node %s: Reshape only squeezes dims with size 1 "
+         "and next node cannot fuse.",
+         split_node->GetName().c_str(), reshape_node->GetName().c_str());
+  return false;
+}
+} // namespace
+
 bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
   GE_ASSERT_NOTNULL(attr1);
@@ -69,6 +231,19 @@ bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
            ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseHorizontal));
     return false;
   }
+
+  // 检查Split与Reshape融合的特殊场景
+  // 当Split(node1)与Reshape节点(node2)融合时
+  if (attr1->HasFuseType(loop::FuseType::kSplit)) {
+    if (!CheckSplitReshapeFusion(node1, node2)) {
+      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s]"
+             "[split cannot fuse reshape that only squeezes dims with size 1 when next node cannot fuse]",
+             node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
+             ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseReshapeSqueeze));
+      return false;
+    }
+  }
+
   return true;
 }
 
