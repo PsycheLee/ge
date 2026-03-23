@@ -16,9 +16,12 @@ namespace ge {
 class PackNotaskPass : public NotaskPassBase {
 public:
   PackNotaskPass() : NotaskPassBase("can_reused_for_pack_optimize") {}
-  Status Run(ComputeGraphPtr graph) override;
-private:
-  bool CheckPackDim(const ge::OpDescPtr &op_desc) const;
+protected:
+  bool IsTargetOp(const ge::OpDescPtr &op_desc) const override {
+    return op_desc->GetType() == "Pack";
+  }
+  bool CheckDim(const ge::OpDescPtr &op_desc) const override;
+  std::string GetOpLabel() const override { return "pack"; }
 };
 }  // namespace ge
 #endif

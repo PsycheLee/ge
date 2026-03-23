@@ -17,6 +17,64 @@
 #include "graph/utils/graph_utils.h"
 
 namespace ge {
+Status NotaskPassBase::Run(ComputeGraphPtr graph) {
+  GE_CHECK_NOTNULL(graph);
+  if (ge::GraphUtils::IsSingleOpScene(graph)) {
+    GELOGI("Single op scene has no need to do %s optimize.", GetOpLabel().c_str());
+    return SUCCESS;
+  }
+  bool is_memory_discontinuous = false;
+  (void)ge::AttrUtils::GetBool(graph, ge::ATTR_NAME_MEMORY_DISCONTIGUOUS_ALLOCATION, is_memory_discontinuous);
+  if (is_memory_discontinuous) {
+    GELOGI("memory discontinuous scene has no need to do %s optimize.", GetOpLabel().c_str());
+    return SUCCESS;
+  }
+  for (const auto &node : graph->GetDirectNode()) {
+    const auto op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+
+    if (!IsTargetOp(op_desc)) {
+      continue;
+    }
+    GELOGI("%s node [%s] start notask check.", GetOpLabel().c_str(), node->GetName().c_str());
+    cur_pro_node_name_ = node->GetName();
+
+    if (IsUnknownShapeOp(op_desc)) {
+      GELOGI("%s node [%s] is unknown shape op.", GetOpLabel().c_str(), node->GetName().c_str());
+      continue;
+    }
+
+    if (IsOwnerGraphUnknown(node)) {
+      GELOGI("%s node [%s] is belong to unknown graph.", GetOpLabel().c_str(), node->GetName().c_str());
+      continue;
+    }
+
+    if (!InputCheck(node)) {
+      GELOGI("%s node [%s] input does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+      continue;
+    }
+
+    if (!CheckDim(op_desc)) {
+      GELOGI("%s node [%s] dim does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+      continue;
+    }
+
+    if (!OutputCheck(node)) {
+      GELOGI("%s node [%s] output does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+      continue;
+    }
+
+    if (!LxFusionCheck(node)) {
+      GELOGI("%s node [%s] lxFusion does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+      continue;
+    }
+
+    SetNotaskAttr(node);
+  }
+
+  return SUCCESS;
+}
+
 constexpr int32_t NOTASK_TENSOR_ALIGN_SIZE = 32;
 const int32_t kNotaskDeepth = 100;
 const std::string kNotaskLxSlice = "lxslice";
@@ -563,5 +621,40 @@ void NotaskPassBase::GetFirstNotRefNode(const ge::InDataAnchorPtr &input_anchor,
   GetFirstOutAnchorNotInRefNode(input_anchor, src_anchor, 0);
   node = (src_anchor != nullptr) ? src_anchor->GetOwnerNode() : nullptr;
   return;
+}
+bool NotaskPassBase::CheckDimForInput(const ge::OpDescPtr &op_desc, int64_t check_dim,
+  size_t input_idx) const {
+  ge::GeTensorDesc input_tensor = op_desc->GetInputDesc(input_idx);
+  ge::GeShape input_orinal_shape = input_tensor.GetOriginShape();
+  gert::Shape src_shape;
+  src_shape.SetDimNum(input_orinal_shape.GetDimNum());
+  for (size_t j = 0; j < src_shape.GetDimNum(); j++) {
+    src_shape[j] = input_orinal_shape.GetDim(j);
+  }
+  PrintShape("src_shape", src_shape);
+  int64_t reshape_type_mask = 0;
+  (void)ge::AttrUtils::GetInt(input_tensor, ge::ATTR_NAME_RESHAPE_TYPE_MASK, reshape_type_mask);
+
+  gert::Shape align_shape;
+  if (!GetAlignedShape(op_desc, src_shape, reshape_type_mask, input_tensor, align_shape)) {
+    return false;
+  }
+
+  transformer::AxisIndexMapping axis_index_mapping;
+  if (!GetTransferDims(op_desc, src_shape, reshape_type_mask, input_tensor, axis_index_mapping)) {
+    return false;
+  }
+
+  if (!CheckRealDim(align_shape, src_shape, axis_index_mapping, check_dim, input_tensor)) {
+    GELOGD("[%s] notask check real dim failed, dim = %lld.", op_desc->GetName().c_str(), check_dim);
+    return false;
+  }
+
+  if (!CheckDimAlignment(op_desc, align_shape, check_dim, input_orinal_shape)) {
+    GELOGD("[%s] notask check dim alignment failed, dim = %lld.", op_desc->GetName().c_str(), check_dim);
+    return false;
+  }
+
+  return true;
 }
 }  // namespace ge

@@ -16,9 +16,12 @@ namespace ge {
 class ConcatNotaskPass : public NotaskPassBase {
 public:
   ConcatNotaskPass() : NotaskPassBase("can_reused_for_concat_optimize") {}
-  Status Run(ComputeGraphPtr graph) override;
-private:
-  bool CheckConcatDim(const ge::OpDescPtr &op_desc) const;
+protected:
+  bool IsTargetOp(const ge::OpDescPtr &op_desc) const override {
+    return op_desc->GetType() == "ConcatD" || op_desc->GetType() == "ConcatV2D";
+  }
+  bool CheckDim(const ge::OpDescPtr &op_desc) const override;
+  std::string GetOpLabel() const override { return "concat"; }
 };
 }  // namespace ge
 #endif

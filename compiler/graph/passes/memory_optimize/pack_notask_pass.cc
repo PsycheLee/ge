@@ -9,84 +9,16 @@
  */
 
 #include "graph/passes/memory_optimize/pack_notask_pass.h"
-#include "graph/utils/graph_utils.h"
 #include "common/checker.h"
 
 namespace ge {
-Status PackNotaskPass::Run(ComputeGraphPtr graph) {
-  GE_CHECK_NOTNULL(graph);
-  if (ge::GraphUtils::IsSingleOpScene(graph)) {
-    GELOGI("Single op scene has no need to do pack optimize.");
-    return SUCCESS;
-  }
-  bool is_memory_discontinuous = false;
-  (void)ge::AttrUtils::GetBool(graph, ge::ATTR_NAME_MEMORY_DISCONTIGUOUS_ALLOCATION, is_memory_discontinuous);
-  if (is_memory_discontinuous) {
-    GELOGI("memory discontinuous scene has no need to do pack optimize.");
-    return SUCCESS;
-  }
-  for (const auto &node : graph->GetDirectNode()) {
-    const auto op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
-
-    if (op_desc->GetType() != "Pack") {
-      continue;
-    }
-    GELOGI("pack node [%s] start notask check.", node->GetName().c_str());
-    cur_pro_node_name_ = node->GetName();
-
-    if (IsUnknownShapeOp(op_desc)) {
-      GELOGI("pack node [%s] is unknown shape op.", node->GetName().c_str());
-      continue;
-    }
-
-    if (IsOwnerGraphUnknown(node)) {
-      GELOGI("pack node [%s] is belong to unknown graph.", node->GetName().c_str());
-      continue;
-    }
-
-    if (!InputCheck(node)) {
-      GELOGI("pack node [%s] input does not meet the conditions.", node->GetName().c_str());
-      continue;
-    }
-
-    if (!CheckPackDim(op_desc)) {
-      GELOGI("pack node [%s] pack dim does not meet the conditions.", node->GetName().c_str());
-      continue;
-    }
-
-    if (!OutputCheck(node)) {
-      GELOGI("pack node [%s] output does not meet the conditions.", node->GetName().c_str());
-      continue;
-    }
-
-    if (!LxFusionCheck(node)) {
-      GELOGI("pack node [%s] lxFusion does not meet the conditons.", node->GetName().c_str());
-      continue;
-    }
-
-    SetNotaskAttr(node);
-  }
-
-  return SUCCESS;
-}
-
 // Pack的axis作用于原始输入shape，判断axis前的轴是否全为1
-bool PackNotaskPass::CheckPackDim(const ge::OpDescPtr &op_desc) const {
+bool PackNotaskPass::CheckDim(const ge::OpDescPtr &op_desc) const {
   int64_t pack_dim = 0;
 
   (void)ge::AttrUtils::GetInt(op_desc, "axis", pack_dim);
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
-    ge::GeTensorDesc input_tensor = op_desc->GetInputDesc(i);
-    ge::GeShape input_orinal_shape = input_tensor.GetOriginShape();
-    gert::Shape src_shape;
-    src_shape.SetDimNum(input_orinal_shape.GetDimNum());
-    for (size_t j = 0; j < src_shape.GetDimNum(); j++) {
-      src_shape[j] = input_orinal_shape.GetDim(j);
-    }
-    PrintShape("src_shape", src_shape);
-    int64_t reshape_type_mask = 0;
-    (void)ge::AttrUtils::GetInt(input_tensor, ge::ATTR_NAME_RESHAPE_TYPE_MASK, reshape_type_mask);
+    ge::GeShape input_orinal_shape = op_desc->GetInputDesc(i).GetOriginShape();
 
     if (pack_dim < 0) {
       GELOGD("Pack_dim[%lld] is negative number, change it to positive.", pack_dim);
@@ -105,29 +37,8 @@ bool PackNotaskPass::CheckPackDim(const ge::OpDescPtr &op_desc) const {
         op_desc->GetName().c_str());
       return false;
     }
-    // pack_dim在[1, rank-1]范围内，检查[0, pack_dim)的轴
-    int64_t check_dim = pack_dim;
 
-    gert::Shape align_shape;
-    if (!GetAlignedShape(op_desc, src_shape, reshape_type_mask, input_tensor, align_shape)) {
-      return false;
-    }
-
-    transformer::AxisIndexMapping axis_index_mapping;
-    if (!GetTransferDims(op_desc, src_shape, reshape_type_mask, input_tensor, axis_index_mapping)) {
-      return false;
-    }
-
-    // 整体判断逻辑是pack轴前面的轴都为1
-    if (!CheckRealDim(align_shape, src_shape, axis_index_mapping, check_dim, input_tensor)) {
-      GELOGD("Pack [%s] notask check real pack dim, pack_dim = %lld.", op_desc->GetName().c_str(),
-        pack_dim);
-      return false;
-    }
-
-    // pack轴是否满足轴对齐条件即pack轴不带padding
-    if (!CheckDimAlignment(op_desc, align_shape, pack_dim, input_orinal_shape)) {
-      GELOGD("Pack notask [%s] check pack dim alignment failed.", op_desc->GetName().c_str());
+    if (!CheckDimForInput(op_desc, pack_dim, i)) {
       return false;
     }
   }

@@ -27,6 +27,7 @@ using namespace ge;
 class ConcatNotaskPassTestHelper : public ConcatNotaskPass {
 public:
   using ConcatNotaskPass::CheckDimAlignment;
+  using ConcatNotaskPass::CheckDimForInput;
   using ConcatNotaskPass::CheckRealDim;
   using ConcatNotaskPass::CheckTensorAlign;
   using ConcatNotaskPass::IsOwnerGraphUnknown;

@@ -20,8 +20,16 @@ class NotaskPassBase : public GraphPass {
 public:
   explicit NotaskPassBase(const std::string &lock_attr_name) : lock_attr_name_(lock_attr_name) {}
   ~NotaskPassBase() override = default;
+  Status Run(ComputeGraphPtr graph) override;
 
 protected:
+  // 子类必须实现：判断节点类型是否为目标算子
+  virtual bool IsTargetOp(const ge::OpDescPtr &op_desc) const = 0;
+  // 子类必须实现：轴维度校验（dim 解析 + 调用 CheckDimForInput）
+  virtual bool CheckDim(const ge::OpDescPtr &op_desc) const = 0;
+  // 子类可选实现：返回算子名用于日志
+  virtual std::string GetOpLabel() const { return "notask"; }
+
   // 轴映射基础设施
   bool GetTransferDims(const ge::OpDescPtr &op_desc, const gert::Shape &src_shape, const int64_t &reshape_type_mask,
     const ge::GeTensorDesc &input_tensor, transformer::AxisIndexMapping &axis_index_mapping) const;
@@ -77,6 +85,9 @@ protected:
   bool LxFusionCheck(const ge::NodePtr &node) const;
   bool IsLxFusionMem(const ge::OpDescPtr &op_desc) const;
   bool IsLxFusionOp(const ge::NodePtr &node) const;
+
+  // 单个输入的轴维度校验（公共逻辑：构造src_shape → GetAlignedShape → GetTransferDims → CheckRealDim → CheckDimAlignment）
+  bool CheckDimForInput(const ge::OpDescPtr &op_desc, int64_t check_dim, size_t input_idx) const;
 
   // 设置notask属性
   void SetNotaskAttr(const ge::NodePtr &node) const;
