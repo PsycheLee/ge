@@ -1484,7 +1484,6 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
   }
 
   u64 count = 0;
-  const u32 deviceEight = 8;
   ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),

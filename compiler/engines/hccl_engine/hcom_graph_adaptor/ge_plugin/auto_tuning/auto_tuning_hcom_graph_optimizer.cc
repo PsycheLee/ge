@@ -54,7 +54,7 @@ ge::Status AutoTuningHcomGraphOptimizer::Initialize(const std::map<std::string, 
 
   bool profilingMode = false;
   std::string profilingOption;
-  HcclResult ret = ParseProfilingConfig(profilingMode, profilingOption);
+  HcclResult ret = ParseProfilingConfig(profilingOption);
   CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Initialize][GraphOptimizer]Parse profiling config failed."),
               ge::INTERNAL_ERROR);
 
@@ -121,7 +121,7 @@ ge::Status AutoTuningHcomGraphOptimizer::Initialize(const std::map<std::string, 
   return ge::SUCCESS;
 }
 
-HcclResult AutoTuningHcomGraphOptimizer::ParseProfilingConfig(bool profilingMode, std::string &profilingOption) {
+HcclResult AutoTuningHcomGraphOptimizer::ParseProfilingConfig(std::string &profilingOption) {
   char *mmSysGetEnvValue = nullptr;
   MM_SYS_GET_ENV(MM_ENV_PROFILING_MODE, mmSysGetEnvValue);
   std::string profilingEnv = (mmSysGetEnvValue != nullptr) ? mmSysGetEnvValue : "EmptyString";
@@ -130,7 +130,6 @@ HcclResult AutoTuningHcomGraphOptimizer::ParseProfilingConfig(bool profilingMode
               HCCL_SUCCESS);
   CHK_PRT_RET(profilingEnv.compare("true") != 0, HCCL_INFO("environmental variable PROFILING_MODE = false"),
               HCCL_SUCCESS);
-  profilingMode = true;
   HCCL_RUN_INFO("PROFILING_MODE[%s] is set", profilingEnv.c_str());
 
   mmSysGetEnvValue = nullptr;
