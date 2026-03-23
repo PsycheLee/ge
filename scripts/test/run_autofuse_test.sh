@@ -352,8 +352,8 @@ build_st_optimize() {
     return 1
   fi
 
-  cp ${BUILD_PATH}/tests/autofuse/st/optimize/optimize_st  ${OUTPUT_PATH}
-  RUN_TEST_CASE=${OUTPUT_PATH}/optimize_st && ${RUN_TEST_CASE}
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L optimize_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/optimize_st.log
   if [ $? -ne 0 ]
   then
     echo "execute command: run optimize_st failed."
@@ -395,8 +395,8 @@ build_st_autofuse() {
     return 1
   fi
 
-  cp ${BUILD_PATH}/tests/autofuse/st/autofuse/autofusion_st  ${OUTPUT_PATH}
-  RUN_TEST_CASE=${OUTPUT_PATH}/autofusion_st && ${RUN_TEST_CASE}
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L autofusion_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/autofusion_st.log
   if [ $? -ne 0 ]
   then
     echo "execute command: run autofuse_st failed."
@@ -427,8 +427,8 @@ build_st_codegen() {
   fi
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}
-  cp ${BUILD_PATH}/tests/autofuse/st/codegen/codegen_st  ${OUTPUT_PATH}
-  RUN_TEST_CASE=${OUTPUT_PATH}/codegen_st && ${RUN_TEST_CASE}
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/codegen_st.log
   if [ $? -ne 0 ]
   then
     echo "execute command: run codegen_st failed."
@@ -448,8 +448,8 @@ build_st_common() {
     return 1
   fi
 
-  cp ${BUILD_PATH}/tests/autofuse/st/common/test_common_st  ${OUTPUT_PATH}
-  RUN_TEST_CASE=${OUTPUT_PATH}/test_common_st && ${RUN_TEST_CASE}
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L test_common_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/test_common_st.log
   if [ $? -ne 0 ]
   then
     echo "execute command: run common_st failed."
@@ -839,8 +839,8 @@ build_st_att() {
     return 1
   fi
 
-  cp ${BUILD_PATH}/tests/autofuse/st/att/att_st  ${OUTPUT_PATH}
-  RUN_TEST_CASE=${OUTPUT_PATH}/att_st && ${RUN_TEST_CASE}
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L att_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/att_st.log
 
   if [ $? -ne 0 ]
   then
