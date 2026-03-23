@@ -51,6 +51,7 @@ ge::Status CustomGraphOptimizer::GetAttributes(ge::GraphOptimizerAttribute &attr
 }
 
 Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
+  GELOGI("entering optimize subgraph post proc");
   for (const auto& node : graph.GetAllNodes()) {
     auto op_type = node->GetType();
     AscendString op_type_(op_type.c_str());
