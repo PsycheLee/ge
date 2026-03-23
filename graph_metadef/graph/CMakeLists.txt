@@ -167,6 +167,8 @@ target_include_directories(graph_base PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
 )
 
 target_link_options(graph_base PRIVATE
@@ -182,6 +184,7 @@ target_link_libraries(graph_base
         slog
         json
         metadef
+        runtime
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
