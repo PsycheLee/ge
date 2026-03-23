@@ -446,7 +446,6 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
                        .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
                        .Attr("compile_info_key", "ddd")
                        .Attr("compile_info_json", "cccc")
-                       .Attr("_force_unknown_shape", true)
                        .Build("axes");
 
     auto squeezev3 = OP_CFG(SQUEEZEV3)
@@ -574,7 +573,6 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
                        .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
                        .Attr("compile_info_key", "ddd")
                        .Attr("compile_info_json", "cccc")
-                       .Attr("_force_unknown_shape", true)
                        .Build("axes");
 
     auto unsqueezev3 = OP_CFG(UNSQUEEZEV3)
