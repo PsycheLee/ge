@@ -63,11 +63,13 @@ int32_t GetAxisTypePriority(ge::Axis::Type type) {
 
 std::string GetAxisTypeSuffix(ge::Axis::Type type) {
   switch (type) {
+    case ge::Axis::Type::kAxisTypeOriginal: return "ORIGINAL";
     case ge::Axis::Type::kAxisTypeTileOuter: return "TILE_OUT";
     case ge::Axis::Type::kAxisTypeBlockOuter: return "BLOCK_OUT";
     case ge::Axis::Type::kAxisTypeBlockInner: return "BLOCK_IN";
     case ge::Axis::Type::kAxisTypeTileInner: return "TILE_IN";
-    default: return "";
+    case ge::Axis::Type::kAxisTypeMerged: return "MERGED";
+    default: return "UNKNOWN";
   }
 }
 
@@ -1266,7 +1268,7 @@ static std::stringstream &OutputShapeStr(std::stringstream &ss, const ascir::Gra
   (void) graph;
   // 输出 axis 列表
   if (!output_attr.axis.empty()) {
-    ss << std::string(kPropertyIndent, ' ') << ".axis = {";
+    ss << std::string(kTensorPropertyIndent, ' ') << ".axis = {";
     for (size_t i = 0; i < output_attr.axis.size(); ++i) {
       if (i > 0) ss << ", ";
       auto it = axis_id_to_name.find(output_attr.axis[i]);
@@ -1277,7 +1279,7 @@ static std::stringstream &OutputShapeStr(std::stringstream &ss, const ascir::Gra
 
   // 输出 repeats
   if (!output_attr.repeats.empty()) {
-    ss << std::string(kPropertyIndent, ' ') << ".repeats = (";
+    ss << std::string(kTensorPropertyIndent, ' ') << ".repeats = (";
     for (size_t i = 0; i < output_attr.repeats.size(); ++i) {
       if (i > 0) ss << ", ";
       ss << ge::SymbolicUtils::ToString(output_attr.repeats[i]);
@@ -1287,7 +1289,7 @@ static std::stringstream &OutputShapeStr(std::stringstream &ss, const ascir::Gra
 
   // 输出 strides
   if (!output_attr.strides.empty()) {
-    ss << std::string(kPropertyIndent, ' ') << ".strides = (";
+    ss << std::string(kTensorPropertyIndent, ' ') << ".strides = (";
     for (size_t i = 0; i < output_attr.strides.size(); ++i) {
       if (i > 0) ss << ", ";
       ss << ge::SymbolicUtils::ToString(output_attr.strides[i]);
@@ -1306,7 +1308,7 @@ static std::stringstream &OutputVectorizedStr(std::stringstream &ss, const ascir
                                               const std::map<ge::AxisId, std::string> &axis_id_to_name) {
   (void) graph;
   if (!output_attr.vectorized_axis.empty()) {
-    ss << std::string(kPropertyIndent, ' ') << ".vectorized = {";
+    ss << std::string(kTensorPropertyIndent, ' ') << ".vectorized = {";
     for (size_t i = 0; i < output_attr.vectorized_axis.size(); ++i) {
       if (i > 0) ss << ", ";
       auto it = axis_id_to_name.find(output_attr.vectorized_axis[i]);
@@ -1333,7 +1335,7 @@ static std::stringstream &OutputMemStr(std::stringstream &ss, const ge::AscTenso
   std::string pos_str = PositionToString(output_attr.mem.position);
   std::string hardware_str = MemHardwareToString(output_attr.mem.hardware);
 
-  ss << std::string(kPropertyIndent, ' ') << ".mem = " << hardware_str << "[";
+  ss << std::string(kTensorPropertyIndent, ' ') << ".mem = " << hardware_str << "[";
 
   // 输出 tensor_id（如果存在）
   if (output_attr.mem.tensor_id != ge::kIdNone) {
@@ -1439,6 +1441,35 @@ static void DumpNodeSchedProps(std::stringstream &ss,
     ss << std::string(kPropertyIndent, ' ') << ".exec_condition = "
         << ExecuteConditionToString(node->attr.sched.exec_condition) << std::endl;
   }
+
+  const auto &tmp_buffers = node->attr.tmp_buffers;
+  if (!tmp_buffers.empty()) {
+    ss << std::string(kPropertyIndent, ' ') << ".tmp_buf = {";
+    for (size_t i = 0; i < tmp_buffers.size(); ++i) {
+      if (i > 0) ss << ", ";
+      ss << "{id=" << tmp_buffers[i].id
+         << ", size=" << ge::SymbolicUtils::ToString(tmp_buffers[i].buf_desc.size)
+         << ", life_cycle=" << tmp_buffers[i].buf_desc.life_time_axis_id << "}";
+    }
+    ss << "}" << std::endl;
+  }
+}
+
+/**
+ * @brief 输出节点的 ir_attr 属性
+ */
+static void DumpNodeIrAttr(std::stringstream &ss, const ge::AscNodePtr &node) {
+  auto &ir_attr = node->GetOpDesc()->GetAttrsGroup<ge::AscNodeAttr>()->ir_attr;
+  if (ir_attr != nullptr) {
+    ascendc_ir::proto::AscIrAttrDef asc_ir_attr_def;
+    (void)ir_attr->Serialize(asc_ir_attr_def);
+    if (!asc_ir_attr_def.attr().empty()) {
+      for (const auto &pair : asc_ir_attr_def.attr()) {
+        ss << std::string(kPropertyIndent, ' ')
+           << ".ir_attr." << pair.first << " = " << pair.second.ShortDebugString() << std::endl;
+      }
+    }
+  }
 }
 
 /**
@@ -1486,11 +1517,14 @@ static void DumpNodeOutputs(std::stringstream &ss, const ascir::Graph &graph,
     return;
   }
 
-  for (size_t i = 0; i < node->outputs().size(); ++i) {
+  size_t output_count = node->outputs().size();
+  for (size_t i = 0; i < output_count; ++i) {
     auto &output_attr = node->outputs()[i]->attr;
 
-    // 输出 tensor 类型
-    ss << std::string(kPropertyIndent, ' ') << ".y: " << GetDtypeString(output_attr.dtype) << std::endl;
+    // 构建 tensor 名称：多输出用 y[0]，单输出用 y
+    std::string tensor_name = (output_count > 1) ? ("y[" + std::to_string(i) + "]") : "y";
+    ss << std::string(kPropertyIndent, ' ') << "." << tensor_name
+       << ": " << GetDtypeString(output_attr.dtype) << std::endl;
 
     // 输出形状、向量化信息
     OutputShapeStr(ss, graph, output_attr, axis_id_to_name);
@@ -1515,6 +1549,9 @@ void DumpNodeDetails(std::stringstream &ss, const ascir::Graph &graph,
 
   // 输出调度属性
   DumpNodeSchedProps(ss, node, axis_id_to_name);
+
+  // 输出 ir_attr 属性
+  DumpNodeIrAttr(ss, node);
 
   // 输出输入
   DumpNodeInputs(ss, graph, node);
