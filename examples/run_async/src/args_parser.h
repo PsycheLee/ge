@@ -22,6 +22,7 @@ struct Args {
   std::vector<gert::StorageShape> input_shapes;
   std::vector<gert::StorageShape> output_shapes;
   int64_t device_id;
+  bool is_static_model;
   bool help{false};
 };
 

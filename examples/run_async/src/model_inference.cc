@@ -56,10 +56,10 @@ inline bool ConstructHostOutputs(const std::vector<gert::Tensor> &dev, std::vect
     host[i].MutableFormat() = dev[i].GetFormat();
     host[i].SetDataType(dev[i].GetDataType());
     if (AllocateBufferForHostTensor(host[i]) != ge::SUCCESS) {
-      return ge::FAILED;
+      return false;
     }
   }
-  return CopySingle(dev, host, ACL_MEMCPY_DEVICE_TO_HOST);
+  return true;
 }
 
 inline bool MakeDeviceTensorFromHost(const std::vector<gert::Tensor> &host_tensors,
@@ -216,10 +216,17 @@ ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs
   // h2d拷贝
   std::vector<gert::Tensor> device_inputs;
   if (ConstructInputDeviceTensor(host_inputs, device_inputs) != ge::SUCCESS) {
-    std::cout << "Construct device tensor failed" << std::endl;
+    std::cout << "Construct input device tensor failed" << std::endl;
     return ge::FAILED;
   }
   std::vector<gert::Tensor> device_outputs;
+
+  // 静态shape的时候，需要构造输出的tensor
+  if (!host_outputs.empty()) {
+    if (!MakeDeviceTensorFromHost(host_outputs, device_outputs)) {
+      return ge::FAILED;
+    }
+  }
   // 模型异步执行
   ret = session_->ExecuteGraphWithStreamAsync(graph_id_, stream, device_inputs, device_outputs);
   if (ret != ge::SUCCESS) {
@@ -236,8 +243,17 @@ ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs
     FreeDevice(device_outputs);
     return ge::FAILED;
   }
-
-  if (!ConstructHostOutputs(device_outputs, host_outputs)) {
+  // 动态shape时,可以不设置输出tensor，ExecuteGraphWithStreamAsync会自动申请输出内存并填写到device_outputs中
+  // 此时需要基于device侧的执行结果申请host输出内存
+  if (host_outputs.empty()) {
+    if (!ConstructHostOutputs(device_outputs, host_outputs)) {
+      FreeDevice(device_inputs);
+      FreeDevice(device_outputs);
+      return ge::FAILED;
+    }
+  }
+  // 将device_outputs中的数据拷贝到host_outputs中
+  if (CopySingle(device_outputs, host_outputs, ACL_MEMCPY_DEVICE_TO_HOST)) {
     FreeDevice(device_inputs);
     FreeDevice(device_outputs);
     return ge::FAILED;

@@ -42,7 +42,7 @@ ge::Status PrepareHostData(const Args &args, std::vector<gert::Tensor> &host_inp
   }
   for (size_t i = 0UL; i < args.output_shapes.size(); i++) {
     gert::Tensor tensor;
-    if (ConstructHostTensor(args.output_shapes[i], tensor) != ge::SUCCESS) {
+    if (ConstructHostTensor(args.output_shapes[i], tensor) != ge::SUCCESS) { 
       std::cout << "Construct host tensor " << i << " failed" << std::endl;
       return ge::FAILED;
     }
