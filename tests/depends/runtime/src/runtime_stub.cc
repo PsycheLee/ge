@@ -527,7 +527,7 @@ rtError_t RuntimeStub::rtStreamCreate(rtStream_t *stream, int32_t priority) {
   if(g_free_stream_num <= 0) {
     return -1;
   }
-  // g_free_stream_num--;
+  g_free_stream_num--;
   *stream = new uint32_t;
   return RT_ERROR_NONE;
 }
@@ -537,8 +537,8 @@ rtError_t RuntimeStub::rtStreamCreateWithFlags(rtStream_t *stream, int32_t prior
     std::cout << "RuntimeStub::rtStreamCreateWithFlags!!!g_free_stream_num<=0" << std::endl;
     return -1;
   }
-  // g_free_stream_num--;
-  *stream = nullptr;
+  g_free_stream_num--;
+  *stream = new uint32_t;
   return RT_ERROR_NONE;
 }
 
@@ -546,7 +546,7 @@ rtError_t RuntimeStub::rtStreamDestroy(rtStream_t stream) {
   if (stream != nullptr) {
     delete (uint32_t *)stream;
   }
-  // g_free_stream_num++;
+  g_free_stream_num++;
   return RT_ERROR_NONE;
 }
 
@@ -560,7 +560,7 @@ rtError_t RuntimeStub::rtStreamDestroyForce(rtStream_t stream) {
   if (stream != nullptr) {
     delete (uint32_t *)stream;
   }
-  // g_free_stream_num++;
+  g_free_stream_num++;
   return RT_ERROR_NONE;
 }
 

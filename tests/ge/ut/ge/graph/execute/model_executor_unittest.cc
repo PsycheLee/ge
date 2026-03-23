@@ -123,8 +123,8 @@ class UtestModelExecutorTest : public testing::Test {
  protected:
   void SetUp() {}
   void TearDown() {
-    // EXPECT_TRUE(ModelManager::GetInstance().model_map_.empty());
-    // EXPECT_TRUE(ModelManager::GetInstance().hybrid_model_map_.empty());
+    EXPECT_TRUE(ModelManager::GetInstance().model_map_.empty());
+    EXPECT_TRUE(ModelManager::GetInstance().hybrid_model_map_.empty());
   }
 };
 
@@ -294,7 +294,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_stream_success) {
         ge_model->SetModelTaskDef(model_task_def);
         (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
         EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 1));
-        // EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);  // aclrtCreateStreamWithConfig未完全切换，待切换后再验证
+        EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
         break;
       }
       case 3: {
