@@ -1281,4 +1281,49 @@ TEST_F(TestCanfusePass, test_split_reshape_squeeze_fusion) {
     EXPECT_EQ(str, "success");
   };
 }
+
+/**
+ * 用例编号：test_split_reshape_squeeze_netoutput_fusion
+ * 用例描述：Split与Reshape融合测试 - Reshape后继节点是NetOutput
+ * 预置条件：开启自动融合
+ * 测试步骤：构建Split->Reshape(squeeze)->NetOutput图
+ * 预期结果：Split不应与Reshape融合，因为Reshape只是squeeze且直接输出到NetOutput
+ */
+TEST_F(TestCanfusePass, test_split_reshape_squeeze_netoutput_fusion) {
+  auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
+  ge_env.Reset()
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeOp(DATA).Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_data))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("SplitV").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Reshape").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Abs").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
+
+  const auto compute_graph = gert::ShareGraph::BuildStaticSplitReshapeSqueezeNetOutputGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+
+  DUMP_GRAPH_WHEN("After_AutoFusePass");
+  Session session(options);
+  auto ret = session.AddGraph(1, *graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  InputTensorInfo input1{0, {64, 96, 1, 16}, nullptr, 0};
+  std::vector<InputTensorInfo> inputs{input1};
+  // 当前测试框架还不支持 BuildGraph 接口端到端编译、加载, 仅测试编译流程
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
+
+  CHECK_GRAPH(After_AutoFusePass) {
+    // 验证图编译成功
+    // Split不应与Reshape融合，因为Reshape只是squeeze且直接输出到NetOutput
+    std::map<std::string, size_t> node_types_to_count0;
+    node_types_to_count0.emplace("Data", 1);
+    node_types_to_count0.emplace("Const", 3);  // size_splits, split_dim, reshape_shape
+    node_types_to_count0.emplace("AscBackend", 2);  // split outputs (split->reshape不融合，所以有2个AscBackend)
+    node_types_to_count0.emplace("NetOutput", 1);
+    std::string str = gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0);
+    EXPECT_EQ(str, "success");
+  };
+}
 }  // namespace ge
