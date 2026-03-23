@@ -1888,7 +1888,7 @@ TEST_F(UtestKernelTaskInfo, test_SetIoAddrWithTilingData) {
 UINT32 StubTiling(gert::TilingContext *context) {
   context->SetNeedAtomic(false);
   context->SetTilingKey(666U);
-  context->SetBlockDim(666U);
+  context->SetSimdNumBlocks(666U);
   size_t *workspace_size = context->GetWorkspaceSizes(1);
   *workspace_size = 64U;
   return ge::GRAPH_SUCCESS;

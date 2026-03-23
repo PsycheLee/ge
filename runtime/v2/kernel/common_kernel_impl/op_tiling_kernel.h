@@ -15,7 +15,7 @@ namespace gert {
 const uint32_t kOpTilingOutputSize = 4U;
 const uint32_t kTilingOutputIndexToInputIndex[kOpTilingOutputSize] = {TilingContext::kOutputTilingData,
                                                                       TilingContext::kOutputTilingKey,
-                                                                      TilingContext::kOutputBlockDim,
+                                                                      TilingContext::kOutputSimdNumBlocks,
                                                                       TilingContext::kOutputTilingCond};
 const size_t kTilingDataIndexOfOpTiling = 0UL;
 enum class OpTilingExtendInputs {

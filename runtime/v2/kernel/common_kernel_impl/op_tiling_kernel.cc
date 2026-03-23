@@ -82,7 +82,7 @@ ge::graphStatus BuildOpTilingUnmanagedTensorData(KernelContext *context) {
   for (uint32_t i = 0U; i < kOpTilingOutputSize; ++i) {
     // block dim type is uint32 and Tiling cond is int32, both of them are less than size of void*
     if ((kTilingOutputIndexToInputIndex[i] == TilingContext::kOutputTilingCond) ||
-        (kTilingOutputIndexToInputIndex[i] == TilingContext::kOutputBlockDim)) {
+        (kTilingOutputIndexToInputIndex[i] == TilingContext::kOutputSimdNumBlocks)) {
       auto input_addr = context->GetInputPointer<void *>(kTilingOutputIndexToInputIndex[i]);
       GE_ASSERT_SUCCESS(BuildOpTilingTensorDataInner(input_addr, i, context));
     } else {

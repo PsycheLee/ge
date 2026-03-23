@@ -1490,7 +1490,7 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_auto_graph_with_mix_load_success) {
 UINT32 StubTilingFFTSST(gert::TilingContext *context) {
   context->SetNeedAtomic(false);
   context->SetTilingKey(666U);
-  context->SetBlockDim(666U);
+  context->SetSimdNumBlocks(666U);
   auto tiling_data = context->GetTilingData<uint64_t>();
   *tiling_data = 100;
   return ge::GRAPH_SUCCESS;

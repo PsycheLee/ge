@@ -710,12 +710,12 @@ bool DumpRunInfo(gert::KernelContext *kernel_context, char *run_info_json, const
   GE_ASSERT_NOTNULL(ws);
   std::vector<size_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
                                  reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
-  GE_ASSERT_NOTNULL(kernel_context->GetOutputPointer<uint64_t>(gert::TilingContext::kOutputBlockDim));
+  GE_ASSERT_NOTNULL(kernel_context->GetOutputPointer<uint64_t>(gert::TilingContext::kOutputSimdNumBlocks));
   GE_ASSERT_NOTNULL(kernel_context->GetOutputPointer<bool>(gert::TilingContext::kOutputAtomicCleanFlag));
   GE_ASSERT_NOTNULL(kernel_context->GetOutputPointer<uint64_t>(gert::TilingContext::kOutputTilingKey));
   GE_ASSERT_NOTNULL(kernel_context->GetOutputPointer<int32_t>(gert::TilingContext::kOutputTilingCond));
   GE_ASSERT_NOTNULL(kernel_context->GetOutputPointer<uint32_t>(gert::TilingContext::kOutputScheduleMode));
-  json_obj["block_dim"] = *kernel_context->GetOutputPointer<uint64_t>(gert::TilingContext::kOutputBlockDim);
+  json_obj["block_dim"] = *kernel_context->GetOutputPointer<uint64_t>(gert::TilingContext::kOutputSimdNumBlocks);
   json_obj["workspaces"] = workspaces;
   json_obj["tiling_data"] =
       DumpTilingData(kernel_context->GetOutputPointer<gert::TilingData>(gert::TilingContext::kOutputTilingData));
@@ -724,12 +724,12 @@ bool DumpRunInfo(gert::KernelContext *kernel_context, char *run_info_json, const
   json_obj["tiling_cond"] = *kernel_context->GetOutputPointer<int32_t>(gert::TilingContext::kOutputTilingCond);
   json_obj["schedule_mode"] = *kernel_context->GetOutputPointer<uint32_t>(gert::TilingContext::kOutputScheduleMode);
 
-  const auto local_mem_size = kernel_context->GetOutputPointer<uint32_t>(gert::TilingContext::kOutputLocalMemorySize);
+  const auto local_mem_size = kernel_context->GetOutputPointer<uint32_t>(gert::TilingContext::kOutputDynUBufSize);
   if (local_mem_size != nullptr) {
     json_obj["local_memory_size"] = *local_mem_size;
   }
 
-  const auto aicpu_block_dim = kernel_context->GetOutputPointer<uint64_t>(gert::TilingContext::kOutputAicpuBlockDim);
+  const auto aicpu_block_dim = kernel_context->GetOutputPointer<uint64_t>(gert::TilingContext::kOutputAicpuNumBlocks);
   GE_ASSERT_NOTNULL(aicpu_block_dim);
   json_obj["aicpu_block_dim"] = *aicpu_block_dim;
 
