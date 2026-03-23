@@ -40,8 +40,8 @@ class TestRegbaseApiRoundToIntUT : public testing::Test {
     LocalTensor<OutT> l_y = ybuf.Get<OutT>();
 
     GmToUb(l_x, param.x, param.size);
-    // 使用 AscendC::Cast 函数，设置 round 模式为 CAST_ROUND
-    AscendC::Cast(l_y, l_x, AscendC::RoundMode::CAST_ROUND, param.size);
+    // 使用 AscendC::Cast 函数，设置 round 模式为 CAST_RINT
+    AscendC::Cast(l_y, l_x, AscendC::RoundMode::CAST_RINT, param.size);
     UbToGm(param.y, l_y, param.size);
   }
 
@@ -56,9 +56,13 @@ class TestRegbaseApiRoundToIntUT : public testing::Test {
 
     for (uint32_t i = 0; i < param.size; i++) {
       float val = distr(eng);
-      param.x[i] = static_cast<InT>(val);
+      if constexpr (AscendC::IsSameType<OutT, uint8_t>::value) {
+        param.x[i] = static_cast<InT>(std::abs(val));
+      } else {
+        param.x[i] = static_cast<InT>(val);
+      }
       // 计算期望值：四舍五入取整
-      param.exp[i] = static_cast<OutT>(static_cast<int64_t>(std::round(static_cast<float>(param.x[i]))));
+      param.exp[i] = static_cast<OutT>(static_cast<int64_t>(std::rint(static_cast<float>(param.x[i]))));
     }
   }
 

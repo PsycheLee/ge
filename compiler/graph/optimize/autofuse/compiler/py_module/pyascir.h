@@ -119,5 +119,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Gelu)             \
   OP(Split)            \
   OP(Axpy)             \
-  OP(Trunc)
+  OP(Trunc)             \
+  OP(TruncToInt)
 #endif

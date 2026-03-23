@@ -37,18 +37,11 @@ Status RoundToIntApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::
 
   stringstream ss;
 
-  // 获取tmp_buf复用TBuf的id
-  int64_t life_time_axis_id = -1L;
-  int64_t id = -1L;
-  auto it = this->tmp_buf_id.find(life_time_axis_id);
-  GE_ASSERT_TRUE(it != this->tmp_buf_id.end(), "RoundToIntApiCall cannot find tmp buffer id to use.");
-  id = it->second;
-
-  // 使用 AscendC::Cast 函数，设置 round 模式为 CAST_ROUND
+  // 使用 AscendC::Cast 函数，设置 round 模式为 CAST_RINT
   ss << "AscendC::Cast(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
      << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
      << "AscendC::RoundMode::CAST_RINT, "
-     << x.actual_size << ", " << tpipe.tmp_buf << "_" << std::to_string(id) << ");" << std::endl;
+     << x.actual_size << ");" << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;

@@ -7,8 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __AUTOFUSE_ROUND_TO_INT__API_CALL_H__
-#define __AUTOFUSE_ROUND_TO_INT__API_CALL_H__
+#ifndef __AUTOFUSE_ROUND_TO_INT_API_CALL_H__
+#define __AUTOFUSE_ROUND_TO_INT_API_CALL_H__
 #include "codegen_kernel.h"
 
 namespace codegen {
@@ -22,4 +22,4 @@ public:
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
 };
 }
-#endif // __AUTOFUSE_ROUND_TO_INT__API_CALL_H__
+#endif // __AUTOFUSE_ROUND_TO_INT_API_CALL_H__
