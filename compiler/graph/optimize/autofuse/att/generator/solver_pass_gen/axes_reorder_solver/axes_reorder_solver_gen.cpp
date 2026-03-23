@@ -21,6 +21,67 @@ namespace {
 // AxesReorderSolverGen 默认阈值
 constexpr double kDefaultSolverUbThreshold = 0.2;
 constexpr double kDefaultSolverCoreNumThreshold = 0.4;
+
+std::string PerfValueTypeToCppType(PerfValueType value_type) {
+  switch (value_type) {
+    case PerfValueType::kBool:
+      return "bool";
+    case PerfValueType::kInt64:
+      return "int64_t";
+    case PerfValueType::kDouble:
+    default:
+      return "double";
+  }
+}
+
+void AppendPerfIndent(std::string &out, const int32_t indent) {
+  out.append(static_cast<size_t>(indent), ' ');
+}
+
+void RenderStructuredPerfBlock(const PerfBlock &block, std::string &out, int32_t indent);
+
+void RenderStructuredPerfStmt(const PerfStmt &stmt, std::string &out, int32_t indent) {
+  if (std::holds_alternative<PerfDeclStmt>(stmt)) {
+    const auto &decl = std::get<PerfDeclStmt>(stmt);
+    AppendPerfIndent(out, indent);
+    out += PerfValueTypeToCppType(decl.value_type) + " " + decl.var_name;
+    if (decl.has_init) {
+      out += " = " + Str(decl.init_expr.expr);
+    }
+    out += ";\n";
+    return;
+  }
+  if (std::holds_alternative<PerfAssignStmt>(stmt)) {
+    const auto &assign = std::get<PerfAssignStmt>(stmt);
+    AppendPerfIndent(out, indent);
+    out += assign.var_name + " = " + Str(assign.expr.expr) + ";\n";
+    return;
+  }
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(stmt);
+  AppendPerfIndent(out, indent);
+  out += "if (" + if_stmt->cond_name + ") {\n";
+  RenderStructuredPerfBlock(*if_stmt->true_block, out, indent + 2);
+  AppendPerfIndent(out, indent);
+  out += "} else {\n";
+  RenderStructuredPerfBlock(*if_stmt->false_block, out, indent + 2);
+  AppendPerfIndent(out, indent);
+  out += "}\n";
+}
+
+void RenderStructuredPerfBlock(const PerfBlock &block, std::string &out, int32_t indent) {
+  for (const auto &stmt : block.stmts) {
+    RenderStructuredPerfStmt(stmt, out, indent);
+  }
+}
+
+std::string RenderStructuredPerfDecl(const StructuredPerfDecl &decl, const std::string &var_name) {
+  std::string out;
+  out += "  double " + var_name + ";\n";
+  out += "  {\n";
+  RenderStructuredPerfBlock(decl.block, out, 4);
+  out += "  }\n";
+  return out;
+}
 }  // namespace
 ExprUintMap AxesReorderSolverGen::priority_map_;
 
@@ -544,11 +605,8 @@ std::string AxesReorderSolverGen::GenSingleTenaryVar(
   if (content_it != content_to_first_var.end()) {
     return "  double " + var_name + " = " + content_it->second + ";\n";
   }
-  std::string var_preamble;
-  std::string tenary_expr_str;
-  op.DecomposeNamedVars(var_name, var_preamble, tenary_expr_str);
   content_to_first_var[content_key] = var_name;
-  return var_preamble + "  double " + var_name + " = " + tenary_expr_str + ";\n";
+  return RenderStructuredPerfDecl(structured_decl, var_name);
 }
 
 std::string AxesReorderSolverGen::GenTenaryVarDecls(const std::set<std::string> &needed_vars) {

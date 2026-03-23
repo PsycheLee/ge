@@ -528,65 +528,6 @@ Expr BuildStructuredExpr(const IfCase &node, BuildStructuredContext &ctx, PerfBl
   block.stmts.emplace_back(MakeDeclStmt(branch_var_name, PerfValueType::kDouble, ternary_expr));
   return BuildResultExpr(branch_var_name);
 }
-
-std::string PerfValueTypeToCppType(PerfValueType value_type) {
-  switch (value_type) {
-    case PerfValueType::kBool:
-      return "bool";
-    case PerfValueType::kInt64:
-      return "int64_t";
-    case PerfValueType::kDouble:
-      return "double";
-    default:
-      return "double";
-  }
-}
-
-void AppendIndent(std::string &out, int indent) {
-  out.append(static_cast<size_t>(indent), ' ');
-}
-
-void RenderPerfBlock(const PerfBlock &block, std::string &out, int indent);
-
-void RenderPerfStmt(const PerfStmt &stmt, std::string &out, int indent) {
-  if (std::holds_alternative<PerfDeclStmt>(stmt)) {
-    const auto &decl = std::get<PerfDeclStmt>(stmt);
-    AppendIndent(out, indent);
-    out += PerfValueTypeToCppType(decl.value_type) + " " + decl.var_name;
-    if (decl.has_init) {
-      out += " = " + Str(decl.init_expr.expr);
-    }
-    out += ";\n";
-    return;
-  }
-  if (std::holds_alternative<PerfAssignStmt>(stmt)) {
-    const auto &assign = std::get<PerfAssignStmt>(stmt);
-    AppendIndent(out, indent);
-    out += assign.var_name + " = " + Str(assign.expr.expr) + ";\n";
-    return;
-  }
-  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(stmt);
-  AppendIndent(out, indent);
-  out += "if (" + if_stmt->cond_name + ") {\n";
-  RenderPerfBlock(*if_stmt->true_block, out, indent + 2);
-  AppendIndent(out, indent);
-  out += "} else {\n";
-  RenderPerfBlock(*if_stmt->false_block, out, indent + 2);
-  AppendIndent(out, indent);
-  out += "}\n";
-}
-
-void RenderPerfBlock(const PerfBlock &block, std::string &out, int indent) {
-  for (const auto &stmt : block.stmts) {
-    RenderPerfStmt(stmt, out, indent);
-  }
-}
-
-std::string RenderStructuredPerfPreamble(const StructuredPerfDecl &decl) {
-  std::string out;
-  RenderPerfBlock(decl.block, out, 2);
-  return out;
-}
 }  // namespace
 
 StructuredPerfDecl TernaryOp::BuildStructuredPerfDecl(const std::string &var_name) const {
@@ -601,12 +542,5 @@ StructuredPerfDecl TernaryOp::BuildStructuredPerfDecl(const std::string &var_nam
 
 std::string TernaryOp::GetStructuredPerfCanonicalKey(const StructuredPerfDecl &decl) const {
   return BuildStructuredPerfCanonicalKey(decl);
-}
-
-void TernaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
-                                   std::string &tenary_expr) const {
-  const StructuredPerfDecl decl = BuildStructuredPerfDecl(var_prefix);
-  preamble = RenderStructuredPerfPreamble(decl);
-  tenary_expr = Str(std::get<PerfAssignStmt>(decl.block.stmts.back()).expr.expr);
 }
 }  // namespace att

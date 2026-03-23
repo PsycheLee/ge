@@ -131,7 +131,6 @@ public:
   void Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   StructuredPerfDecl BuildStructuredPerfDecl(const std::string &var_name) const;
   std::string GetStructuredPerfCanonicalKey(const StructuredPerfDecl &decl) const;
-  void DecomposeNamedVars(const std::string &var_prefix, std::string &preamble, std::string &tenary_expr) const;
 private:
   Expr variable_;
   std::string description_;  // 描述信息（包含形状），用于注释显示
