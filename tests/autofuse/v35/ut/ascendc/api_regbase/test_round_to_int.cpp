@@ -41,7 +41,7 @@ class TestRegbaseApiRoundToIntUT : public testing::Test {
 
     GmToUb(l_x, param.x, param.size);
     // 使用 AscendC::Cast 函数，设置 round 模式为 CAST_ROUND
-    AscendC::Cast(l_y, l_x, AscendC::RoundMode::CAST_RINT, param.size);
+    AscendC::Cast(l_y, l_x, AscendC::RoundMode::CAST_ROUND, param.size);
     UbToGm(param.y, l_y, param.size);
   }
 
@@ -56,16 +56,25 @@ class TestRegbaseApiRoundToIntUT : public testing::Test {
 
     for (uint32_t i = 0; i < param.size; i++) {
       float val = distr(eng);
-      if constexpr (std::is_same_v<InT, half>) {
-        param.x[i] = static_cast<half>(val);
-      } else if constexpr (std::is_same_v<InT, bfloat16_t>) {
-        param.x[i] = static_cast<bfloat16_t>(val);
-      } else {
-        param.x[i] = static_cast<InT>(val);
-      }
+      param.x[i] = static_cast<InT>(val);
       // 计算期望值：四舍五入取整
-      param.exp[i] = static_cast<OutT>(std::lround(static_cast<float>(param.x[i])));
+      param.exp[i] = static_cast<OutT>(static_cast<float>(std::round(static_cast<float>(param.x[i]))));
     }
+  }
+
+  template <typename InT, typename OutT>
+  static uint32_t Valid(RoundToIntInputParam<InT, OutT> &param) {
+    uint32_t diff_count = 0;
+    for (uint32_t i = 0; i < param.size; i++) {
+      auto diff = (double)(param.y[i] - param.exp[i]);
+      if(diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+        printf("diff at index %d: x: %f, y: %f, expect: %f, diff: %f\n", i, static_cast<float>(param.x[i]),
+               static_cast<float>(param.y[i]), static_cast<float>(param.exp[i]),
+               static_cast<float>(param.y[i] - param.exp[i]));
+      }
+    }
+    return diff_count;
   }
 
   // Tensor - Tensor 测试
@@ -82,7 +91,7 @@ class TestRegbaseApiRoundToIntUT : public testing::Test {
     AscendC::SetKernelMode(KernelMode::AIV_MODE);
     ICPU_RUN_KF(kernel, 1);
 
-    uint32_t diff_count = Valid(param.y, param.exp, param.size);
+    uint32_t diff_count = Valid(param);
     EXPECT_EQ(diff_count, 0);
   }
 };
