@@ -425,6 +425,8 @@ TEST_F(HybridModelAsyncTest, test_ascend_aicpu_load_success) {
 }
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelDebug(); 
   ProfilingProperties::Instance().SetLoadProfiling(false);
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)
@@ -439,7 +441,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
     auto op_ptr2 = OP_CFG(DATA)
                        .InCnt(1)
                        .OutCnt(1)
-                       .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1})
+                       .TensorDesc(FORMAT_NCHW, DT_INT64, {1})
                        .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
                        .Attr("compile_info_key", "ddd")
                        .Attr("compile_info_json", "cccc")
@@ -517,9 +519,12 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto squeezev3 = compute_graph->FindNode("SqueezeV3");
   std::map<string, uint32_t> names;
-  names["input0"] = 0;
+  names["x"] = 0;
   names["axes"] = 1;
   squeezev3->GetOpDesc()->UpdateInputName(names);
+  // Add IR input config
+  squeezev3->GetOpDesc()->AppendIrInput("x", ge::kIrInputRequired);
+  squeezev3->GetOpDesc()->AppendIrInput("axes", ge::kIrInputOptional);
   auto axes_desc = squeezev3->GetOpDesc()->MutableInputDesc(1);
   GeTensor weight;
   int64_t data = 0;
