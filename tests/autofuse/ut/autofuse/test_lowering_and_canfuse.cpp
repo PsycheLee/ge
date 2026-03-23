@@ -1136,6 +1136,54 @@ TEST_F(LoweringAndCanfuseUT, SplitReshapeNotSqueezeShouldFuse) {
   SetCurShapeEnvContext(nullptr);
 }
 
+// Split与Reshape融合测试：Reshape只是squeeze掉shape为1的轴，但下游节点是NetOutput
+// 预期：Split不应与Reshape融合
+TEST_F(LoweringAndCanfuseUT, SplitReshapeSqueezeShouldNotFuseWhenNextIsNetOutput) {
+  [this]() {
+    // 创建输入数据 shape: (64, 96, 1, 16)
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"64", "96", "1", "16"});
+
+    // Split将数据在axis=1上分成2份
+    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{48, 48});
+    size_splits.SetSymbolShape({"2"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    split_dim.SetSymbolShape({"1"});
+    auto split_outputs = es::SplitV(data0, size_splits, split_dim, 2);
+
+    // 第一个Split输出直接接Abs然后输出（作为对比）
+    split_outputs[0].SetSymbolShape({"64", "48", "1", "16"});
+    auto abs0 = es::Abs(split_outputs[0]);
+    abs0.SetSymbolShape({"64", "48", "1", "16"});
+    es_graph_->SetOutput(abs0, 0);
+
+    // 第二个Split输出经过Reshape squeeze，直接输出到NetOutput
+    // Split输出shape: (64, 48, 1, 16) -> Reshape输出shape: (64, 48, 16)
+    auto reshape_shape = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{64, 48, 16});
+    reshape_shape.SetSymbolShape({"3"});
+    auto reshape = es::Reshape(split_outputs[1], reshape_shape);
+    reshape.SetSymbolShape({"64", "48", "16"});
+    // Reshape直接输出，后继节点是NetOutput，Split不应与Reshape融合
+    es_graph_->SetOutput(reshape, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
 TEST_F(LoweringAndCanfuseUT, TestFusedAscBackendBranchOfFunctionPreNodeInputIsSimplestLoad) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

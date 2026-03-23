@@ -13560,4 +13560,59 @@ ge::ComputeGraphPtr ShareGraph::BuildStaticSplitReshapeSqueezeGraph() {
 
   return graph;
 }
+
+/**
+ * Split-Reshape fusion test graph: Reshape next is NetOutput
+ * Data -> Split -> Reshape(squeeze) -> NetOutput
+ *              |-> Abs -> NetOutput
+ * Test scenario: Reshape only squeezes dims and outputs directly to NetOutput, Split should not fuse with Reshape
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticSplitReshapeSqueezeNetOutputGraph() {
+  DEF_GRAPH(g1) {
+    // Data -> Split -> Reshape(squeeze) -> NetOutput
+    CHAIN(NODE("data1", "Data")->NODE("split", "SplitV")->NODE("reshape1", "Reshape")->EDGE(0, 0)->NODE("NetOutput", "NetOutput"));
+    // Split output 1 -> Abs -> NetOutput
+    CHAIN(NODE("split", "SplitV")->EDGE(1, 0)->NODE("abs2", "Abs")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  // Data node
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 96, 1, 16});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  // SplitV node
+  auto split = graph->FindNode("split");
+  split->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"size_splits", 1}, {"split_dim", 2}};
+  split->GetOpDesc()->MutableAllOutputName() = {{"y0", 0}, {"y1", 1}};
+  AttrUtils::SetInt(split->GetOpDesc(), "num_split", 2);
+  split->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(split->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 48, 1, 16});
+  AddCompileResult(split, false);
+
+  // Reshape1 node (squeeze shape 1 axis)
+  auto reshape1 = graph->FindNode("reshape1");
+  reshape1->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"shape", 1}};
+  reshape1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  reshape1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(reshape1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 48, 16});
+  AddCompileResult(reshape1, false);
+
+  // Abs2 node
+  auto abs2 = graph->FindNode("abs2");
+  abs2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 48, 1, 16});
+  AddCompileResult(abs2, false);
+
+  // NetOutput node
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"reshape1", "abs2"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 0});
+
+  return graph;
+}
 }  // namespace gert
