@@ -37,9 +37,7 @@ class SerializableCustomOp : public BaseCustomOp {
    * @param out 输出的二进制数据，由算子自定义格式，GE 不解析只透传
    * @return 状态码，默认实现返回 GRAPH_SUCCESS
    */
-  virtual graphStatus Serialize(std::vector<uint8_t> &out) {
-    return GRAPH_SUCCESS;
-  }
+  virtual graphStatus Serialize(std::vector<uint8_t> &out) = 0;
 
   /**
    * 反序列化自定义算子的 kernel bin 数据
@@ -47,9 +45,7 @@ class SerializableCustomOp : public BaseCustomOp {
    * @param len 数据长度
    * @return 状态码，默认实现返回 GRAPH_SUCCESS
    */
-  virtual graphStatus Deserialize(const uint8_t *data, size_t len) {
-    return GRAPH_SUCCESS;
-  }
+  virtual graphStatus Deserialize(const uint8_t *data, size_t len) = 0;
 
   ~SerializableCustomOp() override = default;
 };
