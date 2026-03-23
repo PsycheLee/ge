@@ -533,16 +533,6 @@ private:
    * @return
    */
   Status GetFakeRtMemcpyArgs(const GeFakeRtMemcpyArgs *&rt_memcpy_args) {
-    for (const auto &args : stub_.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
-      uint64_t dst_address = PtrToValue(args.dst_address);
-      if (dst_address >= op_args_addr_min_ && dst_address <= op_args_addr_max_) {
-        rt_memcpy_args = &args;
-        GELOGD("rt memcpy args addr:%lu, len:%u",
-          PtrToValue(rt_memcpy_args->dst_address), rt_memcpy_args->copy_len);
-        return SUCCESS;
-      }
-    }
-
     for (const auto &args : stub_.GetAclRuntimeStub().GetRtMemcpyRecords()) {
       uint64_t dst_address = PtrToValue(args.dst_address);
       if (dst_address >= op_args_addr_min_ && dst_address <= op_args_addr_max_) {
