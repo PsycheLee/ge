@@ -58,7 +58,7 @@ GE-PY 模块包含以下核心组件：
 
 - [x] [***December 2025***]基础接口已经完成设计和落地。
 - [x] [***February 2026***] es 的 python 算子 api 支持，详见[es api集成路标](../es/README.md#api-集成)。
-- [ ] [***March 2026***] 图异步执行的python接口提供
+- [x] [***March 2026***] 图异步执行的python接口提供
 
 ### sample和相关文档
 
@@ -71,5 +71,4 @@ GE-PY 模块包含以下核心组件：
 
 ### others
 
-- [ ] [***TBD***] 离线图编译执行的python接口暂无提供计划。
-
+- [ ] [***TBD***] 离线图编译执行的python接口待补齐。

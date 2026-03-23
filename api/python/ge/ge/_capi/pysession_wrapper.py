@@ -48,10 +48,21 @@ session_lib.GeApiWrapper_Session_AddGraphWithOptions.argtypes = [
 ]
 session_lib.GeApiWrapper_Session_AddGraphWithOptions.restype = c_int
 
+session_lib.GeApiWrapper_Session_RemoveGraph.argtypes = [c_void_p, c_uint32]
+session_lib.GeApiWrapper_Session_RemoveGraph.restype = c_int
+
+session_lib.GeApiWrapper_Session_CompileGraph.argtypes = [c_void_p, c_uint32]
+session_lib.GeApiWrapper_Session_CompileGraph.restype = c_int
+
 session_lib.GeApiWrapper_Session_RunGraph.argtypes = [
     c_void_p, c_uint32, c_p_to_void_p, c_int, ctypes.POINTER(c_size_t)
 ]
 session_lib.GeApiWrapper_Session_RunGraph.restype = ctypes.POINTER(c_void_p)
+
+session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync.argtypes = [
+    c_void_p, c_uint32, c_void_p, c_p_to_void_p, c_int, c_p_to_void_p, c_int, ctypes.POINTER(c_size_t)
+]
+session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync.restype = ctypes.POINTER(c_void_p)
 
 session_lib.GeApiWrapper_Session_DestroySession.argtypes = [c_void_p]
 session_lib.GeApiWrapper_Session_DestroySession.restype = None

@@ -1,12 +1,13 @@
 # 样例使用指导
 
 ## 1、功能描述
-本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义，因为python接口暂时**未支持异步执行**，所以本样例**仅展示同步执行**的构图过程。
+本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义。与同步样例不同，本目录在执行阶段使用 `Session.run_graph_with_stream_async`，并通过 pyACL 完成初始化、流管理以及输入/输出 device 内存管理。输入 Tensor 和输出 Tensor 通过构造函数初始化 `shape/data_type/format`，再配合公开的 `Tensor.set_data`、`Tensor.set_placement` 绑定 device 内存。由于输出在 device 上，样例会再通过 `Tensor.get_data_ptr + acl.rt.memcpy` 显式拷回 host 后打印。
 ## 2、目录结构
 ```angular2html
 python/
 ├── src/
-|   └── make_add_graph.py   // sample文件
+|   ├── utils.py           // pyACL与Tensor辅助接口
+|   └── make_add_graph.py  // sample文件
 ├── CMakeLists.txt          // 编译脚本
 ├── README.md               // README文件
 ├── run_sample.sh           // 执行脚本
@@ -27,16 +28,20 @@ bash run_sample.sh -t sample_and_run_python
 该命令会：
 1. 自动生成ES接口
 2. 编译sample程序
-3. 生成dump图并运行该图
+3. 生成 dump 图并异步运行该图
 
-执行成功后会看到：
+执行成功后会看到图的控制台输出以及成功清理日志。
+执行阶段的关键调用方式如下：
+```python
+outputs = session.run_graph_with_stream_async(graph_id, stream, inputs, outputs)
 ```
-[Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
-```
-#### 输出文件说明
+其中入参 `outputs` 为调用方显式传入的 device 输出 Tensor 列表，接口返回执行后的输出 Tensor 列表。
+#### 输出说明
 
 执行成功后会在当前目录生成以下文件：
 - `ge_onnx_*.pbtxt` - 图结构的protobuf文本格式，可用netron查看
+
+执行结果会直接打印到控制台，不再额外生成 `.data` 输出文件。
 
 ### 3.3、日志打印
 可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh -t sample_and_run_python之前设置如下环境变量来让日志打印到屏幕

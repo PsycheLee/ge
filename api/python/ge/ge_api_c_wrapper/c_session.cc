@@ -63,7 +63,18 @@ Status GeApiWrapper_Session_AddGraphWithOptions(Session *session, uint32_t graph
   return session->AddGraph(graph_id, *graph, options);
 }
 
+Status GeApiWrapper_Session_RemoveGraph(Session *session, uint32_t graph_id) {
+  GE_ASSERT_NOTNULL(session);
+  return session->RemoveGraph(graph_id);
+}
+
+Status GeApiWrapper_Session_CompileGraph(Session *session, uint32_t graph_id) {
+  GE_ASSERT_NOTNULL(session);
+  return session->CompileGraph(graph_id);
+}
+
 Tensor** GeApiWrapper_Session_RunGraph(Session *session, uint32_t graph_id, void **inputs, int input_count, size_t *tensor_num) {
+  GE_ASSERT_NOTNULL(session);
   GE_ASSERT_NOTNULL(inputs);
   GE_ASSERT_NOTNULL(tensor_num);
   std::vector<Tensor> inputs_vector;
@@ -73,6 +84,34 @@ Tensor** GeApiWrapper_Session_RunGraph(Session *session, uint32_t graph_id, void
   }
   std::vector<Tensor> outputs_vector;
   GE_ASSERT_GRAPH_SUCCESS(session->RunGraph(graph_id, inputs_vector, outputs_vector));
+  return VecTensorToArray(outputs_vector, tensor_num);
+}
+
+Tensor** GeApiWrapper_Session_RunGraphWithStreamAsync(Session *session, uint32_t graph_id, void *stream, void **inputs,
+                                                      int input_count, void **outputs, int output_count,
+                                                      size_t *tensor_num) {
+  GE_ASSERT_NOTNULL(session);
+  GE_ASSERT_NOTNULL(stream);
+  GE_ASSERT_NOTNULL(inputs);
+  GE_ASSERT_NOTNULL(tensor_num);
+  std::vector<Tensor> inputs_vector;
+  inputs_vector.reserve(static_cast<size_t>(input_count));
+  for (int i = 0; i < input_count; i++) {
+    GE_ASSERT_NOTNULL(inputs[i]);
+    auto *tn = static_cast<Tensor *>(inputs[i]);
+    inputs_vector.push_back(*tn);
+  }
+
+  std::vector<Tensor> outputs_vector;
+  if (outputs != nullptr) {
+    outputs_vector.reserve(static_cast<size_t>(output_count));
+    for (int i = 0; i < output_count; i++) {
+      GE_ASSERT_NOTNULL(outputs[i]);
+      auto *tn = static_cast<Tensor *>(outputs[i]);
+      outputs_vector.push_back(*tn);
+    }
+  }
+  GE_ASSERT_GRAPH_SUCCESS(session->RunGraphWithStreamAsync(graph_id, stream, inputs_vector, outputs_vector));
   return VecTensorToArray(outputs_vector, tensor_num);
 }
 

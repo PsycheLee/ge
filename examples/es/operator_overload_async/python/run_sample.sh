@@ -22,13 +22,13 @@ Usage: $0 [OPTIONS]
   -h, --help            显示此帮助信息
 
 默认行为:
-  当未指定目标时，默认构建并dump图
+  当未指定目标时，默认执行 sample_and_run_python
 EOF
     exit 0
 }
 
 # 默认目标
-TARGET="sample"
+TARGET="sample_and_run_python"
 
 # ---------- 解析命令行参数 ----------
 while [[ $# -gt 0 ]]; do
@@ -100,6 +100,7 @@ fi
 # ----------  设置 LD_LIBRARY_PATH ----------
 export LD_LIBRARY_PATH="${ASCEND_LIB_DIR}:${LD_LIBRARY_PATH:-}"
 echo "[Info] LD_LIBRARY_PATH 已设置为: ${LD_LIBRARY_PATH}"
+echo "[Info] PYTHONPATH 已设置为: ${PYTHONPATH}"
 # ----------  运行 python 图构建代码 ----------
 
 dump_and_run_python_graph(){
@@ -118,6 +119,10 @@ dump_and_run_python_graph(){
       echo "[Warning] 未找到有效的临时生成的Es Python模块路径"
   fi
   echo "[Info] LD_LIBRARY_PATH = ${LD_LIBRARY_PATH}"
+  if ! python3 -c "import acl" >/dev/null 2>&1; then
+      echo "[Error] 未找到 pyACL 模块，请确认已安装 CANN Python 包并正确设置 PYTHONPATH" >&2
+      return 1
+  fi
   if [[ ! -d "${SHOWCASE_DIR}" ]]; then
       echo "[Warning] 展示的目录不存在 ${SHOWCASE_DIR}"
       return 0

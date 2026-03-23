@@ -17,10 +17,6 @@ Session 功能测试 - 使用 pytest 框架
 """
 
 import pytest
-import sys
-import os
-import ctypes
-
 # 添加 ge 到 Python 路径
 try:
     from ge.session import Session
@@ -60,37 +56,37 @@ class TestSession:
     def test_ge_initialize_invalid(self):
         """测试初始化无效入参"""
         options = {1, "ge.graphRunMode"}
-        ge_api = GeApi();
+        ge_api = GeApi()
         with pytest.raises(TypeError, match="Ge init config must be a dictionary"):
             ge_api.ge_initialize(options)
 
     def test_add_graph_invalid_graph_id(self):
-        session = Session();
+        session = Session()
         graph = Graph("test_graph")
-        graph_id = "test";
+        graph_id = "test"
         with pytest.raises(TypeError, match="Graph_id must be an integer"):
             session.add_graph(graph_id, graph)
 
     def test_add_graph_invalid_option(self):
-        session = Session();
+        session = Session()
         graph = Graph("test_graph")
-        graph_id = 0;
+        graph_id = 0
         option = {"ge.exec.deviceId"}
         with pytest.raises(TypeError, match="options must be a dictionary"):
             session.add_graph(graph_id, graph, option)
 
     def test_add_graph_invalid_graph(self):
-        session = Session();
-        graph_id = 0;
+        session = Session()
+        graph_id = 0
         with pytest.raises(TypeError, match="Add_graph must be a Graph"):
-            session.add_graph(graph_id,session)
+            session.add_graph(graph_id, session)
 
     def test_add_graph_without_ge_init(self):
         ge_api = GeApi()
         ge_api.ge_finalize()
         graph = Graph("test_graph")
-        graph_id = 2;
-        session = Session();
+        graph_id = 2
+        session = Session()
         with pytest.raises(RuntimeError, match="Failed to add graph, graph_id is 2"):
             session.add_graph(graph_id, graph)
 
@@ -98,41 +94,81 @@ class TestSession:
         ge_api = GeApi()
         ge_api.ge_finalize()
         graph = Graph("test_graph")
-        graph_id = 2;
+        graph_id = 2
         option = {"ge.exec.deviceId":"2", "ge.graphRunMode":"0"}
-        session = Session();
+        session = Session()
         with pytest.raises(RuntimeError, match="Failed to add graph, graph_id is 2"):
             session.add_graph(graph_id, graph, option)
 
     def test_run_graph_invaild_graph_id(self):
-        session = Session();
-        graph_id = "test";
+        session = Session()
+        graph_id = "test"
         tensor = Tensor([1, 2, 3, 4, 5], None, DataType.DT_INT8, Format.FORMAT_ND, [1,2,3])
         inputs = [tensor]
         with pytest.raises(TypeError, match="Graph_id must be an integer"):
-            session.run_graph(graph_id,inputs)
+            session.run_graph(graph_id, inputs)
 
     def test_run_graph_invaild(self):
-        session = Session();
-        graph_id = 0;
-        tensor = 0;
+        session = Session()
+        graph_id = 0
+        tensor = 0
         inputs = [tensor]
         with pytest.raises(TypeError, match="All elements in inputs must be the type of Tensor"):
-            session.run_graph(graph_id,inputs)
+            session.run_graph(graph_id, inputs)
 
     def test_run_graph_without_ge_init(self):
         tensor = Tensor([1.0, 2.0, 3.0, 4.0], shape=[2, 2])
         inputs = [tensor]
-        graph_id = 2;
-        session = Session();
+        graph_id = 2
+        session = Session()
         with pytest.raises(RuntimeError, match="Failed to run graph, graph_id is 2"):
             session.run_graph(graph_id,inputs)
+
+    def test_compile_graph_invalid_graph_id(self):
+        session = Session()
+        with pytest.raises(TypeError, match="Graph_id must be an integer"):
+            session.compile_graph("test")
+
+    def test_remove_graph_invalid_graph_id(self):
+        session = Session()
+        with pytest.raises(TypeError, match="Graph_id must be an integer"):
+            session.remove_graph("test")
+
+    def test_run_graph_with_stream_async_invalid_graph_id(self):
+        session = Session()
+        tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
+        with pytest.raises(TypeError, match="Graph_id must be an integer"):
+            session.run_graph_with_stream_async("test", 1, [tensor], [tensor])
+
+    def test_run_graph_with_stream_async_invalid_inputs(self):
+        session = Session()
+        tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
+        with pytest.raises(TypeError, match="All elements in inputs must be the type of Tensor"):
+            session.run_graph_with_stream_async(0, 1, [0], [tensor])
+
+    def test_run_graph_with_stream_async_stream_none(self):
+        session = Session()
+        tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
+        with pytest.raises(ValueError, match="Stream cannot be None"):
+            session.run_graph_with_stream_async(0, None, [tensor], [tensor])
+
+    def test_run_graph_with_stream_async_invalid_outputs(self):
+        session = Session()
+        tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
+        with pytest.raises(TypeError, match="outputs must be a list of Tensor"):
+            session.run_graph_with_stream_async(0, 1, [tensor], None)
+
+    def test_run_graph_with_stream_async_invalid_output_elements(self):
+        session = Session()
+        tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
+        with pytest.raises(TypeError, match="All elements in outputs must be the type of Tensor"):
+            session.run_graph_with_stream_async(0, 1, [tensor], [0])
 
     def test_ge_init_invaild(self):
         ge_api = GeApi()
         init_config = {}
         with pytest.raises(TypeError, match="Ge init config must not be empty"):
-            ge_api.ge_initialize(init_config);
+            ge_api.ge_initialize(init_config)
 
     def test_ge_fin_invaild(self):
         ge_api = GeApi()
@@ -144,8 +180,3 @@ class TestSession:
         config = {"ge.exec.deviceId":"2", "ge.graphRunMode":"0"}
         ret = ge_api.ge_initialize(config)
         assert ret == 0
-
-
-
-
-

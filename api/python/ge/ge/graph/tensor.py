@@ -14,7 +14,7 @@ import ctypes
 from typing import Optional, List, Any, Union, TYPE_CHECKING
 from ge._capi.pygraph_wrapper import graph_lib
 from ge._capi.pyes_graph_builder_wrapper import esb_lib
-from .types import DataType, Format
+from .types import DataType, Format, Placement
 from ._numeric import float_list_to_fp16_bits
 
 
@@ -59,6 +59,8 @@ class Tensor:
             self._handle = graph_lib.GeApiWrapper_Tensor_CreateTensor()
         if not self._handle:
             raise RuntimeError("Failed to create Tensor")
+        if data is None and file_path is None:
+            self._init_empty_tensor_desc(data_type, format, shape)
         self._owns_handle = True
         self._owner = None
 
@@ -119,6 +121,24 @@ class Tensor:
         c_dims_array = (ctypes.c_int64 * dim_num)(*shape) if shape is not None else None
         file_path_bytes = file_path.encode("utf-8")
         self._handle = esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, dim_num, data_type, format)
+
+    def _init_empty_tensor_desc(
+        self,
+        data_type: Optional[DataType],
+        format: Optional[Format],
+        shape: Optional[List[int]]
+    ) -> None:
+        """Initialize desc fields for an empty tensor."""
+        if data_type is not None:
+            self.set_data_type(data_type)
+        if format is not None:
+            self.set_format(format)
+        if shape is not None:
+            dim_num = len(shape)
+            dims_arr = (ctypes.c_int64 * dim_num)(*shape) if dim_num > 0 else None
+            ret = graph_lib.GeApiWrapper_Tensor_SetShape(self._handle, dims_arr, dim_num)
+            if ret != 0:
+                raise RuntimeError(f"Failed to set tensor shape, ret={ret}")
 
     def __del__(self) -> None:
         """Clean up resources."""
@@ -250,6 +270,14 @@ class Tensor:
     def data_type(self) -> DataType:
         return self.get_data_type()
 
+    def get_size(self) -> int:
+        """Get byte size of tensor data."""
+        return graph_lib.GeApiWrapper_Tensor_GetSize(self._handle)
+
+    @property
+    def size(self) -> int:
+        return self.get_size()
+
     def get_shape(self) -> List[int]:
         """Get shape of tensor.
 
@@ -270,6 +298,18 @@ class Tensor:
     @property
     def shape(self) -> List[int]:
         return self.get_shape()
+
+    def set_data(self, data_ptr: ctypes.c_void_p, size: int) -> 'Tensor':
+        """Bind external memory to tensor data."""
+        if not data_ptr:
+            raise ValueError("Data pointer cannot be None")
+        if not isinstance(size, int):
+            raise TypeError("size must be an integer")
+
+        ret = graph_lib.GeApiWrapper_Tensor_SetData(self._handle, data_ptr, size)
+        if ret != 0:
+            raise RuntimeError(f"Failed to set tensor data, ret={ret}")
+        return self
 
     def get_data(self) -> 'TensorLike':
         """Get tensor data.
@@ -293,6 +333,27 @@ class Tensor:
     @property
     def data(self) -> 'TensorLike':
         return self.get_data()
+
+    def get_data_ptr(self) -> int:
+        """Get raw data pointer of tensor."""
+        ptr = graph_lib.GeApiWrapper_Tensor_GetDataPtr(self._handle)
+        if not ptr:
+            raise RuntimeError("Failed to get Tensor data pointer")
+        return ptr
+
+    @property
+    def data_ptr(self) -> int:
+        return self.get_data_ptr()
+
+    def set_placement(self, placement: Placement) -> 'Tensor':
+        """Set tensor placement."""
+        if not isinstance(placement, Placement):
+            raise TypeError("placement must be a Placement")
+
+        ret = graph_lib.GeApiWrapper_Tensor_SetPlacement(self._handle, placement.value)
+        if ret != 0:
+            raise RuntimeError(f"Failed to set tensor placement, ret={ret}")
+        return self
 
 
 def _parse_str_list(list_str: str) -> List['Number']:

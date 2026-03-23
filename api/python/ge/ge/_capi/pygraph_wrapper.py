@@ -285,13 +285,26 @@ graph_lib.GeApiWrapper_Tensor_CreateTensor.argtypes = []
 graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor.restype = None
 graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor.argtypes = [c_void_p]
 
+graph_lib.GeApiWrapper_Tensor_GetSize.restype = c_size_t
+graph_lib.GeApiWrapper_Tensor_GetSize.argtypes = [c_void_p]
+
 graph_lib.GeApiWrapper_Tensor_GetShape.restype = c_int
 graph_lib.GeApiWrapper_Tensor_GetShape.argtypes = [c_void_p, ctypes.POINTER(ctypes.POINTER(c_int64)), ctypes.POINTER(c_size_t)]
 
 graph_lib.GeApiWrapper_Tensor_FreeDimsArray.restype = None
 graph_lib.GeApiWrapper_Tensor_FreeDimsArray.argtypes = [ctypes.POINTER(c_int64)]
 
+graph_lib.GeApiWrapper_Tensor_GetDataPtr.restype = c_void_p
+graph_lib.GeApiWrapper_Tensor_GetDataPtr.argtypes = [c_void_p]
+
 graph_lib.GeApiWrapper_Tensor_GetData.restype = c_char_ptr
 graph_lib.GeApiWrapper_Tensor_GetData.argtypes = [c_void_p]
 
+graph_lib.GeApiWrapper_Tensor_SetData.restype = c_int
+graph_lib.GeApiWrapper_Tensor_SetData.argtypes = [c_void_p, c_void_p, c_size_t]
 
+graph_lib.GeApiWrapper_Tensor_SetShape.restype = c_int
+graph_lib.GeApiWrapper_Tensor_SetShape.argtypes = [c_void_p, ctypes.POINTER(c_int64), c_size_t]
+
+graph_lib.GeApiWrapper_Tensor_SetPlacement.restype = c_int
+graph_lib.GeApiWrapper_Tensor_SetPlacement.argtypes = [c_void_p, c_int32]
