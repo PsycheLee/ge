@@ -175,6 +175,16 @@ bool IsNumericLiteral(const std::string &text, int64_t expected) {
   return end_ptr != nullptr && *end_ptr == '\0' && value == expected;
 }
 
+bool IsNumberLiteralText(const std::string &text) {
+  const std::string stripped = StripOuterParens(text);
+  if (stripped.empty()) {
+    return false;
+  }
+  char *end_ptr = nullptr;
+  (void)std::strtod(stripped.c_str(), &end_ptr);
+  return end_ptr != nullptr && *end_ptr == '\0';
+}
+
 std::vector<std::string> SplitTopLevel(const std::string &text, const std::string &sep) {
   std::vector<std::string> parts;
   std::string stripped = StripOuterParens(text);
@@ -389,6 +399,92 @@ bool TryParseBlockDimLinear(const std::string &text,
   return false;
 }
 
+bool TryParseLinearExpr(const std::string &expr_text,
+                        std::string &dim_product_text,
+                        std::string &base_cost_text,
+                        std::string &k_text) {
+  const auto add_terms = FlattenTopLevel(expr_text, " + ");
+  if (add_terms.size() != 2U) {
+    return false;
+  }
+
+  for (size_t i = 0U; i < add_terms.size(); ++i) {
+    const auto mul_terms = FlattenTopLevel(add_terms[i], " * ");
+    if (mul_terms.size() != 2U) {
+      continue;
+    }
+    if (IsNumberLiteralText(mul_terms[0])) {
+      k_text = mul_terms[0];
+      dim_product_text = mul_terms[1];
+      base_cost_text = add_terms[i == 0U ? 1U : 0U];
+      return !dim_product_text.empty() && !base_cost_text.empty();
+    }
+    if (IsNumberLiteralText(mul_terms[1])) {
+      k_text = mul_terms[1];
+      dim_product_text = mul_terms[0];
+      base_cost_text = add_terms[i == 0U ? 1U : 0U];
+      return !dim_product_text.empty() && !base_cost_text.empty();
+    }
+  }
+  return false;
+}
+
+bool TryParseLimitedStrideExpr(const std::string &stride_text,
+                               std::string &stride_used_text) {
+  const std::string stripped = StripOuterParens(stride_text);
+  if (stripped.rfind("Min(", 0U) != 0U) {
+    return false;
+  }
+  stride_used_text = stride_text;
+  return true;
+}
+
+bool TryParseStrideProduct(const std::string &expr_text,
+                           std::string &block_count_text,
+                           std::string &stride_used_text,
+                           std::string &k_text) {
+  const auto mul_terms = FlattenTopLevel(expr_text, " * ");
+  if (mul_terms.size() != 3U) {
+    return false;
+  }
+
+  size_t const_index = mul_terms.size();
+  for (size_t i = 0U; i < mul_terms.size(); ++i) {
+    if (IsNumberLiteralText(mul_terms[i])) {
+      const_index = i;
+      break;
+    }
+  }
+  if (const_index >= mul_terms.size()) {
+    return false;
+  }
+  k_text = mul_terms[const_index];
+
+  std::vector<std::string> remain_terms;
+  remain_terms.reserve(2U);
+  for (size_t i = 0U; i < mul_terms.size(); ++i) {
+    if (i != const_index) {
+      remain_terms.emplace_back(mul_terms[i]);
+    }
+  }
+  if (remain_terms.size() != 2U) {
+    return false;
+  }
+
+  std::string parsed_stride_text;
+  if (TryParseLimitedStrideExpr(remain_terms[0], parsed_stride_text)) {
+    stride_used_text = parsed_stride_text;
+    block_count_text = remain_terms[1];
+    return true;
+  }
+  if (TryParseLimitedStrideExpr(remain_terms[1], parsed_stride_text)) {
+    stride_used_text = parsed_stride_text;
+    block_count_text = remain_terms[0];
+    return true;
+  }
+  return false;
+}
+
 bool TryParseStoreBody(const std::string &store_body_text,
                        std::string &a_text,
                        std::string &b_text,
@@ -477,6 +573,97 @@ bool TryMatchStoreBreakdown(const Expr &expr,
   return true;
 }
 
+bool TryMatchStrideBreakdown(const Expr &expr,
+                             const std::string &branch_semantic,
+                             SemanticExprBreakdown &breakdown) {
+  std::string block_count_text;
+  std::string stride_used_text;
+  std::string k_text;
+  if (!TryParseStrideProduct(Str(expr), block_count_text, stride_used_text, k_text)) {
+    return false;
+  }
+
+  SemanticExprBreakdown matched = BuildNoMatchBreakdown(expr, branch_semantic);
+  matched.matched = true;
+  matched.semantic_kind = SemanticExprKind::kBlockCountStride;
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kBlockCountStride, SemanticExprValueType::kInt64,
+                                               "block_count", block_count_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kBlockCountStride, SemanticExprValueType::kInt64,
+                                               "stride_used", stride_used_text));
+  matched.final_expr = CreateExpr((k_text + " * block_count * stride_used").c_str());
+  breakdown = matched;
+  return true;
+}
+
+bool TryMatchStrideWithPenaltyBreakdown(const Expr &expr,
+                                        const std::string &branch_semantic,
+                                        SemanticExprBreakdown &breakdown) {
+  const auto add_terms = FlattenTopLevel(Str(expr), " + ");
+  if (add_terms.size() != 2U) {
+    return false;
+  }
+
+  std::string block_count_text;
+  std::string stride_used_text;
+  std::string stride_k_text;
+  std::string penalty_text;
+  std::string penalty_k_text;
+  bool has_stride = false;
+  bool has_penalty = false;
+  for (const auto &term : add_terms) {
+    if (!has_stride && TryParseStrideProduct(term, block_count_text, stride_used_text, stride_k_text)) {
+      has_stride = true;
+      continue;
+    }
+    std::string penalty_block_count_text;
+    std::string penalty_stride_used_text;
+    if (!has_penalty && TryParseStrideProduct(term, penalty_block_count_text, penalty_stride_used_text, penalty_k_text)) {
+      if (penalty_block_count_text == block_count_text || !has_stride) {
+        penalty_text = term;
+        has_penalty = true;
+      }
+    }
+  }
+  if (!has_stride || !has_penalty) {
+    return false;
+  }
+
+  SemanticExprBreakdown matched = BuildNoMatchBreakdown(expr, branch_semantic);
+  matched.matched = true;
+  matched.semantic_kind = SemanticExprKind::kPenalty;
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kBlockCountStride, SemanticExprValueType::kInt64,
+                                               "block_count", block_count_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kBlockCountStride, SemanticExprValueType::kInt64,
+                                               "stride_used", stride_used_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kPenalty, SemanticExprValueType::kDouble,
+                                               "penalty", penalty_text));
+  matched.final_expr = CreateExpr((stride_k_text + " * block_count * stride_used + penalty").c_str());
+  breakdown = matched;
+  return true;
+}
+
+bool TryMatchLinearBreakdown(const Expr &expr,
+                             const std::string &branch_semantic,
+                             SemanticExprBreakdown &breakdown) {
+  std::string dim_product_text;
+  std::string base_cost_text;
+  std::string k_text;
+  if (!TryParseLinearExpr(Str(expr), dim_product_text, base_cost_text, k_text)) {
+    return false;
+  }
+
+  SemanticExprBreakdown matched = BuildNoMatchBreakdown(expr, branch_semantic);
+  matched.matched = true;
+  matched.semantic_kind = SemanticExprKind::kLinear;
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kDimProduct, SemanticExprValueType::kInt64,
+                                               "dim_product", dim_product_text));
+  matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kLinear, SemanticExprValueType::kDouble,
+                                               "base_cost", base_cost_text));
+  matched.final_expr = CreateExpr((k_text + " * dim_product + base_cost").c_str());
+  breakdown = matched;
+  return true;
+}
+
 // Target LoadStore semantic sample:
 // int64_t data_size = ...;
 // double throughput = ...;
@@ -515,11 +702,12 @@ bool TryMatchLoadStoreBreakdown(const Expr &expr,
   }
 
   std::string penalty_text;
+  std::string hl_text;
   std::string head_cost_text;
   std::string throughput_text;
   size_t penalty_index = top_terms.size();
   for (size_t i = 0U; i < top_terms.size(); ++i) {
-    if (TryMatchPenalty(top_terms[i], breakdown.branch_semantic, head_cost_text, throughput_text)) {
+    if (TryMatchPenalty(top_terms[i], hl_text, head_cost_text, throughput_text)) {
       penalty_text = top_terms[i];
       penalty_index = i;
       break;
@@ -595,6 +783,15 @@ SemanticExprBreakdown TryBreakdownPerfExpr(const Expr &expr, const std::string &
     return breakdown;
   }
   if (TryMatchStoreBreakdown(expr, branch_semantic, breakdown)) {
+    return breakdown;
+  }
+  if (TryMatchStrideWithPenaltyBreakdown(expr, branch_semantic, breakdown)) {
+    return breakdown;
+  }
+  if (TryMatchStrideBreakdown(expr, branch_semantic, breakdown)) {
+    return breakdown;
+  }
+  if (TryMatchLinearBreakdown(expr, branch_semantic, breakdown)) {
     return breakdown;
   }
   return breakdown;
