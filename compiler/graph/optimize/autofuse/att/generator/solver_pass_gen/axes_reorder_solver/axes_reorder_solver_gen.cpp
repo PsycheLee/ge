@@ -9,6 +9,7 @@
  */
 #include "axes_reorder_solver_gen.h"
 #include <set>
+#include "util/perf_expr_semantic.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "common_utils.h"
@@ -537,14 +538,15 @@ std::string AxesReorderSolverGen::GenSingleTenaryVar(
     return "";
   }
   declared_vars.insert(var_name);
-  std::string var_preamble;
-  std::string tenary_expr_str;
-  op.DecomposeNamedVars(var_name, var_preamble, tenary_expr_str);
-  std::string content_key = var_preamble + tenary_expr_str;
-  auto content_it = content_to_first_var.find(content_key);
+  const StructuredPerfDecl structured_decl = op.BuildStructuredPerfDecl(var_name);
+  const std::string content_key = BuildStructuredPerfCanonicalKey(structured_decl);
+  const auto content_it = content_to_first_var.find(content_key);
   if (content_it != content_to_first_var.end()) {
     return "  double " + var_name + " = " + content_it->second + ";\n";
   }
+  std::string var_preamble;
+  std::string tenary_expr_str;
+  op.DecomposeNamedVars(var_name, var_preamble, tenary_expr_str);
   content_to_first_var[content_key] = var_name;
   return var_preamble + "  double " + var_name + " = " + tenary_expr_str + ";\n";
 }

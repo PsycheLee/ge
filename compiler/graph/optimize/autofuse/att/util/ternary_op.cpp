@@ -600,7 +600,7 @@ StructuredPerfDecl TernaryOp::BuildStructuredPerfDecl(const std::string &var_nam
 }
 
 std::string TernaryOp::GetStructuredPerfCanonicalKey(const StructuredPerfDecl &decl) const {
-  return RenderStructuredPerfPreamble(decl) + "  " + decl.result_var_name + " = " + Str(variable_) + "\n";
+  return BuildStructuredPerfCanonicalKey(decl);
 }
 
 void TernaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,

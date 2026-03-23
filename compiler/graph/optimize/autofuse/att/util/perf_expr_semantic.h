@@ -69,7 +69,10 @@ struct SemanticExprBreakdown {
   Expr final_expr;
 };
 
+struct StructuredPerfDecl;
+
 SemanticExprBreakdown TryBreakdownPerfExpr(const Expr &expr, const std::string &branch_semantic);
+std::string BuildStructuredPerfCanonicalKey(const StructuredPerfDecl &decl);
 
 std::string BuildConditionSemanticName(const std::string &explicit_label,
                                        CondType cond_type,

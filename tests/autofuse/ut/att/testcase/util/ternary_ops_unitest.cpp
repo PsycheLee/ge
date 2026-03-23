@@ -329,6 +329,72 @@ TEST_F(TernaryOpsUtilsUnitTest, TestDecomposeNamedVarsRendersLinearSampleInspect
   EXPECT_EQ(tenary_expr.find("branch_perf ="), std::string::npos);
 }
 
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfCanonicalKeyDedupsDifferentLocalSuffixes) {
+  StructuredPerfDecl lhs;
+  lhs.result_var_name = "branch_perf";
+  lhs.result_type = PerfValueType::kDouble;
+  lhs.block.stmts.emplace_back(PerfDeclStmt{"is_small_load", PerfValueType::kBool, {CreateExpr("load_size < 512")}, true});
+  lhs.block.stmts.emplace_back(PerfDeclStmt{"dim_product", PerfValueType::kInt64, {CreateExpr("x * y")}, true});
+  lhs.block.stmts.emplace_back(PerfAssignStmt{"branch_perf", {CreateExpr("TernaryOp(is_small_load, dim_product + foo, bar)")}});
+
+  StructuredPerfDecl rhs;
+  rhs.result_var_name = "branch_perf_1";
+  rhs.result_type = PerfValueType::kDouble;
+  rhs.block.stmts.emplace_back(PerfDeclStmt{"is_small_load_1", PerfValueType::kBool, {CreateExpr("load_size < 512")}, true});
+  rhs.block.stmts.emplace_back(PerfDeclStmt{"dim_product_1", PerfValueType::kInt64, {CreateExpr("y * x")}, true});
+  rhs.block.stmts.emplace_back(PerfAssignStmt{"branch_perf_1", {CreateExpr("TernaryOp(is_small_load_1, foo + dim_product_1, bar)")}});
+
+  EXPECT_EQ(BuildStructuredPerfCanonicalKey(lhs), BuildStructuredPerfCanonicalKey(rhs));
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfCanonicalKeyKeepsCondSemanticLabel) {
+  StructuredPerfDecl lhs;
+  lhs.result_var_name = "branch_perf";
+  lhs.result_type = PerfValueType::kDouble;
+  lhs.block.stmts.emplace_back(PerfDeclStmt{"is_small_load", PerfValueType::kBool, {CreateExpr("load_size < 512")}, true});
+  lhs.block.stmts.emplace_back(PerfAssignStmt{"branch_perf", {CreateExpr("TernaryOp(is_small_load, foo, bar)")}});
+
+  StructuredPerfDecl rhs;
+  rhs.result_var_name = "branch_perf_1";
+  rhs.result_type = PerfValueType::kDouble;
+  rhs.block.stmts.emplace_back(PerfDeclStmt{"is_aligned_32b", PerfValueType::kBool, {CreateExpr("load_size < 512")}, true});
+  rhs.block.stmts.emplace_back(PerfAssignStmt{"branch_perf_1", {CreateExpr("TernaryOp(is_aligned_32b, foo, bar)")}});
+
+  EXPECT_NE(BuildStructuredPerfCanonicalKey(lhs), BuildStructuredPerfCanonicalKey(rhs));
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfCanonicalKeyDistinguishesNestedBlocks) {
+  StructuredPerfDecl lhs;
+  lhs.result_var_name = "branch_perf";
+  lhs.result_type = PerfValueType::kDouble;
+  lhs.block.stmts.emplace_back(PerfDeclStmt{"is_small_load", PerfValueType::kBool, {CreateExpr("load_size < 512")}, true});
+  auto lhs_if = std::make_shared<PerfIfStmt>();
+  lhs_if->cond_name = "is_small_load";
+  lhs_if->cond_expr = {CreateExpr("load_size < 512")};
+  lhs_if->true_block = std::make_shared<PerfBlock>();
+  lhs_if->false_block = std::make_shared<PerfBlock>();
+  lhs_if->true_block->stmts.emplace_back(PerfDeclStmt{"dim_product", PerfValueType::kInt64, {CreateExpr("x * y")}, true});
+  lhs_if->false_block->stmts.emplace_back(PerfDeclStmt{"base_cost", PerfValueType::kDouble, {CreateExpr("7")}, true});
+  lhs.block.stmts.emplace_back(lhs_if);
+  lhs.block.stmts.emplace_back(PerfAssignStmt{"branch_perf", {CreateExpr("TernaryOp(is_small_load, dim_product, base_cost)")}});
+
+  StructuredPerfDecl rhs;
+  rhs.result_var_name = "branch_perf";
+  rhs.result_type = PerfValueType::kDouble;
+  rhs.block.stmts.emplace_back(PerfDeclStmt{"is_small_load", PerfValueType::kBool, {CreateExpr("load_size < 512")}, true});
+  auto rhs_if = std::make_shared<PerfIfStmt>();
+  rhs_if->cond_name = "is_small_load";
+  rhs_if->cond_expr = {CreateExpr("load_size < 512")};
+  rhs_if->true_block = std::make_shared<PerfBlock>();
+  rhs_if->false_block = std::make_shared<PerfBlock>();
+  rhs_if->true_block->stmts.emplace_back(PerfDeclStmt{"base_cost", PerfValueType::kDouble, {CreateExpr("7")}, true});
+  rhs_if->false_block->stmts.emplace_back(PerfDeclStmt{"dim_product", PerfValueType::kInt64, {CreateExpr("x * y")}, true});
+  rhs.block.stmts.emplace_back(rhs_if);
+  rhs.block.stmts.emplace_back(PerfAssignStmt{"branch_perf", {CreateExpr("TernaryOp(is_small_load, dim_product, base_cost)")}});
+
+  EXPECT_NE(BuildStructuredPerfCanonicalKey(lhs), BuildStructuredPerfCanonicalKey(rhs));
+}
+
 TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprMatchStoreFunc) {
   const Expr expr = CreateExpr("((((1 * block_dim) + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9");
   const auto breakdown = TryBreakdownPerfExpr(expr, "store_perf");

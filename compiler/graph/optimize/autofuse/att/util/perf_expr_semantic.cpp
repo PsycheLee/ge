@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <map>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include "util/ternary_op.h"
@@ -252,6 +254,198 @@ std::string JoinTopLevel(const std::vector<std::string> &parts, const std::strin
 
 Expr CreateExprFromText(const std::string &text) {
   return CreateExpr(StripOuterParens(text).c_str());
+}
+
+bool IsCommutativeExpr(const std::string &text, std::string &sep) {
+  static const std::vector<std::string> kCommutativeSeps = {" + ", " * "};
+  for (const auto &candidate : kCommutativeSeps) {
+    if (SplitTopLevel(text, candidate).size() > 1U) {
+      sep = candidate;
+      return true;
+    }
+  }
+  return false;
+}
+
+std::string BuildCanonicalExprText(const std::string &text,
+                                   const std::unordered_map<std::string, std::string> &name_map);
+
+std::string RenameCanonicalAtom(const std::string &text,
+                                const std::unordered_map<std::string, std::string> &name_map) {
+  const auto it = name_map.find(StripOuterParens(text));
+  if (it != name_map.end()) {
+    return it->second;
+  }
+  return StripOuterParens(text);
+}
+
+std::string BuildCanonicalFunctionText(const std::string &text,
+                                       const std::unordered_map<std::string, std::string> &name_map) {
+  const size_t left_paren = text.find('(');
+  const size_t right_paren = text.rfind(')');
+  if (left_paren == std::string::npos || right_paren == std::string::npos || left_paren >= right_paren) {
+    return RenameCanonicalAtom(text, name_map);
+  }
+  const std::string func_name = TrimSpaces(text.substr(0U, left_paren));
+  const std::string args_text = text.substr(left_paren + 1U, right_paren - left_paren - 1U);
+  const auto args = SplitTopLevel(args_text, ", ");
+  if (args.empty()) {
+    return RenameCanonicalAtom(text, name_map);
+  }
+  std::vector<std::string> canonical_args;
+  canonical_args.reserve(args.size());
+  for (const auto &arg : args) {
+    canonical_args.emplace_back(BuildCanonicalExprText(arg, name_map));
+  }
+  return func_name + "(" + JoinTopLevel(canonical_args, ", ") + ")";
+}
+
+std::string BuildCanonicalExprText(const std::string &text,
+                                   const std::unordered_map<std::string, std::string> &name_map) {
+  const std::string stripped = StripOuterParens(text);
+  std::string commutative_sep;
+  if (IsCommutativeExpr(stripped, commutative_sep)) {
+    auto parts = SplitTopLevel(stripped, commutative_sep);
+    std::vector<std::string> canonical_parts;
+    canonical_parts.reserve(parts.size());
+    for (const auto &part : parts) {
+      canonical_parts.emplace_back(BuildCanonicalExprText(part, name_map));
+    }
+    std::sort(canonical_parts.begin(), canonical_parts.end());
+    return "(" + JoinTopLevel(canonical_parts, commutative_sep) + ")";
+  }
+
+  static const std::vector<std::string> kOrderedSeps = {" / ", " - ", " <= ", " >= ", " < ", " > "};
+  for (const auto &sep : kOrderedSeps) {
+    const auto parts = SplitTopLevel(stripped, sep);
+    if (parts.size() > 1U) {
+      std::vector<std::string> canonical_parts;
+      canonical_parts.reserve(parts.size());
+      for (const auto &part : parts) {
+        canonical_parts.emplace_back(BuildCanonicalExprText(part, name_map));
+      }
+      return "(" + JoinTopLevel(canonical_parts, sep) + ")";
+    }
+  }
+
+  if (stripped.rfind("TernaryOp(", 0U) == 0U || stripped.rfind("Min(", 0U) == 0U || stripped.rfind("Max(", 0U) == 0U ||
+      stripped.rfind("IsEqual(", 0U) == 0U) {
+    return BuildCanonicalFunctionText(stripped, name_map);
+  }
+  return RenameCanonicalAtom(stripped, name_map);
+}
+
+std::string BuildCanonicalValueTypeText(PerfValueType type) {
+  switch (type) {
+    case PerfValueType::kBool:
+      return "bool";
+    case PerfValueType::kInt64:
+      return "int64";
+    case PerfValueType::kDouble:
+    default:
+      return "double";
+  }
+}
+
+std::string StripNumericSuffix(const std::string &name) {
+  size_t end = name.size();
+  while (end > 0U && std::isdigit(static_cast<unsigned char>(name[end - 1U])) != 0) {
+    --end;
+  }
+  if (end > 0U && end < name.size() && name[end - 1U] == '_') {
+    --end;
+  }
+  return name.substr(0U, end);
+}
+
+std::string BuildSemanticTag(const std::string &name) {
+  const std::string base_name = StripNumericSuffix(name);
+  if (base_name.rfind("is_", 0U) == 0U) {
+    return "cond:" + base_name;
+  }
+  if (base_name.size() > std::string("_perf").size() &&
+      base_name.compare(base_name.size() - std::string("_perf").size(), std::string("_perf").size(), "_perf") == 0) {
+    return "branch:" + base_name;
+  }
+  static const std::set<std::string> kSemanticLocals = {
+      "block_count", "stride_used", "dim_product", "base_cost", "block_len", "data_size", "throughput",
+      "cycles", "head_cost", "penalty", "store_a_slope", "store_a_base", "store_a", "store_b_slope",
+      "store_b_base", "store_b"};
+  if (kSemanticLocals.count(base_name) > 0U) {
+    return "local:" + base_name;
+  }
+  return "";
+}
+
+class CanonicalNameAllocator {
+ public:
+  std::string Get(const std::string &name) {
+    const auto it = canonical_names_.find(name);
+    if (it != canonical_names_.end()) {
+      return it->second;
+    }
+    const std::string canonical = "v" + std::to_string(next_index_++);
+    canonical_names_[name] = canonical;
+    return canonical;
+  }
+
+ private:
+  size_t next_index_{0U};
+  std::unordered_map<std::string, std::string> canonical_names_;
+};
+
+struct CanonicalKeyContext {
+  CanonicalNameAllocator allocator;
+  std::unordered_map<std::string, std::string> name_map;
+};
+
+std::string GetOrAllocateCanonicalName(CanonicalKeyContext &ctx, const std::string &name) {
+  const auto it = ctx.name_map.find(name);
+  if (it != ctx.name_map.end()) {
+    return it->second;
+  }
+  const std::string canonical = ctx.allocator.Get(name);
+  ctx.name_map[name] = canonical;
+  return canonical;
+}
+
+std::string BuildCanonicalStmtKey(const PerfStmt &stmt, CanonicalKeyContext &ctx);
+
+std::string BuildCanonicalBlockKey(const PerfBlock &block, CanonicalKeyContext &ctx) {
+  std::string key = "block[";
+  for (const auto &stmt : block.stmts) {
+    key += BuildCanonicalStmtKey(stmt, ctx) + ";";
+  }
+  key += "]";
+  return key;
+}
+
+std::string BuildCanonicalStmtKey(const PerfStmt &stmt, CanonicalKeyContext &ctx) {
+  if (std::holds_alternative<PerfDeclStmt>(stmt)) {
+    const auto &decl = std::get<PerfDeclStmt>(stmt);
+    const std::string canonical_var = GetOrAllocateCanonicalName(ctx, decl.var_name);
+    const std::string semantic_tag = BuildSemanticTag(decl.var_name);
+    std::string key = "decl(" + canonical_var + "," + semantic_tag + "," +
+                      BuildCanonicalValueTypeText(decl.value_type);
+    if (decl.has_init) {
+      key += "," + BuildCanonicalExprText(Str(decl.init_expr.expr), ctx.name_map);
+    }
+    key += ")";
+    return key;
+  }
+  if (std::holds_alternative<PerfAssignStmt>(stmt)) {
+    const auto &assign = std::get<PerfAssignStmt>(stmt);
+    const std::string canonical_var = GetOrAllocateCanonicalName(ctx, assign.var_name);
+    const std::string semantic_tag = BuildSemanticTag(assign.var_name);
+    return "assign(" + canonical_var + "," + semantic_tag + "," +
+           BuildCanonicalExprText(Str(assign.expr.expr), ctx.name_map) + ")";
+  }
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(stmt);
+  const std::string canonical_cond = GetOrAllocateCanonicalName(ctx, if_stmt->cond_name);
+  const std::string semantic_tag = BuildSemanticTag(if_stmt->cond_name);
+  return "if(" + canonical_cond + "," + semantic_tag + "," +
+         BuildCanonicalExprText(Str(if_stmt->cond_expr.expr), ctx.name_map) + "," +
+         BuildCanonicalBlockKey(*if_stmt->true_block, ctx) + "," + BuildCanonicalBlockKey(*if_stmt->false_block, ctx) + ")";
 }
 
 SemanticExprItem BuildSemanticItem(SemanticExprKind kind,
@@ -795,6 +989,13 @@ SemanticExprBreakdown TryBreakdownPerfExpr(const Expr &expr, const std::string &
     return breakdown;
   }
   return breakdown;
+}
+
+std::string BuildStructuredPerfCanonicalKey(const StructuredPerfDecl &decl) {
+  CanonicalKeyContext ctx;
+  const std::string canonical_result = GetOrAllocateCanonicalName(ctx, decl.result_var_name);
+  return "structured_decl(" + canonical_result + "," + BuildCanonicalValueTypeText(decl.result_type) + "," +
+         BuildCanonicalBlockKey(decl.block, ctx) + ")";
 }
 
 std::string SanitizeIdentifier(const std::string &raw_name, size_t max_length) {
