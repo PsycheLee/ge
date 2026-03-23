@@ -185,6 +185,7 @@ target_link_libraries(graph_base
         json
         metadef
         runtime
+        ascend_hal_stub
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
