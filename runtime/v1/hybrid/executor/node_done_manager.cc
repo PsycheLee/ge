@@ -63,7 +63,7 @@ void NodeDoneManager::Cond::Reset() {
 }
 
 void NodeDoneManager::Cond::Release() {
-  GELOGI("Release node %s.", node->GetName().c_str());
+  GELOGI("Release node.");
   const std::unique_lock<std::mutex> lk(cond_mu_);
   is_released_ = true;
   cv_.notify_all();
