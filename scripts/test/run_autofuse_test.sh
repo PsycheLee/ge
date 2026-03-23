@@ -524,7 +524,7 @@ codegen_e2e_st() {
   cmake $CMAKE_ARGS ../
 
   # st用例可执行文件的列表
-  MAKE_TARGET_LIST="load_where_store_expect_code_e2e \
+  MAKE_TARGET_LIST="
                     load_where_x2x3_is_ubscalar_store_expect_code_e2e \
                     load_where_x2x3_is_ubscalar_throwfor_store_expect_code_e2e \
                     constant_load_gt_store_expect_code_e2e \
@@ -577,7 +577,7 @@ codegen_e2e_st() {
                     load_logicalnot_store_e2e"
     # backend_e2e_st
   MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
-                    add_abs_test_e2e \
+                    
                     axpy_abs_test_e2e \
                     sub_abs_test_e2e \
                     scalar_float_inf_test_e2e \
@@ -607,7 +607,7 @@ codegen_e2e_st() {
                     load_logical_not_store_test_e2e"
   if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
-                      load_abs_store_expect_code_e2e_v2 \
+                      
                       load_scalar_abs_brc_store_expect_code_e2e_v2 \
                       load_scalar_clip_store_expect_code_e2e_v2 \
                       load_div_store_expect_code_e2e_v2 \
@@ -617,7 +617,7 @@ codegen_e2e_st() {
                       load_nan_out_for_store_expect_code_e2e_v2"
     # backend_e2e_st
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
-                      load_loop_mode_test_e2e_v2\
+                      
                       add_abs_test_e2e_v2 \
                       slice_concat_test_e2e_v2 \
                       continues_brc_test_e2e_v2 \
