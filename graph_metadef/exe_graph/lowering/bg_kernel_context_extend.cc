@@ -72,9 +72,9 @@ void SetCompileTimeTd(const ge::ConstGeTensorDescPtr &desc, CompileTimeTensorDes
   if (ge::AttrUtils::GetInt(desc, ge::ATTR_NAME_RESHAPE_TYPE_MASK, reshape_type_mask)) {
     td.SetExpandDimsType(ExpandDimsType(reshape_type_mask));
   }
-  bool is_null_ouput = false;
-  bool ret = ge::AttrUtils::GetBool(desc, ge::ATTR_NAME_IS_NULL_OUTPUT, is_null_ouput);
-  if (ret && is_null_ouput) {
+  bool is_null_output = false;
+  bool ret = ge::AttrUtils::GetBool(desc, ge::ATTR_NAME_IS_NULL_OUTPUT, is_null_output);
+  if (ret && is_null_output) {
     GELOGI("op name: %s set exist false", desc->GetName().c_str());
     td.SetExist(false);
   }

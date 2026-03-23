@@ -402,14 +402,6 @@ void ParseStorageFormat(const nlohmann::json &json, ge::GeTensorDesc &tensor_des
   }
 }
 
-void ParseIsNullableOutputExist(const nlohmann::json &json, ge::GeTensorDesc &tensor_desc) {
-  if (json.contains("is_null_output")) {
-    bool is_null_output = json["is_null_output"].get<bool>();
-    (void)ge::AttrUtils::SetBool(tensor_desc, kIsNullOutput, is_null_output);
-    GELOGD("Set null ouput");
-  }
-}
-
 ge::graphStatus ParseConstValue(const nlohmann::json &input, const gert::StorageShape &storage_shape,
                                 const ge::GeTensorDesc &tensor_desc, const uint32_t index,
                                 std::vector<std::pair<uint32_t, std::unique_ptr<uint8_t[]>>> &index_to_tensor) {
@@ -528,8 +520,6 @@ ge::graphStatus ProcNullOutput(const size_t ir_index, const ge::IrOutputType out
     if (output_type == ge::kIrOutputRequired) {
       context_com.op_desc->AppendIrOutput(std::to_string(index), ge::kIrOutputRequired);
       (void) context_com.op_desc->AddOutputDesc(std::to_string(index), tensor_desc);
-    } else if (output_type == ge::kIrOutputDynamic) {
-      (void) context_com.op_desc->UpdateOutputDesc(index, tensor_desc);
     } else {
       GELOGE(ge::GRAPH_FAILED, "Unsupport ir type.");
       return ge::GRAPH_FAILED;
@@ -550,7 +540,6 @@ ge::graphStatus ParseOutput(const nlohmann::json &output, ge::IrOutputType outpu
   ParseDtype(output, tensor_desc);
   ParseStorageShape(output, storage_shape, context_com.storage_shapes);
   ParseStorageFormat(output, tensor_desc);
-  ParseIsNullableOutputExist(output, tensor_desc);
 
   if (output_type == ge::kIrOutputRequired) {
     (void) context_com.op_desc->AddOutputDesc(std::to_string(index), tensor_desc);
@@ -672,7 +661,7 @@ ge::graphStatus ParseOutputs(const char *outputs, ContextComponent &context_com)
                                           ge::kIrOutputDynamic);
       for (const auto &ele : desc) {
         if (ele.is_null()) {
-          GE_ASSERT_GRAPH_SUCCESS(ProcNullOutput(ir_index, ge::kIrOutputRequired, index, context_com));
+          GELOGW("Empty output, cur index %u", index);;
           continue;
         }
         GE_ASSERT_GRAPH_SUCCESS(ParseOutput(ele, ge::kIrOutputDynamic, index, context_com));
