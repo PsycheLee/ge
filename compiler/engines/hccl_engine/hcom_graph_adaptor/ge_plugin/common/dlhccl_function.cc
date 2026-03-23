@@ -103,6 +103,34 @@ HcclResult DlHcclFunction::init() {
                                                        s32 *len))dlsym(dl_hcomm_handle, "HcomGetandClearOverFlowTasks");
   CHK_PTR_NULL(dlHcomGetandClearOverFlowTasksFunc);
 
+  // 图模式相关函数
+  dlHcclCreateOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr *))dlsym(dl_hccl_handle, "HcclCreateOpParamGraphMode");
+  CHK_PTR_NULL(dlHcclCreateOpParamGraphModeFunc);
+
+  dlHcclDestroyOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr))dlsym(dl_hccl_handle, "HcclDestroyOpParamGraphMode");
+  CHK_PTR_NULL(dlHcclDestroyOpParamGraphModeFunc);
+
+  dlHcclSetOpParamGraphModeOpTypeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeOpType");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeOpTypeFunc);
+
+  dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOfflineGraphMode");
+  CHK_PTR_NULL(dlHcclCalcOpResOfflineGraphModeFunc);
+
+  dlHcclCalcOpResOnlineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOnlineGraphMode");
+  CHK_PTR_NULL(dlHcclCalcOpResOnlineGraphModeFunc);
+
+  dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherGraphMode");
+  CHK_PTR_NULL(dlHcclAllGatherGraphModeFunc);
+
+  dlHcclAlltoAllGraphModeFunc = (HcclResult (*)(const void *, uint64_t, HcclDataType, const void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAlltoAllGraphMode");
+  CHK_PTR_NULL(dlHcclAlltoAllGraphModeFunc);
+
+  dlHcclAlltoAllVGraphModeFunc = (HcclResult (*)(const void *, const void *, const void *, HcclDataType, const void *, const void *, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAlltoAllVGraphMode");
+  CHK_PTR_NULL(dlHcclAlltoAllVGraphModeFunc);
+
+  dlHcclAlltoAllVCGraphModeFunc = (HcclResult (*)(const void *, const void *, HcclDataType, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAlltoAllVCGraphMode");
+  CHK_PTR_NULL(dlHcclAlltoAllVCGraphModeFunc);
+
   return HCCL_SUCCESS;
 }
 
@@ -188,4 +216,48 @@ HcclResult DlHcclFunction::dlHcclReduce(void *sendBuf, void *recvBuf, uint64_t c
 HcclResult DlHcclFunction::dlHcomGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr,
                                                           s32 *len) {
   return dlHcomGetandClearOverFlowTasksFunc(group, hcclDumpInfoPtr, len);
+}
+
+// 图模式相关函数实现
+HcclResult DlHcclFunction::dlHcclCreateOpParamGraphMode(OpParamGraphModePtr *opParam) {
+  return dlHcclCreateOpParamGraphModeFunc(opParam);
+}
+
+HcclResult DlHcclFunction::dlHcclDestroyOpParamGraphMode(OpParamGraphModePtr opParam) {
+  return dlHcclDestroyOpParamGraphModeFunc(opParam);
+}
+
+HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType) {
+  return dlHcclSetOpParamGraphModeOpTypeFunc(opParam, opType);
+}
+
+HcclResult DlHcclFunction::dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
+  return dlHcclCalcOpResOfflineGraphModeFunc(opParam, opMemSize, streamNum, taskNum, aivCoreNum);
+}
+
+HcclResult DlHcclFunction::dlHcclCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
+  return dlHcclCalcOpResOnlineGraphModeFunc(opParam, opMemSize, streamNum, taskNum, aivCoreNum);
+}
+
+HcclResult DlHcclFunction::dlHcclAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    return dlHcclAllGatherGraphModeFunc(sendBuf, recvBuf, sendCount, dataType, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult DlHcclFunction::dlHcclAlltoAllGraphMode(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, const void *recvBuf, uint64_t recvCount, HcclDataType recvType,
+  const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    return dlHcclAlltoAllGraphModeFunc(sendBuf, sendCount, sendType, recvBuf, recvCount, recvType,
+      group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult DlHcclFunction::dlHcclAlltoAllVGraphMode(const void *sendBuf, const void *sendCounts, const void *sdispls, HcclDataType sendType,
+  const void *recvBuf, const void *recvCounts, const void *rdispls, HcclDataType recvType,
+  const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    return dlHcclAlltoAllVGraphModeFunc(sendBuf, sendCounts, sdispls, sendType, recvBuf, recvCounts, rdispls, recvType,
+      group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult DlHcclFunction::dlHcclAlltoAllVCGraphMode(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, const void *recvBuf, HcclDataType recvType,
+  const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    return dlHcclAlltoAllVCGraphModeFunc(sendBuf, sendCountMatrix, sendType, recvBuf, recvType,
+      group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }
