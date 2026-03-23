@@ -519,6 +519,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   };
   auto graph = ToGeGraph(dynamic_op);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->TopologicalSorting();
   auto squeezev3 = compute_graph->FindNode("SqueezeV3");
   std::map<string, uint32_t> names;
   names["x"] = 0;
@@ -558,6 +559,8 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
 }
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelDebug();
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)
                       .InCnt(1)
@@ -575,6 +578,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_unsqueezev3_success) {
                        .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
                        .Attr("compile_info_key", "ddd")
                        .Attr("compile_info_json", "cccc")
+                       .Attr("_force_unknown_shape", true)
                        .Build("axes");
 
     auto unsqueezev3 = OP_CFG(UNSQUEEZEV3)
