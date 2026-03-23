@@ -59,8 +59,6 @@ class Tensor:
             self._handle = graph_lib.GeApiWrapper_Tensor_CreateTensor()
         if not self._handle:
             raise RuntimeError("Failed to create Tensor")
-        if data is None and file_path is None:
-            self._init_empty_tensor_desc(data_type, format, shape)
         self._owns_handle = True
         self._owner = None
 
@@ -121,24 +119,6 @@ class Tensor:
         c_dims_array = (ctypes.c_int64 * dim_num)(*shape) if shape is not None else None
         file_path_bytes = file_path.encode("utf-8")
         self._handle = esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, dim_num, data_type, format)
-
-    def _init_empty_tensor_desc(
-        self,
-        data_type: Optional[DataType],
-        format: Optional[Format],
-        shape: Optional[List[int]]
-    ) -> None:
-        """Initialize desc fields for an empty tensor."""
-        if data_type is not None:
-            self.set_data_type(data_type)
-        if format is not None:
-            self.set_format(format)
-        if shape is not None:
-            dim_num = len(shape)
-            dims_arr = (ctypes.c_int64 * dim_num)(*shape) if dim_num > 0 else None
-            ret = graph_lib.GeApiWrapper_Tensor_SetShape(self._handle, dims_arr, dim_num)
-            if ret != 0:
-                raise RuntimeError(f"Failed to set tensor shape, ret={ret}")
 
     def __del__(self) -> None:
         """Clean up resources."""
