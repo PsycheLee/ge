@@ -1103,6 +1103,7 @@ Status DavinciModel::InitSpaceRegistry(const GeRootModelPtr &root_model) {
 // initialize op sequence and call initialization function of each op respectively
 Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
   InitModelProf(); // 优先初始化
+
   GELOGI("Priority is %d.", priority_);
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   SetProfileTime(ModelProcStage::MODEL_LOAD_START, MsprofSysCycleTime());
