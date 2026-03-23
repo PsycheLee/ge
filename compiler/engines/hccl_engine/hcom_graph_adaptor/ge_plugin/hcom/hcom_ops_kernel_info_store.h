@@ -182,7 +182,8 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
                              u32 &srcRank, rtStream_t streamMain);
   HcclResult HcomBroadcastLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, u64 count, HcclDataType dataType,
-                               u32 root, rtStream_t streamMain);
+                               u32 root, rtStream_t streamMain, std::vector<rtStream_t> &streams,
+                               void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult CheckHcomOpMemSize(DevType deviceType, u64 countLeft, u32 unitSize, u64 cclBufferSize);
   HcclResult CheckTensorNumAndTensorSize(const ge::GETaskInfo &task, u64 count, u32 unitSize, u64 commInputSize);
   HcclResult CreateIndirectCCLbuf();
