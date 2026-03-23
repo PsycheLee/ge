@@ -47,5 +47,9 @@
 
 4. 执行如下命令，运行一个简单的使用GE引擎推理onnx模型的样例。
    ```shell
-   ./run_graph_exec --model_path="./model/conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,1,5,5]" --output_shapes="0:[1,1,5,5]"
+   # 推理一个静态模型，需要传入output_shapes用来申请输出内存
+   ./run_graph_exec --model_path="./model/conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,1,5,5]" --output_shapes="0:[1,1,5,5]" --is_static_model=true
+
+   # 推理一个动态模型，输出内存shape可传可不传
+   ./run_graph_async --model_path="./model/dynamic_conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,3,224,224]" --is_static_model=false
    ```
