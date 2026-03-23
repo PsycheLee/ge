@@ -24,6 +24,8 @@
 #include "op_helper/lower_concat_helper.h"
 #include "op_helper/lower_split_helper.h"
 #include "common/scope_tracing_recorder.h"
+#include "graph/graph.h"
+#include "graph/utils/graph_utils_ex.h"
 
 namespace ge {
 using namespace autofuse;
@@ -114,6 +116,49 @@ graphStatus ClearControlEdgeRelation(std::map<std::string, std::vector<NodePtr>>
   }
   return GRAPH_SUCCESS;
 }
+
+graphStatus DumpSubgraphFromOriginNodes(const AutoFuseAttrs &fuse_attrs,
+                                        const NodePtr &asc_node,
+                                        const ComputeGraphPtr &pre_lowering_graph) {
+  if (pre_lowering_graph == nullptr) {
+    GELOGD("Pre-lowering graph is null, skip dump for node %s", asc_node->GetName().c_str());
+    return GRAPH_SUCCESS;
+  }
+  const auto &origin_nodes = fuse_attrs.GetOriginNodes();
+  if (origin_nodes.empty()) {
+    GELOGD("No origin nodes to dump for node %s", asc_node->GetName().c_str());
+    return GRAPH_SUCCESS;
+  }
+
+  std::unordered_set<NodePtr> node_set;
+  for (const ge::Node *raw_node : origin_nodes) {
+    GE_ASSERT_NOTNULL(raw_node);
+    const NodePtr node_ptr = pre_lowering_graph->FindNode(raw_node->GetName());
+    if (node_ptr == nullptr) {
+      GELOGD("Node %s not found in pre-lowering graph, skip", raw_node->GetName().c_str());
+      continue;
+    }
+    node_set.insert(node_ptr);
+  }
+  if (node_set.empty()) {
+    GELOGD("No valid nodes found in pre-lowering graph for %s", asc_node->GetName().c_str());
+    return GRAPH_SUCCESS;
+  }
+
+  const std::string subgraph_name = asc_node->GetName() + "_origin_subgraph";
+  const ComputeGraphPtr sub_compute_graph = GraphUtils::BuildGraphFromNodes(node_set, subgraph_name);
+  GE_ASSERT_NOTNULL(sub_compute_graph);
+
+  ge::Graph ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(sub_compute_graph);
+  const std::string file_name = subgraph_name + ".om";
+  const graphStatus ret = ge_graph.SaveToFile(file_name);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGW("SaveToFile failed for subgraph %s, ret=%d", file_name.c_str(), ret);
+  } else {
+    GELOGI("Saved origin subgraph to file: %s", file_name.c_str());
+  }
+  return GRAPH_SUCCESS;
+}
 }  // namespace
 
 graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
@@ -126,9 +171,12 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
     do_lowered_ = false;
     return GRAPH_SUCCESS;
   }
+  // 若使能子图落盘，提前深拷贝原始图
+  if (ge::AutoFuseConfig::LoweringConfig().enable_subgraph_recover) {
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyComputeGraph(graph, pre_lowering_graph_));
+  }
   GE_ASSERT_GRAPH_SUCCESS(ProcessControlEdge(graph));
   const auto backend_spec = optimize::BackendSpec::GetInstance();
-  GE_CHECK_NOTNULL(backend_spec);
   LoweringConfig config;
   config.max_loop_ops = AutoFuseConfig::LoweringConfig().max_fused_loop_ops;
   config.max_loop_loads = backend_spec->max_load_num;
@@ -270,6 +318,10 @@ graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const
     }
     // reconstruct the original computer graph for each ascbackend node
     GE_ASSERT_GRAPH_SUCCESS(LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs, node));
+    // dump origin subgraph to file (controlled by --subgraph_recover=true in AUTOFUSE_DFX_FLAGS)
+    if (ge::AutoFuseConfig::LoweringConfig().enable_subgraph_recover) {
+      GE_ASSERT_GRAPH_SUCCESS(DumpSubgraphFromOriginNodes(*fuse_attrs, node, pre_lowering_graph_));
+    }
     // set data dump attr for ascbackend node
     GE_ASSERT_SUCCESS(SetDataDumpAttrForAscBackend(node));
 
