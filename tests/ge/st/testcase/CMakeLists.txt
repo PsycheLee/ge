@@ -196,6 +196,7 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_mem_opt_rule.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_memory_api.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_concat_notask_pass.cc"
+        "${AIR_CODE_DIR}/tests/ge/st/testcase/test_pack_notask_pass.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_kernel_manager.cc"
         )
 
