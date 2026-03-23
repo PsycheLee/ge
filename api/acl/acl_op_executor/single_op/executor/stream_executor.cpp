@@ -15,22 +15,64 @@
 #include "securec.h"
 #include "utils/math_utils.h"
 #include "utils/attr_utils.h"
+#include <mutex>  // for std::once_flag, std::call_once
+#include "runtime/rt_external.h"
 
 namespace acl {
 namespace {
 constexpr const size_t MAX_WORKSPACES = 16U;
 constexpr size_t DATA_MEMORY_ALIGN_SIZE = 32UL;
 
+static std::once_flag g_padding_size_flag;
+static size_t g_cached_padding_size = 32UL;
+
+static bool QueryPaddingSizeFromSocSpec(size_t &padding_size) {
+  constexpr uint32_t kMaxValueLen = 32U;
+  char padding_size_str[kMaxValueLen] = {0};
+  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
+  if (ret != RT_ERROR_NONE) {
+    ACL_LOG_INNER_ERROR("[Get][PaddingSize] rtGetSocSpec failed, ret=%d", ret);
+    return false;
+  }
+  // 检查是否以负号开头
+  if (padding_size_str[0] == '-') {
+    ACL_LOG_INNER_ERROR("[Get][PaddingSize] padding_size is negative: %s", padding_size_str);
+    return false;
+  }
+  char *end_ptr = nullptr;
+  errno = 0;
+  padding_size = static_cast<size_t>(strtoull(padding_size_str, &end_ptr, 10));
+  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
+    ACL_LOG_INNER_ERROR("[Get][PaddingSize] Invalid padding_size value: %s", padding_size_str);
+    return false;
+  }
+  return true;
+}
+
+static size_t GetPaddingSizeFromSocSpec() {
+  std::call_once(g_padding_size_flag, []() {
+    size_t padding_size = 32UL;
+    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
+      padding_size = 32UL;
+    }
+    g_cached_padding_size = padding_size;
+  });
+  return g_cached_padding_size;
+}
+
 aclError GetAlignedAndPaddingSize(const size_t size, const bool isPadding, size_t &alignedSize)
 {
-  // check overflow, the max value of size must be less than 0xFFFFFFFFFFFFFFFF-32*2
-  if ((size + (DATA_MEMORY_ALIGN_SIZE * 2UL)) < size) {
+  const size_t padding_size = GetPaddingSizeFromSocSpec();
+  const size_t max_append = DATA_MEMORY_ALIGN_SIZE + padding_size;
+
+  // check overflow
+  if ((size + max_append) < size) {
     ACL_LOG_INNER_ERROR("[Check][Size]size too large: %zu", size);
     return ACL_ERROR_INVALID_PARAM;
   }
 
-  // align size to multiple of 32 and padding 32 if needed
-  const size_t appendSize = isPadding ? DATA_MEMORY_ALIGN_SIZE * 2UL : DATA_MEMORY_ALIGN_SIZE;
+  // align size to multiple of 32 and padding_size if needed
+  const size_t appendSize = isPadding ? DATA_MEMORY_ALIGN_SIZE + padding_size : DATA_MEMORY_ALIGN_SIZE;
   alignedSize = (size + appendSize - 1UL) / DATA_MEMORY_ALIGN_SIZE * DATA_MEMORY_ALIGN_SIZE;
   return ACL_SUCCESS;
 }
