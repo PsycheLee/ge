@@ -20,7 +20,6 @@
 #include "core/executor/multi_thread_topological/executor/schedule/config/task_worker_config.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/task_package.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task.h"
-#include "acl/acl_rt.h"
 #include "runtime/context.h"
 #include "runtime/rt.h"
 #include "runtime/rts/rts_stream.h"
@@ -133,7 +132,7 @@ class TaskWorkerImpl : public TaskWorker {
     is_sleep_.store(true, std::memory_order_release);
   }
 
-  void SetExecuteStream(aclrtStream stream) override {
+  void SetExecuteStream(rtStream_t stream) override {
     execute_stream_.store(stream, std::memory_order_release);
   }
 
@@ -347,7 +346,7 @@ class TaskWorkerImpl : public TaskWorker {
   std::mutex lk_;
   std::condition_variable cv_;
   std::atomic<bool> is_sleep_{true};
-  std::atomic<aclrtStream> execute_stream_{nullptr};
+  std::atomic<rtStream_t> execute_stream_{nullptr};
   int sub_graph_type_{1};
   ExecutorSubscriber *es_{nullptr};
   std::mutex all_thread_id_mtx_;

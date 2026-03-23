@@ -14,7 +14,6 @@
 #include "common/checker.h"
 #include "core/executor_error_code.h"
 #include "core/utils/executor_utils.h"
-#include "acl/acl_rt.h"
 #include "runtime/rts/rts_stream.h"
 #include "securectype.h"
 #include "runtime/subscriber/global_profiler.h"
@@ -133,7 +132,7 @@ ge::graphStatus TaskScheduler::Prepare(const ScheduleData &data) {
   return ge::GRAPH_SUCCESS;
 }
 
-aclrtStream TaskScheduler::GetExecuteMainStream() const {
+rtStream_t TaskScheduler::GetExecuteMainStream() const {
   if (execution_data_ == nullptr) {
     return nullptr;
   }
@@ -161,7 +160,7 @@ aclrtStream TaskScheduler::GetExecuteMainStream() const {
     GELOGW("Stream vector is empty at input index %zu.", stream_idx);
     return nullptr;
   }
-  return *(reinterpret_cast<aclrtStream *>(rt_streams->MutableData()) + 0U);
+  return *(reinterpret_cast<rtStream_t *>(rt_streams->MutableData()) + 0U);
 }
 
 void TaskScheduler::SetExecuteStreamForWorkers() {

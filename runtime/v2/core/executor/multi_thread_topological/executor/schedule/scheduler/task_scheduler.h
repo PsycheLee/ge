@@ -20,7 +20,7 @@
 #include "runtime/subscriber/executor_subscriber_c.h"
 #include "ge/ge_api_types.h"
 #include "graph/ge_error_codes.h"
-#include "acl/acl_rt.h"
+#include "runtime/rt.h"
 
 namespace gert {
 class TaskScheduler {
@@ -65,7 +65,7 @@ class TaskScheduler {
   ge::Status EndUp();
   void RecycleTaskWhenExecuteFailed();
   void SetExecuteStreamForWorkers();
-  aclrtStream GetExecuteMainStream() const;
+  rtStream_t GetExecuteMainStream() const;
   bool ExecuteTasks(TaskWorkerId *curr_worker_group_ids);
   ge::Status RecycleTasks();
   void GetAllThreadId(std::vector<uint32_t> &all_thread_id);

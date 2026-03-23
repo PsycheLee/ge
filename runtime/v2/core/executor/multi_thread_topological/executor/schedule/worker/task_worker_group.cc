@@ -71,7 +71,7 @@ void TaskWorkerGroup::SleepWorkers() {
   }
 }
 
-void TaskWorkerGroup::SetExecuteStream(aclrtStream stream) {
+void TaskWorkerGroup::SetExecuteStream(rtStream_t stream) {
   if (!has_launched_) {
     return;
   }
