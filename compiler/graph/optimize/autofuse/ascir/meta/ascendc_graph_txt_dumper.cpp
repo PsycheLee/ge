@@ -63,11 +63,13 @@ int32_t GetAxisTypePriority(ge::Axis::Type type) {
 
 std::string GetAxisTypeSuffix(ge::Axis::Type type) {
   switch (type) {
+    case ge::Axis::Type::kAxisTypeOriginal: return "ORIGINAL";
     case ge::Axis::Type::kAxisTypeTileOuter: return "TILE_OUT";
     case ge::Axis::Type::kAxisTypeBlockOuter: return "BLOCK_OUT";
     case ge::Axis::Type::kAxisTypeBlockInner: return "BLOCK_IN";
     case ge::Axis::Type::kAxisTypeTileInner: return "TILE_IN";
-    default: return "";
+    case ge::Axis::Type::kAxisTypeMerged: return "MERGED";
+    default: return "UNKNOWN";
   }
 }
 
@@ -1017,8 +1019,8 @@ void DumpNodeExecution(std::stringstream &ss,
   ss << FormatInputParams(input_names, ssa_info);
   ss << ")";
 
-  // 类型转换
-  if (!node->outputs().empty()) {
+  // 类型转换（Store 节点不需要显示）
+  if (!node->outputs().empty() && node_type != NodeType::kStore) {
     auto &output_attr = node->outputs()[0]->attr;
     auto vectorized_str = GetVectorizedAxesStr(graph, output_attr, axis_id_to_name);
     ss << " → " << (vectorized_str.empty() ? GetDtypeString(output_attr.dtype) : vectorized_str);
@@ -1266,7 +1268,7 @@ static std::stringstream &OutputShapeStr(std::stringstream &ss, const ascir::Gra
   (void) graph;
   // 输出 axis 列表
   if (!output_attr.axis.empty()) {
-    ss << std::string(kPropertyIndent, ' ') << ".axis = {";
+    ss << std::string(kTensorPropertyIndent, ' ') << ".axis = {";
     for (size_t i = 0; i < output_attr.axis.size(); ++i) {
       if (i > 0) ss << ", ";
       auto it = axis_id_to_name.find(output_attr.axis[i]);
@@ -1277,7 +1279,7 @@ static std::stringstream &OutputShapeStr(std::stringstream &ss, const ascir::Gra
 
   // 输出 repeats
   if (!output_attr.repeats.empty()) {
-    ss << std::string(kPropertyIndent, ' ') << ".repeats = (";
+    ss << std::string(kTensorPropertyIndent, ' ') << ".repeats = (";
     for (size_t i = 0; i < output_attr.repeats.size(); ++i) {
       if (i > 0) ss << ", ";
       ss << ge::SymbolicUtils::ToString(output_attr.repeats[i]);
@@ -1287,7 +1289,7 @@ static std::stringstream &OutputShapeStr(std::stringstream &ss, const ascir::Gra
 
   // 输出 strides
   if (!output_attr.strides.empty()) {
-    ss << std::string(kPropertyIndent, ' ') << ".strides = (";
+    ss << std::string(kTensorPropertyIndent, ' ') << ".strides = (";
     for (size_t i = 0; i < output_attr.strides.size(); ++i) {
       if (i > 0) ss << ", ";
       ss << ge::SymbolicUtils::ToString(output_attr.strides[i]);
@@ -1306,7 +1308,7 @@ static std::stringstream &OutputVectorizedStr(std::stringstream &ss, const ascir
                                               const std::map<ge::AxisId, std::string> &axis_id_to_name) {
   (void) graph;
   if (!output_attr.vectorized_axis.empty()) {
-    ss << std::string(kPropertyIndent, ' ') << ".vectorized = {";
+    ss << std::string(kTensorPropertyIndent, ' ') << ".vectorized = {";
     for (size_t i = 0; i < output_attr.vectorized_axis.size(); ++i) {
       if (i > 0) ss << ", ";
       auto it = axis_id_to_name.find(output_attr.vectorized_axis[i]);
@@ -1333,7 +1335,7 @@ static std::stringstream &OutputMemStr(std::stringstream &ss, const ge::AscTenso
   std::string pos_str = PositionToString(output_attr.mem.position);
   std::string hardware_str = MemHardwareToString(output_attr.mem.hardware);
 
-  ss << std::string(kPropertyIndent, ' ') << ".mem = " << hardware_str << "[";
+  ss << std::string(kTensorPropertyIndent, ' ') << ".mem = " << hardware_str << "[";
 
   // 输出 tensor_id（如果存在）
   if (output_attr.mem.tensor_id != ge::kIdNone) {
@@ -1343,6 +1345,9 @@ static std::stringstream &OutputMemStr(std::stringstream &ss, const ge::AscTenso
   if (output_attr.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
     const auto &que = output_attr.que;
     ss << "que_id=" << que.id;
+    if (que.buf_num > 0) {
+      ss << ", buf_num=" << que.buf_num;
+    }
     if (output_attr.mem.reuse_id >= 0) {
       ss << ", reuse_id=" << output_attr.mem.reuse_id;
     }
@@ -1439,6 +1444,35 @@ static void DumpNodeSchedProps(std::stringstream &ss,
     ss << std::string(kPropertyIndent, ' ') << ".exec_condition = "
         << ExecuteConditionToString(node->attr.sched.exec_condition) << std::endl;
   }
+
+  const auto &tmp_buffers = node->attr.tmp_buffers;
+  if (!tmp_buffers.empty()) {
+    ss << std::string(kPropertyIndent, ' ') << ".tmp_buf = {";
+    for (size_t i = 0; i < tmp_buffers.size(); ++i) {
+      if (i > 0) ss << ", ";
+      ss << "{id=" << tmp_buffers[i].id
+         << ", size=" << ge::SymbolicUtils::ToString(tmp_buffers[i].buf_desc.size)
+         << ", life_cycle=" << tmp_buffers[i].buf_desc.life_time_axis_id << "}";
+    }
+    ss << "}" << std::endl;
+  }
+}
+
+/**
+ * @brief 输出节点的 ir_attr 属性
+ */
+static void DumpNodeIrAttr(std::stringstream &ss, const ge::AscNodePtr &node) {
+  auto &ir_attr = node->GetOpDesc()->GetAttrsGroup<ge::AscNodeAttr>()->ir_attr;
+  if (ir_attr != nullptr) {
+    ascendc_ir::proto::AscIrAttrDef asc_ir_attr_def;
+    (void)ir_attr->Serialize(asc_ir_attr_def);
+    if (!asc_ir_attr_def.attr().empty()) {
+      for (const auto &pair : asc_ir_attr_def.attr()) {
+        ss << std::string(kPropertyIndent, ' ')
+           << ".ir_attr." << pair.first << " = " << pair.second.ShortDebugString() << std::endl;
+      }
+    }
+  }
 }
 
 /**
@@ -1486,11 +1520,14 @@ static void DumpNodeOutputs(std::stringstream &ss, const ascir::Graph &graph,
     return;
   }
 
-  for (size_t i = 0; i < node->outputs().size(); ++i) {
+  size_t output_count = node->outputs().size();
+  for (size_t i = 0; i < output_count; ++i) {
     auto &output_attr = node->outputs()[i]->attr;
 
-    // 输出 tensor 类型
-    ss << std::string(kPropertyIndent, ' ') << ".y: " << GetDtypeString(output_attr.dtype) << std::endl;
+    // 构建 tensor 名称：多输出用 y[0]，单输出用 y
+    std::string tensor_name = (output_count > 1) ? ("y[" + std::to_string(i) + "]") : "y";
+    ss << std::string(kPropertyIndent, ' ') << "." << tensor_name
+       << ": " << GetDtypeString(output_attr.dtype) << std::endl;
 
     // 输出形状、向量化信息
     OutputShapeStr(ss, graph, output_attr, axis_id_to_name);
@@ -1515,6 +1552,9 @@ void DumpNodeDetails(std::stringstream &ss, const ascir::Graph &graph,
 
   // 输出调度属性
   DumpNodeSchedProps(ss, node, axis_id_to_name);
+
+  // 输出 ir_attr 属性
+  DumpNodeIrAttr(ss, node);
 
   // 输出输入
   DumpNodeInputs(ss, graph, node);
@@ -1551,8 +1591,10 @@ namespace {
  * @brief 收集 Queue 和 Buffer 信息
  */
 void CollectMemoryInfo(const ascir::Graph &graph,
+                       const std::map<ge::AxisId, std::string> &axis_id_to_name,
                        std::map<int32_t, dumper::QueueInfo> &queues,
                        std::map<int32_t, dumper::BufferInfo> &buffers) {
+  (void) axis_id_to_name; // 暂不使用
   auto all_nodes = graph.GetAllNodes();
   size_t topo_id = 0;
 
@@ -1572,10 +1614,11 @@ void CollectMemoryInfo(const ascir::Graph &graph,
           dumper::QueueInfo info;
           info.que_id = que_id;
           info.depth = output_attr.que.depth;
+          info.buf_num = static_cast<int32_t>(output_attr.que.buf_num);
           info.position = "TPosition::" + PositionToString(mem.position);
           queues[que_id] = info;
         }
-        queues[que_id].nodes.push_back({topo_id, node->GetName(), static_cast<int32_t>(mem.reuse_id)});
+        queues[que_id].nodes.push_back({topo_id, node->GetName(), static_cast<int32_t>(mem.reuse_id), ""});
       } else if (mem.alloc_type == ge::AllocType::kAllocTypeBuffer) {
         int32_t buf_id = output_attr.buf.id;
         if (buffers.find(buf_id) == buffers.end()) {
@@ -1583,9 +1626,38 @@ void CollectMemoryInfo(const ascir::Graph &graph,
           info.buf_id = buf_id;
           buffers[buf_id] = info;
         }
-        buffers[buf_id].nodes.push_back({topo_id, node->GetName()});
+        buffers[buf_id].nodes.push_back({topo_id, node->GetName(), "", false, 0});
       }
     }
+
+    // 收集节点的 tmp_buffers
+    const auto &tmp_buffers = node->attr.tmp_buffers;
+    for (size_t i = 0; i < tmp_buffers.size(); ++i) {
+      const auto &tmp_buf = tmp_buffers[i];
+      int32_t buf_id = static_cast<int32_t>(tmp_buf.id);
+      if (buf_id < 0) {
+        continue;
+      }
+
+      // 构建 tmpbuf 的 size_str
+      std::string tmpbuf_size_str;
+      if (tmp_buf.buf_desc.size.GetExprType() == ge::ExprType::kExprConstantRation) {
+        int64_t val = 0;
+        if (tmp_buf.buf_desc.size.GetConstValue(val)) {
+          tmpbuf_size_str = std::to_string(val);
+        }
+      } else {
+        tmpbuf_size_str = ge::SymbolicUtils::ToString(tmp_buf.buf_desc.size);
+      }
+
+      if (buffers.find(buf_id) == buffers.end()) {
+        dumper::BufferInfo info;
+        info.buf_id = buf_id;
+        buffers[buf_id] = info;
+      }
+      buffers[buf_id].nodes.push_back({topo_id, node->GetName(), tmpbuf_size_str, true, static_cast<int32_t>(i)});
+    }
+
     topo_id++;
   }
 }
@@ -1599,7 +1671,11 @@ void DumpQueues(std::stringstream &ss, const std::map<int32_t, dumper::QueueInfo
 
   for (auto &entry: queues) {
     auto &info = entry.second;
-    ss << "Queue " << info.que_id << " [" << info.position << ", depth=" << info.depth << "]:" << std::endl;
+    ss << "Queue " << info.que_id << " [" << info.position;
+    if (info.buf_num > 0) {
+      ss << ", buf_num=" << info.buf_num;
+    }
+    ss << ", depth=" << info.depth << "]:" << std::endl;
 
     // 按 reuse_id 分组
     std::map<int32_t, std::vector<dumper::QueueNodeInfo> > reuse_groups;
@@ -1610,12 +1686,9 @@ void DumpQueues(std::stringstream &ss, const std::map<int32_t, dumper::QueueInfo
     // 输出每个 reuse 组
     for (auto &reuse_entry: reuse_groups) {
       auto &nodes = reuse_entry.second;
-      ss << "  ";
       for (size_t i = 0; i < nodes.size(); ++i) {
-        if (i > 0) ss << ", ";
-        ss << "[" << nodes[i].topo_id << "] " << nodes[i].node_name << ".y";
+        ss << "  [" << nodes[i].topo_id << "] " << nodes[i].node_name << ".y" << std::endl;
       }
-      ss << std::endl;
     }
     ss << std::endl;
   }
@@ -1632,15 +1705,31 @@ void DumpBuffers(std::stringstream &ss, const std::map<int32_t, dumper::BufferIn
     auto &info = entry.second;
     ss << "Buffer " << info.buf_id << ":" << std::endl;
 
-    // 按 topo_id 排序
+    // 按 topo_id 排序，tmpbuf 排在普通节点之后
     auto sorted_nodes = info.nodes;
     std::sort(sorted_nodes.begin(), sorted_nodes.end(),
               [](const dumper::BufferNodeInfo &a, const dumper::BufferNodeInfo &b) {
-                return a.topo_id < b.topo_id;
+                if (a.is_tmpbuf != b.is_tmpbuf) {
+                  return !a.is_tmpbuf;  // 普通 buffer 在前
+                }
+                if (a.topo_id != b.topo_id) {
+                  return a.topo_id < b.topo_id;
+                }
+                return a.tmpbuf_idx < b.tmpbuf_idx;
               });
 
     for (auto &node_info: sorted_nodes) {
-      ss << "  [" << node_info.topo_id << "] " << node_info.node_name << ".y" << std::endl;
+      ss << "  [" << node_info.topo_id << "] " << node_info.node_name;
+      if (node_info.is_tmpbuf) {
+        ss << ".tmpbuf[" << node_info.tmpbuf_idx << "]";
+        // tmpbuf 显示 size
+        if (!node_info.size_str.empty()) {
+          ss << "  # size:" << node_info.size_str;
+        }
+      } else {
+        ss << ".y";
+      }
+      ss << std::endl;
     }
     ss << std::endl;
   }
@@ -1648,7 +1737,6 @@ void DumpBuffers(std::stringstream &ss, const std::map<int32_t, dumper::BufferIn
 } // namespace
 
 std::string DumpMemoryLayoutView(const ascir::Graph &graph, const DumpContext &ctx, bool verbose) {
-  (void)ctx;  // 暂未使用，预留扩展
   if (!verbose) {
     return "";
   }
@@ -1658,7 +1746,7 @@ std::string DumpMemoryLayoutView(const ascir::Graph &graph, const DumpContext &c
   // 收集内存信息
   std::map<int32_t, QueueInfo> queues;
   std::map<int32_t, BufferInfo> buffers;
-  CollectMemoryInfo(graph, queues, buffers);
+  CollectMemoryInfo(graph, ctx.axis_id_to_name, queues, buffers);
 
   // 输出 Queues 和 Buffers
   DumpQueues(ss, queues);
