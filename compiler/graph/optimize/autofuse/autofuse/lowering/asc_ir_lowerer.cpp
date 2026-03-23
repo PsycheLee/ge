@@ -176,6 +176,8 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   }
   // 若使能子图落盘，提前深拷贝原始图
   if (ge::AutoFuseConfig::LoweringConfig().enable_subgraph_recover) {
+    pre_lowering_graph_ = ComGraphMakeShared<ComputeGraph>(graph->GetName() + "_pre_lowering");
+    GE_ASSERT_NOTNULL(pre_lowering_graph_);
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyComputeGraph(graph, pre_lowering_graph_));
   }
   GE_ASSERT_GRAPH_SUCCESS(ProcessControlEdge(graph));
