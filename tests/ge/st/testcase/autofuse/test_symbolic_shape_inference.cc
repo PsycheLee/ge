@@ -2232,6 +2232,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogitsbig) 
 }
 
 TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
+  dlog_setlevel(0, 0, 0);
   auto data0 = builder_->CreateInput(0, "data_0");
   // begin
   std::vector<int64_t> data1_value = {0, 1, 2, 3, 4};
@@ -2303,11 +2304,11 @@ TEST_F(SymbolicShapeInferenceST, test_stridedslicev2_infershape) {
   auto data4 = builder_->CreateVector(data4_value);
 
   auto strided_sliced = es::StridedSliceV2(data0, data1, data2, data3, data4,
-                                          static_cast<int64_t>(0),
+                                          static_cast<int64_t>(1),
                                           static_cast<int64_t>(0b10110),
-                                          static_cast<int64_t>(0),
-                                          static_cast<int64_t>(0),
-                                          static_cast<int64_t>(0));
+                                          static_cast<int64_t>(1),
+                                          static_cast<int64_t>(1),
+                                          static_cast<int64_t>(1));
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(strided_sliced, 0), 0);
 
   auto graph = builder_->BuildAndReset();
