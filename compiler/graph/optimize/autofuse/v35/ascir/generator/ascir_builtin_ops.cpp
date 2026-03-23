@@ -524,6 +524,14 @@ REG_ASC_IR(Ceil)
                             ge::ascir::AscIrImplCreator<ge::ascir::CeilAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
+REG_ASC_IR(Trunc)
+    .Input("x", "T")
+    .Output("y", "T")
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::TruncAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::TruncAscIrCodegenImplV2>(),
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
+
 REG_ASC_IR(Cos)
     .Input("x", "T")
     .Output("y", "T")

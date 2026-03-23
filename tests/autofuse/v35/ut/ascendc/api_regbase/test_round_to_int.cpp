@@ -64,7 +64,7 @@ class TestRegbaseApiRoundToIntUT : public testing::Test {
         param.x[i] = static_cast<InT>(val);
       }
       // 计算期望值：四舍五入取整
-      param.exp[i] = static_cast<OutT>(std::lround(static_cast<float>(param.x[i])));
+      param.exp[i] = static_cast<OutT>(static_cast<float>(std::lround(static_cast<float>(param.x[i]))));
     }
   }
 
