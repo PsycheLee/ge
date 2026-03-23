@@ -2232,6 +2232,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogitsbig) 
 }
 
 TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
+  dlog_setlevel(0, 0, 0);
   auto data0 = builder_->CreateInput(0, "data_0");
   // begin
   std::vector<int64_t> data1_value = {0, 1, 2, 3, 4};
