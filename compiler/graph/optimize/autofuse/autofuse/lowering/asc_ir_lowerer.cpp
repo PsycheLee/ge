@@ -130,7 +130,7 @@ graphStatus DumpSubgraphFromOriginNodes(const AutoFuseAttrs &fuse_attrs,
     return GRAPH_SUCCESS;
   }
 
-  std::unordered_set<NodePtr> node_set;
+  std::set<NodePtr> node_set;
   for (const ge::Node *raw_node : origin_nodes) {
     GE_ASSERT_NOTNULL(raw_node);
     const NodePtr node_ptr = pre_lowering_graph->FindNode(raw_node->GetName());
@@ -146,7 +146,7 @@ graphStatus DumpSubgraphFromOriginNodes(const AutoFuseAttrs &fuse_attrs,
   }
 
   const std::string subgraph_name = asc_node->GetName() + "_origin_subgraph";
-  const ComputeGraphPtr sub_compute_graph = GraphUtils::BuildGraphFromNodes(node_set, subgraph_name);
+  const ComputeGraphPtr sub_compute_graph = GraphUtils::BuildSubgraphWithNodes(pre_lowering_graph, node_set, subgraph_name);
   GE_ASSERT_NOTNULL(sub_compute_graph);
 
   ge::Graph ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(sub_compute_graph);
