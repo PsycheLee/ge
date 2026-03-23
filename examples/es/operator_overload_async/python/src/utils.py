@@ -67,7 +67,9 @@ def get_data_type_size(data_type: DataType) -> int:
 
 
 def _create_template_tensor(data_type: DataType, shape: Sequence[int]) -> Tensor:
-    return Tensor(None, None, data_type, Format.FORMAT_ND, list(shape))
+    tensor = Tensor()
+    tensor.set_data_type(data_type).set_format(Format.FORMAT_ND).set_shape(shape)
+    return tensor
 
 
 def create_device_input_tensor(values: List, data_type: DataType, shape: Sequence[int]) -> Tuple[bool, Optional[Tensor], int]:
