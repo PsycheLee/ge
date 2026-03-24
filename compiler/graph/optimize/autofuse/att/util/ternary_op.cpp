@@ -53,9 +53,13 @@ void IfCase::Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
 
 std::shared_ptr<IfCase> IfCase::DeepCopy() const {
   if (choice_b_ == nullptr) {
-    return std::make_shared<IfCase>(expr_);
+    auto copy = std::make_shared<IfCase>(expr_);
+    copy->cond_label_ = cond_label_;
+    return copy;
   }
-  return std::make_shared<IfCase>(cond_type_, cond_left_, cond_right_, choice_a_->DeepCopy(), choice_b_->DeepCopy());
+  auto copy = std::make_shared<IfCase>(cond_type_, cond_left_, cond_right_, choice_a_->DeepCopy(), choice_b_->DeepCopy());
+  copy->cond_label_ = cond_label_;
+  return copy;
 }
 
 void IfCase::GetUsedArgs(std::vector<Expr> &used_args) const {
@@ -75,16 +79,18 @@ TernaryOp::TernaryOp(const Expr &expr) {
 }
 
 TernaryOp::TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, const Expr &choice_a,
-                   const Expr &choice_b) {
-  ternary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::make_shared<IfCase>(choice_a), std::make_shared<IfCase>(choice_b));
+                     const Expr &choice_b) {
+  ternary_op_ =
+      std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::make_shared<IfCase>(choice_a),
+                               std::make_shared<IfCase>(choice_b));
   AddUsedArgs(cond_left, related_vars_);
   AddUsedArgs(cond_right, related_vars_);
   AddUsedArgs(choice_a, related_vars_);
   AddUsedArgs(choice_b, related_vars_);
 }
 
-TernaryOp::TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
-                   std::shared_ptr<IfCase> &&if_case_a, std::shared_ptr<IfCase> &&if_case_b) {
+TernaryOp::TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right,
+                     std::shared_ptr<IfCase> &&if_case_a, std::shared_ptr<IfCase> &&if_case_b) {
   ternary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::move(if_case_a), std::move(if_case_b));
   ternary_op_->GetUsedArgs(related_vars_);
 }
@@ -97,10 +103,10 @@ TernaryOp::TernaryOp(const Expr &var, std::shared_ptr<IfCase> &&op, const std::v
   }
 }
 
-TernaryOp::TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
-                   const TernaryOp &ternary_op_a, const TernaryOp &ternary_op_b) {
-  ternary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, 
-                                       ternary_op_a.DeepCopyIfCase(), ternary_op_b.DeepCopyIfCase());
+TernaryOp::TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right,
+                     const TernaryOp &ternary_op_a, const TernaryOp &ternary_op_b) {
+  ternary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, ternary_op_a.DeepCopyIfCase(),
+                                         ternary_op_b.DeepCopyIfCase());
   for (const auto &var : ternary_op_a.GetRelatedVars()) {
     related_vars_.emplace_back(var);
   }
@@ -178,7 +184,8 @@ std::vector<Expr> TernaryOp::GetRelatedVars() const {
 
 TernaryOp TernaryOp::DeepCopy() const {
   TernaryOp copy(variable_, ternary_op_->DeepCopy(), related_vars_);
-  copy.description_ = description_;  // 复制描述信息
+  copy.description_ = description_;
+  copy.cond_label_ = cond_label_;
   return copy;
 }
 
@@ -187,8 +194,8 @@ std::shared_ptr<IfCase> TernaryOp::DeepCopyIfCase() const {
 }
 
 namespace {
-bool InTernaryOps(const TernaryOp &ternary_op, const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops, const ExprExprMap &res,
-                 std::stack<Expr> &replace_stack) {
+bool InTernaryOps(const TernaryOp &ternary_op, const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
+                  const ExprExprMap &res, std::stack<Expr> &replace_stack) {
   bool ret = false;
   for (const auto &args : ternary_op.GetRelatedVars()) {
     if (ternary_ops.find(args) != ternary_ops.end() && res.find(args) == res.end()) {
@@ -216,7 +223,7 @@ void AddRelatedVars(const Expr &expr, const TernaryOp &ternary_op, const std::ma
   }
   res[expr] = related_vars;
 }
-} // namespace
+}  // namespace
 
 std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops) {
   Expr cur_var;
@@ -279,8 +286,9 @@ void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, Terna
 }
 
 namespace {
-// 叶子节点表达式超过此长度时提取为命名变量，避免内联过长
 constexpr size_t kLeafExprMaxInlineLen = 60U;
+constexpr char kCanonicalTargetName[] = "structured_perf_target";
+constexpr char kCanonicalPrefix[] = "structured_perf";
 
 std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
   if (type == CondType::K_EQ) {
@@ -296,26 +304,27 @@ std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
   }
 }
 
-// 尝试将字符串解析为数值：处理 "False"/"True" 和纯数字字符串
 bool TryParseConstStr(const std::string &s, double &val) {
-  if (s == "False") { val = 0.0; return true; }
-  if (s == "True")  { val = 1.0; return true; }
+  if (s == "False") {
+    val = 0.0;
+    return true;
+  }
+  if (s == "True") {
+    val = 1.0;
+    return true;
+  }
   try {
     size_t pos = 0;
     val = std::stod(s, &pos);
-    return pos == s.size();  // 整个字符串都被解析
+    return pos == s.size();
   } catch (...) {
     return false;
   }
 }
 
-// 若 cond 两侧均为常量，尝试静态求值；返回 true 并设置 result，否则返回 false
 bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &result) {
   double lv = 0.0;
   double rv = 0.0;
-  // 注意：IsConstExpr() 对 Integer/RealDouble/Rational 均返回 true，
-  // 但 GetConstValue(double) 内部断言只允许 RealDouble/Rational，对 Integer 会 assert。
-  // 因此直接走字符串解析，TryParseConstStr 可以处理所有常量（含 "0", "1", "False", "True"）。
   const bool lv_ok = TryParseConstStr(Str(left), lv);
   const bool rv_ok = TryParseConstStr(Str(right), rv);
   if (!lv_ok || !rv_ok) {
@@ -341,47 +350,143 @@ bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &
   return true;
 }
 
-// 递归分解 IfCase 树，每个非叶节点都提取为独立的 double 变量。
-// 叶子节点表达式超过 kLeafExprMaxInlineLen 时也提取为命名 double 变量。
-// is_root=true 时，返回完整 TernaryOp 表达式供调用者赋值给外层变量（不额外包一层）。
-// is_root=false 时，生成一个 double 子变量，返回该变量名（避免嵌套字面量）。
-std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &counter,
-                             std::string &preamble, bool is_root = false) {
+std::string MakeIndentedLine(const size_t indent, const std::string &line) {
+  return std::string(indent, ' ') + line + "\n";
+}
+
+std::string NextGeneratedName(const std::string &prefix, const std::string &suffix, int &counter) {
+  return prefix + "_" + suffix + std::to_string(counter++);
+}
+
+std::string BuildCondFallbackLabel(const IfCase &node) {
+  return CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight());
+}
+
+std::string ResolveCondLabel(const TernaryOp &op, const IfCase &node) {
+  if (!node.GetCondLabel().empty()) {
+    return node.GetCondLabel();
+  }
+  if (!op.GetCondLabel().empty()) {
+    return op.GetCondLabel();
+  }
+  return BuildCondFallbackLabel(node);
+}
+
+void AddDeclareStmt(PerfBlock &block, const std::string &type, const std::string &name, const std::string &expr) {
+  PerfStmt stmt;
+  stmt.kind = PerfStmt::Kind::kDeclare;
+  stmt.type = type;
+  stmt.name = name;
+  stmt.expr = expr;
+  block.stmts.emplace_back(std::move(stmt));
+}
+
+void AddAssignStmt(PerfBlock &block, const std::string &name, const std::string &expr) {
+  PerfStmt stmt;
+  stmt.kind = PerfStmt::Kind::kAssign;
+  stmt.name = name;
+  stmt.expr = expr;
+  block.stmts.emplace_back(std::move(stmt));
+}
+
+void AddIfStmt(PerfBlock &block, const std::string &cond_expr, const std::string &comment, PerfBlock true_block,
+               PerfBlock false_block) {
+  PerfStmt stmt;
+  stmt.kind = PerfStmt::Kind::kIf;
+  stmt.expr = cond_expr;
+  stmt.comment = comment;
+  stmt.true_block = std::make_shared<PerfBlock>(std::move(true_block));
+  stmt.false_block = std::make_shared<PerfBlock>(std::move(false_block));
+  block.stmts.emplace_back(std::move(stmt));
+}
+
+void BuildStructuredBlock(const TernaryOp &op, const IfCase &node, const std::string &target_name,
+                          const std::string &prefix, int &counter, PerfBlock &block) {
   if (node.IsLeaf()) {
-    std::string leaf_expr = GetSmoothString(Str(node.GetExpr()));
+    const std::string leaf_expr = GetSmoothString(Str(node.GetExpr()));
     if (leaf_expr.length() <= kLeafExprMaxInlineLen) {
-      return leaf_expr;
+      AddAssignStmt(block, target_name, leaf_expr);
+      return;
     }
-    // 叶子表达式过长：提取为命名变量 _caseN
-    std::string case_var = prefix + "_case" + std::to_string(counter++);
-    preamble += "  double " + case_var + " = " + leaf_expr + ";\n";
-    return case_var;
+    const std::string case_name = NextGeneratedName(prefix, "case", counter);
+    AddDeclareStmt(block, "double", case_name, leaf_expr);
+    AddAssignStmt(block, target_name, case_name);
+    return;
   }
-  // 常量条件折叠：若 cond 两侧均为常量，直接取对应分支，不生成 bool/TernaryOp
-  if (bool const_result = false; TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(),
-                                                  const_result)) {
+
+  if (bool const_result = false;
+      TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(), const_result)) {
     const IfCase &taken = const_result ? *node.GetChoiceA() : *node.GetChoiceB();
-    return DecomposeIfCase(taken, prefix, counter, preamble, is_root);
+    BuildStructuredBlock(op, taken, target_name, prefix, counter, block);
+    return;
   }
-  const std::string cond_name = prefix + "_cond" + std::to_string(counter++);
-  preamble += "  bool " + cond_name + " = " +
-              CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()) + ";\n";
-  const std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble);
-  const std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble);
-  const std::string tenary_str = "TernaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
-  if (is_root) {
-    return tenary_str;
+
+  const std::string cond_name = NextGeneratedName(prefix, "cond", counter);
+  AddDeclareStmt(block, "bool", cond_name, CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()));
+
+  PerfBlock true_block;
+  BuildStructuredBlock(op, *node.GetChoiceA(), target_name, prefix, counter, true_block);
+  PerfBlock false_block;
+  BuildStructuredBlock(op, *node.GetChoiceB(), target_name, prefix, counter, false_block);
+  AddIfStmt(block, cond_name, ResolveCondLabel(op, node), std::move(true_block), std::move(false_block));
+}
+
+void RenderPerfBlockMigrationOnly(const PerfBlock &block, const size_t indent, std::string &out) {
+  for (const auto &stmt : block.stmts) {
+    if (stmt.kind == PerfStmt::Kind::kDeclare) {
+      out += MakeIndentedLine(indent, stmt.type + " " + stmt.name + " = " + stmt.expr + ";");
+      continue;
+    }
+    if (stmt.kind == PerfStmt::Kind::kAssign) {
+      out += MakeIndentedLine(indent, stmt.name + " = " + stmt.expr + ";");
+      continue;
+    }
+    if (!stmt.comment.empty()) {
+      out += MakeIndentedLine(indent, "// migration-only cond label: " + stmt.comment);
+    }
+    out += MakeIndentedLine(indent, "if (" + stmt.expr + ") {");
+    if (stmt.true_block != nullptr) {
+      RenderPerfBlockMigrationOnly(*stmt.true_block, indent + 2U, out);
+    }
+    out += MakeIndentedLine(indent, "} else {");
+    if (stmt.false_block != nullptr) {
+      RenderPerfBlockMigrationOnly(*stmt.false_block, indent + 2U, out);
+    }
+    out += MakeIndentedLine(indent, "}");
   }
-  // 非根节点：提取为命名 double 变量，避免嵌套字面量
-  std::string sub_var = prefix + "_branch" + std::to_string(counter++);
-  preamble += "  double " + sub_var + " = " + tenary_str + ";\n";
-  return sub_var;
+}
+
+void RenderStructuredPerfDeclMigrationOnly(const StructuredPerfDecl &decl, std::string &preamble,
+                                           std::string &ternary_expr) {
+  preamble += "  " + decl.target_type + " " + decl.target_name + ";\n";
+  preamble += "  {\n";
+  RenderPerfBlockMigrationOnly(decl.block, 4U, preamble);
+  preamble += "  }\n";
+  ternary_expr = decl.target_name;
 }
 }  // namespace
 
-void TernaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
-                                   std::string &tenary_expr) const {
+StructuredPerfDecl TernaryOp::BuildStructuredPerfDecl(const std::string &var_prefix) const {
+  StructuredPerfDecl decl;
+  decl.target_name = var_prefix;
   int counter = 0;
-  tenary_expr = DecomposeIfCase(*ternary_op_, var_prefix, counter, preamble, true);
+  BuildStructuredBlock(*this, *ternary_op_, decl.target_name, var_prefix, counter, decl.block);
+  return decl;
+}
+
+std::string TernaryOp::GetStructuredPerfCanonicalKey(const std::string &var_prefix) const {
+  (void)var_prefix;
+  StructuredPerfDecl decl = BuildStructuredPerfDecl(kCanonicalPrefix);
+  decl.target_name = kCanonicalTargetName;
+  std::string preamble;
+  std::string ternary_expr;
+  RenderStructuredPerfDeclMigrationOnly(decl, preamble, ternary_expr);
+  return preamble + ternary_expr;
+}
+
+void TernaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
+                                   std::string &ternary_expr) const {
+  const StructuredPerfDecl decl = BuildStructuredPerfDecl(var_prefix);
+  RenderStructuredPerfDeclMigrationOnly(decl, preamble, ternary_expr);
 }
 }  // namespace att

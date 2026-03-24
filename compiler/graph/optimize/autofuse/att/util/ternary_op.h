@@ -14,7 +14,6 @@
 #include <stack>
 #include "base/base_types.h"
 #include "framework/common/debug/ge_log.h"
-#include "ternary_op.h"
 
 namespace att {
 enum class CondType : int32_t {
@@ -23,6 +22,34 @@ enum class CondType : int32_t {
   K_GT,
   K_LE,
   K_GE,
+};
+
+struct PerfBlock;
+
+struct PerfStmt {
+  enum class Kind : int32_t {
+    kDeclare = 0,
+    kAssign,
+    kIf,
+  };
+
+  Kind kind{Kind::kAssign};
+  std::string type;
+  std::string name;
+  std::string expr;
+  std::string comment;
+  std::shared_ptr<PerfBlock> true_block;
+  std::shared_ptr<PerfBlock> false_block;
+};
+
+struct PerfBlock {
+  std::vector<PerfStmt> stmts;
+};
+
+struct StructuredPerfDecl {
+  std::string target_type{"double"};
+  std::string target_name;
+  PerfBlock block;
 };
 
 class IfCase {
@@ -46,11 +73,14 @@ class IfCase {
   CondType GetCondType() const { return cond_type_; }
   std::shared_ptr<IfCase> GetChoiceA() const { return choice_a_; }
   std::shared_ptr<IfCase> GetChoiceB() const { return choice_b_; }
+  void SetCondLabel(const std::string &label) { cond_label_ = label; }
+  const std::string &GetCondLabel() const { return cond_label_; }
  private:
   CondType cond_type_{};
   Expr cond_left_;
   Expr cond_right_;
   Expr expr_;
+  std::string cond_label_;
   std::shared_ptr<IfCase> choice_a_;
   std::shared_ptr<IfCase> choice_b_;
 };
@@ -75,12 +105,17 @@ public:
   void SetVariable(const Expr &expr);
   void SetDescription(const std::string &desc);
   std::string GetDescription() const;
+  void SetCondLabel(const std::string &label) { cond_label_ = label; }
+  const std::string &GetCondLabel() const { return cond_label_; }
   void UpdateRelatedVars(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   void Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   void DecomposeNamedVars(const std::string &var_prefix, std::string &preamble, std::string &tenary_expr) const;
+  StructuredPerfDecl BuildStructuredPerfDecl(const std::string &var_prefix) const;
+  std::string GetStructuredPerfCanonicalKey(const std::string &var_prefix) const;
 private:
   Expr variable_;
   std::string description_;  // 描述信息（包含形状），用于注释显示
+  std::string cond_label_;
   std::shared_ptr<IfCase> ternary_op_;
   std::vector<Expr> related_vars_;
 };
