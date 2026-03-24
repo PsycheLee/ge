@@ -47,6 +47,7 @@ target_include_directories(st_fast_runtime2_test PRIVATE
         ${AIR_CODE_DIR}/tests/ge/st/testcase/
         ${AIR_CODE_DIR}/tests/ge/st/stubs/
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include/
+        ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include/
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/graph_metadef
         ${AIR_CODE_DIR}/inc/framework

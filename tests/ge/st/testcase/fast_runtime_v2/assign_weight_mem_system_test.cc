@@ -23,6 +23,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
+#include "stub/gert_runtime_stub.h"
 
 namespace gert {
 class AssignWeightMemST : public testing::Test {
@@ -42,6 +43,7 @@ class AssignWeightMemST : public testing::Test {
   }
 };
 TEST_F(AssignWeightMemST, BigMemSinkWeightSUCCESS) {
+  GertRuntimeStub runtime_stub;
   auto graph = ShareGraph::BuildDynamicAndStaticGraph();
   graph->TopologicalSorting();
   auto ge_model_builder = GeModelBuilder(graph);
@@ -81,6 +83,7 @@ TEST_F(AssignWeightMemST, BigMemSinkWeightSUCCESS) {
 }
 
 TEST_F(AssignWeightMemST, BigMemSinkWeightSUCCESS_bin_Reuse) {
+  GertRuntimeStub runtime_stub;
   auto graph = ShareGraph::BuildDynamicAndStaticGraph();
   graph->TopologicalSorting();
   for (auto node : graph->GetAllNodes()) {
@@ -132,6 +135,7 @@ TEST_F(AssignWeightMemST, BigMemSinkWeightSUCCESS_bin_Reuse) {
 }
 
 TEST_F(AssignWeightMemST, SmallMemSinkWeight_FreeBeforeRun_StillRunOK) {
+  GertRuntimeStub runtime_stub;
   auto graph = ShareGraph::BuildDynamicAndStaticGraph();
   graph->TopologicalSorting();
   auto ge_model_builder = GeModelBuilder(graph);
@@ -169,6 +173,7 @@ TEST_F(AssignWeightMemST, SmallMemSinkWeight_FreeBeforeRun_StillRunOK) {
 }
 
 TEST_F(AssignWeightMemST, MemSinkWeight_UserDefaultWeight) {
+  GertRuntimeStub runtime_stub;
   auto graph = ShareGraph::BuildDynamicAndStaticGraph();
   graph->TopologicalSorting();
   auto ge_model_builder = GeModelBuilder(graph);
