@@ -841,7 +841,7 @@ HcclResult HcomGraphOptimizer::SetSuperKernelScopeAttr(ge::ComputeGraph &graph) 
     if (socVersion.find("Ascend950") != std::string::npos) {
       auto itMap = AivSuperKernelMapV2.find(opType);
       auto it = (itMap->second).find(algName);
-      if (it != (itMap->second).end()) {
+      if (it == (itMap->second).end()) {
         std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
         ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
         ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
