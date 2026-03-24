@@ -668,7 +668,7 @@ HcclResult HcomOpsKernelInfoStore::CleanIntervalMemory(const char *tag, std::vec
   HCCL_DEBUG("[CleanIntervalMemory] tag[%s]", strTag.c_str());
   DevType devType = HcomGetDeviceType();
   HCCL_DEBUG("[CleanIntervalMemory][HcomGetDeviceType]devType is %d", devType);
-  
+
 #ifndef OPEN_BUILD_PROJECT
   if (devType == DevType::DEV_TYPE_950) {
     // A5适配
