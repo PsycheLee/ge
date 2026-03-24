@@ -35,6 +35,9 @@ void *SinkableOpExecutionContext::MallocWorkSpace(size_t size) {
 
   auto p = allocator->Malloc("custom op malloc", size);
   GE_ASSERT_NOTNULL(p);
+  if (workspace_addr_ == nullptr) {
+    workspace_addr_ = p;
+  }
   (void)memory_vec->emplace_back(p);
   return p;
 }
@@ -61,5 +64,34 @@ void *SinkableOpExecutionContext::HostArgsToDevice(const void* host_args, size_t
   GE_ASSERT_EOK(memcpy_s(op_kernel_args->io_addrs.data(), op_kernel_args->io_addrs.size() * sizeof(uint64_t), host_args, arg_size));
   GELOGI("HostArgsToDevice %p host_args %p ,size %zu, io_addrs size is %zu", op_kernel_args, host_args, arg_size, op_kernel_args->io_addrs.size());
   return op_kernel_args->HostArgsToDevice(allocator, host_args, arg_size);
+}
+
+ge::graphStatus SinkableOpExecutionContext::SetBlockDim(uint32_t block_dim) {
+  block_dim_ = block_dim;
+  return ge::GRAPH_SUCCESS;
+}
+
+uint32_t SinkableOpExecutionContext::GetBlockDim() const {
+  return block_dim_;
+}
+
+ge::graphStatus SinkableOpExecutionContext::SetKernelBin(const void *data, uint32_t size) {
+  GE_ASSERT_NOTNULL(data);
+  GE_ASSERT_TRUE(size > 0U, "kernel bin size must be > 0");
+  kernel_bin_addr_ = reinterpret_cast<const uint8_t *>(data);
+  kernel_bin_size_ = size;
+  return ge::GRAPH_SUCCESS;
+}
+
+const uint8_t *SinkableOpExecutionContext::GetKernelBinAddr() const {
+  return kernel_bin_addr_;
+}
+
+uint32_t SinkableOpExecutionContext::GetKernelBinSize() const {
+  return kernel_bin_size_;
+}
+
+void *SinkableOpExecutionContext::GetWorkspaceAddr() const {
+  return workspace_addr_;
 }
 }  // namespace gert
