@@ -318,7 +318,16 @@ private:
   }
 
   Status rtSwitchArgsTraversal(uint64_t &op_args_addr_min, uint64_t &op_args_addr_max) {
-    for (const auto &switch_arg : stub_.GetRtsRuntimeStub().GetAllSwitchArgs()) {
+    auto& list1 = stub_.GetRtsRuntimeStub().GetAllSwitchArgs();
+    auto& list2 = stub_.GetAclRuntimeStub().GetAllSwitchArgs();
+
+    std::vector<std::reference_wrapper<const ge::GetAllSwitchArgs>> merged;
+    merged.reserve(list1.size() + list2.size());
+    merged.insert(merged.end(), list1.begin(), list1.end());
+    merged.insert(merged.end(), list2.begin(), list2.end());
+
+    for (const auto &switch_arg_wrapper : merged) {
+      const auto& switch_arg = switch_arg_wrapper.get();
       auto node_name = switch_arg.GetTag();
       uint64_t addresses = 0;
       if (node_name == nullptr) {
@@ -347,7 +356,16 @@ private:
   }
 
   Status rtLaunchArgsTraversal(uint64_t &op_args_addr_min, uint64_t &op_args_addr_max) {
-    for (const auto &launch_arg : stub_.GetRtsRuntimeStub().GetAllLaunchArgs()) {
+    auto& list1 = stub_.GetRtsRuntimeStub().GetAllLaunchArgs();
+    auto& list2 = stub_.GetAclRuntimeStub().GetAllLaunchArgs();
+
+    std::vector<std::reference_wrapper<const ge::GeFakeLaunchArgs>> merged;
+    merged.reserve(list1.size() + list2.size());
+    merged.insert(merged.end(), list1.begin(), list1.end());
+    merged.insert(merged.end(), list2.begin(), list2.end());
+
+    for (const auto &launch_arg_wrapper : merged) {
+      const auto& launch_arg = launch_arg_wrapper.get();
       auto node_name = launch_arg.GetTag();
       uint64_t addresses = 0;
       if (node_name == nullptr) {
