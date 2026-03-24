@@ -215,8 +215,13 @@ HcclResult HcomOpUtils::GetAllOutputsTensorMemSize(const ge::OpDescPtr &opDescPt
 }
 
 HcclResult HcomOpUtils::GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uint64_t &memSize) {
-  const u32 memoryAlignRatio = 2;  // GE要求内存需要32B对齐后，再外加32B. out = (in + 2 * 32 - 1) / 32 * 32
-  const u32 memoryAlignSize = 32;  // GE要求内存需要32B对齐后，再外加32B. out = (in + 2 * 32 - 1) / 32 * 32
+  // 获取 padding_size
+  int64_t padding_size = 0;
+  HcclResult ret = GetPaddingSizeFromSocSpec(padding_size);
+  if (ret != HCCL_SUCCESS) {
+    return ret;
+  }
+
   auto shape = tensorDesc.GetShape();
   auto format = tensorDesc.GetFormat();
   auto dataType = tensorDesc.GetDataType();
@@ -227,7 +232,11 @@ HcclResult HcomOpUtils::GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uin
                          "failed, Format[%d], dataType[%d], size[%lld]",
                          format, dataType, size),
               HCCL_E_PARA);
-  memSize = ((size + memoryAlignRatio * memoryAlignSize - 1) / memoryAlignSize) * memoryAlignSize;
+
+  // 计算对齐后的内存大小：32对齐 + padding_size
+  constexpr u32 memoryAlignSize = 32;
+  const int64_t append_size = memoryAlignSize + padding_size;
+  memSize = ((size + append_size - 1) / memoryAlignSize) * memoryAlignSize;
   return HCCL_SUCCESS;
 }
 
