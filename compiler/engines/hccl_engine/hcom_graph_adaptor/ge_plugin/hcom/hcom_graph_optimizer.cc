@@ -217,16 +217,6 @@ ge::Status HcomGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph) {
                          graph.GetName().c_str(), ret),
               ge::INTERNAL_ERROR);
 
-  // superkernel流程，只允许在静态图下进行
-  bool openSourceTag = false;
-  CHK_RET(IsUsingOpenSource(openSourceTag));
-  if (!openSourceTag) {
-    ret = SetSuperKernelScopeAttr(graph);
-    CHK_PRT_RET(ret != HCCL_SUCCESS,
-                HCCL_ERROR("[Optimize][OriginalGraph]graph[%s]: SetSuperKernelScopeAttr failed. ret[%d]",
-                          graph.GetName().c_str(), ret),
-                ge::INTERNAL_ERROR);
-  }
   ret = HcomOptimizeOriginalGraph(graph, uknownShapeGraph);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
