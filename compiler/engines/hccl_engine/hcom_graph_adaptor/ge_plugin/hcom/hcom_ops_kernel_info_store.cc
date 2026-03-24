@@ -2936,6 +2936,37 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   // 设置附属从流信息
   CHK_RET(SetAttachedStream(task));
 
+  // 激活从流（仅在使用开源模式时）
+  bool openSourceTag1 = false;
+  CHK_RET(IsUsingOpenSource(openSourceTag1));
+  if (openSourceTag1 && !task.rt_attached_streams.empty()) {
+    // 先获取主流
+    rtStream_t streamMain;
+    CHK_RET(GetStreamMainFromTaskInfo(task, streamMain));
+
+    for (auto stream : task.rt_attached_streams) {
+      rtStream_t attachedStream = static_cast<rtStream_t>(stream);
+      // 判断从流是否已经在set中（是否已激活）
+      auto it = activated_streams_.find(attachedStream);
+      if (it != activated_streams_.end()) {
+        // 从流已激活，不需要重复操作
+        HCCL_INFO("[LoadTask] Attached stream [%p] already activated, skip", attachedStream);
+        continue;
+      }
+      // 从流未激活，需要激活
+      auto ret = aclrtActiveStream(attachedStream, streamMain);
+      if (ret != ACL_SUCCESS) {
+        HCCL_ERROR("[LoadTask] Activate attached stream [%p] with main stream [%p] failed, ret[%d]", 
+                    attachedStream, streamMain, ret);
+        return ge::INTERNAL_ERROR;
+      }
+  
+      // 激活成功，插入set
+      activated_streams_.insert(attachedStream);
+      HCCL_INFO("[LoadTask] Activate attached stream [%p] with main stream [%p] success", 
+                  attachedStream, streamMain);
+    }
+  }
   // 清空aiv buffer
   rtStream_t streamMain;
   CHK_RET(GetStreamMainFromTaskInfo(task, streamMain));
@@ -3021,6 +3052,20 @@ ge::Status HcomOpsKernelInfoStore::UnloadTask(ge::GETaskInfo &task) {
   CHK_RET(HcomAicpuStreamUnRegister(task));
   CHK_RET(HcomSetWorkflowMode(lastWorkflowMode));
 
+  // 反激活从流（仅在使用开源模式时）
+  bool openSourceTag = false;
+  CHK_RET(IsUsingOpenSource(openSourceTag));
+  if (openSourceTag && !task.rt_attached_streams.empty()) {
+    for (auto stream : task.rt_attached_streams) {
+      rtStream_t rtStream = static_cast<rtStream_t>(stream);
+      // 从set中删除，即为反激活
+      auto it = activated_streams_.find(rtStream);
+      if (it != activated_streams_.end()) {
+        activated_streams_.erase(it);
+        HCCL_INFO("[UnloadTask] Deactivate attached stream [%p] success", rtStream);
+      }
+    }
+  }
   taskIdLock.lock();
   taskIDtoTag_.erase(task.id);
   HCCL_INFO("UnloadTask success taskID[%u].", task.id);
