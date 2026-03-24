@@ -34,7 +34,6 @@
 #include "mmpa/mmpa_api.h"
 
 
-
 using namespace std;
 
 namespace {
