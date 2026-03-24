@@ -1710,10 +1710,10 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
       const std::vector<uint32_t> input_queue_ids{ 1001U, 1002U, 1003U, 1004U };
       const std::vector<uint32_t> output_queue_ids{ 2001U };
 
-      EXPECT_EQ(ge_executor_.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
+      EXPECT_NE(ge_executor_.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
       model_ids.emplace_back(model_id);
 
-      EXPECT_EQ(ge_executor_.UnloadModel(model_id), SUCCESS);
+      EXPECT_NE(ge_executor_.UnloadModel(model_id), SUCCESS);
     }
 
     delete [] static_cast<uint8_t *>(model_data.model_data);

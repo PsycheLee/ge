@@ -318,8 +318,8 @@ private:
   }
 
   Status rtSwitchArgsTraversal(uint64_t &op_args_addr_min, uint64_t &op_args_addr_max) {
-    auto& list1 = stub_.GetRtsRuntimeStub().GetAllSwitchArgs();
-    auto& list2 = stub_.GetAclRuntimeStub().GetAllSwitchArgs();
+    auto& list1 = stub_.GetAclRuntimeStub().GetAllSwitchArgs();
+    auto& list2 = stub_.GetRtsRuntimeStub().GetAllSwitchArgs();
 
     std::vector<std::reference_wrapper<const ge::GetAllSwitchArgs>> merged;
     merged.reserve(list1.size() + list2.size());
@@ -356,8 +356,8 @@ private:
   }
 
   Status rtLaunchArgsTraversal(uint64_t &op_args_addr_min, uint64_t &op_args_addr_max) {
-    auto& list1 = stub_.GetRtsRuntimeStub().GetAllLaunchArgs();
-    auto& list2 = stub_.GetAclRuntimeStub().GetAllLaunchArgs();
+    auto& list1 = stub_.GetAclRuntimeStub().GetAllLaunchArgs();
+    auto& list2 = stub_.GetRtsRuntimeStub().GetAllLaunchArgs();
 
     std::vector<std::reference_wrapper<const ge::GeFakeLaunchArgs>> merged;
     merged.reserve(list1.size() + list2.size());

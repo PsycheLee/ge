@@ -3738,6 +3738,7 @@ TEST_F(FmMemoryRefreshTest, ann_data_reuse_mem_01)  {
  * 1.argstable的一致性和正确性均为成功，Add不发生args table刷新
  */
 TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
+  dlog_setlevel(-1, 0, 1);
   MockForGenerateTask("RTSLib", GenerateTaskForMemCopyAync);
   DUMP_GRAPH_WHEN("PreRunAfterBuild");
 
@@ -3813,6 +3814,8 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   runtime_stub.Clear();
   mmSetEnv(kEnvValue, "", 1);
   ReInitGe();
+  dlog_setlevel(-1, 3, 0);
+
 }
 
 /**
