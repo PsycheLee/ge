@@ -10,19 +10,59 @@
 
 #include "unaligned_template.h"
 #include "graph_utils.h"
+
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
+
+void MarkNodesWithBroadcastDownstream(const ge::AscGraph &graph,
+                                      std::set<ge::AscNodePtr> &has_brc_downstream) {
+  // 1. 先收集所有非scalar的Broadcast节点
+  std::set<ge::AscNodePtr> broadcast_nodes;
+  for (const auto &node: graph.GetAllNodes()) {
+    auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
+    if (optimize::ScheduleUtils::IsBroadcast(node) && !optimize::ScheduleUtils::IsScalarBroadcastNode(asc_node)) {
+      broadcast_nodes.insert(asc_node);
+    }
+  }
+
+  // 2. 从每个Broadcast逆向遍历，标记其上游节点（表示这些节点下游有Broadcast）
+  for (const auto &brc: broadcast_nodes) {
+    std::function<void(const ge::AscNodePtr &)> mark_upstream = [&](const ge::AscNodePtr &node) {
+      if (has_brc_downstream.count(node) > 0) return;
+      has_brc_downstream.insert(node);
+
+      for (const auto &in_node: node->GetInDataNodes()) {
+        auto asc_in = std::dynamic_pointer_cast<ge::AscNode>(in_node);
+        if (asc_in && !optimize::ScheduleUtils::IsIOBuffer(in_node) && !optimize::ScheduleUtils::IsRemovePad(in_node)) {
+          mark_upstream(asc_in);
+        }
+      }
+    };
+
+    for (const auto &in_node: brc->GetInDataNodes()) {
+      auto asc_in = std::dynamic_pointer_cast<ge::AscNode>(in_node);
+      if (asc_in) {
+        mark_upstream(asc_in);
+      }
+    }
+  }
+}
 }
 
 namespace optimize {
-
 std::string UnalignedTemplate::GenName(const std::string &general_case_name) {
   return general_case_name + "_unaligned";
 }
 
-bool UnalignedTemplate::NeedRemovePad(const ge::AscNodePtr &node) {
-  // 如果是非scalar的Broadcast节点，直接插RemovePad，结束循环
+bool UnalignedTemplate::NeedRemovePad(const ge::AscNodePtr &node,
+                                      const std::set<ge::AscNodePtr> &has_brc_downstream) {
+  // 如果是非scalar的Broadcast节点
   if (ScheduleUtils::IsBroadcast(node) && !ScheduleUtils::IsScalarBroadcastNode(node)) {
+    // 如果该Broadcast下游还有其他Broadcast，则不插入RemovePad，只在最后一个Broadcast上插入
+    if (has_brc_downstream.count(node) > 0UL) {
+      GELOGD("Broadcast[%s] has downstream Broadcast, skip RemovePad", node->GetNamePtr());
+      return false;
+    }
     return true;
   }
   if (ScheduleUtils::IsLoad(node) && node->GetInDataNodesSize() == 1UL && node->GetOutDataNodesSize() > 0UL) {
@@ -36,7 +76,7 @@ bool UnalignedTemplate::NeedRemovePad(const ge::AscNodePtr &node) {
 
 Status UnalignedTemplate::UnAlignVectorizedStrides(const ge::AscNodePtr &node) {
   GELOGD("Calc un-alignment vectorized strides for node: %s[%s]", node->GetTypePtr(), node->GetNamePtr());
-  for (const auto &output_attr : node->outputs()) {
+  for (const auto &output_attr: node->outputs()) {
     GE_CHECK_NOTNULL(output_attr);
     auto &attr = output_attr->attr;
     std::vector<ge::Expression> vector_repeats;
@@ -55,7 +95,8 @@ Status UnalignedTemplate::UnAlignVectorizedStrides(const ge::AscNodePtr &node) {
 }
 
 Status UnalignedTemplate::ReverseDfsUnAlignNode(ge::AscGraph &impl_graph, const ge::NodePtr &ge_node,
-                                                std::set<ge::NodePtr> &visited_nodes) {
+                                                std::set<ge::NodePtr> &visited_nodes,
+                                                const std::set<ge::AscNodePtr> &has_brc_downstream) {
   // 这些节点不需要对齐
   if (ScheduleUtils::IsIOBuffer(ge_node) || ScheduleUtils::IsRemovePad(ge_node)) {
     return ge::SUCCESS;
@@ -66,7 +107,7 @@ Status UnalignedTemplate::ReverseDfsUnAlignNode(ge::AscGraph &impl_graph, const 
   }
   visited_nodes.insert(node);
   // step3: 判断是否需要插入RemovePad，如果需要则插入RemovePad并结束
-  if (NeedRemovePad(node)) {
+  if (NeedRemovePad(node, has_brc_downstream)) {
     ge::AscNodePtr remove_pad_node = nullptr;
     GE_WARN_ASSERT(ScheduleUtils::AddRemovePadAfter(impl_graph, node, remove_pad_node) == ge::SUCCESS);
     GE_WARN_ASSERT(UnAlignVectorizedStrides(remove_pad_node) == ge::SUCCESS);
@@ -75,8 +116,8 @@ Status UnalignedTemplate::ReverseDfsUnAlignNode(ge::AscGraph &impl_graph, const 
   }
   // step4: 如果不需要插入RemovePad，则还原不对齐的vector_strides
   GE_WARN_ASSERT(UnAlignVectorizedStrides(node) == ge::SUCCESS);
-  for (const auto &in_node : node->GetInDataNodes()) {
-    GE_WARN_ASSERT(ReverseDfsUnAlignNode(impl_graph, in_node, visited_nodes) == ge::SUCCESS);
+  for (const auto &in_node: node->GetInDataNodes()) {
+    GE_WARN_ASSERT(ReverseDfsUnAlignNode(impl_graph, in_node, visited_nodes, has_brc_downstream) == ge::SUCCESS);
   }
   return ge::SUCCESS;
 }
@@ -98,19 +139,22 @@ ge::Status UnalignedTemplate::Generate(const ge::AscGraph &origin_graph,
   }
   // step1: 收集所有的Store节点，因为Output只有1个输入且必定是Store
   std::vector<ge::NodePtr> store_nodes;
-  for (const auto &node : new_case.GetAllNodes()) {
+  for (const auto &node: new_case.GetAllNodes()) {
     if (ScheduleUtils::IsStore(node)) {
       store_nodes.push_back(node);
     }
   }
 
+  // 预扫描：标记下游有Broadcast的节点，用于判断哪些Broadcast是"最后一个"
+  std::set<ge::AscNodePtr> has_brc_downstream;
+  MarkNodesWithBroadcastDownstream(new_case, has_brc_downstream);
   std::set<ge::NodePtr> visited_nodes;
   // step2: 从Store节点倒序遍历，output节点本身不需要取消对齐
   GE_CHECK_GE(store_nodes.size(), 1UL);
   size_t continues_store_cnt = 0UL;
   // 此处如果有Concat，则必为小尾轴case，需要进行连续处理
   // 只判断Store会因为Concat改变了shape导致误判，所以加此判断
-  for (const auto &node : store_nodes) {
+  for (const auto &node: store_nodes) {
     const auto &src_nodes = node->GetInDataNodes();
     const auto connect_to_concat = (!src_nodes.empty()) && (src_nodes.at(0U)->GetType() == ge::ascir_op::Concat::Type);
     if ((!connect_to_concat) && ScheduleUtils::IsContinuesVecStrides(std::dynamic_pointer_cast<ge::AscNode>(node))) {
@@ -118,7 +162,7 @@ ge::Status UnalignedTemplate::Generate(const ge::AscGraph &origin_graph,
       continues_store_cnt++;
       continue;
     }
-    GE_WARN_ASSERT(ReverseDfsUnAlignNode(new_case, node, visited_nodes) == ge::SUCCESS);
+    GE_WARN_ASSERT(ReverseDfsUnAlignNode(new_case, node, visited_nodes, has_brc_downstream) == ge::SUCCESS);
   }
   if (continues_store_cnt == store_nodes.size()) {
     GELOGD("Graph[%s] is continues, do not need generate un-aligned tiling case.", new_case.GetName().c_str());
@@ -130,7 +174,7 @@ ge::Status UnalignedTemplate::Generate(const ge::AscGraph &origin_graph,
 }
 
 bool UnalignedTemplate::NeedDropBasedCase([[maybe_unused]] const ge::AscGraph &origin_graph,
-                                          [[maybe_unused]] const ge::AscGraph &based_case, 
+                                          [[maybe_unused]] const ge::AscGraph &based_case,
                                           const ge::AscGraph &new_case) {
   // 场景1：有Concat节点并且没有RemovePad节点，此时一定是Concat小尾轴场景，所以一定走非对齐模板
   const auto has_concat_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Concat>(new_case) != nullptr;
@@ -144,11 +188,10 @@ bool UnalignedTemplate::NeedDropBasedCase([[maybe_unused]] const ge::AscGraph &o
   const auto store_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Store>(new_case);
   if (ScheduleUtils::IsTailAxisLessThan(store_node, kAlignWidth)) {
     GELOGI("Graph[%s] Store[%s] tail axis size < %u Bytes.", new_case.GetName().c_str(), store_node->GetNamePtr(),
-      kAlignWidth);
+           kAlignWidth);
     return true;
   }
 
   return false;
 }
-
-}  // namespace optimize
+} // namespace optimize
