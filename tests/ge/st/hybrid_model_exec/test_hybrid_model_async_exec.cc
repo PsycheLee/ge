@@ -479,8 +479,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 3, 4})
                       .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
-                      .Attr("compile_info_key", "ddd").Attr("compile_info_json", "cccc")
-                      .Build("data1");
+                      .Attr("compile_info_key", "ddd").Attr("compile_info_json", "cccc").Build("data1");
 
     auto op_ptr2 = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1})
                        .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
@@ -489,12 +488,10 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
 
     auto squeezev3 = OP_CFG(SQUEEZEV3).InCnt(2).OutCnt(1)
                          .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
-                         .Attr("_force_infershape_when_running", true)
-                         .Attr("_force_unknown_shape", true).Build("SqueezeV3");
+                         .Attr("_force_infershape_when_running", true).Attr("_force_unknown_shape", true).Build("SqueezeV3");
 
     auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1)
-                          .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
-                          .Build("net_output");
+                          .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE").Build("net_output");
 
     CHAIN(NODE(op_ptr)->EDGE(0, 0)->NODE(squeezev3)->EDGE(0, 0)->NODE(net_output));
     CHAIN(NODE(op_ptr2)->EDGE(0, 1)->NODE(squeezev3));
