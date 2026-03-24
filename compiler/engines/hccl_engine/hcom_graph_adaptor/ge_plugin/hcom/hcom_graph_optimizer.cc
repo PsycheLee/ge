@@ -676,6 +676,7 @@ HcclResult HcomGraphOptimizer::HcomGetAccuracyCountFromOpDesc(const ge::OpDescPt
   // ALLREDUCE和BROADCAST 算子 特殊处理：使用outputMem获取大小并立即返回
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST) {
     CHK_RET(GetMemOutPutForCountCalc(op, sCollectiveType, dataTypeSize, count));
+    return HCCL_SUCCESS;
   }
   // 其他算子通用处理
   CHK_RET(HcomOpUtils::CalcCommonCount(op, sCollectiveType, dataTypeSize, rankSize, count));
