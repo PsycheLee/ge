@@ -370,7 +370,7 @@ std::string BuildSemanticTag(const std::string &name) {
   static const std::set<std::string> kSemanticLocals = {
       "block_count", "stride_used", "dim_product", "base_cost", "block_len", "data_size", "throughput",
       "cycles", "head_cost", "penalty", "store_a_slope", "store_a_base", "store_a", "store_b_slope",
-      "store_b_base", "store_b"};
+      "store_b_base", "store_b", "per_byte_cost", "transfer_cost"};
   if (kSemanticLocals.count(base_name) > 0U) {
     return "local:" + base_name;
   }
@@ -433,12 +433,33 @@ std::string BuildCanonicalStmtKey(const PerfStmt &stmt, CanonicalKeyContext &ctx
     key += ")";
     return key;
   }
+  if (std::holds_alternative<PerfInlineBranchDecl>(stmt)) {
+    const auto &inline_decl = std::get<PerfInlineBranchDecl>(stmt);
+    const std::string canonical_var = GetOrAllocateCanonicalName(ctx, inline_decl.var_name);
+    const std::string var_semantic_tag = BuildSemanticTag(inline_decl.var_name);
+    const std::string canonical_cond = GetOrAllocateCanonicalName(ctx, inline_decl.cond_name);
+    const std::string cond_semantic_tag = BuildSemanticTag(inline_decl.cond_name);
+    return "inline_decl(" + canonical_var + "," + var_semantic_tag + "," +
+           BuildCanonicalValueTypeText(inline_decl.value_type) + "," + canonical_cond + "," + cond_semantic_tag + "," +
+           BuildCanonicalExprText(Str(inline_decl.true_expr.expr), ctx.name_map) + "," +
+           BuildCanonicalExprText(Str(inline_decl.false_expr.expr), ctx.name_map) + ")";
+  }
   if (std::holds_alternative<PerfAssignStmt>(stmt)) {
     const auto &assign = std::get<PerfAssignStmt>(stmt);
     const std::string canonical_var = GetOrAllocateCanonicalName(ctx, assign.var_name);
     const std::string semantic_tag = BuildSemanticTag(assign.var_name);
     return "assign(" + canonical_var + "," + semantic_tag + "," +
            BuildCanonicalExprText(Str(assign.expr.expr), ctx.name_map) + ")";
+  }
+  if (std::holds_alternative<PerfInlineBranchExpr>(stmt)) {
+    const auto &inline_branch = std::get<PerfInlineBranchExpr>(stmt);
+    const std::string canonical_var = GetOrAllocateCanonicalName(ctx, inline_branch.var_name);
+    const std::string var_semantic_tag = BuildSemanticTag(inline_branch.var_name);
+    const std::string canonical_cond = GetOrAllocateCanonicalName(ctx, inline_branch.cond_name);
+    const std::string cond_semantic_tag = BuildSemanticTag(inline_branch.cond_name);
+    return "inline_branch(" + canonical_var + "," + var_semantic_tag + "," + canonical_cond + "," +
+           cond_semantic_tag + "," + BuildCanonicalExprText(Str(inline_branch.true_expr.expr), ctx.name_map) + "," +
+           BuildCanonicalExprText(Str(inline_branch.false_expr.expr), ctx.name_map) + ")";
   }
   const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(stmt);
   const std::string canonical_cond = GetOrAllocateCanonicalName(ctx, if_stmt->cond_name);
@@ -623,6 +644,77 @@ bool TryParseLinearExpr(const std::string &expr_text,
   return false;
 }
 
+bool TryParseBlockDimMul(const std::string &text, std::string &coef_text) {
+  const auto mul_terms = FlattenTopLevel(text, " * ");
+  if (mul_terms.size() != 2U) {
+    return false;
+  }
+  if (StripOuterParens(mul_terms[0]) == "block_dim") {
+    coef_text = mul_terms[1];
+    return true;
+  }
+  if (StripOuterParens(mul_terms[1]) == "block_dim") {
+    coef_text = mul_terms[0];
+    return true;
+  }
+  return false;
+}
+
+bool TryParseStoreLt32Expr(const std::string &expr_text,
+                           std::string &data_size_text,
+                           std::string &per_byte_cost_text,
+                           std::string &base_cost_text) {
+  const auto add_terms = FlattenTopLevel(expr_text, " + ");
+  if (add_terms.size() != 3U) {
+    return false;
+  }
+
+  size_t const_index = add_terms.size();
+  size_t block_dim_cost_index = add_terms.size();
+  for (size_t i = 0U; i < add_terms.size(); ++i) {
+    if (IsNumberLiteralText(add_terms[i])) {
+      const_index = i;
+      continue;
+    }
+    std::string block_dim_coef_text;
+    if (TryParseBlockDimMul(add_terms[i], block_dim_coef_text)) {
+      block_dim_cost_index = i;
+    }
+  }
+  if (const_index >= add_terms.size() || block_dim_cost_index >= add_terms.size() || const_index == block_dim_cost_index) {
+    return false;
+  }
+
+  const size_t product_index = 3U - const_index - block_dim_cost_index;
+  const auto product_terms = FlattenTopLevel(add_terms[product_index], " * ");
+  if (product_terms.size() < 2U) {
+    return false;
+  }
+
+  size_t per_byte_cost_index = product_terms.size();
+  for (size_t i = 0U; i < product_terms.size(); ++i) {
+    if (StripOuterParens(product_terms[i]).find("block_dim") != std::string::npos) {
+      per_byte_cost_index = i;
+      break;
+    }
+  }
+  if (per_byte_cost_index >= product_terms.size()) {
+    return false;
+  }
+
+  per_byte_cost_text = product_terms[per_byte_cost_index];
+  std::vector<std::string> data_size_terms;
+  data_size_terms.reserve(product_terms.size() - 1U);
+  for (size_t i = 0U; i < product_terms.size(); ++i) {
+    if (i != per_byte_cost_index) {
+      data_size_terms.emplace_back(product_terms[i]);
+    }
+  }
+  data_size_text = JoinTopLevel(data_size_terms, " * ");
+  base_cost_text = add_terms[block_dim_cost_index] + " + " + add_terms[const_index];
+  return !data_size_text.empty() && !per_byte_cost_text.empty() && !base_cost_text.empty();
+}
+
 bool TryParseLimitedStrideExpr(const std::string &stride_text,
                                std::string &stride_used_text) {
   const std::string stripped = StripOuterParens(stride_text);
@@ -715,6 +807,27 @@ bool TryMatchStoreBreakdown(const Expr &expr,
                             SemanticExprBreakdown &breakdown) {
   const std::string expr_text = StripOuterParens(Str(expr));
   const auto top_terms = FlattenTopLevel(expr_text, " + ");
+  if (top_terms.size() == 3U) {
+    std::string data_size_text;
+    std::string per_byte_cost_text;
+    std::string base_cost_text;
+    if (TryParseStoreLt32Expr(expr_text, data_size_text, per_byte_cost_text, base_cost_text)) {
+      SemanticExprBreakdown matched = BuildNoMatchBreakdown(expr, branch_semantic);
+      matched.matched = true;
+      matched.semantic_kind = SemanticExprKind::kCycles;
+      matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kDataSize, SemanticExprValueType::kInt64,
+                                                   "data_size", data_size_text));
+      matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kLinear, SemanticExprValueType::kDouble,
+                                                   "per_byte_cost", per_byte_cost_text));
+      matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kCycles, SemanticExprValueType::kDouble,
+                                                   "transfer_cost", data_size_text + " * " + per_byte_cost_text));
+      matched.items.emplace_back(BuildSemanticItem(SemanticExprKind::kHeadCost, SemanticExprValueType::kDouble,
+                                                   "base_cost", base_cost_text));
+      matched.final_expr = CreateExpr("transfer_cost + base_cost");
+      breakdown = matched;
+      return true;
+    }
+  }
   if (top_terms.size() != 2U) {
     return false;
   }
@@ -1021,6 +1134,16 @@ std::string SanitizeIdentifier(const std::string &raw_name, size_t max_length) {
   return TruncateIdentifier(result, max_length);
 }
 
+bool HasPerfSuffix(const std::string &name) {
+  static const std::string kPerfSuffix = "_perf";
+  return name.size() >= kPerfSuffix.size() &&
+         name.compare(name.size() - kPerfSuffix.size(), kPerfSuffix.size(), kPerfSuffix) == 0;
+}
+
+std::string EnsurePerfSuffix(const std::string &name) {
+  return HasPerfSuffix(name) ? name : name + "_perf";
+}
+
 std::string BuildConditionSemanticName(const std::string &explicit_label,
                                        CondType cond_type,
                                        const Expr &cond_left,
@@ -1040,8 +1163,12 @@ SemanticBranchNames BuildBranchSemanticNames(const std::string &explicit_label,
     return {SanitizeIdentifier(config->true_branch_name, max_length),
             SanitizeIdentifier(config->false_branch_name, max_length)};
   }
+  if (HasPerfSuffix(semantic)) {
+    return {SanitizeIdentifier(semantic, max_length),
+            SanitizeIdentifier("non_" + semantic, max_length)};
+  }
   return {SanitizeIdentifier(semantic + "_true_perf", max_length),
-          SanitizeIdentifier("non_" + semantic + "_perf", max_length)};
+          SanitizeIdentifier("non_" + EnsurePerfSuffix(semantic), max_length)};
 }
 
 SemanticFamily GetSemanticFamily(const std::string &label) {
@@ -1053,6 +1180,11 @@ SemanticFamily GetSemanticFamily(const std::string &label) {
 
 bool IsKnownSemanticLabel(const std::string &label) {
   return FindSemanticNameConfig(label) != nullptr;
+}
+
+bool ShouldPreferInlineBranchExpr(const std::string &label) {
+  const SemanticFamily family = GetSemanticFamily(label);
+  return family == SemanticFamily::kLoadSize || family == SemanticFamily::kHead;
 }
 
 std::string ScopeNamer::Allocate(const std::string &preferred_name) {

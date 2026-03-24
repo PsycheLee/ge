@@ -109,8 +109,7 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop_with_vf)
   std::map<PipeType, Expr> pipe_costs;
   std::map<Expr, TernaryOp, ExprCmp> exe_times;
   Expr head_cost;
-  std::map<std::string, std::string> node_perf_sub_items;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost, node_perf_sub_items), ge::SUCCESS);
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost), ge::SUCCESS);
   ASSERT_EQ(pipe_costs.size(), 3);
   std::vector<std::pair<Expr, Expr>> replace_vars;
   std::string var_name;

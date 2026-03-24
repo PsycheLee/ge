@@ -276,57 +276,20 @@ TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownForSt
   ternary_op.SetCondLabel("small_load");
 
   const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
-  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
-  const auto &block_count = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
-  const auto &stride_used = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[1]);
+  const auto &result_decl = std::get<PerfDeclStmt>(decl.block.stmts[0]);
+  const auto &block_count = std::get<PerfDeclStmt>(decl.block.stmts[2]);
+  const auto &stride_used = std::get<PerfDeclStmt>(decl.block.stmts[3]);
+  const auto &inline_branch = std::get<PerfInlineBranchExpr>(decl.block.stmts[4]);
+  EXPECT_EQ(result_decl.var_name, "branch_perf");
+  EXPECT_FALSE(result_decl.has_init);
   EXPECT_EQ(block_count.var_name, "block_count");
   EXPECT_EQ(Str(block_count.init_expr.expr), "(x * y)");
   EXPECT_EQ(stride_used.var_name, "stride_used");
   EXPECT_EQ(Str(stride_used.init_expr.expr), "Min((stride * 2), 64)");
-
-  const auto &assign = std::get<PerfAssignStmt>(decl.block.stmts.back());
-  EXPECT_EQ(Str(assign.expr.expr),
-            "TernaryOp(is_small_load, ((2 * block_count) * stride_used), normal_load_perf)");
-}
-
-TEST_F(TernaryOpsUtilsUnitTest, TestDecomposeNamedVarsRendersStrideSampleInspection) {
-  TernaryOp ternary_op(CondType::K_LT, CreateExpr("stride_size"), CreateExpr(512),
-                       CreateExpr("((2 * (x * y) * Min((stride * 2), 64)) + (3 * (x * y) * Min((stride * 2), 64)))"),
-                       CreateExpr("(foo + bar)"));
-  ternary_op.SetVariable(CreateExpr("branch_perf"));
-  ternary_op.SetCondLabel("small_load");
-
-  std::string preamble;
-  std::string tenary_expr;
-  ternary_op.DecomposeNamedVars("branch_perf", preamble, tenary_expr);
-
-  EXPECT_NE(preamble.find("int64_t block_count = (x * y);"), std::string::npos);
-  EXPECT_NE(preamble.find("int64_t stride_used = Min((stride * 2), 64);"), std::string::npos);
-  EXPECT_NE(preamble.find("double penalty = ((3 * (x * y)) * Min((stride * 2), 64));"), std::string::npos);
-  EXPECT_EQ(tenary_expr,
-            "TernaryOp(is_small_load, (((2 * block_count) * stride_used) + penalty), normal_load_perf)");
-}
-
-TEST_F(TernaryOpsUtilsUnitTest, TestDecomposeNamedVarsRendersLinearSampleInspection) {
-  TernaryOp ternary_op(CondType::K_LT, CreateExpr("load_size"), CreateExpr(512),
-                       CreateExpr("((1.5 * (x * y)) + 7)"),
-                       CreateExpr("(foo + bar)"));
-  ternary_op.SetVariable(CreateExpr("branch_perf"));
-  ternary_op.SetCondLabel("small_load");
-
-  std::string preamble;
-  std::string tenary_expr;
-  ternary_op.DecomposeNamedVars("branch_perf", preamble, tenary_expr);
-
-  EXPECT_NE(preamble.find("bool is_small_load = load_size < 512;"), std::string::npos);
-  EXPECT_NE(preamble.find("int64_t dim_product = (x * y);"), std::string::npos);
-  EXPECT_NE(preamble.find("double base_cost = 7;"), std::string::npos);
-  EXPECT_NE(preamble.find("double normal_load_perf = (foo + bar);"), std::string::npos);
-  EXPECT_EQ(tenary_expr, "TernaryOp(is_small_load, ((1.5 * dim_product) + base_cost), normal_load_perf)");
-  EXPECT_NE(tenary_expr.find("dim_product"), std::string::npos);
-  EXPECT_NE(tenary_expr.find("base_cost"), std::string::npos);
-  EXPECT_NE(tenary_expr.find("is_small_load"), std::string::npos);
-  EXPECT_EQ(tenary_expr.find("branch_perf ="), std::string::npos);
+  EXPECT_EQ(inline_branch.var_name, "branch_perf");
+  EXPECT_EQ(inline_branch.cond_name, "is_small_load");
+  EXPECT_EQ(Str(inline_branch.true_expr.expr), "((2 * block_count) * stride_used)");
+  EXPECT_EQ(Str(inline_branch.false_expr.expr), "normal_load_perf");
 }
 
 TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfCanonicalKeyDedupsDifferentLocalSuffixes) {
@@ -395,6 +358,24 @@ TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfCanonicalKeyDistinguishesNeste
   EXPECT_NE(BuildStructuredPerfCanonicalKey(lhs), BuildStructuredPerfCanonicalKey(rhs));
 }
 
+TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprMatchStoreLt32Func) {
+  const Expr expr = CreateExpr("((((-2.2 - (0.101 * block_dim)) * 2 * R * nio_size) + (8.89 * block_dim)) + 108.33)");
+  const auto breakdown = TryBreakdownPerfExpr(expr, "lt_32b_perf");
+
+  ASSERT_TRUE(breakdown.matched);
+  EXPECT_EQ(breakdown.branch_semantic, "lt_32b_perf");
+  EXPECT_EQ(breakdown.items.size(), 4U);
+  EXPECT_EQ(breakdown.items[0].semantic_name, "data_size");
+  EXPECT_EQ(Str(breakdown.items[0].expr), "((2 * R) * nio_size)");
+  EXPECT_EQ(breakdown.items[1].semantic_name, "per_byte_cost");
+  EXPECT_EQ(Str(breakdown.items[1].expr), "(-2.2 - (0.101 * block_dim))");
+  EXPECT_EQ(breakdown.items[2].semantic_name, "transfer_cost");
+  EXPECT_EQ(Str(breakdown.items[2].expr), "(((2 * R) * nio_size) * (-2.2 - (0.101 * block_dim)))");
+  EXPECT_EQ(breakdown.items[3].semantic_name, "base_cost");
+  EXPECT_EQ(Str(breakdown.items[3].expr), "((8.89 * block_dim) + 108.33)");
+  EXPECT_EQ(Str(breakdown.final_expr), "(transfer_cost + base_cost)");
+}
+
 TEST_F(TernaryOpsUtilsUnitTest, TestTryBreakdownPerfExprMatchStoreFunc) {
   const Expr expr = CreateExpr("((((1 * block_dim) + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9");
   const auto breakdown = TryBreakdownPerfExpr(expr, "store_perf");
@@ -432,7 +413,8 @@ TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownForSt
   ternary_op.SetCondLabel("small_load");
 
   const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
-  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
+  const auto &result_decl = std::get<PerfDeclStmt>(decl.block.stmts[0]);
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[2]);
   const auto &store_a_slope = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
   const auto &store_a_base = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[1]);
   const auto &store_a = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[2]);
@@ -442,6 +424,10 @@ TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownForSt
   const auto &block_len = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[6]);
   const auto &block_count = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[7]);
   const auto &head_cost = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[8]);
+  const auto &true_assign = std::get<PerfAssignStmt>(if_stmt->true_block->stmts.back());
+  const auto &false_assign = std::get<PerfAssignStmt>(if_stmt->false_block->stmts.back());
+  EXPECT_EQ(result_decl.var_name, "branch_perf");
+  EXPECT_FALSE(result_decl.has_init);
   EXPECT_EQ(store_a_slope.var_name, "store_a_slope");
   EXPECT_EQ(store_a_base.var_name, "store_a_base");
   EXPECT_EQ(store_a.var_name, "store_a");
@@ -451,10 +437,8 @@ TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownForSt
   EXPECT_EQ(block_len.var_name, "block_len");
   EXPECT_EQ(block_count.var_name, "block_count");
   EXPECT_EQ(head_cost.var_name, "head_cost");
-
-  const auto &assign = std::get<PerfAssignStmt>(decl.block.stmts.back());
-  EXPECT_EQ(Str(assign.expr.expr),
-            "TernaryOp(is_small_load, (((store_a * block_len) + store_b) * block_count + head_cost), normal_load_perf)");
+  EXPECT_EQ(Str(true_assign.expr.expr), "(((store_a * block_len) + store_b) * block_count + head_cost)");
+  EXPECT_EQ(Str(false_assign.expr.expr), "normal_load_perf");
 }
 
 
@@ -486,41 +470,20 @@ TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclKeepsStoreFallbackBlockWhe
   ternary_op.SetCondLabel("small_load");
 
   const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
-  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[2]);
   const auto &true_decl = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
+  const auto &true_assign = std::get<PerfAssignStmt>(if_stmt->true_block->stmts.back());
   EXPECT_EQ(true_decl.var_name, "small_load_perf");
   EXPECT_EQ(Str(true_decl.init_expr.expr),
             "((((block_dim + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9)");
+  EXPECT_EQ(Str(true_assign.expr.expr), "small_load_perf");
 }
 
-TEST_F(TernaryOpsUtilsUnitTest, TestDecomposeNamedVarsRendersStoreSampleInspection) {
-  TernaryOp ternary_op(CondType::K_LT, CreateExpr("store_size"), CreateExpr(512),
-                       CreateExpr("((((1 * block_dim) + 2) * (y * 2) + ((3 * block_dim) + 4)) * (x * y)) + 9"),
-                       CreateExpr("foo + bar + baz + qux + quux + corge + garply"));
-  ternary_op.SetVariable(CreateExpr("branch_perf"));
-  ternary_op.SetCondLabel("small_load");
-
-  std::string preamble;
-  std::string tenary_expr;
-  ternary_op.DecomposeNamedVars("branch_perf", preamble, tenary_expr);
-
-  EXPECT_NE(preamble.find("bool is_small_load = store_size < 512;"), std::string::npos);
-  EXPECT_NE(preamble.find("double store_a_slope = 1;"), std::string::npos);
-  EXPECT_NE(preamble.find("double store_a_base = 2;"), std::string::npos);
-  EXPECT_NE(preamble.find("double store_b_slope = 3;"), std::string::npos);
-  EXPECT_NE(preamble.find("double store_b_base = 4;"), std::string::npos);
-  EXPECT_NE(preamble.find("int64_t block_len = (y * 2);"), std::string::npos);
-  EXPECT_NE(preamble.find("int64_t block_count = (x * y);"), std::string::npos);
-  EXPECT_NE(preamble.find("double head_cost = 9;"), std::string::npos);
-  EXPECT_NE(preamble.find("double normal_load_perf = ((((((foo + bar) + baz) + qux) + quux) + corge) + garply);"),
-            std::string::npos);
-
-  EXPECT_EQ(tenary_expr,
-            "TernaryOp(is_small_load, (((store_a * block_len) + store_b) * block_count + head_cost), normal_load_perf)");
-  EXPECT_NE(tenary_expr.find("is_small_load"), std::string::npos);
-  EXPECT_NE(tenary_expr.find("(((store_a * block_len) + store_b) * block_count + head_cost)"), std::string::npos);
-  EXPECT_NE(tenary_expr.find("normal_load_perf"), std::string::npos);
-  EXPECT_EQ(tenary_expr.find("branch_perf ="), std::string::npos);
+TEST_F(TernaryOpsUtilsUnitTest, TestBranchSemanticNamesAvoidDuplicatePerfSuffix) {
+  const auto branch_names = BuildBranchSemanticNames("small_load_perf", CondType::K_LT,
+                                                     CreateExpr("load_size"), CreateExpr(512));
+  EXPECT_EQ(branch_names.true_branch_name, "small_load_perf");
+  EXPECT_EQ(branch_names.false_branch_name, "non_small_load_perf");
 }
 
 TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownWhenMatched) {
@@ -531,40 +494,38 @@ TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclUsesSemanticBreakdownWhenM
   ternary_op.SetCondLabel("small_load");
 
   const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
-  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
-  const auto &small_dim_product = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
-  const auto &small_block_len = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[1]);
-  const auto &small_data_size = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[2]);
-  const auto &small_throughput = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[3]);
-  const auto &small_cycles = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[4]);
-  const auto &small_head_cost = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[5]);
-  const auto &small_penalty = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[6]);
-  EXPECT_EQ(small_dim_product.var_name, "dim_product");
-  EXPECT_EQ(small_block_len.var_name, "block_len");
-  EXPECT_EQ(small_data_size.var_name, "data_size");
-  EXPECT_EQ(small_throughput.var_name, "throughput");
-  EXPECT_EQ(small_cycles.var_name, "cycles");
-  EXPECT_EQ(small_head_cost.var_name, "head_cost");
-  EXPECT_EQ(small_penalty.var_name, "penalty");
-
-  const auto &normal_dim_product = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[0]);
-  const auto &normal_data_size = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[1]);
-  const auto &normal_throughput = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[2]);
-  const auto &normal_cycles = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[3]);
-  const auto &normal_head_cost = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[4]);
-  const auto &normal_penalty = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[5]);
-  EXPECT_EQ(normal_dim_product.var_name, "dim_product_1");
-  EXPECT_EQ(normal_data_size.var_name, "data_size_1");
-  EXPECT_EQ(normal_throughput.var_name, "throughput_1");
-  EXPECT_EQ(normal_cycles.var_name, "cycles_1");
-  EXPECT_EQ(normal_head_cost.var_name, "head_cost_1");
-  EXPECT_EQ(normal_penalty.var_name, "penalty_1");
-
-  const auto &assign = std::get<PerfAssignStmt>(decl.block.stmts.back());
-  EXPECT_EQ(Str(assign.expr.expr), "TernaryOp(is_small_load, ((cycles + head_cost) + penalty), ((cycles_1 + head_cost_1) + penalty_1))");
+  const auto &result_decl = std::get<PerfDeclStmt>(decl.block.stmts[0]);
+  const auto &dim_product_decl = std::get<PerfDeclStmt>(decl.block.stmts[2]);
+  const auto &block_len_decl = std::get<PerfDeclStmt>(decl.block.stmts[3]);
+  const auto &data_size_decl = std::get<PerfInlineBranchDecl>(decl.block.stmts[4]);
+  const auto &throughput_decl = std::get<PerfDeclStmt>(decl.block.stmts[5]);
+  const auto &cycles_decl = std::get<PerfInlineBranchDecl>(decl.block.stmts[6]);
+  const auto &head_cost_decl = std::get<PerfDeclStmt>(decl.block.stmts[7]);
+  const auto &penalty_decl = std::get<PerfInlineBranchDecl>(decl.block.stmts[8]);
+  const auto &assign_stmt = std::get<PerfAssignStmt>(decl.block.stmts[9]);
+  EXPECT_EQ(result_decl.var_name, "branch_perf");
+  EXPECT_FALSE(result_decl.has_init);
+  EXPECT_EQ(dim_product_decl.var_name, "dim_product");
+  EXPECT_EQ(Str(dim_product_decl.init_expr.expr), "(x * y)");
+  EXPECT_EQ(block_len_decl.var_name, "block_len");
+  EXPECT_EQ(Str(block_len_decl.init_expr.expr), "(y * 2)");
+  EXPECT_EQ(data_size_decl.var_name, "data_size");
+  EXPECT_EQ(Str(data_size_decl.true_expr.expr), "((((x * y) * 2) / (y * 2)) * 32)");
+  EXPECT_EQ(Str(data_size_decl.false_expr.expr), "((x * y) * 2)");
+  EXPECT_EQ(throughput_decl.var_name, "throughput");
+  EXPECT_EQ(Str(throughput_decl.init_expr.expr), "(7 + (3 / block_dim))");
+  EXPECT_EQ(cycles_decl.var_name, "cycles");
+  EXPECT_EQ(Str(cycles_decl.true_expr.expr), "(((((x * y) * 2) / (y * 2)) * 32) / (7 + (3 / block_dim)))");
+  EXPECT_EQ(Str(cycles_decl.false_expr.expr), "(((x * y) * 2) / (7 + (3 / block_dim)))");
+  EXPECT_EQ(head_cost_decl.var_name, "head_cost");
+  EXPECT_EQ(Str(head_cost_decl.init_expr.expr), "27");
+  EXPECT_EQ(penalty_decl.var_name, "penalty");
+  EXPECT_EQ(Str(penalty_decl.true_expr.expr), "(1 * (256 - (27 + (512 / (7 + (3 / block_dim))))))");
+  EXPECT_EQ(Str(penalty_decl.false_expr.expr), "(0 * (256 - (27 + (512 / (7 + (3 / block_dim))))))");
+  EXPECT_EQ(Str(assign_stmt.expr.expr), "((cycles + head_cost) + penalty)");
 }
 
-TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclKeepsFallbackBlockWhenNoMatch) {
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclFlattensSimpleNoMatchLeafBranch) {
   TernaryOp ternary_op(CondType::K_LT, CreateExpr("load_size"), CreateExpr(512),
                        CreateExpr("foo + bar + baz + qux + quux + corge + grault"),
                        CreateExpr("foo + bar + baz + qux + quux + corge + garply"));
@@ -572,13 +533,38 @@ TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclKeepsFallbackBlockWhenNoMa
   ternary_op.SetCondLabel("small_load");
 
   const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
-  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[1]);
-  const auto &true_decl = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
-  const auto &false_decl = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[0]);
+  const auto &true_decl = std::get<PerfDeclStmt>(decl.block.stmts[2]);
+  const auto &false_decl = std::get<PerfDeclStmt>(decl.block.stmts[3]);
+  const auto &assign_stmt = std::get<PerfInlineBranchExpr>(decl.block.stmts[4]);
   EXPECT_EQ(true_decl.var_name, "small_load_perf");
   EXPECT_EQ(false_decl.var_name, "normal_load_perf");
   EXPECT_EQ(Str(true_decl.init_expr.expr), "((((((foo + bar) + baz) + qux) + quux) + corge) + grault)");
   EXPECT_EQ(Str(false_decl.init_expr.expr), "((((((foo + bar) + baz) + qux) + quux) + corge) + garply)");
+  EXPECT_EQ(assign_stmt.var_name, "branch_perf");
+  EXPECT_EQ(assign_stmt.cond_name, "is_small_load");
+  EXPECT_EQ(Str(assign_stmt.true_expr.expr), "small_load_perf");
+  EXPECT_EQ(Str(assign_stmt.false_expr.expr), "normal_load_perf");
+}
+
+TEST_F(TernaryOpsUtilsUnitTest, TestStructuredPerfDeclKeepsFallbackBlockWhenNoMatch) {
+  TernaryOp ternary_op(CondType::K_LT, CreateExpr("load_size"), CreateExpr(512),
+                       CreateExpr("foo + bar + baz + qux + quux + corge + grault"),
+                       CreateExpr("foo + bar + baz + qux + quux + corge + garply"));
+  ternary_op.SetVariable(CreateExpr("branch_perf"));
+  ternary_op.SetCondLabel("custom_branch");
+
+  const StructuredPerfDecl decl = ternary_op.BuildStructuredPerfDecl("branch_perf");
+  const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[2]);
+  const auto &true_decl = std::get<PerfDeclStmt>(if_stmt->true_block->stmts[0]);
+  const auto &false_decl = std::get<PerfDeclStmt>(if_stmt->false_block->stmts[0]);
+  const auto &true_assign = std::get<PerfAssignStmt>(if_stmt->true_block->stmts.back());
+  const auto &false_assign = std::get<PerfAssignStmt>(if_stmt->false_block->stmts.back());
+  EXPECT_EQ(true_decl.var_name, "custom_branch_true_perf");
+  EXPECT_EQ(false_decl.var_name, "non_custom_branch_perf");
+  EXPECT_EQ(Str(true_decl.init_expr.expr), "((((((foo + bar) + baz) + qux) + quux) + corge) + grault)");
+  EXPECT_EQ(Str(false_decl.init_expr.expr), "((((((foo + bar) + baz) + qux) + quux) + corge) + garply)");
+  EXPECT_EQ(Str(true_assign.expr.expr), "custom_branch_true_perf");
+  EXPECT_EQ(Str(false_assign.expr.expr), "non_custom_branch_perf");
 }
 
 } //namespace

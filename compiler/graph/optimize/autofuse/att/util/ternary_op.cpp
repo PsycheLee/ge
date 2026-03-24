@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "ternary_op.h"
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <memory>
 #include <utility>
@@ -369,13 +371,27 @@ std::string ResolveSemanticLabel(const IfCase &node, bool is_root, const std::st
   return "";
 }
 
+bool IsIntegerLiteral(const std::string &s) {
+  if (s.empty()) {
+    return false;
+  }
+  size_t pos = 0U;
+  if (s[pos] == '+' || s[pos] == '-') {
+    ++pos;
+  }
+  if (pos >= s.size()) {
+    return false;
+  }
+  return std::all_of(s.begin() + static_cast<std::ptrdiff_t>(pos), s.end(),
+                     [](unsigned char ch) { return std::isdigit(ch) != 0; });
+}
+
 PerfValueType DeducePerfValueType(const Expr &expr) {
   const std::string expr_str = Str(expr);
   if (expr_str == "True" || expr_str == "False") {
     return PerfValueType::kBool;
   }
-  double dummy = 0.0;
-  if (TryParseConstStr(expr_str, dummy) && expr_str.find('.') == std::string::npos) {
+  if (IsIntegerLiteral(expr_str)) {
     return PerfValueType::kInt64;
   }
   return PerfValueType::kDouble;
@@ -398,10 +414,44 @@ PerfStmt MakeDeclStmt(const std::string &var_name, PerfValueType value_type, con
   return stmt;
 }
 
+PerfStmt MakeDeclStmt(const std::string &var_name, PerfValueType value_type) {
+  PerfDeclStmt stmt;
+  stmt.var_name = var_name;
+  stmt.value_type = value_type;
+  stmt.has_init = false;
+  return stmt;
+}
+
 PerfStmt MakeAssignStmt(const std::string &var_name, const Expr &expr) {
   PerfAssignStmt stmt;
   stmt.var_name = var_name;
   stmt.expr = MakePerfExprRef(expr);
+  return stmt;
+}
+
+PerfStmt MakeInlineBranchStmt(const std::string &var_name,
+                              const std::string &cond_name,
+                              const Expr &true_expr,
+                              const Expr &false_expr) {
+  PerfInlineBranchExpr stmt;
+  stmt.var_name = var_name;
+  stmt.cond_name = cond_name;
+  stmt.true_expr = MakePerfExprRef(true_expr);
+  stmt.false_expr = MakePerfExprRef(false_expr);
+  return stmt;
+}
+
+PerfStmt MakeInlineBranchDeclStmt(const std::string &var_name,
+                                  PerfValueType value_type,
+                                  const std::string &cond_name,
+                                  const Expr &true_expr,
+                                  const Expr &false_expr) {
+  PerfInlineBranchDecl stmt;
+  stmt.var_name = var_name;
+  stmt.value_type = value_type;
+  stmt.cond_name = cond_name;
+  stmt.true_expr = MakePerfExprRef(true_expr);
+  stmt.false_expr = MakePerfExprRef(false_expr);
   return stmt;
 }
 
@@ -415,7 +465,10 @@ std::string BuildLeafVarName(BuildStructuredContext &ctx,
     } else if (value_type == PerfValueType::kInt64) {
       preferred_name = semantic_label + "_count";
     } else {
-      preferred_name = semantic_label + "_perf";
+      const bool has_perf_suffix = semantic_label.size() >= std::string("_perf").size() &&
+                                   semantic_label.compare(semantic_label.size() - std::string("_perf").size(),
+                                                          std::string("_perf").size(), "_perf") == 0;
+      preferred_name = has_perf_suffix ? semantic_label : semantic_label + "_perf";
     }
   } else if (value_type == PerfValueType::kBool) {
     preferred_name = "is_semantic";
@@ -445,13 +498,147 @@ Expr BuildSemanticBreakdownExpr(const SemanticExprBreakdown &breakdown,
   if (!breakdown.final_expr.IsValid()) {
     return CreateExpr("0");
   }
-  std::vector<std::pair<Expr, Expr>> replace_vars;
-  replace_vars.reserve(semantic_var_names.size());
-  for (const auto &semantic_var_name : semantic_var_names) {
-    replace_vars.emplace_back(std::make_pair(CreateExpr(semantic_var_name.first.c_str()),
-                                             CreateExpr(semantic_var_name.second.c_str())));
+  std::string expr_text = Str(breakdown.final_expr);
+  std::vector<std::pair<std::string, std::string>> sorted_var_names = semantic_var_names;
+  std::sort(sorted_var_names.begin(), sorted_var_names.end(),
+            [](const auto &lhs, const auto &rhs) { return lhs.first.size() > rhs.first.size(); });
+  auto is_ident_char = [](char ch) {
+    const unsigned char uch = static_cast<unsigned char>(ch);
+    return std::isalnum(uch) != 0 || ch == '_';
+  };
+  for (const auto &semantic_var_name : sorted_var_names) {
+    size_t pos = 0U;
+    while ((pos = expr_text.find(semantic_var_name.first, pos)) != std::string::npos) {
+      const bool left_ok = pos == 0U || !is_ident_char(expr_text[pos - 1U]);
+      const size_t end = pos + semantic_var_name.first.size();
+      const bool right_ok = end >= expr_text.size() || !is_ident_char(expr_text[end]);
+      if (!left_ok || !right_ok) {
+        pos = end;
+        continue;
+      }
+      expr_text.replace(pos, semantic_var_name.first.size(), semantic_var_name.second);
+      pos += semantic_var_name.second.size();
+    }
   }
-  return breakdown.final_expr.Replace(replace_vars);
+  return CreateExpr(expr_text.c_str());
+}
+
+bool IsSimpleInlineBranchBreakdown(const SemanticExprBreakdown &breakdown) {
+  if (breakdown.semantic_kind == SemanticExprKind::kLinear) {
+    return true;
+  }
+  if (breakdown.items.size() != 2U) {
+    return false;
+  }
+  return breakdown.items[0].semantic_name == "dim_product" &&
+         breakdown.items[0].kind == SemanticExprKind::kDimProduct &&
+         breakdown.items[1].semantic_name == "base_cost" &&
+         breakdown.items[1].kind == SemanticExprKind::kLinear;
+}
+
+bool HasMatchedSimpleLeafBranchSkeleton(const SemanticExprBreakdown &true_breakdown,
+                                        const SemanticExprBreakdown &false_breakdown) {
+  if (!true_breakdown.matched || !false_breakdown.matched ||
+      true_breakdown.items.size() != false_breakdown.items.size() ||
+      !IsSimpleInlineBranchBreakdown(true_breakdown) ||
+      !IsSimpleInlineBranchBreakdown(false_breakdown)) {
+    return false;
+  }
+  for (size_t i = 0U; i < true_breakdown.items.size(); ++i) {
+    const auto &true_item = true_breakdown.items[i];
+    const auto &false_item = false_breakdown.items[i];
+    if (true_item.semantic_name != false_item.semantic_name || true_item.kind != false_item.kind ||
+        true_item.value_type != false_item.value_type) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool ShouldPreferInlineBranchExprByCondName(const std::string &resolved_label,
+                                            const std::string &cond_name) {
+  if (ShouldPreferInlineBranchExpr(resolved_label)) {
+    return true;
+  }
+  constexpr size_t kCondPrefixLen = 3U;
+  if (cond_name.size() <= kCondPrefixLen || cond_name.rfind("is_", 0U) != 0U) {
+    return false;
+  }
+  return ShouldPreferInlineBranchExpr(cond_name.substr(kCondPrefixLen));
+}
+
+bool IsSimpleNoMatchLeafBranchLabel(const std::string &resolved_label) {
+  return ShouldPreferInlineBranchExpr(resolved_label);
+}
+
+bool TryFlattenNoMatchLeafBranches(const SemanticExprBreakdown &true_breakdown,
+                                   const SemanticExprBreakdown &false_breakdown,
+                                   const std::string &resolved_label,
+                                   BuildStructuredContext &ctx,
+                                   PerfBlock &block,
+                                   const std::string &cond_name,
+                                   const std::string &result_var_name) {
+  if (true_breakdown.matched || false_breakdown.matched ||
+      !IsSimpleNoMatchLeafBranchLabel(resolved_label)) {
+    return false;
+  }
+  if (!true_breakdown.items.empty() || !false_breakdown.items.empty() ||
+      !true_breakdown.final_expr.IsValid() || !false_breakdown.final_expr.IsValid()) {
+    return false;
+  }
+
+  const std::string true_var_name = BuildBranchVarName(ctx, true_breakdown.branch_semantic);
+  const std::string false_var_name = BuildBranchVarName(ctx, false_breakdown.branch_semantic);
+  block.stmts.emplace_back(MakeDeclStmt(true_var_name, DeducePerfValueType(true_breakdown.final_expr),
+                                        true_breakdown.final_expr));
+  block.stmts.emplace_back(MakeDeclStmt(false_var_name, DeducePerfValueType(false_breakdown.final_expr),
+                                        false_breakdown.final_expr));
+  block.stmts.emplace_back(MakeInlineBranchStmt(result_var_name, cond_name,
+                                                BuildResultExpr(true_var_name), BuildResultExpr(false_var_name)));
+  return true;
+}
+
+bool TryFlattenMatchedLeafBranches(const SemanticExprBreakdown &true_breakdown,
+                                   const SemanticExprBreakdown &false_breakdown,
+                                   BuildStructuredContext &ctx,
+                                   PerfBlock &block,
+                                   const std::string &cond_name,
+                                   const std::string &result_var_name) {
+  if (!HasMatchedSimpleLeafBranchSkeleton(true_breakdown, false_breakdown)) {
+    return false;
+  }
+
+  std::vector<std::pair<std::string, std::string>> true_var_names;
+  std::vector<std::pair<std::string, std::string>> false_var_names;
+  true_var_names.reserve(true_breakdown.items.size());
+  false_var_names.reserve(false_breakdown.items.size());
+  for (size_t i = 0U; i < true_breakdown.items.size(); ++i) {
+    const auto &true_item = true_breakdown.items[i];
+    const auto &false_item = false_breakdown.items[i];
+    if (true_item.semantic_name != false_item.semantic_name || true_item.kind != false_item.kind ||
+        true_item.value_type != false_item.value_type) {
+      return false;
+    }
+    const std::string item_var_name = BuildBranchVarName(ctx, true_item.semantic_name);
+    true_var_names.emplace_back(true_item.semantic_name, item_var_name);
+    false_var_names.emplace_back(false_item.semantic_name, item_var_name);
+    if (Str(true_item.expr) == Str(false_item.expr)) {
+      block.stmts.emplace_back(MakeDeclStmt(item_var_name, ToPerfValueType(true_item.value_type), true_item.expr));
+      continue;
+    }
+    block.stmts.emplace_back(MakeInlineBranchDeclStmt(item_var_name, ToPerfValueType(true_item.value_type), cond_name,
+                                                      true_item.expr, false_item.expr));
+  }
+
+  const Expr true_expr = BuildSemanticBreakdownExpr(true_breakdown, true_var_names);
+  const Expr false_expr = BuildSemanticBreakdownExpr(false_breakdown, false_var_names);
+  if (Str(true_expr) == Str(false_expr)) {
+    block.stmts.emplace_back(MakeAssignStmt(result_var_name, true_expr));
+  } else {
+    block.stmts.emplace_back(
+        MakeAssignStmt(result_var_name, CreateExpr((cond_name + " ? " + Str(true_expr) + " : " + Str(false_expr)).c_str())));
+  }
+  return true;
 }
 
 Expr BuildLeafExpr(const Expr &leaf_expr,
@@ -479,54 +666,85 @@ Expr BuildLeafExpr(const Expr &leaf_expr,
   return BuildResultExpr(leaf_var_name);
 }
 
-Expr BuildTernaryExpr(const std::string &cond_name, const Expr &true_expr, const Expr &false_expr) {
-  const std::string ternary_str = "TernaryOp(" + cond_name + ", " + Str(true_expr) + ", " + Str(false_expr) + ")";
-  return CreateExpr(ternary_str.c_str());
+const IfCase *ResolveConstFoldedIfCase(const IfCase &node) {
+  const IfCase *current = &node;
+  while (!current->IsLeaf()) {
+    bool const_result = false;
+    if (!TryEvalConstCond(current->GetCondType(), current->GetCondLeft(), current->GetCondRight(), const_result)) {
+      break;
+    }
+    current = const_result ? current->GetChoiceA().get() : current->GetChoiceB().get();
+  }
+  return current;
 }
 
-Expr BuildStructuredExpr(const IfCase &node, BuildStructuredContext &ctx, PerfBlock &block, bool is_root,
+Expr BuildStructuredExpr(const IfCase &node,
+                         BuildStructuredContext &ctx,
+                         PerfBlock &block,
+                         const std::string &result_var_name,
+                         PerfValueType result_type,
+                         bool is_root,
                          const std::string &semantic_label) {
-  if (node.IsLeaf()) {
-    return BuildLeafExpr(node.GetExpr(), ctx, block, semantic_label);
+  const IfCase *current_node = ResolveConstFoldedIfCase(node);
+  if (current_node->IsLeaf()) {
+    const Expr leaf_expr = BuildLeafExpr(current_node->GetExpr(), ctx, block, semantic_label);
+    block.stmts.emplace_back(MakeAssignStmt(result_var_name, leaf_expr));
+    return BuildResultExpr(result_var_name);
   }
 
-  bool const_result = false;
-  if (TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(), const_result)) {
-    const IfCase &taken = const_result ? *node.GetChoiceA() : *node.GetChoiceB();
-    return BuildStructuredExpr(taken, ctx, block, is_root, semantic_label);
-  }
-
-  const std::string resolved_label = ResolveSemanticLabel(node, is_root, semantic_label);
+  const std::string resolved_label = ResolveSemanticLabel(*current_node, is_root, semantic_label);
   const std::string cond_name = BuildBranchVarName(
       ctx,
-      BuildConditionSemanticName(resolved_label, node.GetCondType(), node.GetCondLeft(), node.GetCondRight(),
-                                 kSemanticNameMaxLen));
-  const Expr cond_expr = CreateExpr(CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()).c_str());
+      BuildConditionSemanticName(resolved_label, current_node->GetCondType(), current_node->GetCondLeft(),
+                                 current_node->GetCondRight(), kSemanticNameMaxLen));
+  const Expr cond_expr =
+      CreateExpr(CondToStr(current_node->GetCondType(), current_node->GetCondLeft(), current_node->GetCondRight()).c_str());
   block.stmts.emplace_back(MakeDeclStmt(cond_name, PerfValueType::kBool, cond_expr));
+
+  const auto branch_names = BuildBranchSemanticNames(resolved_label, current_node->GetCondType(), current_node->GetCondLeft(),
+                                                     current_node->GetCondRight(), kSemanticNameMaxLen);
+  const IfCase *true_branch = ResolveConstFoldedIfCase(*current_node->GetChoiceA());
+  const IfCase *false_branch = ResolveConstFoldedIfCase(*current_node->GetChoiceB());
+  const bool leaf_branch_pair = true_branch->IsLeaf() && false_branch->IsLeaf();
+  if (leaf_branch_pair) {
+    const SemanticExprBreakdown true_breakdown =
+        TryBreakdownPerfExpr(true_branch->GetExpr(), branch_names.true_branch_name);
+    const SemanticExprBreakdown false_breakdown =
+        TryBreakdownPerfExpr(false_branch->GetExpr(), branch_names.false_branch_name);
+    if (TryFlattenMatchedLeafBranches(true_breakdown, false_breakdown, ctx, block, cond_name, result_var_name) ||
+        TryFlattenNoMatchLeafBranches(true_breakdown, false_breakdown, resolved_label, ctx, block,
+                                      cond_name, result_var_name)) {
+      return BuildResultExpr(result_var_name);
+    }
+  }
+
+  const bool prefer_inline_branch = ShouldPreferInlineBranchExprByCondName(resolved_label, cond_name);
+  if (prefer_inline_branch && leaf_branch_pair) {
+    PerfBlock true_block;
+    PerfBlock false_block;
+    const Expr true_expr = BuildLeafExpr(true_branch->GetExpr(), ctx, true_block, branch_names.true_branch_name);
+    const Expr false_expr = BuildLeafExpr(false_branch->GetExpr(), ctx, false_block, branch_names.false_branch_name);
+    for (const auto &stmt : true_block.stmts) {
+      block.stmts.emplace_back(stmt);
+    }
+    for (const auto &stmt : false_block.stmts) {
+      block.stmts.emplace_back(stmt);
+    }
+    block.stmts.emplace_back(MakeInlineBranchStmt(result_var_name, cond_name, true_expr, false_expr));
+    return BuildResultExpr(result_var_name);
+  }
 
   auto if_stmt = std::make_shared<PerfIfStmt>();
   if_stmt->cond_name = cond_name;
   if_stmt->cond_expr = MakePerfExprRef(cond_expr);
   if_stmt->true_block = MakePerfBlock();
   if_stmt->false_block = MakePerfBlock();
-
-  const auto branch_names = BuildBranchSemanticNames(resolved_label, node.GetCondType(), node.GetCondLeft(),
-                                                     node.GetCondRight(), kSemanticNameMaxLen);
-  const Expr true_expr = BuildStructuredExpr(*node.GetChoiceA(), ctx, *if_stmt->true_block, false,
-                                             branch_names.true_branch_name);
-  const Expr false_expr = BuildStructuredExpr(*node.GetChoiceB(), ctx, *if_stmt->false_block, false,
-                                              branch_names.false_branch_name);
+  (void)BuildStructuredExpr(*true_branch, ctx, *if_stmt->true_block, result_var_name, result_type, false,
+                            branch_names.true_branch_name);
+  (void)BuildStructuredExpr(*false_branch, ctx, *if_stmt->false_block, result_var_name, result_type, false,
+                            branch_names.false_branch_name);
   block.stmts.emplace_back(if_stmt);
-
-  const Expr ternary_expr = BuildTernaryExpr(cond_name, true_expr, false_expr);
-  if (is_root) {
-    return ternary_expr;
-  }
-
-  const std::string branch_var_name =
-      BuildBranchVarName(ctx, semantic_label.empty() ? "semantic_perf" : semantic_label);
-  block.stmts.emplace_back(MakeDeclStmt(branch_var_name, PerfValueType::kDouble, ternary_expr));
-  return BuildResultExpr(branch_var_name);
+  return BuildResultExpr(result_var_name);
 }
 }  // namespace
 
@@ -535,8 +753,8 @@ StructuredPerfDecl TernaryOp::BuildStructuredPerfDecl(const std::string &var_nam
   decl.result_var_name = var_name;
   decl.result_type = DeducePerfValueType(variable_);
   BuildStructuredContext ctx;
-  const Expr result_expr = BuildStructuredExpr(*ternary_op_, ctx, decl.block, true, cond_label_);
-  decl.block.stmts.emplace_back(MakeAssignStmt(var_name, result_expr));
+  decl.block.stmts.emplace_back(MakeDeclStmt(var_name, decl.result_type));
+  (void)BuildStructuredExpr(*ternary_op_, ctx, decl.block, var_name, decl.result_type, true, cond_label_);
   return decl;
 }
 

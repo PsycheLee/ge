@@ -87,6 +87,7 @@ SemanticBranchNames BuildBranchSemanticNames(const std::string &explicit_label,
 std::string SanitizeIdentifier(const std::string &raw_name, size_t max_length = 40U);
 SemanticFamily GetSemanticFamily(const std::string &label);
 bool IsKnownSemanticLabel(const std::string &label);
+bool ShouldPreferInlineBranchExpr(const std::string &label);
 
 class ScopeNamer {
  public:

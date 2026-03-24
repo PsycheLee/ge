@@ -75,6 +75,13 @@ struct PerfExprRef {
 struct PerfIfStmt;
 struct PerfBlock;
 
+struct PerfInlineBranchExpr {
+  std::string var_name;
+  std::string cond_name;
+  PerfExprRef true_expr;
+  PerfExprRef false_expr;
+};
+
 struct PerfDeclStmt {
   std::string var_name;
   PerfValueType value_type{PerfValueType::kDouble};
@@ -82,12 +89,21 @@ struct PerfDeclStmt {
   bool has_init{false};
 };
 
+struct PerfInlineBranchDecl {
+  std::string var_name;
+  PerfValueType value_type{PerfValueType::kDouble};
+  std::string cond_name;
+  PerfExprRef true_expr;
+  PerfExprRef false_expr;
+};
+
 struct PerfAssignStmt {
   std::string var_name;
   PerfExprRef expr;
 };
 
-using PerfStmt = std::variant<PerfDeclStmt, PerfAssignStmt, std::shared_ptr<PerfIfStmt>>;
+using PerfStmt =
+    std::variant<PerfDeclStmt, PerfInlineBranchDecl, PerfAssignStmt, PerfInlineBranchExpr, std::shared_ptr<PerfIfStmt>>;
 
 struct PerfBlock {
   std::vector<PerfStmt> stmts;

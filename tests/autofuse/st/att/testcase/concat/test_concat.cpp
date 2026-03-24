@@ -370,7 +370,7 @@ class STestGenConcat : public ::testing::Test {
 
   void TearDown() override {
     // 清理测试生成的临时文件
-    autofuse::test::CleanupTestArtifacts();
+    // autofuse::test::CleanupTestArtifacts();  // 临时注释，用于验证生成的注释
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("AUTOFUSE_DFX_FLAGS");
   }
