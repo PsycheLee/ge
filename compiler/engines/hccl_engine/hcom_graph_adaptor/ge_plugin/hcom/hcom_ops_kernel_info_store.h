@@ -206,7 +206,8 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult SetAivCoreLimit(const ge::GETaskInfo &task);
   HcclResult SetGlobalWorkSpace(const int64_t &hcomComm, const string &sGroup, std::vector<void *> globalWorkSpaceAddr);
   HcclResult IsUsingOpenSource(bool &opensource) const;
-
+  HcclResult ActivateAttachedStreams(const ge::GETaskInfo &task);
+  HcclResult DeactivateAttachedStreams(const ge::GETaskInfo &task);
 #ifndef OPEN_BUILD_PROJECT
   HcclResult CleanInterMemoryV2(std::vector<std::int64_t> &crackSize,
                                 std::vector<std::int64_t> &crackAddr, rtStream_t stream);
@@ -271,6 +272,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   std::unordered_map<s64, u32> graphIdByCommId_;
   std::unique_ptr<void, Deleter> indirectInCCLbufferPtr_;
   std::unique_ptr<void, Deleter> indirectOutCCLbufferPtr_;
+  std::unordered_set<rtStream_t> activatedStreams_;
 };
 }  // namespace hccl
 #endif  // GE_OPS_KERNEL_INFO_H
