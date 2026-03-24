@@ -2842,6 +2842,92 @@ HcclResult HcomOpsKernelInfoStore::GetTagVectorInfo(const ge::GETaskInfo &task, 
   return HCCL_SUCCESS;
 }
 
+HcclResult HcomOpsKernelInfoStore::ActivateAttachedStreams(const ge::GETaskInfo &task) {
+  // 检查是否使用开源模式
+  bool openSourceTag = false;
+  CHK_RET(IsUsingOpenSource(openSourceTag));
+  
+  // 如果不使用开源模式或没有附属流，直接返回成功
+  if (!openSourceTag) {
+    return HCCL_SUCCESS;
+  }
+  
+  // 检查 kernelHcclInfo 是否为空
+  CHK_PRT_RET(task.kernelHcclInfo.empty(), HCCL_ERROR("[ActivateAttachedStreams] kernelHcclInfo is empty"), HCCL_E_PARA);
+
+  // 获取需要激活的从流列表（注意：是 hcclStreamList，不是 rt_attached_streams）
+  const std::vector<rtStream_t> &streams = task.kernelHcclInfo[0].hcclStreamList;
+  
+  // 如果没有需要激活的从流，直接返回成功
+  if (streams.empty()) {
+    return HCCL_SUCCESS;
+  }
+  // 获取主流
+  rtStream_t streamMain;
+  CHK_RET(GetStreamMainFromTaskInfo(task, streamMain));
+
+  // 遍历所有需要激活的从流
+  for (auto &stream : streams) {
+    rtStream_t attachedStream = stream;
+    
+    // 判断从流是否已经在set中（是否已激活）
+    auto it = activatedStreams_.find(attachedStream);
+    if (it != activatedStreams_.end()) {
+      // 从流已激活，不需要重复操作
+      HCCL_INFO("[ActivateAttachedStreams] Attached stream [%p] already activated, skip", attachedStream);
+      continue;
+    }
+    
+    // 从流未激活，需要激活
+    auto ret = aclrtActiveStream(attachedStream, streamMain);
+    if (ret != ACL_SUCCESS) {
+      HCCL_ERROR("[ActivateAttachedStreams] Activate attached stream [%p] with main stream [%p] failed, ret[%d]", 
+                  attachedStream, streamMain, ret);
+      return HCCL_E_RUNTIME;
+    }
+
+    // 激活成功，插入set
+    activatedStreams_.insert(attachedStream);
+    HCCL_INFO("[ActivateAttachedStreams] Activate attached stream [%p] with main stream [%p] success", 
+                attachedStream, streamMain);
+  }
+  return HCCL_SUCCESS;
+}
+
+
+HcclResult HcomOpsKernelInfoStore::DeactivateAttachedStreams(const ge::GETaskInfo &task) {
+  // 检查是否使用开源模式
+  bool openSourceTag = false;
+  CHK_RET(IsUsingOpenSource(openSourceTag));
+  
+  // 如果不使用开源模式或没有附属流，直接返回成功
+  if (!openSourceTag) {
+    return HCCL_SUCCESS;
+  }
+
+  // 获取需要反激活的从流列表
+  const std::vector<rtStream_t> &streams = task.kernelHcclInfo[0].hcclStreamList;
+
+  // 如果没有需要反激活的从流，直接返回成功
+  if (streams.empty()) {
+    return HCCL_SUCCESS;
+  }
+
+  // 遍历所有需要反激活的从流
+  for (auto &stream : streams) {
+    rtStream_t rtStream = stream;
+    
+    // 从set中删除，即为反激活
+    auto it = activatedStreams_.find(rtStream);
+    if (it != activatedStreams_.end()) {
+      activatedStreams_.erase(it);
+      HCCL_INFO("[DeactivateAttachedStreams] Deactivate attached stream [%p] success", rtStream);
+    }
+  }
+  return HCCL_SUCCESS;
+}
+
+
 ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   s32 deviceLogicId;  // 防止编译阶段和加载阶段deviceLogicId变更，此处重新刷一下
   CHK_RET(hrtGetDeviceRefresh(&deviceLogicId));
@@ -2936,6 +3022,9 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   // 设置附属从流信息
   CHK_RET(SetAttachedStream(task));
 
+  // 激活从流
+  CHK_RET(ActivateAttachedStreams(task));
+
   // 清空aiv buffer
   rtStream_t streamMain;
   CHK_RET(GetStreamMainFromTaskInfo(task, streamMain));
@@ -3020,6 +3109,9 @@ ge::Status HcomOpsKernelInfoStore::UnloadTask(ge::GETaskInfo &task) {
   }
   CHK_RET(HcomAicpuStreamUnRegister(task));
   CHK_RET(HcomSetWorkflowMode(lastWorkflowMode));
+
+  // 反激活从流
+  CHK_RET(DeactivateAttachedStreams(task));
 
   taskIdLock.lock();
   taskIDtoTag_.erase(task.id);
