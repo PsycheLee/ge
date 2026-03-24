@@ -16,6 +16,8 @@
 #include "utils/math_utils.h"
 #include "utils/attr_utils.h"
 #include <mutex>  // for std::once_flag, std::call_once
+#include <cerrno>
+#include <cinttypes>
 #include "runtime/base.h"
 
 namespace acl {
@@ -24,9 +26,9 @@ constexpr const size_t MAX_WORKSPACES = 16U;
 constexpr size_t DATA_MEMORY_ALIGN_SIZE = 32UL;
 
 static std::once_flag g_padding_size_flag;
-static size_t g_cached_padding_size = 32UL;
+static int64_t g_cached_padding_size = 32;
 
-static bool QueryPaddingSizeFromSocSpec(size_t &padding_size) {
+static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   constexpr uint32_t kMaxValueLen = 32U;
   char padding_size_str[kMaxValueLen] = {0};
   const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
@@ -34,26 +36,25 @@ static bool QueryPaddingSizeFromSocSpec(size_t &padding_size) {
     ACL_LOG_INNER_ERROR("[Get][PaddingSize] rtGetSocSpec failed, ret=%d", ret);
     return false;
   }
-  // 检查是否以负号开头
-  if (padding_size_str[0] == '-') {
-    ACL_LOG_INNER_ERROR("[Get][PaddingSize] padding_size is negative: %s", padding_size_str);
-    return false;
-  }
   char *end_ptr = nullptr;
   errno = 0;
-  padding_size = static_cast<size_t>(strtoull(padding_size_str, &end_ptr, 10));
+  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
   if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
     ACL_LOG_INNER_ERROR("[Get][PaddingSize] Invalid padding_size value: %s", padding_size_str);
+    return false;
+  }
+  if (padding_size < 0) {
+    ACL_LOG_INNER_ERROR("[Get][PaddingSize] padding_size %" PRId64 " is negative", padding_size);
     return false;
   }
   return true;
 }
 
-static size_t GetPaddingSizeFromSocSpec() {
+static int64_t GetPaddingSizeFromSocSpec() {
   std::call_once(g_padding_size_flag, []() {
-    size_t padding_size = 32UL;
+    int64_t padding_size = 32;
     if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      padding_size = 32UL;
+      padding_size = 32;
     }
     g_cached_padding_size = padding_size;
   });
@@ -62,8 +63,8 @@ static size_t GetPaddingSizeFromSocSpec() {
 
 aclError GetAlignedAndPaddingSize(const size_t size, const bool isPadding, size_t &alignedSize)
 {
-  const size_t padding_size = GetPaddingSizeFromSocSpec();
-  const size_t max_append = DATA_MEMORY_ALIGN_SIZE + padding_size;
+  const int64_t padding_size = GetPaddingSizeFromSocSpec();
+  const size_t max_append = DATA_MEMORY_ALIGN_SIZE + static_cast<size_t>(padding_size);
 
   // check overflow
   if ((size + max_append) < size) {
@@ -72,7 +73,7 @@ aclError GetAlignedAndPaddingSize(const size_t size, const bool isPadding, size_
   }
 
   // align size to multiple of 32 and padding_size if needed
-  const size_t appendSize = isPadding ? DATA_MEMORY_ALIGN_SIZE + padding_size : DATA_MEMORY_ALIGN_SIZE;
+  const size_t appendSize = isPadding ? DATA_MEMORY_ALIGN_SIZE + static_cast<size_t>(padding_size) : DATA_MEMORY_ALIGN_SIZE;
   alignedSize = (size + appendSize - 1UL) / DATA_MEMORY_ALIGN_SIZE * DATA_MEMORY_ALIGN_SIZE;
   return ACL_SUCCESS;
 }
