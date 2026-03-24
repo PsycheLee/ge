@@ -30,7 +30,7 @@ __aicore__ inline void TruncDivImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ubuf_
         AscendC::MicroAPI::Div(dstVreg, srcVreg1, srcVreg2, mask);
         AscendC::MicroAPI::Truncate<T, AscendC::RoundMode::CAST_TRUNC>(dstVreg, dstVreg, mask);
         AscendC::MicroAPI::Compare<T, AscendC::CMPMODE::EQ>(isZero, srcVreg2, tmpReg0, mask);
-        AscendC::MicroAPI::Select(dstVreg, tmpRegN, dstVreg, isZero);
+        AscendC::MicroAPI::Select(dstVreg, tmpReg0, dstVreg, isZero);
         AscendC::MicroAPI::DataCopy(dst + i * oneRepElm, dstVreg, mask);
     }
 }
