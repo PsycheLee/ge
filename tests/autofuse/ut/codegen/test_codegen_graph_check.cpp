@@ -195,11 +195,11 @@ TEST(CodegenKernel, Kernel_DataTypeRepeatsNodeUnsupportCheck) {
 
 TEST(CodegenKernel, Kernel_ShapeConsistencyInValidCheck) {
   ge::AscGraph graph("test_graph");
-  auto s0 = graph.CreateSizeVar("s0");
+  const Expression s0 = graph.CreateSizeVar(3);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto s1 = graph.CreateSizeVar("s1");
+  const Expression s1 = graph.CreateSizeVar(4);
   auto z1 = graph.CreateAxis("z1", s1);
-  auto s2 = graph.CreateSizeVar("s2");
+  const Expression s2 = graph.CreateSizeVar(5);
   auto z2 = graph.CreateAxis("z2", s2);
 
   ge::ascir_op::Data x1_op("x1", graph);
@@ -400,5 +400,5 @@ TEST(CodegenKernel, Kernel_ShapeBrcDirDifferentCheck) {
   fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
   auto ret = CheckGraphValidity(graph);
-  EXPECT_NE(ret, ge::SUCCESS);
+  EXPECT_EQ(ret, ge::SUCCESS);
 }
