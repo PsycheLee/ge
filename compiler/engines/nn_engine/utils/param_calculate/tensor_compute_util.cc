@@ -19,7 +19,7 @@
 #include "common/math_util.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
-#include "runtime/rt_external.h"
+#include "runtime/base.h"
 
 namespace fe {
 namespace {
