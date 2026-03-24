@@ -796,5 +796,15 @@ REG_ASC_IR(RShift)
                                                           DT_UINT32, DT_UINT64}},
                              {"T2", OrderedTensorTypeList{DT_INT8, DT_INT16, DT_INT32, DT_INT64, DT_INT8, DT_INT16,
                                                           DT_INT32, DT_INT64}}}});
+
+REG_ASC_IR(Remainder)
+    .Input("x1", "T")
+    .Input("x2", "T")
+    .Output("y", "T")
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT})
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::RemainderAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::RemainderAscIrCodegenImplV2>(),
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
 }  // namespace ascir
 }

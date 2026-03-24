@@ -145,6 +145,7 @@ REG_ASC_IR_ATT_V2_CLASS_DEFINE(RoundToInt);
 REG_ASC_IR_ATT_V2_CLASS_DEFINE(TruncToInt);
 REG_ASC_IR_ATT_V2_CLASS_DEFINE(TruncDiv);
 REG_ASC_IR_ATT_V2_CLASS_DEFINE(Trunc);
+REG_ASC_IR_ATT_V2_CLASS_DEFINE(Remainder);
 }  // namespace ascir
 }  // namespace ge
 

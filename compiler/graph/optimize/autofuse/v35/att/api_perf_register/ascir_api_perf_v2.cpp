@@ -761,6 +761,9 @@ ApiPerfRegister<ApiPerf> trunc_to_int_api_perf_v2(ApiPerfRegisterV2(kTruncToInt,
 ApiPerfRegister<ApiPerf> xor_api_perf_v2(ApiPerfRegisterV2(kXor, GetPerfFunc(kUnitVector), nullptr,
                                                           &perf_param_table_v2, &tiling_schedule_config_table_v2));
 
+ApiPerfRegister<ApiPerf> remainder_api_perf_v2(ApiPerfRegisterV2(kRemainder, GetPerfFunc(kUnitVector), nullptr,
+                                                                 &perf_param_table_v2, &tiling_schedule_config_table_v2));
+
 ApiPerfRegister<ApiPerf> vector_func_api_perf(kVectorFunc, DefaultGetPerf, nullptr, &perf_param_table_v2, &tiling_schedule_config_table_v2);
 }  // namespace
 }  // namespace att

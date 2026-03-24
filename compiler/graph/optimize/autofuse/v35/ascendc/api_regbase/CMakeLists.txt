@@ -12,6 +12,7 @@ set(ascendc_api_regbase_extend_src
         compare.h
         floor_div.h
         trunc_div.h
+        remainder.h
         pow.h
         split.h
         where.h
