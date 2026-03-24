@@ -62,9 +62,9 @@ public:
   static REPLAY_FUNC GetReplay(const ge::AscendString &op_type, const ge::AscendString &soc_version);
 
 private:
-  static std::map<ge::AscendString, std::map<ge::AscendString, OP_CHECK_FUNC>> check_op_capability_instance_;
-  static std::map<ge::AscendString, GEN_SIMPLIFIEDKEY_FUNC> gen_simplifiedkey_instance_;
-  static std::map<ge::AscendString, PARAM_GENERALIZE_FUNC> param_generalize_instance_;
+  static std::map<ge::AscendString, std::map<ge::AscendString, OP_CHECK_FUNC>> check_op_capability_instance_;	 
+  static std::map<ge::AscendString, GEN_SIMPLIFIEDKEY_FUNC> gen_simplifiedkey_instance_; 
+  static std::map<ge::AscendString, PARAM_GENERALIZE_FUNC> param_generalize_instance_; 
   static std::map<ge::AscendString, std::map<ge::AscendString, REPLAY_FUNC>> replay_instance_;
 };
 
