@@ -648,6 +648,16 @@ REG_ASC_IR(FloorDiv)
                             ge::ascir::AscIrImplCreator<ge::ascir::FloorDivAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT8, DT_INT16, DT_UINT8}}}});
 
+REG_ASC_IR(TruncDiv)
+    .Input("x1", "T")
+    .Input("x2", "T")
+    .Output("y", "T")
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::TruncDivAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::TruncDivAscIrCodegenImplV2>(),
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
+
 REG_ASC_IR(Gelu)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::GeluAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::GeluAscIrCodegenImplV2>(),

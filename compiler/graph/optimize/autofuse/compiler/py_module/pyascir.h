@@ -125,5 +125,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(CopySign)         \
   OP(Ceil2Int)         \
   OP(Trunc)            \
-  OP(TruncToInt)
+  OP(TruncToInt)       \
+  OP(TruncDiv)
 #endif
