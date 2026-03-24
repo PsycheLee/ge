@@ -658,6 +658,75 @@ HcclResult HcomGraphOptimizer::SetHcomOpParallelLabel(ge::Node &node, std::strin
   return HCCL_SUCCESS;
 }
 
+HcclResult HcomGraphOptimizer::HcomGetAccuracyCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
+                                            HcclDataType dataType, u64 &count, u32 rankSize) {
+  u32 dataTypeSize = 0;
+  CHK_RET(SalGetDataTypeSize(dataType, dataTypeSize));
+  CHK_PRT_RET(dataTypeSize == 0,
+              HCCL_ERROR("[Get][CountFromOpDesc]dataType size is zero."),
+              HCCL_E_PARA);
+  
+  // Receive 算子不支持获取count
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_RECEIVE) {
+    HCCL_RUN_WARNING("[%s][Get][Count] op[%s] get count failed. receive op not support get count.",
+              __func__, sCollectiveType.c_str());
+    return HCCL_SUCCESS;
+  }
+
+  // ALLREDUCE和BROADCAST 算子 特殊处理：使用outputMem获取大小并立即返回
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST) {
+    CHK_RET(GetMemOutPutForCountCalc(op, sCollectiveType, dataTypeSize, count));
+  }
+  // 其他算子通用处理
+  CHK_RET(HcomOpUtils::CalcCommonCount(op, sCollectiveType, dataTypeSize, rankSize, count));
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomGraphOptimizer::GetMemOutPutForCountCalc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
+                                                        u32 dataTypeSize, u64& count) {
+  for (u32 i = 0; i < op->GetOutputsSize(); i++) {
+    int64_t memSize = 0;
+    ge::GeTensorDesc outputTensor = op->GetOutputDesc(i);
+    ge::GeShape outputShape = outputTensor.GetShape();
+    ge::Format format = outputTensor.GetFormat();
+    ge::DataType dataType = outputTensor.GetDataType();
+    // 获取内存大小
+    bool bErr = (ge::GRAPH_SUCCESS != ge::TensorUtils::CalcTensorMemSize(outputShape, format, dataType, memSize));
+    CHK_PRT_RET(bErr,
+                HCCL_ERROR("[Set][OpOutputMemSize]In get output mem size, error outputSize because no"
+                           "know shape, Format[%d], dataType[%d], outputSize[%lld], index[%u]",
+                           format, dataType, memSize, i),
+                HCCL_E_PARA);
+
+    if (memSize == -1) {  // memsize 为-1 时，表示输入的shape不正确
+      HCCL_ERROR(
+          "[Set][OpOutputMemSize]In get output mem size, error outputSize because unknow shape,"
+          "Format[%d], dataType[%d], outputSize[%lld], index[%u]",
+          format, dataType, memSize, i);
+      return HCCL_E_PARA;
+    }
+
+    // 根据 规则重新计算内存大小
+    CHK_RET(CalcHCCLOutputMemSize(sCollectiveType, memSize));
+
+    // 将内存大小重新传给上层
+    ge::TensorUtils::SetSize(outputTensor, memSize);
+
+    // 更新output Tensor
+    if (op->UpdateOutputDesc(i, outputTensor) != ge::GRAPH_SUCCESS) {
+      HCCL_ERROR(
+          "[Set][OpOutputMemSize]In get output mem size, update output desc error,"
+          "Format[%d], dataType[%d], outputSize[%lld], index[%u]",
+          format, dataType, memSize, i);
+      return HCCL_E_PARA;
+    }
+    count += memSize / dataTypeSize;
+    HCCL_INFO("In set output MemSize, sCollectiveType[%s], opMemSize[%lld]", sCollectiveType.c_str(), memSize);
+  }
+  HCCL_INFO("In set output MemSize, sCollectiveType[%s], count[%llu]", sCollectiveType.c_str(), count);
+  return HCCL_SUCCESS;
+}
+
 HcclResult HcomGraphOptimizer::GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                                   HcclDataType dataType, u64 &count) {
   HcclResult ret;
@@ -1183,7 +1252,7 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
 
   u64 count = 0;
   const u32 deviceEight = 8;
-  ret = HcomOpUtils::GetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
+  ret = HcomGetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
               ret);
