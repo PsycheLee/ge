@@ -28,7 +28,7 @@ class UtestCustomOpFactory : public testing::Test {
 
 TEST(UtestCustomOpFactory, create_custom_op) {
   EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyCustomOp"));
-  EXPECT_EQ(true, CustomOpFactory::IsExistOp("MySerializableCustomOp"));
+  EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyPortableOp"));
   const auto op = CustomOpFactory::CreateCustomOp("MyCustomOp");
   const auto op2 = CustomOpFactory::CreateCustomOp("NonExists");
   EXPECT_EQ(true, op != nullptr);
@@ -42,7 +42,7 @@ TEST(UtestCustomOpFactory, get_all_ops) {
   const auto has_my_custom_op = std::any_of(all_registered_ops.begin(), all_registered_ops.end(),
       [](const AscendString &op_name) { return op_name == "MyCustomOp"; });
   const auto has_my_serializable_custom_op = std::any_of(all_registered_ops.begin(), all_registered_ops.end(),
-      [](const AscendString &op_name) { return op_name == "MySerializableCustomOp"; });
+      [](const AscendString &op_name) { return op_name == "MyPortableOp"; });
   EXPECT_EQ(true, has_my_custom_op);
   EXPECT_EQ(true, has_my_serializable_custom_op);
 }
@@ -83,8 +83,8 @@ TEST(UtestCustomOpFactory, load_custom_kernels_partition_with_registered_op_succ
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_with_registered_op_failed) {
   const auto reg_ret = CustomOpFactory::RegisterCustomOpCreator(
-      "MySerializableCustomOpFailed", []() -> std::unique_ptr<BaseCustomOp> {
-        return std::make_unique<MySerializableCustomOpFailed>();
+      "MyPortableOpFailed", []() -> std::unique_ptr<BaseCustomOp> {
+        return std::make_unique<MyPortableOpFailed>();
       });
   EXPECT_EQ(ge::SUCCESS, reg_ret);
 
