@@ -5528,6 +5528,15 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSparseSoftmaxCrossEntropyW
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({s0, s1}).GetDims());
 }
 
+// set flattenV2 attrs
+void SetFlattenV2Attrs(InferSymbolShapeContextTestBuilder &builder, int axis, int end_axis) {
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("axis");
+  AttrUtils::SetInt(op_desc, "axis", axis);
+  op_desc->AppendIrAttrName("end_axis");
+  AttrUtils::SetInt(op_desc, "end_axis", end_axis);
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
   const auto func = GetInferFunc("FlattenV2");
   ASSERT_TRUE(func.first != nullptr);
@@ -5544,10 +5553,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
   auto s2 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 2));
   auto input_shape = gert::SymbolShape({s0, s1, s2});
   auto op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("axis");
-  AttrUtils::SetInt(op_desc, "axis", 1);
-  op_desc->AppendIrAttrName("end_axis");
-  AttrUtils::SetInt(op_desc, "end_axis", -1);
+  SetFlattenV2Attrs(builder, 1, -1);
   auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape = gert::SymbolShape({s0, s1 * s2});
@@ -5559,11 +5565,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
   builder.Destroy();
   auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
   input_shape = gert::SymbolShape({s0, s1, s2, s3});
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("axis");
-  AttrUtils::SetInt(op_desc, "axis", 2);
-  op_desc->AppendIrAttrName("end_axis");
-  AttrUtils::SetInt(op_desc, "end_axis", 3);
+  SetFlattenV2Attrs(builder, 2, 3);
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape = gert::SymbolShape({s0, s1, s2 * s3});
@@ -5571,28 +5573,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
 
   // 异常场景1：axis值超出范围
   builder.Destroy();
-  op_desc->AppendIrAttrName("axis");
-  AttrUtils::SetInt(op_desc, "axis", 4);
-  op_desc->AppendIrAttrName("end_axis");
-  AttrUtils::SetInt(op_desc, "end_axis", 3);
+  SetFlattenV2Attrs(builder, 4, 3);
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
 
   // 异常场景2：end_axis值超出范围
   builder.Destroy();
-  op_desc->AppendIrAttrName("axis");
-  AttrUtils::SetInt(op_desc, "axis", 2);
-  op_desc->AppendIrAttrName("end_axis");
-  AttrUtils::SetInt(op_desc, "end_axis", 4);
+  SetFlattenV2Attrs(builder, 2, 4);
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
 
   // 异常场景3：axis大于end_axis
   builder.Destroy();
-  op_desc->AppendIrAttrName("axis");
-  AttrUtils::SetInt(op_desc, "axis", 3);
-  op_desc->AppendIrAttrName("end_axis");
-  AttrUtils::SetInt(op_desc, "end_axis", 2);
+  SetFlattenV2Attrs(builder, 3, 2);
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
 }

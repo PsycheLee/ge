@@ -475,8 +475,6 @@ ge::Status ShapeInferSqueezeV3(Operator &op) {
 }
 
 TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
-  GertRuntimeStub runtime_stub;
-  runtime_stub.GetSlogStub().SetLevelDebug();
   ProfilingProperties::Instance().SetLoadProfiling(false);
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 3, 4})
@@ -506,9 +504,7 @@ TEST_F(HybridModelAsyncTest, test_dynamic_shape_with_squeezev3_success) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   compute_graph->TopologicalSorting();
   auto squeezev3 = compute_graph->FindNode("SqueezeV3");
-  std::map<string, uint32_t> names;
-  names["x"] = 0;
-  names["axes"] = 1;
+  std::map<string, uint32_t> names = {{"x", 0}, {"axes", 1}};
   squeezev3->GetOpDesc()->UpdateInputName(names);
   // Add IR input config
   squeezev3->GetOpDesc()->AppendIrInput("x", ge::kIrInputRequired);
