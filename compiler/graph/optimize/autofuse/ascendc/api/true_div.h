@@ -34,8 +34,8 @@ inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const A
   max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
   const uint32_t max_repeat_size = max_repeat * one_repeat_num;
   for (; cal_size + max_repeat_size < size; cal_size += max_repeat_size) {
-    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_NONE, max_repeat_size);
-    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_NONE, max_repeat_size);
+    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_RINT, max_repeat_size);
+    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_RINT, max_repeat_size);
     AscendC::PipeBarrier<PIPE_V>();
     AscendC::Div(dst[cal_size], cast_src1, cast_src2, max_repeat_size);
   }
@@ -43,19 +43,19 @@ inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const A
   if (cal_size + one_repeat_num <= size) {
     uint32_t repeat = (size - cal_size) / one_repeat_num;
     uint32_t repeat_size = repeat * one_repeat_num;
-    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_NONE, repeat_size);
-    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_NONE, repeat_size);
+    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_RINT, repeat_size);
+    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_RINT, repeat_size);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Div(dst[cal_size], cast_src1, cast_src2, max_repeat_size);
+    AscendC::Div(dst[cal_size], cast_src1, cast_src2, repeat_size);
     cal_size += repeat_size;
   }
 
   if (cal_size < size) {
     uint32_t left_size = size - cal_size;
-    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_NONE, left_size);
-    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_NONE, left_size);
+    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_RINT, left_size);
+    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_RINT, left_size);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Div(dst[cal_size], cast_src1, cast_src2, max_repeat_size);
+    AscendC::Div(dst[cal_size], cast_src1, cast_src2, left_size);
   }
 }
 
