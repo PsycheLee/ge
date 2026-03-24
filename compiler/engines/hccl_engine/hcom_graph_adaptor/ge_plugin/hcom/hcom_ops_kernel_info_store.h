@@ -145,10 +145,12 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
 
   HcclResult HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, void *&outputDataPtr, u64 count,
-                               HcclDataType dataType, rtStream_t streamMain, std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
+                               HcclDataType dataType, rtStream_t streamMain, std::vector<rtStream_t> &streams,
+                               void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
-                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain);
+                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain,
+                               std::vector<rtStream_t> &streams, void *scratchMemAddr, uint64_t scratchMemSize);
   HcclResult RefreshAllgatherOutputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                         const std::string &sGroup, void *&outputAddr, u64 outputOffset, u64 curSize,
                                         u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,
@@ -173,7 +175,8 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
                                            rtStream_t stream);
   HcclResult HcomReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                             const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
-                            u64 count, HcclDataType dataType, HcclReduceOp reduceType, u32 root, rtStream_t streamMain);
+                            u64 count, HcclDataType dataType, HcclReduceOp reduceType, u32 root, rtStream_t streamMain,
+                            std::vector<rtStream_t> &streams, void *scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomSendLoop(const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm,
                           const std::string &group, void *&inputDataPtr, u64 count, HcclDataType dataType,
                           u32 &destRank, rtStream_t streamMain);
