@@ -12,7 +12,7 @@
 
 #if defined(__DAV_C310__) || defined(__DAV_310R6__) || (__NPU_ARCH__ == 5102)
 template <typename T, int constRank = -1>
-inline __aicore__ void BroadcastExtend(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t *dst_shape,
+__attribute__((noinline)) __aicore__ void BroadcastExtend(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t *dst_shape,
                                        const uint32_t *src_shape) {
   AscendC::BroadcastTiling runningTiling;
   AscendC::GetBroadcastTilingInfo<T>(constRank, dst_shape, src_shape, false, runningTiling);
