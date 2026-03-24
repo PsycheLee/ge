@@ -74,7 +74,7 @@ class DlHcclFunction {
   HcclResult dlHcclDestroyOpParamGraphMode(OpParamGraphModePtr opParam);
   HcclResult dlHcclSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType);
   HcclResult dlHcclSetOpParamGraphModeDataCount(OpParamGraphModePtr opParam, const u64 *dataCount);
-  HcclResult dlHcclSetOpParamGraphModeDataType(OpParamGraphModePtr opParam, const HcclDataType *dataType);
+  HcclResult dlHcclSetOpParamGraphModeDataType(OpParamGraphModePtr opParam, const HcclDataType dataType);
   HcclResult dlHcclSetOpParamGraphModeRankSize(OpParamGraphModePtr opParam, const u32 *rankSize);
   HcclResult dlHcclSetOpParamGraphModeHCCLBufferSize(OpParamGraphModePtr opParam, const u64 *hcclBufferSize);
   HcclResult dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
@@ -160,12 +160,12 @@ class DlHcclFunction {
       dlHcclSetOpParamGraphModeOpTypeFunc;
   std::function<HcclResult(OpParamGraphModePtr, const u64 *)>
       dlHcclSetOpParamGraphModeDataCountFunc;
-  std::function<HcclResult(OpParamGraphModePtr, const HcclDataType *)>
-      dlHcclSetOpParamGraphModeDataTypeFunc;
   std::function<HcclResult(OpParamGraphModePtr, const u32 *)>
       dlHcclSetOpParamGraphModeRankSizeFunc;
   std::function<HcclResult(OpParamGraphModePtr, const u64 *)>
       dlHcclSetOpParamGraphModeHCCLBufferSizeFunc;
+  std::function<HcclResult(OpParamGraphModePtr, const HcclDataType)>
+      dlHcclSetOpParamGraphModeDataTypeFunc;
   std::function<HcclResult(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *)>
       dlHcclCalcOpResOfflineGraphModeFunc;
   std::function<HcclResult(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *)>

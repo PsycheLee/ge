@@ -67,7 +67,7 @@ HcclResult HcceCreateOpParamGraphMode(OpParamGraphModePtr *opParam);
 HcclResult HcceDestroyOpParamGraphMode(OpParamGraphModePtr opParam);
 HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType);
 HcclResult HcceSetOpParamGraphModeDataCount(OpParamGraphModePtr opParam, const u64 *dataCount);
-HcclResult HcceSetOpParamGraphModeDataType(OpParamGraphModePtr opParam, HcclDataType *dataType);
+HcclResult HcceSetOpParamGraphModeDataType(OpParamGraphModePtr opParam, HcclDataType dataType);
 HcclResult HcceSetOpParamGraphModeRankSize(OpParamGraphModePtr opParam, const u32 *rankSize);
 HcclResult HcceSetOpParamGraphModeHCCLBufferSize(OpParamGraphModePtr opParam, const u64 *hcclBufferSize);
 

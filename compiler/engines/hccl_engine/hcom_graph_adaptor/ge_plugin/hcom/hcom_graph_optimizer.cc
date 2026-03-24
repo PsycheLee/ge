@@ -1372,7 +1372,7 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, HcomOpParam 
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret), ret);
 
-  ret = HcceSetOpParamGraphModeDataType(opParamPtr, &dataType);
+  ret = HcceSetOpParamGraphModeDataType(opParamPtr, dataType);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set data type failed.", ret),
