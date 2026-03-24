@@ -697,7 +697,9 @@ codegen_e2e_st() {
                       erfcx_test_e2e_v2 \
                       expm_test_e2e_v2 \
                       square_uint8_test_e2e_v2 \
+                      xor_uint8_test_e2e_v2 \
                       trunc_bf16_test_e2e_v2 \
+                      truncdiv_bf16_test_e2e_v2 \
                       round_to_int_float_to_int32_test_e2e_v2 \
                       trunc_to_int_bf16_to_int32_test_e2e_v2"
   fi
