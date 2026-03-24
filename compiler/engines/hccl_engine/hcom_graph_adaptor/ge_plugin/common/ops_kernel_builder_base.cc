@@ -15,6 +15,7 @@
 #include "graph/utils/tensor_utils.h"
 
 #include "ops_kernel_builder_base.h"
+#include "hcom_op_utils.h"
 
 namespace hccl {
 HCCLOpsKernelBuilder::HCCLOpsKernelBuilder() {}
@@ -91,10 +92,16 @@ HcclResult HCCLOpsKernelBuilder::SetOpOutputMemSize(ge::Node &node, const std::s
 HcclResult HCCLOpsKernelBuilder::CalcHCCLOutputMemSize(const std::string &sCollectiveType, int64_t &memSize) {
   HCCL_DEBUG("[HCCLOpsKernelBuilder][CalcHCCLOutputMemSize] sCollectiveType[%s], memSize[%lld]",
              sCollectiveType.c_str(), memSize);
-  const u32 MEMORY_ALIGN_RATIO = 2;  // GE要求内存需要32KB对齐后，再外加32KB. out = (in + 2 * 32 - 1) / 32 * 32
-  const u32 MEMORY_ALIGN_SIZE = 32;  // GE要求内存需要32KB对齐后，再外加32KB. out = (in + 2 * 32 - 1) / 32 * 32
-  // GE要求内存需要32KB对齐后，再外加32KB
-  memSize = ((memSize + MEMORY_ALIGN_RATIO * MEMORY_ALIGN_SIZE - 1) / MEMORY_ALIGN_SIZE) * MEMORY_ALIGN_SIZE;
+
+  int64_t padding_size = 0;
+  HcclResult ret = HcomOpUtils::GetPaddingSizeFromSocSpec(padding_size);
+  if (ret != HCCL_SUCCESS) {
+    return ret;
+  }
+
+  constexpr u32 MEMORY_ALIGN_SIZE = 32;
+  const int64_t append_size = MEMORY_ALIGN_SIZE + padding_size;
+  memSize = ((memSize + append_size - 1) / MEMORY_ALIGN_SIZE) * MEMORY_ALIGN_SIZE;
   return HCCL_SUCCESS;
 }
 }  // namespace hccl
