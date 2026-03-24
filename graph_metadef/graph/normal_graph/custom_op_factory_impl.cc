@@ -101,16 +101,17 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
     }
 
     // 6. 能力检测
-    auto *serializable_op = dynamic_cast<SerializableCustomOp *>(op.get());
+    auto *serializable_op = dynamic_cast<PortableOp *>(op.get());
     if (serializable_op == nullptr) {
-      GELOGE(GRAPH_FAILED, "[Load][CustomKernelsPartition] Custom op '%s' is not SerializableCustomOp, "
+      GELOGE(GRAPH_FAILED, "[Load][CustomKernelsPartition] Custom op '%s' is not PortableOp, "
              "type mismatch or version inconsistency detected", kernel_name.c_str());
       return GRAPH_FAILED;
     }
 
     // 7. 调用反序列化
     const uint8_t *kernel_bin = data + offset + sizeof(CustomKernelItemHeader) + header->name_len;
-    const auto ret = serializable_op->Deserialize(kernel_bin, header->bin_len);
+    const std::vector<uint8_t> kernel_bin_buffer(kernel_bin, kernel_bin + header->bin_len);
+    const auto ret = serializable_op->Deserialize(kernel_bin_buffer);
     if (ret != GRAPH_SUCCESS) {
       GELOGE(ret, "[Load][CustomKernelsPartition] Failed to deserialize custom op '%s'", kernel_name.c_str());
       return ret;
