@@ -43,6 +43,13 @@ def _tensor_list_to_c_array(tensors: List[Tensor]):
     return arr_type(*handles)
 
 
+def _tensor_ptr_array_to_list(tensor_ptrs, tensor_num: int) -> List[Tensor]:
+    try:
+        return [Tensor._create_from(tensor_ptrs[i]) for i in range(tensor_num)]
+    finally:
+        session_lib.GeApiWrapper_Session_FreeTensorArray(tensor_ptrs)
+
+
 class Session:
     """Session class for session operations.
 
@@ -133,7 +140,7 @@ class Session:
                                                                    len(inputs), ctypes.byref(tensor_num))
         if not output_tensors:
             raise RuntimeError(f"Failed to run graph, graph_id is {graph_id}")
-        return [Tensor._create_from(output_tensors[i]) for i in range(tensor_num.value)]
+        return _tensor_ptr_array_to_list(output_tensors, tensor_num.value)
 
     def run_graph_with_stream_async(self, graph_id: int, stream: ctypes.c_void_p, inputs: List[Tensor],
                                     outputs: List[Tensor]) -> List[Tensor]:
@@ -161,4 +168,4 @@ class Session:
         )
         if not output_tensors:
             raise RuntimeError(f"Failed to run graph with stream async, graph_id is {graph_id}")
-        return [Tensor._create_from(output_tensors[i]) for i in range(tensor_num.value)]
+        return _tensor_ptr_array_to_list(output_tensors, tensor_num.value)

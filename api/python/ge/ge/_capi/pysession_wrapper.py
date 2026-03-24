@@ -64,6 +64,9 @@ session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync.argtypes = [
 ]
 session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync.restype = ctypes.POINTER(c_void_p)
 
+session_lib.GeApiWrapper_Session_FreeTensorArray.argtypes = [ctypes.POINTER(c_void_p)]
+session_lib.GeApiWrapper_Session_FreeTensorArray.restype = None
+
 session_lib.GeApiWrapper_Session_DestroySession.argtypes = [c_void_p]
 session_lib.GeApiWrapper_Session_DestroySession.restype = None
 

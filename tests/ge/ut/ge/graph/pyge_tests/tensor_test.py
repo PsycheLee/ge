@@ -216,6 +216,16 @@ class TestTensor:
         assert tensor_shape[1] == 2
         assert tensor_shape[2] == 3
 
+    def test_set_shape(self):
+        tensor = Tensor()
+        tensor.set_shape([3, 2, 1])
+        assert tensor.get_shape() == [3, 2, 1]
+
+    def test_set_shape_invalid(self):
+        tensor = Tensor()
+        with pytest.raises(TypeError, match="Shape must be a list of integers"):
+            tensor.set_shape([1, "2"])
+
     def test_empty_tensor_init_with_shape(self):
         tensor = Tensor(None, None, DataType.DT_INT32, Format.FORMAT_NCHW, [3, 2, 1])
         assert tensor.get_shape() == [3, 2, 1]

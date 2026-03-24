@@ -154,6 +154,16 @@ graph TB
 - 与 C++ 中的 `ge::Format` 对应
 - 用于张量形状和格式描述
 
+##### 5. Placement 枚举
+
+**文件位置**: `types.py`
+
+**功能**: 定义 Tensor 数据的放置位置
+
+**关系**:
+- 与 C++ 中的 `ge::Placement` 对应
+- 用于外部内存绑定场景下描述 Host/Device 放置位置
+
 
 #### 依赖关系
 
@@ -164,7 +174,7 @@ graph TB
 - **外部依赖**:
   - ctypes库
 
-##### 5. Tensor 类
+##### 6. Tensor 类
 
 **文件位置**: `tensor.py`
 
@@ -175,6 +185,10 @@ graph TB
 - `get_format()` - 获取格式
 - `set_data_type(data_type)` - 设置数据类型
 - `get_data_type()` - 获取数据类型
+- `get_size()` - 获取 Tensor 数据字节数
+- `get_data_ptr()` - 获取 Tensor 原始数据地址
+- `set_data(data_ptr, size)` - 绑定外部内存
+- `set_placement(placement)` - 设置 Tensor 放置位置
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄
@@ -234,7 +248,10 @@ ge_api.ge_finalize()
 **主要方法**:
 - `__init__()` - 初始化session
 - `add_graph(graph_id, add_graph, options)` - 添加图
+- `compile_graph(graph_id)` - 编译图
 - `run_graph(graph_id, inputs)` - 运行图
+- `run_graph_with_stream_async(graph_id, stream, inputs, outputs)` - 基于指定流异步运行图，调用方显式传入输出 Tensor 列表，并返回输出 Tensor 列表
+- `remove_graph(graph_id)` - 移除图
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄
@@ -281,4 +298,3 @@ ES (Eager-Style) 模块提供了函数式风格的图构建接口，详细文档
 参考 [使用es的python api构图sample](../../../../examples/es/transformer/python/src/make_transformer_graph.py)
 
 更多示例请参考 [examples/es](../../../../examples/es) 目录下的 Python 用例。
-

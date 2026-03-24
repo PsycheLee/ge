@@ -115,6 +115,10 @@ Tensor** GeApiWrapper_Session_RunGraphWithStreamAsync(Session *session, uint32_t
   return VecTensorToArray(outputs_vector, tensor_num);
 }
 
+void GeApiWrapper_Session_FreeTensorArray(Tensor **tensors) {
+  delete[] tensors;
+}
+
 void GeApiWrapper_Session_DestroySession(const Session *session) {
   delete session;
 }
