@@ -85,7 +85,7 @@ target_link_libraries(te_fusion_stub
         metadef_headers
         c_sec
         json
-        graph)
+        )
 
 install(TARGETS te_fusion_stub OPTIONAL
         EXPORT te_fusion_stub-targets
