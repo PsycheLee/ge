@@ -20,10 +20,12 @@ class UnalignedTemplate : public BaseTemplate {
   explicit UnalignedTemplate() = default;
 
   std::string GenName(const std::string &general_case_name) override;
-  static bool NeedRemovePad(const ge::AscNodePtr &node);
+  static bool NeedRemovePad(const ge::AscNodePtr &node,
+                            const std::set<ge::AscNodePtr> &has_brc_downstream);
   static ge::Status UnAlignVectorizedStrides(const ge::AscNodePtr &node);
   static ge::Status ReverseDfsUnAlignNode(ge::AscGraph &impl_graph, const ge::NodePtr &ge_node,
-                                          std::set<ge::NodePtr> &visited_nodes);
+                                          std::set<ge::NodePtr> &visited_nodes,
+                                          const std::set<ge::AscNodePtr> &has_brc_downstream);
   ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                       ge::AscGraph &new_case) override;
   bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,

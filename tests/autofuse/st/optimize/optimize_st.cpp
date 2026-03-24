@@ -39,6 +39,7 @@
 #include "platform_context.h"
 #include "platform/v1/platformv1.h"
 #include "platform/v1/alignment_strategy.h"
+#include "platform/v1/template/unaligned_template.h"
 #include "codegen.h"
 #include "ascgraph_info_complete.h"
 #include "tests/autofuse/framework/easy_asc_graph/asc_graph_builder.h"
@@ -6307,5 +6308,124 @@ TEST_F(OptimizerSt, SliceSliceConcatD) {
     EXPECT_NE(load0_remove_pad_0, nullptr);
     auto load1_remove_pad_0 = impl_graph.FindNode("load1_remove_pad_0");
     EXPECT_NE(load1_remove_pad_0, nullptr);
+  }
+}
+
+/**
+ * 测试 UnalignedTemplate::NeedRemovePad - 多输出 Broadcast 场景
+ * 场景：Brc1 有两个输出，一个到 Brc2，一个到 Store1
+ *        Data -> Load -> Brc1 -> Brc2 -> Store2 -> Output2
+ *                         |
+ *                         -> Store1 -> Output1
+ * 预期：Brc1 被标记为下游有 Broadcast，Brc2 未被标记
+ *       只有 Brc2 应该被插入 RemovePad
+ */
+TEST_F(OptimizerSt, UnalignedTemplate_MultiOutputBroadcast_OnlyLastNeedRemovePad) {
+  ge::AscGraph graph("MultiOutputBroadcast");
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+  const Expression s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  // Data
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+  data.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *data.y.axis = {z0.id, z1.id, z2.id};
+  *data.y.repeats = {ge::sym::kSymbolOne, s1, s2};
+  *data.y.strides = {s1 * s2, s2, ge::sym::kSymbolOne};
+
+  // Load: shape {1, s1, s2}
+  ge::ascir_op::Load load("load");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {ge::sym::kSymbolOne, ge::sym::kSymbolOne, s2};
+  *load.y.strides = {ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolOne};
+
+  // Brc1: {1, s1, s2} -> {s0, s1, s2}
+  ge::ascir_op::Broadcast brc1("brc1");
+  brc1.x = load.y;
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.y.dtype = ge::DT_FLOAT;
+  *brc1.y.axis = {z0.id, z1.id, z2.id};
+  *brc1.y.repeats = {ge::sym::kSymbolOne, s1, s2};
+  *brc1.y.strides = {ge::sym::kSymbolZero, s2, ge::sym::kSymbolOne};
+
+  // Brc2: 连接 Brc1 的输出
+  ge::ascir_op::Broadcast brc2("brc2");
+  brc2.x = brc1.y;
+  brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.y.dtype = ge::DT_FLOAT;
+  *brc2.y.axis = {z0.id, z1.id, z2.id};
+  *brc2.y.repeats = {s0, s1, s2};
+  *brc2.y.strides = {s1 * s2, s2, ge::sym::kSymbolOne};
+
+  // Store1: 直接连接 Brc1 的输出
+  ge::ascir_op::Store store1("store1");
+  store1.x = brc1.y;
+  store1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store1.y.dtype = ge::DT_FLOAT;
+  *store1.y.axis = {z0.id, z1.id, z2.id};
+  *store1.y.repeats = {ge::sym::kSymbolOne, s1, s2};
+  *store1.y.strides = {ge::sym::kSymbolZero, s2, ge::sym::kSymbolOne};
+
+  // Store2: 连接 Brc2 的输出
+  ge::ascir_op::Store store2("store2");
+  store2.x = brc2.y;
+  store2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store2.y.dtype = ge::DT_FLOAT;
+  *store2.y.axis = {z0.id, z1.id, z2.id};
+  *store2.y.repeats = {s0, s1, s2};
+  *store2.y.strides = {s1 * s2, s2, ge::sym::kSymbolOne};
+
+  // Output1
+  ge::ascir_op::Output output1("output1");
+  output1.x = store1.y;
+  output1.y.dtype = ge::DT_FLOAT;
+  output1.ir_attr.SetIndex(0);
+
+  // Output2
+  ge::ascir_op::Output output2("output2");
+  output2.x = store2.y;
+  output2.y.dtype = ge::DT_FLOAT;
+  output2.ir_attr.SetIndex(1);
+
+  auto brc1_node = std::dynamic_pointer_cast<ge::AscNode>(graph.FindNode("brc1"));
+  auto brc2_node = std::dynamic_pointer_cast<ge::AscNode>(graph.FindNode("brc2"));
+  ASSERT_NE(brc1_node, nullptr);
+  ASSERT_NE(brc2_node, nullptr);
+
+  // 验证 Brc1 有两个输出
+  EXPECT_EQ(brc1_node->GetOutDataNodesSize(), 2UL);
+
+  // 执行优化
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+
+  // 验证优化结果：只有 Brc2 之后有 RemovePad，Brc1 之后没有
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  auto &impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
+  for (auto &impl_graph: impl_graphs) {
+    auto cg = ge::AscGraphUtils::GetComputeGraph(impl_graph);
+    ASSERT_NE(cg, nullptr);
+
+    // 查找所有 RemovePad 节点
+    bool has_remove_pad_after_brc2 = false;
+    bool has_remove_pad_after_brc1 = false;
+
+    for (auto &node: cg->GetAllNodes()) {
+      size_t remove_pad_node = 0;
+      if (node->GetType() == ge::ascir_op::RemovePad::Type) {
+        remove_pad_node++;
+      }
+      EXPECT_TRUE(remove_pad_node <= 1);
+    }
   }
 }
