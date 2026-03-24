@@ -34,6 +34,59 @@ std::string PerfValueTypeToCppType(PerfValueType value_type) {
   }
 }
 
+bool IsIdentChar(char ch) {
+  const unsigned char uch = static_cast<unsigned char>(ch);
+  return std::isalnum(uch) != 0 || ch == '_';
+}
+
+std::string ReplaceIdentifierRefs(const std::string &expr_text,
+                                  const std::string &identifier,
+                                  const std::string &replacement) {
+  std::string result = expr_text;
+  size_t pos = 0U;
+  while ((pos = result.find(identifier, pos)) != std::string::npos) {
+    const bool left_ok = pos == 0U || !IsIdentChar(result[pos - 1U]);
+    const size_t end = pos + identifier.size();
+    const bool right_ok = end >= result.size() || !IsIdentChar(result[end]);
+    if (!left_ok || !right_ok) {
+      pos = end;
+      continue;
+    }
+    result.replace(pos, identifier.size(), replacement);
+    pos += replacement.size();
+  }
+  return result;
+}
+
+std::string MakeReadableUniqueName(const std::string &base_name, const std::string &result_var_name) {
+  std::string name = base_name + "_for_" + result_var_name;
+  for (char &ch : name) {
+    if (!IsIdentChar(ch)) {
+      ch = '_';
+    }
+  }
+  return name;
+}
+
+bool BuildReadableBranchNames(const std::string &cond_var_name,
+                              const std::string &result_var_name,
+                              std::string &readable_cond_var_name,
+                              std::string &true_perf_var_name,
+                              std::string &false_perf_var_name) {
+  constexpr size_t kCondPrefixLen = 3U;
+  if (cond_var_name.size() <= kCondPrefixLen || cond_var_name.rfind("is_", 0U) != 0U) {
+    return false;
+  }
+  const std::string label = cond_var_name.substr(kCondPrefixLen);
+  readable_cond_var_name = MakeReadableUniqueName(cond_var_name, result_var_name);
+  if (label.rfind("small_", 0U) == 0U) {
+    true_perf_var_name = MakeReadableUniqueName(label + "_perf", result_var_name);
+    false_perf_var_name = MakeReadableUniqueName("normal_" + label.substr(sizeof("small_") - 1U) + "_perf", result_var_name);
+    return true;
+  }
+  return false;
+}
+
 void AppendPerfIndent(std::string &out, const int32_t indent) {
   out.append(static_cast<size_t>(indent), ' ');
 }
@@ -51,10 +104,25 @@ void RenderStructuredPerfStmt(const PerfStmt &stmt, std::string &out, int32_t in
     out += ";\n";
     return;
   }
+  if (std::holds_alternative<PerfInlineBranchDecl>(stmt)) {
+    const auto &inline_decl = std::get<PerfInlineBranchDecl>(stmt);
+    AppendPerfIndent(out, indent);
+    out += PerfValueTypeToCppType(inline_decl.value_type) + " " + inline_decl.var_name + " = " +
+           inline_decl.cond_name + " ? " + Str(inline_decl.true_expr.expr) + " : " +
+           Str(inline_decl.false_expr.expr) + ";\n";
+    return;
+  }
   if (std::holds_alternative<PerfAssignStmt>(stmt)) {
     const auto &assign = std::get<PerfAssignStmt>(stmt);
     AppendPerfIndent(out, indent);
     out += assign.var_name + " = " + Str(assign.expr.expr) + ";\n";
+    return;
+  }
+  if (std::holds_alternative<PerfInlineBranchExpr>(stmt)) {
+    const auto &inline_branch = std::get<PerfInlineBranchExpr>(stmt);
+    AppendPerfIndent(out, indent);
+    out += inline_branch.var_name + " = " + inline_branch.cond_name + " ? " +
+           Str(inline_branch.true_expr.expr) + " : " + Str(inline_branch.false_expr.expr) + ";\n";
     return;
   }
   const auto &if_stmt = std::get<std::shared_ptr<PerfIfStmt>>(stmt);
@@ -74,11 +142,256 @@ void RenderStructuredPerfBlock(const PerfBlock &block, std::string &out, int32_t
   }
 }
 
+bool IsResultDeclWithoutInit(const PerfStmt &stmt,
+                             const std::string &var_name,
+                             PerfValueType result_type) {
+  if (!std::holds_alternative<PerfDeclStmt>(stmt)) {
+    return false;
+  }
+  const auto &result_decl = std::get<PerfDeclStmt>(stmt);
+  return result_decl.var_name == var_name && result_decl.value_type == result_type && !result_decl.has_init;
+}
+
+size_t SkipResultDeclWithoutInit(const StructuredPerfDecl &decl, const std::string &var_name) {
+  if (!decl.block.stmts.empty() && IsResultDeclWithoutInit(decl.block.stmts.front(), var_name, decl.result_type)) {
+    return 1U;
+  }
+  return 0U;
+}
+
+bool IsSingleTargetAssignStmt(const PerfStmt &stmt,
+                              const std::string &var_name,
+                              PerfAssignStmt &assign_stmt) {
+  if (!std::holds_alternative<PerfAssignStmt>(stmt)) {
+    return false;
+  }
+  assign_stmt = std::get<PerfAssignStmt>(stmt);
+  return assign_stmt.var_name == var_name;
+}
+
+bool IsSingleTargetDeclStmt(const PerfStmt &stmt,
+                            const std::string &var_name,
+                            PerfDeclStmt &decl_stmt) {
+  if (!std::holds_alternative<PerfDeclStmt>(stmt)) {
+    return false;
+  }
+  decl_stmt = std::get<PerfDeclStmt>(stmt);
+  return decl_stmt.var_name == var_name;
+}
+
+bool TryRenderSingleStmtInit(const StructuredPerfDecl &decl,
+                             const std::string &var_name,
+                             std::string &out) {
+  const size_t stmt_index = SkipResultDeclWithoutInit(decl, var_name);
+  if (decl.block.stmts.size() != stmt_index + 1U) {
+    return false;
+  }
+
+  PerfAssignStmt assign_stmt;
+  if (IsSingleTargetAssignStmt(decl.block.stmts[stmt_index], var_name, assign_stmt)) {
+    out = "  " + PerfValueTypeToCppType(decl.result_type) + " " + var_name + " = " +
+          Str(assign_stmt.expr.expr) + ";\n";
+    return true;
+  }
+
+  PerfDeclStmt decl_stmt;
+  if (!IsSingleTargetDeclStmt(decl.block.stmts[stmt_index], var_name, decl_stmt) || !decl_stmt.has_init) {
+    return false;
+  }
+  out = "  " + PerfValueTypeToCppType(decl.result_type) + " " + var_name + " = " +
+        Str(decl_stmt.init_expr.expr) + ";\n";
+  return true;
+}
+
+bool TryRenderSingleAliasBlockInit(const StructuredPerfDecl &decl,
+                                   const std::string &var_name,
+                                   std::string &out) {
+  const size_t stmt_index = SkipResultDeclWithoutInit(decl, var_name);
+  if (decl.block.stmts.size() != stmt_index + 2U) {
+    return false;
+  }
+
+  PerfDeclStmt local_decl;
+  PerfAssignStmt assign_stmt;
+  if (!IsSingleTargetDeclStmt(decl.block.stmts[stmt_index], var_name, local_decl) &&
+      std::holds_alternative<PerfDeclStmt>(decl.block.stmts[stmt_index])) {
+    local_decl = std::get<PerfDeclStmt>(decl.block.stmts[stmt_index]);
+  } else {
+    return false;
+  }
+  if (!local_decl.has_init || local_decl.var_name == var_name) {
+    return false;
+  }
+  if (!IsSingleTargetAssignStmt(decl.block.stmts[stmt_index + 1U], var_name, assign_stmt)) {
+    return false;
+  }
+  if (Str(assign_stmt.expr.expr) != local_decl.var_name) {
+    return false;
+  }
+  out = "  " + PerfValueTypeToCppType(decl.result_type) + " " + var_name + " = " +
+        Str(local_decl.init_expr.expr) + ";\n";
+  return true;
+}
+
+bool TryRenderSimpleBranchBlockInit(const StructuredPerfDecl &decl,
+                                    const std::string &var_name,
+                                    std::string &out) {
+  const size_t stmt_index = SkipResultDeclWithoutInit(decl, var_name);
+  if (decl.block.stmts.size() < stmt_index + 2U) {
+    return false;
+  }
+  if (!std::holds_alternative<PerfDeclStmt>(decl.block.stmts[stmt_index])) {
+    return false;
+  }
+  const auto &cond_decl = std::get<PerfDeclStmt>(decl.block.stmts[stmt_index]);
+  if (cond_decl.value_type != PerfValueType::kBool || !cond_decl.has_init) {
+    return false;
+  }
+
+  const size_t assign_index = decl.block.stmts.size() - 1U;
+  if (!std::holds_alternative<PerfAssignStmt>(decl.block.stmts[assign_index])) {
+    return false;
+  }
+  const auto &assign_stmt = std::get<PerfAssignStmt>(decl.block.stmts[assign_index]);
+  if (assign_stmt.var_name != var_name) {
+    return false;
+  }
+
+  const std::string cond_expr_text = Str(cond_decl.init_expr.expr);
+  const std::string assign_expr_text = Str(assign_stmt.expr.expr);
+  const std::string ternary_prefix = cond_decl.var_name + " ? ";
+  const size_t ternary_pos = assign_expr_text.find(ternary_prefix);
+  const bool has_direct_result_ternary = ternary_pos != std::string::npos && ternary_pos == 0U;
+  size_t colon_pos = std::string::npos;
+  if (has_direct_result_ternary) {
+    colon_pos = assign_expr_text.find(" : ", ternary_prefix.size());
+    if (colon_pos == std::string::npos) {
+      return false;
+    }
+  }
+
+  std::map<std::string, std::string> true_local_exprs;
+  std::map<std::string, std::string> false_local_exprs;
+  for (size_t i = stmt_index + 1U; i < assign_index; ++i) {
+    if (std::holds_alternative<std::shared_ptr<PerfIfStmt>>(decl.block.stmts[i])) {
+      return false;
+    }
+    if (std::holds_alternative<PerfInlineBranchExpr>(decl.block.stmts[i])) {
+      return false;
+    }
+    if (std::holds_alternative<PerfAssignStmt>(decl.block.stmts[i])) {
+      return false;
+    }
+    if (!std::holds_alternative<PerfDeclStmt>(decl.block.stmts[i]) &&
+        !std::holds_alternative<PerfInlineBranchDecl>(decl.block.stmts[i])) {
+      return false;
+    }
+
+    if (std::holds_alternative<PerfDeclStmt>(decl.block.stmts[i])) {
+      const auto &local_decl = std::get<PerfDeclStmt>(decl.block.stmts[i]);
+      if (!local_decl.has_init || local_decl.var_name == var_name || local_decl.var_name == cond_decl.var_name) {
+        return false;
+      }
+      const std::string local_expr = Str(local_decl.init_expr.expr);
+      true_local_exprs.emplace(local_decl.var_name, local_expr);
+      false_local_exprs.emplace(local_decl.var_name, local_expr);
+      continue;
+    }
+
+    const auto &inline_decl = std::get<PerfInlineBranchDecl>(decl.block.stmts[i]);
+    if (inline_decl.var_name == var_name || inline_decl.var_name == cond_decl.var_name) {
+      return false;
+    }
+    if (inline_decl.cond_name != cond_decl.var_name) {
+      return false;
+    }
+    true_local_exprs.emplace(inline_decl.var_name, Str(inline_decl.true_expr.expr));
+    false_local_exprs.emplace(inline_decl.var_name, Str(inline_decl.false_expr.expr));
+  }
+
+  if (has_direct_result_ternary) {
+    std::string true_expr = assign_expr_text.substr(ternary_prefix.size(), colon_pos - ternary_prefix.size());
+    std::string false_expr = assign_expr_text.substr(colon_pos + 3U);
+    for (const auto &local_expr : true_local_exprs) {
+      true_expr = ReplaceIdentifierRefs(true_expr, local_expr.first, "(" + local_expr.second + ")");
+    }
+    for (const auto &local_expr : false_local_exprs) {
+      false_expr = ReplaceIdentifierRefs(false_expr, local_expr.first, "(" + local_expr.second + ")");
+    }
+
+    for (const auto &local_expr : true_local_exprs) {
+      if (true_expr.find(local_expr.first) != std::string::npos) {
+        return false;
+      }
+    }
+    for (const auto &local_expr : false_local_exprs) {
+      if (false_expr.find(local_expr.first) != std::string::npos) {
+        return false;
+      }
+    }
+
+    out = "  " + PerfValueTypeToCppType(decl.result_type) + " " + var_name + " = " +
+          cond_expr_text + " ? " + true_expr + " : " + false_expr + ";\n";
+    return true;
+  }
+
+  std::string true_expr = assign_expr_text;
+  std::string false_expr = assign_expr_text;
+  bool has_branch_local = false;
+  for (const auto &local_expr : true_local_exprs) {
+    const std::string next_true_expr = ReplaceIdentifierRefs(true_expr, local_expr.first, "(" + local_expr.second + ")");
+    const std::string next_false_expr = ReplaceIdentifierRefs(false_expr, local_expr.first, "(" + false_local_exprs[local_expr.first] + ")");
+    const bool used_in_result = next_true_expr != true_expr || next_false_expr != false_expr;
+    has_branch_local = has_branch_local || used_in_result;
+    true_expr = next_true_expr;
+    false_expr = next_false_expr;
+  }
+  if (!has_branch_local) {
+    return false;
+  }
+  for (const auto &local_expr : true_local_exprs) {
+    if (true_expr.find(local_expr.first) != std::string::npos || false_expr.find(local_expr.first) != std::string::npos) {
+      return false;
+    }
+  }
+
+  std::string readable_cond_var_name;
+  std::string true_perf_var_name;
+  std::string false_perf_var_name;
+  if (!BuildReadableBranchNames(cond_decl.var_name, var_name, readable_cond_var_name, true_perf_var_name,
+                                false_perf_var_name)) {
+    return false;
+  }
+
+  out = "  bool " + readable_cond_var_name + " = " + cond_expr_text + ";\n";
+  out += "  " + PerfValueTypeToCppType(decl.result_type) + " " + true_perf_var_name + " = " + true_expr + ";\n";
+  out += "  " + PerfValueTypeToCppType(decl.result_type) + " " + false_perf_var_name + " = " + false_expr + ";\n";
+  out += "  " + PerfValueTypeToCppType(decl.result_type) + " " + var_name + " = " + readable_cond_var_name +
+         " ? " + true_perf_var_name + " : " + false_perf_var_name + ";\n";
+  return true;
+}
+
 std::string RenderStructuredPerfDecl(const StructuredPerfDecl &decl, const std::string &var_name) {
+  std::string trivial_rendered;
+  if (TryRenderSingleStmtInit(decl, var_name, trivial_rendered) ||
+      TryRenderSingleAliasBlockInit(decl, var_name, trivial_rendered) ||
+      TryRenderSimpleBranchBlockInit(decl, var_name, trivial_rendered)) {
+    return trivial_rendered;
+  }
+
   std::string out;
-  out += "  double " + var_name + ";\n";
+  out += "  " + PerfValueTypeToCppType(decl.result_type) + " " + var_name + ";\n";
   out += "  {\n";
-  RenderStructuredPerfBlock(decl.block, out, 4);
+  size_t stmt_index = 0U;
+  if (!decl.block.stmts.empty() && std::holds_alternative<PerfDeclStmt>(decl.block.stmts.front())) {
+    const auto &result_decl = std::get<PerfDeclStmt>(decl.block.stmts.front());
+    if (result_decl.var_name == var_name && result_decl.value_type == decl.result_type && !result_decl.has_init) {
+      stmt_index = 1U;
+    }
+  }
+  for (; stmt_index < decl.block.stmts.size(); ++stmt_index) {
+    RenderStructuredPerfStmt(decl.block.stmts[stmt_index], out, 4);
+  }
   out += "  }\n";
   return out;
 }
