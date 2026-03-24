@@ -121,31 +121,31 @@ graphStatus ClearControlEdgeRelation(std::map<std::string, std::vector<NodePtr>>
 graphStatus DumpSubgraphFromOriginNodes(const AutoFuseAttrs &fuse_attrs,
                                         const NodePtr &asc_node,
                                         const ComputeGraphPtr &pre_lowering_graph) {
-  std::count << "dadian0" << std::endl;
+  std::cout << "dadian0" << std::endl;
   GE_ASSERT_NOTNULL(asc_node);
   GE_ASSERT_NOTNULL(pre_lowering_graph);
-  std::count << "dadian1" << std::endl;
+  std::cout << "dadian1" << std::endl;
 
   const auto &origin_nodes = fuse_attrs.GetOriginNodes();
   GE_ASSERT(!origin_nodes.empty(), "No origin nodes to dump for node %s", asc_node->GetName().c_str());
-  std::count << "dadian2" << std::endl;
+  std::cout << "dadian2" << std::endl;
 
   std::set<NodePtr> node_set;
   for (const ge::Node *raw_node : origin_nodes) {
     GE_ASSERT_NOTNULL(raw_node);
-    std::count << "dadian2.1" << std::endl;
+    std::cout << "dadian2.1" << std::endl;
     const NodePtr node_ptr = pre_lowering_graph->FindNode(raw_node->GetName());
     GE_ASSERT(node_ptr != nullptr, "Node %s not found in pre-lowering graph when dumping subgraph for %s",
               raw_node->GetName().c_str(), asc_node->GetName().c_str());
-    std::count << "dadian2.2" << std::endl;
+    std::cout << "dadian2.2" << std::endl;
     node_set.insert(node_ptr);
   }
-  std::count << "dadian3" << std::endl;
+  std::cout << "dadian3" << std::endl;
 
   const std::string subgraph_name = asc_node->GetName() + "_origin_subgraph";
   const ComputeGraphPtr sub_compute_graph = GraphUtils::BuildSubgraphWithNodes(pre_lowering_graph, node_set, subgraph_name);
   GE_ASSERT_NOTNULL(sub_compute_graph);
-  std::count << "dadian4" << std::endl;
+  std::cout << "dadian4" << std::endl;
 
   AutofuseUtils::DumpGEGraph(sub_compute_graph, kLoweringDir, subgraph_name);
   AutofuseUtils::DumpGraphToOnnx(*sub_compute_graph, kLoweringDir, subgraph_name);
@@ -154,7 +154,7 @@ graphStatus DumpSubgraphFromOriginNodes(const AutoFuseAttrs &fuse_attrs,
   const std::string file_name = subgraph_name + ".om";
   const graphStatus ret = ge_graph.SaveToFile(file_name.c_str());
   GE_ASSERT(ret == GRAPH_SUCCESS, "SaveToFile failed for subgraph %s, ret=%d", file_name.c_str(), ret);
-  std::count << "dadian5" << std::endl;
+  std::cout << "dadian5" << std::endl;
   GELOGI("Saved origin subgraph to file: %s", file_name.c_str());
   return GRAPH_SUCCESS;
 }
