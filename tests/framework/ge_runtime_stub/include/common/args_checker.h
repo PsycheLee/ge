@@ -359,7 +359,7 @@ private:
     auto& list1 = stub_.GetRtsRuntimeStub().GetAllLaunchArgs();
     auto& list2 = stub_.GetAclRuntimeStub().GetAllLaunchArgs();
 
-    std::vector<std::reference_wrapper<const ge::GetAllLaunchArgs>> merged;
+    std::vector<std::reference_wrapper<const ge::GeFakeLaunchArgs>> merged;
     merged.reserve(list1.size() + list2.size());
     merged.insert(merged.end(), list1.begin(), list1.end());
     merged.insert(merged.end(), list2.begin(), list2.end());
