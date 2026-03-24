@@ -1137,8 +1137,11 @@ def asc_graph_compile_post(
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    host_so = get_prebuilt_host_so(kernel_name, host_so)
     kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
-    shutil.copy(host_so, os.path.join(kernel_meta_dir, "kernel_meta"))
+    target_so = os.path.join(kernel_meta_dir, "kernel_meta")
+    CommonUtility.print_compile_log("", f"copy host so: {host_so} -> {target_so}", AscendCLogLevel.LOG_INFO)
+    shutil.copy(host_so, target_so)
     modify_json_file(json_file, host_so)
     if os.path.exists(kernel_file):
         os.remove(kernel_file)
@@ -1170,10 +1173,28 @@ def create_compile_dirs(temp_dir) -> tuple:
     return kernel_build_dir, host_build_dir
 
 
+def get_prebuilt_host_so(kernel_name, default_host_so):
+    prebuilt_so_dir = os.getenv("AUTOFUSE_PREBUILT_SO_DIR", "")
+    if prebuilt_so_dir == "":
+        return default_host_so
+
+    prebuilt_host_so = os.path.join(prebuilt_so_dir, f"lib{kernel_name}.so")
+    if os.path.exists(prebuilt_host_so):
+        CommonUtility.print_compile_log("", f"use prebuilt so: {prebuilt_host_so}", AscendCLogLevel.LOG_INFO)
+        return prebuilt_host_so
+
+    CommonUtility.print_compile_log(
+        "", f"prebuilt so not found, fallback to compiled so: {prebuilt_host_so}", AscendCLogLevel.LOG_WARNING)
+    return default_host_so
+
+
 def copy_so_and_modify_json(host_build_dir, kernel_name, json_file):
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    host_so = get_prebuilt_host_so(kernel_name, host_so)
     kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
-    shutil.copy(host_so, os.path.join(kernel_meta_dir, "kernel_meta"))
+    target_so = os.path.join(kernel_meta_dir, "kernel_meta")
+    CommonUtility.print_compile_log("", f"copy host so: {host_so} -> {target_so}", AscendCLogLevel.LOG_INFO)
+    shutil.copy(host_so, target_so)
     modify_json_file(json_file, host_so)
 
 
