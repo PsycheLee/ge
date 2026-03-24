@@ -1467,7 +1467,7 @@ dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
     CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
     CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
     CHAIN(NODE("add_2", add2)->EDGE(1, 0)->NODE("add_3", add3));
-    CHAIN(NODE("data_3", data3)->EDGE(1, 1)->NODE("add_3", add3));
+    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add_3", add3));
     CHAIN(NODE("add_3", add3)->EDGE(0, 0)->NODE("Print", print));
   };
   auto graph = ToGeGraph(g1);
@@ -1475,7 +1475,7 @@ dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   auto root_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
   auto add_1_node = root_graph->FindNode("add_1");
   add_1_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore.c_str());
-
+  add_1_node->GetOpDesc()->SetOpEngineName("AIcoreEngine");
 
   add_1_node->GetOpDesc()->AppendIrInput("x", IrInputType::kIrInputRequired);
   add_1_node->GetOpDesc()->AppendIrInput("y", IrInputType::kIrInputRequired);
@@ -1487,6 +1487,7 @@ dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
 
   auto add_2_node = root_graph->FindNode("add_2");
   add_2_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore.c_str());
+  add_2_node->GetOpDesc()->SetOpEngineName("AIcoreEngine");
 
   add_2_node->GetOpDesc()->AppendIrInput("x", IrInputType::kIrInputRequired);
   add_2_node->GetOpDesc()->AppendIrInput("y", IrInputType::kIrInputRequired);
