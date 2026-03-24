@@ -250,6 +250,7 @@ public:
   virtual aclError aclmdlDestroyConfigHandle(aclmdlConfigHandle *handle);
   virtual void aclDestroyTensorDesc(const aclTensorDesc *desc);
   virtual aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer);
+  virtual  rtError_t rtSetTaskTag(const char *taskTag);
 
 private:
   static std::mutex mutex_;

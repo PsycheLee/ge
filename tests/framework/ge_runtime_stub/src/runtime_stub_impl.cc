@@ -309,6 +309,11 @@ rtError_t RuntimeStubImpl::rtSetTaskTag(const char *taskTag) {
   return RT_ERROR_NONE;
 }
 
+rtError_t AclRuntimeStubImpl::rtSetTaskTag(const char *taskTag) {
+  last_tag_ = std::make_unique<std::string>(taskTag);
+  return RT_ERROR_NONE;
+}
+
 const std::list<ge::GeFakeLaunchArgs> &RuntimeStubImpl::GetAllLaunchArgs() const {
   return all_launch_args_;
 }
