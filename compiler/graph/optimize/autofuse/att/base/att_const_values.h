@@ -243,6 +243,7 @@ inline const std::string kCeil = "Ceil";
 inline const std::string kCos = "Cos";
 inline const std::string kAcos = "Acos";
 inline const std::string kCosh = "Cosh";
+inline const std::string kSinh = "Sinh";
 inline const std::string kDigamma = "Digamma";
 inline const std::string kErfc = "Erfc";
 inline const std::string kErfcx = "Erfcx";
@@ -298,6 +299,7 @@ inline const std::string kLShift = "LShift";
 inline const std::string kMod = "Mod";
 inline const std::string kIsnan = "Isnan";
 inline const std::string kSin = "Sin";
+inline const std::string kTan = "Tan";
 inline const std::string kAcosh = "Acosh";
 inline const std::string kAsin = "Asin";
 inline const std::string kAsinh = "Asinh";
@@ -315,6 +317,10 @@ inline const std::string kConcat = "Concat";
 inline const std::string kNop = "Nop";
 inline const std::string kTranspose = "Transpose";
 inline const std::string kSplit = "Split";
+inline const std::string kSquare = "Square";
+inline const std::string kRoundToInt = "RoundToInt";
+inline const std::string kTruncToInt = "TruncToInt";
+inline const std::string kTrunc = "Trunc";
 #define JOIN(a, b) a##b
 #define JOIN_A_B_C(a, b, c) a##b##c
 }  // namespace att

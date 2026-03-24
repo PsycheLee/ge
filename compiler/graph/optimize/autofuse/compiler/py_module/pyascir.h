@@ -63,9 +63,11 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Sign)             \
   OP(Tanh)             \
   OP(Sin)              \
+  OP(Tan)              \
   OP(Acosh)            \
   OP(Asinh)            \
   OP(Asin)             \
+  OP(Sinh)             \
   OP(Atan)             \
   OP(Atanh)            \
   OP(Digamma)          \
@@ -121,5 +123,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Split)            \
   OP(Axpy)             \
   OP(CopySign)         \
-  OP(Ceil2Int)
+  OP(Ceil2Int)         \
+  OP(Trunc)            \
+  OP(TruncToInt)
 #endif
