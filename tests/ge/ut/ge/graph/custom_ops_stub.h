@@ -18,9 +18,9 @@
 
 class MyCustomOp : public ge::BaseCustomOp {
  public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
   };
 };
 
