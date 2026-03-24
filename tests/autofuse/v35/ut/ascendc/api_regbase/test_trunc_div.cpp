@@ -42,13 +42,12 @@ class TestRegbaseApiTruncDiv :public testing::Test {
     LocalTensor<T> l_x1 = x1buf.Get<T>();
     LocalTensor<T> l_x2 = x2buf.Get<T>();
 
-
     LocalTensor<T> l_y = ybuf.Get<T>();
     LocalTensor<uint8_t> l_tmp = tmp.Get<uint8_t>();
 
     GmToUb(l_x1, param.src0, param.size);
     GmToUb(l_x2, param.src1, param.size);
-    TruncDivExtend(l_y, l_x1, l_x2, param.size, l_tmp);
+    TruncDivExtend(l_y, l_x1, l_x2, param.size);
     UbToGm(param.y, l_y, param.size);
   }
 
@@ -81,13 +80,13 @@ class TestRegbaseApiTruncDiv :public testing::Test {
   template <typename T>
   static uint32_t Valid(TensorTruncDivInputParam<T> &param) {
     uint32_t diff_count = 0;
-    for (uint32_t i = 0; i < comp_size; i++) {
+    for (uint32_t i = 0; i < param.size; i++) {
       auto diff = (double)(param.y[i] - param.exp[i]);
       if (diff < -1e-5 || diff > 1e-5) {
         diff_count++;
-        printf("diff at index %d: x: %f, y: %f, expect: %f, diff: %f\n", i, static_cast<float>(param.x[i]),
-               static_cast<float>(param.y[i]), static_cast<float>(param.exp[i]),
-               static_cast<float>(param.y[i] - param.exp[i]));
+        printf("diff at index %d: src0: %f, src1: %f, y: %f, expect: %f, diff: %f\n", i,
+               static_cast<float>(param.src0[i]), static_cast<float>(param.src1[i]), static_cast<float>(param.y[i]),
+               static_cast<float>(param.exp[i]), static_cast<float>(param.y[i] - param.exp[i]));
       }
     }
     return diff_count;
@@ -107,7 +106,7 @@ class TestRegbaseApiTruncDiv :public testing::Test {
     ICPU_RUN_KF(kernel, 1);
 
     // 验证结果
-    uint32_t diff_count = Valid(param.y, param.exp, param.size);
+    uint32_t diff_count = Valid(param);
     EXPECT_EQ(diff_count, 0);
   }
 };
