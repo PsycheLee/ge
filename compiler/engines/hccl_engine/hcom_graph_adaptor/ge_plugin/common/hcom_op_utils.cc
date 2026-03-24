@@ -22,6 +22,9 @@
 #include "mmpa/mmpa_api.h"
 #include "offline_build_config_parse.h"
 #include "graph/ge_context.h"
+#include "runtime/rt_external.h"
+#include <mutex>
+#include <cerrno>
 
 namespace hccl {
 const std::string HCOM_ATTR_ROOT = "root_rank";
@@ -32,6 +35,51 @@ const std::string HCOM_ATTR_REDUCTION = "reduction";
 const std::string HCOM_ATTR_DEST_RANK = "dest_rank";
 const std::string HCOM_ATTR_SR_TAG = "sr_tag";
 const std::string HCOM_ATTR_SRC_RANK = "src_rank";
+
+namespace {
+static std::once_flag g_padding_size_flag;
+static int64_t g_cached_padding_size = 32;  // 默认值
+
+static HcclResult QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
+  constexpr uint32_t kMaxValueLen = 32U;
+  char padding_size_str[kMaxValueLen] = {0};
+
+  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
+  if (ret != RT_ERROR_NONE) {
+    HCCL_ERROR("[Get][PaddingSize] rtGetSocSpec failed, ret=%d", ret);
+    return HCCL_E_PARA;
+  }
+
+  char *end_ptr = nullptr;
+  errno = 0;
+  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
+  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
+    HCCL_ERROR("[Get][PaddingSize] Invalid padding_size value: %s", padding_size_str);
+    return HCCL_E_PARA;
+  }
+
+  if (padding_size < 0) {
+    HCCL_ERROR("[Get][PaddingSize] padding_size %" PRId64 " is negative", padding_size);
+    return HCCL_E_PARA;
+  }
+
+  return HCCL_SUCCESS;
+}
+}  // namespace
+
+HcclResult HcomOpUtils::GetPaddingSizeFromSocSpec(int64_t &padding_size) {
+  std::call_once(g_padding_size_flag, []() {
+    int64_t queried_padding_size = 32;
+    if (QueryPaddingSizeFromSocSpec(queried_padding_size) != HCCL_SUCCESS) {
+      // 查询失败，使用默认值 32
+      HCCL_WARN("[Get][PaddingSize] Query failed, using default value 32");
+      queried_padding_size = 32;
+    }
+    g_cached_padding_size = queried_padding_size;
+  });
+  padding_size = g_cached_padding_size;
+  return HCCL_SUCCESS;
+}
 
 HcclResult HcomOpUtils::GetReduction(const ge::OpDescPtr &opDescPtr, HcclReduceOp &reduction) {
   std::string sReduction;
