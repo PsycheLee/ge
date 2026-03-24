@@ -13,6 +13,7 @@
 
 #include "ops_kernel_builder_base.h"
 #include "op_hcom_comm.h"
+#include "common/adapter_dlhcclfunc.h"
 
 namespace hccl {
 class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
@@ -26,7 +27,7 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
                           std::vector<domi::TaskDef> &taskDefList) override;
 
  protected:
-  HcclResult CheckSupportedOP(const std::string &sCollectiveType) const override;
+  HcclResult CheckSupportedOP(const std::string &sCollectiveType) const;
 
  private:
   HcclResult HcomCalcOpRunningParam(ge::Node &node);
@@ -35,6 +36,7 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
                             std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
+  HcclResult SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParam, std::string &sCollectiveType);
   HcclResult SetOpWorkerSpaceForKnowShape(ge::Node &node, u64 &opMemSize);
   HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const override;
   HcclResult SetOpMemAttr(ge::Node &node, const std::string &sCollectiveType, const u64 &opMemSize) override;
@@ -48,20 +50,14 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
                                             HcclReduceOp &reduction);
   HcclResult CheckSuperKernelEligibility(ge::Node &node, const ge::OpDescPtr &opDescPtr,
                                          std::string &sCollectiveType, std::string &superKernelScope,
-                                         HcclCMDType &opType, bool &needProcess) const;
+                                         HcclCMDType &opType, bool &needProcess);
   HcclResult SetAivSuperKernelBinaryAttrs(const ge::OpDescPtr &opDescPtr, HcclCMDType opType, HcclDataType dataType,
-                                          const std::string &algName, std::string &funcName);
-  HcclResult SetAivSuperKernelBinaryAttrFor950(const ge::OpDescPtr &opDescPtr, HcclCMDType opType,
-                                               HcclDataType dataType, const std::string &algName,
-                                               std::string &funcName, const std::string & binPath) const;
-  HcclResult SetAivSuperKernelBinaryAttrForDeter(const ge::OpDescPtr &opDescPtr, HcclCMDType opType,
-                                                 const std::string &algName, std::string &funcName,
-                                                 const std::string & binPath) const;
+                                          const std::string &algName);
   HcclResult SetSuperKernelBlockDim(const ge::OpDescPtr &opDescPtr, const std::string &group, HcclCMDType opType,
-                                    u64 count, void *counts, HcclDataType dataType, u32 aivCoreLimit, char *algName,
-                                    u32 rankSize) const;
+                                    u64 count, HcclDataType dataType, u32 aivCoreLimit, char *algName,
+                                    u32 rankSize);
   HcclResult SetSuperKernelScopeAttr(ge::Node &node);
-  HcclResult SKGetAlgPath(HcclCMDType opType, std::string &binaryPath) const;
+  HcclResult SKGetAlgPath(HcclCMDType opType, std::string &binaryPath);
   HcclResult GetHcomReceiveOpOutputSize(const ge::OpDescPtr &op, u32 dataTypeSize, u64 &outputSize);
   HcclResult GetRootGraphID(const ge::Node &node, uint32_t &graphId);
   HcclResult GetCommFromOpDesc(const ge::OpDescPtr &op, int64_t &hcomComm, std::string &sGroup);
@@ -90,15 +86,15 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult GetNeedMapRankFromDesc(const ge::OpDescPtr &op, bool &needMapRank);
   HcclResult GenerateTaskPrivateDef(const ge::Node &node, HCCL_KERNEL_INFO_PRIVATE_DEF &privateDefBuf,
                                     domi::TaskDef &taskDef, const std::string sCollectiveType);
-  HcclResult PrepareSelectAivParam(ge::Node &node, const std::string& sCollectiveType,
-                                   int64_t &hcomComm, std::string &sGroup, u32 &rankSize,
-                                   u64 &count, void *&counts, HcclDataType &dataType, HcclCMDType &opType,
-                                   HcclReduceOp &reduction, u32 &aivCoreLimit);
-  HcclResult JudgeIsAivMode(ge::Node &node, const std::string& sCollectiveType, bool &ifAiv);
+  HcclResult JudgeIsAivMode(ge::Node &node, const std::string& sCollectiveType, bool &ifAiv, int64_t &hcomComm,
+                            std::string &sGroup, u32 &rankSize, u64 &count, HcclDataType &dataType, HcclCMDType &opType,
+                            HcclReduceOp &reduction, u32 &aivCoreLimit, char *algName);
+  HcclResult JudgeIsAivMode(ge::Node &node, const std::string& sCollectiveType, bool &ifAiv); // 保持向后兼容
   HcclResult GetCountsFromOpDesc(const ge::Node &node, void *&counts, HcclCMDType opType);
   HcclResult SetAttachedStreamInfoList(ge::Node &node, const std::string &group);  // 设置附属从流信息
   HcclResult TaskDefSetNumBlocks(const ge::Node &node, domi::TaskDef &taskDef, const std::string sCollectiveType,
                                  const u32 aivCoreLimit);
+  HcclResult IsUsingOpenSource(bool &opensource) const;
   int32_t optionFeatureBaseRefreshable_;
 };
 }  // namespace hccl
