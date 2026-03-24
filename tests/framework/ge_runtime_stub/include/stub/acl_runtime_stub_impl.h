@@ -84,8 +84,6 @@ class AclRuntimeStubImpl : public ge::AclRuntimeStub {
     stream_stub_.LaunchTaskToStream(task_type, stream);
   }
 
-  rtError_t rtSetTaskTag(const char *taskTag) override;
-
  protected:
   aclError aclrtStreamGetId(aclrtStream stream, int32_t *streamId) override;
 
