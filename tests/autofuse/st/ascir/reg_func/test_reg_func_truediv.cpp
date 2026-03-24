@@ -36,19 +36,156 @@ protected:
  * @tc.number: CalcTrueDivTmpSize_Test_001
  * @tc.desc: Test when node is valid then CalcTrueDivTmpSize returns correct size
  */
-TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
+TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenInputsIsInt32)
 {
-    ge::SizeVar s0(ge::Symbol("s0"));
-    ge::SizeVar s1(ge::Symbol("s1"));
-    ge::SizeVar s2(ge::Symbol("s2"));
-
-    ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-    ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-    ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
-
     ge::AscGraph graph("test");
-    ge::ascir_op::Data x("x", graph);
-    auto node = graph.FindNode("x");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", s1);
+    auto z2 = graph.CreateAxis("z1", s2);
+
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Data x2("x2", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Load load2("load2");
+    ge::ascir_op::TrueDiv truediv("truediv");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, z1.id, z2.id};
+    x1.y.dtype = ge::DT_INT32;
+    *x1.y.axis = {z0.id, z1.id, z2.id};
+    *x1.y.repeats = {s0, s1, s2};
+    *x1.y.strides = {s1*s2, s2, Symbol(1)};
+
+    x2.attr.sched.axis = {z0.id, z1.id, z2.id};
+    x2.y.dtype = ge::DT_INT32;
+    *x2.y.axis = {z0.id, z1.id, z2.id};
+    *x2.y.repeats = {s0, s1, s2};
+    *x2.y.strides = {s1*s2, s2, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+    load1.y.dtype = ge::DT_INT32;
+    *load1.y.axis = {z0.id, z1.id, z2.id};
+    *load1.y.repeats = {s0, s1, s2};
+    *load1.y.strides = {s1*s2, s2, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+    load2.x = x2.y;
+    load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+    load2.y.dtype = ge::DT_INT32;
+    *load2.y.axis = {z0.id, z1.id, z2.id};
+    *load2.y.repeats = {s0, s1, s2};
+    *load2.y.strides = {s1*s2, s2, Symbol(1)};
+    *load2.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+    truediv.x1 = load1.y;
+    truediv.x2 = load2.y;
+    truediv.attr.sched.axis = {z0.id, z1.id, z2.id};
+    truediv.y.dtype = ge::DT_FLOAT;
+    *truediv.y.axis = {z0.id, z1.id, z2.id};
+    *truediv.y.repeats = {s0, s1, s2};
+    *truediv.y.strides = {s1*s2, s2, Symbol(1)};
+
+    store.x = truediv.y;
+    store.attr.sched.axis = {z0.id, z1.id, z2.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, z1.id, z2.id};
+    *store.y.repeats = {s0, s1, s2};
+    *store.y.strides = {s1*s2, s2, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, z1.id, z2.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, z1.id, z2.id};
+    *y.y.repeats = {s0, s1, s2};
+    *y.y.strides = {s1*s2, s2, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("truediv");
+    node->inputs[0].attr.vectorized_strides = {s1*s2, s2, Symbol(1)};
+    node->inputs[1].attr.vectorized_strides = {s1*s2, s2, Symbol(1)};
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcTrueDivTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, Symbol(32) * ge::sym::Ceiling((ge::sym::Rational(1 , 4) * s0 * s1 * s2)));
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
+}
+
+TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenInputsIsFloat)
+{
+    ge::AscGraph graph("test");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", s1);
+    auto z2 = graph.CreateAxis("z1", s2);
+
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Data x2("x2", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Load load2("load2");
+    ge::ascir_op::TrueDiv truediv("truediv");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, z1.id, z2.id};
+    x1.y.dtype = ge::DT_FLOAT;
+    *x1.y.axis = {z0.id, z1.id, z2.id};
+    *x1.y.repeats = {s0, s1, s2};
+    *x1.y.strides = {s1*s2, s2, Symbol(1)};
+
+    x2.attr.sched.axis = {z0.id, z1.id, z2.id};
+    x2.y.dtype = ge::DT_FLOAT;
+    *x2.y.axis = {z0.id, z1.id, z2.id};
+    *x2.y.repeats = {s0, s1, s2};
+    *x2.y.strides = {s1*s2, s2, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+    load1.y.dtype = ge::DT_FLOAT;
+    *load1.y.axis = {z0.id, z1.id, z2.id};
+    *load1.y.repeats = {s0, s1, s2};
+    *load1.y.strides = {s1*s2, s2, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+    load2.x = x2.y;
+    load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+    load2.y.dtype = ge::DT_FLOAT;
+    *load2.y.axis = {z0.id, z1.id, z2.id};
+    *load2.y.repeats = {s0, s1, s2};
+    *load2.y.strides = {s1*s2, s2, Symbol(1)};
+    *load2.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+    truediv.x1 = load1.y;
+    truediv.x2 = load2.y;
+    truediv.attr.sched.axis = {z0.id, z1.id, z2.id};
+    truediv.y.dtype = ge::DT_FLOAT;
+    *truediv.y.axis = {z0.id, z1.id, z2.id};
+    *truediv.y.repeats = {s0, s1, s2};
+    *truediv.y.strides = {s1*s2, s2, Symbol(1)};
+
+    store.x = truediv.y;
+    store.attr.sched.axis = {z0.id, z1.id, z2.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, z1.id, z2.id};
+    *store.y.repeats = {s0, s1, s2};
+    *store.y.strides = {s1*s2, s2, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, z1.id, z2.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, z1.id, z2.id};
+    *y.y.repeats = {s0, s1, s2};
+    *y.y.strides = {s1*s2, s2, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("truediv");
+    node->inputs[0].attr.vectorized_strides = {s1*s2, s2, Symbol(1)};
+    node->inputs[1].attr.vectorized_strides = {s1*s2, s2, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcTrueDivTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
     ASSERT_EQ(result[0]->size, ge::Symbol(8192));
