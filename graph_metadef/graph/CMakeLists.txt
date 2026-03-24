@@ -391,6 +391,10 @@ list(TRANSFORM STUB_HEADER_LIST
     OUTPUT_VARIABLE STUB_SRC_LIST
 )
 
+foreach (stub_header IN LISTS STUB_HEADER_LIST)
+    message(STATUS "===========stub_header file: ${stub_header}")
+endforeach ()
+
 add_custom_command(
     OUTPUT ${STUB_SRC_LIST}
     COMMAND echo "Generating stub files."
