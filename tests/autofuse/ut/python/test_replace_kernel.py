@@ -17,7 +17,12 @@ import types
 import pytest
 
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))))
+BASE_DIR = os.path.dirname(
+    os.path.dirname(
+        os.path.dirname(
+            os.path.dirname(
+                os.path.dirname(os.path.realpath(__file__)))))
+)
 PYTHON_DIR = os.path.join(BASE_DIR, "compiler/graph/optimize/autofuse/compiler/python")
 MODULE_NAME = "autofuse.compiler.python.asc_codegen_compile"
 MODULE_PATH = os.path.join(PYTHON_DIR, "asc_codegen_compile.py")

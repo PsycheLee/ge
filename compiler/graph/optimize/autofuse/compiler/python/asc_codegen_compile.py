@@ -699,6 +699,19 @@ def get_host_build_dir(temp_dir, use_cv_common):
     return os.path.join(temp_dir, "host")
 
 
+def get_device_build_dir(temp_dir, use_cv_common):
+    if use_cv_common and use_cv_common[0]:
+        return os.path.join(temp_dir, "device", "cv_common")
+    return os.path.join(temp_dir, "device")
+
+
+def replace_host_files_if_needed(replace_root, temp_dir, use_cv_common, graph_name):
+    if replace_root is None:
+        return
+    host_build_dir = get_host_build_dir(temp_dir, use_cv_common)
+    replace_host_files(replace_root, host_build_dir, graph_name)
+
+
 def generate_pgo_code(params, code_gen, pgo_dir, host_build_dir):
     """生成PGO代码"""
     schedule_results = params['schedule_results']
@@ -1261,14 +1274,12 @@ def copy_so_and_modify_json(host_build_dir, kernel_name, json_file):
 
 def asc_graph_compile(*args, temp_dir, params):
     """入口为asc graph场景"""
-    # 获取ascgraph信息
     graph_name, input_num, output_num, is_cube, cube_attrs = get_graph_basic_info(params, args)
     tiling_key_list, kernel_type_list = [-1], ["KERNEL_TYPE_AIV_ONLY"]
-    kernel_build_dir, host_build_dir = create_compile_dirs(temp_dir)
+    _, host_build_dir = create_compile_dirs(temp_dir)
     kernel_name = args[-1]
     code_gen = CodeGen()
 
-    # 生成device和host代码
     op_kernel_src, tiling_func_srcs = generate_device_and_host_code(
         graph_name=graph_name, temp_dir=temp_dir, params=params, code_gen=code_gen)
     static_compile_flag = is_static_compile(params, tiling_func_srcs)
@@ -1277,38 +1288,26 @@ def asc_graph_compile(*args, temp_dir, params):
     use_cv_common = [False]
     replace_root = get_replace_kernel_root()
 
-    # 处理cube/静态编译分支
     if is_cube and static_compile_flag:
         ascbc_cube_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
                                      input_num=input_num, output_num=output_num,
                                      use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
                                      tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
-        host_build_dir = get_host_build_dir(temp_dir, use_cv_common)
-        if replace_root is not None:
-            replace_host_files(replace_root, host_build_dir, graph_name)
+        replace_host_files_if_needed(replace_root, temp_dir, use_cv_common, graph_name)
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
                              tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list,
                              use_cv_common=use_cv_common, is_cube=is_cube)
     elif static_compile_flag:
-        #PGO需要使用非const tiling编译的kernel进行调优
         pgo_env = get_pgo_env_flag()
-        # 使能并行编译时，生成的模板较多，此时pgo生成解集超大，暂不放开，避免影响pgo整体调优能力
-        # tensorlist场景pgo暂不支持，待适配后放开
         if pgo_env and not enable_parallel_compile and not use_list_tensor_desc:
             asc_pgo_exec(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=CodeGen())
-        host_build_dir = get_host_build_dir(temp_dir, use_cv_common)
-        if replace_root is not None:
-            replace_host_files(replace_root, host_build_dir, graph_name)
+        replace_host_files_if_needed(replace_root, temp_dir, use_cv_common, graph_name)
         timestamp_set(True, graph_name, "CompileHost")
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
                              tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list)
         timestamp_set(False, graph_name, "CompileHost")
 
-    # 编译device代码
-    if use_cv_common and use_cv_common[0]:
-        kernel_build_dir = os.path.join(temp_dir, "device", "cv_common")
-    else:
-        kernel_build_dir = os.path.join(temp_dir, "device")
+    kernel_build_dir = get_device_build_dir(temp_dir, use_cv_common)
     replace_kernel(kernel_build_dir=kernel_build_dir, graph_name=graph_name)
     timestamp_set(True, graph_name, "CompileDevice")
     kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
@@ -1389,7 +1388,11 @@ def asc_codegen_compile(*args, **kwargs):
             CommonUtility.print_compile_log("", f"compute_graph and symbol_source_info do not exist",
                                             AscendCLogLevel.LOG_ERROR)
             raise Exception("An error occurred autofuse compile for check extra_params")
-        compute_graph_compile(*args, temp_dir=temp_dir, params=extra_params, vector_core_num=vector_core_num, device_id=device_id)
+        compute_graph_compile(*args,
+                              temp_dir=temp_dir,
+                              params=extra_params,
+                              vector_core_num=vector_core_num,
+                              device_id=device_id)
 
 
     kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
