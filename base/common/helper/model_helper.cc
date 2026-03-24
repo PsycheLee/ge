@@ -662,7 +662,7 @@ Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper>
       continue;
     }
 
-    auto serializable_op = dynamic_cast<SerializableCustomOp *>(op.get());
+    auto serializable_op = dynamic_cast<PortableOp *>(op.get());
     if (serializable_op == nullptr) {
       GELOGI("[CUSTOM OP] custom op has no serializable capability, skip saving custom kernels, op_type:%s",
              op_type.GetString());
