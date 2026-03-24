@@ -1420,6 +1420,105 @@ TEST_F(GraphCompilerTest, test_build_no_tiling) {
   };
 }
 
+/**
+ *      data  data
+ *        \   / |
+ *         add  |
+ *           \  |
+ *            add
+ */
+TEST_F(GraphCompilerTest, test_build_with_null_output) {
+dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(true);
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("test");
+  op_impl_func->NullableOutput(1);
+  op_impl_func->NullableOutput(0);
+
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> shape{1, 2, 3, 4};
+  auto add1 = OP_CFG("test").TensorDesc(FORMAT_NCHW, DT_BOOL, {1, 2, 3, 4})
+                         .Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list)
+                         .Attr(ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, engine_list)
+                         .Attr(ATTR_NAME_OP_MAX_SHAPE, "1, 10, 224, 224")
+                         .InCnt(2).OutCnt(2).InNames({"x", "y"})
+                         .OutNames({"u", "v"});
+  auto add2 = OP_CFG("test").TensorDesc(FORMAT_NCHW, DT_BOOL, {1, 2, 3, 4})
+                         .Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list)
+                         .Attr(ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, engine_list)
+                         .Attr(ATTR_NAME_OP_MAX_SHAPE, "20, 10, 224, 224")
+                         .InCnt(2).OutCnt(2).InNames({"x", "y"})
+                         .OutNames({"u", "v"});
+
+  auto add3 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 2, 3, 4})
+                         .Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list)
+                         .Attr(ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, engine_list)
+                         .Attr(ATTR_NAME_OP_MAX_SHAPE, "20, 10, 224, 224");
+
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto data3 = OP_CFG(DATA);
+  auto print = OP_CFG("Print");
+  // auto print2 = OP_CFG("Print");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
+    CHAIN(NODE("add_2", add2)->EDGE(1, 0)->NODE("add_3", add3));
+    CHAIN(NODE("data_3", data3)->EDGE(1, 1)->NODE("add_3", add3));
+    CHAIN(NODE("add_3", add3)->EDGE(0, 0)->NODE("Print", print));
+  };
+  auto graph = ToGeGraph(g1);
+
+  auto root_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  auto add_1_node = root_graph->FindNode("add_1");
+  add_1_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore.c_str());
+
+
+  add_1_node->GetOpDesc()->AppendIrInput("x", IrInputType::kIrInputRequired);
+  add_1_node->GetOpDesc()->AppendIrInput("y", IrInputType::kIrInputRequired);
+  add_1_node->GetOpDesc()->AppendIrOutput("u", IrOutputType::kIrOutputRequired);
+  add_1_node->GetOpDesc()->AppendIrOutput("v", IrOutputType::kIrOutputRequired);
+  add_1_node->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"y", 1}};
+  add_1_node->GetOpDesc()->MutableAllOutputName() = {{"u", 0}, {"v", 1}};
+
+
+  auto add_2_node = root_graph->FindNode("add_2");
+  add_2_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore.c_str());
+
+  add_2_node->GetOpDesc()->AppendIrInput("x", IrInputType::kIrInputRequired);
+  add_2_node->GetOpDesc()->AppendIrInput("y", IrInputType::kIrInputRequired);
+  add_2_node->GetOpDesc()->AppendIrOutput("u", IrOutputType::kIrOutputRequired);
+  add_2_node->GetOpDesc()->AppendIrOutput("v", IrOutputType::kIrOutputRequired);
+  add_2_node->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"y", 1}};
+  add_2_node->GetOpDesc()->MutableAllOutputName() = {{"u", 0}, {"v", 1}};
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    EXPECT_EQ(graph->GetAllNodesSize(), 5);
+    EXPECT_EQ(graph->GetDirectNodesSize(), 5);
+    for (auto node : graph->GetAllNodes()) {
+      if (node->GetName() == "add_1" || node->GetName() == "add_2") {
+        bool is_no_tiling = false;
+        EXPECT_EQ(
+          AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_OP_NO_TILING, is_no_tiling),
+          true);
+        // need expect true, but this case can not construct unknown shape of add_1 and add_2
+      }
+    }
+  };
+dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
+
 TEST_F(GraphCompilerTest, test_build_with_engine_partition_with_attr_group_copyed) {
   vector<std::string> engine_list = {"AIcoreEngine"};
   auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, -1, 224, 224})
