@@ -107,7 +107,6 @@ Register::Register() {
   };
   const std::string kAscendcFloorDivStr = {
 #include "floor_div_str.h"
-
   };
 
   const std::string kAscendcSigmoidStr = {
