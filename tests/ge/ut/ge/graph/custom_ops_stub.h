@@ -11,12 +11,12 @@
 #ifndef GE_CUSTOM_OPS_STUB_H
 #define GE_CUSTOM_OPS_STUB_H
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "graph/custom_op.h"
 
-using namespace ge;
-class MyCustomOp : public BaseCustomOp {
+class MyCustomOp : public ge::BaseCustomOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -24,39 +24,42 @@ class MyCustomOp : public BaseCustomOp {
   };
 };
 
-class MySerializableCustomOp : public SerializableCustomOp {
+class MyPortableOp : public ge::PortableOp {
  public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
-    return GRAPH_SUCCESS;
-  };
+    return ge::GRAPH_SUCCESS;
+  }
 
-  graphStatus Serialize(std::vector<uint8_t> &out) override {
+  ge::graphStatus Serialize(std::vector<uint8_t> &out) override {
     out = {1U, 2U, 3U};
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
   }
 
-  graphStatus Deserialize(const uint8_t *data, size_t len) override {
-    (void)data;
-    (void)len;
-    return GRAPH_SUCCESS;
+  ge::graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    (void)buffer;
+    return ge::GRAPH_SUCCESS;
   }
 };
 
-class MySerializableCustomOpFailed : public SerializableCustomOp {
+class MyPortableOpFailed : public ge::PortableOp {
  public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
-    return GRAPH_SUCCESS;
-  };
+    return ge::GRAPH_SUCCESS;
+  }
 
-  graphStatus Deserialize(const uint8_t *data, size_t len) override {
-    (void)data;
-    (void)len;
-    return GRAPH_FAILED;
+  ge::graphStatus Serialize(std::vector<uint8_t> &out) override {
+    out = {9U};
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    (void)buffer;
+    return ge::GRAPH_FAILED;
   }
 };
 
 REG_AUTO_MAPPING_OP(MyCustomOp);
-REG_AUTO_MAPPING_OP(MySerializableCustomOp);
+REG_AUTO_MAPPING_OP(MyPortableOp);
 #endif
