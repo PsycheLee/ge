@@ -312,6 +312,7 @@ inline const std::string kClipByValue = "ClipByValue";
 inline const std::string kLeakyRelu = "LeakyRelu";
 inline const std::string kBitwiseAnd = "BitwiseAnd";
 inline const std::string kFloorDiv = "FloorDiv";
+inline const std::string kTruncDiv = "TruncDiv";
 inline const std::string kGelu = "Gelu";
 inline const std::string kConcat = "Concat";
 inline const std::string kNop = "Nop";
