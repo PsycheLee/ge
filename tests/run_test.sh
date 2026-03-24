@@ -31,6 +31,8 @@ echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 echo "LD_PRELOAD:${LD_PRELOAD}"
 echo "ASCEND_OPP_PATH:${ASCEND_OPP_PATH}"
+export ASCEND_GLOBAL_LOG_LEVEL=0 # 日志级别DEBUG
+export ASCEND_SLOG_PRINT_TO_STDOUT=1 # 是否打屏
 
 # print usage message
 usage() {
