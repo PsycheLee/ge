@@ -42,13 +42,12 @@ class TestRegbaseApiTruncDiv :public testing::Test {
     LocalTensor<T> l_x1 = x1buf.Get<T>();
     LocalTensor<T> l_x2 = x2buf.Get<T>();
 
-
     LocalTensor<T> l_y = ybuf.Get<T>();
     LocalTensor<uint8_t> l_tmp = tmp.Get<uint8_t>();
 
     GmToUb(l_x1, param.src0, param.size);
     GmToUb(l_x2, param.src1, param.size);
-    TruncDivExtend(l_y, l_x1, l_x2, param.size, l_tmp);
+    TruncDivExtend(l_y, l_x1, l_x2, param.size);
     UbToGm(param.y, l_y, param.size);
   }
 
@@ -81,7 +80,7 @@ class TestRegbaseApiTruncDiv :public testing::Test {
   template <typename T>
   static uint32_t Valid(TensorTruncDivInputParam<T> &param) {
     uint32_t diff_count = 0;
-    for (uint32_t i = 0; i < comp_size; i++) {
+    for (uint32_t i = 0; i < param.size; i++) {
       auto diff = (double)(param.y[i] - param.exp[i]);
       if (diff < -1e-5 || diff > 1e-5) {
         diff_count++;
