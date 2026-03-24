@@ -765,6 +765,8 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
   // HashMap模板和常量可能在Operator缓存或Group缓存中使用
   // Operator缓存：由cache_enabled_at_compile_time控制
   // Group缓存：由with_reuse_info_控制
+  GELOGI("Gen cache config=[cache_enabled_at_compile_time=%d, with_reuse_info=%d]",
+         config_.cache_enabled_at_compile_time, with_reuse_info_);
   if (!config_.cache_enabled_at_compile_time && !with_reuse_info_) {
     return ge::SUCCESS;
   }
