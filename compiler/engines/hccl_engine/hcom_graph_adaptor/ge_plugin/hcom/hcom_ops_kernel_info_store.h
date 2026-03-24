@@ -266,6 +266,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   std::unordered_map<s64, u32> graphIdByCommId_;
   std::unique_ptr<void, Deleter> indirectInCCLbufferPtr_;
   std::unique_ptr<void, Deleter> indirectOutCCLbufferPtr_;
+  std::unordered_set<rtStream_t> activated_streams_;
 };
 }  // namespace hccl
 #endif  // GE_OPS_KERNEL_INFO_H
