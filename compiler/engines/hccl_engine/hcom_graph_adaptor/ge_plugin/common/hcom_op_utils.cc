@@ -22,7 +22,7 @@
 #include "mmpa/mmpa_api.h"
 #include "offline_build_config_parse.h"
 #include "graph/ge_context.h"
-#include "runtime/rt_external.h"
+#include "runtime/base.h"
 #include <mutex>
 #include <cerrno>
 
@@ -59,7 +59,7 @@ static HcclResult QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   }
 
   if (padding_size < 0) {
-    HCCL_ERROR("[Get][PaddingSize] padding_size %" PRId64 " is negative", padding_size);
+    HCCL_ERROR("[Get][PaddingSize] padding_size is negative.");
     return HCCL_E_PARA;
   }
 
@@ -72,7 +72,7 @@ HcclResult HcomOpUtils::GetPaddingSizeFromSocSpec(int64_t &padding_size) {
     int64_t queried_padding_size = 32;
     if (QueryPaddingSizeFromSocSpec(queried_padding_size) != HCCL_SUCCESS) {
       // 查询失败，使用默认值 32
-      HCCL_WARN("[Get][PaddingSize] Query failed, using default value 32");
+      HCCL_WARNING("[Get][PaddingSize] Query failed, using default value 32");
       queried_padding_size = 32;
     }
     g_cached_padding_size = queried_padding_size;
