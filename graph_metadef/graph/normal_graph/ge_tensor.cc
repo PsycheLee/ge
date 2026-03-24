@@ -33,7 +33,7 @@ namespace {
 static const size_t PAIR_ELEMENT_SIZE = 2UL;
 static const size_t PAIR_ELEMENT_KEY = 0UL;
 static const size_t PAIR_ELEMENT_VALUE = 1UL;
-static const size_t MEMORY_SIZE_CALC_TYPE__ALWAYS_EMPTY = 1;
+static const size_t MEMORY_SIZE_CALC_TYPE__ALWAYS_EMPTY = 1UL;
 const char_t *const kKeyDataTypeSelfDefined = "__tensor_desc_data_type__";
 const std::map<DataType, ::ge::proto::DataType> kDataTypeMap = {
     {DT_UNDEFINED, proto::DT_UNDEFINED},

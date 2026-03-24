@@ -1421,14 +1421,16 @@ TEST_F(GraphCompilerTest, test_build_no_tiling) {
 }
 
 /**
- *      data  data
- *        \   / |
- *         add  |
- *           \  |
- *            add
+ *      data  data     data    data
+ *        \   /          /      /
+ *         customop1    /      /
+ *             |       /     /
+ *            customop2    /
+ *             |         /
+ *             |       /
+ *             add
  */
 TEST_F(GraphCompilerTest, test_build_with_null_output) {
-dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(true);
   auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   ASSERT_NE(space_registry, nullptr);
@@ -1529,7 +1531,6 @@ dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
       }
     }
   };
-dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(GraphCompilerTest, test_build_with_engine_partition_with_attr_group_copyed) {

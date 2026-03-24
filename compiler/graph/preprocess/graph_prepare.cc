@@ -86,7 +86,6 @@
 #include "transfer_shape_according_to_format.h"
 #include "transfer_range_according_to_format.h"
 #include "base/err_msg.h"
-#include "base/registry/op_impl_space_registry_v2.h"
 #include "checker/graph_lint.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/runtime/expand_dims_type.h"

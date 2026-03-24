@@ -1168,7 +1168,7 @@ Status GraphManager::ProcessNullableOutput(ComputeGraphPtr &compute_graph) const
           continue;
         }
 
-        GELOGI("Node [%s]'s [%zu]th output is nullable, ir index[%zu].", op_desc->GetName().c_str(), i, ir_index);
+        GELOGI("Node [%s]'s [%zu]th output is null, ir index[%zu].", op_desc->GetName().c_str(), i, ir_index);
         (void)ge::AttrUtils::SetBool(output_desc, ge::ATTR_NAME_IS_NULL_OUTPUT, true);
       }
     }

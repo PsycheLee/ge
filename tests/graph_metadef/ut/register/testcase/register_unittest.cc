@@ -178,7 +178,7 @@ UINT32 OpTilingStubNewWithNullOutput(gert::TilingContext *kernel_context) {
 
   bool output_0_exist = kernel_context->GetComputeNodeInfo()->GetOutputTdInfo(0)->IsExist() ? 1 : 0;
   bool output_1_exist = kernel_context->GetComputeNodeInfo()->GetOutputTdInfo(1)->IsExist() ? 1 : 0;
-  EXPECT_EQ(output_0_exist, 1);
+  EXPECT_EQ(output_0_exist, 0);
   EXPECT_EQ(output_1_exist, 0);
 
   EXPECT_EQ(kernel_context->GetAttrs()->GetAttrNum(), 5);
@@ -1200,7 +1200,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_with_null_output_ok) {
 {"name": "test_2","dtype": "int32","shape": [6,6,6,6],"ori_shape": [6,6,6,6],"format": "ND","ori_format": "ND"}])"_json;
   std::string input_str = input.dump();
   const nlohmann::json output = R"([
-{"name": "y_0","dtype": "int8","shape": [9,9,9,9],"ori_shape" :[9,9,9,9],"format": "ND","ori_format":"ND"}, null])"_json;
+{"name": "y_0","dtype": "int8","shape": [9,9,9,9],"ori_shape" :[9,9,9,9],"format": "ND","ori_format":"ND", "is_null_output": true}, null])"_json;
 
   std::string output_str = output.dump();
   const nlohmann::json attrs = R"([
