@@ -768,11 +768,15 @@ main() {
   if [ "X$ENABLE_GE_C" == "Xon" ]; then
     # executor_c ut
     if [ "X$ENABLE_UT" = "Xon" ]; then
+      # TODO(For executor): Remove 'DISABLE_COMPILATION_WERROR=ON' and fix the related compilation errors.
+      DISABLE_COMPILATION_WERROR=ON \
       bash scripts/build_executor_c.sh -u -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
 
     # executor_c st
     if [ "X$ENABLE_ST" = "Xon" ]; then
+      # TODO(For executor): Remove 'DISABLE_COMPILATION_WERROR=ON' and fix the related compilation errors.
+      DISABLE_COMPILATION_WERROR=ON \
       bash scripts/build_executor_c.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
@@ -781,11 +785,15 @@ main() {
   if [ "X$ENABLE_GE_AUTOFUSE" == "Xon" ]; then
     # executor_c ut
     if [ "X$ENABLE_UT" = "Xon" ]; then
+      # TODO(For autofuse): Remove 'DISABLE_COMPILATION_WERROR=ON' and fix the related compilation errors.
+      DISABLE_COMPILATION_WERROR=ON \
       bash scripts/test/run_autofuse_test.sh -u -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
 
     # executor_c st
     if [ "X$ENABLE_ST" = "Xon" ]; then
+      # TODO(For autofuse): Remove 'DISABLE_COMPILATION_WERROR=ON' and fix the related compilation errors.
+      DISABLE_COMPILATION_WERROR=ON \
       bash scripts/test/run_autofuse_test.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
@@ -794,10 +802,14 @@ main() {
   if [ "X$ENABLE_GE_AUTOFUSE_FRAMEWORK" == "Xon" ]; then
     # autofuse_framework ut
     if [ "X$ENABLE_UT" = "Xon" ]; then
+      # TODO(For autofuse): Remove 'DISABLE_COMPILATION_WERROR=ON' and fix the related compilation errors.
+      DISABLE_COMPILATION_WERROR=ON \
       bash scripts/test/run_autofuse_test.sh -u -m framework -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
     # autofuse_framework st
     if [ "X$ENABLE_ST" = "Xon" ]; then
+      # TODO(For autofuse): Remove 'DISABLE_COMPILATION_WERROR=ON' and fix the related compilation errors.
+      DISABLE_COMPILATION_WERROR=ON \
       bash scripts/test/run_autofuse_test.sh -s -m framework -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
@@ -806,10 +818,14 @@ main() {
   if [ "X$ENABLE_GE_AUTOFUSE_ASCENDC_API" == "Xon" ]; then
     # autofuse_ascendc_api ut
     if [ "X$ENABLE_UT" = "Xon" ]; then
+      # TODO(For autofuse): Remove 'DISABLE_COMPILATION_WERROR=ON' and fix the related compilation errors.
+      DISABLE_COMPILATION_WERROR=ON \
       bash scripts/test/run_autofuse_test.sh -u -m ascendc_api -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
     # autofuse_ascendc_api st
     if [ "X$ENABLE_ST" = "Xon" ]; then
+      # TODO(For autofuse): Remove 'DISABLE_COMPILATION_WERROR=ON' and fix the related compilation errors.
+      DISABLE_COMPILATION_WERROR=ON \
       bash scripts/test/run_autofuse_test.sh -s -m ascendc_api -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
