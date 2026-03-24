@@ -1360,6 +1360,10 @@ aclError aclrtLaunchKernelWithHostArgs(aclrtFuncHandle funcHandle, uint32_t numB
       cfg, hostArgs, argsSize, placeHolderArray, placeHolderNum);
 }
 
+rtError_t rtSetTaskTag(const char *taskTag) {
+  return RT_ERROR_NONE;
+}
+
 aclError aclrtStreamGetId(aclrtStream stream, int32_t *streamId) {
   return ge::AclRuntimeStub::GetInstance()->aclrtStreamGetId(stream, streamId);
 }
