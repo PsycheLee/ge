@@ -9,9 +9,65 @@
  */
 
 #include "unaligned_template.h"
+#include <stack>
 #include "graph_utils.h"
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
+
+/**
+ * 检查是否存在一个Broadcast可以被多个Store遍历到的场景
+ * 场景：Broadcast有多输出，其中一部分输出连向Store，另一部分连向下游Broadcast
+ * 这种场景暂时不支持生成非对齐模板
+ */
+bool HasMultiStoreTraversableBroadcast(const ge::AscGraph &graph) {
+  // 收集所有非scalar的Broadcast节点
+  std::vector<ge::AscNodePtr> broadcast_nodes;
+  for (const auto &node: graph.GetAllNodes()) {
+    if (optimize::ScheduleUtils::IsBroadcast(node) && !optimize::ScheduleUtils::IsScalarBroadcastNode(node)) {
+      broadcast_nodes.push_back(node);
+    }
+  }
+
+  // 对每个Broadcast，检查其下游是否能同时到达Store和另一个Broadcast
+  for (const auto &brc: broadcast_nodes) {
+    bool has_store_downstream = false;
+    bool has_brc_downstream = false;
+
+    // 使用栈进行非递归的正向遍历，检查下游节点类型
+    std::stack<ge::AscNodePtr> node_stack;
+    std::set<ge::AscNodePtr> visited;
+    node_stack.push(brc);
+    while (!node_stack.empty()) {
+      auto node = node_stack.top();
+      node_stack.pop();
+      if (visited.count(node) > 0) {
+        continue;
+      }
+      visited.insert(node);
+
+      for (const auto &out_node: node->GetOutDataNodes()) {
+        const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+        if (optimize::ScheduleUtils::IsStore(asc_node)) {
+          has_store_downstream = true;
+        } else if (optimize::ScheduleUtils::IsBroadcast(asc_node) &&
+                   !optimize::ScheduleUtils::IsScalarBroadcastNode(asc_node)) {
+          has_brc_downstream = true;
+        } else {
+          node_stack.push(asc_node);
+        }
+      }
+    }
+
+    // 如果同时有Store和Broadcast下游，说明这个Broadcast可以被多个Store遍历到
+    if (has_store_downstream && has_brc_downstream) {
+      GELOGD("Broadcast[%s] has both Store and Broadcast downstream, skip unaligned template generation",
+             brc->GetNamePtr());
+      return true;
+    }
+  }
+
+  return false;
+}
 }
 
 namespace optimize {
@@ -96,6 +152,14 @@ ge::Status UnalignedTemplate::Generate(const ge::AscGraph &origin_graph,
     GELOGD("Not need to generate unaligned template for TilingCase: %s", origin_graph.GetName().c_str());
     return ge::FAILED;
   }
+
+  // 检查是否存在Broadcast被多个Store遍历到的场景，这种场景暂不支持
+  if (HasMultiStoreTraversableBroadcast(new_case)) {
+    GELOGD("Graph[%s] has Broadcast that can be traversed by multiple Stores, skip unaligned template",
+           new_case.GetName().c_str());
+    return ge::FAILED;
+  }
+
   // step1: 收集所有的Store节点，因为Output只有1个输入且必定是Store
   std::vector<ge::NodePtr> store_nodes;
   for (const auto &node : new_case.GetAllNodes()) {
@@ -150,5 +214,4 @@ bool UnalignedTemplate::NeedDropBasedCase([[maybe_unused]] const ge::AscGraph &o
 
   return false;
 }
-
-}  // namespace optimize
+} // namespace optimize
