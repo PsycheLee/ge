@@ -376,7 +376,7 @@ struct ApiTensor {
   struct ApiTensor* reuse_next;
   struct ApiTensor* share_prev;
   struct ApiTensor* share_next;
-  int32_t share_order;
+  mutable int32_t share_order;
   const ApiCall* write;
   std::vector<const ApiCall*> reads;
 

@@ -66,6 +66,10 @@ Status RequireContiguousInputBufs(const ge::AscNodePtr &node, ApiCall &api_call,
                                    node->GetNamePtr(), api_call.api_name_.c_str());
     GELOGD("%s(%s) can require contiguous inputs, all inputs are from single shared TQue");
     api_call.is_input_tbuf_contiguous = true;
+    for (size_t i = 0; i < api_call.inputs.size(); ++i) {
+      auto &in_tensor = api_call.inputs[i];
+      in_tensor->share_order = static_cast<int32_t>(i);
+    }
     return ge::SUCCESS;
   }
 
@@ -2539,7 +2543,6 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     call->depth = current_axis.size();
     InitApiCallContext(node, tpipe, call, lifecycle_edge);
     const auto are_cont_bufs_preferred = call->AreContiguousBufsPreferred();
-    int32_t input_index = 0;
     for (auto in : node->inputs()) {
       if (in == nullptr) {
         call->inputs.emplace_back(nullptr);
@@ -2553,14 +2556,10 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
 
       auto in_index = ge::ascir::AscTensorUtils::Index(*in);
       auto in_tensor = &in_call->second->outputs[in_index];
-      if (are_cont_bufs_preferred) {
-        in_tensor->share_order = input_index;
-      }
       in_tensor->reads.push_back(call);
       call->inputs.emplace_back(in_tensor);
       GELOGI("node[%s] input tensor id[%ld] from call type[%s] outputs[%d], read by call type[%s]", node->GetNamePtr(),
              in->attr.mem.tensor_id, in_call->second->type.c_str(), in_index, call->type.c_str());
-      ++input_index;
     }
     if (are_cont_bufs_preferred) {
       GE_ASSERT_SUCCESS(RequireContiguousInputBufs(node, *call, tpipe));
