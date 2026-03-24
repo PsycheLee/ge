@@ -3794,7 +3794,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensor(inputs, outputs);
   ge::diagnoseSwitch::DisableDumper();
-  runtime_stub.Clear();
+  // runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   CHECK_GRAPH(PreRunAfterBuild) {
@@ -3814,8 +3814,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   runtime_stub.Clear();
   mmSetEnv(kEnvValue, "", 1);
   ReInitGe();
-  dlog_setlevel(-1, 3, 0);
-
+  ge::AclRuntimeStub::Reset();
 }
 
 /**
@@ -3887,7 +3886,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_fm_unchanged_and_multiple_execution
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensor(inputs, outputs);
   ge::diagnoseSwitch::DisableDumper();
-  runtime_stub.Clear();
+  //runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   CHECK_GRAPH(PreRunAfterBuild) {
@@ -3976,7 +3975,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_fm_changed_and_multiple_executions)
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensor(inputs, outputs);
   ge::diagnoseSwitch::DisableDumper();
-  runtime_stub.Clear();
+  //runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   CHECK_GRAPH(PreRunAfterBuild) {
@@ -4078,7 +4077,7 @@ TEST_F(FmMemoryRefreshTest, data_reuse_ok_when_single_execution) {
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensorForIoReuseMemGraph(inputs, outputs);
   ge::diagnoseSwitch::DisableDumper();
-  runtime_stub.Clear();
+  //runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   CHECK_GRAPH(PreRunAfterBuild) {
@@ -4272,7 +4271,7 @@ TEST_F(FmMemoryRefreshTest, data_reuse_ok_when_data_changed_and_multiple_executi
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensorForIoReuseMemGraph(inputs, outputs);
   ge::diagnoseSwitch::DisableDumper();
-  runtime_stub.Clear();
+  //runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   CHECK_GRAPH(PreRunAfterBuild) {
@@ -4360,7 +4359,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_aicpu_op_single_execution) {
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensor(inputs, outputs);
   ge::diagnoseSwitch::DisableDumper();
-  runtime_stub.Clear();
+  //runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   CHECK_GRAPH(PreRunAfterBuild) {
@@ -4507,7 +4506,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_dsa_op_single_execution) {
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensorForAddAndDsaRandomNormalKnownGraph(inputs, outputs);
   ge::diagnoseSwitch::DisableDumper();
-  runtime_stub.Clear();
+  //runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   CHECK_GRAPH(PreRunAfterBuild) {
