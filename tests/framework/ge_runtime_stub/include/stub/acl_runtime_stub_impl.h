@@ -19,6 +19,7 @@
 #include "ge_fake_rtswitch_args.h"
 #include "depends/ascendcl/src/ascendcl_stub.h"
 #include "runtime_stub_impl.h"
+#include "runtime/rt.h"
 
 namespace gert {
 using HandleArgsPtrList = std::list<ge::GeFakeLaunchArgs *>;
