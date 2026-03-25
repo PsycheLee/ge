@@ -12,8 +12,55 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/math_util.h"
 #include "common/checker.h"
+#include <cerrno>
+#include <cstdlib>
+#include <mutex>
+#include "runtime/rt_external.h"
 
 namespace gert {
+namespace {
+static bool QueryPaddingSizeFromSocSpec(uint64_t &padding_size) {
+  constexpr uint32_t kMaxValueLen = 32U;
+  char padding_size_str[kMaxValueLen] = {0};
+
+  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
+  if (ret != RT_ERROR_NONE) {
+    GELOGW("[Query][PaddingSize] rtGetSocSpec return failed, ret=0x%X", ret);
+    return false;
+  }
+
+  // 检查负数
+  if (padding_size_str[0] == '-') {
+    GELOGW("[Parse][PaddingSize] Got negative padding_size string: %s", padding_size_str);
+    return false;
+  }
+
+  char *end_ptr = nullptr;
+  errno = 0;
+  padding_size = strtoull(padding_size_str, &end_ptr, 10);
+  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
+    GELOGW("[Parse][PaddingSize] Got invalid padding_size string: %s", padding_size_str);
+    return false;
+  }
+
+  return true;
+}
+
+static uint64_t GetPaddingSizeFromSocSpec() {
+  static std::once_flag g_padding_size_flag;
+  static uint64_t g_cached_padding_size = 0U;
+
+  std::call_once(g_padding_size_flag, []() {
+    constexpr uint64_t kAlignBytes = 32U;
+    uint64_t padding_size = kAlignBytes;
+    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
+      padding_size = kAlignBytes;
+    }
+    g_cached_padding_size = padding_size;
+  });
+  return g_cached_padding_size;
+}
+}  // namespace
 const Shape g_vec_1_shape = {1};
 
 ge::graphStatus CalcAlignedSizeByShape(const Shape &shape, ge::DataType data_type, uint64_t &ret_tensor_size) {
@@ -37,8 +84,8 @@ ge::graphStatus CalcAlignedSizeByShape(const Shape &shape, ge::DataType data_typ
     return ge::GRAPH_FAILED;
   }
 
-  // 不可能溢出，因为ret最大值也只有int64的最大值
-  ret_tensor_size = ge::RoundUp(static_cast<uint64_t>(cal_size), kAlignBytes) + kAlignBytes;
+  const uint64_t padding_size = GetPaddingSizeFromSocSpec();
+  ret_tensor_size = ge::RoundUp(static_cast<uint64_t>(cal_size), kAlignBytes) + padding_size;
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace gert
