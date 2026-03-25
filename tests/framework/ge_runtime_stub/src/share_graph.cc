@@ -13615,4 +13615,491 @@ ge::ComputeGraphPtr ShareGraph::BuildStaticSplitReshapeSqueezeNetOutputGraph() {
 
   return graph;
 }
+
+/**
+ * Slice canfuse test: normal slice fusion
+ * Data -> StridedSlice -> Abs -> NetOutput
+ * Test scenario: Slice should fuse with Abs
+ */
+/**
+ * Slice canfuse test: slice with broadcast
+ * Data1 -> Slice -> Add -> NetOutput
+ * Data2 -> Mul(broadcast) -> Add
+ * Data3 -> Mul(broadcast)
+ * Test scenario: Slice node contains broadcast should not fuse incorrectly
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticSliceBroadcastGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("slice", "StridedSlice")->NODE("expand", "ExpandDims")->NODE("div", "Div")
+          ->NODE("sub", "Sub")->NODE("prod", "ReduceProdD")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->NODE("mul", "Mul")->NODE("add", "Add")->NODE("sqrt", "Sqrt"));
+    CHAIN(NODE("data3", "Data")->EDGE(0, 0)->NODE("mul", "Mul"));
+    CHAIN(NODE("sqrt", "Sqrt")->EDGE(0, 2)->NODE("div", "Div"));
+    CHAIN(NODE("data4", "Data")->EDGE(0, 1)->NODE("sub", "Sub"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  // Data1 node
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 300});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  // StridedSlice node
+  auto slice = graph->FindNode("slice");
+  slice->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"begin", 1}, {"end", 2}, {"strides", 3}};
+  slice->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(slice->GetOpDesc(), "begin", {0, 0});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "end", {128, 64});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "strides", {1, 1});
+  slice->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(slice->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64});
+  AddCompileResult(slice, false);
+
+  // Data2, Data3, Data4 nodes
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {1, 1, 32});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data3 = graph->FindNode("data3");
+  AttrUtils::SetInt(data3->GetOpDesc(), "index", 2);
+  SetNoStorage(data3->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64, 32});
+  data3->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data3->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data4 = graph->FindNode("data4");
+  AttrUtils::SetInt(data4->GetOpDesc(), "index", 3);
+  SetNoStorage(data4->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64, 32});
+  data4->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data4->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  // Mul node (broadcast)
+  auto mul = graph->FindNode("mul");
+  mul->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  mul->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  mul->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(mul->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64, 32});
+  AddCompileResult(mul, false);
+
+  // ExpandDims, Add, Sqrt, Div, Sub, ReduceProdD nodes
+  auto expand = graph->FindNode("expand");
+  expand->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axis", 1}};
+  expand->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  expand->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(expand->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64, 1});
+  AddCompileResult(expand, false);
+
+  auto add = graph->FindNode("add");
+  add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  add->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64, 32});
+  AddCompileResult(add, false);
+
+  auto sqrt = graph->FindNode("sqrt");
+  sqrt->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  sqrt->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  sqrt->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(sqrt->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64, 32});
+  AddCompileResult(sqrt, false);
+
+  auto div = graph->FindNode("div");
+  div->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  div->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  div->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(div->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64, 32});
+  AddCompileResult(div, false);
+
+  auto sub = graph->FindNode("sub");
+  sub->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  sub->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  sub->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(sub->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64, 32});
+  AddCompileResult(sub, false);
+
+  auto prod = graph->FindNode("prod");
+  prod->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"axes", 1}};
+  prod->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(prod->GetOpDesc(), "axes", {1});
+  prod->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(prod->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 1, 32});
+  AddCompileResult(prod, false);
+
+  // NetOutput node
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"prod"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return graph;
+}
+
+/**
+ * Slice canfuse test: slice followed by transpose
+ * Data -> StridedSlice -> Transpose -> Abs -> NetOutput
+ * Test scenario: Slice followed by transpose should be handled correctly in fusion
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticSliceTransposeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("slice", "StridedSlice")->NODE("transpose", "Transpose")->NODE("abs1", "Abs")->NODE("NetOutput", "NetOutput"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  // Data node
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 128});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  // StridedSlice node
+  auto slice = graph->FindNode("slice");
+  slice->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"begin", 1}, {"end", 2}, {"strides", 3}};
+  slice->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(slice->GetOpDesc(), "begin", {0, 0});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "end", {64, 64});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "strides", {1, 1});
+  slice->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(slice->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 64});
+  AddCompileResult(slice, false);
+
+  // Transpose node
+  auto transpose = graph->FindNode("transpose");
+  transpose->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"perm", 1}};
+  transpose->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(transpose->GetOpDesc(), "perm", {1, 0});
+  transpose->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(transpose->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 64});
+  AddCompileResult(transpose, false);
+
+  // Abs node
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 64});
+  AddCompileResult(abs1, false);
+
+  // NetOutput node
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"abs1"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return graph;
+}
+
+/**
+ * UT-02: SliceOutputNotDirectlyConnectedInAscIr
+ * Data0 -> StridedSlice -> Abs -> Add -> NetOutput
+ * Data1 -> (input1 of Add)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticSliceAbsAddGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", "Data")->NODE("slice", "StridedSlice")->NODE("abs1", "Abs")->NODE("add", "Add")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("add", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data0 = graph->FindNode("data0");
+  AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
+  SetNoStorage(data0->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64});
+  data0->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data0->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto slice = graph->FindNode("slice");
+  slice->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"begin", 1}, {"end", 2}, {"strides", 3}};
+  slice->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(slice->GetOpDesc(), "begin", {0, 0});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "end", {128, 32});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "strides", {1, 1});
+  slice->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(slice->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(slice, false);
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(abs1, false);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto add = graph->FindNode("add");
+  add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  add->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(add, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return graph;
+}
+
+/**
+ * UT-03: SliceToNodeWithBroadcastNotDirectlyConnected
+ * Data0 -> StridedSlice --\
+ *                          -> Add -> NetOutput
+ * Data1 -> Mul(broadcast) -/
+ * Data2 -> (input1 of Mul)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticSliceToBroadcastNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", "Data")->NODE("slice", "StridedSlice")->NODE("add", "Add")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data1", "Data")->NODE("mul", "Mul"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("mul", "Mul"));
+    CHAIN(NODE("mul", "Mul")->EDGE(0, 1)->NODE("add", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data0 = graph->FindNode("data0");
+  AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
+  SetNoStorage(data0->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64});
+  data0->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data0->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto slice = graph->FindNode("slice");
+  slice->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"begin", 1}, {"end", 2}, {"strides", 3}};
+  slice->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(slice->GetOpDesc(), "begin", {0, 0});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "end", {128, 32});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "strides", {1, 1});
+  slice->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(slice->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(slice, false);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {1, 32});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 2);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto mul = graph->FindNode("mul");
+  mul->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  mul->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  mul->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(mul->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(mul, false);
+
+  auto add = graph->FindNode("add");
+  add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  add->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(add, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return graph;
+}
+
+/**
+ * UT-05: TransposeFollowedBySlice
+ * Data -> Transpose -> StridedSlice -> Abs -> NetOutput
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticTransposeSliceGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("transpose", "Transpose")->NODE("slice", "StridedSlice")->NODE("abs1", "Abs")->NODE("NetOutput", "NetOutput"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto transpose = graph->FindNode("transpose");
+  transpose->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"perm", 1}};
+  transpose->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(transpose->GetOpDesc(), "perm", {1, 0});
+  transpose->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(transpose->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 128});
+  AddCompileResult(transpose, false);
+
+  auto slice = graph->FindNode("slice");
+  slice->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"begin", 1}, {"end", 2}, {"strides", 3}};
+  slice->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(slice->GetOpDesc(), "begin", {0, 0});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "end", {64, 64});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "strides", {1, 1});
+  slice->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(slice->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 64});
+  AddCompileResult(slice, false);
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {64, 64});
+  AddCompileResult(abs1, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"abs1"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return graph;
+}
+
+/**
+ * UT-06: SliceOutputToMultipleNodes
+ * Data0 -> StridedSlice --+-> Abs --+
+ *                         |         +-> Add -> NetOutput
+ *                         +-> Add <- Mul <- Data1/Data2(broadcast)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticSliceMultiOutputGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", "Data")->NODE("slice", "StridedSlice")->NODE("abs1", "Abs")->NODE("final_add", "Add")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("slice", "StridedSlice")->NODE("add", "Add"));
+    CHAIN(NODE("data1", "Data")->NODE("mul", "Mul"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("mul", "Mul"));
+    CHAIN(NODE("mul", "Mul")->EDGE(0, 1)->NODE("add", "Add"));
+    CHAIN(NODE("add", "Add")->EDGE(0, 1)->NODE("final_add", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data0 = graph->FindNode("data0");
+  AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
+  SetNoStorage(data0->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64});
+  data0->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data0->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto slice = graph->FindNode("slice");
+  slice->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"begin", 1}, {"end", 2}, {"strides", 3}};
+  slice->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(slice->GetOpDesc(), "begin", {0, 0});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "end", {128, 32});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "strides", {1, 1});
+  slice->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(slice->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(slice, false);
+
+  auto abs1 = graph->FindNode("abs1");
+  abs1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  abs1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  abs1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(abs1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(abs1, false);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {1, 32});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 2);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto mul = graph->FindNode("mul");
+  mul->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  mul->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  mul->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(mul->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(mul, false);
+
+  auto add = graph->FindNode("add");
+  add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  add->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(add, false);
+
+  auto final_add = graph->FindNode("final_add");
+  final_add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  final_add->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  final_add->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(final_add->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(final_add, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"final_add"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return graph;
+}
+
+/**
+ * UT-07: SliceWithMixedLoadTypes
+ * Data0 -> StridedSlice --\
+ *                          -> Add -> NetOutput
+ * Data1 -> Mul(broadcast) -/
+ * Data2 -> (input1 of Mul)
+ */
+ge::ComputeGraphPtr ShareGraph::BuildStaticSliceMixedLoadGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", "Data")->NODE("slice", "StridedSlice")->NODE("add", "Add")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data1", "Data")->NODE("mul", "Mul"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("mul", "Mul"));
+    CHAIN(NODE("mul", "Mul")->EDGE(0, 1)->NODE("add", "Add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data0 = graph->FindNode("data0");
+  AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
+  SetNoStorage(data0->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 64});
+  data0->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data0->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto slice = graph->FindNode("slice");
+  slice->GetOpDesc()->MutableAllInputName() = {{"x", 0}, {"begin", 1}, {"end", 2}, {"strides", 3}};
+  slice->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  AttrUtils::SetListInt(slice->GetOpDesc(), "begin", {0, 0});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "end", {128, 32});
+  AttrUtils::SetListInt(slice->GetOpDesc(), "strides", {1, 1});
+  slice->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(slice->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(slice, false);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {1, 32});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data1->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 2);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  data2->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+
+  auto mul = graph->FindNode("mul");
+  mul->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  mul->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  mul->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(mul->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(mul, false);
+
+  auto add = graph->FindNode("add");
+  add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
+  add->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {128, 32});
+  AddCompileResult(add, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"add"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return graph;
+}
 }  // namespace gert

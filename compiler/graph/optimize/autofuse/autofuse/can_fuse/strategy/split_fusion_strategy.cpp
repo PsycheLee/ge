@@ -38,16 +38,17 @@ bool IsReshapeOnlySqueezeDims(const std::vector<ge::Expression> &split_output_sh
   const auto kSymbolOne = ge::Symbol(1);
 
   while (split_idx < split_output_shape.size() && reshape_idx < reshape_output_shape.size()) {
-    // 如果Split输出维度为1，跳过（这是被squeeze掉的维度）
-    if (SymbolicUtils::StaticCheckEq(split_output_shape[split_idx], kSymbolOne) == ge::TriBool::kTrue) {
-      split_idx++;
-      continue;
-    }
     // 如果Split输出和Reshape输出维度相等，继续检查下一个
+    // 注意：这里包括split=1且reshape=1的情况，应该先匹配而不是跳过
     if (SymbolicUtils::StaticCheckEq(split_output_shape[split_idx], reshape_output_shape[reshape_idx]) ==
         ge::TriBool::kTrue) {
       split_idx++;
       reshape_idx++;
+      continue;
+    }
+    // 如果Split输出维度为1，跳过（这是被squeeze掉的维度）
+    if (SymbolicUtils::StaticCheckEq(split_output_shape[split_idx], kSymbolOne) == ge::TriBool::kTrue) {
+      split_idx++;
       continue;
     }
     // 不匹配，不是纯squeeze
@@ -67,11 +68,10 @@ bool IsReshapeOnlySqueezeDims(const std::vector<ge::Expression> &split_output_sh
 }
 
 // 检查Reshape节点的下一个节点是否能被融合
-// 只要有任意一个后继节点能被融合，就返回true
-// split_node: Split节点，用于判断是否能与next_node融合
-// reshape_node: Reshape节点，其后继节点需要被检查
-bool CanReshapeNextNodeFuse(const NodePtr &split_node, const NodePtr &reshape_node) {
-  const auto &out_nodes = reshape_node->GetOutDataNodes();
+// 根据Split融合策略中明确不能纵向融合的类型进行筛选
+// 目前Split明确不能与Reduction类型融合
+bool CanReshapeNextNodeFuse(const NodePtr &reshape_node) {
+  const auto out_nodes = reshape_node->GetOutDataNodes();
   // 如果没有输出节点，无法判断，不允许融合
   if (out_nodes.empty()) {
     GELOGI("Reshape node %s has no output nodes, cannot check next node fusion.",
@@ -80,23 +80,23 @@ bool CanReshapeNextNodeFuse(const NodePtr &split_node, const NodePtr &reshape_no
   }
 
   // 检查是否有任意一个后继节点能被融合
+  // 根据Split融合策略，Reduction类型明确不能与Split融合
   for (const auto &next_node : out_nodes) {
     GE_ASSERT_NOTNULL(next_node);
-
-    // 如果下一个节点是NetOutput，不允许融合
-    if (next_node->GetType() == kNetOutputType) {
-      GELOGI("Reshape node %s: next node %s is NetOutput, cannot fuse.",
+    const auto attr = BackendUtils::GetNodeAutoFuseAttr(next_node);
+    if (attr == nullptr) {
+      continue;
+    }
+    // Reduction类型不能与Split融合，跳过
+    if (attr->HasFuseType(loop::FuseType::kReduction)) {
+      GELOGI("Reshape node %s: next node %s is Reduction type, cannot fuse with Split.",
              reshape_node->GetName().c_str(), next_node->GetName().c_str());
-      return false;
+      continue;
     }
-
-    // 使用融合策略判断Split是否能与next_node融合
-    uint32_t max_fusion_node_input_size = 0U;
-    if (BackendUtils::CanFuseByStrategy(split_node, next_node, max_fusion_node_input_size)) {
-      GELOGI("Reshape node %s: next node %s(%s) can fuse with split.",
-             reshape_node->GetName().c_str(), next_node->GetName().c_str(), next_node->GetType().c_str());
-      return true;
-    }
+    // 其他类型默认认为可以融合
+    GELOGI("Reshape node %s: next node %s can potentially fuse with Split.",
+           reshape_node->GetName().c_str(), next_node->GetName().c_str());
+    return true;
   }
 
   GELOGI("Reshape node %s: none of next nodes can fuse.", reshape_node->GetName().c_str());
@@ -158,7 +158,7 @@ bool CheckSplitReshapeFusion(const NodePtr &split_node, const NodePtr &reshape_n
          reshape_node->GetName().c_str());
 
   // 检查Reshape的下一个节点是否能被融合
-  if (CanReshapeNextNodeFuse(split_node, reshape_node)) {
+  if (CanReshapeNextNodeFuse(reshape_node)) {
     GELOGI("Reshape next node can fuse, allow Split %s to fuse with Reshape node %s.",
            split_node->GetName().c_str(), reshape_node->GetName().c_str());
     return true;

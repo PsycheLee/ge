@@ -267,6 +267,16 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildStaticSplitReshapeSqueezeGraph();
   // Split-Reshape fusion test graph: Reshape next is NetOutput
   static ge::ComputeGraphPtr BuildStaticSplitReshapeSqueezeNetOutputGraph();
+
+  // Slice canfuse test graphs
+  static ge::ComputeGraphPtr BuildStaticSliceBroadcastGraph();
+  static ge::ComputeGraphPtr BuildStaticSliceTransposeGraph();
+  // Additional slice canfuse test graphs
+  static ge::ComputeGraphPtr BuildStaticSliceAbsAddGraph();
+  static ge::ComputeGraphPtr BuildStaticSliceToBroadcastNodeGraph();
+  static ge::ComputeGraphPtr BuildStaticTransposeSliceGraph();
+  static ge::ComputeGraphPtr BuildStaticSliceMultiOutputGraph();
+  static ge::ComputeGraphPtr BuildStaticSliceMixedLoadGraph();
   // TODO value depend, aicpu, ffts, refdata
   };
 

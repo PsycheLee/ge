@@ -1253,7 +1253,7 @@ TEST_F(TestCanfusePass, test_split_reshape_squeeze_fusion) {
       .Install(FakeOp("SplitV").InfoStoreAndBuilder("AIcoreEngine"))
       .Install(FakeOp("Reshape").InfoStoreAndBuilder("AIcoreEngine"))
       .Install(FakeOp("Abs").InfoStoreAndBuilder("AIcoreEngine"))
-      .Install(FakeOp(REDUCESUMD).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("ReduceSumD").InfoStoreAndBuilder("AIcoreEngine"))
       .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
 
   const auto compute_graph = gert::ShareGraph::BuildStaticSplitReshapeSqueezeGraph();
@@ -1325,5 +1325,235 @@ TEST_F(TestCanfusePass, test_split_reshape_squeeze_netoutput_fusion) {
     std::string str = gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0);
     EXPECT_EQ(str, "success");
   };
+}
+
+/**
+ * 用例编号：test_slice_with_broadcast_lowering_fusion
+ * 用例描述：Slice节点在lowering阶段与含broadcast的节点融合测试
+ * 预置条件：开启自动融合
+ * 测试步骤：构建slice和含broadcast节点可能在lowering阶段融合的场景
+ * 预期结果：验证融合过程正常，slice节点内部包含显式broadcast ascir节点时不产生错误融合
+ */
+TEST_F(TestCanfusePass, test_slice_with_broadcast_lowering_fusion) {
+  auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
+  ge_env.Reset()
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeOp(DATA).Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_data))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("StridedSlice").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("ExpandDims").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Mul").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Add").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Sqrt").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Div").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Sub").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("ReduceProdD").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
+
+  const auto compute_graph = gert::ShareGraph::BuildStaticSliceBroadcastGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+
+  DUMP_GRAPH_WHEN("After_AutoFusePass");
+  Session session(options);
+  auto ret = session.AddGraph(1, *graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  InputTensorInfo input1{0, {128, 300}, nullptr, 0};
+  std::vector<InputTensorInfo> inputs{input1};
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
+}
+
+/**
+ * 用例编号：test_slice_transpose_fusion
+ * 用例描述：Slice与Transpose融合测试
+ * 预置条件：开启自动融合
+ * 测试步骤：构建slice后接transpose的场景
+ * 预期结果：验证融合过程正确处理slice后接transpose的情况
+ */
+TEST_F(TestCanfusePass, test_slice_transpose_fusion) {
+  auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
+  ge_env.Reset()
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeOp(DATA).Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_data))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("StridedSlice").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Transpose").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Abs").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
+
+  const auto compute_graph = gert::ShareGraph::BuildStaticSliceTransposeGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+
+  DUMP_GRAPH_WHEN("After_AutoFusePass");
+  Session session(options);
+  auto ret = session.AddGraph(1, *graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  InputTensorInfo input1{0, {64, 128}, nullptr, 0};
+  std::vector<InputTensorInfo> inputs{input1};
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
+}
+
+/**
+ * 用例编号：test_slice_abs_add_fusion
+ * 用例描述：Slice输出在AscIr内部未直接连接后续节点测试
+ * 预置条件：开启自动融合
+ * 测试步骤：构建slice -> abs -> add场景，slice输出经过abs后连接add
+ * 预期结果：验证融合过程正确处理slice输出未直接连接后续节点的情况
+ */
+TEST_F(TestCanfusePass, test_slice_abs_add_fusion) {
+  auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
+  ge_env.Reset()
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeOp(DATA).Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_data))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("StridedSlice").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Abs").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Add").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
+
+  const auto compute_graph = gert::ShareGraph::BuildStaticSliceAbsAddGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+
+  DUMP_GRAPH_WHEN("After_AutoFusePass");
+  Session session(options);
+  auto ret = session.AddGraph(1, *graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  InputTensorInfo input1{0, {128, 64}, nullptr, 0};
+  std::vector<InputTensorInfo> inputs{input1};
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
+}
+
+/**
+ * 用例编号：test_slice_to_broadcast_node_fusion
+ * 用例描述：Slice连接到含broadcast节点但未直接经过broadcast测试
+ * 预置条件：开启自动融合
+ * 测试步骤：构建slice连接到add，add的另一个输入来自mul(broadcast)的场景
+ * 预期结果：验证融合过程正确处理slice未直接经过broadcast路径的情况
+ */
+TEST_F(TestCanfusePass, test_slice_to_broadcast_node_fusion) {
+  auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
+  ge_env.Reset()
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeOp(DATA).Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_data))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("StridedSlice").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Mul").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Add").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
+
+  const auto compute_graph = gert::ShareGraph::BuildStaticSliceToBroadcastNodeGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+
+  DUMP_GRAPH_WHEN("After_AutoFusePass");
+  Session session(options);
+  auto ret = session.AddGraph(1, *graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  InputTensorInfo input1{0, {128, 64}, nullptr, 0};
+  std::vector<InputTensorInfo> inputs{input1};
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
+}
+
+/**
+ * 用例编号：test_transpose_slice_fusion
+ * 用例描述：Transpose后接Slice融合测试
+ * 预置条件：开启自动融合
+ * 测试步骤：构建transpose -> slice -> abs场景
+ * 预期结果：验证融合过程正确处理transpose后接slice的情况
+ */
+TEST_F(TestCanfusePass, test_transpose_slice_fusion) {
+  auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
+  ge_env.Reset()
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeOp(DATA).Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_data))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Transpose").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("StridedSlice").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Abs").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
+
+  const auto compute_graph = gert::ShareGraph::BuildStaticTransposeSliceGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+
+  DUMP_GRAPH_WHEN("After_AutoFusePass");
+  Session session(options);
+  auto ret = session.AddGraph(1, *graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  InputTensorInfo input1{0, {128, 64}, nullptr, 0};
+  std::vector<InputTensorInfo> inputs{input1};
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
+}
+
+/**
+ * 用例编号：test_slice_multi_output_fusion
+ * 用例描述：Slice输出连接多个后续节点测试
+ * 预置条件：开启自动融合
+ * 测试步骤：构建slice输出同时连接abs和add的场景
+ * 预期结果：验证融合过程正确处理slice输出连接多个节点的情况
+ */
+TEST_F(TestCanfusePass, test_slice_multi_output_fusion) {
+  auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
+  ge_env.Reset()
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeOp(DATA).Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_data))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("StridedSlice").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Abs").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Mul").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Add").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
+
+  const auto compute_graph = gert::ShareGraph::BuildStaticSliceMultiOutputGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+
+  DUMP_GRAPH_WHEN("After_AutoFusePass");
+  Session session(options);
+  auto ret = session.AddGraph(1, *graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  InputTensorInfo input1{0, {128, 64}, nullptr, 0};
+  std::vector<InputTensorInfo> inputs{input1};
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
+}
+
+/**
+ * 用例编号：test_slice_mixed_load_fusion
+ * 用例描述：Slice与mixed load类型融合测试
+ * 预置条件：开启自动融合
+ * 测试步骤：构建add节点一个输入来自slice，另一个来自mul(broadcast)的场景
+ * 预期结果：验证融合过程正确处理mixed load类型的情况
+ */
+TEST_F(TestCanfusePass, test_slice_mixed_load_fusion) {
+  auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
+  ge_env.Reset()
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeOp(DATA).Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_data))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("StridedSlice").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Mul").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp("Add").InfoStoreAndBuilder("AIcoreEngine"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AIcoreEngine"));
+
+  const auto compute_graph = gert::ShareGraph::BuildStaticSliceMixedLoadGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+
+  DUMP_GRAPH_WHEN("After_AutoFusePass");
+  Session session(options);
+  auto ret = session.AddGraph(1, *graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  InputTensorInfo input1{0, {128, 64}, nullptr, 0};
+  std::vector<InputTensorInfo> inputs{input1};
+  EXPECT_EQ(session.BuildGraph(1, inputs), SUCCESS);
 }
 }  // namespace ge
