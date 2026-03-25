@@ -23,9 +23,13 @@ target_compile_definitions(graph_tuner_stub PRIVATE
 target_compile_options(graph_tuner_stub PRIVATE
         -Dgoogle=ascend_private)
 
+target_link_directories(graph_tuner_stub PRIVATE
+        ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(graph_tuner_stub
     PRIVATE
-        intf_pub
+        intf_llt_pub
         msprof_headers
         metadef_headers
         air_headers
