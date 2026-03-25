@@ -203,6 +203,35 @@ Status CustomTaskInfo::Distribute() {
   return SUCCESS;
 }
 
+Status CustomTaskInfo::RefreshAddrAfterDistribute(std::vector<TaskArgsRefreshInfo> &infos) {
+  GELOGI("enter custom %s refresh addr after distribute, io_addrs_ size %zu, %zu", op_desc_->GetNamePtr(), io_addrs_.size(), sinkable_kernel_args_.io_addrs.size());
+  io_addr_mem_types_.resize(io_addrs_.size(), static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+  for (const auto &ele : sinkable_kernel_args_.input_offsets_map) {
+    const size_t index = ele.first;
+    GE_ASSERT_TRUE(index < input_mem_types_.size(), "%zu vs %zu", index, input_mem_types_.size());
+    for (const auto &offset : ele.second) {
+      const size_t real_offset = offset / 8;
+      GE_ASSERT_TRUE(real_offset < io_addr_mem_types_.size(), "%zu vs %zu", real_offset, io_addr_mem_types_.size());
+      io_addr_mem_types_[real_offset] = input_mem_types_[index];
+      GELOGI("refresh input %zu, offset %zu, real offset %zu to %d", index, offset, real_offset, input_mem_types_[index]);
+    }
+  }
+  for (const auto &ele : sinkable_kernel_args_.output_offsets_map) {
+    const size_t index = ele.first;
+    GE_ASSERT_TRUE(index < output_mem_types_.size(), "%zu vs %zu", index, output_mem_types_.size());
+    for (const auto &offset : ele.second) {
+      const size_t real_offset = offset / 8;
+      GE_ASSERT_TRUE(real_offset < io_addr_mem_types_.size(), "%zu vs %zu", real_offset, io_addr_mem_types_.size());
+      io_addr_mem_types_[real_offset] = output_mem_types_[index];
+      GELOGI("refresh output %zu, offset %zu, real offset %zu to %d", index, offset, real_offset, output_mem_types_[index]);
+    }
+  }
+  GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
+                                                io_addr_mem_types_, {op_desc_->GetName(), op_desc_->GetType()}));
+  args_io_addrs_updater_.GenArgsRefreshInfos(infos, io_addr_offset_, args_placement_);
+  return SUCCESS;
+}
+
 Status CustomTaskInfo::Release() {
   rtContext_t ctx = nullptr;
   GE_CHK_RT(rtCtxGetCurrent(&ctx));

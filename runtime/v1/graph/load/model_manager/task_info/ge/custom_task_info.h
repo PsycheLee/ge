@@ -34,6 +34,7 @@ class CustomTaskInfo : public TaskInfo {
   Status ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                            TaskRunParam &task_run_param) override;
 
+  Status RefreshAddrAfterDistribute(std::vector<TaskArgsRefreshInfo> &infos) override;
   Status Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model, const PisToArgs &args = {},
               const PisToPersistentWorkspace &persistent_workspace = {},
               const IowAddrs &iow_addrs = {{}, {}, {}}) override;
