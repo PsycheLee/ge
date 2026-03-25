@@ -3014,14 +3014,17 @@ HcclResult HcomOpsKernelInfoStore::HcomAicpuStreamRegister(ge::GETaskInfo &task)
   std::unique_lock<std::mutex> mapLock(orderedStreamMutex_);
   s32 devId = -1;
   CHK_RET(hrtGetDeviceRefresh(&devId));
+  HCCL_ERROR("%s before find: orderedStreamCount_[%d] size=%d", __func__, devId, orderedStreamCount_[devId].size());
   auto it = orderedStreamCount_[devId].find(group);
+  HCCL_ERROR("%s after find: orderedStreamCount_[%d] size=%d", __func__, devId, orderedStreamCount_[devId].size());
   if (it != orderedStreamCount_[devId].end()) {
     it->second++;
-    HCCL_DEBUG("%s group:%s has been set, count:%llu", __func__, group.c_str(), it->second);
+    HCCL_ERROR("%s group:%s has been set, count:%llu", __func__, group.c_str(), it->second);
     return HCCL_SUCCESS;
   }
   orderedStreamCount_[devId].insert({group, 1});
 
+  HCCL_ERROR("%s not found group %s begin to insert AIcpuStream", __func__, group.c_str());
   // 获取主流mode
   rtStream_t streamMain;
   CHK_RET(GetStreamMainFromTaskInfo(task, streamMain));
