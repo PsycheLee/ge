@@ -16,7 +16,7 @@
 
 namespace gert {
 StreamAllocator::StreamAllocator(int32_t priority, uint32_t flags)
-    : streams_holder_(ContinuousVector::Create<rtStream_t>(kMaxStreamNum)),
+    : streams_holder_(ContinuousVector::Create<aclrtStream>(kMaxStreamNum)),
       default_priority_(priority),
       default_flags_(flags) {
   const auto streams = Streams();
@@ -29,17 +29,17 @@ StreamAllocator::StreamAllocator(int32_t priority, uint32_t flags)
 StreamAllocator::~StreamAllocator() {
   const auto streams = Streams();
   for (size_t i = 1U; i < streams->GetSize(); ++i) {
-    (void)rtStreamDestroy(streams->MutableData()[i]);
+    (void)aclrtDestroyStream(streams->MutableData()[i]);
   }
   (void)streams->SetSize(0U);
 }
 
-TypedContinuousVector<rtStream_t> *StreamAllocator::AcquireStreams(const size_t stream_num) const {
+TypedContinuousVector<aclrtStream> *StreamAllocator::AcquireStreams(const size_t stream_num) const {
   GE_ASSERT_TRUE(stream_num < kMaxStreamNum);
 
   auto streams = Streams();
   for (size_t i = streams->GetSize(); i < stream_num; ++i) {
-    rtStream_t stream = nullptr;
+    aclrtStream stream = nullptr;
     GE_ASSERT_RT_OK(rtStreamCreateWithFlags(&stream, default_priority_, default_flags_));
     streams->MutableData()[i] = stream;
     GE_ASSERT_SUCCESS(streams->SetSize(i + 1U));
@@ -47,7 +47,7 @@ TypedContinuousVector<rtStream_t> *StreamAllocator::AcquireStreams(const size_t 
   return streams;
 }
 
-TypedContinuousVector<rtStream_t> *StreamAllocator::Streams() const {
-  return reinterpret_cast<TypedContinuousVector<rtStream_t> *>(streams_holder_.get());
+TypedContinuousVector<aclrtStream> *StreamAllocator::Streams() const {
+  return reinterpret_cast<TypedContinuousVector<aclrtStream> *>(streams_holder_.get());
 }
 }  // namespace gert
