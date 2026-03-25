@@ -242,6 +242,51 @@ class AutoFuseConfig {
     }
     recomputation_threshold = 1U;
   }
+
+  void UpdateMaxFusionSizeConfig(const std::unordered_map<std::string, std::string> &all_flags) {
+    auto max_fusion_size_flag = all_flags.find("--max_fusion_size");
+    if (max_fusion_size_flag != all_flags.end()) {
+      const std::string &input = max_fusion_size_flag->second;
+      std::string numeric_part;
+
+      for (char c : input) {
+        if (std::isdigit(c)) {
+          numeric_part += c;
+        } else {
+          break;
+        }
+      }
+
+      if (numeric_part.empty()) {
+        GELOGW("Invalid max_fusion_size value: %s. Valid range: 0-18446744073709551615", input.c_str());
+        return;
+      }
+
+      if (numeric_part.length() < input.length()) {
+        char next_char = input[numeric_part.length()];
+        if (next_char != ';' && next_char != ',') {
+          GELOGW("Invalid max_fusion_size value: %s. Valid range: 0-18446744073709551615", input.c_str());
+          return;
+        }
+      }
+
+      std::stringstream ss(numeric_part);
+      uint64_t value;
+      ss >> value;
+      if (ss.fail()) {
+        GELOGW("Invalid max_fusion_size value: %s. Valid range: 0-18446744073709551615", input.c_str());
+        return;
+      }
+      std::string remaining;
+      ss >> remaining;
+      if (!remaining.empty()) {
+        GELOGW("Invalid max_fusion_size value: %s. Valid range: 0-18446744073709551615", input.c_str());
+        return;
+      }
+      this->fusion_strategy_solver_.max_fusion_size = value;
+    }
+  }
+
   void UpdateAutoFuseConfigByEnv() {
     std::unordered_map<std::string, std::string> all_flags;
     (void)ReadAutoFuseEnv(all_flags);
@@ -272,6 +317,7 @@ class AutoFuseConfig {
     this->lowering_strategy_config_.experimental_lowering_matmul = enable_lowering_matmul;
     this->lowering_strategy_config_.recomputation_threshold = recomputation_threshold;
     UpdateImprovePrecisionBlacklist(all_flags);
+    UpdateMaxFusionSizeConfig(all_flags);
     return;
   }
 
