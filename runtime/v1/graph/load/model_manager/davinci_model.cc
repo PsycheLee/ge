@@ -7981,15 +7981,6 @@ Status DavinciModel::MallocExMem() {
   return SUCCESS;
 }
 
-std::shared_ptr<MemoryBlockManager> DavinciModel::GetAllocator() {
-  auto &allocator = mem_type_to_allocator_[RT_MEMORY_HBM];
-  if (allocator == nullptr) {
-    allocator = ge::MakeShared<MemoryBlockManager>(RT_MEMORY_HBM, kHugePagesize);
-    GE_ASSERT_NOTNULL(allocator);
-  }
-  return allocator;
-}
-
 /*
  * 加载时申请的内存，单独申请，统一释放。
  */

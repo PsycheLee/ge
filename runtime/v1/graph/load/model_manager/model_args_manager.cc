@@ -739,14 +739,14 @@ void ModelArgsManager::UpdateHostArgs(uint64_t* active_mem_base_addr) {
 
 Status ModelArgsManager::GenModelArgsAaddrAfterDistributed() {
 
-  GE_ASSERT_NOTNULL(task_list_ptr_);
-  for (size_t i = 0; i < task_list_ptr_->size(); ++i) {
-    auto task_info = task_list_ptr_->at(i);
-    std::vector<TaskArgsRefreshInfo> infos;
-    GE_ASSERT_SUCCESS(task_info->RefreshAddrAfterDistribute(infos));
-    GE_ASSERT_SUCCESS(GenModelArgsRefreshInfosForTask(infos, task_indexes_to_args_[i],
-                                                      task_node_map_.FindNodeByTaskIndex(i).node));
-  }
+  // GE_ASSERT_NOTNULL(task_list_ptr_);
+  // for (size_t i = 0; i < task_list_ptr_->size(); ++i) {
+  //   auto task_info = task_list_ptr_->at(i);
+  //   std::vector<TaskArgsRefreshInfo> infos;
+  //   GE_ASSERT_SUCCESS(task_info->RefreshAddrAfterDistribute(infos));
+  //   GE_ASSERT_SUCCESS(GenModelArgsRefreshInfosForTask(infos, task_indexes_to_args_[i],
+  //                                                     task_node_map_.FindNodeByTaskIndex(i).node));
+  // }
   // 满足以下条件才用算子刷新
   // 1、地址刷新算子已加载
   // 2、只有一个placememt需要刷新且placememt有效(即只kernel launch一次算子)
