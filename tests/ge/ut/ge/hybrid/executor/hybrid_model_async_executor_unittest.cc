@@ -275,7 +275,7 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_multiStream_execute_by_runGraph_with_
     rtStream_t stream = (void *)0x01;
     EXPECT_EQ(executor.Init(stream), SUCCESS);
     EXPECT_NE(executor.executor_, nullptr);
-    ASSERT_EQ(runtime_stub.GetAclRuntimeStub().GetAllRtStreams().size(), 1);  // require 1 sub stream when load
+    ASSERT_EQ(runtime_stub.GetRtsRuntimeStub().GetAllRtStreams().size(), 1);  // require 1 sub stream when load
 
     std::vector<GeTensor> inputs;
     const std::vector<uint8_t> tensor_data{1, 212, 32, 32};
