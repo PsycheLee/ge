@@ -35,6 +35,11 @@ Status CustomOpsKernelInfoStore::Initialize(const std::map<std::string, std::str
     GELOGI("Generate custom op info, op type: %s", op_types.GetString());
     op_info_map_[std::string(op_types.GetString())] = default_op_info;
   }
+  const char *op_env = std::getenv("TEST_CUSTOM_TYPE");
+  if (op_env != nullptr) {
+    GELOGI("Generate custom op info from env, op type: %s", op_env);
+    op_info_map_[std::string(op_env)] = default_op_info;
+  }
   GELOGI("CustomOpsKernelInfoStore inited success. op info num: %zu", op_info_map_.size());
   return SUCCESS;
 }
