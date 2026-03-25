@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <cerrno>
+#include <cstdlib>
 #include <mutex>
 #include "graph_metadef/common/ge_common/util.h"
 #include "common/plugin/ge_make_unique_util.h"
@@ -23,6 +25,47 @@ namespace ge {
 namespace hybrid {
 namespace {
 constexpr size_t kPaddingUnit = 2U;
+constexpr size_t kAlignSize = 32U;
+
+static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
+  constexpr uint32_t kMaxValueLen = 32U;
+  char padding_size_str[kMaxValueLen] = {0};
+
+  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
+  if (ret != RT_ERROR_NONE) {
+    GELOGE(RT_FAILED, "[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
+    return false;
+  }
+
+  char *end_ptr = nullptr;
+  errno = 0;
+  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
+  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
+    GELOGE(RT_FAILED, "[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
+    return false;
+  }
+
+  if (padding_size < 0) {
+    GELOGE(RT_FAILED, "[Check][PaddingSize] padding_size is negative: %" PRId64, padding_size);
+    return false;
+  }
+
+  return true;
+}
+
+static int64_t GetPaddingSizeFromSocSpec() {
+  static std::once_flag g_padding_size_flag;
+  static int64_t g_cached_padding_size = 0;
+
+  std::call_once(g_padding_size_flag, []() {
+    int64_t padding_size = static_cast<int64_t>(kAlignSize);
+    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
+      padding_size = static_cast<int64_t>(kAlignSize);
+    }
+    g_cached_padding_size = padding_size;
+  });
+  return g_cached_padding_size;
+}
 constexpr uint64_t kMaxHbmMemorySize = 1099511627776UL; // 1024UL * 1024UL * 1024UL * 1024UL; // 1024G
 constexpr uint32_t kDeviceIdHost = static_cast<uint32_t>(-1);
 const std::string kAllocFailLog =
@@ -235,16 +278,28 @@ void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *co
     }
     void *try_reuse_addr = nullptr;
     int32_t padding = kDefaultPadding;
+    bool user_specified_padding = false;
     if (attr != nullptr) {
       try_reuse_addr = attr->try_reuse_addr_;
       if (attr->padding_ > 0) {
         padding = attr->padding_;
+        user_specified_padding = true;
       }
     }
-    // padding up to multiple of padding, and add extra padding
-    allocate_size = ((size + (kPaddingUnit * static_cast<size_t>(padding)) - 1U) / static_cast<size_t>(padding)) *
-        static_cast<size_t>(padding);
-    GELOGD("Padding size [%zu] by %d. final size = [%zu].", size, padding, allocate_size);
+
+    // 用户指定 padding 时保持原有行为，否则使用动态查询的 padding_size
+    if (user_specified_padding) {
+      // 原有逻辑：padding up to multiple of padding, and add extra padding
+      allocate_size = ((size + (kPaddingUnit * static_cast<size_t>(padding)) - 1U) /
+                       static_cast<size_t>(padding)) * static_cast<size_t>(padding);
+      GELOGD("Padding size [%zu] by user specified %d. final size = [%zu].", size, padding, allocate_size);
+    } else {
+      // 动态查询 padding_size，计算对齐后的大小
+      const int64_t platform_padding = GetPaddingSizeFromSocSpec();
+      const size_t append_size = kAlignSize + static_cast<size_t>(platform_padding);
+      allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
+      GELOGD("Padding size [%zu] by platform padding [%" PRId64 "]. final size = [%zu].", size, platform_padding, allocate_size);
+    }
     buffer = AllocateCachingMem(allocate_size, try_reuse_addr);
     if (buffer == nullptr) {
       (void)TryFreeAndMalloc(allocate_size, &buffer); // check buffer nullptr after call
