@@ -17,7 +17,8 @@
 
 namespace ge {
 namespace {
-void SqueezeShape(const gert::SymbolShape *in_shape, gert::SymbolShape *out_shape, const std::vector<int64_t> &axes) {
+graphStatus ProcessSqueezeAxes(const gert::SymbolShape *in_shape, gert::SymbolShape *out_shape,
+                               const std::vector<int64_t> &axes) {
   if (axes.empty()) {
     // axes is empty, squeeze all dims that are 1
     out_shape->Clear();
@@ -47,6 +48,7 @@ void SqueezeShape(const gert::SymbolShape *in_shape, gert::SymbolShape *out_shap
       }
     }
   }
+  return ge::GRAPH_SUCCESS;
 }
 
 graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
@@ -63,8 +65,7 @@ graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
   for (size_t i = 0; i < axes->GetSize(); i++) {
     axes_vec.push_back(axes->GetData()[i]);
   }
-  SqueezeShape(in_shape, out_shape, axes_vec);
-  return ge::GRAPH_SUCCESS;
+  return ProcessSqueezeAxes(in_shape, out_shape, axes_vec);
 }
 
 graphStatus InferShape4SqueezeV3(gert::InferSymbolShapeContext *context) {
@@ -90,8 +91,7 @@ graphStatus InferShape4SqueezeV3(gert::InferSymbolShapeContext *context) {
       axes_vec.push_back(raw_axis);
     }
   }
-  SqueezeShape(in_shape, out_shape, axes_vec);
-  return ge::GRAPH_SUCCESS;
+  return ProcessSqueezeAxes(in_shape, out_shape, axes_vec);
 }
 
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Squeeze).InferSymbolShape(InferShape4Squeeze);
