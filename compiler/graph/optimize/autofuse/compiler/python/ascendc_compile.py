@@ -131,6 +131,8 @@ def generate_target_configurations(args: argparse.Namespace) -> str:
     source += f"target_compile_options({base_file} PRIVATE\n"
     source += f"    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch={soc_version}> -O2 -fno-common -Wextra -Wfloat-equal"
     source += " -fvisibility=default -DLOG_CPP -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n"
+    if args.compile_options is not None:
+        source += f" {args.compile_options}\n"
     source += ")\n\n"
     source += f"target_compile_options({base_file}_kernel PRIVATE\n"
     source += "    -DHAVE_TILING\n"
