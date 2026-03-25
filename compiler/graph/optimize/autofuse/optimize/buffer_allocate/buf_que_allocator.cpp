@@ -367,6 +367,12 @@ void BufQueAllocator::InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node
   if (!is_reduce_mem_reuse) {
     tensor_info.is_reusable = false;
   }
+  std::vector<int64_t> no_reuse_output_indices;
+  (void)ge::AttrUtils::GetListInt(node->GetOpDesc(), "no_reuse_output_indices", no_reuse_output_indices);
+  if (std::find(no_reuse_output_indices.cbegin(), no_reuse_output_indices.cend(), output->anchor.GetIdx()) !=
+      no_reuse_output_indices.cend()) {
+    tensor_info.is_can_reuse_others = false;
+  }
   if (is_node_cached) {
     const auto &next_in_anchors = output->anchor.GetPeerInDataAnchors();
     for (auto &next_in_anchor : next_in_anchors) {
