@@ -3113,4 +3113,4 @@ TEST_F(SymbolicShapeInferenceUT, MultiBatchInferTest) {
   }
   GetLocalOmgContext().need_multi_batch = false;
 }
-} // namespace ge
+} // namespace ge 
