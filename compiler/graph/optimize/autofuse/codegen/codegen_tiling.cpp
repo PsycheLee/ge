@@ -1786,12 +1786,27 @@ bool TilingLib::IsVarUsedInScheduleGroup(const std::string &var_define,
   return false;
 }
 
+bool isVarInScheduleGroup(ScheduleGroup graph, const std::string &var_define) {
+  for(auto &impl_graph : graph.impl_graphs) {
+    for(const auto &var : impl_graph.GetAllSizeVar()) {
+      auto var_str = var.Str();
+      if (std::string(var_str.get()) == var_define) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 void TilingLib::TilingSetShapeDim(std::stringstream &tiling_set_shape_dim, const std::string &var_define,
                                   const ascir::FusedScheduledResult &fused_schedule_result) const {
   for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); i++) {
     auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
     if ((scheduled_results.empty()) ||
         ((scheduled_results.size() == 1) && (scheduled_results[0].schedule_groups.size() == 1))) {
+      if (!isVarInScheduleGroup(scheduled_results[0].schedule_groups[0], var_define)) {
+        continue;
+      }
       // 简单情况：直接设置（保持原逻辑）
       tiling_set_shape_dim << "  tiling->set_" << var_define << "(" << var_define << ");" << std::endl;
     } else {
