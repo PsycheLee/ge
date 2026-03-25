@@ -1426,7 +1426,7 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, HcomOpParam 
   ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
   HCCL_INFO("GetCountFromOpDesc count[%d]", count);
   
-  ret = GetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
+  ret = HcomOpUtils::GetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
   HCCL_INFO("GetAccuracyCountFromOpDesc count[%d]", count);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
