@@ -26,8 +26,8 @@ inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const A
   AscendC::LocalTensor<U> cast_src2 = tmp_buf[offset].template ReinterpretCast<U>();
   cast_src2.SetSize(cast_buf_size);
 
-  uint32_t one_block_num = ONE_BLK_SIZE / sizeof(U);
-  uint32_t one_repeat_num = ONE_REPEAT_BYTE_SIZE / sizeof(U);
+  uint32_t one_block_num = AscendC::ONE_BLK_SIZE / sizeof(U);
+  uint32_t one_repeat_num = AscendC::ONE_REPEAT_BYTE_SIZE / sizeof(U);
 
   uint32_t cal_size = 0;
   uint64_t max_repeat = cast_buf_size / one_repeat_num;
