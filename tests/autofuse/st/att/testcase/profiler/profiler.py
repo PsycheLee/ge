@@ -283,12 +283,12 @@ def AnalysisInfo(info, df):
         op_ret[op_name] = input_ret
     return op_ret
 
-def GetDataFrame(folder_path):
+def load_op_summary(folder_path):
     csv_path = os.path.join(folder_path, "mindstudio_profiler_output")
     if os.path.exists(csv_path):
-        for file in os.listdir(csv_path):
-            if file.endswith("op_summary"):
-                profiler_path = os.path.join(csv_path, file)
+        for file_name in os.listdir(csv_path):
+            if file_name.endswith("op_summary"):
+                profiler_path = os.path.join(csv_path, file_name)
                 data_frame = dict()
                 header = dict()
                 with open(profiler_path, 'r') as file:
@@ -298,16 +298,31 @@ def GetDataFrame(folder_path):
                             for j, col_name in enumerate(row):
                                 header[col_name] = j
                         else:
-                            if row[header["op_name"]] not in data_frame:
-                                data_frame[row[header["op_name"]]] = []
-                            col_info = dict()
+                            op_name = row[header["op_name"]]
+                            if op_name not in data_frame:
+                                data_frame[op_name] = []
+                            col_info = {"op_name": op_name}
                             for key_name in sim_map.values():
-                                col_info[key_name] = row[header[key_name]]
-                            for key_name in cycle_ref.values():
-                                col_info[key_name] = row[header[key_name]]
-                            data_frame[row[header["op_name"]]].append(col_info)
+                                col_info[key_name] = float(row[header[key_name]])
+                            for key_name in set(cycle_ref.values()):
+                                col_info[key_name] = float(row[header[key_name]])
+                            data_frame[op_name].append(col_info)
                 return data_frame
     return None
+
+
+def build_metric_columns(rows):
+    results = []
+    for row in rows:
+        metric_row = dict(row)
+        for pipe_name, ratio_key in sim_map.items():
+            metric_row[pipe_name + "_cycles"] = row[ratio_key] * row[cycle_ref[pipe_name]]
+        results.append(metric_row)
+    return results
+
+
+def GetDataFrame(folder_path):
+    return load_op_summary(folder_path)
 
 def OutputRes(op_ret, has_summary, output_path):
     header = ["op_name", "sched group", "tilingCaseId", "tilingData", "block_dim"]
