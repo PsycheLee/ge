@@ -19,6 +19,10 @@
 #include "graph/utils/type_utils.h"
 
 namespace fe {
+namespace {
+// NN Engine 使用硬编码的内存对齐规则，不做动态 padding_size 适配
+}  // namespace
+
 Status TensorComputeUtil::VerifyTensor(const ge::GeTensorDesc &tensor_desc) {
   auto format = ge::GetPrimaryFormat(tensor_desc.GetFormat());
   if (format < ge::FORMAT_NCHW || format >= ge::FORMAT_END) {
@@ -82,7 +86,7 @@ Status TensorComputeUtil::GetTensorSizeByDataType(int64_t &element_cnt, ge::Data
   if (!output_real_calc_flag) {
     tensor_size = (tensor_size + DATA_MEMORY_ALIGN_SIZE - 1) / DATA_MEMORY_ALIGN_SIZE;
     FE_MUL_OVERFLOW(tensor_size, DATA_MEMORY_ALIGN_SIZE, tensor_size);
-    tensor_size += DATA_MEMORY_ALIGN_SIZE;
+    tensor_size += DATA_MEMORY_ALIGN_SIZE;  // 硬编码加 32
   }
 
   return SUCCESS;

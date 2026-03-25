@@ -33,6 +33,10 @@ const std::string HCOM_ATTR_DEST_RANK = "dest_rank";
 const std::string HCOM_ATTR_SR_TAG = "sr_tag";
 const std::string HCOM_ATTR_SRC_RANK = "src_rank";
 
+namespace {
+// HCCL 使用硬编码的内存对齐规则，不做动态 padding_size 适配
+}  // namespace
+
 HcclResult HcomOpUtils::GetReduction(const ge::OpDescPtr &opDescPtr, HcclReduceOp &reduction) {
   std::string sReduction;
   CHK_PRT_RET((!ge::AttrUtils::GetStr(opDescPtr, HCOM_ATTR_REDUCTION, sReduction)),
@@ -167,8 +171,6 @@ HcclResult HcomOpUtils::GetAllOutputsTensorMemSize(const ge::OpDescPtr &opDescPt
 }
 
 HcclResult HcomOpUtils::GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uint64_t &memSize) {
-  const u32 memoryAlignRatio = 2;  // GE要求内存需要32B对齐后，再外加32B. out = (in + 2 * 32 - 1) / 32 * 32
-  const u32 memoryAlignSize = 32;  // GE要求内存需要32B对齐后，再外加32B. out = (in + 2 * 32 - 1) / 32 * 32
   auto shape = tensorDesc.GetShape();
   auto format = tensorDesc.GetFormat();
   auto dataType = tensorDesc.GetDataType();
@@ -179,6 +181,10 @@ HcclResult HcomOpUtils::GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uin
                          "failed, Format[%d], dataType[%d], size[%lld]",
                          format, dataType, size),
               HCCL_E_PARA);
+
+  // 计算对齐后的内存大小：32对齐后再加32（硬编码）
+  constexpr u32 memoryAlignRatio = 2;
+  constexpr u32 memoryAlignSize = 32;
   memSize = ((size + memoryAlignRatio * memoryAlignSize - 1) / memoryAlignSize) * memoryAlignSize;
   return HCCL_SUCCESS;
 }
