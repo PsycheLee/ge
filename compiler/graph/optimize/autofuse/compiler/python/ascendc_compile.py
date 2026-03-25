@@ -89,10 +89,9 @@ def generate_target_configurations(args: argparse.Namespace) -> str:
     base_device_files = os.path.basename(args.device_files)
     soc_version = get_soc_type(args)
 
-    print("base_file:", base_file)
     if base_file.endswith('.so'):
         base_file = base_file.rstrip('.so')
-        print("base_file:", base_file)
+    print("base_file:", base_file)
     print("base_host_files:", base_host_files)
     print("base_device_files:", base_device_files)
 
@@ -131,6 +130,8 @@ def generate_target_configurations(args: argparse.Namespace) -> str:
     source += f"target_compile_options({base_file} PRIVATE\n"
     source += f"    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch={soc_version}> -O2 -fno-common -Wextra -Wfloat-equal"
     source += " -fvisibility=default -DLOG_CPP -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n"
+    if args.compile_options is not None:
+        source += f" {args.compile_options}\n"
     source += ")\n\n"
     source += f"target_compile_options({base_file}_kernel PRIVATE\n"
     source += "    -DHAVE_TILING\n"
