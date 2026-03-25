@@ -54,7 +54,7 @@ target_compile_definitions(ascir_ops_header_generator PRIVATE
 )
 target_link_libraries(ascir_ops_header_generator PRIVATE ascir_generate
         intf_pub
-        unified_dlog
+        ${unified_dlog_SHARED_LIBRARY}
         -Wl,--no-as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl

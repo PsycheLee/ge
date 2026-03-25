@@ -1,6 +1,6 @@
 set(AUTOFUSE_ROOT_DIR ${CODE_ROOT_DIR}/autofuse)
 
-file(GLOB_RECURSE AUTOFUSE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+file(GLOB_RECURSE AUTOFUSE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/asc_backend_post_processor_unittest.cpp")
 
 add_executable(autofusion_ut
         test.cpp

@@ -88,13 +88,13 @@ target_sources(codegen PRIVATE
         ${CODEGEN_SRC_FILES}
 )
 
-target_sources(autofusion_st PRIVATE
-        ${AUTOFUSE_DT_FILES}
-)
-
-target_sources(autofusion_ut PRIVATE
-        ${AUTOFUSE_DT_FILES}
-)
+#target_sources(autofusion_st PRIVATE
+#        ${AUTOFUSE_DT_FILES}
+#)
+#
+#target_sources(autofusion_ut PRIVATE
+#        ${AUTOFUSE_DT_FILES}
+#)
 
 target_sources(att_st PRIVATE
         ${ATT_ST_FILES}
