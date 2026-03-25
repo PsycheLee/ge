@@ -1028,7 +1028,8 @@ TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
 TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
 {
   // 设置环境变量启用 OperatorCache
-  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
@@ -1066,7 +1067,8 @@ TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
   oss.close();
 
   // 清理环境变量
-  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 }
 
 TEST_F(TestGenModelInfo, gen_workspace_with_tensor_id) {
@@ -1323,7 +1325,8 @@ TEST_F(TestGenModelInfo, gen_schedule_group_with_var_relation)
  */
 TEST_F(TestGenModelInfo, op_level_cache_basic) {
   // 设置环境变量启用 OperatorCache
-  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
@@ -1365,7 +1368,8 @@ TEST_F(TestGenModelInfo, op_level_cache_basic) {
   // 这是当前设计的限制，算子级缓存类型和函数已正确生成
 
   // 清理环境变量
-  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 }
 
 /**
@@ -1379,7 +1383,8 @@ TEST_F(TestGenModelInfo, op_level_cache_basic) {
  */
 TEST_F(TestGenModelInfo, two_level_cache_generation) {
   // 设置环境变量启用 OperatorCache
-  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 
   std::vector<ge::AscGraph> graphs;
   ge::AscGraph graph_normal("graph_normal");
@@ -1422,5 +1427,6 @@ TEST_F(TestGenModelInfo, two_level_cache_generation) {
   EXPECT_NE(tiling_func.find("thread_local std::unique_ptr<OperatorLevelCache> operator_cache_"), std::string::npos);
 
   // 清理环境变量
-  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 }
