@@ -2281,10 +2281,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
   builder.Destroy();
   auto axes_shape = gert::SymbolShape({ge::Symbol(1)});
   auto axes = std::vector<Expression>{Symbol(3)};
-  infer_context = builder.AppendInputSymbolTensor(input_shape)
-                      .AppendInputSymbolTensor(axes_shape, true, &axes)
-                      .OutputNum(1)
-                      .Build();
+  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape, true, &axes).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape = gert::SymbolShape({s0, ge::Symbol(1), s1});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
@@ -2296,10 +2293,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
   input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
   axes_shape = gert::SymbolShape({ge::Symbol(1)});
   axes = std::vector<Expression>{Symbol(3)};
-  infer_context = builder.AppendInputSymbolTensor(input_shape)
-                      .AppendInputSymbolTensor(axes_shape, true, &axes)
-                      .OutputNum(1)
-                      .Build();
+  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape, true, &axes).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 
   // 异常场景2：传入axis, 要压缩的维度值超过输入的shape dim num + axis 的size
@@ -2309,10 +2303,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
   input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
   axes_shape = gert::SymbolShape({ge::Symbol(1)});
   axes = std::vector<Expression>{Symbol(5)};
-  infer_context = builder.AppendInputSymbolTensor(input_shape)
-                      .AppendInputSymbolTensor(axes_shape, true, &axes)
-                      .OutputNum(1)
-                      .Build();
+  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape, true, &axes).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 
   // 异常场景3：传入axis, 但是axis的值是{}
@@ -2321,10 +2312,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
   builder.Destroy();
   input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
   axes_shape = gert::SymbolShape({ge::Symbol(1)});
-  infer_context = builder.AppendInputSymbolTensor(input_shape)
-                      .AppendInputSymbolTensor(axes_shape)
-                      .OutputNum(1)
-                      .Build();
+  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), UNSUPPORTED);
 
   // 异常场景4：传入axis,但是axis的值不是常量，是符号化的值
@@ -2334,10 +2322,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
   input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
   axes_shape = gert::SymbolShape({ge::Symbol(1)});
   axes = std::vector<Expression>{s0};
-  infer_context = builder.AppendInputSymbolTensor(input_shape)
-                      .AppendInputSymbolTensor(axes_shape, true, &axes)
-                      .OutputNum(1)
-                      .Build();
+  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape, true, &axes).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), UNSUPPORTED);
 }
 
