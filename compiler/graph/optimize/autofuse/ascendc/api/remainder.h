@@ -143,8 +143,9 @@ __aicore__ inline void RemainderExtend(const LocalTensor<DstType> &dst, const Lo
     //
     // Processing in batches to avoid buffer overflow:
     //   batchSize = min(bufElementCount, calCount)
+    //   If bufElementCount == 0, process all data in one batch using calCount
     
-    uint32_t batchSize = bufElementCount;
+    uint32_t batchSize = (bufElementCount > 0) ? bufElementCount : calCount;
     
     for (calcSize = 0; calcSize < calCount; calcSize += batchSize) {
       uint32_t currentSize = (calCount - calcSize) > batchSize ? batchSize : (calCount - calcSize);
