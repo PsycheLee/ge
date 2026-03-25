@@ -26,7 +26,7 @@ constexpr const size_t MAX_WORKSPACES = 16U;
 constexpr size_t DATA_MEMORY_ALIGN_SIZE = 32UL;
 
 static std::once_flag g_padding_size_flag;
-static int64_t g_cached_padding_size = 32;
+static int64_t g_cached_padding_size = static_cast<int64_t>(DATA_MEMORY_ALIGN_SIZE);
 
 static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   constexpr uint32_t kMaxValueLen = 32U;
@@ -52,9 +52,9 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
 
 static int64_t GetPaddingSizeFromSocSpec() {
   std::call_once(g_padding_size_flag, []() {
-    int64_t padding_size = 32;
+    int64_t padding_size = static_cast<int64_t>(DATA_MEMORY_ALIGN_SIZE);
     if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      padding_size = 32;
+      padding_size = static_cast<int64_t>(DATA_MEMORY_ALIGN_SIZE);
     }
     g_cached_padding_size = padding_size;
   });
