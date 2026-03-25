@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <cerrno>
+#include <cstdlib>
 #include <mutex>
 #include "graph_metadef/common/ge_common/util.h"
 #include "common/plugin/ge_make_unique_util.h"
@@ -23,6 +25,48 @@ namespace ge {
 namespace hybrid {
 namespace {
 constexpr size_t kPaddingUnit = 2U;
+constexpr size_t kAlignSize = 32U;
+
+static bool QueryPaddingSizeFromSocSpec(size_t &padding_size) {
+  constexpr uint32_t kMaxValueLen = 32U;
+  char padding_size_str[kMaxValueLen] = {0};
+
+  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
+  if (ret != RT_ERROR_NONE) {
+    GELOGW("[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
+    return false;
+  }
+
+  // 检查负数
+  if (padding_size_str[0] == '-') {
+    GELOGW("[Parse][PaddingSize] Negative padding_size string: %s", padding_size_str);
+    return false;
+  }
+
+  char *end_ptr = nullptr;
+  errno = 0;
+  padding_size = static_cast<size_t>(strtoull(padding_size_str, &end_ptr, 10));
+  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
+    GELOGW("[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
+    return false;
+  }
+
+  return true;
+}
+
+static size_t GetPaddingSizeFromSocSpec() {
+  static std::once_flag g_padding_size_flag;
+  static size_t g_cached_padding_size = 0U;
+
+  std::call_once(g_padding_size_flag, []() {
+    size_t padding_size = kAlignSize;
+    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
+      padding_size = kAlignSize;
+    }
+    g_cached_padding_size = padding_size;
+  });
+  return g_cached_padding_size;
+}
 constexpr uint64_t kMaxHbmMemorySize = 1099511627776UL; // 1024UL * 1024UL * 1024UL * 1024UL; // 1024G
 constexpr uint32_t kDeviceIdHost = static_cast<uint32_t>(-1);
 const std::string kAllocFailLog =
@@ -200,6 +244,39 @@ void *NpuMemoryAllocator::AllocateCachingMem(const std::size_t size, void *const
   return buffer;
 }
 
+void *NpuMemoryAllocator::AllocateHbmBuffer(const uint64_t size, const AllocationAttr *const attr,
+                                             uint64_t &allocate_size) const {
+  void *try_reuse_addr = nullptr;
+  int32_t padding = kDefaultPadding;
+  bool user_specified_padding = false;
+  if (attr != nullptr) {
+    try_reuse_addr = attr->try_reuse_addr_;
+    if (attr->padding_ > 0) {
+      padding = attr->padding_;
+      user_specified_padding = true;
+    }
+  }
+
+  if (user_specified_padding) {
+    allocate_size = ((size + (kPaddingUnit * static_cast<uint64_t>(padding)) - 1U) /
+                     static_cast<uint64_t>(padding)) * static_cast<uint64_t>(padding);
+    GELOGD("Padding size [%" PRIu64 "] by user specified %d. final size = [%" PRIu64 "].",
+           size, padding, allocate_size);
+  } else {
+    const size_t platform_padding = GetPaddingSizeFromSocSpec();
+    const uint64_t append_size = kAlignSize + static_cast<uint64_t>(platform_padding);
+    allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
+    GELOGD("Padding size [%" PRIu64 "] by platform padding [%zu]. final size = [%" PRIu64 "].",
+           size, platform_padding, allocate_size);
+  }
+
+  void *buffer = AllocateCachingMem(static_cast<size_t>(allocate_size), try_reuse_addr);
+  if (buffer == nullptr) {
+    (void)TryFreeAndMalloc(static_cast<size_t>(allocate_size), &buffer);
+  }
+  return buffer;
+}
+
 void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *const attr) const {
   uint64_t allocate_size = size;
   MemStorageType mem_type = MemStorageType::HBM;
@@ -233,22 +310,7 @@ void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *co
                         allocate_size, kMaxHbmMemorySize);
       return nullptr;
     }
-    void *try_reuse_addr = nullptr;
-    int32_t padding = kDefaultPadding;
-    if (attr != nullptr) {
-      try_reuse_addr = attr->try_reuse_addr_;
-      if (attr->padding_ > 0) {
-        padding = attr->padding_;
-      }
-    }
-    // padding up to multiple of padding, and add extra padding
-    allocate_size = ((size + (kPaddingUnit * static_cast<size_t>(padding)) - 1U) / static_cast<size_t>(padding)) *
-        static_cast<size_t>(padding);
-    GELOGD("Padding size [%zu] by %d. final size = [%zu].", size, padding, allocate_size);
-    buffer = AllocateCachingMem(allocate_size, try_reuse_addr);
-    if (buffer == nullptr) {
-      (void)TryFreeAndMalloc(allocate_size, &buffer); // check buffer nullptr after call
-    }
+    buffer = AllocateHbmBuffer(size, attr, allocate_size);
   }
   if (buffer == nullptr) {
     GELOGE(MEMALLOC_FAILED, "[Malloc][Memory] Failed, device_id = %u, size = %zu",
