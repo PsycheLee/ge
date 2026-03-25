@@ -492,30 +492,17 @@ template <typename InT, typename OutT, AscendC::RoundMode roundMode>
 inline __simd_vf__ void CastExtendU8S64(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
     uint32_t repeatTimes, uint32_t innerLoopStride)
 {
-    static constexpr MicroAPI::CastTrait castTraitu8f16 = {MicroAPI::RegLayout::ZERO,
-        MicroAPI::SatMode::UNKNOWN, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::UNKNOWN};
-    
-    static constexpr MicroAPI::CastTrait castTraitf16s32 = {MicroAPI::RegLayout::ZERO,
-        MicroAPI::SatMode::UNKNOWN, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
-
-    static constexpr MicroAPI::CastTrait castTraits32s64 = {MicroAPI::RegLayout::ZERO,
-        MicroAPI::SatMode::UNKNOWN, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::UNKNOWN};
-    
     uint32_t sreg = static_cast<uint32_t>(count);
     MicroAPI::RegTensor<InT> srcVreg;
-    MicroAPI::RegTensor<half> tmpF16Vreg;
-    MicroAPI::RegTensor<int32_t> tmpS32Vreg;
+    MicroAPI::RegTensor<uint64_t> tmpU64Vreg;
     MicroAPI::RegTensor<OutT> dstVreg;
-    MicroAPI::MaskReg stMaskReg, fullMaskReg;
-    fullMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
+    MicroAPI::MaskReg stMaskReg;
 
     for (uint32_t i = 0; i < repeatTimes; i++) {
         stMaskReg = MicroAPI::UpdateMask<int64_t>(sreg);
-        Load(srcVreg, srcUb + innerLoopStride * i);
-        MicroAPI::Cast<half, uint8_t, castTraitu8f16>(tmpF16Vreg, srcVreg, fullMaskReg);
-        MicroAPI::Cast<int32_t, half, castTraitf16s32>(tmpS32Vreg, tmpF16Vreg, fullMaskReg);
-        MicroAPI::Cast<int64_t, int32_t, castTraits32s64>(dstVreg, tmpS32Vreg, fullMaskReg);
-        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
+        MicroAPI::DataCopy<uint8_t, AscendC::Reg::LoadDist::DIST_UNPACK4_B8>(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::UnPack<uint64_t, uint32_t>(tmpU64Vreg, (MicroAPI::RegTensor<uint32_t> &)srcVreg);
+        MicroAPI::DataCopy(dstUb + innerLoopStride * i, (MicroAPI::RegTensor<int64_t> &)tmpU64Vreg, stMaskReg);
     }
 }
 
@@ -636,8 +623,6 @@ __aicore__ inline void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
         Tuple<uint64_t, int64_t>, Tuple<int64_t, uint64_t>>();
 
     constexpr bool s64U8Cast = SupportType<Tuple<OutT, InT>, Tuple<uint8_t, int64_t>>();
-
-    constexpr bool u8S64Cast = SupportType<Tuple<OutT, InT>, Tuple<int64_t, uint8_t>>();
 
     if constexpr (b4Cast) {
         constexpr auto func = CastExtendB4<InT, OutT, roundMode>;
