@@ -453,6 +453,16 @@ def Acos(owner_graph: ascir.HintGraph,
     return _common_in_1_out_1_normal_op("Acos", owner_graph, x, axis=axis, size=size, stride=stride)
 
 
+def Cosh(owner_graph: ascir.HintGraph,
+         x: ascir.OpsOperatorOutput,
+         *,
+         axis: List[ascir.Axis],
+         size: Optional[List[ascir.SizeExpr]] = None,
+         stride: Optional[List[ascir.SizeExpr]] = None
+         ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Cosh", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
 def Sqrt(owner_graph: ascir.HintGraph,
          x: ascir.OpsOperatorOutput,
          *,
@@ -570,6 +580,76 @@ def Sin(owner_graph: ascir.HintGraph,
         stride: Optional[List[ascir.SizeExpr]] = None
         ) -> ascir.OpsOperatorOutput:
     return _common_in_1_out_1_normal_op("Sin", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Asin(owner_graph: ascir.HintGraph,
+        x: ascir.OpsOperatorOutput,
+        *,
+        axis: List[ascir.Axis],
+        size: Optional[List[ascir.SizeExpr]] = None,
+        stride: Optional[List[ascir.SizeExpr]] = None
+        ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Asin", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Asinh(owner_graph: ascir.HintGraph,
+        x: ascir.OpsOperatorOutput,
+        *,
+        axis: List[ascir.Axis],
+        size: Optional[List[ascir.SizeExpr]] = None,
+        stride: Optional[List[ascir.SizeExpr]] = None
+        ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Asinh", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Atan(owner_graph: ascir.HintGraph,
+        x: ascir.OpsOperatorOutput,
+        *,
+        axis: List[ascir.Axis],
+        size: Optional[List[ascir.SizeExpr]] = None,
+        stride: Optional[List[ascir.SizeExpr]] = None
+        ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Atan", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Atanh(owner_graph: ascir.HintGraph,
+         x: ascir.OpsOperatorOutput,
+         *,
+         axis: List[ascir.Axis],
+         size: Optional[List[ascir.SizeExpr]] = None,
+         stride: Optional[List[ascir.SizeExpr]] = None
+         ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Atanh", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Digamma(owner_graph: ascir.HintGraph,
+            x: ascir.OpsOperatorOutput,
+            *,
+            axis: List[ascir.Axis],
+            size: Optional[List[ascir.SizeExpr]] = None,
+            stride: Optional[List[ascir.SizeExpr]] = None
+            ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Digamma", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Erfc(owner_graph: ascir.HintGraph,
+         x: ascir.OpsOperatorOutput,
+         *,
+         axis: List[ascir.Axis],
+         size: Optional[List[ascir.SizeExpr]] = None,
+         stride: Optional[List[ascir.SizeExpr]] = None
+         ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Erfc", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Acosh(owner_graph: ascir.HintGraph,
+          x: ascir.OpsOperatorOutput,
+          *,
+          axis: List[ascir.Axis],
+          size: Optional[List[ascir.SizeExpr]] = None,
+          stride: Optional[List[ascir.SizeExpr]] = None
+          ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Acosh", owner_graph, x, axis=axis, size=size, stride=stride)
 
 
 def Isnan(owner_graph: ascir.HintGraph,
@@ -878,9 +958,21 @@ def Gather(owner_graph: ascir.HintGraph,
            *,
            axis: List[ascir.Axis],
            size: Optional[List[ascir.SizeExpr]] = None,
-           stride: Optional[List[ascir.SizeExpr]] = None
+           stride: Optional[List[ascir.SizeExpr]] = None,
+           negative_index_support: bool = False
            ) -> ascir.OpsOperatorOutput:
-    return _common_in_2_out_1_normal_op("Gather", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
+    name = _generate_op_name(owner_graph, "Gather".lower())
+    op = ascir.ops.Gather(name)
+    meta = _get_metadata(owner_graph)
+    meta.ops.append(op)
+
+    op.attr.ir_attr.negative_index_support = negative_index_support
+    op.attr.sched.axis = axis
+    op.x1 = x1
+    op.x2 = x2
+    _infer_or_set_view(op.y, axis, size, stride)
+    op.infer_dtype()
+    return op.y
 
 
 def BitwiseAnd(owner_graph: ascir.HintGraph,
