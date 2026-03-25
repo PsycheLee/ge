@@ -280,7 +280,6 @@ void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *co
       try_reuse_addr = attr->try_reuse_addr_;
     }
 
-    size_t allocate_size = 0U;
     if (attr != nullptr && attr->padding_ > 0) {
       // 用户指定了 padding，使用原有公式保持兼容性
       const size_t padding = static_cast<size_t>(attr->padding_);
