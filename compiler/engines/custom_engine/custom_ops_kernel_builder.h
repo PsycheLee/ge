@@ -27,6 +27,9 @@ class GE_FUNC_VISIBILITY CustomOpsKernelBuilder : public OpsKernelBuilder {
   Status CalcOpRunningParam(Node &node) override;
 
   Status GenerateTask(const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) override;
+  private:
+  Status ConstructSinkableKernelContextInputs(const ge::OpDescPtr &op_desc,
+                                    std::vector<std::unique_ptr<uint8_t[]>> &inputs);
 };
 }  // namespace custom
 }  // namespace ge

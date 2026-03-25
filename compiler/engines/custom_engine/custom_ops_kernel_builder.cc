@@ -64,6 +64,27 @@ class CompileTimeMemoryBlockManager final : public ge::VirtualMemoryBlockManager
 };
 }  // namespace
 
+namespace {
+bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_num) {
+  if (input_desc.IsValid() != ge::GRAPH_SUCCESS) {
+    if (invalid_index_num < std::numeric_limits<size_t>::max()) {
+      invalid_index_num++;
+    }
+    return false;
+  }
+  return true;
+}
+
+void GetStorageShape(const ge::GeTensorDesc &input_desc, gert::StorageShape &storage_shape) {
+  const auto &dims = input_desc.GetShape().GetDims();
+  GELOGI("********************** shape is %s", input_desc.GetShape().ToString().c_str());
+  for (const auto &dim : dims) {
+    (void)storage_shape.MutableOriginShape().AppendDim(dim);
+    (void)storage_shape.MutableStorageShape().AppendDim(dim);
+  }
+}
+}
+
 
 namespace ge {
 namespace custom {
@@ -93,6 +114,49 @@ Status CustomOpsKernelBuilder::CalcOpRunningParam(Node &node) {
   return SUCCESS;
 }
 
+Status CustomOpsKernelBuilder::ConstructSinkableKernelContextInputs(const ge::OpDescPtr &op_desc,
+                                    std::vector<std::unique_ptr<uint8_t[]>> &inputs) {
+  size_t invalid_index_num = 0UL;
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
+    if (!IsInputDescValid(op_desc->GetInputDesc(static_cast<uint32_t>(i)), invalid_index_num)) {
+      GELOGD("input desc is not valid, skip add input[%zu] into context inputs.", i);
+      continue;
+    }
+    gert::StorageShape storage_shape;
+    auto input_desc = op_desc->MutableInputDesc(i);
+    GE_ASSERT_NOTNULL(input_desc);
+    GetStorageShape(*input_desc, storage_shape);
+    // init tensor address, if can not get const tensor input, set it to nullptr
+    const size_t instance_index = i - invalid_index_num;
+    GE_ASSERT_TRUE((input_data_addrs_.size() > instance_index),
+                   "instance_index %zu is invalid, %zu - %zu, total input size %zu",
+                   instance_index, i, invalid_index_num, input_data_addrs_.size() );
+    gert::TensorAddress address = ValueToPtr(input_data_addrs_[instance_index]);
+    std::unique_ptr<uint8_t[]> tensor_holder = ge::ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
+    GE_ASSERT_NOTNULL(tensor_holder, "Create context holder inputs failed.");
+    new (tensor_holder.get())
+        gert::Tensor(storage_shape, {input_desc->GetOriginFormat(), input_desc->GetFormat(), {}},
+                     gert::kOnDeviceHbm, input_desc->GetDataType(), address);
+    (void)inputs.emplace_back(std::move(tensor_holder));
+  }
+  for (size_t i = 0UL; i < op_desc->GetOutputsSize(); i++) {
+    gert::StorageShape storage_shape;
+    auto output_desc = op_desc->MutableOutputDesc(i);
+    GE_ASSERT_NOTNULL(output_desc);
+    GetStorageShape(*output_desc, storage_shape);
+    GE_ASSERT_TRUE((output_data_addrs_.size() > i),
+                   "output index %zu is invalid, total output size %zu", i, output_data_addrs_.size() );
+    gert::TensorAddress address = ValueToPtr(output_data_addrs_[i]);
+    std::unique_ptr<uint8_t[]> tensor_holder = ge::ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
+    GE_ASSERT_NOTNULL(tensor_holder, "Create context holder inputs failed.");
+    new (tensor_holder.get())
+        gert::Tensor(storage_shape, {output_desc->GetOriginFormat(), output_desc->GetFormat(), {}},
+                     gert::kOnDeviceHbm, output_desc->GetDataType(), address);
+    (void)inputs.emplace_back(std::move(tensor_holder));
+  }
+  return SUCCESS;
+}
+
 Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
     RunContext &context, std::vector<domi::TaskDef> &tasks) {
   (void)context;
@@ -113,20 +177,19 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   void *compile_time_stream = nullptr;
 
   gert::KernelContextHolder sinkable_context_holder;
-  std::vector<void *> inputs(op_desc->GetInputsSize(), nullptr);
-  (void)inputs.emplace_back(&compile_time_allocator);
-  (void)inputs.emplace_back(compile_time_stream);
+
+  std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
+  GE_ASSERT_SUCCESS(ConstructSinkableKernelContextInputs(op_desc_, inputs_holder));
 
   std::vector<void *> outputs(op_desc->GetOutputsSize(), nullptr);
   std::vector<void *> ws_vec;
   SinkableOpKernelArgs sinkable_kernel_args;
-  (void)outputs.emplace_back(&ws_vec);
-  (void)outputs.emplace_back(&sinkable_kernel_args);
 
-  sinkable_context_holder = gert::KernelRunContextBuilder()
-      .Inputs(inputs)
-      .Outputs(outputs)
-      .Build(op_desc);
+  sinkable_context_holder_ = gert::KernelRunContextBuilder()
+      .Inputs(GetInputs(inputs_holder))
+      .Inputs({compile_time_allocator.get(), compile_time_stream})
+      .Outputs({&ws_vec, &sinkable_kernel_args})
+      .Build(op_desc_);
 
   auto sinkable_context = reinterpret_cast<gert::SinkableOpExecutionContext *>(sinkable_context_holder.context_);
   GE_ASSERT_NOTNULL(sinkable_context);
@@ -138,17 +201,32 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
     return FAILED;
   }
 
-  const auto workspace_offsets = op_desc->GetWorkspace();
-  const auto workspace_bytes = op_desc->GetWorkspaceBytes();
-  if (workspace_offsets.size() != workspace_bytes.size()) {
-    GELOGE(FAILED,
-           "Workspace meta mismatch, node %s, offsets %zu, bytes %zu",
-           op_desc->GetNamePtr(), workspace_offsets.size(), workspace_bytes.size());
-    return FAILED;
+  std::vector<void *> device_addrs;
+ 	std::vector<int64_t> output_offsets = op_desc->GetOutputOffset();
+  for (size_t i = 0; i < output_offsets.size(); ++i) {
+    int64_t offset = output_offsets[i];
+    if (offset >= 0) {
+      device_addrs.push_back(context.dataMemBase + offset);
+    } else {
+      device_addrs.push_back(nullptr);
+    }
   }
 
+  std::vector<int64_t> input_offsets = op_desc->GetInputOffset();
+  for (size_t i = 0; i < input_offsets.size(); ++i) {
+    int64_t offset = input_offsets[i];
+    if (offset >= 0) {
+      device_addrs.push_back(context.dataMemBase + offset);
+    } else {
+      device_addrs.push_back(nullptr);
+    }
+  }
+
+  void * ws_base = sinkable_context->GetWorkspaceAddr();
+  device_addrs.push_back(ws_base);
+
   std::vector<ArgDesc> arg_descs;
-  arg_descs.reserve(op_desc->GetInputsSize() + op_desc->GetOutputsSize() + workspace_offsets.size());
+  arg_descs.reserve(op_desc->GetInputsSize() + op_desc->GetOutputsSize() + 1); // +1 for workspace
   for (size_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
     if (i > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
       GELOGE(FAILED, "Output index overflow, node %s, index %zu", op_desc->GetNamePtr(), i);
@@ -163,35 +241,34 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
     }
     ArgsFormatDescUtils::Append(arg_descs, AddrType::INPUT, static_cast<int32_t>(i));
   }
-  for (size_t i = 0U; i < workspace_offsets.size(); ++i) {
-    if (i > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
-      GELOGE(FAILED, "Workspace index overflow, node %s, index %zu", op_desc->GetNamePtr(), i);
-      return FAILED;
-    }
-    ArgsFormatDescUtils::Append(arg_descs, AddrType::WORKSPACE, static_cast<int32_t>(i));
-  }
+  ArgsFormatDescUtils::Append(arg_descs, AddrType::WORKSPACE, static_cast<int32_t>(0));
 
   const std::string args_format = ArgsFormatDescUtils::Serialize(arg_descs);
-  kernel_def->mutable_context()->set_args_format(args_format);
+  
 
-  const auto io_addrs_num = sinkable_kernel_args.io_addrs.size();
-  if (io_addrs_num != arg_descs.size()) {
-    GELOGE(FAILED,
-           "Args count mismatch, node %s, io_addrs_num %zu, args_desc_num %zu",
-           op_desc->GetNamePtr(), io_addrs_num, arg_descs.size());
-    return FAILED;
-  }
-  if (io_addrs_num > (std::numeric_limits<uint32_t>::max() / sizeof(uint64_t))) {
-    GELOGE(FAILED, "Args bytes overflow, node %s, io_addrs_num %zu", op_desc->GetNamePtr(), io_addrs_num);
-    return FAILED;
-  }
-  const auto args_size = static_cast<uint32_t>(io_addrs_num * sizeof(uint64_t));
+  uint32_t args_size = static_cast<uint32_t>(device_addrs.size() * sizeof(void *));
   kernel_def->set_args_size(args_size);
-  if (args_size == 0U) {
-    kernel_def->set_args("", 0U);
-  } else {
-    kernel_def->set_args(reinterpret_cast<const char *>(sinkable_kernel_args.io_addrs.data()), args_size);
+  if (args_size > 0U) {
+    kernel_def->set_args(device_addrs.data(), args_size);
   }
+
+  domi::KernelContext *kernel_context = kernel_def->mutable_context();
+ 	GE_ASSERT_NOTNULL(kernel_context);
+  kernel_context->set_args_format(args_format);
+
+  uint32_t args_count = static_cast<uint32_t>(device_addrs.size());
+  kernel_context->set_args_count(args_count);
+
+  std::vector<uint16_t> args_offset(args_count, 0);
+  for (size_t i = 0; i < args_count; ++i) {
+    args_offset[i] = static_cast<uint16_t>(i * sizeof(void *));
+  }
+  kernel_context->set_args_offset(args_offset.data(), args_count * sizeof(uint16_t));
+
+  kernel_context->set_op_index(static_cast<uint32_t>(op_desc->GetId()));
+  // kernel_context->set_kernel_type(static_cast<uint32_t>(ge::ccKernelType::TE));
+  // kernel_context->set_is_flowtable(false);
+
   const auto block_dim = sinkable_context->GetBlockDim();
   kernel_def->set_block_dim((block_dim == 0U) ? 1U : block_dim);
   kernel_def->set_stub_func(op_desc->GetType());
