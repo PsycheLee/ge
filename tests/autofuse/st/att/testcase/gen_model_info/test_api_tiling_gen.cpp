@@ -1436,7 +1436,8 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
 
 TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
   // 设置环境变量启用 OperatorCache
-  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -1470,7 +1471,8 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
   EXPECT_NE(tiling_func.find("SaveOperatorCache"), std::string::npos);
 
   // 清理环境变量
-  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 }
 
 TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
@@ -1716,7 +1718,8 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
  */
 TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
   // 设置环境变量启用缓存
-  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -1758,7 +1761,8 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
   // 注意：缓存查询代码(input_shapes数组构建)只在有缓存复用信息时生成
   // 这是当前设计的限制，算子级缓存类型和函数已正确生成
 
-  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 }
 
 /**
@@ -1828,8 +1832,8 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
   // 验证TilingCacheContext类未生成
   EXPECT_EQ(tiling_func.find("class TilingCacheContext"), std::string::npos);
 
-  // 验证thread_local缓存变量未生成
-  EXPECT_EQ(tiling_func.find("thread_local"), std::string::npos);
+  // 验证OperatorCache专属thread_local缓存变量未生成
+  EXPECT_EQ(tiling_func.find("thread_local std::unique_ptr<OperatorLevelCache> operator_cache_"), std::string::npos);
 
   // Group Cache 仍然可以正常工作（由with_reuse_info_控制）
   // 验证GroupCache相关代码存在（如果有reuse_info）
@@ -1850,7 +1854,8 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
  */
 TEST_F(TestApiTilingGen, two_level_cache_full_test) {
   // 设置环境变量启用缓存
-  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 
   std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
@@ -1894,5 +1899,6 @@ TEST_F(TestApiTilingGen, two_level_cache_full_test) {
   EXPECT_NE(tiling_func.find("class TilingCacheContext"), std::string::npos);
   EXPECT_NE(tiling_func.find("thread_local std::unique_ptr<OperatorLevelCache> operator_cache_"), std::string::npos);
 
-  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 }

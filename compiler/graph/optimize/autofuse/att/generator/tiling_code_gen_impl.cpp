@@ -1898,9 +1898,14 @@ enum class PipeType : uint8_t {
 }
 
 ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
-  size_t input_vars_size = CollectInputVarsSize();
+  // 当OperatorCache关闭但GroupCache开启时，需要在这里补齐GroupCache依赖的共享定义
+  if (!config_.cache_enabled_at_compile_time) {
+    cache::OperatorLevelCacheGen::GenConstantDefs(tiling_head_, CollectInputVarsSize());
+    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenFixedSizeHashMapDef(tiling_head_),
+                      "Generate FixedSizeHashMap definition for Group cache failed.");
+  }
 
-  GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheTypes(tiling_head_, input_vars_size, cache_capacity_),
+  GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheTypes(tiling_head_, cache_capacity_),
                     "Generate Group cache types failed.");
 
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheFunctions(tiling_func_, config_.tiling_data_type_name),
