@@ -18,6 +18,17 @@
 #include "graph/ge_tensor.h"
 
 namespace ge {
+/**
+ * @brief Get the padding size for memory allocation.
+ *
+ * This function queries the SoC specification to get the actual padding size.
+ * If the query fails, it returns the default padding size (32 bytes).
+ * The result is cached for subsequent calls.
+ *
+ * @return The padding size in bytes.
+ */
+int64_t GetPaddingSize();
+
 class TensorUtils {
  public:
   static GeTensor CreateShareTensor(const GeTensor &other);
@@ -63,6 +74,7 @@ class TensorUtils {
                                                       const DataType data_type,
                                                       int64_t &mem_size);
   static ge::graphStatus GetTensorMemorySizeInBytes(const GeTensorDesc &desc_temp, int64_t &size_temp);
+  static ge::graphStatus GetTensorMemorySizeInBytesWithAutoPadding(const GeTensorDesc &desc_temp, int64_t &size_temp);
   static ge::graphStatus GetTensorSizeInBytes(const GeTensorDesc &desc_temp, int64_t &size_temp);
   static ge::graphStatus CheckShapeByShapeRange(const GeShape &shape,
                                                 const std::vector<std::pair<int64_t, int64_t>> &shape_range);
