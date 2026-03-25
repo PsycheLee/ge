@@ -183,7 +183,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case01_TwoStream_AccessMemCrossStream
     ASSERT_EQ(add_launch_args->GetStream(), stream);  // main stream 0
     auto relu_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
     ASSERT_NE(relu_launch_args, nullptr);
-    auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
+    auto all_rt_streams = runtime_stub.GetRtsRuntimeStub().GetAllRtStreams();
     ASSERT_EQ(relu_launch_args->GetStream(), all_rt_streams[1]);  // stream 1
 
     // check kernel trace
@@ -314,7 +314,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case02_TwoStream_ConsumersInAndCrossS
     ASSERT_NE(transdata_launch_args, nullptr);
     ASSERT_EQ(transdata_launch_args->GetStream(), stream);
 
-    auto relu_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
+    auto relu_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
     ASSERT_NE(relu_launch_args, nullptr);
     ASSERT_EQ(relu_launch_args->GetStream(), all_rt_streams[1]);
 
