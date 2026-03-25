@@ -20,10 +20,10 @@ inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const A
   constexpr uint32_t cast_dst_align = 32U;
   uint32_t cast_buf_size = tmp_buf.GetSize() / tmp_buf_splits / cast_dst_align * cast_dst_align / sizeof(U);
 
-  LocalTensor<U> cast_src1 = tmp_buf.template ReinterpretCast<U>();
+  AscendC::LocalTensor<U> cast_src1 = tmp_buf.template ReinterpretCast<U>();
   cast_src1.SetSize(cast_buf_size);
   uint32_t offset = cast_buf_size * sizeof(U);
-  LocalTensor<U> cast_src2 = tmp_buf[offset].template ReinterpretCast<U>();
+  AscendC::LocalTensor<U> cast_src2 = tmp_buf[offset].template ReinterpretCast<U>();
   cast_src2.SetSize(cast_buf_size);
 
   uint32_t one_block_num = ONE_BLK_SIZE / sizeof(U);
@@ -31,11 +31,11 @@ inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const A
 
   uint32_t cal_size = 0;
   uint64_t max_repeat = cast_buf_size / one_repeat_num;
-  max_repeat = max_repeat > MAX_REPEAT_TIME ? MAX_REPEAT_TIME : max_repeat;
+  max_repeat = max_repeat > AscendC::MAX_REPEAT_TIMES ? AscendC::MAX_REPEAT_TIMES : max_repeat;
   const uint32_t max_repeat_size = max_repeat * one_repeat_num;
   for (; cal_size + max_repeat_size < size; cal_size += max_repeat_size) {
-    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_RINT, max_repeat_size);
-    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_RINT, max_repeat_size);
+    AscendC::Cast(cast_src1, src1[cal_size], AscendC::RoundMode::CAST_RINT, max_repeat_size);
+    AscendC::Cast(cast_src2, src2[cal_size], AscendC::RoundMode::CAST_RINT, max_repeat_size);
     AscendC::PipeBarrier<PIPE_V>();
     AscendC::Div(dst[cal_size], cast_src1, cast_src2, max_repeat_size);
   }
@@ -43,8 +43,8 @@ inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const A
   if (cal_size + one_repeat_num <= size) {
     uint32_t repeat = (size - cal_size) / one_repeat_num;
     uint32_t repeat_size = repeat * one_repeat_num;
-    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_RINT, repeat_size);
-    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_RINT, repeat_size);
+    AscendC::Cast(cast_src1, src1[cal_size], AscendC::RoundMode::CAST_RINT, repeat_size);
+    AscendC::Cast(cast_src2, src2[cal_size], AscendC::RoundMode::CAST_RINT, repeat_size);
     AscendC::PipeBarrier<PIPE_V>();
     AscendC::Div(dst[cal_size], cast_src1, cast_src2, repeat_size);
     cal_size += repeat_size;
@@ -52,8 +52,8 @@ inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const A
 
   if (cal_size < size) {
     uint32_t left_size = size - cal_size;
-    AscendC::Cast(cast_src1, src1[cal_size], RoundMode::CAST_RINT, left_size);
-    AscendC::Cast(cast_src2, src2[cal_size], RoundMode::CAST_RINT, left_size);
+    AscendC::Cast(cast_src1, src1[cal_size], AscendC::RoundMode::CAST_RINT, left_size);
+    AscendC::Cast(cast_src2, src2[cal_size], AscendC::RoundMode::CAST_RINT, left_size);
     AscendC::PipeBarrier<PIPE_V>();
     AscendC::Div(dst[cal_size], cast_src1, cast_src2, left_size);
   }
