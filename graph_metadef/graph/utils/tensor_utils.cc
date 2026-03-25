@@ -42,7 +42,7 @@ const char_t *const kShapeRangeInvalid = "The format of the shape range is inval
 const char_t *const kShapeRangeSample = "\"[1~20,3,3~6,-1]\"";
 
 static std::once_flag g_padding_size_flag;
-static int64_t g_cached_padding_size = 32;
+static int64_t g_cached_padding_size = static_cast<int64_t>(kDataMemAlignSize);
 
 static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   constexpr uint32_t kMaxValueLen = 32U;
@@ -72,10 +72,10 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
 
 static int64_t GetPaddingSizeFromSocSpec() {
   std::call_once(g_padding_size_flag, []() {
-    int64_t padding_size = 32;
+    int64_t padding_size = static_cast<int64_t>(kDataMemAlignSize);
     if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      GELOGW("[Util][GetPaddingSize] Query failed, using default value 32");
-      padding_size = 32;
+      GELOGW("[Util][GetPaddingSize] Query failed, using default value %ld", kDataMemAlignSize);
+      padding_size = static_cast<int64_t>(kDataMemAlignSize);
     }
     g_cached_padding_size = padding_size;
   });
