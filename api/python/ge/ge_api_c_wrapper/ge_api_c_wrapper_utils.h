@@ -253,6 +253,7 @@ ge::graphStatus GeApiWrapper_Tensor_SetDataType(EsCTensor *tensor, const ge::Dat
 ge::graphStatus GeApiWrapper_Tensor_SetShape(EsCTensor *tensor, const int64_t *dims, size_t dims_num);
 ge::graphStatus GeApiWrapper_Tensor_SetDeviceData(EsCTensor *tensor, void *data, size_t size);
 ge::graphStatus GeApiWrapper_Tensor_SetPlacement(EsCTensor *tensor, int32_t placement);
+int32_t GeApiWrapper_Tensor_GetPlacement(EsCTensor *tensor);
 #ifdef __cplusplus
 }
 #endif

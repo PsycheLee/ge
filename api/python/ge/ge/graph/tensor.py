@@ -12,6 +12,8 @@
 
 import ctypes
 from typing import Optional, List, Any, Union, TYPE_CHECKING
+
+import numpy as np
 from ge._capi.pygraph_wrapper import graph_lib
 from ge._capi.pyes_graph_builder_wrapper import esb_lib
 from .types import DataType, Format, Placement
@@ -24,6 +26,7 @@ if TYPE_CHECKING:
 UnionTensorDataType = Union[List[int], List[float], List[bool]]
 
 ACL_MEMCPY_HOST_TO_DEVICE = 1
+ACL_MEMCPY_DEVICE_TO_HOST = 2
 ACL_MEM_MALLOC_NORMAL_ONLY = 2
 
 _DATA_TYPE_SIZE_MAP = {
@@ -428,6 +431,58 @@ class Tensor:
         if ret != 0:
             raise RuntimeError(f"Failed to set tensor placement, ret={ret}")
         return self
+
+    def get_placement(self) -> 'Placement':
+        """Get tensor placement.
+
+        Returns:
+            Placement of tensor (host or device).
+
+        Raises:
+            ValueError: If returned value is not a known Placement.
+        """
+        res = graph_lib.GeApiWrapper_Tensor_GetPlacement(self._handle)
+        return Placement(res)
+
+    @property
+    def placement(self) -> 'Placement':
+        return self.get_placement()
+
+    def to_host(self) -> 'Tensor':
+        """Convert device tensor to host tensor."""
+        if self.placement != Placement.PLACEMENT_DEVICE:
+            return self
+
+        acl = self._get_acl()
+        size = self.get_size()
+        if size == 0:
+            host_tensor = Tensor([], None, self.data_type, self.format, self.shape)
+            host_tensor.set_placement(Placement.PLACEMENT_HOST)
+            return host_tensor
+
+        shape = self.shape
+        host_ptr, ret = acl.rt.malloc_host(size)
+        device_ptr = self.get_data_ptr()
+        ret = acl.rt.memcpy(host_ptr, size, device_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST)
+        if ret != 0:
+            raise RuntimeError(f"Failed to copy memory from device to host failed, ret={ret}")
+        # 从内存地址获取bytes对象
+        bytes_out = acl.util.ptr_to_bytes(host_ptr, size)
+        # 按照float32格式将数据转为numpy数组
+        host_array = np.frombuffer(bytes_out, dtype=np.float32)
+        ret = acl.rt.free_host(host_ptr)
+        if ret != 0:
+            raise RuntimeError(f"Failed to free host memery, ret={ret}")
+
+        host_tensor = Tensor(
+            host_array.reshape(-1).tolist(),
+            None,
+            self.data_type,
+            self.format,
+            shape,
+        )
+        host_tensor.set_placement(Placement.PLACEMENT_HOST)
+        return host_tensor
 
 
 def _parse_str_list(list_str: str) -> List['Number']:

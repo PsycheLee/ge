@@ -308,3 +308,6 @@ graph_lib.GeApiWrapper_Tensor_SetShape.argtypes = [c_void_p, ctypes.POINTER(c_in
 
 graph_lib.GeApiWrapper_Tensor_SetPlacement.restype = c_int
 graph_lib.GeApiWrapper_Tensor_SetPlacement.argtypes = [c_void_p, c_int32]
+
+graph_lib.GeApiWrapper_Tensor_GetPlacement.restype = c_int32
+graph_lib.GeApiWrapper_Tensor_GetPlacement.argtypes = [c_void_p]

@@ -96,10 +96,6 @@ def run_graph_add_with_session(graph) -> int:
     try:
         session = Session()
 
-        # ret = acl.rt.set_device(DEVICE_ID)
-        # if ret != 0:
-        #     raise RuntimeError(f"acl.rt.set_device failed after Session, ret={ret}")
-
         input0 = Tensor([1.0, 1.0, 2.0, 2.0, 3.0, 3.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
         input1 = Tensor([1, 1, 2, 2, 3, 3], None, DataType.DT_INT64, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
         input2 = Tensor([1, 1, 2, 2, 3, 3], None, DataType.DT_INT64, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
@@ -146,7 +142,7 @@ def run_graph_add_with_session(graph) -> int:
             if ret != 0:
                 print(f"[Warn] acl.rt.destroy_stream failed, ret={ret}")
                 return -1
-        if graph_added:
+        if graph_added and session is not None:
             session.remove_graph(GRAPH_ID)
 
 

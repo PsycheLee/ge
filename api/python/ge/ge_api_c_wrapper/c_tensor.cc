@@ -95,6 +95,12 @@ graphStatus GeApiWrapper_Tensor_SetPlacement(EsCTensor *tensor, int32_t placemen
   return ts->SetPlacement(static_cast<ge::Placement>(placement));
 }
 
+int32_t GeApiWrapper_Tensor_GetPlacement(EsCTensor *tensor) {
+  GE_ASSERT_NOTNULL(tensor);
+  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
+  return static_cast<int32_t>(ts->GetPlacement());
+}
+
 EsCTensor *GeApiWrapper_Tensor_CreateTensor() {
   auto tensor = new (std::nothrow) ge::Tensor();
   GE_ASSERT_NOTNULL(tensor);
