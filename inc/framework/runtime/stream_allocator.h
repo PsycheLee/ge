@@ -13,9 +13,11 @@
 
 #include <memory>
 #include "runtime/stream.h"
+#include "acl/acl_rt.h"
 #include "common/ge_visibility.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "exe_graph/runtime/continuous_vector.h"
+
 namespace gert {
 class VISIBILITY_EXPORT StreamAllocator {
  public:
@@ -26,10 +28,10 @@ class VISIBILITY_EXPORT StreamAllocator {
 
   ~StreamAllocator();
 
-  TypedContinuousVector<rtStream_t> *AcquireStreams(size_t stream_num) const;
+  TypedContinuousVector<aclrtStream> *AcquireStreams(size_t stream_num) const;
 
  private:
-  TypedContinuousVector<rtStream_t> *Streams() const;
+  TypedContinuousVector<aclrtStream> *Streams() const;
 
  private:
   std::unique_ptr<uint8_t[]> streams_holder_;
