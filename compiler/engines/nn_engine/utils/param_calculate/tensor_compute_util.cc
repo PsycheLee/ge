@@ -10,59 +10,17 @@
 
 #include "param_calculate/tensor_compute_util.h"
 
-#include <cerrno>
 #include <cmath>
-#include <mutex>
 #include "common/configuration.h"
 #include "common/fe_log.h"
 #include "common/fe_utils.h"
 #include "common/math_util.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
-#include "runtime/base.h"
 
 namespace fe {
 namespace {
-static std::once_flag g_padding_size_flag;
-static int64_t g_cached_padding_size = 32;
-
-static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
-  constexpr uint32_t kMaxValueLen = 32U;
-  char padding_size_str[kMaxValueLen] = {0};
-
-  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
-  if (ret != RT_ERROR_NONE) {
-    FE_LOGW("rtGetSocSpec failed, ret=%d", ret);
-    return false;
-  }
-
-  char *end_ptr = nullptr;
-  errno = 0;
-  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
-  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    FE_LOGW("Invalid padding_size value: %s", padding_size_str);
-    return false;
-  }
-
-  if (padding_size < 0) {
-    FE_LOGW("padding_size %" PRId64 " is negative", padding_size);
-    return false;
-  }
-
-  return true;
-}
-
-static int64_t GetPaddingSizeFromSocSpec() {
-  std::call_once(g_padding_size_flag, []() {
-    int64_t padding_size = 32;
-    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      padding_size = 32;  // 使用默认值
-      FE_LOGW("Query padding_size failed, using default value 32");
-    }
-    g_cached_padding_size = padding_size;
-  });
-  return g_cached_padding_size;
-}
+// NN Engine 使用硬编码的内存对齐规则，不做动态 padding_size 适配
 }  // namespace
 
 Status TensorComputeUtil::VerifyTensor(const ge::GeTensorDesc &tensor_desc) {
@@ -126,10 +84,9 @@ Status TensorComputeUtil::GetTensorSizeByDataType(int64_t &element_cnt, ge::Data
     return FAILED;
   }
   if (!output_real_calc_flag) {
-    const int64_t padding_size = GetPaddingSizeFromSocSpec();
     tensor_size = (tensor_size + DATA_MEMORY_ALIGN_SIZE - 1) / DATA_MEMORY_ALIGN_SIZE;
     FE_MUL_OVERFLOW(tensor_size, DATA_MEMORY_ALIGN_SIZE, tensor_size);
-    tensor_size += padding_size;  // 使用动态 padding_size
+    tensor_size += DATA_MEMORY_ALIGN_SIZE;  // 硬编码加 32
   }
 
   return SUCCESS;
