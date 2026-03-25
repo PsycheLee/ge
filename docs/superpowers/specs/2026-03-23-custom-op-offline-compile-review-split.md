@@ -15,7 +15,7 @@
 ### Commit 1：引入可序列化子基类（基础能力）
 
 **建议 message**
-- `feat(custom-op): add SerializableCustomOp for custom kernel serialization`
+- `feat(custom-op): add PortableOp for custom kernel serialization`
 
 **改动目的**
 - 保持 `BaseCustomOp` 仅承载执行能力，新增可序列化能力基类，确保旧 custom op 无需改造即可兼容。
@@ -25,7 +25,7 @@
 
 **关键改动**
 - `BaseCustomOp` 仅保留 `Execute`。
-- 新增 `SerializableCustomOp : public BaseCustomOp`，提供默认 `Serialize/Deserialize`。
+- 新增 `PortableOp : public BaseCustomOp`，提供默认 `Serialize/Deserialize`。
 - 保持 `REG_AUTO_MAPPING_OP` 注册与 `BaseOpCreator` 类型不变，避免破坏现有注册路径。
 
 **评审关注点**
@@ -57,15 +57,15 @@
 - impl 增加同名实现，流程为：
   1) 校验 `data/len`；
   2) 拷贝当前 creator 快照；
-  3) 逐个创建 `BaseCustomOp` 并识别是否为 `SerializableCustomOp`；
-  4) 仅对 `SerializableCustomOp` 调用 `Deserialize(data, len)`；
+  3) 逐个创建 `BaseCustomOp` 并识别是否为 `PortableOp`；
+  4) 仅对 `PortableOp` 调用 `Deserialize(data, len)`；
   5) 任一 `Deserialize` 失败立即返回错误码。
 - `CustomOpFactoryImpl` 加 `std::mutex`，保护 creator map 的读写。
 - 注册时拒绝 `nullptr creator`，创建时增加空 creator 二次保护。
 
 **评审关注点**
 - 锁粒度是否合理（避免长时间持锁执行用户代码）。
-- 错误传播策略是否一致（`SerializableCustomOp::Deserialize` 失败立即中断并返回）。
+- 错误传播策略是否一致（`PortableOp::Deserialize` 失败立即中断并返回）。
 - 非可序列化 `BaseCustomOp` 是否按兼容策略平滑跳过。
 
 **风险与回归点**
@@ -97,13 +97,13 @@
 - 保存链路接入：
   - `SaveToOmModel(...)`
   - `SaveToOmRootModel(...)`
-- 保存时仅对 `SerializableCustomOp` 调用 `Serialize`，普通 `BaseCustomOp` 直接跳过。
+- 保存时仅对 `PortableOp` 调用 `Serialize`，普通 `BaseCustomOp` 直接跳过。
 - 加载链路接入：
   - `GenerateGeRootModel(...)` 中按顺序：
     - `LoadOpSoBin(...)`
     - `LoadCustomKernels(...)`
     - `LoadTilingData(...)`
-- 加载时仅对 `SerializableCustomOp` 调用 `Deserialize`，普通 `BaseCustomOp` 直接跳过。
+- 加载时仅对 `PortableOp` 调用 `Deserialize`，普通 `BaseCustomOp` 直接跳过。
 
 **评审关注点**
 - 分区号与既有分区定义是否冲突。
@@ -129,7 +129,7 @@
 - `tests/ge/ut/ge/graph_ir/ge_custom_op_factory_unittest.cc`
 
 **关键改动**
-- stub 中保留普通 `BaseCustomOp`，并新增 `SerializableCustomOp` 测试桩。
+- stub 中保留普通 `BaseCustomOp`，并新增 `PortableOp` 测试桩。
 - UT 新增：
   - `load_custom_kernels_partition_invalid_data`
   - `load_custom_kernels_partition_empty_registry`
@@ -160,11 +160,11 @@
 
 ## 4. committor 快速审阅清单
 
-- [ ] `BaseCustomOp` 是否保持最小执行接口，`SerializableCustomOp` 是否正确承载序列化能力。
+- [ ] `BaseCustomOp` 是否保持最小执行接口，`PortableOp` 是否正确承载序列化能力。
 - [ ] `CustomOpFactoryImpl` 并发保护与空 creator 校验是否完整。
 - [ ] `CUSTOM_KERNELS=26` 与分区合法性校验是否一致。
 - [ ] `ModelHelper` 保存/加载接入点与调用顺序是否正确。
-- [ ] `LoadCustomKernels` 是否仅对 `SerializableCustomOp` 调用 `Deserialize`，并在普通 `BaseCustomOp` 场景无副作用。
+- [ ] `LoadCustomKernels` 是否仅对 `PortableOp` 调用 `Deserialize`，并在普通 `BaseCustomOp` 场景无副作用。
 - [ ] 新增 UT 是否覆盖非法参数、空注册、成功路径。
 - [ ] UT 是否避免固定总数断言造成的脆弱失败。
 

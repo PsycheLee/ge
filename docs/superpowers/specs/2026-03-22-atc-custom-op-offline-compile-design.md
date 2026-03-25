@@ -163,13 +163,13 @@
 - 解析 header 中的 magic、name_len、bin_len 字段
 - 读取 kernel_name 字符串
 - 根据 kernel_name 创建对应的算子实例（`CustomOpFactory::CreateCustomOp`）
-- 检测算子是否支持序列化（`dynamic_cast<SerializableCustomOp*>`）
+- 检测算子是否支持序列化（`dynamic_cast<PortableOp*>`）
 - 将 kernel_bin 数据透传给算子的 `Deserialize` 方法
 
 **算子的职责**：
 - 定义自己的序列化格式（kernel_bin 的内部结构）
 - 实现 `Serialize` 方法，将内部状态序列化为 `std::vector<uint8_t>`
-- 实现 `Deserialize` 方法，从 `const uint8_t*` 和 `size_t len` 恢复内部状态
+- 实现 `Deserialize` 方法，从 `std::vector<uint8_t>` 恢复内部状态
 
 **关键点**：GE 不关心也不解析 kernel_bin 的内容，这是算子的私有格式。
 
@@ -185,11 +185,11 @@ classDiagram
         +~BaseCustomOp()
     }
 
-    class SerializableCustomOp {
+    class PortableOp {
         +Execute(ctx)* graphStatus
         +Serialize(out) graphStatus
-        +Deserialize(data, len) graphStatus
-        +~SerializableCustomOp()
+        +Deserialize(data) graphStatus
+        +~PortableOp()
     }
 
     class EagerExecuteOp {
@@ -204,27 +204,27 @@ classDiagram
     class UserCustomOp2 {
         +Execute(ctx) graphStatus
         +Serialize(out) graphStatus
-        +Deserialize(data, len) graphStatus
+        +Deserialize(data) graphStatus
     }
 
-    BaseCustomOp <|-- SerializableCustomOp : 继承
+    BaseCustomOp <|-- PortableOp : 继承
     BaseCustomOp <|-- EagerExecuteOp : 继承
     BaseCustomOp <|-- UserCustomOp1 : 旧算子(仅执行)
-    SerializableCustomOp <|-- UserCustomOp2 : 新算子(可序列化)
+    PortableOp <|-- UserCustomOp2 : 新算子(可序列化)
 
     note for BaseCustomOp "最小执行接口\n保持向后兼容"
-    note for SerializableCustomOp "可序列化能力基类\nGE透传payload"
+    note for PortableOp "可序列化能力基类\nGE透传payload"
     note for UserCustomOp1 "不参与custom_kernels\n序列化/反序列化"
     note for UserCustomOp2 "参与custom_kernels\n序列化/反序列化"
 ```
 
 **接口说明**：
 
-- `graphStatus Serialize(std::vector<uint8_t> &out)`
+- `graphStatus Serialize(std::vector<uint8_t> &buffer)`
   - 输出该算子对应的自定义 kernel 序列化数据（kernel_bin）。
   - 算子自主定义 kernel_bin 的内部格式，GE 不解析。
   - 默认实现返回 `GRAPH_SUCCESS`（空操作）。
-- `graphStatus Deserialize(const uint8_t *data, size_t len)`
+- `graphStatus Deserialize(const std::vector<uint8_t> &buffer)`
   - 输入来自 `custom_kernels` 分区的 kernel_bin 数据片段。
   - 算子自主解析 kernel_bin 格式并恢复内部状态。
   - 反序列化资源（文件、内存、映射句柄等）由算子自身管理。
@@ -352,7 +352,7 @@ sequenceDiagram
     participant PM as PluginManager
     participant OSS as OpSoStore
     participant COF as CustomOpFactory
-    participant SCO as SerializableCustomOp
+    participant SCO as PortableOp
     participant OM as OmFileSaveHelper
 
     ATC->>MH: SaveToOmModel(ge_model)
@@ -415,8 +415,8 @@ sequenceDiagram
         MH->>COF: CreateCustomOp(op_type)
         COF-->>MH: BaseCustomOp*
 
-        MH->>MH: dynamic_cast<SerializableCustomOp*>
-        alt 是 SerializableCustomOp
+        MH->>MH: dynamic_cast<PortableOp*>
+        alt 是 PortableOp
             MH->>SCO: Serialize(kernel_bin)
             SCO-->>MH: kernel_bin (算子自定义格式)
             Note over SCO: 算子自主定义 kernel_bin 格式<br/>GE 不解析
@@ -475,7 +475,7 @@ sequenceDiagram
 
 2. 如果没有使用任何自定义算子，直接返回成功（不写入分区）。
   3. 对于每个实际使用的算子类型：
-   - 通过 `dynamic_cast` 识别具备序列化能力的算子（`SerializableCustomOp`）
+   - 通过 `dynamic_cast` 识别具备序列化能力的算子（`PortableOp`）
    - 对于不支持序列化的算子，跳过该算子（记录信息日志）
    - 对于可序列化算子，调用 `Serialize` 获取 kernel_bin
 
@@ -505,7 +505,7 @@ sequenceDiagram
     participant MH as ModelHelper
     participant OM as OmFileLoadHelper
     participant COF as CustomOpFactory
-    participant SCO as SerializableCustomOp
+    participant SCO as PortableOp
 
     RT->>MH: GenerateGeRootModel(om_load_helper)
 
@@ -531,10 +531,10 @@ sequenceDiagram
                 COF-->>MH: GRAPH_FAILED
                 MH-->>RT: 加载失败
             else 算子存在
-                COF->>COF: dynamic_cast<SerializableCustomOp*>
+                COF->>COF: dynamic_cast<PortableOp*>
 
-                alt 是 SerializableCustomOp
-                    COF->>SCO: Deserialize(kernel_bin, bin_len)
+                alt 是 PortableOp
+                    COF->>SCO: Deserialize(kernel_bin)
                     SCO->>SCO: 解析并恢复 kernel bin
                     Note over SCO: 算子自主解析 kernel_bin 格式<br/>GE 不参与
                     SCO-->>COF: GRAPH_SUCCESS / GRAPH_FAILED
@@ -572,9 +572,9 @@ sequenceDiagram
      b. 读取 kernel_name（name_len 字节）
      c. 调用 `CreateCustomOp(kernel_name)` 创建算子实例
      d. **如果算子不存在，返回 `GRAPH_FAILED`（环境不一致错误）**
-     e. 使用 `dynamic_cast<SerializableCustomOp*>` 检测序列化能力
+     e. 使用 `dynamic_cast<PortableOp*>` 检测序列化能力
      f. **如果不支持序列化，返回 `GRAPH_FAILED`（类型不匹配错误）**
-     g. 如果支持，调用 `Deserialize(kernel_bin, bin_len)`
+     g. 如果支持，调用 `Deserialize(kernel_bin)`
      h. 如果 Deserialize 失败，返回错误
      i. offset += sizeof(header) + name_len + bin_len
   3. 返回成功
@@ -604,7 +604,7 @@ sequenceDiagram
 flowchart TD
     Start([开始: 遍历已注册算子]) --> Create[CreateCustomOp]
     Create --> GetPtr[获取 BaseCustomOp*]
-    GetPtr --> Cast{dynamic_cast<br/>SerializableCustomOp*>}
+    GetPtr --> Cast{dynamic_cast<br/>PortableOp*>}
 
     Cast -->|成功| IsSerializable[可序列化算子]
     Cast -->|失败 nullptr| NotSerializable[普通算子]
@@ -632,13 +632,13 @@ flowchart TD
 
 **关键设计点**：
 
-1. **类型安全识别**：使用 `dynamic_cast<SerializableCustomOp*>` 进行运行时类型识别
+1. **类型安全识别**：使用 `dynamic_cast<PortableOp*>` 进行运行时类型识别
    - 成功：返回非空指针，算子具备序列化能力
    - 失败：返回 `nullptr`，算子为普通 `BaseCustomOp`
 
 2. **兼容性保证**：
    - 普通 `BaseCustomOp`：跳过序列化/反序列化，不影响执行
-   - `SerializableCustomOp`：参与 custom_kernels 分区读写
+   - `PortableOp`：参与 custom_kernels 分区读写
 
 3. **错误传播**：
    - 任一可序列化算子的 `Serialize/Deserialize` 失败，立即中断并返回错误
@@ -659,7 +659,7 @@ flowchart TD
 - 不参与离线编译（不会被序列化到 custom_kernels 分区）
 - 保持向后兼容，不影响现有算子
 
-**SerializableCustomOp 算子**：
+**PortableOp 算子**：
 - 继承 `BaseCustomOp` 并实现 `Serialize/Deserialize` 接口
 - 参与离线编译，会被序列化到 custom_kernels 分区
 - 加载时会调用 `Deserialize` 恢复内部状态
@@ -668,7 +668,7 @@ flowchart TD
 
 **加载时遇到不支持序列化的算子**：
 - **严格错误处理**：返回 `GRAPH_FAILED` 并中断加载
-- **原因**：custom_kernels 分区中存在该算子数据，说明保存时它是 `SerializableCustomOp`
+- **原因**：custom_kernels 分区中存在该算子数据，说明保存时它是 `PortableOp`
 - **问题本质**：代码版本不一致或数据损坏，算子类型降级为普通 `BaseCustomOp`
 - **影响**：算子内部状态无法恢复，模型行为可能不正确
 - **设计理念**：早期发现问题，避免运行时才暴露错误
