@@ -14,6 +14,8 @@ if (BUILD_METADEF AND (${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
     add_subdirectory(metadef)
 endif()
 
+# test
+
 ##################################################################
 set(SRC_FORMAT_TRANSFERS
     "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_c1hwncoc0_hwcn.cc"
