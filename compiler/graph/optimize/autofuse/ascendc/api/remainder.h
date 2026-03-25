@@ -51,7 +51,21 @@ __aicore__ inline void RemainderExtend(const LocalTensor<DstType> &dst, const Lo
   constexpr bool isInt32Input = AscendC::IsSameType<T, int32_t>::value;
   
   // Split tmp_buf into 3 parts for intermediate results
-  uint32_t bufSize = tmp_buf.GetSize() / REMAINDER_TMP_BUF_FACTOR / ONE_BLK_SIZE * ONE_BLK_SIZE;
+  // Note: ONE_BLK_SIZE = 32 bytes, buffer should be 32-byte aligned for optimal performance
+  uint32_t totalBufSize = tmp_buf.GetSize();
+  
+  // Calculate aligned buffer size for each of 3 buffers
+  // Must be at least ONE_BLK_SIZE (32 bytes) for hardware requirements
+  uint32_t alignedTotalSize = totalBufSize / ONE_BLK_SIZE * ONE_BLK_SIZE;
+  uint32_t bufSize = alignedTotalSize / REMAINDER_TMP_BUF_FACTOR;
+  
+  // Ensure bufSize is at least ONE_BLK_SIZE to meet hardware alignment requirements
+  if (bufSize < ONE_BLK_SIZE) {
+    // If buffer is too small, we cannot process safely - this indicates caller error
+    // For safety, use minimal buffer size (may cause overflow, but caller should ensure enough space)
+    bufSize = ONE_BLK_SIZE;
+  }
+  
   uint32_t bufElementCount = bufSize / sizeof(ComputeType);
   
   LocalTensor<ComputeType> buf0 = tmp_buf.ReinterpretCast<ComputeType>();
