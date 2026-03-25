@@ -368,7 +368,8 @@ graphStatus GetValueFromInputConstData(const gert::InferSymbolShapeContext *cont
   return SUCCESS;
 }
 
-Status GetStridedSliceIndexInput(const gert::InferSymbolShapeContext *context, StrdedSliceIndexInputs &index_input) {
+Status GetStridedSliceIndexInput(const gert::InferSymbolShapeContext *context, StrdedSliceIndexInputs &index_input,
+                                 size_t stride_index, bool is_stride_optional = false) {
   auto ret = GetValueFromInputConstData(context, kStartInputIndex, index_input.start_indexes);
   if (ret != SUCCESS) {
     return ret;
@@ -377,84 +378,74 @@ Status GetStridedSliceIndexInput(const gert::InferSymbolShapeContext *context, S
   if (ret != SUCCESS) {
     return ret;
   }
-  ret = GetValueFromInputConstData(context, kStridesInputIndex, index_input.strides_indexes);
+  if (is_stride_optional || context->GetInputSymbolTensor(stride_index) == nullptr) {
+    return SUCCESS;
+  }
+  return GetValueFromInputConstData(context, kStridesInputIndex, index_input.strides_indexes);
+}
+
+Status ConstructAxis(const gert::InferSymbolShapeContext *context, int64_t input_dim_num, std::vector<int64_t> &axes) {
+  const auto axes_tensor = context->GetInputSymbolTensor(kAxesV2InputIndex);
+  if (axes_tensor == nullptr) {
+    GELOGI("Set axes to default for node %s.", context->GetNodeName());
+    return SUCCESS;
+  }
+
+  const auto symbols = axes_tensor->GetSymbolicValue();
+  GE_UNSUPPORTED_IF_NULL(symbols);
+  for (const auto &symbol : *symbols) {
+    int64_t value = 0;
+    if (!symbol.GetConstValue(value)) {
+      GELOGI("Axis value for node %s is not const.", context->GetNodeName());
+      return UNSUPPORTED;
+    }
+    GE_ASSERT_TRUE(value < input_dim_num && value >= -input_dim_num, "Invalid axis value %lld for node %s.",
+                   value, context->GetNodeName());
+    axes.push_back(value >= 0 ? value : value + input_dim_num);
+    GELOGD("Get const value %lld and add new axes value %lld for node %s.", value, axes.back(), context->GetNodeName());
+  }
+  return SUCCESS;
+}
+
+Status ConstructBeginList(const gert::InferSymbolShapeContext *context, const std::vector<ge::Expression> &x_dims,
+                          const std::vector<int64_t> &axes, std::vector<Expression> &start_indexes) {
+  start_indexes.resize(x_dims.size(), Symbol(0));
+  std::vector<Expression> begin_values;
+  graphStatus ret = GetValueFromInputConstData(context, kStartInputIndex, begin_values);
   if (ret != SUCCESS) {
+    GELOGI("Begin list is not const for node %s, error code %u.", context->GetNodeName(), static_cast<uint32_t>(ret));
     return ret;
   }
-  return SUCCESS;
-}
-
-std::vector<int64_t> ConstructAxis(const gert::InferSymbolShapeContext *context, int64_t input_dim_num) {
-  std::vector<int64_t> new_axes;
-  const std::vector<ge::Expression> *symbols;
-  const auto axes_tensor = context->GetInputSymbolTensor(kAxesV2InputIndex);
-  if (axes_tensor == nullptr || axes_tensor->GetOriginSymbolShape().GetDimNum() == 0 ||
-      (symbols = axes_tensor->GetSymbolicValue()) == nullptr) {
-    GELOGD("Set axes to default for node %s.", context->GetNodeName());
-    new_axes.resize(input_dim_num);
-    std::iota(new_axes.begin(), new_axes.end(), 0);
-    return new_axes;
-  }
-
-  for (const auto &symbol : *symbols) {
-    int64_t value = 0L;
-    if (symbol.GetConstValue(value)) {
-      // [-input_dim_num, input_dim_num)
-      if (value >= 0 && value < input_dim_num) {
-        new_axes.push_back(value);
-      } else if (value < 0 && value >= -input_dim_num) {
-        new_axes.push_back(value + input_dim_num);
-      } else {
-        GELOGW("Invalid axis value %lld, dim number %lld, op node %s.", value, input_dim_num, context->GetNodeName());
-      }
-      GELOGD("Get const value %lld and add new axes value %lld for node %s.",
-             value, new_axes.back(), context->GetNodeName());
-    } else {
-      GELOGW("Failed to get const axis value for node %s.", context->GetNodeName());
-    }
-  }
-  return new_axes;
-}
-
-Status ConstructBeginList(const gert::InferSymbolShapeContext *context, size_t dim_num,
-                          const std::vector<int64_t> &axes, std::vector<Expression> &start_indexes) {
-  start_indexes.resize(dim_num, Symbol(0));
-
-  const auto begin_tensor = context->GetInputSymbolTensor(kStartInputIndex);
-  GE_ASSERT_NOTNULL(begin_tensor);
-  std::vector<Expression> begin_values;
-  GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kStartInputIndex, begin_values));
-  for (size_t i = 0UL; i < axes.size() && i < dim_num; ++i) {
-    GELOGD("Index %zu axe %lld begin %s", i, axes[i], begin_values[i].Serialize().get());
+  for (size_t i = 0UL; i < axes.size() && i < x_dims.size(); ++i) {
     start_indexes[axes[i]] = begin_values[i];
+    GELOGD("Index %zu axe %lld begin %s", i, axes[i], begin_values[i].Serialize().get());
   }
 
   return SUCCESS;
 }
 
-Status ConstructEndList(const gert::InferSymbolShapeContext *context, const gert::SymbolShape *x_shape,
+Status ConstructEndList(const gert::InferSymbolShapeContext *context, const std::vector<ge::Expression> &x_dims,
                         const std::vector<int64_t> &axes, std::vector<Expression> &end_indexes) {
-  const auto x_dims = x_shape->GetDims();
   for (size_t i = 0UL; i < x_dims.size(); i++) {
     end_indexes.push_back(x_dims[i]);
   }
-
-  const auto end_tensor = context->GetInputSymbolTensor(kEndInputIndex);
-  GE_ASSERT_NOTNULL(end_tensor);
   std::vector<Expression> end_values;
-  GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kEndInputIndex, end_values));
+  graphStatus ret = GetValueFromInputConstData(context, kEndInputIndex, end_values);
+  if (ret != SUCCESS) {
+    GELOGI("End list is not const for node %s, error code %u.", context->GetNodeName(), static_cast<uint32_t>(ret));
+    return ret;
+  }
   for (size_t i = 0UL; i < axes.size() && i < x_dims.size(); i++) {
-    GELOGD("Index %zu axe %lld end %s", i, axes[i], end_values[i].Serialize().get());
     end_indexes[axes[i]] = end_values[i];
+    GELOGD("Index %zu axe %lld end %s", i, axes[i], end_values[i].Serialize().get());
   }
 
   return SUCCESS;
 }
 
-Status ConstructStrideList(const gert::InferSymbolShapeContext *context, size_t dim_num,
+Status ConstructStrideList(const gert::InferSymbolShapeContext *context, const std::vector<ge::Expression> &x_dims,
                            const std::vector<int64_t> &axes, std::vector<Expression> &strides_indexes) {
-  strides_indexes.resize(dim_num, Symbol(1));
-
+  strides_indexes.resize(x_dims.size(), Symbol(1));
   const auto stride_tensor = context->GetInputSymbolTensor(kStridesV2InputIndex);
   if (stride_tensor == nullptr) {
     GELOGD("Apply default stride for node %s.", context->GetNodeName());
@@ -466,13 +457,7 @@ Status ConstructStrideList(const gert::InferSymbolShapeContext *context, size_t 
     GELOGW("Failed to get const stride values for node %s.", context->GetNodeName());
     return UNSUPPORTED;
   }
-
-  size_t stride_size;
-  if (!stride_tensor->GetOriginSymbolShape().GetSymbolShapeSize().GetConstValue(stride_size)) {
-    GELOGW("Failed to get const stride shape size for node %s.", context->GetNodeName());
-    return UNSUPPORTED;
-  }
-  for (size_t i = 0UL; i < axes.size() && i < stride_size; i++) {
+  for (size_t i = 0UL; i < axes.size() && i < x_dims.size(); i++) {
     strides_indexes[axes[i]] = stride_values[i];
     GELOGD("Index %zu axe %lld stride %s", i, axes[i], strides_indexes[i].Serialize().get());
   }
@@ -483,12 +468,24 @@ Status ConstructStrideList(const gert::InferSymbolShapeContext *context, size_t 
 Status GetStridedSliceV2IndexInput(const gert::InferSymbolShapeContext *context, StrdedSliceIndexInputs &index_input) {
   const auto x_shape = context->GetInputSymbolShape(kXInputIndex);
   GE_ASSERT_NOTNULL(x_shape);
-  const size_t dim_num = x_shape->GetDimNum();
-  const auto axes = ConstructAxis(context, dim_num);
-  GE_ASSERT_TRUE(!axes.empty());
-  GE_ASSERT_SUCCESS(ConstructBeginList(context, dim_num, axes, index_input.start_indexes));
-  GE_ASSERT_SUCCESS(ConstructEndList(context, x_shape, axes, index_input.end_indexes));
-  GE_ASSERT_SUCCESS(ConstructStrideList(context, dim_num, axes, index_input.strides_indexes));
+  const std::vector<ge::Expression> x_dims = x_shape->GetDims();
+  std::vector<int64_t> axes{};
+  Status ret = ConstructAxis(context, x_dims.size(), axes);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+  ret = ConstructBeginList(context, x_dims, axes, index_input.start_indexes);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+  ret = ConstructEndList(context, x_dims, axes, index_input.end_indexes);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+  ret = ConstructStrideList(context, x_dims, axes, index_input.strides_indexes);
+  if (ret != SUCCESS) {
+    return ret;
+  }
   return SUCCESS;
 }
 
@@ -548,16 +545,6 @@ Status HandleMaskAttr(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
   return SUCCESS;
 }
 
-Status GetInputDims(const gert::InferSymbolShapeContext *context, std::vector<Expression> &input_x_dims) {
-  GE_ASSERT_NOTNULL(context);
-  const auto x_shape = context->GetInputSymbolShape(kXInputIndex);
-  GE_ASSERT_NOTNULL(x_shape);
-  for (const auto &s : x_shape->GetDims()) {
-    input_x_dims.push_back(s);
-  }
-  return SUCCESS;
-}
-
 graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
   StrdedSliceIndexInputs index_input;
   StridedSliceAttr strided_slice_attr;
@@ -568,7 +555,7 @@ graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
     retinput = GetStridedSliceDIndexInput(context, index_input);
     retattr = GetStridedSliceDMaskAttr(context, strided_slice_attr);
   } else if (strcmp(context->GetNodeType(), "StridedSlice") == 0) {
-    retinput = GetStridedSliceIndexInput(context, index_input);
+    retinput = GetStridedSliceIndexInput(context, index_input, kStridesInputIndex);
     retattr = GetStridedSliceMaskAttr(context, strided_slice_attr);
   } else if (strcmp(context->GetNodeType(), "StridedSliceV2") == 0) {
     retinput = GetStridedSliceV2IndexInput(context, index_input);
@@ -581,7 +568,11 @@ graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
     return ret;
   }
   std::vector<Expression> input_x_dims;
-  GE_ASSERT_SUCCESS(GetInputDims(context, input_x_dims));
+  const auto x_shape = context->GetInputSymbolShape(kXInputIndex);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
+  for (const auto &s : x_shape->GetDims()) {
+    input_x_dims.push_back(s);
+  }
   HandleMaskConflict(strided_slice_attr);
   const std::pair<int64_t, int64_t> ellipsis_mask_range =
       GetEllipsisMaskRange(strided_slice_attr, static_cast<int64_t>(index_input.start_indexes.size()),
@@ -603,15 +594,6 @@ graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StridedSliceD).InferSymbolShape(InferShape4StridedSlice);
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StridedSlice).InferSymbolShape(InferShape4StridedSlice);
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StridedSliceV2).InferSymbolShape(InferShape4StridedSlice);
-
-Status GetStridedSliceV3IndexInput(const gert::InferSymbolShapeContext *context, StrdedSliceIndexInputs &index_input) {
-  GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kStartInputIndex, index_input.start_indexes));
-  GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kEndInputIndex, index_input.end_indexes));
-  if (context->GetInputSymbolTensor(kStridesV2InputIndex) != nullptr) {
-    GE_ASSERT_SUCCESS(GetValueFromInputConstData(context, kStridesV2InputIndex, index_input.strides_indexes));
-  }
-  return SUCCESS;
-}
 
 Expression CalculateBeginValue(const Expression &begin_input, const Expression &cur_axis_input_size,
                                const Expression &step_value) {
@@ -658,17 +640,32 @@ void CalculateOutputDimsForV3(const std::vector<int64_t> &axes, const std::vecto
   }
 }
 
-graphStatus InferShape4StridedSliceV3(gert::InferSymbolShapeContext *context) {
+Status InferShape4StridedSliceV3(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(context);
   const auto shape_output = context->GetOutputSymbolShape(kOutputIndex);
   GE_ASSERT_NOTNULL(shape_output);
   std::vector<Expression> input_x_dims;
-  GE_ASSERT_SUCCESS(GetInputDims(context, input_x_dims));
-  StrdedSliceIndexInputs index_input;
-  GE_ASSERT_SUCCESS(GetStridedSliceV3IndexInput(context, index_input));
+  const auto x_shape = context->GetInputSymbolShape(kXInputIndex);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
+  for (const auto &s : x_shape->GetDims()) {
+    input_x_dims.push_back(s);
+  }
 
-  const auto axes = ConstructAxis(context, input_x_dims.size());
-  GE_ASSERT_TRUE(!axes.empty());
+  StrdedSliceIndexInputs index_input;
+  Status ret = GetStridedSliceIndexInput(context, index_input, kStridesV2InputIndex, true);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  std::vector<int64_t> axes;
+  ret = ConstructAxis(context, input_x_dims.size(), axes);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+  if (axes.empty()) {
+    axes.resize(input_x_dims.size());
+    std::iota(axes.begin(), axes.end(), 0);
+  }
   shape_output->MutableDims() = input_x_dims;
   CalculateOutputDimsForV3(axes, input_x_dims, index_input, shape_output->MutableDims());
   return SUCCESS;
