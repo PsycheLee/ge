@@ -1002,6 +1002,15 @@ bool AreAllInputsFromPosition(const ge::AscNodePtr &node, Position position) {
   return true;
 }
 
+int64_t GetConcatDstColSize(const ge::AscNode &node) {
+  std::vector<int64_t> src_col_sizes;
+  int64_t dst_col_size = 0;
+  size_t concat_dim;
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(!GetConcatDimAndColSizes(node, concat_dim, src_col_sizes, dst_col_size), -1,
+                                 "do not use small tail concat api");
+  return dst_col_size;
+}
+
 std::string SetCurrentFusedGraphName(const std::string &name) {
   std::string prev_name = std::move(g_current_fused_graph_name);
 

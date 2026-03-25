@@ -63,6 +63,8 @@ bool AreAllInputDistinct(const ge::NodePtr &node);
 
 bool AreAllInputsFromPosition(const ge::AscNodePtr &node, Position position);
 
+int64_t GetConcatDstColSize(const ge::AscNode &node);
+
 /**
  * @brief 设置当前 fused_graph 名称，用于按图分目录 dump
  * @param name fused_graph 的名称，空字符串表示清空
