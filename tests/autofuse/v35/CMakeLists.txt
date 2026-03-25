@@ -51,6 +51,7 @@ target_link_libraries(codegen_st PRIVATE
 )
 
 target_sources(test_ascir_ut PRIVATE
+        ${CODE_ROOT_DIR}/v35/ascir/reg_func
         ${ASCIR_UTEST_FILES}
 )
 
