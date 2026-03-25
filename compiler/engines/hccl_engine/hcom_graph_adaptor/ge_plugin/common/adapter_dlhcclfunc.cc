@@ -214,3 +214,11 @@ HcclResult HcceAlltoAllVCGraphMode(const void *sendBuf, const void *sendCountMat
     return DlHcclFunction::get_instance().dlHcclAlltoAllVCGraphMode(sendBuf, sendCountMatrix, sendType, recvBuf, recvType,
       group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }
+
+HcclResult HcceReduceGraphMode(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, HcclReduceOp op, uint32_t root,
+                               const char *group, void *stream, const char *tag, void **streams, size_t streamCount,
+                               void *scratchMemAddr, uint64_t scratchMemSize) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+  return DlHcclFunction::get_instance().dlHcclReduceGraphMode(sendBuf, recvBuf, count, dataType, op, root, group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
