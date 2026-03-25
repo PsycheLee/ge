@@ -440,7 +440,7 @@ GfStatus ParseCommandLine(int32_t argc, char* argv[])
   }
   mmSetOptErr(0);
   char **buff = FormatArgv(argc, argv);
-  optind = 1;
+  optind = 0;
   while ((index = mmGetOptLong(argc, buff, CMD_SHORT_OPTS, GetOptionsVec().data(), nullptr)) != -1) {
     int32_t idx = mmGetOptInd() - 1;
     if ((idx < 0) || (idx >= argc)) {
