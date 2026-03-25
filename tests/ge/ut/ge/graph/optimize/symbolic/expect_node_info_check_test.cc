@@ -16,7 +16,15 @@ bool ExpectNodeInfo::ExpectShapeCheck(const gert::SymbolShape &real_shape) const
     GE_ASSERT_TRUE(real_shape.IsScalar());
   }
   GE_ASSERT_EQ(real_shape.GetDimNum(), GetExpectSymbolOutputShape().size());
-  GE_ASSERT_TRUE(real_shape.GetDims() == GetExpectSymbolOutputShape());
+  auto real_dims = real_shape.GetDims();
+  auto expect_dims = GetExpectSymbolOutputShape();
+  for (size_t i = 0; i < real_dims.size(); i++) {
+    GELOGI("output real_dims %d is %s", i, real_dims[i].Serialize().get());
+  }
+  for (size_t i = 0; i < expect_dims.size(); i++) {
+    GELOGI("output expect_dims %d is %s", i, expect_dims[i].Serialize().get());
+  }
+  GE_ASSERT_TRUE(real_dims == expect_dims);
   return true;
 }
 bool ExpectNodeInfo::ExpectGuardInfoCheck(const std::vector<SymbolCheckInfo> real_guard) const {
