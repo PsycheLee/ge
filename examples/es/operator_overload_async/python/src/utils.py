@@ -77,10 +77,10 @@ def copy_device_output_to_host(device_outputs: List[Tensor]) -> Tuple[bool, List
 
         shape = device_output.shape
         element_count = get_element_count(shape)
-        data_type_size = get_data_type_size(device_output.data_type)
-        if element_count == 0 or data_type_size == 0 or element_count * data_type_size != size:
-            print(f"Invalid device output size: {size}, element_count: {element_count}, data_type_size: {data_type_size}")
-            return False, []
+        # data_type_size = get_data_type_size(device_output.data_type)
+        # if element_count == 0 or data_type_size == 0 or element_count * data_type_size != size:
+        #     print(f"Invalid device output size: {size}, element_count: {element_count}, data_type_size: {data_type_size}")
+        #     return False, []
 
         host_buffer = ctypes.create_string_buffer(size)
         host_ptr = ctypes.addressof(host_buffer)

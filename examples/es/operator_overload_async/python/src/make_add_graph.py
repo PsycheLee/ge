@@ -53,45 +53,52 @@ def build_overload_graph():
     # 4、构建图
     return builder.build_and_reset()
 
+def build_overload_dynamic_graph():
+    # 1、创建图构建器
+    builder = GraphBuilder("MakeAddGraph")
+    # 2、创建图输入节点
+    input_tensor_holder1 = builder.create_input(
+        index=0,
+        name="input1",
+        data_type=DataType.DT_FLOAT,
+        shape=[-1, 3]
+    )
+    input_tensor_holder2 = builder.create_input(
+        index=1,
+        name="input2",
+        data_type=DataType.DT_INT64,
+        shape=[-1, 3]
+    )
+    input_tensor_holder3 = builder.create_input(
+        index=2,
+        name="input3",
+        data_type=DataType.DT_INT64,
+        shape=[-1, 3]
+    )
+    # 操作符重载
+    add_tensor_holder2 = input_tensor_holder1 + input_tensor_holder2 + input_tensor_holder3
+    # 3、设置图输出节点
+    builder.set_graph_output(add_tensor_holder2, 0)
+    # 4、构建图
+    return builder.build_and_reset()
+
 
 def dump_overload_graph(graph):
     graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_add_graph")
 
 
-def run_graph(graph) -> int:
-    config = {
-        "ge.exec.deviceId": str(DEVICE_ID),
-        "ge.graphRunMode": "0"  # 0: 图模式, 1: 单算子模式
-    }
-    ge_api = GeApi()
+def run_graph_add_with_session(graph) -> int:
     session = None
     stream = None
     outputs = None
-    host_outputs = None
     graph_added = False
-    acl_initialized = False
-    device_set = False
 
     try:
-        ge_api.ge_initialize(config)
-        print(f"GE环境初始化成功 (Device ID: {DEVICE_ID})")
-
-        ret = acl.init()
-        if ret != 0:
-            raise RuntimeError(f"acl.init failed, ret={ret}")
-        acl_initialized = True
-        print("ACL环境初始化成功")
-        ret = acl.rt.set_device(DEVICE_ID)
-        if ret != 0:
-            raise RuntimeError(f"acl.rt.set_device failed, ret={ret}")
-        device_set = True
-        print("ACL设备设置成功 (Device ID: 0)")
-
         session = Session()
 
-        ret = acl.rt.set_device(DEVICE_ID)
-        if ret != 0:
-            raise RuntimeError(f"acl.rt.set_device failed after Session, ret={ret}")
+        # ret = acl.rt.set_device(DEVICE_ID)
+        # if ret != 0:
+        #     raise RuntimeError(f"acl.rt.set_device failed after Session, ret={ret}")
 
         input0 = Tensor([1.0, 1.0, 2.0, 2.0, 3.0, 3.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
         input1 = Tensor([1, 1, 2, 2, 3, 3], None, DataType.DT_INT64, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
@@ -99,17 +106,21 @@ def run_graph(graph) -> int:
         print("input设置成功")
 
         session.add_graph(GRAPH_ID, graph)
-        graph_added = True
         session.compile_graph(GRAPH_ID)
         print("session 编译成功")
 
         ret = acl.rt.set_device(DEVICE_ID)
+        if ret != 0:
+            raise RuntimeError(f"acl.rt.set_device failed before create_stream, ret={ret}")
+
         stream, ret = acl.rt.create_stream()
         if ret != 0:
             raise RuntimeError(f"acl.rt.create_stream failed, ret={ret}")
         print("stream 创建成功")
 
         ret = acl.rt.set_device(DEVICE_ID)
+        if ret != 0:
+            raise RuntimeError(f"acl.rt.set_device failed before run_graph_with_stream_async, ret={ret}")
         outputs = session.run_graph_with_stream_async(GRAPH_ID, stream, [input0, input1, input2])
         print("session 异步执行成功")
         ret = acl.rt.synchronize_stream(stream)
@@ -121,42 +132,73 @@ def run_graph(graph) -> int:
             raise RuntimeError("copy_device_output_to_host failed")
         for idx, tensor in enumerate(host_outputs, start=1):
             print(f"Tensor{idx}详情：{tensor}")
-
-        # for tensor in outputs:
-        #     tensor.close()
-        # outputs = []
         return 0
     except Exception as exc:
         print(f"[Error] graph execution failed: {exc}")
         traceback.print_exc()
         return -1
     finally:
-        print("[Info] 清理GE环境...")
-        if outputs is not None:
-            for tensor in outputs:
-                tensor.close()
-        outputs = None
-        host_outputs = None
+        # if outputs is not None:
+        #     for tensor in outputs:
+        #         tensor.close()
         if stream is not None:
             ret = acl.rt.destroy_stream(stream)
             if ret != 0:
                 print(f"[Warn] acl.rt.destroy_stream failed, ret={ret}")
-        if graph_added and session is not None:
+                return -1
+        if graph_added:
             session.remove_graph(GRAPH_ID)
-        # if session is not None:
-        #     session.close()
+
+
+def run_graph(graph) -> int:
+    config = {
+        "ge.exec.deviceId": str(DEVICE_ID),
+        "ge.graphRunMode": "0"  # 0: 图模式, 1: 单算子模式
+    }
+    ge_api = GeApi()
+    ge_api.ge_initialize(config)
+    print(f"GE环境初始化成功 (Device ID: {DEVICE_ID})")
+
+    acl_initialized = False
+    device_set = False
+    try:
+        ret = acl.init()
+        if ret != 0:
+            raise RuntimeError(f"acl.init failed, ret={ret}")
+        acl_initialized = True
+        print("ACL环境初始化成功")
+        ret = acl.rt.set_device(DEVICE_ID)
+        if ret != 0:
+            raise RuntimeError(f"acl.rt.set_device failed, device_id={DEVICE_ID}, ret={ret}")
+        device_set = True
+        print("ACL设备设置成功 (Device ID: 0)")
+
+        ret = run_graph_add_with_session(graph)
+        if ret != 0:
+            raise RuntimeError(f"run_graph_add_with_session failed, ret={ret}")
+    except Exception as exc:
+        print(f"[Error] graph execution failed: {exc}")
+        traceback.print_exc()
+        return -1
+    finally:
+        print("[Info] 清理运行环境...")
         if device_set:
             ret = acl.rt.reset_device(DEVICE_ID)
             if ret != 0:
-                print(f"[Warn] acl.rt.reset_device failed, ret={ret}")
+                print(f"acl.rt.reset_device failed, device_id={DEVICE_ID}, ret={ret}")
+                return -1
+        print("ACL设备重置成功 (Device ID: 0)")
         if acl_initialized:
             ret = acl.finalize()
             if ret != 0:
-                print(f"[Warn] acl.finalize failed, ret={ret}")
+                print(f"acl.finalize failed, ret={ret}")
+                return -1
+        print("ACL环境已清理")
         ge_api.ge_finalize()
         print("[Success] GE环境已清理")
 
 
-graph = build_overload_graph()
+# graph = build_overload_graph()
+graph = build_overload_dynamic_graph()
 dump_overload_graph(graph)
 run_graph(graph)
