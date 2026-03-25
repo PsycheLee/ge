@@ -92,6 +92,12 @@ class Session:
         """Deep copy is not supported."""
         raise RuntimeError("Session does not support deepcopy")
 
+    def close(self) -> None:
+        if self._owns_handle and self._handle is not None:
+            session_lib.GeApiWrapper_Session_DestroySession(self._handle)
+        self._handle = None
+        self._owns_handle = False
+
     def add_graph(self, graph_id: int, add_graph: Graph, options: dict = None) -> None:
         if not isinstance(graph_id, int):
             raise TypeError("Graph_id must be an integer")
@@ -142,29 +148,23 @@ class Session:
             raise RuntimeError(f"Failed to run graph, graph_id is {graph_id}")
         return _tensor_ptr_array_to_list(output_tensors, tensor_num.value)
 
-    def run_graph_with_stream_async(self, graph_id: int, stream: ctypes.c_void_p, inputs: List[Tensor],
-                                    outputs: List[Tensor]) -> List[Tensor]:
+    def run_graph_with_stream_async(self, graph_id: int, stream: int, inputs: List[Tensor]) -> List[Tensor]:
         if not isinstance(graph_id, int):
             raise TypeError("Graph_id must be an integer")
-        if not stream:
-            raise ValueError("Stream cannot be None")
+        if isinstance(stream, bool) or not isinstance(stream, int):
+            raise TypeError("Stream must be an integer")
+        if stream == 0:
+            raise ValueError("Stream cannot be 0")
         if not isinstance(inputs, list):
             raise TypeError("inputs must be a list of Tensor")
-        # todo outputs 是否要支持空
-        if not isinstance(outputs, list):
-            raise TypeError("outputs must be a list of Tensor")
         if not all(isinstance(input_tensor, Tensor) for input_tensor in inputs):
             raise TypeError("All elements in inputs must be the type of Tensor")
-        if not all(isinstance(output_tensor, Tensor) for output_tensor in outputs):
-            raise TypeError("All elements in outputs must be the type of Tensor")
 
         input_arr = _tensor_list_to_c_array(inputs)
-        output_arr = _tensor_list_to_c_array(outputs) if outputs else None
-        output_count = len(outputs) if outputs else 0
         tensor_num = ctypes.c_size_t()
         output_tensors = session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync(
-            self._handle, ctypes.c_uint32(graph_id), stream, input_arr, len(inputs),
-            output_arr, output_count, ctypes.byref(tensor_num)
+            self._handle, ctypes.c_uint32(graph_id), ctypes.c_void_p(stream), input_arr, len(inputs),
+            ctypes.byref(tensor_num)
         )
         if not output_tensors:
             raise RuntimeError(f"Failed to run graph with stream async, graph_id is {graph_id}")

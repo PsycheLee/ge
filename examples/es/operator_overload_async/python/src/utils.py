@@ -21,9 +21,7 @@ from ge.graph import Tensor
 from ge.graph.types import DataType, Format, Placement
 
 
-ACL_MEMCPY_HOST_TO_DEVICE = 1
 ACL_MEMCPY_DEVICE_TO_HOST = 2
-ACL_MEM_MALLOC_NORMAL_ONLY = 2
 
 _NP_DTYPE_MAP = {
     DataType.DT_FLOAT: np.float32,
@@ -64,58 +62,6 @@ def get_element_count(shape: Sequence[int]) -> int:
 
 def get_data_type_size(data_type: DataType) -> int:
     return _DATA_TYPE_SIZE_MAP.get(data_type, 0)
-
-
-def _create_template_tensor(data_type: DataType, shape: Sequence[int]) -> Tensor:
-    tensor = Tensor()
-    tensor.set_data_type(data_type).set_format(Format.FORMAT_ND).set_shape(shape)
-    return tensor
-
-
-def create_device_input_tensor(values: List, data_type: DataType, shape: Sequence[int]) -> Tuple[bool, Optional[Tensor], int]:
-    host_array = np.asarray(values, dtype=_numpy_dtype(data_type)).reshape(shape)
-    size = host_array.nbytes
-    host_bytes = host_array.tobytes()
-    host_ptr = acl.util.bytes_to_ptr(host_bytes)
-    device_ptr, ret = acl.rt.malloc(size, ACL_MEM_MALLOC_NORMAL_ONLY)
-    if ret != 0:
-        return False, None, 0
-    ret = acl.rt.memcpy(device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE)
-    if ret != 0:
-        free_ret = acl.rt.free(device_ptr)
-        if free_ret != 0:
-            return False, None, 0
-        return False, None, 0
-
-    tensor = _create_template_tensor(data_type, shape)
-    if tensor.set_data(ctypes.c_void_p(device_ptr), size) is None:
-        free_ret = acl.rt.free(device_ptr)
-        if free_ret != 0:
-            return False, None, 0
-        return False, None, 0
-    if tensor.set_placement(Placement.PLACEMENT_DEVICE) is None:
-        free_ret = acl.rt.free(device_ptr)
-        if free_ret != 0:
-            return False, None, 0
-        return False, None, 0
-    return True, tensor, device_ptr
-
-
-def create_device_output_tensor(data_type: DataType, shape: Sequence[int]) -> Tuple[bool, Optional[Tensor], int]:
-    size = get_element_count(shape) * get_data_type_size(data_type)
-    if size == 0:
-        return False, None, 0
-    device_ptr, ret = acl.rt.malloc(size, ACL_MEM_MALLOC_NORMAL_ONLY)
-    if ret != 0:
-        return False, None, 0
-    tensor = _create_template_tensor(data_type, shape)
-    if tensor.set_data(ctypes.c_void_p(device_ptr), size) is None:
-        acl.rt.free(device_ptr)
-        return False, None, 0
-    if tensor.set_placement(Placement.PLACEMENT_DEVICE) is None:
-        acl.rt.free(device_ptr)
-        return False, None, 0
-    return True, tensor, device_ptr
 
 
 def copy_device_output_to_host(device_outputs: List[Tensor]) -> Tuple[bool, List[Tensor]]:

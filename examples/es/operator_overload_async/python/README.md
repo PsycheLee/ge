@@ -1,7 +1,7 @@
 # 样例使用指导
 
 ## 1、功能描述
-本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义。与同步样例不同，本目录在执行阶段使用 `Session.run_graph_with_stream_async`，并通过 pyACL 完成初始化、流管理以及输入/输出 device 内存管理。输入 Tensor 和输出 Tensor 通过构造函数初始化 `shape/data_type/format`，再配合公开的 `Tensor.set_data`、`Tensor.set_placement` 绑定 device 内存。由于输出在 device 上，样例会再通过 `Tensor.get_data_ptr + acl.rt.memcpy` 显式拷回 host 后打印。
+本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义。与同步样例不同，本目录在执行阶段使用 `Session.run_graph_with_stream_async`，并通过 pyACL 完成初始化、流管理以及输入 device 内存管理。输入 Tensor 通过构造函数直接初始化 `shape/data_type/format/placement`；当 `placement=PLACEMENT_DEVICE` 时，Tensor 会在内部申请 device 内存并完成初始化。输出 Tensor 由 Python `Session` 封装内部自动分配并返回；由于输出在 device 上，样例会再通过 `Tensor.get_data_ptr + acl.rt.memcpy` 显式拷回 host 后打印。样例同步流时直接使用 `acl.rt.synchronize_stream`，输出用完后可通过 `Tensor.close()` 显式释放底层句柄。
 ## 2、目录结构
 ```angular2html
 python/
@@ -33,9 +33,9 @@ bash run_sample.sh -t sample_and_run_python
 执行成功后会看到图的控制台输出以及成功清理日志。
 执行阶段的关键调用方式如下：
 ```python
-outputs = session.run_graph_with_stream_async(graph_id, stream, inputs, outputs)
+outputs = session.run_graph_with_stream_async(graph_id, stream, inputs)
 ```
-其中入参 `outputs` 为调用方显式传入的 device 输出 Tensor 列表，接口返回执行后的输出 Tensor 列表。
+接口返回执行后的 device 输出 Tensor 列表；调用方不需要预先构造 `outputs`。
 #### 输出说明
 
 执行成功后会在当前目录生成以下文件：

@@ -300,8 +300,8 @@ graph_lib.GeApiWrapper_Tensor_GetDataPtr.argtypes = [c_void_p]
 graph_lib.GeApiWrapper_Tensor_GetData.restype = c_char_ptr
 graph_lib.GeApiWrapper_Tensor_GetData.argtypes = [c_void_p]
 
-graph_lib.GeApiWrapper_Tensor_SetData.restype = c_int
-graph_lib.GeApiWrapper_Tensor_SetData.argtypes = [c_void_p, c_void_p, c_size_t]
+graph_lib.GeApiWrapper_Tensor_SetDeviceData.restype = c_int
+graph_lib.GeApiWrapper_Tensor_SetDeviceData.argtypes = [c_void_p, c_void_p, c_size_t]
 
 graph_lib.GeApiWrapper_Tensor_SetShape.restype = c_int
 graph_lib.GeApiWrapper_Tensor_SetShape.argtypes = [c_void_p, ctypes.POINTER(c_int64), c_size_t]

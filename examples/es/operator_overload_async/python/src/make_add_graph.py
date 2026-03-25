@@ -13,12 +13,11 @@
 import traceback
 
 import acl
-import ctypes
-from utils import copy_device_output_to_host, create_device_input_tensor, create_device_output_tensor
+from utils import copy_device_output_to_host
 from ge.es.graph_builder import GraphBuilder
 from ge.ge_global import GeApi
-from ge.graph import DumpFormat
-from ge.graph.types import DataType
+from ge.graph import DumpFormat, Tensor
+from ge.graph.types import DataType, Format, Placement
 from ge.session import Session
 
 DEVICE_ID = 0
@@ -67,7 +66,8 @@ def run_graph(graph) -> int:
     ge_api = GeApi()
     session = None
     stream = None
-    device_ptrs = []
+    outputs = None
+    host_outputs = None
     graph_added = False
     acl_initialized = False
     device_set = False
@@ -92,31 +92,16 @@ def run_graph(graph) -> int:
         ret = acl.rt.set_device(DEVICE_ID)
         if ret != 0:
             raise RuntimeError(f"acl.rt.set_device failed after Session, ret={ret}")
-        ok, input0, input0_ptr = create_device_input_tensor([1.0, 1.0, 2.0, 2.0, 3.0, 3.0], DataType.DT_FLOAT, [2, 3])
-        if not ok or input0 is None:
-            raise RuntimeError("create_device_input_tensor for input0 failed")
-        print("input0 设置成功")
-        ok, input1, input1_ptr = create_device_input_tensor([1, 1, 2, 2, 3, 3], DataType.DT_INT64, [2, 3])
-        if not ok or input1 is None:
-            raise RuntimeError("create_device_input_tensor for input1 failed")
-        ok, input2, input2_ptr = create_device_input_tensor([1, 1, 2, 2, 3, 3], DataType.DT_INT64, [2, 3])
-        if not ok or input2 is None:
-            raise RuntimeError("create_device_input_tensor for input2 failed")
-        device_ptrs.extend([input0_ptr, input1_ptr, input2_ptr])
+
+        input0 = Tensor([1.0, 1.0, 2.0, 2.0, 3.0, 3.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
+        input1 = Tensor([1, 1, 2, 2, 3, 3], None, DataType.DT_INT64, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
+        input2 = Tensor([1, 1, 2, 2, 3, 3], None, DataType.DT_INT64, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
         print("input设置成功")
-
-        ok, output0, output0_ptr = create_device_output_tensor(DataType.DT_FLOAT, [2, 3])
-        if not ok or output0 is None:
-            raise RuntimeError("create_device_output_tensor for output0 failed")
-        device_ptrs.append(output0_ptr)
-        print("output设置成功")
-
 
         session.add_graph(GRAPH_ID, graph)
         graph_added = True
         session.compile_graph(GRAPH_ID)
         print("session 编译成功")
-
 
         ret = acl.rt.set_device(DEVICE_ID)
         stream, ret = acl.rt.create_stream()
@@ -125,9 +110,7 @@ def run_graph(graph) -> int:
         print("stream 创建成功")
 
         ret = acl.rt.set_device(DEVICE_ID)
-        outputs = session.run_graph_with_stream_async(
-            GRAPH_ID, ctypes.c_void_p(stream), [input0, input1, input2], [output0]
-        )
+        outputs = session.run_graph_with_stream_async(GRAPH_ID, stream, [input0, input1, input2])
         print("session 异步执行成功")
         ret = acl.rt.synchronize_stream(stream)
         if ret != 0:
@@ -139,6 +122,9 @@ def run_graph(graph) -> int:
         for idx, tensor in enumerate(host_outputs, start=1):
             print(f"Tensor{idx}详情：{tensor}")
 
+        # for tensor in outputs:
+        #     tensor.close()
+        # outputs = []
         return 0
     except Exception as exc:
         print(f"[Error] graph execution failed: {exc}")
@@ -146,16 +132,19 @@ def run_graph(graph) -> int:
         return -1
     finally:
         print("[Info] 清理GE环境...")
-        for device_ptr in reversed(device_ptrs):
-            ret = acl.rt.free(device_ptr)
-            if ret != 0:
-                print(f"[Warn] acl.rt.free failed, ret={ret}")
+        if outputs is not None:
+            for tensor in outputs:
+                tensor.close()
+        outputs = None
+        host_outputs = None
         if stream is not None:
             ret = acl.rt.destroy_stream(stream)
             if ret != 0:
                 print(f"[Warn] acl.rt.destroy_stream failed, ret={ret}")
         if graph_added and session is not None:
             session.remove_graph(GRAPH_ID)
+        # if session is not None:
+        #     session.close()
         if device_set:
             ret = acl.rt.reset_device(DEVICE_ID)
             if ret != 0:

@@ -232,6 +232,9 @@ ge_api.ge_finalize()
 
 ### Session模块
 
+**相关设计**:
+- [Python `run_graph_with_stream_async` 自动输出设计](run_graph_with_stream_async_auto_outputs_design.md)
+
 #### 目录结构
 ```
 
@@ -250,7 +253,8 @@ ge_api.ge_finalize()
 - `add_graph(graph_id, add_graph, options)` - 添加图
 - `compile_graph(graph_id)` - 编译图
 - `run_graph(graph_id, inputs)` - 运行图
-- `run_graph_with_stream_async(graph_id, stream, inputs, outputs)` - 基于指定流异步运行图，调用方显式传入输出 Tensor 列表，并返回输出 Tensor 列表
+- `run_graph_with_stream_async(graph_id, stream, inputs)` - 基于指定流异步运行图，由 Python 封装内部自动处理输出 Tensor 的分配并返回输出 Tensor 列表
+- `close()` - 显式释放底层 session 资源
 - `remove_graph(graph_id)` - 移除图
 
 **属性**：

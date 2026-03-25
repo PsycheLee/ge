@@ -23,6 +23,23 @@ if TYPE_CHECKING:
     from ge.es.tensor_like import TensorLike, _unflatten
 UnionTensorDataType = Union[List[int], List[float], List[bool]]
 
+ACL_MEMCPY_HOST_TO_DEVICE = 1
+ACL_MEM_MALLOC_NORMAL_ONLY = 2
+
+_DATA_TYPE_SIZE_MAP = {
+    DataType.DT_FLOAT: ctypes.sizeof(ctypes.c_float),
+    DataType.DT_FLOAT16: ctypes.sizeof(ctypes.c_uint16),
+    DataType.DT_INT64: ctypes.sizeof(ctypes.c_int64),
+    DataType.DT_UINT64: ctypes.sizeof(ctypes.c_uint64),
+    DataType.DT_INT32: ctypes.sizeof(ctypes.c_int32),
+    DataType.DT_UINT32: ctypes.sizeof(ctypes.c_uint32),
+    DataType.DT_INT16: ctypes.sizeof(ctypes.c_int16),
+    DataType.DT_UINT16: ctypes.sizeof(ctypes.c_uint16),
+    DataType.DT_INT8: ctypes.sizeof(ctypes.c_int8),
+    DataType.DT_UINT8: ctypes.sizeof(ctypes.c_uint8),
+    DataType.DT_BOOL: ctypes.sizeof(ctypes.c_bool),
+}
+
 class Tensor:
     def __init__(
         self,
@@ -30,7 +47,8 @@ class Tensor:
         file_path: Optional[str] = None,
         data_type: Optional[DataType] = DataType.DT_FLOAT,
         format: Optional[Format] = Format.FORMAT_ND,
-        shape: Optional[List[int]] = None
+        shape: Optional[List[int]] = None,
+        placement: Optional[Placement] = Placement.PLACEMENT_HOST
         ) -> None:
         """
         Args:
@@ -39,13 +57,16 @@ class Tensor:
             data_type: Data type using DataType enum, defaults to DataType.DT_FLOAT.
             format: Data format using Format enum, defaults to Format.FORMAT_ND.
             shape: List of shape dimensions, If None, means scalar.
+            placement: Tensor placement using Placement enum, defaults to Placement.PLACEMENT_HOST.
         Example
-        >>> Tensor(data, None, data_type, format, shape)
-        >>> Tensor(None, file_path, data_type, format, shape)
+        >>> Tensor(data, None, data_type, format, shape, placement)
+        >>> Tensor(None, file_path, data_type, format, shape, placement)
         """
         self._handle = None
         self._owns_handle = False
         self._owner = None
+        if not isinstance(placement, Placement):
+            raise TypeError("placement must be a Placement")
         if shape is not None:
             if not isinstance(shape, list) or not all(isinstance(dim, int) for dim in shape):
                 raise TypeError("Shape must be a list of integers")
@@ -61,6 +82,9 @@ class Tensor:
             raise RuntimeError("Failed to create Tensor")
         self._owns_handle = True
         self._owner = None
+        self.set_placement(placement)
+        if placement == Placement.PLACEMENT_DEVICE:
+            self._initialize_device_storage(data_type, shape)
 
     @staticmethod
     def _prepare_ctypes_array(data: List[Any], data_type: DataType):
@@ -120,6 +144,56 @@ class Tensor:
         file_path_bytes = file_path.encode("utf-8")
         self._handle = esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, dim_num, data_type, format)
 
+    @staticmethod
+    def _get_element_count(shape: Optional[List[int]]) -> int:
+        if shape is None or len(shape) == 0:
+            return 1
+
+        count = 1
+        for dim in shape:
+            if dim <= 0:
+                return 0
+            count *= dim
+        return count
+
+    @staticmethod
+    def _get_data_type_size(data_type: DataType) -> int:
+        return _DATA_TYPE_SIZE_MAP.get(data_type, 0)
+
+    @staticmethod
+    def _get_acl():
+        try:
+            import acl
+        except ImportError as exc:
+            raise RuntimeError("acl python package is required for device placement Tensor") from exc
+        return acl
+
+    def _initialize_device_storage(
+        self,
+        data_type: Optional[DataType],
+        shape: Optional[List[int]]
+    ) -> None:
+        # size = self.get_size() if has_host_data else self._get_element_count(shape) * self._get_data_type_size(data_type)
+        size = self.get_size()
+        if size == 0:
+            return
+
+        acl = self._get_acl()
+        device_ptr, ret = acl.rt.malloc(size, ACL_MEM_MALLOC_NORMAL_ONLY)
+        if ret != 0:
+            raise RuntimeError("Failed to malloc device memory")
+
+        host_ptr = self.get_data_ptr()
+        ret = acl.rt.memcpy(device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE)
+        if ret != 0:
+            acl.rt.free(device_ptr)
+            raise RuntimeError("Failed to memcpy host data to device memory")
+
+        ret = graph_lib.GeApiWrapper_Tensor_SetDeviceData(self._handle, ctypes.c_void_p(device_ptr), size)
+        if ret != 0:
+            acl.rt.free(device_ptr)
+            raise RuntimeError("Failed to set tensor device data")
+
     def __del__(self) -> None:
         """Clean up resources."""
         if self._owns_handle:
@@ -162,6 +236,14 @@ class Tensor:
         instance._owns_handle = True
         instance._owner = None
         return instance
+
+    def close(self) -> None:
+        """Release the underlying C++ Tensor handle."""
+        if self._owns_handle and self._handle is not None:
+            graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor(self._handle)
+            self._owner = None
+        self._handle = None
+        self._owns_handle = False
 
     def _transfer_ownership_when_pass_as_attr(self, new_owner: 'GraphBuilder') -> None:
         """Transfer ownership of the C++ resource to new_owner.

@@ -138,31 +138,37 @@ class TestSession:
         session = Session()
         tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
         with pytest.raises(TypeError, match="Graph_id must be an integer"):
-            session.run_graph_with_stream_async("test", 1, [tensor], [tensor])
+            session.run_graph_with_stream_async("test", 1, [tensor])
 
     def test_run_graph_with_stream_async_invalid_inputs(self):
         session = Session()
         tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
         with pytest.raises(TypeError, match="All elements in inputs must be the type of Tensor"):
-            session.run_graph_with_stream_async(0, 1, [0], [tensor])
+            session.run_graph_with_stream_async(0, 1, [0])
 
     def test_run_graph_with_stream_async_stream_none(self):
         session = Session()
         tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
-        with pytest.raises(ValueError, match="Stream cannot be None"):
-            session.run_graph_with_stream_async(0, None, [tensor], [tensor])
+        with pytest.raises(TypeError, match="Stream must be an integer"):
+            session.run_graph_with_stream_async(0, None, [tensor])
 
-    def test_run_graph_with_stream_async_invalid_outputs(self):
+    def test_run_graph_with_stream_async_stream_zero(self):
         session = Session()
         tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
-        with pytest.raises(TypeError, match="outputs must be a list of Tensor"):
-            session.run_graph_with_stream_async(0, 1, [tensor], None)
+        with pytest.raises(ValueError, match="Stream cannot be 0"):
+            session.run_graph_with_stream_async(0, 0, [tensor])
 
-    def test_run_graph_with_stream_async_invalid_output_elements(self):
+    def test_run_graph_with_stream_async_inputs_not_list(self):
         session = Session()
         tensor = Tensor([1], None, DataType.DT_INT32, Format.FORMAT_ND, [])
-        with pytest.raises(TypeError, match="All elements in outputs must be the type of Tensor"):
-            session.run_graph_with_stream_async(0, 1, [tensor], [0])
+        with pytest.raises(TypeError, match="inputs must be a list of Tensor"):
+            session.run_graph_with_stream_async(0, 1, tensor)
+
+    def test_session_close(self):
+        session = Session()
+        assert session._handle is not None
+        session.close()
+        assert session._handle is None
 
     def test_ge_init_invaild(self):
         ge_api = GeApi()

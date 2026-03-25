@@ -74,7 +74,7 @@ graphStatus GeApiWrapper_Tensor_SetShape(EsCTensor *tensor, const int64_t *dims,
   return GRAPH_SUCCESS;
 }
 
-graphStatus GeApiWrapper_Tensor_SetData(EsCTensor *tensor, void *data, size_t size) {
+graphStatus GeApiWrapper_Tensor_SetDeviceData(EsCTensor *tensor, void *data, size_t size) {
   GE_ASSERT_NOTNULL(tensor);
   if (data == nullptr || size == 0U) {
     return GRAPH_PARAM_INVALID;

@@ -48,6 +48,10 @@ class TestTensor:
         with pytest.raises(TypeError, match="Shape must be a list of integers"):  
             tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2, 6.0], shape=1)
 
+    def test_tensor_placement_invalid(self):
+        with pytest.raises(TypeError, match="placement must be a Placement"):
+            Tensor([1.0], shape=[1], placement=1)
+
     def test_tensor_all_args_invalid(self):
         """测试所有data和file_path同时传入时错误"""
         with pytest.raises(RuntimeError, match="Tensor should be created either by data or by file"):  
@@ -182,8 +186,15 @@ class TestTensor:
             tensor.set_data(1, "1")
 
     def test_set_data_invalid_ptr(self, tensor):
-        with pytest.raises(TypeError, match="Data pointer cannot be None"):
+        with pytest.raises(ValueError, match="Data pointer cannot be None"):
             tensor.set_data(None, 4)
+
+    def test_tensor_close(self):
+        tensor = Tensor()
+        tensor.close()
+        assert tensor._handle is None
+        tensor.close()
+        assert tensor._handle is None
 
     def test_set_placement_invalid(self, tensor):
         with pytest.raises(TypeError, match="placement must be a Placement"):
@@ -228,6 +239,12 @@ class TestTensor:
 
     def test_empty_tensor_init_with_shape(self):
         tensor = Tensor(None, None, DataType.DT_INT32, Format.FORMAT_NCHW, [3, 2, 1])
+        assert tensor.get_shape() == [3, 2, 1]
+        assert tensor.get_data_type() == DataType.DT_INT32
+        assert tensor.get_format() == Format.FORMAT_NCHW
+
+    def test_empty_tensor_init_with_shape_and_host_placement(self):
+        tensor = Tensor(None, None, DataType.DT_INT32, Format.FORMAT_NCHW, [3, 2, 1], Placement.PLACEMENT_HOST)
         assert tensor.get_shape() == [3, 2, 1]
         assert tensor.get_data_type() == DataType.DT_INT32
         assert tensor.get_format() == Format.FORMAT_NCHW
