@@ -130,6 +130,7 @@ SET(GRAPH_SOURCE_LIST
     "${GE_METADEF_DIR}/third_party/transformer/src/transfer_range_according_to_format.cc"
     "${GE_METADEF_DIR}/third_party/transformer/src/transfer_shape_utils.cc"
     "${GE_METADEF_DIR}/ops/op_imp.cpp"
+    "utils/tensor_size_utils.cc"
 )
 
 SET(FAST_GRAPH_SOURCE_LIST
