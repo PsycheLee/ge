@@ -276,18 +276,23 @@ void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *co
       return nullptr;
     }
     void *try_reuse_addr = nullptr;
-    int32_t padding = static_cast<int32_t>(kAlignSize);
     if (attr != nullptr) {
       try_reuse_addr = attr->try_reuse_addr_;
-      if (attr->padding_ > 0) {
-        padding = attr->padding_;
-      }
     }
-    // 动态获取 padding_size，计算对齐后的内存大小
-    const int64_t padding_size = GetPaddingSizeFromSocSpec();
-    const size_t append_size = kAlignSize + static_cast<size_t>(padding_size);
-    allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
-    GELOGD("Padding size [%zu] by %d. final size = [%zu].", size, padding, allocate_size);
+
+    size_t allocate_size = 0U;
+    if (attr != nullptr && attr->padding_ > 0) {
+      // 用户指定了 padding，使用原有公式保持兼容性
+      const size_t padding = static_cast<size_t>(attr->padding_);
+      allocate_size = ((size + 2U * padding - 1U) / padding) * padding;
+      GELOGD("Padding size [%zu] by user padding %d. final size = [%zu].", size, attr->padding_, allocate_size);
+    } else {
+      // 使用动态 padding_size
+      const int64_t padding_size = GetPaddingSizeFromSocSpec();
+      const size_t append_size = kAlignSize + static_cast<size_t>(padding_size);
+      allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
+      GELOGD("Padding size [%zu] by dynamic padding_size %" PRId64 ". final size = [%zu].", size, padding_size, allocate_size);
+    }
     buffer = AllocateCachingMem(allocate_size, try_reuse_addr);
     if (buffer == nullptr) {
       (void)TryFreeAndMalloc(allocate_size, &buffer); // check buffer nullptr after call
