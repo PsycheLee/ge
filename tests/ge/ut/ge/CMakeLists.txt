@@ -900,12 +900,9 @@ target_link_libraries(ut_libge_others_utest
     ascendcl_stub
     ${AIR_COMMON_LINK_OPTION}
     ge_compiler
-    dflow_runner
     gert
     ge_runner
     ge_runner_v2
-    udf_compiler
-    cpu_compiler
     gRPC::grpc++
     gRPC::grpc
     -Wl,--whole-archive

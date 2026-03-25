@@ -140,7 +140,6 @@ target_link_libraries(graph_engine_test
     -Wl,-z,muldefs
     ge_compiler
     ge_runner
-    dflow_runner
     ge_runner_v2
     ge_common_base
     gert
@@ -229,7 +228,6 @@ target_link_libraries(graph_engine_compile_test
         -Wl,-z,muldefs
         ge_compiler
         ge_runner
-        dflow_runner
         ge_runner_v2
         gert
         cpu_compiler
