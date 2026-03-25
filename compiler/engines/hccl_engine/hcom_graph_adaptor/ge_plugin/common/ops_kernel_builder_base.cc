@@ -93,15 +93,9 @@ HcclResult HCCLOpsKernelBuilder::CalcHCCLOutputMemSize(const std::string &sColle
   HCCL_DEBUG("[HCCLOpsKernelBuilder][CalcHCCLOutputMemSize] sCollectiveType[%s], memSize[%lld]",
              sCollectiveType.c_str(), memSize);
 
-  int64_t padding_size = 0;
-  HcclResult ret = HcomOpUtils::GetPaddingSizeFromSocSpec(padding_size);
-  if (ret != HCCL_SUCCESS) {
-    return ret;
-  }
-
+  constexpr u32 MEMORY_ALIGN_RATIO = 2;
   constexpr u32 MEMORY_ALIGN_SIZE = 32;
-  const int64_t append_size = MEMORY_ALIGN_SIZE + padding_size;
-  memSize = ((memSize + append_size - 1) / MEMORY_ALIGN_SIZE) * MEMORY_ALIGN_SIZE;
+  memSize = ((memSize + MEMORY_ALIGN_RATIO * MEMORY_ALIGN_SIZE - 1) / MEMORY_ALIGN_SIZE) * MEMORY_ALIGN_SIZE;
   return HCCL_SUCCESS;
 }
 }  // namespace hccl

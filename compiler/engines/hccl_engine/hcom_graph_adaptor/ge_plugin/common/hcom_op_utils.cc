@@ -22,9 +22,6 @@
 #include "mmpa/mmpa_api.h"
 #include "offline_build_config_parse.h"
 #include "graph/ge_context.h"
-#include "runtime/base.h"
-#include <mutex>
-#include <cerrno>
 
 namespace hccl {
 const std::string HCOM_ATTR_ROOT = "root_rank";
@@ -37,49 +34,8 @@ const std::string HCOM_ATTR_SR_TAG = "sr_tag";
 const std::string HCOM_ATTR_SRC_RANK = "src_rank";
 
 namespace {
-static std::once_flag g_padding_size_flag;
-static int64_t g_cached_padding_size = 32;  // 默认值
-
-static HcclResult QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
-  constexpr uint32_t kMaxValueLen = 32U;
-  char padding_size_str[kMaxValueLen] = {0};
-
-  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
-  if (ret != RT_ERROR_NONE) {
-    HCCL_ERROR("[Get][PaddingSize] rtGetSocSpec failed, ret=%d", ret);
-    return HCCL_E_PARA;
-  }
-
-  char *end_ptr = nullptr;
-  errno = 0;
-  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
-  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    HCCL_ERROR("[Get][PaddingSize] Invalid padding_size value: %s", padding_size_str);
-    return HCCL_E_PARA;
-  }
-
-  if (padding_size < 0) {
-    HCCL_ERROR("[Get][PaddingSize] padding_size is negative.");
-    return HCCL_E_PARA;
-  }
-
-  return HCCL_SUCCESS;
-}
+// HCCL 使用硬编码的内存对齐规则，不做动态 padding_size 适配
 }  // namespace
-
-HcclResult HcomOpUtils::GetPaddingSizeFromSocSpec(int64_t &padding_size) {
-  std::call_once(g_padding_size_flag, []() {
-    int64_t queried_padding_size = 32;
-    if (QueryPaddingSizeFromSocSpec(queried_padding_size) != HCCL_SUCCESS) {
-      // 查询失败，使用默认值 32
-      HCCL_WARNING("[Get][PaddingSize] Query failed, using default value 32");
-      queried_padding_size = 32;
-    }
-    g_cached_padding_size = queried_padding_size;
-  });
-  padding_size = g_cached_padding_size;
-  return HCCL_SUCCESS;
-}
 
 HcclResult HcomOpUtils::GetReduction(const ge::OpDescPtr &opDescPtr, HcclReduceOp &reduction) {
   std::string sReduction;
@@ -215,13 +171,6 @@ HcclResult HcomOpUtils::GetAllOutputsTensorMemSize(const ge::OpDescPtr &opDescPt
 }
 
 HcclResult HcomOpUtils::GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uint64_t &memSize) {
-  // 获取 padding_size
-  int64_t padding_size = 0;
-  HcclResult ret = GetPaddingSizeFromSocSpec(padding_size);
-  if (ret != HCCL_SUCCESS) {
-    return ret;
-  }
-
   auto shape = tensorDesc.GetShape();
   auto format = tensorDesc.GetFormat();
   auto dataType = tensorDesc.GetDataType();
@@ -233,10 +182,10 @@ HcclResult HcomOpUtils::GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uin
                          format, dataType, size),
               HCCL_E_PARA);
 
-  // 计算对齐后的内存大小：32对齐 + padding_size
+  // 计算对齐后的内存大小：32对齐后再加32（硬编码）
+  constexpr u32 memoryAlignRatio = 2;
   constexpr u32 memoryAlignSize = 32;
-  const int64_t append_size = memoryAlignSize + padding_size;
-  memSize = ((size + append_size - 1) / memoryAlignSize) * memoryAlignSize;
+  memSize = ((size + memoryAlignRatio * memoryAlignSize - 1) / memoryAlignSize) * memoryAlignSize;
   return HCCL_SUCCESS;
 }
 
