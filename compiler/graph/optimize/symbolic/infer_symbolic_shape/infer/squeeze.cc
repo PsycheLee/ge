@@ -17,8 +17,7 @@
 
 namespace ge {
 namespace {
-void SqueezeShape(const gert::SymbolicShape *in_shape, gert::SymbolicShape *out_shape,
-                  const std::vector<int64_t> &axes) {
+void SqueezeShape(const gert::SymbolShape *in_shape, gert::SymbolShape *out_shape, const std::vector<int64_t> &axes) {
   if (axes.empty()) {
     // axes is empty, squeeze all dims that are 1
     out_shape->Clear();
@@ -49,6 +48,7 @@ void SqueezeShape(const gert::SymbolicShape *in_shape, gert::SymbolicShape *out_
     }
   }
 }
+
 graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
   const auto in_shape = context->GetInputSymbolShape(0);
   GE_UNSUPPORTED_IF_NULL(in_shape);
