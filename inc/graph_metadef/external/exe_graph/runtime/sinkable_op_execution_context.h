@@ -157,6 +157,22 @@ class SinkableOpExecutionContext : public ExtendedKernelContext {
   ge::graphStatus SpecifyIoOffset(SinkableOpIo type, size_t offset[], size_t offset_num);
   void *HostArgsToDevice(const void* host_args, size_t arg_size);
 
+  ge::graphStatus SetBlockDim(uint32_t block_dim);
+  uint32_t GetBlockDim() const;
+
+  /**
+   * 注册kernel bin地址与大小
+   * 注意：context不持有该内存，调用方需保证data在context使用期间有效
+   */
+  ge::graphStatus SetKernelBin(const void *data, uint32_t size);
+  const uint8_t *GetKernelBinAddr() const;
+  uint32_t GetKernelBinSize() const;
+
+  /**
+   * 获取首次MallocWorkSpace返回的地址，未分配时返回nullptr
+   */
+  void *GetWorkspaceAddr() const;
+
  private:
   enum class AdditionalInputIndex : uint32_t {
     kDeviceAllocator = 0,

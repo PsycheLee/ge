@@ -79,6 +79,10 @@ class SinkableOpKernelArgs {
   void *dev_addr{nullptr};
   std::vector<uint64_t> io_addrs;
   size_t len{0U};
+  uint32_t block_dim{0U};
+  void *workspace_addr{nullptr};
+  const uint8_t *kernel_bin_addr{nullptr};
+  uint32_t kernel_bin_size{0U};
 };
 }  // namespace ge
 #endif  //  INC_GRAPH_GE_CONTEXT_H_
