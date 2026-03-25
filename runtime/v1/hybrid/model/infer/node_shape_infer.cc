@@ -9,6 +9,10 @@
  */
 
 #include "hybrid/model/infer/node_shape_infer.h"
+#include <cerrno>
+#include <cstdlib>
+#include <mutex>
+#include "runtime/rt.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/math/math_util.h"
 #include "graph/utils/type_utils.h"
@@ -19,7 +23,46 @@ namespace hybrid {
 
 namespace {
 const int32_t kAlignment = 32;
-const int32_t kAlignmentUnit = 2;
+
+static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
+  constexpr uint32_t kMaxValueLen = 32U;
+  char padding_size_str[kMaxValueLen] = {0};
+
+  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
+  if (ret != RT_ERROR_NONE) {
+    GELOGE(INTERNAL_ERROR, "[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
+    return false;
+  }
+
+  char *end_ptr = nullptr;
+  errno = 0;
+  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
+  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
+    GELOGE(INTERNAL_ERROR, "[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
+    return false;
+  }
+
+  if (padding_size < 0) {
+    GELOGE(INTERNAL_ERROR, "[Check][PaddingSize] padding_size is negative: %" PRId64, padding_size);
+    return false;
+  }
+
+  return true;
+}
+
+static int64_t GetPaddingSizeFromSocSpec() {
+  static std::once_flag g_padding_size_flag;
+  static int64_t g_cached_padding_size = 0;
+
+  std::call_once(g_padding_size_flag, []() {
+    int64_t padding_size = static_cast<int64_t>(kAlignment);
+    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
+      padding_size = static_cast<int64_t>(kAlignment);
+    }
+    g_cached_padding_size = padding_size;
+  });
+  return g_cached_padding_size;
+}
 
 Status CalcTensorSize(const DataType data_type, const std::vector<int64_t> &shape,
                       int64_t &tensor_size) {
@@ -43,12 +86,14 @@ Status CalcTensorSize(const DataType data_type, const std::vector<int64_t> &shap
     tensor_size *= dim;
   }
 
+  const int64_t padding_size = GetPaddingSizeFromSocSpec();
+  const int64_t append_size = kAlignment + padding_size;
   GE_CHK_STATUS_RET(
-      CheckInt64AddOverflow(tensor_size, kAlignmentUnit * kAlignment - 1),
-      "[Check][Overflow]Tensor size is too large:%ld, shape = [%s]"
+      CheckInt64AddOverflow(tensor_size, append_size - 1),
+      "[Check][Overflow]Tensor size is too large:%" PRId64 ", shape = [%s]"
       "Shape size will overflow when add align.",
       tensor_size, GeShape(shape).ToString().c_str());
-  tensor_size = (tensor_size + kAlignmentUnit * kAlignment - 1) / kAlignment * kAlignment;
+  tensor_size = (tensor_size + append_size - 1) / kAlignment * kAlignment;
   return SUCCESS;
 }
 
