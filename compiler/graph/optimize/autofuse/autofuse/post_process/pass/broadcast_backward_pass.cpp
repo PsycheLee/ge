@@ -297,21 +297,58 @@ bool IsMulInputsCanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePt
   return true;
 }
 
-bool IsB8WithoutCast(NodePtr &next_node) {
+constexpr int kOneByteSize = 1;
+// 判断多输入节点的其他输入是否都来自同轴Broadcast节点
+bool IsPeekNodeMulInputPassable(const NodePtr &peek_node, const NodePtr &next_node,
+                                const vector<NodePtr> &bro_nodes) {
+  if (peek_node->GetAllInDataAnchorsSize() <= 1U) {
+    return true;
+  }
+  std::vector<NodePtr> peer_out_nodes;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(peek_node, peer_out_nodes));
+  for (const auto &node : peer_out_nodes) {
+    if (node == next_node) {
+      continue;
+    }
+    if (node->GetType() != kBroadcastType) {
+      return false;
+    }
+    std::vector<NodePtr> temp_bro_nodes;
+    ReverseCollectBrcNodes(node, temp_bro_nodes);
+    std::reverse(temp_bro_nodes.begin(), temp_bro_nodes.end());
+    if (!IsSameBroNodes(bro_nodes, temp_bro_nodes)) {
+      return false;
+    }
+  }
+  return true;
+}
+/**
+ * 判断当前节点输出dtype为单字节类型（B8）时，Broadcast后移是否安全。
+ * 当前策略：向后看一步，若下一个节点的输出dtype不再是单字节类型则允许后移。
+ */
+bool IsB8WithoutDtypeChange(NodePtr &next_node, const vector<NodePtr> &bro_nodes) {
   GeTensorDescPtr output_tensor_desc;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(next_node, output_tensor_desc));
-  DataType dtype = output_tensor_desc->GetDataType();
-  if (dtype != DT_UINT8 && dtype != DT_INT8) {
+  if (GetSizeByDataType(output_tensor_desc->GetDataType()) != kOneByteSize) {
     return false;
   }
-  // 判断紧邻的下一个节点是不是cast
+  // 判断紧邻的下一个节点的输出dtype是否不再是单字节类型，若不是则允许后移
   NodePtr peek_node;
-  if (GetSingleNextNode(next_node, peek_node) != SUCCESS || peek_node->GetType() != kCastType) {
-    GELOGI("Node %s(%s) output dtype is B8 and next node is not Cast, stop backward.",
+  if (GetSingleNextNode(next_node, peek_node) != SUCCESS) {
+    GELOGI("Node %s(%s) output dtype is B8 and has no single next node, stop backward.",
            next_node->GetName().c_str(), next_node->GetType().c_str());
     return true;
   }
-  return false;
+  GeTensorDescPtr peek_output_tensor_desc;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peek_node, peek_output_tensor_desc));
+  if (GetSizeByDataType(peek_output_tensor_desc->GetDataType()) != kOneByteSize &&
+      IsPeekNodeMulInputPassable(peek_node, next_node, bro_nodes)) {
+    return false;
+  }
+  GELOGI("Node %s(%s) output dtype is B8 and next node %s(%s) is not passable, stop backward.",
+         next_node->GetName().c_str(), next_node->GetType().c_str(),
+         peek_node->GetName().c_str(), peek_node->GetType().c_str());
+  return true;
 }
 
 bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nodes, AscGraph &graph,
@@ -336,8 +373,8 @@ bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nod
     return false;
   }
 
-  if (IsB8WithoutCast(next_node)) {
-    // 节点输出为B8时，需要下一个节点为Cast才允许后移
+  if (IsB8WithoutDtypeChange(next_node, bro_nodes)) {
+    // 节点输出为B8时，需要下一个节点输出非B8且可达才允许后移
     return false;
   }
 
