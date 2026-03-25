@@ -38,7 +38,7 @@ const char *const kConstOpType = "Const";
 const std::unordered_set<std::string> kDependComputeOps = {"StackPop"};
 const int64_t kMemAlignSize = 32;
 static std::once_flag g_padding_size_flag;
-static int64_t g_cached_padding_size = 32;
+static int64_t g_cached_padding_size = kMemAlignSize;
 
 static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   constexpr uint32_t kMaxValueLen = 32U;
@@ -64,9 +64,9 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
 
 static int64_t GetPaddingSizeFromSocSpec() {
   std::call_once(g_padding_size_flag, []() {
-    int64_t padding_size = 32;
+    int64_t padding_size = kMemAlignSize;
     if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      padding_size = 32;
+      padding_size = kMemAlignSize;
     }
     g_cached_padding_size = padding_size;
   });
