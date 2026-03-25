@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  ge-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # 使用 BuildKit 加速构建
+      args:
+        BUILDKIT_INLINE_CACHE: 1
+    image: ge-dev-env:latest
+    container_name: ge-dev-env
+    hostname: ge-dev
+
+    # 挂载项目代码和 CANN 环境
+    volumes:
+      - .:/workspace/ge
+      - /Users/changan/AscendForDockerEnv:/usr/local/Ascend
+      # 挂载 pip 缓存目录，加速依赖安装
+      - pip-cache:/root/.cache/pip
+
+    # 保持容器运行
+    tty: true
+    stdin_open: true
+
+    # 工作目录
+    working_dir: /workspace/ge
+
+    # 环境变量
+    environment:
+      - ASCEND_HOME_PATH=/opt/Ascend
+      - TZ=Asia/Shanghai
+      # 使用国内镜像源（中科大源）
+      - PIP_INDEX_URL=https://mirrors.ustc.edu.cn/pypi/web/simple
+      - PIP_TRUSTED_HOST=mirrors.ustc.edu.cn
+
+    # 如果需要访问昇腾设备，取消注释以下配置
+    # devices:
+    #   - /dev/davinci0:/dev/davinci0
+    #   - /dev/davinci_manager:/dev/davinci_manager
+    #   - /dev/devmm_svm:/dev/devmm_svm
+    #   - /dev/hisi_hdc:/dev/hisi_hdc
+
+    # 特权模式（如需访问硬件设备）
+    # privileged: true
+
+# 定义命名卷
+volumes:
+  pip-cache:
+    driver: local
