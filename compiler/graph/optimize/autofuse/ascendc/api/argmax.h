@@ -178,6 +178,7 @@ __aicore__ void ArgmaxRA(const LocalTensor<int64_t>& dstTensor, const LocalTenso
     Duplicate(tmpdstTensor, 0.0f, tmpdstTensor.GetSize());
 
     uint32_t tailNum = (srcTensor.GetSize() / first) % 64;
+    tailNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t copyNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t tailCtrl = 1; // force tail process
     uint32_t tailOffset = (srcTensor.GetSize() / first) - tailNum;
@@ -191,7 +192,7 @@ __aicore__ void ArgmaxRA(const LocalTensor<int64_t>& dstTensor, const LocalTenso
             Duplicate(tmpdstTensor, 0.0f, 64);
             AscendC::PipeBarrier<PIPE_V>();
             if constexpr (std::is_same_v<T, int32_t>) {
-                Cast<int64_t, float>(intTmp, srcTensor[i * 64], AscendC::RoundMode::CAST_RINT, 64);
+                Cast<float, int32_t>(intTmp, srcTensor[i * 64], AscendC::RoundMode::CAST_RINT, 64);
                 AscendC::PipeBarrier<PIPE_V>();
                 DataCopy(maxBefore, intTmp, 64);
             } else if constexpr (std::is_same_v<T, float>) {
@@ -202,7 +203,7 @@ __aicore__ void ArgmaxRA(const LocalTensor<int64_t>& dstTensor, const LocalTenso
                 Duplicate(dupIndexTensor, (j + 1) * 1.0f, 64);
                 AscendC::PipeBarrier<PIPE_V>();
                 if constexpr (std::is_same_v<T, int32_t>) {
-                    Cast<int64_t, float>(intTmp, srcTensor[i * 64 + (j + 1) * last], AscendC::RoundMode::CAST_RINT, 64);
+                    Cast<float, int32_t>(intTmp, srcTensor[i * 64 + (j + 1) * last], AscendC::RoundMode::CAST_RINT, 64);
                     AscendC::PipeBarrier<PIPE_V>();
                     Max(maxAfter, maxBefore, intTmp, 64);
                 } else if constexpr (std::is_same_v<T, float>) {
@@ -221,9 +222,16 @@ __aicore__ void ArgmaxRA(const LocalTensor<int64_t>& dstTensor, const LocalTenso
             AscendC::PipeBarrier<PIPE_V>();
         }
         for (uint32_t j = 0; j < tailCtrl; ++j) {
+            Duplicate(tmpdstTensor, 0.0f, 64);
             Duplicate(tailTmp, -INFINITY, 64);
             AscendC::PipeBarrier<PIPE_V>();
-            DataCopy(tailTmp, srcTensor[tailOffset], tailNum);
+            if constexpr (std::is_same_v<T, int32_t>) {
+                Cast<float, int32_t>(intTmp, srcTensor[tailOffset], AscendC::RoundMode::CAST_NONE, tailNum);
+                AscendC::PipeBarrier<PIPE_V>();
+                DataCopy(tailTmp, intTmp, tailNum);
+            } else if constexpr (std::is_same_v<T, float>) {
+                DataCopy(tailTmp, srcTensor[tailOffset], tailNum);
+            }
             AscendC::PipeBarrier<PIPE_V>(); 
             DataCopy(maxBefore, tailTmp, 64);
             AscendC::PipeBarrier<PIPE_V>();
@@ -233,7 +241,13 @@ __aicore__ void ArgmaxRA(const LocalTensor<int64_t>& dstTensor, const LocalTenso
                 AscendC::PipeBarrier<PIPE_V>();
                 Duplicate(tailTmp, -INFINITY, 64);
                 AscendC::PipeBarrier<PIPE_V>();
-                DataCopy(tailTmp, srcTensor[(k + 1) * last + tailOffset], tailNum);
+                if constexpr (std::is_same_v<T, int32_t>) {
+                    Cast<float, int32_t>(intTmp, srcTensor[(k + 1) * last + tailOffset], AscendC::RoundMode::CAST_NONE, tailNum);
+                    AscendC::PipeBarrier<PIPE_V>();
+                    DataCopy(tailTmp, intTmp, tailNum);
+                } else if constexpr (std::is_same_v<T, float>) {
+                    DataCopy(tailTmp, srcTensor[(k + 1) * last + tailOffset], tailNum);
+                }
                 AscendC::PipeBarrier<PIPE_V>();
                 Max(maxAfter, maxBefore, tailTmp, 64);
                 AscendC::PipeBarrier<PIPE_V>();
