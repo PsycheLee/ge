@@ -303,11 +303,11 @@ void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *co
   } else if (mem_type == MemStorageType::HOST_SVM) {
     buffer = PtrToPtr<void, uint8_t>(MemoryAllocator(RT_MEMORY_HOST_SVM).MallocMemory("svm", allocate_size));
   } else {
-    if (size > kMaxHbmMemorySize) {
-      GELOGE(PARAM_INVALID, "[Check][Param]Invalid HBM memory size: %" PRIu64 " bigger than limit:%" PRIu64 ".",
-             size, kMaxHbmMemorySize);
-      REPORT_INNER_ERR_MSG("E19999", "Invalid HBM memory size: %" PRIu64 " bigger than limit:%" PRIu64 ".",
-                           size, kMaxHbmMemorySize);
+    if (allocate_size > kMaxHbmMemorySize) {
+      GELOGE(PARAM_INVALID, "[Check][Param:size_t]Invalid HBM memory size: %zu bigger than limit:%zu, check invalid.",
+             allocate_size, kMaxHbmMemorySize);
+      REPORT_INNER_ERR_MSG("E19999", "Invalid HBM memory size: %" PRIu64 " bigger than limit:%" PRIu64 ", check invalid.",
+                        allocate_size, kMaxHbmMemorySize);
       return nullptr;
     }
     buffer = AllocateHbmBuffer(size, attr, allocate_size);
