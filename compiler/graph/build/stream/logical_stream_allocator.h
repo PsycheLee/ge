@@ -192,7 +192,7 @@ class OptimizeByTopoPass {
 class DevideOpToDifferentStreamPass : public LogicalStreamPass {
  public:
   STREAM_PASS_DEFAULT_FUNC(DevideOpToDifferentStreamPass);
-  Status Run(const ComputeGraphPtr &graph) override;
+  Status Run(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs, Context &context) override;
 };
 
 using OptimizeByTopoPassPtr = std::shared_ptr<OptimizeByTopoPass>;
@@ -223,7 +223,7 @@ class LogicalStreamAllocator {
   Status DoAssign(const ComputeGraphPtr &graph, const Graph2SubGraphInfoList &subgraph_map,
                   const std::map<std::string, EngineConfPtr> &engine_confs);
   Status RunPasses(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs);
-  Status RunDevideStreamPass(const ComputeGraphPtr &graph, std::vector<std::vector<NodePtr>> &route);
+  Status RunDevideStreamPass(const ComputeGraphPtr &graph);
   Status RunOptimizeByTopoPasses(const ComputeGraphPtr &graph);
   void RefreshContinuousStreams(const ComputeGraphPtr &graph);
 

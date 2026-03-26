@@ -888,14 +888,13 @@ Status LogicalStreamAllocator::DoAssign(const ComputeGraphPtr &graph, const Grap
       GELOGD("subgraph: %s", subgraph->name.c_str());
     }
   }
-  std::vector<std::vector<NodePtr>> route;
   GE_ASSERT_SUCCESS(RunPasses(graph, subgraphs));
-  GE_ASSERT_SUCCESS(RunDevideStreamPass(graph, route));
+  GE_ASSERT_SUCCESS(RunDevideStreamPass(graph));
   GE_ASSERT_SUCCESS(RunOptimizeByTopoPasses(graph));
   return SUCCESS;
 }
 
-Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, std::vector<std::vecotr<NodePtr>> route) {
+Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs, Context &context) {
   std::map<int32_t, NodePtr> node_map;
   std::map<NodePtr, int32_t> id_map;
   // 给所有direct节点按1-n重新编号
@@ -1032,13 +1031,14 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
   return SUCCESS;
 }
 
-Status LogicalStreamAllocator::RunDevideStreamPass(const ComputeGraphPtr &graph, std::vector<std::vector<NodePtr>> &route) {
+Status LogicalStreamAllocator::RunDevideStreamPass(const ComputeGraphPtr &graph) {
+  Context context_;
+  std::vector<SubgraphPtr> &subgraphs;
   std::vector<DevideOpToDifferentStreamPass> passes;
   passes.emplace_back(MakeShared<DevideOpToDifferentStreamPass>());
   for (auto &pass : passes) {
     GE_CHECK_NOTNULL(pass);
-
-    Status status = pass->Run(graph, route);
+    Status status = pass->Run(graph, subgraphs, context_);
   }
   return SUCCESS;
 }
