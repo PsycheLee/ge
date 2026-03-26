@@ -908,23 +908,25 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph) {
   // 添加边
   for (auto src_node : graph->GetDirectNode()) {
     int32_t u = id_map[src_node];
-    for (auto dst_node : src_node->GetOutputNodes()) {
+    for (auto dst_node : src_node->GetOutNodes()) {
       int32_t v = id_map[dst_node];
       hk.add_edge(u, v + node_num, 1);
     }
   }
   int32_t flow_num = hk.min_stream();
+  GELOGI("stream num:%d", flow_num);
   auto res = hk.get_route();
+  std::vector<std::vector<int>> route;
   for (auto stream : res) {
     route.emplace_back({});
     for (auto id : stream) {
-      route.back().emplace_back(node_map[id]);
+      route.back().emplace_back(id);
     }
   }
-  for (int i = 0; i < route.size(); i++) {
+  for (int i = 0; i < (int)route.size(); i++) {
     std::string res = "";
-    for (int j = 0; j < route[i].size(); j++) {
-      res += (std::to_string(n) + " ");
+    for (int j = 0; j < (int)route[i].size(); j++) {
+      res += (std::to_string(route[i][j]) + " ");
     }
     GELOGI("stream %d : %s", i, res.c_str());
   }
@@ -1032,13 +1034,9 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
 }
 
 Status LogicalStreamAllocator::RunDevideStreamPass(const ComputeGraphPtr &graph) {
-  std::vector<DevideOpToDifferentStreamPass> passes;
-  passes.emplace_back(MakeShared<DevideOpToDifferentStreamPass>());
-  for (auto &pass : passes) {
-    GE_CHECK_NOTNULL(pass);
-    Status status = pass->Run(graph);
-  }
-  return SUCCESS;
+  DevideOpToDifferentStreamPass pass;
+  Status status = pass.Run(graph);
+  return status;
 }
 
 Status LogicalStreamAllocator::RunOptimizeByTopoPasses(const ComputeGraphPtr &graph) {
