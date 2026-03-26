@@ -186,7 +186,7 @@ target_link_options(aihac_codegen PRIVATE
 )
 
 target_link_libraries(aihac_codegen PUBLIC
-    $<BUILD_INTERFACE:ascir_ops_headers>
+    ascir_ops_headers
     $<BUILD_INTERFACE:atrace_headers>
     graph
     graph_base
