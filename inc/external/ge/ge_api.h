@@ -138,6 +138,8 @@ class GE_FUNC_VISIBILITY Session {
   Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
                    void *stream) const;
 
+  Status DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, std::string *json_result) const;
+
   ///
   /// @ingroup ge_graph
   /// @brief run a graph of the session with specific session id and specific stream asynchronously

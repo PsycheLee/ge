@@ -156,6 +156,7 @@ public:
   virtual aclError aclmdlRIBuildBegin(aclmdlRI *modelRI, uint32_t flag);
   virtual aclError aclmdlRIEndTask(aclmdlRI modelRI, aclrtStream stream);
   virtual aclError aclmdlRISetName(aclmdlRI modelRI, const char *name);
+  virtual aclError aclmdlRIDebugJsonPrint(aclmdlRI modelRI, const char *path, uint32_t flags);
   virtual aclError aclrtCtxGetFloatOverflowAddr(void **overflowAddr);
   virtual aclError aclrtGetHardwareSyncAddr(void **addr);
   virtual aclError aclrtTaskUpdateAsync(aclrtStream taskStream, uint32_t taskId, aclrtTaskUpdateInfo *info,
@@ -246,7 +247,7 @@ extern "C" {
 #endif
 
 extern std::string g_acl_stub_mock;
-extern std::string g_acl_stub_mock_v2;
+extern std::string g_acl_stub_debug_json_last_file_path;
 
 #ifdef __cplusplus
 }
