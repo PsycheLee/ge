@@ -27,6 +27,7 @@
 #include "common/scope_tracing_recorder.h"
 #include "graph/graph.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/file_utils.h"
 
 namespace ge {
 using namespace autofuse;
@@ -139,16 +140,20 @@ graphStatus DumpSubgraphFromOriginNodes(const AutoFuseAttrs &fuse_attrs,
   const std::string subgraph_name = asc_node->GetName() + "_origin_subgraph";
   const ComputeGraphPtr sub_compute_graph = GraphUtils::BuildSubgraphWithNodes(pre_lowering_graph, node_set, subgraph_name);
   GE_ASSERT_NOTNULL(sub_compute_graph);
-  std::cout << "dadian4" << std::endl;
 
   AutofuseUtils::DumpGEGraph(sub_compute_graph, kLoweringDir, subgraph_name);
   AutofuseUtils::DumpGraphToOnnx(*sub_compute_graph, kLoweringDir, subgraph_name);
 
+  const std::string kSubgraphRecoverDir = "./subgraph_recover";
+  if (mmAccess2(kSubgraphRecoverDir.c_str(), M_F_OK) != EN_OK) {
+    GE_ASSERT(CreateDir(kSubgraphRecoverDir) == 0,
+              "Failed to create subgraph_recover directory: %s", kSubgraphRecoverDir.c_str());
+  }
+
   ge::Graph ge_graph = GraphUtilsEx::CreateGraphFromComputeGraph(sub_compute_graph);
-  const std::string file_name = subgraph_name + ".om";
+  const std::string file_name = kSubgraphRecoverDir + "/" + subgraph_name + ".om";
   const graphStatus ret = ge_graph.SaveToFile(file_name.c_str());
   GE_ASSERT(ret == GRAPH_SUCCESS, "SaveToFile failed for subgraph %s, ret=%d", file_name.c_str(), ret);
-  std::cout << "dadian5" << std::endl;
   GELOGI("Saved origin subgraph to file: %s", file_name.c_str());
   return GRAPH_SUCCESS;
 }

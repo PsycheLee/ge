@@ -9,6 +9,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <chrono>
+#include <filesystem>
 #include <gtest/gtest.h>
 
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
@@ -939,7 +940,6 @@ TEST_F(LoopAscIrLowerPrunerUT, SubgraphRecoverEnabledDoesNotBreakLowering) {
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  std::cout << "cg [" << cg->GetName() << "][" << cg.get() <<"]" << std::endl;
   ASSERT_TRUE(AttrUtils::SetStr(cg, "_session_graph_id", "0"));
 
   scoped_subgraph_recover_flag.Set(true);
@@ -954,5 +954,6 @@ tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Exp, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 ununsed nodes: []
 )");
+  std::filesystem::remove_all("./subgraph_recover");
 }
 }  // namespace ge
