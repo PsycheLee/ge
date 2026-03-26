@@ -160,6 +160,8 @@ __aicore__ inline void RemainderExtend(const LocalTensor<DstType> &dst, const Lo
     //   If bufElementCount == 0, process all data in one batch using calCount
     
     uint32_t batchSize = (bufElementCount > 0) ? bufElementCount : calCount;
+    // For DataCopy alignment: float requires 32-byte alignment, so 8 elements
+    constexpr uint32_t alignElements = ONE_BLK_SIZE / sizeof(ComputeType);  // 8 for float
     
     for (calcSize = 0; calcSize < calCount; calcSize += batchSize) {
       uint32_t currentSize = (calCount - calcSize) > batchSize ? batchSize : (calCount - calcSize);
@@ -193,7 +195,9 @@ __aicore__ inline void RemainderExtend(const LocalTensor<DstType> &dst, const Lo
       
       // Step 7: Copy float result to dst directly (no cast back to int32)
       // dst is already float type for int32 input, buf0 is also float
-      AscendC::DataCopy<ComputeType>(dst[calcSize], buf0, currentSize);
+      // DataCopy requires 32-byte alignment, handle non-aligned cases
+      uint32_t alignedSize = ((currentSize + alignElements - 1) / alignElements) * alignElements;
+      AscendC::DataCopy<ComputeType>(dst[calcSize], buf0, alignedSize);
       AscendC::PipeBarrier<PIPE_V>();
     }
   }
