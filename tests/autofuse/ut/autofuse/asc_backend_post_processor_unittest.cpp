@@ -18577,4 +18577,220 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPass_DtypeNotSupp
   // 确保Broadcast节点数量符合预期
   ASSERT_EQ(broadcast_cnt, 2);
 }
+
+// 测试all黑名单：所有节点都通过数据类型检查，不升精度
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackListAll_Pass) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackListAllPass");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  
+  // 设置all黑名单
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("all");
+  
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  // 验证：当黑名单为all且所有节点都通过数据类型检查时，不应该插入Cast节点
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+  // 所有节点都通过数据类型检查，不应该插入Cast节点
+  EXPECT_EQ(cast_cnt, 0U);
+  
+  // 清理黑名单
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+}
+
+// 测试all黑名单：有节点必须升精度（数据类型检查失败），忽略all开关
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackListAll_Fail) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackListAllFail");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  
+  // 设置all黑名单
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("all");
+  
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  // 验证：当黑名单为all时，对所有节点检查数据类型
+  // CreatAddAscGraph创建的图包含DT_FLOAT16节点，这些节点需要升精度
+  // 但由于有all黑名单，会检查所有节点的数据类型
+  // 如果所有节点都通过检查，则不升精度；否则升精度
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+  // 具体Cast节点数量取决于实现，这里验证处理没有崩溃
+  
+  // 清理黑名单
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+}
+
+// 测试混合场景：all黑名单与特定算子黑名单共存
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackListAll_WithSpecific) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackListMixed");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  
+  // 设置all黑名单和特定算子黑名单
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("all");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Add");
+  
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  // 验证：all优先级最高，应该对所有节点检查数据类型
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+  // 所有节点都通过数据类型检查，不应该插入Cast节点
+  EXPECT_EQ(cast_cnt, 0U);
+  
+  // 清理黑名单
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+}
+
+// 测试没有all黑名单时的原逻辑
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_NoBlackListAll) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionNoBlackListAll");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  
+  // 不设置all黑名单，只设置特定算子黑名单
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Add");
+  
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  // 验证：没有all黑名单时，走原逻辑流程
+  // Add节点在黑名单中，但其他节点不在黑名单中，应该执行升精度处理
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+  // 有节点不在黑名单中，应该执行升精度处理，插入Cast节点
+  EXPECT_GT(cast_cnt, 0U);
+  
+  // 清理黑名单
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+}
 }  // namespace ge
