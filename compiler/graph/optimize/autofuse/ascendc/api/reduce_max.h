@@ -98,6 +98,9 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
                                            const LocalTensor<T>& tmpBuffer,
                                            uint32_t count)
 {
+    // Debug: function entry
+    AscendC::printf("BrcbReduceToSingle: count=%d\n", count);
+
     // Use repStride = 1 for small data to avoid NPU address check error
     // NPU hardware checks repStride address range even when repeatTime = 1
     BinaryRepeatParams smallDataParam;
@@ -135,24 +138,32 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
     // tmpBuffer layout: [0:8] = prepare buffer, [8:72] = Brcb output
     LocalTensor<T> prepareBuffer = tmpBuffer;  // First 32 bytes (8 elements)
 
+    AscendC::printf("BrcbReduceToSingle: prepareBuffer ready\n");
+
     SetMaskCount();
 
     // Copy 8 elements: [0:count] = valid data, [count:8] = INT32_MIN padding (already set by DataCopyPad)
     SetVectorMask<T, MaskMode::COUNTER>(8);
     Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, smallUnaryParam);
     PipeBarrier<PIPE_V>();
-    
+
+    AscendC::printf("BrcbReduceToSingle: Adds to prepareBuffer done\n");
+
     // Step 2: Use Brcb to expand 8 elements to 8 datablocks
     // For int32_t: each element -> 8 copies in one datablock (32 bytes)
     // Output: 8 datablocks = 64 elements = 256 bytes
     LocalTensor<T> brcbDst = tmpBuffer[8];  // Starting at element 8 (offset 32 bytes)
-    
+
+    AscendC::printf("BrcbReduceToSingle: Before Brcb\n");
+
     BrcbRepeatParams brcbParams;
     brcbParams.dstBlkStride = 1;   // Consecutive datablocks
     brcbParams.dstRepStride = 8;   // 8 datablocks between repeats
     
     Brcb<T>(brcbDst, prepareBuffer, 1, brcbParams);
     PipeBarrier<PIPE_V>();
+
+    AscendC::printf("BrcbReduceToSingle: Brcb done\n");
     
     // Step 3: VMax block-wise reduction to find maximum
     // Each datablock contains 8 identical values
