@@ -15,6 +15,7 @@ StatusFactory *StatusFactory::Instance() {
   static StatusFactory instance;
   return &instance;
 }
+
 bool StatusFactory::RegisterErrorNo(const uint32_t err, const std::string &desc) {
   if (err_desc_.find(err) != err_desc_.end()) {
     return true;
