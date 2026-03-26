@@ -33,6 +33,7 @@ ext_modules = [
             workspace_base_dir + "/../../inc/parser/external",
             ascend_install_path + "/include",
             ascend_install_path + "/include/external",
+            ascend_install_path + "/include/graph",
             ascend_install_path + "/pkg_inc/base"
         ],
     ),
@@ -42,7 +43,8 @@ ext_modules = [
         include_dirs=[
             "./",
             workspace_base_dir + "/wrapper",
-            workspace_base_dir + "/../../inc/graph_metadef/external"
+            workspace_base_dir + "/../../inc/graph_metadef/external",
+            ascend_install_path + "/include"
         ],
     ),
     Pybind11Extension(
