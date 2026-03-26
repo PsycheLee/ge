@@ -43,7 +43,7 @@ public:
     Q.push(s);
     while (!Q.empty()) {
       int x = Q.front(); Q.pop();
-      for (int i = 0; i < G[x].size(); i++) {
+      for (int i = 0; i < (int)G[x].size(); i++) {
         Edge& e = edges[G[x][i]];
         if (!vis[e.to] && e.cap > e.flow) {
           vis[e.to] = true;
@@ -58,7 +58,7 @@ public:
   int DFS(int x, int a) {
     if (x == t || a == 0) return a;
     int flow = 0, f;
-    for (int& i = cur[x]; i < G[x].size(); i++) {
+    for (int& i = cur[x]; i < (int)G[x].size(); i++) {
       Edge& e = edges[G[x][i]];
       if (dis[x] + 1 == dis[e.to] && (f = DFS(e.to, min(a, e.cap - e.flow))) > 0) {
         e.flow += f;
@@ -79,7 +79,7 @@ public:
     }
     int to[MAX_NODE];
     for (int i = 1; i <= node_num; i++) {
-      for (int j = 0; j < G[i].size(); j++) {
+      for (int j = 0; j < (int)G[i].size(); j++) {
         Edge& e = edges[G[i][j]];
         if (e.flow == 1) {
           to[i] = e.to - node_num;
