@@ -26,9 +26,17 @@
 #include "common/executor_tracer_on.h"
 #include "common/global_variables/diagnose_switch.h"
 
-using namespace ge;
+
 using namespace gert::bg;
 
+namespace ge {
+REG_OP(CustomOp)
+  .INPUT(x1, TensorType::BasicType())
+  .INPUT(x2, TensorType::BasicType())
+  .INPUT(x3, TensorType::BasicType())
+  .OUTPUT(y, TensorType::BasicType())
+  .OP_END_FACTORY_REG(CustomOp)
+}
 namespace gert {
 namespace kernel {
 class CustomNodeKernelUT : public testing::Test {
@@ -36,9 +44,9 @@ class CustomNodeKernelUT : public testing::Test {
   void SetUp() override {}
   void TearDown() override {}
 };
-class TestBaseCustomOp : public EagerExecuteOp {
+class TestBaseCustomOp : public ge::EagerExecuteOp {
  public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     auto input_tensor0 = ctx->GetInputTensor(0);
     GE_ASSERT_NOTNULL(input_tensor0);
     auto input_shape0 = input_tensor0->GetShape().GetStorageShape();
@@ -57,23 +65,16 @@ class TestBaseCustomOp : public EagerExecuteOp {
     auto workspaces = ctx->MallocWorkSpace(1024);
     GE_ASSERT_NOTNULL(workspaces);
     auto output_tensor = ctx->MallocOutputTensor(0, StorageShape({2048}, {2048}),
-        StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
+        StorageFormat(ge::FORMAT_ND, ge::FORMAT_ND, ExpandDimsType()), ge::DT_FLOAT);
     GE_ASSERT_NOTNULL(output_tensor);
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 };
-
-REG_OP(CustomOp)
-  .INPUT(x1, TensorType::BasicType())
-  .INPUT(x2, TensorType::BasicType())
-  .INPUT(x3, TensorType::BasicType())
-  .OUTPUT(y, TensorType::BasicType())
-  .OP_END_FACTORY_REG(CustomOp)
 
 TEST_F(CustomNodeKernelUT, custom_op_kernel_execute_test) {
   auto graph = ShareGraph::BuildCustomOpGraph();
   graph->TopologicalSorting();
-  CustomOpFactory::RegisterCustomOpCreator("CustomOp", []()->std::unique_ptr<BaseCustomOp> {
+  ge::CustomOpFactory::RegisterCustomOpCreator("CustomOp", []()->std::unique_ptr<ge::BaseCustomOp> {
     return std::make_unique<TestBaseCustomOp>();
   });
   GeModelBuilder builder(graph);
@@ -87,7 +88,7 @@ TEST_F(CustomNodeKernelUT, custom_op_kernel_execute_test) {
   auto model_executor = ModelV2Executor::Create(exe_graph,
       ExecutorOption(ExecutorType::kTopologicalPriority), ge_root_model);
   ASSERT_NE(model_executor, nullptr);
-  ASSERT_EQ(model_executor->Load(), GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
   auto outputs = FakeTensors({2048}, 1);
   auto inputs = FakeTensors({2048}, 3);
@@ -103,7 +104,7 @@ TEST_F(CustomNodeKernelUT, custom_op_kernel_execute_test) {
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kTaskTime, gert::ProfilingType::kDevice});
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            GRAPH_SUCCESS);
+            ge::GRAPH_SUCCESS);
   ge::diagnoseSwitch::DisableProfiling();
   rtStreamDestroy(stream);
 }

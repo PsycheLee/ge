@@ -13,13 +13,13 @@
 #include "platform/platform_info.h"
 
 namespace gert {
-graphStatus OpCompileContext::GetOption(const AscendString &option_key, AscendString &option) const {
+ge::graphStatus OpCompileContext::GetOption(const ge::AscendString &option_key, ge::AscendString &option) const {
   std::string option_str;
   const auto ret = ge::GetContext().GetOption(option_key.GetString(), option_str);
-  option = AscendString(option_str.c_str());
+  option = ge::AscendString(option_str.c_str());
   return ret;
 }
-graphStatus OpCompileContext::GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const {
+ge::graphStatus OpCompileContext::GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const {
   const auto res = fe::PlatformInfoManager::GeInstance().GetPlatformInfoWithOutSocVersion(platform_info , optional_infos);
   return res;
 }
