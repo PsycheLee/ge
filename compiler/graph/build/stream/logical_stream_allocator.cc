@@ -922,6 +922,13 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, std::vec
       route.back().emplace_back(node_map[id]);
     }
   }
+  for (int i = 0; i < route.size(); i++) {
+    std::string res = "";
+    for (int j = 0; j < route[i].size(); j++) {
+      res += (std::to_string(n) + " ");
+    }
+    GELOGI("stream %d : %s", i, res.c_str());
+  }
   return SUCCESS;
 }
 
