@@ -98,6 +98,9 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
                                            const LocalTensor<T>& tmpBuffer,
                                            uint32_t count)
 {
+    // Debug: function entry
+    AscendC::printf("BrcbReduceToSingle: count=%d\n", count);
+
     // Use repStride = 1 for small data to avoid NPU address check error
     // NPU hardware checks repStride address range even when repeatTime = 1
     BinaryRepeatParams smallDataParam;
@@ -135,24 +138,32 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
     // tmpBuffer layout: [0:8] = prepare buffer, [8:72] = Brcb output
     LocalTensor<T> prepareBuffer = tmpBuffer;  // First 32 bytes (8 elements)
 
+    AscendC::printf("BrcbReduceToSingle: prepareBuffer ready\n");
+
     SetMaskCount();
 
     // Copy 8 elements: [0:count] = valid data, [count:8] = INT32_MIN padding (already set by DataCopyPad)
     SetVectorMask<T, MaskMode::COUNTER>(8);
     Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, smallUnaryParam);
     PipeBarrier<PIPE_V>();
-    
+
+    AscendC::printf("BrcbReduceToSingle: Adds to prepareBuffer done\n");
+
     // Step 2: Use Brcb to expand 8 elements to 8 datablocks
     // For int32_t: each element -> 8 copies in one datablock (32 bytes)
     // Output: 8 datablocks = 64 elements = 256 bytes
     LocalTensor<T> brcbDst = tmpBuffer[8];  // Starting at element 8 (offset 32 bytes)
-    
+
+    AscendC::printf("BrcbReduceToSingle: Before Brcb\n");
+
     BrcbRepeatParams brcbParams;
     brcbParams.dstBlkStride = 1;   // Consecutive datablocks
     brcbParams.dstRepStride = 8;   // 8 datablocks between repeats
     
     Brcb<T>(brcbDst, prepareBuffer, 1, brcbParams);
     PipeBarrier<PIPE_V>();
+
+    AscendC::printf("BrcbReduceToSingle: Brcb done\n");
     
     // Step 3: VMax block-wise reduction to find maximum
     // Each datablock contains 8 identical values
@@ -203,6 +214,7 @@ __aicore__ inline void BinaryReduceToSingle(const LocalTensor<T>& dst,
                                              const LocalTensor<T>& tmpBuffer,
                                              uint32_t count)
 {
+    AscendC::printf("BinaryReduceToSingle: count=%d\n", count);
     BinaryRepeatParams defaultParam;  // Default stride parameters
     // Use small strides to avoid NPU address check error
     UnaryRepeatParams smallUnaryParam;
@@ -293,6 +305,9 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
                                          uint32_t lastAxis,     // N (columns)
                                          uint32_t padLast)      // Padded N
 {
+    // Debug: function entry
+    AscendC::printf("ReduceMaxInt32AR: firstAxis=%d, lastAxis=%d, padLast=%d\n", firstAxis, lastAxis, padLast);
+
     constexpr uint32_t elePerBlk = INT32_ELEM_PER_BLK;  // 8 elements per block
     BinaryRepeatParams defaultParam;
     UnaryRepeatParams defaultUnaryParam;
@@ -301,6 +316,8 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
     LocalTensor<int32_t> rowResults = tmpTensor;
     LocalTensor<int32_t> workBuffer = isReuseSource ? tmpTensor : tmpTensor[firstAxis * elePerBlk];
     
+    AscendC::printf("ReduceMaxInt32AR: workBuffer offset=%d\n", firstAxis * elePerBlk);
+
     // finalResStored: source tensor for GatherMask extraction
     // isReuseSource = true: results stored in srcTensor (spaced by padLast)
     // isReuseSource = false: results stored in rowResults (compact)
@@ -313,6 +330,7 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
     
     // Process each row independently
     for (uint32_t row = 0; row < firstAxis; row++) {
+        AscendC::printf("ReduceMaxInt32AR: processing row %d\n", row);
         LocalTensor<int32_t> rowSrc = srcTensor[row * padLast];
         // rowDst: destination for this row's result
         // isReuseSource = true: store in srcTensor[row * padLast] (reuse source space)
@@ -321,6 +339,7 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
         
         // Reduce this row to a single value
         if (lastAxis <= elePerBlk) {
+            AscendC::printf("ReduceMaxInt32AR: small row branch, lastAxis=%d\n", lastAxis);
             // Small row: <= 8 elements, use direct binary reduction
             if (lastAxis == 1) {
                 // Use Adds for single element
@@ -330,7 +349,9 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
                                      MASK_PLACEHOLDER, 1, defaultUnaryParam);
                 PipeBarrier<PIPE_V>();
             } else {
+                AscendC::printf("ReduceMaxInt32AR: before BinaryReduceToSingle, lastAxis=%d\n", lastAxis);
                 BinaryReduceToSingle<int32_t>(rowDst, rowSrc, workBuffer, lastAxis);
+                AscendC::printf("ReduceMaxInt32AR: after BinaryReduceToSingle\n");
             }
         } else {
             // Large row: > 8 elements
@@ -478,6 +499,9 @@ __aicore__ inline void ReduceMaxExtendImpl(const LocalTensor<int32_t>& dstTensor
                                            const uint32_t srcShape[],
                                            bool srcInnerPad)
 {
+    // Debug: function entry
+    AscendC::printf("ReduceMaxExtendImpl: firstAxis=%d, lastAxis=%d\n", srcShape[0], srcShape[1]);
+
     // Parse shape
     uint32_t firstAxis = srcShape[0];  // M
     uint32_t lastAxis = srcShape[1];   // N
@@ -492,8 +516,10 @@ __aicore__ inline void ReduceMaxExtendImpl(const LocalTensor<int32_t>& dstTensor
     // Dispatch based on pattern
     if constexpr (IsSameType<pattern, Pattern::Reduce::AR>::value) {
         // AR: Reduce along last axis (rows -> single value per row)
+        AscendC::printf("ReduceMaxExtendImpl: calling ReduceMaxInt32AR\n");
         ReduceMaxInt32AR<isReuseSource>(dstTensor, srcTensor, tmpTensor, 
                                          firstAxis, lastAxis, padLast);
+        AscendC::printf("ReduceMaxExtendImpl: ReduceMaxInt32AR returned\n");
     } else {
         // RA: Reduce along first axis (columns -> single value per column)
         ReduceMaxInt32RA<isReuseSource>(dstTensor, srcTensor, tmpTensor,
