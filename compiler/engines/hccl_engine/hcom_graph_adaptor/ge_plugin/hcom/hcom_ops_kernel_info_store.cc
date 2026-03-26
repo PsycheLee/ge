@@ -2903,22 +2903,14 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
     if (graphIdByGroup_.find(group) == graphIdByGroup_.end() || graphIdByGroup_[group] != privateDefBuf->graphId) {
       graphIdByGroup_[group] = privateDefBuf->graphId;
-      if (openSourceTag) {
-        CHK_RET(HcceClearAivSyncBufGraphMode(group.c_str(), true));
-      } else {
-        CHK_RET(HcomClearAivSyncBuf(group.c_str(), true));
-      }
+      CHK_RET(HcomClearAivSyncBuf(group.c_str(), true));
     }
   } else {
     if (graphIdByCommId_.find(comm) == graphIdByCommId_.end() || graphIdByCommId_[comm] != privateDefBuf->graphId) {
       graphIdByCommId_[comm] = privateDefBuf->graphId;
       char *groupname = nullptr;
       CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
-      if (openSourceTag) {
-        CHK_RET(HcceClearAivSyncBufGraphMode(groupname, true));
-      } else {
-        CHK_RET(HcomClearAivSyncBuf(groupname, true));
-      }
+      CHK_RET(HcomClearAivSyncBuf(groupname, true));
     }
   }
   CHK_RET(SetAivCoreLimit(task));
