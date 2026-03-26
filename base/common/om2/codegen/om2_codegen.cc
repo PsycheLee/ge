@@ -50,6 +50,7 @@ Status WriteProgramToFiles(const Program &program, const std::string &ws_dir, co
   return SUCCESS;
 }
 
+
 }  // namespace
 
 Om2Codegen::~Om2Codegen() {
