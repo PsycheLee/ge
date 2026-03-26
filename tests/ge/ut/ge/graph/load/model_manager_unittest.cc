@@ -39,6 +39,7 @@
 #include "runtime/v1/graph/manager/mem_manager.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "common/env_path.h"
+#include "depends/ascendcl/src/ascendcl_stub.h"
 
 using namespace std;
 using namespace testing;
@@ -314,6 +315,15 @@ class StubExecutor : public Executor {
   Status ExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id,
                                rtStream_t const stream, const std::vector<gert::Tensor> &inputs,
                                std::vector<gert::Tensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
+                            std::string *json_result) override {
+    (void)model_id;
+    (void)graph_id;
+    (void)flags;
+    (void)json_result;
     return SUCCESS;
   }
 
@@ -2262,6 +2272,35 @@ TEST_F(UtestModelManagerModelManager, InitOpMasterDeviceSo_FromPackage_Success) 
   EXPECT_NE(ModelManager::GetInstance().LoadModelOffline(model_data, param, model_id), SUCCESS);
   EXPECT_EQ(model_mgr.built_in_op_master_so_names_to_bin_.size(), 1UL);
   system(("rm -rf " + opp_path).c_str());
+}
+
+TEST_F(UtestModelManagerModelManager, DumpDebugJSONPrint) {
+  std::string json_result;
+  EXPECT_EQ(ModelManager::GetInstance().DumpDebugJSONPrint(1U, 0U, 0U, nullptr), PARAM_INVALID);
+  EXPECT_EQ(ModelManager::GetInstance().DumpDebugJSONPrint(1U, 0U, 0U, &json_result),
+            ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+
+  const uint32_t model_id = 1U;
+  auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+  davinci_model->Init();
+  davinci_model->session_id_ = 1U;
+  davinci_model->model_id_ = model_id;
+  davinci_model->sub_model_id_ = 1U;
+  davinci_model->rt_model_handle_ = reinterpret_cast<rtModel_t>(new uint32_t(1U));
+  ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+
+  g_acl_stub_mock_v2 = "aclmdlRIDebugJsonPrint_no_write";
+  EXPECT_EQ(ModelManager::GetInstance().DumpDebugJSONPrint(model_id, 0U, 0U, &json_result), FAILED);
+
+  g_acl_stub_mock_v2 = "aclmdlRIDebugJsonPrint_empty_file";
+  EXPECT_EQ(ModelManager::GetInstance().DumpDebugJSONPrint(model_id, 0U, 0U, &json_result), FAILED);
+
+  g_acl_stub_mock_v2.clear();
+  EXPECT_EQ(ModelManager::GetInstance().DumpDebugJSONPrint(model_id, 0U, 0U, &json_result), SUCCESS);
+  EXPECT_NE(json_result.find("\"debug\":\"ok\""), std::string::npos);
+
+  ModelManager::GetInstance().model_map_.clear();
+  g_acl_stub_mock_v2.clear();
 }
 
 TEST_F(UtestModelManagerModelManager, MallocWeightsMem) {

@@ -740,6 +740,24 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, 
   return ret;
 }
 
+Status Session::DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, std::string *json_result) const {
+  if (!IsGEInitialize()) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
+    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    return FAILED;
+  }
+
+  const auto inner_session = g_session_manager->GetSession(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED,
+                         "DumpDebugJSONPrint failed, session_id:%lu.", sessionId_);
+
+  const auto ret = inner_session->DumpDebugJSONPrint(graph_id, flags, json_result);
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
+                         "DumpDebugJSONPrint failed, error code:%u, session_id:%lu, graph_id:%u",
+                         ret, sessionId_, graph_id);
+  return ret;
+}
+
 // Build Graph
 Status Session::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
   if (!IsGEInitialize()) {
