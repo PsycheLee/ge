@@ -26,7 +26,7 @@
 #include "common/executor_tracer_on.h"
 #include "common/global_variables/diagnose_switch.h"
 
-using namespace ge;
+
 using namespace gert::bg;
 
 namespace gert {
