@@ -30,7 +30,6 @@ constexpr char kGeLocalEngine[] = "DNN_VM_GE_LOCAL";
 constexpr char kGeLocalOpStore[] = "DNN_VM_GE_LOCAL_OP_STORE";
 constexpr char kDataPackNode[] = "pack_data";
 constexpr char kConstPackNode[] = "pack_const";
-constexpr char kDumpFile[] = "/tmp/pack_notask_pass_after_build.txt";
 constexpr int64_t kPackInputNum = 4;
 
 GeTensorPtr MakeShapeTensor(const std::vector<int64_t> &shape_value) {
@@ -240,6 +239,7 @@ class PackNotaskPassTest : public testing::Test {
  * while Identity would be deleted by Stage2 before PackNotaskPass runs.
  */
 TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
+  dlog_setlevel(0, 0, 0);
   MockPackNotaskPassEnv mock_env;
   auto const_weight = GenerateTensor(DT_FLOAT16, {256, 192});
   auto reshape_shape = MakeShapeTensor({100, 192});
@@ -346,10 +346,12 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   Session session(options);
   ASSERT_EQ(session.AddGraph(1, graph, options), SUCCESS);
 
+  GraphUtils::DumpGEGraphToOnnx(*compute_graph, "pack_connect_batch_matmul_split_reshape_before_build", true);
+
   std::vector<InputTensorInfo> inputs;
   ASSERT_EQ(session.BuildGraph(1, inputs), SUCCESS);
-  EXPECT_EQ(GraphUtils::DumpGEGraphByPath(compute_graph, kDumpFile, ge::DumpLevel::NO_DUMP), GRAPH_SUCCESS);
 
+  GraphUtils::DumpGEGraphToOnnx(*compute_graph, "pack_connect_batch_matmul_split_reshape_after_build", true);
   for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
     const auto node = compute_graph->FindNode(node_name);
     ASSERT_NE(node, nullptr);
@@ -377,5 +379,6 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
     (void)AttrUtils::GetBool(node->GetOpDesc()->MutableOutputDesc(0), "can_reused_for_pack_optimize", can_reuse);
     EXPECT_FALSE(can_reuse);
   }
+  dlog_setlevel(0, 3, 0);
 }
 }  // namespace ge
