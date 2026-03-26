@@ -20,13 +20,13 @@
 #include "graph/custom_op_factory.h"
 #include "graph/custom_op.h"
 #include "core/executor/multi_thread_topological/executor/schedule/producer/task_producer_factory.h"
-#include "core/executor/multi_thread_topological/executor/schedule/config/task_scheduler_config.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/task_producer_type.h"
 #include "core/executor/multi_thread_topological/execution_data/multi_thread_execution_data.h"
 #include "operator_reg.h"
 #include "common/executor_tracer_on.h"
 #include "common/global_variables/diagnose_switch.h"
 
-using namespace ge;
+
 using namespace gert::bg;
 
 namespace gert {
