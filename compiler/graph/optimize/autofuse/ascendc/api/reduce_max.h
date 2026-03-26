@@ -58,17 +58,8 @@ __aicore__ inline void VMaxImpl(const LocalTensor<T>& dst,
                                  const uint8_t repeatTime,
                                  const BinaryRepeatParams& repeatParams)
 {
-    // Pure vmax instruction call - no mask management
-    vmax((__ubuf__ T*)dst.GetPhyAddr(),
-         (__ubuf__ T*)src0.GetPhyAddr(),
-         (__ubuf__ T*)src1.GetPhyAddr(),
-         repeatTime,
-         repeatParams.dstBlkStride,
-         repeatParams.src0BlkStride,
-         repeatParams.src1BlkStride,
-         repeatParams.dstRepStride,
-         repeatParams.src0RepStride,
-         repeatParams.src1RepStride);
+    // Call Max API with isSetMask=false (caller manages mask)
+    Max<T, false>(dst, src0, src1, mask, repeatTime, repeatParams);
 }
 
 // ============================================================================
@@ -141,12 +132,12 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
     SetVectorMask<T, MaskMode::COUNTER>(8);
     Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, smallUnaryParam);
     PipeBarrier<PIPE_V>();
-    
+
     // Step 2: Use Brcb to expand 8 elements to 8 datablocks
     // For int32_t: each element -> 8 copies in one datablock (32 bytes)
     // Output: 8 datablocks = 64 elements = 256 bytes
     LocalTensor<T> brcbDst = tmpBuffer[8];  // Starting at element 8 (offset 32 bytes)
-    
+
     BrcbRepeatParams brcbParams;
     brcbParams.dstBlkStride = 1;   // Consecutive datablocks
     brcbParams.dstRepStride = 8;   // 8 datablocks between repeats
@@ -300,7 +291,7 @@ __aicore__ inline void ReduceMaxInt32AR(const LocalTensor<int32_t>& dstTensor,
     // Allocate buffers based on isReuseSource
     LocalTensor<int32_t> rowResults = tmpTensor;
     LocalTensor<int32_t> workBuffer = isReuseSource ? tmpTensor : tmpTensor[firstAxis * elePerBlk];
-    
+
     // finalResStored: source tensor for GatherMask extraction
     // isReuseSource = true: results stored in srcTensor (spaced by padLast)
     // isReuseSource = false: results stored in rowResults (compact)
