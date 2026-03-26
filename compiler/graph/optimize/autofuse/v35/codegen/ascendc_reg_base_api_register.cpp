@@ -39,6 +39,12 @@ Register::Register() {
   const std::string kAscendcFloorDivRegBaseStr = {
 #include "floor_div_reg_base.h"
   };
+  const std::string kAscendcTruncDivRegBaseStr = {
+#include "trunc_div_reg_base.h"
+  };
+  const std::string kAscendcRemainderRegBaseStr = {
+#include "remainder_reg_base.h"
+  };
   const std::string kAscendcSignRegBaseStr = {
 #include "sign_reg_base.h"
   };
@@ -111,6 +117,8 @@ Register::Register() {
       {"tanh_reg_base.h", kAscendcTanhRegBaseStr},
       {"reduce_init_reg_base.h", kAscendcReduce_initRegBase},
       {"floor_div_reg_base.h", kAscendcFloorDivRegBaseStr},
+      {"trunc_div_reg_base.h", kAscendcTruncDivRegBaseStr},
+      {"remainder_reg_base.h", kAscendcRemainderRegBaseStr},
       {"sign_reg_base.h", kAscendcSignRegBaseStr},
       {"where_reg_base.h", kAscendcWhereRegBaseStr},
       {"where_v2_reg_base.h", kAscendcWhereV2RegBaseStr},

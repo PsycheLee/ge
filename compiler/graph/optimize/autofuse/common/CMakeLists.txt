@@ -4,8 +4,11 @@ target_include_directories(aihac_codegen PRIVATE
         ${ASCEND_INSTALL_PATH}/pkg_inc
         ${ASCEND_INSTALL_PATH}/pkg_inc/base
         ${TOP_DIR}/runtime/include/external
+        ${CMAKE_BINARY_DIR}/ascir_builtin_ops
 )
 
 target_sources(aihac_codegen PRIVATE
     ${CODEGEN_COMMON_SRCS}
 )
+
+add_dependencies(aihac_codegen ascir_ops_headers)
