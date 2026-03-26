@@ -33,6 +33,7 @@ ext_modules = [
             workspace_base_dir + "/../../inc/parser/external",
             ascend_install_path + "/include",
             ascend_install_path + "/include/external",
+            ascend_install_path + "/include/graph",
             ascend_install_path + "/pkg_inc/base"
         ],
     ),
