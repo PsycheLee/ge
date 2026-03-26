@@ -33,6 +33,7 @@ add_library(test_ascir_ut OBJECT
 )
 target_include_directories(test_ascir_ut PRIVATE
     ${ASCEND_ROOT}/x86_64-linux/include
+    ${ASCEND_ROOT}/x86_64-linux/include/graph
     ${ASCEND_ROOT}/opp/built-in/op_proto/inc)
 target_link_libraries(test_ascir_ut
     depends
