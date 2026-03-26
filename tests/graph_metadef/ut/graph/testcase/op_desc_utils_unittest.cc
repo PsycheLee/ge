@@ -1146,7 +1146,8 @@ TEST_F(UtestOpDescUtils, GetOutputIrIndexByInstanceIndexDynamicNameNotmatch_Fail
 
   size_t ir_index;
   auto ret = OpDescUtils::GetOutputIrIndexByInstanceIndex(op_desc, 1, ir_index);
-  ASSERT_EQ(ret, GRAPH_FAILED);
+  ASSERT_EQ(ret, GRAPH_SUCCESS);
+  EXPECT_EQ(ir_index, std::numeric_limits<size_t>::max());
 }
 
 TEST_F(UtestOpDescUtils, GetOutputIrIndexByInstanceIndexActualInputsIsMoreThanIrOutputsNum_Success) {

@@ -1092,14 +1092,13 @@ ge::graphStatus OpDescUtils::GetInputIrIndexByInstanceIndex(const OpDescPtr &op_
 ge::graphStatus OpDescUtils::GetOutputIrIndexByInstanceIndex(const OpDescPtr &op_desc,
                                                              size_t instance_index, size_t &ir_index) {
   GE_CHECK_NOTNULL(op_desc);
+  ir_index = std::numeric_limits<size_t>::max();
+
   auto ir_index_to_instance_index_pair_map = GetOutputIrIndexes2InstanceIndexesPairMap(op_desc);
   if (ir_index_to_instance_index_pair_map.empty()) {
-    GELOGE(ge::GRAPH_FAILED,
-           "node [%s(%s)] get ir indexes to instance indexes list failed, instance_index[%zu], which is empty",
-           op_desc->GetName().c_str(), op_desc->GetType().c_str(), instance_index);
-    return ge::GRAPH_FAILED;
+    return ge::GRAPH_SUCCESS;
   }
-  ir_index = std::numeric_limits<size_t>::max();
+
   for (size_t i = 0U; i < op_desc->GetIrOutputs().size(); ++i) {
     const auto &index_pair = ir_index_to_instance_index_pair_map[i];
     size_t ir_index_end = 0U;
@@ -1111,7 +1110,7 @@ ge::graphStatus OpDescUtils::GetOutputIrIndexByInstanceIndex(const OpDescPtr &op
       return ge::GRAPH_SUCCESS;
     }
   }
-  ir_index = std::numeric_limits<size_t>::max();
+
   GELOGW("node [%s(%s)] failed to get ir index by instance index[%zu], set ir_index to %zu", op_desc->GetName().c_str(),
          op_desc->GetType().c_str(), instance_index, ir_index);
   return GRAPH_SUCCESS;

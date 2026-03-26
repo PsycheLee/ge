@@ -1463,7 +1463,6 @@ TEST_F(GraphCompilerTest, test_build_with_null_output) {
   auto data3 = OP_CFG(DATA);
   auto data4 = OP_CFG(DATA);
   auto print = OP_CFG("Print");
-  // auto print2 = OP_CFG("Print");
   DEF_GRAPH(g1) {
     CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("c_1", customop1));
     CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("c_1", customop1));
