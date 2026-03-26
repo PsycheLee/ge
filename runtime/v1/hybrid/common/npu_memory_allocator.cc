@@ -37,6 +37,7 @@ static bool QueryPaddingSizeFromSocSpec(size_t &padding_size) {
     return false;
   }
 
+  // 检查负数
   if (padding_size_str[0] == '-') {
     GELOGW("[Parse][PaddingSize] Negative padding_size string: %s", padding_size_str);
     return false;
@@ -65,30 +66,6 @@ static size_t GetPaddingSizeFromSocSpec() {
     g_cached_padding_size = padding_size;
   });
   return g_cached_padding_size;
-}
-
-static size_t CalcHbmAllocateSize(const size_t size, const AllocationAttr *const attr) {
-  int32_t padding = 0;
-  bool user_specified_padding = false;
-  if (attr != nullptr) {
-    if (attr->GetPadding() > 0) {
-      padding = attr->GetPadding();
-      user_specified_padding = true;
-    }
-  }
-
-  size_t allocate_size = size;
-  if (user_specified_padding) {
-    allocate_size = ((size + (kPaddingUnit * static_cast<size_t>(padding)) - 1U) /
-                     static_cast<size_t>(padding)) * static_cast<size_t>(padding);
-    GELOGD("Padding size [%zu] by user specified %d. final size = [%zu].", size, padding, allocate_size);
-  } else {
-    const size_t platform_padding = GetPaddingSizeFromSocSpec();
-    const size_t append_size = kAlignSize + platform_padding;
-    allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
-    GELOGD("Padding size [%zu] by platform padding [%zu]. final size = [%zu].", size, platform_padding, allocate_size);
-  }
-  return allocate_size;
 }
 constexpr uint64_t kMaxHbmMemorySize = 1099511627776UL; // 1024UL * 1024UL * 1024UL * 1024UL; // 1024G
 constexpr uint32_t kDeviceIdHost = static_cast<uint32_t>(-1);
@@ -268,66 +245,76 @@ void *NpuMemoryAllocator::AllocateCachingMem(const std::size_t size, void *const
 }
 
 void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *const attr) const {
+  uint64_t allocate_size = size;
   MemStorageType mem_type = MemStorageType::HBM;
   if (device_id_ == kDeviceIdHost) {
     mem_type = MemStorageType::HOST_DDR;
-  } else if (attr != nullptr) {
-    mem_type = attr->mem_type_;
+  } else {
+    if (attr != nullptr) {
+      mem_type = attr->mem_type_;
+    }
   }
 
-  if (size == 0U) {
-    GELOGE(MEMALLOC_FAILED, "[Check][Param]Memory size is 0, device_id = %u, size = %" PRIu64 ".",
-           device_id_, size);
-    REPORT_INNER_ERR_MSG("E19999", "Memory size is 0, device_id = %u, size = %" PRIu64 ".", device_id_, size);
+  if (allocate_size == 0U) {
+    GELOGE(MEMALLOC_FAILED, "[Check][Param:size_t]Memory size is 0, device_id = %u, size = %zu.",
+        device_id_, allocate_size);
+    REPORT_INNER_ERR_MSG("E19999", "Memory size is 0, device_id = %u, size = %" PRIu64 ".", device_id_, allocate_size);
     return nullptr;
   }
 
   void *buffer = nullptr;
   if (mem_type == MemStorageType::RDMA_HBM) {
-    buffer = MemManager::Instance().RdmaPoolInstance(RT_MEMORY_HBM).Malloc(size, device_id_);
+    buffer = MemManager::Instance().RdmaPoolInstance(RT_MEMORY_HBM).Malloc(allocate_size, device_id_);
   } else if (mem_type == MemStorageType::HOST_DDR) {
-    buffer = MemManager::Instance().HostMemInstance(RT_MEMORY_HBM).Malloc(size);
+    buffer = MemManager::Instance().HostMemInstance(RT_MEMORY_HBM).Malloc(allocate_size);
   } else if (mem_type == MemStorageType::HOST_SVM) {
-    buffer = PtrToPtr<void, uint8_t>(MemoryAllocator(RT_MEMORY_HOST_SVM).MallocMemory("svm", size));
+    buffer = PtrToPtr<void, uint8_t>(MemoryAllocator(RT_MEMORY_HOST_SVM).MallocMemory("svm", allocate_size));
   } else {
-    if (size > kMaxHbmMemorySize) {
-      GELOGE(PARAM_INVALID, "[Check][Param]Invalid HBM memory size: %" PRIu64 " bigger than limit:%" PRIu64 ".",
-             size, kMaxHbmMemorySize);
-      REPORT_INNER_ERR_MSG("E19999", "Invalid HBM memory size: %" PRIu64 " bigger than limit:%" PRIu64 ".",
-                           size, kMaxHbmMemorySize);
+    if (allocate_size > kMaxHbmMemorySize) {
+      GELOGE(PARAM_INVALID, "[Check][Param:size_t]Invalid HBM memory size: %zu bigger than limit:%zu, check invalid.",
+             allocate_size, kMaxHbmMemorySize);
+      REPORT_INNER_ERR_MSG("E19999", "Invalid HBM memory size: %" PRIu64 " bigger than limit:%" PRIu64 ", check invalid.",
+                        allocate_size, kMaxHbmMemorySize);
       return nullptr;
     }
-    const size_t allocate_size = CalcHbmAllocateSize(static_cast<size_t>(size), attr);
     void *try_reuse_addr = nullptr;
+    int32_t padding = kDefaultPadding;
+    bool user_specified_padding = false;
     if (attr != nullptr) {
-      try_reuse_addr = attr->GetTryReuseAddr();
+      try_reuse_addr = attr->try_reuse_addr_;
+      if (attr->padding_ > 0) {
+        padding = attr->padding_;
+        user_specified_padding = true;
+      }
+    }
+
+    // 用户指定 padding 时保持原有行为，否则使用动态查询的 padding_size
+    if (user_specified_padding) {
+      // 原有逻辑：padding up to multiple of padding, and add extra padding
+      allocate_size = ((size + (kPaddingUnit * static_cast<size_t>(padding)) - 1U) /
+                       static_cast<size_t>(padding)) * static_cast<size_t>(padding);
+      GELOGD("Padding size [%zu] by user specified %d. final size = [%zu].", size, padding, allocate_size);
+    } else {
+      // 动态查询 padding_size，计算对齐后的大小
+      const size_t platform_padding = GetPaddingSizeFromSocSpec();
+      const size_t append_size = kAlignSize + platform_padding;
+      allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
+      GELOGD("Padding size [%zu] by platform padding [%zu]. final size = [%zu].", size, platform_padding, allocate_size);
     }
     buffer = AllocateCachingMem(allocate_size, try_reuse_addr);
     if (buffer == nullptr) {
-      (void)TryFreeAndMalloc(allocate_size, &buffer);
+      (void)TryFreeAndMalloc(allocate_size, &buffer); // check buffer nullptr after call
     }
-    if (buffer == nullptr) {
-      GELOGE(MEMALLOC_FAILED, "[Malloc][Memory] Failed, device_id = %u, size = %zu",
-             device_id_, allocate_size);
-      REPORT_INNER_ERR_MSG("E19999", "malloc memory failed, device_id = %u, size = %zu",
-                           device_id_, allocate_size);
-      return nullptr;
-    }
-    GELOGI("Allocating buffer of size %zu successfully. device_id = %u, address = %p",
-           allocate_size, device_id_, buffer);
-    return buffer;
   }
-
   if (buffer == nullptr) {
-    GELOGE(MEMALLOC_FAILED, "[Malloc][Memory] Failed, device_id = %u, size = %" PRIu64,
-           device_id_, size);
+    GELOGE(MEMALLOC_FAILED, "[Malloc][Memory] Failed, device_id = %u, size = %zu",
+           device_id_, allocate_size);
     REPORT_INNER_ERR_MSG("E19999", "malloc memory failed, device_id = %u, size = %" PRIu64 "",
-                         device_id_, size);
+                      device_id_, allocate_size);
     return nullptr;
   }
 
-  GELOGI("Allocating buffer of size %" PRIu64 " successfully. device_id = %u, address = %p",
-         size, device_id_, buffer);
+  GELOGI("Allocating buffer of size %zu successfully. device_id = %u, address = %p", allocate_size, device_id_, buffer);
   return buffer;
 }
 
