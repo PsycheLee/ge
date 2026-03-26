@@ -187,6 +187,7 @@ class AutoFuseConfig {
     return fusion_strategy_solver_;
   }
 
+
  private:
   AutoFuseConfig() {
     (void)UpdateAutoFuseConfigByEnv();
