@@ -34,7 +34,9 @@ ResourceManager::~ResourceManager()
     for (const auto addr : pending_mem_) {
         (void) aclrtFree(addr);
     }
-    (void) aclrtSetCurrentContext(oldCtx);
+    if (oldCtx != nullptr) {
+        (void) aclrtSetCurrentContext(oldCtx);
+    }
 }
 
 aclError ResourceManager::GetMemory(void **const address, const size_t size)
