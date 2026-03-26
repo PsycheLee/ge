@@ -21,7 +21,7 @@ const char *kTestOptionKey2 = "test.option.key2";
 const char *kTestOptionValue2 = "test_value_2";
 const char *kTestOptionKey3 = "test.option.key3";
 }  // namespace
-
+using namespace ge;
 namespace gert {
 class OpCompileContextUT : public testing::Test {
  protected:
