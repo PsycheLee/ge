@@ -56,7 +56,7 @@ usage()
 checkopts()
 {
   VERBOSE=""
-  THREAD_NUM=8
+  THREAD_NUM=1
   ENABLE_FE_LLT="off"
   ENABLE_FFTS_LLT="off"
   ENABLE_AICPU_LLT="off"
