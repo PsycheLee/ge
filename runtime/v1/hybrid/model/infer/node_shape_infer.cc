@@ -12,7 +12,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <mutex>
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/math/math_util.h"
 #include "graph/utils/type_utils.h"
