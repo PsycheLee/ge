@@ -26,6 +26,7 @@ set(ascendc_api_regbase_extend_src
         copy_sign.h
         erfcx.h
         expm.h
+        remainder.h
 )
 
 set(generated_regbase_files)
