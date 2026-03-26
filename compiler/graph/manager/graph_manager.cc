@@ -1123,54 +1123,56 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
 
 Status GraphManager::ProcessNullableOutput(ComputeGraphPtr &compute_graph) const {
   for (const auto &node : compute_graph->GetAllNodes()) {
-    if (node != nullptr && node->GetOpDesc() != nullptr) {
-      auto op_desc = node->GetOpDesc();
-      const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
-        static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
-      if (space_registry == nullptr) {
+    if (node == nullptr || node->GetOpDesc() == nullptr) {
+      continue;
+    }
+
+    auto op_desc = node->GetOpDesc();
+    const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+    if (space_registry == nullptr) {
+      continue;
+    }
+    const auto op_impl = space_registry->GetOpImpl(op_desc->GetType().c_str());
+    if (op_impl == nullptr) {
+      continue;
+    }
+
+    size_t out_data_anchors_size = node->GetAllOutDataAnchors().size();
+    for (size_t i = 0; i < out_data_anchors_size; i++) {
+      auto out_anchor = node->GetOutDataAnchor(i);
+      GE_ASSERT_NOTNULL(out_anchor);
+      if (out_anchor->GetPeerInDataNodesSize() != 0) {
         continue;
       }
-      const auto op_impl = space_registry->GetOpImpl(op_desc->GetType().c_str());
-      if (op_impl == nullptr) {
+
+      size_t ir_index;
+      GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetOutputIrIndexByInstanceIndex(op_desc, i, ir_index));
+      if (ir_index == std::numeric_limits<size_t>::max()) {
         continue;
       }
 
-      size_t out_data_anchors_size = node->GetAllOutDataAnchors().size();
-      for (size_t i = 0; i < out_data_anchors_size; i++) {
-        auto out_anchor = node->GetOutDataAnchor(i);
-        GE_ASSERT_NOTNULL(out_anchor);
-        if (out_anchor->GetPeerInDataNodesSize() != 0) {
-          continue;
-        }
-
-        size_t ir_index;
-        GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetOutputIrIndexByInstanceIndex(op_desc, i, ir_index));
-        if (ir_index == std::numeric_limits<size_t>::max()) {
-          continue;
-        }
-
-        if (!op_impl->IsNullableOutput(ir_index)) {
-          continue;
-        }
-
-        // 不支持dynamic output
-        const auto &ir_outputs = op_desc->GetIrOutputs();
-        const auto ir_type = ir_outputs[ir_index].second;
-        const auto ir_name = ir_outputs[ir_index].first;
-        if (ir_type == kIrOutputDynamic) {
-          GELOGW("Node [%s]'s [%zu]th output is dynamic output, no support nullable output, ir index[%zu].",
-            op_desc->GetName().c_str(), i, ir_index);
-          continue;
-        }
-
-        auto output_desc = node->GetOpDesc()->MutableOutputDesc(i);
-        if (output_desc == nullptr) {
-          continue;
-        }
-
-        GELOGI("Node [%s]'s [%zu]th output is null, ir index[%zu].", op_desc->GetName().c_str(), i, ir_index);
-        (void)ge::AttrUtils::SetBool(output_desc, ge::ATTR_NAME_IS_NULL_OUTPUT, true);
+      if (!op_impl->IsNullableOutput(ir_index)) {
+        continue;
       }
+
+      // 不支持dynamic output
+      const auto &ir_outputs = op_desc->GetIrOutputs();
+      const auto ir_type = ir_outputs[ir_index].second;
+      const auto ir_name = ir_outputs[ir_index].first;
+      if (ir_type == kIrOutputDynamic) {
+        GELOGW("Node [%s]'s [%zu]th output is dynamic output, no support nullable output, ir index[%zu], ir name[%s].",
+          op_desc->GetName().c_str(), i, ir_index, ir_name.c_str());
+        continue;
+      }
+
+      auto output_desc = node->GetOpDesc()->MutableOutputDesc(i);
+      if (output_desc == nullptr) {
+        continue;
+      }
+
+      GELOGI("Node [%s]'s [%zu]th output is null, ir index[%zu].", op_desc->GetName().c_str(), i, ir_index);
+      (void)ge::AttrUtils::SetBool(output_desc, ge::ATTR_NAME_IS_NULL_OUTPUT, true);
     }
   }
   return SUCCESS;
