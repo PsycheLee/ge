@@ -167,11 +167,7 @@ class SinkableOpExecutionContext : public ExtendedKernelContext {
   ge::graphStatus SetKernelBin(const void *data, uint32_t size);
   const uint8_t *GetKernelBinAddr() const;
   uint32_t GetKernelBinSize() const;
-
-  /**
-   * 获取首次MallocWorkSpace返回的地址，未分配时返回nullptr
-   */
-  void *GetWorkspaceAddr() const;
+  std::vector<uint64_t> GetIoAddrs() const;
 
  private:
   enum class AdditionalInputIndex : uint32_t {

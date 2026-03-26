@@ -247,27 +247,6 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
     return FAILED;
   }
 
-  std::vector<void *> device_addrs;
-  device_addrs.reserve(output_offsets.size() + input_offsets.size() + 1U);
-  for (const auto offset : output_offsets) {
-    if (offset >= 0) {
-      device_addrs.push_back(context.dataMemBase + offset);
-    } else {
-      device_addrs.push_back(nullptr);
-    }
-  }
-
-  for (const auto offset : input_offsets) {
-    if (offset >= 0) {
-      device_addrs.push_back(context.dataMemBase + offset);
-    } else {
-      device_addrs.push_back(nullptr);
-    }
-  }
-
-  void * ws_base = sinkable_context->GetWorkspaceAddr();
-  device_addrs.push_back(ws_base);
-
   std::vector<ArgDesc> arg_descs;
   arg_descs.reserve(op_desc->GetInputsSize() + op_desc->GetOutputsSize() + 1); // +1 for workspace
   for (size_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
@@ -289,7 +268,8 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   const std::string args_format = ArgsFormatDescUtils::Serialize(arg_descs);
 
 
-  uint32_t args_size = static_cast<uint32_t>(device_addrs.size() * sizeof(void *));
+  std::vector<uint64_t> device_addrs = sinkable_context->GetIoAddrs();
+  uint32_t args_size = static_cast<uint32_t>(device_addrs.size() * sizeof(uint64_t));
   kernel_def->set_args_size(args_size);
   if (args_size > 0U) {
     kernel_def->set_args(device_addrs.data(), args_size);
@@ -299,7 +279,7 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   GE_ASSERT_NOTNULL(kernel_context);
   kernel_context->set_args_format(args_format);
 
-  uint32_t args_count = static_cast<uint32_t>(device_addrs.size());
+  auto args_count = static_cast<uint32_t>(device_addrs.size());
   kernel_context->set_args_count(args_count);
 
   std::vector<uint16_t> args_offset(args_count, 0);

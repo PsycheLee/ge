@@ -109,10 +109,10 @@ uint32_t SinkableOpExecutionContext::GetKernelBinSize() const {
   return op_kernel_args->kernel_bin_size;
 }
 
-void *SinkableOpExecutionContext::GetWorkspaceAddr() const {
+std::vector<uint64_t> SinkableOpExecutionContext::GetIoAddrs() const {
   auto op_kernel_args =
       GetOutputPointer<ge::SinkableOpKernelArgs>(static_cast<size_t>(AdditionalOutputIndex::KKernelArgs));
   GE_ASSERT_NOTNULL(op_kernel_args);
-  return op_kernel_args->workspace_addr;
+  return op_kernel_args->io_addrs;
 }
 }  // namespace gert
