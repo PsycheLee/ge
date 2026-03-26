@@ -108,56 +108,39 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
     smallDataParam.src0RepStride = 1;
     smallDataParam.src1RepStride = 1;
     
-    UnaryRepeatParams defaultUnaryParam;
-    
+    // Use small strides to avoid NPU address check error
+    // NPU hardware checks src/dst address range even when repeatTime = 1
+    UnaryRepeatParams smallUnaryParam;
+    smallUnaryParam.dstBlkStride = 1;
+    smallUnaryParam.srcBlkStride = 1;
+    smallUnaryParam.dstRepStride = 1;
+    smallUnaryParam.srcRepStride = 1;
+
     // Handle edge cases
     if (count == 0) {
         return;  // Empty input
     }
-    
+
     if (count == 1) {
         // Single element: use Adds with mask to handle non-32B-aligned dst
         SetMaskCount();
         SetVectorMask<T, MaskMode::COUNTER>(1);
         // Add 0 is equivalent to copy, works with any alignment
-        Adds<T, false>(dst, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
+        Adds<T, false>(dst, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, smallUnaryParam);
         PipeBarrier<PIPE_V>();
         return;
     }
-    
+
     // Step 1: Prepare 8 elements (pad with MIN_VAL if count < 8)
     // tmpBuffer layout: [0:8] = prepare buffer, [8:72] = Brcb output
     LocalTensor<T> prepareBuffer = tmpBuffer;  // First 32 bytes (8 elements)
-    
+
     SetMaskCount();
-    
-    if (count < 8) {
-        // Fill entire 8-element region with MIN_VAL first
-        // Note: SetValue may not be available, use Duplicate to fill
-        // For int32_t, MIN_VAL = -2147483648
-        // We use a workaround: fill by copying from a pre-filled location
 
-        // Alternative approach: Fill prepare buffer with MIN_VAL using Duplicate
-        T minVal = static_cast<T>(-2147483647 - 1);  // INT32_MIN for int32_t, safe for other types
-
-        // Use Duplicate to fill 8 elements with MIN_VAL
-        SetVectorMask<T, MaskMode::COUNTER>(8);
-        Duplicate<T>(prepareBuffer, minVal, 8);
-        PipeBarrier<PIPE_V>();
-
-        // CRITICAL: Duplicate() internally calls SetMaskNorm(), must re-enable Count mode
-        SetMaskCount();
-
-        // Copy valid data (overwrites MIN_VAL padding)
-        SetVectorMask<T, MaskMode::COUNTER>(count);
-        Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
-        PipeBarrier<PIPE_V>();
-    } else {
-        // count >= 8: copy first 8 elements directly
-        SetVectorMask<T, MaskMode::COUNTER>(8);
-        Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
-        PipeBarrier<PIPE_V>();
-    }
+    // Copy 8 elements: [0:count] = valid data, [count:8] = INT32_MIN padding (already set by DataCopyPad)
+    SetVectorMask<T, MaskMode::COUNTER>(8);
+    Adds<T, false>(prepareBuffer, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, smallUnaryParam);
+    PipeBarrier<PIPE_V>();
     
     // Step 2: Use Brcb to expand 8 elements to 8 datablocks
     // For int32_t: each element -> 8 copies in one datablock (32 bytes)
@@ -200,7 +183,7 @@ __aicore__ inline void BrcbReduceToSingle(const LocalTensor<T>& dst,
     // Result is in brcbDst[0], copy to dst[0]
     SetMaskCount();
     SetVectorMask<T, MaskMode::COUNTER>(1);
-    Adds<T, false>(dst, brcbDst, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
+    Adds<T, false>(dst, brcbDst, static_cast<T>(0), MASK_PLACEHOLDER, 1, smallUnaryParam);
     PipeBarrier<PIPE_V>();
 }
 
@@ -221,15 +204,20 @@ __aicore__ inline void BinaryReduceToSingle(const LocalTensor<T>& dst,
                                              uint32_t count)
 {
     BinaryRepeatParams defaultParam;  // Default stride parameters
-    UnaryRepeatParams defaultUnaryParam;
-    
+    // Use small strides to avoid NPU address check error
+    UnaryRepeatParams smallUnaryParam;
+    smallUnaryParam.dstBlkStride = 1;
+    smallUnaryParam.srcBlkStride = 1;
+    smallUnaryParam.dstRepStride = 1;
+    smallUnaryParam.srcRepStride = 1;
+
     if (count <= 1) {
         // Already single element or empty
         if (count == 1) {
             // Use Adds instead of SetValue for mask consistency
             SetMaskCount();
             SetVectorMask<T, MaskMode::COUNTER>(1);
-            Adds<T, false>(dst, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, defaultUnaryParam);
+            Adds<T, false>(dst, src, static_cast<T>(0), MASK_PLACEHOLDER, 1, smallUnaryParam);
             PipeBarrier<PIPE_V>();
         }
         return;
