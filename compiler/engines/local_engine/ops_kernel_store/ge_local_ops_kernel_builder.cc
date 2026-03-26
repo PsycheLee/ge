@@ -41,8 +41,8 @@ const std::unordered_set<std::string> kDependComputeOps = {"StackPop"};
 const int64_t kMemAlignSize = 32;
 
 static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
-  constexpr uint32_t kMaxValueLen = 32U;
   char padding_size_str[kMaxValueLen] = {0};
+  constexpr uint32_t kMaxValueLen = 32U;
 
   const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
   if (ret != RT_ERROR_NONE) {
@@ -50,11 +50,11 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
     return false;
   }
 
-  char *end_ptr = nullptr;
   errno = 0;
+  char *end_ptr = nullptr;
   padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
   if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    GELOGW("[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
+    GELOGW("[Parse][PaddingSize] invalid padding_size string: %s", padding_size_str);
     return false;
   }
 
