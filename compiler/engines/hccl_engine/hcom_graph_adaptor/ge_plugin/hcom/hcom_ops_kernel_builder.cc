@@ -1795,8 +1795,6 @@ HcclResult HcomOpsKernelBuilder::IsUsingOpenSource(bool &opensource) const {
   HCCL_INFO("[HcomOpsKernelBuilder] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
   const char *indOp = getenv("HCCL_INDEPENDENT_OP");
 
-  DevType devType = DevType::DEV_TYPE_910_95;
-
   if (socVersion.find("Ascend950") == std::string::npos) {
     opensource = false;
   } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
