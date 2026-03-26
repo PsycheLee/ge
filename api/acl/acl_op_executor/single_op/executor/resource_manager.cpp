@@ -25,7 +25,9 @@ ResourceManager::~ResourceManager()
 
     aclrtContext oldCtx = nullptr;
     (void) aclrtGetCurrentContext(&oldCtx);
-    (void) aclrtSetCurrentContext(context_);
+    if (context_ != nullptr) {
+        (void) aclrtSetCurrentContext(context_);
+    }
     if (current_mem_ != nullptr) {
         (void) aclrtFree(current_mem_);
     }
