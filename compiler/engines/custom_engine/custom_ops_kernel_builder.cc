@@ -14,6 +14,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <string>
 #include <vector>
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"
@@ -24,6 +25,10 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/node_utils.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/op_kernel_bin.h"
+#include "graph/buffer.h"
+#include "graph/debug/ge_attr_define.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "runtime/rt_model.h"
 #include "graph/custom_op_factory.h"
@@ -245,6 +250,25 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
            "PrepareExecute failed, node %s, type %s, ret %u, input_size %zu, output_size %zu",
            op_desc->GetNamePtr(), op_desc->GetType().c_str(), ret, op_desc->GetInputsSize(), op_desc->GetOutputsSize());
     return FAILED;
+  }
+
+  const auto *kernel_bin_addr = sinkable_context->GetKernelBinAddr();
+  const auto kernel_bin_size = sinkable_context->GetKernelBinSize();
+  const bool has_kernel_bin = (kernel_bin_addr != nullptr) && (kernel_bin_size > 0U);
+  if (has_kernel_bin) {
+    const std::string kernel_name = op_desc->GetName() + "_custom_kernel";
+    std::vector<char> kernel_data(kernel_bin_addr, kernel_bin_addr + kernel_bin_size);
+    auto tbe_kernel = std::make_shared<OpKernelBin>(kernel_name, std::move(kernel_data));
+    GE_ASSERT_NOTNULL(tbe_kernel);
+    GE_ASSERT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, tbe_kernel),
+                   "Set ext attr %s failed, node %s", OP_EXTATTR_NAME_TBE_KERNEL, op_desc->GetNamePtr());
+    GE_ASSERT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_TBE_KERNEL_NAME, kernel_name),
+                   "Set attr %s failed, node %s", ATTR_NAME_TBE_KERNEL_NAME.c_str(), op_desc->GetNamePtr());
+    const Buffer kernel_buffer = Buffer::CopyFrom(kernel_bin_addr, kernel_bin_size);
+    GE_ASSERT_TRUE(AttrUtils::SetBytes(op_desc, ATTR_NAME_TBE_KERNEL_BUFFER, kernel_buffer),
+                   "Set attr %s failed, node %s", ATTR_NAME_TBE_KERNEL_BUFFER.c_str(), op_desc->GetNamePtr());
+    GELOGI("Set custom kernel bin to attrs, node %s, kernel_name %s, bin_size %zu",
+           op_desc->GetNamePtr(), kernel_name.c_str(), kernel_bin_size);
   }
 
   std::vector<ArgDesc> arg_descs;
