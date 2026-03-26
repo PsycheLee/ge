@@ -40,10 +40,12 @@ class CompileTimeMemoryBlockManager final : public ge::VirtualMemoryBlockManager
   }
 
   void *Malloc(const std::string &, const size_t size) override {
+    // 适配点
     const auto alloc_size = (size == 0U) ? 1U : size;
     void *ptr = std::malloc(alloc_size);
     GE_ASSERT_NOTNULL(ptr);
     (void)blocks_.emplace_back(ptr);
+    GELOGI("malloc memory with CompileTimeMemoryBlockManager, addr: %p", ptr);
     return ptr;
   }
 
