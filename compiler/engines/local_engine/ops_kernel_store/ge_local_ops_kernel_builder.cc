@@ -50,11 +50,11 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
     return false;
   }
 
-  char *end_ptr = nullptr;
   errno = 0;
+  char *end_ptr = nullptr;
   padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
   if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    GELOGW("[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
+    GELOGW("[Parse][PaddingSize] invalid padding_size string: %s", padding_size_str);
     return false;
   }
 

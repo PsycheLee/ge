@@ -60,7 +60,7 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   }
 
   if (padding_size < 0) {
-    GELOGW("[Check][PaddingSize] padding_size is negative: %" PRId64, padding_size);
+    GELOGW("[Check][PaddingSize] Got padding_size is negative: %" PRId64, padding_size);
     return false;
   }
 
@@ -68,8 +68,8 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
 }
 
 static int64_t GetPaddingSizeFromSocSpec() {
-  static std::once_flag g_padding_size_flag;
   static int64_t g_cached_padding_size = 0;
+  static std::once_flag g_padding_size_flag;
 
   std::call_once(g_padding_size_flag, []() {
     int64_t padding_size = kDataMemAlignSize;
