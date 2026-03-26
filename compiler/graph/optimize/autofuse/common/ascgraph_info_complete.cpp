@@ -136,7 +136,7 @@ static const std::map<std::string, ge::ComputeType> kOpTypeToComputeType = {
     {ClipByValue::Type, ge::ComputeType::kComputeElewise}, {Pow::Type, ge::ComputeType::kComputeElewise},
     {Transpose::Type, ge::ComputeType::kComputeTranspose},
     {BitwiseAnd::Type, ge::ComputeType::kComputeElewise},  {LeakyRelu::Type, ge::ComputeType::kComputeElewise},
-    {FloorDiv::Type, ge::ComputeType::kComputeElewise},    {Gelu::Type, ge::ComputeType::kComputeElewise},
+    {Gelu::Type, ge::ComputeType::kComputeElewise},
     {Axpy::Type, ge::ComputeType::kComputeElewise},
     {Split::Type, ge::ComputeType::kComputeSplit},
     {MatMul::Type, ge::ComputeType::kComputeCube},         {MatMulBias::Type, ge::ComputeType::kComputeCube},
