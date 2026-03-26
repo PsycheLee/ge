@@ -9,3 +9,5 @@ target_include_directories(aihac_codegen PRIVATE
 target_sources(aihac_codegen PRIVATE
     ${CODEGEN_COMMON_SRCS}
 )
+
+add_dependencies(aihac_codegen ascir_ops_headers)
