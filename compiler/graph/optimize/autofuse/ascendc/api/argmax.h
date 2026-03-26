@@ -74,7 +74,15 @@ __aicore__ void ArgmaxGTOneRepeat(const LocalTensor<int64_t>& dstTensor, const L
     uint32_t copyNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t tailCtrl = 1; // force tail process
 
-    if (last <= 128) {DataCopy(maxBefore, srcTensor, 64);}
+    if constexpr (std::is_same_v<T, float>) {
+        if (last <= 128) {
+            DataCopy(maxBefore, srcTensor, 64);
+        } 
+    } else if constexpr (std::is_same_v<T, int32_t>) {
+        if (last <= 128) {
+            Cast<float, int32_t>(maxBefore, srcTensor, AscendC::RoundMode::CAST_NONE, 64);
+        }
+    }
 
     for (uint32_t i = 0; i < first; ++i) {
         Duplicate(tmpdstTensor, 0.0f, tmpdstTensor.GetSize());
