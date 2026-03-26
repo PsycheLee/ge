@@ -25,9 +25,6 @@ Status MicroDivApiCall::Generate(const codegen::TensorManager &tensor_mng, [[may
   GE_CHK_STATUS_RET(Tensor::DtypeName(input_dtype, input_dtype_name), "Get data type:%d failed",
                     static_cast<int32_t>(input_dtype));
   ss << "AscendC::MicroAPI::" << this->api_name_;
-  if (input_dtype == ge::DT_FLOAT) {
-    ss << "<" << input_dtype_name << ", &high_precision_div_mode" << ">";
-  }
   ss << "(";
   for (const auto &out_arg : this->outputs_) {
     GE_ASSERT_NOTNULL(tensor_mng.GetTensor(out_arg.second));
