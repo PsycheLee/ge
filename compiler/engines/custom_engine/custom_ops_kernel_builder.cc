@@ -32,6 +32,8 @@
 #include "graph/debug/ge_util.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 
+#include <acl_rt.h>
+
 namespace {
 class CompileTimeMemoryBlockManager final : public ge::VirtualMemoryBlockManager {
  public:
@@ -227,6 +229,10 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
 
   std::vector<void *> ws_vec;
   SinkableOpKernelArgs sinkable_kernel_args;
+  sinkable_kernel_args.len = 1024;
+  void * dev_addr = nullptr;
+  GE_ASSERT_SUCCESS(aclrtMallocHost(&dev_addr, sinkable_kernel_args.len));
+  sinkable_kernel_args.dev_addr = dev_addr;
 
   sinkable_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHoldersRawPtr(inputs_holder))
