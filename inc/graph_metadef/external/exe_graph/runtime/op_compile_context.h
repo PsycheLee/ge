@@ -15,11 +15,11 @@
 #include "platform/platform_infos_def.h"
 
 namespace gert {
-using namespace ge;
+
 class OpCompileContext : public ExtendedKernelContext {
  public:
-  graphStatus GetOption(const AscendString &option_key, AscendString &option) const;
-  graphStatus GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const;
+  ge::graphStatus GetOption(const ge::AscendString &option_key, ge::AscendString &option) const;
+  ge::graphStatus GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const;
 
  private:
   enum class AdditionalInputIndex : uint32_t {
