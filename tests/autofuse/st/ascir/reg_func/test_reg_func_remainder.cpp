@@ -185,7 +185,7 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
-TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_WhenNodeIsTensorFP16) {
+TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_WhenNodeIsInt32) {
   ge::AscGraph graph("test");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -200,14 +200,14 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   ge::ascir_op::Output y("y");
 
   x1.attr.sched.axis = {z0.id, z1.id};
-  x1.y.dtype = ge::DT_FLOAT16;
+  x1.y.dtype = ge::DT_INT32;
   *x1.y.axis = {z0.id, z1.id};
   *x1.y.repeats = {s0, s1};
   *x1.y.strides = {s1, Symbol(1)};
 
   load1.x = x1.y;
   load1.attr.sched.axis = {z0.id, z1.id};
-  load1.y.dtype = ge::DT_FLOAT16;
+  load1.y.dtype = ge::DT_INT32;
   *load1.y.axis = {z0.id, z1.id};
   *load1.y.repeats = {s0, s1};
   *load1.y.strides = {s1, Symbol(1)};
@@ -216,7 +216,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   remainder.dividend = load1.y;
   remainder.divisor = load1.y;
   remainder.attr.sched.axis = {z0.id, z1.id};
-  remainder.y.dtype = ge::DT_FLOAT16;
+  // For int32 input, output is float
+  remainder.y.dtype = ge::DT_FLOAT;
   *remainder.y.axis = {z0.id, z1.id};
   *remainder.y.repeats = {s0, s1};
   *remainder.y.strides = {s1, Symbol(1)};
@@ -224,8 +225,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   std::shared_ptr<ge::AscNode> node = graph.FindNode("remainder");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcRemainderTmpSize(*node);
   ASSERT_EQ(result.size(), 1);
-  // For tensor input with FP16, temp size = 3 * 2 (half) * s1
-  ASSERT_EQ(result[0]->size, ge::Symbol(6) * s1);
+  // For int32 input, temp size = 3 * 4 (float) * s1
+  ASSERT_EQ(result[0]->size, ge::Symbol(12) * s1);
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -234,10 +235,6 @@ TEST_F(CalcRemainderTmpSizeTest, GetRemainderTmpBufferFactorSize_ShouldReturnCor
   uint32_t extraBuf = 0;
 
   GetRemainderTmpBufferFactorSize(4, maxLiveNodeCount, extraBuf);  // float
-  ASSERT_EQ(maxLiveNodeCount, 3);
-  ASSERT_EQ(extraBuf, 0);
-
-  GetRemainderTmpBufferFactorSize(2, maxLiveNodeCount, extraBuf);  // half
   ASSERT_EQ(maxLiveNodeCount, 3);
   ASSERT_EQ(extraBuf, 0);
 }

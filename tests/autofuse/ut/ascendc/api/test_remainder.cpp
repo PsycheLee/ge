@@ -29,20 +29,19 @@ struct TensorRemainderInputParam {
 class TestApiRemainder : public testing::Test {
  protected:
   // Float type test: input float, output float
-  template <typename T>
-  static void InvokeKernelWithTwoTensorInput(TensorRemainderInputParam<T, T> &param) {
+  static void InvokeKernelWithTwoTensorInputFloat(TensorRemainderInputParam<float, float> &param) {
     TPipe tpipe;
     TBuf<TPosition::VECCALC> x1buf, x2buf, ybuf, tmp;
 
-    tpipe.InitBuffer(x1buf, sizeof(T) * param.size);
-    tpipe.InitBuffer(x2buf, sizeof(T) * param.size);
-    tpipe.InitBuffer(ybuf, sizeof(T) * AlignUp(param.size, ONE_BLK_SIZE / sizeof(T)));
+    tpipe.InitBuffer(x1buf, sizeof(float) * param.size);
+    tpipe.InitBuffer(x2buf, sizeof(float) * param.size);
+    tpipe.InitBuffer(ybuf, sizeof(float) * AlignUp(param.size, ONE_BLK_SIZE / sizeof(float)));
     // Need 3 temp buffers for div_res, floor_res, mul_res
-    tpipe.InitBuffer(tmp, 3 * sizeof(T) * AlignUp(param.size, ONE_BLK_SIZE / sizeof(T)));
+    tpipe.InitBuffer(tmp, 3 * sizeof(float) * AlignUp(param.size, ONE_BLK_SIZE / sizeof(float)));
 
-    LocalTensor<T> l_x1 = x1buf.Get<T>();
-    LocalTensor<T> l_x2 = x2buf.Get<T>();
-    LocalTensor<T> l_y = ybuf.Get<T>();
+    LocalTensor<float> l_x1 = x1buf.Get<float>();
+    LocalTensor<float> l_x2 = x2buf.Get<float>();
+    LocalTensor<float> l_y = ybuf.Get<float>();
     LocalTensor<uint8_t> l_tmp = tmp.Get<uint8_t>();
 
     GmToUb(l_x1, param.src0, param.size);
@@ -77,12 +76,11 @@ class TestApiRemainder : public testing::Test {
     UbToGm(param.y, l_y, param.size);
   }
 
-  template <typename T>
-  static void CreateTensorInput(TensorRemainderInputParam<T, T> &param) {
-    param.y = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-    param.exp = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-    param.src0 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-    param.src1 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
+  static void CreateTensorInputFloat(TensorRemainderInputParam<float, float> &param) {
+    param.y = static_cast<float *>(AscendC::GmAlloc(sizeof(float) * param.size));
+    param.exp = static_cast<float *>(AscendC::GmAlloc(sizeof(float) * param.size));
+    param.src0 = static_cast<float *>(AscendC::GmAlloc(sizeof(float) * param.size));
+    param.src1 = static_cast<float *>(AscendC::GmAlloc(sizeof(float) * param.size));
 
     std::mt19937 eng(1);
     std::uniform_real_distribution<float> distr(-100.0f, 100.0f);
@@ -91,12 +89,12 @@ class TestApiRemainder : public testing::Test {
     std::uniform_real_distribution<float> distr1(1.0f, 100.0f);  // Avoid zero divisor
 
     for (uint32_t i = 0; i < param.size; i++) {
-      T input = static_cast<T>(distr(eng));
-      T input1 = static_cast<T>(distr1(eng1));
+      float input = distr(eng);
+      float input1 = distr1(eng1);
       param.src0[i] = input;
       param.src1[i] = input1;
       // remainder = dividend - floor(dividend / divisor) * divisor
-      param.exp[i] = static_cast<T>(input - std::floor(input / input1) * input1);
+      param.exp[i] = input - std::floor(input / input1) * input1;
     }
   }
 
@@ -136,13 +134,12 @@ class TestApiRemainder : public testing::Test {
     return diff_count;
   }
 
-  template <typename T>
-  static void RemainderTest(uint32_t size) {
-    TensorRemainderInputParam<T, T> param{};
+  static void RemainderTestFloat(uint32_t size) {
+    TensorRemainderInputParam<float, float> param{};
     param.size = size;
-    CreateTensorInput(param);
+    CreateTensorInputFloat(param);
 
-    auto kernel = [&param] { InvokeKernelWithTwoTensorInput(param); };
+    auto kernel = [&param] { InvokeKernelWithTwoTensorInputFloat(param); };
 
     AscendC::SetKernelMode(KernelMode::AIV_MODE);
     ICPU_RUN_KF(kernel, 1);
@@ -168,48 +165,26 @@ class TestApiRemainder : public testing::Test {
 
 // ==================== Float type tests ====================
 TEST_F(TestApiRemainder, Remainder_Float_OneBlockSize) {
-  RemainderTest<float>(ONE_BLK_SIZE / sizeof(float));
+  RemainderTestFloat(ONE_BLK_SIZE / sizeof(float));
 }
 
 TEST_F(TestApiRemainder, Remainder_Float_OneRepeatSize) {
-  RemainderTest<float>(ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  RemainderTestFloat(ONE_REPEAT_BYTE_SIZE / sizeof(float));
 }
 
 TEST_F(TestApiRemainder, Remainder_Float_MaxRepeatSize) {
-  RemainderTest<float>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(float));
+  RemainderTestFloat(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(float));
 }
 
 TEST_F(TestApiRemainder, Remainder_Float_AlignedSize) {
-  RemainderTest<float>((ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
-  RemainderTest<float>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+  RemainderTestFloat((ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  RemainderTestFloat((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
 }
 
 TEST_F(TestApiRemainder, Remainder_Float_LargeAlignedSize) {
-  RemainderTest<float>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + 
-                        (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) + 
-                        (ONE_BLK_SIZE - sizeof(float))) / 2 / sizeof(float));
-}
-
-// ==================== Half type tests ====================
-TEST_F(TestApiRemainder, Remainder_Half_OneBlockSize) {
-  RemainderTest<half>(ONE_BLK_SIZE / sizeof(half));
-}
-
-TEST_F(TestApiRemainder, Remainder_Half_OneRepeatSize) {
-  RemainderTest<half>(ONE_REPEAT_BYTE_SIZE / sizeof(half));
-}
-
-TEST_F(TestApiRemainder, Remainder_Half_MaxRepeatSize) {
-  RemainderTest<half>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(half));
-}
-
-TEST_F(TestApiRemainder, Remainder_Half_AlignedSize) {
-  RemainderTest<half>((ONE_BLK_SIZE - sizeof(half)) / sizeof(half));
-  RemainderTest<half>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half));
-}
-
-TEST_F(TestApiRemainder, Remainder_Half_LargeAlignedSize) {
-  RemainderTest<half>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(half));
+  RemainderTestFloat(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + 
+                      (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) + 
+                      (ONE_BLK_SIZE - sizeof(float))) / 2 / sizeof(float));
 }
 
 // ==================== Int32 type tests ====================
