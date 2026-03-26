@@ -894,7 +894,7 @@ Status LogicalStreamAllocator::DoAssign(const ComputeGraphPtr &graph, const Grap
   return SUCCESS;
 }
 
-Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs, Context &context) {
+Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph) {
   std::map<int32_t, NodePtr> node_map;
   std::map<NodePtr, int32_t> id_map;
   // 给所有direct节点按1-n重新编号
@@ -1032,13 +1032,11 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
 }
 
 Status LogicalStreamAllocator::RunDevideStreamPass(const ComputeGraphPtr &graph) {
-  Context context_;
-  std::vector<SubgraphPtr> &subgraphs;
   std::vector<DevideOpToDifferentStreamPass> passes;
   passes.emplace_back(MakeShared<DevideOpToDifferentStreamPass>());
   for (auto &pass : passes) {
     GE_CHECK_NOTNULL(pass);
-    Status status = pass->Run(graph, subgraphs, context_);
+    Status status = pass->Run(graph);
   }
   return SUCCESS;
 }

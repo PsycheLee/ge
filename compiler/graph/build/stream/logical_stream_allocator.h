@@ -189,10 +189,9 @@ class OptimizeByTopoPass {
   std::string name_;
 };
 
-class DevideOpToDifferentStreamPass : public LogicalStreamPass {
+class DevideOpToDifferentStreamPass{
  public:
-  STREAM_PASS_DEFAULT_FUNC(DevideOpToDifferentStreamPass);
-  Status Run(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs, Context &context) override;
+  Status Run(const ComputeGraphPtr &graph);
 };
 
 using OptimizeByTopoPassPtr = std::shared_ptr<OptimizeByTopoPass>;
