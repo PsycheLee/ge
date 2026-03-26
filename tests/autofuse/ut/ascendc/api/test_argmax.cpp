@@ -143,7 +143,7 @@ INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, TestApiArgmax,
     ::testing::Values(std::vector<int>{16, 32},
                       std::vector<int>{32, 64},
                       std::vector<int>{8, 128},
-                      std::vector<int>{4, 50}));
+                      std::vector<int>{4, 72}));
 
 TEST(TestApiArgmaxRA, Test_argmax_float_ra) {
   // 构造测试输入和预期结果
