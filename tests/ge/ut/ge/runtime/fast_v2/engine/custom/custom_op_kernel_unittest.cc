@@ -25,8 +25,9 @@
 #include "operator_reg.h"
 #include "common/executor_tracer_on.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/task_producer_factory.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/task_producer_type.h"
 
-using namespace ge;
 using namespace gert::bg;
 
 namespace gert {
