@@ -116,9 +116,6 @@ HcclResult DlHcclFunction::init() {
   dlHcclSetAivSelectOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *, u64, void *, HcclDataType, HcclReduceOp, HcclCMDType, u32, bool))dlsym(dl_hccl_handle, "HcclSetAivSelectOpParamGraphMode");
   CHK_PTR_NULL(dlHcclSetAivSelectOpParamGraphModeFunc);
 
-  dlHcclSetOpParamGraphModeGroupFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeGroup");
-  CHK_PTR_NULL(dlHcclSetOpParamGraphModeGroupFunc);
-
   dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOfflineGraphMode");
   CHK_PTR_NULL(dlHcclCalcOpResOfflineGraphModeFunc);
 
@@ -236,10 +233,6 @@ HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeOpType(OpParamGraphModePtr o
 
 HcclResult DlHcclFunction::dlHcclSetAivSelectOpParamGraphMode(OpParamGraphModePtr opParam, const char *group, u64 count, void *counts, HcclDataType dataType, HcclReduceOp op, HcclCMDType opType, u32 aivCoreLimit, bool ifAiv) {
   return dlHcclSetAivSelectOpParamGraphModeFunc(opParam, group, count, counts, dataType, op, opType, aivCoreLimit, ifAiv);
-}
-
-HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeGroup(OpParamGraphModePtr opParam, const char *group) {
-  return dlHcclSetOpParamGraphModeGroupFunc(opParam, group);
 }
 
 HcclResult DlHcclFunction::dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
