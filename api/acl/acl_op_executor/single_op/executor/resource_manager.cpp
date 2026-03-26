@@ -25,14 +25,18 @@ ResourceManager::~ResourceManager()
 
     aclrtContext oldCtx = nullptr;
     (void) aclrtGetCurrentContext(&oldCtx);
-    (void) aclrtSetCurrentContext(context_);
+    if (context_ != nullptr) {
+        (void) aclrtSetCurrentContext(context_);
+    }
     if (current_mem_ != nullptr) {
         (void) aclrtFree(current_mem_);
     }
     for (const auto addr : pending_mem_) {
         (void) aclrtFree(addr);
     }
-    (void) aclrtSetCurrentContext(oldCtx);
+    if (oldCtx != nullptr) {
+        (void) aclrtSetCurrentContext(oldCtx);
+    }
 }
 
 aclError ResourceManager::GetMemory(void **const address, const size_t size)
