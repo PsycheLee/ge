@@ -17,6 +17,7 @@
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "api/gelib/gelib.h"
 #include "base/err_msg.h"
+#include "stream_devide.h"
 
 namespace {
 constexpr const char_t *kHcomParallelGroupName = "-1";
@@ -887,11 +888,44 @@ Status LogicalStreamAllocator::DoAssign(const ComputeGraphPtr &graph, const Grap
       GELOGD("subgraph: %s", subgraph->name.c_str());
     }
   }
-
+  std::vector<std::vector<NodePtr>> route;
   GE_ASSERT_SUCCESS(RunPasses(graph, subgraphs));
+  GE_ASSERT_SUCCESS(RunDevideStreamPass(graph, route));
   GE_ASSERT_SUCCESS(RunOptimizeByTopoPasses(graph));
   return SUCCESS;
 }
+
+Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, std::vector<std::vecotr<NodePtr>> route) {
+  std::map<int32_t, NodePtr> node_map;
+  std::map<NodePtr, int32_t> id_map;
+  // 给所有direct节点按1-n重新编号
+  int32_t id = 1;
+  for (auto node : graph->GetDirectNode()) {
+    node_map[id] = node;
+    id_map[node] = id++; 
+  }
+  int32_t node_num = (int32_t)graph->GetDirectNodesSize();
+  Hopcroft_Karp hk(node_num);
+  // 添加边
+  for (auto src_node : graph->GetDirectNode()) {
+    int32_t u = id_map[src_node];
+    for (auto dst_node : src_node->GetOutputNodes()) {
+      int32_t v = id_map[dst_node];
+      hk.add_edge(u, v + node_num, 1);
+    }
+  }
+  int32_t flow_num = hk.min_stream();
+  auto res = hk.get_route();
+  for (auto stream : res) {
+    route.emplace_back({});
+    for (auto id : stream) {
+      route.back().emplace_back(node_map[id]);
+    }
+  }
+  return SUCCESS;
+}
+
+
 
 Status OptimizeIneffectiveMultiStreamPass::Run(const ComputeGraphPtr &graph) {
   char disable_flag_str[MMPA_MAX_PATH] = {"0"};
@@ -988,6 +1022,17 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
     }
   }
 
+  return SUCCESS;
+}
+
+Status LogicalStreamAllocator::RunDevideStreamPass(const ComputeGraphPtr &graph, std::vector<std::vector<NodePtr>> &route) {
+  std::vector<DevideOpToDifferentStreamPass> passes;
+  passes.emplace_back(MakeShared<DevideOpToDifferentStreamPass>());
+  for (auto &pass : passes) {
+    GE_CHECK_NOTNULL(pass);
+
+    Status status = pass->Run(graph, route);
+  }
   return SUCCESS;
 }
 
