@@ -31,7 +31,8 @@ function(ascir_generate depend_so_target bin_dir so_var h_var)
 
     # 2. 添加自定义命令,ascend-toolkit的LD_PATH放在最后, 保证优先使用编译路径下的so
     add_custom_command(
-            OUTPUT ${h_var}
+            OUTPUT ${h_var}                           # 声明主要输出
+            BYPRODUCTS ${h_var}                      # 显式声明副产品
             DEPENDS ${depend_so_target} ascir_ops_header_generator
             COMMAND ${CMAKE_COMMAND} -E echo "Raw Library Paths: $<JOIN:${lib_dirs_genex},:>"
             COMMAND bash -c " \
@@ -69,5 +70,6 @@ function(ascir_generate depend_so_target bin_dir so_var h_var)
         "
             VERBATIM
             COMMENT "Generating header ${h_var} with fresh dependencies"
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}  # 指定工作目录
     )
 endfunction()
