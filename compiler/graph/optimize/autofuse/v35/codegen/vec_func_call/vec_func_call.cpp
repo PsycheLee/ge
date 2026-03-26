@@ -321,6 +321,89 @@ Status VfCall::ParseInputOutputInfo(const TPipe &tpipe) const {
   return ge::SUCCESS;
 }
 
+void GenerateStridesEqualCheck(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                                     const VectorizedAxisLoopMergeStatus &merge_info, std::stringstream &ss) {
+  std::vector<std::string> all_stride_names;
+  for (size_t j = 0; j < merge_info.inputs_strides.size(); j++) {
+    size_t stride_size = merge_info.inputs_strides[j].size();
+    size_t start_idx = stride_size <= kVFMaxLoop ? 0 : stride_size - kVFMaxLoop;
+    for (; start_idx < stride_size; start_idx++) {
+      if (merge_info.inputs_strides[j][start_idx].Simplify() == One || 
+          merge_info.inputs_strides[j][start_idx].Simplify() == Zero) {
+        continue;
+      }
+      std::stringstream tensor_name;
+      tensor_name << inputs[j];
+      all_stride_names.push_back(tensor_name.str() + "_stride_" + std::to_string(start_idx));
+    }
+  }
+
+  for (size_t j = 0; j < merge_info.outputs_strides.size(); j++) {
+    size_t stride_size = merge_info.outputs_strides[j].size();
+    size_t start_idx = stride_size <= kVFMaxLoop ? 0 : stride_size - kVFMaxLoop;
+    for (; start_idx < stride_size; start_idx++) {
+      if (merge_info.outputs_strides[j][start_idx].Simplify() == One || 
+          merge_info.outputs_strides[j][start_idx].Simplify() == Zero) {
+        continue;
+      }
+      std::stringstream tensor_name;
+      tensor_name << outputs[j];
+      all_stride_names.push_back(tensor_name.str() + "_stride_" + std::to_string(start_idx));
+    }
+  }
+
+  if (all_stride_names.empty()) {
+    ss << "  uint32_t strides_align = 0;\n  bool strides_equal = false;\n";
+    return;
+  }
+
+  ss << "  bool strides_equal = false;\n";
+  ss << "  uint32_t strides_align = static_cast<uint32_t>(" << all_stride_names[0] << ");\n";
+  ss << "  if (";
+  for (size_t i = 1; i < all_stride_names.size(); i++) {
+    ss << all_stride_names[0] << " == " << all_stride_names[i];
+    if (i < all_stride_names.size() - 1) {
+      ss << " && ";
+    }
+  }
+  ss << ") {\n";
+  ss << "    strides_equal = true;\n";
+  ss << "  }\n";
+
+  return;
+}
+
+void OptimizeMergeParamsAndLoopSize(const std::vector<std::string> &loop_size_vec, std::stringstream &ss) {
+  if (loop_size_vec.size() < MAX_VF_AXIS_MERGE_SIZE) {
+    return;
+  }
+
+  const auto &loop_size_0 = loop_size_vec[0];
+  const auto &loop_size_1 = loop_size_vec[1];
+
+  ss << "  if (strides_equal && output_dims_1 != strides_align) {\n";
+  ss << "    " << loop_size_0 << " = 1;\n";
+  ss << "    element_count = static_cast<uint32_t>(strides_align * output_dims_0);\n";
+  ss << "    " << loop_size_1 << " = static_cast<uint16_t>((element_count + ELEMENT_PER_VECTOR_LENGTH - 1) / ELEMENT_PER_VECTOR_LENGTH);\n";
+  ss << "  }\n";
+  return;
+}
+
+void GenerateVectorFuncParams(const std::string &max_dtype_size, int32_t stride_depth,
+                              const std::vector<std::vector<ascir::AxisId>> &merge_axis_ids, std::stringstream &ss) {
+  ss << "  constexpr static uint32_t VECTOR_LENGTH = AscendC::GetVecLen();\n";
+  ss << "  constexpr static uint32_t SIZE_OF_DTYPE = sizeof(" << max_dtype_size << ");\n";
+  ss << "  constexpr static uint32_t ELEMENT_PER_VECTOR_LENGTH = VECTOR_LENGTH / SIZE_OF_DTYPE;\n";
+  if (merge_axis_ids.size() == 0) {
+    ss << "  uint32_t element_count = 1;\n";
+  } else {
+    ss << "  uint32_t element_count = static_cast<uint32_t>(" << "output_dims_" << stride_depth << ");\n";
+  }
+  ss << "  uint16_t loop_times = static_cast<uint16_t>((element_count + ELEMENT_PER_VECTOR_LENGTH - 1) / "
+            "ELEMENT_PER_VECTOR_LENGTH);\n";
+  return;
+}
+
 Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const {
   // 收集输入输出信息，由于GenInnerLoopSizeAndActualSize函数中会刷新tiler对象中的actual_sizes字段,
   // 导致生成函数签名和函数调用时，获取到的size信息不一致，因此生成函数签名和函数调用时均需要调用合轴函数
@@ -399,6 +482,7 @@ Status VfCall::Generate(const TPipe &tpipe, [[maybe_unused]] const std::vector<a
   size_t loop_num = merge_info.merge_repeats_str.size();
   ss << "#if defined(__DAV_C310__) || (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 5102 || __NPU_ARCH__ == 3510))"
      << std::endl;
+  ss << "AscendC::SetCtrlSpr<60, 60>(0);" << std::endl;
   if (loop_num <= kVFMaxLoop) {
     std::vector<std::string> inputs_ub_offsets = {};
     std::vector<std::string> outputs_ub_offsets = {};
