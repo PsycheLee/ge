@@ -13,7 +13,7 @@
 #include <cstdlib>
 #include <memory>
 #include <mutex>
-#include "runtime/rt.h"
+#include "runtime/base.h"
 #include "common/checker.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"

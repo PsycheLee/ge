@@ -22,7 +22,7 @@
 #include "graph/utils/attr_utils.h"
 #include "base/err_msg.h"
 #include "common/checker.h"
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 
 namespace ge {
 namespace {

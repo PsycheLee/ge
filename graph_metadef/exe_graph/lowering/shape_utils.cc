@@ -15,7 +15,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <mutex>
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 
 namespace gert {
 namespace {
