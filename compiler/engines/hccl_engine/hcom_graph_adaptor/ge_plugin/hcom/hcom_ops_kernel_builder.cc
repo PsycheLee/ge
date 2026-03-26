@@ -755,10 +755,10 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     if (ge::AttrUtils::SetInt(node.GetOpDesc(), "hccl_aiv_core_num", static_cast<int64_t>(aivCoreNum)) == false) {
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set aivCore number[%llu] to OpDesc failed.", HCCL_E_PARA,
                hcomOpParam.opType, aivCoreNum);
-      HcceDestroyOpParamGraphMode(opParamPtr);
+      CHK_RET(HcceDestroyOpParamGraphMode(opParamPtr));
       return HCCL_E_INTERNAL;
     }
-    HcceDestroyOpParamGraphMode(opParamPtr);
+    CHK_RET(HcceDestroyOpParamGraphMode(opParamPtr));
     HCCL_INFO("[HcomOpsKernelBuilder][HcomCalcOpRunningParam] end opensource produce");
   } else {
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
@@ -1794,6 +1794,8 @@ HcclResult HcomOpsKernelBuilder::IsUsingOpenSource(bool &opensource) const {
   }
   HCCL_INFO("[HcomOpsKernelBuilder] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
   const char *indOp = getenv("HCCL_INDEPENDENT_OP");
+
+  DevType devType = DevType::DEV_TYPE_910_95;
 
   if (socVersion.find("Ascend950") == std::string::npos) {
     opensource = false;
