@@ -116,9 +116,6 @@ HcclResult DlHcclFunction::init() {
   dlHcclSetAivSelectOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *, u64, void *, HcclDataType, HcclReduceOp, HcclCMDType, u32, bool))dlsym(dl_hccl_handle, "HcclSetAivSelectOpParamGraphMode");
   CHK_PTR_NULL(dlHcclSetAivSelectOpParamGraphModeFunc);
 
-  dlHcclSetOpParamGraphModeGroupFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeGroup");
-  CHK_PTR_NULL(dlHcclSetOpParamGraphModeGroupFunc);
-
   dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOfflineGraphMode");
   CHK_PTR_NULL(dlHcclCalcOpResOfflineGraphModeFunc);
 
@@ -130,9 +127,6 @@ HcclResult DlHcclFunction::init() {
 
   dlHcclSetAivCoreLimitGraphModeFunc = (HcclResult (*)(const char *, u32))dlsym(dl_hccl_handle, "HcclSetAivCoreLimitGraphMode");
   CHK_PTR_NULL(dlHcclSetAivCoreLimitGraphModeFunc);
-
-  dlHcclClearAivSyncBufGraphModeFunc = (HcclResult (*)(const char *, bool))dlsym(dl_hccl_handle, "HcclClearAivSyncBufGraphMode");
-  CHK_PTR_NULL(dlHcclClearAivSyncBufGraphModeFunc);
 
   return HCCL_SUCCESS;
 }
@@ -238,10 +232,6 @@ HcclResult DlHcclFunction::dlHcclSetAivSelectOpParamGraphMode(OpParamGraphModePt
   return dlHcclSetAivSelectOpParamGraphModeFunc(opParam, group, count, counts, dataType, op, opType, aivCoreLimit, ifAiv);
 }
 
-HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeGroup(OpParamGraphModePtr opParam, const char *group) {
-  return dlHcclSetOpParamGraphModeGroupFunc(opParam, group);
-}
-
 HcclResult DlHcclFunction::dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
   return dlHcclCalcOpResOfflineGraphModeFunc(opParam, opMemSize, streamNum, taskNum, aivCoreNum);
 }
@@ -256,8 +246,4 @@ HcclResult DlHcclFunction::dlHcclAllGatherGraphMode(void *sendBuf, void *recvBuf
 
 HcclResult DlHcclFunction::dlHcclSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit) {
     return dlHcclSetAivCoreLimitGraphModeFunc(group, aivCoreLimit);
-}
-
-HcclResult DlHcclFunction::dlHcclClearAivSyncBufGraphMode(const char *group, bool aivClearEnable) {
-    return dlHcclClearAivSyncBufGraphModeFunc(group, aivClearEnable);
 }

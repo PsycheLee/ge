@@ -175,9 +175,3 @@ HcclResult HcceSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit) {
                 HCCL_E_PARA);
     return DlHcclFunction::get_instance().dlHcclSetAivCoreLimitGraphMode(group, aivCoreLimit);
 }
-
-HcclResult HcceClearAivSyncBufGraphMode(const char *group, bool aivClearEnable) {
-    CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
-                HCCL_E_PARA);
-    return DlHcclFunction::get_instance().dlHcclClearAivSyncBufGraphMode(group, aivClearEnable);
-}

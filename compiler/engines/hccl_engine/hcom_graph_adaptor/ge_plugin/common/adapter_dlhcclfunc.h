@@ -77,7 +77,6 @@ HcclResult HcceCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemS
 HcclResult HcceAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
 
 HcclResult HcceSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit);
-HcclResult HcceClearAivSyncBufGraphMode(const char *group, bool aivClearEnable);
 
 #ifdef __cplusplus
 }
