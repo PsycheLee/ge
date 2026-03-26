@@ -771,6 +771,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     taskNum = static_cast<u32>(hcomResResponse.taskNum);
   }
   
+  HCCL_INFO("[HcomOpsKernelBuilder] Clean stream......");
   std::string nodeName = node.GetName();
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_SEND || sCollectiveType == HCCL_KERNEL_OP_TYPE_RECEIVE ||
       (sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST && nodeName.find(NO_CALCULATION) != std::string::npos)) {
@@ -778,13 +779,16 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     streamNum = 0;
   }
 
+  HCCL_INFO("[HcomOpsKernelBuilder] Clean stream2......");
   if (ge::AttrUtils::SetInt(node.GetOpDesc(), "used_stream_num", streamNum) == false) {
     HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set stream number[%llu] to OpDesc failed.", HCCL_E_PARA,
                sCollectiveType.c_str(), streamNum);
+    HCCL_INFO("[HcomOpsKernelBuilder] return HCCL_E_INTERNAL......");
     return HCCL_E_INTERNAL;
   }
 
   // 计算清零task数量，累加到hcomResResponse算出的taskNum
+  HCCL_INFO("[HcomOpsKernelBuilder] Clean taskNum......");
   u32 cleanTaskNum = 0;
   CHK_RET(HcomOpUtils::GetTensorCleanTaskNum(node, sCollectiveType, cleanTaskNum));
   taskNum += cleanTaskNum;
@@ -794,6 +798,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     return HCCL_E_PARA;
   }
 
+  HCCL_INFO("[HcomOpsKernelBuilder] SetOpWorkerSpaceForKnowShape......");
   CHK_RET(SetOpWorkerSpaceForKnowShape(node, opMemSize));
   ret = SetOpMemAttr(node, node.GetOpDesc()->GetType(), opMemSize);
   CHK_PRT_RET(
