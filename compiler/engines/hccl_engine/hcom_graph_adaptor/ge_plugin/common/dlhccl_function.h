@@ -76,8 +76,8 @@ class DlHcclFunction {
   HcclResult dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
   HcclResult dlHcclCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
   HcclResult dlHcclAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
-  HcclResult dlHcclSendGraphMode(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, const char *group, void *stream, const char *tag, uint32_t srTag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
-  HcclResult dlHcclRecvGraphMode(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const char *group, void *stream, const char *tag, uint32_t srTag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+  HcclResult dlHcclSendGraphMode(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+  HcclResult dlHcclRecvGraphMode(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
 
  private:
   DlHcclFunction();
@@ -155,9 +155,9 @@ class DlHcclFunction {
       dlHcclCalcOpResOnlineGraphModeFunc;
   std::function<HcclResult(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAllGatherGraphModeFunc;
-  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, uint32_t, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclSendGraphModeFunc;
-  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, uint32_t, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclRecvGraphModeFunc;
 };
 

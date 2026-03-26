@@ -1942,7 +1942,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendOpKernel(const ge::GETaskInfo &task,
       HCCL_INFO("[HcomSendOpKernel] enter opensource produce, call HcceSendGraphMode");
       CHK_RET(HcceSendGraphMode(
         inputDataPtr, count, dataType, destRank, groupName.c_str(), streamMain,
-        tag, srTag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+        tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomSendOpKernel] HcceSendGraphMode end");
     } else {
       CHK_RET(HcomSend(
@@ -2017,7 +2017,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendLoop(
     if (openSourceTag) {
       CHK_RET(HcceSendGraphMode(
         commInputPtr, curCount, dataType, destRank, groupName.c_str(), streamMain,
-        tagVec[loopTime].c_str(), srTag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+        tagVec[loopTime].c_str(), streamArray, streamCount, scratchMemAddr, scratchMemSize));
     } else {
       CHK_RET(HcomSend(
         tagVec[loopTime].c_str(), commInputPtr, curCount, dataType, destRank, srTag, groupName.c_str(), streamMain));
@@ -2104,9 +2104,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveOpKernel(const ge::GETaskInfo &tas
     CHK_RET(IsUsingOpenSource(openSourceTag));
     if (openSourceTag) {      
       HCCL_INFO("[HcomReceiveOpKernel] enter opensource produce, call HcceRecvGraphMode");
-      CHK_RET(HcceRecvGraphMode(
-        outputDataPtr, count, dataType, srcRank, groupName.c_str(), streamMain,
-        tag, srTag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+      CHK_RET(HcceRecvGraphMode(outputDataPtr, count, dataType, srcRank, groupName.c_str(), streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomReceiveOpKernel] HcceRecvGraphMode end");
     } else {
       CHK_RET(HcomReceive(tagVec[0].c_str(), outputDataPtr, count, dataType, srcRank, srTag, groupName.c_str(), streamMain));
@@ -2178,7 +2176,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveLoop(
     if (openSourceTag) {
       CHK_RET(HcceRecvGraphMode(
         commOutputPtr, curCount, dataType, srcRank, groupName.c_str(), streamMain,
-        tagVec[loopTime].c_str(), srTag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+        tagVec[loopTime].c_str(), streamArray, streamCount, scratchMemAddr, scratchMemSize));
     } else {
       CHK_RET(HcomReceive(
         tagVec[loopTime].c_str(), commOutputPtr, curCount, dataType, srcRank, srTag, groupName.c_str(), streamMain));
