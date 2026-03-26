@@ -918,7 +918,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph) {
   auto res = hk.get_route();
   std::vector<std::vector<int>> route;
   for (auto stream : res) {
-    route.emplace_back({});
+    route.push_back({});
     for (auto id : stream) {
       route.back().emplace_back(id);
     }
