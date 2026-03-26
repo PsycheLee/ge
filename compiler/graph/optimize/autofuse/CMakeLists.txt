@@ -208,6 +208,10 @@ target_link_libraries(aihac_codegen PUBLIC
     -lgcov
 )
 
+# 确保aihac_codegen在编译其源文件（如ascgraph_info_complete.cpp）之前，
+# 等待ascir_ops_headers生成完成（包含ascir_ops.h）
+add_dependencies(aihac_codegen ascir_ops_headers)
+
 if (NOT ENABLE_OPEN_SRC)
     target_link_libraries(aihac_codegen PUBLIC
         $<BUILD_INTERFACE:runtime_headers>
