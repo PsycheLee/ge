@@ -46,6 +46,7 @@ target_compile_options(st_parser PRIVATE
 
 target_compile_definitions(st_parser PRIVATE
     google=ascend_private
+    CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
 )
 
 target_link_libraries(st_parser PRIVATE
@@ -56,6 +57,8 @@ target_link_libraries(st_parser PRIVATE
     cce_headers
     runtime_headers
     msprof_headers
+    ge_running_env_inc
+    ge_running_env
     metadef
     fmk_parser
     fmk_onnx_parser
