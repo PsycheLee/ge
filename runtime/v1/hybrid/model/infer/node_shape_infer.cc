@@ -30,7 +30,7 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
 
   const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
   if (ret != RT_ERROR_NONE) {
-    GELOGE(INTERNAL_ERROR, "[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
+    GELOGW("[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
     return false;
   }
 
@@ -38,12 +38,12 @@ static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   errno = 0;
   padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
   if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    GELOGE(INTERNAL_ERROR, "[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
+    GELOGW("[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
     return false;
   }
 
   if (padding_size < 0) {
-    GELOGE(INTERNAL_ERROR, "[Check][PaddingSize] padding_size is negative: %" PRId64, padding_size);
+    GELOGW("[Check][PaddingSize] padding_size is negative: %" PRId64, padding_size);
     return false;
   }
 

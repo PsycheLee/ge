@@ -27,6 +27,8 @@ class AllocationAttr {
   ~AllocationAttr() = default;
   void SetMemType(const MemStorageType memType) { mem_type_ = memType; }
   MemStorageType GetMemType() const { return mem_type_; }
+  int32_t GetPadding() const { return padding_; }
+  void *GetTryReuseAddr() const { return try_reuse_addr_; }
 
  private:
   friend class NpuMemoryAllocator;

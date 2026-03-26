@@ -19,41 +19,42 @@
 
 namespace gert {
 namespace {
-static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
+static bool QueryPaddingSizeFromSocSpec(uint64_t &padding_size) {
   constexpr uint32_t kMaxValueLen = 32U;
   char padding_size_str[kMaxValueLen] = {0};
 
   const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
   if (ret != RT_ERROR_NONE) {
-    GELOGE(ge::GRAPH_FAILED, "[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
+    GELOGW("[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
+    return false;
+  }
+
+  // 检查负数
+  if (padding_size_str[0] == '-') {
+    GELOGW("[Parse][PaddingSize] Negative padding_size string: %s", padding_size_str);
     return false;
   }
 
   char *end_ptr = nullptr;
   errno = 0;
-  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
+  padding_size = strtoull(padding_size_str, &end_ptr, 10);
   if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    GELOGE(ge::GRAPH_FAILED, "[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
-    return false;
-  }
-
-  if (padding_size < 0) {
-    GELOGE(ge::GRAPH_FAILED, "[Check][PaddingSize] padding_size is negative: %" PRId64, padding_size);
+    GELOGW("[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
     return false;
   }
 
   return true;
 }
 
-static int64_t GetPaddingSizeFromSocSpec() {
+static uint64_t GetPaddingSizeFromSocSpec() {
   static std::once_flag g_padding_size_flag;
-  static int64_t g_cached_padding_size = 0;
+  static uint64_t g_cached_padding_size = 0U;
 
   std::call_once(g_padding_size_flag, []() {
     constexpr uint64_t kAlignBytes = 32U;
-    int64_t padding_size = static_cast<int64_t>(kAlignBytes);
+    uint64_t padding_size = kAlignBytes;
     if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      padding_size = static_cast<int64_t>(kAlignBytes);
+      padding_size = kAlignBytes;
     }
     g_cached_padding_size = padding_size;
   });
@@ -83,10 +84,8 @@ ge::graphStatus CalcAlignedSizeByShape(const Shape &shape, ge::DataType data_typ
     return ge::GRAPH_FAILED;
   }
 
-  // 不可能溢出，因为ret最大值也只有int64的最大值
-  const int64_t padding_size = GetPaddingSizeFromSocSpec();
-  ret_tensor_size = ge::RoundUp(static_cast<uint64_t>(cal_size), kAlignBytes)
-                    + static_cast<uint64_t>(padding_size);
+  const uint64_t padding_size = GetPaddingSizeFromSocSpec();
+  ret_tensor_size = ge::RoundUp(static_cast<uint64_t>(cal_size), kAlignBytes) + padding_size;
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace gert
