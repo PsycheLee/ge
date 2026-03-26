@@ -70,8 +70,11 @@ __aicore__ void ArgmaxGTOneRepeat(const LocalTensor<int64_t>& dstTensor, const L
     LocalTensor<float> tmpdstTensor = sharedTmpBuffer[2048].ReinterpretCast<float>();
 
     uint32_t tailNum = (srcTensor.GetSize() / first) % 64;
+    tailNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t copyNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t tailCtrl = 1; // force tail process
+
+    if (last <= 128) {DataCopy(maxBefore, srcTensor, 64);}
 
     for (uint32_t i = 0; i < first; ++i) {
         Duplicate(tmpdstTensor, 0.0f, tmpdstTensor.GetSize());
