@@ -187,10 +187,11 @@ OptimizationOption &GEContext::GetOo() const {
 
 void* SinkableOpKernelArgs::HostArgsToDevice(ge::VirtualMemoryBlockManager *allocator, const void* host_args, size_t arg_size) {
   GE_ASSERT_NOTNULL(host_args);
-  GE_ASSERT_NOTNULL(dev_addr);
+  // GE_ASSERT_NOTNULL(dev_addr);
+  GE_ASSERT_NOTNULL(allocator);
   GE_ASSERT_TRUE(arg_size <= len, "arg_size can not be larger than %zu", arg_size, len);
   //GE_ASSERT_RT_OK(rtMemcpy(dev_addr, len, host_args, arg_size, RT_MEMCPY_HOST_TO_DEVICE));
-  allocator->CopyH2d(dev_addr, len, host_args, arg_size);
+  // allocator->CopyH2d(dev_addr, len, host_args, arg_size);
   GELOGI("thj return dev_addr %p", dev_addr);
   return dev_addr;
 }
