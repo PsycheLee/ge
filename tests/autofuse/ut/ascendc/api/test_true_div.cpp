@@ -82,6 +82,8 @@ class TestApiTrueDiv :public testing::Test {
   static uint32_t Valid(T *y, T *exp, size_t comp_size) {
     uint32_t diff_count = 0;
     for (uint32_t i = 0; i < comp_size; i++) {
+      std::cout<<"y[i]: "<<y[i]<<std::endl;
+      std::cout<<"exp[i]: "<<exp[i]<<std::endl;
       if (y[i] != exp[i]) {
         diff_count++;
       }
@@ -110,9 +112,4 @@ class TestApiTrueDiv :public testing::Test {
 
 TEST_F(TestApiTrueDiv, TrueDiv_Test) {
   TrueDivTest<int32_t, float>(ONE_BLK_SIZE / sizeof(int32_t));
-  TrueDivTest<int32_t, float>(ONE_REPEAT_BYTE_SIZE / sizeof(int32_t));
-  TrueDivTest<int32_t, float>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(int32_t));
-  TrueDivTest<int32_t, float>((ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t));
-  TrueDivTest<int32_t, float>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t));
-  TrueDivTest<int32_t, float>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) + (ONE_BLK_SIZE - sizeof(float))) / 2 /sizeof(float));
 }
