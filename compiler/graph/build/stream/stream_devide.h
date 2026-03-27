@@ -78,11 +78,18 @@ public:
       flow += DFS(s, INF);
     }
     int to[MAX_NODE];
+    int from[MAX_NODE];
+    memset(to, 0, sizeof(to));
+    memset(from, 0, sizeof(from));
     for (int i = 1; i <= node_num; i++) {
       for (int j = 0; j < (int)G[i].size(); j++) {
         Edge& e = edges[G[i][j]];
         if (e.flow == 1) {
-          to[i] = e.to - node_num;
+          int nxt = e.to - node_num;
+          if (nxt >= 1 && nxt <= node_num) {
+            to[i] = nxt;
+            from[nxt] = i;
+          } 
           break;
         }
       }
@@ -91,14 +98,21 @@ public:
 
     bool v[MAX_NODE] = {0};
     for (int i = 1; i <= node_num; i++) {
-      if (!v[i]) {
+      if (from[i] == 0 && !v[i]) {
         int x = i;
         route.push_back({});
         while (x) {
+          if (v[x]) break;
           route.back().push_back(x);
           v[x] = 1;
           x = to[x];
         }
+      }
+    }
+    for (int i = 1; i <= node_num; i++) {
+      if (!v[x]) {
+        route.push_back({i});
+        v[i] = 1;
       }
     }
     return node_num - flow;
