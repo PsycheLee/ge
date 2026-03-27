@@ -116,12 +116,13 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
     uint32_t srTag = privateDefBuf->srTag;
     std::string sSrTag = std::to_string(srTag);
     destRank = privateDefBuf->destRank;
+    std::string sSrcRank;
     std::string sDestRank = std::to_string(destRank);
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
       ret = HcomGetRankId(group.c_str(), &srcRank);
       CHK_PRT_RET(ret != HCCL_SUCCESS,
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
-      std::string sSrcRank = std::to_string(srcRank);
+      sSrcRank = std::to_string(srcRank);
       HCCL_DEBUG("[Generate][OpTag][Send]: group[%s], srTag[%s], srcRank[%s], dstRank[%s]", group.c_str(), sSrTag.c_str(), sSrcRank.c_str(), sDestRank.c_str());
     } else {
       char *groupname = nullptr;
@@ -129,7 +130,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
       ret = HcomGetRankId(groupname, &srcRank);
       CHK_PRT_RET(ret != HCCL_SUCCESS,
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
-      std::string sSrcRank = std::to_string(srcRank);
+      sSrcRank = std::to_string(srcRank);
       identifier = std::string(groupname);
       HCCL_DEBUG("[Generate][OpTag][Send]: identifier[%s], srTag[%s], srcRank[%s], dstRank[%s]", identifier.c_str(), sSrTag.c_str(), sSrcRank.c_str(), sDestRank.c_str());
     }
@@ -143,11 +144,12 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
     std::string sSrTag = std::to_string(srTag);
     srcRank = privateDefBuf->srcRank;
     std::string sSrcRank = std::to_string(srcRank);
+    std::string sDestRank;
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
       ret = HcomGetRankId(group.c_str(), &destRank);
       CHK_PRT_RET(ret != HCCL_SUCCESS,
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
-      std::string sDestRank = std::to_string(destRank);
+      sDestRank = std::to_string(destRank);
       HCCL_DEBUG("[Generate][OpTag][Recv]: group[%s], srTag[%s], srcRank[%s], dstRank[%s]", group.c_str(), sSrTag.c_str(), sSrcRank.c_str(), sDestRank.c_str());
     } else {
       char *groupname = nullptr;
@@ -155,7 +157,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
       ret = HcomGetRankId(groupname, &destRank);
       CHK_PRT_RET(ret != HCCL_SUCCESS,
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
-      std::string sDestRank = std::to_string(destRank);
+      sDestRank = std::to_string(destRank);
       identifier = std::string(groupname);
       HCCL_DEBUG("[Generate][OpTag][Recv]: identifier[%s], srTag[%s], srcRank[%s], dstRank[%s]", identifier.c_str(), sSrTag.c_str(), sSrcRank.c_str(), sDestRank.c_str());
     }
