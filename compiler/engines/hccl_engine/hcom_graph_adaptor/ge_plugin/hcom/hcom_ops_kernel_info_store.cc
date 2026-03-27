@@ -10,6 +10,7 @@
 
 #include "hcom_ops_kernel_info_store.h"
 #include "common/adapter_dlhcclfunc.h"
+#include "common/op_hcom_comm.h"
 #include <securec.h>
 #include <functional>
 #include <nlohmann/json.hpp>
@@ -3295,26 +3296,6 @@ HcclResult HcomOpsKernelInfoStore::CleanInterMemoryV2(std::vector<std::int64_t> 
 }
 
 #endif
-
-
-HcclResult HcomOpsKernelInfoStore::IsUsingOpenSource(bool &opensource) const {
-  std::string socVersion{};
-  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
-    HCCL_ERROR("[HcomOpsKernelInfoStore][IsUsingOpenSource] get soc version failed");
-    return HCCL_E_NOT_FOUND;
-  }
-  HCCL_INFO("[HcomOpsKernelInfoStore] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
-
-  if (socVersion.find("Ascend950") == std::string::npos) {
-    opensource = false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    opensource = true;
-  } else {
-    opensource = false;
-  }
-  return HCCL_SUCCESS;
-}
 
 
 }  // namespace hccl
