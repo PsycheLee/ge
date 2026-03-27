@@ -143,8 +143,7 @@ HcclResult DlHcclFunction::init() {
   dlHcclAlltoAllVCGraphModeFunc = (HcclResult (*)(const void *, const void *, HcclDataType, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAlltoAllVCGraphMode");
   CHK_PTR_NULL(dlHcclAlltoAllVCGraphModeFunc);
 
-  dlHcclReduceGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, HcclReduceOp, uint32_t, const char *, void *,
-    const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclReduceGraphMode");
+  dlHcclReduceGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, HcclReduceOp, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclReduceGraphMode");
   CHK_PTR_NULL(dlHcclReduceGraphModeFunc);
 
   return HCCL_SUCCESS;
