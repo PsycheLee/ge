@@ -3254,6 +3254,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   GE_ASSERT_SUCCESS(kernel.tpipe.CollectQues(graph));
   // Parse for tpipe
   for (auto node : graph.GetAllNodes()) {
+    std::cout << "Parse2" << std::endl;
     if (IsOps<Output>(node) || IsOps<Data>(node)) {
       continue;
     }
@@ -3304,6 +3305,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   }
 
   for (auto node : fused_schedule_result.input_nodes) {
+    std::cout << "Parse3" << std::endl;
     auto desc = node->GetOpDesc();
     for (auto output : node->outputs()) {
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(ge::ascir::AscTensorUtils::Index(*output));
@@ -3312,6 +3314,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   }
 
   for (auto node : fused_schedule_result.workspace_nodes) {
+    std::cout << "Parse4" << std::endl;
     GE_ASSERT_TRUE(IsOps<Workspace>(node), "fused_schedule_result node[%s] is not workspace", node->GetName().c_str());
     auto &output = node->outputs[0U];
     // workspace作为schedule group之间的输入时需要在此处AddTensor
@@ -3324,6 +3327,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   }
 
   for (auto node : graph.GetAllNodes()) {
+    std::cout << "Parse5" << std::endl;
     for (auto tmp_buffer : node->attr.tmp_buffers) {
       if (tmp_buffer.id == -1) {
         continue;
