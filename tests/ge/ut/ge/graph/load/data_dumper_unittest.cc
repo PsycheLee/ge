@@ -20,6 +20,33 @@
 
 using namespace std;
 
+namespace {
+struct AdumpCallInfo {
+  int call_count = 0;
+  std::string op_type;
+  std::string op_name;
+  std::vector<Adx::TensorInfo> tensors;
+  rtStream_t stream;
+  AdxStub::DumpCfg cfg;
+} g_adump_call;
+
+void ResetAdumpCall() {
+  g_adump_call = AdumpCallInfo();
+}
+}  // namespace
+
+int32_t AdxStub::AdumpDumpTensorWithCfg(const std::string& op_type, const std::string& op_name,
+                                        const std::vector<Adx::TensorInfo>& tensors,
+                                        rtStream_t stream, const AdxStub::DumpCfg& cfg) {
+  g_adump_call.call_count++;
+  g_adump_call.op_type = op_type;
+  g_adump_call.op_name = op_name;
+  g_adump_call.tensors = tensors;
+  g_adump_call.stream = stream;
+  g_adump_call.cfg = cfg;
+  return 0;
+}
+
 namespace ge {
 class UtestDataDumper : public testing::Test {
  protected:
@@ -739,6 +766,313 @@ TEST_F(UtestDataDumper, DumpIntput_OmName_opblacklist_test) {
   inner_dump_info.output_anchor_index = 0;
   inner_dump_info.cust_to_relevant_offset_ = {{0, 1}, {1, 2}};
   EXPECT_EQ(data_dumper.DumpInput(inner_dump_info, task), SUCCESS);
+}
+TEST_F(UtestDataDumper, IsDumpOpWithAdump_AllTrue) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+  EXPECT_TRUE(dumper.IsDumpOpWithAdump());
+}
+
+TEST_F(UtestDataDumper, IsDumpOpWithAdump_OverflowFalse) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = false;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+  EXPECT_FALSE(dumper.IsDumpOpWithAdump());
+}
+
+TEST_F(UtestDataDumper, IsDumpOpWithAdump_PersistentFalse) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = false;
+  dumper.adump_interface_available_ = true;
+  EXPECT_FALSE(dumper.IsDumpOpWithAdump());
+}
+
+TEST_F(UtestDataDumper, IsDumpOpWithAdump_AdumpUnavailable) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = false;
+  EXPECT_FALSE(dumper.IsDumpOpWithAdump());
+}
+
+TEST_F(UtestDataDumper, IsDumpOpWithAdump_WatcherModelEnable) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+  dumper.dump_properties_.AddPropertyValue(DUMP_WATCHER_MODEL, {"square", "allreduce"});
+  EXPECT_FALSE(dumper.IsDumpOpWithAdump());
+}
+
+TEST_F(UtestDataDumper, SaveDumpTask_CallsAdump) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+  dumper.SetModelName("test_model");
+  dumper.SetModelId(123);
+  dumper.SetOmName("test_om");
+  ResetAdumpCall();
+
+  OpDescPtr op_desc = CreateOpDesc("conv", "Conv2D");
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);
+
+  rtStream_t fake_stream = reinterpret_cast<rtStream_t>(0x12345678);
+  dumper.SaveDumpTask({10, 20, 0, 0}, op_desc, 0x2000, {}, {}, ModelTaskType::MODEL_TASK_KERNEL, false, fake_stream);
+
+  EXPECT_FALSE(dumper.op_list_.empty());
+  const auto &dump_info = dumper.op_list_.back();
+  Status ret = dumper.DumpOpWithAdump(dump_info);
+  EXPECT_EQ(ret, SUCCESS);
+
+  EXPECT_EQ(g_adump_call.call_count, 1);
+  EXPECT_EQ(g_adump_call.op_name, "conv");
+  EXPECT_EQ(g_adump_call.stream, fake_stream);
+  EXPECT_GE(g_adump_call.tensors.size(), 2);
+}
+
+TEST_F(UtestDataDumper, SavePrintDumpTask_CallsAdump) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+  dumper.SetModelName("test_model");
+  dumper.SetModelId(123);
+  ResetAdumpCall();
+
+  OpDescPtr op_desc = CreateOpDesc("print_op", "Print");
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+  op_desc->SetWorkspaceBytes({64});
+
+  rtStream_t fake_stream = reinterpret_cast<rtStream_t>(0x87654321);
+  dumper.SavePrintDumpTask({10, 20, 0, 0}, op_desc, 0x2000, {}, ModelTaskType::MODEL_TASK_KERNEL, fake_stream);
+
+  std::vector<uint64_t> space_addr = {0x2000U};
+  dumper.SetWorkSpaceAddrForPrint(op_desc, space_addr);
+
+  EXPECT_FALSE(dumper.op_print_list_.empty());
+  const auto &dump_info = dumper.op_print_list_.back();
+  Status ret = dumper.DumpOpWithAdump(dump_info);
+  EXPECT_EQ(ret, SUCCESS);
+
+  EXPECT_EQ(g_adump_call.call_count, 1);
+  EXPECT_EQ(g_adump_call.op_name, "print_op");
+  EXPECT_EQ(g_adump_call.stream, fake_stream);
+}
+// 修正 DumpOpWithAdump_NormalMode
+TEST_F(UtestDataDumper, DumpOpWithAdump_NormalMode) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+  dumper.SetModelName("test_model");
+  dumper.SetModelId(123);
+  dumper.dump_properties_.SetDumpMode("all");
+
+  OpDescPtr op_desc = CreateOpDesc("normal_op", "Normal");
+  GeTensorDesc tensor(GeShape({2,3}), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);
+  op_desc->SetWorkspaceBytes({64});
+
+  rtStream_t fake_stream = reinterpret_cast<rtStream_t>(0xaaaabbbb);
+
+  // 临时禁用 Adump 条件，避免 SaveDumpTask 自动调用
+  bool saved_overflow = dumper.overflow_enabled_;
+  dumper.overflow_enabled_ = false;
+  dumper.SaveDumpTask({0,0,0,0}, op_desc, 0x1000, {}, {}, ModelTaskType::MODEL_TASK_KERNEL, true, fake_stream);
+  dumper.overflow_enabled_ = saved_overflow;
+
+  // 设置工作空间地址
+  std::vector<uint64_t> space_addrs = {0x3000U};
+  dumper.SetWorkSpaceAddr(op_desc, space_addrs);
+
+  // 重置记录，然后手动调用 DumpOpWithAdump
+  ResetAdumpCall();
+  const auto &dump_info = dumper.op_list_.back();
+  Status ret = dumper.DumpOpWithAdump(dump_info);
+  EXPECT_EQ(ret, SUCCESS);
+
+  EXPECT_EQ(g_adump_call.call_count, 1);
+  const auto& tensors = g_adump_call.tensors;
+  EXPECT_EQ(tensors.size(), 3);
+  bool has_workspace = false;
+  for (const auto& t : tensors) {
+    if (t.type == Adx::TensorType::WORKSPACE) has_workspace = true;
+  }
+  EXPECT_TRUE(has_workspace);
+}
+// 测试输入黑名单在 FillInputTensorInfos 中生效
+TEST_F(UtestDataDumper, DumpOpWithAdump_InputBlacklist) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+  dumper.dump_properties_.SetDumpMode("input");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].input_indices = {0};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+  op_desc->AddInputDesc(tensor);  // 两个输入
+
+  ResetAdumpCall();
+  rtStream_t fake_stream = reinterpret_cast<rtStream_t>(0x12345678);
+  dumper.SaveDumpTask({0,0,0,0}, op_desc, 0x1000, {}, {}, ModelTaskType::MODEL_TASK_KERNEL, false, fake_stream);
+
+  EXPECT_EQ(g_adump_call.call_count, 1);
+  const auto& tensors = g_adump_call.tensors;
+  // 只有第二个输入（索引1）被保留
+  EXPECT_EQ(tensors.size(), 1);
+  EXPECT_EQ(tensors[0].type, Adx::TensorType::INPUT);
+  EXPECT_EQ(tensors[0].argsOffSet, 1);
+}
+
+// 测试输出黑名单在 FillOutputTensorInfos 中生效
+TEST_F(UtestDataDumper, DumpOpWithAdump_OutputBlacklist) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+  dumper.dump_properties_.SetDumpMode("output");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].output_indices = {0};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddOutputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);  // 两个输出
+
+  ResetAdumpCall();
+  rtStream_t fake_stream = reinterpret_cast<rtStream_t>(0x12345678);
+  dumper.SaveDumpTask({0,0,0,0}, op_desc, 0x1000, {}, {}, ModelTaskType::MODEL_TASK_KERNEL, false, fake_stream);
+
+  EXPECT_EQ(g_adump_call.call_count, 1);
+  const auto& tensors = g_adump_call.tensors;
+  // 只有第二个输出（索引1）被保留
+  EXPECT_EQ(tensors.size(), 1);
+  EXPECT_EQ(tensors[0].type, Adx::TensorType::OUTPUT);
+  EXPECT_EQ(tensors[0].argsOffSet, 1);  // input_count=0, output_index=1 => offset=1
+}
+
+// 测试 stream 为空时返回失败
+TEST_F(UtestDataDumper, DumpOpWithAdump_StreamNull) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.SetModelName("test_model");
+  dumper.SetModelId(123);
+  ResetAdumpCall();
+
+  OpDescPtr op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+
+  // 传入 stream = nullptr
+  rtStream_t null_stream = nullptr;
+  dumper.SaveDumpTask({0,0,0,0}, op_desc, 0x1000, {}, {}, ModelTaskType::MODEL_TASK_KERNEL, false, null_stream);
+
+  // DumpOpWithAdump 应返回失败，所以 Adump 不会被调用
+  EXPECT_EQ(g_adump_call.call_count, 0);
+  // 但 SaveDumpTask 会记录调用结果日志，不会导致异常
+}
+
+// 测试当所有张量被过滤时，返回 SUCCESS 且不调用 Adump
+TEST_F(UtestDataDumper, DumpOpWithAdump_EmptyTensors) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+  dumper.dump_properties_.SetDumpMode("output");
+
+  // 黑名单过滤所有输出
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].output_indices = {0,1};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddOutputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);  // 两个输出都被过滤
+
+  ResetAdumpCall();
+  rtStream_t fake_stream = reinterpret_cast<rtStream_t>(0x12345678);
+  dumper.SaveDumpTask({0,0,0,0}, op_desc, 0x1000, {}, {}, ModelTaskType::MODEL_TASK_KERNEL, false, fake_stream);
+
+  // 由于没有张量，DumpOpWithAdump 返回 SUCCESS 但不调用 Adump
+  EXPECT_EQ(g_adump_call.call_count, 0);
+}
+
+// 测试在 op_debug 模式下跳过 Data 节点
+TEST_F(UtestDataDumper, DumpOpWithAdump_SkipDataNode) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.SetModelName("test_model");
+  dumper.dump_properties_.is_train_op_debug_ = true;
+  ResetAdumpCall();
+
+  OpDescPtr op_desc = CreateOpDesc("data", "Data");
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor);
+
+  rtStream_t fake_stream = reinterpret_cast<rtStream_t>(0x12345678);
+  dumper.SaveDumpTask({0,0,0,0}, op_desc, 0x1000, {}, {}, ModelTaskType::MODEL_TASK_KERNEL, false, fake_stream);
+
+  // 由于是 Data 节点且 op_debug 开启，应跳过，Adump 不被调用
+  EXPECT_EQ(g_adump_call.call_count, 0);
+}
+
+// 测试 LoadDumpInfo 在 Adump 启用时直接返回
+TEST_F(UtestDataDumper, LoadDumpInfo_AdumpEnabled) {
+  RuntimeParam rts_param;
+  DataDumper dumper(&rts_param);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.SetModelName("test_model");
+  dumper.SetModelId(123);
+  dumper.dump_properties_.SetDumpMode("output");
+
+  // 添加一个 dummy op，但 LoadDumpInfo 应提前返回，不会构建任务
+  OpDescPtr op_desc = CreateOpDesc("conv", "conv");
+  dumper.SaveDumpTask({0,0,0,0}, op_desc, 0);
+
+  Status ret = dumper.LoadDumpInfo();
+  EXPECT_EQ(ret, SUCCESS);
 }
 
 }  // namespace ge
