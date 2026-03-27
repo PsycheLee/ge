@@ -615,99 +615,6 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
   return SUCCESS;
 }
 
-Status ModelHelper::CollectUsedCustomOpTypes(const GeRootModelPtr &ge_root_model,
-                                             std::set<std::string> &used_custom_op_types) const {
-  if (ge_root_model->GetRootGraph() != nullptr) {
-    const auto &root_graph = ge_root_model->GetRootGraph();
-    for (const auto &node : root_graph->GetAllNodes()) {
-      const std::string op_type = node->GetType();
-      if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
-        used_custom_op_types.insert(op_type);
-      }
-    }
-  }
-
-  const auto &subgraph_map = ge_root_model->GetSubgraphInstanceNameToModel();
-  for (const auto &subgraph_pair : subgraph_map) {
-    const auto &ge_model = subgraph_pair.second;
-    if (ge_model == nullptr || ge_model->GetGraph() == nullptr) {
-      continue;
-    }
-    const auto &graph = ge_model->GetGraph();
-    for (const auto &node : graph->GetAllNodes()) {
-      const std::string op_type = node->GetType();
-      if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
-        used_custom_op_types.insert(op_type);
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-Status ModelHelper::SerializeCustomOpKernel(const std::string &op_type_str, std::vector<uint8_t> &merged_kernels) {
-  const AscendString op_type(op_type_str.c_str());
-  auto op = CustomOpFactory::CreateCustomOp(op_type);
-  if (op == nullptr) {
-    GELOGW("[CUSTOM OP] create custom op failed when saving custom kernels, op_type:%s", op_type.GetString());
-    return SUCCESS;
-  }
-
-  auto serializable_op = dynamic_cast<PortableOp *>(op.get());
-  if (serializable_op == nullptr) {
-    GELOGI("[CUSTOM OP] custom op has no serializable capability, skip saving custom kernels, op_type:%s",
-           op_type.GetString());
-    return SUCCESS;
-  }
-
-  std::vector<uint8_t> kernel_bin;
-  const auto ret = serializable_op->Serialize(kernel_bin);
-  if (ret != GRAPH_SUCCESS) {
-    GELOGE(ret, "[Save][CustomKernelsPartition] serialize failed, op_type:%s", op_type.GetString());
-    return ret;
-  }
-
-  if (kernel_bin.empty()) {
-    return SUCCESS;
-  }
-
-  const std::string kernel_name = op_type.GetString();
-  CustomKernelItemHeader header;
-  header.magic = kCustomKernelItemMagic;
-  header.name_len = static_cast<uint32_t>(kernel_name.size());
-  header.bin_len = static_cast<uint32_t>(kernel_bin.size());
-
-  const auto *header_ptr = reinterpret_cast<const uint8_t *>(&header);
-  merged_kernels.insert(merged_kernels.end(), header_ptr, header_ptr + sizeof(header));
-  merged_kernels.insert(merged_kernels.end(), kernel_name.begin(), kernel_name.end());
-  merged_kernels.insert(merged_kernels.end(), kernel_bin.begin(), kernel_bin.end());
-  return SUCCESS;
-}
-
-Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
-                                               const GeRootModelPtr &ge_root_model) {
-  std::set<std::string> used_custom_op_types;
-  GE_ASSERT_SUCCESS(CollectUsedCustomOpTypes(ge_root_model, used_custom_op_types));
-
-  if (used_custom_op_types.empty()) {
-    GELOGI("[CUSTOM OP] No custom ops used in graph, skip saving custom kernels partition.");
-    return SUCCESS;
-  }
-
-  std::vector<uint8_t> merged_kernels;
-  for (const auto &op_type_str : used_custom_op_types) {
-    GE_ASSERT_SUCCESS(SerializeCustomOpKernel(op_type_str, merged_kernels));
-  }
-
-  if (merged_kernels.empty()) {
-    GELOGI("[CUSTOM OP] no custom kernels serialized, skip saving custom_kernels partition.");
-    return SUCCESS;
-  }
-
-  GELOGI("[CUSTOM OP] custom kernels partition size:%zu", merged_kernels.size());
-  return SaveModelPartition(om_file_save_helper, ModelPartitionType::CUSTOM_KERNELS,
-                            merged_kernels.data(), merged_kernels.size(), 0U);
-}
-
 Status ModelHelper::SaveTilingData(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                    const GeRootModelPtr &ge_root_model) {
   const HostResourceCenterPtr &host_resource_center = ge_root_model->GetHostResourceCenterPtr();
@@ -1608,24 +1515,6 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
       GELOGW("Load so bin store unsuccessful");
     }
   }
-  return SUCCESS;
-}
-
-Status ModelHelper::LoadCustomKernels(const OmFileLoadHelper &om_load_helper) const {
-  ModelPartition custom_kernel_partition;
-  if (om_load_helper.GetModelPartition(ModelPartitionType::CUSTOM_KERNELS, custom_kernel_partition, 0U) != SUCCESS) {
-    GELOGI("[CUSTOM OP] custom kernels partition not found, skip load.");
-    return SUCCESS;
-  }
-
-  if ((custom_kernel_partition.data == nullptr) || (custom_kernel_partition.size == 0U)) {
-    GELOGI("[CUSTOM OP] custom kernels partition is empty, skip load.");
-    return SUCCESS;
-  }
-
-  GE_CHK_STATUS_RET(CustomOpFactory::LoadCustomKernelsPartition(custom_kernel_partition.data,
-                                                                 custom_kernel_partition.size),
-                    "Load custom kernels partition failed.");
   return SUCCESS;
 }
 
