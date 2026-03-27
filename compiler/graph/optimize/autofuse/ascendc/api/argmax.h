@@ -18,23 +18,22 @@ namespace AscendC {
 // AR, float, R less than one repeat(64)
 template <typename T, bool isReuseSource = false>
 inline __aicore__ void ArgmaxLEOneRepeat(const LocalTensor<int64_t>& dstTensor, const LocalTensor<T>& srcTensor, 
-    const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t repeatTimes) 
+    const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t repeatTimes, const uint32_t last) 
 {
     LocalTensor<float> tailTmp = sharedTmpBuffer.ReinterpretCast<float>();
     LocalTensor<float> dstTensorLocal = sharedTmpBuffer[256].ReinterpretCast<float>();
 
-    uint32_t tailNum = (srcTensor.GetSize() / repeatTimes) % 64;
-    uint32_t copyNum = (tailNum == 0) ? 64 : tailNum;
+    uint32_t copyNum = last;
 
     for (uint32_t i = 0; i < repeatTimes; ++i) {
         Duplicate(tailTmp, -INFINITY, 64);
         if constexpr (std::is_same_v<T, float>) {
             AscendC::PipeBarrier<PIPE_V>();
-            DataCopy(tailTmp, srcTensor[i * copyNum], copyNum);
+            DataCopy(tailTmp, srcTensor[i * last], copyNum);
             AscendC::PipeBarrier<PIPE_V>();
         } else if constexpr (std::is_same_v<T, int32_t>) {
             AscendC::PipeBarrier<PIPE_V>();
-            Cast<float, int32_t>(tailTmp, srcTensor[i * copyNum], AscendC::RoundMode::CAST_NONE, copyNum);
+            Cast<float, int32_t>(tailTmp, srcTensor[i * last], AscendC::RoundMode::CAST_NONE, copyNum);
             AscendC::PipeBarrier<PIPE_V>();
         }
         WholeReduceMax<float, true>(dstTensorLocal, tailTmp, 64, 1, 1, 1, 8, AscendC::ReduceOrder::ORDER_ONLY_INDEX);
@@ -69,7 +68,7 @@ __aicore__ void ArgmaxGTOneRepeat(const LocalTensor<int64_t>& dstTensor, const L
     LocalTensor<float> tailTmp = sharedTmpBuffer[1792].ReinterpretCast<float>();
     LocalTensor<float> tmpdstTensor = sharedTmpBuffer[2048].ReinterpretCast<float>();
 
-    uint32_t tailNum = (srcTensor.GetSize() / first) % 64;
+    uint32_t tailNum = last % 64;
     tailNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t copyNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t tailCtrl = 1; // force tail process
@@ -188,11 +187,11 @@ __aicore__ void ArgmaxRA(const LocalTensor<int64_t>& dstTensor, const LocalTenso
     
     Duplicate(tmpdstTensor, 0.0f, tmpdstTensor.GetSize());
 
-    uint32_t tailNum = (srcTensor.GetSize() / first) % 64;
+    uint32_t tailNum = last % 64;
     tailNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t copyNum = (tailNum == 0) ? 64 : tailNum;
     uint32_t tailCtrl = 1; // force tail process
-    uint32_t tailOffset = (srcTensor.GetSize() / first) - tailNum;
+    uint32_t tailOffset = last - tailNum;
 
     if (first == 1) {
         Duplicate(tmpdstTensor, 0.0f, dstTensor.GetSize());
@@ -293,7 +292,7 @@ __aicore__ inline void ArgMaxExtend(const LocalTensor<T>& dst, const LocalTensor
         if constexpr (std::is_same_v<U, float>) {
             if (last <= 64) {
                 uint32_t repeatTimes = first;
-                ArgmaxLEOneRepeat<float, false>(dst, src, sharedTmpBuffer, repeatTimes);
+                ArgmaxLEOneRepeat<float, false>(dst, src, sharedTmpBuffer, repeatTimes, last);
             } else {
                 uint32_t repeatTimesOneRow = CeilDivision(last, 64);
                 ArgmaxGTOneRepeat<float, Pattern::Reduce::AR, false>(dst, src, sharedTmpBuffer, first, last, repeatTimesOneRow);
@@ -301,7 +300,7 @@ __aicore__ inline void ArgMaxExtend(const LocalTensor<T>& dst, const LocalTensor
         } else if constexpr (std::is_same_v<U, int32_t>) {
             if (last <= 64) {
                 uint32_t repeatTimes = first;
-                ArgmaxLEOneRepeat<int32_t, false>(dst, src, sharedTmpBuffer, repeatTimes);
+                ArgmaxLEOneRepeat<int32_t, false>(dst, src, sharedTmpBuffer, repeatTimes, last);
             } else {
                 uint32_t repeatTimesOneRow = CeilDivision(last, 64);
                 ArgmaxGTOneRepeat<int32_t, Pattern::Reduce::AR, false>(dst, src, sharedTmpBuffer, first, last, repeatTimesOneRow);
