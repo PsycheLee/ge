@@ -25,6 +25,7 @@ ResourceManager::~ResourceManager()
 
     aclrtContext oldCtx = nullptr;
     (void) aclrtGetCurrentContext(&oldCtx);
+    ACL_LOG_DEBUG("ResourceManager::~ResourceManager() aclrtSetCurrentContext start! context_: %p", context_);
     (void) aclrtSetCurrentContext(context_);
     if (current_mem_ != nullptr) {
         (void) aclrtFree(current_mem_);
@@ -32,6 +33,7 @@ ResourceManager::~ResourceManager()
     for (const auto addr : pending_mem_) {
         (void) aclrtFree(addr);
     }
+    ACL_LOG_DEBUG("ResourceManager::~ResourceManager() aclrtSetCurrentContext start! oldCtx: %p", oldCtx);
     (void) aclrtSetCurrentContext(oldCtx);
 }
 
