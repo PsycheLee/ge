@@ -1,5 +1,6 @@
 add_library(test_ascendc OBJECT
     ./test_utils.cpp
+    ./test_argmax.cpp
     ./test_transpose.cpp
     ./test_broadcast.cpp
     ./test_cast.cpp
