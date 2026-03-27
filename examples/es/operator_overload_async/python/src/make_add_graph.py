@@ -89,18 +89,13 @@ def run_graph_add_with_session(graph: Graph, session: Session) -> int:
     stream = None
     graph_added = False
     try:
-        #
-        # ret = acl.rt.set_device(DEVICE_ID)
-        # if ret != 0:
-        #     raise RuntimeError(f"acl.rt.set_device failed before create_stream, ret={ret}")
-
         # 5. 创建Stream
         stream, ret = acl.rt.create_stream()
         if ret != 0:
             raise RuntimeError(f"acl.rt.create_stream failed, ret={ret}")
         print("stream 创建成功")
 
-        # 申请input内存及数据传输
+        # 6. 申请input内存及数据传输
         input0 = Tensor([1.0, 1.0, 2.0, 2.0, 3.0, 3.0], None, DataType.DT_FLOAT, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
         input1 = Tensor([1, 1, 2, 2, 3, 3], None, DataType.DT_INT64, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
         input2 = Tensor([1, 1, 2, 2, 3, 3], None, DataType.DT_INT64, Format.FORMAT_ND, [2, 3], Placement.PLACEMENT_DEVICE)
@@ -134,9 +129,6 @@ def run_graph_add_with_session(graph: Graph, session: Session) -> int:
         traceback.print_exc()
         return -1
     finally:
-        # if device_outputs is not None:
-        #     for tensor in device_outputs:
-        #         tensor.close()
         if stream is not None:
             ret = acl.rt.destroy_stream(stream)
             if ret != 0:
