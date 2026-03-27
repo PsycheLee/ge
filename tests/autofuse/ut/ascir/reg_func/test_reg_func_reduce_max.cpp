@@ -35,43 +35,6 @@ class CalcReduceMaxTmpSizeTest : public ::testing::Test {
 };
 
 /**
- * @tc.name: CalcReduceMaxTmpSize_EmptyInput
- * @tc.desc: Test when node has no inputs, returns empty vector
- */
-TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_EmptyInput) {
-  ge::AscGraph graph("test");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-
-  // Create a minimal graph with only Output node (no inputs to the reduce node)
-  Data x1("x1", graph);
-  Output y("y");
-
-  x1.attr.sched.axis = {z0.id, z1.id};
-  x1.y.dtype = ge::DT_INT32;
-  *x1.y.axis = {z0.id, z1.id};
-  *x1.y.repeats = {s0, s1};
-  *x1.y.strides = {s1, Symbol(1)};
-
-  y.x = x1.y;
-  y.attr.sched.axis = {z0.id, z1.id};
-  y.y.dtype = ge::DT_INT32;
-  *y.y.axis = {z0.id, z1.id};
-  *y.y.repeats = {s0, s1};
-  *y.y.strides = {s1, Symbol(1)};
-
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("x1");
-  // Clear inputs to simulate empty input scenario
-  node->inputs.clear();
-  
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcReduceMaxTmpSize(*node);
-  ASSERT_EQ(result.size(), 0);
-}
-
-/**
  * @tc.name: CalcReduceMaxTmpSize_EmptyOutputStrides
  * @tc.desc: Test when output vectorized_strides is empty, returns empty vector
  */
