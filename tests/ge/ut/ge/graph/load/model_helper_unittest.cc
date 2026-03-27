@@ -700,16 +700,29 @@ TEST_F(UtestModelHelper, LoadTilingDataSuccess) {
   EXPECT_EQ(model_helper.LoadTilingData(load_helper, ge_root_model), SUCCESS);
 }
 
-TEST_F(UtestModelHelper, NotContainSoBin)
-{
+TEST_F(UtestModelHelper, LoadCustomKernelsPartitionMissingSuccess) {
   OmFileLoadHelper load_helper;
-  ModelHelper model_helper;
   load_helper.is_inited_ = true;
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
-  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
-  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
+  load_helper.model_contexts_.emplace_back(OmFileContext{});
+
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, LoadCustomKernelsEmptyPartitionSuccess) {
+  OmFileLoadHelper load_helper;
+  load_helper.is_inited_ = true;
+
+  OmFileContext cur_ctx;
+  ModelPartition custom_partition;
+  custom_partition.type = ModelPartitionType::CUSTOM_KERNELS;
+  custom_partition.data = nullptr;
+  custom_partition.size = 0U;
+  cur_ctx.partition_datas_.push_back(custom_partition);
+  load_helper.model_contexts_.push_back(cur_ctx);
+
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
 }
 
 TEST_F(UtestModelHelper, LoadOpSoBinDataFail)
