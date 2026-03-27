@@ -50,6 +50,7 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rts/rts_kernel.h"
+#include "runtime/rt.h"
 #include "platform/soc_spec.h"
 #include "common/kernel_handles_manager/kernel_handle_utils.h"
 #include "graph/load/model_manager/kernel/kernel_register_info_builder.h"
@@ -934,10 +935,12 @@ Status DavinciModel::SetTSDevice() {
 Status DavinciModel::OpDebugRegister() {
   if (GetDumpProperties().IsOpDebugOpen() && (!is_op_debug_reg_)) {
     const uint32_t op_debug_mode = GetDumpProperties().GetOpDebugMode();
-    const auto ret = opdebug_register_.RegisterDebugForModel(rt_model_handle_, op_debug_mode, data_dumper_);
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Call][RegisterDebugForModel] Register known shape op debug failed, ret: 0x%X", ret);
-      return ret;
+    if (!ShouldDisableDump()) {
+      const auto ret = opdebug_register_.RegisterDebugForModel(rt_model_handle_, op_debug_mode, data_dumper_);
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Call][RegisterDebugForModel] Register known shape op debug failed, ret: 0x%X", ret);
+        return ret;
+      }
     }
     is_op_debug_reg_ = true;
   }
@@ -946,7 +949,9 @@ Status DavinciModel::OpDebugRegister() {
 
 void DavinciModel::OpDebugUnRegister() {
   if (is_op_debug_reg_) {
-    opdebug_register_.UnregisterDebugForModel(rt_model_handle_);
+    if (!ShouldDisableDump()) {
+      opdebug_register_.UnregisterDebugForModel(rt_model_handle_);
+    }
     is_op_debug_reg_ = false;
   }
   return;
@@ -8119,7 +8124,8 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
   data_dumper_.SetOmName(om_name_);
   data_dumper_.SetComputeGraph(graph);
   data_dumper_.SetRefInfo(saved_task_addrs_);
-
+  data_dumper_.SetStreamList(stream_list_);
+  
   int32_t tmp_device_id = -1;
   GE_CHK_RT_RET(aclrtGetDevice(&tmp_device_id));
   data_dumper_.SetDeviceId(static_cast<uint32_t>(tmp_device_id));

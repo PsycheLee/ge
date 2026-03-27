@@ -617,6 +617,8 @@ class DavinciModel {
     OpDebugUnRegister();
   }
 
+  bool ShouldDisableDump() const { return data_dumper_.ShouldDisableDump(); }
+
   void ResetDumpFsmState() {
     dump_fsm_state_.clear();
     size_t num = GetDumpProperties().GetDumpOpRangeSize(dump_model_name_, om_name_);
