@@ -110,7 +110,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
     CHK_RET(HcomGenerateCclOpTag(opType.c_str(), comm, group.c_str(), cTag));
     sTag = cTag;
   } else if (opType == HCCL_KERNEL_OP_TYPE_SEND) {
-    // Send/Receive 算子的 tag 为 group + sr_tag + src_rank + dest_rank
+    // Send/Receive 算子的 tag 需一致（用于注册获取资源），为 "SendRecv" + srTag + srcRank + destRank + group name hash + op index in group
     uint32_t srTag = privateDefBuf->srTag;
     std::string sSrTag = std::to_string(srTag);
     destRank = privateDefBuf->destRank;
@@ -121,7 +121,6 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
       std::string sSrcRank = std::to_string(srcRank);
       HCCL_DEBUG("[Generate][OpTag][Send]: group[%s], srTag[%s], srcRank[%s], dstRank[%s]", group.c_str(), sSrTag.c_str(), sSrcRank.c_str(), sDestRank.c_str());
-      sTag = group + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     } else {
       char *groupname = nullptr;
       CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
@@ -131,9 +130,13 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
       std::string sSrcRank = std::to_string(srcRank);
       identifier = std::string(groupname);
       HCCL_DEBUG("[Generate][OpTag][Send]: identifier[%s], srTag[%s], srcRank[%s], dstRank[%s]", identifier.c_str(), sSrTag.c_str(), sSrcRank.c_str(), sDestRank.c_str());
-      sTag = identifier + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     }
+    std::string baseTag = "SendRecv_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
+    char cTag[CCL_OP_TAG_MAX_LEN];
+    CHK_RET(HcomGenerateCclOpTag(baseTag.c_str(), comm, group.c_str(), cTag));  
+    sTag = cTag;
   } else if (opType == HCCL_KERNEL_OP_TYPE_RECEIVE) {
+    // Send/Receive 算子的 tag 需一致（用于注册获取资源），为 "SendRecv" + srTag + srcRank + destRank + group name hash + op index in group
     uint32_t srTag = privateDefBuf->srTag;
     std::string sSrTag = std::to_string(srTag);
     srcRank = privateDefBuf->srcRank;
@@ -144,7 +147,6 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
       std::string sDestRank = std::to_string(destRank);
       HCCL_DEBUG("[Generate][OpTag][Recv]: group[%s], srTag[%s], srcRank[%s], dstRank[%s]", group.c_str(), sSrTag.c_str(), sSrcRank.c_str(), sDestRank.c_str());
-      sTag = group + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     } else {
       char *groupname = nullptr;
       CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
@@ -154,8 +156,11 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
       std::string sDestRank = std::to_string(destRank);
       identifier = std::string(groupname);
       HCCL_DEBUG("[Generate][OpTag][Recv]: identifier[%s], srTag[%s], srcRank[%s], dstRank[%s]", identifier.c_str(), sSrTag.c_str(), sSrcRank.c_str(), sDestRank.c_str());
-      sTag = identifier + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     }
+    std::string baseTag = "SendRecv_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
+    char cTag[CCL_OP_TAG_MAX_LEN];
+    CHK_RET(HcomGenerateCclOpTag(baseTag.c_str(), comm, group.c_str(), cTag));  
+    sTag = cTag;
   } else {
     HCCL_ERROR("[Generate][OpTag]errNo[0x%016llx] get tag name failed. op type[%s] is invalid.",
                HCOM_ERROR_CODE(HCCL_E_PARA), opType.c_str());
@@ -1938,7 +1943,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendOpKernel(const ge::GETaskInfo &task,
   } else {
     bool openSourceTag = false;
     CHK_RET(IsUsingOpenSource(openSourceTag));
-    if (openSourceTag) {      
+    if (openSourceTag) {
       HCCL_INFO("[HcomSendOpKernel] enter opensource produce, call HcceSendGraphMode");
       CHK_RET(HcceSendGraphMode(
         inputDataPtr, count, dataType, destRank, groupName.c_str(), streamMain,
