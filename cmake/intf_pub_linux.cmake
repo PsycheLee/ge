@@ -14,6 +14,11 @@ else ()
     set(OPTIMIZE_OPTION "-O2")
 endif ()
 
+set(FORTIFY_SOURCE_OPTION "")
+if (NOT OPTIMIZE_OPTION STREQUAL "-O0")
+    set(FORTIFY_SOURCE_OPTION "-D_FORTIFY_SOURCE=2")
+endif ()
+
 include_guard(GLOBAL)
 if (TARGET intf_pub)
     message(STATUS "found intf_pub")
@@ -27,7 +32,7 @@ target_compile_options(intf_pub_base INTERFACE
     ${OPTIMIZE_OPTION}
     -Werror -fno-common -Wextra -Wfloat-equal -Wall -fPIC
     -fstack-protector-strong
-    -D_FORTIFY_SOURCE=2
+    ${FORTIFY_SOURCE_OPTION}
     $<$<CONFIG:Debug>:-g>
     $<$<BOOL:${ENABLE_ASAN}>:
         -Wno-maybe-uninitialized -fsanitize=address -fsanitize=leak -fsanitize-recover=address,all
