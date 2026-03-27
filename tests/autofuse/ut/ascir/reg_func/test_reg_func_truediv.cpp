@@ -38,6 +38,7 @@ protected:
  */
 TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
 {
+    ge::AscGraph graph("test");
     auto s0 = graph.CreateSizeVar("s0");
     auto s1 = graph.CreateSizeVar("s1");
     auto s2 = graph.CreateSizeVar("s2");
