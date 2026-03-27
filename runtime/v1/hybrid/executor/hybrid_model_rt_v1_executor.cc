@@ -287,6 +287,7 @@ Status HybridModelRtV1Executor::Cleanup() {
 
 Status HybridModelRtV1Executor::InitExecutionContext(CallbackManager *const callback_manager) {
   GE_CHK_RT_RET(aclrtGetCurrentContext(&context_.rt_context));
+  GELOGI("HybridModelRtV1Executor::InitExecutionContext aclrtSetCurrentContext start! current_: %p", context_.rt_context);
   if (context_.rt_context != nullptr) {
     GE_CHK_RT_RET(aclrtSetCurrentContext(context_.rt_context));
   }
