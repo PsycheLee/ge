@@ -845,7 +845,6 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     streamNum = 0;
   }
 
-  HCCL_INFO("[HcomOpsKernelBuilder] Clean stream2......");
   if (ge::AttrUtils::SetInt(node.GetOpDesc(), "used_stream_num", streamNum) == false) {
     HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set stream number[%llu] to OpDesc failed.", HCCL_E_PARA,
                sCollectiveType.c_str(), streamNum);
