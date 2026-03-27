@@ -2966,7 +2966,7 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   CHK_RET(SetAttachedStream(task));
 
   // 激活从流
-  CHK_RET(ActivateAttachedStreams(task));
+  // CHK_RET(ActivateAttachedStreams(task));
 
   // 清空aiv buffer
   rtStream_t streamMain;
@@ -3054,7 +3054,7 @@ ge::Status HcomOpsKernelInfoStore::UnloadTask(ge::GETaskInfo &task) {
   CHK_RET(HcomSetWorkflowMode(lastWorkflowMode));
 
   // 反激活从流
-  CHK_RET(DeactivateAttachedStreams(task));
+  // CHK_RET(DeactivateAttachedStreams(task));
 
   taskIdLock.lock();
   taskIDtoTag_.erase(task.id);
