@@ -17,11 +17,10 @@
 #include "ascir.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
+#include "defalut_reg_func.h"
 
 namespace ge {
 namespace ascir {
-
-extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcRemainderTmpSize(const ge::AscNode &node);
 
 using namespace testing;
 using namespace ge::ascir_op;

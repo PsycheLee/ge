@@ -94,6 +94,11 @@ class TestApiRemainder : public testing::Test {
       param.src0[i] = input;
       param.src1[i] = input1;
       // remainder = dividend - floor(dividend / divisor) * divisor
+      // Avoid division by zero
+      if (input1 == 0.0f) {
+        param.exp[i] = 0.0f;
+        continue;
+      }
       param.exp[i] = input - std::floor(input / input1) * input1;
     }
   }
