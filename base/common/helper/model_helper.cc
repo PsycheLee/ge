@@ -872,7 +872,7 @@ Status ModelHelper::SaveRootModelLoop(std::shared_ptr<OmFileSaveHelper> &om_file
                                       const std::map<std::string, GeModelPtr> &name_to_ge_model,
                                       std::vector<ge::Buffer> &model_buffers,
                                       std::vector<ge::Buffer> &task_buffers,
-                                      bool is_partitioned, size_t &cur_index) {
+                                      size_t &cur_index) {
   for (; cur_index < model_names.size(); ++cur_index) {
     const auto model_name = model_names[cur_index];
     GELOGD("cur model %s index is %zu", model_name.c_str(), cur_index);
@@ -908,7 +908,7 @@ Status ModelHelper::InitFirstGeModel(const GeRootModelPtr &ge_root_model,
 }
 
 Status ModelHelper::SavePartitionedFirstModel(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
-                                              const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,
+                                              const GeRootModelPtr &ge_root_model, GeModelPtr &first_ge_model,
                                               const ComputeGraphPtr &root_graph, bool is_unknown_shape,
                                               std::vector<ge::Buffer> &model_buffers,
                                               std::vector<ge::Buffer> &task_buffers, size_t &cur_index) {
@@ -976,7 +976,7 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   }
 
   GE_ASSERT_SUCCESS(SaveRootModelLoop(om_file_save_helper, model_names, name_to_ge_model,
-                                       model_buffers, task_buffers, is_partitioned, cur_index));
+                                       model_buffers, task_buffers, cur_index));
 
   GE_ASSERT_SUCCESS(
       SaveModelHeader(om_file_save_helper, first_ge_model, model_names.size(), is_so_store_, is_unknown_shape),
