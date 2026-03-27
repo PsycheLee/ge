@@ -18,8 +18,9 @@
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/thread_pool/thread_pool.h"
 #include "common/context/local_context.h"
+#include "platform/platform_info.h"
 #include "mmpa/mmpa_api.h"
-
+#include "runtime/v2/kernel/common_kernel_impl/platform.h"
 
 namespace {
 uint32_t GetThreadNum() {
@@ -84,6 +85,7 @@ ge::Status CustomGraphOptimizer::GetAttributes(ge::GraphOptimizerAttribute &attr
 
 Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   GELOGI("entering optimize subgraph post proc");
+  GE_TIMESTAMP_START(CustomGraphOptimizer);
   std::vector<CompileTask> compile_tasks;
   for (const auto &node : graph.GetAllNodes()) {
     auto op_type = node->GetType();
@@ -98,7 +100,10 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
       }
       const auto op_compile_context_holder = gert::KernelRunContextBuilder().Build(node->GetOpDesc());
       const auto op_compile_context = reinterpret_cast<gert::OpCompileContext *>(op_compile_context_holder.context_);
-      
+      fe::PlatFormInfos platform_info;
+      fe::OptionalInfos optional_infos;
+      op_compile_context->GetPlatformInfos(platform_info, optional_infos);
+      GELOGD("soc_version is %s, core num is %d", optional_infos.GetSocVersion().c_str(), platform_info.GetCoreNum());
       compile_tasks.push_back({compilable_op_ptr, op_compile_context, op_type});
     }
   }
@@ -120,12 +125,13 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   }
   
   for (auto &f : vector_future) {
-    Status ret = f.get();
+    const Status ret = f.get();
     if (ret != SUCCESS) {
       GELOGE(ret, "[Compile][CustomOp] failed");
       return ret;
     }
   }
+  GE_TIMESTAMP_END(CustomGraphOptimizer, "CustomOptimizeSubgraphPostProc");
   return SUCCESS;
 }
 } // namespace ge
