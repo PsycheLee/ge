@@ -27,6 +27,7 @@ add_library(test_ascendc OBJECT
     ./test_transpose.cpp
     ./test_gather.cpp
     ./test_subs.cpp
+    ./test_true_div.cpp
     ./test_floor_div.cpp
     ./test_brc_inline_api.cpp
     ./test_abs_extend.cpp)
