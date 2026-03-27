@@ -72,6 +72,12 @@ Register::Register() {
   const std::string kAscendcExp2RegBaseStr = {
 #include "exp2_reg_base.h"
   };
+  const std::string kAscendcFrexpRegBaseStr = {
+#include "frexp_reg_base.h"
+  };
+  const std::string kAscendcLog1pRegBaseStr = {
+#include "log1p_reg_base.h"
+  };
   const std::string kAscendcErfRegBaseStr = {
 #include "erf_reg_base.h"
   };
@@ -107,6 +113,8 @@ Register::Register() {
       {"datacopy_nddma_reg_base.h", kAscendcDatacopyNddmaRegBaseStr},
       {"pow_reg_base.h", kAscendcPowRegBaseStr},
       {"exp2_reg_base.h", kAscendcExp2RegBaseStr},
+      {"frexp_reg_base.h", kAscendcFrexpRegBaseStr},
+      {"log1p_reg_base.h", kAscendcLog1pRegBaseStr},
       {"erf_reg_base.h", kAscendcErfRegBaseStr},
       {"tanh_reg_base.h", kAscendcTanhRegBaseStr},
       {"reduce_init_reg_base.h", kAscendcReduce_initRegBase},
