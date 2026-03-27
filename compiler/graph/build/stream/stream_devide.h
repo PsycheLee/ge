@@ -110,7 +110,7 @@ public:
       }
     }
     for (int i = 1; i <= node_num; i++) {
-      if (!v[x]) {
+      if (!v[i]) {
         route.push_back({i});
         v[i] = 1;
       }
