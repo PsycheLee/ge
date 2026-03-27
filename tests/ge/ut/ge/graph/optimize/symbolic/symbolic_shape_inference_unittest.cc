@@ -738,7 +738,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslice_infershape) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_1) {
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape) {
   const auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
@@ -787,7 +787,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_1) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_1_5) {
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_with_no_optiional_input) {
   const auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
@@ -830,7 +830,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_1_5) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_2) {
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_with_negative) {
   const auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
@@ -879,7 +879,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslicev2_infershape_2) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_1) {
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape) {
   const auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
@@ -925,7 +925,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_1) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_1_5) {
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_with_no_optiional_input) {
   const auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
@@ -965,7 +965,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_1_5) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_2) {
+TEST_F(SymbolicShapeInferenceUT, test_stridedslicev3_infershape_with_negative) {
   const auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0"}).data(), 1), 0);
@@ -3095,6 +3095,64 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForGatherNd) {
 
   std::vector<int64_t> const_data = {11, 22, 33, 44, 55, 66};
   std::vector<int64_t> const_dim = {2, 3};
+  auto const0 = EsCreateConstInt64(graph_, const_data.data(), const_dim.data(), const_dim.size());
+  ASSERT_NE(const0, nullptr);
+
+  auto gather_nd = EsGatherNd(data0, const0, false);
+  ASSERT_EQ(EsSetGraphOutput(gather_nd, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("GatherNd");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(1)->SetDataType(DT_INT32);
+  std::vector<Expression> expect_dim = {Symbol(2), ge::Symbol("s3")};
+  ExpectNodeInfo expect_node("GatherNd", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, InferShapeForGatherNd_with_invalid_input_1) {
+  auto data0 = EsCreateGraphInputWithDetails(
+      graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+
+  std::vector<int64_t> const_data = {11, 22, 33, 44, 55, 66};
+  std::vector<int64_t> const_dim = {2, -1};
+  auto const0 = EsCreateConstInt64(graph_, const_data.data(), const_dim.data(), const_dim.size());
+  ASSERT_NE(const0, nullptr);
+
+  auto gather_nd = EsGatherNd(data0, const0, false);
+  ASSERT_EQ(EsSetGraphOutput(gather_nd, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("GatherNd");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(1)->SetDataType(DT_INT32);
+  std::vector<Expression> expect_dim = {Symbol(2), ge::Symbol("s3")};
+  ExpectNodeInfo expect_node("GatherNd", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, InferShapeForGatherNd_with_invalid_input_2) {
+  auto data0 = EsCreateGraphInputWithDetails(
+      graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+
+  std::vector<int64_t> const_data = {11, 22, 33, 44, 55, 66, 77, 88, 99, 0};
+  std::vector<int64_t> const_dim = {2, 5};
   auto const0 = EsCreateConstInt64(graph_, const_data.data(), const_dim.data(), const_dim.size());
   ASSERT_NE(const0, nullptr);
 

@@ -139,11 +139,14 @@ graphStatus InferShape4GatherNd(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_TRUE(indices_dim >= 1, "indices_dim must be >= 1, but got %lld", indices_dim);
   
   const auto k_symbol = indices_shape->GetDim(indices_dim - 1);
+  GELOGE(1, "k is %s.", k_symbol.Serialize().get());
   int64_t k_value = -1;
-  if (!k_symbol.GetConstValue<int64_t>(k_value) || k_value < 0 || k_value > data_dim) {
-    GELOGW("Invalid last indices value %lld, data dim %lld, node %s.", k_value, data_dim, context->GetNodeName());
+  if (!k_symbol.GetConstValue<int64_t>(k_value)) {
+    GELOGW("Last indices is not const in node %s.", context->GetNodeName());
     return UNSUPPORTED;
   }
+  ASSERT_SYMBOL_GE(k_symbol, Symbol(0));
+  ASSERT_SYMBOL_LE(k_symbol, Symbol(data_dim));
   
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
