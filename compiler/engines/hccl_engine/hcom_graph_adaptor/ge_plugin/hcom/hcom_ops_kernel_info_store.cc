@@ -2417,6 +2417,7 @@ HcclResult HcomOpsKernelInfoStore::SetAttachedStream(const ge::GETaskInfo &task)
   HCCL_KERNEL_INFO_PRIVATE_DEF *privateDefBuf = reinterpret_cast<HCCL_KERNEL_INFO_PRIVATE_DEF *>(task.privateDef);
   rtStream_t *streamPtr = const_cast<rtStream_t *>(task.rt_attached_streams.data());
   s32 streamNum = task.rt_attached_streams.size();
+  HCCL_INFO("attachedAttachedStream] streamNum[%d]", streamNum);
   uint32_t graphId = privateDefBuf->graphId;
   if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
     CHK_RET(GetGroupFromTaskInfo(task, group));
