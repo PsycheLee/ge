@@ -32,7 +32,7 @@
 #include "kernel_basic_intf.h"                       // For SetMaskNorm, ResetMask, PipeBarrier
 
 namespace AscendC {
-namespace Internal {
+namespace __AutoFusionApiImpl {
 
 // ============================================================================
 // Constants for int32_t reduction
@@ -496,6 +496,9 @@ __aicore__ inline void ReduceMaxExtendImpl(const LocalTensor<int32_t>& dstTensor
     ResetMask();
 }
 
+} // namespace __AutoFusionApiImpl
+} // namespace AscendC
+
 // ============================================================================
 // ReduceMaxExtend - Public API (with sharedTmpBuffer)
 // ============================================================================
@@ -520,11 +523,9 @@ __aicore__ inline void ReduceMaxExtend(const LocalTensor<T>& dstTensor,
         "ReduceMaxExtend: unsupported pattern! Only AR and RA patterns are supported.");
     
     // Use vmax-based implementation for int32_t
-    ReduceMaxExtendImpl<pattern, isReuseSource>(
+    AscendC::__AutoFusionApiImpl::ReduceMaxExtendImpl<pattern, isReuseSource>(
         dstTensor, srcTensor, sharedTmpBuffer, srcShape, srcInnerPad);
 }
 
-} // namespace Internal
-} // namespace AscendC
 
 #endif // IMPL_REDUCE_MAX_EXTEND_H_

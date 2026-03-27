@@ -3,6 +3,7 @@ set(ascendc_api_extend_src
     reduce.h
     reduce_prod.h
     reduce_any.h
+    reduce_max.h
     duplicate.h
     broadcast.h
     compare.h
@@ -38,7 +39,6 @@ set(ascendc_api_extend_src
     scalar_maximum.h
     scalar_minimum.h
     abs.h
-    reduce_max.h
     )
 
 set(generated_files)
