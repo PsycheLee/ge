@@ -17,6 +17,8 @@ set(ascendc_api_regbase_extend_src
         where_v2.h
         erf.h
         exp2.h
+        log1p.h
+        frexp.h
         tanh.h
         sub.h
         div.h
