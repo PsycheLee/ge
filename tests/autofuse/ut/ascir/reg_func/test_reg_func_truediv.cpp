@@ -76,7 +76,7 @@ TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenNo
     *div.y.strides = {s1, Symbol(1)};
 
     std::shared_ptr<ge::AscNode> node = graph.FindNode("div");
-    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcDivTmpSize(*node);
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcTrueDivTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
     ASSERT_EQ(result[0]->size, ge::Symbol(8192));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
