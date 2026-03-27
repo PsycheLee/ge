@@ -25,6 +25,42 @@
 
 using namespace std;
 namespace fe {
+class EnvVarGuard {
+public:
+    EnvVarGuard(const char* var_name, const char* new_value) 
+        : var_name_(var_name), saved_value_(nullptr) {
+        MM_SYS_GET_ENV(var_name_, saved_value_);
+        int32_t err = 0;
+        MM_SYS_SET_ENV(var_name_, new_value, 1, err);
+    }
+    
+    void Restore() {
+        if (!restored_) {
+            int32_t err = 0;
+            if (saved_value_ != nullptr) {
+                MM_SYS_SET_ENV(var_name_.c_str(), saved_value_, 1, err);
+            } else {
+                // 原值为空，删除环境变量
+                MM_SYS_SET_ENV(var_name_.c_str(), "", 1, err);
+            }
+            restored_ = true;
+        }
+    }
+    
+    ~EnvVarGuard() {
+        Restore();  // 析构时确保恢复
+    }
+    
+    // 禁止拷贝
+    EnvVarGuard(const EnvVarGuard&) = delete;
+    EnvVarGuard& operator=(const EnvVarGuard&) = delete;
+    
+private:
+    std::string var_name_;
+    const char_t* saved_value_;
+    bool restored_ = false;
+};
+
 std::string GetCodeDir() {
   static std::string gCachedCodeDir;
   if (gCachedCodeDir.empty()) {
