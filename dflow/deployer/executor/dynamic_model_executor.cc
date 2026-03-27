@@ -17,7 +17,6 @@
 #include "common/utils/heterogeneous_profiler.h"
 #include "common/utils/rts_api_utils.h"
 #include "common/dump/dump_manager.h"
-#include "graph/load/model_manager/model_manager.h"
 #include "aicpu/aicpu_schedule/aicpusd_interface.h"
 #include "aicpu/aicpu_schedule/aicpusd_info.h"
 #include "aicpu/queue_schedule/dgw_client.h"
@@ -1048,7 +1047,7 @@ Status DynamicModelExecutor::CreateFakeAicpuModelAndStream() {
       GE_CHK_RT_RET(rtModelGetId(aicpu_model_handle_, &aicpu_model_id_));
     }
     if (aicpu_stream_ == nullptr) {
-      uint32_t stream_flags = ACL_STREAM_CPU_SCHEDULE;
+      uint32_t stream_flags = ACL_STREAM_CPU_SCHEDULE | ACL_STREAM_PERSISTENT;
       DF_CHK_ACL_RET(aclrtCreateStreamWithConfig(&aicpu_stream_, kDefaultStreamPriority, stream_flags));
       DF_CHK_ACL_RET(aclrtStreamGetId(aicpu_stream_, &aicpu_stream_id_));
     }

@@ -342,6 +342,7 @@ set(STUB_HEADER_LIST
     ${GE_METADEF_INC_DIR}/external/graph/operator_factory.h
     ${GE_METADEF_INC_DIR}/external/graph/types.h
     ${GE_METADEF_INC_DIR}/external/hcom/hcom_topo_info.h
+    ${GE_METADEF_INC_DIR}/graph/custom_op_factory.h
     ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils.h
     ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils_ex.h
     ${GE_METADEF_INC_DIR}/graph/utils/node_utils_ex.h
@@ -403,6 +404,7 @@ target_compile_options(atc_stub_graph PRIVATE
     -fno-common
     -Os
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 target_link_libraries(atc_stub_graph
@@ -448,6 +450,7 @@ add_dependencies(fwk_stub_graph graph_stub)
 target_compile_options(fwk_stub_graph PRIVATE
     -Wfloat-equal
     -fno-common
+    -Wno-unused-parameter
 )
 
 target_include_directories(fwk_stub_graph PRIVATE
