@@ -570,8 +570,8 @@ Status KernelTaskInfo::DistributeTask() {
   launch_kernel_param.args = args_;
   launch_kernel_param.args_size =
       customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
-  // aicore算子设置成block_dim，其他类型的算子设置为1
-  if (IsAllKernel(task_type_) || ModelUtils::IsAICoreKernel(kernel_type_)) {
+  // aicore和aicpu_kfc算子设置成block_dim，其他类型的算子设置为1
+  if (IsAllKernel(task_type_) || ModelUtils::IsAICoreKernel(kernel_type_) || kernel_type_ == ccKernelType::AI_CPU_KFC) {
     launch_kernel_param.block_dim = block_dim_;
     GE_ASSERT_SUCCESS(ReportL0ExceptionDumpInfo(op_desc_, l0_dump_list_), "[%s] report l0 exception dump addr failed",
                       op_desc_->GetNamePtr());
@@ -749,7 +749,7 @@ Status KernelTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
     return SUCCESS;
   }
   GELOGD("Distribute wait task begin");
-  rtEvent_t rt_event = nullptr;
+  aclrtEvent rt_event = nullptr;
   if (davinci_model_->GetEventByStream(stream_, rt_event) != SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "Call GetEventByStream failed");
     GELOGE(FAILED, "[Call][GetEventByStream] Call GetEventByStream failed");
@@ -759,7 +759,7 @@ Status KernelTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
   uint32_t timeout = 0xffffffff;
   (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_BLOCKING_OP_TIMEOUT, timeout);
   GE_CHK_RT_RET(rtStreamWaitEventWithTimeout(stream_, rt_event, timeout));
-  GE_CHK_RT_RET(rtEventReset(rt_event, stream_));
+  GE_CHK_RT_RET(aclrtResetEvent(rt_event, stream_));
 
   return SUCCESS;
 }
@@ -1597,8 +1597,8 @@ Status KernelTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_ba
 }
 
 Status KernelTaskInfo::Release() {
-  rtContext_t ctx = nullptr;
-  GE_CHK_RT(rtCtxGetCurrent(&ctx));
+  aclrtContext ctx = nullptr;
+  GE_CHK_RT(aclrtGetCurrentContext(&ctx));
 
   args_ = nullptr;
   kernel_name_arg_ = nullptr;
