@@ -103,7 +103,6 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
       fe::PlatFormInfos platform_info;
       fe::OptionalInfos optional_infos;
       op_compile_context->GetPlatformInfos(platform_info, optional_infos);
-      GELOGD("soc_version is %s, core num is %d", optional_infos.GetSocVersion().c_str(), platform_info.GetCoreNum());
       compile_tasks.push_back({compilable_op_ptr, op_compile_context, op_type});
     }
   }
