@@ -16,11 +16,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
-#include "./ge_error_codes.h"
-
-namespace gert {
-class EagerOpExecutionContext;
-}
+#include "graph/ge_error_codes.h"
 
 namespace ge {
 class BaseCustomOp {
