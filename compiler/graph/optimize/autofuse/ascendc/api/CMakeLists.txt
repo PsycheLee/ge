@@ -23,6 +23,7 @@ set(ascendc_api_extend_src
     datacopy.h
     isfinite.h
     reduce_init.h
+    remainder.h
     cast.h
     reciprocal.h
     transpose_base_type.h

@@ -28,6 +28,7 @@ add_library(test_ascendc OBJECT
     ./test_gather.cpp
     ./test_subs.cpp
     ./test_floor_div.cpp
+    ./test_remainder.cpp
     ./test_brc_inline_api.cpp
     ./test_abs_extend.cpp)
 target_link_libraries(test_ascendc
