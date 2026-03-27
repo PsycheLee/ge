@@ -134,7 +134,6 @@ HcclResult DlHcclFunction::init() {
   dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherGraphMode");
   CHK_PTR_NULL(dlHcclAllGatherGraphModeFunc);
 
-<<<<<<< HEAD
   dlHcclAlltoAllGraphModeFunc = (HcclResult (*)(const void *, uint64_t, HcclDataType, const void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAlltoAllGraphMode");
   CHK_PTR_NULL(dlHcclAlltoAllGraphModeFunc);
 
@@ -143,10 +142,6 @@ HcclResult DlHcclFunction::init() {
 
   dlHcclAlltoAllVCGraphModeFunc = (HcclResult (*)(const void *, const void *, HcclDataType, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAlltoAllVCGraphMode");
   CHK_PTR_NULL(dlHcclAlltoAllVCGraphModeFunc);
-=======
-  dlHcclAllGatherVGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t,  const void *,  const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherVGraphMode");
- 	CHK_PTR_NULL(dlHcclAllGatherVGraphModeFunc);
->>>>>>> origin/A5_0327
 
   return HCCL_SUCCESS;
 }
