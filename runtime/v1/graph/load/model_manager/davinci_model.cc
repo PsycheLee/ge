@@ -50,6 +50,7 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rts/rts_kernel.h"
+#include "runtime/rt.h"
 #include "platform/soc_spec.h"
 #include "common/kernel_handles_manager/kernel_handle_utils.h"
 #include "graph/load/model_manager/kernel/kernel_register_info_builder.h"
@@ -57,6 +58,17 @@
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/util.h"
 #include "acl/acl_mdl.h"
+
+extern "C" {
+  typedef int32_t (*AdumpDumpTensorWithCfgFunc)(
+  const char* op_type,
+  const char* op_name,
+  const std::vector<Adx::TensorInfo>& tensors,
+  rtStream_t stream,
+  const Adx::DumpCfg& cfg);
+
+  __attribute__((weak)) AdumpDumpTensorWithCfgFunc AdumpDumpTensorWithCfg = nullptr;
+}
 
 namespace ge {
 namespace {
@@ -934,10 +946,12 @@ Status DavinciModel::SetTSDevice() {
 Status DavinciModel::OpDebugRegister() {
   if (GetDumpProperties().IsOpDebugOpen() && (!is_op_debug_reg_)) {
     const uint32_t op_debug_mode = GetDumpProperties().GetOpDebugMode();
-    const auto ret = opdebug_register_.RegisterDebugForModel(rt_model_handle_, op_debug_mode, data_dumper_);
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Call][RegisterDebugForModel] Register known shape op debug failed, ret: 0x%X", ret);
-      return ret;
+    if (!ShouldDisableDumpWithPersistentStream()) {
+      const auto ret = opdebug_register_.RegisterDebugForModel(rt_model_handle_, op_debug_mode, data_dumper_);
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Call][RegisterDebugForModel] Register known shape op debug failed, ret: 0x%X", ret);
+        return ret;
+      }
     }
     is_op_debug_reg_ = true;
   }
@@ -1491,6 +1505,19 @@ Status DavinciModel::InitRuntimeResource() {
 
   GE_CHK_STATUS_RET(SetModelConfig(), "[Call][SetModelConfig] failed, model_id: %u.", model_id_);
   SetStaticModelShapeConfig();
+
+  adump_interface_available_ = (AdumpDumpTensorWithCfg != nullptr);
+  if (adump_interface_available_) {
+      GELOGI("AdumpDumpTensorWithCfg interface is available.");
+  } else {
+      GELOGI("AdumpDumpTensorWithCfg interface is NOT available.");
+  }
+  int64_t support = 0;
+
+  if (rtGetRtCapability(FEATURE_TYPE_AICPU_OVERFLOW_DUMP, 0, &support) == SUCCESS) {
+    overflow_detection_enabled_ = (support == 1);
+  }
+  persistent_stream_unlimited_enabled_ = true;
   return SUCCESS;
 }
 
@@ -8119,7 +8146,11 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
   data_dumper_.SetOmName(om_name_);
   data_dumper_.SetComputeGraph(graph);
   data_dumper_.SetRefInfo(saved_task_addrs_);
-
+  data_dumper_.SetOverflowDetectionEnabled(overflow_detection_enabled_);
+  data_dumper_.SetPersistentStreamUnlimitedEnabled(persistent_stream_unlimited_enabled_);
+  data_dumper_.SetStreamList(stream_list_);
+  data_dumper_.SetAdumpInterfaceAvailable(adump_interface_available_);
+  
   int32_t tmp_device_id = -1;
   GE_CHK_RT_RET(aclrtGetDevice(&tmp_device_id));
   data_dumper_.SetDeviceId(static_cast<uint32_t>(tmp_device_id));
