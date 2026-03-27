@@ -32,7 +32,7 @@
 #include "kernel_basic_intf.h"                       // For SetMaskNorm, ResetMask, PipeBarrier
 
 namespace AscendC {
-namespace Internal {
+namespace __AutoFusionApiImpl {
 
 // ============================================================================
 // Constants for int32_t reduction
@@ -496,13 +496,16 @@ __aicore__ inline void ReduceMaxExtendImpl(const LocalTensor<int32_t>& dstTensor
     ResetMask();
 }
 
+} // namespace __AutoFusionApiImpl
+} // namespace AscendC
+
 // ============================================================================
 // ReduceMaxExtend - Public API (with sharedTmpBuffer)
 // ============================================================================
 template <class T, class pattern, bool isReuseSource = false>
-__aicore__ inline void ReduceMaxExtend(const LocalTensor<T>& dstTensor,
-                                       const LocalTensor<T>& srcTensor,
-                                       const LocalTensor<uint8_t>& sharedTmpBuffer,
+__aicore__ inline void ReduceMaxExtend(const AscendC::LocalTensor<T>& dstTensor,
+                                       const AscendC::LocalTensor<T>& srcTensor,
+                                       const AscendC::LocalTensor<uint8_t>& sharedTmpBuffer,
                                        const uint32_t srcShape[],
                                        bool srcInnerPad = true)
 {
@@ -512,19 +515,17 @@ __aicore__ inline void ReduceMaxExtend(const LocalTensor<T>& dstTensor,
     }
     
     // Type check
-    static_assert(IsSameType<T, int32_t>::value,
+    static_assert(AscendC::IsSameType<T, int32_t>::value,
         "ReduceMaxExtend: unsupported data type! Only int32_t is supported.");
     
     // Pattern check
-    static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(),
+    static_assert(AscendC::SupportType<pattern, AscendC::Pattern::Reduce::AR, AscendC::Pattern::Reduce::RA>(),
         "ReduceMaxExtend: unsupported pattern! Only AR and RA patterns are supported.");
     
     // Use vmax-based implementation for int32_t
-    ReduceMaxExtendImpl<pattern, isReuseSource>(
+    AscendC::__AutoFusionApiImpl::ReduceMaxExtendImpl<pattern, isReuseSource>(
         dstTensor, srcTensor, sharedTmpBuffer, srcShape, srcInnerPad);
 }
 
-} // namespace Internal
-} // namespace AscendC
 
 #endif // IMPL_REDUCE_MAX_EXTEND_H_
