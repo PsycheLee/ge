@@ -778,6 +778,19 @@ Status ModelHelper::SaveRootModelPartitionsForOmModel(std::shared_ptr<OmFileSave
   return SUCCESS;
 }
 
+Status ModelHelper::SetModelAttributes(const GeModelPtr &ge_model) {
+  GE_CHK_BOOL_EXEC(ge::AttrUtils::SetStr(*(ge_model.get()), ATTR_MODEL_ATC_CMDLINE,
+                   domi::GetContext().atc_cmdline),
+                   GELOGE(FAILED, "SetStr for atc_cmdline failed.");
+                   return FAILED);
+  std::string cur_version;
+  auto ret = GetOppVersion(cur_version);
+  if ((ret != SUCCESS) || (!ge::AttrUtils::SetStr(*(ge_model.get()), ATTR_MODEL_OPP_VERSION, cur_version))) {
+    GELOGW("Ge model set opp version unsuccessful!");
+  }
+  return SUCCESS;
+}
+
 Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string &output_file,
                                   ModelBufferData &model, const GeRootModelPtr &ge_root_model) {
   GE_ASSERT_NOTNULL(ge_model, "Ge_model is nullptr");
@@ -793,15 +806,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
   GE_CHECK_NOTNULL(om_file_save_helper);
   ge::Buffer model_buffer;
   ge::Buffer task_buffer;
-  GE_CHK_BOOL_EXEC(ge::AttrUtils::SetStr(*(ge_model.get()), ATTR_MODEL_ATC_CMDLINE,
-                   domi::GetContext().atc_cmdline),
-                   GELOGE(FAILED, "SetStr for atc_cmdline failed.");
-                   return FAILED);
-  std::string cur_version;
-  auto ret = GetOppVersion(cur_version);
-  if ((ret != SUCCESS) || (!ge::AttrUtils::SetStr(*(ge_model.get()), ATTR_MODEL_OPP_VERSION, cur_version))) {
-    GELOGW("Ge model set opp version unsuccessful!");
-  }
+  GE_ASSERT_SUCCESS(SetModelAttributes(ge_model));
 
   string output_file_name = output_file;
   if (ge_root_model != nullptr) {
@@ -813,7 +818,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
                   REPORT_INNER_ERR_MSG("E19999", "Save model introduction failed.");
                   return FAILED);
 
-  ret = SaveAllModelPartiton(om_file_save_helper, ge_model, model_buffer, task_buffer);
+  auto ret = SaveAllModelPartiton(om_file_save_helper, ge_model, model_buffer, task_buffer);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Save][AllModelPartition]Failed, model %s, error_code %u",
            ge_model->GetName().c_str(), ret);
@@ -837,9 +842,8 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
            ge_model->GetName().c_str(), output_file.c_str());
     REPORT_INNER_ERR_MSG("E19999", "OmFileSaveHelper save model failed, model %s, "
                        "output file %s", ge_model->GetName().c_str(), output_file.c_str());
-    return ret;
   }
-  return SUCCESS;
+  return ret;
 }
 
 void ModelHelper::SaveOutNodesFromRootGraph(const GeRootModelPtr &ge_root_model, GeModelPtr &first_ge_model) const {
