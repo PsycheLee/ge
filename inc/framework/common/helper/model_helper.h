@@ -199,6 +199,8 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
 
   bool IsPartitionedGraph(const GeModelPtr &cur_model) const;
 
+  Status SetModelAttributes(const GeModelPtr &ge_model);
+
   Status GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, const ModelData &model_data);
 
   Status CheckIfWeightPathValid(const ge::ComputeGraphPtr &graph, const ge::ModelData &model_data) const;
