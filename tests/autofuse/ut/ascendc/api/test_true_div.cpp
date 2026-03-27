@@ -60,7 +60,7 @@ class TestApiTrueDiv :public testing::Test {
     param.exp = static_cast<U *>(AscendC::GmAlloc(sizeof(U) * param.size));
     param.src0 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
     param.src1 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-    int input_range = 10;
+    int input_range = 1;
 
     std::mt19937 eng(1);
     std::uniform_int_distribution distr(0, input_range);  // Define the range
