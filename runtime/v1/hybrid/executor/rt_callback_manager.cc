@@ -56,6 +56,7 @@ Status RtCallbackManager::RegisterCallback(const rtStream_t stream,
 
 Status RtCallbackManager::Init() {
   rtContext_t ctx = nullptr;
+  GELOGI("RtCallbackManager::Init rtCtxGetCurrent start! ctx: %p", ctx);
   GE_CHK_RT_RET(rtCtxGetCurrent(&ctx));
   ret_future_ = std::async(std::launch::async, [this](const rtContext_t context,
       const struct error_message::ErrorManagerContext &error_context) ->Status {

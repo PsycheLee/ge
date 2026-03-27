@@ -445,6 +445,7 @@ Status SubgraphExecutor::InitCallback(NodeState *const node_state, std::function
 
 Status SubgraphExecutor::PrepareForExecution(const GraphExecutionContext *const ctx, NodeState &node_state) const {
   const auto &task = node_state.GetKernelTask(); // checked not null outside
+  GELOGI("SubgraphExecutor::PrepareForExecution rtCtxSetCurrent start! rt_context: %p", ctx->rt_context);
   GE_CHK_RT_RET(rtCtxSetCurrent(ctx->rt_context));
   auto &node_item = node_state.GetNodeItem();
   if (node_item.IsNoOp()) {
