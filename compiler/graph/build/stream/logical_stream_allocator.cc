@@ -889,7 +889,6 @@ Status LogicalStreamAllocator::DoAssign(const ComputeGraphPtr &graph, const Grap
     }
   }
   GE_ASSERT_SUCCESS(RunPasses(graph, subgraphs));
-  GE_ASSERT_SUCCESS(RunDevideStreamPass(graph));
   GE_ASSERT_SUCCESS(RunOptimizeByTopoPasses(graph));
   return SUCCESS;
 }
@@ -919,16 +918,16 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph) {
   std::vector<std::vector<int>> route;
   for (auto stream : res) {
     route.push_back({});
-    for (auto id : stream) {
-      route.back().emplace_back(id);
+    for (auto stream_id : stream) {
+      route.back().emplace_back(stream_id);
     }
   }
   for (int i = 0; i < (int)route.size(); i++) {
-    std::string res = "";
+    std::string str = "";
     for (int j = 0; j < (int)route[i].size(); j++) {
-      res += (std::to_string(route[i][j]) + " ");
+      str += (std::to_string(route[i][j]) + " ");
     }
-    GELOGI("stream %d : %s", i, res.c_str());
+    GELOGI("stream %d : %s", i, str.c_str());
   }
   return SUCCESS;
 }
@@ -1033,17 +1032,12 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
   return SUCCESS;
 }
 
-Status LogicalStreamAllocator::RunDevideStreamPass(const ComputeGraphPtr &graph) {
-  DevideOpToDifferentStreamPass pass;
-  Status status = pass.Run(graph);
-  return status;
-}
-
 Status LogicalStreamAllocator::RunOptimizeByTopoPasses(const ComputeGraphPtr &graph) {
   if (context_.enable_single_stream) {
     return SUCCESS;
   }
   std::vector<OptimizeByTopoPassPtr> passes;
+  passes.emplace_back(MakeShared<DevideOpToDifferentStreamPass>());
   passes.emplace_back(MakeShared<OptimizeIneffectiveMultiStreamPass>());
 
   for (auto &pass : passes) {
