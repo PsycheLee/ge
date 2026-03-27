@@ -741,4 +741,349 @@ TEST_F(UtestDataDumper, DumpIntput_OmName_opblacklist_test) {
   EXPECT_EQ(data_dumper.DumpInput(inner_dump_info, task), SUCCESS);
 }
 
+TEST_F(UtestDataDumper, ShouldSkipInput_Blacklist) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].input_indices = {0};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  // 输入索引 0 应被跳过
+  EXPECT_TRUE(dumper.ShouldSkipInput(op_desc, 0));
+  // 输入索引 1 不应被跳过
+  EXPECT_FALSE(dumper.ShouldSkipInput(op_desc, 1));
+
+  // 按 optype 过滤输入索引 1
+  ModelOpBlacklist bl_type;
+  bl_type.dump_optype_blacklist["conv"].input_indices = {1};
+  blacklist["test_model"] = bl_type;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  EXPECT_TRUE(dumper.ShouldSkipInput(op_desc, 1));
+  EXPECT_FALSE(dumper.ShouldSkipInput(op_desc, 0));
+}
+
+TEST_F(UtestDataDumper, ShouldSkipOutput_Blacklist) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].output_indices = {0, 2};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  EXPECT_TRUE(dumper.ShouldSkipOutput(op_desc, 0));
+  EXPECT_TRUE(dumper.ShouldSkipOutput(op_desc, 2));
+  EXPECT_FALSE(dumper.ShouldSkipOutput(op_desc, 1));
+
+  ModelOpBlacklist bl_type;
+  bl_type.dump_optype_blacklist["conv"].output_indices = {1};
+  blacklist["test_model"] = bl_type;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  EXPECT_TRUE(dumper.ShouldSkipOutput(op_desc, 1));
+  EXPECT_FALSE(dumper.ShouldSkipOutput(op_desc, 0));
+}
+
+TEST_F(UtestDataDumper, FillInputTensorInfos_WithBlacklist) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+
+  // 设置黑名单：跳过 conv 的第一个输入
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].input_indices = {0};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);  // 两个输入
+
+  std::vector<Adx::TensorInfo> tensors;
+  uintptr_t args_base = 0x1000;
+  std::map<uint64_t, uint64_t> cust_offset;
+  dumper.FillInputTensorInfos(op_desc, args_base, cust_offset, tensors);
+
+  // 应该只有一个输入（索引1）被添加
+  EXPECT_EQ(tensors.size(), 1);
+  EXPECT_EQ(tensors[0].type, Adx::TensorType::INPUT);
+  // 可进一步验证地址等，但足够说明黑名单生效
+}
+
+TEST_F(UtestDataDumper, FillOutputTensorInfos_WithBlacklist) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+
+  // 设置黑名单：跳过 conv 的第一个输出
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].output_indices = {0};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  std::vector<Adx::TensorInfo> tensors;
+  uintptr_t args_base = 0x1000;
+  std::map<uint64_t, uint64_t> cust_offset;
+  dumper.FillOutputTensorInfos(op_desc, args_base, 2, cust_offset, tensors);
+
+  EXPECT_EQ(tensors.size(), 1);
+  EXPECT_EQ(tensors[0].type, Adx::TensorType::OUTPUT);
+  // 索引1未被跳过
+  EXPECT_EQ(tensors[0].argsOffSet, 2 + 1);  // input_count=2 + output_index=1 => offset 3
+}
+
+TEST_F(UtestDataDumper, FillRawTensorInfos_WithBlacklist) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+
+  // 设置黑名单：跳过 conv 的第一个输入和第一个输出
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].input_indices = {0};
+  bl.dump_opname_blacklist["conv"].output_indices = {0};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  DataDumper::InnerDumpInfo dump_info;
+  dump_info.op = op_desc;
+  dump_info.is_raw_address = true;
+  dump_info.address = {0x1000, 0x2000, 0x3000, 0x4000};  // 输入0，输入1，输出0，输出1
+
+  std::vector<Adx::TensorInfo> tensors;
+  Status ret = dumper.FillRawTensorInfos(dump_info, tensors);
+  EXPECT_EQ(ret, SUCCESS);
+  // 应该有两个张量：输入1和输出1
+  EXPECT_EQ(tensors.size(), 2);
+  EXPECT_EQ(tensors[0].type, Adx::TensorType::INPUT);
+  EXPECT_EQ(tensors[0].tensorAddr, reinterpret_cast<int64_t*>(0x2000));
+  EXPECT_EQ(tensors[1].type, Adx::TensorType::OUTPUT);
+  EXPECT_EQ(tensors[1].tensorAddr, reinterpret_cast<int64_t*>(0x4000));
+}
+
+TEST_F(UtestDataDumper, DumpOpWithAdump_InputBlacklist) {
+
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+  dumper.SetModelId(123);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+
+  // 设置黑名单：过滤所有输入和输出
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].input_indices = {0, 1};   // 假设有两个输入
+  bl.dump_opname_blacklist["conv"].output_indices = {0, 1};  // 假设有两个输出
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  // 构造 InnerDumpInfo
+  DataDumper::InnerDumpInfo dump_info;
+  dump_info.op = op_desc;
+  dump_info.is_raw_address = false;
+  dump_info.args = 0x1000;
+  dump_info.stream_id = 0;
+  dump_info.cust_to_relevant_offset_ = {};
+
+  // 构造 dumpCfg
+  auto attrs = dumper.BuildDumpAttrs();
+  Adx::DumpCfg dumpCfg;
+  dumpCfg.attrs = attrs.data();
+  dumpCfg.numAttrs = attrs.size();
+
+  // 执行 DumpOpWithAdump，由于所有张量都被过滤，tensors 为空，函数应直接返回 SUCCESS
+  Status ret = dumper.DumpOpWithAdump(dump_info, dumpCfg);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestDataDumper, DumpOpWithAdump_NormalSuccess) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+  dumper.SetModelId(123);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+
+  // 不设置黑名单
+  auto op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  // 模拟流
+  rtStream_t stream = reinterpret_cast<rtStream_t>(0xdeadbeef);
+  dumper.stream_list_.push_back(stream);
+  // 需要让 rtGetStreamId 返回正确的 stream_id
+  // 通过 RTS_STUB 模拟 rtGetStreamId 返回 stream_id = 0
+  // 注意：这里需要配合 RTS_STUB 机制，已在 SetUp 中开启
+
+  DataDumper::InnerDumpInfo dump_info;
+  dump_info.op = op_desc;
+  dump_info.is_raw_address = false;
+  dump_info.args = 0x1000;
+  dump_info.stream_id = 0;   // 与 stream_list 中第一个 stream 的 id 一致
+  dump_info.cust_to_relevant_offset_ = {};
+
+  auto attrs = dumper.BuildDumpAttrs();
+  Adx::DumpCfg dumpCfg;
+  dumpCfg.attrs = attrs.data();
+  dumpCfg.numAttrs = attrs.size();
+
+  Status ret = dumper.DumpOpWithAdump(dump_info, dumpCfg);
+}
+
+// 测试流查找失败场景
+TEST_F(UtestDataDumper, DumpOpWithAdump_StreamNotFound) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+  dumper.SetModelId(123);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor_desc);
+
+  DataDumper::InnerDumpInfo dump_info;
+  dump_info.op = op_desc;
+  dump_info.is_raw_address = false;
+  dump_info.args = 0x1000;
+  dump_info.stream_id = 999;   // 不存在的 stream_id
+
+  auto attrs = dumper.BuildDumpAttrs();
+  Adx::DumpCfg dumpCfg;
+  dumpCfg.attrs = attrs.data();
+  dumpCfg.numAttrs = attrs.size();
+
+  Status ret = dumper.DumpOpWithAdump(dump_info, dumpCfg);
+  EXPECT_EQ(ret, FAILED);
+}
+
+// 测试原始地址模式下的黑名单过滤
+TEST_F(UtestDataDumper, DumpOpWithAdump_RawAddressBlacklist) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+  dumper.SetModelId(123);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+
+  // 设置黑名单：过滤输入0和输出0
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].input_indices = {0};
+  bl.dump_opname_blacklist["conv"].output_indices = {0};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  // 模拟流
+  rtStream_t stream = reinterpret_cast<rtStream_t>(0xdeadbeef);
+  dumper.stream_list_.push_back(stream);
+  // 设置 rtGetStreamId 返回 0
+
+  DataDumper::InnerDumpInfo dump_info;
+  dump_info.op = op_desc;
+  dump_info.is_raw_address = true;
+  dump_info.address = {0x1000, 0x2000, 0x3000, 0x4000};
+  dump_info.stream_id = 0;
+  dump_info.cust_to_relevant_offset_ = {};
+
+  auto attrs = dumper.BuildDumpAttrs();
+  Adx::DumpCfg dumpCfg;
+  dumpCfg.attrs = attrs.data();
+  dumpCfg.numAttrs = attrs.size();
+
+  Status ret = dumper.DumpOpWithAdump(dump_info, dumpCfg);
+}
+
+TEST_F(UtestDataDumper, DumpOpWithAdump_AllTensorsFiltered) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  dumper.SetModelName("test_model");
+  dumper.SetOmName("test_om");
+  dumper.SetModelId(123);
+  dumper.overflow_enabled_ = true;
+  dumper.persistent_unlimited_enabled_ = true;
+  dumper.adump_interface_available_ = true;
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["conv"].input_indices = {0, 1};
+  bl.dump_opname_blacklist["conv"].output_indices = {0, 1};
+  blacklist["test_model"] = bl;
+  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  auto op_desc = CreateOpDesc("conv", "conv");
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+
+  DataDumper::InnerDumpInfo dump_info;
+  dump_info.op = op_desc;
+  dump_info.is_raw_address = false;
+  dump_info.args = 0x1000;
+  dump_info.stream_id = 0;
+
+  auto attrs = dumper.BuildDumpAttrs();
+  Adx::DumpCfg dumpCfg;
+  dumpCfg.attrs = attrs.data();
+  dumpCfg.numAttrs = attrs.size();
+
+  Status ret = dumper.DumpOpWithAdump(dump_info, dumpCfg);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
 }  // namespace ge
