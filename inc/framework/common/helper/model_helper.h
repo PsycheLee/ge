@@ -242,12 +242,12 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
                            const std::map<std::string, GeModelPtr> &name_to_ge_model,
                            std::vector<ge::Buffer> &model_buffers,
                            std::vector<ge::Buffer> &task_buffers,
-                           bool is_partitioned, size_t &cur_index);
+                           size_t &cur_index);
   Status InitFirstGeModel(const GeRootModelPtr &ge_root_model,
                           const std::map<std::string, GeModelPtr> &name_to_ge_model,
                           GeModelPtr &first_ge_model);
   Status SavePartitionedFirstModel(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
-                                   const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,
+                                   const GeRootModelPtr &ge_root_model, GeModelPtr &first_ge_model,
                                    const ComputeGraphPtr &root_graph, bool is_unknown_shape,
                                    std::vector<ge::Buffer> &model_buffers,
                                    std::vector<ge::Buffer> &task_buffers, size_t &cur_index);
