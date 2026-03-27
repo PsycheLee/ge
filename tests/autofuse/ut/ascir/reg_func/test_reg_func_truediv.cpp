@@ -48,6 +48,32 @@ TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenNo
 
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
+    x.y.dtype = ge::DT_FLOAT16;
+    auto node = graph.FindNode("x");
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcTrueDivTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, ge::Symbol(8192));
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
+}
+
+/**
+ * @tc.name: CalcTrueDivTmpSize_ShouldReturnCorrectSize_INT32
+ * @tc.number: CalcTrueDivTmpSize_Test_002
+ * @tc.desc: Test when data type is int32 then CalcTrueDivTmpSize returns correct size
+ */
+TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_INT32)
+{
+    ge::SizeVar s0(ge::Symbol("s0"));
+    ge::SizeVar s1(ge::Symbol("s1"));
+    ge::SizeVar s2(ge::Symbol("s2"));
+
+    ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
+    ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
+    ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+
+    ge::AscGraph graph("test");
+    ge::ascir_op::Data x("x", graph);
+    x.y.dtype = ge::DT_FLOAT16;
     auto node = graph.FindNode("x");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcTrueDivTmpSize(*node);
     ASSERT_EQ(result.size(), 1);

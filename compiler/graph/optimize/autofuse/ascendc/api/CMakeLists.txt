@@ -30,6 +30,7 @@ set(ascendc_api_extend_src
     gather.h
     scalar_sub.h
     floor_div.h
+    true_div.h
     brc_inline_api.h
     axpy.h
     scalar_add.h
