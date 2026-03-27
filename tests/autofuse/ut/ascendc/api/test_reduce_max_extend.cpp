@@ -216,10 +216,19 @@ TEST_P(ReduceMaxExtendTestsuite, ReduceMaxExtendOpTestCase)
     // Source memory: first * padLast elements
     uint8_t srcGm[first * padLast] = {0};
 
-    // Initialize input data with meaningful values for max detection
+    // Initialize input data: valid data with values, padding with INT32_MIN
     int32_t* srcPtr = reinterpret_cast<int32_t*>(srcGm);
-    for (int32_t i = 0; i < first * padLast / param.typeSize; i++) {
-        srcPtr[i] = static_cast<int32_t>(i % 100);  // Values 0-99
+    for (int32_t row = 0; row < first; row++) {
+        for (int32_t col = 0; col < static_cast<int32_t>(padLast / param.typeSize); col++) {
+            int32_t idx = row * (padLast / param.typeSize) + col;
+            if (col < last) {
+                // Valid data: use pattern that makes max detection easy
+                srcPtr[idx] = static_cast<int32_t>((row * 100 + col) % 200 - 50);  // Range: -50 to 149
+            } else {
+                // Padding: set to INT32_MIN so Max operations ignore it
+                srcPtr[idx] = INT32_MIN;
+            }
+        }
     }
 
     // Expected max values per row (AR) or column (RA)
