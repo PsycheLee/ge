@@ -378,7 +378,7 @@ Status GetStridedSliceIndexInput(const gert::InferSymbolShapeContext *context, S
   if (ret != SUCCESS) {
     return ret;
   }
-  if (is_stride_optional || context->GetInputSymbolTensor(stride_index) == nullptr) {
+  if (is_stride_optional && context->GetInputSymbolTensor(stride_index) == nullptr) {
     return SUCCESS;
   }
   return GetValueFromInputConstData(context, kStridesInputIndex, index_input.strides_indexes);
@@ -634,7 +634,7 @@ void CalculateOutputDimsForV3(const std::vector<int64_t> &axes, const std::vecto
         CalculateEndValue(index_input.end_indexes[i], input_x_dims[axis_value], step_value) : input_x_dims[axis_value];
     Expression cur_out_size = sym::Ceiling((end_value - begin_value) / step_value);
     cur_out_size = (EXPECT_SYMBOL_LT(cur_out_size, kSymbolZero)) ? kSymbolZero : cur_out_size;
-    GELOGD("Begin %s end %s step %s cur_out_size %s", begin_value.Serialize().get(), end_value.Serialize().get(),
+    GELOGE(1, "Begin %s end %s step %s cur_out_size %s", begin_value.Serialize().get(), end_value.Serialize().get(),
            step_value.Serialize().get(), cur_out_size.Serialize().get());
     output_dims[axis_value] = cur_out_size;
   }
