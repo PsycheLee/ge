@@ -17,6 +17,7 @@
 #include "graph/utils/graph_utils.h"
 #include <string>
 #include <vector>
+#include <list>
 #include <memory>
 #include <cassert>
 
@@ -46,10 +47,20 @@ public:
 
   AscGraphBuilder &Loops(const std::vector<Expression> &sizes);
 
+  // 创建额外轴（用于混合 axis 组场景，如 Gather 的数据轴和索引轴）
+  AxisId ExtraAxis(const std::string &name, const Expression &size);
+
   // buf 类节点
   AscGraphBuilder &Data(const std::string &name, int64_t index = 0, DataType dtype = ge::DT_FLOAT);
 
   AscGraphBuilder &Data(const std::string &name, int64_t index,
+                        const std::vector<Expression> &shape,
+                        const std::vector<Expression> &strides,
+                        DataType dtype = ge::DT_FLOAT);
+
+  // Data 支持自定义 axis（用于混合 axis 组场景）
+  AscGraphBuilder &Data(const std::string &name, int64_t index,
+                        const std::vector<AxisId> &axes,
                         const std::vector<Expression> &shape,
                         const std::vector<Expression> &strides,
                         DataType dtype = ge::DT_FLOAT);
@@ -61,18 +72,29 @@ public:
 
   AscGraphBuilder &Workspace(const std::string &name, const std::string &input = "", DataType dtype = ge::DT_FLOAT);
 
-  // 搬运类 TODO 待补充nddma、gather
+  // 搬运类 TODO 待补充nddma
   AscGraphBuilder &Load(const std::string &name, const std::string &input);
 
   AscGraphBuilder &Load(const std::string &name, const std::string &input,
                         const std::vector<Expression> &shape,
                         const std::vector<Expression> &strides = {});
 
+  AscGraphBuilder &Load(const std::string &name, const std::string &input,
+                        const std::vector<Expression> &shape,
+                        const std::vector<Expression> &strides,
+                        const Expression &offset);
+
   AscGraphBuilder &Store(const std::string &name, const std::string &input);
 
   AscGraphBuilder &Store(const std::string &name, const std::string &input,
                          const std::vector<Expression> &shape,
                          const std::vector<Expression> &strides);
+
+  // Store with offset
+  AscGraphBuilder &Store(const std::string &name, const std::string &input,
+                         const std::vector<Expression> &shape,
+                         const std::vector<Expression> &strides,
+                         const Expression &offset);
 
   // broadcast
   AscGraphBuilder &Broadcast(const std::string &name, const std::string &input, const std::vector<int64_t> &brc_axes);
@@ -99,6 +121,25 @@ public:
                              const std::vector<int64_t> &axes);
 
   AscGraphBuilder &Concat(const std::string &name, const std::vector<std::string> &inputs);
+
+  // gather: data_input 和 index_input 使用各自的 axis，output_axis 合并两组轴
+  AscGraphBuilder &Gather(const std::string &name,
+                          const std::string &data_input,
+                          const std::string &index_input,
+                          int64_t gather_axis,
+                          const std::vector<AxisId> &output_axes,
+                          const std::vector<Expression> &output_shape,
+                          const std::vector<Expression> &output_strides);
+
+  // split: 动态输出算子，通过 SplitOutput 描述每个输出
+  struct SplitOutput {
+    DataType dtype;
+    std::vector<AxisId> axes;
+    std::vector<Expression> repeats;
+    std::vector<Expression> strides;
+  };
+  AscGraphBuilder &Split(const std::string &name, const std::string &input,
+                          const std::vector<SplitOutput> &outputs);
 
   // 常用的 elementwise 节点
   AscGraphBuilder &Abs(const std::string &name, const std::string &input) {
@@ -177,7 +218,7 @@ private:
     std::map<std::string, AscNodePtr> nodes_;
     // 存储 Operator 对象以支持动态输入算子（如 Concat）
     // 这些 Operator 对象需要在图的整个生命周期内保持有效
-    std::vector<std::vector<ge::Operator>> dynamic_input_ops_;
+    std::list<std::vector<ge::Operator>> dynamic_input_ops_;
 
     explicit Impl(const std::string &name) : name_(name), graph_(name.c_str()) {
     }
@@ -215,11 +256,19 @@ private:
 
   AscGraphBuilder &LoadImpl(const std::string &name, const std::string &input,
                             const std::vector<Expression> *shape,
-                            const std::vector<Expression> *strides);
+                            const std::vector<Expression> *strides,
+                            const Expression *offset = nullptr);
 
   AscGraphBuilder &StoreImpl(const std::string &name, const std::string &input,
                              const std::vector<Expression> *shape,
-                             const std::vector<Expression> *strides);
+                             const std::vector<Expression> *strides,
+                             const Expression *offset = nullptr);
+
+  AscGraphBuilder &DataImpl(const std::string &name, int64_t index,
+                            const std::vector<AxisId> *axes,
+                            const std::vector<Expression> *shape,
+                            const std::vector<Expression> *strides,
+                            DataType dtype);
 
   // 通用添加算子的实现，默认 follow input[follow_index] 的 tensor 属性
   template<typename OpType>
