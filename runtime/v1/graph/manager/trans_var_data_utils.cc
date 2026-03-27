@@ -44,8 +44,10 @@ class RtContextSwitchGuard {
       GELOGE(RT_FAILED, "[Call][aclrtCreateContext] failed, device_id:%u", device_id);
       return;
     }
-
-    ret = aclrtSetCurrentContext(current_);
+    GELOGI("RtContextSwitchGuard aclrtSetCurrentContext start! current_: %p", current_);
+    if (current_ != nullptr) {
+       ret = aclrtSetCurrentContext(current_);
+    }
     if (ret != ACL_SUCCESS) {
       REPORT_INNER_ERR_MSG("E19999", "Call aclrtSetCurrentContext failed, device_id:%u, ret:%d", device_id, ret);
       GELOGE(RT_FAILED, "[Call][aclrtSetCurrentContext] failed, device_id:%u, ret:%d", device_id, ret);
