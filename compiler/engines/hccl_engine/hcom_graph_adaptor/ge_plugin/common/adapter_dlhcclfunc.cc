@@ -142,6 +142,34 @@ HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char
   return DlHcclFunction::get_instance().dlHcclSetOpParamGraphModeOpType(opParam, opType);
 }
 
+HcclResult HcceSetOpParamGraphModeDataCount(OpParamGraphModePtr opParam, const u64 *dataCount) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+
+  return DlHcclFunction::get_instance().dlHcclSetOpParamGraphModeDataCount(opParam, dataCount);
+}
+
+HcclResult HcceSetOpParamGraphModeRankSize(OpParamGraphModePtr opParam, const u32 *rankSize) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+
+  return DlHcclFunction::get_instance().dlHcclSetOpParamGraphModeRankSize(opParam, rankSize);
+}
+
+HcclResult HcceSetOpParamGraphModeHCCLBufferSize(OpParamGraphModePtr opParam, const u64 *hcclBufferSize) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+
+  return DlHcclFunction::get_instance().dlHcclSetOpParamGraphModeHCCLBufferSize(opParam, hcclBufferSize);
+}
+
+HcclResult HcceSetOpParamGraphModeDataType(OpParamGraphModePtr opParam, HcclDataType dataType) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+
+  return DlHcclFunction::get_instance().dlHcclSetOpParamGraphModeDataType(opParam, dataType);
+}
+
 HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
   CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
               HCCL_E_PARA);
@@ -160,4 +188,29 @@ HcclResult HcceAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCou
     CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
                 HCCL_E_PARA);
     return DlHcclFunction::get_instance().dlHcclAllGatherGraphMode(sendBuf, recvBuf, sendCount, dataType, group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult HcceAlltoAllGraphMode(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, const void *recvBuf, uint64_t recvCount, HcclDataType recvType, 
+  const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+                HCCL_E_PARA);
+    return DlHcclFunction::get_instance().dlHcclAlltoAllGraphMode(sendBuf, sendCount, sendType, recvBuf, recvCount, recvType,
+      group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult HcceAlltoAllVGraphMode(const void *sendBuf, const void *sendCounts, const void *sdispls, HcclDataType sendType,
+  const void *recvBuf, const void *recvCounts, const void *rdispls, HcclDataType recvType,
+  const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+                HCCL_E_PARA);
+    return DlHcclFunction::get_instance().dlHcclAlltoAllVGraphMode(sendBuf, sendCounts, sdispls, sendType, recvBuf, recvCounts, rdispls, recvType,
+      group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult HcceAlltoAllVCGraphMode(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, const void *recvBuf, HcclDataType recvType,
+  const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+                HCCL_E_PARA);
+    return DlHcclFunction::get_instance().dlHcclAlltoAllVCGraphMode(sendBuf, sendCountMatrix, sendType, recvBuf, recvType,
+      group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }
