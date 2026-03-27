@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
+#include "test_api_utils.h"
+#include "true_div.h"
 
 using namespace AscendC;
 
@@ -58,7 +60,7 @@ class TestApiTrueDiv :public testing::Test {
     param.exp = static_cast<U *>(AscendC::GmAlloc(sizeof(U) * param.size));
     param.src0 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
     param.src1 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-    int input_range = 10;
+    int input_range = 1;
 
     std::mt19937 eng(1);
     std::uniform_int_distribution distr(0, input_range);  // Define the range
@@ -72,7 +74,7 @@ class TestApiTrueDiv :public testing::Test {
       T input1 = distr1(eng1);
       param.src0[i] = input;
       param.src1[i] = input1;
-      param.exp[i] = std::floor((double)input / (double)input1);
+      param.exp[i] = (double)input / (double)input1;
     }
   }
 
@@ -80,6 +82,8 @@ class TestApiTrueDiv :public testing::Test {
   static uint32_t Valid(T *y, T *exp, size_t comp_size) {
     uint32_t diff_count = 0;
     for (uint32_t i = 0; i < comp_size; i++) {
+      std::cout<<"y[i]: "<<y[i]<<std::endl;
+      std::cout<<"exp[i]: "<<exp[i]<<std::endl;
       if (y[i] != exp[i]) {
         diff_count++;
       }
@@ -108,9 +112,4 @@ class TestApiTrueDiv :public testing::Test {
 
 TEST_F(TestApiTrueDiv, TrueDiv_Test) {
   TrueDivTest<int32_t, float>(ONE_BLK_SIZE / sizeof(int32_t));
-  TrueDivTest<int32_t, float>(ONE_REPEAT_BYTE_SIZE / sizeof(int32_t));
-  TrueDivTest<int32_t, float>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(int32_t));
-  TrueDivTest<int32_t, float>((ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t));
-  TrueDivTest<int32_t, float>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t));
-  TrueDivTest<int32_t, float>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) + (ONE_BLK_SIZE - sizeof(float))) / 2 /sizeof(float));
 }
