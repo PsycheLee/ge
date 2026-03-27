@@ -20,7 +20,17 @@ EG_NS_BEGIN
 Status ShellExecutor::execute(const std::string &script) {
   EG_DBG("%s", script.c_str());
 
+  const auto env_ptr = getenv("LD_PRELOAD");
+  std::string env;
+  if (env_ptr != nullptr) {
+    env = env_ptr;
+    unsetenv("LD_PRELOAD");
+  }
   pid_t status = system(script.c_str());
+
+  if (!env.empty()) {
+    setenv("LD_PRELOAD", env.c_str(),1);
+  }
   if (-1 == status) {
     EG_ERR("system execute return error!");
     return EG_FAILURE;
