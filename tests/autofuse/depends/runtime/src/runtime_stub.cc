@@ -51,8 +51,8 @@ rtError_t RuntimeStub::rtGetSocSpec(const char* label, const char* key, char* va
     return RT_ERROR_NONE;
   }
   (void)strcpy_s(val, maxLen, "2201");
-    return RT_ERROR_NONE;
-  } 
+  return RT_ERROR_NONE;
+}
 } // namespace ge
 
 #ifdef __cplusplus
