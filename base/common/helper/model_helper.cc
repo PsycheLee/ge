@@ -615,12 +615,8 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
   return SUCCESS;
 }
 
-Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
-                                               const GeRootModelPtr &ge_root_model) {
-  // 收集图中实际使用的自定义算子类型（去重）
-  std::set<std::string> used_custom_op_types;
-
-  // 遍历主图
+Status ModelHelper::CollectUsedCustomOpTypes(const GeRootModelPtr &ge_root_model,
+                                             std::set<std::string> &used_custom_op_types) const {
   if (ge_root_model->GetRootGraph() != nullptr) {
     const auto &root_graph = ge_root_model->GetRootGraph();
     for (const auto &node : root_graph->GetAllNodes()) {
@@ -631,7 +627,6 @@ Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper>
     }
   }
 
-  // 遍历所有子图
   const auto &subgraph_map = ge_root_model->GetSubgraphInstanceNameToModel();
   for (const auto &subgraph_pair : subgraph_map) {
     const auto &ge_model = subgraph_pair.second;
@@ -646,8 +641,53 @@ Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper>
       }
     }
   }
+  return SUCCESS;
+}
 
-  // 如果没有使用任何自定义算子，直接返回
+Status ModelHelper::SerializeCustomOpKernel(const std::string &op_type_str, std::vector<uint8_t> &merged_kernels) {
+  const AscendString op_type(op_type_str.c_str());
+  auto op = CustomOpFactory::CreateCustomOp(op_type);
+  if (op == nullptr) {
+    GELOGW("[CUSTOM OP] create custom op failed when saving custom kernels, op_type:%s", op_type.GetString());
+    return SUCCESS;
+  }
+
+  auto serializable_op = dynamic_cast<PortableOp *>(op.get());
+  if (serializable_op == nullptr) {
+    GELOGI("[CUSTOM OP] custom op has no serializable capability, skip saving custom kernels, op_type:%s",
+           op_type.GetString());
+    return SUCCESS;
+  }
+
+  std::vector<uint8_t> kernel_bin;
+  const auto ret = serializable_op->Serialize(kernel_bin);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Save][CustomKernelsPartition] serialize failed, op_type:%s", op_type.GetString());
+    return ret;
+  }
+
+  if (kernel_bin.empty()) {
+    return SUCCESS;
+  }
+
+  const std::string kernel_name = op_type.GetString();
+  CustomKernelItemHeader header;
+  header.magic = kCustomKernelItemMagic;
+  header.name_len = static_cast<uint32_t>(kernel_name.size());
+  header.bin_len = static_cast<uint32_t>(kernel_bin.size());
+
+  const auto *header_ptr = reinterpret_cast<const uint8_t *>(&header);
+  merged_kernels.insert(merged_kernels.end(), header_ptr, header_ptr + sizeof(header));
+  merged_kernels.insert(merged_kernels.end(), kernel_name.begin(), kernel_name.end());
+  merged_kernels.insert(merged_kernels.end(), kernel_bin.begin(), kernel_bin.end());
+  return SUCCESS;
+}
+
+Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                               const GeRootModelPtr &ge_root_model) {
+  std::set<std::string> used_custom_op_types;
+  GE_ASSERT_SUCCESS(CollectUsedCustomOpTypes(ge_root_model, used_custom_op_types));
+
   if (used_custom_op_types.empty()) {
     GELOGI("[CUSTOM OP] No custom ops used in graph, skip saving custom kernels partition.");
     return SUCCESS;
@@ -655,49 +695,7 @@ Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper>
 
   std::vector<uint8_t> merged_kernels;
   for (const auto &op_type_str : used_custom_op_types) {
-    const AscendString op_type(op_type_str.c_str());
-    auto op = CustomOpFactory::CreateCustomOp(op_type);
-    if (op == nullptr) {
-      GELOGW("[CUSTOM OP] create custom op failed when saving custom kernels, op_type:%s", op_type.GetString());
-      continue;
-    }
-
-    auto serializable_op = dynamic_cast<PortableOp *>(op.get());
-    if (serializable_op == nullptr) {
-      GELOGI("[CUSTOM OP] custom op has no serializable capability, skip saving custom kernels, op_type:%s",
-             op_type.GetString());
-      continue;
-    }
-
-    // 调用算子的 Serialize 获取 kernel_bin
-    std::vector<uint8_t> kernel_bin;
-    const auto ret = serializable_op->Serialize(kernel_bin);
-    if (ret != GRAPH_SUCCESS) {
-      GELOGE(ret, "[Save][CustomKernelsPartition] serialize failed, op_type:%s", op_type.GetString());
-      return ret;
-    }
-
-    if (kernel_bin.empty()) {
-      continue;  // 跳过空数据
-    }
-
-    // 构造 entry: [header][kernel_name][kernel_bin]
-    const std::string kernel_name = op_type.GetString();
-
-    CustomKernelItemHeader header;
-    header.magic = kCustomKernelItemMagic;
-    header.name_len = static_cast<uint32_t>(kernel_name.size());
-    header.bin_len = static_cast<uint32_t>(kernel_bin.size());
-
-    // 写入 header
-    const auto *header_ptr = reinterpret_cast<const uint8_t *>(&header);
-    merged_kernels.insert(merged_kernels.end(), header_ptr, header_ptr + sizeof(header));
-
-    // 写入 kernel_name
-    merged_kernels.insert(merged_kernels.end(), kernel_name.begin(), kernel_name.end());
-
-    // 写入 kernel_bin
-    merged_kernels.insert(merged_kernels.end(), kernel_bin.begin(), kernel_bin.end());
+    GE_ASSERT_SUCCESS(SerializeCustomOpKernel(op_type_str, merged_kernels));
   }
 
   if (merged_kernels.empty()) {
@@ -767,6 +765,19 @@ Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_f
   return SUCCESS;
 }
 
+Status ModelHelper::SaveRootModelPartitionsForOmModel(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                                      const GeRootModelPtr &ge_root_model, string &output_file_name,
+                                                      const GeModelPtr &ge_model) {
+  if (is_offline_) {
+    GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model, output_file_name, ge_model),
+                      "[SaveSoStoreModelPartition]Failed");
+    GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper, ge_root_model),
+                      "[Save][CustomKernelsPartition]Failed");
+  }
+  GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model), "Save tiling data to model failed.");
+  return SUCCESS;
+}
+
 Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string &output_file,
                                   ModelBufferData &model, const GeRootModelPtr &ge_root_model) {
   GE_ASSERT_NOTNULL(ge_model, "Ge_model is nullptr");
@@ -794,13 +805,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
 
   string output_file_name = output_file;
   if (ge_root_model != nullptr) {
-    if (is_offline_) {
-      GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model, output_file_name, ge_model),
-                        "[SaveSoStoreModelPartition]Failed");
-      GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper, ge_root_model),
-                        "[Save][CustomKernelsPartition]Failed");
-    }
-    GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model), "Save tiling data to model failed.");
+    GE_ASSERT_SUCCESS(SaveRootModelPartitionsForOmModel(om_file_save_helper, ge_root_model, output_file_name, ge_model));
   }
 
   GE_IF_BOOL_EXEC(SaveModelIntroduction(om_file_save_helper, ge_model) != SUCCESS,
@@ -817,7 +822,6 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
     return ret;
   }
 
-  // static case 3th param is model_num :1U
   ret = SaveModelHeader(om_file_save_helper, ge_model, 1U, is_so_store_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Save][ModelHeader]Failed, model %s, error_code %u",
@@ -850,18 +854,39 @@ void ModelHelper::SaveOutNodesFromRootGraph(const GeRootModelPtr &ge_root_model,
   }
 }
 
-Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const std::string &output_file,
-                                      ModelBufferData &model, const bool is_unknown_shape) {
-  GE_ASSERT_NOTNULL(ge_root_model, "[Check][GERootModel]Ge_root_model is nullptr");
-  GE_ASSERT_TRUE(!output_file.empty(), "[Save][Model]GraphBuilder SaveModel received invalid file name prefix.");
-  const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
-  GE_ASSERT_TRUE(!name_to_ge_model.empty(), "[Get][SubModel]Ge_root_model has no sub model.");
-  if (!is_unknown_shape) {
-    auto &model_root = name_to_ge_model.begin()->second;
-    return SaveToOmModel(model_root, output_file, model, ge_root_model);
+Status ModelHelper::SaveRootModelPartitions(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                            const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,
+                                            string &output_file_name, const bool has_asc_node) {
+  if (is_offline_ || has_asc_node) {
+    GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model,
+        output_file_name, first_ge_model), "[SaveSoStoreModelPartitionInfo]Failed");
+    GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper, ge_root_model),
+                      "[Save][CustomKernelsPartition]Failed");
   }
+  GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model));
+  return SUCCESS;
+}
 
-  GeModelPtr first_ge_model;
+Status ModelHelper::SaveRootModelLoop(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                      const std::vector<std::string> &model_names,
+                                      const std::map<std::string, GeModelPtr> &name_to_ge_model,
+                                      std::vector<ge::Buffer> &model_buffers,
+                                      std::vector<ge::Buffer> &task_buffers,
+                                      bool is_partitioned, size_t &cur_index) {
+  for (; cur_index < model_names.size(); ++cur_index) {
+    const auto model_name = model_names[cur_index];
+    GELOGD("cur model %s index is %zu", model_name.c_str(), cur_index);
+    const GeModelPtr &ge_model = name_to_ge_model.at(model_name);
+    GE_ASSERT_SUCCESS(SaveAllModelPartiton(om_file_save_helper, ge_model, model_buffers[cur_index],
+                                           task_buffers[cur_index], cur_index),
+                      "[Save][AllModelPartition]Failed, model name %s, cur_index %zu", model_name.c_str(), cur_index);
+  }
+  return SUCCESS;
+}
+
+Status ModelHelper::InitFirstGeModel(const GeRootModelPtr &ge_root_model,
+                                     const std::map<std::string, GeModelPtr> &name_to_ge_model,
+                                     GeModelPtr &first_ge_model) {
   const auto &first_model_it = name_to_ge_model.find(ge_root_model->GetRootGraph()->GetName());
   if (first_model_it == name_to_ge_model.end()) {
     first_ge_model = MakeShared<GeModel>();
@@ -879,7 +904,43 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   if ((get_ret != SUCCESS) || (!ge::AttrUtils::SetStr(*(first_ge_model.get()), ATTR_MODEL_OPP_VERSION, cur_version))) {
     GELOGW("Ge model set opp version unsuccessful!");
   }
-  // ge root model must be the first to be loaded
+  return SUCCESS;
+}
+
+Status ModelHelper::SavePartitionedFirstModel(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                              const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,
+                                              const ComputeGraphPtr &root_graph, bool is_unknown_shape,
+                                              std::vector<ge::Buffer> &model_buffers,
+                                              std::vector<ge::Buffer> &task_buffers, size_t &cur_index) {
+  SaveOutNodesFromRootGraph(ge_root_model, first_ge_model);
+  GE_ASSERT_SUCCESS(SaveModelIntroduction(om_file_save_helper, first_ge_model, is_unknown_shape));
+  if (gert::GraphUnfolder::IsGraphNeedUnfold(root_graph)) {
+    GELOGD("only save first model MODEL_DEF");
+    GE_ASSERT_SUCCESS(SaveModelDef(om_file_save_helper, first_ge_model, model_buffers[cur_index], cur_index),
+                      "Save model def failed, cur_index %zu", cur_index);
+  } else {
+    GE_ASSERT_SUCCESS(SaveAllModelPartiton(om_file_save_helper, first_ge_model, model_buffers[cur_index],
+                                           task_buffers[cur_index], cur_index));
+  }
+  is_need_compress_ = false;
+  ++cur_index;
+  return SUCCESS;
+}
+
+Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const std::string &output_file,
+                                      ModelBufferData &model, const bool is_unknown_shape) {
+  GE_ASSERT_NOTNULL(ge_root_model, "[Check][GERootModel]Ge_root_model is nullptr");
+  GE_ASSERT_TRUE(!output_file.empty(), "[Save][Model]GraphBuilder SaveModel received invalid file name prefix.");
+  const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
+  GE_ASSERT_TRUE(!name_to_ge_model.empty(), "[Get][SubModel]Ge_root_model has no sub model.");
+  if (!is_unknown_shape) {
+    auto &model_root = name_to_ge_model.begin()->second;
+    return SaveToOmModel(model_root, output_file, model, ge_root_model);
+  }
+
+  GeModelPtr first_ge_model;
+  GE_ASSERT_SUCCESS(InitFirstGeModel(ge_root_model, name_to_ge_model, first_ge_model));
+
   std::vector<std::string> model_names{ge_root_model->GetRootGraph()->GetName()};
   for (auto &item : name_to_ge_model) {
     if (item.first != model_names.front()) {
@@ -902,45 +963,20 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   }
 
   string output_file_name = output_file;
-  // only save in model index 0
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = ge::MakeShared<OmFileSaveHelper>();
   GE_CHECK_NOTNULL(om_file_save_helper);
-  if (is_offline_ || has_asc_node) {
-    GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model,
-        output_file_name, first_ge_model), "[SaveSoStoreModelPartitionInfo]Failed");
-    GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper, ge_root_model),
-                      "[Save][CustomKernelsPartition]Failed");
-  }
-  GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model));
+  GE_ASSERT_SUCCESS(SaveRootModelPartitions(om_file_save_helper, ge_root_model, first_ge_model, output_file_name, has_asc_node));
 
   size_t cur_index = 0U;
   bool is_partitioned = false;
-  // shape partitioned scene no need to load root_graph ge_model.
   (void) AttrUtils::GetBool(root_graph,  ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_partitioned);
   if (is_partitioned) {
-    // out_nodes should find in all subgraphs in case of first_ge_model has no out_nodes info
-    SaveOutNodesFromRootGraph(ge_root_model, first_ge_model);
-    GE_ASSERT_SUCCESS(SaveModelIntroduction(om_file_save_helper, first_ge_model, is_unknown_shape));
-    if (gert::GraphUnfolder::IsGraphNeedUnfold(root_graph)) {
-      GELOGD("only save first model MODEL_DEF");
-      GE_ASSERT_SUCCESS(SaveModelDef(om_file_save_helper, first_ge_model, model_buffers[cur_index], cur_index),
-                        "Save model def failed, cur_index %zu", cur_index);
-    } else {
-      GE_ASSERT_SUCCESS(SaveAllModelPartiton(om_file_save_helper, first_ge_model, model_buffers[cur_index],
-                                             task_buffers[cur_index], cur_index));
-    }
-    is_need_compress_ = false;
-    ++cur_index;
+    GE_ASSERT_SUCCESS(SavePartitionedFirstModel(om_file_save_helper, ge_root_model, first_ge_model,
+                                                 root_graph, is_unknown_shape, model_buffers, task_buffers, cur_index));
   }
 
-  for (; cur_index < model_names.size(); ++cur_index) {
-    const auto model_name = model_names[cur_index];
-    GELOGD("cur model %s index is %zu", model_name.c_str(), cur_index);
-    const GeModelPtr &ge_model = name_to_ge_model.at(model_name);
-    GE_ASSERT_SUCCESS(SaveAllModelPartiton(om_file_save_helper, ge_model, model_buffers[cur_index],
-                                           task_buffers[cur_index], cur_index),
-                      "[Save][AllModelPartition]Failed, model name %s, cur_index %zu", model_name.c_str(), cur_index);
-  }
+  GE_ASSERT_SUCCESS(SaveRootModelLoop(om_file_save_helper, model_names, name_to_ge_model,
+                                       model_buffers, task_buffers, is_partitioned, cur_index));
 
   GE_ASSERT_SUCCESS(
       SaveModelHeader(om_file_save_helper, first_ge_model, model_names.size(), is_so_store_, is_unknown_shape),
