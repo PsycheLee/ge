@@ -11,6 +11,16 @@
 #ifndef COMMON_UTILS_SANITIZERS_SANITIZER_OPTIONS_H_
 #define COMMON_UTILS_SANITIZERS_SANITIZER_OPTIONS_H_
 
+#define DT_DETECT_LEAKS_OFF() \
+  do {                        \
+  } while (0)
+#define DT_DETECT_LEAKS_ON()  \
+  do {                        \
+  } while (0)
+#define DT_DO_DETECT_LEAKS()  \
+  do {                        \
+  } while (0)
+
 #define DT_ALLOW_LEAKS_GUARD(name) ::ge::LeaksGuarder leaks_guard_for_##name
 
 namespace ge {
