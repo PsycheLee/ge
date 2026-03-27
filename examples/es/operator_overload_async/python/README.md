@@ -1,7 +1,7 @@
 # 样例使用指导
 
 ## 1、功能描述
-本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义。与同步样例不同，本目录在执行阶段使用 `Session.run_graph_with_stream_async`，并通过 pyACL 完成初始化、流管理以及输入 device 内存管理。输入 Tensor 通过构造函数直接初始化 `shape/data_type/format/placement`；当 `placement=PLACEMENT_DEVICE` 时，Tensor 会在内部申请 device 内存并完成初始化。输出 Tensor 由 Python `Session` 封装内部自动分配并返回；由于输出在 device 上，样例会再通过 `Tensor.get_data_ptr + acl.rt.memcpy` 显式拷回 host 后打印。样例同步流时直接使用 `acl.rt.synchronize_stream`，输出用完后可通过 `Tensor.close()` 显式释放底层句柄。
+本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义。与同步样例不同，本目录在执行阶段使用 `Session.run_graph_with_stream_async`，并通过 pyACL 完成初始化、设备设置和流管理。输入 Tensor 通过构造函数直接初始化 `shape/data_type/format/placement`；当 `placement=PLACEMENT_DEVICE` 时，Tensor 会在内部通过 C++ wrapper 完成 device 内存分配和初始化。输出 Tensor 由 Python `Session` 封装内部自动分配并返回；样例通过 `Tensor.to_host()` 将 device 输出转为 host Tensor 后打印。样例同步流时直接使用 `acl.rt.synchronize_stream`，输出用完后可通过 `Tensor.close()` 显式释放底层句柄。
 ## 2、目录结构
 ```angular2html
 python/

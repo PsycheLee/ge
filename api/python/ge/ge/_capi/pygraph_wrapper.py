@@ -303,6 +303,9 @@ graph_lib.GeApiWrapper_Tensor_GetData.argtypes = [c_void_p]
 graph_lib.GeApiWrapper_Tensor_SetDeviceData.restype = c_int
 graph_lib.GeApiWrapper_Tensor_SetDeviceData.argtypes = [c_void_p, c_void_p, c_size_t]
 
+graph_lib.GeApiWrapper_Tensor_InitDeviceStorage.restype = c_int
+graph_lib.GeApiWrapper_Tensor_InitDeviceStorage.argtypes = [c_void_p]
+
 graph_lib.GeApiWrapper_Tensor_SetShape.restype = c_int
 graph_lib.GeApiWrapper_Tensor_SetShape.argtypes = [c_void_p, ctypes.POINTER(c_int64), c_size_t]
 
@@ -311,3 +314,6 @@ graph_lib.GeApiWrapper_Tensor_SetPlacement.argtypes = [c_void_p, c_int32]
 
 graph_lib.GeApiWrapper_Tensor_GetPlacement.restype = c_int32
 graph_lib.GeApiWrapper_Tensor_GetPlacement.argtypes = [c_void_p]
+
+graph_lib.GeApiWrapper_Tensor_ToHostTensor.restype = EsCTensorPtr
+graph_lib.GeApiWrapper_Tensor_ToHostTensor.argtypes = [c_void_p]

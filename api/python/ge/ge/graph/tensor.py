@@ -13,7 +13,6 @@
 import ctypes
 from typing import Optional, List, Any, Union, TYPE_CHECKING
 
-import numpy as np
 from ge._capi.pygraph_wrapper import graph_lib
 from ge._capi.pyes_graph_builder_wrapper import esb_lib
 from .types import DataType, Format, Placement
@@ -24,24 +23,6 @@ if TYPE_CHECKING:
     from ge.es.graph_builder import GraphBuilder
     from ge.es.tensor_like import TensorLike, _unflatten
 UnionTensorDataType = Union[List[int], List[float], List[bool]]
-
-ACL_MEMCPY_HOST_TO_DEVICE = 1
-ACL_MEMCPY_DEVICE_TO_HOST = 2
-ACL_MEM_MALLOC_NORMAL_ONLY = 2
-
-_DATA_TYPE_SIZE_MAP = {
-    DataType.DT_FLOAT: ctypes.sizeof(ctypes.c_float),
-    DataType.DT_FLOAT16: ctypes.sizeof(ctypes.c_uint16),
-    DataType.DT_INT64: ctypes.sizeof(ctypes.c_int64),
-    DataType.DT_UINT64: ctypes.sizeof(ctypes.c_uint64),
-    DataType.DT_INT32: ctypes.sizeof(ctypes.c_int32),
-    DataType.DT_UINT32: ctypes.sizeof(ctypes.c_uint32),
-    DataType.DT_INT16: ctypes.sizeof(ctypes.c_int16),
-    DataType.DT_UINT16: ctypes.sizeof(ctypes.c_uint16),
-    DataType.DT_INT8: ctypes.sizeof(ctypes.c_int8),
-    DataType.DT_UINT8: ctypes.sizeof(ctypes.c_uint8),
-    DataType.DT_BOOL: ctypes.sizeof(ctypes.c_bool),
-}
 
 class Tensor:
     def __init__(
@@ -69,7 +50,7 @@ class Tensor:
         self._owns_handle = False
         self._owner = None
         if not isinstance(placement, Placement):
-            raise TypeError("placement must be a Placement")
+            raise TypeError("Placement must be a Placement")
         if shape is not None:
             if not isinstance(shape, list) or not all(isinstance(dim, int) for dim in shape):
                 raise TypeError("Shape must be a list of integers")
@@ -87,7 +68,7 @@ class Tensor:
         self._owner = None
         self.set_placement(placement)
         if placement == Placement.PLACEMENT_DEVICE:
-            self._initialize_device_storage(data_type, shape)
+            self._initialize_device_storage()
 
     @staticmethod
     def _prepare_ctypes_array(data: List[Any], data_type: DataType):
@@ -147,55 +128,10 @@ class Tensor:
         file_path_bytes = file_path.encode("utf-8")
         self._handle = esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, dim_num, data_type, format)
 
-    @staticmethod
-    def _get_element_count(shape: Optional[List[int]]) -> int:
-        if shape is None or len(shape) == 0:
-            return 1
-
-        count = 1
-        for dim in shape:
-            if dim <= 0:
-                return 0
-            count *= dim
-        return count
-
-    @staticmethod
-    def _get_data_type_size(data_type: DataType) -> int:
-        return _DATA_TYPE_SIZE_MAP.get(data_type, 0)
-
-    @staticmethod
-    def _get_acl():
-        try:
-            import acl
-        except ImportError as exc:
-            raise RuntimeError("acl python package is required for device placement Tensor") from exc
-        return acl
-
-    def _initialize_device_storage(
-        self,
-        data_type: Optional[DataType],
-        shape: Optional[List[int]]
-    ) -> None:
-        # size = self.get_size() if has_host_data else self._get_element_count(shape) * self._get_data_type_size(data_type)
-        size = self.get_size()
-        if size == 0:
-            return
-
-        acl = self._get_acl()
-        device_ptr, ret = acl.rt.malloc(size, ACL_MEM_MALLOC_NORMAL_ONLY)
+    def _initialize_device_storage(self) -> None:
+        ret = graph_lib.GeApiWrapper_Tensor_InitDeviceStorage(self._handle)
         if ret != 0:
-            raise RuntimeError("Failed to malloc device memory")
-
-        host_ptr = self.get_data_ptr()
-        ret = acl.rt.memcpy(device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE)
-        if ret != 0:
-            acl.rt.free(device_ptr)
-            raise RuntimeError("Failed to memcpy host data to device memory")
-
-        ret = graph_lib.GeApiWrapper_Tensor_SetDeviceData(self._handle, ctypes.c_void_p(device_ptr), size)
-        if ret != 0:
-            acl.rt.free(device_ptr)
-            raise RuntimeError("Failed to set tensor device data")
+            raise RuntimeError("Failed to initialize device storage for tensor")
 
     def __del__(self) -> None:
         """Clean up resources."""
@@ -376,18 +312,6 @@ class Tensor:
     def shape(self) -> List[int]:
         return self.get_shape()
 
-    def set_data(self, data_ptr: ctypes.c_void_p, size: int) -> 'Tensor':
-        """Bind external memory to tensor data."""
-        if not data_ptr:
-            raise ValueError("Data pointer cannot be None")
-        if not isinstance(size, int):
-            raise TypeError("size must be an integer")
-
-        ret = graph_lib.GeApiWrapper_Tensor_SetData(self._handle, data_ptr, size)
-        if ret != 0:
-            raise RuntimeError(f"Failed to set tensor data, ret={ret}")
-        return self
-
     def get_data(self) -> 'TensorLike':
         """Get tensor data.
 
@@ -425,7 +349,7 @@ class Tensor:
     def set_placement(self, placement: Placement) -> 'Tensor':
         """Set tensor placement."""
         if not isinstance(placement, Placement):
-            raise TypeError("placement must be a Placement")
+            raise TypeError("Placement must be a Placement")
 
         ret = graph_lib.GeApiWrapper_Tensor_SetPlacement(self._handle, placement.value)
         if ret != 0:
@@ -449,40 +373,19 @@ class Tensor:
         return self.get_placement()
 
     def to_host(self) -> 'Tensor':
-        """Convert device tensor to host tensor."""
+        """Return a new host tensor copied from this device tensor.
+
+        Note:
+            This method does not modify the current tensor.
+            For async execution results, the caller must synchronize the stream first.
+        """
         if self.placement != Placement.PLACEMENT_DEVICE:
-            return self
+            raise ValueError("to_host() only supports device tensors")
 
-        acl = self._get_acl()
-        size = self.get_size()
-        if size == 0:
-            host_tensor = Tensor([], None, self.data_type, self.format, self.shape)
-            host_tensor.set_placement(Placement.PLACEMENT_HOST)
-            return host_tensor
-
-        shape = self.shape
-        host_ptr, ret = acl.rt.malloc_host(size)
-        device_ptr = self.get_data_ptr()
-        ret = acl.rt.memcpy(host_ptr, size, device_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST)
-        if ret != 0:
-            raise RuntimeError(f"Failed to copy memory from device to host failed, ret={ret}")
-        # 从内存地址获取bytes对象
-        bytes_out = acl.util.ptr_to_bytes(host_ptr, size)
-        # 按照float32格式将数据转为numpy数组
-        host_array = np.frombuffer(bytes_out, dtype=np.float32)
-        ret = acl.rt.free_host(host_ptr)
-        if ret != 0:
-            raise RuntimeError(f"Failed to free host memery, ret={ret}")
-
-        host_tensor = Tensor(
-            host_array.reshape(-1).tolist(),
-            None,
-            self.data_type,
-            self.format,
-            shape,
-        )
-        host_tensor.set_placement(Placement.PLACEMENT_HOST)
-        return host_tensor
+        host_handle = graph_lib.GeApiWrapper_Tensor_ToHostTensor(self._handle)
+        if not host_handle:
+            raise RuntimeError("Failed to copy tensor from device to host")
+        return Tensor._create_from(host_handle)
 
 
 def _parse_str_list(list_str: str) -> List['Number']:

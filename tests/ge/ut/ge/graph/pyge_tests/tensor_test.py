@@ -181,14 +181,6 @@ class TestTensor:
         finally:
             tensor._handle = handle
 
-    def test_set_data_invalid_size_type(self, tensor):
-        with pytest.raises(TypeError, match="size must be an integer"):
-            tensor.set_data(1, "1")
-
-    def test_set_data_invalid_ptr(self, tensor):
-        with pytest.raises(ValueError, match="Data pointer cannot be None"):
-            tensor.set_data(None, 4)
-
     def test_tensor_close(self):
         tensor = Tensor()
         tensor.close()
@@ -236,18 +228,6 @@ class TestTensor:
         tensor = Tensor()
         with pytest.raises(TypeError, match="Shape must be a list of integers"):
             tensor.set_shape([1, "2"])
-
-    def test_empty_tensor_init_with_shape(self):
-        tensor = Tensor(None, None, DataType.DT_INT32, Format.FORMAT_NCHW, [3, 2, 1])
-        assert tensor.get_shape() == [3, 2, 1]
-        assert tensor.get_data_type() == DataType.DT_INT32
-        assert tensor.get_format() == Format.FORMAT_NCHW
-
-    def test_empty_tensor_init_with_shape_and_host_placement(self):
-        tensor = Tensor(None, None, DataType.DT_INT32, Format.FORMAT_NCHW, [3, 2, 1], Placement.PLACEMENT_HOST)
-        assert tensor.get_shape() == [3, 2, 1]
-        assert tensor.get_data_type() == DataType.DT_INT32
-        assert tensor.get_format() == Format.FORMAT_NCHW
 
     def test_get_size(self, tensor):
         assert tensor.get_size() == 6

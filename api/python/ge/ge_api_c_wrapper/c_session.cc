@@ -15,12 +15,10 @@
 #include "common/checker.h"
 #include "ge_api_c_wrapper_utils.h"
 #include "ge/ge_allocator.h"
-// #include "framework/common/debug/ge_log.h"
 #include "acl/acl_rt.h"
 #include <memory>
 #include <mutex>
 #include <unordered_map>
-#include <iostream>
 
 #ifdef __cplusplus
 using namespace ge;
@@ -28,7 +26,18 @@ using namespace ge::c_wrapper;
 using Status = uint32_t;
 using Tensor = ge::Tensor;
 namespace {
-class PyDefaultExternalAllocator : public ge::Allocator {
+class PyRetainedMemBlock : public ge::MemBlock {
+ public:
+  PyRetainedMemBlock(const ge::AllocatorPtr &allocator, void *addr, size_t block_size)
+      : ge::MemBlock(*allocator, addr, block_size), allocator_(allocator) {}
+  ~PyRetainedMemBlock() override = default;
+
+ private:
+  ge::AllocatorPtr allocator_;
+};
+
+class PyDefaultExternalAllocator : public ge::Allocator,
+                                   public std::enable_shared_from_this<PyDefaultExternalAllocator> {
  public:
   ge::MemBlock *Malloc(size_t size) override {
     void *mem = nullptr;
@@ -36,7 +45,13 @@ class PyDefaultExternalAllocator : public ge::Allocator {
     if (ret != ACL_SUCCESS) {
       return nullptr;
     }
-    return new (std::nothrow) ge::MemBlock(*this, mem, size);
+
+    auto block = new (std::nothrow) PyRetainedMemBlock(shared_from_this(), mem, size);
+    if (block == nullptr) {
+      (void)aclrtFree(mem);
+      return nullptr;
+    }
+    return block;
   }
 
   ge::MemBlock *MallocAdvise(size_t size, void *addr) override {
@@ -53,51 +68,51 @@ class PyDefaultExternalAllocator : public ge::Allocator {
   }
 };
 
-struct PySessionAutoOutputContext {
-  std::unordered_map<void *, ge::AllocatorPtr> allocators;
-};
-
-std::mutex &GetAutoOutputContextMutex() {
+std::mutex &GetStreamLocksMutex() {
   static std::mutex mutex;
   return mutex;
 }
 
-std::unordered_map<Session *, PySessionAutoOutputContext> &GetAutoOutputContexts() {
-  static std::unordered_map<Session *, PySessionAutoOutputContext> contexts;
-  return contexts;
+std::unordered_map<void *, std::shared_ptr<std::mutex>> &GetStreamLocks() {
+  static std::unordered_map<void *, std::shared_ptr<std::mutex>> locks;
+  return locks;
 }
 
-Status EnsureAutoOutputAllocatorRegistered(Session *session, void *stream) {
-  std::lock_guard<std::mutex> lock(GetAutoOutputContextMutex());
-  auto &contexts = GetAutoOutputContexts();
-  auto &context = contexts[session];
-  if (context.allocators.find(stream) != context.allocators.end()) {
-    return GRAPH_SUCCESS;
+std::shared_ptr<std::mutex> GetOrCreateStreamLock(void *stream) {
+  std::lock_guard<std::mutex> lock(GetStreamLocksMutex());
+  auto &locks = GetStreamLocks();
+  auto &stream_lock = locks[stream];
+  if (stream_lock == nullptr) {
+    stream_lock = std::make_shared<std::mutex>();
   }
-
-  auto allocator = std::make_shared<PyDefaultExternalAllocator>();
-  GE_ASSERT_NOTNULL(allocator);
-  const auto ret = session->RegisterExternalAllocator(stream, allocator);
-  if (ret != GRAPH_SUCCESS) {
-    return ret;
-  }
-  context.allocators.emplace(stream, std::move(allocator));
-  return GRAPH_SUCCESS;
+  return stream_lock;
 }
 
-void CleanupAutoOutputAllocator(Session *session) {
-  std::lock_guard<std::mutex> lock(GetAutoOutputContextMutex());
-  auto &contexts = GetAutoOutputContexts();
-  const auto it = contexts.find(session);
-  if (it == contexts.end()) {
-    return;
+class ScopedExecutionAllocatorRegistration {
+ public:
+  ScopedExecutionAllocatorRegistration(Session *session, void *stream) : session_(session), stream_(stream) {
+    allocator_ = std::make_shared<PyDefaultExternalAllocator>();
+    status_ = session->RegisterExternalAllocator(stream_, allocator_);
+    registered_ = (status_ == GRAPH_SUCCESS);
   }
 
-  for (const auto &stream_and_allocator : it->second.allocators) {
-    (void)session->UnregisterExternalAllocator(stream_and_allocator.first);
+  ~ScopedExecutionAllocatorRegistration() {
+    if (registered_) {
+      (void)session_->UnregisterExternalAllocator(stream_);
+    }
   }
-  contexts.erase(it);
-}
+
+  Status GetStatus() const {
+    return status_;
+  }
+
+ private:
+  Session *session_;
+  void *stream_;
+  ge::AllocatorPtr allocator_;
+  Status status_{GRAPH_FAILED};
+  bool registered_{false};
+};
 }  // namespace
 extern "C" {
 #endif
@@ -179,7 +194,10 @@ Tensor** GeApiWrapper_Session_RunGraphWithStreamAsync(Session *session, uint32_t
     inputs_vector.push_back(*tn);
   }
 
-  GE_ASSERT_GRAPH_SUCCESS(EnsureAutoOutputAllocatorRegistered(session, stream));
+  const auto stream_lock = GetOrCreateStreamLock(stream);
+  const std::lock_guard<std::mutex> lock(*stream_lock);
+  ScopedExecutionAllocatorRegistration scoped_allocator(session, stream);
+  GE_ASSERT_GRAPH_SUCCESS(scoped_allocator.GetStatus());
   std::vector<Tensor> outputs_vector;
   GE_ASSERT_GRAPH_SUCCESS(session->RunGraphWithStreamAsync(graph_id, stream, inputs_vector, outputs_vector));
   return VecTensorToArray(outputs_vector, tensor_num);
@@ -190,7 +208,6 @@ void GeApiWrapper_Session_FreeTensorArray(Tensor **tensors) {
 }
 
 void GeApiWrapper_Session_DestroySession(Session *session) {
-  CleanupAutoOutputAllocator(session);
   delete session;
 }
 
