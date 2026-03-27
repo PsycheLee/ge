@@ -74,7 +74,7 @@ class TestApiFloorDiv :public testing::Test {
       T input1 = distr1(eng1);
       param.src0[i] = input;
       param.src1[i] = input1;
-      param.exp[i] = (double)input / (double)input1;
+      param.exp[i] = std::floor((double)input / (double)input1);
     }
   }
 
