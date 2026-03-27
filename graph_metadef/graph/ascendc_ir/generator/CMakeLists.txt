@@ -16,6 +16,7 @@ target_link_libraries(aihac_ir_register PRIVATE
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
         graph
+        ascend_protobuf
         PUBLIC
         aihac_ir
         ascend_protobuf_shared_headers
@@ -43,7 +44,7 @@ target_link_libraries(ascir_generate PRIVATE
         -ldl
         aihac_ir_register
         aihac_ir
-        ascend_protobuf_shared_headers
+        ascend_protobuf
         PUBLIC
         metadef_headers)
 
