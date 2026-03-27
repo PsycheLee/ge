@@ -189,16 +189,17 @@ class OptimizeByTopoPass {
   std::string name_;
 };
 
-class DevideOpToDifferentStreamPass{
- public:
-  Status Run(const ComputeGraphPtr &graph);
-};
-
 using OptimizeByTopoPassPtr = std::shared_ptr<OptimizeByTopoPass>;
 
 class OptimizeIneffectiveMultiStreamPass : public OptimizeByTopoPass {
  public:
   OPTIMIZE_BY_STRUCTURE_PASS_DEFAULT_FUNC(OptimizeIneffectiveMultiStreamPass);
+  Status Run(const ComputeGraphPtr &graph) override;
+};
+
+class DevideOpToDifferentStreamPass : public OptimizeByTopoPass {
+public:
+  OPTIMIZE_BY_STRUCTURE_PASS_DEFAULT_FUNC(DevideOpToDifferentStreamPass);
   Status Run(const ComputeGraphPtr &graph) override;
 };
 
@@ -222,7 +223,6 @@ class LogicalStreamAllocator {
   Status DoAssign(const ComputeGraphPtr &graph, const Graph2SubGraphInfoList &subgraph_map,
                   const std::map<std::string, EngineConfPtr> &engine_confs);
   Status RunPasses(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs);
-  Status RunDevideStreamPass(const ComputeGraphPtr &graph);
   Status RunOptimizeByTopoPasses(const ComputeGraphPtr &graph);
   void RefreshContinuousStreams(const ComputeGraphPtr &graph);
 
