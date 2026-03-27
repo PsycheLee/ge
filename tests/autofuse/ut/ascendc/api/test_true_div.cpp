@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
+#include "test_api_utils.h"
+#include "true_div.h"
 
 using namespace AscendC;
 
