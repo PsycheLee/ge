@@ -56,7 +56,13 @@ Status RtCallbackManager::RegisterCallback(const rtStream_t stream,
 
 Status RtCallbackManager::Init() {
   aclrtContext ctx = nullptr;
+  GELOGI("RtCallbackManager::Init aclrtSetCurrentContext start! ctx: %p", ctx);
   GE_CHK_RT_RET(aclrtSetCurrentContext(&ctx));
+  if (ctx == nullptr) {
+    GELOGE(RT_FAILED, "[Check][Context]Current context is NULL, cannot init callback manager.");
+    REPORT_INNER_ERR_MSG("E19999", "Current context is NULL, cannot init callback manager.");
+    return RT_FAILED;
+  }
   ret_future_ = std::async(std::launch::async, [this](const aclrtContext context,
       const struct error_message::ErrorManagerContext &error_context) ->Status {
     error_message::SetErrMgrContext(error_context);

@@ -446,6 +446,12 @@ Status SubgraphExecutor::InitCallback(NodeState *const node_state, std::function
 
 Status SubgraphExecutor::PrepareForExecution(const GraphExecutionContext *const ctx, NodeState &node_state) const {
   const auto &task = node_state.GetKernelTask(); // checked not null outside
+  if (ctx->rt_context == nullptr) {
+    GELOGE(RT_FAILED, "[Check][Context]Context is NULL, cannot prepare for execution.");
+    REPORT_INNER_ERR_MSG("E19999", "Context is NULL, cannot prepare for execution.");
+    return RT_FAILED;
+  }
+  GELOGI("SubgraphExecutor::PrepareForExecution aclrtSetCurrentContext start! rt_context: %p", ctx->rt_context);
   GE_CHK_RT_RET(aclrtSetCurrentContext(ctx->rt_context));
   auto &node_item = node_state.GetNodeItem();
   if (node_item.IsNoOp()) {
