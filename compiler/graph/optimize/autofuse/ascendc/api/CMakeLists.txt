@@ -3,6 +3,7 @@ set(ascendc_api_extend_src
     reduce.h
     reduce_prod.h
     reduce_any.h
+    argmax.h
     duplicate.h
     broadcast.h
     compare.h
