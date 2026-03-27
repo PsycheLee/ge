@@ -32,6 +32,13 @@ target_include_directories(ascir_builtin_ops PRIVATE
         ${GE_METADEF_DIR}/graph/ascendc_ir/generator
         )
 
+if (IS_DIRECTORY "${CODE_ROOT_DIR}/v35")
+    file(GLOB_RECURSE V35_SOURCES "${CODE_ROOT_DIR}/v35/ascir/generator/*.cpp")
+    if (V35_SOURCES)
+        target_sources(ascir_builtin_ops PRIVATE ${V35_SOURCES})
+    endif()
+endif()
+
 set(ops_header_dir ${CMAKE_BINARY_DIR}/ascir_builtin_ops)
 set_target_properties(ascir_ops_header_generator PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ops_header_dir})
 message("ops_header_dir is " ${ops_header_dir}/ascir_ops.h)
