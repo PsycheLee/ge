@@ -82,8 +82,6 @@ class TestApiTrueDiv :public testing::Test {
   static uint32_t Valid(T *y, T *exp, size_t comp_size) {
     uint32_t diff_count = 0;
     for (uint32_t i = 0; i < comp_size; i++) {
-      std::cout<<"y[i]: "<<y[i]<<std::endl;
-      std::cout<<"exp[i]: "<<exp[i]<<std::endl;
       if (y[i] != exp[i]) {
         diff_count++;
       }
