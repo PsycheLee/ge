@@ -1,5 +1,6 @@
 add_library(test_ascendc OBJECT
     ./test_utils.cpp
+    ./test_argmax.cpp
     ./test_transpose.cpp
     ./test_broadcast.cpp
     ./test_cast.cpp
@@ -29,7 +30,6 @@ add_library(test_ascendc OBJECT
     ./test_subs.cpp
     ./test_floor_div.cpp
     ./test_brc_inline_api.cpp
-    ./test_argmax.cpp
     ./test_abs_extend.cpp)
 target_link_libraries(test_ascendc
     ascendc_api_extend
