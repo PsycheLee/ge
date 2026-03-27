@@ -44,6 +44,7 @@ class RtContextSwitchGuard {
       GELOGE(RT_FAILED, "[Call][aclrtCreateContext] failed, device_id:%u", device_id);
       return;
     }
+    GELOGI("RtContextSwitchGuard rtCtxSetCurrent start! current_: %p", current_);
     if (current_ != nullptr) {
        ret = aclrtSetCurrentContext(current_);
     }
