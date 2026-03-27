@@ -14,7 +14,7 @@ import ctypes
 from typing import Optional, List, Any, Union, TYPE_CHECKING
 from ge._capi.pygraph_wrapper import graph_lib
 from ge._capi.pyes_graph_builder_wrapper import esb_lib
-from .types import DataType, Format
+from .types import DataType, Format, Placement
 from ._numeric import float_list_to_fp16_bits
 
 
@@ -30,7 +30,8 @@ class Tensor:
         file_path: Optional[str] = None,
         data_type: Optional[DataType] = DataType.DT_FLOAT,
         format: Optional[Format] = Format.FORMAT_ND,
-        shape: Optional[List[int]] = None
+        shape: Optional[List[int]] = None,
+        placement: Optional[Placement] = Placement.PLACEMENT_HOST
         ) -> None:
         """
         Args:
@@ -39,9 +40,10 @@ class Tensor:
             data_type: Data type using DataType enum, defaults to DataType.DT_FLOAT.
             format: Data format using Format enum, defaults to Format.FORMAT_ND.
             shape: List of shape dimensions, If None, means scalar.
+            placement: Tensor placement using Placement enum, defaults to Placement.PLACEMENT_HOST.
         Example
-        >>> Tensor(data, None, data_type, format, shape)
-        >>> Tensor(None, file_path, data_type, format, shape)
+        >>> Tensor(data, None, data_type, format, shape, placement)
+        >>> Tensor(None, file_path, data_type, format, shape, placement)
         """
         self._handle = None
         self._owns_handle = False
@@ -59,6 +61,7 @@ class Tensor:
             self._handle = graph_lib.GeApiWrapper_Tensor_CreateTensor()
         if not self._handle:
             raise RuntimeError("Failed to create Tensor")
+        self._set_placement(placement)
         self._owns_handle = True
         self._owner = None
 
@@ -119,6 +122,18 @@ class Tensor:
         c_dims_array = (ctypes.c_int64 * dim_num)(*shape) if shape is not None else None
         file_path_bytes = file_path.encode("utf-8")
         self._handle = esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, dim_num, data_type, format)
+
+    def _set_placement(self, placement: Placement) -> None:
+        if not isinstance(placement, Placement):
+            raise TypeError("Placement must be a Placement")
+
+        ret = graph_lib.GeApiWrapper_Tensor_SetPlacement(self._handle, placement.value)
+        if ret != 0:
+            raise RuntimeError(f"Failed to set tensor placement, ret={ret}")
+        if placement == Placement.PLACEMENT_DEVICE:
+            ret = graph_lib.GeApiWrapper_Tensor_InitDeviceStorage(self._handle)
+            if ret != 0:
+                raise RuntimeError("Failed to initialize device storage for tensor")
 
     def __del__(self) -> None:
         """Clean up resources."""
@@ -293,6 +308,22 @@ class Tensor:
     @property
     def data(self) -> 'TensorLike':
         return self.get_data()
+
+    def to_host(self) -> 'Tensor':
+        """Return a new host tensor copied from this device tensor.
+
+        Note:
+            This method does not modify the current tensor.
+            For async execution results, the caller must synchronize the stream first.
+        """
+        placement = graph_lib.GeApiWrapper_Tensor_GetPlacement(self._handle)
+        if placement != Placement.PLACEMENT_DEVICE:
+            raise ValueError("to_host() only supports device tensors")
+
+        host_handle = graph_lib.GeApiWrapper_Tensor_ToHostTensor(self._handle)
+        if not host_handle:
+            raise RuntimeError("Failed to copy tensor from device to host")
+        return Tensor._create_from(host_handle)
 
 
 def _parse_str_list(list_str: str) -> List['Number']:
