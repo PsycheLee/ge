@@ -3059,7 +3059,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForGatherNd_with_invalid_input) {
   ExpectNodeInfo expect_node("GatherNd", expect_dim, {}, {}, {});
   std::vector<ExpectNodeInfo> expect_node_vec;
   expect_node_vec.push_back(expect_node);
-  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+  ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
 
 TEST_F(SymbolicShapeInferenceUT, InferShapeForBroadCastToGraphWithGuard) {
