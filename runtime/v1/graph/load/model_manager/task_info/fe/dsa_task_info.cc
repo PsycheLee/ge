@@ -301,7 +301,11 @@ Status DSATaskInfo::Distribute() {
   GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("DSATaskInfo Distribute Start.");
   SetTaskTag(op_desc_->GetName().c_str());
-
+  if (davinci_model_ != nullptr && davinci_model_->ShouldDisableDump()) {
+    GELOGD("Both overflow detection and persistent stream unlimited enabled, disable dump for op %s",
+            op_desc_ ? op_desc_->GetName().c_str() : "unknown");
+    dump_flag_ &= ~RT_KERNEL_DUMPFLAG;
+  }
   const TaskProfGuarder prof_guarder(this);
   GE_CHK_RT_RET(ge::rtStarsTaskLaunchWithFlag(&dsa_sqe_, static_cast<uint32_t>(sizeof(dsa_sqe_)), stream_, dump_flag_));
   GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id_));
