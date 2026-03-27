@@ -33,6 +33,7 @@ set(ascendc_api_extend_src
     floor_div.h
     brc_inline_api.h
     axpy.h
+    reduce_max.h
     scalar_add.h
     scalar_mul.h
     scalar_maximum.h
