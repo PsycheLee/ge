@@ -13,6 +13,7 @@
 #include "common/adapter_dlhcclfunc.h"
 #include "hcom_graph_optimizer.h"
 #include "hcom_op_utils.h"
+#include "common/op_hcom_comm.h"
 #include <securec.h>
 #include <functional>
 #include <vector>
@@ -1929,25 +1930,6 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
       ret);
-  return HCCL_SUCCESS;
-}
-
-HcclResult HcomOpsKernelBuilder::IsUsingOpenSource(bool &opensource) const {
-  std::string socVersion{};
-  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
-    HCCL_ERROR("[HcomOpsKernelBuilder][IsUsingOpenSource] get soc version failed");
-    return HCCL_E_NOT_FOUND;
-  }
-  HCCL_INFO("[HcomOpsKernelBuilder] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
-
-  if (socVersion.find("Ascend950") == std::string::npos) {
-    opensource = false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    opensource = true;
-  } else {
-    opensource = false;
-  }
   return HCCL_SUCCESS;
 }
 

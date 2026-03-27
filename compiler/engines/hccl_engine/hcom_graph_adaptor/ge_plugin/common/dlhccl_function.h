@@ -172,12 +172,17 @@ class DlHcclFunction {
       dlHcclCalcOpResOnlineGraphModeFunc;
   std::function<HcclResult(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAllGatherGraphModeFunc;
+<<<<<<< HEAD
   std::function<HcclResult(const void *, uint64_t, HcclDataType, const void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAlltoAllGraphModeFunc;
   std::function<HcclResult(const void *, const void *, const void *, HcclDataType, const void *, const void *, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAlltoAllVGraphModeFunc;
   std::function<HcclResult(const void *, const void *, HcclDataType, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAlltoAllVCGraphModeFunc;
+=======
+  std::function<HcclResult(void *, void *, uint64_t, const void *, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+ 	  dlHcclAllGatherVGraphModeFunc;
+>>>>>>> origin/A5_0327
 };
 
 #endif
