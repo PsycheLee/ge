@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+
 #include "ascendc_ir.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "defalut_reg_func.h"
@@ -38,7 +39,6 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceMaxTmpSize(const ge::AscN
   // Only handle int32 data type
   auto data_type = node_inputs[0].attr.dtype;
   if (data_type != ge::DT_INT32) {
-    // Non-int32 types use default tmp size (native vcgmax supports float/half)
     return CalcDefaultTmpSize(node);
   }
 
@@ -46,29 +46,19 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceMaxTmpSize(const ge::AscN
     return tmp_buf_desc;
   }
 
-  // Determine AR/RA mode
-  // AR: Reduce along last axis (output stride for last axis is 0)
-  // RA: Reduce along first axis (output stride for first axis is 0)
   bool isAr = SymbolicUtils::StaticCheckEq(
                   node_outputs[0].attr.vectorized_strides.back(), sym::kSymbolZero) == TriBool::kTrue;
   
   auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
 
-  // Get first and last dimension sizes
-  // For 2D input [first, last]:
-  // - first: size of axis[0]
-  // - last: size of axis[1]
   ge::Expression first_exp = attr->axis[0]->size;
   ge::Expression last_exp = attr->axis[1]->size;
 
   if (isAr) {
-    // AR mode: Reduce along last axis [first, last] -> [first]
-    // Tmp buffer: first * 32 + 288 bytes
-    // - first * 32: store each row's intermediate results (first * 8 elements * 4 bytes)
-    // - 288: Brcb work buffer
+    // AR mode: Tmp buffer = first * 32 + 288 bytes
     ge::Expression tmp_size = sym::Add(
-        sym::Mul(first_exp, ge::Symbol(kInt32ElemPerBlk * kInt32Bytes)),  // first * 32
-        ge::Symbol(kBrcbTmpSize));                                        // + 288
+        sym::Mul(first_exp, ge::Symbol(kInt32ElemPerBlk * kInt32Bytes)),
+        ge::Symbol(kBrcbTmpSize));
     
     GELOGD("Node %s[%s] ReduceMax AR mode int32 tmp buffer size: first * 32 + 288",
            node.GetTypePtr(), node.GetNamePtr());
@@ -76,28 +66,12 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceMaxTmpSize(const ge::AscN
     ge::TmpBufDesc desc = {tmp_size, -1};
     tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
   } else {
-    // RA mode: Reduce along first axis [first, last] -> [last]
-    // Tmp buffer: k * padLast * 32 + 288 bytes
-    // - k = ceil(log2(first)): number of binary reduction steps
-    // - padLast = ceil(last / 8) * 8: aligned last dimension
-    // - k * padLast * 32: workspace for binary reduction
-    // - 288: Brcb work buffer for final reduction
-    
-    // For simplicity, use a conservative upper bound:
-    // k <= 32 (assuming first <= 2^32)
-    // padLast <= last + 7 (alignment overhead)
-    // So we use: first * (last + 7) * 4 + 288 as upper bound
-    // But for practical purposes, use: first/2 * padLast * 32 + 288
-    
-    // Conservative estimate: assume k ~ log2(first), padLast ~ (last + 7) / 8 * 8
-    // Use input size as upper bound for RA mode
+    // RA mode: Tmp buffer = input_size * 4 + 288 bytes
     const auto input_size = GetInputSize(node_inputs);
     
-    // RA mode needs: binary reduction workspace + Brcb buffer
-    // Upper bound: input_size * sizeof(int32_t) + 288
     ge::Expression tmp_size = sym::Add(
-        sym::Mul(input_size, ge::Symbol(kInt32Bytes)),  // input elements * 4 bytes
-        ge::Symbol(kBrcbTmpSize));                      // + 288 for Brcb
+        sym::Mul(input_size, ge::Symbol(kInt32Bytes)),
+        ge::Symbol(kBrcbTmpSize));
     
     GELOGD("Node %s[%s] ReduceMax RA mode int32 tmp buffer size: input_size * 4 + 288",
            node.GetTypePtr(), node.GetNamePtr());
