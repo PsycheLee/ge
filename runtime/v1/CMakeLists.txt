@@ -264,9 +264,10 @@ add_dependencies(ge_executor_shared
 target_compile_options(ge_executor_shared PRIVATE
     -fno-common
     -Werror
-    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
+    -O2
     -Wextra
     -Wfloat-equal
+    -fvisibility=default
 )
 
 target_compile_definitions(ge_executor_shared PRIVATE
