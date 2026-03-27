@@ -56,6 +56,7 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/util.h"
+#include "acl/acl_mdl.h"
 
 namespace ge {
 namespace {
@@ -377,29 +378,29 @@ void DavinciModel::DestroyResources() {
   op_list_.clear();
   operator_list_.clear();
   // check rt ctx is exist. rt api call will cause error log when ctx does not exist
-  rtContext_t current_ctx = nullptr;
-  if (rtCtxGetCurrent(&current_ctx) == RT_ERROR_NONE) {
+  aclrtContext current_ctx = nullptr;
+  if (aclrtGetCurrentContext(&current_ctx) == ACL_SUCCESS) {
     for (size_t i = 0U; i < label_list_.size(); ++i) {
       if (label_list_[i] != nullptr) {
-        GE_LOGW_IF(rtLabelDestroy(label_list_[i]) != RT_ERROR_NONE, "Destroy label failed, index: %zu.", i);
+        GE_LOGW_IF(aclrtDestroyLabel(label_list_[i]) != ACL_SUCCESS, "Destroy label failed, index: %zu.", i);
       }
     }
 
     for (size_t i = 0U; i < notify_list_.size(); ++i) {
-      GE_LOGW_IF(rtNotifyDestroy(notify_list_[i]) != RT_ERROR_NONE, "Destroy notify failed, index: %zu", i);
+      GE_LOGW_IF(aclrtDestroyNotify(notify_list_[i]) != ACL_SUCCESS, "Destroy notify failed, index: %zu", i);
     }
 
     for (size_t i = 0U; i < event_list_.size(); ++i) {
-      GE_LOGW_IF(rtEventDestroySync(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
+      GE_LOGW_IF(aclrtDestroyEvent(event_list_[i]) != ACL_SUCCESS, "Destroy event failed, index: %zu", i);
     }
 
     for (size_t i = 0U; i < hccl_group_ordered_event_list_.size(); ++i) {
-      GE_LOGW_IF(rtEventDestroy(hccl_group_ordered_event_list_[i]) != RT_ERROR_NONE,
+      GE_LOGW_IF(aclrtDestroyEvent(hccl_group_ordered_event_list_[i]) != ACL_SUCCESS,
         "Destroy hccl group ordered event failed, index: %zu", i);
     }
 
     for (const auto &it : stream_2_event_) {
-      GE_LOGW_IF(rtEventDestroySync(it.second) != RT_ERROR_NONE, "Destroy event failed");
+      GE_LOGW_IF(aclrtDestroyEvent(it.second) != ACL_SUCCESS, "Destroy event failed");
     }
 
     ReleaseTask();
@@ -419,7 +420,7 @@ void DavinciModel::DestroyResources() {
     l1_fusion_addr_ = nullptr;
 
     if (rt_model_handle_ != nullptr) {
-      GE_CHK_RT(rtModelDestroy(rt_model_handle_));
+      GE_CHK_RT(aclmdlRIDestroy(rt_model_handle_));
       rt_model_handle_ = nullptr;
     }
   }
@@ -457,7 +458,7 @@ void DavinciModel::ClearTaskAddrs() {
 
 void DavinciModel::UnbindHcomStream() {
   for (size_t i = 0U; i < all_hccl_stream_list_.size(); ++i) {
-    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, all_hccl_stream_list_[i]) != RT_ERROR_NONE,
+    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, all_hccl_stream_list_[i]) != ACL_SUCCESS,
                "Unbind hccl stream from model failed, Index: %zu", i);
   }
 }
@@ -476,6 +477,12 @@ void DavinciModel::ReleaseTask() {
     }
   }
   task_list_.clear();
+  for (const auto& item : label_goto_args_) {
+    void* arg_addr = item.second.first;
+    if (arg_addr != nullptr) {
+      (void)aclrtDestroyLabelList(arg_addr);
+    }
+  }
   label_goto_args_.clear();
 }
 
@@ -711,9 +718,12 @@ Status DavinciModel::BindModelStream() {
   for (const auto &pair : first_task_id_to_stream) {
     auto stream_id = pair.second;
     const auto bind_flag =
-        (active_stream_indication_.count(stream_id) == 0U) ? RT_HEAD_STREAM : RT_INVALID_FLAG;
-    GELOGI("rtModelBindStream[%zu] stream: %p, flag: %#x", stream_id, stream_list_[stream_id], static_cast<uint32_t>(bind_flag));
-    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, stream_list_[stream_id], static_cast<uint32_t>(bind_flag)));
+        (active_stream_indication_.count(stream_id) == 0U) ?
+        ACL_MODEL_STREAM_FLAG_HEAD : ACL_MODEL_STREAM_FLAG_DEFAULT;
+    GELOGI("aclmdlRIBindStream[%zu] stream: %p, flag: %#x",
+        stream_id, stream_list_[stream_id], static_cast<uint32_t>(bind_flag));
+    GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_,
+        stream_list_[stream_id], static_cast<uint32_t>(bind_flag)));
   }
   is_stream_list_bind_ = true;
   return SUCCESS;
@@ -768,9 +778,10 @@ Status DavinciModel::CreateHcclGroupOrderedEvent() {
 
   uint32_t i = 0U;
   while (i < hccl_group_ordered_stream_list_.size()) {
-    rtEvent_t rt_event = nullptr;
+    aclrtEvent rt_event = nullptr;
     int32_t stream_id = 0;
-    GE_CHK_RT_RET(rtEventCreateExWithFlag(&rt_event, static_cast<uint32_t>(RT_EVENT_WITH_FLAG)));
+    GE_CHK_RT_RET(aclrtCreateEventExWithFlag(
+      &rt_event, static_cast<uint32_t>(ACL_EVENT_SYNC | ACL_EVENT_CAPTURE_STREAM_PROGRESS | ACL_EVENT_TIME_LINE)));
     hccl_group_ordered_event_list_.push_back(rt_event);
     (void)rtGetStreamId(hccl_group_ordered_stream_list_[i], &stream_id);
     GELOGI("hccl group ordered stream id:%d, stream:%p", stream_id, hccl_group_ordered_stream_list_[i]);
@@ -844,7 +855,7 @@ Status DavinciModel::DoTaskSink() {
 
   GE_CHK_STATUS_RET(UpdateStaticModelArgsByFm());
 
-  GE_CHK_RT_RET(rtModelLoadComplete(rt_model_handle_));
+  GE_CHK_RT_RET(aclmdlRIBuildEnd(rt_model_handle_, nullptr));
 
   GE_CHK_STATUS_RET(LoadWithHardwareQueue(), "[Init][LoadWithHardwareQueue] failed, model_id: %u.", model_id_);
 
@@ -1407,8 +1418,8 @@ Status DavinciModel::InitStreamInfoOfTask(const ComputeGraphPtr &compute_graph) 
 
 Status DavinciModel::InitRuntimeResource() {
   // create model_handle to load model
-  GE_CHK_RT_RET(rtModelCreate(&rt_model_handle_, 0U));
-  GE_CHK_RT_RET(rtSetModelName(rt_model_handle_, name_.c_str()));
+  GE_CHK_RT_RET(aclmdlRIBuildBegin(&rt_model_handle_, 0U));
+  GE_CHK_RT_RET(aclmdlRISetName(rt_model_handle_, name_.c_str()));
   GE_CHK_RT_RET(rtModelGetId(rt_model_handle_, &runtime_model_id_));
   std::vector<int64_t> huge_stream_list;
   (void)AttrUtils::GetListInt(ge_model_, ATTR_MODEL_HUGE_STREAM_LIST, huge_stream_list);
@@ -1459,19 +1470,20 @@ Status DavinciModel::InitRuntimeResource() {
 
   uint32_t i = 0U;
   if (runtime_param_.notify_types.empty()) {
-    runtime_param_.notify_types.resize(runtime_param_.notify_num, RT_NOTIFY_DEFAULT);
+    runtime_param_.notify_types.resize(runtime_param_.notify_num, ACL_RT_NOTIFY_EXPORT_FLAG_DEFAULT);
   }
   GE_ASSERT_EQ(runtime_param_.notify_num, static_cast<uint32_t>(runtime_param_.notify_types.size()));
   while (i < runtime_param_.notify_num) {
-    rtNotify_t rt_notify = nullptr;
-    GE_ASSERT_RT_OK(rtNotifyCreate(static_cast<int32_t>(device_id_), &rt_notify));
+    aclrtNotify rt_notify = nullptr;
+    GE_ASSERT_RT_OK(aclrtCreateNotify(&rt_notify, static_cast<uint32_t>(ACL_NOTIFY_DEFAULT)));
     notify_list_.push_back(rt_notify);
     ++i;
   }
   i = 0U;
   while (i < runtime_param_.event_num) {
-    rtEvent_t rt_event = nullptr;
-    GE_CHK_RT_RET(rtEventCreateWithFlag(&rt_event, static_cast<uint32_t>(RT_EVENT_WITH_FLAG)));
+    aclrtEvent rt_event = nullptr;
+    GE_CHK_RT_RET(aclrtCreateEventWithFlag(
+      &rt_event, static_cast<uint32_t>(ACL_EVENT_SYNC | ACL_EVENT_CAPTURE_STREAM_PROGRESS | ACL_EVENT_TIME_LINE)));
     event_list_.push_back(rt_event);
     ++i;
   }
@@ -1487,7 +1499,7 @@ Status DavinciModel::InitSupplyResource() {
   GE_CHK_STATUS_RET(OpDebugRegister(), "[Call][OpDebugRegister] failed, model_id: %u.", model_id_);
 
   // malloc mem for overflow detetcion
-  GE_CHK_RT_RET(rtCtxGetOverflowAddr(&globalworkspace_overflow_addr_));
+  GE_CHK_RT_RET(aclrtCtxGetFloatOverflowAddr(&globalworkspace_overflow_addr_));
   return SUCCESS;
 }
 
@@ -3088,6 +3100,7 @@ void DavinciModel::ParseDynamicOutShape(const std::vector<std::string> &str_info
 
 Status DavinciModel::GetLabelGotoAddr(const uint32_t label_index, const rtMemType_t mem_type,
                                       void *&arg_addr, uint32_t &arg_size) {
+  (void)mem_type;
   const std::lock_guard<std::mutex> lk(label_args_mutex_);
   const auto it = label_goto_args_.find(label_index);
   if (it != label_goto_args_.cend()) {
@@ -3104,15 +3117,12 @@ Status DavinciModel::GetLabelGotoAddr(const uint32_t label_index, const rtMemTyp
     return INTERNAL_ERROR;
   }
   GE_CHECK_NOTNULL(label_list_[static_cast<size_t>(label_index)]);
-  std::vector<rtLabel_t> label_used = { label_list_[static_cast<size_t>(label_index)] };
+  std::vector<aclrtLabel> label_used = { label_list_[static_cast<size_t>(label_index)] };
 
   arg_size = static_cast<uint32_t>(label_used.size() * sizeof(rtLabelDevInfo));
-  arg_addr = MallocDynamicMemory(static_cast<uint64_t>(arg_size), mem_type);
+  GE_ASSERT_RT_OK(aclrtCreateLabelList(label_used.data(), label_used.size(), &arg_addr));
   GE_ASSERT_NOTNULL(arg_addr);
   label_goto_args_[label_index] = { arg_addr, arg_size };
-
-  GE_CHK_RT_RET(rtLabelListCpy(label_used.data(), static_cast<uint32_t>(label_used.size()), arg_addr, arg_size));
-
   return SUCCESS;
 }
 
@@ -3196,8 +3206,8 @@ Status DavinciModel::InitLabelSet(const OpDescPtr &op_desc) {
   const size_t stream_id = static_cast<size_t>(op_desc->GetStreamId());
   GE_CHK_STATUS_RET_NOLOG(GetOpStream(op_desc, stream_id, stream));
 
-  rtLabel_t rt_label = nullptr;
-  GE_CHK_RT_RET(rtLabelCreateExV2(&rt_label, rt_model_handle_, stream));
+  aclrtLabel rt_label = nullptr;
+  GE_CHK_RT_RET(aclrtCreateLabel(&rt_label));
 
   GELOGI("InitLabelSet: label[%u]=%p stream[%zu]=%p", label_index, rt_label, stream_id, stream);
   (void)label_id_indication_.insert(label_index);
@@ -5587,7 +5597,7 @@ void DavinciModel::Run() {
     }
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
-      GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
+      GE_LOGW_IF(aclmdlRIAbort(rt_model_handle_) != ACL_SUCCESS, "Abort model failed!");
       REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
                         stream_sync_timeout_, rt_ret);
       GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
@@ -5659,7 +5669,7 @@ Status DavinciModel::ModelRunStart() {
   GE_ASSERT_SUCCESS(
       reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
   is_inner_model_stream_ = true;
-  GE_CHK_RT_RET(rtStreamSetMode(rt_model_stream_, kStopOnFailure));
+  GE_CHK_RT_RET(aclrtSetStreamFailureMode(rt_model_stream_, ACL_STOP_ON_FAILURE));
   error_context_ = error_message::GetErrMgrContext();
   thread_id_ = std::thread(&DavinciModel::Run, this);
 
@@ -5683,8 +5693,8 @@ Status DavinciModel::ModelRunStop() {
 void DavinciModel::UnbindTaskSinkStream() {
   GELOGD("Npu model: %u start to unbind streams.", model_id_);
   // check rt ctx is exist. rt api call will cause error log when ctx does not exist
-  rtContext_t current_ctx = nullptr;
-  if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
+  aclrtContext current_ctx = nullptr;
+  if (aclrtGetCurrentContext(&current_ctx) != ACL_SUCCESS) {
     return;
   }
 
@@ -5695,23 +5705,23 @@ void DavinciModel::UnbindTaskSinkStream() {
       // unbind rt_model_handle and streams
       auto stream_id = iter.first;
       GE_LOGE_IF(static_cast<size_t>(stream_id) >= stream_list_.size(), "stream id %zu is invalid", stream_id);
-      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, stream_list_[stream_id]) != RT_ERROR_NONE,
+      GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, stream_list_[stream_id]) != ACL_SUCCESS,
                  "Unbind stream from model failed! Index: %zu", stream_id);
     }
   }
 
   if (is_inner_model_stream_) {
     if ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty()) || is_stream_sync_timeout_) {
-      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_model_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
+      GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_model_stream_) != ACL_SUCCESS, "Unbind stream failed!");
     }
   }
 
   if (is_pure_head_stream_ && (rt_head_stream_ != nullptr)) {
-    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_head_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
+    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_head_stream_) != ACL_SUCCESS, "Unbind stream failed!");
   }
 
   if (rt_entry_stream_ != nullptr) {
-    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_entry_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
+    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_entry_stream_) != ACL_SUCCESS, "Unbind stream failed!");
   }
   GELOGD("Npu model: %u success to unbind streams.", model_id_);
 }
@@ -5719,8 +5729,8 @@ void DavinciModel::UnbindTaskSinkStream() {
 void DavinciModel::DestroyStream() {
   GELOGD("Npu model: %u start to destroy stream.", model_id_);
   // check rt ctx is exist. rt api call will cause error log when ctx does not exist
-  rtContext_t current_ctx = nullptr;
-  if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
+  aclrtContext current_ctx = nullptr;
+  if (aclrtGetCurrentContext(&current_ctx) != ACL_SUCCESS) {
     return;
   }
   for (size_t i = 0U; i < all_hccl_stream_list_.size(); ++i) {
@@ -7123,7 +7133,7 @@ void DavinciModel::FreeInnerFeatureMapMem() {
     const auto rt_ret = rtStreamSynchronizeWithTimeout(rt_model_stream_, stream_sync_timeout_);
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
-      GE_LOGE_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
+      GE_LOGE_IF(aclmdlRIAbort(rt_model_handle_) != ACL_SUCCESS, "Abort model failed!");
       GELOGW("[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_, rt_ret);
       FreeFeatureMapMem();
       return;
@@ -7581,7 +7591,7 @@ void DavinciModel::RecordProfileTime() {
 Status DavinciModel::CheckRtStreamSynchronize(rtError_t rt_ret) {
   if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
     is_stream_sync_timeout_ = true;
-    GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
+    GE_LOGW_IF(aclmdlRIAbort(rt_model_handle_) != ACL_SUCCESS, "Abort model failed!");
     GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
             rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
@@ -7655,7 +7665,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     const auto rt_ret = rtStreamSynchronizeWithTimeout(rt_model_stream_, stream_sync_timeout_);
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
-      GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
+      GE_LOGW_IF(aclmdlRIAbort(rt_model_handle_) != ACL_SUCCESS, "Abort model failed!");
       GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
              rt_ret);
       REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
@@ -7762,7 +7772,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
     const auto rt_ret = rtStreamSynchronizeWithTimeout(rt_model_stream_, stream_sync_timeout_);
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
-      GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
+      GE_LOGW_IF(aclmdlRIAbort(rt_model_handle_) != ACL_SUCCESS, "Abort model failed!");
       GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
              rt_ret);
       REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
@@ -7823,7 +7833,8 @@ Status DavinciModel::AddHeadStream() {
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_head_stream_, runtime_model_id_, priority_,
                                                                       RT_STREAM_PERSISTENT));
-    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_head_stream_, static_cast<uint32_t>(RT_INVALID_FLAG)));
+    GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_head_stream_,
+        static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_DEFAULT)));
     is_pure_head_stream_ = true;
 
     for (const auto &s : active_stream_list_) {
@@ -7842,7 +7853,8 @@ Status DavinciModel::AddHeadStream() {
   // Create entry stream active head stream. AICPU stream.
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
                                                                     RT_STREAM_AICPU));
-  GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_entry_stream_, static_cast<uint32_t>(RT_HEAD_STREAM)));
+  GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_entry_stream_,
+      static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_HEAD)));
   return SUCCESS;
 }
 
@@ -8265,15 +8277,16 @@ Status DavinciModel::GetEventIdForBlockingAicpuOp(const OpDescPtr &op_desc, rtSt
   GELOGI("Get event id for aicpu blocking op:%s", op_desc->GetName().c_str());
   const auto it = stream_2_event_.find(stream);
   if (it != stream_2_event_.end()) {
-    GE_CHK_RT_RET(rtGetEventID(it->second, &event_id));
+    GE_CHK_RT_RET(aclrtGetEventId(it->second, &event_id));
   } else {
-    rtEvent_t rt_event = nullptr;
-    GE_CHK_RT_RET(rtEventCreateWithFlag(&rt_event, RT_EVENT_WITH_FLAG));
-    const rtError_t rt_ret = rtGetEventID(rt_event, &event_id);
-    if (rt_ret != RT_ERROR_NONE) {
-      (void)rtEventDestroy(rt_event);
-      REPORT_INNER_ERR_MSG("E19999", "Call rtGetEventID fail, ret: %d", rt_ret);
-      GELOGE(ge::RT_FAILED, "Call rtGetEventID failed, ret: %d", rt_ret);
+    aclrtEvent rt_event = nullptr;
+    GE_CHK_RT_RET(aclrtCreateEventWithFlag(
+      &rt_event, ACL_EVENT_SYNC | ACL_EVENT_CAPTURE_STREAM_PROGRESS | ACL_EVENT_TIME_LINE));
+    const aclError rt_ret = aclrtGetEventId(rt_event, &event_id);
+    if (rt_ret != ACL_SUCCESS) {
+      (void)aclrtDestroyEvent(rt_event);
+      REPORT_INNER_ERR_MSG("E19999", "Call aclrtGetEventId fail, ret: %d", rt_ret);
+      GELOGE(ge::RT_FAILED, "Call aclrtGetEventId failed, ret: %d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
     stream_2_event_[stream] = rt_event;
@@ -8281,7 +8294,7 @@ Status DavinciModel::GetEventIdForBlockingAicpuOp(const OpDescPtr &op_desc, rtSt
   return SUCCESS;
 }
 
-Status DavinciModel::GetEventByStream(rtStream_t const stream, rtEvent_t &rt_event) {
+Status DavinciModel::GetEventByStream(rtStream_t const stream, aclrtEvent &rt_event) {
   const auto it = stream_2_event_.find(stream);
   if (it == stream_2_event_.end()) {
     REPORT_INNER_ERR_MSG("E19999", "Get event failed");
@@ -9161,13 +9174,13 @@ Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const strea
     return SUCCESS;
   }
 
-  rtError_t rt_ret = RT_ERROR_NONE;
+  aclError rt_ret = ACL_SUCCESS;
   for (size_t i = 0U ; i < hccl_group_ordered_event_list_.size(); i++) {
     // 执行流下发event record
-    rt_ret = rtEventRecord(hccl_group_ordered_event_list_[i], stream);
-    if (rt_ret != RT_ERROR_NONE) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtEventRecord failed, ret:%d", rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtEventRecord] failed, ret:%d", rt_ret);
+    rt_ret = aclrtRecordEvent(hccl_group_ordered_event_list_[i], stream);
+    if (rt_ret != ACL_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Call aclrtRecordEvent failed, ret:%d", rt_ret);
+      GELOGE(RT_FAILED, "[Call][aclrtRecordEvent] failed, ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
 

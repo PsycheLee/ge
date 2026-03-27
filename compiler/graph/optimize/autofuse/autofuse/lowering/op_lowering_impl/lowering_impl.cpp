@@ -152,6 +152,10 @@ graphStatus CollectConcatInputs(const NodePtr &node, int64_t concat_dim_tensor_i
 }
 
 bool ConcatCanBeConvertedToBrc(const std::vector<InDataAnchorPtr> &inputs, int64_t concat_dim) {
+  constexpr size_t kConvertToBrcMinInputNum = 6UL;
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(inputs.size() < kConvertToBrcMinInputNum, false,
+                                 "num_inputs(%zu) < %zu, do not convert to brc", inputs.size(),
+                                 kConvertToBrcMinInputNum);
   std::set<const OutDataAnchor *> distinct_src_anchors;
   for (const auto &input : inputs) {
     distinct_src_anchors.emplace(input->GetPeerOutAnchor().get());
@@ -219,6 +223,7 @@ graphStatus ParseConcatDim(const NodePtr &node, int64_t &concat_dim, int64_t &co
 
 graphStatus LowerConcat(const NodePtr &node) {
   constexpr size_t kMaxFreeSymbols = 16;
+  constexpr int32_t kAlgTranspose = 0;
   int64_t concat_dim = 0;
   int64_t concat_dim_tensor_index = -1L;
   GE_WARN_ASSERT(ParseConcatDim(node, concat_dim, concat_dim_tensor_index) == GRAPH_SUCCESS);
@@ -239,12 +244,12 @@ graphStatus LowerConcat(const NodePtr &node) {
     (void) loop::Store(node->GetOutDataAnchor(0), loop::Load(inputs[0]));
     return GRAPH_SUCCESS;
   }
-  if (ConcatCanBeConvertedToBrc(inputs, concat_dim)) {
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_WARN_ASSERT(backend_spec != nullptr);
+  if ((backend_spec->concat_alg != kAlgTranspose) && ConcatCanBeConvertedToBrc(inputs, concat_dim)) {
     GE_WARN_ASSERT_GRAPH_SUCCESS(ConcatToBroadcast(node));
     return GRAPH_SUCCESS;
   }
-  const auto backend_spec = optimize::BackendSpec::GetInstance();
-  GE_WARN_ASSERT(backend_spec != nullptr);
   // 每个动态shape的输入会单独分组，太多会导致编译时间过长，函数栈过大等问题，性能大概率也不好
   GE_WARN_ASSERT((dyn_input_num <= kMaxConcatDynInputNum) || (inputs.size() > backend_spec->concat_max_input_num),
                  "Skip lowering node %s, as too many dynamic inputs: %zu, exceeds max value: %zu", node->GetNamePtr(),
@@ -764,12 +769,48 @@ graphStatus LowerSlice(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus ConvertToDirectLoad(const NodePtr &node) {
+  std::vector<loop::Index> indices;
+  const auto x_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x_anchor);
+  auto x = loop::Load(x_anchor);
+  loop::Store(node->GetOutDataAnchor(0), x);
+  GELOGI("Stridedslice node: %s lowered to direct load store", node->GetNamePtr());
+  (void) AttrUtils::SetBool(node->GetOpDesc(), "_disable_lifting", true);
+  return GRAPH_SUCCESS;
+}
+
+bool IsRedundantNode(const NodePtr &node, std::vector<ge::Expression> &x_dims) {
+  bool is_redundant_node = true;
+  const auto out_anchor = node->GetOutDataAnchor(0);
+  std::vector<Expression> dst_dims;
+  if (loop::GetBufferShape(out_anchor, dst_dims) != GRAPH_SUCCESS) {
+    GELOGI("Failed to get output buffer shape, skip tans to direct load");
+    return false;
+  }
+  if (dst_dims.size() != x_dims.size()) {
+    return false;
+  }
+  for (size_t i = 0U; i < dst_dims.size(); ++i) {
+    if (SymbolicUtils::StaticCheckEq(x_dims[i], dst_dims[i]) != TriBool::kTrue) {
+      is_redundant_node = false;
+      break;
+    }
+  }
+  return is_redundant_node;
+}
+
 graphStatus LowerStridedSlice(const NodePtr &node) {
   const auto x_anchor = node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(x_anchor);
   std::vector<ge::Expression> x_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
   GE_ASSERT(!x_dims.empty());
+  bool is_redundant_node = IsRedundantNode(node, x_dims);
+  if (is_redundant_node) {
+    GE_WARN_ASSERT_GRAPH_SUCCESS(ConvertToDirectLoad(node), "Skip lowering node %s, as: ConvertToDirectLoad failed", node->GetNamePtr());
+    return GRAPH_SUCCESS;
+  }
   vector<int64_t> begin_list = {};
   vector<int64_t> stride_list = {};
   GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, begin_list, "begin", "begin") == GRAPH_SUCCESS,
@@ -778,8 +819,6 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, stride_list, "strides", "strides") == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get strides.", node->GetNamePtr());
   GE_ASSERT(!stride_list.empty());
-  vector<Expression> start;
-  vector<Expression> stride;
   StridedSliceMaskAttr mask_attr;
   StrdedSliceIndexInputs index_input;
   GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "begin_mask", mask_attr.begin_mask));
@@ -836,8 +875,13 @@ graphStatus LowerGather(const NodePtr &node) {
   int64_t op_impl_mode = -1L;
   int64_t batch_dims = -1L;
   int64_t input_nums = 0L;
+  bool negative_index_support = false;
   ge::AttrUtils::GetInt(gather_op_desc, "_op_impl_mode_enum", op_impl_mode);
   ge::AttrUtils::GetInt(gather_op_desc, "batch_dims", batch_dims);
+  ge::AttrUtils::GetBool(gather_op_desc, "negative_index_support", negative_index_support);
+  GE_WARN_ASSERT(negative_index_support == false || op_impl_mode != gather_mode_two,
+                 "Skip lowering node %s, as: Gather with negative_index_support must be in high_precision mode, not high_performance mode",
+                 node->GetNamePtr());
   GE_WARN_ASSERT(op_impl_mode != gather_mode_two, "Skip lowering node %s, as: Gather is in high_performance mode",
                  node->GetNamePtr());
   GE_WARN_ASSERT(batch_dims == 0, "Skip lowering node %s, as: Batch dims is not 0", node->GetNamePtr());
@@ -851,7 +895,7 @@ graphStatus LowerGather(const NodePtr &node) {
   }
 
   if (input_nums == gather_data_num_two) {  // lowering for Gather
-    auto loop_var = loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), 0);
+    auto loop_var = loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), 0, negative_index_support);
     (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
   } else if (input_nums == gather_data_num_three) {  // lowering for GatherV2
     auto node_axis = node->GetInDataAnchor(2)->GetPeerOutAnchor();
@@ -872,11 +916,10 @@ graphStatus LowerGather(const NodePtr &node) {
                    axis[0], params_dims.size());
     const auto backend_spec = optimize::BackendSpec::GetInstance();
     GE_CHECK_NOTNULL(backend_spec);
-    GE_WARN_ASSERT(backend_spec->gather_spec.enable_non_tail_gather ||
-      axis[0] + 1 == static_cast<int64_t>(params_dims.size()),
+    GE_WARN_ASSERT(backend_spec->gather_spec.enable_non_tail_gather || axis[0] + 1 == static_cast<int64_t>(params_dims.size()),
              "Skip lowering node %s, as: Is not last dim gather", node->GetNamePtr());
     auto loop_var =
-        loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), axis[0]);
+        loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), axis[0], negative_index_support);       
     (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
   }
   return GRAPH_SUCCESS;
