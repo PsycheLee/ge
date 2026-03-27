@@ -123,7 +123,7 @@ parse_cmake_extra_args() {
 # parse and set options
 checkopts() {
   VERBOSE=""
-  THREAD_NUM=$(grep -c ^processor /proc/cpuinfo)
+  THREAD_NUM=1  # 单线程编译，避免并行竞争
 
   ENABLE_SIGN="off"
   CUSTOM_SIGN_SCRIPT=""
