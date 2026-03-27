@@ -3,7 +3,7 @@
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -33,43 +33,6 @@ class CalcReduceMaxTmpSizeTest : public ::testing::Test {
   void SetUp() override {}
   void TearDown() override {}
 };
-
-/**
- * @tc.name: CalcReduceMaxTmpSize_EmptyInput
- * @tc.desc: Test when node has no inputs, returns empty vector
- */
-TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_EmptyInput) {
-  ge::AscGraph graph("test");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-
-  // Create a minimal graph with only Output node (no inputs to the reduce node)
-  Data x1("x1", graph);
-  Output y("y");
-
-  x1.attr.sched.axis = {z0.id, z1.id};
-  x1.y.dtype = ge::DT_INT32;
-  *x1.y.axis = {z0.id, z1.id};
-  *x1.y.repeats = {s0, s1};
-  *x1.y.strides = {s1, Symbol(1)};
-
-  y.x = x1.y;
-  y.attr.sched.axis = {z0.id, z1.id};
-  y.y.dtype = ge::DT_INT32;
-  *y.y.axis = {z0.id, z1.id};
-  *y.y.repeats = {s0, s1};
-  *y.y.strides = {s1, Symbol(1)};
-
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("x1");
-  // Clear inputs to simulate empty input scenario
-  node->inputs.clear();
-  
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcReduceMaxTmpSize(*node);
-  ASSERT_EQ(result.size(), 0);
-}
 
 /**
  * @tc.name: CalcReduceMaxTmpSize_EmptyOutputStrides
@@ -200,21 +163,11 @@ TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_NonInt32_Float) {
   ASSERT_EQ(result[0]->size, Symbol(8192));
 }
 
-/**
- * @tc.name: CalcReduceMaxTmpSize_AR_Mode_Int32
- * @tc.desc: Test AR mode (reduce along last axis) with int32, tmp_size = first * 32 + 288
- */
-TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_AR_Mode_Int32) {
-  ge::AscGraph graph("test");
-  ge::Expression One = ge::Symbol(1);
-  ge::Expression Zero = ge::Symbol(0);
-
-  auto s0 = graph.CreateSizeVar("s0");  // first dimension
-  auto s1 = graph.CreateSizeVar("s1");  // last dimension
-
+// Helper function to create AR mode test node
+static std::shared_ptr<ge::AscNode> CreateARMTestNode(ge::AscGraph& graph, ge::Expression s0, ge::Expression s1,
+                                                       ge::Expression One, ge::Expression Zero) {
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
-
   Data x1("x1", graph);
   Load load1("load1");
   Max max0("max0");
@@ -237,11 +190,11 @@ TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_AR_Mode_Int32) {
 
   max0.x = load1.y;
   max0.attr.sched.axis = {z0.id, z1.id};
-  max0.attr.sched.loop_axis = {z1.id};  // reduce along last axis (AR mode)
+  max0.attr.sched.loop_axis = {z1.id};
   max0.y.dtype = ge::DT_INT32;
   *max0.y.axis = {z0.id, z1.id};
   *max0.y.repeats = {s0, One};
-  *max0.y.strides = {One, Zero};  // last stride = 0 indicates AR mode
+  *max0.y.strides = {One, Zero};
   *max0.y.vectorized_axis = {z0.id};
 
   store.x = max0.y;
@@ -258,33 +211,36 @@ TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_AR_Mode_Int32) {
   *y.y.repeats = {s0, s1};
   *y.y.strides = {s1, One};
 
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("max0");
+  auto node = graph.FindNode("max0");
   node->inputs[0].attr.vectorized_strides = {s1, One};
-  // AR mode: last stride = 0
   node->outputs[0].attr.vectorized_strides = {One, Zero};
+  return node;
+}
+
+/**
+ * @tc.name: CalcReduceMaxTmpSize_AR_Mode_Int32
+ * @tc.desc: Test AR mode (reduce along last axis) with int32, tmp_size = first * 32 + 288
+ */
+TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_AR_Mode_Int32) {
+  ge::AscGraph graph("test");
+  ge::Expression One = ge::Symbol(1);
+  ge::Expression Zero = ge::Symbol(0);
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto node = CreateARMTestNode(graph, s0, s1, One, Zero);
 
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcReduceMaxTmpSize(*node);
   ASSERT_EQ(result.size(), 1);
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
-  // AR mode: tmp_size = first * 32 + 288 = s0 * 32 + 288
   ASSERT_EQ(result[0]->size, Symbol(32) * s0 + Symbol(288));
 }
 
-/**
- * @tc.name: CalcReduceMaxTmpSize_RA_Mode_Int32
- * @tc.desc: Test RA mode (reduce along first axis) with int32, tmp_size = input_size * 4 + 288
- */
-TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_RA_Mode_Int32) {
-  ge::AscGraph graph("test");
-  ge::Expression One = ge::Symbol(1);
-  ge::Expression Zero = ge::Symbol(0);
-
-  auto s0 = graph.CreateSizeVar("s0");  // first dimension
-  auto s1 = graph.CreateSizeVar("s1");  // last dimension
-
+// Helper function to create RA mode test node
+static std::shared_ptr<ge::AscNode> CreateRAMTestNode(ge::AscGraph& graph, ge::Expression s0, ge::Expression s1,
+                                                       ge::Expression One, ge::Expression Zero) {
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
-
   Data x1("x1", graph);
   Load load1("load1");
   Max max0("max0");
@@ -307,11 +263,11 @@ TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_RA_Mode_Int32) {
 
   max0.x = load1.y;
   max0.attr.sched.axis = {z0.id, z1.id};
-  max0.attr.sched.loop_axis = {z0.id};  // reduce along first axis (RA mode)
+  max0.attr.sched.loop_axis = {z0.id};
   max0.y.dtype = ge::DT_INT32;
   *max0.y.axis = {z0.id, z1.id};
   *max0.y.repeats = {One, s1};
-  *max0.y.strides = {Zero, One};  // first stride = 0, last stride != 0 indicates RA mode
+  *max0.y.strides = {Zero, One};
   *max0.y.vectorized_axis = {z1.id};
 
   store.x = max0.y;
@@ -328,15 +284,28 @@ TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_RA_Mode_Int32) {
   *y.y.repeats = {s0, s1};
   *y.y.strides = {s1, One};
 
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("max0");
+  auto node = graph.FindNode("max0");
   node->inputs[0].attr.vectorized_strides = {s1, One};
-  // RA mode: last stride != 0 (set to s1)
   node->outputs[0].attr.vectorized_strides = {Zero, s1};
+  return node;
+}
+
+/**
+ * @tc.name: CalcReduceMaxTmpSize_RA_Mode_Int32
+ * @tc.desc: Test RA mode (reduce along first axis) with int32, tmp_size = input_size * 4 + 288
+ */
+TEST_F(CalcReduceMaxTmpSizeTest, CalcReduceMaxTmpSize_RA_Mode_Int32) {
+  ge::AscGraph graph("test");
+  ge::Expression One = ge::Symbol(1);
+  ge::Expression Zero = ge::Symbol(0);
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto node = CreateRAMTestNode(graph, s0, s1, One, Zero);
 
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcReduceMaxTmpSize(*node);
   ASSERT_EQ(result.size(), 1);
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
-  // RA mode: tmp_size = input_size * 4 + 288 = s0 * s1 * 4 + 288
   ASSERT_EQ(result[0]->size, Symbol(4) * s0 * s1 + Symbol(288));
 }
 

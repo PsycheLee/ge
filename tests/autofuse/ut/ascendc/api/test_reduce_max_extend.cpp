@@ -1,12 +1,12 @@
 /**
-* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-* This program is free software, you can redistribute it and/or modify it under the terms and conditions of
-* CANN Open Software License Agreement Version 2.0 (the "License").
-* Please refer to the License for details. You may not use this file except in compliance with the License.
-* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-* See LICENSE in the root of the software repository for the full text of the License.
-*/
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 #include <cmath>
 #include <cstdlib>
 #include "gtest/gtest.h"
@@ -18,223 +18,151 @@ using namespace AscendC;
 #include "utils.h"
 #include "reduce_max.h"
 
-/*
- * NOTE: These tests are currently DISABLED due to a runtime issue in the
- * ReduceMaxExtend API implementation.
- *
- * Issue: Brcb instruction requires destination tensor size >= 256 bytes,
- * but when LocalTensor is created via offset (e.g., tmpBuffer[8]),
- * the size attribute is not correctly inherited, causing the check to fail.
- *
- * Error message:
- *   "Failed to check dstLocal size in Brcb when in normal mode,
- *    tensor size needs to be at least 256 bytes, while current tensor size is only 192 bytes."
- *
- * TODO: Re-enable these tests after the API implementation is fixed.
- */
+constexpr uint32_t ELE_PER_BLK = 8;  // 32 bytes / 4 bytes = 8 int32_t
 
-namespace AscendC {
-
-template <typename T, bool isReuse, bool isAr>
-class KernelReduceMaxExtend {
-public:
-__aicore__ inline KernelReduceMaxExtend() {}
-
-__aicore__ inline void Init(GM_ADDR srcGm, GM_ADDR dstGm, uint32_t firstAxis, uint32_t lastAxis)
-{
-    first = firstAxis;
-    last = lastAxis;
-    constexpr uint32_t elePerBlk = ONE_BLK_SIZE / sizeof(T);  // 8 for int32_t
-    uint32_t padLast = (last + elePerBlk - 1) / elePerBlk * elePerBlk;
-
-    // Calculate tmpBuffer size
-    // BrcbReduceToSingle needs at least 288 bytes (32 bytes prep + 256 bytes Brcb output)
-    // For AR pattern with isReuseSource=false:
-    //   - rowResults: firstAxis * elePerBlk elements (for storing each row's max)
-    //   - workBuffer: at least 288 bytes for BrcbReduceToSingle
-    // Total: firstAxis * elePerBlk * sizeof(T) + 288 bytes
-    constexpr uint32_t BRCB_BUFFER_SIZE = 288+32;  // Minimum buffer size for BrcbReduceToSingle
-
-    uint32_t tmpBufferSize;
-    if constexpr (isAr) {
-        // AR pattern: reduce along last axis
-        // rowResults: firstAxis * elePerBlk elements
-        // workBuffer: BRCB_BUFFER_SIZE bytes
-        printf("firstAxis: %u, elePerBlk: %u, BRCB_BUFFER_SIZE: %u\n", firstAxis, elePerBlk, BRCB_BUFFER_SIZE);
-        tmpBufferSize = firstAxis * elePerBlk * sizeof(T) + BRCB_BUFFER_SIZE;
-        srcSize = padLast * first;
-        padRet = elePerBlk * first;  // each row result needs 8 elements (32B aligned)
-    } else {
-        // RA pattern: reduce along first axis
-        uint32_t k = 0, firstCopy = first;
-        while (firstCopy > 0) {
-            k++;
-            firstCopy >>= 1;
+// Initialize padded input data
+static void InitPaddedInput(int32_t* x, uint32_t first, uint32_t last, uint32_t padLast) {
+    for (uint32_t row = 0; row < first; row++) {
+        for (uint32_t col = 0; col < padLast; col++) {
+            x[row * padLast + col] = (col < last) ? static_cast<int32_t>((row * 100 + col) % 200 - 50) : INT32_MIN;
         }
-        uint32_t splitK = 1 << (k - 1);
-        tmpBufferSize = splitK * padLast * sizeof(T);
-        // Ensure minimum size for BrcbReduceToSingle
-        if (tmpBufferSize < BRCB_BUFFER_SIZE) {
-            tmpBufferSize = BRCB_BUFFER_SIZE;
+    }
+}
+
+// Compute expected result for AR mode: max along each row
+static void ComputeExpectedAR(const int32_t* src, int32_t* dst, uint32_t first, uint32_t last, uint32_t padLast) {
+    for (uint32_t row = 0; row < first; row++) {
+        int32_t maxVal = src[row * padLast];
+        for (uint32_t col = 0; col < last; col++) {
+            maxVal = std::max(maxVal, src[row * padLast + col]);
         }
-        srcSize = padLast * first;
-        padRet = padLast;
-    }
-
-    srcGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T *>(srcGm), srcSize * sizeof(T));
-    dstGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T *>(dstGm), padRet * sizeof(T));
-
-    pipe.InitBuffer(inQueue, 1, srcSize * sizeof(T));
-    pipe.InitBuffer(outQueue, 1, padRet * sizeof(T));
-    // Always init tbuf since ReduceMaxExtend always requires sharedTmpBuffer
-    pipe.InitBuffer(tbuf, tmpBufferSize);
-}
-
-__aicore__ inline void Process()
-{
-    CopyIn();
-    Compute();
-    CopyOut();
-}
-
-private:
-__aicore__ inline void CopyIn()
-{
-    LocalTensor<T> srcLocal = inQueue.AllocTensor<T>();
-    DataCopy(srcLocal, srcGlobal, srcSize);
-    inQueue.EnQue(srcLocal);
-}
-
-__aicore__ inline void Compute()
-{
-    LocalTensor<T> dstLocal = outQueue.AllocTensor<T>();
-    LocalTensor<T> srcLocal = inQueue.DeQue<T>();
-    uint32_t shape[] = { first, last };
-
-    // ReduceMaxExtend always requires sharedTmpBuffer parameter
-    // The isReuseSource template parameter controls whether source buffer is reused
-    LocalTensor<uint8_t> tmp = tbuf.Get<uint8_t>();
-    if constexpr (isAr) {
-        printf("AR");
-        ReduceMaxExtend<T, AscendC::Pattern::Reduce::AR, isReuse>(dstLocal, srcLocal, tmp, shape, true);
-    } else {
-        printf("RA");
-        ReduceMaxExtend<T, AscendC::Pattern::Reduce::RA, isReuse>(dstLocal, srcLocal, tmp, shape, true);
-    }
-    outQueue.EnQue<T>(dstLocal);
-    inQueue.FreeTensor(srcLocal);
-}
-
-__aicore__ inline void CopyOut()
-{
-    LocalTensor<T> dstLocal = outQueue.DeQue<T>();
-    DataCopy(dstGlobal, dstLocal, padRet);
-    outQueue.FreeTensor(dstLocal);
-}
-
-private:
-    GlobalTensor<T> srcGlobal;
-    GlobalTensor<T> dstGlobal;
-
-    TPipe pipe;
-    TQue<TPosition::VECIN, 1> inQueue;
-    TQue<TPosition::VECOUT, 1> outQueue;
-    TBuf<> tbuf;
-    uint32_t srcSize = 0;
-    uint32_t padRet = 0;
-    uint32_t first = 0;
-    uint32_t last = 0;
-};
-
-} // namespace AscendC
-
-template <typename T, bool isReuse>
-__global__ __aicore__ void MainReduceMaxExtend(__gm__ uint8_t* dstGm, __gm__ uint8_t* srcGm,
-                                               uint32_t first, uint32_t last, bool isAr)
-{
-    if (isAr) {
-        AscendC::KernelReduceMaxExtend<T, isReuse, true> op;
-        op.Init(srcGm, dstGm, first, last);
-        op.Process();
-    } else {
-        AscendC::KernelReduceMaxExtend<T, isReuse, false> op;
-        op.Init(srcGm, dstGm, first, last);
-        op.Process();
+        dst[row] = maxVal;
     }
 }
 
-struct ReduceMaxExtendTestParams {
-    int32_t typeSize;
-    int32_t first;
-    int32_t last;
+// Compute expected result for RA mode: max along each column
+static void ComputeExpectedRA(const int32_t* src, int32_t* dst, uint32_t first, uint32_t last, uint32_t padLast) {
+    for (uint32_t col = 0; col < last; col++) {
+        int32_t maxVal = src[col];
+        for (uint32_t row = 0; row < first; row++) {
+            maxVal = std::max(maxVal, src[row * padLast + col]);
+        }
+        dst[col] = maxVal;
+    }
+}
+
+// Test parameters structure
+struct ReduceMaxTestParams {
+    uint32_t first;
+    uint32_t last;
     bool isAr;
-    bool isReuse;
-    void (*cal_func)(uint8_t*, uint8_t*, uint32_t, uint32_t, bool);
 };
 
-class ReduceMaxExtendTestsuite : public testing::Test, public testing::WithParamInterface<ReduceMaxExtendTestParams> {
-protected:
-    void SetUp()
-    {
-        AscendC::SetGCoreType(2);  // AIV core
-    }
+// AR mode tests
+class TestReduceMaxAR : public testing::Test, public testing::WithParamInterface<ReduceMaxTestParams> {};
 
-    void TearDown()
-    {
-        AscendC::SetGCoreType(0);
-    }
-};
+TEST_P(TestReduceMaxAR, Calc) {
+    auto param = GetParam();
+    uint32_t first = param.first;
+    uint32_t last = param.last;
+    uint32_t padLast = (last + ELE_PER_BLK - 1) / ELE_PER_BLK * ELE_PER_BLK;
 
-// DISABLED: Tests are disabled due to API runtime issue with Brcb tensor size check
-INSTANTIATE_TEST_CASE_P(TEST_OPERATION_REDUCE_MAX_EXTEND, ReduceMaxExtendTestsuite,
+    auto* x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * first * padLast);
+    auto* y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * first * ELE_PER_BLK);
+
+    InitPaddedInput(x, first, last, padLast);
+
+    std::vector<int32_t> expected(first);
+    ComputeExpectedAR(x, expected.data(), first, last, padLast);
+
+    auto kernel = [first, last, padLast](int32_t* x, int32_t* y) {
+        TPipe tpipe;
+        TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+        tpipe.InitBuffer(xbuf, sizeof(int32_t) * first * padLast);
+        tpipe.InitBuffer(ybuf, sizeof(int32_t) * first * ELE_PER_BLK);
+        tpipe.InitBuffer(tmp, sizeof(int32_t) * (first * ELE_PER_BLK + 72 + ELE_PER_BLK));
+        auto l_x = xbuf.Get<int32_t>();
+        auto l_y = ybuf.Get<int32_t>();
+        auto l_tmp = tmp.Get<uint8_t>();
+        GmToUb(l_x, x, first * padLast);
+        uint32_t shape[] = {first, last};
+        ReduceMaxExtend<int32_t, AscendC::Pattern::Reduce::AR, false>(l_y, l_x, l_tmp, shape, true);
+        UbToGm(y, l_y, first * ELE_PER_BLK);
+    };
+
+    AscendC::SetKernelMode(KernelMode::AIV_MODE);
+    ICPU_RUN_KF(kernel, 1, x, y);
+
+    uint32_t diff_count = 0;
+    for (uint32_t i = 0; i < first; i++) {
+        if (y[i * ELE_PER_BLK] != expected[i]) diff_count++;
+    }
+    EXPECT_EQ(diff_count, 0);
+
+    AscendC::GmFree(x);
+    AscendC::GmFree(y);
+}
+
+INSTANTIATE_TEST_SUITE_P(DiffShape, TestReduceMaxAR,
     ::testing::Values(
-        // isReuse=false, AR pattern (using tmpBuffer, more stable)
-        ReduceMaxExtendTestParams { 4, 8, 32, true, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 8, 16, true, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 4, 8, true, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 7, 1, true, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 1, 8, true, false, MainReduceMaxExtend<int32_t, false> },
-        // isReuse=false, RA pattern
-        ReduceMaxExtendTestParams { 4, 8, 32, false, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 8, 16, false, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 4, 64, false, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 16, 7, false, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 1, 16, false, false, MainReduceMaxExtend<int32_t, false> },
-        ReduceMaxExtendTestParams { 4, 16, 1, false, false, MainReduceMaxExtend<int32_t, false> }
+        ReduceMaxTestParams{8, 32, true},
+        ReduceMaxTestParams{8, 16, true},
+        ReduceMaxTestParams{4, 8, true},
+        ReduceMaxTestParams{7, 1, true},
+        ReduceMaxTestParams{1, 8, true}
     ));
 
-TEST_P(ReduceMaxExtendTestsuite, ReduceMaxExtendOpTestCase)
-{
+// RA mode tests
+class TestReduceMaxRA : public testing::Test, public testing::WithParamInterface<ReduceMaxTestParams> {};
+
+TEST_P(TestReduceMaxRA, Calc) {
     auto param = GetParam();
-    auto first = param.first;
-    auto last = param.last;
-    constexpr uint32_t BLK_SIZE = 32;
-    constexpr uint32_t ELE_PER_BLK = 8;  // int32_t: 32 bytes / 4 bytes = 8 elements
+    uint32_t first = param.first;
+    uint32_t last = param.last;
+    uint32_t padLast = (last + ELE_PER_BLK - 1) / ELE_PER_BLK * ELE_PER_BLK;
 
-    auto padLast = (last * param.typeSize + BLK_SIZE - 1) / BLK_SIZE * BLK_SIZE;
+    auto* x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * first * padLast);
+    auto* y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * padLast);
 
-    // Source memory: first * padLast elements
-    uint8_t srcGm[first * padLast] = {0};
+    InitPaddedInput(x, first, last, padLast);
 
-    // Initialize input data with meaningful values for max detection
-    int32_t* srcPtr = reinterpret_cast<int32_t*>(srcGm);
-    for (int32_t i = 0; i < first * padLast / param.typeSize; i++) {
-        srcPtr[i] = static_cast<int32_t>(i % 100);  // Values 0-99
+    std::vector<int32_t> expected(last);
+    ComputeExpectedRA(x, expected.data(), first, last, padLast);
+
+    auto kernel = [first, last, padLast](int32_t* x, int32_t* y) {
+        TPipe tpipe;
+        TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+        tpipe.InitBuffer(xbuf, sizeof(int32_t) * first * padLast);
+        tpipe.InitBuffer(ybuf, sizeof(int32_t) * padLast);
+        tpipe.InitBuffer(tmp, sizeof(int32_t) * (first * padLast + 72));
+        auto l_x = xbuf.Get<int32_t>();
+        auto l_y = ybuf.Get<int32_t>();
+        auto l_tmp = tmp.Get<uint8_t>();
+        GmToUb(l_x, x, first * padLast);
+        uint32_t shape[] = {first, last};
+        ReduceMaxExtend<int32_t, AscendC::Pattern::Reduce::RA, false>(l_y, l_x, l_tmp, shape, true);
+        UbToGm(y, l_y, padLast);
+    };
+
+    AscendC::SetKernelMode(KernelMode::AIV_MODE);
+    ICPU_RUN_KF(kernel, 1, x, y);
+
+    uint32_t diff_count = 0;
+    for (uint32_t i = 0; i < last; i++) {
+        if (y[i] != expected[i]) diff_count++;
     }
+    EXPECT_EQ(diff_count, 0);
 
-    // Expected max values per row (AR) or column (RA)
-    // For testing, we set a known max at specific positions
-
-    // Destination memory
-    uint32_t dstLen = param.isAr ? first : last;
-    auto padDst = (dstLen * param.typeSize + BLK_SIZE - 1) / BLK_SIZE * BLK_SIZE;
-    uint8_t dstGm[padDst] = {0};
-
-    // Execute the kernel
-    param.cal_func(dstGm, srcGm, first, last, param.isAr);
-
-    // Basic verification: check that output is initialized
-    // The actual max value verification would require more complex logic
-    // based on input data pattern
-    EXPECT_EQ(dstGm[0] | dstGm[1] | dstGm[2] | dstGm[3], dstGm[0] | dstGm[1] | dstGm[2] | dstGm[3]);
+    AscendC::GmFree(x);
+    AscendC::GmFree(y);
 }
+
+INSTANTIATE_TEST_SUITE_P(DiffShape, TestReduceMaxRA,
+    ::testing::Values(
+        ReduceMaxTestParams{8, 32, false},
+        ReduceMaxTestParams{8, 16, false},
+        ReduceMaxTestParams{4, 64, false},
+        ReduceMaxTestParams{16, 7, false},
+        ReduceMaxTestParams{1, 16, false},
+        ReduceMaxTestParams{16, 1, false}
+    ));
