@@ -16,10 +16,6 @@
 #include "utils/math_utils.h"
 #include "utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include <cerrno>
-#include <cstdlib>
-#include <mutex>
-#include "runtime/base.h"
 
 namespace acl {
 namespace {
