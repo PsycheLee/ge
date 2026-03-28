@@ -58,6 +58,8 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcSplitTmpSizeV2(const ge::AscNod
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcAbsTmpSize(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcWelfordUpdateTmpSize(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcWelfordFinalizeTmpSize(const ge::AscNode &node);
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcRemainderTmpSize(const ge::AscNode &node);
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcArgmaxTmpSize(const ge::AscNode &node);
 }  // namespace ascir
 }  // namespace ge
 #endif  // __ASCIR_REG_FUNC_DEFAULT_REG_FUNC_H__
