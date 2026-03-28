@@ -48,6 +48,7 @@ TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenNo
 
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
+    x.y.dtype = ge::DT_FLOAT16;
     auto node = graph.FindNode("x");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcTrueDivTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
