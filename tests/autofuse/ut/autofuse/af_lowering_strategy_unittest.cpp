@@ -145,7 +145,7 @@ std::string ReadableComputeGraph(const ComputeGraphPtr &graph) {
 
 }  // namespace
 
-class LoopGraphLoweringStrategyUT : public testing::Test {
+class AfLoweringStrategyUT : public testing::Test {
  public:
  protected:
   void SetUp() override {
@@ -161,7 +161,7 @@ class LoopGraphLoweringStrategyUT : public testing::Test {
   std::unique_ptr<es::Graph> es_graph_;
 };
 
-TEST_F(LoopGraphLoweringStrategyUT, SimpleIn2Out1Lowering) {
+TEST_F(AfLoweringStrategyUT, SimpleIn2Out1Lowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
@@ -184,7 +184,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SimpleIn2Out1Lowering) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, RealizeAsTooManyOps) {
+TEST_F(AfLoweringStrategyUT, RealizeAsTooManyOps) {
   size_t num_ops = 50U;
   [this, num_ops]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -222,7 +222,7 @@ TEST_F(LoopGraphLoweringStrategyUT, RealizeAsTooManyOps) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, RealizeAsTooManyLoads) {
+TEST_F(AfLoweringStrategyUT, RealizeAsTooManyLoads) {
   size_t num_ops = 50U;
   [this, num_ops]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -262,7 +262,7 @@ TEST_F(LoopGraphLoweringStrategyUT, RealizeAsTooManyLoads) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, RealizeAsReduction) {
+TEST_F(AfLoweringStrategyUT, RealizeAsReduction) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -286,7 +286,7 @@ TEST_F(LoopGraphLoweringStrategyUT, RealizeAsReduction) {
   EXPECT_TRUE(kernel.IsRealized());
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, RealizeAsReductionFailure) {
+TEST_F(AfLoweringStrategyUT, RealizeAsReductionFailure) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -308,7 +308,7 @@ TEST_F(LoopGraphLoweringStrategyUT, RealizeAsReductionFailure) {
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipReductionAsDisabled) {
+TEST_F(AfLoweringStrategyUT, SkipReductionAsDisabled) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -334,7 +334,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipReductionAsDisabled) {
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipSliceOutputNoSymbolic) {
+TEST_F(AfLoweringStrategyUT, SkipSliceOutputNoSymbolic) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"192", "64", "33"});
@@ -356,7 +356,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipSliceOutputNoSymbolic) {
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipConcatAsDisabled) {
+TEST_F(AfLoweringStrategyUT, SkipConcatAsDisabled) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"2", "s1", "s2"});
@@ -381,7 +381,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipConcatAsDisabled) {
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipSliceAsDisabled) {
+TEST_F(AfLoweringStrategyUT, SkipSliceAsDisabled) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"192", "64", "33"});
@@ -407,7 +407,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipSliceAsDisabled) {
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipGatherAsDisabled) {
+TEST_F(AfLoweringStrategyUT, SkipGatherAsDisabled) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -439,7 +439,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipGatherAsDisabled) {
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkippedFuseToAscBackendAsTooFewAscIrNodes) {
+TEST_F(AfLoweringStrategyUT, SkippedFuseToAscBackendAsTooFewAscIrNodes) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
@@ -465,7 +465,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkippedFuseToAscBackendAsTooFewAscIrNodes) {
   ASSERT_EQ(asc_node, nullptr);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, FuseToAscBackendAsConfigured) {
+TEST_F(AfLoweringStrategyUT, FuseToAscBackendAsConfigured) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
@@ -493,7 +493,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseToAscBackendAsConfigured) {
   ASSERT_EQ(asc_node->GetInDataAnchor(1)->GetPeerOutAnchor(), cg->FindNode("data1")->GetOutDataAnchor(0));
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, OriginComputeGraphIsCorrect) {
+TEST_F(AfLoweringStrategyUT, OriginComputeGraphIsCorrect) {
   size_t num_ops = 2U;
   [this, num_ops]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -541,7 +541,7 @@ TEST_F(LoopGraphLoweringStrategyUT, OriginComputeGraphIsCorrect) {
 }
 
 
-TEST_F(LoopGraphLoweringStrategyUT, DifferentScope) {
+TEST_F(AfLoweringStrategyUT, DifferentScope) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1"});
@@ -568,7 +568,7 @@ TEST_F(LoopGraphLoweringStrategyUT, DifferentScope) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsDifferentStreamLabel) {
+TEST_F(AfLoweringStrategyUT, SkipFuseAsDifferentStreamLabel) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -599,7 +599,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsDifferentStreamLabel) {
   ASSERT_NE(cg->FindNode("autofuse_pointwise_1_Abs"), nullptr);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, FuseAsSameStreamLabel) {
+TEST_F(AfLoweringStrategyUT, FuseAsSameStreamLabel) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -639,7 +639,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsSameStreamLabel) {
   EXPECT_EQ(stream_priority, "2");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase1) {
+TEST_F(AfLoweringStrategyUT, FuseAsOnesideStreamLabelCase1) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -677,7 +677,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase1) {
   EXPECT_EQ(stream_priority, "2");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase2) {
+TEST_F(AfLoweringStrategyUT, FuseAsOnesideStreamLabelCase2) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -715,7 +715,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase2) {
   EXPECT_EQ(stream_priority, "2");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, FuseCaseStreamLabelLabel1ThenNULLThenLabel2) {
+TEST_F(AfLoweringStrategyUT, FuseCaseStreamLabelLabel1ThenNULLThenLabel2) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -750,7 +750,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseCaseStreamLabelLabel1ThenNULLThenLabel2)
   ASSERT_NE(cg->FindNode("autofuse_pointwise_1_Abs"), nullptr);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, NodeWithControlIfLoweringNotUseInputData) {
+TEST_F(AfLoweringStrategyUT, NodeWithControlIfLoweringNotUseInputData) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -771,7 +771,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, NodeInputCanRealizeEvenLoweringNotUseInputData) {
+TEST_F(AfLoweringStrategyUT, NodeInputCanRealizeEvenLoweringNotUseInputData) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -795,7 +795,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfusePointwise) {
+TEST_F(AfLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfusePointwise) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -821,7 +821,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, NodeLiftSucceedIfLoweringNotUseInputData) {
+TEST_F(AfLoweringStrategyUT, NodeLiftSucceedIfLoweringNotUseInputData) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -852,7 +852,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfuseReduction) {
+TEST_F(AfLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfuseReduction) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -878,7 +878,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOutputDontUseInputData) {
+TEST_F(AfLoweringStrategyUT, LiftingOneNodeAsOutputDontUseInputData) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -910,7 +910,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOutputDontUseInputDataButFused) {
+TEST_F(AfLoweringStrategyUT, LiftingOneNodeAsOutputDontUseInputDataButFused) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -943,7 +943,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LiftingCombinedOneNodeAscBackendOp) {
+TEST_F(AfLoweringStrategyUT, LiftingCombinedOneNodeAscBackendOp) {
   size_t num_ops = 3U;
   [this, num_ops]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -981,7 +981,7 @@ tmp4 = ge.NetOutput(NetOutput, [tmp3])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, DynamicOutputLiftingAsAllNodesNeedLifting) {
+TEST_F(AfLoweringStrategyUT, DynamicOutputLiftingAsAllNodesNeedLifting) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1012,7 +1012,7 @@ tmp0 = ge.Data(data0, [])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, DynamicOutputSkipLiftingAsOneNodesFused) {
+TEST_F(AfLoweringStrategyUT, DynamicOutputSkipLiftingAsOneNodesFused) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1046,7 +1046,7 @@ tmp2 = ge.AscBackend(autofuse_pointwise_1_DynamicQuantStub_Abs, [tmp0])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsControlEdges) {
+TEST_F(AfLoweringStrategyUT, TriggerRealizeAsControlEdges) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1071,7 +1071,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase1) {
+TEST_F(AfLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase1) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1101,7 +1101,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase1) {
   ASSERT_EQ(LiftingManager::LiftingGraph(cg), GRAPH_SUCCESS);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase2) {
+TEST_F(AfLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase2) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1134,7 +1134,7 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase2) {
   ASSERT_EQ(LiftingManager::LiftingGraph(cg), GRAPH_SUCCESS);
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsHeavyOps) {
+TEST_F(AfLoweringStrategyUT, TriggerRealizeAsHeavyOps) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1160,7 +1160,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsTooManyReaders) {
+TEST_F(AfLoweringStrategyUT, TriggerRealizeAsTooManyReaders) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1189,7 +1189,7 @@ tmp3 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, NotTriggerRealizeAsUnreachNumReaders) {
+TEST_F(AfLoweringStrategyUT, NotTriggerRealizeAsUnreachNumReaders) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1218,7 +1218,7 @@ tmp3 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAndLoweringAndSucceed) {
+TEST_F(AfLoweringStrategyUT, TriggerRealizeInputsAndLoweringAndSucceed) {
   [this]() {
     std::vector<es::Tensor> datas;
     constexpr int32_t num_loads = 5;
@@ -1251,7 +1251,7 @@ tmp7 = ge.NetOutput(NetOutput, [tmp6])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndSucceed) {
+TEST_F(AfLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndSucceed) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1278,7 +1278,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndFallback) {
+TEST_F(AfLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndFallback) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1305,7 +1305,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope1) {
+TEST_F(AfLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope1) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1329,7 +1329,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope2) {
+TEST_F(AfLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope2) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1353,7 +1353,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInDiableAutofuseScope) {
+TEST_F(AfLoweringStrategyUT, FallbackLoweringAsInDiableAutofuseScope) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1377,7 +1377,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, DropLoweringResultAsUnsupportedDtype) {
+TEST_F(AfLoweringStrategyUT, DropLoweringResultAsUnsupportedDtype) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1400,7 +1400,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, KeepLoweringResultAsSupportedDtype) {
+TEST_F(AfLoweringStrategyUT, KeepLoweringResultAsSupportedDtype) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1422,7 +1422,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, DropLowerResultForScalarGraph) {
+TEST_F(AfLoweringStrategyUT, DropLowerResultForScalarGraph) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({});
@@ -1443,7 +1443,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, DropLowerResultForScalarGraphShape1) {
+TEST_F(AfLoweringStrategyUT, DropLowerResultForScalarGraphShape1) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"1"});
@@ -1464,7 +1464,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, InputOutputDescCopiedFromOriginBuffer) {
+TEST_F(AfLoweringStrategyUT, InputOutputDescCopiedFromOriginBuffer) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1", "s2"});
@@ -1506,7 +1506,7 @@ TEST_F(LoopGraphLoweringStrategyUT, InputOutputDescCopiedFromOriginBuffer) {
   }
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LoweringEmptyTensor1) {
+TEST_F(AfLoweringStrategyUT, LoweringEmptyTensor1) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"0", "s0", "s1"});
@@ -1525,7 +1525,7 @@ TEST_F(LoopGraphLoweringStrategyUT, LoweringEmptyTensor1) {
   ASSERT_TRUE(asc_kernel.IsExternKernel());
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LoweringEmptyTensor2) {
+TEST_F(AfLoweringStrategyUT, LoweringEmptyTensor2) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"0", "s0", "s1"});
@@ -1550,7 +1550,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LoweringCheckDType) {
+TEST_F(AfLoweringStrategyUT, LoweringCheckDType) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
     data.SetSymbolShape({"s0", "s1"});
@@ -1604,7 +1604,7 @@ tmp4 = ge.NetOutput(NetOutput, [tmp3])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, LoweringReduceSumFP16) {
+TEST_F(AfLoweringStrategyUT, LoweringReduceSumFP16) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1646,7 +1646,7 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, MatMul) {
+TEST_F(AfLoweringStrategyUT, MatMul) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
@@ -1703,7 +1703,7 @@ tmp6 = ge.NetOutput(NetOutput, [tmp5])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, BatchMatMul) {
+TEST_F(AfLoweringStrategyUT, BatchMatMul) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
@@ -1760,7 +1760,7 @@ tmp6 = ge.NetOutput(NetOutput, [tmp5])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsInSkipCfg) {
+TEST_F(AfLoweringStrategyUT, SkipFuseAsInSkipCfg) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1796,5 +1796,69 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsInSkipCfg) {
   EXPECT_EQ(asc_backend_node_count, 0);
   AutoFuseConfig::MutableLoweringConfig().skip_node_types = {};
   AutoFuseConfig::MutableLoweringConfig().skip_node_names = {};
+}
+
+TEST_F(AfLoweringStrategyUT, ReshapeOnly) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"12"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(data0, shape);
+    reshape.SetSymbolShape({"3", "4"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT);
+  tmp_desc0->SetOriginDataType(DT_FLOAT);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  size_t asc_backend_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == "AscBackend") {
+      asc_backend_node_count++;
+    }
+  }
+  EXPECT_GT(asc_backend_node_count, 0);
+}
+
+TEST_F(AfLoweringStrategyUT, ReshapeWithPointwise) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"12"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(data0, shape);
+    reshape.SetSymbolShape({"3", "4"});
+    auto abs = es::Abs(reshape);
+    abs.SetSymbolShape({"3", "4"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT);
+  tmp_desc0->SetOriginDataType(DT_FLOAT);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  size_t asc_backend_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == "AscBackend") {
+      asc_backend_node_count++;
+    }
+  }
+  EXPECT_GT(asc_backend_node_count, 0);
 }
 }  // namespace ge
