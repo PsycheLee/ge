@@ -100,6 +100,9 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
     // 4. 读取 kernel_name
     const char *kernel_name_ptr = reinterpret_cast<const char *>(data + offset + sizeof(CustomKernelItemHeader));
     const std::string kernel_name(kernel_name_ptr, header->name_len);
+    GELOGI("[CUSTOM OP] parse custom kernel item, kernel_name:%s, offset:%zu, name_len:%u, bin_len:%u, "
+           "entry_size:%zu, partition_size:%zu",
+           kernel_name.c_str(), offset, header->name_len, header->bin_len, entry_size, len);
 
     // 5. 创建算子实例
     auto op = CreateCustomOp(AscendString(kernel_name.c_str()));
@@ -120,13 +123,16 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
     // 7. 调用反序列化
     const uint8_t *kernel_bin = data + offset + sizeof(CustomKernelItemHeader) + header->name_len;
     const std::vector<uint8_t> kernel_bin_buffer(kernel_bin, kernel_bin + header->bin_len);
+    GELOGI("[CUSTOM OP] deserialize custom kernel, kernel_name:%s, header_bin_len:%u, actual_bin_buffer_size:%zu",
+           kernel_name.c_str(), header->bin_len, kernel_bin_buffer.size());
     const auto ret = serializable_op->Deserialize(kernel_bin_buffer);
     if (ret != GRAPH_SUCCESS) {
       GELOGE(ret, "[Load][CustomKernelsPartition] Failed to deserialize custom op '%s'", kernel_name.c_str());
       return ret;
     }
 
-    GELOGI("[CUSTOM OP] Successfully deserialized custom op '%s'", kernel_name.c_str());
+    GELOGI("[CUSTOM OP] Successfully deserialized custom op '%s', actual_bin_buffer_size:%zu",
+           kernel_name.c_str(), kernel_bin_buffer.size());
 
     // 8. 推进 offset
     offset += entry_size;
