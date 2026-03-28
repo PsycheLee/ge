@@ -92,6 +92,11 @@ REG_OP(AscGraph)
     .ATTR(ascgraph, String, "")
     .OP_END_FACTORY_REG(AscGraph);
 
+REG_OP(Newbie)
+    .DYNAMIC_INPUT(x, TensorType::ALL())
+    .DYNAMIC_OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(Newbie);
+
 Autofuser::Autofuser(AutofuserOptions &options, CounterPtr counter) {
   options_ = options;
   counter_ = counter;

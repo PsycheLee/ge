@@ -34,6 +34,7 @@ class CustomTaskInfo : public TaskInfo {
   Status ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                            TaskRunParam &task_run_param) override;
 
+  // Status RefreshAddrAfterDistribute(std::vector<TaskArgsRefreshInfo> &infos) override;
   Status Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model, const PisToArgs &args = {},
               const PisToPersistentWorkspace &persistent_workspace = {},
               const IowAddrs &iow_addrs = {{}, {}, {}}) override;
@@ -64,6 +65,7 @@ class CustomTaskInfo : public TaskInfo {
   uint32_t task_id_{0U};
   uint32_t stream_id_{0U};
   OpDescPtr op_desc_;
+  // std::vector<uint64_t> io_addrs_;
 
   ArgsPlacement args_placement_{ArgsPlacement::kArgsPlacementHbm};
   std::vector<uint64_t> input_data_addrs_;

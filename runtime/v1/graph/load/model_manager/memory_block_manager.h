@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include "graph/ge_context.h"
 #include "runtime/mem.h"
 
 namespace ge {
@@ -24,11 +25,12 @@ struct RtMemBlock {
   size_t used_size;
 };
 
-class MemoryBlockManager {
+class MemoryBlockManager : public VirtualMemoryBlockManager {
  public:
   explicit MemoryBlockManager(const uint32_t mem_type = RT_MEMORY_HBM, const size_t block_size = kHugePagesize) :
   mem_type_(mem_type), block_size_(block_size) {}
   virtual void *Malloc(const std::string &purpose, const size_t size);
+  void CopyH2d(void *dev_addr, size_t dev_size, const void *host_addr, size_t host_size);
   void Release();
   virtual ~MemoryBlockManager() = default;
  private:
