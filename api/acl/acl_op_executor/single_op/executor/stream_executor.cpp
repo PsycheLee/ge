@@ -9,13 +9,13 @@
  */
 
 #include "stream_executor.h"
-#include "graph/utils/padding_utils.h"
 #include "common/common_inner.h"
 #include "single_op/compile/op_kernel_selector.h"
 #include "op_task.h"
 #include "securec.h"
 #include "utils/math_utils.h"
 #include "utils/attr_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include <cerrno>
 #include <cstdlib>
 #include <mutex>
