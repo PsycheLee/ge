@@ -9,31 +9,7 @@ else()
     add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI})
 endif()
 
-if (EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
-    # 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
-    # 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
-    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.dev_env")
-        set(ENABLE_OPEN_SRC True)
-        # Read the file into a list of lines
-        file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
-
-        # Process each line
-        foreach (line IN LISTS DEV_ENV_LINES)
-            string(STRIP "${line}" line)
-            if (line MATCHES "^([^=]+)=(.*)$")
-                set(var_name "${CMAKE_MATCH_1}")
-                set(var_value "${CMAKE_MATCH_2}")
-                # Remove any leading/trailing whitespace
-                string(STRIP "${var_name}" var_name)
-                string(STRIP "${var_value}" var_value)
-                # Set the variable
-                set(${var_name} ${var_value})
-            endif ()
-        endforeach ()
-
-        set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
-    endif ()
-endif ()
+include(${CMAKE_SOURCE_DIR}/cmake/load_dev_env.cmake)
 set(ASCEND_ROOT ${ASCEND_INSTALL_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
 set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
 
