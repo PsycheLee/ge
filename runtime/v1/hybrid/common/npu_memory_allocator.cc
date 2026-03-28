@@ -8,8 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include <cerrno>
-#include <cstdlib>
 #include <mutex>
 #include "graph_metadef/common/ge_common/util.h"
 #include "common/plugin/ge_make_unique_util.h"
