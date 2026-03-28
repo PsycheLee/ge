@@ -792,4 +792,23 @@ TEST_F(TensorUT, GeTensorDesc2TensorDesc_expand_dims_rule) {
   tensor_desc.GetExpandDimsRule(expand_dims_rule);
   EXPECT_STREQ(expand_dims_rule.GetString(), "0011");
 }
+
+TEST_F(TensorUT, GetPaddingSize_ReturnsValidValue) {
+  const int64_t padding_size = GetPaddingSize();
+  EXPECT_GE(padding_size, 0);
+  EXPECT_LE(padding_size, 1024);  // reasonable upper limit
+}
+
+TEST_F(TensorUT, GetPaddingSize_ReturnsCachedValue) {
+  const int64_t first = GetPaddingSize();
+  const int64_t second = GetPaddingSize();
+  EXPECT_EQ(first, second);
+}
+
+TEST_F(TensorUT, PaddingConstants_Valid) {
+  EXPECT_STREQ(kSocSpecModuleAICore, "AICoreSpec");
+  EXPECT_STREQ(kSocSpecKeyPaddingSize, "padding_size");
+  EXPECT_EQ(kDefaultPaddingSize, 32);
+  EXPECT_EQ(kDataMemAlignSize, 32);
+}
 }  // namespace ge

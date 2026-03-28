@@ -9,7 +9,6 @@
  */
 
 #include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
-#include "graph/utils/padding_utils.h"
 #include <memory>
 #include "common/checker.h"
 #include "framework/common/ge_inner_error_codes.h"
