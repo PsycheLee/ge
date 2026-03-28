@@ -3435,7 +3435,7 @@ HcclResult HcomOpsKernelInfoStore::SetAivCoreLimit(const ge::GETaskInfo &task) {
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelInfoStore::IsUsingOpenSource(bool &opensource) const {
+HcclResult HcomOpsKernelInfoStore::IsUsingOpenSource(bool &opensource) {
   std::string socVersion{};
   if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
     HCCL_ERROR("[HcomOpsKernelInfoStore][IsUsingOpenSource] get soc version failed");
