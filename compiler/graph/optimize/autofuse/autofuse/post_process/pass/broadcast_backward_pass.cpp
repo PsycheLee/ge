@@ -34,6 +34,36 @@ Status GetSingleNextNode(NodePtr &node, NodePtr &peer_in_node) {
   return SUCCESS;
 }
 
+/**
+ * 安全地获取节点的前驱节点，在调用 asc_adapt::GetPeerOutNode 之前先检查节点的 inanchors 是否存在
+ */
+Status GetPeerOutNodeSafe(const NodePtr &node, NodePtr &peer_out_node, int idx) {
+  // 检查节点是否存在
+  if (node == nullptr) {
+    return FAILED;
+  }
+
+  // 检查节点的输入锚点是否存在
+  if (node->GetAllInDataAnchorsSize() <= static_cast<size_t>(idx)) {
+    return FAILED;
+  }
+
+  // 检查输入锚点是否存在
+  auto in_anchor = node->GetInDataAnchor(idx);
+  if (in_anchor == nullptr) {
+    return FAILED;
+  }
+
+  // 检查输入锚点是否有对应的输出锚点
+  auto out_anchor = in_anchor->GetPeerOutAnchor();
+  if (out_anchor == nullptr) {
+    return FAILED;
+  }
+
+  // 调用 asc_adapt::GetPeerOutNode 获取前驱节点
+  return asc_adapt::GetPeerOutNode(node, peer_out_node, idx);
+}
+
 bool IsNextViewOp(const NodePtr &next_node) {
   // 通过判断当前节点的类型进行判断
   std::string type = next_node->GetType();
@@ -57,7 +87,7 @@ Status ReverseCollectBrcNodes(const NodePtr &node, vector<NodePtr> &bro_nodes) {
   while ((cur_node->GetType() == kBroadcastType) && asc_adapt::IsSingleInAndOutNode(cur_node)) {
     bro_nodes.push_back(cur_node);
     // 获取前驱节点
-    GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, cur_node, 0));
+    GE_ASSERT_SUCCESS(GetPeerOutNodeSafe(cur_node, cur_node, 0));
   }
   return SUCCESS;
 }
@@ -65,7 +95,7 @@ Status ReverseCollectBrcNodes(const NodePtr &node, vector<NodePtr> &bro_nodes) {
 Status GetBroAxisFromNode(const NodePtr &bro_node, int64_t &bro_axis) {
   bro_axis = -1;
   NodePtr pre_bro_node;
-  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(bro_node, pre_bro_node, 0));
+  GE_ASSERT_SUCCESS(GetPeerOutNodeSafe(bro_node, pre_bro_node, 0));
   AscTensorAttr *pre_bro_output_attr;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(pre_bro_node, pre_bro_output_attr));
   auto pre_bro_repeats = pre_bro_output_attr->repeats;
@@ -523,7 +553,7 @@ Status CollectBranchBroadcastNodes(const NodePtr &input_node, std::vector<NodePt
   while (temp_node->GetType() == kBroadcastType && asc_adapt::IsSingleInAndOutNode(temp_node)) {
     branch_bro_nodes.push_back(temp_node);
     NodePtr next_temp_node;
-    if (asc_adapt::GetPeerOutNode(temp_node, next_temp_node, 0) != SUCCESS) {
+    if (GetPeerOutNodeSafe(temp_node, next_temp_node, 0) != SUCCESS) {
       break;
     }
     temp_node = next_temp_node;
@@ -598,7 +628,7 @@ Status ProcessOtherInputBranches(const NodePtr &next_comp_op, size_t current_idx
 
     // 获取当前输入分支的节点
     NodePtr input_node;
-    if (asc_adapt::GetPeerOutNode(next_comp_op, input_node, i) != SUCCESS) {
+    if (GetPeerOutNodeSafe(next_comp_op, input_node, i) != SUCCESS) {
       continue;
     }
 
@@ -614,53 +644,81 @@ Status ProcessOtherInputBranches(const NodePtr &next_comp_op, size_t current_idx
  * 判断Scalar节点后Broadcast节点直连的计算节点是否支持Scalar输入
  */
 Status JudgeNextCompOpSupportsScalarInput(const NodePtr &node, bool &is_next_support_scalar) {
-  NodePtr cur_node = node;
-  NodePtr next_comp_op = node;
-  if (GetSingleNextNode(cur_node, next_comp_op) == ge::FAILED) {
-    // 非输出单引用场景，不支持Scalar输入
-    is_next_support_scalar = false;
+  // 默认为不支持
+  is_next_support_scalar = false;
+
+  // 检查是否是Scalar节点
+  if (node->GetType() != kScalarType) {
     return ge::SUCCESS;
   }
 
-  std::vector<int64_t> topo_list;
-  std::vector<NodePtr> bro_nodes;
-  // 收集 Broadcast 节点, 当前多引用的Broadcast节点不处理
-  GE_ASSERT_SUCCESS(CollectBroNodes(cur_node, next_comp_op, bro_nodes, topo_list));
-  if ((next_comp_op->GetType() == kBroadcastType) || bro_nodes.empty()) {
-    // Broadcast节点输出多引用场景或者Scalar后无BroadCast场景，不做后移
-    is_next_support_scalar = false;
+  // 检查是否有输出锚点
+  if (node->GetAllOutDataAnchorsSize() != 1U) {
     return ge::SUCCESS;
   }
 
-  // 收集当前bro_nodes的广播轴信息
-  std::vector<int64_t> bro_axes;
-  GE_ASSERT_SUCCESS(GetBroAxises(bro_nodes, bro_axes));
-
-  std::vector<bool> is_scalar_list;
-  GE_ASSERT_NOTNULL(std::dynamic_pointer_cast<ge::AscNode>(next_comp_op));
-  const auto &next_comp_asc_op = std::dynamic_pointer_cast<ge::AscNode>(next_comp_op);
-  GE_ASSERT_SUCCESS(GetNodeScalarInputList(next_comp_asc_op, is_scalar_list));
-
-  // 处理当前分支的输入
-  auto bro_out_anchor = bro_nodes.back()->GetOutDataAnchor(0);
-  GE_ASSERT_NOTNULL(bro_out_anchor);
-  auto cmp_in_anchors = bro_out_anchor->GetPeerInDataAnchors();
-  GE_ASSERT_TRUE(!cmp_in_anchors.empty());
-  auto cmp_in_anchor = cmp_in_anchors.at(0);
-  GE_ASSERT_NOTNULL(cmp_in_anchor);
-  const auto idx = static_cast<size_t>(cmp_in_anchor->GetIdx());
-  GE_ASSERT_TRUE(idx < is_scalar_list.size(), "Input index(%zu) of %s(%s) out of range(%zu)", idx,
-                 next_comp_op->GetTypePtr(), next_comp_op->GetNamePtr(), is_scalar_list.size());
-  is_scalar_list[idx] = true;
-
-  // 处理其他分支的输入
-  GE_ASSERT_SUCCESS(ProcessOtherInputBranches(next_comp_op, idx, bro_axes, is_scalar_list));
-
-  if (!ascgen_utils::IsNodeSupportsScalarInput(next_comp_asc_op, is_scalar_list)) {
-    GELOGD("Node %s(%s) does not support scalar input, index=%zu.", next_comp_op->GetNamePtr(),
-           next_comp_op->GetTypePtr(), idx);
-    is_next_support_scalar = false;
+  auto out_anchor = node->GetOutDataAnchor(0);
+  if (out_anchor == nullptr) {
+    return ge::SUCCESS;
   }
+
+  // 获取所有引用该Scalar节点的输入锚点
+  auto peer_in_anchors = out_anchor->GetPeerInDataAnchors();
+  if (peer_in_anchors.empty()) {
+    return ge::SUCCESS;
+  }
+
+  // 检查所有分支是否都支持Scalar输入
+  bool all_branches_support_scalar = true;
+  for (const auto &peer_in_anchor : peer_in_anchors) {
+    NodePtr branch_start_node = peer_in_anchor->GetOwnerNode();
+    NodePtr cur_node = branch_start_node;
+
+    // 收集Broadcast节点
+    std::vector<int64_t> topo_list;
+    std::vector<NodePtr> bro_nodes;
+    // 注意：这里需要创建临时变量，因为 CollectBroNodes 会修改传入的参数
+    NodePtr temp_cur_node = branch_start_node;
+    NodePtr temp_next_node = branch_start_node;
+    GE_ASSERT_SUCCESS(CollectBroNodes(temp_cur_node, temp_next_node, bro_nodes, topo_list));
+
+    // 找到第一个非Broadcast节点
+    NodePtr compute_node = temp_next_node;
+    while (compute_node != nullptr && compute_node->GetType() == kBroadcastType) {
+      NodePtr temp_node;
+      if (GetSingleNextNode(compute_node, temp_node) != ge::SUCCESS) {
+        all_branches_support_scalar = false;
+        break;
+      }
+      compute_node = temp_node;
+    }
+
+    if (compute_node == nullptr || bro_nodes.empty()) {
+      all_branches_support_scalar = false;
+      break;
+    }
+
+    // 检查该分支的计算节点是否支持Scalar输入
+    std::vector<bool> is_scalar_list;
+    GE_ASSERT_NOTNULL(std::dynamic_pointer_cast<ge::AscNode>(compute_node));
+    const auto &cur_asc_op = std::dynamic_pointer_cast<ge::AscNode>(compute_node);
+    GE_ASSERT_SUCCESS(GetNodeScalarInputList(cur_asc_op, is_scalar_list));
+
+    // 处理其他输入分支的Broadcast节点
+    std::vector<int64_t> bro_axes;
+    if (!bro_nodes.empty()) {
+      GE_ASSERT_SUCCESS(GetBroAxises(bro_nodes, bro_axes));
+    }
+    GE_ASSERT_SUCCESS(ProcessOtherInputBranches(compute_node, peer_in_anchor->GetIdx(), bro_axes, is_scalar_list));
+
+    // 检查计算节点是否支持Scalar输入，使用ascgen_utils::IsNodeSupportsScalarInput接口
+    if (!ascgen_utils::IsNodeSupportsScalarInput(cur_asc_op, is_scalar_list)) {
+      all_branches_support_scalar = false;
+      break;
+    }
+  }
+
+  is_next_support_scalar = all_branches_support_scalar;
   return ge::SUCCESS;
 }
 
@@ -670,7 +728,7 @@ Status JudgeNextCompOpSupportsScalarInput(const NodePtr &node, bool &is_next_sup
 bool ContainsBroadcastNode(const NodePtr &node) {
   // 获取直接前驱节点
   NodePtr pre_node;
-  if (asc_adapt::GetPeerOutNode(node, pre_node, 0) != SUCCESS) {
+  if (GetPeerOutNodeSafe(node, pre_node, 0) != SUCCESS) {
     return false;
   }
   return pre_node->GetType() == kBroadcastType;
@@ -734,7 +792,7 @@ Status ExtractBroadcastChainFromNode(const NodePtr &node, std::vector<NodePtr> &
 
     // 获取前驱节点
     NodePtr pre_node;
-    if (asc_adapt::GetPeerOutNode(cur_node, pre_node, 0) != SUCCESS) {
+    if (GetPeerOutNodeSafe(cur_node, pre_node, 0) != SUCCESS) {
       break;
     }
     cur_node = pre_node;
@@ -994,7 +1052,7 @@ Status MoveBroadcastAfterMerge(const NodePtr &merge_node, const NodePtr &first_b
 /**
  * 后移单输出多引用的Broadcast节点
  */
-Status BackwardMultiRefBroadcast(const NodePtr &bro_node, const NodePtr &merge_node,
+Status BackwardMultiRefBroadcast(const NodePtr &bro_node, const NodePtr &merge_node, 
                                  const std::vector<std::vector<NodePtr>> &all_branch_nodes, AscGraph &graph) {
   // 收集Broadcast节点链，考虑到最后的broadcast节点可能不是单引用的
   std::vector<NodePtr> bro_nodes;
@@ -1010,6 +1068,10 @@ Status BackwardMultiRefBroadcast(const NodePtr &bro_node, const NodePtr &merge_n
   auto pre_bro_out_anchor = bro_in_anchor->GetPeerOutAnchor();
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(pre_bro_out_anchor, bro_in_anchor));
 
+  // 检查前驱节点是否是Scalar节点
+  NodePtr pre_bro_node = pre_bro_out_anchor->GetOwnerNode();
+  bool is_pre_scalar = (pre_bro_node->GetType() == kScalarType);
+
   // 移动Broadcast节点到合适位置
   if (merge_node->GetType() == kStoreType) {
     GE_ASSERT_SUCCESS(MoveBroadcastBeforeStore(merge_node, bro_nodes.front(), bro_nodes.back()));
@@ -1022,11 +1084,34 @@ Status BackwardMultiRefBroadcast(const NodePtr &bro_node, const NodePtr &merge_n
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(pre_bro_out_anchor, branch_in_anchors[i]));
   }
 
+  // 如果前驱节点是Scalar节点，检查计算节点是否支持Scalar输入
+  if (is_pre_scalar) {
+    for (size_t i = 0; i < branch_in_anchors.size(); ++i) {
+      NodePtr compute_node = branch_in_anchors[i]->GetOwnerNode();
+      int input_idx = branch_in_anchors[i]->GetIdx();
+
+      // 检查计算节点是否支持Scalar输入
+      std::vector<bool> is_scalar_list;
+      GE_ASSERT_NOTNULL(std::dynamic_pointer_cast<ge::AscNode>(compute_node));
+      const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(compute_node);
+      GE_ASSERT_SUCCESS(GetNodeScalarInputList(asc_node, is_scalar_list));
+
+      // 处理其他输入分支的Broadcast节点
+      std::vector<int64_t> empty_bro_axes;
+      GE_ASSERT_SUCCESS(ProcessOtherInputBranches(compute_node, input_idx, empty_bro_axes, is_scalar_list));
+
+      // 检查计算节点是否支持Scalar输入，使用ascgen_utils::IsNodeSupportsScalarInput接口
+      if (!ascgen_utils::IsNodeSupportsScalarInput(asc_node, is_scalar_list)) {
+        GELOGE(FAILED, "Compute node %s does not support scalar input", compute_node->GetName().c_str());
+        return FAILED;
+      }
+    }
+  }
+
   // 更新topo id
   GE_ASSERT_SUCCESS(UpdateTopoIdsForMultiRefBackward(merge_node, bro_nodes, graph));
 
   // 更新属性
-  NodePtr pre_bro_node = pre_bro_out_anchor->GetOwnerNode();
   std::vector<NodePtr> compute_nodes;
   for (const auto &branch : all_branch_nodes) {
     compute_nodes.insert(compute_nodes.end(), branch.begin(), branch.end());
@@ -1091,7 +1176,7 @@ Status CollectBackwardStartNodes(const AscGraph &graph, std::vector<NodePtr> &pr
     NodePtr cur_node = node;
     while ((cur_node->GetType() == kBroadcastType) && asc_adapt::IsSingleOutNode(cur_node)) {
       // 循环经过单输出单引用的Brc节点链
-      GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, cur_node, 0));
+      GE_ASSERT_SUCCESS(GetPeerOutNodeSafe(cur_node, cur_node, 0));
     }
     bool is_next_support_scalar = true;
     if (cur_node->GetType() == kScalarType) {
@@ -1104,6 +1189,54 @@ Status CollectBackwardStartNodes(const AscGraph &graph, std::vector<NodePtr> &pr
       pre_brc_nodes.push_back(cur_node);
     }
   }
+
+  // 额外收集Scalar多引用的情况，当Scalar节点多引用且其后驱节点有Broadcast节点时
+  for (const auto &node : graph.GetAllNodes()) {
+    // 检查是否是Scalar节点
+    if (node->GetType() != kScalarType) {
+      continue;
+    }
+    // 检查是否是多引用节点
+    if (node->GetAllOutDataAnchorsSize() != 1U) {
+      continue;
+    }
+    auto out_anchor = node->GetOutDataAnchor(0);
+    if (out_anchor == nullptr || out_anchor->GetPeerInDataAnchors().size() <= 1) {
+      continue;
+    }
+    // 检查是否至少有一个引用分支有Broadcast节点
+    bool has_broadcast_branch = false;
+    for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      NodePtr peer_node = peer_in_anchor->GetOwnerNode();
+      // 检查该分支是否有Broadcast节点
+      NodePtr temp_node = peer_node;
+      while (temp_node != nullptr) {
+        if (temp_node->GetType() == kBroadcastType) {
+          has_broadcast_branch = true;
+          break;
+        }
+        // 检查是否能获取下一个节点
+        NodePtr next_temp_node;
+        if (GetSingleNextNode(temp_node, next_temp_node) != SUCCESS) {
+          break;
+        }
+        temp_node = next_temp_node;
+      }
+      if (has_broadcast_branch) {
+        break;
+      }
+    }
+    if (has_broadcast_branch) {
+      // 至少有一个引用分支有Broadcast节点，检查后续计算节点是否支持Scalar输入
+      bool is_next_support_scalar = true;
+      GE_ASSERT_SUCCESS(JudgeNextCompOpSupportsScalarInput(node, is_next_support_scalar));
+      if (is_next_support_scalar) {
+        // 后续计算节点支持Scalar输入，添加到pre_brc_nodes中
+        pre_brc_nodes.push_back(node);
+      }
+    }
+  }
+  
   return SUCCESS;
 }
 
