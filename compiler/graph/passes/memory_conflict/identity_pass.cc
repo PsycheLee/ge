@@ -61,7 +61,8 @@ bool IsIdentityUsefulForVarCache(const NodePtr &node) {
 Status CheckIdentityUsable(const NodePtr &node, bool &usable) {
   std::string node_type;
   if (node->GetOpDesc()->HasAttr(ATTR_NO_NEED_CONSTANT_FOLDING) ||
-      node->GetOpDesc()->HasAttr(ATTR_NAME_IS_INSERTED_BY_CANN)) {
+      node->GetOpDesc()->HasAttr(ATTR_NAME_IS_INSERTED_BY_CANN) || node->GetOpDesc()->HasAttr(
+          ATTR_NAME_CANNOT_BE_DELETED)) {
     usable = true;
     return SUCCESS;
   }

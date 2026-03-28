@@ -27,14 +27,14 @@ namespace ge {
  * 3. TensorMove输入节点A是多引用，且TensorMove输出是单引用，如果A节点除TensorMove之外的其他所有输出都指向了ref，则可以删除
  * 4. TensorMove输入节点A是多引用，且TensorMove输出是多引用，且TensorMove的其他输出节点都依赖ref，且A节点除TensorMove之外的其他输出都指向ref，则可以删除
  */
-class InnerTensorMoveDeletePass : public GraphPass {
+class InnerIdentityDeletePass : public GraphPass {
  public:
   Status Run(ComputeGraphPtr graph) override;
 
  private:
-  Status DeleteInnerTensorMove(const NodePtr &node);
+  Status DeleteInnerIdentity(const NodePtr &node);
 
-  Status IsolateAndDeleteTensorMoveNode(const NodePtr &node);
+  Status IsolateAndDeleteIdentityNode(const NodePtr &node);
 
  private:
   std::unique_ptr<ConnectionMatrix> connectivity_{nullptr};

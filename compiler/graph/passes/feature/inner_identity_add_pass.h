@@ -21,12 +21,12 @@ namespace ge {
  * 2. ref输入是variable类算子或者特殊算子（如RefSwitch、RefMerge、ReadVariableOp等)
  * 其他情况都需要插入TensorMove
  */
-class InnerTensorMoveAddPass : public GraphPass {
+class InnerIdentityAddPass : public GraphPass {
  public:
   Status Run(ComputeGraphPtr graph) override;
 
  private:
-  NodePtr AddTensorMove(const ComputeGraphPtr &graph, const OutDataAnchorPtr &src_anchor,
+  NodePtr AddIdentity(const ComputeGraphPtr &graph, const OutDataAnchorPtr &src_anchor,
                         const InDataAnchorPtr &dst_anchor);
 
  private:
