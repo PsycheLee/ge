@@ -50,12 +50,12 @@ bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
   const rtError_t ret = rtGetSocSpec(kSocSpecModuleAICore, kSocSpecKeyPaddingSize,
                                       padding_size_str, kMaxValueLen);
   if (ret != RT_ERROR_NONE) {
-    GELOGW("[Query][PaddingSize] rtGetSocSpec failed, module=%s, key=%s, ret=0x%X",
+    GELOGW("[Query][PaddingSize] rtGetSocSpec failed, label=%s, key=%s, ret=0x%X",
            kSocSpecModuleAICore, kSocSpecKeyPaddingSize, ret);
     return false;
   }
 
-  GELOGI("[Query][PaddingSize] rtGetSocSpec success, module=%s, key=%s, value=%s",
+  GELOGI("[Query][PaddingSize] rtGetSocSpec success, label=%s, key=%s, value=%s",
          kSocSpecModuleAICore, kSocSpecKeyPaddingSize, padding_size_str);
 
   // Check for negative value
