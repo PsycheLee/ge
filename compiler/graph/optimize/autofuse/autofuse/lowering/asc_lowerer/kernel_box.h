@@ -65,16 +65,45 @@ struct KernelBoxMeta {
         type = FuseType::kSliceSplit;
       } else if (var.Op()->Type() == "ops.StoreMatMul") {
         type = FuseType::kCube;
+      } else if (var.Op()->Type() == "ops.StoreReshape") {
+        type = FuseType::kReshape;
       } else {
-        type = FuseType::kPointwise;
-        LoopOp::Dfs(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
+        bool has_reshape = false;
+        bool has_pointwise = false;
+        LoopOp::Dfs(var.Op().get(), [this, &has_reshape, &has_pointwise](const LoopOp *op) -> graphStatus {
           if (op != nullptr && op->Type() == "ops.StoreStridedSlice") {
             type = FuseType::kSliceSplit;
           } else if (op != nullptr && op->IsReduction()) {
             type = FuseType::kReduction;
           } else if (op != nullptr && op->IsGather()) {
             type = FuseType::kGather;
-          } 
+          } else if (op != nullptr && op->Type() == "ops.StoreReshape") {
+            has_reshape = true;
+          } else if (op != nullptr && op->Type() != "ops.Load" && op->Type() != "ops.Store") {
+            has_pointwise = true;
+          }
+          return GRAPH_SUCCESS;
+        });
+        if (type == FuseType::kPointwise) {
+          if (has_pointwise) {
+            type = FuseType::kPointwise;
+          } else if (has_reshape) {
+            type = FuseType::kReshape;
+          }
+        }
+      }
+    }
+          return GRAPH_SUCCESS;
+        });
+        if (type == FuseType::kPointwise) {
+          if (has_pointwise) {
+            type = FuseType::kPointwise;
+          } else if (has_reshape) {
+            type = FuseType::kReshape;
+          }
+        }
+      }
+    }
           return GRAPH_SUCCESS;
         });
       }
@@ -232,6 +261,10 @@ class KernelBox {
 
   bool IsSlice() const {
     return (meta_ != nullptr) && (meta_->type == FuseType::kSliceSplit);
+  }
+
+  bool IsReshape() const {
+    return (meta_ != nullptr) && (meta_->type == FuseType::kReshape);
   }
 
   bool IsSliceOnly() const {
