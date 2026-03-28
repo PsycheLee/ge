@@ -45,7 +45,7 @@ bool Om2ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64
                                      const int64_t size) {
   if (CheckInt64AddOverflow(offset, size) != SUCCESS) {
     GELOGE(PARAM_INVALID, "[OM2] Int64 %" PRId64 " and %" PRId64 " addition can result in overflow!", offset, size);
-    return true;
+    return false;
   }
   const int64_t mem_range = offset + size;
   if (total_size < static_cast<uint64_t>(mem_range)) {
@@ -55,7 +55,7 @@ bool Om2ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64
     GELOGE(OUT_OF_MEMORY, "[OM2][Check][Param]Node:%s(%s) memory out of range, offset:%" PRId64
            ", size:%" PRId64 ", exceed total size:%" PRIu64 ".",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), offset, size, total_size);
-    return true;
+    return false;
   }
   return true;
 }
@@ -146,6 +146,7 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
     GE_CHK_STATUS(TensorUtils::GetDataOffset(*tensor_desc, data_offset));
     int64_t weight_size = 0;
     GE_CHK_STATUS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weight_size));
+    GELOGD("[OM2] AAAAAAA");
     GE_IF_BOOL_EXEC(!ValidateMemRange(context.op_desc, context.runtime_param.weight_size, data_offset, weight_size),
                     return FAILED);
     GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end(),
@@ -157,6 +158,7 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
     GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, params.v_memory_type, input_idx, memory_type));
     GE_IF_BOOL_EXEC(params.non_const_index >= params.input_offsets.size(), return FAILED);
     const int64_t input_offset = params.input_offsets[params.non_const_index];
+    GELOGD("[OM2] BBBBBBBBBBB");
     if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
       return FAILED;
     }
@@ -227,6 +229,7 @@ Status Om2ModelUtils::BuildMaterializedOutputAddrNode(TaskDistributionContext &c
   GE_CHK_STATUS_EXEC(TensorUtils::GetSize(*tensor_desc, tensor_size), return FAILED);
   uint64_t memory_type = RT_MEMORY_DEFAULT;
   GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, v_memory_type, output_idx, memory_type));
+  GELOGD("[OM2] CCCCCCCCCC");
   if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, v_output_offset[output_idx], 0)) {
     return FAILED;
   }
@@ -339,6 +342,7 @@ Status Om2ModelUtils::BuildSingleWorkspaceAddrNode(TaskDistributionContext &cont
     GELOGE(ge::FAILED, "[OM2] Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
     return FAILED;
   }
+  GELOGD("[OM2] DDDDDDDDD");
   if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size,
                         params.v_workspace_offset[workspace_idx], 0)) {
     return FAILED;
