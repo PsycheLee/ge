@@ -12,6 +12,9 @@
 #define AUTOFUSE_LOWERING_LOWERING_UTILS_H_
 #include <vector>
 #include <set>
+#include <string>
+#include <unordered_map>
+#include <utility>
 #include "graph/node.h"
 #include "graph/utils/op_desc_utils.h"
 #include "asc_lowerer/asc_overrides.h"
@@ -59,6 +62,66 @@ class LoweringUtils {
   static graphStatus CheckSpecialFuseType(loop::KernelBox &kernel_box, std::shared_ptr<ge::loop::AscOverrides> &asc_graph);
 
   static graphStatus SetStreamLabelForOpDesc(loop::KernelBox &kernel_box, OpDescPtr &asc_desc);
+};
+
+/**
+ * @brief 全局图节点融合原因存储工具类
+ * 核心流程（按Graph逐个处理）：
+ * 1. 开始处理单个Graph（设置当前Graph名称）
+ * 2. 按顺序存储该Graph下的所有Node（NodeName + NodeType）
+ * 3. 任意时机存储部分Node的不能融合原因（仅关联Node，无需Graph）
+ * 4. 汇总：仅展示该Graph下「已存储原因」的Node（Name + Type + Reason）
+ * 5. 切换到下一个Graph，重复1-4
+ */
+class GraphFusionReasonStore {
+  public:
+    enum class FailReasonCategory {
+      NODE_INFO_ERROR = 0,
+      BACKEND_NOT_SUPPORTED = 1,
+      TEMPORARILY_NOT_SUPPORTED = 2
+    };
+
+    static const char* GetCategoryName(FailReasonCategory category) {
+      switch (category) {
+        case FailReasonCategory::NODE_INFO_ERROR: return "节点信息错误";
+        case FailReasonCategory::BACKEND_NOT_SUPPORTED: return "后端不支持";
+        case FailReasonCategory::TEMPORARILY_NOT_SUPPORTED: return "暂时不支持融合";
+        default: return "未知类别";
+      }
+    }
+
+    static void StartProcessGraph(const std::string& graph_name);
+    static void EndProcessGraph();
+
+    static void AddCurrentGraphNode(const std::string& node_name, const std::string& node_type);
+
+    static void CountNodeFuseFailReason(const std::string& node_name, const std::string& reason, FailReasonCategory category);
+
+    static void ShowGraphFusionFailReasons(const std::string& graph_name);
+    static void ShowAllGraphFusionFailReasons();
+
+    static void ClearGraphData(const std::string& graph_name);
+
+  private:
+    struct NodeInfo {
+        std::string node_type;
+        int insert_order;
+    };
+
+    struct FailReasonInfo {
+        std::string reason;
+        FailReasonCategory category;
+    };
+
+    struct Storage {
+        std::string current_graph_;
+        std::vector<std::string> graph_process_order_;
+        std::unordered_map<std::string, std::unordered_map<std::string, NodeInfo>> graph_node_info_;
+        std::unordered_map<std::string, FailReasonInfo> node_fusion_reason_;
+        std::atomic<int> global_node_order_{0};
+        std::mutex mutex_;
+    };
+    static Storage& GetGlobalStorage();
 };
 } // namespace ge
 
