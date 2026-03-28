@@ -6,6 +6,7 @@ add_library(test_ascendc OBJECT
     ./test_clipbyvalue.cpp
     ./test_pow.cpp
     ./test_reduceprod.cpp
+    ./test_reduce_max_extend.cpp
     ./test_concat.cpp
     ./test_scalardiv.cpp
     ./test_where.cpp
