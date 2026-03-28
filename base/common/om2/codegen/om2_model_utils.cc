@@ -146,7 +146,7 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
     GE_CHK_STATUS(TensorUtils::GetDataOffset(*tensor_desc, data_offset));
     int64_t weight_size = 0;
     GE_CHK_STATUS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weight_size));
-    GELOGD("[OM2] AAAAAAA");
+    REPORT_INNER_ERR_MSG("E19999", "AAAAAAAAAAAAAAA");
     GE_IF_BOOL_EXEC(!ValidateMemRange(context.op_desc, context.runtime_param.weight_size, data_offset, weight_size),
                     return FAILED);
     GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end(),
@@ -158,8 +158,8 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
     GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, params.v_memory_type, input_idx, memory_type));
     GE_IF_BOOL_EXEC(params.non_const_index >= params.input_offsets.size(), return FAILED);
     const int64_t input_offset = params.input_offsets[params.non_const_index];
-    GELOGD("[OM2] BBBBBBBBBBB");
     if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
+      REPORT_INNER_ERR_MSG("E19999", "BBBBBBBBBBB");
       return FAILED;
     }
     if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
@@ -229,8 +229,8 @@ Status Om2ModelUtils::BuildMaterializedOutputAddrNode(TaskDistributionContext &c
   GE_CHK_STATUS_EXEC(TensorUtils::GetSize(*tensor_desc, tensor_size), return FAILED);
   uint64_t memory_type = RT_MEMORY_DEFAULT;
   GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, v_memory_type, output_idx, memory_type));
-  GELOGD("[OM2] CCCCCCCCCC");
   if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, v_output_offset[output_idx], 0)) {
+    REPORT_INNER_ERR_MSG("E19999", "CCCCCCCCCC");
     return FAILED;
   }
   if (context.model_io_offsets.find(v_output_offset[output_idx]) != context.model_io_offsets.end()) {
@@ -342,9 +342,9 @@ Status Om2ModelUtils::BuildSingleWorkspaceAddrNode(TaskDistributionContext &cont
     GELOGE(ge::FAILED, "[OM2] Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
     return FAILED;
   }
-  GELOGD("[OM2] DDDDDDDDD");
   if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size,
                         params.v_workspace_offset[workspace_idx], 0)) {
+    REPORT_INNER_ERR_MSG("E19999", "DDDDDDDDD");
     return FAILED;
   }
 
