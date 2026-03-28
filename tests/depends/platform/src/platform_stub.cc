@@ -22,6 +22,11 @@ fe::PlatformInfoManager& fe::PlatformInfoManager::Instance() {
   return pf;
 }
 
+fe::PlatformInfoManager& fe::PlatformInfoManager::GeInstance() {
+  static fe::PlatformInfoManager pf;
+  return pf;
+}
+
 uint32_t fe::PlatformInfoManager::InitializePlatformInfo() {
   return 0U;
 }

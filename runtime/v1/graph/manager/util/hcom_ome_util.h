@@ -20,6 +20,7 @@
 #include "framework/common/string_util.h"
 #include "graph/op_desc.h"
 #include "hccl/hcom.h"
+#include "engines/hccl_engine/inc/hcom_executor.h"
 #include "proto/task.pb.h"
 
 namespace ge {
