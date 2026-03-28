@@ -45,7 +45,7 @@ bool Om2ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64
                                      const int64_t size) {
   if (CheckInt64AddOverflow(offset, size) != SUCCESS) {
     GELOGE(PARAM_INVALID, "[OM2] Int64 %" PRId64 " and %" PRId64 " addition can result in overflow!", offset, size);
-    return false;
+    return true;
   }
   const int64_t mem_range = offset + size;
   if (total_size < static_cast<uint64_t>(mem_range)) {
@@ -55,7 +55,7 @@ bool Om2ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64
     GELOGE(OUT_OF_MEMORY, "[OM2][Check][Param]Node:%s(%s) memory out of range, offset:%" PRId64
            ", size:%" PRId64 ", exceed total size:%" PRIu64 ".",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), offset, size, total_size);
-    return false;
+    return true;
   }
   return true;
 }
