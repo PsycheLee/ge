@@ -86,7 +86,8 @@ class DlHcclFunction {
     const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
   HcclResult dlHcclAlltoAllVCGraphMode(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, const void *recvBuf, HcclDataType recvType,
     const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
-
+  HcclResult dlHcclSendGraphMode(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+  HcclResult dlHcclRecvGraphMode(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
 
  private:
   DlHcclFunction();
@@ -174,6 +175,10 @@ class DlHcclFunction {
       dlHcclAlltoAllVGraphModeFunc;
   std::function<HcclResult(const void *, const void *, HcclDataType, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAlltoAllVCGraphModeFunc;
+  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+      dlHcclSendGraphModeFunc;
+  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+      dlHcclRecvGraphModeFunc;
 };
 
 #endif

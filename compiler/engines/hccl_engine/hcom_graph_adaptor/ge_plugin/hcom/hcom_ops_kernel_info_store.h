@@ -174,12 +174,16 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                             const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
                             u64 count, HcclDataType dataType, HcclReduceOp reduceType, u32 root, rtStream_t streamMain);
-  HcclResult HcomSendLoop(const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm,
-                          const std::string &group, void *&inputDataPtr, u64 count, HcclDataType dataType,
-                          u32 &destRank, rtStream_t streamMain);
-  HcclResult HcomReceiveLoop(const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm,
-                             const std::string &group, void *&outputDataPtr, u64 count, HcclDataType dataType,
-                             u32 &srcRank, rtStream_t streamMain);
+  HcclResult HcomSendLoop(
+    const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm, const std::string &group,
+    void *&inputDataPtr, u64 count, HcclDataType dataType, u32 &destRank,
+    const std::string &groupName, rtStream_t streamMain, const char* tag,
+    void** streamArray, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize);
+  HcclResult HcomReceiveLoop(
+    const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm, const std::string &group,
+    void *&outputDataPtr, u64 count, HcclDataType dataType, u32 &srcRank,
+    const std::string &groupName, rtStream_t streamMain, const char *tag,
+    void** streamArray, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomBroadcastLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, u64 count, HcclDataType dataType,
                                u32 root, rtStream_t streamMain);
