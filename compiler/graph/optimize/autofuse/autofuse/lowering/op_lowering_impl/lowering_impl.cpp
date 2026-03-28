@@ -1966,7 +1966,7 @@ REGISTER_LOWERING(Reshape) {
   auto x = loop::Load(node->GetInDataAnchor(0));
   auto reshape = loop::Reshape(x, dims, output_dims);
   GE_WARN_ASSERT(reshape.IsValid(), "skip lowering node %s, as: no specific reshape pattern matched", node->GetNamePtr());
-  loop::Store(node->GetOutDataAnchor(0), reshape);
+  loop::StoreReshape(node->GetOutDataAnchor(0), reshape);
   return GRAPH_SUCCESS;
 }
 
