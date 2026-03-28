@@ -9,6 +9,7 @@
  */
 
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/padding_utils.h"
 
 #include <cerrno>
 #include <cmath>
@@ -38,48 +39,7 @@ const uint32_t kDimSize4d = 4U;
 // C1HWNCoC0 dim size must be 6
 const uint32_t kDimSizeC1hwncoc0 = 6U;
 
-const int64_t kDataMemAlignSize = 32;
 const int64_t kNum2 = 2;
-
-static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
-  constexpr uint32_t kMaxValueLen = 32U;
-  char padding_size_str[kMaxValueLen] = {0};
-
-  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
-  if (ret != RT_ERROR_NONE) {
-    GELOGW("[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
-    return false;
-  }
-
-  char *end_ptr = nullptr;
-  errno = 0;
-  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
-  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    GELOGW("[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
-    return false;
-  }
-
-  if (padding_size < 0) {
-    GELOGW("[Check][PaddingSize] Got padding_size is negative: %" PRId64, padding_size);
-    return false;
-  }
-
-  return true;
-}
-
-static int64_t GetPaddingSizeFromSocSpec() {
-  static int64_t g_cached_padding_size = 0;
-  static std::once_flag g_padding_size_flag;
-
-  std::call_once(g_padding_size_flag, []() {
-    int64_t padding_size = kDataMemAlignSize;
-    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      padding_size = kDataMemAlignSize;
-    }
-    g_cached_padding_size = padding_size;
-  });
-  return g_cached_padding_size;
-}
 
 const char_t *const kShapeRangeInvalid = "The format of the shape range is invalid";
 const char_t *const kShapeRangeSample = "\"[1~20,3,3~6,-1]\"";
@@ -343,7 +303,7 @@ TensorUtils::GetTensorMemorySizeInBytes(const GeTensorDesc &desc_temp, int64_t &
   }
 
   // 32-byte alignment + platform-specific padding
-  const int64_t padding_size = GetPaddingSizeFromSocSpec();
+  const int64_t padding_size = GetPaddingSize();
   const int64_t append_size = kDataMemAlignSize + padding_size;
   if (size_temp > (std::numeric_limits<int64_t>::max() - append_size)) {
     GELOGW("[Util][CalcBytesSize] Mem size %" PRId64 " after alignment is bigger than INT64_MAX", size_temp);
