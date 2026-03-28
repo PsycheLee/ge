@@ -1797,4 +1797,79 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsInSkipCfg) {
   AutoFuseConfig::MutableLoweringConfig().skip_node_types = {};
   AutoFuseConfig::MutableLoweringConfig().skip_node_names = {};
 }
+
+TEST_F(LoopGraphLoweringStrategyUT, ReshapeOnly) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"12"});
+    auto reshape = es::Reshape(data0, {3, 4});
+    reshape.SetSymbolShape({"3", "4"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT);
+  tmp_desc0->SetOriginDataType(DT_FLOAT);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto reshape_node = cg->FindNode("Reshape_0");
+  ASSERT_NE(reshape_node, nullptr);
+
+  bool found_reshape_fuse = false;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == "AscBackend") {
+      auto op_desc = node->GetOpDesc();
+      std::string fuse_type;
+      if (AttrUtils::GetStr(op_desc, "_fusion_type", fuse_type)) {
+        if (fuse_type == "reshape") {
+          found_reshape_fuse = true;
+        }
+      }
+    }
+  }
+  EXPECT_TRUE(found_reshape_fuse);
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, ReshapeWithPointwise) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"12"});
+    auto reshape = es::Reshape(data0, {3, 4});
+    reshape.SetSymbolShape({"3", "4"});
+    auto abs = es::Abs(reshape);
+    abs.SetSymbolShape({"3", "4"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("data0");
+  auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc0->SetDataType(DT_FLOAT);
+  tmp_desc0->SetOriginDataType(DT_FLOAT);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  bool found_pointwise_fuse = false;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == "AscBackend") {
+      auto op_desc = node->GetOpDesc();
+      std::string fuse_type;
+      if (AttrUtils::GetStr(op_desc, "_fusion_type", fuse_type)) {
+        if (fuse_type == "pointwise") {
+          found_pointwise_fuse = true;
+        }
+      }
+    }
+  }
+  EXPECT_TRUE(found_pointwise_fuse);
+}
 }  // namespace ge
