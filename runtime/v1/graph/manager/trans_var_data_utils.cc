@@ -29,7 +29,7 @@ constexpr uint32_t kDefaultVarTransThreadNum = 16U;
 
 class RtContextSwitchGuard {
  public:
-  RtContextSwitchGuard(const uint32_t device_id) {
+  RtContextSwitchGuard(const rtCtxMode_t mode, const uint32_t device_id) {
     auto ret = aclrtGetCurrentContext(&last_);
     if (ret != ACL_SUCCESS) {
       REPORT_INNER_ERR_MSG("E19999", "Call aclrtGetCurrentContext failed, device_id:%u, ret:%d,",
@@ -39,9 +39,9 @@ class RtContextSwitchGuard {
       return;
     }
 
-    if (aclrtCreateContext(&current_, static_cast<int32_t>(device_id)) != ACL_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Call aclrtCreateContext failed, device_id:%u", device_id);
-      GELOGE(RT_FAILED, "[Call][aclrtCreateContext] failed, device_id:%u", device_id);
+    if (rtCtxCreate(&current_, mode, static_cast<int32_t>(device_id)) != RT_ERROR_NONE) {
+      REPORT_INNER_ERR_MSG("E19999", "Call rtCtxCreate failed, device_id:%u", device_id);
+      GELOGE(RT_FAILED, "[Call][rtCtxCreate] failed, device_id:%u", device_id);
       return;
     }
 
@@ -51,7 +51,7 @@ class RtContextSwitchGuard {
       GELOGE(RT_FAILED, "[Call][aclrtSetCurrentContext] failed, device_id:%u, ret:%d", device_id, ret);
       return;
     }
-    GELOGD("Create and switch rt context %p for device %u, backup last %p.", current_, device_id, last_);
+    GELOGD("Create and switch rt context %p type %d for device %u, backup last %p.", current_, mode, device_id, last_);
   }
 
   ~RtContextSwitchGuard() {
