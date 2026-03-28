@@ -18,6 +18,26 @@
 #include "graph/ge_tensor.h"
 
 namespace ge {
+
+// SoC specification query key constants for padding
+constexpr const char *kSocSpecModuleAICore = "AICoreSpec";
+constexpr const char *kSocSpecKeyPaddingSize = "padding_size";
+
+// Default alignment values
+constexpr int64_t kDefaultPaddingSize = 32;
+constexpr int64_t kDataMemAlignSize = 32;
+
+/**
+ * @brief Get the padding size for memory allocation.
+ *
+ * This function queries the SoC specification to get the actual padding size.
+ * If the query fails, it returns the default padding size (32 bytes).
+ * The result is cached for subsequent calls.
+ *
+ * @return The padding size in bytes.
+ */
+int64_t GetPaddingSize();
+
 class TensorUtils {
  public:
   static GeTensor CreateShareTensor(const GeTensor &other);

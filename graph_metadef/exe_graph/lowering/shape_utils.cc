@@ -11,7 +11,7 @@
 #include "exe_graph/lowering/shape_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/math_util.h"
-#include "graph/utils/padding_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "common/checker.h"
 
 namespace gert {

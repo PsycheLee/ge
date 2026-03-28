@@ -45,7 +45,6 @@ set(GRAPH_BASE_SOURCE_LIST
     "utils/node_utils.cc"
     "utils/type_utils.cc"
     "utils/tensor_utils.cc"
-    "utils/padding_utils.cc"
     "utils/constant_utils.cc"
     "utils/connection_matrix.cc"
     "utils/cycle_detector.cc"

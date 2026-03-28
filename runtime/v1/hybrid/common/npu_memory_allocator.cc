@@ -17,9 +17,9 @@
 #include "graph/def_types.h"
 #include "graph/ge_context.h"
 #include "graph/manager/mem_manager.h"
+#include "graph/utils/tensor_utils.h"
 #include "runtime/rt.h"
 #include "hybrid/common/npu_memory_allocator.h"
-#include "graph/utils/padding_utils.h"
 #include "acl/acl_rt.h"
 
 namespace ge {
