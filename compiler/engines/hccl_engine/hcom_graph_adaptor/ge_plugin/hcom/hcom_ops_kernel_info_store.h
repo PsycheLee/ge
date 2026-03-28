@@ -148,7 +148,8 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
                                HcclDataType dataType, rtStream_t streamMain, std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
-                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain);
+                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain,
+                               std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult RefreshAllgatherOutputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                         const std::string &sGroup, void *&outputAddr, u64 outputOffset, u64 curSize,
                                         u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,
@@ -174,12 +175,16 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                             const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
                             u64 count, HcclDataType dataType, HcclReduceOp reduceType, u32 root, rtStream_t streamMain);
-  HcclResult HcomSendLoop(const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm,
-                          const std::string &group, void *&inputDataPtr, u64 count, HcclDataType dataType,
-                          u32 &destRank, rtStream_t streamMain);
-  HcclResult HcomReceiveLoop(const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm,
-                             const std::string &group, void *&outputDataPtr, u64 count, HcclDataType dataType,
-                             u32 &srcRank, rtStream_t streamMain);
+  HcclResult HcomSendLoop(
+    const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm, const std::string &group,
+    void *&inputDataPtr, u64 count, HcclDataType dataType, u32 &destRank,
+    const std::string &groupName, rtStream_t streamMain, const char* tag,
+    void** streamArray, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize);
+  HcclResult HcomReceiveLoop(
+    const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm, const std::string &group,
+    void *&outputDataPtr, u64 count, HcclDataType dataType, u32 &srcRank,
+    const std::string &groupName, rtStream_t streamMain, const char *tag,
+    void** streamArray, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomBroadcastLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, u64 count, HcclDataType dataType,
                                u32 root, rtStream_t streamMain, std::vector<rtStream_t> &streams,
@@ -206,12 +211,15 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomAicpuStreamUnRegister(ge::GETaskInfo &task);
   HcclResult SetAivCoreLimit(const ge::GETaskInfo &task);
   HcclResult SetGlobalWorkSpace(const int64_t &hcomComm, const string &sGroup, std::vector<void *> globalWorkSpaceAddr);
-  HcclResult IsUsingOpenSource(bool &opensource) const;
-
+  HcclResult ActivateSubStreams(const ge::GETaskInfo &task);
+  HcclResult DeactivateSubStreams(const ge::GETaskInfo &task);
 #ifndef OPEN_BUILD_PROJECT
-  HcclResult CleanInterMemory(DevType devType, std::vector<std::int64_t> &crackSize,
-                              std::vector<std::int64_t> &crackAddr, rtStream_t stream);
+  HcclResult CleanInterMemoryV2(std::vector<std::int64_t> &crackSize,
+                                std::vector<std::int64_t> &crackAddr, rtStream_t stream);
 #endif
+  HcclResult CleanInterMemory(std::vector<std::int64_t> &crackAddr,
+                              std::vector<std::int64_t> &crackSize, rtStream_t stream);
+
   std::mutex workSpaceMemMutex_;
   std::map<std::string, std::tuple<void *, u64>> workSpaceMemInfo_;  // key:group name,value:workSpace mem ptr and size
   std::mutex taskIDtoTagMutex_;
@@ -262,11 +270,14 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   using CrackMemPtr = std::unique_ptr<void, Deleter>;
 
   bool initCrackMem_;
-  CrackMemPtr crackMemPtr_;
+  CrackMemPtr crackMemPtr_{};
+  CrackMemPtr crackMemPtrV2_{};
+  u64 maxCrackMemSizeV2_ = 0;
   std::unordered_map<std::string, u32> graphIdByGroup_;
   std::unordered_map<s64, u32> graphIdByCommId_;
   std::unique_ptr<void, Deleter> indirectInCCLbufferPtr_;
   std::unique_ptr<void, Deleter> indirectOutCCLbufferPtr_;
+  std::unordered_set<rtStream_t> activatedStreams_;
 };
 }  // namespace hccl
 #endif  // GE_OPS_KERNEL_INFO_H
