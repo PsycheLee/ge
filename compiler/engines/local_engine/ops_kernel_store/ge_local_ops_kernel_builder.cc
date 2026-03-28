@@ -9,11 +9,8 @@
  */
 
 #include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
-#include <cerrno>
-#include <cstdlib>
+#include "graph/utils/padding_utils.h"
 #include <memory>
-#include <mutex>
-#include "runtime/base.h"
 #include "common/checker.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"
@@ -40,48 +37,8 @@ const char *const kConstOpType = "Const";
 const std::unordered_set<std::string> kDependComputeOps = {"StackPop"};
 const int64_t kMemAlignSize = 32;
 
-static bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
-  constexpr uint32_t kMaxValueLen = 32U;
-  char padding_size_str[kMaxValueLen] = {0};
-
-  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
-  if (ret != RT_ERROR_NONE) {
-    GELOGW("[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
-    return false;
-  }
-
-  errno = 0;
-  char *end_ptr = nullptr;
-  padding_size = static_cast<int64_t>(strtoll(padding_size_str, &end_ptr, 10));
-  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    GELOGW("[Parse][PaddingSize] invalid padding_size string: %s", padding_size_str);
-    return false;
-  }
-
-  if (padding_size < 0) {
-    GELOGW("[Check][PaddingSize] padding_size is negative: %" PRId64, padding_size);
-    return false;
-  }
-
-  return true;
-}
-
-static int64_t GetPaddingSizeFromSocSpec() {
-  static std::once_flag g_padding_size_flag;
-  static int64_t g_cached_padding_size = 0;
-
-  std::call_once(g_padding_size_flag, []() {
-    int64_t padding_size = kMemAlignSize;
-    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      padding_size = kMemAlignSize;
-    }
-    g_cached_padding_size = padding_size;
-  });
-  return g_cached_padding_size;
-}
-
 int64_t AlignOutputMemSize(const int64_t mem_size) {
-  const int64_t padding_size = GetPaddingSizeFromSocSpec();
+  const int64_t padding_size = GetPaddingSize();
   GE_ASSERT_TRUE(mem_size < std::numeric_limits<int64_t>::max() - kMemAlignSize);
   return (mem_size + kMemAlignSize - 1) / kMemAlignSize * kMemAlignSize + padding_size;
 }

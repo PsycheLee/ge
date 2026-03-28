@@ -19,6 +19,7 @@
 #include "graph/manager/mem_manager.h"
 #include "runtime/rt.h"
 #include "hybrid/common/npu_memory_allocator.h"
+#include "graph/utils/padding_utils.h"
 #include "acl/acl_rt.h"
 
 namespace ge {
@@ -27,46 +28,6 @@ namespace {
 constexpr size_t kPaddingUnit = 2U;
 constexpr size_t kAlignSize = 32U;
 
-static bool QueryPaddingSizeFromSocSpec(size_t &padding_size) {
-  constexpr uint32_t kMaxValueLen = 32U;
-  char padding_size_str[kMaxValueLen] = {0};
-
-  const rtError_t ret = rtGetSocSpec("AICoreSpec", "padding_size", padding_size_str, kMaxValueLen);
-  if (ret != RT_ERROR_NONE) {
-    GELOGW("[Query][PaddingSize] rtGetSocSpec failed, ret=0x%X", ret);
-    return false;
-  }
-
-  // 检查负数
-  if (padding_size_str[0] == '-') {
-    GELOGW("[Parse][PaddingSize] Negative padding_size string: %s", padding_size_str);
-    return false;
-  }
-
-  char *end_ptr = nullptr;
-  errno = 0;
-  padding_size = static_cast<size_t>(strtoull(padding_size_str, &end_ptr, 10));
-  if (errno == ERANGE || end_ptr == padding_size_str || *end_ptr != '\0') {
-    GELOGW("[Parse][PaddingSize] Invalid padding_size string: %s", padding_size_str);
-    return false;
-  }
-
-  return true;
-}
-
-static size_t GetPaddingSizeFromSocSpec() {
-  static std::once_flag g_padding_size_flag;
-  static size_t g_cached_padding_size = 0U;
-
-  std::call_once(g_padding_size_flag, []() {
-    size_t padding_size = kAlignSize;
-    if (!QueryPaddingSizeFromSocSpec(padding_size)) {
-      padding_size = kAlignSize;
-    }
-    g_cached_padding_size = padding_size;
-  });
-  return g_cached_padding_size;
-}
 constexpr uint64_t kMaxHbmMemorySize = 1099511627776UL; // 1024UL * 1024UL * 1024UL * 1024UL; // 1024G
 constexpr uint32_t kDeviceIdHost = static_cast<uint32_t>(-1);
 const std::string kAllocFailLog =
@@ -263,7 +224,7 @@ void *NpuMemoryAllocator::AllocateHbmBuffer(const uint64_t size, const Allocatio
     GELOGD("Padding size [%" PRIu64 "] by user specified %d. final size = [%" PRIu64 "].",
            size, padding, allocate_size);
   } else {
-    const size_t platform_padding = GetPaddingSizeFromSocSpec();
+    const size_t platform_padding = static_cast<size_t>(ge::GetPaddingSize());
     const uint64_t append_size = kAlignSize + static_cast<uint64_t>(platform_padding);
     allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
     GELOGD("Padding size [%" PRIu64 "] by platform padding [%zu]. final size = [%" PRIu64 "].",
