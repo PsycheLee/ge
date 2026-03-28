@@ -181,6 +181,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/graph_rewriter.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/fusion_utils.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/match_result.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/pattern_matcher.h
