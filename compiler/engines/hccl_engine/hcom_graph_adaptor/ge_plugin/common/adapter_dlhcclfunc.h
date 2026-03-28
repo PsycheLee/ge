@@ -85,6 +85,9 @@ HcclResult HcceAlltoAllVGraphMode(const void *sendBuf, const void *sendCounts, c
   const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
 HcclResult HcceAlltoAllVCGraphMode(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, const void *recvBuf, HcclDataType recvType,
   const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+HcclResult HcceReduceScatterGraphMode(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType,
+                                      HcclReduceOp op, const char *group, void *stream, const char *tag, void **streams,
+                                      size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
 
 #ifdef __cplusplus
 }
