@@ -1,0 +1,198 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#include <dlfcn.h>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include "graph/custom_op.h"
+#include "acl/acl_rt.h"
+// 使用aclrtc接口需要包含的头文件
+#include "acl/acl_rt_compile.h"
+
+
+#include <cmath>
+
+using namespace ge;
+#define CHECK_ACL(x)                                                                  \
+  do {                                                                                \
+    aclError __ret = x;                                                               \
+    if (__ret != ACL_ERROR_NONE) {                                                    \
+      std::cerr << __FILE__ << ":" << __LINE__ << " aclError:" << __ret << std::endl; \
+      return GRAPH_FAILED;                                                            \
+    }                                                                                 \
+  } while (0);
+
+namespace {
+constexpr const char *kKernelSourceFileName = "add_custom_kernel.asc";
+
+std::string LoadTextFromFile(const std::string &filePath) {
+  std::ifstream file(filePath, std::ios::in);
+  if (!file) {
+    return {};
+  }
+
+  std::ostringstream buffer;
+  buffer << file.rdbuf();
+  return buffer.str();
+}
+
+std::string GetCurrentLibraryDir() {
+  Dl_info info {};
+  if ((dladdr(reinterpret_cast<void *>(&GetCurrentLibraryDir), &info) == 0) || (info.dli_fname == nullptr)) {
+    return {};
+  }
+  const std::string library_path = info.dli_fname;
+  const auto pos = library_path.find_last_of('/');
+  if (pos == std::string::npos) {
+    return ".";
+  }
+  if (pos == 0) {
+    return "/";
+  }
+  return library_path.substr(0, pos);
+}
+
+std::string GetKernelSourcePath() {
+  const auto library_dir = GetCurrentLibraryDir();
+  if (library_dir.empty()) {
+    return {};
+  }
+  if (library_dir == "/") {
+    return library_dir + kKernelSourceFileName;
+  }
+  return library_dir + "/" + kKernelSourceFileName;
+}
+}  // namespace
+
+class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp {
+ public:
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    std::cout << __FILE__ << ":" << __LINE__ << " Execute started, deviceELF_ size: " << deviceELF_.size() << std::endl;
+    if (deviceELF_.empty()) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " deviceELF_ is empty " << std::endl;
+      return GRAPH_FAILED;
+    }
+    // 从二进制数据中获取 Kernel 句柄
+    aclrtBinHandle bin_handle = nullptr;
+    aclrtFuncHandle func_handle = nullptr;
+    aclrtBinaryLoadOption binary_load_option;
+    aclrtBinaryLoadOptions binary_load_options;
+
+    binary_load_option.type = ACL_RT_BINARY_LOAD_OPT_MAGIC;
+    binary_load_option.value.magic = ACL_RT_BINARY_MAGIC_ELF_VECTOR_CORE;
+
+    binary_load_options.numOpt = 1;
+    binary_load_options.options = &binary_load_option;
+
+    CHECK_ACL(aclrtBinaryLoadFromData(deviceELF_.data(), deviceELF_.size(), &binary_load_options, &bin_handle));
+    std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << deviceELF_.size() << std::endl;
+
+    CHECK_ACL(aclrtBinaryGetFunction(bin_handle, "add_custom", &func_handle));
+    std::cout << __FILE__ << ":" << __LINE__ << " function add_custom obtained successfully" << std::endl;
+
+    // 获取算子输入 Tensor
+    const gert::Tensor *input_x = ctx->GetInputTensor(0);
+    const gert::Tensor *input_y = ctx->GetInputTensor(1);
+    std::cout << __FILE__ << ":" << __LINE__ << " input tensors obtained, input_x addr: " << input_x->GetAddr()
+              << ", input_y addr: " << input_y->GetAddr() << std::endl;
+
+    // 申请输出内存
+    const gert::StorageShape &output_shape = input_x->GetShape();
+
+    DataType data_type = input_x->GetDataType();
+    const gert::StorageFormat &format = input_x->GetFormat();
+    gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
+
+    // 拼装 args
+    struct __attribute__((packed)) {
+      const void *arg0 __attribute__((aligned(8)));
+      const void *arg1 __attribute__((aligned(8)));
+      void *arg2 __attribute__((aligned(8)));
+    } args = {
+      input_x->GetAddr(), input_y->GetAddr(), output_z->GetAddr()
+    };
+
+    // 获取需处理的元素个数和 grid
+    const int64_t n_elements = input_x->GetShapeSize();
+    // 核函数实现中指定的一次性处理的数据块大小
+    const int32_t BLOCK_SIZE_VALUE = 1024;
+    // 向量加法按照1维网格的方式分块处理，因此需要计算grid_x的值，grid_y/grid_z默认为1
+    const int32_t grid_x = std::ceil(static_cast<double>(n_elements) / (BLOCK_SIZE_VALUE));
+    const int32_t grid_y = 1;
+    const int32_t grid_z = 1;
+    const int32_t block_num = grid_x * grid_y * grid_z;
+
+    // 获取 stream
+    void *stream = ctx->GetStream();
+
+    CHECK_ACL(aclrtLaunchKernelWithHostArgs(func_handle, static_cast<uint32_t>(block_num), stream, nullptr,
+                                            static_cast<void *>(&args), sizeof(args), nullptr, 0));
+    std::cout << __FILE__ << ":" << __LINE__ << " kernel launched successfully with block_num: " << block_num
+              << std::endl;
+    CHECK_ACL(aclrtBinaryUnLoad(bin_handle));
+    std::cout << __FILE__ << ":" << __LINE__ << " binary unloaded successfully" << std::endl;
+    return GRAPH_SUCCESS;
+  }
+  graphStatus Compile(gert::OpCompileContext *ctx) override {
+    (void)ctx;
+    const auto source_path = GetKernelSourcePath();
+    const auto source = LoadTextFromFile(source_path);
+    if (source.empty()) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to load kernel source from: " << source_path << std::endl;
+      return GRAPH_FAILED;
+    }
+    std::cout << __FILE__ << ":" << __LINE__ << " Compile started" << std::endl;
+    aclrtcProg prog;
+    CHECK_ACL(aclrtcCreateProg(&prog, source.c_str(), "add_custom", 0, nullptr, nullptr));
+    std::cout << __FILE__ << ":" << __LINE__ << " aclrtcCreateProg succeeded" << std::endl;
+
+    // aclrtc流程，传入毕昇编译器的编译选项，调用aclrtcCompileProg进行编译
+    const char *options[] = {
+        "--npu-arch=dav-2201",
+    };
+    const int numOptions = sizeof(options) / sizeof(options[0]);
+    CHECK_ACL(aclrtcCompileProg(prog, numOptions, options));
+    std::cout << __FILE__ << ":" << __LINE__ << " aclrtcCompileProg succeeded" << std::endl;
+
+    // aclrtc流程，获取Device侧二进制内容和大小
+    size_t binDataSizeRet;
+    CHECK_ACL(aclrtcGetBinDataSize(prog, &binDataSizeRet));
+    std::cout << __FILE__ << ":" << __LINE__ << " binary data size: " << binDataSizeRet << std::endl;
+    std::vector<uint8_t> deviceELF(binDataSizeRet);
+    CHECK_ACL(aclrtcGetBinData(prog, reinterpret_cast<char *>(deviceELF.data())));
+    deviceELF_ = std::move(deviceELF);
+    std::cout << __FILE__ << ":" << __LINE__ << " deviceELF_ size: " << deviceELF_.size() << std::endl;
+    aclrtcDestroyProg(&prog);
+    std::cout << __FILE__ << ":" << __LINE__ << " Compile completed successfully" << std::endl;
+    return GRAPH_SUCCESS;
+  };
+
+  graphStatus Serialize(std::vector<uint8_t> &buffer) override {
+    std::cout << __FILE__ << ":" << __LINE__ << " Serialize started, deviceELF_ size: " << deviceELF_.size()
+              << std::endl;
+    buffer = std::move(deviceELF_);
+    std::cout << __FILE__ << ":" << __LINE__ << " Serialize completed, buffer size: " << buffer.size() << std::endl;
+    return GRAPH_SUCCESS;
+  }
+
+  graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize started, buffer size: " << buffer.size() << std::endl;
+    deviceELF_ = std::move(buffer);
+    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize completed, deviceELF_ size: " << deviceELF_.size()
+              << std::endl;
+    return GRAPH_SUCCESS;
+  }
+
+ private:
+  std::vector<uint8_t> deviceELF_;
+};
+
+REG_AUTO_MAPPING_OP(AddCustom);
