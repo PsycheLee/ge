@@ -10,6 +10,7 @@
 
 #include "hcom_ops_kernel_info_store.h"
 #include "common/adapter_dlhcclfunc.h"
+#include "common/op_hcom_comm.h"
 #include <securec.h>
 #include <functional>
 #include <nlohmann/json.hpp>
@@ -1529,9 +1530,48 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterVOpKernel(const ge::GETaskIn
   void *inputDataPtr = reinterpret_cast<void *>(inputAddr);
   void *outputDataPtr = reinterpret_cast<void *>(outputAddr);
 
-  // 执行 hcom 算子
-  CHK_RET(HcomReduceScatterV(tagVec[0].c_str(), inputDataPtr, sendCounts, sendDispls, outputDataPtr, recvCount,
-                             dataType, reduceType, group.c_str(), streamMain));
+  // 准备平铺参数
+  char tag[TAG_LENGTH];
+  int ret = sprintf_s(tag, sizeof(tag), "%s", tagVec[0].c_str());
+  if (ret <= 0) {
+      HCCL_ERROR("failed to fill tag");
+      return HCCL_E_INTERNAL;
+  }
+  
+  // 获取 streams
+  std::vector<rtStream_t> streams;
+  CHK_RET(GetStreamsFromTaskInfo(hcclInfo, streams));
+  void** streamArray = nullptr;
+  size_t streamCount = streams.size();
+  if (streamCount > 0) {
+      streamArray = streams.data();
+  }
+
+  // 获取工作空间
+  void* scratchMemAddr = nullptr;
+  uint64_t scratchMemSize = 0;
+  CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &scratchMemAddr, scratchMemSize));
+
+  const char *groupName = nullptr;
+  if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
+    groupName = group.c_str();
+  } else {
+    char *tmp = nullptr;
+    CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
+    groupName = tmp;
+  }
+  HCCL_INFO("[HcomReduceScatterVOpKernel] groupName: [%s]", groupName);
+  bool openSourceTag = false;
+  CHK_RET(IsUsingOpenSource(openSourceTag));
+  if (openSourceTag) {      
+    HCCL_INFO("[HcomReduceScatterVOpKernel] enter opensource produce, call HcceReduceScatterVGraphMode");
+    CHK_RET(HcceReduceScatterVGraphMode(inputDataPtr, sendCounts, sendDispls, outputDataPtr, recvCount, dataType, reduceType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+    HCCL_INFO("[HcomReduceScatterVOpKernel] HcceReduceScatterVGraphMode end");
+  } else {
+        // 执行 hcom 算子
+      CHK_RET(HcomReduceScatterV(tagVec[0].c_str(), inputDataPtr, sendCounts, sendDispls, outputDataPtr, recvCount,
+                            dataType, reduceType, group.c_str(), streamMain));
+  }
 
   return HCCL_SUCCESS;
 }
@@ -3104,7 +3144,7 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   CHK_RET(SetAttachedStream(task));
 
   // 激活从流
-  CHK_RET(ActivateAttachedStreams(task));
+  // CHK_RET(ActivateAttachedStreams(task));
 
   // 清空aiv buffer
   rtStream_t streamMain;
@@ -3192,7 +3232,7 @@ ge::Status HcomOpsKernelInfoStore::UnloadTask(ge::GETaskInfo &task) {
   CHK_RET(HcomSetWorkflowMode(lastWorkflowMode));
 
   // 反激活从流
-  CHK_RET(DeactivateAttachedStreams(task));
+  // CHK_RET(DeactivateAttachedStreams(task));
 
   taskIdLock.lock();
   taskIDtoTag_.erase(task.id);
@@ -3433,26 +3473,6 @@ HcclResult HcomOpsKernelInfoStore::CleanInterMemoryV2(std::vector<std::int64_t> 
 }
 
 #endif
-
-
-HcclResult HcomOpsKernelInfoStore::IsUsingOpenSource(bool &opensource) const {
-  std::string socVersion{};
-  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
-    HCCL_ERROR("[HcomOpsKernelInfoStore][IsUsingOpenSource] get soc version failed");
-    return HCCL_E_NOT_FOUND;
-  }
-  HCCL_INFO("[HcomOpsKernelInfoStore] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
-
-  if (socVersion.find("Ascend950") == std::string::npos) {
-    opensource = false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    opensource = true;
-  } else {
-    opensource = false;
-  }
-  return HCCL_SUCCESS;
-}
 
 
 }  // namespace hccl

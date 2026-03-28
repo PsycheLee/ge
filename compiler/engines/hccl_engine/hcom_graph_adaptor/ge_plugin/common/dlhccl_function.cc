@@ -122,6 +122,9 @@ HcclResult DlHcclFunction::init() {
   dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherGraphMode");
   CHK_PTR_NULL(dlHcclAllGatherGraphModeFunc);
 
+  dlHcclReduceScatterVGraphModeFunc = (HcclResult (*)(void *, const void *, const void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclReduceScatterVGraphMode");
+  CHK_PTR_NULL(dlHcclReduceScatterVGraphModeFunc);
+
   dlHcclAllGatherVGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t,  const void *,  const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherVGraphMode");
  	CHK_PTR_NULL(dlHcclAllGatherVGraphModeFunc);
 
@@ -246,6 +249,10 @@ HcclResult DlHcclFunction::dlHcclAllGatherGraphMode(void *sendBuf, void *recvBuf
     return dlHcclAllGatherGraphModeFunc(sendBuf, recvBuf, sendCount, dataType, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }
 
+HcclResult DlHcclFunction::dlHcclReduceScatterVGraphMode(void *sendBuf, const void *sendCounts, const void *sendDispls, void *recvBuf,
+ 	                                   uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+ 	  return dlHcclReduceScatterVGraphModeFunc(sendBuf, sendCounts, sendDispls, recvBuf, recvCount, dataType, op, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
 HcclResult DlHcclFunction::dlHcclAllGatherVGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, const void *recvCounts, const void *recvDispls, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
  	  return dlHcclAllGatherVGraphModeFunc(sendBuf, recvBuf, sendCount, recvCounts, recvDispls, dataType, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }
