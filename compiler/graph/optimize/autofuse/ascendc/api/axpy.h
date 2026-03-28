@@ -19,6 +19,7 @@ inline __aicore__ void AxpyExtend(const AscendC::LocalTensor<T> &dst, const Asce
       // T如果是half类型，需要把tmp_buf分成2份
       constexpr uint32_t tmp_buf_splits = 2U;
       constexpr uint32_t cast_dst_align = 32U; // cast算子要求目标地址32B对齐
+
       auto offset = tmp_buf.GetSize() / tmp_buf_splits / cast_dst_align * cast_dst_align;
 
       LocalTensor<float> cast_float_src_0 = tmp_buf[0].template ReinterpretCast<float>();
