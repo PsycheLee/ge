@@ -20,6 +20,7 @@
 #include "acl/acl_rt.h"
 #include "hcom_acl_adapter.h"
 #include "hccl/hcom.h"
+#include "common/adapter_dlhcclfunc.h"
 
 namespace hccl {
 constexpr u32 CRACK_MEMORY_SIZE = 32;        // 申请32B内存，当缝隙SIZE小于32B时，用D2D Memcopy进行清零操作
@@ -144,7 +145,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
 
   HcclResult HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, void *&outputDataPtr, u64 count,
-                               HcclDataType dataType, rtStream_t streamMain);
+                               HcclDataType dataType, rtStream_t streamMain, std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
                                u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain);
@@ -165,7 +166,8 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomReduceScatterLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                    const int64_t &comm, const std::string &group, void *&inputDataPtr,
                                    void *&outputDataPtr, u64 count, HcclDataType dataType, HcclReduceOp reduceType,
-                                   rtStream_t streamMain);
+                                   rtStream_t streamMain, std::vector<rtStream_t> &streams,
+                                   void *scratchMemAddr, uint64_t scratchMemSize);
   HcclResult RefreshReduceScatterInputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                            const std::string &sGroup, void *&inputAddr, u64 inputOffset, u64 curSize,
                                            u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,
@@ -204,6 +206,9 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomAicpuStreamUnRegister(ge::GETaskInfo &task);
   HcclResult SetAivCoreLimit(const ge::GETaskInfo &task);
   HcclResult SetGlobalWorkSpace(const int64_t &hcomComm, const string &sGroup, std::vector<void *> globalWorkSpaceAddr);
+  HcclResult IsUsingOpenSource(bool &opensource) const;
+  HcclResult ActivateAttachedStreams(const ge::GETaskInfo &task);
+  HcclResult DeactivateAttachedStreams(const ge::GETaskInfo &task);
 #ifndef OPEN_BUILD_PROJECT
   HcclResult CleanInterMemoryV2(std::vector<std::int64_t> &crackSize,
                                 std::vector<std::int64_t> &crackAddr, rtStream_t stream);
@@ -268,6 +273,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   std::unordered_map<s64, u32> graphIdByCommId_;
   std::unique_ptr<void, Deleter> indirectInCCLbufferPtr_;
   std::unique_ptr<void, Deleter> indirectOutCCLbufferPtr_;
+  std::unordered_set<rtStream_t> activatedStreams_;
 };
 }  // namespace hccl
 #endif  // GE_OPS_KERNEL_INFO_H
