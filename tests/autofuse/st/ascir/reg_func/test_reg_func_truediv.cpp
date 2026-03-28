@@ -36,7 +36,7 @@ protected:
  * @tc.number: CalcTrueDivTmpSize_Test_001
  * @tc.desc: Test when node is valid then CalcTrueDivTmpSize returns correct size
  */
-TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
+TEST_F(CalcTrueDivTmpSizeTest, CalcTrueDivTmpSize_ShouldReturnCorrectSize_WhenInputsIsInt32)
 {
     ge::AscGraph graph("test");
     auto s0 = graph.CreateSizeVar("s0");
