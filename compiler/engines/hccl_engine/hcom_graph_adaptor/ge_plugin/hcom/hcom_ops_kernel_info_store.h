@@ -209,8 +209,8 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomAicpuStreamUnRegister(ge::GETaskInfo &task);
   HcclResult SetAivCoreLimit(const ge::GETaskInfo &task);
   HcclResult SetGlobalWorkSpace(const int64_t &hcomComm, const string &sGroup, std::vector<void *> globalWorkSpaceAddr);
-  HcclResult ActivateAttachedStreams(const ge::GETaskInfo &task);
-  HcclResult DeactivateAttachedStreams(const ge::GETaskInfo &task);
+  HcclResult ActivateSubStreams(const ge::GETaskInfo &task);
+  HcclResult DeactivateSubStreams(const ge::GETaskInfo &task);
 #ifndef OPEN_BUILD_PROJECT
   HcclResult CleanInterMemoryV2(std::vector<std::int64_t> &crackSize,
                                 std::vector<std::int64_t> &crackAddr, rtStream_t stream);
