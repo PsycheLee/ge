@@ -62,7 +62,7 @@ void *SinkableOpExecutionContext::HostArgsToDevice(const void* host_args, size_t
   auto allocator = GetInputValue<ge::VirtualMemoryBlockManager *>(additional_input_index +
                                                                   static_cast<int64_t>(AdditionalInputIndex::kDeviceAllocator));
   GE_ASSERT_NOTNULL(allocator);
-  size_t cnt = (arg_size + 8) / 8;
+  size_t cnt = (arg_size + 7) / 8;  // 向上取整
   op_kernel_args->io_addrs.resize(cnt);
   GE_ASSERT_EOK(memcpy_s(op_kernel_args->io_addrs.data(), op_kernel_args->io_addrs.size() * sizeof(uint64_t), host_args, arg_size));
   GELOGI("HostArgsToDevice %p host_args %p ,size %zu, io_addrs size is %zu", op_kernel_args, host_args, arg_size, op_kernel_args->io_addrs.size());
