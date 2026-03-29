@@ -1382,6 +1382,7 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "MicroCompareApiCall";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -1514,6 +1515,7 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "GT";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     AscNodeInputs compare_inputs = node.inputs;
     for (const auto &out_node : node.GetOutNodes()) {
       AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
