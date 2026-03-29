@@ -1322,6 +1322,7 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "GE";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -1382,6 +1383,7 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "MicroCompareApiCall";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -1458,6 +1460,7 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "MicroCompareApiCall";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     AscNodeInputs compare_inputs = node.inputs;
     for (const auto &out_node : node.GetOutNodes()) {
       AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
@@ -1514,6 +1517,7 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "GT";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     AscNodeInputs compare_inputs = node.inputs;
     for (const auto &out_node : node.GetOutNodes()) {
       AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
@@ -1571,6 +1575,7 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "LE";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
@@ -1627,6 +1632,7 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "MicroCompareApiCall";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
@@ -2103,6 +2109,7 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return !is_scalar_list[0]; // 除第1个外都支持Scalar
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -2165,6 +2172,7 @@ class SelectAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Select";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return false;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
