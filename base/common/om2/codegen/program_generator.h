@@ -22,6 +22,7 @@
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
 #include "common/om2/codegen/ast/ast_context.h"
 #include "framework/common/ge_inner_error_codes.h"
+#include "framework/common/types.h"
 
 namespace ge {
 #define EMIT_CODE(ss, code) (ss << code << '\n')
@@ -44,6 +45,7 @@ class ProgramGenerator {
     std::unordered_map<int64_t, OpInputEdges> *op_id_to_input_edges = nullptr;
     std::unordered_map<int64_t, std::string> *weight_offset_to_varname = nullptr;
     std::vector<AstNode *> *const_input_ast_nodes = nullptr;
+    std::unordered_map<uint32_t, uint32_t> *op_index_to_count_map = nullptr;
   };
 
   Status PrepareGraphData();

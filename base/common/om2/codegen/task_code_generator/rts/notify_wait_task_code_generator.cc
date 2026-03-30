@@ -11,7 +11,7 @@
 #include "notify_wait_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
 #include "common/ge_common/debug/ge_log.h"
-#include "common/opskernel/ops_kernel_info_types.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
 
 namespace ge {
 
@@ -25,21 +25,17 @@ Status NotifyWaitTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCont
     return INTERNAL_ERROR;
   }
   if (notify_id >= context.runtime_param.notify_num) {
-    REPORT_INNER_ERR_MSG("E19999", "Task notify_id:%u > model notify size:%zu, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Task notify_id:%u > model notify size:%u, check invalid",
                          notify_id, context.runtime_param.notify_num);
-    GELOGE(INTERNAL_ERROR, "[Check][Param] notify list size:%zu, cur:%u!", context.runtime_param.notify_num,
+    GELOGE(INTERNAL_ERROR, "[Check][Param] notify list size:%u, cur:%u!", context.runtime_param.notify_num,
                            notify_id);
     return INTERNAL_ERROR;
   }
   // stream
   const uint32_t stream_id = context.task_def.stream_id();
-  if (stream_id >= context.runtime_param.stream_num) {
-    REPORT_INNER_ERR_MSG("E19999", "Task stream_id:%u > model stream size:%zu, check invalid",
-                         stream_id, context.runtime_param.stream_num);
-    GELOGE(INTERNAL_ERROR, "[Check][Param] stream list size:%zu, cur:%u!", context.runtime_param.stream_num,
-                           stream_id);
-  }
-  GELOGI("Notify Wait Task Codegen: op[%s], notify id[%u] , stream id[%u].", context.op_desc.GetName().c_str(),
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
+  GELOGI("Notify Wait Task Codegen: op[%s], notify id[%u] , stream id[%u].", context.op_desc->GetName().c_str(),
          notify_id, stream_id);
 
   // 渲染
@@ -48,9 +44,9 @@ Status NotifyWaitTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCont
   std::string op_notify = op_head + "notify";
   std::string op_stream = op_head + "stream";
   std::stringstream code_stream;
-  code_stream << "  const char *" + op_name + " = \"" + context.op_desc.GetName() + "\";\n";
-  code_stream << "  aclrtNotify " + op_notify + " = notify_list_[" + std::string(notify_id) + "];\n";
-  code_stream << "  aclrtStream " + op_stream + " = stream_list_[" + std::string(stream_id) + "];\n";
+  code_stream << "  const char *" + op_name + " = \"" + context.op_desc->GetName() + "\";\n";
+  code_stream << "  aclrtNotify " + op_notify + " = notify_list_[" + std::to_string(notify_id) + "];\n";
+  code_stream << "  aclrtStream " + op_stream + " = stream_list_[" + std::to_string(stream_id) + "];\n";
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
     "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
     + " ==============================="));

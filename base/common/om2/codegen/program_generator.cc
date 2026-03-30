@@ -936,6 +936,7 @@ Status ProgramGenerator::InitRuntimeParams() {
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_NOTIFY_NUM, runtime_param_.notify_num);
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_EVENT_NUM, runtime_param_.event_num);
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_LABEL_NUM, runtime_param_.label_num);
+  (void)AttrUtils::GetInt(ge_model_, MODEL_ATTR_TASK_GEN_BASE_ADDR, runtime_param_.logic_mem_base);
   return SUCCESS;
 }
 
@@ -1004,6 +1005,14 @@ do {                                       \
 #define OM2_CHK_TRUE(expr, ...)              \
 do {                                       \
   if (!(expr)) {                           \
+    return ACL_ERROR_FAILURE;              \
+  }                                        \
+} while (false)
+
+#define OM2_CHK_RT(expr, ...)              \
+do {                                       \
+  const rtError_t _rt_err = (expr);        \
+  if (_rt_err != RT_ERROR_NONE) {          \
     return ACL_ERROR_FAILURE;              \
   }                                        \
 } while (false)
@@ -1134,7 +1143,7 @@ class Om2Model {
   uint64_t *session_id_;
   uint64_t kernel_id_;
   std::vector<void *> dev_ext_info_mem_ptrs_;
-  vector<void *> label_goto_ex_index_values_;
+  std::vector<void *> label_goto_ex_index_values_;
   std::map<uint32_t, std::pair<void *, uint32_t>> label_goto_args_;
 };)");
   WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, code.str()));
@@ -1248,8 +1257,9 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
   GE_ASSERT_SUCCESS(BuildOpInputEdges(compute_graph, op_id_to_input_edges));
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
   std::vector<AstNode *> const_input_ast_nodes;
+  std::unordered_map<uint32_t, uint32_t> op_index_to_count_map;
   LoadTaskParams load_task_params{&distribution_code, &dist_impl_code, &model_task_types, &op_id_to_input_edges,
-                                  &weight_offset_to_varname, &const_input_ast_nodes};
+                                  &weight_offset_to_varname, &const_input_ast_nodes, &op_index_to_count_map};
 
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
@@ -1290,11 +1300,10 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
                                                                 : task_def.kernel().context().kernel_type();
     is_aicpu_task = static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU;
   }
-
   TaskDistributionContext task_dist_ctx = {
       ast_ctx_, *params.distribution_code, op_desc, task_def, op_index, func_handle_indices_,
       *params.op_id_to_input_edges, *params.weight_offset_to_varname, runtime_param_, current_aicpu_task_index, args_info_,
-      args_table_index_, model_io_offsets_};
+      args_table_index_, model_io_offsets_, *params.op_index_to_count_map};
   GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
   if (is_aicpu_task) {
     ++aicpu_task_num_;
