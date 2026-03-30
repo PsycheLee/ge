@@ -171,15 +171,13 @@ graphStatus ExtractConstNodeDtype(const NodePtr &slice_node, DataType &dtype) {
 }
 
 graphStatus RefreshOffsetsValue(const NodePtr &slice_node, std::vector<int64_t> &before_paddings_value,
-                                DataType dtype) {
-  std::vector<int64_t> offsets_value;
-  GE_ASSERT_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(slice_node, offsets_value, "offsets", "offsets"));
-  GE_ASSERT_TRUE((offsets_value.size() == before_paddings_value.size()),
-                 "offsets_value and before_paddings_value size is different.");
+                                DataType dtype, const std::vector<int64_t> &original_offsets_value) {
+  GE_ASSERT_TRUE((original_offsets_value.size() == before_paddings_value.size()),
+                 "original_offsets_value and before_paddings_value size is different.");
   std::vector<int64_t> new_offsets_value;
-  for (size_t i = 0U; i < offsets_value.size(); i++) {
-    GELOGI("value is %ld, new_offsets_value is %ld", offsets_value[i], offsets_value[i] - before_paddings_value[i]);
-    new_offsets_value.emplace_back(offsets_value[i] - before_paddings_value[i]);
+  for (size_t i = 0U; i < original_offsets_value.size(); i++) {
+    GELOGI("value is %ld, new_offsets_value is %ld", original_offsets_value[i], original_offsets_value[i] - before_paddings_value[i]);
+    new_offsets_value.emplace_back(original_offsets_value[i] - before_paddings_value[i]);
   }
 
   auto offsets_const_node = slice_node->GetInDataNodes().at(1U);
@@ -254,6 +252,15 @@ graphStatus PadSliceOptimizePass::PostProcess(const ComputeGraphPtr &graph, cons
     before_paddings_value.emplace_back(paddings[index]);
   }
 
+  std::vector<std::vector<int64_t>> original_offsets_values;
+  for (size_t out_idx = 0U; out_idx < output_size; ++out_idx) {
+    auto node_after_pad = node->GetOutNodes().at(out_idx);
+    GE_CHECK_NOTNULL(node_after_pad);
+    std::vector<int64_t> offsets_value;
+    GE_ASSERT_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(node_after_pad, offsets_value, "offsets", "offsets"));
+    original_offsets_values.push_back(offsets_value);
+  }
+
   for (size_t out_idx = 0U; out_idx < output_size; ++out_idx) {
     auto node_after_pad = node->GetOutNodes().at(out_idx);
     GE_CHECK_NOTNULL(node_after_pad);
@@ -263,10 +270,10 @@ graphStatus PadSliceOptimizePass::PostProcess(const ComputeGraphPtr &graph, cons
     auto op_desc = node_after_pad->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
     *op_desc->MutableInputDesc(0U) = node->GetOpDesc()->GetInputDesc(0U);
-    GE_ASSERT_SUCCESS(RefreshOffsetsValue(node_after_pad, before_paddings_value, offsets_dtype));
+    GE_ASSERT_SUCCESS(RefreshOffsetsValue(node_after_pad, before_paddings_value, offsets_dtype, original_offsets_values[out_idx]));
   }
   GE_ASSERT_SUCCESS(AutofuseUtils::DelOneNodeInGraph(graph, node));
   GELOGI("Success to delete pad node %s", node->GetNamePtr());
   return GRAPH_SUCCESS;
 }
-}
+}  // namespace ge
