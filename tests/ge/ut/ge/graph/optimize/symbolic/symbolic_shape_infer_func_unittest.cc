@@ -5657,7 +5657,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForEmbeddingHashTableLookupOr
   auto infer_context =
       builder.AppendInputSymbolTensor(table_handle_shape).AppendInputSymbolTensor(keys_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto expect_shape = gert::SymbolShape({s1 * s2 * s3, 3});
+  auto expect_shape = gert::SymbolShape({s1 * s2 * s3, Symbol(3)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 }
 
