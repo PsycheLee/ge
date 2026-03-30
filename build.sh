@@ -420,13 +420,13 @@ main() {
 
   # 编译三方库
   if [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
-    bash ${THIRD_PARTY_DL} --cann_3rd_lib_path=${CANN_3RD_LIB_PATH} --j${THREAD_NUM} --module=${BUILD_COMPONENT_DFLOW} --enable-build-device=${ENABLE_BUILD_DEVICE} --use-cxx11-abi=${USE_CXX11_ABI} --toolchain=${CMAKE_TOOLCHAIN_FILE}
+    bash ${THIRD_PARTY_DL} --cann_3rd_lib_path=${CANN_3RD_LIB_PATH} --j${THREAD_NUM} --module=dflow --enable-build-device=${ENABLE_BUILD_DEVICE} --use-cxx11-abi=${USE_CXX11_ABI} --toolchain=${CMAKE_TOOLCHAIN_FILE}
   fi
   if [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
-    bash ${THIRD_PARTY_DL} --cann_3rd_lib_path=${CANN_3RD_LIB_PATH} --j${THREAD_NUM} --module=${BUILD_COMPONENT_EXECUTOR} --enable-build-device=${ENABLE_BUILD_DEVICE} --use-cxx11-abi=${USE_CXX11_ABI} --toolchain=${CMAKE_TOOLCHAIN_FILE}
+    bash ${THIRD_PARTY_DL} --cann_3rd_lib_path=${CANN_3RD_LIB_PATH} --j${THREAD_NUM} --module=ge_executor --enable-build-device=${ENABLE_BUILD_DEVICE} --use-cxx11-abi=${USE_CXX11_ABI} --toolchain=${CMAKE_TOOLCHAIN_FILE}
   fi
   if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then
-    bash ${THIRD_PARTY_DL} --cann_3rd_lib_path=${CANN_3RD_LIB_PATH} --j${THREAD_NUM} --module=${BUILD_COMPONENT_COMPILER} --enable-build-device=${ENABLE_BUILD_DEVICE} --use-cxx11-abi=${USE_CXX11_ABI} --toolchain=${CMAKE_TOOLCHAIN_FILE}
+    bash ${THIRD_PARTY_DL} --cann_3rd_lib_path=${CANN_3RD_LIB_PATH} --j${THREAD_NUM} --module=ge_compiler --enable-build-device=${ENABLE_BUILD_DEVICE} --use-cxx11-abi=${USE_CXX11_ABI} --toolchain=${CMAKE_TOOLCHAIN_FILE}
   fi
 
   echo "---------------- Build AIR package ----------------"
