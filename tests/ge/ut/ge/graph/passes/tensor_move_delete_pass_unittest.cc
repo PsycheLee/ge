@@ -429,6 +429,61 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveTraceStopsAtReservedUpstreamTensorMo
 }
 
 /**
+ *            Data1
+ *              |
+ *         TensorMove1
+ *              |
+ * Data2 -> ScatterNdUpdate(ref) <- Data3
+ *              |
+ *   TensorMove2(input/output memory scope = ioa)
+ *              |
+ *          NetOutput
+ *
+ * 说明：
+ * - TensorMove2 的输入来自 refop 输出，继续向上追踪会停在 TensorMove1
+ * - TensorMove2 的输入和输出都带 ATTR_NAME_TENSOR_MEMORY_SCOPE，表示地址域受限
+ * - nano 场景下该 TensorMove 不能按普通冗余 copy 删除
+ *
+ * 预期：
+ * - TensorMove1 保留
+ * - TensorMove2 保留
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveAfterRefOpWithTensorMemoryScope_Kept) {
+  setenv("DUMP_GRAPH_LEVEL", "2", 1);
+  setenv("DUMP_GE_GRAPH", "2", 1);
+
+  auto builder = ut::GraphBuilder("g1");
+  auto data1_node = builder.AddNode("Data1", DATA, 1, 1);
+  auto data2_node = builder.AddNode("Data2", DATA, 1, 1);
+  auto data3_node = builder.AddNode("Data3", DATA, 1, 1);
+  auto tensor_move1_node = builder.AddNode("TensorMove1", TENSORMOVE, 1, 1);
+  auto scatter_node = builder.AddNode("ScatterNdUpdate", "ScatterNdUpdate", 3, 1);
+  auto tensor_move2_node = builder.AddNode("TensorMove2", TENSORMOVE, 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  AttrUtils::SetBool(scatter_node->GetOpDesc(), ATTR_NAME_REFERENCE, true);
+  SetRefOutput(scatter_node, 0, 0);
+  AttrUtils::SetInt(*tensor_move2_node->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_TENSOR_MEMORY_SCOPE, 2);
+  AttrUtils::SetInt(*tensor_move2_node->GetOpDesc()->MutableOutputDesc(0), ATTR_NAME_TENSOR_MEMORY_SCOPE, 2);
+
+  GraphUtils::AddEdge(data1_node->GetOutDataAnchor(0), tensor_move1_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move1_node->GetOutDataAnchor(0), scatter_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(data2_node->GetOutDataAnchor(0), scatter_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(data3_node->GetOutDataAnchor(0), scatter_node->GetInDataAnchor(2));
+  GraphUtils::AddEdge(scatter_node->GetOutDataAnchor(0), tensor_move2_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move2_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove1"), nullptr);
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove2"), nullptr);
+}
+
+/**
  *       Data
  *        |
  *     TensorMove

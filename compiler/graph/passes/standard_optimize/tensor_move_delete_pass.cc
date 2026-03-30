@@ -34,6 +34,51 @@ bool IsTensorMove(const NodePtr &node) {
   return node->GetType() == TENSORMOVE;
 }
 
+bool IsInputFromData(const NodePtr &node) {
+  GE_WARN_ASSERT((node) != nullptr);
+  for (const auto &input : node->GetInDataNodes()) {
+    GE_WARN_ASSERT((input) != nullptr);
+    if (OpTypeUtils::IsDataNode(input->GetType())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasTensorMemoryScope(const NodePtr &node) {
+  GE_WARN_ASSERT((node) != nullptr);
+  GE_WARN_ASSERT((node->GetOpDesc()) != nullptr);
+  for (const auto &tensor_desc : node->GetOpDesc()->GetAllOutputsDescPtr()) {
+    if (AttrUtils::HasAttr(tensor_desc, ATTR_NAME_TENSOR_MEMORY_SCOPE)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Nano 场景下，带 tensor memory scope 的 TensorMove 不能只按冗余 copy 来处理，
+// 需要保留 ioa/workspace 地址域转换语义。
+bool IsCannotDeleteInNano(const NodePtr &tensor_move) {
+  bool has_tensor_memory_scope = HasTensorMemoryScope(tensor_move);
+  if (has_tensor_memory_scope) {
+    return !IsInputFromData(tensor_move);
+  }
+
+  for (const auto &out_node : tensor_move->GetOutDataNodes()) {
+    GE_WARN_ASSERT((out_node) != nullptr);
+    if (HasTensorMemoryScope(out_node)) {
+      has_tensor_memory_scope = true;
+      break;
+    }
+  }
+
+  if (!has_tensor_memory_scope) {
+    return false;
+  }
+
+  return IsInputFromData(tensor_move);
+}
+
 /**
  * @brief 判断源节点是否为特殊的数据源节点（可能在其他图中用到）
  * 主要包含以下几类：
@@ -434,6 +479,11 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
   }
 
   if (!IsTensorMove(node) || HasReservedAttr(node)) {
+    return SUCCESS;
+  }
+
+  if (IsCannotDeleteInNano(node)) {
+    GELOGI("TensorMove %s is reserved by nano tensor memory scope constraint.", node->GetName().c_str());
     return SUCCESS;
   }
 
