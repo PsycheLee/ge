@@ -55,7 +55,7 @@ if(PRODUCT_SIDE STREQUAL "device")
     set(HAL_STUB_PATH_SUFFIX "devlib/device")
 endif()
 
-find_library(ascend_hal_stub_SHARED_LIBRARY
+find_path(ascend_hal_stub_SHARED_LIBRARY
     NAMES libascend_hal.so
     PATH_SUFFIXES ${HAL_STUB_PATH_SUFFIX}
     NO_CMAKE_SYSTEM_PATH
@@ -76,10 +76,10 @@ if(ascend_hal_FOUND)
     cmake_print_variables(ascend_hal_INCLUDE_DIR)
     cmake_print_variables(ascend_hal_stub_SHARED_LIBRARY)
 
-    add_library(ascend_hal_stub SHARED IMPORTED)
+    add_library(ascend_hal_stub INTERFACE IMPORTED)
     set_target_properties(ascend_hal_stub PROPERTIES
         INTERFACE_LINK_LIBRARIES "ascend_hal_headers"
-        IMPORTED_LOCATION "${ascend_hal_stub_SHARED_LIBRARY}"
+        INTERFACE_LINK_OPTIONS "LINKER:-L${ascend_hal_stub_SHARED_LIBRARY};LINKER:-lascend_hal"
     )
 
     add_library(ascend_hal_headers INTERFACE IMPORTED)
