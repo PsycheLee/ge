@@ -59,6 +59,7 @@ struct TaskDistributionContext {
   ArgsInfo &args_info;
   uint64_t &args_table_index;
   std::set<int64_t> model_io_offsets;
+  std::map<uint32_t, uint32_t> flowctrl_op_index_internal_map;
 };
 
 struct TaskDistributionImplContext {

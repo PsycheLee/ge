@@ -69,7 +69,7 @@ Status LabelGotoExTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImp
   return SUCCESS;
 }
 
-int64_t LabelSwitchByIndexTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {
+int64_t LabelGotoExTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {
   const domi::LabelGotoExDef &label_goto = task_def.label_goto_ex();
   return static_cast<int64_t>(label_goto.op_index());
 }
