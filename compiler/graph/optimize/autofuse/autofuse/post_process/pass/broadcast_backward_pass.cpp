@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -16,8 +16,9 @@
 
 namespace ge {
 namespace {
-std::vector<std::string> view_op_type = {kTransposeType, kBroadcastType, kSliceType, kSplitType, kConcatType, kGatherType, "Sum",
-                                         "Mean",         "Max",          "Min",      "Prod",      "Any",       "All"};
+std::vector<std::string> view_op_type = {kTransposeType, kBroadcastType, kSliceType, kSplitType, kConcatType,
+                                         kGatherType,    "Sum",          "Mean",     "Max",      "Min",
+                                         "Prod",         "Any",          "All"};
 Status GetSingleNextNode(NodePtr &node, NodePtr &peer_in_node) {
   std::vector<NodePtr> peer_in_nodes;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
@@ -297,8 +298,6 @@ bool IsMulInputsCanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePt
   return true;
 }
 
-
-
 bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nodes, AscGraph &graph,
                  std::set<NodePtr> &mul_input_nodes) {
   if (next_node->GetType() == kStoreType) {
@@ -381,7 +380,7 @@ Status ReorderBroadcasts(std::vector<NodePtr> &compute_nodes, std::vector<NodePt
   GE_ASSERT_TRUE(!comp_out_anchor->GetPeerInDataAnchors().empty());
   GE_ASSERT_TRUE(!bro_out_anchor->GetPeerInDataAnchors().empty());
   auto before_bro_out_anchor = bro_in_anchor->GetPeerOutAnchor();
-  auto after_comp_in_anchor = comp_out_anchor->GetPeerInDataAnchors().at(0);	
+  auto after_comp_in_anchor = comp_out_anchor->GetPeerInDataAnchors().at(0);
   auto comp_in_anchor = bro_out_anchor->GetPeerInDataAnchors().at(0);
   GE_ASSERT_NOTNULL(before_bro_out_anchor);
   GE_ASSERT_NOTNULL(after_comp_in_anchor);
@@ -505,8 +504,6 @@ Status BroadcastBackwardReally(std::vector<NodePtr> &compute_nodes, std::vector<
   GE_ASSERT_SUCCESS(UpdateBroadcastNodesDataType(bro_nodes, compute_nodes.back()));
   return SUCCESS;
 }
-
-
 
 /**
  * 找到图上所有brc的前驱节点，作为后移判断开始的起点
