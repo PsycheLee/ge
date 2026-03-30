@@ -956,6 +956,21 @@ REG_OP(FlattenV2)
     .ATTR(axis, Int, 1)
     .ATTR(end_axis, Int, -1)
     .OP_END_FACTORY_REG(FlattenV2)
+
+REG_OP(EmbeddingHashTableLookupOrInsert)
+    .INPUT(table_handle, TensorType({DT_INT64}))
+    .INPUT(keys, TensorType({DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT32}))
+    .REQUIRED_ATTR(bucket_size, Int)
+    .REQUIRED_ATTR(embedding_dim, Int)
+    .ATTR(filter_mode, String, "no_filter")
+    .ATTR(filter_freq, Int, 0)
+    .ATTR(default_key_or_value, Bool, false)
+    .ATTR(default_key, Int, 0)
+    .ATTR(default_value, Float, 0)
+    .ATTR(filter_key_flag, Bool, false)
+    .ATTR(filter_key, Int, -1)
+    .OP_END_FACTORY_REG(EmbeddingHashTableLookupOrInsert)    
     
 }  // namespace ge 
 

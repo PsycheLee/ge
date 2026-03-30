@@ -7503,4 +7503,94 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlattenV2) {
   ASSERT_NE(attr, nullptr);
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2 * s3}));
 }
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) {
+  auto data0 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_INT64, {5})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data0");
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_INT64, {2, 3})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data1");
+
+  auto embedding = OP_CFG("EmbeddingHashTableLookupOrInsert")
+                       .TensorDesc(FORMAT_ND, DT_INT64, {6, 3})
+                       .InCnt(2)
+                       .OutCnt(1)
+                       .InNames({"x"})
+                       .OutNames({"y"})
+                       .Attr("bucket_size", 10)
+                       .Attr("embedding_dim", 3)
+                       .Build("embedding");
+  DEF_GRAPH(graph) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(embedding));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(embedding));
+    CHAIN(NODE(embedding)->EDGE(0, 0)->NODE("Netoutput", NETOUTPUT));
+  };
+
+  auto cg = ToComputeGraph(graph);
+  cg->TopologicalSorting();
+  ASSERT_NE(cg, nullptr);
+
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDescBarePtr();
+  data_op_desc0->MutableInputDesc(0)->SetShape({5});
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape({5});
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape({5});
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape({5});
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDescBarePtr();
+  gert::SymbolShape data_symbol_shape1({Symbol(2), Symbol(3)});
+
+  data_op_desc1->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      data_symbol_shape1);
+
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+
+   std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {5};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {2, 3};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT64};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto embedding_node = cg->FindNode("embedding");
+  ASSERT_NE(embedding_node, nullptr);
+  auto embedding_op_desc = embedding_node->GetOpDescBarePtr();
+  ASSERT_NE(embedding_op_desc, nullptr);
+
+  auto attr0 = embedding_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  auto output0 = attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(output0.GetDimNum(), 2);
+  EXPECT_EQ(std::string(output0.GetDim(0).Serialize().get()), "6");
+  EXPECT_EQ(std::string(output0.GetDim(1).Serialize().get()), "5");
+}
 }  // namespace ge

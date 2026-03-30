@@ -5631,4 +5631,34 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
 }
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForEmbeddingHashTableLookupOrInsert) {
+  const auto func = GetInferFunc("EmbeddingHashTableLookupOrInsert");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("EmbeddingHashTableLookupOrInsert", "embeddinghashtablelookuporinsert");
+
+  // 正常场景1：
+  // table_handle_shape={s0}  keys_shape={s1, s2, s3} bucket_size=10 embedding_dim=3
+  // 期望out_shape={s1 * s2 * s3, 3}
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+  auto table_handle_shape = gert::SymbolShape({s0});
+  auto keys_shape = gert::SymbolShape({s1, s2, s3});
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("bucket_size");
+  AttrUtils::SetInt(op_desc, "bucket_size", 10);
+  op_desc->AppendIrAttrName("embedding_dim");
+  AttrUtils::SetInt(op_desc, "embedding_dim", 3);
+  auto infer_context =
+      builder.AppendInputSymbolTensor(table_handle_shape).AppendInputSymbolTensor(keys_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s1 * s2 * s3, 3});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+}
+
 } // namespace ge
