@@ -55,6 +55,9 @@ if(PRODUCT_SIDE STREQUAL "device")
     set(HAL_STUB_PATH_SUFFIX "devlib/device")
 endif()
 
+message(STATUS "HAHA PRODUCT_SIDE: ${PRODUCT_SIDE}")
+message(STATUS "HAHA HAL_STUB_PATH_SUFFIX: ${HAL_STUB_PATH_SUFFIX}")
+
 find_path(ascend_hal_stub_SHARED_LIBRARY
     NAMES libascend_hal.so
     PATH_SUFFIXES ${HAL_STUB_PATH_SUFFIX}
