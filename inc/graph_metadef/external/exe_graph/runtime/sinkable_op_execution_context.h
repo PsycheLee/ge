@@ -165,7 +165,7 @@ class SinkableOpExecutionContext : public ExtendedKernelContext {
    * 注册kernel bin地址与大小
    * 注意：context不持有该内存，调用方需保证data在context使用期间有效
    */
-  ge::graphStatus SetKernelBin(const void *data, uint32_t size);
+  ge::graphStatus SetKernelBin(std::shared_ptr<const void> data, uint32_t size);
   const uint8_t *GetKernelBinAddr() const;
   uint32_t GetKernelBinSize() const;
   std::vector<uint64_t> GetIoAddrs() const;
