@@ -76,10 +76,12 @@ if(ascend_hal_FOUND)
     cmake_print_variables(ascend_hal_INCLUDE_DIR)
     cmake_print_variables(ascend_hal_stub_SHARED_LIBRARY)
 
-    add_library(ascend_hal_stub SHARED IMPORTED)
+    add_library(ascend_hal_stub INTERFACE IMPORTED)
+    get_filename_component(ascend_hal_LIB_DIR "${ascend_hal_stub_SHARED_LIBRARY}" DIRECTORY)
     set_target_properties(ascend_hal_stub PROPERTIES
         INTERFACE_LINK_LIBRARIES "ascend_hal_headers"
-        IMPORTED_LOCATION "${ascend_hal_stub_SHARED_LIBRARY}"
+        # SHARED IMPORTED 方式会将devlib加入rpath中，导致cmake出现路径成环告警，此处使用INTERFACE方式导入
+        INTERFACE_LINK_OPTIONS "-L${ascend_hal_LIB_DIR};-Wl,--no-as-needed;-lascend_hal;-Wl,--as-needed"
     )
 
     add_library(ascend_hal_headers INTERFACE IMPORTED)
@@ -89,7 +91,7 @@ if(ascend_hal_FOUND)
 
     include(CMakePrintHelpers)
     cmake_print_properties(TARGETS ascend_hal_stub
-        PROPERTIES INTERFACE_LINK_LIBRARIES IMPORTED_LOCATION
+        PROPERTIES INTERFACE_LINK_LIBRARIES INTERFACE_LINK_OPTIONS
     )
     cmake_print_properties(TARGETS ascend_hal_headers
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
