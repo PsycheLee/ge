@@ -1,0 +1,943 @@
+# GE Pass Python化 V1 设计文档
+
+## 1. 背景
+
+当前 GE 已具备两类与本需求直接相关的基础能力：
+
+- 现有自定义 pass 装载链路已经存在，GE 会通过 `opp/vendors/*/custom_fusion_passes/*.so` 的方式发现并 `dlopen` pass 库。
+- Python 侧已经具备 `ge.es` 构图能力与 `ge.graph` 基础图接口。
+
+本设计的目标是在不推翻现有 GE pass 执行框架的前提下，引入正式的 Python pass 开发能力，使用户既可以快速本地开发调试，也可以将 pass 以标准 Python 包的形式进行团队分发。
+
+## 2. 目标与范围
+
+### 2.1 目标
+
+- 支持用户使用 Python 开发 GE pass。
+- 复用现有 GE pass 执行链路，不新增第二套 pass 调度框架。
+- 复用已有 `ge.es` Python 构图能力，不重新设计 Python ES。
+- 同时支持开发态和发布态两种接入模式。
+- 为后续 Python ATC 入口复用同一套 pass 注册和发现协议预留扩展点。
+
+### 2.2 V1 范围
+
+- 支持三类 pass：
+- `FusionBasePass`
+- `PatternFusionPass`
+- `DecomposePass`
+
+- 支持四类发现方式，优先级固定为：
+- 显式路径列表 `py_pass_path`
+- 显式模块列表 `py_pass_module`
+- `entry_points(group="ge.pass.plugins")`
+- 环境变量 `ASCEND_GE_PY_PASS_PATH`
+
+- 补齐 Python pass 编写所需的最小图接口能力。
+- 当前仓直接产出 `ge_py` 主 wheel 和多版本 native 子 wheel。
+- `examples/fusion_pass` 下现有 9 个 sample 规划提供 Python 对照版本。
+
+### 2.3 非目标
+
+- V1 不强制用户将 pass 打成 whl。
+- V1 不以 legacy `REGISTER_CUSTOM_PASS` 体系作为主要 Python 化对象，优先覆盖 `PassRegistry` 体系的三类 pass。
+- V1 不新建第二套 Python-only pass 执行器。
+
+## 3. 用户体验设计
+
+### 3.1 开发态
+
+用户安装 CANN 提供的 `ge_py` 后，只需要写普通 `.py` 文件或普通 Python package，然后通过以下方式之一告诉 GE/ATC：
+
+- `--py_pass_path=/abs/path1:/abs/path2`
+- `--py_pass_module=pkg_a.pass_a,pkg_b.pass_b`
+
+这一路径不要求用户自己写 wheel 打包逻辑，也不要求用户理解 `entry_points`。
+
+### 3.2 发布态
+
+当用户需要团队共享、版本固化、自动发现时，可以把 pass 做成独立 Python 包，并声明：
+
+- `entry_points = {"ge.pass.plugins": [...]}`
+
+GE 在运行时自动发现已安装的 pass 插件包。
+
+### 3.3 兜底
+
+保留环境变量目录扫描：
+
+- `ASCEND_GE_PY_PASS_PATH=/abs/path1:/abs/path2`
+
+该能力主要用于开发调试与兼容早期穿刺验证模式，不作为正式主路径。
+
+## 4. 总体架构
+
+### 4.1 架构原则
+
+- GE 继续通过现有自定义 pass so 装载机制工作。
+- Python pass 不直接改变 GE 原有装载入口，而是由一个通用 Python bridge `.so` 接入。
+- Python 侧统一通过 `ge.pass.bootstrap` 管理插件发现、模块导入和注册表。
+- C++ 侧只关心“得到可执行 pass descriptor 并注册到 PassRegistry”，不关心用户 Python 文件具体在哪里。
+
+### 4.2 核心组件
+
+- `python_pass_bridge.so`
+- 放入 `custom_fusion_passes` 目录，由现有 `CustomPassHelper::Load()` 统一 `dlopen`
+
+- `ge.pass.bootstrap`
+- Python 侧统一发现入口
+- 负责路径、模块、entry_points、环境变量四类发现逻辑
+
+- `ge.pass.registry`
+- Python 侧注册表
+- 负责存放 pass 元数据、类对象、阶段、类型、附加参数
+
+- `ge.pass._bridge`
+- Python 与 C++ bridge 的协议层
+- 负责把 Python 注册表对象规范化为 C++ 可消费的数据结构
+
+- C++ pass adapter
+- 为三类 Python pass 提供对应 C++ 适配类
+- 在适配类中回调 Python 对象方法
+
+### 4.3 Native 绑定策略
+
+V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁到同一种绑定方式：
+
+- `ge.graph` / `ge.es`
+- 继续复用仓内现有的 C wrapper + `ctypes` 路线
+- 这样改动面最小，可以优先复用现有 Python 图接口与 eager-style 构图能力
+
+- Python pass bridge / adapter 层
+- 使用 `pybind11` 作为核心实现策略
+- 原因是这部分需要更自然地处理 C++ 类继承、`MatchResult` 包装、Python 对象生命周期、异常翻译和 GIL 管理
+
+- 版本发布策略
+- 主 wheel 负责 Python 代码、发现逻辑和运行时选择逻辑
+- `cp39-cp312` 提供预编译 `pybind11` native 子 wheel
+- 未命中预编译版本时，使用本地 runtime codegen 生成并编译对应版本的 `pybind11` 扩展作为兜底
+
+也就是说，V1 并不是“全量 pybind 化”，而是“图接口沿用现有 ctypes/C wrapper，pass bridge 采用 pybind11”。
+
+## 5. 运行链路
+
+### 5.1 初始化阶段
+
+1. GE 启动并触发 `CustomPassHelper::Load()`
+2. 插件管理器扫描 `opp/vendors/*/custom_fusion_passes/*.so`
+3. `python_pass_bridge.so` 被 `dlopen`
+4. bridge 初始化 Python 运行时
+5. bridge 导入 `ge.pass.bootstrap`
+6. bridge 调用 `load_pass_plugins(py_pass_path, py_pass_module)`
+7. bootstrap 发现并导入用户 pass 模块
+8. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
+9. bridge 读取注册表并在 C++ 侧动态注册到 `PassRegistry`
+
+### 5.2 执行阶段
+
+1. `FusionPassExecutor` 或兼容路径按现有流程从 `PassRegistry` 获取 pass
+2. 若 pass 为 Python pass，则实际创建的是对应的 C++ adapter 实例
+3. adapter 在 `Run` 或相关阶段回调 Python pass 对象
+4. Python pass 通过 `ge.graph` 与 `ge.es` 接口读写图和构建 replacement graph
+5. 返回值映射为 GE `Status`
+
+## 6. Python 公共接口设计
+
+### 6.1 包结构
+
+新增 `ge.pass` 包，提供以下公共接口：
+
+- `FusionBasePass`
+- `PatternFusionPass`
+- `DecomposePass`
+- `register_fusion_pass`
+- `register_decompose_pass`
+- `PassStage`
+- `PassContext`
+- `Pattern`
+- `NodeOutput`
+- `MatchResult`
+- `load_pass_plugins`
+- `get_registered_passes`
+
+### 6.2 方法风格
+
+默认采用 Python 风格命名，同时兼容 C++ sample 风格别名：
+
+- `run` / `Run`
+- `patterns` / `Patterns`
+- `meet_requirements` / `MeetRequirements`
+- `replacement` / `Replacement`
+
+### 6.3 注册接口
+
+建议形态如下：
+
+```python
+from ge.pass import FusionBasePass, PassStage, register_fusion_pass
+
+@register_fusion_pass(name="ConvFormatPass", stage=PassStage.BEFORE_INFER_SHAPE)
+class ConvFormatPass(FusionBasePass):
+    def run(self, graph, context):
+        return 0
+```
+
+```python
+from ge.pass import DecomposePass, PassStage, register_decompose_pass
+
+@register_decompose_pass(
+    name="DecomposeGroupedConv",
+    stage=PassStage.AFTER_INFER_SHAPE,
+    op_types=["Conv2D"],
+)
+class DecomposeGroupedConv(DecomposePass):
+    def meet_requirements(self, node):
+        return True
+
+    def replacement(self, node):
+        ...
+```
+
+### 6.4 Python 侧返回值约定
+
+- `run` 返回 `StatusLike`
+- `meet_requirements` 返回 `bool`
+- `patterns` 返回 `list[Pattern | Graph]`
+- `replacement` 返回 `Graph | None`
+
+其中 `StatusLike` 在 Python 层统一转换为 GE `Status`。
+
+## 7. 发现机制设计
+
+### 7.1 统一入口
+
+Python 侧统一提供：
+
+- `ge.pass.bootstrap.load_pass_plugins(py_pass_path=None, py_pass_module=None)`
+- `ge.pass.bootstrap.get_registered_passes()`
+
+### 7.2 发现优先级
+
+优先级固定如下：
+
+1. 显式路径 `py_pass_path`
+2. 显式模块 `py_pass_module`
+3. `entry_points(group="ge.pass.plugins")`
+4. 环境变量 `ASCEND_GE_PY_PASS_PATH`
+
+### 7.3 路径模式
+
+- `py_pass_path` 支持多个目录，以 `:` 分隔
+- 目录中允许存在单文件模块或普通 Python package
+- bootstrap 负责将这些目录临时加入 `sys.path`
+
+### 7.4 模块模式
+
+- `py_pass_module` 支持多个模块名，以 `,` 分隔
+- 适合用户项目本身已经在 `PYTHONPATH` 中的情况
+
+### 7.5 entry_points 模式
+
+- group 固定为 `ge.pass.plugins`
+- value 可指向模块路径，或返回模块的 callable
+- 模块 import 后通过装饰器完成注册
+
+## 8. 三类 pass 的桥接设计
+
+### 8.1 FusionBasePass
+
+最直接的类型，C++ adapter 调用 Python 对象：
+
+- `run(graph, context)`
+
+该类型优先打通，作为整条链路的最小闭环。
+
+### 8.2 PatternFusionPass
+
+该类型继续复用现有 C++ PatternMatcher 机制。Python 侧只负责：
+
+- 提供 pattern graph
+- 根据 `MatchResult` 判断是否满足条件
+- 构造 replacement graph
+
+这意味着 C++ 侧需要有一个 Python adapter 继承 `PatternFusionPass`，在以下点回调 Python：
+
+- `Patterns()`
+- `MeetRequirements()`
+- `Replacement()`
+
+### 8.3 DecomposePass
+
+该类型继续复用现有 `DecomposePass` 语义。Python 侧只负责：
+
+- `MeetRequirements(const GNode &)`
+- `Replacement(const GNode &)`
+
+构造时需要保留 `op_types` 信息。
+
+### 8.4 creator 与上下文获取设计
+
+当前 `CreateFusionPassFn` 是裸函数指针：
+
+- `using CreateFusionPassFn = FusionBasePass *(*)();`
+
+V1 不建议把它直接改成 `std::function<FusionBasePass *()>`。原因有两点：
+
+- Python pass 来自 bridge `.so` 的动态注册，如果 creator 持有可捕获 lambda，析构链容易和 `dlclose` 顺序耦合
+- 一旦 `PassRegistry` 或其他全局对象在 bridge `.so` 已卸载后才析构，`std::function` 内部对象析构就可能访问已卸载代码，存在 `coredump` 风险
+
+因此这里建议采用更稳妥的方案：
+
+- 保留 `CreateFusionPassFn` 为裸函数指针
+- 增加一个“创建期 TLS 上下文”
+- Python pass 的运行时对象和元数据放在 bridge 持有的进程级注册表中
+
+这里说的“标识信息”不是 Python 运行时上下文本身，而是**用于注册表查找的稳定 key 和元数据**，例如：
+
+- `pass_name`
+- `pass_kind`，即 `fusion` / `pattern` / `decompose`
+- `stage`
+- Python 模块名
+- Python 类全名
+- `decompose` 场景下的 `op_types`
+
+这些信息属于注册期静态信息，不是执行期上下文。真正的 Python 解释器状态、模块对象、pass 实例，不放在 creator 里携带，而是放在 bridge 的全局注册表中统一管理。
+
+推荐实现方式如下：
+
+1. 在消费 `create_fn()` 的位置设置 TLS 创建上下文
+- 例如 `FusionPassExecutor`、`graph_fusion.cc` 中，在调用 `create_fn()` 前先设置当前 `pass_name`
+
+2. 为三类 Python pass 提供少量通用 creator 函数
+- `CreatePythonFusionPass()`
+- `CreatePythonPatternPass()`
+- `CreatePythonDecomposePass()`
+
+3. 通用 creator 从 TLS 中读取当前 `pass_name`
+- 再据此从 bridge 注册表中找到对应 descriptor
+- 然后构造对应 adapter
+
+4. adapter 在执行时再从 bridge 注册表获取 Python pass 实例或其 holder
+
+这个设计的优点是：
+
+- 不需要把 Python 对象上下文塞进 `create_fn`
+- 不引入 `std::function` 的析构顺序风险
+- 与当前 GE 的 creator 调用方式兼容性更好
+
+### 8.5 TLS 创建上下文细化
+
+建议新增一个轻量线程本地上下文，例如：
+
+```cpp
+struct PythonPassCreateContext {
+  std::string pass_name;
+};
+```
+
+并提供如下辅助设施：
+
+- `SetCurrentPythonPassCreateContext(pass_name)`
+- `GetCurrentPythonPassCreateContext()`
+- `ClearCurrentPythonPassCreateContext()`
+- RAII scope guard，例如 `PythonPassCreateScope`
+
+使用方式如下：
+
+1. 在调用 `create_fn()` 前，由调用方设置当前 `pass_name`
+2. 通用 creator 读取 TLS 中的 `pass_name`
+3. 通用 creator 再到 bridge 注册表中查找对应 descriptor
+4. 构造对应 adapter
+5. `create_fn()` 返回后自动清理 TLS
+
+V1 建议在以下调用点接入该 scope：
+
+- `compiler/graph/fusion/pass/fusion_pass_executor.cc`
+- `FusionPassExecutor::InitPassesIfNeed`
+
+- `compiler/engines/nn_engine/fusion/graph_optimizer/graph_fusion/graph_fusion.cc`
+- `RunOnePassFusion`
+- `RunOnePassFusionByType`
+
+这几个位置已经是当前仓里消费 `CreateFusionPassFn` 的核心位置，覆盖它们即可让 Python pass 与现有 pass 路径共存。
+
+### 8.6 bridge 进程级注册表细化
+
+bridge 内部建议维护一个进程级注册表，存放“静态 descriptor + Python 对象 holder”。逻辑上可拆成两部分：
+
+- `PythonPassDescriptor`
+- 注册期静态信息
+
+- `PythonPassHolder`
+- Python 模块对象、类对象、异常状态、懒初始化状态
+- 不持有跨执行长期存活的 Python pass 实例
+
+其中 `PythonPassDescriptor` 建议至少包含：
+
+- `pass_name`
+- `pass_kind`
+- `stage`
+- `module_name`
+- `class_qualname`
+- `op_types`
+- `holder_key`
+
+其中 `holder_key` 是 bridge 内部查找 key，可直接复用 `pass_name`，也可以采用 `module_name + class_qualname + pass_name` 组成更稳定的复合 key。
+
+V1 建议注册表只由 bridge 自己持有和析构，不暴露给其他全局单例持有对象，避免再次产生跨 so 生命周期耦合。
+
+这里刻意不把 Python pass 实例做成进程级单例。原因是：
+
+- 用户更容易自然地把 `self` 当成“本次 pass 执行的临时状态容器”
+- 可以避免跨图、跨执行残留状态污染
+- 可以降低多线程并发下实例共享导致的锁和重入要求
+
+### 8.7 Python pass adapter 细化
+
+V1 建议为三类 pass 分别提供 adapter：
+
+- `PythonFusionBasePassAdapter`
+- `PythonPatternFusionPassAdapter`
+- `PythonDecomposePassAdapter`
+
+三者共同特征：
+
+- 构造时只接收 `holder_key` 或 `pass_name`
+- 构造时不直接持有 Python 临时对象裸指针
+- 每次执行前通过 bridge 注册表取 holder
+- 每次 `Run` 创建一个 execution session，并在 session 内创建新的 Python pass 实例
+- 执行时统一做 GIL 获取、异常转译、状态映射
+
+这样即使 adapter 本身由 GE 长期持有，它也只依赖 bridge 稳定管理的 holder，不依赖 creator 闭包对象。
+
+### 8.8 执行期 session 设计
+
+为避免对 Python pass 写法施加不必要限制，V1 建议引入“每次执行一个 session”的模型：
+
+- 一个 adapter 的一次 `Run` 调用，对应一个 `PythonPassExecutionSession`
+- session 内创建新的 Python pass 实例
+- 同一 session 内，多次 Python 回调共用同一个实例
+- session 结束时统一释放该实例及其临时包装对象
+
+这意味着：
+
+- `FusionBasePass`
+- 一次 `Run` 对应一个 Python 实例
+
+- `PatternFusionPass`
+- 一次 `Run` 内部的 `Patterns`、`MeetRequirements`、`Replacement` 共用同一个 Python 实例
+
+- `DecomposePass`
+- 一次 `Run` 内部对多个匹配节点的处理共用同一个 Python 实例
+
+这样设计后，Python 用户可以自然地使用：
+
+- `self.xxx` 作为一次执行期间的临时缓存
+- 普通 Python 对象作为辅助状态
+- 普通异常作为失败信号
+
+而无需理解“这个实例是不是跨图复用”这种 bridge 内部细节。
+
+### 8.9 内存管理细化
+
+V1 的内存管理目标是：
+
+- 不要求 Python 用户手工释放任何 bridge 对象
+- 不要求 Python 用户显式使用 `with`、`close()`、`release()` 之类接口
+- 不允许因为用户把对象存在局部变量或成员变量里就触发双释放或悬挂指针
+
+建议按三层对象分别处理。
+
+#### 8.9.1 注册期对象
+
+注册期对象包括：
+
+- descriptor
+- holder
+- Python 模块对象
+- Python 类对象
+
+这些对象由 bridge 注册表统一持有，桥接层负责引用计数和清理。对 Python 用户透明。
+
+#### 8.9.2 执行期对象
+
+执行期对象包括：
+
+- Python pass 实例
+- callback 中创建的 `Graph` / `Node` / `MatchResult` / `NodeOutput` Python 包装对象
+- 可能的临时 `TensorDesc` / `Shape` / `Tensor` 包装对象
+
+这些对象都绑定到 execution session。
+
+session 结束时：
+
+- Python pass 实例释放
+- 执行期包装缓存释放
+- 执行期有效性 token 失效
+
+#### 8.9.3 borrowed 图对象
+
+`Graph`、`Node`、`Tensor` 等对象很多是对 GE 当前执行图的借用视图。为保证 Python 体验不变差，建议：
+
+- Python 包装对象内部持有一个执行期 owner token
+- 在 owner token 有效时，所有访问都正常工作
+- 一旦用户把对象跨 session 保存并再次访问，不允许崩溃，而是抛出明确的 Python 异常，例如：
+- `RuntimeError: graph handle has expired`
+
+这样做的效果是：
+
+- 不要求文档里给用户增加“不要缓存这些对象”的硬限制
+- 即使用户这么写，也应得到可理解的 Python 错误，而不是 coredump
+
+#### 8.9.4 TensorDesc / Shape 的值语义
+
+`TensorDesc`、`Shape` 这类对象建议按值语义暴露给 Python：
+
+- Python 获得的是独立对象
+- 可安全保存在局部变量或 `self` 上
+- 不依赖原始 borrowed graph 句柄继续存活
+
+这样更符合 Python 用户预期，也能减少悬挂引用问题。
+
+#### 8.9.5 bridge 卸载顺序
+
+为避免 `dlclose`、Python 解释器和全局析构之间的顺序问题，bridge 侧建议采用显式清理顺序：
+
+1. 阻止新 session 创建
+2. 等待或拒绝在途回调进入
+3. 清理进程级注册表中的 holder
+4. 若解释器由 bridge 自行初始化，则在 holder 清理完成后再做 Python finalize
+5. 最后允许 so 卸载
+
+如果发现解释器已经被外部提前 finalize：
+
+- 不再对 Python 对象做 `DECREF`
+- 仅清理 C++ 侧 descriptor 和状态
+- 允许进程退出时由 OS 回收内存
+
+这里优先保证“不崩溃”，而不是极限回收所有尾声内存。
+
+### 8.10 锁与 GIL 策略细化
+
+锁和 GIL 的设计目标是：
+
+- 不把锁概念暴露给 Python 用户
+- 不要求 Python pass 作者自己理解或管理 GIL
+- 在 bridge 内部把锁粒度控制到最小，避免把整个 GE pass 执行路径串行化
+
+建议分三类锁。
+
+#### 8.10.1 bridge 管理锁
+
+用于保护：
+
+- 注册表初始化
+- 插件发现
+- holder 懒加载
+- unload / finalize 状态切换
+
+这类锁只包围 bridge 自己的状态管理，不包围用户 pass 逻辑执行。
+
+#### 8.10.2 execution session 锁
+
+每个 execution session 可有自己的轻量状态保护，但不建议让多个 session 共享粗粒度互斥锁。
+
+目标是允许：
+
+- 不同 pass 的不同执行互不阻塞
+- 非 Python 的纯 C++ 匹配/改图逻辑继续按原有路径运行
+
+#### 8.10.3 Python GIL
+
+统一规则如下：
+
+- 进入 Python 前获取 GIL
+- 离开 Python 后立即释放 GIL
+- 纯 C++ 图匹配、图遍历、数据整理逻辑不持有 GIL
+
+对三类 pass 的具体策略：
+
+- `FusionBasePass`
+- 回调 `run` 时持有 GIL
+- Python 返回后立刻释放 GIL
+
+- `PatternFusionPass`
+- C++ pattern 匹配过程不持有 GIL
+- 调 `Patterns`、`MeetRequirements`、`Replacement` 时短时持有 GIL
+
+- `DecomposePass`
+- C++ 搜索匹配节点时不持有 GIL
+- 调 `meet_requirements`、`replacement` 时短时持有 GIL
+
+这样可以把 Python 执行和 C++ 执行边界清楚分开，减少不必要的全局串行化。
+
+#### 8.10.4 回调重入策略
+
+V1 建议默认支持“多 session 并发、单 session 内串行”：
+
+- 一个 execution session 内部不做并发 Python 回调
+- 不同 session 之间如果由 GE 上层并发触发，则通过 GIL 自然串行进入 Python
+
+这对 Python 用户的含义是：
+
+- 不需要为了 bridge 额外给 pass 写锁
+- 如果用户自己使用模块级全局可变状态，仍需自行保证逻辑正确
+
+bridge 不额外限制用户这么写，但也不为用户自己的全局共享状态提供自动事务语义。
+
+### 8.11 Pythonic 体验约束
+
+V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部”，尽量不给 Python 用户增加非 Pythonic 规则。具体要求如下：
+
+- 不要求用户手工管理内存
+- 不要求用户手工管理锁或 GIL
+- 不要求用户通过特定上下文管理器才能写 pass
+- 不要求用户为了避免复用问题而人为拆散普通 Python 写法
+
+在可做到的范围内，Python 用户应当能按普通类来写：
+
+- 用构造函数初始化固定配置
+- 用 `self` 保存一次执行内的临时状态
+- 用普通 Python 异常表示错误
+- 用普通返回值表示结果
+
+需要如实说明的边界只有两类：
+
+- 注册协议边界
+- 用户仍需通过装饰器或等价注册接口声明 pass，这属于框架接入协议，不属于非 Pythonic 限制
+
+- 过期对象边界
+- 如果用户跨执行长期保存 borrowed graph 视图对象，后续再次访问时会得到 Python 异常，而不是被静默支持到无限期
+
+这两类边界是框架接入所必需的，但不应把用户逼到“必须按非 Pythonic 模式写代码”。
+
+## 9. Python 图接口补齐设计
+
+### 9.1 必补能力
+
+为支持 Python 改写现有 `examples/fusion_pass`，至少补齐：
+
+- `Graph` borrowed/non-owning 句柄模式
+- `Node.get_input_desc`
+- `Node.get_output_desc`
+- `Node.update_input_desc`
+- `Node.update_output_desc`
+- `Node.get_input_const_tensor`
+- `Shape`
+- `TensorDesc`
+- `GeUtils.InferShape`
+- `GeUtils.CheckNodeSupportOnAicore`
+
+### 9.2 borrowed handle
+
+运行时从 C++ 回传给 Python 的 `Graph`、`Node`、`Tensor` 很多都不应由 Python 析构。现有 `Graph._create_from()` 默认拥有句柄，这会导致双释放风险。V1 需要支持：
+
+- `_create_from(handle, owns_handle=False)`
+
+或等价 borrowed 模式。
+
+## 10. 打包与发布设计
+
+### 10.1 产物
+
+当前仓负责构建：
+
+- `ge_py` 主 wheel
+- 多版本 `pybind11` native 子 wheel
+- `python_pass_bridge.so`
+
+### 10.2 版本策略
+
+正式支持矩阵：
+
+- `cp39`
+- `cp310`
+- `cp311`
+- `cp312`
+
+这些子 wheel 承载的是 Python pass bridge / adapter 相关的 `pybind11` 扩展，而不是替换现有 `ge.graph` 的全部 Python 封装。
+
+### 10.3 fallback
+
+当当前 Python 版本没有命中预编译子 wheel 时：
+
+- 主 wheel 进入 fallback 流程
+- 在本地缓存目录生成并编译对应版本的 `pybind11` native 扩展
+- 成功则启用 Python pass
+- 失败则禁用 Python pass，但不影响原有 C++ pass 流程
+
+### 10.4 本地验证约束
+
+当前开发环境中 Python 为 `3.13`，而正式矩阵为 `cp39-cp312`。因此本地验证必须依赖 fallback 或开发态本地编译能力，不能假定预编译包直接可用。
+
+### 10.5 pybind 模块边界
+
+V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不扩大到整个 `ge.graph`。建议拆成以下边界：
+
+- 主 wheel 中的纯 Python 代码
+- `ge.pass.base`
+- `ge.pass.registry`
+- `ge.pass.bootstrap`
+- `ge.pass.runtime`
+- `ge.pass._bridge`
+
+- 预编译 / fallback 生成的 pybind native 模块
+- Python 解释器与 C++ bridge 交互
+- Python pass descriptor 导出
+- Python pass holder 管理
+- `MatchResult` / `NodeOutput` 的桥接辅助能力
+- 三类 adapter 的 native 支撑能力
+
+换句话说，pybind 模块的职责是“支撑 Python pass 接入 GE”，而不是“重写现有 Python 图 API”。
+
+### 10.6 pybind 子 wheel 组织建议
+
+建议采用“主 wheel + companion native wheel”的组织方式：
+
+- 主 wheel 包名
+- 保持 `ge_py`
+
+- native companion wheel
+- 以单独包名承载，例如逻辑上可命名为 `ge_py_pass_native`
+- wheel tag 对应 `cp39-cp312`
+
+主 wheel 中的 `ge.pass.runtime` 负责：
+
+1. 识别当前 Python 版本
+2. 优先 import 匹配的 native companion 模块
+3. 若 import 失败，再进入 fallback codegen
+4. 将最终 native 入口统一暴露给 `ge.pass._bridge`
+
+这样主 wheel 逻辑固定，native wheel 只负责不同 Python 版本下的 bridge 实现。
+
+### 10.7 fallback codegen 边界
+
+fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代码。输入固定为：
+
+- 当前 Python 版本
+- bridge 模块模板
+- 当前仓导出的头文件和链接依赖
+
+输出固定为：
+
+- 本地缓存目录中的 pybind native 模块
+
+缓存 key 建议至少包含：
+
+- Python major.minor
+- bridge 模板源码 hash
+- 编译参数 hash
+- GE 版本标识
+
+这样可避免模板更新后误命中旧缓存。
+
+## 11. ATC 扩展设计
+
+为后续 Python ATC 入口做统一预留，建议参数语义从一开始就统一：
+
+- CLI
+- `--py_pass_path`
+- `--py_pass_module`
+
+- GE/内部 option
+- `ge.py_pass_path`
+- `ge.py_pass_module`
+
+- Python API
+- `pass_paths`
+- `pass_modules`
+
+后续 Python ATC 入口不应再设计第二套发现机制，而是直接复用：
+
+- `ge.pass.bootstrap.load_pass_plugins()`
+- `ge.pass.bootstrap.get_registered_passes()`
+
+## 12. 文件级开发计划
+
+### 12.1 Python 包与发现层
+
+修改和新增如下文件：
+
+- `api/python/ge/setup.py`
+- `api/python/ge/ge/__init__.py`
+- `api/python/ge/ge/pass/__init__.py`
+- `api/python/ge/ge/pass/base.py`
+- `api/python/ge/ge/pass/registry.py`
+- `api/python/ge/ge/pass/pattern.py`
+- `api/python/ge/ge/pass/match_result.py`
+- `api/python/ge/ge/pass/bootstrap.py`
+- `api/python/ge/ge/pass/runtime.py`
+- `api/python/ge/ge/pass/_bridge.py`
+
+职责如下：
+
+- 定义三类 pass 的 Python 基类
+- 提供装饰器和注册表
+- 实现双轨发现逻辑
+- 统一 bridge 对外接口
+- 承载 wheel 选择与 fallback 管理
+
+### 12.2 Python graph wrapper 补齐
+
+修改和新增如下文件：
+
+- `api/python/ge/ge/graph/__init__.py`
+- `api/python/ge/ge/graph/graph.py`
+- `api/python/ge/ge/graph/node.py`
+- `api/python/ge/ge/graph/tensor.py`
+- `api/python/ge/ge/graph/tensor_desc.py`
+- `api/python/ge/ge/_capi/pygraph_wrapper.py`
+
+职责如下：
+
+- 补齐 borrowed handle
+- 暴露 tensor desc/shape
+- 增补 node 的输入输出 desc 能力
+- 补常量 tensor 读取接口
+
+### 12.3 C wrapper 与 native bridge
+
+修改和新增如下文件：
+
+- `api/python/ge/ge_api_c_wrapper/c_graph.cc`
+- `api/python/ge/ge_api_c_wrapper/c_gnode.cc`
+- `api/python/ge/ge_api_c_wrapper/c_tensor.cc`
+- `api/python/ge/ge_api_c_wrapper/c_match_result.cc`
+- `api/python/ge/ge_api_c_wrapper/ge_api_c_wrapper_utils.h`
+- `api/python/ge/ge_api_c_wrapper/py_pass_bridge.cc`
+- `api/python/ge/ge_api_c_wrapper/py_pass_bridge.h`
+- `api/python/ge/ge_api_c_wrapper/CMakeLists.txt`
+- `api/python/ge/CMakeLists.txt`
+
+职责如下：
+
+- 为 Python graph wrapper 提供 C 接口
+- 提供基于 `pybind11` 的 Python pass bridge / adapter so
+- 接入 wheel 打包与安装
+
+其中建议进一步拆分责任：
+
+- `c_graph.cc` / `c_gnode.cc` / `c_tensor.cc` / `c_match_result.cc`
+- 继续服务 `ge.graph` / `ge.es` 的 ctypes 路线
+
+- `py_pass_bridge.cc`
+- 负责 pybind module 导出
+- 负责 Python 运行时初始化、descriptor 同步、holder 管理、adapter 相关原生逻辑
+
+### 12.4 Pass 注册核心改造
+
+修改如下文件：
+
+- `compiler/graph/fusion/pass/pass_registry.cc`
+- `compiler/graph/fusion/pass/fusion_pass_executor.cc`
+- `compiler/engines/nn_engine/fusion/graph_optimizer/graph_fusion/graph_fusion.cc`
+- 新增创建期上下文管理文件，例如：
+- `compiler/graph/fusion/pass/pass_create_context.h`
+- `compiler/graph/fusion/pass/pass_create_context.cc`
+
+职责如下：
+
+- 在 `create_fn()` 调用点注入 TLS 创建上下文
+- 让通用 creator 能按 `pass_name` 找到对应 Python descriptor
+- 保持现有 C++ pass 行为不变
+
+建议职责再细化为：
+
+- `pass_create_context.h/.cc`
+- 定义 TLS 上下文与 RAII scope
+
+- `fusion_pass_executor.cc`
+- 在 `InitPassesIfNeed` 中围绕 `create_fn()` 加 scope
+
+- `graph_fusion.cc`
+- 在 `RunOnePassFusion`、`RunOnePassFusionByType` 中围绕 `create_fn()` 加 scope
+
+- bridge 注册函数
+- 将 Python pass descriptor 注册为“固定 creator 函数 + pass_name 元数据”
+
+### 12.5 ATC 参数接入
+
+修改如下文件：
+
+- `api/atc/main_impl.cc`
+
+职责如下：
+
+- 新增 `--py_pass_path`
+- 新增 `--py_pass_module`
+- 将参数透传到 bridge 可读取位置
+
+### 12.6 文档、样例、测试
+
+新增和修改如下文件：
+
+- `examples/fusion_pass/README.md`
+- `examples/fusion_pass/python_pass开发指南.md`
+- `examples/fusion_pass/*/python/*`
+- `api/python/ge/tests/*`
+- `tests/ge/python_pass/*`
+
+职责如下：
+
+- 给出 Python sample
+- 给出用户使用文档
+- 完成单测与集成验证
+
+## 13. 分阶段实施建议
+
+### 阶段一
+
+- 落 `ge.pass` Python 包
+- 落 bootstrap 与注册表
+- 落 graph wrapper 最小补齐
+
+目标是先把 Python API 形态稳定下来。
+
+### 阶段二
+
+- 落 C wrapper
+- 落 bridge so
+- 先打通 `FusionBasePass`
+
+目标是打通第一条端到端链路。
+
+### 阶段三
+
+- 打通 `PatternFusionPass`
+- 打通 `DecomposePass`
+- 接入 `MatchResult`
+
+目标是覆盖三类 pass。
+
+### 阶段四
+
+- 接入 ATC 参数
+- 完成 sample 和测试
+- 接入 wheel 打包、版本选择与 fallback
+
+目标是形成可交付版本。
+
+## 14. 验证要求
+
+V1 建议按以下维度验证：
+
+- 开发态路径直传模式可用
+- 模块直传模式可用
+- `entry_points` 自动发现可用
+- 环境变量兜底可用
+- `FusionBasePass` 可执行
+- `PatternFusionPass` 可执行
+- `DecomposePass` 可执行
+- `GeUtils.InferShape` Python wrapper 可用
+- `GeUtils.CheckNodeSupportOnAicore` Python wrapper 可用
+- Python pass 导入失败可隔离
+- Python pass 执行异常可隔离
+- 无匹配版本时 fallback 可用
+
+## 15. 风险与关注点
+
+- `CreateFusionPassFn` 如果直接改成 `std::function`，可能引入 `dlclose` 与全局析构顺序耦合风险，优先采用“函数指针 + TLS 创建上下文 + 进程级注册表”的方案。
+- 当前 `Graph._create_from()` 默认拥有句柄，必须先修 borrowed 语义，否则运行时会有双释放风险。
+- 本地开发环境是 Python 3.13，而正式 wheel 规划是 `cp39-cp312`，本地验证必须依赖 fallback 或开发态编译。
+- V1 需要在文档和实现中明确区分两类 native 策略：`ge.graph` 继续沿用 ctypes/C wrapper，Python pass bridge 采用 `pybind11`。
+- `PatternFusionPass` 的 Python 化不是简单函数回调，必须保证 pattern/match/replacement 三段语义与现有 C++ 框架一致。
+- 9 个 sample 全部提供 Python 对照版会扩大 wrapper 覆盖面，需要优先保证主链路可用，再逐步补齐边角接口。
