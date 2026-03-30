@@ -10,6 +10,10 @@
 
 #include "stream_switch_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
+#include "common/om2/codegen/om2_model_utils.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace ge {
 Status StreamSwitchTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
@@ -41,7 +45,7 @@ Status StreamSwitchTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCo
   }
   const size_t true_stream_index = static_cast<size_t>(active_stream_list.front());
   if (true_stream_index >= context.runtime_param.stream_num) {
-    REPORT_INNER_ERR_MSG("E19999", "active_stream_index:%zu in op:%s(%s) >= stream list size:%zu in model, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "active_stream_index:%zu in op:%s(%s) >= stream list size:%u in model, check invalid",
                        true_stream_index, context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(),
                        context.runtime_param.stream_num);
     GELOGE(INTERNAL_ERROR, "[Check][Param] active_stream_index:%zu in op:%s(%s) >= stream list size:%zu in model",
@@ -52,6 +56,8 @@ Status StreamSwitchTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCo
 
   // stream
   uint32_t stream_id = context.task_def.stream_id();
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
 
   // data_type
   int64_t data_type = 0;
@@ -64,7 +70,7 @@ Status StreamSwitchTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCo
     return FAILED;
   }
   GELOGI("Stream Switch Task Codegen: op[%s], cond[%u], true stream id[%lu], stream id[%u], data type[%ld].",
-         context.op_desc.GetName().c_str(), cond, true_stream_index, stream_id, data_type);
+         context.op_desc->GetName().c_str(), cond, true_stream_index, stream_id, data_type);
 
   // 渲染
   std::string op_head = "op" + std::to_string(op_index) + "_";
@@ -74,11 +80,12 @@ Status StreamSwitchTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCo
   std::string op_stream = op_head + "stream";
   std::string op_data_type = op_head + "data_type";
   std::stringstream code_stream;
-  code_stream << "  const char *" + op_name + " = \"" + context.op_desc.GetName() + "\";\n";
+  code_stream << "  const char *" + op_name + " = \"" + context.op_desc->GetName() + "\";\n";
   code_stream << "  rtCondition_t " + op_cond + " = static_cast<rtCondition_t>(" + std::to_string(cond) + ");\n";
-  code_stream << "  aclrtStream " + op_true_stream + " = stream_list_[" + true_stream_index + "];\n";
-  code_stream << "  aclrtStream " + op_stream + " = stream_list_[" + stream_id + "];\n";
-  code_stream << "  rtSwitchDataType_t " + op_data_type + " = static_cast<rtSwitchDataType_t>(" + data_type + ");\n";
+  code_stream << "  aclrtStream " + op_true_stream + " = stream_list_[" + std::to_string(true_stream_index) + "];\n";
+  code_stream << "  aclrtStream " + op_stream + " = stream_list_[" + std::to_string(stream_id) + "];\n";
+  code_stream << "  rtSwitchDataType_t " + op_data_type + " = static_cast<rtSwitchDataType_t>("
+                 + std::to_string(data_type) + ");\n";
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
     "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
     + " ==============================="));
