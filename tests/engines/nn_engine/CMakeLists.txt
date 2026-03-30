@@ -284,7 +284,9 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_handle_manager.cc
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_msg/compile_process_trace_msg.cc
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_msg/long_time_trace_msg.cc
-        ${FFTS_ROOT_PATH}/utils/param_calculate/ffts_param_calculator.cc
+        ${FFTS_ROOT_PATH}/utils/param_calculate/ffts_param_calculator.cc)
+        
+set(TEFUSION_SRC_CC_LIST
         ${OP_COMPILE_ADAPTER_ROOT_PATH}/source/python_adapter/py_decouple.cc
  	  	${OP_COMPILE_ADAPTER_ROOT_PATH}/source/python_adapter/py_object_utils.cc
  	  	${OP_COMPILE_ADAPTER_ROOT_PATH}/source/python_adapter/py_wrapper.cc
