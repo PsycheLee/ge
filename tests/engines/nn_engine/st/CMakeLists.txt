@@ -170,6 +170,7 @@ set(TEFUSION_ST_TEST_LIST
 add_executable(fe_st
         ${PROTO_HDRS}
         ${FE_SRC_CC_LIST}
+        ${TEFUSION_SRC_CC_LIST}
         ${FE_PROCESS_ST_SRC_CC_LIST}
         ${FE_NORMAL_ST_SRC_CC_LIST}
         ${FE_TEST_ROOT_PATH}/graph_constructor/fe_llt_utils.cc
