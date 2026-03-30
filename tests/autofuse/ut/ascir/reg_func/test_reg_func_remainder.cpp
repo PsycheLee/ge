@@ -296,5 +296,15 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
+// Test: GetRemainderTmpBufferFactorSize function
+TEST_F(CalcRemainderTmpSizeTest, GetRemainderTmpBufferFactorSize_ShouldReturnCorrectValues) {
+  uint32_t maxLiveNodeCount = 0;
+  uint32_t extraBuf = 0;
+
+  GetRemainderTmpBufferFactorSize(4, maxLiveNodeCount, extraBuf);  // float
+  ASSERT_EQ(maxLiveNodeCount, 3);
+  ASSERT_EQ(extraBuf, 0);
+}
+
 }  // namespace ascir
 }  // namespace ge

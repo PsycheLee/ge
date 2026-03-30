@@ -210,3 +210,16 @@ TEST_F(TestApiRemainder, Remainder_Int32_LargeAlignedSize) {
                       (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) + 
                       (ONE_BLK_SIZE - sizeof(int32_t))) / 2 / sizeof(int32_t));
 }
+
+// ==================== Small size tests ====================
+TEST_F(TestApiRemainder, Remainder_Float_SmallSize) {
+  RemainderTestFloat(8);
+  RemainderTestFloat(16);
+  RemainderTestFloat(32);
+}
+
+TEST_F(TestApiRemainder, Remainder_Int32_SmallSize) {
+  RemainderTestInt32(8);
+  RemainderTestInt32(16);
+  RemainderTestInt32(32);
+}

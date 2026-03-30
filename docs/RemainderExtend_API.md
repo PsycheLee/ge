@@ -25,11 +25,9 @@ dst = dividend - floor(dividend / divisor) * divisor
 ## 函数原型
 
 ```cpp
-template <typename T, 
-          typename DstType = typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type, 
-          bool isReuseSource = false>
+template <typename T, bool isReuseSource = false>
 __aicore__ inline void RemainderExtend(
-    const LocalTensor<DstType> &dst,
+    const LocalTensor<typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type> &dst,
     const LocalTensor<T> &dividend,
     const LocalTensor<T> &divisor,
     const LocalTensor<uint8_t> &tmp_buf,
@@ -43,7 +41,7 @@ __aicore__ inline void RemainderExtend(
 
 | 参数名 | 类型 | 说明 |
 |--------|------|------|
-| `dst` | `LocalTensor<DstType>` | 输出张量，存储余数计算结果。float 输入时为 float 类型，int32 输入时为 float 类型 |
+| `dst` | `LocalTensor<float>` (int32输入) 或 `LocalTensor<float>` (float输入) | 输出张量，存储余数计算结果。float 输入时为 float 类型，int32 输入时为 float 类型 |
 | `dividend` | `LocalTensor<T>` | 被除数张量，支持 float 或 int32 类型 |
 | `divisor` | `LocalTensor<T>` | 除数张量，支持 float 或 int32 类型，与 dividend 类型相同 |
 | `tmp_buf` | `LocalTensor<uint8_t>` | 临时缓冲区，用于存储中间计算结果。大小需满足 `calCount * sizeof(float) * 3`，且至少 96 字节 |
@@ -54,8 +52,11 @@ __aicore__ inline void RemainderExtend(
 | 参数 | 说明 |
 |------|------|
 | `T` | 输入数据类型，支持 `float` 或 `int32_t` |
-| `DstType` | 输出数据类型，float 输入时为 float，int32 输入时自动推导为 float |
 | `isReuseSource` | 是否复用源张量（预留参数，当前未使用） |
+
+**输出类型推导规则**：
+- 当 `T = float` 时，输出类型为 `float`
+- 当 `T = int32_t` 时，输出类型为 `float`
 
 ---
 

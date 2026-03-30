@@ -35,10 +35,11 @@ constexpr uint32_t REMAINDER_TMP_BUF_FACTOR = 3U;  // Need 3 temp buffers for di
  *   Caller should ensure divisor does not contain zero values if undefined behavior is not desired.
  * 
  * @tparam T Input data type (float or int32)
- * @tparam DstType Output data type (defaults to float for int32 input, same as T for float input)
+ * @tparam isReuseSource Whether to reuse source tensor (reserved, not used currently)
  */
-template <typename T, typename DstType = typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type, bool isReuseSource = false>
-__aicore__ inline void RemainderExtend(const LocalTensor<DstType> &dst, const LocalTensor<T> &dividend,
+template <typename T, bool isReuseSource = false>
+__aicore__ inline void RemainderExtend(const LocalTensor<typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type> &dst,
+                                 const LocalTensor<T> &dividend,
                                  const LocalTensor<T> &divisor, const LocalTensor<uint8_t> &tmp_buf,
                                  const uint32_t calCount) {
   // Static type check: only support float and int32 for input
@@ -47,6 +48,8 @@ __aicore__ inline void RemainderExtend(const LocalTensor<DstType> &dst, const Lo
   
   // For int32 type: Div API only supports half/float, so we need to use float for computation
   // For float type: use float directly
+  // DstType: output type (float for int32 input, same as T for float input)
+  using DstType = typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type;
   using ComputeType = typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type;
   constexpr bool isInt32Input = AscendC::IsSameType<T, int32_t>::value;
   
