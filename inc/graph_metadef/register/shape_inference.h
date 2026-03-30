@@ -12,7 +12,14 @@
 #define METADEF_CXX_INC_EXE_GRAPH_RUNTIME_SHAPE_INFERENCE_H_
 
 #include "graph/op_desc.h"
+#include "graph/operator.h"
+#include <memory>
+#include <vector>
 namespace gert {
+extern ge::graphStatus PrepareInferShapeContext(const ge::Operator &op, const ge::OpDescPtr &op_desc,
+                                                 std::vector<std::unique_ptr<uint8_t[]>> &inputs_holder,
+                                                 std::vector<std::unique_ptr<uint8_t[]>> &outputs_holder,
+                                                 std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder);
 extern ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc);
 extern ge::graphStatus InferShapeRangeOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc);
 extern ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc);
