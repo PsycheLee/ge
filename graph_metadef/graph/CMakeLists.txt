@@ -130,6 +130,7 @@ SET(GRAPH_SOURCE_LIST
     "${GE_METADEF_DIR}/third_party/transformer/src/transfer_range_according_to_format.cc"
     "${GE_METADEF_DIR}/third_party/transformer/src/transfer_shape_utils.cc"
     "${GE_METADEF_DIR}/ops/op_imp.cpp"
+    "utils/tensor_size_utils.cc"
 )
 
 SET(FAST_GRAPH_SOURCE_LIST
@@ -181,8 +182,6 @@ target_link_libraries(graph_base
         slog
         json
         metadef
-        runtime
-        ascend_hal_stub
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
@@ -238,6 +237,9 @@ target_include_directories(graph PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${ASCEND_INSTALL_PATH}/include/graph
     ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+    ${ASCEND_INSTALL_PATH}/pkg_inc/toolchain
 )
 
 target_link_options(graph PRIVATE
@@ -254,6 +256,8 @@ target_link_libraries(graph
         json
         platform
         metadef
+        runtime
+        ascend_hal_stub
         -Wl,--as-needed
         ascend_protobuf_shared_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
