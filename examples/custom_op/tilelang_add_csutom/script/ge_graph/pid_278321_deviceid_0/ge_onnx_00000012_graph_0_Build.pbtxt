@@ -1,0 +1,2302 @@
+ir_version: 6
+producer_name: "GE"
+graph {
+  node {
+    input: ""
+    output: "arg0_1:0"
+    name: "arg0_1"
+    op_type: "ge:Data"
+    attribute {
+      name: "OUTPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_input_name_key"
+      strings: "x"
+      type: STRINGS
+    }
+    attribute {
+      name: "_input_name_value"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_is_connected_to_netoutput"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_op_no_tiling"
+      type: INT
+    }
+    attribute {
+      name: "_sub_stream_id"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "dst_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      strings: "identity_1_AddCustom_MemLayoutConflict_1"
+      type: STRINGS
+    }
+    attribute {
+      name: "id"
+      type: INT
+    }
+    attribute {
+      name: "index"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_attr_format_for_int:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_origin_dtype:0"
+      s: "DT_UNDEFINED"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_real_dim_cnt:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_size:0"
+      i: 65536
+      type: INT
+    }
+    attribute {
+      name: "input_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_first_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "is_input_const"
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_attr__is_zero_copy_block:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr_origin_format_is_set:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr_placement:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "output_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "output_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      ints: 198144
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  node {
+    input: ""
+    output: "arg1_1:0"
+    name: "arg1_1"
+    op_type: "ge:Data"
+    attribute {
+      name: "OUTPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_input_name_key"
+      strings: "x"
+      type: STRINGS
+    }
+    attribute {
+      name: "_input_name_value"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_is_connected_to_netoutput"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_op_no_tiling"
+      type: INT
+    }
+    attribute {
+      name: "_sub_stream_id"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "dst_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      strings: "identity_0_AddCustom_MemLayoutConflict_2"
+      type: STRINGS
+    }
+    attribute {
+      name: "id"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "index"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_attr_format_for_int:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_origin_dtype:0"
+      s: "DT_UNDEFINED"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_real_dim_cnt:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_size:0"
+      i: 65536
+      type: INT
+    }
+    attribute {
+      name: "input_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_input_const"
+      type: INTS
+    }
+    attribute {
+      name: "is_last_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr__is_zero_copy_block:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr_origin_format_is_set:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr_placement:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "output_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "output_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      ints: 264192
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  node {
+    input: "arg0_1:0"
+    output: "identity_1_AddCustom_MemLayoutConflict_1:0"
+    name: "identity_1_AddCustom_MemLayoutConflict_1"
+    op_type: "ge:Identity"
+    attribute {
+      name: "INPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "OUTPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_cannot_be_deleted"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_fe_imply_type"
+      i: 6
+      type: INT
+    }
+    attribute {
+      name: "_input_name_key"
+      strings: "x"
+      type: STRINGS
+    }
+    attribute {
+      name: "_input_name_value"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_input_para_type_list"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_is_ge_op"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_is_op_dynamic_impl"
+      type: INT
+    }
+    attribute {
+      name: "_logic_stream_id"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_node_support_dynamic_shape"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_op_read_write_index"
+      type: INT
+    }
+    attribute {
+      name: "_output_para_type_list"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_unknown_shape"
+      type: INT
+    }
+    attribute {
+      name: "dst_index"
+      ints: 1
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      strings: "AddCustom"
+      type: STRINGS
+    }
+    attribute {
+      name: "id"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_attr__data_visit_distance:0"
+      ints: 0
+      ints: -1
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_attr_origin_format_is_set:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_attr_placement:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_input_tensor:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "input_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      ints: 198144
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_first_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "no_need_constant_folding"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr_origin_format_is_set:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr_placement:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "output_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "output_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      ints: 132096
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      strings: "arg0_1"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  node {
+    input: "arg1_1:0"
+    output: "identity_0_AddCustom_MemLayoutConflict_2:0"
+    output: "identity_0_AddCustom_MemLayoutConflict_2:-1"
+    name: "identity_0_AddCustom_MemLayoutConflict_2"
+    op_type: "ge:Identity"
+    attribute {
+      name: "INPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "OUTPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_cannot_be_deleted"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_fe_imply_type"
+      i: 6
+      type: INT
+    }
+    attribute {
+      name: "_input_name_key"
+      strings: "x"
+      type: STRINGS
+    }
+    attribute {
+      name: "_input_name_value"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_input_para_type_list"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_is_ge_op"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_is_op_dynamic_impl"
+      type: INT
+    }
+    attribute {
+      name: "_logic_stream_id"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_node_support_dynamic_shape"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_op_read_write_index"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_output_para_type_list"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_unknown_shape"
+      type: INT
+    }
+    attribute {
+      name: "dst_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      strings: "AddCustom"
+      type: STRINGS
+    }
+    attribute {
+      name: "id"
+      i: 3
+      type: INT
+    }
+    attribute {
+      name: "input_desc_attr__data_visit_distance:0"
+      ints: 0
+      ints: -1
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_attr_origin_format_is_set:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_attr_placement:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_input_tensor:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "input_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      ints: 264192
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_last_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "no_need_constant_folding"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr_origin_format_is_set:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr_placement:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "output_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "output_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      strings: "arg1_1"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  node {
+    input: "identity_0_AddCustom_MemLayoutConflict_2:-1"
+    name: "graph_1_Send_0"
+    op_type: "ge:Send"
+    attribute {
+      name: "dst_index"
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "event_id"
+      type: INT
+    }
+    attribute {
+      name: "id"
+      i: 4
+      type: INT
+    }
+    attribute {
+      name: "input_desc_nums"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_first_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "is_input_const"
+      type: INTS
+    }
+    attribute {
+      name: "is_last_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_nums"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  node {
+    output: "graph_1_Recv_0:-1"
+    name: "graph_1_Recv_0"
+    op_type: "ge:Recv"
+    attribute {
+      name: "dst_index"
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "event_id"
+      type: INT
+    }
+    attribute {
+      name: "id"
+      i: 5
+      type: INT
+    }
+    attribute {
+      name: "input_desc_nums"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_first_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "is_input_const"
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_nums"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  node {
+    input: "identity_0_AddCustom_MemLayoutConflict_2:0"
+    input: "identity_1_AddCustom_MemLayoutConflict_1:0"
+    input: "graph_1_Recv_0:-1"
+    output: "AddCustom:0"
+    name: "AddCustom"
+    op_type: "ge:AddCustom"
+    attribute {
+      name: "INPUT_IS_VAR"
+      ints: 0
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "OUTPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_input_name_key"
+      strings: "x"
+      strings: "y"
+      type: STRINGS
+    }
+    attribute {
+      name: "_input_name_value"
+      ints: 0
+      ints: 1
+      type: INTS
+    }
+    attribute {
+      name: "_is_connected_to_data"
+      ints: 1
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_is_connected_to_netoutput"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_logic_stream_id"
+      type: INT
+    }
+    attribute {
+      name: "_op_no_tiling"
+      type: INT
+    }
+    attribute {
+      name: "_op_read_write_index"
+      type: INT
+    }
+    attribute {
+      name: "dst_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      strings: "identity_0_NetOutput_MemLayoutConflict_0"
+      type: STRINGS
+    }
+    attribute {
+      name: "id"
+      i: 6
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_size:1"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_cmps_tab:1"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_tab_offset:1"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_data_offset:1"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_device_type:1"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_dtype:1"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_input_tensor:1"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_layout:1"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_nums"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_dtype:1"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_layout:1"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_origin_shape:1"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_output_tensor:1"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_real_dim_cnt:1"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_reuse_input:1"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_shape:1"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "input_desc_size:1"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "input_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_weight_size:1"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      ints: 0
+      ints: 132096
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      strings: "new_sub_graph2_PlaceHolder0"
+      strings: "new_sub_graph2_PlaceHolder1"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_first_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_last_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "output_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "output_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      ints: 66048
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      ints: 0
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      strings: "identity_0_AddCustom_MemLayoutConflict_2"
+      strings: "identity_1_AddCustom_MemLayoutConflict_1"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  node {
+    input: "AddCustom:0"
+    output: "identity_0_NetOutput_MemLayoutConflict_0:0"
+    name: "identity_0_NetOutput_MemLayoutConflict_0"
+    op_type: "ge:Identity"
+    attribute {
+      name: "INPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "OUTPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_cannot_be_deleted"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_fe_imply_type"
+      i: 6
+      type: INT
+    }
+    attribute {
+      name: "_input_name_key"
+      strings: "x"
+      type: STRINGS
+    }
+    attribute {
+      name: "_input_name_value"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_input_para_type_list"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_is_ge_op"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_is_op_dynamic_impl"
+      type: INT
+    }
+    attribute {
+      name: "_logic_stream_id"
+      type: INT
+    }
+    attribute {
+      name: "_node_support_dynamic_shape"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_op_read_write_index"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "_output_para_type_list"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_unknown_shape"
+      type: INT
+    }
+    attribute {
+      name: "dst_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      strings: "NetOutput"
+      type: STRINGS
+    }
+    attribute {
+      name: "id"
+      i: 7
+      type: INT
+    }
+    attribute {
+      name: "input_desc_attr__data_visit_distance:0"
+      ints: 0
+      ints: -1
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_attr_is_end_of_inputmem_lifecycle:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "input_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      ints: 66048
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_first_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_last_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "no_need_constant_folding"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_attr__is_zero_copy_block:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "output_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "output_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "output_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "output_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "output_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      ints: 132096
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      strings: "AddCustom"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  node {
+    input: "identity_0_NetOutput_MemLayoutConflict_0:0"
+    name: "NetOutput"
+    op_type: "ge:NetOutput"
+    attribute {
+      name: "INPUT_IS_VAR"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_input_name_key"
+      strings: "input0"
+      type: STRINGS
+    }
+    attribute {
+      name: "_input_name_value"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_is_connected_to_data"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "_logic_stream_id"
+      type: INT
+    }
+    attribute {
+      name: "_op_no_tiling"
+      type: INT
+    }
+    attribute {
+      name: "_op_read_write_index"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "dst_index"
+      type: INTS
+    }
+    attribute {
+      name: "dst_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "id"
+      i: 8
+      type: INT
+    }
+    attribute {
+      name: "input_desc_attr_is_end_of_inputmem_lifecycle:0"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_cmps_tab:0"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_cmps_tab_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_data_offset:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_device_type:0"
+      s: "NPU"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_input_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_nums"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "input_desc_origin_dtype:0"
+      s: "DT_FLOAT"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_layout:0"
+      s: "ND"
+      type: STRING
+    }
+    attribute {
+      name: "input_desc_origin_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_output_tensor:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_real_dim_cnt:0"
+      i: 2
+      type: INT
+    }
+    attribute {
+      name: "input_desc_reuse_input:0"
+      type: INT
+    }
+    attribute {
+      name: "input_desc_shape:0"
+      ints: 8
+      ints: 2048
+      type: INTS
+    }
+    attribute {
+      name: "input_desc_size:0"
+      i: 65568
+      type: INT
+    }
+    attribute {
+      name: "input_desc_weight_size:0"
+      type: INT
+    }
+    attribute {
+      name: "input_i"
+      ints: 132096
+      type: INTS
+    }
+    attribute {
+      name: "input_name"
+      type: STRINGS
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_input_const"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "is_last_node"
+      i: 1
+      type: INT
+    }
+    attribute {
+      name: "output_desc_nums"
+      type: INT
+    }
+    attribute {
+      name: "output_i"
+      type: INTS
+    }
+    attribute {
+      name: "src_index"
+      ints: 0
+      type: INTS
+    }
+    attribute {
+      name: "src_name"
+      strings: "identity_0_NetOutput_MemLayoutConflict_0"
+      type: STRINGS
+    }
+    attribute {
+      name: "stream_id"
+      type: INT
+    }
+    attribute {
+      name: "true_branch_stream"
+      type: INT
+    }
+    attribute {
+      name: "workspace"
+      type: INTS
+    }
+    attribute {
+      name: "workspace_bytes"
+      type: INTS
+    }
+  }
+  name: "graph_1"
+}
