@@ -610,7 +610,7 @@ main() {
   export TEST_SUMMARY_FILE
 
   # build cann 3rd lib
-  bash ${BASEPATH}/build_third_party.sh ${ASCEND_3RD_LIB_PATH} ${THREAD_NUM} "LLT"
+  bash ${BASEPATH}/build_third_party.sh --cann_3rd_lib_path=${ASCEND_3RD_LIB_PATH} --j${THREAD_NUM} --module=llt
 
   # build acl ut
   if [ "X$ENABLE_ACL_UT" = "Xon" ]; then

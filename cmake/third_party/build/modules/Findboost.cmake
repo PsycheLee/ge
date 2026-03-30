@@ -19,12 +19,23 @@ find_package(Boost CONFIG
       PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}
       NO_DEFAULT_PATH)
 
-if(Boost_FOUND)
-    message(STATUS "[boost] boost found: ${Boost_INCLUDE_DIRS}")
+if(Boost_FOUND AND NOT FORCE_REBUILD_CANN_3RD AND NOT TARGET_REBUILD_MODULE STREQUAL "boost")
+    message(STATUS "[boost] boost found, create an empty target and skip the compilation process.")
     ExternalProject_Add(boost_build
                         SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/boost
                         CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
     return()
+endif()
+
+# 判断是否需要清理已存在的安装
+if(Boost_FOUND AND (FORCE_REBUILD_CANN_3RD OR TARGET_REBUILD_MODULE STREQUAL "boost"))
+    if(TARGET_REBUILD_MODULE STREQUAL "boost")
+        message(STATUS "[boost] Force rebuild enabled for boost, cleaning existing installation...")
+    elseif(FORCE_REBUILD_CANN_3RD)
+        message(STATUS "[boost] Force rebuild all enabled, cleaning existing installation...")
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/boost
+                    ERROR_QUIET)
 endif()
 
 message(STATUS "[boost] boost not found, finding binary file.")

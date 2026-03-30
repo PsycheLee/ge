@@ -25,31 +25,47 @@ else()
     set(json_FOUND FALSE)
 endif()
 
-if(json_FOUND)
-    message(STATUS "[json] json found.")
-else()
-    message(STATUS "[json] json not found, finding binary file.")
-    set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/json/json-3.11.3.tar.gz")
-    set(JSON_EXTRA_ARGS "")
-    if(EXISTS ${REQ_URL})
-        message(STATUS "[json] ${REQ_URL} found.")
-    else()
-        message(STATUS "[json] ${REQ_URL} not found, need download.")
-        set(REQ_URL "https://gitcode.com/cann-src-third-party/json/releases/download/v3.11.3/json-3.11.3.tar.gz")
-        list(APPEND JSON_EXTRA_ARGS
-            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/json
-        )
-    endif()
+if(json_FOUND AND NOT FORCE_REBUILD_CANN_3RD AND NOT TARGET_REBUILD_MODULE STREQUAL "json")
+    message(STATUS "[json] json found, create an empty target and skip the compilation process.")
+    # 创建空target以支持依赖
     ExternalProject_Add(json_build
-                        URL ${REQ_URL}
-                        TLS_VERIFY OFF
-                        ${JSON_EXTRA_ARGS}
-                        CONFIGURE_COMMAND ${CMAKE_COMMAND}
-                            -DJSON_MultipleHeaders=ON
-                            -DJSON_BuildTests=OFF
-                            -DBUILD_SHARED_LIBS=OFF
-                            -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/json
-                            <SOURCE_DIR>
-                        EXCLUDE_FROM_ALL TRUE
-                        )
+                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/json
+                        CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
+    return()
 endif()
+
+# 判断是否需要清理已存在的安装
+if(json_FOUND AND (FORCE_REBUILD_CANN_3RD OR TARGET_REBUILD_MODULE STREQUAL "json"))
+    if(TARGET_REBUILD_MODULE STREQUAL "json")
+        message(STATUS "[json] Force rebuild enabled for json, cleaning existing installation...")
+    elseif(FORCE_REBUILD_CANN_3RD)
+        message(STATUS "[json] Force rebuild all enabled, cleaning existing installation...")
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/json
+                    ERROR_QUIET)
+endif()
+
+message(STATUS "[json] json not found, finding binary file.")
+set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/json/json-3.11.3.tar.gz")
+set(JSON_EXTRA_ARGS "")
+if(EXISTS ${REQ_URL})
+    message(STATUS "[json] ${REQ_URL} found.")
+else()
+    message(STATUS "[json] ${REQ_URL} not found, need download.")
+    set(REQ_URL "https://gitcode.com/cann-src-third-party/json/releases/download/v3.11.3/json-3.11.3.tar.gz")
+    list(APPEND JSON_EXTRA_ARGS
+        DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/json
+    )
+endif()
+ExternalProject_Add(json_build
+                    URL ${REQ_URL}
+                    TLS_VERIFY OFF
+                    ${JSON_EXTRA_ARGS}
+                    CONFIGURE_COMMAND ${CMAKE_COMMAND}
+                        -DJSON_MultipleHeaders=ON
+                        -DJSON_BuildTests=OFF
+                        -DBUILD_SHARED_LIBS=OFF
+                        -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/json
+                        <SOURCE_DIR>
+                    EXCLUDE_FROM_ALL TRUE
+                    )

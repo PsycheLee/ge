@@ -27,6 +27,13 @@ cmake_print_variables(USE_CXX11_ABI)
 cmake_print_variables(CMAKE_TOOLCHAIN_FILE)
 cmake_print_variables(LLVM_PATH)
 cmake_print_variables(CMAKE_MODULE_PATH)
+cmake_print_variables(FORCE_REBUILD)
+
+# 处理 FORCE_REBUILD 参数
+if(FORCE_REBUILD)
+    set(FORCE_REBUILD_CANN_3RD true)
+    message(STATUS "[Third part build] Force rebuild all modules enabled")
+endif()
 
 if(ENABLE_BUILD_DEVICE)
     # 非MDC编译流程
@@ -52,6 +59,8 @@ set(INSTALL_INCLUDE_DIR include)
 set(INSTALL_CONFIG_DIR cmake)
 set(CMAKE_INSTALL_LIBDIR lib)
 set(FORCE_REBUILD_CANN_3RD false)
+# 标识哪个模块是被明确指定要重新编译的（仅用于单模块编译）
+set(TARGET_REBUILD_MODULE "")
 
 find_program(CCACHE_PROGRAM ccache)
 if(CCACHE_PROGRAM)
@@ -75,114 +84,202 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
     )
 endif()
 
-message(STATUS "[${CMAKE_BUILD_COMPONENT}] third-party process")
-if(CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
-    find_package(json MODULE REQUIRED)
-    find_package(openssl MODULE REQUIRED)
-    find_package(abseil-cpp MODULE REQUIRED)
-    find_package(protoc MODULE REQUIRED)
-    find_package(ascend_protobuf_shared MODULE REQUIRED)
-    find_package(boost MODULE REQUIRED)
-    find_package(symengine MODULE REQUIRED)
-    find_package(zlib_bin MODULE REQUIRED)
-    set(selected_targets
-            ascend_protobuf_build
-            json_build
-            openssl_build
-            protoc_build
-            boost_build
-            symengine_build
-            zlib_bin_build
-    )
-elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
-    find_package(grpc MODULE REQUIRED)
-    find_package(protoc_grpc MODULE REQUIRED)
-    # protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
-    if(TARGET protoc_grpc_build OR TARGET grpc_build)
-        set(FORCE_REBUILD_CANN_3RD true)
-    endif()
-    find_package(abseil-cpp MODULE REQUIRED)
-    find_package(protobuf_static MODULE REQUIRED)
-    find_package(cares MODULE REQUIRED)
-    find_package(re2 MODULE REQUIRED)
-    # grpc_build需要编译则强制重新编译zlib,openssl
-    if(TARGET grpc_build)
-        set(FORCE_REBUILD_CANN_3RD true)
-    else()
-        set(FORCE_REBUILD_CANN_3RD false)
-    endif()
-    find_package(zlib_bin MODULE REQUIRED)
-    find_package(openssl MODULE REQUIRED)
-    # 以下独立判断是否重新编译
-    find_package(ascend_protobuf_shared MODULE REQUIRED)
-    find_package(ascend_protobuf_static MODULE REQUIRED)
-    find_package(json MODULE REQUIRED)
-    find_package(protoc MODULE REQUIRED)
-    find_package(boost MODULE REQUIRED)
-    find_package(symengine MODULE REQUIRED)
-    set(selected_targets
-            ascend_protobuf_build
-            ascend_protobuf_static_build
-            grpc_build
-            json_build
-            protobuf_static_build
-            protoc_build
-            protoc_grpc_build
-            zlib_bin_build
-            boost_build
-            symengine_build
-    )
-else()
-    find_package(grpc MODULE REQUIRED)
-    find_package(protoc_grpc MODULE REQUIRED)
-    # protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
-    if(TARGET protoc_grpc_build OR TARGET grpc_build)
-        set(FORCE_REBUILD_CANN_3RD true)
-    endif()
-    find_package(abseil-cpp MODULE REQUIRED)
-    find_package(protobuf_static MODULE REQUIRED)
-    find_package(cares MODULE REQUIRED)
-    find_package(re2 MODULE REQUIRED)
-    # grpc_build需要编译则强制重新编译zlib,openssl
-    if(TARGET grpc_build)
-        set(FORCE_REBUILD_CANN_3RD true)
-    else()
-        set(FORCE_REBUILD_CANN_3RD false)
-    endif()
-    find_package(zlib_bin MODULE REQUIRED)
-    find_package(openssl MODULE REQUIRED)
-    # 以下独立判断是否重新编译
-    find_package(boost MODULE REQUIRED)
-    find_package(symengine MODULE REQUIRED)
-    find_package(ascend_protobuf_shared MODULE REQUIRED)
-    find_package(ascend_protobuf_static MODULE REQUIRED)
-    find_package(json MODULE REQUIRED)
-    find_package(protoc MODULE REQUIRED)
-
-    # abseil_build,cares_build,re2_build只在被依赖时编译,不主动编译
-    set(selected_targets
-            ascend_protobuf_build
-            ascend_protobuf_static_build
-            grpc_build
-            json_build
-            openssl_build
-            protobuf_static_build
-            protoc_build
-            protoc_grpc_build
-            zlib_bin_build
-            boost_build
-            symengine_build
+if (NOT DEFINED CMAKE_MODULE_PATH)
+    set(CMAKE_MODULE_PATH
+        ${CMAKE_CURRENT_LIST_DIR}/cmake/third_party/scripts/modules
     )
 endif()
 
-if(CMAKE_BUILD_COMPONENT STREQUAL "LLT")
-    find_package(gbenchmark MODULE REQUIRED)
-    find_package(gtest_shared MODULE REQUIRED)
+message(STATUS "[${CMAKE_BUILD_COMPONENT}] third-party process")
+
+# 定义所有可用的模块
+set(ALL_AVAILABLE_MODULES zlib ascend_protobuf ascend_protobuf_static grpc json openssl protobuf_static protoc protoc_grpc zlib_bin boost symengine benchmark gtest)
+
+# 处理不同的模块组合
+if(CMAKE_BUILD_COMPONENT STREQUAL "all" OR CMAKE_BUILD_COMPONENT STREQUAL "llt")
+    # 编译所有三方库
+    message(STATUS "[Third part build] Building all modules")
     set(selected_targets
-        ${selected_targets}
+        ascend_protobuf_build
+        ascend_protobuf_static_build
+        grpc_build
+        json_build
+        openssl_build
+        protobuf_static_build
+        protoc_build
+        protoc_grpc_build
+        zlib_bin_build
+        boost_build
+        symengine_build
         benchmark_build
         gtest_shared_build
     )
+    # 查找所有必需的包
+    find_package(json MODULE REQUIRED)
+    find_package(openssl MODULE REQUIRED)
+    find_package(abseil-cpp MODULE REQUIRED)
+    find_package(protoc MODULE REQUIRED)
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    find_package(ascend_protobuf_static MODULE REQUIRED)
+    find_package(boost MODULE REQUIRED)
+    find_package(symengine MODULE REQUIRED)
+    find_package(zlib_bin MODULE REQUIRED)
+    find_package(grpc MODULE REQUIRED)
+    find_package(protoc_grpc MODULE REQUIRED)
+    find_package(protobuf_static MODULE REQUIRED)
+    find_package(cares MODULE REQUIRED)
+    find_package(re2 MODULE REQUIRED)
+    find_package(gbenchmark MODULE REQUIRED)
+    find_package(gtest_shared MODULE REQUIRED)
+elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge_compiler" OR CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
+    # ge-compiler: ascend_protobuf, json, openssl, protoc, boost, symengine, zlib_bin
+    message(STATUS "[Third part build] Building ge-compiler modules")
+    find_package(json MODULE REQUIRED)
+    find_package(openssl MODULE REQUIRED)
+    find_package(abseil-cpp MODULE REQUIRED)
+    find_package(protoc MODULE REQUIRED)
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    find_package(boost MODULE REQUIRED)
+    find_package(symengine MODULE REQUIRED)
+    find_package(zlib_bin MODULE REQUIRED)
+    set(selected_targets
+        ascend_protobuf_build
+        json_build
+        openssl_build
+        protoc_build
+        boost_build
+        symengine_build
+        zlib_bin_build
+    )
+elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge_executor" OR CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
+    # ge-executor: ascend_protobuf, ascend_protobuf_static, grpc, json, protobuf_static, protoc, protoc_grpc, boost, symengine, zlib_bin
+    message(STATUS "[Third part build] Building ge-executor modules")
+    find_package(grpc MODULE REQUIRED)
+    find_package(protoc_grpc MODULE REQUIRED)
+    find_package(abseil-cpp MODULE REQUIRED)
+    find_package(protobuf_static MODULE REQUIRED)
+    find_package(cares MODULE REQUIRED)
+    find_package(re2 MODULE REQUIRED)
+    find_package(zlib_bin MODULE REQUIRED)
+    find_package(openssl MODULE REQUIRED)
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    find_package(ascend_protobuf_static MODULE REQUIRED)
+    find_package(json MODULE REQUIRED)
+    find_package(protoc MODULE REQUIRED)
+    find_package(boost MODULE REQUIRED)
+    find_package(symengine MODULE REQUIRED)
+    set(selected_targets
+        ascend_protobuf_build
+        ascend_protobuf_static_build
+        grpc_build
+        json_build
+        protobuf_static_build
+        protoc_build
+        protoc_grpc_build
+        zlib_bin_build
+        boost_build
+        symengine_build
+    )
+elseif(CMAKE_BUILD_COMPONENT STREQUAL "dflow")
+    # dflow: 除了benchmark和gtest以外的所有三方库
+    message(STATUS "[Third part build] Building dflow modules")
+    find_package(json MODULE REQUIRED)
+    find_package(openssl MODULE REQUIRED)
+    find_package(abseil-cpp MODULE REQUIRED)
+    find_package(protoc MODULE REQUIRED)
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    find_package(ascend_protobuf_static MODULE REQUIRED)
+    find_package(boost MODULE REQUIRED)
+    find_package(symengine MODULE REQUIRED)
+    find_package(zlib_bin MODULE REQUIRED)
+    find_package(grpc MODULE REQUIRED)
+    find_package(protoc_grpc MODULE REQUIRED)
+    find_package(protobuf_static MODULE REQUIRED)
+    find_package(cares MODULE REQUIRED)
+    find_package(re2 MODULE REQUIRED)
+    set(selected_targets
+        ascend_protobuf_build
+        ascend_protobuf_static_build
+        grpc_build
+        json_build
+        openssl_build
+        protobuf_static_build
+        protoc_build
+        protoc_grpc_build
+        zlib_bin_build
+        boost_build
+        symengine_build
+    )
+elseif(CMAKE_BUILD_COMPONENT IN_LIST ALL_AVAILABLE_MODULES)
+    # 单个模块编译 - 强制重新编译指定的模块，依赖模块正常处理
+    message(STATUS "[Third part build] Building single module: ${CMAKE_BUILD_COMPONENT}")
+    message(STATUS "[Third part build] Force rebuild enabled for target module only")
+    set(TARGET_REBUILD_MODULE "${CMAKE_BUILD_COMPONENT}")
+
+    if(CMAKE_BUILD_COMPONENT STREQUAL "zlib")
+        find_package(zlib MODULE REQUIRED)
+        set(selected_targets zlib_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "ascend_protobuf")
+        find_package(abseil-cpp MODULE REQUIRED)
+        find_package(ascend_protobuf_shared MODULE REQUIRED)
+        set(selected_targets ascend_protobuf_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "ascend_protobuf_static")
+        find_package(abseil-cpp MODULE REQUIRED)
+        find_package(ascend_protobuf_static MODULE REQUIRED)
+        set(selected_targets ascend_protobuf_static_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "grpc")
+        find_package(abseil-cpp MODULE REQUIRED)
+        find_package(protobuf_static MODULE REQUIRED)
+        find_package(cares MODULE REQUIRED)
+        find_package(re2 MODULE REQUIRED)
+        find_package(zlib_bin MODULE REQUIRED)
+        find_package(openssl MODULE REQUIRED)
+        find_package(grpc MODULE REQUIRED)
+        set(selected_targets grpc_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "json")
+        find_package(json MODULE REQUIRED)
+        set(selected_targets json_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "openssl")
+        find_package(openssl MODULE REQUIRED)
+        set(selected_targets openssl_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "protobuf_static")
+        find_package(abseil-cpp MODULE REQUIRED)
+        find_package(protobuf_static MODULE REQUIRED)
+        set(selected_targets protobuf_static_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "protoc")
+        find_package(abseil-cpp MODULE REQUIRED)
+        find_package(protoc MODULE REQUIRED)
+        set(selected_targets protoc_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "protoc_grpc")
+        find_package(abseil-cpp MODULE REQUIRED)
+        find_package(protobuf_static MODULE REQUIRED)
+        find_package(cares MODULE REQUIRED)
+        find_package(re2 MODULE REQUIRED)
+        find_package(protoc_grpc MODULE REQUIRED)
+        set(selected_targets protoc_grpc_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "zlib_bin")
+        find_package(zlib_bin MODULE REQUIRED)
+        set(selected_targets zlib_bin_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "boost")
+        find_package(boost MODULE REQUIRED)
+        set(selected_targets boost_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "symengine")
+        find_package(boost MODULE REQUIRED)
+        find_package(symengine MODULE REQUIRED)
+        set(selected_targets symengine_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "benchmark")
+        find_package(gbenchmark MODULE REQUIRED)
+        set(selected_targets benchmark_build)
+    elseif(CMAKE_BUILD_COMPONENT STREQUAL "gtest")
+        find_package(gtest_shared MODULE REQUIRED)
+        set(selected_targets gtest_shared_build)
+    else()
+        message(FATAL_ERROR "[Third part build] Unknown module: ${CMAKE_BUILD_COMPONENT}")
+        message(STATUS "Available modules: all, llt, ge_compiler, ge_executor, dflow,")
+        message(STATUS "                    zlib, ascend_protobuf, ascend_protobuf_static, grpc, json,")
+        message(STATUS "                    openssl, protobuf_static, protoc, protoc_grpc, zlib_bin,")
+        message(STATUS "                    boost, symengine, benchmark, gtest")
+    endif()
 endif()
 
 message(STATUS "[Third part build] Building default targets")
