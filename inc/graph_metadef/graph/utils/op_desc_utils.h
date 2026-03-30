@@ -97,6 +97,12 @@ class OpDescUtils {
   static std::map<size_t, std::pair<size_t, size_t>> GetOutputIrIndexes2InstanceIndexesPairMap(
       const OpDescPtr &op_desc);
 
+  static void ConstructDataTypeContextInputs(const OpDescPtr &op_desc, std::vector<void *> &inputs);
+  static void ConstructDataTypeContextOutputs(const OpDescPtr &op_desc, std::vector<void *> &outputs);
+  static std::vector<void *> GetInputs(const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders);
+  static std::vector<void *> GetInputs(const Operator &op, const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders);
+  static std::vector<void *> GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &outputs_holders);
+
   static graphStatus GetIrInputInstanceDescRange(const OpDescPtr &op,
                                                  std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range);
 
