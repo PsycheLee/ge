@@ -22,58 +22,73 @@ find_program(PROTOC_PROGRAM
     )
 if(PROTOC_PROGRAM)
     set(protoc_FOUND TRUE)
-    message(STATUS "[protoc] PROTOC_PROGRAM found: ${PROTOC_PROGRAM}")
 else()
     set(protoc_FOUND FALSE)
 endif()
 
-if(protoc_FOUND)
-    message(STATUS "[protoc] protoc found, skip compiling.")
-else()
-    message(STATUS "[protoc] protoc not found, finding binary file.")
-
-    set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-all-25.1.tar.gz")
-    set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-25.1.tar.gz")
-    # 初始化可选参数列表
-    set(PROTOBUF_EXTRA_ARGS "")
-    if(EXISTS ${REQ_URL})
-        message(STATUS "[protoc] ${REQ_URL} found.")
-    elseif(EXISTS ${REQ_URL_BACK})
-        message(STATUS "[protoc] ${REQ_URL_BACK} found.")
-        set(REQ_URL ${REQ_URL_BACK})
-    else()
-        message(STATUS "[protoc] ${REQ_URL} not found, need download.")
-        set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
-        list(APPEND PROTOBUF_EXTRA_ARGS
-            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
-        )
-    endif()
-    
-    set(protoc_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI} -O2")
-    set(protoc_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
-
+if(protoc_FOUND AND NOT FORCE_REBUILD_CANN_3RD AND NOT TARGET_REBUILD_MODULE STREQUAL "protoc")
+    message(STATUS "[protoc] protoc found, create an empty target and skip the compilation process.")
+    # 创建空target以支持依赖
     ExternalProject_Add(protoc_build
-                        URL ${REQ_URL}
-                        TLS_VERIFY OFF
-                        ${PROTOBUF_EXTRA_ARGS}
-                        PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
-                        CONFIGURE_COMMAND ${CMAKE_COMMAND}
-                            -Dprotobuf_WITH_ZLIB=OFF
-                            -Dprotobuf_BUILD_TESTS=OFF
-                            -DBUILD_SHARED_LIBS=OFF
-                            -DCMAKE_CXX_STANDARD=14
-                            -DCMAKE_CXX_FLAGS=${protoc_CXXFLAGS}
-                            -DCMAKE_CXX_LDFLAGS=${protoc_LDFLAGS}
-                            -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
-                            -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
-                            -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
-                            -Dprotobuf_ABSL_PROVIDER=module
-                            -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
-                            <SOURCE_DIR>
-                        BUILD_COMMAND $(MAKE)
-                        INSTALL_COMMAND $(MAKE) install
-                        EXCLUDE_FROM_ALL TRUE
-    )
-
-    add_dependencies(protoc_build abseil_build)
+                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
+                        CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
+    return()
 endif()
+
+# 判断是否需要清理已存在的安装
+if(protoc_FOUND AND (FORCE_REBUILD_CANN_3RD OR TARGET_REBUILD_MODULE STREQUAL "protoc"))
+    if(TARGET_REBUILD_MODULE STREQUAL "protoc")
+        message(STATUS "[protoc] Force rebuild enabled for protoc, cleaning existing installation...")
+    elseif(FORCE_REBUILD_CANN_3RD)
+        message(STATUS "[protoc] Force rebuild all enabled, cleaning existing installation...")
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
+                    ERROR_QUIET)
+endif()
+
+message(STATUS "[protoc] protoc not found, finding binary file.")
+
+set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-all-25.1.tar.gz")
+set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-25.1.tar.gz")
+# 初始化可选参数列表
+set(PROTOBUF_EXTRA_ARGS "")
+if(EXISTS ${REQ_URL})
+    message(STATUS "[protoc] ${REQ_URL} found.")
+elseif(EXISTS ${REQ_URL_BACK})
+    message(STATUS "[protoc] ${REQ_URL_BACK} found.")
+    set(REQ_URL ${REQ_URL_BACK})
+else()
+    message(STATUS "[protoc] ${REQ_URL} not found, need download.")
+    set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
+    list(APPEND PROTOBUF_EXTRA_ARGS
+        DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
+    )
+endif()
+
+set(protoc_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI} -O2")
+set(protoc_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
+
+ExternalProject_Add(protoc_build
+                    URL ${REQ_URL}
+                    TLS_VERIFY OFF
+                    ${PROTOBUF_EXTRA_ARGS}
+                    PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
+                    CONFIGURE_COMMAND ${CMAKE_COMMAND}
+                        -Dprotobuf_WITH_ZLIB=OFF
+                        -Dprotobuf_BUILD_TESTS=OFF
+                        -DBUILD_SHARED_LIBS=OFF
+                        -DCMAKE_CXX_STANDARD=14
+                        -DCMAKE_CXX_FLAGS=${protoc_CXXFLAGS}
+                        -DCMAKE_CXX_LDFLAGS=${protoc_LDFLAGS}
+                        -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
+                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
+                        -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
+                        -Dprotobuf_ABSL_PROVIDER=module
+                        -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
+                        <SOURCE_DIR>
+                    BUILD_COMMAND $(MAKE)
+                    INSTALL_COMMAND $(MAKE) install
+                    EXCLUDE_FROM_ALL TRUE
+)
+
+add_dependencies(protoc_build abseil_build)
