@@ -17,7 +17,6 @@
 namespace ge {
 class BaseCustomOp {
  public:
-  // virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
   virtual ~BaseCustomOp() = default;
 };
 
@@ -31,7 +30,7 @@ class EagerExecuteOp : virtual public BaseCustomOp {
   virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
 };
 
-class ShapeInferOp : public BaseCustomOp{
+class ShapeInferOp : virtual public BaseCustomOp{
 public:
   virtual graphStatus InferShape(gert::InferShapeContext *ctx) = 0;
   virtual graphStatus InferShapeType(gert::InferDataTypeContext *ctx) = 0;
