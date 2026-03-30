@@ -15,7 +15,8 @@
 
 namespace ge {
 
-Status NotifyWaitTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
+Status NotifyWaitTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context)
+{
   // notify
   const uint32_t notify_id = context.task_def.notify_id();
   if (notify_id == UINT32_MAX) {
@@ -42,14 +43,14 @@ Status NotifyWaitTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCont
          notify_id, stream_id);
 
   // 渲染
-  std::string op_head = "op" + std::to_string(op_index) + "_";
+  std::string op_head = "op" + std::to_string(ParseOpIndex(context.task_def)) + "_";
   std::string op_name = op_head + "name";
   std::string op_notify = op_head + "notify";
   std::string op_stream = op_head + "stream";
   std::stringstream code_stream;
   code_stream << "  const char *" + op_name + " = \"" + context.op_desc.GetName() + "\";\n";
-  code_stream << "  aclrtNotify " + op_notify + " = notify_list_[" + notify_id + "];\n";
-  code_stream << "  aclrtStream " + op_stream + " = stream_list_[" + stream_id + "];\n";
+  code_stream << "  aclrtNotify " + op_notify + " = notify_list_[" + std::string(notify_id) + "];\n";
+  code_stream << "  aclrtStream " + op_stream + " = stream_list_[" + std::string(stream_id) + "];\n";
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
     "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
     + " ==============================="));
@@ -61,7 +62,8 @@ Status NotifyWaitTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCont
   return SUCCESS;
 }
 
-Status NotifyWaitTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
+Status NotifyWaitTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context)
+{
   std::stringstream code_stream;
   code_stream << R"(aclError KernelNotifyWaitDistribute(const char_t *const op_name, aclrtNotify notify, aclrtStream stream) {
   (void)rtSetTaskTag(op_name);
