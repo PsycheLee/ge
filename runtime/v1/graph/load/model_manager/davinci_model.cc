@@ -10,6 +10,9 @@
 
 #include "graph/load/model_manager/davinci_model.h"
 
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
 #include <numeric>
 #include <regex>
 #include <sstream>
@@ -60,6 +63,82 @@
 
 namespace ge {
 namespace {
+bool IsInitVerifyProbeEnabled() {
+  static const bool enabled = []() {
+    const char *val = std::getenv("CANN_INIT_VERIFY_PROBE");
+    if (val == nullptr) {
+      return true;
+    }
+    return std::string(val) != "0";
+  }();
+  return enabled;
+}
+
+uint64_t NowUs() {
+  return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+      std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+struct InputStageProbeStats {
+  std::atomic<uint64_t> pop_calls{0U};
+  std::atomic<uint64_t> pop_wait_us_sum{0U};
+  std::atomic<uint64_t> handle_calls{0U};
+  std::atomic<uint64_t> handle_us_sum{0U};
+  std::atomic<uint64_t> rt_memcpy_calls{0U};
+  std::atomic<uint64_t> h2d_bytes{0U};
+  std::atomic<uint64_t> d2d_bytes{0U};
+  std::atomic<uint64_t> batch_h2d_bytes{0U};
+};
+
+InputStageProbeStats &GetInputStageProbeStats() {
+  static InputStageProbeStats stats;
+  return stats;
+}
+
+void RecordInputMemcpyProbe(const rtMemcpyKind_t kind, const uint64_t bytes) {
+  if (!IsInitVerifyProbeEnabled()) {
+    return;
+  }
+  auto &stats = GetInputStageProbeStats();
+  (void)stats.rt_memcpy_calls.fetch_add(1U, std::memory_order_relaxed);
+  if ((kind == RT_MEMCPY_HOST_TO_DEVICE) || (kind == RT_MEMCPY_HOST_TO_DEVICE_EX)) {
+    (void)stats.h2d_bytes.fetch_add(bytes, std::memory_order_relaxed);
+  } else if (kind == RT_MEMCPY_DEVICE_TO_DEVICE) {
+    (void)stats.d2d_bytes.fetch_add(bytes, std::memory_order_relaxed);
+  }
+}
+
+void RecordInputBatchMemcpyProbe(const uint64_t bytes) {
+  if (!IsInitVerifyProbeEnabled()) {
+    return;
+  }
+  auto &stats = GetInputStageProbeStats();
+  (void)stats.batch_h2d_bytes.fetch_add(bytes, std::memory_order_relaxed);
+}
+
+void MaybePrintInputStageProbe(const uint32_t model_id) {
+  if (!IsInitVerifyProbeEnabled()) {
+    return;
+  }
+  const auto &stats = GetInputStageProbeStats();
+  const uint64_t pop_calls = stats.pop_calls.load(std::memory_order_relaxed);
+  if ((pop_calls == 0U) || ((pop_calls % 100U) != 0U)) {
+    return;
+  }
+  const uint64_t handle_calls = stats.handle_calls.load(std::memory_order_relaxed);
+  const uint64_t avg_pop_wait = stats.pop_wait_us_sum.load(std::memory_order_relaxed) / pop_calls;
+  const uint64_t avg_handle = (handle_calls == 0U) ? 0U :
+      (stats.handle_us_sum.load(std::memory_order_relaxed) / handle_calls);
+  GELOGI("[InitVerify][InputStage] model_id:%u, pop_calls:%" PRIu64 ", avg_pop_wait_us:%" PRIu64
+         ", handle_calls:%" PRIu64 ", avg_handle_us:%" PRIu64 ", rt_memcpy_calls:%" PRIu64
+         ", h2d_bytes:%" PRIu64 ", d2d_bytes:%" PRIu64 ", batch_h2d_bytes:%" PRIu64,
+         model_id, pop_calls, avg_pop_wait, handle_calls, avg_handle,
+         stats.rt_memcpy_calls.load(std::memory_order_relaxed),
+         stats.h2d_bytes.load(std::memory_order_relaxed),
+         stats.d2d_bytes.load(std::memory_order_relaxed),
+         stats.batch_h2d_bytes.load(std::memory_order_relaxed));
+}
+
 constexpr uint32_t kDataIndex = 0U;
 constexpr uint32_t kTrueBranchStreamCount = 1U;
 constexpr uint32_t kGetDynamicDimsCount = 1U;
@@ -4514,8 +4593,10 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
     // 目前只有开启了批拷贝开关+H2D场景支持batch memcpy
     memcpy_batch_params_.device_id = cur_device_id;
     if (!enable_input_batch_cpy_ || kind != RT_MEMCPY_HOST_TO_DEVICE) {
+      RecordInputMemcpyProbe(kind, data_buf.length);
       GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
     } else {
+      RecordInputBatchMemcpyProbe(data_buf.length);
       MemcpyParam memcpy_param {mem_addr, data_size, data_buf.data, data_buf.length, idx++};
       TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
     }
@@ -4586,6 +4667,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
          input_merge_copy_mem_size_);
   GE_CHECK_NOTNULL(input_merge_copy_device_addr,
                    "invalid input_merge_copy_device_addr value, input_merge_copy_device_addr is nullptr");
+    RecordInputMemcpyProbe(RT_MEMCPY_HOST_TO_DEVICE, input_merge_copy_mem_size_);
   GE_CHK_RT_RET(rtMemcpy(input_merge_copy_device_addr, input_merge_copy_mem_size_, input_merge_copy_mem_base_.get(),
                          input_merge_copy_mem_size_, RT_MEMCPY_HOST_TO_DEVICE));
   // copy non merge copy input
@@ -4611,8 +4693,10 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
     memcpy_batch_params_.device_id = cur_device_id;
     if (!enable_input_batch_cpy_ || kind != RT_MEMCPY_HOST_TO_DEVICE) {
       GELOGD("Call rtMemcpy for non_merge_copy_indexs");
+      RecordInputMemcpyProbe(kind, data_buf.length);
       GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
     } else {
+      RecordInputBatchMemcpyProbe(data_buf.length);
       MemcpyParam memcpy_param {mem_addr, data_size, data_buf.data, data_buf.length, idx++};
       TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
     }
@@ -5514,7 +5598,14 @@ void DavinciModel::Run() {
     SetRunningFlag(false);
     std::vector<gert::Tensor> outputs;
     std::shared_ptr<RunArgs> args;
+    const uint64_t pop_begin_us = IsInitVerifyProbeEnabled() ? NowUs() : 0U;
     Status ret = data_inputer_.Pop(args);
+    if (IsInitVerifyProbeEnabled()) {
+      const uint64_t pop_wait_us = NowUs() - pop_begin_us;
+      auto &stats = GetInputStageProbeStats();
+      (void)stats.pop_calls.fetch_add(1U, std::memory_order_relaxed);
+      (void)stats.pop_wait_us_sum.fetch_add(pop_wait_us, std::memory_order_relaxed);
+    }
     const bool close_terminated = (args == nullptr) || (ret != SUCCESS) ||
       (!run_flg_);
     if (close_terminated) {
@@ -5567,7 +5658,15 @@ void DavinciModel::Run() {
     // Model run indeedly start after received data.
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
     GELOGI("Model thread Run begin, model id:%u, data index:%u.", model_id_, 0U);
+    const uint64_t handle_begin_us = IsInitVerifyProbeEnabled() ? NowUs() : 0U;
     ret = HandleInputData(current_data);
+    if (IsInitVerifyProbeEnabled()) {
+      const uint64_t handle_us = NowUs() - handle_begin_us;
+      auto &stats = GetInputStageProbeStats();
+      (void)stats.handle_calls.fetch_add(1U, std::memory_order_relaxed);
+      (void)stats.handle_us_sum.fetch_add(handle_us, std::memory_order_relaxed);
+      MaybePrintInputStageProbe(model_id_);
+    }
     if (ret != SUCCESS) {
       GELOGE(FAILED, "[Call][HandleInputData] handle input data failed, model_id:%u.", model_id_);
       OnComputeDoneWithResultCallback(args, 0U, INTERNAL_ERROR, outputs);

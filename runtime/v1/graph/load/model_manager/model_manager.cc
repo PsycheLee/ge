@@ -10,6 +10,9 @@
 
 #include "graph/load/model_manager/model_manager.h"
 
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
 #include "aicpu_engine_struct.h"
 #include "aicpu_op_type_list.h"
 #include "common/helper/model_parser_base.h"
@@ -40,6 +43,24 @@
 
 namespace ge {
 namespace {
+bool IsInitVerifyProbeEnabled() {
+  static const bool enabled = []() {
+    const char *val = std::getenv("CANN_INIT_VERIFY_PROBE");
+    if (val == nullptr) {
+      return true;
+    }
+    return std::string(val) != "0";
+  }();
+  return enabled;
+}
+
+uint64_t NowUs() {
+  return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+      std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+std::atomic<uint64_t> g_data_input_probe_calls{0U};
+
 constexpr size_t kCmdParSize = 2U;
 constexpr size_t kDumpCmdPairSize = 2U;
 constexpr size_t kProfCmdParaMaxSize = 1000U;
@@ -922,8 +943,20 @@ Status ModelManager::DataInputTensor(const uint32_t model_id, const std::shared_
   }
   const auto &model = GetModel(model_id);
   GE_CHECK_NOTNULL(model);
+  const uint64_t enqueue_begin_us = IsInitVerifyProbeEnabled() ? NowUs() : 0U;
+  const uint32_t queue_size_before = IsInitVerifyProbeEnabled() ? model->GetDataInputerSize() : 0U;
   GE_CHK_STATUS_EXEC(model->Push(args), return domi::DATA_QUEUE_ISFULL,
                      "[Call][Push] Data queue is full, please call again later, model_id:%u", model_id);
+
+  if (IsInitVerifyProbeEnabled()) {
+    const uint64_t call_idx = g_data_input_probe_calls.fetch_add(1U, std::memory_order_relaxed) + 1U;
+    if ((call_idx % 100U) == 0U) {
+      GELOGI("[InitVerify][Producer] model_id:%u, call_idx:%" PRIu64 ", enqueue_cost_us:%" PRIu64
+             ", queue_size_before:%u, queue_size_after:%u, args_ptr:%p",
+             model_id, call_idx, (NowUs() - enqueue_begin_us), queue_size_before,
+             model->GetDataInputerSize(), args.get());
+    }
+  }
 
   GELOGD("Data input success, model_id:%u", model_id);
   return SUCCESS;
