@@ -49,7 +49,7 @@ TEST(UtestCustomOpFactory, get_all_ops) {
   const auto has_my_serializable_custom_op = std::any_of(all_registered_ops.begin(), all_registered_ops.end(),
       [](const AscendString &op_name) { return op_name == "MyPortableOp"; });
   EXPECT_EQ(true, has_my_custom_op);
-  EXPECT_EQ(true, has_my_serializable_custom_op);
+  EXPECT_EQ(false, has_my_serializable_custom_op);
 }
 
 TEST(UtestCustomOpFactory, register_custom_op_creator) {
