@@ -12,6 +12,7 @@
 #define METADEF_CXX_INC_EXE_GRAPH_RUNTIME_SINKABLE_OP_EXECUTION_CONTEXT_H_
 
 #include <type_traits>
+#include <memory>
 #include "tensor.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
 
