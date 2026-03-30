@@ -13,7 +13,7 @@
 #include "graph/custom_op.h"
 
 using namespace ge;
-class MyCustomOp : public BaseCustomOp {
+class MyCustomOp : public EagerExecuteOp {
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
     return GRAPH_SUCCESS;
