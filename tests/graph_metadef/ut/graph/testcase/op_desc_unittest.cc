@@ -33,7 +33,7 @@
 
 namespace ge {
 class UtestOpDesc : public testing::Test {
-protected:
+ protected:
   void SetUp() {}
 
   void TearDown() {}
