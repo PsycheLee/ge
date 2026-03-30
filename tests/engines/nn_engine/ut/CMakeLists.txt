@@ -211,6 +211,7 @@ target_include_directories(fe_ut PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc/graph_metadef/exe_graph
         ${AIR_CODE_DIR}/compiler/graph/fusion/pass
+        ${AIR_CODE_DIR}/compiler/graph/common
         ${GTEST_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/fe_ut
         ${AIR_CODE_DIR}/compiler/opcompiler/op_compile_adapter/source
