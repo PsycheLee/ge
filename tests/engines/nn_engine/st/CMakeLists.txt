@@ -169,14 +169,15 @@ set(TEFUSION_ST_TEST_LIST
 # compile for fe_st
 add_executable(fe_st
         ${PROTO_HDRS}
-        ${FE_SRC_CC_LIST}
+        # ${FE_SRC_CC_LIST}
+        ${TEFUSION_SRC_CC_LIST}
         ${FE_PROCESS_ST_SRC_CC_LIST}
         ${FE_NORMAL_ST_SRC_CC_LIST}
         ${FE_TEST_ROOT_PATH}/graph_constructor/fe_llt_utils.cc
-        ${FE_TEST_ROOT_PATH}/graph_constructor/pass_manager.cc
-        ${FE_TEST_ROOT_PATH}/graph_constructor/ub_pass_manager.cc
-        ${FE_TEST_ROOT_PATH}/graph_constructor/graph_builder_utils.cc
-        ${FE_TEST_ROOT_PATH}/graph_constructor/graph_constructor.cc
+        # ${FE_TEST_ROOT_PATH}/graph_constructor/pass_manager.cc
+        # ${FE_TEST_ROOT_PATH}/graph_constructor/ub_pass_manager.cc
+        # ${FE_TEST_ROOT_PATH}/graph_constructor/graph_builder_utils.cc
+        # ${FE_TEST_ROOT_PATH}/graph_constructor/graph_constructor.cc
         ${TEFUSION_ST_TEST_LIST}
         ${CMAKE_CURRENT_LIST_DIR}/testcase/main.cc)
 
