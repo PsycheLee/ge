@@ -15,6 +15,8 @@
 #include <functional>
 #include <memory>
 #include "graph/ge_error_codes.h"
+#include "exe_graph/runtime/infer_datatype_context.h"
+#include "exe_graph/runtime/infer_shape_context.h"
 
 namespace ge {
 /**
@@ -58,6 +60,26 @@ class EagerExecuteOp : virtual public BaseCustomOp {
 };
 
 /**
+ * 自定义算子的静态推理接口。
+ * 用于在构图阶段补充输出 shape 和 datatype 的推导能力。
+ */
+class ShapeInferOp : virtual public BaseCustomOp {
+ public:
+  /**
+   * 形状推理函数，用于推导算子输出的形状
+   * @param ctx 形状推理上下文，可通过上下文获取输入张量形状，设置输出张量形状等
+   * @return 状态码
+   */
+  virtual graphStatus InferShape(gert::InferShapeContext *ctx) = 0;
+  /**
+   * 数据类型推理函数，用于推导算子输出的数据类型
+   * @param ctx 数据类型推理上下文，可通过上下文获取输入张量数据类型，设置输出张量数据类型等
+   * @return 状态码
+   */
+  virtual graphStatus InferDataType(gert::InferDataTypeContext *ctx) = 0;
+};
+
+/**
  * 自定义算子实例创建函数类型。
  */
 using BaseOpCreator = std::function<std::unique_ptr<BaseCustomOp>()>;
@@ -67,7 +89,7 @@ using BaseOpCreator = std::function<std::unique_ptr<BaseCustomOp>()>;
  * 通常配合 REG_AUTO_MAPPING_OP 宏静态注册算子类型和创建函数。
  */
 class CustomOpCreatorRegister {
-public:
+ public:
   CustomOpCreatorRegister(const AscendString &operator_type, const BaseOpCreator &op_creator);
   ~CustomOpCreatorRegister() = default;
 };
