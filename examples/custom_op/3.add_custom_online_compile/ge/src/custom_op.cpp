@@ -9,6 +9,7 @@
  */
 #include <cmath>
 #include <fstream>
+#include <iostream>
 #include "graph/custom_op.h"
 #include "acl/acl_rt.h"
 // 使用aclrtc接口需要包含的头文件
@@ -21,6 +22,7 @@ using namespace ge;
     aclError __ret = x;                                                               \
     if (__ret != ACL_ERROR_NONE) {                                                    \
       std::cerr << __FILE__ << ":" << __LINE__ << " aclError:" << __ret << std::endl; \
+      return GRAPH_FAILED;                                                            \
     }                                                                                 \
   } while (0);
 
@@ -64,6 +66,7 @@ AddCustom:用户的自定义 Triton 算子的实现类，重点实现 Execute �
 class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    std::cout << __FILE__ << ":" << __LINE__ << " Execute started, deviceELF_ size: " << deviceELF_.size() << std::endl;
     if (deviceELF_.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " deviceELF_ is empty " << std::endl;
       return GRAPH_FAILED;
@@ -80,22 +83,17 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     binary_load_options.numOpt = 1;
     binary_load_options.options = &binary_load_option;
 
-    aclError ret = ACL_ERROR_NONE;
-    ret = aclrtBinaryLoadFromData(deviceELF_.data(), deviceELF_.size(), &binary_load_options, &bin_handle);
-    if (ret != ACL_ERROR_NONE) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " aclError: " << ret << std::endl;
-      return GRAPH_FAILED;
-    }
+    CHECK_ACL(aclrtBinaryLoadFromData(deviceELF_.data(), deviceELF_.size(), &binary_load_options, &bin_handle));
 
-    ret = aclrtBinaryGetFunction(bin_handle, "add_kernel", &func_handle);
-    if (ret != ACL_ERROR_NONE) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " aclError: " << ret << std::endl;
-      return GRAPH_FAILED;
-    }
+    std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << deviceELF_.size() << std::endl;
+    CHECK_ACL(aclrtBinaryGetFunction(bin_handle, "add_kernel", &func_handle));
+    std::cout << __FILE__ << ":" << __LINE__ << " function add_kernel obtained successfully" << std::endl;
 
     // 获取算子输入 Tensor
     const gert::Tensor *input_x = ctx->GetInputTensor(0);
     const gert::Tensor *input_y = ctx->GetInputTensor(1);
+    std::cout << __FILE__ << ":" << __LINE__ << " input tensors obtained, input_x addr: " << input_x->GetAddr()
+              << ", input_y addr: " << input_y->GetAddr() << std::endl;
 
     // 申请输出内存
     const gert::StorageShape &output_shape = input_x->GetShape();
@@ -104,9 +102,12 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     const gert::StorageFormat &format = input_x->GetFormat();
     gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
     void *z_addr = output_z->GetAddr();
+    std::cout << __FILE__ << ":" << __LINE__ << " output tensor allocated, addr: " << z_addr
+              << ", tensor_size: " << tensor_size << std::endl;
 
     // 获取需处理的元素个数和 grid
     int64_t n_elements = input_x->GetShapeSize();
+    std::cout << __FILE__ << ":" << __LINE__ << " n_elements: " << n_elements << std::endl;
     // 核函数实现中指定的一次性处理的数据块大小
     const int32_t BLOCK_SIZE_VALUE = 1024;
     // 向量加法按照1维网格的方式分块处理，因此需要计算grid_x的值，grid_y/grid_z默认为1
@@ -114,6 +115,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     int32_t grid_y = 1;
     int32_t grid_z = 1;
     int32_t block_num = grid_x * grid_y * grid_z;
+    std::cout << __FILE__ << ":" << __LINE__ << " grid configuration: grid_x=" << grid_x
+              << ", grid_y=" << grid_y << ", grid_z=" << grid_z << ", block_num=" << block_num << std::endl;
 
     // 拼装 args
     // args 的前3个参数和后3个参数是固定的，中间的是用户自定义的，要求是和核函数的签名里的变量顺序以及类型严格一致
@@ -155,27 +158,25 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     // size       [in]:参数所占字节数大小
     // placeHolderArray[in]:占位数组
     // placeHolderNum[in]:占位数组的个数
-    ret = aclrtLaunchKernelWithHostArgs(func_handle, static_cast<uint32_t>(block_num), stream, nullptr,
-                                        static_cast<void *>(&args), sizeof(args), nullptr, 0);
-    if (ret != ACL_ERROR_NONE) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " aclError: " << ret << std::endl;
-      return GRAPH_FAILED;
-    }
-    ret = aclrtBinaryUnLoad(bin_handle);
-    if (ret != ACL_ERROR_NONE) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " aclError: " << ret << std::endl;
-      return GRAPH_FAILED;
-    }
+    CHECK_ACL(aclrtLaunchKernelWithHostArgs(func_handle, static_cast<uint32_t>(block_num), stream, nullptr,
+                                        static_cast<void *>(&args), sizeof(args), nullptr, 0));
+    std::cout << __FILE__ << ":" << __LINE__ << " kernel launched successfully with block_num: " << block_num << std::endl;
+    CHECK_ACL(aclrtBinaryUnLoad(bin_handle));
+    std::cout << __FILE__ << ":" << __LINE__ << " binary unloaded successfully" << std::endl;
     return GRAPH_SUCCESS;
   }
   graphStatus Compile(gert::OpCompileContext *ctx) override {
+    (void)ctx;
+    std::cout << __FILE__ << ":" << __LINE__ << " Compile started" << std::endl;
     aclrtcProg prog;
     const std::string src_file_path = "../add_custom.asc";
     const auto src_vec = LoadFromFile(src_file_path);
     if (src_vec.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " fail to load from " << src_file_path << std::endl;
     }
+    std::cout << __FILE__ << ":" << __LINE__ << " source file loaded, size: " << src_vec.size() << std::endl;
     CHECK_ACL(aclrtcCreateProg(&prog, src_vec.data(), "add_custom", 0, nullptr, nullptr));
+    std::cout << __FILE__ << ":" << __LINE__ << " aclrtcCreateProg succeeded" << std::endl;
 
     // aclrtc流程，传入毕昇编译器的编译选项，调用aclrtcCompileProg进行编译
     const char *options[] = {
@@ -183,24 +184,32 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     };
     int numOptions = sizeof(options) / sizeof(options[0]);
     CHECK_ACL(aclrtcCompileProg(prog, numOptions, options));
+    std::cout << __FILE__ << ":" << __LINE__ << " aclrtcCompileProg succeeded" << std::endl;
 
     // aclrtc流程，获取Device侧二进制内容和大小
     size_t binDataSizeRet;
     CHECK_ACL(aclrtcGetBinDataSize(prog, &binDataSizeRet));
+    std::cout << __FILE__ << ":" << __LINE__ << " binary data size: " << binDataSizeRet << std::endl;
     std::vector<uint8_t> deviceELF(binDataSizeRet);
     CHECK_ACL(aclrtcGetBinData(prog, reinterpret_cast<char *>(deviceELF.data())));
     deviceELF_ = std::move(deviceELF);
+    std::cout << __FILE__ << ":" << __LINE__ << " deviceELF_ size: " << deviceELF_.size() << std::endl;
     aclrtcDestroyProg(&prog);
+    std::cout << __FILE__ << ":" << __LINE__ << " Compile completed successfully" << std::endl;
     return GRAPH_SUCCESS;
   };
 
   graphStatus Serialize(std::vector<uint8_t> &buffer) override {
+    std::cout << __FILE__ << ":" << __LINE__ << " Serialize started, deviceELF_ size: " << deviceELF_.size() << std::endl;
     buffer = std::move(deviceELF_);
+    std::cout << __FILE__ << ":" << __LINE__ << " Serialize completed, buffer size: " << buffer.size() << std::endl;
     return GRAPH_SUCCESS;
   }
 
   graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize started, buffer size: " << buffer.size() << std::endl;
     deviceELF_ = std::move(buffer);
+    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize completed, deviceELF_ size: " << deviceELF_.size() << std::endl;
     return GRAPH_SUCCESS;
   }
 
