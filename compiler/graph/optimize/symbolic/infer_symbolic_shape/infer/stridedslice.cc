@@ -378,10 +378,8 @@ Status GetStridedSliceIndexInput(const gert::InferSymbolShapeContext *context, S
   if (ret != SUCCESS) {
     return ret;
   }
-  if (is_stride_optional && context->GetInputSymbolTensor(stride_index) == nullptr) {
-    return SUCCESS;
-  }
-  return GetValueFromInputConstData(context, stride_index, index_input.strides_indexes);
+  return (is_stride_optional && context->GetInputSymbolTensor(stride_index) == nullptr) ?
+    SUCCESS : GetValueFromInputConstData(context, stride_index, index_input.strides_indexes);
 }
 
 Status ConstructAxis(const gert::InferSymbolShapeContext *context, int64_t input_dim_num, std::vector<int64_t> &axes) {
@@ -554,14 +552,12 @@ graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
   if (strcmp(context->GetNodeType(), "StridedSliceD") == 0) {
     retinput = GetStridedSliceDIndexInput(context, index_input);
     retattr = GetStridedSliceDMaskAttr(context, strided_slice_attr);
-  } else if (strcmp(context->GetNodeType(), "StridedSlice") == 0) {
-    retinput = GetStridedSliceIndexInput(context, index_input, kStridesInputIndex);
-    retattr = GetStridedSliceMaskAttr(context, strided_slice_attr);
   } else if (strcmp(context->GetNodeType(), "StridedSliceV2") == 0) {
     retinput = GetStridedSliceV2IndexInput(context, index_input);
     retattr = GetStridedSliceMaskAttr(context, strided_slice_attr);
   } else {
-    GELOGW("Node type: %s is not supported.", context->GetNodeType());
+    retinput = GetStridedSliceIndexInput(context, index_input, kStridesInputIndex);
+    retattr = GetStridedSliceMaskAttr(context, strided_slice_attr);
   }
   if (retattr != SUCCESS || retinput != SUCCESS) {
     const auto ret = (retattr != SUCCESS) ? retattr : retinput;
@@ -597,11 +593,9 @@ IMPL_OP_INFER_SYMBOL_SHAPE_INNER(StridedSliceV2).InferSymbolShape(InferShape4Str
 
 Expression CalculateBeginValue(const Expression &begin_input, const Expression &cur_axis_input_size,
                                const Expression &step_value) {
-  Expression clip_upper = cur_axis_input_size;
   int64_t step_const = 0;
-  if (step_value.GetConstValue(step_const) && step_const < 0) {
-    clip_upper = cur_axis_input_size - Symbol(1);
-  }
+  const auto clip_upper = (step_value.GetConstValue(step_const) && step_const < 0) ?
+    cur_axis_input_size - Symbol(1) : cur_axis_input_size;
   Expression normalized_begin = (EXPECT_SYMBOL_LT(begin_input, kSymbolZero)) ?
       (begin_input + cur_axis_input_size) : begin_input;
   return (EXPECT_SYMBOL_LT(normalized_begin, kSymbolZero)) ? kSymbolZero :
@@ -610,11 +604,8 @@ Expression CalculateBeginValue(const Expression &begin_input, const Expression &
 
 Expression CalculateEndValue(const Expression &end_input, const Expression &cur_axis_input_size,
                              const Expression &step_value) {
-  Expression clip_lower = kSymbolZero;
   int64_t step_const = 0;
-  if (step_value.GetConstValue(step_const) && step_const < 0) {
-    clip_lower = Symbol(-1);
-  }
+  const auto clip_lower = (step_value.GetConstValue(step_const) && step_const < 0) ? Symbol(-1) : kSymbolZero;
   Expression normalized_end = (EXPECT_SYMBOL_LT(end_input, kSymbolZero)) ?
       (end_input + cur_axis_input_size) : end_input;
   return (EXPECT_SYMBOL_LT(normalized_end, clip_lower)) ? clip_lower :
