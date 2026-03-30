@@ -936,6 +936,7 @@ Status ProgramGenerator::InitRuntimeParams() {
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_NOTIFY_NUM, runtime_param_.notify_num);
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_EVENT_NUM, runtime_param_.event_num);
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_LABEL_NUM, runtime_param_.label_num);
+  (void)AttrUtils::GetInt(ge_model_, MODEL_ATTR_TASK_GEN_BASE_ADDR, runtime_param_.logic_mem_base);
   return SUCCESS;
 }
 
@@ -1290,7 +1291,6 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
                                                                 : task_def.kernel().context().kernel_type();
     is_aicpu_task = static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU;
   }
-
   TaskDistributionContext task_dist_ctx = {
       ast_ctx_, *params.distribution_code, op_desc, task_def, op_index, func_handle_indices_,
       *params.op_id_to_input_edges, *params.weight_offset_to_varname, runtime_param_, current_aicpu_task_index, args_info_,

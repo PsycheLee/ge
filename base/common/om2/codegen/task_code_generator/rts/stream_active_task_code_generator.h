@@ -12,6 +12,7 @@
 #define AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_STREAM_ACTIVE_TASK_CODE_GENERATOR_H_
 
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
+#include <map>
 
 namespace ge {
 class StreamActiveTaskCodeGenerator : public TaskCodeGenerator {
@@ -19,6 +20,8 @@ public:
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
   Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
+private:
+  static std::map<uint32_t, uint32_t> flowctrl_op_index_internal_map;
 };
 } // namespace ge
 

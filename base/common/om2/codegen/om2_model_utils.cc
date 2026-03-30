@@ -396,4 +396,49 @@ Status Om2ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
   GELOGD("[OM2] Workspace addrs code is successfully generated: op_name[%s].", context.op_desc->GetName().c_str());
   return SUCCESS;
 }
+
+Status Om2ModelUtils::GetRtAddress(TaskDistributionContext &context, const uintptr_t logic_addr,
+                                   uint64_t &mem_type, AddrGenInfo &addr_node, bool isInput) {
+  if (logic_addr == std::numeric_limits<uintptr_t>::max()) {
+    GELOGI("Got placeholder logic addr.");
+    return SUCCESS;
+  }
+  // void *runtime_base_addr = nullptr;
+  // uint64_t max_logic_offset = 0U;
+  // uint64_t max_var_mem_size = 0U;
+  // GE_CHK_STATUS_RET(GetMaxVarMemSize(param, max_var_mem_size), "Failed to get MaxVarMemSize");
+  // bool is_check_var_manager = (GetVarConstPlaceHolderMemSize(param) > 0U || param.var_size > 0U);
+  if ((context.runtime_param.logic_mem_base <= logic_addr) && (logic_addr < (context.runtime_param.logic_mem_base +
+       context.runtime_param.mem_size))) {
+    mem_type = kFmMemType;
+    size_t logical_offset = logic_addr - context.runtime_param.logic_mem_base;
+    if (isInput) {
+      GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, 0, 0, {static_cast<int64_t>(logical_offset)},
+                                              addr_node.var_name, addr_node.nodes));
+    } else {
+      const int64_t current_op_id = context.op_desc->GetId();
+      const size_t outputs_size = context.op_desc->GetOutputsSize();
+      GE_ASSERT_TRUE(context.op_id_to_input_edges.find(current_op_id) != context.op_id_to_input_edges.end(),
+                     "[OM2] Current op_id %" PRId64 " not found in op_id_to_input_edges", current_op_id);
+      OpInputEdges &current_edges = context.op_id_to_input_edges.at(current_op_id);
+      GE_ASSERT_TRUE(current_edges.output_var_names.size() == outputs_size,
+                     "[OM2] output_var_names size %zu != outputs_size %zu for op_id %" PRId64,
+                     current_edges.output_var_names.size(), outputs_size, current_op_id);
+      const auto op_index = context.op_index;
+      std::string output_ptr_name = "op" + std::to_string(op_index) + "_output" + std::to_string(0);
+      addr_node.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+                                              "  auto " + output_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
+                                              std::to_string(logical_offset) + ");"));
+      addr_node.var_name = output_ptr_name;
+      current_edges.output_var_names[0] = addr_node.var_name;
+    }
+    return SUCCESS;
+  } else {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario in GetRtAddress");
+    GELOGE(ge::FAILED, "Unsupport scenario in GetRtAddress");
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
 } // namespace ge
