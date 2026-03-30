@@ -2978,6 +2978,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAicpuStreamRegister(ge::GETaskInfo &task)
     HCCL_DEBUG("%s group:%s has been set, count:%llu", __func__, group.c_str(), it->second);
     return HCCL_SUCCESS;
   }
+  HCCL_INFO("%s group:%s begin to set stream", __func__, group.c_str());
   orderedStreamCount_[devId].insert({group, 1});
 
   // 获取主流mode
@@ -2989,12 +2990,10 @@ HcclResult HcomOpsKernelInfoStore::HcomAicpuStreamRegister(ge::GETaskInfo &task)
   // 获取aicpuStream
   rtStream_t aicpuStream;
   HcclResult ret = HcomMc2AiCpuStreamAllocAndGet(group.c_str(), streamMode, &aicpuStream);
-  // V2 NOT_FOUND 跳过该流程
-  CHK_PRT_RET(ret == HCCL_E_NOT_FOUND, HCCL_WARNING("[HcomMc2AiCpuStreamAllocAndGet] group is not exist, skip."),
-              HCCL_SUCCESS);
   CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[HcomMc2AiCpuStreamAllocAndGet] error [%d]", ret), ret);
   CHK_PRT_RET(aicpuStream == nullptr, HCCL_ERROR("%s group:%s aicpuStream is null", __func__, group.c_str()),
               HCCL_E_PTR);
+  HCCL_INFO("%s group:%s set aicpustream %p", __func__, group.c_str(), aicpuStream);
 
   // 将group对应的aicpu kernel流注册给GE
   u32 geRet = ge::HcomTopoInfo::Instance().SetGroupOrderedStream(devId, group.c_str(), aicpuStream);
@@ -3022,6 +3021,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAicpuStreamUnRegister(ge::GETaskInfo &tas
     HCCL_DEBUG("%s group:%s, count:%llu", __func__, group.c_str(), it->second);
   } else {
     it->second--;
+    orderedStreamCount_[devId].erase(group);
     ge::HcomTopoInfo::Instance().UnsetGroupOrderedStream(devId, group.c_str());
     HCCL_INFO("%s success, group:%s count:%llu", __func__, group.c_str(), it->second);
   }
