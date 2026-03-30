@@ -18,6 +18,8 @@
 #include <memory>
 #include <vector>
 #include "graph/ge_error_codes.h"
+#include "exe_graph/runtime/infer_datatype_context.h"
+#include "exe_graph/runtime/infer_shape_context.h"
 
 namespace ge {
 class BaseCustomOp {
@@ -45,10 +47,26 @@ class EagerExecuteOp : virtual public BaseCustomOp {
   virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
 };
 
+class ShapeInferOp : virtual public BaseCustomOp {
+ public:
+  /**
+   * 形状推理函数，用于推导算子输出的形状
+   * @param ctx 形状推理上下文，可通过上下文获取输入张量形状，设置输出张量形状等
+   * @return 状态码
+   */
+  virtual graphStatus InferShape(gert::InferShapeContext *ctx) = 0;
+  /**
+   * 数据类型推理函数，用于推导算子输出的数据类型
+   * @param ctx 数据类型推理上下文，可通过上下文获取输入张量数据类型，设置输出张量数据类型等
+   * @return 状态码
+   */
+  virtual graphStatus InferShapeType(gert::InferDataTypeContext *ctx) = 0;
+};
+
 using BaseOpCreator = std::function<std::unique_ptr<BaseCustomOp>()>;
 
 class CustomOpCreatorRegister {
-public:
+ public:
   CustomOpCreatorRegister(const AscendString &operator_type, const BaseOpCreator &op_creator);
   ~CustomOpCreatorRegister() = default;
 };

@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include "graph/custom_op_factory.h"
+#include <mutex>
 
 namespace ge {
 class CustomOpFactoryImpl {
@@ -31,6 +32,7 @@ public:
   }
 
 private:
+  std::mutex mu_;
   std::map<AscendString, BaseOpCreator> custom_op_creators_;
   std::map<AscendString, std::unique_ptr<BaseCustomOp>> custom_ops_;
   CustomOpFactoryImpl();

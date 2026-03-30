@@ -67,6 +67,7 @@ RETURN_STATEMENTS = {
     'std::vector<std::string>': '    return {};',
     'std::vector<std::string>&': '    static std::vector<std::string> vec;\n    return vec;',
     'std::vector<OpParamDef>': '    return {};',
+    'std::vector<void*>': '    return {};',
     'std::vector<ge::DataType>&': '    return this->impl_->types;',
     'std::vector<ge::Format>&': '    return this->impl_->formats;',
     'ge::AscendString': '    return "";',
