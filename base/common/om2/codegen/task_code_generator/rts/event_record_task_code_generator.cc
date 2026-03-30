@@ -8,26 +8,62 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "fusion_start_task_code_generator.h"
+#include "event_record_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 
-Status FusionStartTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
+Status EventRecordTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context)
+{
+  // stream
+  const uint32_t stream_id = context.task_def.stream_id();
+  if (stream_id >= context.runtime_param.stream_num) {
+    REPORT_INNER_ERR_MSG("E19999", "Task stream_id:%u > model stream size:%zu, check invalid",
+                         stream_id, context.runtime_param.stream_num);
+    GELOGE(INTERNAL_ERROR, "[Check][Param] stream list size:%zu, cur:%u!", context.runtime_param.stream_num,
+                           stream_id);
+  }
+
+  // event
+  const size_t event_id = task_def.event_id();
+  if (event_id >= context.runtime_param.event_num) {
+    REPORT_INNER_ERR_MSG("E19999", "Task event_id:%u > model event size:%zu, check invalid",
+                         event_id, context.runtime_param.event_num);
+    GELOGE(INTERNAL_ERROR, "[Check][Param] event list size:%zu, cur:%u!", context.runtime_param.event_num,
+                           task_def.event_id());
+    return INTERNAL_ERROR;
+  }
+  GELOGI("Event Record Task Codegen: op[%s], event id[%u] , stream id[%u].", context.op_desc.GetName().c_str(),
+         event_id, stream_id);
+  
+   uint32_t op_index = 0;
+  f (task_def.has_event_ex()) {
+    op_index = context.task_def.event_ex().op_index();
+  }
+  GELOGI("op_index[%u]", op_index);
+  std::string op_head = "op" + std::to_string(op_index) + "_";
+  std::string op_name = op_head + "name";
+  std::string op_event = op_head + "event";
+  std::string op_stream = op_head + "stream";
+  std::stringstream code_stream;
+  code_stream << "  const char *" + op_name + " = \"" + context.op_desc.GetName() + "\";\n";
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
-    "  // ============================= FUSION_START ==============================="));
-  uint32_t stream_id = context.task_def.stream_id();
-  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelFusionStartDistribute(stream_list_[" + std::to_string(stream_id)
-     + "]));"));
+    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
+    + " ==============================="));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelEventRecordDistribute(" + op_name
+                                                         + ", notify_list_[" + std::string(event_id)
+                                                         + "], stream_list_[" + std::string(stream_id) +"]));"));
   return SUCCESS;
 }
 
-Status FusionStartTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
+Status EventRecordTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
   std::stringstream code_stream;
-  code_stream << R"(aclError KernelFusionStartDistribute(aclrtStream stream) {
-  (void)rtKernelFusionStart(stream);
+  code_stream << R"(aclError KernelEventRecordDistribute(const char_t *const op_name, aclrtEvent event, aclrtStream stream) {
+  (void)rtSetTaskTag(op_name);
+  OM2_CHK_STATUS(aclrtRecordEvent(event, stream));
   return ACL_SUCCESS;
 }
 )";
@@ -35,5 +71,5 @@ Status FusionStartTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImp
   return SUCCESS;
 }
 
-REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_FUSION_START, FusionStartTaskCodeGenerator);
+REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_FUSION_START, EventRecordTaskCodeGenerator);
 } // namespace ge

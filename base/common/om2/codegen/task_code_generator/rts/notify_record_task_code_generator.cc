@@ -50,7 +50,10 @@ Status NotifyRecordTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCo
   code_stream << "  const char *" + op_name + " = \"" + context.op_desc.GetName() + "\";\n";
   code_stream << "  aclrtNotify " + op_notify + " = notify_list_[" + notify_id + "];\n";
   code_stream << "  aclrtStream " + op_stream + " = stream_list_[" + stream_id + "];\n";
-
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
+    + " ==============================="));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelNotifyRecordDistribute("
     + op_name + ", "
     + op_notify+ ", "

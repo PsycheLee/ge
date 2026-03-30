@@ -936,6 +936,7 @@ Status ProgramGenerator::InitRuntimeParams() {
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_NOTIFY_NUM, runtime_param_.notify_num);
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_EVENT_NUM, runtime_param_.event_num);
   (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_LABEL_NUM, runtime_param_.label_num);
+  (void)AttrUtils::GetInt(ge_model_, MODEL_ATTR_TASK_GEN_BASE_ADDR, runtime_param.logic_mem_base);
   return SUCCESS;
 }
 
