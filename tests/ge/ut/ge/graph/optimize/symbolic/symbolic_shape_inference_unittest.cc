@@ -3007,15 +3007,15 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForGather) {
 TEST_F(SymbolicShapeInferenceUT, InferShapeForGatherNd) {
   auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
 
-  std::vector<int64_t> const_data = {11, 22, 33, 44, 55, 66};
-  std::vector<int64_t> const_dim = {2, 3};
-  auto const0 = EsCreateConstInt64(graph_, const_data.data(), const_dim.data(), const_dim.size());
-  ASSERT_NE(const0, nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(
+      graph_, 1, "data1", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1"}).data(), 2), 0);
 
-  auto gather_nd = EsGatherNd(data0, const0, false);
+  auto gather_nd = EsGatherNd(data0, data1, false);
   ASSERT_EQ(EsSetGraphOutput(gather_nd, 0), 0);
   auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
 
@@ -3036,8 +3036,8 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForGatherNd) {
 TEST_F(SymbolicShapeInferenceUT, InferShapeForGatherNd_with_invalid_input) {
   auto data0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
 
   std::vector<int64_t> const_data = {11, 22, 33, 44, 55, 66, 77, 88, 99, 0};
   std::vector<int64_t> const_dim = {2, 5};
