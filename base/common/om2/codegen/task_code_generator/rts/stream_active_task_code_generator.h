@@ -12,6 +12,7 @@
 #define AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_STREAM_ACTIVE_TASK_CODE_GENERATOR_H_
 
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
+#include <map>
 
 namespace ge {
 class StreamActiveTaskCodeGenerator : public TaskCodeGenerator {

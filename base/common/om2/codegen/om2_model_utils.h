@@ -16,6 +16,17 @@
 #include "graph/utils/attr_utils.h"
 
 namespace ge {
+enum IowMemoryType : uint64_t {
+  kFmMemType = 0x1000000000UL,
+  kFixMemType,
+  kWeightMemType,
+  kVarMemType,
+  kVarAutoMemType,
+  kConstantMemType,
+  kAicpuMemMallMemType,
+  kAbsoluteMemType
+};
+
 class Om2ModelUtils {
  public:
   static Status GenInputAddrCode(TaskDistributionContext &context, std::vector<AddrGenInfo> &input_addr_nodes);
@@ -25,6 +36,9 @@ class Om2ModelUtils {
 
   static Status GenWorkspaceAddrsCode(TaskDistributionContext &context,
                                       std::vector<AddrGenInfo> &workspace_addr_nodes);
+
+  static Status GetRtAddress(TaskDistributionContext &context, const uintptr_t logic_addr,
+                                     uint64_t &mem_type, AddrGenInfo &addr_node, bool isInput);
 
  private:
   struct InputAddrBuildParams {
