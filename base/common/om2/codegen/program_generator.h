@@ -22,6 +22,7 @@
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
 #include "common/om2/codegen/ast/ast_context.h"
 #include "framework/common/ge_inner_error_codes.h"
+#include "framework/common/types.h"
 
 namespace ge {
 #define EMIT_CODE(ss, code) (ss << code << '\n')
