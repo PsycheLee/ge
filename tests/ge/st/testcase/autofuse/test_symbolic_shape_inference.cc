@@ -7542,11 +7542,11 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
   auto data_op_desc0 = data_node0->GetOpDescBarePtr();
-  data_op_desc0->MutableInputDesc(0)->SetShape({5});
-  data_op_desc0->MutableInputDesc(0)->SetOriginShape({5});
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({5}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({5}));
   data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc0->MutableOutputDesc(0)->SetShape({5});
-  data_op_desc0->MutableOutputDesc(0)->SetOriginShape({5});
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({5}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({5}));
   data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
 
   auto data_node1 = cg->FindNode("data1");
