@@ -1,5 +1,6 @@
 add_executable(test_ascir_st 
     test_main_st.cpp
+    reg_func/test_reg_func_argmax.cpp
     reg_func/test_reg_func_broadcast.cpp
     reg_func/test_reg_func_clipbyvalue.cpp
     reg_func/test_reg_func_compare.cpp
