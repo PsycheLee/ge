@@ -209,7 +209,7 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
   FE_MAKE_SHARED(fusion_rule_mgr_ptr_ = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (fusion_rule_mgr_ptr_->Initialize(graph_optimizer_attr_.engineName) != SUCCESS) {
-    FE_LOGE("[GraphOpt][Init] RuleMngr initialize failed.");
+    FE_LOGE("[GraphOpt][Init] RuleMngr initialize failed!");
     return FAILED;
   }
 
