@@ -10,6 +10,9 @@
 
 #include "label_set_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace ge {
 Status LabelSetTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
@@ -24,10 +27,10 @@ Status LabelSetTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContex
     return FAILED;
   }
   if (label_index >= context.runtime_param.label_num) {
-    REPORT_INNER_ERR_MSG("E19999", "lable_index:%u >= label size:%zu in model, op:%s(%s), "
+    REPORT_INNER_ERR_MSG("E19999", "lable_index:%u >= label size:%u in model, op:%s(%s), "
                        "check invalid", label_index, context.runtime_param.label_num,
                        context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
-    GELOGE(FAILED, "[Check][Param] LabelSetTaskInfo: Invalid label id:%u, label size:%zu, op:%s(%s)",
+    GELOGE(FAILED, "[Check][Param] LabelSetTaskInfo: Invalid label id:%u, label size:%u, op:%s(%s)",
            label_index, context.runtime_param.label_num, context.op_desc->GetName().c_str(),
            context.op_desc->GetType().c_str());
     return FAILED;
