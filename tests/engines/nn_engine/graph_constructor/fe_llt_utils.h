@@ -51,6 +51,37 @@ private:
     const char_t* saved_value_;
     bool restored_ = false;
 };
+class EnvVarGuardString {
+public:
+    EnvVarGuardString(const char* var_name, const char* new_value) 
+        : var_name_(var_name), saved_value_(nullptr) {
+        saved_value_ = getenv(var_name_);
+        setenv(var_name_, new_value);
+    }
+    
+    void Restore() {
+        if (!restored_) {
+            if (saved_value_ != nullptr) {
+                setenv(var_name_, saved_value_);
+            } else {
+                unsetenv(var_name_);
+            }
+            restored_ = true;
+        }
+    }
+    
+    ~EnvVarGuardString() {
+        Restore();
+    }
+    
+    EnvVarGuardString(const EnvVarGuardString&) = delete;
+    EnvVarGuardString& operator=(const EnvVarGuardString&) = delete;
+    
+private:
+    const char* var_name_;
+    char* saved_value_;
+    bool restored_ = false;
+};
 std::string GetCodeDir();
 std::string GetGraphPath(const std::string &graph_name);
 uint32_t InitPlatformInfo(const std::string &soc_version, const bool is_force = false);
