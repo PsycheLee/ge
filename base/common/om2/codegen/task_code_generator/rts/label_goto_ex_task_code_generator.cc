@@ -10,6 +10,10 @@
 
 #include "label_goto_ex_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/debug/ge_attr_define.h"
+#include "common/om2/codegen/om2_model_utils.h"
 
 namespace ge {
 Status LabelGotoExTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
@@ -105,9 +109,9 @@ Status LabelGotoExTaskCodeGenerator::GenMallocDynamicMemoryFunc(TaskDistribution
 {
     std::stringstream code_stream;
     code_stream << R"(
-  #define RT_MEMORY_TS (0x40U)
-  #define GE_MODULE_NAME_U16 static_cast<uint16_t>(45)
-  aclError MallocDynamicMemory(void *&dev_ptr, const size_t size, const uint32_t mem_type) {
+#define RT_MEMORY_TS (0x40U)
+#define GE_MODULE_NAME_U16 static_cast<uint16_t>(45)
+aclError MallocDynamicMemory(void *&dev_ptr, const size_t size, const uint32_t mem_type) {
   const auto block_size = (mem_type == RT_MEMORY_TS) ? (4U * 1024U) : (2U * 1024U * 1024U);
   const auto aligned_size = (size + 512 - 1U) / 512 * 512;
   const auto final_block_size = (aligned_size + block_size - 1U) / block_size * block_size;

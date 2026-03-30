@@ -36,6 +36,7 @@ struct Om2RuntimeParam {
   uint32_t event_num = 0U;
   uint32_t label_num = 0U;
   uint32_t kernel_bin_num = 0U;
+  uint64_t logic_mem_base = 0U;
 };
 
 struct ArgsInfo {
