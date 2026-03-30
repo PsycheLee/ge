@@ -53,46 +53,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         lowering
         -Wl,--as-needed
 )
-
-
-############ 生成npu_supported_ops.json ############
-# 输入
-# TARGET:
-# OPS_INFO_DIR: 源代码所在目录
-# OUT_DIR: 输出目录, 当前为 ${CMAKE_SOURCE_DIR}/build_out
-
-function(add_npu_support_target)
-    cmake_parse_arguments(NPUSUP "" "TARGET;OPS_INFO_DIR;OUT_DIR" "" ${ARGN})
-
-    set(IN_DIR ${NPUSUP_OPS_INFO_DIR})
-    set(OUT_DIR ${NPUSUP_OUT_DIR}/framework/tensorflow)
-
-    file(GLOB_RECURSE CODE_FILES "${IN_DIR}/*")
-
-    add_custom_command(
-            OUTPUT ${OUT_DIR}/npu_supported_ops.json
-            COMMAND mkdir -p ${OUT_DIR}
-            COMMAND bash ${CMAKE_SOURCE_DIR}/gen_npu_supported_ops_json.sh ${IN_DIR} ${OUT_DIR}
-            DEPENDS ${CODE_FILES} ${CMAKE_SOURCE_DIR}/gen_npu_supported_ops_json.sh
-            COMMENT "Generating NPU supported ops JSON from ${IN_DIR}"
-    )
-
-    add_custom_target(${NPUSUP_TARGET} ALL
-            DEPENDS ${OUT_DIR}/npu_supported_ops.json
-    )
-endfunction()
-
 set(CUSTOM_INSTALL_PATH ${CMAKE_SOURCE_DIR}/build_out)
 set(OPS_INFO_PATH ${CMAKE_SOURCE_DIR}/src)
-
-
-message(STATUS "CUSTOM_INSTALL_PATH: ${CUSTOM_INSTALL_PATH}")
-message(STATUS "OPS_INFO_PATH: ${OPS_INFO_PATH}")
-add_npu_support_target(
-        TARGET npu_supported_ops
-        OPS_INFO_DIR ${OPS_INFO_PATH}
-        OUT_DIR ${CUSTOM_INSTALL_PATH}
-)
 
 install(
         TARGETS ${PROJECT_NAME}
@@ -107,7 +69,6 @@ install(CODE "
     message(STATUS \"===================================================\")
     message(STATUS \"Installation of ${MY_PROJECT_NAME} completed!\")
     message(STATUS \"Generated files are:\")
-    message(STATUS \"  ${MY_CUSTOM_INSTALL_PATH}/framework/tensorflow/npu_supported_ops.json\")
     message(STATUS \"  ${MY_CUSTOM_INSTALL_PATH}/libcust_opapi.so\")
     message(STATUS \"Please set environment variables:\")
     message(STATUS \"  export ASCEND_CUSTOM_OPP_PATH=${MY_CUSTOM_INSTALL_PATH}:\$ASCEND_CUSTOM_OPP_PATH\")
