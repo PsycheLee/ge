@@ -76,10 +76,9 @@ if(ascend_hal_FOUND)
     cmake_print_variables(ascend_hal_INCLUDE_DIR)
     cmake_print_variables(ascend_hal_stub_SHARED_LIBRARY)
 
-    add_library(ascend_hal_stub SHARED IMPORTED)
+    add_library(ascend_hal_stub INTERFACE IMPORTED)
     set_target_properties(ascend_hal_stub PROPERTIES
-        INTERFACE_LINK_LIBRARIES "ascend_hal_headers"
-        IMPORTED_LOCATION "${ascend_hal_stub_SHARED_LIBRARY}"
+        INTERFACE_LINK_LIBRARIES "ascend_hal_headers;${ascend_hal_stub_SHARED_LIBRARY}"
     )
 
     add_library(ascend_hal_headers INTERFACE IMPORTED)
@@ -89,7 +88,7 @@ if(ascend_hal_FOUND)
 
     include(CMakePrintHelpers)
     cmake_print_properties(TARGETS ascend_hal_stub
-        PROPERTIES INTERFACE_LINK_LIBRARIES IMPORTED_LOCATION
+        PROPERTIES INTERFACE_LINK_LIBRARIES
     )
     cmake_print_properties(TARGETS ascend_hal_headers
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
