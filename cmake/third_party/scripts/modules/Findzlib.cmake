@@ -71,6 +71,15 @@ if(zlib_FOUND)
         INTERFACE_INCLUDE_DIRECTORIES "${MINIZIP_INCLUDE}"
         IMPORTED_LOCATION             "${MINIZIP_LIBRARY}"
         # 自动添加libminizip.a对libz.a的依赖
-        INTERFACE_LINK_LIBRARIES ${ZLIB_LIBRARY}
+        INTERFACE_LINK_LIBRARIES zlib_static
     )
+
+    # Create standard CMake targets for compatibility
+    if(NOT TARGET ZLIB::ZLIB)
+        add_library(ZLIB::ZLIB ALIAS zlib_static)
+    endif()
+
+    if(NOT TARGET ZLIB::minizip)
+        add_library(ZLIB::minizip ALIAS minizip_static)
+    endif()
 endif()
