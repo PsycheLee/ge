@@ -11,11 +11,13 @@
 #ifndef METADEF_CXX_INC_GRAPH_BASE_CUSTOM_OP_H
 #define METADEF_CXX_INC_GRAPH_BASE_CUSTOM_OP_H
 #include "exe_graph/runtime/eager_op_execution_context.h"
+#include "exe_graph/runtime/infer_datatype_context.h"
+#include "exe_graph/runtime/infer_shape_context.h"
 
 namespace ge {
 class BaseCustomOp {
  public:
-  virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
+  // virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
   virtual ~BaseCustomOp() = default;
 };
 
@@ -27,6 +29,12 @@ class EagerExecuteOp : public BaseCustomOp {
    * @return 状态码
    */
   virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
+};
+
+class ShapeInferOp : public BaseCustomOp{
+public:
+  virtual graphStatus InferShape(gert::InferShapeContext *ctx) = 0;
+  virtual graphStatus InferShapeType(gert::InferDataTypeContext *ctx) = 0;
 };
 
 using BaseOpCreator = std::function<std::unique_ptr<BaseCustomOp>()>;
