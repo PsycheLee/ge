@@ -100,6 +100,7 @@
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/env_path.h"
 #include "common/util/sanitizer_options.h"
+#include "compiler/session/dflow_api.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
@@ -171,12 +172,6 @@ namespace {
 vector<int8_t> placeholder(224U * 224U * sizeof(int64_t) * 10);
 bool enqueue_dequeue_error_flag = false;
 bool is_auto_malloc_test = false;
-rtError_t rtMemQueueEnQueueBuff(int32_t devId, uint32_t qid, rtMemQueueBuff_t *inBuf, int32_t timeout) {
-  if (!enqueue_dequeue_error_flag) {
-    return 0;
-  }
-  return 207014;
-}
 namespace ge {
 void *mock_handle = nullptr;
 void *mock_method = nullptr;
@@ -214,13 +209,20 @@ class MockRuntime : public RuntimeStub {
   }
 
   rtError_t rtMemQueuePeek(int32_t device, uint32_t qid, size_t *bufLen, int32_t timeout) {
-    *bufLen = sizeof(RuntimeTensorDesc) + 224U * 224U;
+    *bufLen = sizeof(RuntimeTensorDesc) + 4 * 224U * 224U * sizeof(uint64_t);
     return 0;
   }
 
   rtError_t rtMbufGetBuffAddr(rtMbufPtr_t mbuf, void **databuf) {
     *databuf = mbuf;
     return 0;
+  }
+
+  rtError_t rtMemQueueEnQueueBuff(int32_t devId, uint32_t qid, rtMemQueueBuff_t *inBuf, int32_t timeout) {
+    if (!enqueue_dequeue_error_flag) {
+      return 0;
+    }
+    return 207014;
   }
 
   rtError_t rtMemQueueEnQueue(int32_t devId, uint32_t qid, void *mbuf) {
@@ -1023,7 +1025,6 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
     // default config
     auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
     setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-    ReInitGe();
   }
   void TearDown() {
     MemoryGroupManager::GetInstance().Finalize();
@@ -1033,7 +1034,6 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
     Configurations::GetInstance().information_ = DeployerConfig{};
     ResourceManager::GetInstance().Finalize();
     DeployerProxy::GetInstance().Finalize();
-    DeployContext::LocalContext().has_hcom_rank_table_.clear();
     DeployContext::LocalContext().submodel_devices_.clear();
     DeployContext::LocalContext().submodel_routes_.clear();
     DeployContext::LocalContext().var_managers_.clear();
@@ -1899,8 +1899,6 @@ TEST_F(STEST_helper_runtime, TestProcessSharedConstant) {
   deployer::InitProcessResourceRequest init_process_resource_request;
   init_process_resource_request.set_device_id(0);
   init_process_resource_request.set_device_type(0);
-  init_process_resource_request.set_rank_table("rank_table");
-  init_process_resource_request.set_rank_id(0);
   std::vector<int32_t> res_ids_0 = {0};
   init_process_resource_request.mutable_res_ids()->Add(res_ids_0.begin(), res_ids_0.end());
   EXPECT_EQ(context.InitProcessResource(init_process_resource_request, response), SUCCESS);
@@ -2040,7 +2038,7 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelOnServer) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
@@ -2093,7 +2091,6 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelOnServer) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2126,7 +2123,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServer) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  dflow::DFlowFinalize();
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
@@ -2181,7 +2178,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServer) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2214,9 +2211,8 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServerWithHostFlowgw) 
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server_4dev.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   Session session0(options);
@@ -2273,7 +2269,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServerWithHostFlowgw) 
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2382,7 +2378,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnDiffServerWithHostFlow
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   // 4. Cleanup
@@ -2425,9 +2421,8 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelsOnServerWithHostFlowgw) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server_4dev.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   Session session0(options);
@@ -2499,7 +2494,7 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelsOnServerWithHostFlowgw) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2539,9 +2534,8 @@ TEST_F(STEST_helper_runtime, TestDeployNpuUdfModelsOnServerWithHostFlowgw) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server_4dev.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   Session session0(options);
@@ -2613,7 +2607,7 @@ TEST_F(STEST_helper_runtime, TestDeployNpuUdfModelsOnServerWithHostFlowgw) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -2653,9 +2647,8 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelWriteTarSuccessByMultiTimes) {
   // 2. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   Session session0(options);
@@ -2707,7 +2700,7 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelWriteTarSuccessByMultiTimes) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
@@ -2718,29 +2711,29 @@ TEST_F(STEST_helper_runtime, TestDeployUdfModelWriteTarSuccessByMultiTimes) {
 }
 
 TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
-  ge::GEFinalize();
+  dflow::DFlowFinalize();
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GEFinalize();
+  dflow::DFlowFinalize();
   std::map<AscendString, AscendString> options;
 
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host_invalid";
   // has no local node
   std::string config_file = real_path + std::string("/numa_config_without_local_node.json");
   setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  EXPECT_EQ(dflow::DFlowInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("RESOURCE_CONFIG_PATH");
-  GEFinalize();
+  dflow::DFlowFinalize();
   // invalid cluster
   config_file = real_path + std::string("/numa_config_invalid_cluster.json");
   setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  EXPECT_EQ(dflow::DFlowInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("RESOURCE_CONFIG_PATH");
-  GEFinalize();
+  dflow::DFlowFinalize();
   // invalid resource type
   config_file = real_path + std::string("/numa_config_invalid_resource.json");
   setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  EXPECT_EQ(dflow::DFlowInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("RESOURCE_CONFIG_PATH");
 
   ge::NumaConfig numa_config;
@@ -2757,7 +2750,7 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
   // invalid num
   config_file = real_path + std::string("/numa_config_invalid_num.json");
   ASSERT_EQ(ge::ConfigParser::InitNumaConfig(config_file, numa_config), ACL_ERROR_GE_PARAM_INVALID);
-  GEFinalize();
+  dflow::DFlowFinalize();
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2768,9 +2761,8 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
 
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
 
@@ -2801,7 +2793,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
   ASSERT_EQ(output_tensors.size(), 1);
 
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
@@ -2811,7 +2803,6 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
 TEST_F(STEST_helper_runtime, TestDeployWithCompileRes) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GEFinalize();
   // 1. start server
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device/numa_config_2server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
@@ -2899,7 +2890,6 @@ TEST_F(STEST_helper_runtime, TestDeployWithCompileRes) {
 TEST_F(STEST_helper_runtime, TestDeployWithFlow) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GEFinalize();
   // 1. start server
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device/numa_config_2server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
@@ -2961,7 +2951,7 @@ TEST_F(STEST_helper_runtime, TestDeployHostCpuDynamicModel) {
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   ge::ProcessNodeEngineRegisterar cpu_engine_register __attribute__((unused)) (
       PNE_ID_CPU, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); });
   std::map<AscendString, AscendString> options;
@@ -3026,7 +3016,7 @@ TEST_F(STEST_helper_runtime, TestDeployHostCpuDynamicModel) {
   subevent_info.modelId = 1023 - 2;
   CpuSchedEventDispatcher::GetInstance().OnInputsReady(event_info);
 
-  GEFinalize();
+  dflow::DFlowFinalize();
   CpuSchedEventDispatcher::GetInstance().Finalize();
   rtMbufFree(input_mbuf);
 }
@@ -3136,9 +3126,8 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelMaintenanceCfg) {
   // 2. Init master
   real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_2server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
 
@@ -3156,7 +3145,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelMaintenanceCfg) {
 
   std::vector<Tensor> inputs{tensor};
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   // 4. Cleanup
   grpc_server.Finalize();
@@ -3177,7 +3166,7 @@ TEST_F(STEST_helper_runtime, TestDeployServerModel) {
 
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
+  ReInitDFlow();
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
@@ -3199,7 +3188,7 @@ TEST_F(STEST_helper_runtime, TestDeployServerModel) {
   mock_handle = (void *) 0x12345678;
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
   mock_handle = nullptr;
-  GEFinalize();
+  dflow::DFlowFinalize();
 
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
@@ -3961,8 +3950,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Success) {
   // init request
   deployer::ExecutorRequest request;
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(0));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   auto *input_queues = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
   input_queues->set_queue_id(0);
@@ -3998,8 +3985,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Success) {
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(handler.context_->rank_id_, "0");;
-  EXPECT_EQ(handler.context_->rank_table_, "rank_table_test");
   EXPECT_EQ(handler.context_->model_handles_.size(), 1);
   auto &handle = handler.context_->model_handles_[0U][0U];
   EXPECT_EQ(handle->dynamic_model_executor_->num_outputs_, 1);
@@ -4056,8 +4041,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Without_Max_attr_Succ
   // init request
   deployer::ExecutorRequest request;
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(0));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   auto *input_queues = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
   input_queues->set_queue_id(0);
@@ -4093,8 +4076,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Without_Max_attr_Succ
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(handler.context_->rank_id_, "0");;
-  EXPECT_EQ(handler.context_->rank_table_, "rank_table_test");
   EXPECT_EQ(handler.context_->model_handles_.size(), 1);
   auto &handle = handler.context_->model_handles_[0U][0U];
   EXPECT_EQ(handle->dynamic_model_executor_->num_outputs_, 1);
@@ -4150,8 +4131,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_with_retcode) {
   // init request
   deployer::ExecutorRequest request;
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(0));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   auto *input_queues = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
   input_queues->set_queue_id(0);
@@ -4246,8 +4225,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_null_data_flag) {
   // init request
   deployer::ExecutorRequest request;
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(0));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   auto *input_queues = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
   input_queues->set_queue_id(0);
@@ -4349,8 +4326,6 @@ TEST_F(STEST_helper_runtime, TestDynamicModel_WithInputAlign_Execute_Success) {
   // init request
   deployer::ExecutorRequest request;
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(0));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   auto *input_queues = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
   input_queues->set_queue_id(0);
@@ -4395,8 +4370,6 @@ TEST_F(STEST_helper_runtime, TestDynamicModel_WithInputAlign_Execute_Success) {
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(handler.context_->rank_id_, "0");;
-  EXPECT_EQ(handler.context_->rank_table_, "rank_table_test");
   EXPECT_EQ(handler.context_->model_handles_.size(), 1);
   auto &handle = handler.context_->model_handles_[0U][0U];
   EXPECT_EQ(handle->dynamic_model_executor_->num_outputs_, 1);
@@ -4417,8 +4390,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_WithInputAlign_Execute_Succes
   // init request
   deployer::ExecutorRequest request;
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(0));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   auto *input_queues = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
   input_queues->set_queue_id(0);
@@ -4462,8 +4433,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_WithInputAlign_Execute_Succes
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(handler.context_->rank_id_, "0");;
-  EXPECT_EQ(handler.context_->rank_table_, "rank_table_test");
   EXPECT_EQ(handler.context_->model_handles_.size(), 1);
   auto &handle = handler.context_->model_handles_[0U][0U];
   EXPECT_EQ(handle->dynamic_model_executor_->num_outputs_, 1);
@@ -4521,8 +4490,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModelWithDummy_Execute_Success) {
   // init request
   deployer::ExecutorRequest request;
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(0));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   auto *input_queues = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
   input_queues->set_queue_id(0);
@@ -4558,8 +4525,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModelWithDummy_Execute_Success) {
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(handler.context_->rank_id_, "0");;
-  EXPECT_EQ(handler.context_->rank_table_, "rank_table_test");
   EXPECT_EQ(handler.context_->model_handles_.size(), 1);
   auto &handle = handler.context_->model_handles_[0U][0U];
   EXPECT_EQ(handle->dynamic_model_executor_->num_outputs_, 1);
@@ -5471,8 +5436,6 @@ TEST_F(STEST_helper_runtime, TestHostCpuEngineModel_Execute_Success) {
   // init request
   deployer::ExecutorRequest request;
   auto batch_load_model_messgae = request.mutable_batch_load_model_message();
-  batch_load_model_messgae->set_rank_table("rank_table_test");
-  batch_load_model_messgae->set_rank_id(std::to_string(0));
   deployer::ExecutorRequest_LoadModelRequest model_request;
   auto *input_queues = model_request.mutable_model_queues_attrs()->add_input_queues_attrs();
   input_queues->set_queue_id(0);
@@ -5502,8 +5465,6 @@ TEST_F(STEST_helper_runtime, TestHostCpuEngineModel_Execute_Success) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(handler.context_->rank_id_, "0");;
-  EXPECT_EQ(handler.context_->rank_table_, "rank_table_test");
   EXPECT_EQ(handler.context_->model_handles_.size(), 1);
   auto &handle = handler.context_->model_handles_[0U][0U];
   EXPECT_EQ(handle->dynamic_model_executor_->num_outputs_, 1);
@@ -5517,7 +5478,6 @@ TEST_F(STEST_helper_runtime, TestHostCpuEngineModel_Execute_Success) {
 TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlow) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GEFinalize();
 
   DeployerProxy::GetInstance().deployers_.clear();
   ResourceManager::GetInstance().Finalize();
@@ -5627,8 +5587,6 @@ TEST_F(STEST_helper_runtime, TestClearModelExceptionData_flowgw) {
   deployer::InitProcessResourceRequest init_process_resource_request;
   init_process_resource_request.set_device_id(0);
   init_process_resource_request.set_device_type(0);
-  init_process_resource_request.set_rank_table("rank_table");
-  init_process_resource_request.set_rank_id(0);
   std::vector<int32_t> res_ids_0 = {0};
   init_process_resource_request.mutable_res_ids()->Add(res_ids_0.begin(), res_ids_0.end());
   EXPECT_EQ(context.InitProcessResource(init_process_resource_request, response), SUCCESS);
