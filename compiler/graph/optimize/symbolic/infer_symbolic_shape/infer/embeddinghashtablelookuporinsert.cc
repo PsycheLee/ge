@@ -33,7 +33,7 @@ graphStatus InferShape4EmbeddingHashTableLookupOrInsert(gert::InferSymbolShapeCo
   const int64_t keys_dim = in_keys_shape->GetDimNum();
   auto product = Expression(Symbol(1));
   for (int64_t i = 0; i < keys_dim; i++) {
-    product *= in_keys_shape->GetDim(i);
+    product = product * in_keys_shape->GetDim(i);
   }
 
   out_shape->Clear();
