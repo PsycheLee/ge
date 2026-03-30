@@ -541,12 +541,12 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
 graphStatus SymbolicShapeInference::PrintSymbolShapeInfo(const OpDescPtr &op_desc,
     const std::string &stage) const {
   if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
-    return GRAPH_SUCCESS;
+//    return GRAPH_SUCCESS;
   }
   if (stage.compare("After_Infer_Symbol") == 0) {
     GE_ASSERT_SUCCESS(CheckOutputSymbolDimNumValid(op_desc));
   }
-  GELOGD("%s", DebugInOutSymbolInfo(op_desc, stage).c_str());
+  GELOGE(1, "%s", DebugInOutSymbolInfo(op_desc, stage).c_str());
   return GRAPH_SUCCESS;
 }
 
