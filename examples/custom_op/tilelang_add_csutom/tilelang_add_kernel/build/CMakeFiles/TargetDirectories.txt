@@ -1,0 +1,8 @@
+/mnt/workspace/gitCode/ge/examples/custom_op/tilelang_add_csutom/tilelang_add_kernel/build/CMakeFiles/install/strip.dir
+/mnt/workspace/gitCode/ge/examples/custom_op/tilelang_add_csutom/tilelang_add_kernel/build/CMakeFiles/install.dir
+/mnt/workspace/gitCode/ge/examples/custom_op/tilelang_add_csutom/tilelang_add_kernel/build/CMakeFiles/list_install_components.dir
+/mnt/workspace/gitCode/ge/examples/custom_op/tilelang_add_csutom/tilelang_add_kernel/build/CMakeFiles/install/local.dir
+/mnt/workspace/gitCode/ge/examples/custom_op/tilelang_add_csutom/tilelang_add_kernel/build/CMakeFiles/ALL.dir
+/mnt/workspace/gitCode/ge/examples/custom_op/tilelang_add_csutom/tilelang_add_kernel/build/CMakeFiles/edit_cache.dir
+/mnt/workspace/gitCode/ge/examples/custom_op/tilelang_add_csutom/tilelang_add_kernel/build/CMakeFiles/tilelang_add_custom.dir
+/mnt/workspace/gitCode/ge/examples/custom_op/tilelang_add_csutom/tilelang_add_kernel/build/CMakeFiles/rebuild_cache.dir

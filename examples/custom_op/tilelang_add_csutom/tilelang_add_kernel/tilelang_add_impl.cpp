@@ -14,11 +14,6 @@
 #include <c10/core/DeviceType.h>
 #include <torch_npu/csrc/core/npu/NPUStream.h>
 
-aclrtStream g_stream = nullptr;
-
-void SetExternalStream(aclrtStream ext_stream) {
-    g_stream = ext_stream;
-}
 
 // 辅助函数：将 PyTorch 数据类型转换为 ACL 数据类型
 aclDataType convertTorchDtypeToAcl(c10::ScalarType dtype) {
@@ -78,8 +73,6 @@ void destroyAclTensor(aclTensor* tensor) {
     }
 }
 
-namespace tilelang_op {
-
 // 辅助函数：创建 alpha 标量
 template<typename T>
 aclScalar* createAlphaScalar(T alpha_value, aclDataType dtype) {
@@ -104,10 +97,6 @@ at::Tensor add_aclnn_impl(const at::Tensor& x, const at::Tensor& y) {
     // 3. 获取当前 NPU Stream（PyTorch 管理的 Stream）
     auto stream = c10_npu::getCurrentNPUStream();
     aclrtStream acl_stream = stream.stream();
-    // if (g_stream != nullptr) {
-    //     ACL_APP_LOG(ACL_INFO, "***************************** replace aclnnAdd from stream %p to %p", acl_stream, g_stream);
-    //     acl_stream = g_stream;
-    // }
     
     // 4. 转换为 aclTensor
     aclTensor* acl_x = torchTensorToAclTensor(x);
@@ -201,6 +190,8 @@ static at::Tensor cpu_add_host(const at::Tensor& x, const at::Tensor& y) {
     return z;
 }
 
+// 以下是提供的注册到torch的交付件
+namespace tilelang_op {
 /**
  * CPU dispatch 入口：输入已在 CPU，直接计算
  * 由 GE AddCustom::Execute 通过 Dispatcher 调用
@@ -214,7 +205,12 @@ at::Tensor cpu_add_cpu(const at::Tensor& x, const at::Tensor& y) {
     return cpu_add_host(x, y);
 }
 
+at::Tensor tiling_add_npu_impl(const at::Tensor& x, const at::Tensor& y) {
+    // 调用aclnn为实现作为npu实现
+    return add_aclnn_impl(x, y);
+}
 }  // namespace tilelang_op
+
 
 // 定义算子 schema
 TORCH_LIBRARY(tilelang_op, m) {
@@ -228,13 +224,12 @@ TORCH_LIBRARY(tilelang_op, m) {
 
 // PrivateUse1 key：供 Python eager 模式 NPU tensor 调用
 TORCH_LIBRARY_IMPL(tilelang_op, PrivateUse1, m) {
-    m.impl("tilelang_add", TORCH_FN(tilelang_op::add_aclnn_impl));
+    m.impl("tilelang_add", TORCH_FN(tilelang_op::tiling_add_npu_impl));
 }
 
 // Meta key：torchair / torch.compile 图模式形状推导
 TORCH_LIBRARY_IMPL(tilelang_op, Meta, m) {
     m.impl("tilelang_add", [](const at::Tensor& x, const at::Tensor& y) -> at::Tensor {
-        std::cout << "*********************** meta infer" << std::endl;
         return at::empty_like(x);
     });
 }

@@ -1,6 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-find_package(ASC REQUIRED)
-project(cpu_add_custom LANGUAGES ASC CXX)
+project(cpu_add_custom LANGUAGES CXX)
 
 set(ASCEND_PATH $ENV{ASCEND_HOME_PATH})
 set(INCLUDE_DIR ${ASCEND_PATH}/include)
@@ -13,12 +12,14 @@ set(common_compile_definitions
 )
 
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
-
+message(STATUS "Python thj executable: ${Python_EXECUTABLE}")
+message(STATUS "===================================================")
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -c "import torch; print(torch.utils.cmake_prefix_path)"
     OUTPUT_STRIP_TRAILING_WHITESPACE
     OUTPUT_VARIABLE TORCH_CMAKE_PREFIX_PATH
 )
+#set(TORCH_CMAKE_PREFIX_PATH /opt/buildtools/Python-3.11.4/lib/python3.11/site-packages/torch)
 find_package(Torch REQUIRED HINTS ${TORCH_CMAKE_PREFIX_PATH})
 
 execute_process(
@@ -29,13 +30,10 @@ execute_process(
 set(TORCH_NPU_INCLUDE_DIRS ${TORCH_NPU_PATH}/include)
 set(TORCH_NPU_LIBRARIES ${TORCH_NPU_PATH}/lib)
 
-add_definitions(-D__ASCEND_C__)
-
 add_library(${PROJECT_NAME} SHARED
     cpu_add_kernel/cpu_add_impl.cpp
     cpu_add_kernel/custom_op.cpp
 )
-target_compile_definitions(${PROJECT_NAME} PRIVATE __ASCEND_C__)
 
 # 固定 .so 名字，与 ascendc_add_custom 保持一致
 set_target_properties(${PROJECT_NAME} PROPERTIES

@@ -14,43 +14,18 @@
 # EXTERNAL cache entries
 ########################
 
-ASCENDC_CMAKE_SCRIPTS_PATH:STRING=/home/developer/Ascend/cann-9.0.0/compiler/tikcpp/ascendc_kernel_cmake/fwk_modules
-
-ASCENDC_INSTALL_PREFIX:PATH=
-
-ASCEND_CANN_PACKAGE_PATH:PATH=/home/developer/Ascend/cann-9.0.0
-
-ASCEND_CHECK_OPTYPE_DUPLICATE:BOOL=FALSE
-
-ASCEND_COMPUTE_UNIT:STRING=ascend910b
-
-ASCEND_PACK_SHARED_LIBRARY:BOOL=False
-
-ASCEND_PYTHON_EXECUTABLE:STRING=python3
-
-//The directory containing a CMake configuration file for ASC.
-ASC_DIR:PATH=/home/developer/Ascend/cann-9.0.0/compiler/tikcpp/ascendc_kernel_cmake
-
 //Path to a program.
 CMAKE_ADDR2LINE:FILEPATH=/usr/bin/addr2line
 
 //Path to a program.
 CMAKE_AR:FILEPATH=/usr/bin/ar
 
-//ASC Compiler
-CMAKE_ASC_COMPILER:FILEPATH=/home/developer/Ascend/cann-9.0.0/bin/bisheng
-
-//ASC ld.lld Linker
-CMAKE_ASC_LLD_LINKER:FILEPATH=/home/developer/Ascend/cann-9.0.0/aarch64-linux/ccec_compiler/bin/ld.lld
-
-CMAKE_BUILD_TYPE:STRING=Release
+//Choose the type of build, options are: None Debug Release RelWithDebInfo
+// MinSizeRel ...
+CMAKE_BUILD_TYPE:STRING=
 
 //Enable/Disable color output during build.
 CMAKE_COLOR_MAKEFILE:BOOL=ON
-
-CMAKE_CROSS_LIBRARY_PATH:PATH=
-
-CMAKE_CROSS_PLATFORM_COMPILER:PATH=/your/cross/compiler/path
 
 //CXX compiler
 CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/c++
@@ -208,28 +183,14 @@ CMAKE_STRIP:FILEPATH=/usr/bin/strip
 // Studio IDE projects all commands are done without /nologo.
 CMAKE_VERBOSE_MAKEFILE:BOOL=FALSE
 
-ENABLE_BINARY_PACKAGE:BOOL=TRUE
-
-ENABLE_COPY_KERNEL_SRC_TO_ASCENDC:BOOL=FALSE
-
-ENABLE_CROSS_COMPILE:BOOL=FALSE
-
-ENABLE_SOURCE_PACKAGE:BOOL=TRUE
-
-ENABLE_TEST:BOOL=FALSE
-
 //The directory containing a CMake configuration file for Torch.
 Torch_DIR:PATH=Torch_DIR-NOTFOUND
-
-_ASCEND_CANN_PACKAGE_PATH:PATH=/home/developer/Ascend/cann-9.0.0
 
 //Value Computed by CMake
 cpu_add_custom_BINARY_DIR:STATIC=/mnt/workspace/gitCode/ge/examples/custom_op/cpu_add_custom/build
 
 //Value Computed by CMake
 cpu_add_custom_SOURCE_DIR:STATIC=/mnt/workspace/gitCode/ge/examples/custom_op/cpu_add_custom
-
-vendor_name:STRING=customize
 
 
 ########################
@@ -240,9 +201,6 @@ vendor_name:STRING=customize
 CMAKE_ADDR2LINE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_AR
 CMAKE_AR-ADVANCED:INTERNAL=1
-//ADVANCED property for variable: CMAKE_ASC_COMPILER
-CMAKE_ASC_COMPILER-ADVANCED:INTERNAL=1
-CMAKE_ASC_COMPILER_WORKS:INTERNAL=1
 //This is the directory where this CMakeCache.txt was created
 CMAKE_CACHEFILE_DIR:INTERNAL=/mnt/workspace/gitCode/ge/examples/custom_op/cpu_add_custom/build
 //Major version of cmake used to create the current loaded cache
