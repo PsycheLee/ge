@@ -305,6 +305,7 @@ target_link_libraries(ge_common_base
         runtime
         acl_rt
         graph_base
+        graph
         ascend_protobuf
         c_sec
         acl_rt
