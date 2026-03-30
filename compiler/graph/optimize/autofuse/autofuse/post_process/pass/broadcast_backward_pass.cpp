@@ -297,8 +297,6 @@ bool IsMulInputsCanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePt
   return true;
 }
 
-
-
 bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nodes, AscGraph &graph,
                  std::set<NodePtr> &mul_input_nodes) {
   if (next_node->GetType() == kStoreType) {
