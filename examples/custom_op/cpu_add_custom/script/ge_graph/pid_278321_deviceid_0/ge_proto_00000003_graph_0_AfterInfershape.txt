@@ -1,0 +1,1195 @@
+graph {
+  name: "graph_1"
+  input: "arg0_1:0"
+  input: "arg1_1:0"
+  op {
+    name: "arg0_1"
+    type: "Data"
+    input: ""
+    attr {
+      key: "_input_name_key"
+      value {
+        list {
+          s: "x"
+        }
+      }
+    }
+    attr {
+      key: "_input_name_value"
+      value {
+        list {
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "_output_name_key"
+      value {
+        list {
+          s: "y"
+        }
+      }
+    }
+    attr {
+      key: "_output_name_value"
+      value {
+        list {
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "_src_out_peer_index_for_ge_txt_load"
+      value {
+        list {
+          i: -1
+        }
+      }
+    }
+    attr {
+      key: "index"
+      value {
+        i: 0
+      }
+    }
+    input_desc {
+      dtype: DT_FLOAT
+      shape {
+        dim: 8
+        dim: 2048
+      }
+      layout: "ND"
+      attr {
+        key: "_meta"
+        value {
+          s: "Tensor(dtype=torch.float32, shape=torch.Size([8, 2048])"
+        }
+      }
+      attr {
+        key: "format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_format"
+        value {
+          s: "ND"
+        }
+      }
+      attr {
+        key: "origin_format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_shape"
+        value {
+          list {
+            i: 8
+            i: 2048
+            val_type: VT_LIST_INT
+          }
+        }
+      }
+      attr {
+        key: "origin_shape_initialized"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      size: 65536
+      device_type: "NPU"
+    }
+    output_desc {
+      dtype: DT_FLOAT
+      shape {
+        dim: 8
+        dim: 2048
+      }
+      layout: "ND"
+      attr {
+        key: "format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_data_type"
+        value {
+          s: "DT_FLOAT"
+        }
+      }
+      attr {
+        key: "origin_format"
+        value {
+          s: "ND"
+        }
+      }
+      attr {
+        key: "origin_format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_format_is_set"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape"
+        value {
+          list {
+            i: 8
+            i: 2048
+            val_type: VT_LIST_INT
+          }
+        }
+      }
+      attr {
+        key: "origin_shape_initialized"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      attr {
+        key: "placement"
+        value {
+          i: 0
+        }
+      }
+      attr {
+        key: "shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      size: 65568
+      device_type: "NPU"
+      real_dim_cnt: 2
+    }
+  }
+  op {
+    name: "arg1_1"
+    type: "Data"
+    input: ""
+    attr {
+      key: "_input_name_key"
+      value {
+        list {
+          s: "x"
+        }
+      }
+    }
+    attr {
+      key: "_input_name_value"
+      value {
+        list {
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "_output_name_key"
+      value {
+        list {
+          s: "y"
+        }
+      }
+    }
+    attr {
+      key: "_output_name_value"
+      value {
+        list {
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "_src_out_peer_index_for_ge_txt_load"
+      value {
+        list {
+          i: -1
+        }
+      }
+    }
+    attr {
+      key: "index"
+      value {
+        i: 1
+      }
+    }
+    id: 1
+    input_desc {
+      dtype: DT_FLOAT
+      shape {
+        dim: 8
+        dim: 2048
+      }
+      layout: "ND"
+      attr {
+        key: "_meta"
+        value {
+          s: "Tensor(dtype=torch.float32, shape=torch.Size([8, 2048])"
+        }
+      }
+      attr {
+        key: "format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_format"
+        value {
+          s: "ND"
+        }
+      }
+      attr {
+        key: "origin_format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_shape"
+        value {
+          list {
+            i: 8
+            i: 2048
+            val_type: VT_LIST_INT
+          }
+        }
+      }
+      attr {
+        key: "origin_shape_initialized"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      size: 65536
+      device_type: "NPU"
+    }
+    output_desc {
+      dtype: DT_FLOAT
+      shape {
+        dim: 8
+        dim: 2048
+      }
+      layout: "ND"
+      attr {
+        key: "format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_data_type"
+        value {
+          s: "DT_FLOAT"
+        }
+      }
+      attr {
+        key: "origin_format"
+        value {
+          s: "ND"
+        }
+      }
+      attr {
+        key: "origin_format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_format_is_set"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape"
+        value {
+          list {
+            i: 8
+            i: 2048
+            val_type: VT_LIST_INT
+          }
+        }
+      }
+      attr {
+        key: "origin_shape_initialized"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      attr {
+        key: "placement"
+        value {
+          i: 0
+        }
+      }
+      attr {
+        key: "shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      size: 65568
+      device_type: "NPU"
+      real_dim_cnt: 2
+    }
+  }
+  op {
+    name: "AddCustom"
+    type: "AddCustom"
+    input: "arg1_1:0"
+    input: "arg0_1:0"
+    attr {
+      key: "_inference_rule"
+      value {
+        s: "{\n  \"shape\": {\n    \"inputs\": [\n      null,\n      null\n    ],\n    \"outputs\": [\n      [\n        \"8\",\n        \"2048\"\n      ]\n    ]\n  },\n  \"dtype\": [\n    0\n  ]\n}"
+      }
+    }
+    attr {
+      key: "_input_name_key"
+      value {
+        list {
+          s: "x"
+          s: "y"
+        }
+      }
+    }
+    attr {
+      key: "_input_name_value"
+      value {
+        list {
+          i: 0
+          i: 1
+        }
+      }
+    }
+    attr {
+      key: "_ir_inputs_key"
+      value {
+        list {
+          s: "x"
+          s: "y"
+        }
+      }
+    }
+    attr {
+      key: "_ir_inputs_value"
+      value {
+        list {
+          i: 0
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "_ir_outputs_key"
+      value {
+        list {
+          s: "z"
+        }
+      }
+    }
+    attr {
+      key: "_ir_outputs_value"
+      value {
+        list {
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "_output_name_key"
+      value {
+        list {
+          s: "z"
+        }
+      }
+    }
+    attr {
+      key: "_output_name_value"
+      value {
+        list {
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "_src_out_peer_index_for_ge_txt_load"
+      value {
+        list {
+          i: 0
+          i: 0
+        }
+      }
+    }
+    id: 2
+    input_desc {
+      dtype: DT_FLOAT
+      shape {
+        dim: 8
+        dim: 2048
+      }
+      layout: "ND"
+      attr {
+        key: "_meta"
+        value {
+          s: "Tensor(dtype=torch.float32, shape=torch.Size([8, 2048])"
+        }
+      }
+      attr {
+        key: "format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_data_type"
+        value {
+          s: "DT_FLOAT"
+        }
+      }
+      attr {
+        key: "origin_format"
+        value {
+          s: "ND"
+        }
+      }
+      attr {
+        key: "origin_format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_shape"
+        value {
+          list {
+            i: 8
+            i: 2048
+            val_type: VT_LIST_INT
+          }
+        }
+      }
+      attr {
+        key: "origin_shape_initialized"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      attr {
+        key: "shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      device_type: "NPU"
+      real_dim_cnt: 2
+    }
+    input_desc {
+      dtype: DT_FLOAT
+      shape {
+        dim: 8
+        dim: 2048
+      }
+      layout: "ND"
+      attr {
+        key: "_meta"
+        value {
+          s: "Tensor(dtype=torch.float32, shape=torch.Size([8, 2048])"
+        }
+      }
+      attr {
+        key: "format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_data_type"
+        value {
+          s: "DT_FLOAT"
+        }
+      }
+      attr {
+        key: "origin_format"
+        value {
+          s: "ND"
+        }
+      }
+      attr {
+        key: "origin_format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_shape"
+        value {
+          list {
+            i: 8
+            i: 2048
+            val_type: VT_LIST_INT
+          }
+        }
+      }
+      attr {
+        key: "origin_shape_initialized"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      attr {
+        key: "shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      device_type: "NPU"
+      real_dim_cnt: 2
+    }
+    output_desc {
+      dtype: DT_FLOAT
+      shape {
+        dim: 8
+        dim: 2048
+      }
+      layout: "ND"
+      attr {
+        key: "_fx_tensor_name"
+        value {
+          s: "cpu_add-cpu_ops.cpu_add.default.OUTPUT.0"
+        }
+      }
+      attr {
+        key: "_meta"
+        value {
+          s: "Tensor(dtype=torch.float32, shape=torch.Size([8, 2048])"
+        }
+      }
+      attr {
+        key: "format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_data_type"
+        value {
+          s: "DT_FLOAT"
+        }
+      }
+      attr {
+        key: "origin_format"
+        value {
+          s: "ND"
+        }
+      }
+      attr {
+        key: "origin_format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_shape"
+        value {
+          list {
+            i: 8
+            i: 2048
+            val_type: VT_LIST_INT
+          }
+        }
+      }
+      attr {
+        key: "origin_shape_initialized"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      device_type: "NPU"
+      real_dim_cnt: 2
+    }
+  }
+  op {
+    name: "NetOutput"
+    type: "NetOutput"
+    input: "AddCustom:0"
+    attr {
+      key: "_datadump_original_op_names"
+      value {
+        list {
+          val_type: VT_LIST_STRING
+        }
+      }
+    }
+    attr {
+      key: "_input_name_key"
+      value {
+        list {
+          s: "input0"
+        }
+      }
+    }
+    attr {
+      key: "_input_name_value"
+      value {
+        list {
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "_src_out_peer_index_for_ge_txt_load"
+      value {
+        list {
+          i: 0
+        }
+      }
+    }
+    attr {
+      key: "is_input_const"
+      value {
+        list {
+          b: false
+          val_type: VT_LIST_BOOL
+        }
+      }
+    }
+    attr {
+      key: "true_branch_stream"
+      value {
+        i: 0
+      }
+    }
+    id: 3
+    is_input_const: false
+    input_desc {
+      dtype: DT_FLOAT
+      shape {
+        dim: 8
+        dim: 2048
+      }
+      layout: "ND"
+      attr {
+        key: "_fx_tensor_name"
+        value {
+          s: "cpu_add-cpu_ops.cpu_add.default.OUTPUT.0"
+        }
+      }
+      attr {
+        key: "_meta"
+        value {
+          s: "Tensor(dtype=torch.float32, shape=torch.Size([8, 2048])"
+        }
+      }
+      attr {
+        key: "format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_data_type"
+        value {
+          s: "DT_FLOAT"
+        }
+      }
+      attr {
+        key: "origin_format"
+        value {
+          s: "ND"
+        }
+      }
+      attr {
+        key: "origin_format_for_int"
+        value {
+          i: 2
+        }
+      }
+      attr {
+        key: "origin_shape"
+        value {
+          list {
+            i: 8
+            i: 2048
+            val_type: VT_LIST_INT
+          }
+        }
+      }
+      attr {
+        key: "origin_shape_initialized"
+        value {
+          b: true
+        }
+      }
+      attr {
+        key: "origin_shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      attr {
+        key: "shape_range"
+        value {
+          list_list_int {
+          }
+        }
+      }
+      device_type: "NPU"
+      real_dim_cnt: 2
+    }
+  }
+  attr {
+    key: "GlobalOptions"
+    value {
+      func {
+        name: "GlobalOptions"
+        attr {
+          key: "ge.deterministic"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.enableSingleStream"
+          value {
+            s: "false"
+          }
+        }
+        attr {
+          key: "ge.exec.allow_hf32"
+          value {
+            s: "10"
+          }
+        }
+        attr {
+          key: "ge.exec.deviceId"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.exec.enableEngineParallel"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.exec.staticMemoryPolicy"
+          value {
+            s: "2"
+          }
+        }
+        attr {
+          key: "ge.exportCompileStat"
+          value {
+            s: "2"
+          }
+        }
+        attr {
+          key: "ge.fpCeilingMode"
+          value {
+            s: "2"
+          }
+        }
+        attr {
+          key: "ge.hardwareInfo"
+          value {
+            s: "ai_core_cnt:20;cube_core_cnt:20;vector_core_cnt:40;l2_size:201326592;memory_size:65452113920"
+          }
+        }
+        attr {
+          key: "ge.jit_compile"
+          value {
+            s: "2"
+          }
+        }
+        attr {
+          key: "ge.oo.level"
+          value {
+            s: "O3"
+          }
+        }
+        attr {
+          key: "ge.opSelectImplmode"
+          value {
+            s: "high_precision"
+          }
+        }
+        attr {
+          key: "ge.socVersion"
+          value {
+            s: "Ascend910B3"
+          }
+        }
+        attr {
+          key: "ge.tiling_schedule_optimize"
+          value {
+            s: "0"
+          }
+        }
+      }
+    }
+  }
+  attr {
+    key: "GraphOptions"
+    value {
+      func {
+        name: "GraphOptions"
+        attr {
+          key: "clone_input"
+          value {
+            s: "1"
+          }
+        }
+        attr {
+          key: "disable_mempool_reuse_in_same_fx"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "enable_output_clone"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "frozenInput"
+          value {
+            s: "0,0"
+          }
+        }
+        attr {
+          key: "ge.deterministic"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.exec.allTensorNotEmpty"
+          value {
+            s: "1"
+          }
+        }
+        attr {
+          key: "ge.exec.atomicCleanPolicy"
+          value {
+            s: "1"
+          }
+        }
+        attr {
+          key: "ge.exec.memoryOptimizationPolicy"
+          value {
+            s: "MemoryPriority"
+          }
+        }
+        attr {
+          key: "ge.exec.outputReuseMemIndexes"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.exec.reuseZeroCopyMemory"
+          value {
+            s: "1"
+          }
+        }
+        attr {
+          key: "ge.featureBaseRefreshable"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.inputHintShape"
+          value {
+            s: "0:[8, 2048];1:[8, 2048]"
+          }
+        }
+        attr {
+          key: "ge.jit_compile"
+          value {
+            s: "2"
+          }
+        }
+        attr {
+          key: "ge.topoSortingMode"
+          value {
+            s: "1"
+          }
+        }
+        attr {
+          key: "mode"
+          value {
+            s: "max-autotune"
+          }
+        }
+        attr {
+          key: "opt_module.aoe"
+          value {
+            s: "ALL"
+          }
+        }
+        attr {
+          key: "opt_module.fe"
+          value {
+            s: "ALL"
+          }
+        }
+        attr {
+          key: "opt_module.op_tune"
+          value {
+            s: "ALL"
+          }
+        }
+        attr {
+          key: "opt_module.pass"
+          value {
+            s: "ALL"
+          }
+        }
+        attr {
+          key: "opt_module.rl_tune"
+          value {
+            s: "ALL"
+          }
+        }
+        attr {
+          key: "pattern_fusion_pass"
+          value {
+            s: "1"
+          }
+        }
+        attr {
+          key: "remove_noop_ops"
+          value {
+            s: "1"
+          }
+        }
+        attr {
+          key: "static_capture_size_limit"
+          value {
+            s: "64"
+          }
+        }
+      }
+    }
+  }
+  attr {
+    key: "SessionOptions"
+    value {
+      func {
+        name: "SessionOptions"
+        attr {
+          key: "ge.deterministic"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.enableSingleStream"
+          value {
+            s: "false"
+          }
+        }
+        attr {
+          key: "ge.exec.allow_hf32"
+          value {
+            s: "10"
+          }
+        }
+        attr {
+          key: "ge.exec.deviceId"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.exec.enableEngineParallel"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.exec.staticMemoryPolicy"
+          value {
+            s: "2"
+          }
+        }
+        attr {
+          key: "ge.exportCompileStat"
+          value {
+            s: "2"
+          }
+        }
+        attr {
+          key: "ge.hardwareInfo"
+          value {
+            s: "ai_core_cnt:20;cube_core_cnt:20;vector_core_cnt:40;l2_size:201326592;memory_size:65452113920"
+          }
+        }
+        attr {
+          key: "ge.oo.level"
+          value {
+            s: "O3"
+          }
+        }
+        attr {
+          key: "ge.opSelectImplmode"
+          value {
+            s: "high_precision"
+          }
+        }
+        attr {
+          key: "ge.session_device_id"
+          value {
+            s: "0"
+          }
+        }
+        attr {
+          key: "ge.socVersion"
+          value {
+            s: "Ascend910B3"
+          }
+        }
+        attr {
+          key: "ge.tiling_schedule_optimize"
+          value {
+            s: "0"
+          }
+        }
+      }
+    }
+  }
+  attr {
+    key: "_executor_type"
+    value {
+      i: 1
+    }
+  }
+  attr {
+    key: "_graph_has_been_added"
+    value {
+      b: true
+    }
+  }
+  attr {
+    key: "_is_graph_inferred"
+    value {
+      b: true
+    }
+  }
+  attr {
+    key: "_session_graph_id"
+    value {
+      s: "0_0"
+    }
+  }
+}
+attr {
+  key: "event_num"
+  value {
+    i: 0
+  }
+}
+attr {
+  key: "label_num"
+  value {
+    i: 0
+  }
+}
+attr {
+  key: "memory_size"
+  value {
+    i: 0
+  }
+}
+attr {
+  key: "p2p_memory_size"
+  value {
+    i: 0
+  }
+}
+attr {
+  key: "stream_num"
+  value {
+    i: 0
+  }
+}
+attr {
+  key: "target_type"
+  value {
+    s: "MINI"
+  }
+}
+attr {
+  key: "weight_size"
+  value {
+    i: 0
+  }
+}
