@@ -13,9 +13,6 @@
 
 namespace ge {
 Status LabelGotoExTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
-    "  // ============================= LABEL_GOTO_EX ==============================="));
-  
   // memory type
   const uint32_t memory_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT,
                                           static_cast<uint32_t>(sizeof(uint64_t)));
@@ -36,18 +33,20 @@ Status LabelGotoExTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCon
   // stream
   uint32_t stream_id = context.task_def.stream_id();
   
+  // 渲染
   std::string op_head = "op" + std::to_string(context.task_def.label_goto_ex().op_index()) + "_";
   std::string index_value_name = op_head + "index_value";
   std::string label_list_name = op_head + "label_list";
-
   std::stringstream code_stream;
-
   code_stream << "  void *" + index_value_name + "{nullptr};\n";
   code_stream << "  void *" + label_list_name + "{nullptr};\n";
   code_stream << "  OM2_CHK_STATUS(GetLabelGotoAddr(" + std::to_string(label_index)
                  + ", " + label_list_name + ", label_goto_args_, label_list_));\n";
   code_stream << "  OM2_CHK_STATUS(MallocDynamicMemory(" + index_value_name + ", sizeof(uint64_t), " + std::to_string(memory_type) + "));\n";
   code_stream << "  label_goto_ex_index_values_.push_back(" + index_value_name + ");\n";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
+    + " ==============================="));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelLabelGotoExDistribute("
     + index_value_name + ", " + std::to_string(kGotoBranchMax) + ", " + label_list_name + ", stream_list_["

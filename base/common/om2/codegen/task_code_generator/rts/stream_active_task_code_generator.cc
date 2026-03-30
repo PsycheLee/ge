@@ -16,9 +16,6 @@
 namespace ge {
 
 Status StreamActiveTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
-    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
-    + " ==============================="));
   uint32_t stream_id = context.task_def.stream_id();
   const uint32_t op_index =  task_def.stream_active().op_index();
   
@@ -58,8 +55,13 @@ Status StreamActiveTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCo
            context.op_desc.GetType().c_str(), context.runtime_param.stream_num);
     return INTERNAL_ERROR;
   }
+
+  // 渲染
   std::string op_head = "op" + std::to_string(op_index) + "_";
   std::string op_name_str = op_head + "name";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
+    + " ==============================="));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  const char *" + op_name_str + " = \""
     + context.op_desc.GetName() + "\";"));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelStreamActiveDistribute(" + op_name_str

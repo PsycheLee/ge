@@ -44,7 +44,6 @@ Status LabelSwitchByIndexTaskCodeGenerator::GenTaskDistributionCode(TaskDistribu
     return INTERNAL_ERROR;
   }
 
-
   std::vector<rtLabel_t> label_used(static_cast<size_t>(branch_max), nullptr);
   for (size_t idx = 0U; idx < label_idx_list.size(); ++idx) {
     const uint32_t label_id = label_idx_list[idx];
@@ -52,10 +51,10 @@ Status LabelSwitchByIndexTaskCodeGenerator::GenTaskDistributionCode(TaskDistribu
     label_used[idx] = label_list_[static_cast<size_t>(label_id)];
   }
 
+  // 渲染
   std::stringstream code_stream;
   std::string label_used_name = op_head + "label_used";
   std::string label_list_name = op_head + "label_list";
-
   code_stream << "  std::vector<rtLabel_t> "<< label_used_name << "(static_cast<size_t>("
               << std::to_string(branch_max) << ", nullptr);\n"
   for (size_t idx = 0U; idx < label_idx_list.size(); ++idx) {
@@ -66,8 +65,10 @@ Status LabelSwitchByIndexTaskCodeGenerator::GenTaskDistributionCode(TaskDistribu
   code_stream << "  aclrtLabelList " + label_list_name + "{nullptr};\n";
   code_stream << "  aclrtCreateLabelList(" + label_used_name + ".data(), " +label_used_name + ".size(), &"
                  + label_list_name + ");\n";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
+    + " ==============================="));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
-
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelLabelSwitchByIndexDistribute("
     + input_addr_nodes_[0].var_name +", "
     + std::to_string(branch_max) + ", " + label_list_name + ", stream_list_[" + std::to_string(stream_id) + "]));"

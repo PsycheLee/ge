@@ -13,8 +13,6 @@
 
 namespace ge {
 Status LabelSetTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
-    "  // ============================= LABEL_SET ==============================="));
   uint32_t stream_id = context.task_def.stream_id();
   uint32_t label_index = 0U;
   if (!AttrUtils::GetInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index)) {
@@ -35,6 +33,10 @@ Status LabelSetTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContex
     return FAILED;
   }
   
+  // 渲染
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
+    + " ==============================="));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelLabelSetDistribute(label_list_[" +
     std::to_string(label_index) + "], stream_list_[" + std::to_string(stream_id) + "]));"));
   return SUCCESS;
