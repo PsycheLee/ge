@@ -103,6 +103,31 @@ HcclResult DlHcclFunction::init() {
                                                        s32 *len))dlsym(dl_hcomm_handle, "HcomGetandClearOverFlowTasks");
   CHK_PTR_NULL(dlHcomGetandClearOverFlowTasksFunc);
 
+  // 图模式相关函数
+  dlHcclCreateOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr *))dlsym(dl_hccl_handle, "HcclCreateOpParamGraphMode");
+  CHK_PTR_NULL(dlHcclCreateOpParamGraphModeFunc);
+
+  dlHcclDestroyOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr))dlsym(dl_hccl_handle, "HcclDestroyOpParamGraphMode");
+  CHK_PTR_NULL(dlHcclDestroyOpParamGraphModeFunc);
+
+  dlHcclSetOpParamGraphModeOpTypeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeOpType");
+  CHK_PTR_NULL(dlHcclSetOpParamGraphModeOpTypeFunc);
+
+  dlHcclSetAivSelectOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, const char *, u64, void *, HcclDataType, HcclReduceOp, HcclCMDType, u32, bool))dlsym(dl_hccl_handle, "HcclSetAivSelectOpParamGraphMode");
+  CHK_PTR_NULL(dlHcclSetAivSelectOpParamGraphModeFunc);
+
+  dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOfflineGraphMode");
+  CHK_PTR_NULL(dlHcclCalcOpResOfflineGraphModeFunc);
+
+  dlHcclCalcOpResOnlineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *))dlsym(dl_hccl_handle, "HcclCalcOpResOnlineGraphMode");
+  CHK_PTR_NULL(dlHcclCalcOpResOnlineGraphModeFunc);
+
+  dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclAllGatherGraphMode");
+  CHK_PTR_NULL(dlHcclAllGatherGraphModeFunc);
+
+  dlHcclSetAivCoreLimitGraphModeFunc = (HcclResult (*)(const char *, u32))dlsym(dl_hccl_handle, "HcclSetAivCoreLimitGraphMode");
+  CHK_PTR_NULL(dlHcclSetAivCoreLimitGraphModeFunc);
+
   return HCCL_SUCCESS;
 }
 
@@ -188,4 +213,37 @@ HcclResult DlHcclFunction::dlHcclReduce(void *sendBuf, void *recvBuf, uint64_t c
 HcclResult DlHcclFunction::dlHcomGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr,
                                                           s32 *len) {
   return dlHcomGetandClearOverFlowTasksFunc(group, hcclDumpInfoPtr, len);
+}
+
+// 图模式相关函数实现
+HcclResult DlHcclFunction::dlHcclCreateOpParamGraphMode(OpParamGraphModePtr *opParam) {
+  return dlHcclCreateOpParamGraphModeFunc(opParam);
+}
+
+HcclResult DlHcclFunction::dlHcclDestroyOpParamGraphMode(OpParamGraphModePtr opParam) {
+  return dlHcclDestroyOpParamGraphModeFunc(opParam);
+}
+
+HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType) {
+  return dlHcclSetOpParamGraphModeOpTypeFunc(opParam, opType);
+}
+
+HcclResult DlHcclFunction::dlHcclSetAivSelectOpParamGraphMode(OpParamGraphModePtr opParam, const char *group, u64 count, void *counts, HcclDataType dataType, HcclReduceOp op, HcclCMDType opType, u32 aivCoreLimit, bool ifAiv) {
+  return dlHcclSetAivSelectOpParamGraphModeFunc(opParam, group, count, counts, dataType, op, opType, aivCoreLimit, ifAiv);
+}
+
+HcclResult DlHcclFunction::dlHcclCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
+  return dlHcclCalcOpResOfflineGraphModeFunc(opParam, opMemSize, streamNum, taskNum, aivCoreNum);
+}
+
+HcclResult DlHcclFunction::dlHcclCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
+  return dlHcclCalcOpResOnlineGraphModeFunc(opParam, opMemSize, streamNum, taskNum, aivCoreNum);
+}
+
+HcclResult DlHcclFunction::dlHcclAllGatherGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    return dlHcclAllGatherGraphModeFunc(sendBuf, recvBuf, sendCount, dataType, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult DlHcclFunction::dlHcclSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit) {
+    return dlHcclSetAivCoreLimitGraphModeFunc(group, aivCoreLimit);
 }
