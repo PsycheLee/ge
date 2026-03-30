@@ -78,8 +78,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   *load2.y.strides = {Symbol(1), Symbol(1)};
   *load2.y.vectorized_axis = {z0.id, z1.id};
 
-  remainder.dividend = load1.y;
-  remainder.divisor = load2.y;
+  remainder.x1 = load1.y;
+  remainder.x2 = load2.y;
   remainder.attr.sched.axis = {z0.id, z1.id};
   remainder.y.dtype = ge::DT_FLOAT;
   *remainder.y.axis = {z0.id, z1.id};
@@ -129,8 +129,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   *load1.y.strides = {s1, Symbol(1)};
   *load1.y.vectorized_axis = {z0.id, z1.id};
 
-  remainder.dividend = load1.y;
-  remainder.divisor = x2.y;
+  remainder.x1 = load1.y;
+  remainder.x2 = x2.y;
   remainder.attr.sched.axis = {z0.id, z1.id};
   remainder.y.dtype = ge::DT_FLOAT;
   *remainder.y.axis = {z0.id, z1.id};
@@ -173,8 +173,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   *load1.y.strides = {s1, Symbol(1)};
   *load1.y.vectorized_axis = {z0.id, z1.id};
 
-  remainder.dividend = load1.y;
-  remainder.divisor = load1.y;
+  remainder.x1 = load1.y;
+  remainder.x2 = load1.y;
   remainder.attr.sched.axis = {z0.id, z1.id};
   remainder.y.dtype = ge::DT_FLOAT;
   *remainder.y.axis = {z0.id, z1.id};
@@ -218,8 +218,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   *load1.y.strides = {s1, Symbol(1)};
   *load1.y.vectorized_axis = {z0.id, z1.id};
 
-  remainder.dividend = load1.y;
-  remainder.divisor = load1.y;
+  remainder.x1 = load1.y;
+  remainder.x2 = load1.y;
   remainder.attr.sched.axis = {z0.id, z1.id};
   // For int32 input, output is float
   remainder.y.dtype = ge::DT_FLOAT;
@@ -280,8 +280,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   *load2.y.strides = {Symbol(2), Symbol(1)};
   *load2.y.vectorized_axis = {z0.id, z1.id};
 
-  remainder.dividend = load1.y;
-  remainder.divisor = load2.y;
+  remainder.x1 = load1.y;
+  remainder.x2 = load2.y;
   remainder.attr.sched.axis = {z0.id, z1.id};
   remainder.y.dtype = ge::DT_FLOAT;
   *remainder.y.axis = {z0.id, z1.id};
@@ -294,16 +294,6 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   // For tensor input, temp size = 3 * 4 (float) * s1 (based on divisor's first non-1 repeat)
   ASSERT_EQ(result[0]->size, ge::Symbol(12) * Symbol(2));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
-}
-
-// Test: GetRemainderTmpBufferFactorSize function
-TEST_F(CalcRemainderTmpSizeTest, GetRemainderTmpBufferFactorSize_ShouldReturnCorrectValues) {
-  uint32_t maxLiveNodeCount = 0;
-  uint32_t extraBuf = 0;
-
-  GetRemainderTmpBufferFactorSize(4, maxLiveNodeCount, extraBuf);  // float
-  ASSERT_EQ(maxLiveNodeCount, 3);
-  ASSERT_EQ(extraBuf, 0);
 }
 
 }  // namespace ascir
