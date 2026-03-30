@@ -13,7 +13,7 @@
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
 #include "test_api_utils.h"
-#include "remainder.h"
+#include "api_regbase/remainder.h"
 
 using namespace AscendC;
 
@@ -45,7 +45,7 @@ class TestRegbaseApiRemainder :public testing::Test {
 
     GmToUb(l_x1, param.src0, param.size);
     GmToUb(l_x2, param.src1, param.size);
-    RemainderExtend(l_y, l_x1, l_x2, param.size);
+    RemainderExtendV2(l_y, l_x1, l_x2, param.size);
     UbToGm(param.y, l_y, param.size);
 }
 
