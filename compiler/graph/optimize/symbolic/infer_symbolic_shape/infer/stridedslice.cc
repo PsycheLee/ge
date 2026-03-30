@@ -394,7 +394,7 @@ Status ConstructAxis(const gert::InferSymbolShapeContext *context, int64_t input
   for (const auto &symbol : *symbols) {
     int64_t value = 0;
     if (!symbol.GetConstValue(value)) {
-      GELOGI("Axis value for node %s is not const.", context->GetNodeName());
+      GELOGE(1, "Axis value for node %s is not const.", context->GetNodeName());
       return UNSUPPORTED;
     }
     GE_ASSERT_TRUE(value < input_dim_num && value >= -input_dim_num, "Invalid axis value %lld for node %s.",
@@ -411,7 +411,7 @@ Status ConstructBeginList(const gert::InferSymbolShapeContext *context, const st
   std::vector<Expression> begin_values;
   graphStatus ret = GetValueFromInputConstData(context, kStartInputIndex, begin_values);
   if (ret != SUCCESS) {
-    GELOGI("Begin list is not const for node %s, error code %u.", context->GetNodeName(), static_cast<uint32_t>(ret));
+    GELOGE(1, "Begin list is not const for node %s, error code %u.", context->GetNodeName(), static_cast<uint32_t>(ret));
     return ret;
   }
   for (size_t i = 0UL; i < axes.size() && i < x_dims.size(); ++i) {
@@ -430,7 +430,7 @@ Status ConstructEndList(const gert::InferSymbolShapeContext *context, const std:
   std::vector<Expression> end_values;
   graphStatus ret = GetValueFromInputConstData(context, kEndInputIndex, end_values);
   if (ret != SUCCESS) {
-    GELOGI("End list is not const for node %s, error code %u.", context->GetNodeName(), static_cast<uint32_t>(ret));
+    GELOGE(1, "End list is not const for node %s, error code %u.", context->GetNodeName(), static_cast<uint32_t>(ret));
     return ret;
   }
   for (size_t i = 0UL; i < axes.size() && i < x_dims.size(); i++) {
@@ -452,7 +452,7 @@ Status ConstructStrideList(const gert::InferSymbolShapeContext *context, const s
 
   std::vector<Expression> stride_values;
   if (GetValueFromInputConstData(context, kStridesV2InputIndex, stride_values) != SUCCESS) {
-    GELOGW("Failed to get const stride values for node %s.", context->GetNodeName());
+    GELOGE(1, "Failed to get const stride values for node %s.", context->GetNodeName());
     return UNSUPPORTED;
   }
   for (size_t i = 0UL; i < axes.size() && i < x_dims.size(); i++) {
