@@ -21,9 +21,9 @@ namespace {
 const std::vector<std::string> kBasicBuilderLibs = {
     "libge_local_opskernel_builder.so",
     "libhost_cpu_opskernel_builder.so",
-    "librts_engine.so",
-    "libaicpu_ascend_engine.so",
-    "libaicpu_tf_engine.so",
+    "librts_kernel_builder.so",
+    "libaicpu_ascend_builder.so",
+    "libaicpu_tf_builder.so",
     "libdvpp_engine.so"
 };
 
