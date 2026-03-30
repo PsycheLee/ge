@@ -682,15 +682,6 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
     return HCCL_SUCCESS;
   }
 
-  DevType devType = HcomGetDeviceType();
-#ifdef MACRO_DEV_TYPE_NEW
-  if (devType == DevType::DEV_TYPE_950) {
-#else
-  if (devType == DevType::DEV_TYPE_910_95) {
-#endif
-    return HCCL_SUCCESS;
-  }
-
   // 离线模式不设置核数
   if (IsOfflineCompilation()) {
     HCCL_DEBUG("[TaskDefSetNumBlocks] IsOfflineCompilation, not set numBlocks");
@@ -1698,7 +1689,7 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
 
   u64 count = 0;
   const u32 deviceEight = 8;
-  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
+  ret = HcomOpUtils::GetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
               ret);
