@@ -20,9 +20,24 @@ find_package(benchmark CONFIG
     NO_CMAKE_FIND_ROOT_PATH
 )
 
-if(benchmark_FOUND)
+if(benchmark_FOUND AND NOT FORCE_REBUILD_CANN_3RD AND NOT TARGET_REBUILD_MODULE STREQUAL "benchmark")
     message(STATUS "[benchmark] benchmark found: ${benchmark_DIR}")
+    # 创建空target以支持依赖
+    ExternalProject_Add(benchmark_build
+                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/benchmark
+                        CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
     return()
+endif()
+
+# 判断是否需要清理已存在的安装
+if(benchmark_FOUND AND (FORCE_REBUILD_CANN_3RD OR TARGET_REBUILD_MODULE STREQUAL "benchmark"))
+    if(TARGET_REBUILD_MODULE STREQUAL "benchmark")
+        message(STATUS "[benchmark] Force rebuild enabled for benchmark, cleaning existing installation...")
+    elseif(FORCE_REBUILD_CANN_3RD)
+        message(STATUS "[benchmark] Force rebuild all enabled, cleaning existing installation...")
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/benchmark
+                    ERROR_QUIET)
 endif()
 
 message(STATUS "[benchmark] benchmark not found, finding binary file.")

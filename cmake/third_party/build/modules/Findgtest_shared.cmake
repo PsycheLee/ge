@@ -19,9 +19,24 @@ find_package(GTest CONFIG
     NO_CMAKE_FIND_ROOT_PATH
 )
 
-if(GTest_FOUND)
+if(GTest_FOUND AND NOT FORCE_REBUILD_CANN_3RD AND NOT TARGET_REBUILD_MODULE STREQUAL "gtest")
     message(STATUS "[GTest] GTest found: ${GTest_DIR}")
+    # 创建空target以支持依赖
+    ExternalProject_Add(gtest_shared_build
+                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/gtest_shared
+                        CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
     return()
+endif()
+
+# 判断是否需要清理已存在的安装
+if(GTest_FOUND AND (FORCE_REBUILD_CANN_3RD OR TARGET_REBUILD_MODULE STREQUAL "gtest"))
+    if(TARGET_REBUILD_MODULE STREQUAL "gtest")
+        message(STATUS "[GTest] Force rebuild enabled for gtest, cleaning existing installation...")
+    elseif(FORCE_REBUILD_CANN_3RD)
+        message(STATUS "[GTest] Force rebuild all enabled, cleaning existing installation...")
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/gtest_shared
+                    ERROR_QUIET)
 endif()
 
 message(STATUS "[GTest] GTest not found, finding binary file.")

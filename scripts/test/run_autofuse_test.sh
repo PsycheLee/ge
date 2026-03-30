@@ -974,7 +974,7 @@ main() {
 
   # Build third party libraries first
   echo "---------------- build third party packages start ----------------"
-  bash ${BASEPATH}/build_third_party.sh ${ASCEND_3RD_LIB_PATH} ${THREAD_NUM} ""
+  bash ${BASEPATH}/build_third_party.sh --cann_3rd_lib_path=${ASCEND_3RD_LIB_PATH} --j${THREAD_NUM} --module=llt
   if [ $? -ne 0 ]; then
     echo "build third party packages failed."
     exit 1

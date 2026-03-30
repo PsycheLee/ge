@@ -14,16 +14,20 @@ endif ()
 
 include(ExternalProject)
 
-set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp/abseil-cpp-20230802.1.tar.gz")
+set(ABSEIL_SOURCE_DIR "${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp")
+set(REQ_URL "${ABSEIL_SOURCE_DIR}/abseil-cpp-20230802.1.tar.gz")
 # 初始化可选参数列表
 set(ABSEIL_EXTRA_ARGS "")
 if(EXISTS ${REQ_URL})
-  message(STATUS "[abseil-cpp] ${REQ_URL} found.")
+  message(STATUS "[abseil-cpp] ${REQ_URL} found, abseil will not compile if not depended.")
+  list(APPEND ABSEIL_EXTRA_ARGS
+      SOURCE_DIR ${ABSEIL_SOURCE_DIR}
+  )
 else()
-  message(STATUS "[abseil-cpp] ${REQ_URL} not found, need download.")
+  message(STATUS "[abseil-cpp] ${REQ_URL} not found, set download link, abseil will not compile if not depended.")
   set(REQ_URL "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz")
   list(APPEND ABSEIL_EXTRA_ARGS
-      DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
+      DOWNLOAD_DIR ${ABSEIL_SOURCE_DIR}
   )
 endif()
 
@@ -35,7 +39,7 @@ ExternalProject_Add(abseil_build
                     CONFIGURE_COMMAND ""
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""
-                    EXCLUDE_FROM_ALL TRUE 
+                    EXCLUDE_FROM_ALL TRUE
 )
 
 ExternalProject_Get_Property(abseil_build SOURCE_DIR)

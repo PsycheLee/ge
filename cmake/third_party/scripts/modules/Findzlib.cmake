@@ -41,9 +41,9 @@ include(FindPackageHandleStandardArgs)
 string(CONCAT ZLIB_FAIL_MESSAGE
     "Could not find ${CMAKE_FIND_PACKAGE_NAME}.\n"
     "Please try the following step:\n"
-    "  1. Check zlib.h, libz.a, minizip/zip.h, libminizip.a in your zip path: ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib\n"
-    "  2. Update your zlib library: bash scripts/update_3rd_lib.sh --module=zlib --path=your/third_party/path\n"
-    "     For example: bash scripts/update_3rd_lib.sh --module=zlib --path=output/third_party\n"
+    "  1. Make sure zlib.h, libz.a, minizip/zip.h, libminizip.a exist in your third_party path\n"
+    "  2. Update your zlib library: bash build_third_party.sh --cann_3rd_lib_path=your/third_party/path --module=zlib_bin\n"
+    "     e.g., bash build_third_party.sh --cann_3rd_lib_path=output/third_party --module=zlib_bin\n"
 )
 
 find_package_handle_standard_args(zlib
