@@ -256,7 +256,7 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   const auto kernel_bin_size = sinkable_context->GetKernelBinSize();
   const bool has_kernel_bin = (kernel_bin_addr != nullptr) && (kernel_bin_size > 0U);
   if (has_kernel_bin) {
-    const std::string kernel_name = op_desc->GetName() + "_custom_kernel";
+    const std::string kernel_name = op_desc->GetType();
     std::vector<char> kernel_data(kernel_bin_addr, kernel_bin_addr + kernel_bin_size);
     auto tbe_kernel = std::make_shared<OpKernelBin>(kernel_name, std::move(kernel_data));
     GE_ASSERT_NOTNULL(tbe_kernel);
