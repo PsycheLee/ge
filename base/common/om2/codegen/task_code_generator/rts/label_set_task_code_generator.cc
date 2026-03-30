@@ -51,5 +51,9 @@ Status LabelSetTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplCo
   return SUCCESS;
 }
 
+int64_t LabelSetTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {
+  return static_cast<int64_t>(task_def.label_set().op_index());
+}
+
 REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_LABEL_SET, LabelSetTaskCodeGenerator);
 }  // namespace ge

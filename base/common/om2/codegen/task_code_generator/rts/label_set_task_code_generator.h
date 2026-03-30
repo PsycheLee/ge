@@ -18,6 +18,7 @@ class LabelSetTaskCodeGenerator : public TaskCodeGenerator {
  public:
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
   Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
+  int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 };
 }  // namespace ge
 
