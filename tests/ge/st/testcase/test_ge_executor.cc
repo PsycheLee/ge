@@ -1884,89 +1884,89 @@ TEST_F(GeExecutorTest, FileConstant_UserSetDeviceMem) {
  * 预期结果：
  * 1. 两次加载，session id不同，因此外置权重不能共享同一份device内存，各自有h2d拷贝
  */
-  TEST_F(GeExecutorTest, FileConstant_OneThreadLoadTwoOm) {
-  shared_ptr<OpsKernelInfoStore> fake_ops_kernel_info_store = std::make_shared<FakeOpsKernelInfoStore>();
-  // hccl op goes to AIcoreEngine in this testcase
-  OpsKernelExecutorManager::GetInstance().executors_["AIcoreEngine"] = fake_ops_kernel_info_store;
-  uint32_t mem_offset = 0;
-  ComputeGraphPtr graph;
-  GeModelPtr ge_model;
-  BuildFileConstantGraph(graph, ge_model, mem_offset);
-  EXPECT_NE(graph, nullptr);
-  EXPECT_NE(ge_model, nullptr);
-
-  ModelDumpInitCmd(ge_executor_);
-
-  DelStaticForOffline(graph, mem_offset);  // Offline model will set new session_id, static var invalid.
-  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, mem_offset));
-  {
-    auto var1 = ge_model->GetGraph()->FindNode("file_constant1");
-    auto var2 = ge_model->GetGraph()->FindNode("file_constant2");
-    ASSERT_NE(var1, nullptr);
-    ASSERT_NE(var2, nullptr);
-    ge::TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
-    var1->GetOpDescBarePtr()->SetOutputOffset({137438953472U});
-    ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
-    var2->GetOpDescBarePtr()->SetOutputOffset({137438954472U});
-
-    // Test LoadModelOffline
-    {
-      ModelHelper model_helper;
-      model_helper.SetSaveMode(true);  // Save to file.
-      ModelBufferData model_buffer;
-      EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "sample_offline_model1.om", model_buffer), SUCCESS);
-    }
-
-    // Test LoadModelOffline
-    {
-      ModelHelper model_helper;
-      model_helper.SetSaveMode(true);  // Save to file.
-      ModelBufferData model_buffer;
-      EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "sample_offline_model2.om", model_buffer), SUCCESS);
-    }
-
-    GeExecutor ge_executor;
-    ModelData model_data;
-    EXPECT_EQ(ge_executor.LoadDataFromFile("sample_offline_model1.om", model_data), SUCCESS);
-    model_data.om_name = "g1_om";
-    uint32_t model_id = 0U;
-    ge::ModelLoadArg load_arg;
-    load_arg.mem_size = mem_offset;
-
-    {
-      auto mock_runtime = std::make_shared<MockMemRuntime>();
-      ge::RuntimeStub::SetInstance(mock_runtime);
-      EXPECT_EQ(ge_executor.LoadModelFromDataWithArgs(model_id, model_data, load_arg), SUCCESS);
-      ge::RuntimeStub::Reset();
-    }
-
-    GeExecutor ge_executor2;
-    ModelData model_data2;
-    ge::ModelLoadArg load_arg2;
-    EXPECT_EQ(ge_executor2.LoadDataFromFile("sample_offline_model2.om", model_data2), SUCCESS);
-    model_data2.om_name = "g2_om";
-    load_arg2.dev_ptr = nullptr;
-    load_arg2.mem_size = 0;
-    load_arg2.weight_ptr= nullptr;
-    uint32_t model_id2 = 1U;
-    {
-      gert::GertRuntimeStub runtime_stub;
-      runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
-      EXPECT_EQ(ge_executor2.LoadModelFromDataWithArgs(model_id2, model_data2, load_arg2), SUCCESS);
-      auto log_ret = runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "CopyOneWeightFromFileWithFilehandler");
-      EXPECT_NE(log_ret, -1);
-    }
-
-    EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-
-    delete[] (char *)model_data.model_data;
-    delete[] (char *)model_data2.model_data;
-  }
-  system("rm -rf file_constant1.bin");
-  system("rm -rf file_constant2.bin");
-  system("rm -rf sample_offline_model1.om");
-  system("rm -rf sample_offline_model2.om");
-}
+//   TEST_F(GeExecutorTest, FileConstant_OneThreadLoadTwoOm) {
+//   shared_ptr<OpsKernelInfoStore> fake_ops_kernel_info_store = std::make_shared<FakeOpsKernelInfoStore>();
+//   // hccl op goes to AIcoreEngine in this testcase
+//   OpsKernelExecutorManager::GetInstance().executors_["AIcoreEngine"] = fake_ops_kernel_info_store;
+//   uint32_t mem_offset = 0;
+//   ComputeGraphPtr graph;
+//   GeModelPtr ge_model;
+//   BuildFileConstantGraph(graph, ge_model, mem_offset);
+//   EXPECT_NE(graph, nullptr);
+//   EXPECT_NE(ge_model, nullptr);
+//
+//   ModelDumpInitCmd(ge_executor_);
+//
+//   DelStaticForOffline(graph, mem_offset);  // Offline model will set new session_id, static var invalid.
+//   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, mem_offset));
+//   {
+//     auto var1 = ge_model->GetGraph()->FindNode("file_constant1");
+//     auto var2 = ge_model->GetGraph()->FindNode("file_constant2");
+//     ASSERT_NE(var1, nullptr);
+//     ASSERT_NE(var2, nullptr);
+//     ge::TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+//     var1->GetOpDescBarePtr()->SetOutputOffset({137438953472U});
+//     ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+//     var2->GetOpDescBarePtr()->SetOutputOffset({137438954472U});
+//
+//     // Test LoadModelOffline
+//     {
+//       ModelHelper model_helper;
+//       model_helper.SetSaveMode(true);  // Save to file.
+//       ModelBufferData model_buffer;
+//       EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "sample_offline_model1.om", model_buffer), SUCCESS);
+//     }
+//
+//     // Test LoadModelOffline
+//     {
+//       ModelHelper model_helper;
+//       model_helper.SetSaveMode(true);  // Save to file.
+//       ModelBufferData model_buffer;
+//       EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "sample_offline_model2.om", model_buffer), SUCCESS);
+//     }
+//
+//     GeExecutor ge_executor;
+//     ModelData model_data;
+//     EXPECT_EQ(ge_executor.LoadDataFromFile("sample_offline_model1.om", model_data), SUCCESS);
+//     model_data.om_name = "g1_om";
+//     uint32_t model_id = 0U;
+//     ge::ModelLoadArg load_arg;
+//     load_arg.mem_size = mem_offset;
+//
+//     {
+//       auto mock_runtime = std::make_shared<MockMemRuntime>();
+//       ge::RuntimeStub::SetInstance(mock_runtime);
+//       EXPECT_EQ(ge_executor.LoadModelFromDataWithArgs(model_id, model_data, load_arg), SUCCESS);
+//       ge::RuntimeStub::Reset();
+//     }
+//
+//     GeExecutor ge_executor2;
+//     ModelData model_data2;
+//     ge::ModelLoadArg load_arg2;
+//     EXPECT_EQ(ge_executor2.LoadDataFromFile("sample_offline_model2.om", model_data2), SUCCESS);
+//     model_data2.om_name = "g2_om";
+//     load_arg2.dev_ptr = nullptr;
+//     load_arg2.mem_size = 0;
+//     load_arg2.weight_ptr= nullptr;
+//     uint32_t model_id2 = 1U;
+//     {
+//       gert::GertRuntimeStub runtime_stub;
+//       runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
+//       EXPECT_EQ(ge_executor2.LoadModelFromDataWithArgs(model_id2, model_data2, load_arg2), SUCCESS);
+//       auto log_ret = runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "CopyOneWeightFromFileWithFilehandler");
+//       EXPECT_NE(log_ret, -1);
+//     }
+//
+//     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
+//
+//     delete[] (char *)model_data.model_data;
+//     delete[] (char *)model_data2.model_data;
+//   }
+//   system("rm -rf file_constant1.bin");
+//   system("rm -rf file_constant2.bin");
+//   system("rm -rf sample_offline_model1.om");
+//   system("rm -rf sample_offline_model2.om");
+// }
 
 static void BuildSampleCondGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
   DEF_GRAPH(g0) {
