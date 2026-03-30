@@ -17,85 +17,79 @@
 
 ---
 
-## 2) 当前进展（已完成）
+## 2) 当前进展（本轮更新）
 
-### A. 链路层面已打通（Orb 验证通过）
-- 已在 Orb 成功执行 ATC 命令：
+### A. 代码侧已完成（PortableOp 编解码链路已接入）
+- 文件：`examples/custom_op/portable_add_custom/src/custom_op.cpp`
+- 已从 `EagerExecuteOp` 升级为 `PortableOp`，并实现 `Execute/Serialize/Deserialize` 三接口。
+- 按最新约束实现：
+  - `Serialize`：从固定文件 `output/kernel/addcustom_kernel_bin.o` 读取二进制并写入 `buffer`；
+  - `Deserialize`：将传入 `buffer` 落盘到 `output/kernel/addcustom_kernel_bin.o`；
+  - `Execute`：不做读文件初始化，仅做最小可用性校验（已反序列化成功 + 文件存在且非空）。
+- 本次明确不引入额外 header（magic/version/size），按用户要求直接处理 payload。
+
+### B. 流程侧现状（Orb）
+- `run.sh` 的 [1/3] 构建成功；[2/3] AIR 生成成功。
+- [3/3] ATC 转 OM 当前在环境侧失败（不是 demo 代码语义失败）。
+- 直接在 output 目录运行 ATC 也复现环境问题。
+
+### C. 关键命令与结果（本轮）
+- 在 Orb 校验 CANN 头文件：`PortableOp/Serialize/Deserialize` 已存在。
+- 在 output 目录执行：
   - `atc --model=./single_add.air --framework=1 --output=./single_add --soc_version=Ascend910B1`
-- 关键产物已确认存在：
-  - `examples/custom_op/portable_add_custom/output/libcust_opapi.so`
-  - `examples/custom_op/portable_add_custom/output/kernel/kernel_artifacts.txt`
-  - `examples/custom_op/portable_add_custom/output/single_add.air`
-  - `examples/custom_op/portable_add_custom/output/single_add.om`
-
-### B. 工程改造已完成的部分
-- `run.sh`：
-  - 支持 `PORTABLE_ADD_SKIP_KERNEL_BUILD=1`（复用已有 kernel 文件）；
-  - 自动扫描 `output/kernel/` 生成 `kernel_artifacts.txt`（不硬编码文件后缀）；
-  - 执行前清理旧 `single_add.air/.om`，避免只读旧文件影响覆盖。
-- `build_atc.sh`：固定 `--framework=1 --soc_version=Ascend910B1`。
-- `ir/demo.cc`：已改回用户提供的 `~/code/demo.cc` 构图风格（`graph.h/types.h/tensor.h/ge_ir_build.h/all_ops.h` + `op::Data/op::Add` + `Graph::SaveToFile`）。
-- `add_custom_kernel.py`：已从 PLACEHOLDER 升级为“真实 Triton 编译调用逻辑 + 失败提示 + 产物清单生成”。
+  - 会话中出现过两类环境错误：
+    1) `ccec` 路径缺失；
+    2) Python 模块缺失（`numpy`/`tbe`，当前重点是 `tbe/te/topi`）。
+- 结论：当前阻塞点在 ATC/TBE 环境，而非 `portable_add_custom` 代码编解码实现。
 
 ---
 
-## 3) 详细差距分析（哪些还没真正完成）
+## 3) 差距分析（当前还没完成的）
 
-当前不是“纯空架子”，但**执行侧仍是半成品**。核心未完成项如下：
+1. **最终 OM 产物未稳定落地（当前 P0 阻塞）**
+   - 表现：`single_add.om` 尚未在本轮环境下稳定生成。
+   - 原因：ATC 环境依赖不完整（TBE 相关模块与/或工具链路径）。
 
-1. **自定义算子执行逻辑未落地（关键未完成）**
-   - 文件：`examples/custom_op/portable_add_custom/src/custom_op.cpp`
-   - 现状：`AddCustom::Execute(...)` 仅 `return GRAPH_FAILED;`
-   - 新增明确要求：`custom_op.cpp` 应继承 `PortableOp`，并实现 `Execute/Serialize/Deserialize` 三个接口，对 kernel bin 实现序列化与反序列化。
-   - 含义：虽然能产出 `.so/.air/.om`，但运行时并没有真实加载 kernel bin、组装参数并 launch，也尚未具备离线交付所需的 portable 序列化能力。
+2. **“Serialize payload 被写入 OM partition”尚未完成证据闭环**
+   - 目前只完成了代码实现与调用路径准备；
+   - 但由于 ATC 失败，无法完成 OM 级别验证（例如解析 partition 或通过加载阶段观察 Deserialize 结果）。
 
-2. **全自动 kernel 编译链路在当前验收中未闭环**
-   - 文件：`examples/custom_op/portable_add_custom/add_custom_kernel/add_custom_kernel.py`
-   - 现状：脚本具备真实编译调用逻辑，但本次端到端验收使用了“手工放置 kernel + skip 编译”。
-   - 含义：当前“可交付流程”成立，但“零手工、全自动生成 kernel 产物”尚未在目标环境稳定复现。
-
-3. **README 与最终实操模式未完全对齐**
-   - 文件：`examples/custom_op/portable_add_custom/README.md`
-   - 现状：主要描述正常模式；需补充并突出“临时复用 kernel 文件模式（skip 开关）”和 Orb 环境依赖。
-
-4. **任务板状态未持久化到任务系统**
-   - 现状：本会话 TaskList 目前为空（历史任务已清空/不可见）；
-   - 含义：进度以 `CONTEXT.md` 为准，后续若继续开发建议重建任务条目。
+3. **Execute 仍是最小校验语义，不是最终真实 launch**
+   - 现阶段目标是先打通离线编译与编解码链路；
+   - 若要进入“算子真实执行”验收，仍需补 ACL launch 路径。
 
 ---
 
 ## 4) 下一步建议（按优先级）
 
-### P0（功能真实性）
-1. 实现 `custom_op.cpp` 的真实 Execute 逻辑（参考 `triton_add_custom/ge/src/custom_op.cpp` 路径思想）：
-   - 读取 kernel 二进制；
-   - 获取函数句柄；
-   - 构造 host args；
-   - 调用 ACL launch；
-   - 返回 `GRAPH_SUCCESS/GRAPH_FAILED`。
+### P0（先解阻塞）
+1. 修复 Orb 的 ATC/TBE 环境：
+   - 确认 `set_env.sh` 对应的 Python 路径；
+   - 确认 `tbe/te/topi` 可被 ATC 进程导入；
+   - 确认 `ccec` 工具链路径可见。
+2. 在 `output/` 目录直接复跑：
+   - `/home/changan/Ascend/cann-9.0.0/bin/atc --model=./single_add.air --framework=1 --output=./single_add --soc_version=Ascend910B1`
 
-### P1（自动化闭环）
-2. 在 Orb 环境验证“非 skip 模式”可跑通：
-   - `python3 add_custom_kernel/add_custom_kernel.py` 真正生成可用 kernel 产物；
-   - `bash run.sh` 全流程不依赖手工拷贝文件。
+### P1（完成离线链路验收）
+3. 生成 `single_add.om` 后，验证“custom kernel payload 已进入 OM”：
+   - 结合 GE 的 custom kernels partition 加载链路做定向校验；
+   - 至少补一条可复现证据（日志或检查脚本输出）。
 
-### P2（文档与可维护性）
-3. 更新 README：
-   - 增加标准模式与临时复用模式双路径；
-   - 明确 Orb 环境变量与常见 ATC 依赖问题；
-   - 给出最小排错命令。
+### P2（后续增强）
+4. 若进入运行时正确性验收，再补 `Execute` 的真实 kernel launch 路径（ACL 调用）。
 
 ---
 
 ## 5) 当前风险点
 
-1. **“产物可生成”不等于“算子可执行”**：Execute 未实现是当前最大真实差距。
-2. **环境敏感性高**：ATC/Python/OPP 工具链波动会影响复现。
-3. **本地诊断噪音**：macOS clang 对 CANN 头文件告警不代表 Orb 实际失败。
+1. **环境敏感性高**：ATC/Python/TBE/工具链路径任一不一致都会导致转 OM 失败。
+2. **链路验收尚未闭环**：当前处于“前两步通过，最后一步环境阻塞”。
+3. **功能边界需明确**：现有 `Execute` 为最小校验，不代表最终算子计算正确性。
 
 ---
 
 ## 6) 当前结论（简版）
 
-- 不是空架子：离线链路（`.so + .air + .om`）已打通并验证。
-- 但也不是最终成品：`custom_op.cpp` 真实执行逻辑尚未实现，仍需继续开发。
+- 代码侧：`PortableOp + Serialize/Deserialize` 已按最新要求实现（文件读写 payload 方案已落地）。
+- 流程侧：离线编译链路已推进到最后一步，当前卡在 ATC 环境问题导致 `.om` 未稳定生成。
+- 下一步：先修复 Orb 的 ATC/TBE 环境，再完成 `.om` 生成与 payload 入 OM 证据闭环。
