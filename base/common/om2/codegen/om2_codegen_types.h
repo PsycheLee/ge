@@ -36,6 +36,7 @@ struct Om2RuntimeParam {
   uint32_t event_num = 0U;
   uint32_t label_num = 0U;
   uint32_t kernel_bin_num = 0U;
+  uint64_t logic_mem_base = 0U;
 };
 
 struct ArgsInfo {
@@ -59,7 +60,7 @@ struct TaskDistributionContext {
   ArgsInfo &args_info;
   uint64_t &args_table_index;
   std::set<int64_t> model_io_offsets;
-  std::map<uint32_t, uint32_t> flowctrl_op_index_internal_map;
+  std::map<uint32_t, uint32_t> *flowctrl_op_index_internal_map;
 };
 
 struct TaskDistributionImplContext {
