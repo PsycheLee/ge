@@ -263,6 +263,216 @@ GeRootModelPtr CreateGeRootModelWithAicpuOp() {
   return ge_root_model;
 }
 
+GeRootModelPtr CreateGeRootModelWithControlTask() {
+  auto graph = gert::ShareGraph::WhileGraph3();
+  graph->TopologicalSorting();
+  gert::GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+
+  const auto model_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_def);
+  TBEKernelStore tbe_kernel_store = ge_model->GetTBEKernelStore();
+
+  auto cond_graph = graph->GetSubgraph("cond_instance");
+  auto body_graph = graph->GetSubgraph("body_instance");
+  {
+    const auto &node = cond_graph->FindNode("LabelSet_0");
+    const auto &op_desc = node->GetOpDesc();
+
+    // task 0 label_set 0
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
+    task_def->set_stream_id(op_desc->GetStreamId());
+
+    domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
+    label_set_task_def->set_op_index(op_desc->GetId());
+  }
+
+  {
+    const auto &node = cond_graph->FindNode("Stream_0");
+    const auto &op_desc = node->GetOpDesc();
+
+    // task 1 stream0 active
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
+    task_def->set_stream_id(op_desc->GetStreamId());
+
+    domi::StreamActiveDef *stream_task_def = task_def->mutable_stream_active();
+    stream_task_def->set_op_index(op_desc->GetId());
+  }
+
+  {
+    const auto &node = cond_graph->FindNode("LessThan_5");
+    const auto &op_desc = node->GetOpDesc();
+
+    const auto kernel = MakeShared<OpKernelBin>("LessThan_5", CreateStubBin());
+    tbe_kernel_store.AddTBEKernel(kernel);
+    ge_model->SetTBEKernelStore(tbe_kernel_store);
+
+    // task 2 LessThan_5
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+    task_def->set_stream_id(op_desc->GetStreamId());
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_stub_func("stub_func");
+    kernel_def->set_args_size(64);
+    string args(64, '1');
+    kernel_def->set_args(args.data(), 64);
+    kernel_def->set_kernel_name("LessThan_5");
+
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    context->set_op_index(op_desc->GetId());
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  {
+    const auto &node = cond_graph->FindNode("SwitchByIndex");
+    const auto &op_desc = node->GetOpDesc();
+
+    GeTensorDesc tensor(GeShape({1, 4, 4, 8}), FORMAT_NCHW, DT_FLOAT);
+    TensorUtils::SetSize(tensor, 512);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetOutputOffset({1024});
+
+    // task 3 switch_by_index
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX));
+    task_def->set_stream_id(op_desc->GetStreamId());
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_stub_func("stub_func");
+    kernel_def->set_args_size(64);
+    string args(64, '1');
+    kernel_def->set_args(args.data(), 64);
+    kernel_def->set_kernel_name("switch_by_index.o");
+
+    domi::LabelSwitchByIndexDef *switch_task_def = task_def->mutable_label_switch_by_index();
+    switch_task_def->set_op_index(op_desc->GetId());
+    switch_task_def->set_label_max(2);
+  }
+
+  {
+    const auto &node = body_graph->FindNode("LabelSet_1");
+    const auto &op_desc = node->GetOpDesc();
+
+    // task 4 label_set 1
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
+    task_def->set_stream_id(op_desc->GetStreamId());
+
+    domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
+    label_set_task_def->set_op_index(op_desc->GetId());
+  }
+
+  {
+    const auto &node = body_graph->FindNode("Stream_1");
+    const auto &op_desc = node->GetOpDesc();
+
+    // task 5 stream1 active
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
+    task_def->set_stream_id(op_desc->GetStreamId());
+
+    domi::StreamActiveDef *stream_task_def = task_def->mutable_stream_active();
+    stream_task_def->set_op_index(op_desc->GetId());
+  }
+
+  {
+    const auto &node = body_graph->FindNode("add");
+    const auto &op_desc = node->GetOpDesc();
+
+    const auto kernel = MakeShared<OpKernelBin>("add", CreateStubBin());
+    tbe_kernel_store.AddTBEKernel(kernel);
+    ge_model->SetTBEKernelStore(tbe_kernel_store);
+
+    // task 6 add
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+    task_def->set_stream_id(op_desc->GetStreamId());
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_stub_func("stub_func");
+    kernel_def->set_args_size(64);
+    string args(64, '1');
+    kernel_def->set_args(args.data(), 64);
+    kernel_def->set_kernel_name("add");
+
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    context->set_op_index(op_desc->GetId());
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  {
+    const auto &node = body_graph->FindNode("LabelGoto");
+    const auto &op_desc = node->GetOpDesc();
+
+    GeTensorDesc tensor(GeShape({1, 4, 4, 8}), FORMAT_NCHW, DT_FLOAT);
+    TensorUtils::SetSize(tensor, 512);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetOutputOffset({1024});
+
+    // task 7 label goto
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO));
+    task_def->set_stream_id(op_desc->GetStreamId());
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_stub_func("stub_func");
+    kernel_def->set_args_size(64);
+    string args(64, '1');
+    kernel_def->set_args(args.data(), 64);
+    kernel_def->set_kernel_name("switch_by_index.o");
+
+    domi::LabelGotoExDef *label_gotoex_task_def = task_def->mutable_label_goto_ex();
+    label_gotoex_task_def->set_op_index(op_desc->GetId());
+  }
+
+  {
+    const auto &node = body_graph->FindNode("LabelSet_2");
+    const auto &op_desc = node->GetOpDesc();
+
+    // task 8 label_set 2
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET));
+    task_def->set_stream_id(op_desc->GetStreamId());
+
+    domi::LabelSetDef *label_set_task_def = task_def->mutable_label_set();
+    label_set_task_def->set_op_index(op_desc->GetId());
+  }
+
+  {
+    const auto &node = graph->FindNode("NetOutput");
+    const auto &op_desc = node->GetOpDesc();
+
+    const auto kernel = MakeShared<OpKernelBin>("NetOutput", CreateStubBin());
+    tbe_kernel_store.AddTBEKernel(kernel);
+    ge_model->SetTBEKernelStore(tbe_kernel_store);
+
+    // task 9 NetOutput
+    domi::TaskDef *task_def = model_def->add_task();
+    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+    task_def->set_stream_id(op_desc->GetStreamId());
+    domi::KernelDef *kernel_def = task_def->mutable_kernel();
+    kernel_def->set_stub_func("stub_func");
+    kernel_def->set_args_size(64);
+    string args(64, '1');
+    kernel_def->set_args(args.data(), 64);
+    kernel_def->set_kernel_name("NetOutput");
+
+    domi::KernelContext *context = kernel_def->mutable_context();
+    context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    context->set_op_index(op_desc->GetId());
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  return ge_root_model;
+}
+
 GeRootModelPtr CreateGeRootModelWithAicoreOpOfDynamicIo() {
   auto graph = std::make_shared<ComputeGraph>("g1");
   GeTensorDesc tensor_desc(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_FLOAT);
@@ -495,6 +705,39 @@ TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithAicpuOp) {
   for (const auto &file_name : file_names) {
     EXPECT_EQ(expect_files.count(file_name), 1);
   }
+}
+
+TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithControlTask) {
+  Om2PackageHelper om2_packager;
+  const auto ge_root_model = CreateGeRootModelWithControlTask();
+  ASSERT_NE(ge_root_model, nullptr);
+  ModelBufferData model_data;
+  const std::string output_file = PathUtils::Join({test_work_dir, kZipFileBaseName + ".om2"});
+  ASSERT_EQ(om2_packager.SaveToOmRootModel(ge_root_model, output_file, model_data, false), SUCCESS);
+  ASSERT_EQ(mmAccess2(output_file.c_str(), M_F_OK), EOK);
+
+  uint32_t model_buf_size = 0;
+  const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
+  RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
+  ASSERT_TRUE(archive.IsGood());
+  // const auto file_names = archive.ListFiles();
+  // const std::set<std::string> expect_files = {
+  //     "fake_test/data/model_0/runtime/g1_kernel_reg.cpp",
+  //     "fake_test/data/model_0/runtime/g1_resources.cpp",
+  //     "fake_test/data/model_0/runtime/g1_args_manager.cpp",
+  //     "fake_test/data/model_0/runtime/g1_load_and_run.cpp",
+  //     "fake_test/data/model_0/runtime/g1_interface.h",
+  //     "fake_test/data/model_0/runtime/Makefile",
+  //     "fake_test/data/model_0/runtime/libg1_om2.so",
+  //     "fake_test/data/constants/constant_0",
+  //     "fake_test/data/constants/model_0_constants_config.json",
+  //     "fake_test/data/model_0/model_meta.json",
+  //     "fake_test/manifest.json",
+  // };
+  // EXPECT_EQ(file_names.size(), expect_files.size());
+  // for (const auto &file_name : file_names) {
+  //   EXPECT_EQ(expect_files.count(file_name), 1);
+  // }
 }
 
 }  // namespace ge
