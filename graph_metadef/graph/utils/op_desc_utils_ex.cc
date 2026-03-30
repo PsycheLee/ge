@@ -29,10 +29,12 @@
 #include "debug/ge_op_types.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/custom_op_factory.h"
+#include "exe_graph/lowering/kernel_run_context_builder.h"
+#include "graph_metadef/graph/debug/ge_util.h"
 
 namespace ge {
 namespace {
-std::function<ge::graphStatus(ge::Operator &)> TryGetV1InferFunc(const OpDescPtr &op_desc) {
+std::function<graphStatus(Operator &)> TryGetV1InferFunc(const OpDescPtr &op_desc) {
   auto infer_func = op_desc->GetInferFunc();
   if (infer_func != nullptr) {
     return infer_func;
@@ -112,15 +114,8 @@ graphStatus OpDescUtilsEx::CallInferFuncV1(const OpDescPtr &op_desc, Operator &o
   return graph_status;
 }
 
-graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator &op) {
-  GE_ASSERT_NOTNULL(op_desc);
-  GELOGI("[%s][%s] Infer Custom op shape.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
 
-  const auto is_infer_shape_v2_registered_func = OperatorFactoryImpl::GetIsInferShapeV2RegisteredFunc();
-  if ((is_infer_shape_v2_registered_func != nullptr) && is_infer_shape_v2_registered_func(op_desc))  {
-    GELOGI("[Call][InferFunc] call V2 func for op [%s][%s]", op_desc->GetNamePtr(), op_desc->GetTypePtr());
-    return CallInferFuncV2(op_desc, op);
-  }
+graphStatus UpdateOutputDescFromOriginShape(const OpDescPtr &op_desc) {
   for (size_t index = 0UL; index < op_desc->GetOutputsSize(); index++) {
     auto output_tensor = op_desc->MutableOutputDesc(index);
     GE_ASSERT_NOTNULL(output_tensor);
@@ -140,6 +135,103 @@ graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator
     }
   }
   return GRAPH_SUCCESS;
+}
+
+void ConstructDataTypeContextInputs(const OpDescPtr &op_desc, std::vector<void *> &inputs) {
+  inputs.reserve(op_desc->GetAllInputsSize());
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
+    const auto &compile_tensor = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+    if (compile_tensor == nullptr) {
+      GELOGD("OpDesc[%s]type[%s], input desc[%zu] is nullptr, skip constructing rt2 ctx for it.", op_desc->GetNamePtr(),
+             op_desc->GetTypePtr(), i);
+      continue;
+    }
+    inputs.emplace_back(reinterpret_cast<void *>(compile_tensor->GetDataType()));
+  }
+}
+
+void ConstructDataTypeContextOutputs(const OpDescPtr &op_desc, std::vector<void *> &outputs) {
+  outputs.reserve(op_desc->GetAllOutputsDescSize());
+  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescSize(); i++) {
+    const auto &compile_tensor = op_desc->GetOutputDesc(static_cast<uint32_t>(i));
+    outputs.emplace_back(reinterpret_cast<void *>(compile_tensor.GetDataType()));
+  }
+}
+
+std::vector<void *> GetInputs(const Operator &op, const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders) {
+  std::vector<void *> inputs;
+  inputs.reserve(inputs_holders.size() + 1UL);
+  for (const auto &input_holder : inputs_holders) {
+    inputs.emplace_back(input_holder.get());
+  }
+  inputs.emplace_back(op.GetInferenceContext().get());
+  return inputs;
+}
+
+std::vector<void *> GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &outputs_holders) {
+  std::vector<void *> outputs;
+  outputs.reserve(outputs_holders.size());
+  for (const auto &output_holder : outputs_holders) {
+    outputs.emplace_back(output_holder.get());
+  }
+  return outputs;
+}
+
+graphStatus CallShapeInferOp(ShapeInferOp *shape_infer_op, const OpDescPtr &op_desc, Operator &op) {
+  std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
+  std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
+  std::vector<std::unique_ptr<Tensor>> ge_tensors_holder;
+  ge_tensors_holder.resize(op_desc->GetAllInputsSize());
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
+    auto tensor_holder = ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
+    if (tensor_holder == nullptr) {
+      GELOGE(GRAPH_FAILED, "Create tensor holder failed.");
+      return GRAPH_FAILED;
+    }
+    (void)inputs_holder.emplace_back(std::move(tensor_holder));
+  }
+  (void)inputs_holder.emplace_back(nullptr);
+  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescSize(); i++) {
+    auto tensor_holder = ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
+    if (tensor_holder == nullptr) {
+      GELOGE(GRAPH_FAILED, "Create tensor holder failed.");
+      return GRAPH_FAILED;
+    }
+    (void)outputs_holder.emplace_back(std::move(tensor_holder));
+  }
+  const auto kernel_context_holder = gert::KernelRunContextBuilder()
+                                     .Inputs(GetInputs(op, inputs_holder))
+                                     .Outputs(GetOutputs(outputs_holder))
+                                     .Build(op_desc);
+  auto infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(kernel_context_holder.context_);
+  const graphStatus infer_shape_ret = shape_infer_op->InferShape(infer_shape_ctx);
+  GE_CHK_STATUS_RET(infer_shape_ret, "[Check][InferShape] result failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), infer_shape_ret);
+  std::vector<void *> inputs;
+  std::vector<void *> outputs;
+  ConstructDataTypeContextInputs(op_desc, inputs);
+  ConstructDataTypeContextOutputs(op_desc, outputs);
+  const auto kernel_context_holder1 = gert::KernelRunContextBuilder().Inputs(inputs).Outputs(outputs).Build(op_desc);
+  const auto kernel_context = reinterpret_cast<gert::InferDataTypeContext *>(kernel_context_holder1.context_);
+  const graphStatus infer_shape_type_ret  = shape_infer_op->InferShapeType(kernel_context);
+  GE_CHK_STATUS_RET(infer_shape_type_ret, "[Check][InferDataType] result failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), infer_shape_type_ret);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator &op) {
+  GE_ASSERT_NOTNULL(op_desc);
+  GELOGI("[%s][%s] Infer Custom op shape.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  AscendString op_type(op_desc->GetType().c_str());
+  auto custom_op_ptr = CustomOpFactory::CreateCustomOp(op_type);
+  auto *shape_infer_op = dynamic_cast<ShapeInferOp *>(custom_op_ptr);
+  if (shape_infer_op != nullptr) {
+    return CallShapeInferOp(shape_infer_op, op_desc, op);
+  }
+  const auto is_infer_shape_v2_registered_func = OperatorFactoryImpl::GetIsInferShapeV2RegisteredFunc();
+  if ((is_infer_shape_v2_registered_func != nullptr) && is_infer_shape_v2_registered_func(op_desc))  {
+    GELOGI("[Call][InferFunc] call V2 func for op [%s][%s]", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    return CallInferFuncV2(op_desc, op);
+  }
+  return UpdateOutputDescFromOriginShape(op_desc);
 }
 
 graphStatus OpDescUtilsEx::CallInferFunc(const OpDescPtr &op_desc, Operator &op) {
