@@ -75,6 +75,14 @@ public:
     *canCompatible = 1;
     return ACL_SUCCESS;
   }
+
+  aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) override {
+    return ACL_ERROR_RT_INTERNAL_ERROR;
+  }
+
+  aclError aclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind) override {
+    return ACL_ERROR_RT_INTERNAL_ERROR;
+  }
 };
 
 class GeExecutorTest : public testing::Test {
@@ -1934,10 +1942,10 @@ TEST_F(GeExecutorTest, FileConstant_UserSetDeviceMem) {
     load_arg.mem_size = mem_offset;
 
     {
-      auto mock_runtime = std::make_shared<MockMemRuntime>();
-      ge::RuntimeStub::SetInstance(mock_runtime);
+      auto mock_acl_runtime = std::make_shared<MockAclRuntime>();
+      ge::AclRuntimeStub::SetInstance(mock_acl_runtime);
       EXPECT_EQ(ge_executor.LoadModelFromDataWithArgs(model_id, model_data, load_arg), SUCCESS);
-      ge::RuntimeStub::Reset();
+      ge::AclRuntimeStub::Reset();
     }
 
     GeExecutor ge_executor2;
