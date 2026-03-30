@@ -9,6 +9,7 @@
  */
 
 #include "exe_graph/runtime/tensor_data.h"
+#include "exe_graph/runtime/tensor_data_utils.h"
 #include <gtest/gtest.h>
 namespace gert {
 namespace {
