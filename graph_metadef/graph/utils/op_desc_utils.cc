@@ -1198,5 +1198,52 @@ graphStatus OpDescUtils::GetPromoteInstanceInputList(const OpDescPtr &op_desc,
   }
   return ge::GRAPH_SUCCESS;
 }
+
+void OpDescUtils::ConstructDataTypeContextInputs(const OpDescPtr &op_desc, std::vector<void *> &inputs) {
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
+    const auto &compile_tensor = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+    if (compile_tensor == nullptr) {
+      GELOGD("OpDesc[%s]type[%s], input desc[%zu] is nullptr, skip constructing rt2 ctx for it.", op_desc->GetNamePtr(),
+             op_desc->GetTypePtr(), i);
+      continue;
+    }
+    (void)inputs.emplace_back(reinterpret_cast<void *>(compile_tensor->GetDataType()));
+  }
+}
+
+void OpDescUtils::ConstructDataTypeContextOutputs(const OpDescPtr &op_desc, std::vector<void *> &outputs) {
+  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescSize(); i++) {
+    const auto &compile_tensor = op_desc->GetOutputDesc(static_cast<uint32_t>(i));
+    (void)outputs.emplace_back(reinterpret_cast<void *>(compile_tensor.GetDataType()));
+  }
+}
+
+std::vector<void *> OpDescUtils::GetInputs(const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders) {
+  std::vector<void *> inputs;
+  inputs.reserve(inputs_holders.size());
+  for (const auto &input_holder : inputs_holders) {
+    (void)inputs.emplace_back(input_holder.get());
+  }
+  return inputs;
+}
+
+std::vector<void *> OpDescUtils::GetInputs(const Operator &op, const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders) {
+  std::vector<void *> inputs;
+  inputs.reserve(inputs_holders.size() + 1UL);
+  for (const auto &input_holder : inputs_holders) {
+    (void)inputs.emplace_back(input_holder.get());
+  }
+  (void)inputs.emplace_back(op.GetInferenceContext().get());
+  return inputs;
+}
+
+std::vector<void *> OpDescUtils::GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &outputs_holders) {
+  std::vector<void *> outputs;
+  outputs.reserve(outputs_holders.size());
+  for (const auto &output_holder : outputs_holders) {
+    (void)outputs.emplace_back(output_holder.get());
+  }
+  return outputs;
+}
 }  // namespace ge
 /*lint +e512 +e737 +e752*/
