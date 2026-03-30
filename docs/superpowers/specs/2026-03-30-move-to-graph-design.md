@@ -302,19 +302,107 @@ target_include_directories(graph_base PRIVATE
 
 ---
 
-## 调用点修改
+## 调用点模块依赖分析
+
+### 函数调用模块汇总
+
+| 调用文件 | 所属 so | 是否依赖 graph | 是否需要新增依赖 |
+|---------|---------|---------------|-----------------|
+| compiler/engines/rts_engine/ops_kernel_store/*.cc | rts_engine.so | ✅ 是 | 否 |
+| compiler/engines/local_engine/ops_kernel_store/*.cc | ge_local_opskernel_builder.so | ✅ 是 | 否 |
+| compiler/graph/preprocess/*.cc | ge_compiler.so | ✅ 是 | 否 |
+| compiler/graph/build/*.cc | ge_compiler.so | ✅ 是 | 否 |
+| parser/parser/common/data_op_parser.cc | parser_common.so | ✅ 是 | 否 |
+| runtime/v1/hybrid/*.cc | hybrid_executor.so | ✅ 是 | 否 |
+| runtime/v1/graph/*.cc | ge_runner.so | ✅ 是 | 否 |
+| runtime/v1/single_op/*.cc | ge_runner.so | ✅ 是 | 否 |
+| api/acl/acl_op_executor/*.cc | acl_op_executor_impl.so | ✅ 是 | 否 |
+| **graph_metadef/exe_graph/lowering/shape_utils.cc** | **lowering.so** | **❌ 否** | **✅ 需要** |
+| **base/graph/build/memory/var_mem_assign_util.cc** | **ge_common_base.so** | **❌ 否** | **✅ 需要** |
+
+### 需要新增 graph 依赖的模块
+
+以下两个 so 需要新增对 `graph` 的链接：
+
+#### 1. lowering.so
+
+**文件：** `graph_metadef/exe_graph/CMakeLists.txt`
+
+**当前链接（第68-72行）：**
+```cmake
+target_link_libraries(lowering PRIVATE
+    ascend_protobuf
+    graph_base
+    register
+)
+```
+
+**修改为：**
+```cmake
+target_link_libraries(lowering PRIVATE
+    ascend_protobuf
+    graph_base
+    graph        # 新增
+    register
+)
+```
+
+#### 2. ge_common_base.so
+
+**文件：** `base/CMakeLists.txt`
+
+**当前链接（第295-325行）：**
+```cmake
+target_link_libraries(ge_common_base
+    PRIVATE
+        ...
+        graph_base
+        ...
+)
+```
+
+**修改为：**
+```cmake
+target_link_libraries(ge_common_base
+    PRIVATE
+        ...
+        graph_base
+        graph        # 新增
+        ...
+)
+```
+
+---
+
+## 构建系统变更汇总
+
+### 1. graph_metadef/graph/CMakeLists.txt
+
+- `GRAPH_SOURCE_LIST` 添加 `tensor_size_utils.cc`
+- `graph` 新增 `runtime` 和 `ascend_hal_stub` 链接
+- `graph` 新增 runtime 相关头文件路径
+- `graph_base` 移除 `runtime` 和 `ascend_hal_stub` 链接
+- `graph_base` 移除 runtime 相关头文件路径
+
+### 2. graph_metadef/exe_graph/CMakeLists.txt
+
+- `lowering` 新增 `graph` 链接
+
+### 3. base/CMakeLists.txt
+
+- `ge_common_base` 新增 `graph` 链接
+
+---
+
+## 调用点代码修改
 
 ### 函数调用
 
-**几乎不需要修改！**
+**代码层面不需要修改！**
 
-由于头文件声明位置不变，调用 `TensorUtils::GetTensorMemorySizeInBytes()` 的代码无需修改。
+由于头文件声明位置不变，调用 `TensorUtils::GetTensorMemorySizeInBytes()` 和 `GetPaddingSize()` 的代码无需修改。
 
-只需确保调用模块链接了 `graph`（大多数模块已经链接）。
-
-### GetPaddingSize 调用
-
-调用 `GetPaddingSize()` 的代码也无需修改，因为声明仍在原头文件中。
+只需确保调用模块链接了 `graph`（上述两个模块需要新增链接）。
 
 ---
 
@@ -388,26 +476,35 @@ target_include_directories(graph_base PRIVATE
 
 从 `graph_metadef/graph/utils/tensor_utils.cc` 中删除三个函数的实现。
 
-### 步骤 3：修改构建系统
+### 步骤 3：修改 graph_metadef/graph/CMakeLists.txt
 
-修改 `graph_metadef/graph/CMakeLists.txt`：
 1. `GRAPH_SOURCE_LIST` 添加 `tensor_size_utils.cc`
 2. `graph` 新增 `runtime` 和 `ascend_hal_stub` 链接
 3. `graph` 新增 runtime 相关头文件路径
 4. `graph_base` 移除 `runtime` 和 `ascend_hal_stub` 链接
 5. `graph_base` 移除 runtime 相关头文件路径
 
-### 步骤 4：编译验证
+### 步骤 4：新增 graph 依赖
+
+**修改 `graph_metadef/exe_graph/CMakeLists.txt`：**
+- `lowering` 新增 `graph` 链接
+
+**修改 `base/CMakeLists.txt`：**
+- `ge_common_base` 新增 `graph` 链接
+
+### 步骤 5：编译验证
 
 ```bash
 # 编译 graph_base
 # 编译 graph
+# 编译 lowering
+# 编译 ge_common_base
 # 验证 graph_base 不依赖 runtime
 ldd libgraph_base.so | grep runtime  # 应该无输出
 ldd libgraph.so | grep runtime       # 应该有输出
 ```
 
-### 步骤 5：单元测试
+### 步骤 6：单元测试
 
 运行相关单元测试，确保功能正常。
 
@@ -419,6 +516,8 @@ ldd libgraph.so | grep runtime       # 应该有输出
 |--------|---------|---------|
 | graph_base 不依赖 runtime | `ldd libgraph_base.so` | 无 `libruntime.so` |
 | graph 依赖 runtime | `ldd libgraph.so` | 有 `libruntime.so` |
+| lowering 依赖 graph | `ldd liblowering.so` | 有 `libgraph.so` |
+| ge_common_base 依赖 graph | `ldd libge_common_base.so` | 有 `libgraph.so` |
 | 函数符号在 graph 中 | `nm libgraph.so` | 包含 `GetPaddingSize`、`GetTensorMemorySizeInBytes` |
 | 函数符号不在 graph_base 中 | `nm libgraph_base.so` | 不包含上述函数符号 |
 | 头文件不变 | 编译测试 | 调用点编译通过 |
@@ -432,17 +531,17 @@ ldd libgraph.so | grep runtime       # 应该有输出
 |--------|------------------------|----------------|
 | 新建文件位置 | `base/common/` | `graph_metadef/graph/` |
 | 头文件变更 | 需要新增头文件 | **不需要** |
-| 调用点修改 | 需要修改头文件引用 | **不需要** |
+| 调用点代码修改 | 需要修改头文件引用 | **不需要** |
 | runtime 链接位置 | ge_common_base（原有） | graph（新增） |
 | graph_base 解除 runtime | ✅ | ✅ |
-| 额外模块依赖 | parser_common 需新增依赖 | **不需要** |
+| 需新增模块依赖 | parser_common 需新增依赖 ge_common_base | lowering、ge_common_base 需新增依赖 graph |
 | 实施复杂度 | 中 | **低** |
 | 代码整洁度 | 函数分散两处 | 函数在同一目录 |
 
 **方案 C 优势：**
-- 头文件不变，调用点几乎无需修改
+- 头文件不变，调用点代码无需修改
 - 函数仍在同一目录，便于维护
-- 无需新增模块依赖
+- 只需修改构建系统依赖，改动最小
 
 ---
 
