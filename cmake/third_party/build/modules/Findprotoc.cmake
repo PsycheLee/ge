@@ -84,10 +84,11 @@ ExternalProject_Add(protoc_build
                         -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
                         -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/protoc
                         -Dprotobuf_ABSL_PROVIDER=module
-                        -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
+                        -DABSL_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
                         <SOURCE_DIR>
                     BUILD_COMMAND $(MAKE)
-                    INSTALL_COMMAND $(MAKE) install
+                    INSTALL_COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/protoc/bin &&
+                                    ${CMAKE_COMMAND} -E copy <BINARY_DIR>/protoc ${CMAKE_THIRD_PARTY_LIB_DIR}/protoc/bin/protoc
                     EXCLUDE_FROM_ALL TRUE
 )
 
