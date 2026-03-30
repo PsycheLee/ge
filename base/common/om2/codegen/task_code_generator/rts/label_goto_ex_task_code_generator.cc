@@ -92,7 +92,7 @@ Status LabelGotoExTaskCodeGenerator::GenGetLabelGotoAddrFunc(TaskDistributionImp
   std::vector<rtLabel_t> label_used = { label_list_[static_cast<size_t>(label_index)] };
 
   arg_size = static_cast<uint32_t>(label_used.size() * sizeof(rtLabelDevInfo));
-  GE_CHK_RT_RET(aclrtCreateLabelList(label_used.data(), label_used.size(), &labelList));
+  OM2_CHK_STATUS(aclrtCreateLabelList(label_used.data(), label_used.size(), &labelList));
   label_goto_args[label_index] = { labelList, arg_size };
   return ACL_SUCCESS;
 }

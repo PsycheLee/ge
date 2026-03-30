@@ -63,6 +63,8 @@ Status StreamSwitchTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCo
             ATTR_NAME_SWITCH_DATA_TYPE.c_str(), context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
     return FAILED;
   }
+  GELOGI("Stream Switch Task Codegen: op[%s], cond[%u], true stream id[%lu], stream id[%u], data type[%ld].",
+         context.op_desc.GetName().c_str(), cond, true_stream_index, stream_id, data_type);
 
   // 渲染
   std::string op_head = "op" + std::to_string(op_index) + "_";
