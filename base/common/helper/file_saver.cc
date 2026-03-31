@@ -329,7 +329,7 @@ Status FileSaver::SaveToFile(const std::string &file_path, const ge::ModelData &
     GELOGE(FAILED, "[Save][File]Incorrect input param, file_path is empty");
     (void)REPORT_PREDEFINED_ERR_MSG(
           "E10059", std::vector<const char *>({"stage", "reason"}),
-          std::vector<const char *>({"SaveToFile", "Input parameter file_path is empty"}));
+          std::vector<const char *>({"SaveToFile", "input parameter file_path is empty"}));
     return FAILED;
   }
 
