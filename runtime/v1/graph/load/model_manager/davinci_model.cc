@@ -6152,7 +6152,7 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
   hccl_task_stream_set_.clear();
 
   if (model_task_def.task_size() != 0) {
-    args_manager_.GenModelArgsAaddrAfterDistributed();
+    GE_ASSERT_SUCCESS(args_manager_.GenModelArgsAaddrAfterDistributed());
   }
 
   // launch dump kernel to aicpu

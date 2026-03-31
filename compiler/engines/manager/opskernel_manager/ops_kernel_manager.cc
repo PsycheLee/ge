@@ -21,6 +21,7 @@
 #include "engines/custom_engine/custom_graph_optimizer.h"
 #include "common/util/mem_utils.h"
 #include "common/ge_common/ge_types.h"
+#include "base/registry/opp_package_utils.h"
 
 namespace ge {
 namespace {
@@ -106,6 +107,7 @@ Status OpsKernelManager::Initialize(const std::map<std::string, std::string> &in
                                                                             graph_optimizers_) != SUCCESS) {
     GELOGW("Initialize GraphOptimizerObjs failed.");
   }
+  gert::OppPackageUtils::LoadAllOppPackage();
   GE_ASSERT_SUCCESS(InsertCustomOpsKernelInfoStores(ops_kernel_store_));
   GE_ASSERT_SUCCESS(InsertCustomGraphOptimizers(graph_optimizers_));
   plugin_manager_.

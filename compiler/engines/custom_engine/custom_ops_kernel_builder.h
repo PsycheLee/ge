@@ -11,8 +11,12 @@
 #ifndef CUSTOM_ENGINE_CUSTOM_OPS_KERNEL_UTILS_H_
 #define CUSTOM_ENGINE_CUSTOM_OPS_KERNEL_UTILS_H_
 
+#include <cstdint>
+#include <memory>
+#include <vector>
 #include "ge/ge_api_error_codes.h"
 #include "common/opskernel/ops_kernel_builder.h"
+#include "exe_graph/lowering/kernel_run_context_builder.h"
 
 namespace ge {
 namespace custom {
@@ -27,6 +31,16 @@ class GE_FUNC_VISIBILITY CustomOpsKernelBuilder : public OpsKernelBuilder {
   Status CalcOpRunningParam(Node &node) override;
 
   Status GenerateTask(const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) override;
+
+ private:
+  Status ConstructSinkableKernelContextInputs(const ge::OpDescPtr &op_desc,
+                                              std::vector<std::unique_ptr<uint8_t[]>> &inputs);
+
+ private:
+  ge::OpDescPtr op_desc_;
+  std::vector<uint64_t> input_data_addrs_;
+  std::vector<uint64_t> output_data_addrs_;
+  gert::KernelContextHolder sinkable_context_holder_{};
 };
 }  // namespace custom
 }  // namespace ge
