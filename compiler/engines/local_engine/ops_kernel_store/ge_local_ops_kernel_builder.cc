@@ -19,6 +19,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "engines/local_engine/ops_kernel_store/op/op_factory.h"
 #include "engines/local_engine/common/constant/constant.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
@@ -85,7 +86,7 @@ graphStatus GeLocalOpsKernelBuilder::CalcMemSizeByNodeType(OpDescPtr &op_desc, G
     return GRAPH_SUCCESS;
   }
   if (OpTypeUtils::IsDataNode(node_type)) {
-    return TensorUtils::GetTensorMemorySizeInBytes(output_tensor, output_mem_size);
+    return TensorSizeUtils::GetTensorMemorySizeInBytes(output_tensor, output_mem_size);
   }
   bool is_no_tiling = false;
   (void)AttrUtils::GetBool(output_tensor, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
