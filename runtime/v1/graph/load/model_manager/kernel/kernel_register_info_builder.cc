@@ -101,6 +101,7 @@ Status KernelRegisterInfoBuilder::ConstructCustAicpuRegisterInfo(const OpDescPtr
     KernelRegisterInfo &register_info) {
   CustAicpuRegisterInfo cust_aicpu_register_info;
   const auto cust_aicpu_bin_ptr = op_desc->TryGetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, CustAICPUKernelPtr());
+  // test
   GE_ASSERT_NOTNULL(cust_aicpu_bin_ptr, "[%s][%s] Get cust aicpu kernel bin from attr %s failed.",
       op_desc->GetNamePtr(), op_desc->GetTypePtr(), OP_EXTATTR_CUSTAICPU_KERNEL);
   cust_aicpu_register_info.cust_aicpu_kernel_bin = cust_aicpu_bin_ptr;
