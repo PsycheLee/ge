@@ -1635,7 +1635,7 @@ std::map<string, AnyValue> g_geAttrMap;
 
     int64_t GetPaddingSize()
     {
-        return kDefaultPaddingSize;
+        return 32;
     }
 
 
