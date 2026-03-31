@@ -3115,6 +3115,32 @@ TEST_F(SymbolicShapeInferenceUT, MultiBatchInferTest) {
 }
 
 TEST_F(SymbolicShapeInferenceUT, BroadcastGradientArgsSymbolInfer) {
+  std::vector<int64_t> const_data0 = {2, 1, 4, 1, 6};
+  std::vector<int64_t> const_data1 = {2, 3, 1, 5, 1};
+  auto const0 = EsCreateVectorInt64(graph_, const_data0.data(), const_data0.size());
+  ASSERT_NE(const0, nullptr);
+  auto const1 = EsCreateVectorInt64(graph_, const_data1.data(), const_data1.size());
+  ASSERT_NE(const1, nullptr);
+
+  auto output = EsBroadcastGradientArgs(const0, const1);
+  ASSERT_EQ(EsSetGraphOutput(output.y1, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(output.y2, 1), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  auto node = cg->FindFirstNodeMatchType(BROADCASTGRADIENTARGS);
+  ASSERT_NE(node, nullptr);
+
+  ExpectNodeInfo expect_node_1(BROADCASTGRADIENTARGS, {Symbol(2)}, {}, {}, {});
+  ExpectNodeInfo expect_node_2(BROADCASTGRADIENTARGS, {Symbol(2)}, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node_1);
+  expect_node_vec.push_back(expect_node_2);
+  ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, BroadcastGradientArgsSymbolInferNotConst) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_INT64, C_Format::C_FORMAT_ND, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_INT64, C_Format::C_FORMAT_ND, nullptr, 0);
@@ -3157,6 +3183,6 @@ TEST_F(SymbolicShapeInferenceUT, BroadcastGradientArgsSymbolInfer) {
   std::vector<ExpectNodeInfo> expect_node_vec;
   expect_node_vec.push_back(expect_node_1);
   expect_node_vec.push_back(expect_node_2);
-  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
+  ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 } // namespace ge

@@ -47,6 +47,7 @@ static ge::graphStatus InferSymbolicShapeImpl(
   if (small_len == big_len && shape_equal_flag) {
     small_output->AppendDim(Symbol(0));
     big_output->AppendDim(Symbol(0));
+    GELOGE(1, "Set output dim [0, 0] for node %s.", context->GetNodeName());
     return ge::GRAPH_SUCCESS;
   }
 
@@ -77,6 +78,7 @@ graphStatus InferSymbolicShapeFunc(gert::InferSymbolShapeContext *context) {
   std::vector<int64_t> x2_tensor_value{};
   if (!SymbolicInferUtil::GetConstTensorValues<int64_t>(context, BROADCASTGRADIENTARGS_IN_IDX_X1, x1_tensor_value) ||
       !SymbolicInferUtil::GetConstTensorValues<int64_t>(context, BROADCASTGRADIENTARGS_IN_IDX_X2, x2_tensor_value)) {
+    GELOGE(1, "Input for node %s is not const.", context->GetNodeName());
     return UNSUPPORTED;
   }
 
