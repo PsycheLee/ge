@@ -154,6 +154,9 @@ struct FixedFeatureMemory {
   const std::unordered_set<std::string> &GetAutofuseSoSet() const {
     return autofuse_so_set_;
   }
+  const std::unordered_set<std::string> &GetCustomOpSoSet() const {
+    return custom_op_so_set_;
+  }
 
   std::shared_ptr<GeRootModel> Fork();
 
@@ -176,6 +179,8 @@ struct FixedFeatureMemory {
   Status CheckAndSetSpaceRegistry();
   Status CheckAndSetOpMasterDevice();
   Status CheckAndSetAutofuseSo();
+  Status CheckAndSetCustomOpSo();
+  Status FindCustomOpSoFromEnvPath(const std::string &op_type, std::string &so_path);
 
   ComputeGraphPtr root_graph_ = nullptr;
   std::map<std::string, GeModelPtr> subgraph_instance_name_to_model_;
@@ -206,6 +211,7 @@ struct FixedFeatureMemory {
   HostResourceCenterPtr host_resource_center_ = ge::MakeShared<HostResourceCenter>();;
   std::unordered_set<std::string> op_master_device_so_set_{};
   std::unordered_set<std::string> autofuse_so_set_{};
+  std::unordered_set<std::string> custom_op_so_set_{};
 };
 using GeRootModelPtr = std::shared_ptr<ge::GeRootModel>;
 }  // namespace ge
