@@ -45,10 +45,10 @@ target_include_directories(acl_op_executor_impl PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/..
     ${CMAKE_CURRENT_LIST_DIR}/../common
     ${CMAKE_CURRENT_LIST_DIR}/../util
-    ${AIR_CODE_DIR}/base
 
     ${CMAKE_CURRENT_LIST_DIR}/../acl_model
 
+    ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/external/acl
@@ -62,6 +62,7 @@ target_include_directories(acl_op_executor_impl PRIVATE
     ${ASCEND_INSTALL_PATH}/include/prof
 
 
+    ${TOP_DIR}/air/base
     ${TOP_DIR}/air/inc/external
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
