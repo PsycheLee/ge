@@ -349,7 +349,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     #execute ut testcase with mem leaks by default
     if [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
       echo "[TEST GE COMMON] Begin to run tests with leaks check"
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       ASAN_OPTIONS=detect_container_overflow=0 \
       ctest --verbose -j ${THREAD_NUM} -L ut -L ge_common --test-dir ${BUILD_PATH} --no-tests=error \
             --output-log ${BUILD_PATH}/ctest_ut_ge_common.log
@@ -358,7 +358,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
           exit 1;
       fi
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       unset ASAN_OPTIONS
       COV_DIRS+=("${BUILD_PATH}/graph_metadef")
       COV_DIRS+=("${BUILD_PATH}/compiler")
@@ -366,7 +366,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     fi
     if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
       echo "[TEST GE RT] Begin to run tests with leaks check"
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       export ASAN_OPTIONS=detect_container_overflow=0
       ctest --verbose -j ${THREAD_NUM} -L ut -L ge_rt --test-dir ${BUILD_PATH} --no-tests=error \
             --output-log ${BUILD_PATH}/ctest_ut_rt.log
@@ -376,33 +376,33 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
           exit 1;
       fi
       unset ASAN_OPTIONS
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       COV_DIRS+=("${BUILD_PATH}/runtime/v1")
       COV_DIRS+=("${BUILD_PATH}/runtime/v2")
       COV_DIRS+=("${BUILD_PATH}/runtime/stub")
       COV_DIRS+=("${BUILD_PATH}/runtime/ops")
     fi
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/api/python/llm_datadist_v1
       cp -r ${BASEPATH}/tests/python_tests ./
       PYTHON_ORIGINAL_PATH=$PYTHONPATH
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       echo "----------v1 ut start----------"
 
       ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 coverage run --data-file=coverage_python -m unittest discover python_tests/v1/ut
       run_pyge_pytests
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
       unset ASAN_OPTIONS
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
     fi
 
     if [[ "X$ENABLE_PARSER_UT" = "Xon" ]]; then
       echo "---------------- Parser UT Run Start ----------------"
       cp ${BUILD_PATH}/tests/parser/ut/parser/ut_parser ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/graph/ut_graph ${OUTPUT_PATH}
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       export ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_parser --gtest_output=xml:${report_dir}/ut/ut_parser.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_graph --gtest_output=xml:${report_dir}/ut/ut_graph.xml" && ${RUN_TEST_CASE}
@@ -412,7 +412,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
         exit 1
       fi
       unset ASAN_OPTIONS
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       COV_DIRS+=("${BUILD_PATH}/graph_metadef")
       COV_DIRS+=("${BUILD_PATH}/parser")
     fi
@@ -430,7 +430,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       unset PYDFLOW_BUILD_PATH
 
       echo "---------------- Dflow Udf UT Run Start ----------------"
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       export ASAN_OPTIONS=detect_container_overflow=0:detect_odr_violation=0
       ctest --verbose -j ${THREAD_NUM} -L ut -L ut_dflow --test-dir ${BUILD_PATH} --no-tests=error \
             --output-log ${BUILD_PATH}/ctest_ut_dflow.log
@@ -439,7 +439,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
         exit 1
       fi
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       unset ASAN_OPTIONS
       COV_DIRS+=("${BUILD_PATH}/dflow")
     fi
@@ -496,7 +496,7 @@ if [[ "X$ENABLE_GE_DT" = "Xon" ]] || [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
 
     #execute ut testcase
     export ASAN_OPTIONS=detect_leaks=0
-    export LD_PRELOAD=${USE_ASAN}
+    export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
     echo "Begin to run tests WITHOUT leaks check"
     RUN_TEST_CASE="${OUTPUT_PATH}/ge_manual_test --gtest_output=xml:${report_dir}/ut/ge_manual_test.xml" && ${RUN_TEST_CASE}
     if [[ "$?" -ne 0 ]]; then
@@ -550,7 +550,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
 
     if [[ "X$ENABLE_RT3_ST" = "Xon" ]]; then
       echo "Run tests with leaks check"
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       export ASAN_OPTIONS=detect_container_overflow=0
       ctest --verbose -j ${THREAD_NUM} -L st -L st_hetero --test-dir ${BUILD_PATH} --no-tests=error \
             --output-log ${BUILD_PATH}/ctest_st_hetero.log
@@ -559,7 +559,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
           exit 1;
       fi
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       unset ASAN_OPTIONS
       COV_DIRS+=("${BUILD_PATH}/runtime/v1")
       COV_DIRS+=("${BUILD_PATH}/runtime/v2")
@@ -570,7 +570,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
 
     if [[ "X$ENABLE_RT2_ST" = "Xon" ]]; then
       echo "Run tests with leaks check"
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       export ASAN_OPTIONS=detect_container_overflow=0
       RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/hybrid_model_exec/hybrid_model_async_exec_test --gtest_output=xml:${report_dir}/st/hybrid_model_async_exec_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/fast_runtime_v2/st_fast_runtime2_test --gtest_output=xml:${report_dir}/st/st_fast_runtime2_test.xml" && ${RUN_TEST_CASE} &&
@@ -580,30 +580,30 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
           exit 1;
       fi
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       unset ASAN_OPTIONS
       COV_DIRS+=("${BUILD_PATH}/runtime/v1")
       COV_DIRS+=("${BUILD_PATH}/runtime/v2")
     fi
 
     if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]]; then
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/api/python/llm_datadist_v1
       cp -r ${BASEPATH}/tests/python_tests ./
       PYTHON_ORIGINAL_PATH=$PYTHONPATH
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       echo "----------v1 st start----------"
       ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 coverage run --data-file=coverage_python -m unittest discover python_tests/v1/st
       run_pyge_pytests
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/api/python/llm_datadist/:${BASEPATH}/api/python/
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
     fi
 
     if [[ "X$ENABLE_PARSER_ST" = "Xon" ]]; then
       echo "---------------- Parser ST Run Start ----------------"
       cp ${BUILD_PATH}/tests/parser/st/st_parser ${OUTPUT_PATH}
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       export ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0
       RUN_TEST_CASE="${OUTPUT_PATH}/st_parser --gtest_output=xml:${report_dir}/st/st_parser.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/graph_engine_compile_test --gtest_output=xml:${report_dir}/st/graph_engine_compile_test.xml" && ${RUN_TEST_CASE}
@@ -612,7 +612,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
         exit 1
       fi
-      unset LD_PRELOAD
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       unset ASAN_OPTIONS
       COV_DIRS+=("${BUILD_PATH}/graph_metadef")
       COV_DIRS+=("${BUILD_PATH}/parser")
@@ -631,7 +631,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       unset PYDFLOW_BUILD_PATH
 
       echo "---------------- Dflow Udf ST Run Start ----------------"
-      export LD_PRELOAD=${USE_ASAN}
+      export LD_PRELOAD=${USE_ASAN}:${LD_PRELOAD}
       export ASAN_OPTIONS=detect_container_overflow=0
       ctest --verbose -j ${THREAD_NUM} -L st -L st_dflow --test-dir ${BUILD_PATH} --no-tests=error \
             --output-log ${BUILD_PATH}/ctest_st_dflow.log
@@ -640,7 +640,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
         exit 1
       fi
-      unset LD_PRELOAD;
+      export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g");
       unset ASAN_OPTIONS;
       COV_DIRS+=("${BUILD_PATH}/dflow")
     fi
