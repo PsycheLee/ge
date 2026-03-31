@@ -676,6 +676,15 @@ ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc) {
   return ge::GRAPH_SUCCESS;
 }
 
+std::vector<void *> GetInputs(const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders) {
+  std::vector<void *> inputs;
+  inputs.reserve(inputs_holders.size());
+  for (const auto &input_holder : inputs_holders) {
+    (void)inputs.emplace_back(input_holder.get());
+  }
+  return inputs;
+}
+
 ge::graphStatus InferFormatOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc) {
   const auto *const space_registry =
       DefaultOpImplSpaceRegistryV2::GetInstance()
@@ -706,7 +715,7 @@ ge::graphStatus InferFormatOnCompile(const ge::Operator &op, const ge::OpDescPtr
   GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextOutputs(op_desc, outputs_holder),
                           "[Construct][InferShapeContextOutputs] failed, op_desc[%s]", op_desc->GetName().c_str());
   const auto kernel_context_holder = gert::KernelRunContextBuilder()
-                                          .Inputs(ge::OpDescUtils::GetInputs(inputs_holder))
+                                          .Inputs(GetInputs(inputs_holder))
                                           .Outputs(ge::OpDescUtils::GetOutputs(outputs_holder))
                                           .Build(op_desc);
   const auto infer_format_ctx = reinterpret_cast<gert::InferFormatContext *>(kernel_context_holder.context_);

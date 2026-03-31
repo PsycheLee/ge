@@ -1218,15 +1218,6 @@ void OpDescUtils::ConstructDataTypeContextOutputs(const OpDescPtr &op_desc, std:
   }
 }
 
-std::vector<void *> OpDescUtils::GetInputs(const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders) {
-  std::vector<void *> inputs;
-  inputs.reserve(inputs_holders.size());
-  for (const auto &input_holder : inputs_holders) {
-    (void)inputs.emplace_back(input_holder.get());
-  }
-  return inputs;
-}
-
 std::vector<void *> OpDescUtils::GetInputs(const Operator &op, const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders) {
   std::vector<void *> inputs;
   inputs.reserve(inputs_holders.size() + 1UL);

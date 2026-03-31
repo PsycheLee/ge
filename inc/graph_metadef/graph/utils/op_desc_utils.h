@@ -99,7 +99,6 @@ class OpDescUtils {
 
   static void ConstructDataTypeContextInputs(const OpDescPtr &op_desc, std::vector<void *> &inputs);
   static void ConstructDataTypeContextOutputs(const OpDescPtr &op_desc, std::vector<void *> &outputs);
-  static std::vector<void *> GetInputs(const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders);
   static std::vector<void *> GetInputs(const Operator &op, const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders);
   static std::vector<void *> GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &outputs_holders);
 

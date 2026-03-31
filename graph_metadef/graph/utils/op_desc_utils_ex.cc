@@ -114,24 +114,6 @@ graphStatus OpDescUtilsEx::CallInferFuncV1(const OpDescPtr &op_desc, Operator &o
   return graph_status;
 }
 
-std::vector<void *> GetInputs(const Operator &op, const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders) {
-  std::vector<void *> inputs;
-  inputs.reserve(inputs_holders.size() + 1UL);
-  for (const auto &input_holder : inputs_holders) {
-    (void)inputs.emplace_back(input_holder.get());
-  }
-  (void)inputs.emplace_back(op.GetInferenceContext().get());
-  return inputs;
-}
-
-std::vector<void *> GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &outputs_holders) {
-  std::vector<void *> outputs;
-  outputs.reserve(outputs_holders.size());
-  for (const auto &output_holder : outputs_holders) {
-    (void)outputs.emplace_back(output_holder.get());
-  }
-  return outputs;
-}
 
 graphStatus UpdateOutputDescFromOriginShape(const OpDescPtr &op_desc) {
   for (size_t index = 0UL; index < op_desc->GetOutputsSize(); index++) {
