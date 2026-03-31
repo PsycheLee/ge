@@ -7607,7 +7607,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
   ASSERT_NE(attr0, nullptr);
   auto output0 = attr0->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(output0.GetDimNum(), 2);
-  EXPECT_EQ(std::string(output0.GetDim(0).Serialize().get()), "6");
-  EXPECT_EQ(std::string(output0.GetDim(1).Serialize().get()), "3");
+  EXPECT_EQ(output0.GetDim(0), s0 * s1);
+  EXPECT_EQ(output0.GetDim(1), ge::Symbol(3));
 }
 }  // namespace ge
