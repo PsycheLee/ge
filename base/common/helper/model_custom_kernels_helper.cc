@@ -45,25 +45,17 @@ Status ModelHelper::CollectUsedCustomOpTypes(const GeRootModelPtr &ge_root_model
   return SUCCESS;
 }
 
-Status ModelHelper::SerializeCustomOpKernel(const std::string &op_type_str, std::vector<uint8_t> &merged_kernels) {
-  const AscendString op_type(op_type_str.c_str());
-  auto op = CustomOpFactory::CreateCustomOp(op_type);
-  if (op == nullptr) {
-    GELOGW("[CUSTOM OP] create custom op failed when saving custom kernels, op_type:%s", op_type.GetString());
-    return SUCCESS;
-  }
-
-  auto serializable_op = dynamic_cast<PortableOp *>(op.get());
+Status ModelHelper::SerializeCustomOpKernel(PortableOp *serializable_op, const std::string &op_type_str,
+                                            std::vector<uint8_t> &merged_kernels) {
   if (serializable_op == nullptr) {
-    GELOGI("[CUSTOM OP] custom op has no serializable capability, skip saving custom kernels, op_type:%s",
-           op_type.GetString());
-    return SUCCESS;
+    GELOGE(FAILED, "[Save][CustomKernelsPartition] serializable custom op is null, op_type:%s", op_type_str.c_str());
+    return FAILED;
   }
 
   std::vector<uint8_t> kernel_bin;
   const auto ret = serializable_op->Serialize(kernel_bin);
   if (ret != GRAPH_SUCCESS) {
-    GELOGE(ret, "[Save][CustomKernelsPartition] serialize failed, op_type:%s", op_type.GetString());
+    GELOGE(ret, "[Save][CustomKernelsPartition] serialize failed, op_type:%s", op_type_str.c_str());
     return ret;
   }
 
@@ -71,7 +63,7 @@ Status ModelHelper::SerializeCustomOpKernel(const std::string &op_type_str, std:
     return SUCCESS;
   }
 
-  const std::string kernel_name = op_type.GetString();
+  const std::string kernel_name = op_type_str;
   CustomKernelItemHeader header;
   header.magic = kCustomKernelItemMagic;
   header.name_len = static_cast<uint32_t>(kernel_name.size());
@@ -94,9 +86,36 @@ Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper>
     return SUCCESS;
   }
 
-  std::vector<uint8_t> merged_kernels;
+  bool has_serializable_custom_op = false;
+  bool has_non_serializable_custom_op = false;
+  std::vector<std::pair<std::string, PortableOp *>> serializable_ops;
+  std::vector<std::unique_ptr<BaseCustomOp>> serializable_op_owners;
+  serializable_ops.reserve(used_custom_op_types.size());
+  serializable_op_owners.reserve(used_custom_op_types.size());
   for (const auto &op_type_str : used_custom_op_types) {
-    GE_ASSERT_SUCCESS(SerializeCustomOpKernel(op_type_str, merged_kernels));
+    auto op = CustomOpFactory::CreateCustomOp(AscendString(op_type_str.c_str()));
+    if (op == nullptr) {
+      GELOGE(FAILED, "[Save][CustomKernelsPartition] create custom op failed, op_type:%s", op_type_str.c_str());
+      return FAILED;
+    }
+    auto *serializable_op = dynamic_cast<PortableOp *>(op.get());
+    if (serializable_op == nullptr) {
+      has_non_serializable_custom_op = true;
+    } else {
+      has_serializable_custom_op = true;
+      serializable_ops.emplace_back(op_type_str, serializable_op);
+      serializable_op_owners.emplace_back(std::move(op));
+    }
+    if (has_serializable_custom_op && has_non_serializable_custom_op) {
+      GELOGE(FAILED,
+             "[Save][CustomKernelsPartition] graph contains both serializable and non-serializable custom ops.");
+      return FAILED;
+    }
+  }
+
+  std::vector<uint8_t> merged_kernels;
+  for (const auto &serializable_op : serializable_ops) {
+    GE_ASSERT_SUCCESS(SerializeCustomOpKernel(serializable_op.second, serializable_op.first, merged_kernels));
   }
 
   if (merged_kernels.empty()) {
