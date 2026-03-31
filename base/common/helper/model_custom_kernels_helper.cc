@@ -9,6 +9,7 @@
  */
 
 #include "framework/common/helper/model_helper.h"
+#include "external/graph/custom_op.h"
 #include "graph/custom_op_factory.h"
 
 namespace ge {
@@ -31,6 +32,9 @@ Status ModelHelper::CollectUsedCustomOpTypes(const GeRootModelPtr &ge_root_model
       continue;
     }
     const auto &graph = ge_model->GetGraph();
+    if (graph == ge_root_model->GetRootGraph()) {
+      continue;
+    }
     for (const auto &node : graph->GetAllNodes()) {
       const std::string op_type = node->GetType();
       if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
