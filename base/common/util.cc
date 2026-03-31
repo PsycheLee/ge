@@ -411,15 +411,6 @@ std::string GetErrorNumStr(const int32_t errorNum) {
   return (err_msg == nullptr) ? "" : err_msg;
 }
 
-std::string FormatErrnoReason(const int32_t error_num, const char_t *err_msg) {
-  std::string reason = "[Errno " + std::to_string(error_num) + "]";
-  if ((err_msg != nullptr) && (err_msg[0] != '\0')) {
-    reason += " ";
-    reason += err_msg;
-  }
-  return reason;
-}
-
 void SplitStringByComma(const std::string &str, std::vector<std::string> &sub_str_vec) {
   std::string tmp_string = str + ",";
   std::string::size_type start_pos = 0;
