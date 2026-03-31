@@ -199,7 +199,6 @@ HcclResult HcceAlltoAllVCGraphMode(const void *sendBuf, const void *sendCountMat
       group, stream, tag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }
 
-
 HcclResult HcceSendGraphMode(
     void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, const char* group, aclrtStream stream,
     const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)

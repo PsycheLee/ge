@@ -728,6 +728,7 @@ HcclResult HcomGraphOptimizer::GetCountFromOpDesc(const ge::OpDescPtr &op, const
                                ", input index : %llu",
                                HCOM_ERROR_CODE(HCCL_E_PARA), sCollectiveType.c_str(), i),
                     HCCL_E_PARA);
+        HCCL_INFO("[GetCountFromOpDesc] index[%llu] inputSize[%llu] alignSize[%llu] INVALID_U64[%llu]", i, inputSize, alignSize, INVALID_U64);
         CHK_PRT_RET((static_cast<u64>(inputSize) > INVALID_U64 - alignSize),
                     HCCL_ERROR("[Get][Count]op[%s] input"
                                "size[%llu] is overflow.",
