@@ -3113,4 +3113,40 @@ TEST_F(SymbolicShapeInferenceUT, MultiBatchInferTest) {
   }
   GetLocalOmgContext().need_multi_batch = false;
 }
+
+TEST_F(SymbolicShapeInferenceUT, BroadcastGradientArgsSymbolInfer) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data0, nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data1, nullptr);
+  auto output = EsBroadcastGradientArgs(data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(output, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  DataInfo di = {ge::FORMAT_ND, DT_INT64, {-1, -1}};
+  SetNoStorage(cg, "data_0", di, 0);
+  SetNoStorage(cg, "data_1", di, 0);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  auto node = cg->FindFirstNodeMatchType(BROADCASTGRADIENTARGS);
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  op_desc->MutableInputDesc(2)->SetDataType(DT_INT32);
+
+  std::vector<Expression> expect_dim = {Symbol(2), Symbol(2), Symbol("s1"), Symbol(2)};
+  ExpectNodeInfo expect_node(BROADCASTGRADIENTARGS, expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
+}
 } // namespace ge
