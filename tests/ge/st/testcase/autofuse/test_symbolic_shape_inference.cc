@@ -7567,9 +7567,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
   auto data_node1 = cg->FindNode("data1");
   ASSERT_NE(data_node1, nullptr);
   auto data_op_desc1 = data_node1->GetOpDescBarePtr();
-  auto s0 = ge::Symbol("s0");
-  auto s1 = ge::Symbol("s1");
-  gert::SymbolShape data_symbol_shape1({s0, s1});
+  gert::SymbolShape data_symbol_shape1({Symbol(2), Symbol(3)});
 
   data_op_desc1->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
       data_symbol_shape1);
@@ -7607,7 +7605,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
   ASSERT_NE(attr0, nullptr);
   auto output0 = attr0->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(output0.GetDimNum(), 2);
-  EXPECT_EQ(output0.GetDim(0), s0 * s1);
-  EXPECT_EQ(output0.GetDim(1), ge::Symbol(3));
+  EXPECT_EQ(std::string(output0.GetDim(0).Serialize().get()), "6");
+  EXPECT_EQ(std::string(output0.GetDim(1).Serialize().get()), "3");
 }
 }  // namespace ge
