@@ -12,6 +12,7 @@
 #include "framework/common/helper/model_helper.h"
 #include "common/checker.h"
 #include "common/helper/model_parser_base.h"
+#include "common/helper/custom_op_so_loader.h"
 #include "common/model/ge_model.h"
 #include "common/model/ge_root_model.h"
 #include "common/op_so_store/op_so_store_utils.h"
@@ -593,6 +594,16 @@ Status ModelHelper::SaveAutofuseSoBin(const GeRootModelPtr &ge_root_model) {
   return SUCCESS;
 }
 
+Status ModelHelper::SaveCustomOpSoBin(const GeRootModelPtr &ge_root_model) {
+  GE_ASSERT_NOTNULL(ge_root_model);
+  if (!OpSoStoreUtils::IsSoBinType(ge_root_model->GetSoInOmFlag(), SoBinType::kCustomOp)) {
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(ge_root_model->GetCustomOpSoSet(), SoBinType::kCustomOp));
+  GELOGI("[CustomOp]Save %zu custom op so to OpSoStore success.", ge_root_model->GetCustomOpSoSet().size());
+  return SUCCESS;
+}
+
 Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                                   const GeRootModelPtr &ge_root_model, string &output_file_name,
                                                   const GeModelPtr &first_ge_model) {
@@ -605,6 +616,7 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
   GE_ASSERT_SUCCESS(SaveSpaceRegistrySoBin(ge_root_model, first_ge_model, output_file_name));
   GE_ASSERT_SUCCESS(SaveOpMasterDeviceSoBin(ge_root_model));
   GE_ASSERT_SUCCESS(SaveAutofuseSoBin(ge_root_model));
+  GE_ASSERT_SUCCESS(SaveCustomOpSoBin(ge_root_model));
 
   GE_ASSERT_TRUE(op_so_store_.Build(), "Build op so store failed.");
   const auto op_so_data = GetOpSoStoreData();
@@ -1497,24 +1509,41 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
       GE_ASSERT_NOTNULL(root_graph);
       std::map<std::string, ge::OpSoBinPtr> bin_file_buffer;
       auto all_so_bin = ge_root_model->GetAllSoBin();
-      auto new_end = std::remove_if(all_so_bin.begin(), all_so_bin.end(),
-        [&bin_file_buffer, &root_graph](const OpSoBinPtr& op_so_bin_ptr) {
-          if (op_so_bin_ptr != nullptr && op_so_bin_ptr->GetSoBinType() == SoBinType::kAutofuse) {
-            std::string so_path = op_so_bin_ptr->GetVendorName() + "/" + op_so_bin_ptr->GetSoName();
-            bin_file_buffer[so_path] = op_so_bin_ptr;
-            GELOGD("Added autofuse so_path:%s", so_path.c_str());
-            root_graph->SetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer", bin_file_buffer);
-            return true;
-          }
-          return false;
-      });
-      (void)all_so_bin.erase(new_end, all_so_bin.end()); // 防止后续缓存落盘时重复保存AutofuseSo
+      std::vector<OpSoBinPtr> custom_op_so_bins;
+      for (const auto &op_so_bin_ptr : all_so_bin) {
+        if (op_so_bin_ptr == nullptr) {
+          continue;
+        }
+        if (op_so_bin_ptr->GetSoBinType() == SoBinType::kAutofuse) {
+          std::string so_path = op_so_bin_ptr->GetVendorName() + "/" + op_so_bin_ptr->GetSoName();
+          bin_file_buffer[so_path] = op_so_bin_ptr;
+          GELOGD("Added autofuse so_path:%s", so_path.c_str());
+        } else if (op_so_bin_ptr->GetSoBinType() == SoBinType::kCustomOp) {
+          custom_op_so_bins.emplace_back(op_so_bin_ptr);
+        }
+      }
+      if (!bin_file_buffer.empty()) {
+        root_graph->SetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer", bin_file_buffer);
+      }
+      GE_ASSERT_SUCCESS(LoadCustomOpSoBins(custom_op_so_bins));
       SaveOpSoInfo(ge_root_model);
       GELOGD("Load so bin store success");
     } else {
       GELOGW("Load so bin store unsuccessful");
+      GE_ASSERT_TRUE(partition_kernel_def.size == 0U,
+                     "Load so bin store failed when SO_BINS partition is non-empty, size:%" PRIu64,
+                     partition_kernel_def.size);
     }
   }
+  return SUCCESS;
+}
+
+Status ModelHelper::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custom_so_bins) const {
+  if (custom_so_bins.empty()) {
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(CustomOpSoLoader::GetInstance().LoadCustomOpSoBins(custom_so_bins),
+                    "Load custom op so bins from SO_BINS failed.");
   return SUCCESS;
 }
 
