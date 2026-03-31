@@ -10,11 +10,16 @@
 
 #include <stdio.h>
 #include <gtest/gtest.h>
+#include <dlfcn.h>
 #include <cstring>
+#include <cstdlib>
+#include <fstream>
+#include <utility>
 #include "mmpa/mmpa_api.h"
 #include "macro_utils/dt_public_scope.h"
 #define private public
 #include "common/model/ge_root_model.h"
+#include "common/helper/custom_op_so_loader.h"
 #undef private
 #include "framework/common/helper/model_helper.h"
 #include "hybrid/node_executor/aicore/aicore_op_task.h"
@@ -24,6 +29,7 @@
 #include "graph/buffer/buffer_impl.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/file_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_local_context.h"
 #include "depends/runtime/src/runtime_stub.h"
@@ -58,7 +64,99 @@ constexpr const char *kPortableOpEmptyTypeForModelHelper = "ModelHelperPortableO
 constexpr const char *kPortableOpSerializeFailTypeForModelHelper = "ModelHelperPortableOpSerializeFailForUt";
 constexpr const char *kNonPortableOpTypeForModelHelper = "ModelHelperNonPortableOpForUt";
 constexpr const char *kUnregisteredPortableOpTypeForModelHelper = "ModelHelperUnregisteredPortableOpForUt";
+constexpr const char *kCustomOpCacheDirEnvForModelHelper = "GE_CUSTOM_OP_CACHE_DIR";
+constexpr const char *kFallbackRestoreRootForModelHelper = "/tmp/ge_custom_ops/";
 const std::vector<uint8_t> kPortableKernelBinForModelHelper = {0x11U, 0x22U, 0x33U};
+
+static bool FindNotLoadedSystemSoForModelHelperUt(std::string &so_path) {
+  const std::vector<std::string> so_dirs = {"/lib/aarch64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/lib/x86_64-linux-gnu",
+                                            "/usr/lib/x86_64-linux-gnu", "/lib64", "/usr/lib64"};
+  const std::vector<std::string> so_names = {"libz.so.1", "liblzma.so.5", "libbz2.so.1.0", "libuuid.so.1",
+                                             "libffi.so.8", "libcrypt.so.1"};
+  for (const auto &so_dir : so_dirs) {
+    for (const auto &so_name : so_names) {
+      const std::string candidate = so_dir + "/" + so_name;
+      if (mmAccess2(candidate.c_str(), M_R_OK) != EN_OK) {
+        continue;
+      }
+      so_path = candidate;
+      return true;
+    }
+  }
+  return false;
+}
+
+class ScopedEnvVarForModelHelperUt {
+ public:
+  explicit ScopedEnvVarForModelHelperUt(std::string env_name) : env_name_(std::move(env_name)) {
+    const char *env_value = std::getenv(env_name_.c_str());
+    if (env_value != nullptr) {
+      has_old_value_ = true;
+      old_value_ = env_value;
+    }
+  }
+
+  ~ScopedEnvVarForModelHelperUt() {
+    if (has_old_value_) {
+      (void)mmSetEnv(env_name_.c_str(), old_value_.c_str(), 1);
+      return;
+    }
+    (void)mmSetEnv(env_name_.c_str(), "", 1);
+  }
+
+ private:
+  std::string env_name_;
+  std::string old_value_;
+  bool has_old_value_ = false;
+};
+
+static bool ReadSoDataForModelHelperUt(const std::string &so_path, std::vector<char_t> &so_data) {
+  std::ifstream file(so_path, std::ios::binary | std::ios::ate);
+  if (!file.good()) {
+    return false;
+  }
+  const std::streamsize file_size = file.tellg();
+  if (file_size <= 0) {
+    return false;
+  }
+  file.seekg(0, std::ios::beg);
+  so_data.resize(static_cast<size_t>(file_size));
+  if (!file.read(so_data.data(), file_size)) {
+    so_data.clear();
+    return false;
+  }
+  return true;
+}
+
+static OpSoBinPtr BuildCustomOpSoBinForModelHelperUt(const std::string &so_name, const std::string &vendor_name,
+                                                      const std::vector<char_t> &so_data) {
+  if ((so_data.empty()) || (so_data.size() > static_cast<size_t>(UINT32_MAX))) {
+    return nullptr;
+  }
+  auto so_data_buf = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[so_data.size()]);
+  if (so_data_buf == nullptr) {
+    return nullptr;
+  }
+  if (memcpy_s(so_data_buf.get(), so_data.size(), so_data.data(), so_data.size()) != EOK) {
+    return nullptr;
+  }
+  return std::make_shared<OpSoBin>(so_name, vendor_name, std::move(so_data_buf), static_cast<uint32_t>(so_data.size()),
+                                   SoBinType::kCustomOp);
+}
+
+static void CleanupPathForModelHelperUt(const std::string &path) {
+  if ((path.empty()) || (mmAccess2(path.c_str(), M_F_OK) != EN_OK)) {
+    return;
+  }
+  (void)mmUnlink(path.c_str());
+}
+
+static void CleanupDirForModelHelperUt(const std::string &path) {
+  if ((path.empty()) || (mmAccess2(path.c_str(), M_F_OK) != EN_OK)) {
+    return;
+  }
+  (void)mmRmdir(path.c_str());
+}
 
 class ModelHelperPortableOpForUt : public PortableOp {
  public:
@@ -1122,6 +1220,81 @@ TEST_F(UtestModelHelper, LoadOpSoBinCustomTypeInvalidPayloadShouldFail) {
   ModelHelper model_helper;
   model_helper.model_ = ge_model;
   EXPECT_NE(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, CustomOpSoLoaderCleanupFallbackDirRemovesRestoredSoAndTempDir) {
+  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
+  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, "", 1);
+
+  std::string source_so_path;
+  ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
+  std::vector<char_t> so_data;
+  ASSERT_TRUE(ReadSoDataForModelHelperUt(source_so_path, so_data));
+  const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_fallback_ut.so", "vendor_ut", so_data);
+  ASSERT_NE(so_bin, nullptr);
+
+  std::string restored_so_path;
+  std::string restored_dir;
+  {
+    CustomOpSoLoader loader;
+    ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
+    restored_so_path = loader.loaded_handles_.begin()->first;
+    ASSERT_EQ(restored_so_path.find(kFallbackRestoreRootForModelHelper), 0U);
+    const auto slash_pos = restored_so_path.rfind('/');
+    ASSERT_NE(slash_pos, std::string::npos);
+    restored_dir = restored_so_path.substr(0U, slash_pos);
+    ASSERT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+    ASSERT_EQ(mmAccess2(restored_dir.c_str(), M_F_OK), EN_OK);
+
+    loader.Cleanup();
+    EXPECT_TRUE(loader.loaded_handles_.empty());
+  }
+
+  EXPECT_NE(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+  EXPECT_NE(mmAccess2(restored_dir.c_str(), M_F_OK), EN_OK);
+
+  CleanupPathForModelHelperUt(restored_so_path);
+  CleanupDirForModelHelperUt(restored_dir);
+}
+
+TEST_F(UtestModelHelper, CustomOpSoLoaderCleanupKeepsUserCacheDirAndClosesHandle) {
+  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
+  std::string source_so_path;
+  ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
+  std::vector<char_t> so_data;
+  ASSERT_TRUE(ReadSoDataForModelHelperUt(source_so_path, so_data));
+  const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_user_dir_ut.so", "vendor_ut", so_data);
+  ASSERT_NE(so_bin, nullptr);
+
+  const std::string cache_dir =
+      "/tmp/custom_op_loader_ut_cache_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid());
+  CleanupDirForModelHelperUt(cache_dir);
+  ASSERT_EQ(CreateDir(cache_dir), 0);
+  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, cache_dir.c_str(), 1);
+
+  std::string restored_so_path;
+  {
+    CustomOpSoLoader loader;
+    ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
+    restored_so_path = loader.loaded_handles_.begin()->first;
+    ASSERT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+
+    loader.Cleanup();
+    EXPECT_TRUE(loader.loaded_handles_.empty());
+  }
+
+  void *no_load_handle = dlopen(restored_so_path.c_str(), RTLD_NOW | RTLD_NOLOAD);
+  EXPECT_EQ(no_load_handle, nullptr);
+  if (no_load_handle != nullptr) {
+    (void)dlclose(no_load_handle);
+  }
+  EXPECT_EQ(mmAccess2(cache_dir.c_str(), M_F_OK), EN_OK);
+  EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+
+  CleanupPathForModelHelperUt(restored_so_path);
+  CleanupDirForModelHelperUt(cache_dir);
 }
 
 TEST_F(UtestModelHelper, LoadOpSoBinDataFail)
