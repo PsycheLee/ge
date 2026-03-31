@@ -55,6 +55,7 @@ target_link_libraries(ascir_generate PRIVATE
 add_executable(ascir_ops_header_generator ascir_ops_generator_main.cc)
 target_compile_options(ascir_ops_header_generator PRIVATE -Wextra -Wfloat-equal)
 target_link_libraries(ascir_ops_header_generator PRIVATE ascir_generate
+        error_manager
         intf_pub
         unified_dlog
         -Wl,--no-as-needed
