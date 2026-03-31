@@ -21,13 +21,13 @@ target_include_directories(acl_cblas PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/..
     ${CMAKE_CURRENT_LIST_DIR}/../acl_model
     ${CMAKE_CURRENT_LIST_DIR}/../acl_op_executor
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/graph_metadef
 
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/external/acl
-    ${AIR_CODE_DIR}/base/metadef/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/include/prof
 
@@ -38,6 +38,7 @@ target_include_directories(acl_cblas PRIVATE
     ${TOP_DIR}/air/inc/external/acl
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
+    ${TOP_DIR}/runtime/include/dfx
 )
 
 target_compile_options(acl_cblas PRIVATE
