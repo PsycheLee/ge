@@ -26,6 +26,7 @@ namespace ge {
 using NodeRefreshInfo = std::map<NodePtr, std::map<NodePtr, std::vector<std::pair<size_t, int64_t>>>>;
 class GeModel;
 class GeRootModel;
+class PortableOp;
 class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
  public:
   ModelHelper() noexcept = default;
@@ -146,7 +147,8 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
                                     const GeRootModelPtr &ge_root_model);
   Status CollectUsedCustomOpTypes(const GeRootModelPtr &ge_root_model,
                                   std::set<std::string> &used_custom_op_types) const;
-  Status SerializeCustomOpKernel(const std::string &op_type_str, std::vector<uint8_t> &merged_kernels);
+  Status SerializeCustomOpKernel(PortableOp *serializable_op, const std::string &op_type_str,
+                                 std::vector<uint8_t> &merged_kernels);
   Status SaveModelHeader(shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeModelPtr &ge_model,
                          const size_t model_num = 1U, const bool need_check_os_cpu = false,
                          const bool is_unknow_shape = false) const;
