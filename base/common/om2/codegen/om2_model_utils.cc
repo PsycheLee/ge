@@ -146,7 +146,6 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
     GE_CHK_STATUS(TensorUtils::GetDataOffset(*tensor_desc, data_offset));
     int64_t weight_size = 0;
     GE_CHK_STATUS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weight_size));
-    REPORT_INNER_ERR_MSG("E19999", "AAAAAAAAAAAAAAA");
     GE_IF_BOOL_EXEC(!ValidateMemRange(context.op_desc, context.runtime_param.weight_size, data_offset, weight_size),
                     return FAILED);
     GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end(),
@@ -154,20 +153,24 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
                    context.op_desc->GetName().c_str(), input_idx);
     input_ptr_name = context.weight_offset_to_varname[data_offset];
   } else {
-    uint64_t memory_type = RT_MEMORY_DEFAULT;
-    GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, params.v_memory_type, input_idx, memory_type));
     GE_IF_BOOL_EXEC(params.non_const_index >= params.input_offsets.size(), return FAILED);
     const int64_t input_offset = params.input_offsets[params.non_const_index];
-    if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
-      REPORT_INNER_ERR_MSG("E19999", "BBBBBBBBBBB");
-      return FAILED;
+    const auto iter = params.fileconstant_addr_mapping.find(input_offset);
+    if (iter != params.fileconstant_addr_mapping.end()) {
+      input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeFix;
+    } else {
+      uint64_t memory_type = RT_MEMORY_DEFAULT;
+      GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, params.v_memory_type, input_idx, memory_type));
+      if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
+        return FAILED;
+      }
+      if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
+        input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
+        input_addr_node.compile_state_io_addr_offset = input_offset;
+      }
+      GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, input_idx, params.non_const_index, params.input_offsets,
+                                                input_ptr_name, input_addr_node.nodes));
     }
-    if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
-      input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
-      input_addr_node.compile_state_io_addr_offset = input_offset;
-    }
-    GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, input_idx, params.non_const_index, params.input_offsets,
-                                              input_ptr_name, input_addr_node.nodes));
   }
   input_addr_node.var_name = input_ptr_name;
   ++params.non_const_index;
@@ -230,7 +233,6 @@ Status Om2ModelUtils::BuildMaterializedOutputAddrNode(TaskDistributionContext &c
   uint64_t memory_type = RT_MEMORY_DEFAULT;
   GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, v_memory_type, output_idx, memory_type));
   if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, v_output_offset[output_idx], 0)) {
-    REPORT_INNER_ERR_MSG("E19999", "CCCCCCCCCC");
     return FAILED;
   }
   if (context.model_io_offsets.find(v_output_offset[output_idx]) != context.model_io_offsets.end()) {
@@ -344,7 +346,6 @@ Status Om2ModelUtils::BuildSingleWorkspaceAddrNode(TaskDistributionContext &cont
   }
   if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size,
                         params.v_workspace_offset[workspace_idx], 0)) {
-    REPORT_INNER_ERR_MSG("E19999", "DDDDDDDDD");
     return FAILED;
   }
 
