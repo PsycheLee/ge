@@ -266,9 +266,6 @@ build_test() {
 
   echo "$(date '+%F %T') run test_main success!"
 
-  # Set LD_LIBRARY_PATH to find shared libraries at runtime
-  export LD_LIBRARY_PATH=$ASCEND_INSTALL_PATH/lib64:$ASCEND_INSTALL_PATH/lib64/device/lib64:$ASCEND_INSTALL_PATH/runtime/lib64:$ASCEND_INSTALL_PATH/runtime/lib64/stub:$ASCEND_INSTALL_PATH/devlib:$LD_LIBRARY_PATH
-
   cd ${BUILD_PATH}/tests/autofuse/ut/
   RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
@@ -296,11 +293,6 @@ build_test_ascir_st() {
 
   cp ${BUILD_PATH}/tests/autofuse/st/ascir/test_ascir_st  ${OUTPUT_PATH}
 
-  # Set LD_LIBRARY_PATH to find shared libraries at runtime
-  # Build directories must come first to use the built libraries
-  export LD_LIBRARY_PATH=$ASCEND_INSTALL_PATH/lib64:$ASCEND_INSTALL_PATH/lib64/device/lib64:$ASCEND_INSTALL_PATH/runtime/lib64:$ASCEND_INSTALL_PATH/runtime/lib64/stub:$LD_LIBRARY_PATH
-
-  ldd -r ${OUTPUT_PATH}/test_ascir_st
   RUN_TEST_CASE=${OUTPUT_PATH}/test_ascir_st && ${RUN_TEST_CASE}
 
   if [ $? -ne 0 ]
@@ -369,10 +361,6 @@ build_st_optimize() {
         -O ${BUILD_PATH}/optimize_st.log
   cp ${BUILD_PATH}/tests/autofuse/st/optimize/optimize_st  ${OUTPUT_PATH}
 
-  # Set LD_LIBRARY_PATH to find shared libraries at runtime
-  export LD_LIBRARY_PATH=$ASCEND_INSTALL_PATH/lib64:$ASCEND_INSTALL_PATH/lib64/device/lib64:$ASCEND_INSTALL_PATH/runtime/lib64:$ASCEND_INSTALL_PATH/runtime/lib64/stub:$LD_LIBRARY_PATH
-
-  ldd -r ${OUTPUT_PATH}/optimize_st
   RUN_TEST_CASE=${OUTPUT_PATH}/optimize_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
@@ -419,10 +407,6 @@ build_st_autofuse() {
         -O ${BUILD_PATH}/autofusion_st.log
   cp ${BUILD_PATH}/tests/autofuse/st/autofuse/autofusion_st  ${OUTPUT_PATH}
 
-  # Set LD_LIBRARY_PATH to find shared libraries at runtime
-  export LD_LIBRARY_PATH=$ASCEND_INSTALL_PATH/lib64:$ASCEND_INSTALL_PATH/lib64/device/lib64:$ASCEND_INSTALL_PATH/runtime/lib64:$ASCEND_INSTALL_PATH/runtime/lib64/stub:$LD_LIBRARY_PATH
-
-  ldd -r ${OUTPUT_PATH}/autofusion_st
   RUN_TEST_CASE=${OUTPUT_PATH}/autofusion_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
@@ -479,10 +463,6 @@ build_st_common() {
         -O ${BUILD_PATH}/test_common_st.log
   cp ${BUILD_PATH}/tests/autofuse/st/common/test_common_st  ${OUTPUT_PATH}
 
-  # Set LD_LIBRARY_PATH to find shared libraries at runtime
-  export LD_LIBRARY_PATH=$ASCEND_INSTALL_PATH/lib64:$ASCEND_INSTALL_PATH/lib64/device/lib64:$ASCEND_INSTALL_PATH/runtime/lib64:$ASCEND_INSTALL_PATH/runtime/lib64/stub:$LD_LIBRARY_PATH
-
-  ldd -r ${OUTPUT_PATH}/test_common_st
   RUN_TEST_CASE=${OUTPUT_PATH}/test_common_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
@@ -849,10 +829,6 @@ build_ut_att() {
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
 
-  # Set LD_LIBRARY_PATH to find shared libraries at runtime
-  # Build directories must come first to use the built libraries
-  export LD_LIBRARY_PATH=$ASCEND_INSTALL_PATH/lib64:$ASCEND_INSTALL_PATH/lib64/device/lib64:$ASCEND_INSTALL_PATH/runtime/lib64:$ASCEND_INSTALL_PATH/runtime/lib64/stub:$LD_LIBRARY_PATH
-
   ldd -r ${OUTPUT_PATH}/att_ut
   RUN_TEST_CASE=${OUTPUT_PATH}/att_ut && ${RUN_TEST_CASE}
 
@@ -894,11 +870,6 @@ build_st_att() {
         -O ${BUILD_PATH}/att_st.log
   cp ${BUILD_PATH}/tests/autofuse/st/att/att_st  ${OUTPUT_PATH}
 
-  # Set LD_LIBRARY_PATH to find shared libraries at runtime
-  # Build directories must come first to use the built libraries
-  export LD_LIBRARY_PATH=$ASCEND_INSTALL_PATH/lib64:$ASCEND_INSTALL_PATH/lib64/device/lib64:$ASCEND_INSTALL_PATH/runtime/lib64:$ASCEND_INSTALL_PATH/runtime/lib64/stub:$LD_LIBRARY_PATH
-
-  ldd -r ${OUTPUT_PATH}/att_st
   RUN_TEST_CASE=${OUTPUT_PATH}/att_st && ${RUN_TEST_CASE}
 
   if [ $? -ne 0 ]
