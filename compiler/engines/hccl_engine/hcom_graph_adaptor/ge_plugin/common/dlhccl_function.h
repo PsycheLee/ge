@@ -91,6 +91,9 @@ class DlHcclFunction {
   HcclResult dlHcclSendGraphMode(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
   HcclResult dlHcclRecvGraphMode(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
   HcclResult dlHcclAllReduceGraphMode(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, HcclReduceOp op, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+  HcclResult dlHcclReduceGraphMode(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, HcclReduceOp op, uint32_t root,
+                                   const char *group, void *stream, const char *optag, void **streams, size_t streamCount,
+                                   void *scratchMemAddr, uint64_t scratchMemSize);
  private:
   DlHcclFunction();
   ~DlHcclFunction();
@@ -185,6 +188,8 @@ class DlHcclFunction {
       dlHcclRecvGraphModeFunc;
   std::function<HcclResult(void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAllReduceGraphModeFunc;
+  std::function<HcclResult(void *, void *, uint64_t, HcclDataType, HcclReduceOp, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+      dlHcclReduceGraphModeFunc;
 };
 
 #endif
