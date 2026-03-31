@@ -2936,7 +2936,7 @@ Kernel::~Kernel() {
 }
 
 std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const {
-  const char *flags[] = {"inline", "__aicore__"};
+  const char *flags[] = {"__attribute__((noinline))", "__aicore__"};
   const char *return_type = "void";
 
   std::stringstream ss;
