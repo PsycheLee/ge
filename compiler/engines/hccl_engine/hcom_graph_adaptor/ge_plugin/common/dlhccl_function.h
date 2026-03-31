@@ -185,6 +185,8 @@ class DlHcclFunction {
       dlHcclRecvGraphModeFunc;
   std::function<HcclResult(void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
       dlHcclAllReduceGraphModeFunc;
+  std::function<HcclResult(void *, void *, uint64_t, HcclDataType, HcclReduceOp, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+      dlHcclReduceGraphModeFunc;
 };
 
 #endif
