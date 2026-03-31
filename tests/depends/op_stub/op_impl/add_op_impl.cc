@@ -269,4 +269,8 @@ IMPL_OP(PadV3).InputsDataDependency({1});
 IMPL_OP(UnsortedSegmentMin).InputsDataDependency({2});
 IMPL_OP(UnsortedSegmentMax).InputsDataDependency({2});
 IMPL_OP(FlattenV2).InputsDataDependency({});
+IMPL_OP(RandomUniform).InputsDataDependency({0});
+IMPL_OP(SparseSlice).InputsDataDependency({2, 3, 4});
+IMPL_OP(TruncatedNormal).InputsDataDependency({0});
+IMPL_OP(UnsortedSegmentSum).InputsDataDependency({2});
 }  // namespace ops
