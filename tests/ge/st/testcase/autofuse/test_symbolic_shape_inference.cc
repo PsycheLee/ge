@@ -7504,6 +7504,22 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlattenV2) {
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2 * s3}));
 }
 
+
+REG_OP(EmbeddingHashTableLookupOrInsert)
+    .INPUT(table_handle, TensorType({DT_INT64}))
+    .INPUT(keys, TensorType({DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT32}))
+    .REQUIRED_ATTR(bucket_size, Int)
+    .REQUIRED_ATTR(embedding_dim, Int)
+    .ATTR(filter_mode, String, "no_filter")
+    .ATTR(filter_freq, Int, 0)
+    .ATTR(default_key_or_value, Bool, false)
+    .ATTR(default_key, Int, 0)
+    .ATTR(default_value, Float, 0)
+    .ATTR(filter_key_flag, Bool, false)
+    .ATTR(filter_key, Int, -1)
+    .OP_END_FACTORY_REG(EmbeddingHashTableLookupOrInsert)    
+    
 TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) {
   auto data0 = OP_CFG("Data")
                    .TensorDesc(FORMAT_ND, DT_INT64, {5})
@@ -7524,11 +7540,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
                        .TensorDesc(FORMAT_ND, DT_INT64, {6, 3})
                        .InCnt(2)
                        .OutCnt(1)
-                       .InNames({"x"})
-                       .OutNames({"y"})
                        .Attr("bucket_size", 10)
                        .Attr("embedding_dim", 3)
                        .Build("embedding");
+
   DEF_GRAPH(graph) {
     CHAIN(NODE(data0)->EDGE(0, 0)->NODE(embedding));
     CHAIN(NODE(data1)->EDGE(0, 1)->NODE(embedding));
@@ -7581,7 +7596,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
   ASSERT_NE(shape_env_attr, nullptr);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
 
-  auto embedding_node = cg->FindNode("embedding");
+  auto embedding_node = cg->FindFirstNodeMatchType("EmbeddingHashTableLookupOrInsert");
   ASSERT_NE(embedding_node, nullptr);
   auto embedding_op_desc = embedding_node->GetOpDescBarePtr();
   ASSERT_NE(embedding_op_desc, nullptr);
