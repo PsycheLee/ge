@@ -13,6 +13,7 @@
 #include "parser/common/acl_graph_parser_util.h"
 #include "omg/parser/parser_inner_ctx.h"
 #include "common/util.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/type_utils_inner.h"
@@ -148,7 +149,7 @@ Status DataOpParser::Init5DOutputTensor(const std::vector<int64_t> &shape, ge::G
   output.SetShape(ge::GeShape(shape));
 
   int64_t output_size = 0;
-  ge::graphStatus graph_status = ge::TensorUtils::GetTensorMemorySizeInBytes(output, output_size);
+  ge::graphStatus graph_status = ge::TensorSizeUtils::GetTensorMemorySizeInBytes(output, output_size);
   if (graph_status != ge::GRAPH_SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "GetTensorMemorySizeInBytes failed!");
     GELOGE(FAILED, "[Invoke][GetTensorMemorySizeInBytes] failed!");

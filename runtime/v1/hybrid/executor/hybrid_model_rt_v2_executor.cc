@@ -20,6 +20,7 @@
 #include "common/dump/dump_manager.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "common/checker.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "graph/ge_context.h"
 #include "graph/manager/mem_manager.h"
 #include "graph/manager/host_mem_allocator.h"
@@ -74,7 +75,7 @@ Status GetTensorDescSize(const GeTensorDesc &desc, int64_t &size) {
     GE_ASSERT_GRAPH_SUCCESS(TensorUtils::GetSize(desc, size));
     return SUCCESS;
   }
-  GE_ASSERT_GRAPH_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(desc, size));
+  GE_ASSERT_GRAPH_SUCCESS(TensorSizeUtils::GetTensorMemorySizeInBytes(desc, size));
   return SUCCESS;
 }
 
