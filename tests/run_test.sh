@@ -16,6 +16,9 @@ BASEPATH=$(cd "$(dirname $0)/.."; pwd)
 OUTPUT_PATH="${BASEPATH}/output"
 BUILD_RELATIVE_PATH="build_ut"
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
+# 直接列出目录内容
+ls -al /opt/buildtools/nextbuild/lib64
+ls -al /opt/buildtools/nextbuild/lib
 export LD_LIBRARY_PATH=/opt/buildtools/nextbuild/lib64:/opt/buildtools/nextbuild/lib:$LD_LIBRARY_PATH
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
