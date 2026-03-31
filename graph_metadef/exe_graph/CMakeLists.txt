@@ -68,7 +68,6 @@ target_compile_options(lowering PRIVATE
 target_link_libraries(lowering PRIVATE
     ascend_protobuf
     graph_base
-    graph
     register
 )
 
@@ -77,7 +76,6 @@ if (NOT ENABLE_OPEN_SRC)
     target_clone(lowering lowering_static STATIC)
     target_link_libraries(lowering_static PRIVATE
         ascend_protobuf_static
-        graph_static
         register_static
     )
     target_compile_options(lowering_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:${OPTIMIZE_OPTION} -fPIC>)
