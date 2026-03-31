@@ -14,17 +14,21 @@ endif()
 
 include(ExternalProject)
 
-set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares/c-ares-1.19.1.tar.gz")
+set(CARES_SOURCE_DIR "${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares")
+set(REQ_URL "${CARES_SOURCE_DIR}/c-ares-1.19.1.tar.gz")
 
 # 初始化可选参数列表
 set(CARES_EXTRA_ARGS "")
 if(EXISTS ${REQ_URL})
-  message(STATUS "[c-ares] ${REQ_URL} found.")
+  message(STATUS "[c-ares] ${REQ_URL} found, c-ares will not compile if not depended.")
+  list(APPEND CARES_EXTRA_ARGS
+      SOURCE_DIR ${CARES_SOURCE_DIR}
+  )
 else()
-  message(STATUS "[c-ares] ${REQ_URL} not found, need download.")
+  message(STATUS "[c-ares] ${REQ_URL} not found, set download link, c-ares will not compile if not depended.")
   set(REQ_URL "https://gitcode.com/cann-src-third-party/c-ares/releases/download/v1.19.1/c-ares-1.19.1.tar.gz")
   list(APPEND CARES_EXTRA_ARGS
-      DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares
+      DOWNLOAD_DIR ${CARES_SOURCE_DIR}
   )
 endif()
 
@@ -36,5 +40,4 @@ ExternalProject_Add(cares_build
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""
                     EXCLUDE_FROM_ALL TRUE
-                    DWONLOAD_NO_PROGRESS TRUE
 )

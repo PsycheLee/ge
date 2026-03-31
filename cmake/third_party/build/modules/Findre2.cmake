@@ -14,20 +14,27 @@ endif()
 
 include(ExternalProject)
 
-set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/2024-02-01.tar.gz")
-set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/re2-2024-02-01.tar.gz")
+set(RE2_SOURCE_DIR "${CMAKE_THIRD_PARTY_LIB_DIR}/re2")
+set(REQ_URL "${RE2_SOURCE_DIR}/2024-02-01.tar.gz")
+set(REQ_URL_BACK "${RE2_SOURCE_DIR}/re2-2024-02-01.tar.gz")
 # 初始化可选参数列表
 set(RE2_EXTRA_ARGS "")
 if(EXISTS ${REQ_URL})
-  message(STATUS "[re2] ${REQ_URL} found.")
+  message(STATUS "[re2] ${REQ_URL} found, re2 will not compile if not depended.")
+  list(APPEND RE2_EXTRA_ARGS
+      SOURCE_DIR ${RE2_SOURCE_DIR}
+  )
 elseif(EXISTS ${REQ_URL_BACK})
-  message(STATUS "[re2] ${REQ_URL_BACK} found.")
+  message(STATUS "[re2] ${REQ_URL_BACK} found, re2 will not compile if not depended.")
   set(REQ_URL ${REQ_URL_BACK})
+  list(APPEND RE2_EXTRA_ARGS
+      SOURCE_DIR ${RE2_SOURCE_DIR}
+  )
 else()
-  message(STATUS "[re2] ${REQ_URL} not found, need download.")
+  message(STATUS "[re2] ${REQ_URL} not found, set download link, re2 will not compile if not depended.")
   set(REQ_URL "https://gitcode.com/cann-src-third-party/re2/releases/download/2024-02-01/re2-2024-02-01.tar.gz")
   list(APPEND RE2_EXTRA_ARGS
-      DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/re2
+      DOWNLOAD_DIR ${RE2_SOURCE_DIR}
   )
 endif()
 
@@ -40,5 +47,4 @@ ExternalProject_Add(re2_build
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""
                     EXCLUDE_FROM_ALL TRUE
-                    DWONLOAD_NO_PROGRESS TRUE
 )

@@ -47,54 +47,71 @@ else()
     set(protobuf_static_FOUND FALSE)
 endif()
 
-if(protobuf_static_FOUND AND NOT FORCE_REBUILD_CANN_3RD)
-    message(STATUS "[protobuf static] protobuf_static found, skip compiling.")
-else()
-    message(STATUS "[protobuf static] protobuf_static_FOUND:${protobuf_static_FOUND}, FORCE_REBUILD_CANN_3RD:${FORCE_REBUILD_CANN_3RD}")
-
-    set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-all-25.1.tar.gz")
-    set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-25.1.tar.gz")
-    # 初始化可选参数列表
-    set(PROTOBUF_EXTRA_ARGS "")
-    if(EXISTS ${REQ_URL})
-        message(STATUS "[protobuf static] ${REQ_URL} found.")
-    elseif(EXISTS ${REQ_URL_BACK})
-        message(STATUS "[protobuf static] ${REQ_URL_BACK} found.")
-        set(REQ_URL ${REQ_URL_BACK})
-    else()
-        message(STATUS "[protobuf static] ${REQ_URL} not found, need download.")
-        set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
-        list(APPEND PROTOBUF_EXTRA_ARGS
-            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
-        )
-    endif()
-    
-    set(protobuf_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI} -O2")
-
+if(protobuf_static_FOUND AND NOT FORCE_REBUILD_CANN_3RD AND NOT TARGET_REBUILD_MODULE STREQUAL "protobuf_static")
+    message(STATUS "[protobuf static] protobuf_static found, create an empty target and skip the compilation process.")
+    # 创建空target以支持依赖
     ExternalProject_Add(protobuf_static_build
-                        URL ${REQ_URL}
-                        TLS_VERIFY OFF
-                        ${PROTOBUF_EXTRA_ARGS}
-                        PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
-                        CONFIGURE_COMMAND ${CMAKE_COMMAND}
-                            -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
-                            -Dprotobuf_WITH_ZLIB=OFF
-                            -DCMAKE_SKIP_RPATH=TRUE
-                            -Dprotobuf_BUILD_TESTS=OFF
-                            -DCMAKE_CXX_STANDARD=14
-                            -DCMAKE_CXX_FLAGS=${protobuf_CXXFLAGS}
-                            -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
-                            -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
-                            -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
-                            -DLLVM_PATH=${LLVM_PATH}
-                            -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
-                            -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
-                            -Dprotobuf_ABSL_PROVIDER=module
-                            -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
-                            <SOURCE_DIR>
-                        BUILD_COMMAND $(MAKE)
-                        INSTALL_COMMAND $(MAKE) install
-                        EXCLUDE_FROM_ALL TRUE
-    )
-    add_dependencies(protobuf_static_build abseil_build)
+                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
+                        CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
+    return()
 endif()
+
+# 判断是否需要清理已存在的安装
+# 只有在库存在且需要强制重新编译时才清理
+if(protobuf_static_FOUND AND (FORCE_REBUILD_CANN_3RD OR TARGET_REBUILD_MODULE STREQUAL "protobuf_static"))
+    if(TARGET_REBUILD_MODULE STREQUAL "protobuf_static")
+        message(STATUS "[protobuf static] Force rebuild enabled for protobuf_static, cleaning existing installation...")
+    elseif(FORCE_REBUILD_CANN_3RD)
+        message(STATUS "[protobuf static] Force rebuild all enabled, cleaning existing installation...")
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
+                    ERROR_QUIET)
+endif()
+
+message(STATUS "[protobuf static] protobuf_static_FOUND:${protobuf_static_FOUND}, FORCE_REBUILD:${FORCE_REBUILD_CANN_3RD}, TARGET:${TARGET_REBUILD_MODULE}")
+
+set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-all-25.1.tar.gz")
+set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-25.1.tar.gz")
+# 初始化可选参数列表
+set(PROTOBUF_EXTRA_ARGS "")
+if(EXISTS ${REQ_URL})
+    message(STATUS "[protobuf static] ${REQ_URL} found.")
+elseif(EXISTS ${REQ_URL_BACK})
+    message(STATUS "[protobuf static] ${REQ_URL_BACK} found.")
+    set(REQ_URL ${REQ_URL_BACK})
+else()
+    message(STATUS "[protobuf static] ${REQ_URL} not found, need download.")
+    set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
+    list(APPEND PROTOBUF_EXTRA_ARGS
+        DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
+    )
+endif()
+
+set(protobuf_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI} -O2")
+
+ExternalProject_Add(protobuf_static_build
+                    URL ${REQ_URL}
+                    TLS_VERIFY OFF
+                    ${PROTOBUF_EXTRA_ARGS}
+                    PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf_25.1_change_version.patch
+                    CONFIGURE_COMMAND ${CMAKE_COMMAND}
+                        -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
+                        -Dprotobuf_WITH_ZLIB=OFF
+                        -DCMAKE_SKIP_RPATH=TRUE
+                        -Dprotobuf_BUILD_TESTS=OFF
+                        -DCMAKE_CXX_STANDARD=14
+                        -DCMAKE_CXX_FLAGS=${protobuf_CXXFLAGS}
+                        -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
+                        -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
+                        -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
+                        -DLLVM_PATH=${LLVM_PATH}
+                        -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
+                        -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
+                        -Dprotobuf_ABSL_PROVIDER=module
+                        -DABSL_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
+                        <SOURCE_DIR>
+                    BUILD_COMMAND $(MAKE)
+                    INSTALL_COMMAND $(MAKE) install
+                    EXCLUDE_FROM_ALL TRUE
+)
+add_dependencies(protobuf_static_build abseil_build)

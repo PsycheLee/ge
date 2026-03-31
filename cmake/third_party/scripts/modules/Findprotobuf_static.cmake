@@ -13,31 +13,41 @@ if (protobuf_static_FOUND)
     return()
 endif()
 
+# Try to find protobuf_static in its own installation directory first
 find_path(PROTOBUF_STATIC_INCLUDE
     NAMES google/protobuf/api.pb.h
+    PATHS ${CMAKE_PREFIX_PATH}
+    PATH_SUFFIXES protobuf_static/include include
     NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+    NO_CMAKE_FIND_ROOT_PATH
+    NO_DEFAULT_PATH)
 
 if(WIN32)
     if (${CMAKE_CONFIGURATION_TYPES} STREQUAL "Debug")
         find_library(PROTOBUF_STATIC_LIBRARY
             NAMES libprotobufd.lib
-            PATH_SUFFIXES lib lib64
+            PATHS ${CMAKE_PREFIX_PATH}
+            PATH_SUFFIXES protobuf_static/lib protobuf_static/lib64 lib lib64
             NO_CMAKE_SYSTEM_PATH
-            NO_CMAKE_FIND_ROOT_PATH)
+            NO_CMAKE_FIND_ROOT_PATH
+            NO_DEFAULT_PATH)
     else()
         find_library(PROTOBUF_STATIC_LIBRARY
             NAMES libprotobuf.lib
-            PATH_SUFFIXES lib lib64
+            PATHS ${CMAKE_PREFIX_PATH}
+            PATH_SUFFIXES protobuf_static/lib protobuf_static/lib64 lib lib64
             NO_CMAKE_SYSTEM_PATH
-            NO_CMAKE_FIND_ROOT_PATH)
+            NO_CMAKE_FIND_ROOT_PATH
+            NO_DEFAULT_PATH)
     endif()
 else()
     find_library(PROTOBUF_STATIC_LIBRARY
         NAMES libprotobuf.a
-        PATH_SUFFIXES lib lib64
+        PATHS ${CMAKE_PREFIX_PATH}
+        PATH_SUFFIXES protobuf_static/lib protobuf_static/lib64 lib lib64
         NO_CMAKE_SYSTEM_PATH
-        NO_CMAKE_FIND_ROOT_PATH)
+        NO_CMAKE_FIND_ROOT_PATH
+        NO_DEFAULT_PATH)
 endif()
 
 include(FindPackageHandleStandardArgs)
@@ -97,4 +107,13 @@ if(protobuf_static_FOUND)
         absl::variant
         utf8_range::utf8_validity
     )
+
+    # Create standard CMake targets for compatibility
+    if(NOT TARGET protobuf::libprotobuf)
+        add_library(protobuf::libprotobuf ALIAS protobuf_static)
+    endif()
+
+    if(NOT TARGET protobuf::libprotoc)
+        add_executable(protobuf::libprotoc ALIAS protoc)
+    endif()
 endif()

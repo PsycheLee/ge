@@ -52,8 +52,8 @@ find_package_handle_standard_args(protobuf_grpc
 if(protobuf_grpc_FOUND)
     set(PROTOBUF_GRPC_INCLUDE_DIR ${PROTOBUF_GRPC_INCLUDE})
 
-    add_library(protobuf::libprotobuf STATIC IMPORTED)
-    set_target_properties(protobuf::libprotobuf PROPERTIES
+    add_library(protobuf_grpc::libprotobuf STATIC IMPORTED)
+    set_target_properties(protobuf_grpc::libprotobuf PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${PROTOBUF_GRPC_INCLUDE}"
         IMPORTED_LOCATION             "${PROTOBUF_GRPC_LIBRARY}"
         )

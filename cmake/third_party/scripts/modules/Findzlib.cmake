@@ -37,6 +37,15 @@ find_library(MINIZIP_LIBRARY
     NO_CMAKE_FIND_ROOT_PATH)
 
 include(FindPackageHandleStandardArgs)
+
+string(CONCAT ZLIB_FAIL_MESSAGE
+    "Could not find ${CMAKE_FIND_PACKAGE_NAME}.\n"
+    "Please try the following step:\n"
+    "  1. Make sure zlib.h, libz.a, minizip/zip.h, libminizip.a exist in your third_party path\n"
+    "  2. Update your zlib library: bash build_third_party.sh --cann_3rd_lib_path=your/third_party/path --module=zlib_bin\n"
+    "     e.g., bash build_third_party.sh --cann_3rd_lib_path=output/third_party --module=zlib_bin\n"
+)
+
 find_package_handle_standard_args(zlib
     FOUND_VAR
         zlib_FOUND
@@ -45,6 +54,7 @@ find_package_handle_standard_args(zlib
         ZLIB_LIBRARY
         MINIZIP_INCLUDE
         MINIZIP_LIBRARY
+    FAIL_MESSAGE ${ZLIB_FAIL_MESSAGE}
 )
 
 if(zlib_FOUND)
@@ -61,6 +71,15 @@ if(zlib_FOUND)
         INTERFACE_INCLUDE_DIRECTORIES "${MINIZIP_INCLUDE}"
         IMPORTED_LOCATION             "${MINIZIP_LIBRARY}"
         # 自动添加libminizip.a对libz.a的依赖
-        INTERFACE_LINK_LIBRARIES ${ZLIB_LIBRARY}
+        INTERFACE_LINK_LIBRARIES zlib_static
     )
+
+    # Create standard CMake targets for compatibility
+    if(NOT TARGET ZLIB::ZLIB)
+        add_library(ZLIB::ZLIB ALIAS zlib_static)
+    endif()
+
+    if(NOT TARGET ZLIB::minizip)
+        add_library(ZLIB::minizip ALIAS minizip_static)
+    endif()
 endif()
