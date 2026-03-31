@@ -121,4 +121,27 @@ NodePtr SymbolicInferUtil::GetCondInput(const NodePtr &node) {
   return parent_input == nullptr ? cond_input : parent_input;
 }
 
+template <typename T>
+bool SymbolicInferUtil::GetConstTensorValues(const gert::InferSymbolShapeContext *context, size_t input_idx,
+                                             std::vector<T> &values) {
+  const auto tensor = context->GetInputSymbolTensor(input_idx);
+  if (tensor == nullptr || tensor->GetSymbolicValue() == nullptr) {
+    return false;
+  }
+  const auto &symbolic_values = *tensor->GetSymbolicValue();
+  if (symbolic_values.empty()) {
+    return false;
+  }
+  values.clear();
+  values.reserve(symbolic_values.size());
+  for (const auto &expr : symbolic_values) {
+    T value;
+    if (!expr.GetConstValue<T>(value)) {
+      return false;
+    }
+    values.push_back(value);
+  }
+  return true;
+}
+
 }  // namespace ge
