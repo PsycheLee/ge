@@ -26,6 +26,7 @@
 #include "post_process/asc_backend_post_processor.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
 #include "utils/auto_fuse_config.h"
+#include "utils/autofuse_attrs.h"
 #include "backend/backend_spec.h"
 #include "ascgen_log.h"
 
@@ -36,6 +37,8 @@
 #include "compliant_op_desc_builder.h"
 #include "esb_graph.h"
 #include "base/att_const_values.h"
+#include "ascir_ops.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 
 using namespace std;
 using namespace testing;
@@ -1189,9 +1192,38 @@ TEST_F(LoweringAndCanfuseUT, SplitReshapeSqueezeShouldFuseWhenNextNodeCanFuse) {
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 预期融合行为分析：
+  // - output[0]: Split -> Abs -> NetOutput: Split与Abs融合，减少1个节点
+  // - output[1]: Split -> Reshape(squeeze) -> Abs -> NetOutput:
+  //   Reshape后接Abs（可融合类型），Split与Reshape融合，Abs也融合进去，减少2个节点
+  // - output[2]: Split -> Reshape(squeeze) -> ReduceSum -> NetOutput:
+  //   Reshape后接ReduceSum（不可融合类型，Split不与Reduction融合），Split不与Reshape融合
+  // 预期：减少3个AscBackend节点
+  size_t expected_fusion_num = 3;
+  EXPECT_EQ(asc_backend_count_before - expected_fusion_num, asc_backend_count_after)
+    << "Expected " << expected_fusion_num << " nodes to be fused. Before: " << asc_backend_count_before
+    << ", After: " << asc_backend_count_after;
+
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
@@ -1286,9 +1318,36 @@ TEST_F(LoweringAndCanfuseUT, SplitReshapeSqueezeShouldNotFuseWhenNextIsNetOutput
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 预期融合行为分析：
+  // - output[0]: Split -> Abs -> NetOutput: Split与Abs融合，减少1个节点
+  // - output[1]: Split -> Reshape(squeeze) -> NetOutput:
+  //   Reshape后接NetOutput（不可融合类型），Split不应与Reshape融合
+  // 预期：减少1个AscBackend节点
+  size_t expected_fusion_num = 1;
+  EXPECT_EQ(asc_backend_count_before - expected_fusion_num, asc_backend_count_after)
+    << "Expected " << expected_fusion_num << " nodes to be fused. Before: " << asc_backend_count_before
+    << ", After: " << asc_backend_count_after;
+
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
@@ -1683,6 +1742,48 @@ TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 校验AscIr子图中的节点结构：slice表示为非连续strides的Load，broadcast显式表示为Broadcast节点
+  bool found_broadcast_node = false;
+  bool found_slice_load_node = false;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      auto attr = GetOrCreateAutoFuseAttrs(node->GetOpDesc());
+      if (attr == nullptr || attr->GetAscGraph() == nullptr) {
+        continue;
+      }
+      auto sub_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
+      if (sub_graph == nullptr) {
+        continue;
+      }
+      for (const auto &sub_node : sub_graph->GetDirectNode()) {
+        // 检查是否有显式Broadcast节点
+        if (sub_node->GetType() == att::kBroadcast) {
+          found_broadcast_node = true;
+        }
+        // 检查是否有非连续strides的Load节点（表示slice）
+        if (sub_node->GetType() == att::kLoad) {
+          auto node_attr = sub_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+          if (node_attr != nullptr && node_attr->ir_attr != nullptr) {
+            auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(node_attr->ir_attr.get());
+            if (load_attr != nullptr) {
+              // slice的特征：Load节点的offset不为0或有非连续strides
+              Expression offset;
+              if (load_attr->GetOffset(offset) == GRAPH_SUCCESS) {
+                // 检查offset是否不为0（表示slice有起始偏移）
+                if (offset != Symbol(0) && offset != Symbol("")) {
+                  found_slice_load_node = true;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  // 校验：在包含broadcast的场景中，应该能找到显式Broadcast节点和非连续Load节点
+  EXPECT_TRUE(found_broadcast_node);
+  EXPECT_TRUE(found_slice_load_node);
 
   // 记录融合前AscBackend节点数
   size_t asc_backend_count_before = 0;
