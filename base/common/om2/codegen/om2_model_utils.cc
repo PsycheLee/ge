@@ -189,7 +189,8 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
 
   input_addr_nodes.reserve(inputs_size);
   size_t non_const_index = 0UL;
-  InputAddrBuildParams build_params{v_is_input_const, input_offsets, v_memory_type, non_const_index};
+  std::map<int64_t, uintptr_t> fileconstant_addr_mapping;
+  InputAddrBuildParams build_params{v_is_input_const, input_offsets, v_memory_type, non_const_index, fileconstant_addr_mapping};
   for (size_t i = 0U; i < context.op_desc->GetAllInputsSize(); ++i) {
     const GeTensorDescPtr tensor_desc = context.op_desc->MutableInputDesc(static_cast<uint32_t>(i));
     GE_IF_BOOL_EXEC(tensor_desc == nullptr,

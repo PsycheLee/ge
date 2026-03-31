@@ -32,7 +32,7 @@ class Om2ModelUtils {
     const std::vector<int64_t> &input_offsets;
     const std::vector<int64_t> &v_memory_type;
     size_t &non_const_index;
-    std::map<int64_t, uintptr_t> fileconstant_addr_mapping;
+    const std::map<int64_t, uintptr_t> &fileconstant_addr_mapping;
   };
 
   struct WorkspaceMemTypeParams {
