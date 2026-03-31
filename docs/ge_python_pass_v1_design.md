@@ -114,7 +114,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 - 版本发布策略
 - 主 wheel 负责 Python 代码、发现逻辑和运行时选择逻辑
 - `cp39-cp312` 提供预编译 `pybind11` native 子 wheel
-- 未命中预编译版本时，使用本地 runtime codegen 生成并编译对应版本的 `pybind11` 扩展作为兜底
+- 未命中预编译版本时，优先使用显式 `prepare` 流程为当前环境生成本地 native 模块；运行时 lazy codegen 仅作为最后兜底
 
 也就是说，V1 并不是“全量 pybind 化”，而是“图接口沿用现有 ctypes/C wrapper，pass bridge 采用 pybind11”。
 
@@ -656,20 +656,46 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 
 这些子 wheel 承载的是 Python pass bridge / adapter 相关的 `pybind11` 扩展，而不是替换现有 `ge.graph` 的全部 Python 封装。
 
-### 10.3 fallback
+发布链路需要覆盖上述 Python 版本的构建能力，但这不等价于“单机必须同时安装所有 Python 版本”。推荐按多版本构建矩阵组织：
+
+- 每个构建 job/container 只负责一个 Python minor 版本
+- 每个 job 产出对应 tag 的 native 子 wheel
+- 主 wheel 仍保持单份构建
+
+换句话说，要求的是“整体发布流水线覆盖 `cp39-cp312`”，而不是“每台开发机或构建机必须同时具备全部版本”。
+
+### 10.3 prepare 与安装策略
+
+V1 不建议把“标准 wheel 安装后自动编译 native fallback”作为唯一主路径。原因包括：
+
+- 标准 wheel 缺少稳定、通用的 post-install 编译机制
+- 安装时的 Python 环境不一定就是最终运行时环境
+- 安装机不一定具备编译器和开发头文件
+- 一旦安装期自动编译失败，可能把纯 Python 部分的可用性也一起拖垮
+
+因此建议采用三层策略：
+
+1. 主流版本走预编译 native 子 wheel
+2. 非覆盖版本或离线部署场景，提供显式 `prepare` 命令，为当前 Python 环境预编译 bridge native 模块
+3. 运行时 lazy codegen 仅作为最后兜底
+
+显式 `prepare` 的目标不是生成用户 pass 代码，而是为“当前 Python 解释器 + 当前 GE 安装”准备好 pass bridge 所需的最小 pybind native 模块。这样可以把首次执行时的编译成本前置到部署或验收阶段，更适合后续 Python ATC 入口复用。
+
+### 10.4 fallback
 
 当当前 Python 版本没有命中预编译子 wheel 时：
 
-- 主 wheel 进入 fallback 流程
+- 主 wheel 先尝试复用已通过 `prepare` 生成的本地 native 模块
+- 若仍未命中，再进入 runtime fallback 流程
 - 在本地缓存目录生成并编译对应版本的 `pybind11` native 扩展
 - 成功则启用 Python pass
 - 失败则禁用 Python pass，但不影响原有 C++ pass 流程
 
-### 10.4 本地验证约束
+### 10.5 本地验证约束
 
 当前开发环境中 Python 为 `3.13`，而正式矩阵为 `cp39-cp312`。因此本地验证必须依赖 fallback 或开发态本地编译能力，不能假定预编译包直接可用。
 
-### 10.5 pybind 模块边界
+### 10.6 pybind 模块边界
 
 V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不扩大到整个 `ge.graph`。建议拆成以下边界：
 
@@ -689,7 +715,7 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 
 换句话说，pybind 模块的职责是“支撑 Python pass 接入 GE”，而不是“重写现有 Python 图 API”。
 
-### 10.6 pybind 子 wheel 组织建议
+### 10.7 pybind 子 wheel 组织建议
 
 建议采用“主 wheel + companion native wheel”的组织方式：
 
@@ -704,12 +730,13 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 
 1. 识别当前 Python 版本
 2. 优先 import 匹配的 native companion 模块
-3. 若 import 失败，再进入 fallback codegen
-4. 将最终 native 入口统一暴露给 `ge.pass._bridge`
+3. 若未命中预编译模块，则先尝试加载 `prepare` 产物
+4. 若仍失败，再进入 fallback codegen
+5. 将最终 native 入口统一暴露给 `ge.pass._bridge`
 
 这样主 wheel 逻辑固定，native wheel 只负责不同 Python 版本下的 bridge 实现。
 
-### 10.7 fallback codegen 边界
+### 10.8 fallback codegen 边界
 
 fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代码。输入固定为：
 
