@@ -16,8 +16,8 @@
 #include "graph/op_desc.h"
 #include "common/dump/dump_properties.h"
 #include "proto/op_mapping.pb.h"
-#include "runtime/stream.h"
 #include "runtime/mem.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 struct RealAddressAndSize {

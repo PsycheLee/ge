@@ -498,7 +498,7 @@ Status ModelManager::KernelLaunchEx(const aicpu::FWKAdapter::FWKOperateType op_t
   launch_kernel_param.block_dim = 1U;
   launch_kernel_param.stream = stream;
   GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle, launch_kernel_param));
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   return SUCCESS;
 }
 
@@ -2062,7 +2062,7 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
   GELOGI("Load cust so, soNameAddrOffset %u, kernelNameAddrOffset %u, timeout %u", args_info.soNameAddrOffset,
          args_info.kernelNameAddrOffset, args_info.timeout);
 
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   GELOGI("Cpu kernel launch task success.");
   return SUCCESS;
 }
@@ -2257,7 +2257,7 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
            kernel_name.c_str(), PtrToValue(stream));
     GELOGI("Load build in so, soNameAddrOffset %u, kernelNameAddrOffset %u, timeout %u", args_info.soNameAddrOffset,
            args_info.kernelNameAddrOffset, args_info.timeout);
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   }
   return SUCCESS;
 }
@@ -2523,7 +2523,7 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
   GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
       kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
 
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
 
   // Check the response
   const void *const d_op_check_info_res = ValueToPtr(PtrToValue(args.get()) + op_check_info_req.offSetLen);

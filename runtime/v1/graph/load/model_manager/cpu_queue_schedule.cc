@@ -423,7 +423,7 @@ Status CpuTaskActiveEntry::Distribute() {
     return FAILED;
   }
 
-  GE_CHK_RT_RET(rtStreamActive(active_stream_, stream_));
+  GE_CHK_RT_RET(aclrtActiveStream(active_stream_, stream_));
 
   GELOGI("Cpu kernel launch active entry task success.");
   return SUCCESS;

@@ -149,13 +149,13 @@ Status HybridModelAsyncExecutor::Stop() {
   if (stream_ != nullptr) {
     if (owner_stream_) {
       NpuMemoryAllocator::ClearStream(stream_);
-      GE_CHK_RT(rtStreamSynchronize(stream_));
+      GE_CHK_RT(aclrtSynchronizeStream(stream_));
       GE_CHK_RT(rtStreamDestroyForce(stream_));
     } else if (default_stream_guarder.default_stream != nullptr) {
       default_stream_guarder.stream_ref_count--;
       if (default_stream_guarder.stream_ref_count == 0U) {
         NpuMemoryAllocator::ClearStream(default_stream_guarder.default_stream);
-        GE_CHK_RT(rtStreamSynchronize(default_stream_guarder.default_stream));
+        GE_CHK_RT(aclrtSynchronizeStream(default_stream_guarder.default_stream));
         GE_CHK_RT(rtStreamDestroyForce(default_stream_guarder.default_stream));
         default_stream_guarder.default_stream = nullptr;
       }

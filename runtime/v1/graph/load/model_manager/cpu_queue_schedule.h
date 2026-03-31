@@ -12,7 +12,7 @@
 #define GE_GRAPH_LOAD_NEW_MODEL_MANAGER_CPU_QUEUE_SCHEDULE_H_
 
 #include <cstdint>
-
+#include "acl/acl_rt.h"
 #include "framework/common/ge_types.h"
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "graph/load/model_manager/zero_copy_offset.h"

@@ -159,7 +159,7 @@ Status AiCpuResources::ExecuteKernel(const char_t *const so_name,
   GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name,
       kernel_name.c_str(), kKernelBlockDim, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
   GELOGD("Launch kernel successfully, kernel name = %s", kernel_name.c_str());
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   GELOGD("Sync stream successfully, kernel name = %s", kernel_name.c_str());
   return SUCCESS;
 }
