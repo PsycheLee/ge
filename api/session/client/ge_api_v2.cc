@@ -305,7 +305,7 @@ Status GEInitializeV2(const std::map<AscendString, AscendString> &options) {
       GELOGE(FAILED, "[Check][Param] GEInitializeV2 failed, option key is empty.");
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                                 std::vector<const char *>({option_item.first.GetString(),
-                                                           option_item.second.GetString(), "parameter is empty"}));
+                                                           option_item.second.GetString(), "parameter is empty."}));
       return FAILED;
     }
     const std::string &key = std::string(option_item.first.GetString(), option_item.first.GetLength());
@@ -398,7 +398,7 @@ GeSession::GeSession(const std::map<AscendString, AscendString> &options) {
       GELOGE(FAILED, "Construct session failed, option key is empty.");
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                                 std::vector<const char *>({option_item.first.GetString(),
-                                                           option_item.second.GetString(), "parameter is empty"}));
+                                                           option_item.second.GetString(), "parameter is empty."}));
       return;
     }
     const std::string &key = option_item.first.GetString();
@@ -465,7 +465,7 @@ Status GeSession::AddGraph(uint32_t graph_id, const Graph &graph, const std::map
       GELOGE(FAILED, "Add graph failed, option key is empty.");
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                                 std::vector<const char *>({option_item.first.GetString(),
-                                                           option_item.second.GetString(), "parameter is empty"}));
+                                                           option_item.second.GetString(), "parameter is empty."}));
       return FAILED;
     }
 
