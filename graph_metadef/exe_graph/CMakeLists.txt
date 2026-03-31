@@ -40,6 +40,7 @@ target_include_directories(lowering PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc/graph_metadef
+    ${AIR_CODE_DIR}/base
 )
 
 target_link_libraries(lowering PRIVATE
@@ -76,7 +77,6 @@ if (NOT ENABLE_OPEN_SRC)
     target_clone(lowering lowering_static STATIC)
     target_link_libraries(lowering_static PRIVATE
         ascend_protobuf_static
-        graph_static
         register_static
     )
     target_compile_options(lowering_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:${OPTIMIZE_OPTION} -fPIC>)

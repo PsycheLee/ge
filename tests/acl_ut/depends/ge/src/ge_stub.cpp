@@ -1633,6 +1633,11 @@ std::map<string, AnyValue> g_geAttrMap;
     {
     }
 
+    int64_t GetPaddingSize()
+    {
+        return 32;
+    }
+
 
     graphStatus OpDesc::AddInputDesc(const GeTensorDesc& input_desc)
     {

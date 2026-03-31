@@ -44,6 +44,7 @@
 #include "graph/passes/pass_manager.h"
 #include "base/err_msg.h"
 #include "ge/ge_api_types.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 
 namespace {
 const uint32_t kWeightsStartOffset = 512;
@@ -156,7 +157,7 @@ Status ModelBuilder::CalcOutputSize(const ge::NodePtr &n) const {
     GE_IF_BOOL_EXEC(dim_num > DIM_DEFAULT_SIZE, TensorUtils::SetRealDimCnt(desc_temp, dim_num));
     // calculate tensor size
     int64_t size_temp = 0;
-    graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(desc_temp, size_temp);
+    graphStatus graph_status = TensorSizeUtils::GetTensorMemorySizeInBytes(desc_temp, size_temp);
     if (graph_status != GRAPH_SUCCESS) {
       REPORT_INNER_ERR_MSG("E19999", "Get tensor size in bytes failed for op:%s(%s) index:%u",
                         node_op_desc->GetName().c_str(), node_op_desc->GetType().c_str(), index);

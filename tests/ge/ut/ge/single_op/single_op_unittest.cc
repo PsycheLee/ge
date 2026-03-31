@@ -30,6 +30,7 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "framework/ge_runtime_stub/include/faker/fake_allocator.h"
 #include "depends/profiler/src/dump_stub.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 
 using namespace std;
 using namespace ge;
@@ -86,7 +87,7 @@ TEST_F(UtestSingleOp, test_dynamic_singleop_execute_async1) {
   input_desc.emplace_back(tensor_desc_0);
 
   int64_t input_size = 0;
-  EXPECT_EQ(TensorUtils::GetTensorMemorySizeInBytes(tensor_desc_0, input_size), SUCCESS);
+  EXPECT_EQ(TensorSizeUtils::GetTensorMemorySizeInBytes(tensor_desc_0, input_size), SUCCESS);
   EXPECT_EQ(input_size, 64);
   EXPECT_NE(SingleOpManager::GetInstance().GetResource(resource_id, stream), nullptr);
 

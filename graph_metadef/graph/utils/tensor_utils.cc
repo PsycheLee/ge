@@ -34,7 +34,6 @@ const uint32_t kDimSize4d = 4U;
 // C1HWNCoC0 dim size must be 6
 const uint32_t kDimSizeC1hwncoc0 = 6U;
 
-const int64_t kDataMemAlignSize = 32;
 const int64_t kNum2 = 2;
 
 const char_t *const kShapeRangeInvalid = "The format of the shape range is invalid";
@@ -288,22 +287,6 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus TensorUtils::CalcTens
 
   GELOGD("shape[%s], format=%d(%s), data_type=%d(%s), mem_size=%" PRId64,
          shape.ToString().c_str(), format, format_str.c_str(), data_type, type_str.c_str(), mem_size);
-  return GRAPH_SUCCESS;
-}
-
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus
-TensorUtils::GetTensorMemorySizeInBytes(const GeTensorDesc &desc_temp, int64_t &size_temp) {
-  const graphStatus graph_status = GetTensorSizeInBytes(desc_temp, size_temp);
-  if (graph_status != GRAPH_SUCCESS) {
-    return GRAPH_FAILED;
-  }
-
-  // 64-byte alignment, if size is 0, align to 32 bytes
-  if (size_temp > (std::numeric_limits<int64_t>::max() - (kNum2 * kDataMemAlignSize))) {
-    GELOGW("[Util][CalcBytesSize] Mem size %" PRId64 " after alignment is bigger than INT64_MAX", size_temp);
-  } else {
-    size_temp = ((size_temp + (kNum2 * kDataMemAlignSize) - 1) / kDataMemAlignSize) * kDataMemAlignSize;
-  }
   return GRAPH_SUCCESS;
 }
 

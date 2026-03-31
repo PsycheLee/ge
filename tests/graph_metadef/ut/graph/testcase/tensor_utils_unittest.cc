@@ -15,6 +15,7 @@
 #include "graph/utils/attr_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/yuv_subformat.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include <iostream>
 using namespace std;
 
@@ -370,7 +371,7 @@ TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytes_SUCCESS) {
   GeTensorDesc tensorDesc;
   int64_t size;
 //  MOCKER(TensorUtils::GetTensorSizeInBytes).stubs().will(returnValue(GRAPH_SUCCESS));
-  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
+  graphStatus ret = TensorSizeUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
 }
 
@@ -382,7 +383,7 @@ TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytes_FAILED) {
   GeTensorDesc tensorDesc(ge_shape, format, data_type);
   int64_t size;
 //  MOCKER(TensorUtils::GetTensorSizeInBytes).stubs().will(returnValue(GRAPH_FAILED));
-  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
+  graphStatus ret = TensorSizeUtils::GetTensorMemorySizeInBytes(tensorDesc, size);
   EXPECT_EQ(ret, GRAPH_FAILED);
 }
 

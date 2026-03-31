@@ -171,6 +171,7 @@ set(SRC_BASE_LIST
     "common/helper/mobile/model_buffer_helper.cc"
     "common/helper/mobile/model_file_saver.cc"
     "common/helper/mobile/model.cc"
+    "common/tensor_size_utils/tensor_size_utils.cc"
     "common/error_registry/error_registry.cc"
 )
 

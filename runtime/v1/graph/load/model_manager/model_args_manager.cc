@@ -13,6 +13,7 @@
 #include <numeric>
 
 #include "common/checker.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "common/dump/kernel_tracing_utils.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/runtime_api_wrapper.h"
@@ -97,7 +98,7 @@ Status PlanFixedMemoryLayout(const TaskNodeMap &task_node_map,
         GE_ASSERT_NOTNULL(td, "Failed to calculate fixed address for task %zu, op %s, null input, index %zu",
                           fixed_addr.task_index, op_desc->GetName().c_str(), fixed_addr.iow_index);
         int64_t size{0};
-        GE_ASSERT_GRAPH_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*td, size));
+        GE_ASSERT_GRAPH_SUCCESS(TensorSizeUtils::GetTensorMemorySizeInBytes(*td, size));
         GE_ASSERT_TRUE(!AddOverflow(total_len, size, total_len));
         break;
       }
@@ -106,7 +107,7 @@ Status PlanFixedMemoryLayout(const TaskNodeMap &task_node_map,
         GE_ASSERT_NOTNULL(td, "Failed to calculate fixed address for task %zu, op %s, null output, index %zu",
                           fixed_addr.task_index, op_desc->GetName().c_str(), fixed_addr.iow_index);
         int64_t size{0};
-        GE_ASSERT_GRAPH_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*td, size));
+        GE_ASSERT_GRAPH_SUCCESS(TensorSizeUtils::GetTensorMemorySizeInBytes(*td, size));
         GE_ASSERT_TRUE(!AddOverflow(total_len, size, total_len));
         break;
       }

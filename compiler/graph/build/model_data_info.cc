@@ -17,6 +17,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/plugin/ge_make_unique_util.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/build/graph_builder.h"
 #include "graph/manager/session_id_manager.h"
@@ -83,7 +84,7 @@ Status GetGraphAvailableMemory(const ComputeGraphPtr &graph, uint64_t &available
     GE_CHECK_NOTNULL(op_desc);
     for (const auto &output_desc : op_desc->GetAllOutputsDesc()) {
       int64_t tensor_size = 0L;
-      GE_CHK_GRAPH_STATUS_RET(TensorUtils::GetTensorMemorySizeInBytes(output_desc, tensor_size),
+      GE_CHK_GRAPH_STATUS_RET(TensorSizeUtils::GetTensorMemorySizeInBytes(output_desc, tensor_size),
                               "[Get][TensorMemorySize] Failed to calc tensor size");
       GE_CHK_STATUS_RET(CheckUint64AddOverflow(new_var_total_size, static_cast<uint64_t>(tensor_size)),
                         "[Overflow] total_size %lu add tensor_size %ld overflow", new_var_total_size, tensor_size);

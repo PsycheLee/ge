@@ -15,6 +15,7 @@
 #include "framework/common/op/ge_op_utils.h"
 #include "graph/ge_context.h"
 #include "graph/build/memory/var_mem_assign_util.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "common/omg_util/omg_util.h"
 #include "common/file_constant_utils/file_constant_utils.h"
 #include "common/checker.h"
@@ -28,6 +29,7 @@
 #include "graph/manager/mem_manager.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/math_util.h"
+#include "graph/utils/tensor_utils.h"
 #include "graph/unfold/graph_unfolder.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "hybrid/node_executor/node_executor.h"
@@ -106,7 +108,7 @@ int64_t CalcTensorSizeInBytes(const GeTensorDesc &tensor_desc) {
     return var_size;
   }
 
-  if (TensorUtils::GetTensorMemorySizeInBytes(tensor_desc, var_size) != GRAPH_SUCCESS) {
+  if (TensorSizeUtils::GetTensorMemorySizeInBytes(tensor_desc, var_size) != GRAPH_SUCCESS) {
     GELOGW("Failed to calc var data size");
     return -1;
   }

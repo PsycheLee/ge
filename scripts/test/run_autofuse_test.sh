@@ -190,8 +190,8 @@ build_ascgen-dev() {
               -D ENABLE_LLT_PKG=ON"
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
-  ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
-  unset LD_LIBRARY_PATH
+  # Set LD_LIBRARY_PATH for build-time code generation tools
+  export LD_LIBRARY_PATH=${ASCEND_INSTALL_LIB_PATH}:${ASCEND_INSTALL_PATH}/lib64/device/lib64:${ASCEND_INSTALL_PATH}/runtime/lib64:${ASCEND_INSTALL_PATH}/runtime/lib64/stub:${ASCEND_INSTALL_PATH}/devlib:${ORIGINAL_LD_LIBRARY_PATH}
   export BUILD_METADEF=${BUILD_METADEF}
   env
 
@@ -222,7 +222,8 @@ build_test_ascendc_api_test() {
     return 1
   fi
   echo "[UT AUTOFUSE ASCENDC API] make success!"
-  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}
+  # Set LD_LIBRARY_PATH to find shared libraries at runtime
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/lib64/device/lib64:${ASCEND_INSTALL_PATH}/runtime/lib64:${ASCEND_INSTALL_PATH}/runtime/lib64/stub:${ASCEND_INSTALL_PATH}/devlib:${LD_LIBRARY_PATH}
   ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/ut/ascendc --no-tests=error \
         -O ${BUILD_PATH}/ctest_test_ascendc_api.log
   if [ $? -ne 0 ]; then
@@ -291,6 +292,7 @@ build_test_ascir_st() {
   echo "build test_ascir_st success!"
 
   cp ${BUILD_PATH}/tests/autofuse/st/ascir/test_ascir_st  ${OUTPUT_PATH}
+
   RUN_TEST_CASE=${OUTPUT_PATH}/test_ascir_st && ${RUN_TEST_CASE}
 
   if [ $? -ne 0 ]
@@ -357,6 +359,9 @@ build_st_optimize() {
 
   ctest --output-on-failure -j${THREAD_NUM} -L st -L optimize_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
         -O ${BUILD_PATH}/optimize_st.log
+  cp ${BUILD_PATH}/tests/autofuse/st/optimize/optimize_st  ${OUTPUT_PATH}
+
+  RUN_TEST_CASE=${OUTPUT_PATH}/optimize_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
     echo "execute command: run optimize_st failed."
@@ -400,6 +405,9 @@ build_st_autofuse() {
 
   ctest --output-on-failure -j${THREAD_NUM} -L st -L autofusion_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
         -O ${BUILD_PATH}/autofusion_st.log
+  cp ${BUILD_PATH}/tests/autofuse/st/autofuse/autofusion_st  ${OUTPUT_PATH}
+
+  RUN_TEST_CASE=${OUTPUT_PATH}/autofusion_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
     echo "execute command: run autofuse_st failed."
@@ -453,6 +461,9 @@ build_st_common() {
 
   ctest --output-on-failure -j${THREAD_NUM} -L st -L test_common_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
         -O ${BUILD_PATH}/test_common_st.log
+  cp ${BUILD_PATH}/tests/autofuse/st/common/test_common_st  ${OUTPUT_PATH}
+
+  RUN_TEST_CASE=${OUTPUT_PATH}/test_common_st && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
     echo "execute command: run common_st failed."
@@ -817,6 +828,7 @@ build_ut_att() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
+
   ldd -r ${OUTPUT_PATH}/att_ut
   RUN_TEST_CASE=${OUTPUT_PATH}/att_ut && ${RUN_TEST_CASE}
 
@@ -856,6 +868,9 @@ build_st_att() {
 
   ctest --output-on-failure -j${THREAD_NUM} -L st -L att_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
         -O ${BUILD_PATH}/att_st.log
+  cp ${BUILD_PATH}/tests/autofuse/st/att/att_st  ${OUTPUT_PATH}
+
+  RUN_TEST_CASE=${OUTPUT_PATH}/att_st && ${RUN_TEST_CASE}
 
   if [ $? -ne 0 ]
   then
