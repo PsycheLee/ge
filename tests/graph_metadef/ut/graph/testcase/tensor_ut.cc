@@ -19,6 +19,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 
 namespace ge {
 class TensorUT : public testing::Test {

@@ -29,6 +29,7 @@
 #include "framework/memory/memory_api.h"
 #include "stub/gert_runtime_stub.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 
 namespace ge {
 namespace {
@@ -84,7 +85,7 @@ class GraphBuilderTest : public testing::Test {
         GE_IF_BOOL_EXEC(dim_num > DIM_DEFAULT_SIZE, TensorUtils::SetRealDimCnt(desc_temp, dim_num));
         // calculate tensor size
         int64_t size_temp = 0;
-        graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(desc_temp, size_temp);
+        graphStatus graph_status = TensorSizeUtils::GetTensorMemorySizeInBytes(desc_temp, size_temp);
         if (graph_status != GRAPH_SUCCESS) {
           return FAILED;
         }
