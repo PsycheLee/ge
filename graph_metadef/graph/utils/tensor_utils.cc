@@ -10,10 +10,7 @@
 
 #include "graph/utils/tensor_utils.h"
 
-#include <cerrno>
 #include <cmath>
-#include <cstdlib>
-#include <mutex>
 
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/type_utils.h"
@@ -41,7 +38,6 @@ const int64_t kNum2 = 2;
 
 const char_t *const kShapeRangeInvalid = "The format of the shape range is invalid";
 const char_t *const kShapeRangeSample = "\"[1~20,3,3~6,-1]\"";
-
 }  // namespace
 
 static bool CheckMultiplyOverflowInt64(const int64_t &a, const int64_t &b) {
