@@ -16,17 +16,76 @@
 #include <mutex>
 
 #include "framework/common/debug/ge_log.h"
-#include "runtime/rt_external.h"
+#include "mmpa/mmpa_api.h"
+#include "graph_metadef/common/plugin/plugin_manager.h"
 
 namespace ge {
 namespace {
 
+// rtError_t 类型定义（来自 runtime，避免直接依赖 runtime 头文件）
+typedef int32_t rtError_t;
+constexpr rtError_t RT_ERROR_NONE = 0;
+
+// rtGetSocSpec 函数指针类型
+using RtGetSocSpecFunc = rtError_t (*)(const char*, const char*, char*, uint32_t);
+
+std::string GetRuntimeLibPath() {
+  // GetModelPath() 返回当前库所在目录路径，例如 ${ASCEND_INSTALL_PATH}/lib64/
+  std::string lib_dir = ge::GetModelPath();
+  if (lib_dir.empty()) {
+    GELOGW("[Runtime][Path] Failed to get lib directory path");
+    return "";
+  }
+  return lib_dir + "libruntime.so";
+}
+
+RtGetSocSpecFunc GetRtGetSocSpecFunc() {
+  static std::once_flag load_flag;
+  static RtGetSocSpecFunc func = nullptr;
+  static void* runtime_handle = nullptr;
+
+  std::call_once(load_flag, []() {
+    std::string runtime_path = GetRuntimeLibPath();
+    if (runtime_path.empty()) {
+      GELOGW("[Runtime][Load] Runtime lib path is empty");
+      return;
+    }
+
+    GELOGI("[Runtime][Load] Loading runtime from: %s", runtime_path.c_str());
+    runtime_handle = mmDlopen(runtime_path.c_str(), MMPA_RTLD_NOW);
+    if (runtime_handle == nullptr) {
+      const char_t* error = mmDlerror();
+      GELOGW("[Runtime][Load] mmDlopen failed, path=%s, error=%s",
+             runtime_path.c_str(), error ? error : "");
+      return;
+    }
+
+    func = reinterpret_cast<RtGetSocSpecFunc>(mmDlsym(runtime_handle, "rtGetSocSpec"));
+    if (func == nullptr) {
+      const char_t* error = mmDlerror();
+      GELOGW("[Runtime][Symbol] mmDlsym rtGetSocSpec failed, error=%s",
+             error ? error : "");
+      return;
+    }
+
+    GELOGI("[Runtime][Load] Successfully loaded rtGetSocSpec");
+  });
+
+  return func;
+}
+
 bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
+  auto rt_get_soc_spec = GetRtGetSocSpecFunc();
+  if (rt_get_soc_spec == nullptr) {
+    GELOGW("[Query][PaddingSize] rtGetSocSpec function not available");
+    return false;
+  }
+
   constexpr uint32_t kMaxValueLen = 32U;
   char padding_size_str[kMaxValueLen] = {0};
 
-  const rtError_t ret = rtGetSocSpec(kSocSpecModuleAICore, kSocSpecKeyPaddingSize,
-                                      padding_size_str, kMaxValueLen);
+  const rtError_t ret = rt_get_soc_spec(kSocSpecModuleAICore, kSocSpecKeyPaddingSize,
+                                         padding_size_str, kMaxValueLen);
   if (ret != RT_ERROR_NONE) {
     GELOGW("[Query][PaddingSize] rtGetSocSpec failed, label=%s, key=%s, ret=0x%X",
            kSocSpecModuleAICore, kSocSpecKeyPaddingSize, ret);
