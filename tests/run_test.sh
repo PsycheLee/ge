@@ -30,7 +30,7 @@ unset ASCEND_OPP_PATH
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 echo "LD_PRELOAD:${LD_PRELOAD}"
-echo "ASCEND_OPP_PATH:${ASCEND_OPP_PATH}"
+echo "ASCEND_OPP_PATH:${ASCEND_OPP_PATH}" 
 
 # print usage message
 usage() {
