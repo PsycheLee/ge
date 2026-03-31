@@ -2167,6 +2167,66 @@ class TestSizeExprArithmetic():
         assert debug_str
 
 
+    @staticmethod
+    def test_subtraction_basic():
+        """Test basic subtraction between SizeExpr"""
+        s0 = ascir.SizeExpr(10)
+        s1 = ascir.SizeExpr(3)
+        result = s0 - s1
+        assert result == 7
+
+    @staticmethod
+    def test_subtraction_with_int():
+        """Test subtraction with integer operand"""
+        s0 = ascir.SizeExpr(100)
+        result = s0 - 42
+        assert result == 58
+
+    @staticmethod
+    def test_subtraction_to_zero():
+        """Test subtraction resulting in zero"""
+        s0 = ascir.SizeExpr(50)
+        s1 = ascir.SizeExpr(50)
+        result = s0 - s1
+        assert result == 0
+
+    @staticmethod
+    def test_negate_basic():
+        """Test unary negation of SizeExpr"""
+        s0 = ascir.SizeExpr(42)
+        result = -s0
+        assert result == -42
+
+    @staticmethod
+    def test_negate_zero():
+        """Test unary negation of zero"""
+        s0 = ascir.SizeExpr(0)
+        result = -s0
+        assert result == 0
+
+    @staticmethod
+    def test_negate_combined_with_add():
+        """Test negation combined with addition"""
+        s0 = ascir.SizeExpr(10)
+        s1 = ascir.SizeExpr(3)
+        result = s0 + (-s1)
+        assert result == 7
+
+    @staticmethod
+    def test_subtraction_in_padding_calculation():
+        """Test subtraction in padding calculation scenario"""
+        graph = ascir.HintGraph("test_sub_pad")
+        total_size = graph.create_size("total_size")
+        pad_size = ascir.SizeExpr(2)
+
+        # Padded size = total - 2*pad
+        padded_size = total_size - pad_size * 2
+        z0 = graph.create_axis("z0", padded_size)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str
+
+
 class TestSizeExprEdgeCases():
     """Test SizeExpr edge cases and boundary conditions"""
 
