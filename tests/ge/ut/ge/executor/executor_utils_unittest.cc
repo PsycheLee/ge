@@ -130,3 +130,139 @@ TEST(UtestExecutorUtils, test_assemble_reuse_binary_args) {
   ret = ExecutorUtils::AssembleReuseBinaryArgs(op_desc, run_info, args_ex);
   EXPECT_EQ(ret, SUCCESS);
 }
+
+TEST(UtestExecutorUtils, test_assemble_reuse_binary_args_with_tiling_data) {
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("Conv2D", "Conv2D");
+  GeTensorDesc tensor_desc;
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  
+  optiling::utils::OpRunInfo run_info;
+  run_info.SetBlockDim(8);
+  run_info.SetTilingKey(12345);
+  
+  std::string tiling_data = "test_tiling_data_for_conv2d";
+  run_info.SetAllTilingData(tiling_data);
+  
+  rtArgsEx_t args_ex;
+  auto ret = ExecutorUtils::AssembleReuseBinaryArgs(op_desc, run_info, args_ex);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_GT(args_ex.argsSize, 0U);
+}
+
+TEST(UtestExecutorUtils, test_assemble_reuse_binary_args_empty_tiling) {
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("Add", "Add");
+  GeTensorDesc tensor_desc;
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  
+  optiling::utils::OpRunInfo run_info;
+  run_info.SetBlockDim(1);
+  run_info.SetTilingKey(0);
+  
+  rtArgsEx_t args_ex;
+  auto ret = ExecutorUtils::AssembleReuseBinaryArgs(op_desc, run_info, args_ex);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST(UtestExecutorUtils, test_assemble_reuse_binary_args_large_tiling) {
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("MatMul", "MatMul");
+  GeTensorDesc tensor_desc;
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  
+  optiling::utils::OpRunInfo run_info;
+  run_info.SetBlockDim(16);
+  run_info.SetTilingKey(67890);
+  
+  std::string large_tiling_data(4096, 'A');
+  run_info.SetAllTilingData(large_tiling_data);
+  
+  rtArgsEx_t args_ex;
+  auto ret = ExecutorUtils::AssembleReuseBinaryArgs(op_desc, run_info, args_ex);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_GT(args_ex.argsSize, 4096U);
+}
+
+TEST(UtestExecutorUtils, test_assemble_reuse_binary_args_single_op_scene) {
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("Add", "Add");
+  GeTensorDesc tensor_desc;
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  
+  AttrUtils::SetBool(op_desc, ATTR_NAME_SINGLE_OP_SCENE, true);
+  
+  optiling::utils::OpRunInfo run_info;
+  run_info.SetBlockDim(1);
+  run_info.SetTilingKey(11111);
+  
+  std::string tiling_data = "single_op_tiling_data";
+  run_info.SetAllTilingData(tiling_data);
+  
+  rtArgsEx_t args_ex;
+  auto ret = ExecutorUtils::AssembleReuseBinaryArgs(op_desc, run_info, args_ex);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST(UtestExecutorUtils, test_assemble_reuse_binary_args_multiple_inputs) {
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("AddN", "AddN");
+  GeTensorDesc tensor_desc;
+  
+  for (int i = 0; i < 10; ++i) {
+    op_desc->AddInputDesc(tensor_desc);
+  }
+  op_desc->AddOutputDesc(tensor_desc);
+  
+  optiling::utils::OpRunInfo run_info;
+  run_info.SetBlockDim(4);
+  run_info.SetTilingKey(22222);
+  
+  std::string tiling_data = "multiple_inputs_tiling_data";
+  run_info.SetAllTilingData(tiling_data);
+  
+  rtArgsEx_t args_ex;
+  auto ret = ExecutorUtils::AssembleReuseBinaryArgs(op_desc, run_info, args_ex);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST(UtestExecutorUtils, test_has_host_mem_input) {
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("Add", "Add");
+  GeTensorDesc tensor_desc;
+  
+  tensor_desc.SetPlacement(ge::kPlacementHost);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  
+  EXPECT_TRUE(ExecutorUtils::HasHostMemInput(op_desc));
+}
+
+TEST(UtestExecutorUtils, test_has_host_mem_input_no_host_mem) {
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("Add", "Add");
+  GeTensorDesc tensor_desc;
+  
+  tensor_desc.SetPlacement(ge::kPlacementDevice);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  
+  EXPECT_FALSE(ExecutorUtils::HasHostMemInput(op_desc));
+}
+
+TEST(UtestExecutorUtils, test_has_host_mem_input_empty_inputs) {
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("Add", "Add");
+  GeTensorDesc tensor_desc;
+  op_desc->AddOutputDesc(tensor_desc);
+  
+  EXPECT_FALSE(ExecutorUtils::HasHostMemInput(op_desc));
+}
