@@ -208,6 +208,7 @@ target_include_directories(ut_acl_op_exec_src PRIVATE
     ${BASE_DIR}/inc/external
     ${BASE_DIR}/inc/external/ge
     ${BASE_DIR}/inc/framework
+    ${BASE_DIR}/base
     ${BASE_DIR}/api/acl
     ${BASE_DIR}/api/acl/acl_op_executor
     ${BASE_DIR}/api/acl/common
