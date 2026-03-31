@@ -2258,6 +2258,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendLoop(
   const std::string &groupName, rtStream_t streamMain, const char* tag,
   void** streamArray, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize)
 {
+  (void)tag;
   // 获取 in ccl buf
   u64 commInputSize;
   CHK_RET(GetHcomInCCLbufferSize(commInputSize, shapeType, comm, group));
