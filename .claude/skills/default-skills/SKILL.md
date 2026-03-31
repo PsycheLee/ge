@@ -21,7 +21,7 @@ description: |
 
 **添加技能**：
 ```bash
-DEFAULT_SKILLS=("gitcode-pr" "gitcode-issue" "new-skill")
+DEFAULT_SKILLS=("gitcode-issue" "new-skill")
 ```
 
 **移除技能**：

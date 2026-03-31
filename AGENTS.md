@@ -130,16 +130,6 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/
 
 ## 开发规范
 
-### 提交代码/创建PR
-**使用技能**: `gitcode-pr`
-
-**适用场景**: 创建 PR、推送代码到远程、使用 PR 模板。支持口语化表达如"提个PR"、"push代码"等。
-
-**指令格式**:
-```
-/skill gitcode-pr
-```
-
 ### 读取 issue
 **使用技能**: `gitcode-issue`
 

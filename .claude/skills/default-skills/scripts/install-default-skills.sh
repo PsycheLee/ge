@@ -6,7 +6,7 @@
 echo "正在安装项目必备的 skills..."
 
 # 默认技能列表
-DEFAULT_SKILLS=("gitcode-pr" "gitcode-issue")
+DEFAULT_SKILLS=("gitcode-issue")
 
 echo "将要安装的技能: ${DEFAULT_SKILLS[*]}"
 
