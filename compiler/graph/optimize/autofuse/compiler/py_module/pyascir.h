@@ -50,6 +50,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Cos)              \
   OP(Acos)             \
   OP(Cosh)             \
+  OP(Atan2)            \
   OP(Sqrt)             \
   OP(Rsqrt)            \
   OP(RemovePad)        \
@@ -69,6 +70,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Atanh)            \
   OP(Digamma)          \
   OP(Erfc)             \
+  OP(Erfcx)            \
   OP(RShift)           \
   OP(Isnan)            \
   OP(Max)              \
@@ -88,6 +90,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Div)              \
   OP(Mul)              \
   OP(TrueDiv)          \
+  OP(Remainder)        \
   OP(Minimum)          \
   OP(Maximum)          \
   OP(LogicalOr)        \
@@ -103,6 +106,14 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Transpose)        \
   OP(BitwiseAnd)       \
   OP(Ln)               \
+  OP(FloorToInt)       \
+  OP(Fmod)             \
+  OP(Hypot)            \
+  OP(Lgamma)           \
+  OP(Log10)            \
+  OP(LogicalXor)       \
+  OP(Log1p)            \
+  OP(Expm)             \
   OP(Log2)             \
   OP(LShift)           \
   OP(Mod)              \
@@ -116,5 +127,15 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(FloorDiv)         \
   OP(Gelu)             \
   OP(Split)            \
-  OP(Axpy)
+  OP(Axpy)             \
+  OP(CopySign)         \
+  OP(Ceil2Int)         \
+  OP(RoundToInt)       \
+  OP(Square)           \
+  OP(Sinh)             \
+  OP(Tan)              \
+  OP(Trunc)            \
+  OP(TruncToInt)       \
+  OP(TruncDiv)         \
+  OP(Xor)              
 #endif
