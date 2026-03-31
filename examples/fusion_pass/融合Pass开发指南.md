@@ -6,13 +6,14 @@
 [此处](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/83RC1alpha003/graph/graphdevg/atlasag_25_0081.html)。
 本指南介绍如何开发一个融合pass来实现自定义改图功能，
 此外我们还提供了可运行的[sample](../fusion_pass)以供参考。
-总体上，开发者通过继承GE提供的类并重写其方法来实现自定义融合pass，
-接着调用注册宏将pass注册到指定阶段。
+总体上，开发者可以通过**继承GE提供的类并重写其方法**或通过**调用Graph相关接口直接对图改动**实现自定义融合pass，
+开发完成的pass通过注册宏注册到指定阶段。
 
 - 对于**一般**场景的融合操作，继承`PatternFusionPass`类实现自定义融合pass类，并通过`REG_FUSION_PASS`注册宏将pass注册到指定阶段。
 - 对于**1对N**场景(单节点替换为N个节点)的融合操作，继承`DecomposePass`类实现自定义融合pass类，并通过`REG_DECOMPOSE_PASS`注册宏将pass注册到指定阶段。
+- 对于更复杂的场景（如替换结构难以用Pattern定义），继承`FusionBasePass`类可以更灵活地实现自定义融合pass，并通过`REG_FUSION_PASS`注册宏将pass注册到指定阶段。
 
-两种场景在使用上大同小异，以下将进行详细介绍。
+以下将对三种开发方式进行详细介绍。
 
 ## 一般场景下的融合pass开发
 
@@ -101,10 +102,10 @@ patterns.emplace_back(std::move(pattern));
 ```
 
 > **注意！**
-> 
+>
 > - 用于匹配的pattern需要满足**自包含**(除了边界的输出算子，边界内所有算子的数据输出消费者都要在边界内)，
-> 非自包含的pattern不会被匹配。
-> 
+    > 非自包含的pattern不会被匹配。
+>
 > - 自定义pass基于**当前图**匹配，对子图的修改需要在子图中再次调用pass。
 
 
@@ -155,10 +156,10 @@ explicit PatternFusionPass(std::unique_ptr<PatternMatcherConfig> match_config);
 `Build`函数用于构造`PatternMatcherConfig`。
 
 - `EnableConstValueMatch`开启const值匹配，
-在匹配过程中将对pattern中定义的const/constant进行值的匹配，值相等才认为匹配成功。
+  在匹配过程中将对pattern中定义的const/constant进行值的匹配，值相等才认为匹配成功。
 
 - `EnableIrAttrMatch`开启ir属性及其值匹配，
-pass将在pattern匹配过程中对pattern中节点上携带的IR属性的数量和值进行匹配。
+  pass将在pattern匹配过程中对pattern中节点上携带的IR属性的数量和值进行匹配。
 
 以下是名为`CustomFusionPass`的自定义pass类打开const值匹配的构造函数：
 
@@ -250,7 +251,7 @@ REG_FUSION_PASS(CustomFusionPass).Stage(CustomPassStage::kBeforeInferShape);
 
 ## 1对N场景下的融合pass开发
 
-1对N场景下的pass继承的基类为`DecomposePass`。
+1对N场景下的pass继承的基类为`DecomposePass`，与前文中`PatternFusionPass`区别在与替换目标结构不再是定义的pattern而是单个节点。
 由于被替换结构是单个节点，此处pattern不再需要通过`Patterns`定义，
 而是在构造函数中直接传入算子类型，如下所示：
 
@@ -281,3 +282,36 @@ GraphUniqPtr Replacement(const GNode &matched_node) override {
     ...
 } 	
 ```
+
+## 通过Graph接口重写Run函数
+
+前文两种方法通过重写函数定义匹配结构（节点）与替换结构，通过基类的Run方法实现改图。
+若在更为复杂的场景下，希望获得更高的开发灵活性，可以选择继承`FusionBasePass`并通过实现Run函数来定义pass。
+
+`FusionBasePass`声明如下：
+```c++
+class FusionBasePass {
+public:
+  /**
+  * fusion类pass的执行入口函数
+  * @param graph 目标图
+  * @param pass_context 上下文，可用于传递error msg等信息
+  * @return
+  */
+  virtual Status Run(GraphPtr &graph, CustomPassContext &pass_context) = 0;
+  virtual ~FusionBasePass() = default;
+  };
+```
+由上声明可见，纯虚函数`Run`有两个入参：
+- graph为目标图指针，在实现`Run`函数中可以通过调用Graph相关接口进行改图。
+  可参考样例 [graph_base_pass](./graph_base_pass)。
+- pass_context为pass上下文，用于传递error_message、pass_name和option等信息，以下提供部分示例：
+  ```c++
+   // pass_context设置失败信息
+   pass_context.SetErrorMessage("Add inputs and outputs failed.");
+   // pass_context获取pass_name
+   std::string pass_name = pass_context.GetPassName().GetString();
+   // pass_context获取option，key为ge.graphRunMode
+   AscendString graph_run_mode;
+   auto res = custom_pass.GetOptionValue("ge.graphRunMode", graph_run_mode);
+   ```
