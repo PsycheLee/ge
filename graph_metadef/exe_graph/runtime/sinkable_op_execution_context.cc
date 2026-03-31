@@ -62,7 +62,7 @@ void *SinkableOpExecutionContext::HostArgsToDevice(const void* host_args, size_t
   auto allocator = GetInputValue<ge::VirtualMemoryBlockManager *>(additional_input_index +
                                                                   static_cast<int64_t>(AdditionalInputIndex::kDeviceAllocator));
   GE_ASSERT_NOTNULL(allocator);
-  size_t cnt = (arg_size + 8) / 8;
+  size_t cnt = (arg_size + 7) / 8;  // 向上取整
   op_kernel_args->io_addrs.resize(cnt);
   GE_ASSERT_EOK(memcpy_s(op_kernel_args->io_addrs.data(), op_kernel_args->io_addrs.size() * sizeof(uint64_t), host_args, arg_size));
   GELOGI("HostArgsToDevice %p host_args %p ,size %zu, io_addrs size is %zu", op_kernel_args, host_args, arg_size, op_kernel_args->io_addrs.size());
@@ -84,13 +84,13 @@ uint32_t SinkableOpExecutionContext::GetBlockDim() const {
   return op_kernel_args->block_dim;
 }
 
-ge::graphStatus SinkableOpExecutionContext::SetKernelBin(const void *data, uint32_t size) {
+ge::graphStatus SinkableOpExecutionContext::SetKernelBin(std::shared_ptr<const void> data, uint32_t size) {
   GE_ASSERT_NOTNULL(data);
   GE_ASSERT_TRUE(size > 0U, "kernel bin size must be > 0");
   auto op_kernel_args =
       GetOutputPointer<ge::SinkableOpKernelArgs>(static_cast<size_t>(AdditionalOutputIndex::KKernelArgs));
   GE_ASSERT_NOTNULL(op_kernel_args);
-  op_kernel_args->kernel_bin_addr = reinterpret_cast<const uint8_t *>(data);
+  op_kernel_args->kernel_bin_addr = std::shared_ptr<const uint8_t[]>(data, static_cast<const uint8_t*>(data.get()));
   op_kernel_args->kernel_bin_size = size;
   return ge::GRAPH_SUCCESS;
 }
@@ -99,7 +99,7 @@ const uint8_t *SinkableOpExecutionContext::GetKernelBinAddr() const {
   auto op_kernel_args =
       GetOutputPointer<ge::SinkableOpKernelArgs>(static_cast<size_t>(AdditionalOutputIndex::KKernelArgs));
   GE_ASSERT_NOTNULL(op_kernel_args);
-  return op_kernel_args->kernel_bin_addr;
+  return op_kernel_args->kernel_bin_addr.get();
 }
 
 uint32_t SinkableOpExecutionContext::GetKernelBinSize() const {
