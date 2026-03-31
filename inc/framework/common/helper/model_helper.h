@@ -238,6 +238,8 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
                                 string &output_file_name);
   Status SaveOpMasterDeviceSoBin(const GeRootModelPtr &ge_root_model);
   Status SaveAutofuseSoBin(const GeRootModelPtr &ge_root_model);
+  Status SaveCustomOpSoBin(const GeRootModelPtr &ge_root_model);
+  Status LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custom_so_bins) const;
   Status SaveRootModelPartitions(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                  const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,
                                  string &output_file_name, const bool has_asc_node);
