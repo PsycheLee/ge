@@ -10,6 +10,7 @@
 
 #include "hybrid/model/infer/node_shape_infer.h"
 #include "graph/utils/tensor_utils.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "common/math/math_util.h"
 #include "graph/utils/type_utils.h"
 #include "graph_metadef/common/ge_common/util.h"

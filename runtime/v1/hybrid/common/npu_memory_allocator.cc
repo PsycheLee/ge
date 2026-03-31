@@ -16,6 +16,7 @@
 #include "graph/ge_context.h"
 #include "graph/manager/mem_manager.h"
 #include "graph/utils/tensor_utils.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "runtime/rt.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "acl/acl_rt.h"
