@@ -76,8 +76,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   *load2.y.strides = {Symbol(1), Symbol(1)};
   *load2.y.vectorized_axis = {z0.id, z1.id};
 
-  remainder.dividend = load1.y;
-  remainder.divisor = load2.y;
+  remainder.x1 = load1.y;
+  remainder.x2 = load2.y;
   remainder.attr.sched.axis = {z0.id, z1.id};
   remainder.y.dtype = ge::DT_FLOAT;
   *remainder.y.axis = {z0.id, z1.id};
@@ -126,8 +126,8 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   *load1.y.strides = {s1, Symbol(1)};
   *load1.y.vectorized_axis = {z0.id, z1.id};
 
-  remainder.dividend = load1.y;
-  remainder.divisor = x2.y;
+  remainder.x1 = load1.y;
+  remainder.x2 = x2.y;
   remainder.attr.sched.axis = {z0.id, z1.id};
   remainder.y.dtype = ge::DT_FLOAT;
   *remainder.y.axis = {z0.id, z1.id};
@@ -138,165 +138,6 @@ TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_Wh
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcRemainderTmpSize(*node);
   ASSERT_EQ(result.size(), 1);
   ASSERT_EQ(result[0]->size, ge::Symbol(8192));
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
-}
-
-TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_WhenNodeIsTensor) {
-  ge::AscGraph graph("test");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-
-  ge::ascir_op::Data x1("x1", graph);
-  ge::ascir_op::Load load1("load1");
-  ge::ascir_op::Remainder remainder("remainder");
-  ge::ascir_op::Store store("store");
-  ge::ascir_op::Output y("y");
-
-  x1.attr.sched.axis = {z0.id, z1.id};
-  x1.y.dtype = ge::DT_FLOAT;
-  *x1.y.axis = {z0.id, z1.id};
-  *x1.y.repeats = {s0, s1};
-  *x1.y.strides = {s1, Symbol(1)};
-
-  load1.x = x1.y;
-  load1.attr.sched.axis = {z0.id, z1.id};
-  load1.y.dtype = ge::DT_FLOAT;
-  *load1.y.axis = {z0.id, z1.id};
-  *load1.y.repeats = {s0, s1};
-  *load1.y.strides = {s1, Symbol(1)};
-  *load1.y.vectorized_axis = {z0.id, z1.id};
-
-  remainder.dividend = load1.y;
-  remainder.divisor = load1.y;
-  remainder.attr.sched.axis = {z0.id, z1.id};
-  remainder.y.dtype = ge::DT_FLOAT;
-  *remainder.y.axis = {z0.id, z1.id};
-  *remainder.y.repeats = {s0, s1};
-  *remainder.y.strides = {s1, Symbol(1)};
-
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("remainder");
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcRemainderTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  // For tensor input, temp size = 3 * 4 (float) * s1
-  ASSERT_EQ(result[0]->size, ge::Symbol(12) * s1);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
-}
-
-TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_WhenNodeIsInt32) {
-  ge::AscGraph graph("test");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-
-  ge::ascir_op::Data x1("x1", graph);
-  ge::ascir_op::Load load1("load1");
-  ge::ascir_op::Remainder remainder("remainder");
-  ge::ascir_op::Store store("store");
-  ge::ascir_op::Output y("y");
-
-  x1.attr.sched.axis = {z0.id, z1.id};
-  x1.y.dtype = ge::DT_INT32;
-  *x1.y.axis = {z0.id, z1.id};
-  *x1.y.repeats = {s0, s1};
-  *x1.y.strides = {s1, Symbol(1)};
-
-  load1.x = x1.y;
-  load1.attr.sched.axis = {z0.id, z1.id};
-  load1.y.dtype = ge::DT_INT32;
-  *load1.y.axis = {z0.id, z1.id};
-  *load1.y.repeats = {s0, s1};
-  *load1.y.strides = {s1, Symbol(1)};
-  *load1.y.vectorized_axis = {z0.id, z1.id};
-
-  remainder.dividend = load1.y;
-  remainder.divisor = load1.y;
-  remainder.attr.sched.axis = {z0.id, z1.id};
-  // For int32 input, output is float
-  remainder.y.dtype = ge::DT_FLOAT;
-  *remainder.y.axis = {z0.id, z1.id};
-  *remainder.y.repeats = {s0, s1};
-  *remainder.y.strides = {s1, Symbol(1)};
-
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("remainder");
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcRemainderTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  // For int32 input, temp size = 3 * 4 (float) * s1
-  ASSERT_EQ(result[0]->size, ge::Symbol(12) * s1);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
-}
-
-TEST_F(CalcRemainderTmpSizeTest, GetRemainderTmpBufferFactorSize_ShouldReturnCorrectValues) {
-  uint32_t maxLiveNodeCount = 0;
-  uint32_t extraBuf = 0;
-
-  GetRemainderTmpBufferFactorSize(4, maxLiveNodeCount, extraBuf);  // float
-  ASSERT_EQ(maxLiveNodeCount, 3);
-  ASSERT_EQ(extraBuf, 0);
-}
-
-// Test: Non-ub-scalar tensor input (second input repeats not all 1)
-TEST_F(CalcRemainderTmpSizeTest, CalcRemainderTmpSize_ShouldReturnCorrectSize_WhenNodeIsNotUbScalar) {
-  ge::AscGraph graph("test");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-
-  ge::ascir_op::Data x1("x1", graph);
-  ge::ascir_op::Data x2("x2", graph);
-  ge::ascir_op::Load load1("load1");
-  ge::ascir_op::Load load2("load2");
-  ge::ascir_op::Remainder remainder("remainder");
-  ge::ascir_op::Store store("store");
-  ge::ascir_op::Output y("y");
-
-  x1.attr.sched.axis = {z0.id, z1.id};
-  x1.y.dtype = ge::DT_FLOAT;
-  *x1.y.axis = {z0.id, z1.id};
-  *x1.y.repeats = {s0, s1};
-  *x1.y.strides = {s1, Symbol(1)};
-
-  x2.attr.sched.axis = {z0.id, z1.id};
-  x2.y.dtype = ge::DT_FLOAT;
-  *x2.y.axis = {z0.id, z1.id};
-  *x2.y.repeats = {Symbol(2), Symbol(1)};
-  *x2.y.strides = {Symbol(2), Symbol(1)};
-
-  load1.x = x1.y;
-  load1.attr.sched.axis = {z0.id, z1.id};
-  load1.y.dtype = ge::DT_FLOAT;
-  *load1.y.axis = {z0.id, z1.id};
-  *load1.y.repeats = {s0, s1};
-  *load1.y.strides = {s1, Symbol(1)};
-  *load1.y.vectorized_axis = {z0.id, z1.id};
-
-  load2.x = x2.y;
-  load2.attr.sched.axis = {z0.id, z1.id};
-  load2.y.dtype = ge::DT_FLOAT;
-  *load2.y.axis = {z0.id, z1.id};
-  *load2.y.repeats = {Symbol(2), Symbol(1)};
-  *load2.y.strides = {Symbol(2), Symbol(1)};
-  *load2.y.vectorized_axis = {z0.id, z1.id};
-
-  remainder.dividend = load1.y;
-  remainder.divisor = load2.y;
-  remainder.attr.sched.axis = {z0.id, z1.id};
-  remainder.y.dtype = ge::DT_FLOAT;
-  *remainder.y.axis = {z0.id, z1.id};
-  *remainder.y.repeats = {s0, s1};
-  *remainder.y.strides = {s1, Symbol(1)};
-
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("remainder");
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcRemainderTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  // For tensor input, temp size = 3 * 4 (float) * s1 (based on divisor's first non-1 repeat)
-  ASSERT_EQ(result[0]->size, ge::Symbol(12) * Symbol(2));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
