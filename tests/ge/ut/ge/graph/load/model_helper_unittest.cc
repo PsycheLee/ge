@@ -850,57 +850,36 @@ TEST_F(UtestModelHelper, LoadCustomKernelsEmptyPartitionSuccess) {
   EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
 }
 
-TEST_F(UtestModelHelper, SerializeCustomOpKernelCreateCustomOpFailedReturnsSuccess) {
+TEST_F(UtestModelHelper, SerializeCustomOpKernelNullPortableOpReturnsFailed) {
   ModelHelper model_helper;
-  std::vector<uint8_t> merged_kernels = {0xABU};
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kUnregisteredPortableOpTypeForModelHelper, merged_kernels), SUCCESS);
-  EXPECT_EQ(merged_kernels, std::vector<uint8_t>({0xABU}));
-}
-
-TEST_F(UtestModelHelper, SerializeCustomOpKernelNonPortableOpReturnsSuccessWithoutAppend) {
-  RegisterCustomOpCreatorForModelHelperUt(kNonPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
-    return std::make_unique<ModelHelperNonPortableOpForUt>();
-  });
-
-  ModelHelper model_helper;
-  std::vector<uint8_t> merged_kernels = {0xBCU};
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kNonPortableOpTypeForModelHelper, merged_kernels), SUCCESS);
-  EXPECT_EQ(merged_kernels, std::vector<uint8_t>({0xBCU}));
+  std::vector<uint8_t> merged_kernels = {0xB0U};
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(nullptr, kPortableOpTypeForModelHelper, merged_kernels), FAILED);
+  EXPECT_EQ(merged_kernels, std::vector<uint8_t>({0xB0U}));
 }
 
 TEST_F(UtestModelHelper, SerializeCustomOpKernelPortableOpSerializeFailedPropagates) {
-  RegisterCustomOpCreatorForModelHelperUt(kPortableOpSerializeFailTypeForModelHelper,
-                                          []() -> std::unique_ptr<BaseCustomOp> {
-                                            return std::make_unique<ModelHelperPortableOpSerializeFailForUt>();
-                                          });
-
   ModelHelper model_helper;
   std::vector<uint8_t> merged_kernels = {0xCDU};
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kPortableOpSerializeFailTypeForModelHelper, merged_kernels),
+  ModelHelperPortableOpSerializeFailForUt portable_op;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op, kPortableOpSerializeFailTypeForModelHelper, merged_kernels),
             GRAPH_FAILED);
   EXPECT_EQ(merged_kernels, std::vector<uint8_t>({0xCDU}));
 }
 
 TEST_F(UtestModelHelper, SerializeCustomOpKernelPortableOpSerializeEmptySkipsAppend) {
-  RegisterCustomOpCreatorForModelHelperUt(kPortableOpEmptyTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
-    return std::make_unique<ModelHelperPortableOpEmptyForUt>();
-  });
-
   ModelHelper model_helper;
   std::vector<uint8_t> merged_kernels = {0xDEU};
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kPortableOpEmptyTypeForModelHelper, merged_kernels), SUCCESS);
+  ModelHelperPortableOpEmptyForUt portable_op;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op, kPortableOpEmptyTypeForModelHelper, merged_kernels), SUCCESS);
   EXPECT_EQ(merged_kernels, std::vector<uint8_t>({0xDEU}));
 }
 
 TEST_F(UtestModelHelper, SerializeCustomOpKernelPortableOpSerializeSuccessAppendsKernelHeaderAndPayload) {
-  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
-    return std::make_unique<ModelHelperPortableOpForUt>();
-  });
-
   ModelHelper model_helper;
   std::vector<uint8_t> merged_kernels = {0xEFU};
   const auto old_size = merged_kernels.size();
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kPortableOpTypeForModelHelper, merged_kernels), SUCCESS);
+  ModelHelperPortableOpForUt portable_op;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op, kPortableOpTypeForModelHelper, merged_kernels), SUCCESS);
 
   const auto expected_size = old_size + sizeof(CustomKernelItemHeader) + strlen(kPortableOpTypeForModelHelper) +
                              kPortableKernelBinForModelHelper.size();
@@ -950,6 +929,20 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSerializeFailedReturnsFailed)
   EXPECT_NE(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
 }
 
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionCreateCustomOpFailedReturnsFailed) {
+  RegisterCustomOpCreatorForModelHelperUt(kUnregisteredPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return nullptr;
+  });
+
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kUnregisteredPortableOpTypeForModelHelper,
+                                                               kUnregisteredPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), FAILED);
+}
+
 TEST_F(UtestModelHelper, SaveCustomKernelsPartitionHasSerializablePortableOpsSavesPartition) {
   RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<ModelHelperPortableOpForUt>();
@@ -968,6 +961,24 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionHasSerializablePortableOpsSav
   const auto expected_partition_size =
       sizeof(CustomKernelItemHeader) + strlen(kPortableOpTypeForModelHelper) + kPortableKernelBinForModelHelper.size();
   ASSERT_EQ(custom_partition.size, expected_partition_size);
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionPortableAndNonPortableFails)
+{
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  RegisterCustomOpCreatorForModelHelperUt(kNonPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperNonPortableOpForUt>();
+  });
+
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kNonPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_NE(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
 }
 
 TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSkipsRootGraphRepeatedInSubgraphMap) {
