@@ -76,6 +76,7 @@ target_link_libraries(parser_common
         static_mmpa
         -Wl,--no-as-needed
         graph
+        ge_common_base
         ascend_protobuf
         register
         c_sec
