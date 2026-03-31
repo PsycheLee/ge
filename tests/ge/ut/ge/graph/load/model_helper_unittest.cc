@@ -970,6 +970,30 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionHasSerializablePortableOpsSav
   ASSERT_EQ(custom_partition.size, expected_partition_size);
 }
 
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSkipsRootGraphRepeatedInSubgraphMap) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  GeModelPtr root_model = std::make_shared<GeModel>();
+  root_model->SetGraph(ge_root_model->GetRootGraph());
+  ge_root_model->subgraph_instance_name_to_model_[ge_root_model->GetRootGraph()->GetName()] = root_model;
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+
+  ModelPartition custom_partition;
+  ASSERT_TRUE(FindCustomKernelsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
+
+  const auto expected_partition_size =
+      sizeof(CustomKernelItemHeader) + strlen(kPortableOpTypeForModelHelper) + kPortableKernelBinForModelHelper.size();
+  ASSERT_EQ(custom_partition.size, expected_partition_size);
+}
+
 TEST_F(UtestModelHelper, LoadOpSoBinDataFail)
 {
   OmFileLoadHelper load_helper;
