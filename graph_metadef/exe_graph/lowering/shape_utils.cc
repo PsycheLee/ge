@@ -12,6 +12,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/math_util.h"
 #include "graph/utils/tensor_utils.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "common/checker.h"
 
 namespace gert {
