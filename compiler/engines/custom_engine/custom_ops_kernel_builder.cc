@@ -15,6 +15,7 @@
 #include "register/ops_kernel_builder_registry.h"
 #include "common/ge_common/ge_types.h"
 #include "common/checker.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/node_utils.h"
@@ -50,7 +51,7 @@ Status CustomOpsKernelBuilder::CalcOpRunningParam(Node &node) {
       continue;
     }
     int64_t tensor_size = 0;
-    GE_ASSERT_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*op_desc->MutableOutputDesc(i), tensor_size));
+    GE_ASSERT_SUCCESS(TensorSizeUtils::GetTensorMemorySizeInBytes(*op_desc->MutableOutputDesc(i), tensor_size));
     TensorUtils::SetSize(*op_desc->MutableOutputDesc(i), tensor_size);
   }
   (void)node;
