@@ -222,41 +222,28 @@ TEST_F(TestModelCustomKernelsHelper, collect_used_custom_op_types_collects_root_
 }
 
 TEST_F(TestModelCustomKernelsHelper, serialize_custom_op_kernel_covers_all_target_branches) {
-  RegisterCustomOpCreatorForSt(kSerializeNonPortableType, []() -> std::unique_ptr<BaseCustomOp> {
-    return std::make_unique<NonPortableCustomOp>();
-  });
-  RegisterCustomOpCreatorForSt(kSerializeFailType, []() -> std::unique_ptr<BaseCustomOp> {
-    return std::make_unique<PortableOpForSerializeFail>();
-  });
-  RegisterCustomOpCreatorForSt(kSerializeEmptyType, []() -> std::unique_ptr<BaseCustomOp> {
-    return std::make_unique<PortableOpForSerializeEmpty>();
-  });
-  RegisterCustomOpCreatorForSt(kSerializeSuccessType, []() -> std::unique_ptr<BaseCustomOp> {
-    return std::make_unique<PortableOpForSerializeSuccess>();
-  });
-
   TestableModelHelper model_helper;
 
   std::vector<uint8_t> create_fail_merged_kernels = {0xA1U};
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel("StModelHelperSerializeCreateFailPortableOp", create_fail_merged_kernels),
-            SUCCESS);
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(nullptr, "StModelHelperSerializeCreateFailPortableOp", create_fail_merged_kernels),
+            FAILED);
   EXPECT_EQ(create_fail_merged_kernels, std::vector<uint8_t>({0xA1U}));
 
-  std::vector<uint8_t> non_portable_merged_kernels = {0xB2U};
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kSerializeNonPortableType, non_portable_merged_kernels), SUCCESS);
-  EXPECT_EQ(non_portable_merged_kernels, std::vector<uint8_t>({0xB2U}));
-
   std::vector<uint8_t> serialize_fail_merged_kernels = {0xC3U};
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kSerializeFailType, serialize_fail_merged_kernels), GRAPH_FAILED);
+  PortableOpForSerializeFail portable_op_fail;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op_fail, kSerializeFailType, serialize_fail_merged_kernels),
+            GRAPH_FAILED);
   EXPECT_EQ(serialize_fail_merged_kernels, std::vector<uint8_t>({0xC3U}));
 
   std::vector<uint8_t> empty_bin_merged_kernels = {0xD4U};
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kSerializeEmptyType, empty_bin_merged_kernels), SUCCESS);
+  PortableOpForSerializeEmpty portable_op_empty;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op_empty, kSerializeEmptyType, empty_bin_merged_kernels), SUCCESS);
   EXPECT_EQ(empty_bin_merged_kernels, std::vector<uint8_t>({0xD4U}));
 
   std::vector<uint8_t> success_merged_kernels = {0xE5U};
   const auto old_size = success_merged_kernels.size();
-  EXPECT_EQ(model_helper.SerializeCustomOpKernel(kSerializeSuccessType, success_merged_kernels), SUCCESS);
+  PortableOpForSerializeSuccess portable_op_success;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op_success, kSerializeSuccessType, success_merged_kernels), SUCCESS);
 
   const auto expected_size =
       old_size + sizeof(CustomKernelItemHeader) + strlen(kSerializeSuccessType) + kPortableKernelBin.size();
