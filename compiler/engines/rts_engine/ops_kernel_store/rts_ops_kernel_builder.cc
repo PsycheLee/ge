@@ -15,6 +15,7 @@
 #include "common/util.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
+#include "common/tensor_size_utils/tensor_size_utils.h"
 #include "graph/utils/node_utils.h"
 #include "op/op_factory.h"
 #include "proto/task.pb.h"
@@ -92,7 +93,7 @@ Status RtsOpsKernelBuilder::CalcOpRunningParam(Node &geNode) {
     GeTensorDesc outputTensor = opDesc->GetOutputDesc(i);
     Format format = outputTensor.GetFormat();
     DataType dataType = outputTensor.GetDataType();
-    graphStatus grhStatus = ge::TensorUtils::GetTensorMemorySizeInBytes(outputTensor, outputMemSize);
+    graphStatus grhStatus = ge::TensorSizeUtils::GetTensorMemorySizeInBytes(outputTensor, outputMemSize);
     nodeSqeNum += outputMemSize / RT_MEMCPYASYNC_SPLIT_SIZE;
     if (grhStatus != GRAPH_SUCCESS) {
       RTS_REPORT_CALL_ERROR(
