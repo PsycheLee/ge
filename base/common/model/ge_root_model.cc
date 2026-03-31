@@ -9,7 +9,11 @@
  */
 
 #include "common/model/ge_root_model.h"
+#include <dlfcn.h>
+#include <unistd.h>
+#include <set>
 #include "common/op_so_store/op_so_store_utils.h"
+#include "common/plugin/plugin_manager.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/checker.h"
@@ -18,6 +22,9 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph_metadef/graph/utils/file_utils.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "external/ge_common/ge_api_types.h"
+#include "external/graph/custom_op.h"
+#include "graph/custom_op_factory.h"
 
 namespace ge {
 namespace {
@@ -106,7 +113,100 @@ Status GeRootModel::CheckAndSetNeedSoInOM() {
   GE_ASSERT_SUCCESS(CheckAndSetSpaceRegistry(), "Check space registry failed.");
   GE_ASSERT_SUCCESS(CheckAndSetOpMasterDevice(), "Check op master device failed.");
   GE_ASSERT_SUCCESS(CheckAndSetAutofuseSo(), "Check autofuse so failed.");
+  GE_ASSERT_SUCCESS(CheckAndSetCustomOpSo(), "Check custom op so failed.");
   GELOGI("so in om flag:0x%x", so_in_om_);
+  return SUCCESS;
+}
+
+Status GeRootModel::FindCustomOpSoFromEnvPath(const std::string &op_type, std::string &so_path) {
+  std::vector<std::string> vendors;
+  PluginManager::GetPackageSoPath(vendors);
+
+  std::string host_env_os;
+  std::string host_env_cpu;
+  (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_OS, host_env_os);
+  (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_CPU, host_env_cpu);
+  if (host_env_os.empty() || host_env_cpu.empty()) {
+    PluginManager::GetCurEnvPackageOsAndCpuType(host_env_os, host_env_cpu);
+  }
+  GE_ASSERT_TRUE(!host_env_os.empty() && !host_env_cpu.empty(),
+                 "host_env_os or host_env_cpu is empty when finding custom op so.");
+  const std::string os_cpu_type = host_env_os + "/" + host_env_cpu;
+
+  for (const auto &vendor_path : vendors) {
+    if (vendor_path.empty()) {
+      continue;
+    }
+    std::vector<std::string> so_files;
+    PluginManager::GetFileListWithSuffix(vendor_path + "/op_proto/lib/" + os_cpu_type, ".so", so_files);
+    PluginManager::GetFileListWithSuffix(vendor_path + "/op_tiling/lib/" + os_cpu_type, ".so", so_files);
+    PluginManager::GetFileListWithSuffix(vendor_path + "/op_impl/ai_core/tbe/op_tiling/lib/" + os_cpu_type, ".so",
+                                         so_files);
+    if (so_files.empty()) {
+      continue;
+    }
+    for (const auto &file : so_files) {
+      if (file.find(op_type) != std::string::npos) {
+        so_path = file;
+        return SUCCESS;
+      }
+    }
+  }
+  GELOGE(FAILED, "[CustomOp] Cannot find custom op so for op[%s] from env paths.", op_type.c_str());
+  return FAILED;
+}
+
+Status GeRootModel::CheckAndSetCustomOpSo() {
+  GE_ASSERT_NOTNULL(root_graph_);
+  std::set<std::string> used_custom_op_types;
+  for (const auto &node : root_graph_->GetAllNodes()) {
+    const auto &op_type = node->GetType();
+    if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
+      (void)used_custom_op_types.insert(op_type);
+    }
+  }
+  for (const auto &item : subgraph_instance_name_to_model_) {
+    const auto &ge_model = item.second;
+    if (ge_model == nullptr || ge_model->GetGraph() == nullptr || ge_model->GetGraph() == root_graph_) {
+      continue;
+    }
+    for (const auto &node : ge_model->GetGraph()->GetAllNodes()) {
+      const auto &op_type = node->GetType();
+      if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
+        (void)used_custom_op_types.insert(op_type);
+      }
+    }
+  }
+
+  for (const auto &op_type : used_custom_op_types) {
+    auto op = CustomOpFactory::CreateCustomOp(AscendString(op_type.c_str()));
+    GE_ASSERT_NOTNULL(op);
+    auto *portable_op = dynamic_cast<PortableOp *>(op.get());
+    if (portable_op == nullptr) {
+      GELOGI("[CustomOp] op[%s] is not PortableOp, skip so collect.", op_type.c_str());
+      continue;
+    }
+
+    std::string so_path;
+    Dl_info dl_info;
+    auto **vtable = reinterpret_cast<void ***>(portable_op);
+    if ((vtable != nullptr) && (*vtable != nullptr) && ((*vtable)[0] != nullptr) &&
+        (dladdr((*vtable)[0], &dl_info) != 0) && (dl_info.dli_fname != nullptr)) {
+      so_path = dl_info.dli_fname;
+    } else {
+      GE_ASSERT_SUCCESS(FindCustomOpSoFromEnvPath(op_type, so_path),
+                        "Cannot find custom op so from env path for op[%s].", op_type.c_str());
+    }
+
+    GE_ASSERT_TRUE(access(so_path.c_str(), R_OK) == 0, "custom op so[%s] is not readable.", so_path.c_str());
+    (void)custom_op_so_set_.insert(so_path);
+    GELOGI("[CustomOp] Collect custom op so[%s] for op[%s].", so_path.c_str(), op_type.c_str());
+  }
+
+  if (!custom_op_so_set_.empty()) {
+    OpSoStoreUtils::SetSoBinType(SoBinType::kCustomOp, so_in_om_);
+  }
+  GELOGI("[CustomOp]The num of so is %zu.", custom_op_so_set_.size());
   return SUCCESS;
 }
 
@@ -322,6 +422,7 @@ std::shared_ptr<GeRootModel> GeRootModel::Fork() {
   ge_root_model->host_resource_center_ = this->host_resource_center_;
   ge_root_model->op_master_device_so_set_ = this->op_master_device_so_set_;
   ge_root_model->autofuse_so_set_ = this->autofuse_so_set_;
+  ge_root_model->custom_op_so_set_ = this->custom_op_so_set_;
   return ge_root_model;
 }
 }  // namespace ge
