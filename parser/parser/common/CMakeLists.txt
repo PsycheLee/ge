@@ -60,6 +60,7 @@ message(${AIR_CODE_DIR}/parser/parser)
 target_include_directories(parser_common PRIVATE
     ${AIR_CODE_DIR}/parser
     ${AIR_CODE_DIR}/parser/parser
+    ${AIR_CODE_DIR}/base
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/parser_protos
     ${ASCEND_INSTALL_PATH}/include/graph

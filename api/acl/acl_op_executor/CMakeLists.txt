@@ -45,6 +45,7 @@ target_include_directories(acl_op_executor_impl PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/..
     ${CMAKE_CURRENT_LIST_DIR}/../common
     ${CMAKE_CURRENT_LIST_DIR}/../util
+    ${AIR_CODE_DIR}/base
 
     ${CMAKE_CURRENT_LIST_DIR}/../acl_model
 
