@@ -236,9 +236,6 @@ target_include_directories(graph PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${ASCEND_INSTALL_PATH}/include/graph
     ${ASCEND_INSTALL_PATH}/include
-    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
-    ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
-    ${ASCEND_INSTALL_PATH}/pkg_inc/toolchain
 )
 
 target_link_options(graph PRIVATE
@@ -255,8 +252,6 @@ target_link_libraries(graph
         json
         platform
         metadef
-        runtime
-        ascend_hal_stub
         -Wl,--as-needed
         ascend_protobuf_shared_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
