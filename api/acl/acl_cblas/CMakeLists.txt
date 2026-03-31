@@ -38,6 +38,7 @@ target_include_directories(acl_cblas PRIVATE
     ${TOP_DIR}/air/inc/external/acl
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
+    ${TOP_DIR}/runtime/include/dfx
 )
 
 target_compile_options(acl_cblas PRIVATE
