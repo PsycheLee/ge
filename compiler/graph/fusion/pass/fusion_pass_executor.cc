@@ -97,11 +97,19 @@ FusionPassExecutor::~FusionPassExecutor() {
 }
 
 Status FusionPassExecutor::RunPassesWithLegacyCustom(const ComputeGraphPtr &compute_graph, CustomPassStage stage) {
+  if (stage == CustomPassStage::kBeforeInferShape) {
+    GELOGE(GRAPH_FAILED, "Load custom pass before infershape");
+    GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
+  }
   CustomPassContext context;
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Run(graph, context, stage),
                     "Run custom pass for graph [%s] failed.", compute_graph->GetName().c_str());
   GE_ASSERT_SUCCESS(RunPasses(compute_graph, stage));
+  if (stage == CustomPassStage::kBeforeInferShape) {
+    GELOGE(GRAPH_FAILED, "Unload custom pass before infershape");
+    GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Unload());
+  }
   return SUCCESS;
 }
 
