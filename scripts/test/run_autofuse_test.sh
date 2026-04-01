@@ -929,6 +929,7 @@ build_st_att() {
   echo "$(date '+%F %T') att_st test successfully!"
 }
 
+
 build_ut() {
   echo "build_ut start, mode = ${MODEL_NAME}."
   case ${MODEL_NAME} in
