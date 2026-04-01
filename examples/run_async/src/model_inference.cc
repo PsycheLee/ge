@@ -99,10 +99,14 @@ ge::Status ConstructInputDeviceTensor(
 }
 }
 
-ModelInference::ModelInference(const std::string &model_path, ModelType model_type, uint64_t device_id)
-    : model_path_(model_path), model_type_(model_type), device_id_(device_id) {}
+ModelInference::ModelInference(const std::string &model_path, ModelType model_type,
+    uint64_t device_id, const std::string &rank_table)
+    : model_path_(model_path), model_type_(model_type), device_id_(device_id), rank_table_(rank_table) {}
 
 ModelInference::~ModelInference() {
+  if (!rank_table_.empty()) {
+    HcclCommDestroy(hccl_comm_);
+  }
   ge::GEFinalize();
   aclFinalize();
 }
@@ -132,6 +136,18 @@ ge::Status ModelInference::Init() {
   std::cout << "GE Initialize success!" << std::endl;
   // 创建session资源，此资源可以共享
   session_ = std::make_shared<ge::Session>(session_options);
+  // 初始化通信域
+  // 指定集合通信操作使用的设备
+  if (!rank_table_.empty()) {
+    // 创建并初始化通信域配置项
+    HcclCommConfig config;
+    HcclCommConfigInit(&config);
+    // 按需修改通信域配置
+    std::strcpy(config.hcclCommName, "group_name_0");
+    // 初始化通信域
+    // 此样例以devId作为当前rank的rank id
+    HcclCommInitClusterInfoConfig(rank_table_.c_str(), device_id_, &config, &hccl_comm_);
+  }
   std::cout << "ModelInference Init success." << std::endl;
   return ge::SUCCESS;
 }

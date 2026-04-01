@@ -22,6 +22,7 @@
 #include <thread>
 #include <map>
 #include <atomic>
+#include <hccl_comm.h>
 
 namespace gerec {
 enum class ModelType {
@@ -33,7 +34,8 @@ enum class ModelType {
 
 class ModelInference {
  public:
-  explicit ModelInference(const std::string &model_path, ModelType model_type, uint64_t device_id);
+  explicit ModelInference(const std::string &model_path, ModelType model_type,
+      uint64_t device_id, const std::string &rank_table);
   ~ModelInference();
   ge::Status Init();
   ge::Status Compile();
@@ -45,6 +47,9 @@ class ModelInference {
   ModelType model_type_{ModelType::kAir};
   uint64_t device_id_{0UL};
   uint32_t graph_id_{0UL};
+  std::string rank_table_;
+  // 用户需要自己管理通信域的生命周期
+  HcclComm hccl_comm_;
   std::shared_ptr<ge::Session> session_;
 };
 } // namespace gerec

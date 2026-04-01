@@ -2,7 +2,11 @@
 
 ## 功能描述
 
-本样例是一个图引擎推理onnx离线模型的基础示例，演示了如何利用**GE API**和**ACL API**实现onnx离线模型的异步推理流程。
+本样例是一个图引擎推理onnx/air/pb离线模型的基础示例，演示了如何利用**GE API**和**ACL API**实现onnx/air/pb离线模型的异步推理流程
+本样例主要包含了三种使用场景：
+1. 静态模型推理
+2. 动态模型推理
+3. 带通信算子的模型多进程多卡推理
 
 ## 目录结构
 
@@ -35,7 +39,7 @@
    ```bash
    source ${install_path}/set_env.sh
    ```
-2. 下载模型到环境，当前样例使用的model目录下的ResNet-50网络的模型文件（\*.onnx）。
+2. 下载模型到环境，当前样例使用的model目录下的网络模型文件（\*.onnx/\*.air/\*.pb）。
 
 3. 执行如下命令，编译生成可执行文件
    ```
@@ -45,11 +49,14 @@
    ```
    执行后，在**build**目录下产生run_graph_exec可执行文件
 
-4. 执行如下命令，运行一个简单的使用GE引擎推理onnx模型的样例。
+4. 执行如下命令，运行一个简单的使用GE引擎推理模型的样例。
    ```shell
-   # 推理一个静态模型，需要传入output_shapes用来申请输出内存
-   ./run_graph_exec --model_path="./model/conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,1,5,5]" --output_shapes="0:[1,1,5,5]" --is_static_model=true
+   # 1. 推理一个静态模型，需要传入output_shapes用来申请输出内存
+   ./build/run_graph_exec --model_path="./model/conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,1,5,5]" --output_shapes="0:[1,1,5,5]" --is_static_model=true
 
-   # 推理一个动态模型, output_shapes可传可不传
-   ./run_graph_async --model_path="./model/dynamic_conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,3,224,224]" --is_static_model=false
+   # 2. 推理一个动态模型, output_shapes可传可不传
+   ./build/run_graph_async --model_path="./model/dynamic_conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,3,224,224]" --is_static_model=false
+   # 3. 推理一个带通信算子的模型，使用多卡多进程推理，此时推理时需要传入rank_table.json文件，用来创建通信域
+   ./build/run_graph_async --model_path="./model/mp_rank1.air" --model_type=1 --device_id=0 --input_shapes="0:[2,2];1:[2,2]" --output_shapes="0:[2,2]" --is_static_model=true --rank_table="./rank_table/rank_table_2p.json" &
+   ./build/run_graph_async --model_path="./model/mp_rank1.air" --model_type=1 --device_id=1 --input_shapes="0:[2,2];1:[2,2]" --output_shapes="0:[2,2]" --is_static_model=true --rank_table="./rank_table/rank_table_2p.json" &
    ```
