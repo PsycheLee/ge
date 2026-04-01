@@ -1439,6 +1439,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterOpKernel(const ge::GETaskInf
   CHK_RET(SetGlobalWorkSpace(comm, group, globalWorkSpaceAddr));
 
   // 准备平铺参数
+  const size_t TAG_LENGTH = 255;
   char tag[TAG_LENGTH];
   int ret = sprintf_s(tag, sizeof(tag), "%s", tagVec[0].c_str());
   if (ret <= 0) {
