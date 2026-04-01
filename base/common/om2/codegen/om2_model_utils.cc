@@ -165,6 +165,8 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
 
   if (context.file_constant_offset_to_varname.find(input_offset) != context.file_constant_offset_to_varname.end()) {
     input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeFix;
+    input_addr_node.var_name = context.file_constant_offset_to_varname[input_offset];
+    ++params.non_const_index;
     return SUCCESS;
   }
 
