@@ -21,6 +21,7 @@ set(ASCEND_INCLUDE_DIRS
         ${ASCEND_PATH}/include/ge
         ${ASCEND_PATH}/include/parser
         ${ASCEND_PATH}/include/acl
+        ${ASCEND_PATH}/include/hccl
 )
 
 set(ASCEND_LIB_DIRS
@@ -37,7 +38,7 @@ set(ASCEND_LIBS
         ge_runner
         fmk_parser
         fmk_onnx_parser
-
+        hccl
 )
 
 # 检查库是否存在
