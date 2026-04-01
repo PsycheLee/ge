@@ -812,7 +812,7 @@ HcclResult HcomOpsKernelBuilder::CalcOpRunningResources(const ge::Node &node, st
     
     OpParamGraphModePtr opParamPtr = nullptr;
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
-    CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType, const char* group));
+    CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType, sGroup.c_str()));
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));

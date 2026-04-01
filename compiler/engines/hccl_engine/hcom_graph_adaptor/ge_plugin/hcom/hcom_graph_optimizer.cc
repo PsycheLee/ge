@@ -1458,6 +1458,7 @@ HcclResult HcomGraphOptimizer::GetAivParam(const ge::Node &node, std::string &sC
   //   ret != HCCL_SUCCESS,
   //   HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: GetCommFromOpDesc failed. ret[%d]", sCollectiveType.c_str(), ret),
   //   ret);
+  (void)ifAiv;
   HcclResult ret;
   u32 rankSize = 0;
   CHK_RET(HcomGetRankSize(group, &rankSize));
