@@ -102,6 +102,16 @@ Status AutoSchedule::SelectLoopAxis(ascir::ImplGraph &impl_graph, bool is_reduce
     if (node->attr.api.type != ge::ApiType::kAPITypeCompute) {
       continue;
     }
+
+    auto &strides = node->outputs[0].attr.vectorized_strides;
+    bool all_zero = std::all_of(strides.rbegin(), strides.rend(), [](const ge::Expression &s) {
+      return ge::SymbolicUtils::StaticCheckEq(s, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
+    });
+    if (!has_reduce && all_zero) {
+      node->attr.sched.loop_axis = -1;
+      continue;
+    }
+
     if (ScheduleUtils::IsReduce(node) && !is_reduce_fullload) {
       has_reduce = true;
     }

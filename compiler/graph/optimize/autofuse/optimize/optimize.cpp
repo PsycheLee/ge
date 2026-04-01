@@ -779,13 +779,25 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
  * @return
  */
 Status Optimizer::LoadOpSeqAdjust(const ge::AscGraph &impl_graph) {
-  std::map<int64_t, int64_t> need_forward_nodes_id;
-  int64_t first_load_id = kInvalidNodeId;
-  GE_ASSERT_SUCCESS(SearchNodesNeedForward(impl_graph, need_forward_nodes_id, first_load_id));
-  GE_ASSERT_SUCCESS(DoSeqAdjustment(impl_graph, need_forward_nodes_id, first_load_id));
-  const auto &compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
+  std::unordered_set<ge::Node *> outer_loop_sequences;
+  for (const auto &node: impl_graph.GetAllNodes()) {
+    if ((!ge::ops::IsOps<ge::ascir_op::Output>(node)) && (node->attr.sched.loop_axis == -1)) {
+      outer_loop_sequences.emplace(node.get());
+    }
+  }
+  const auto func = [&outer_loop_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
+    bool is_node1_in_outer_seq = outer_loop_sequences.find(node1.get()) != outer_loop_sequences.end();
+    bool is_node2_in_outer_seq = outer_loop_sequences.find(node2.get()) != outer_loop_sequences.end();
+    if (is_node1_in_outer_seq && !is_node2_in_outer_seq) {
+      return true;
+    } else {
+      return node1->GetOpDescBarePtr()->GetId() < node2->GetOpDescBarePtr()->GetId();
+    }
+  };
+
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
   GE_ASSERT_NOTNULL(compute_graph);
-  compute_graph->ReorderByNodeId();
+  compute_graph->TopologicalSorting(func);
   return ge::SUCCESS;
 }
 
