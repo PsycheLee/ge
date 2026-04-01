@@ -137,6 +137,7 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
   const auto &output_descs = op_desc->GetAllOutputsDescPtr();
   const std::string dump_model_name = dynamic_model_name_;
   const std::string dump_om_name = dynamic_om_name_;
+  const std::string root_graph_name = root_graph_name_;
   GELOGI("Start to dump output in Launch dump op, model name %s, size %u, ffts flag %d.", dump_model_name.c_str(), output_descs.size(),
          static_cast<int32_t>(ffts_flag));
   for (size_t i = 0UL; i < output_descs.size(); ++i) {
@@ -144,6 +145,7 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
     const std::string op_type = op_desc->GetType();
     if (dump_properties_.IsOutputInOpNameBlacklist(dump_model_name, op_name, static_cast<uint32_t>(i)) ||
       dump_properties_.IsOutputInOpNameBlacklist(dump_om_name, op_name, static_cast<uint32_t>(i)) ||
+      (!root_graph_name.empty() && dump_properties_.IsOutputInOpNameBlacklist(root_graph_name, op_name, static_cast<uint32_t>(i))) ||
       dump_properties_.IsOutputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, op_name, static_cast<uint32_t>(i))) {
       GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in opname-blacklist, skip to dump this output.",
          op_name.c_str(), op_type.c_str(), i);
@@ -151,6 +153,7 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
     }
     if (dump_properties_.IsOutputInOpTypeBlacklist(dump_model_name, op_type, static_cast<uint32_t>(i)) ||
       dump_properties_.IsOutputInOpTypeBlacklist(dump_om_name, op_type, static_cast<uint32_t>(i)) ||
+      (!root_graph_name.empty() && dump_properties_.IsOutputInOpTypeBlacklist(root_graph_name, op_type, static_cast<uint32_t>(i))) ||
       dump_properties_.IsOutputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, op_type, static_cast<uint32_t>(i))) {
       GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in optype-blacklist, skip to dump this output.",
          op_name.c_str(), op_type.c_str(), i);
@@ -196,6 +199,7 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
   GeTensorDescPtr input_descs;
   const std::string dump_model_name = dynamic_model_name_;
   const std::string dump_om_name = dynamic_om_name_;
+  const std::string root_graph_name = root_graph_name_;
   GELOGI("Start dump input in Launch dump op %s, model_name %s, input_descs size %zu, addr size %zu.", dump_model_name.c_str(), op_desc->GetName().c_str(),
     op_desc->GetAllInputsSize(), addrs.size());
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
@@ -204,6 +208,7 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     GELOGI("[Dumper] Node name %s, node type %s input_descs idx %zu", op_name.c_str(), op_type.c_str(), i);
     if (dump_properties_.IsInputInOpNameBlacklist(dump_model_name, op_name, static_cast<uint32_t>(i)) ||
       dump_properties_.IsInputInOpNameBlacklist(dump_om_name, op_name, static_cast<uint32_t>(i)) ||
+      (!root_graph_name.empty() && dump_properties_.IsInputInOpNameBlacklist(root_graph_name, op_name, static_cast<uint32_t>(i))) ||
       dump_properties_.IsInputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, op_name, static_cast<uint32_t>(i))) {
       GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in opname-blacklist, skip to dump this input.",
          op_name.c_str(), op_type.c_str(), i);
@@ -211,6 +216,7 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     }
     if (dump_properties_.IsInputInOpTypeBlacklist(dump_model_name, op_type, static_cast<uint32_t>(i)) ||
       dump_properties_.IsInputInOpTypeBlacklist(dump_om_name, op_type, static_cast<uint32_t>(i)) ||
+      (!root_graph_name.empty() && dump_properties_.IsInputInOpTypeBlacklist(root_graph_name, op_type, static_cast<uint32_t>(i))) ||
       dump_properties_.IsInputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, op_type, static_cast<uint32_t>(i))) {
       GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in optype-blacklist, skip to dump this input.",
          op_name.c_str(), op_type.c_str(), i);
