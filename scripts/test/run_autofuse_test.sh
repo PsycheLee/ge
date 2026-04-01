@@ -654,6 +654,7 @@ build_backend() {
                     compare_x2_tensor_int64_eq_test_e2e \
                     compare_x2_tensor_int64_gt_test_e2e \
                     load_to_store_and_abs_test_e2e \
+                    concat_test_e2e \
                     scalar_cast_add_test_e2e  \
                     concat_all_aligned_test_e2e \
                     concat_to_stores_test_e2e \
