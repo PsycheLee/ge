@@ -31,12 +31,6 @@ bool PackNotaskPass::CheckDim(const ge::OpDescPtr &op_desc) const {
     if (pack_dim == 0) {
       continue;
     }
-    // axis==rank时，新维度在末尾，输出内存按元素交错排列，无法no-task优化
-    if (static_cast<size_t>(pack_dim) == input_orinal_shape.GetDimNum()) {
-      GELOGD("Pack [%s] axis == rank, interleaved layout cannot be no-task optimized.",
-        op_desc->GetName().c_str());
-      return false;
-    }
 
     if (!CheckDimForInput(op_desc, pack_dim, i)) {
       return false;
