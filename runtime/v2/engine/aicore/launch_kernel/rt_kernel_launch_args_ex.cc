@@ -16,6 +16,7 @@
 #include "common/checker.h"
 #include "runtime/subscriber/global_tracer.h"
 #include "graph/def_types.h"
+#include "graph/utils/tensor_utils.h"
 
 namespace gert {
 namespace {
@@ -153,8 +154,9 @@ bool RtKernelLaunchArgsEx::CalcTotalSize(const RtKernelLaunchArgsEx::ComputeNode
   FE_ASSERT_SUCCESS(ParseMergedCopyInfoFromArgsInfo(args_info_desc, back_fill_secondary_addr_num, merged_copy_size));
   // dynamic io direct addr use hostInputData mem for merged copy
   size_t host_input_data_size = 0U;
+  const size_t platform_padding = static_cast<size_t>(ge::GetPaddingSize());
   FE_ASSERT_TRUE(
-      !ge::AddOverflow(kMaxHostInputDataLen + kHostInputDataAlginSize, merged_copy_size, host_input_data_size));
+      !ge::AddOverflow(kMaxHostInputDataLen + platform_padding, merged_copy_size, host_input_data_size));
   FE_ASSERT_TRUE(args_desc.SetSize(ArgsType::kHostInputData, host_input_data_size));
   size_t host_input_info_num = 0U;
   FE_ASSERT_TRUE(!ge::AddOverflow(node_desc.input_num, back_fill_secondary_addr_num, host_input_info_num));
@@ -354,7 +356,8 @@ ge::graphStatus RtKernelLaunchArgsEx::AlignHostInputSize() {
   FE_ASSERT(host_input_data_size_ >= GetMergedCopySize());
   auto copy_flow_size = host_input_data_size_ - GetMergedCopySize();
   size_t align_copy_flow_size = 0U;
-  FE_ASSERT_TRUE(!ge::AddOverflow(ge::RoundUp(copy_flow_size, kHostInputDataAlginSize), kHostInputDataAlginSize,
+  const size_t platform_padding = static_cast<size_t>(ge::GetPaddingSize());
+  FE_ASSERT_TRUE(!ge::AddOverflow(ge::RoundUp(copy_flow_size, platform_padding), platform_padding,
                                   align_copy_flow_size));
   FE_ASSERT_TRUE(align_copy_flow_size >= copy_flow_size);
   FE_ASSERT_TRUE(!ge::AddOverflow(host_input_data_size_, align_copy_flow_size - copy_flow_size, host_input_data_size_));

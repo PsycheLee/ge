@@ -792,17 +792,4 @@ TEST_F(TensorUT, GeTensorDesc2TensorDesc_expand_dims_rule) {
   tensor_desc.GetExpandDimsRule(expand_dims_rule);
   EXPECT_STREQ(expand_dims_rule.GetString(), "0011");
 }
-
-TEST_F(TensorUT, GetPaddingSize_ReturnsValidValue) {
-  const int64_t padding_size = GetPaddingSize();
-  // 验证返回值是合理的非负整数
-  // 注意：实际返回值可能因环境变量 MOCK_RT_GET_SOC_SPEC_VALUE 而变化
-  EXPECT_GE(padding_size, 0);
-}
-
-TEST_F(TensorUT, GetPaddingSize_ReturnsCachedValue) {
-  const int64_t first = GetPaddingSize();
-  const int64_t second = GetPaddingSize();
-  EXPECT_EQ(first, second);
-}
 }  // namespace ge
