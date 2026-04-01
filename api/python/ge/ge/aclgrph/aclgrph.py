@@ -87,8 +87,8 @@ class ModelBuffer:
 def _normalize_bundle_options(graph_with_options: List[GraphWithOptions]) -> List[GraphWithOptions]:
     if not isinstance(graph_with_options, list):
         raise TypeError("graph_with_options must be a list")
-    if len(graph_with_options) == 0:
-        raise ValueError("graph_with_options must not be empty")
+    if len(graph_with_options) <= 1:
+        raise ValueError("graph_with_options size must be larger than 1")
 
     normalized_items = []
     for item in graph_with_options:
@@ -180,8 +180,8 @@ def aclgrph_bundle_build_model(graph_with_options: List[GraphWithOptions]) -> Mo
     size_array = (ctypes.c_int * graph_count)()
     # Hold references to each graph's option ctypes arrays so pointers in keys/values stay valid for the C call.
     option_buffers: List[Tuple[Optional[ctypes.Array], Optional[ctypes.Array]]] = []
-    keys = ctypes.POINTER(ctypes.c_char_p) * graph_count
-    values = ctypes.POINTER(ctypes.c_char_p) * graph_count
+    keys = (ctypes.POINTER(ctypes.c_char_p) * graph_count)()
+    values = (ctypes.POINTER(ctypes.c_char_p) * graph_count)()
     for index, item in enumerate(normalized_items):
         key_array, value_array, size = _dict_to_c_arrays(item.build_options)
         option_buffers.append((key_array, value_array))
@@ -192,8 +192,10 @@ def aclgrph_bundle_build_model(graph_with_options: List[GraphWithOptions]) -> Mo
     model_handle = ModelBufferDataPtr()
     ret = aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleBuildModel(
         graph_handles,
-        ctypes.cast(keys, ctypes.POINTER(ctypes.POINTER(ctypes.c_char_p))),
-        ctypes.cast(values, ctypes.POINTER(ctypes.POINTER(ctypes.c_char_p))),
+        # ctypes.cast(keys, ctypes.POINTER(ctypes.POINTER(ctypes.c_char_p))),
+        # ctypes.cast(values, ctypes.POINTER(ctypes.POINTER(ctypes.c_char_p))),
+        keys,
+        values,
         size_array,
         graph_count,
         ctypes.byref(model_handle),

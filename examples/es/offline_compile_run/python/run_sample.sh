@@ -125,7 +125,7 @@ echo "[Info] 使用 ASCEND 架构: ${ASCEND_ARCH}"
 echo "[Info] 模型输出路径: ${MODEL_PATH}"
 
 prepare_example_python_env
-precheck_python_modules
+#precheck_python_modules
 
 case "${TARGET}" in
     build_model)

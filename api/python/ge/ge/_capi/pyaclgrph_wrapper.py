@@ -55,7 +55,7 @@ aclgrph_wrapper_lib.GeApiWrapper_aclgrphSaveModel.argtypes = [c_char_p, ModelBuf
 aclgrph_wrapper_lib.GeApiWrapper_aclgrphSaveModel.restype = c_int
 
 aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleBuildModel.argtypes = [
-    c_p_to_void_p, c_pp_to_char_p, c_pp_to_char_p, c_p_to_int, c_int, c_p_to_void_p,
+    c_p_to_void_p, c_pp_to_char_p, c_pp_to_char_p, c_p_to_int, c_int, ctypes.POINTER(ModelBufferDataPtr),
 ]
 aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleBuildModel.restype = c_int
 

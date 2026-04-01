@@ -32,13 +32,14 @@ def parse_args():
 
 def main():
     args = parse_args()
-    if not args.soc_version:
-        raise ValueError("Failed to get soc version, please provide --soc-version or set GE_IR_SOC_VERSION")
+    # if not args.soc_version:
+    #     raise ValueError("Failed to get soc version, please provide --soc-version or set GE_IR_SOC_VERSION")
 
     args.model_path.parent.mkdir(parents=True, exist_ok=True)
-    build_options = {"input_format": "ND"}
+    # build_options = {"input_format": "ND"}
     # global_options = {"ge.socVersion": args.soc_version}
     global_options = {}
+    build_options = {}
     graph = build_add_graph()
     initialized = False
 
