@@ -38,30 +38,6 @@ REG_OP(Add)
   } while (0);
 
 /*
- *
- * @brief 从二进制文件（npubin）中读取数据
- * @param [in] filePath: file path
- * @return 装有二进制文件数据的 buffer
- */
-namespace {
-std::vector<char> LoadFromFile(const std::string &filePath) {
-  std::ifstream file(filePath, std::ios::binary | std::ios::ate);
-  if (!file) return {};
-  std::streamsize size = file.tellg();
-  if (size <= 0) return {};
-
-  file.seekg(0, std::ios::beg);
-
-  std::vector<char> buffer(size + 1, '\0');
-
-  if (!file.read(buffer.data(), size)) {
-    return {};
-  }
-  return buffer;
-}
-}  // namespace
-
-/*
 AddCustom:用户的自定义 Triton 算子的实现类，重点实现 Execute 函数
 主要流程：
 1. 从 npubin 中获取 kernel 句柄

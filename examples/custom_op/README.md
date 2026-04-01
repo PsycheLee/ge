@@ -8,4 +8,4 @@
 |-----------------------| ----------|
 | 自定义 Triton 算子入图样例     |[样例](1.triton_add_custom/README.md)
 | 自定义 Ascend C 算子入图样例   |[样例](2.ascendc_add_custom/README.md)
-| 自定义 Ascend C 算子在线编译样例 |[样例](3.add_custom_online_compile/README.md)
+| 自定义 Ascend C 算子在线编译样例 |[样例](compilable_add_custom/README.md)
