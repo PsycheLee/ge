@@ -82,13 +82,14 @@ bool ParseArgs(Args &args, int argc, char **argv) {
     {"input_shapes", required_argument, 0, 'i'},
     {"output_shapes", required_argument, 0, 'o'},
     {"is_static_model", required_argument, 0, 's'},
+    {"rank_table", required_argument, 0, 'r'},
     {nullptr, 0, nullptr, 0}
   };
   std::string input_shapes_str;
   std::string output_shapes_str;
   while (true) {
     int option_index = 0;
-    int arg = getopt_long(argc, argv, "hm:t:d:i:o:s", long_options, &option_index);
+    int arg = getopt_long(argc, argv, "hm:t:d:i:o:s:r", long_options, &option_index);
     if (arg == -1) break;
     switch (arg) {
       case 'h':
@@ -96,6 +97,9 @@ bool ParseArgs(Args &args, int argc, char **argv) {
         return true;
       case 'm':
         args.model_path = optarg;
+        break;
+      case 'r':
+        args.rank_table = optarg;
         break;
       case 't':
         args.model_type = static_cast<ModelType>(std::stoi(optarg));
@@ -127,6 +131,7 @@ bool ParseArgs(Args &args, int argc, char **argv) {
     return false;
   }
   std::cout << "model config: model_path=" << args.model_path
+      << ", rank_table=" << args.rank_table
       << ", model_type=" << static_cast<int32_t>(args.model_type)
       << ", device_id=" << args.device_id
       << ", is_static_model=" << args.is_static_model
@@ -144,6 +149,7 @@ void PrintHelpInfo() {
   std::cout << "  --input_shapes       model input shape, example: 0:[1,2];1:[2,2]" << std::endl;
   std::cout << "  --output_shapes      model output shape, example: 0:[1,2];1:[2,2]" << std::endl;
   std::cout << "  --is_static_model    dyanmic model: false, static model: true" << std::endl;
+  std::cout << "  --rank_table         set rank table used to create hcom" << std::endl;
   std::cout << "  --help               Show this help message" << std::endl;
   std::cout << std::endl;
   std::cout << "Examples:" << std::endl;

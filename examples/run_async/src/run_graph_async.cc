@@ -52,7 +52,7 @@ ge::Status PrepareHostData(const Args &args, std::vector<gert::Tensor> &host_inp
 }
 
 ge::Status RunInference(const Args &args) {
-  ModelInference model_inference(args.model_path, args.model_type, args.device_id);
+  ModelInference model_inference(args.model_path, args.model_type, args.device_id, args.rank_table);
   // 初始化GE资源
   if (model_inference.Init() != ge::SUCCESS) {
     std::cout << "Init ModelInference failed" << std::endl;
