@@ -16,21 +16,34 @@ BASEPATH=$(cd "$(dirname $0)/.."; pwd)
 OUTPUT_PATH="${BASEPATH}/output"
 BUILD_RELATIVE_PATH="build_ut"
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
+
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 echo "LD_PRELOAD:${LD_PRELOAD}"
 echo "ASCEND_OPP_PATH:${ASCEND_OPP_PATH}"
-unset LD_LIBRARY_PATH
+
+# ====================== 处理 LD_LIBRARY_PATH ======================
+# 如果包含指定路径，则只保留这个路径，清空其他所有值
+if echo "$LD_LIBRARY_PATH" | grep -q "/opt/buildtools/nextbuild/lib64:/opt/buildtools/nextbuild/lib:"; then
+    export LD_LIBRARY_PATH="/opt/buildtools/nextbuild/lib64:/opt/buildtools/nextbuild/lib:"
+else
+    unset LD_LIBRARY_PATH
+fi
+
+# ====================== 处理 LD_PRELOAD ======================
+# 如果包含 libxcache_hook.so，则只保留它，清空其他所有值
+if echo "$LD_PRELOAD" | grep -q "libxcache_hook.so"; then
+    export LD_PRELOAD="libxcache_hook.so"
+else
+    unset LD_PRELOAD
+fi
 unset PYTHONPATH
-# delete ascend dir in LD_LIBRARY_PATH for test
-export LD_LIBRARY_PATH=$(echo "$LD_LIBRARY_PATH" | sed -e 's/:*[^:]*Ascend[^:]*:*//g' -e 's/^://' -e 's/:$//')
-export LD_LIBRARY_PATH=$(echo "$LD_LIBRARY_PATH" | sed -e 's/:*[^:]*cann[^:]*:*//g' -e 's/^://' -e 's/:$//')
-unset LD_PRELOAD
 unset ASCEND_OPP_PATH
+
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 echo "LD_PRELOAD:${LD_PRELOAD}"
-echo "ASCEND_OPP_PATH:${ASCEND_OPP_PATH}"
+echo "ASCEND_OPP_PATH:${ASCEND_OPP_PATH}" 
 
 # print usage message
 usage() {
