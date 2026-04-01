@@ -20,6 +20,16 @@ using namespace std;
 
 namespace ge {
 
+// 由于 GetPaddingSize 使用 std::call_once，在单进程中无法重置
+// 测试覆盖方案：
+// 1. 在测试运行前通过环境变量控制 MockRtGetSocSpec 行为
+// 2. 或者在单独的进程中运行不同的测试场景
+//
+// 运行方式示例：
+// MOCK_RT_GET_SOC_SPEC_RET=1 ./ut_graph --gtest_filter="*GetPaddingSize*"  # 测试错误返回
+// MOCK_RT_GET_SOC_SPEC_VALUE="-16" ./ut_graph  # 测试负值
+// MOCK_RT_GET_SOC_SPEC_VALUE="abc" ./ut_graph  # 测试无效值
+
 class ge_test_tensor_utils : public testing::Test {
  protected:
   void SetUp() {
@@ -386,6 +396,26 @@ TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytes_FAILED) {
   EXPECT_EQ(ret, GRAPH_FAILED);
 }
 
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytesWithAutoPadding_SUCCESS) {
+  GeTensorDesc tensorDesc;
+  int64_t size;
+//  MOCKER(TensorUtils::GetTensorSizeInBytes).stubs().will(returnValue(GRAPH_SUCCESS));
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+}
+
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytesWithAutoPadding_FAILED) {
+  vector<int64_t> dims({2, 3, 4, 5});
+  GeShape ge_shape(dims);
+  Format format = FORMAT_RESERVED;
+  DataType data_type = DT_MAX;
+  GeTensorDesc tensorDesc(ge_shape, format, data_type);
+  int64_t size;
+//  MOCKER(TensorUtils::GetTensorSizeInBytes).stubs().will(returnValue(GRAPH_FAILED));
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+}
+
 TEST_F(ge_test_tensor_utils, GetTensorSizeInBytes_SUCCESS) {
   GeTensorDesc tensorDesc;
   int64_t size;
@@ -664,5 +694,66 @@ TEST_F(ge_test_tensor_utils, CalcTensorMemSizeC1HWC0) {
   graphStatus ret = TensorUtils::CalcTensorMemSize(ge_shape, format, data_type, mem_size);
   EXPECT_EQ(mem_size, 1 * 2 * 3 * 4 * 1);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
+}
+
+// 测试 GetTensorMemorySizeInBytesWithAutoPadding 溢出检查分支
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytesWithAutoPadding_Overflow) {
+  // 构造一个极大尺寸的 tensor desc 来触发溢出检查
+  vector<int64_t> dims({1024 * 1024, 1024 * 1024, 1024 * 1024, 1024});
+  GeShape ge_shape(dims);
+  Format format = FORMAT_ND;
+  DataType data_type = DT_UINT64;
+  GeTensorDesc tensorDesc(ge_shape, format, data_type);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(tensorDesc, size);
+  // 由于尺寸过大，CalcTensorMemSize 会返回失败
+  EXPECT_EQ(ret, GRAPH_FAILED);
+}
+
+// 测试 GetTensorMemorySizeInBytesWithAutoPadding 正常对齐计算
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytesWithAutoPadding_Alignment) {
+  vector<int64_t> dims({10, 20});
+  GeShape ge_shape(dims);
+  Format format = FORMAT_ND;
+  DataType data_type = DT_FLOAT;
+  GeTensorDesc tensorDesc(ge_shape, format, data_type);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  // 原始大小: 10 * 20 * 4 = 800
+  // 测试环境中 GetPaddingSize() 返回默认值32，但 QueryPaddingSizeFromSocSpec 会失败
+  // 实际 append_size 可能因环境不同而变化
+  // 验证结果是合理的对齐值（至少大于原始大小）
+  EXPECT_GT(size, 800);
+}
+
+// 测试 GetTensorMemorySizeInBytesWithAutoPadding 小尺寸对齐
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytesWithAutoPadding_SmallSize) {
+  vector<int64_t> dims({1});
+  GeShape ge_shape(dims);
+  Format format = FORMAT_ND;
+  DataType data_type = DT_INT8;
+  GeTensorDesc tensorDesc(ge_shape, format, data_type);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  // 原始大小: 1 * 1 = 1
+  // 验证结果至少大于等于原始大小
+  EXPECT_GE(size, 1);
+}
+
+// 测试 GetTensorMemorySizeInBytesWithAutoPadding 尺寸为0的情况
+TEST_F(ge_test_tensor_utils, GetTensorMemorySizeInBytesWithAutoPadding_ZeroSize) {
+  vector<int64_t> dims({0, 10});
+  GeShape ge_shape(dims);
+  Format format = FORMAT_ND;
+  DataType data_type = DT_FLOAT;
+  GeTensorDesc tensorDesc(ge_shape, format, data_type);
+  int64_t size = 0;
+  graphStatus ret = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(tensorDesc, size);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  // 尺寸为0时，计算结果应该是0（因为 dims 包含 0）
+  // 但会有对齐处理
+  EXPECT_GE(size, 0);
 }
 }

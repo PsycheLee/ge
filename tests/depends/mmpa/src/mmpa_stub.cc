@@ -443,8 +443,33 @@ static bool MockIsEnableMdeTopoSort() {
   return false;
 }
 
+// MockRtGetSocSpec 环境变量控制支持
+// 环境变量：
+//   MOCK_RT_GET_SOC_SPEC_RET=0     - 返回成功(默认)
+//   MOCK_RT_GET_SOC_SPEC_RET=1     - 返回失败
+//   MOCK_RT_GET_SOC_SPEC_VALUE=32  - 返回的字符串值(默认32)
 static rtError_t MockRtGetSocSpec(const char *label, const char *key, char *value, uint32_t size) {
-  return 0;
+  // 从环境变量读取返回值
+  const char* ret_env = getenv("MOCK_RT_GET_SOC_SPEC_RET");
+  if (ret_env != nullptr && atoi(ret_env) != 0) {
+    return static_cast<rtError_t>(atoi(ret_env));  // 返回非0错误码
+  }
+
+  // 从环境变量读取返回值字符串
+  const char* value_env = getenv("MOCK_RT_GET_SOC_SPEC_VALUE");
+  const char* result_value = (value_env != nullptr) ? value_env : "32";
+
+  // 复制结果到输出缓冲区
+  if (value != nullptr && size > 0) {
+    size_t copy_len = strlen(result_value);
+    if (copy_len >= size) {
+      copy_len = size - 1;
+    }
+    strncpy(value, result_value, copy_len);
+    value[copy_len] = '\0';
+  }
+
+  return 0;  // 返回成功
 }
 
 VOID *mmDlopen(const CHAR *fileName, INT32 mode) {
