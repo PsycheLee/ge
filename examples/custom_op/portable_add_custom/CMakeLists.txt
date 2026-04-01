@@ -3,6 +3,7 @@ project(portable_add_custom LANGUAGES CXX)
 
 option(PORTABLE_ADD_BUILD_CUSTOM_OP "Build placeholder custom op shared library" ON)
 option(PORTABLE_ADD_BUILD_IR_DEMO "Build IR demo executable" ON)
+option(PORTABLE_ADD_BUILD_OM_DEMO "Build OM runtime demo executable" ON)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -92,6 +93,28 @@ if(PORTABLE_ADD_BUILD_IR_DEMO)
   endif()
 
   set_target_properties(portable_add_demo_ir PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+  )
+endif()
+
+if(PORTABLE_ADD_BUILD_OM_DEMO)
+  add_executable(portable_add_demo_om
+    src/sample_portable_add_custom_om.cpp
+  )
+  target_compile_options(portable_add_demo_om PRIVATE ${COMMON_COMPILE_OPTIONS})
+  target_compile_definitions(portable_add_demo_om PRIVATE _GLIBCXX_USE_CXX11_ABI=0)
+
+  if(ASCEND_HOME_PATH)
+    target_include_directories(portable_add_demo_om PRIVATE
+      "${ASCEND_HOME_PATH}/include"
+    )
+    target_link_directories(portable_add_demo_om PRIVATE "${ASCEND_HOME_PATH}/lib64")
+    target_link_libraries(portable_add_demo_om PRIVATE
+      ascendcl
+    )
+  endif()
+
+  set_target_properties(portable_add_demo_om PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
   )
 endif()
