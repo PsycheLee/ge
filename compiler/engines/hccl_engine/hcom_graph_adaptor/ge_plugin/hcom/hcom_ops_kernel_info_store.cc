@@ -1408,11 +1408,8 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterOpKernel(const ge::GETaskInf
   HcclReduceOp reduceType;
   std::vector<void *> globalWorkSpaceAddr;
   std::vector<ge::GETaskKernelHcclInfo> hcclInfos = task.kernelHcclInfo;
-  CHK_PRT_RET((hcclInfos.size() != 1),
-              HCCL_ERROR("[ReduceScatterOp][Kernel]errNo[0x%016llx] GETaskInfo size"
-                         "in HCOM should be 1",
-                         HCOM_ERROR_CODE(HCCL_E_PARA)),
-              HCCL_E_PARA);
+  CHK_PRT_RET((hcclInfos.size() != 1), HCCL_ERROR("[ReduceScatterOp][Kernel]errNo[0x%016llx] GETaskInfo size"
+                         "in HCOM should be 1", HCOM_ERROR_CODE(HCCL_E_PARA)), HCCL_E_PARA);
   ge::GETaskKernelHcclInfo hcclInfo = hcclInfos[0];  // HCOM场景下只会有一个
 
   // 获取 hcom api 必须的参数
@@ -1438,30 +1435,12 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterOpKernel(const ge::GETaskInf
 
   CHK_RET(SetGlobalWorkSpace(comm, group, globalWorkSpaceAddr));
 
-  // 准备平铺参数
-  const size_t TAG_LENGTH = 255;
-  char tag[TAG_LENGTH];
-  int ret = sprintf_s(tag, sizeof(tag), "%s", tagVec[0].c_str());
-  if (ret <= 0) {
-    HCCL_ERROR("failed to fill tag");
-    return HCCL_E_INTERNAL;
-  }
-  // 获取streams
-  std::vector<void *> streams;
-  CHK_RET(GetStreamsFromTaskInfo(hcclInfo, streams));
-  void** streamArrary = nullptr;
-  size_t streamCount = streams.size();
-  if (streamCount > 0) {
-    streamArrary = streams.data();
-  }
-  // 获取工作空间
-  void* scratchMemAddr = nullptr;
-  uint64_t scratchMemSize = 0;
-  CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &scratchMemAddr, scratchMemSize));
+  HcclOpExecResParams resParams;
+  CHK_RET(PrepareOpExecutionParams(tagVec, hcclInfo, resParams));
 
   if (task.needRefresh) {
     CHK_RET(HcomReduceScatterLoop(task, tagVec, shapeType, comm, group, inputDataPtr, outputDataPtr, count, dataType,
-                                  reduceType, streamMain, streams, scratchMemAddr, scratchMemSize));
+                                  reduceType, streamMain, resParams.streams, resParams.scratchMemAddr, resParams.scratchMemSize));
   } else {
     CHK_RET(CleanIntervalMemoryOpKernel(task, tagVec[0], reinterpret_cast<uintptr_t>(inputDataPtr), 0, streamMain,
                                         HcclCMDType::HCCL_CMD_REDUCE_SCATTER));
@@ -1481,8 +1460,8 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterOpKernel(const ge::GETaskInf
     if (openSourceTag) {      
       HCCL_INFO("[HcomReduceScatterOpKernel] enter opensource produce, call HcceReduceScatterGraphMode");
       CHK_PRT(HcceReduceScatterGraphMode(inputDataPtr, outputDataPtr, count, dataType, reduceType,
-                                        groupName, streamMain, tag, streamArrary, streamCount,
-                                        scratchMemAddr, scratchMemSize));
+                                        groupName, streamMain, resParams.tag.c_str(), resParams.streamArrary, resParams.streamCount,
+                                        resParams.scratchMemAddr, resParams.scratchMemSize));
       HCCL_INFO("[HcomReduceScatterOpKernel] HcceReduceScatterGraphMode end");
     } else {
       CHK_RET(HcomReduceScatter(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType,
