@@ -1536,7 +1536,8 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterLoop(const ge::GETaskInfo &t
                                                          const int64_t &comm, const std::string &group,
                                                          void *&inputDataPtr, void *&outputDataPtr, u64 count,
                                                          HcclDataType dataType, HcclReduceOp reduceType,
-                                                         rtStream_t streamMain) {
+                                                         rtStream_t streamMain, std::vector<aclrtStream> &streams,
+ 	                                                       void *scratchMemAddr, uint64_t scratchMemSize) {
   // 获取 in ccl buf
   u64 commInputSize;
   CHK_RET(GetHcomInCCLbufferSize(commInputSize, shapeType, comm, group));
@@ -1603,15 +1604,32 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterLoop(const ge::GETaskInfo &t
     }
 
     // 执行 hcom 算子
+    const char *groupName = nullptr;
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
-      CHK_RET(HcomReduceScatter(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType,
-                                group.c_str(), streamMain));
+      groupName = group.c_str();
     } else {
-      char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
-      CHK_RET(HcomReduceScatter(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType, groupname,
-                                streamMain));
-    }
+      char *tmp = nullptr;
+ 	    CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
+ 	    groupName = tmp;
+ 	  }
+ 	  HCCL_INFO("[HcomReduceScatterLoop] groupName[%s]", groupName);
+ 	  bool openSourceTag = false;
+ 	  CHK_PRT(IsUsingOpenSource(openSourceTag));
+ 	  if (openSourceTag) {
+ 	    HCCL_INFO("[HcomReduceScatterLoop] enter opensource produce, call HcceReduceScatterGraphMode");
+ 	    // 准备 streams 参数
+ 	    void** streamArray = nullptr;
+ 	    size_t streamCount = streams.size();
+ 	    if (streamCount > 0) {
+ 	      streamArray = streams.data();
+ 	    }
+ 	    CHK_PRT(HcceReduceScatterGraphMode(commInputPtr, commOutputPtr, curCount, dataType, reduceType,
+ 	                                       groupName, streamMain, tagVec[loopTime].c_str(), 
+ 	                                       streamArray, streamCount, scratchMemAddr, scratchMemSize));
+ 	    } else {
+ 	       CHK_RET(HcomReduceScatter(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType,
+                                   reduceType, groupName, streamMain));
+      }
 
     // 将结果拷回二级指针上
     CHK_RET(RefreshOutputAddr(devType, shapeType, comm, group, outputDataPtr, outputOffset, curSize, outputMaxSize,
