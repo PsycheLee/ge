@@ -39,6 +39,8 @@ class PlatformUtils {
 
   const std::string& GetShortSocVersion() const;
 
+  const std::string& GetNpuArch() const;
+
   bool IsEnableCubeHighPrecision() const;
 
   bool IsEnableAllowHF32() const;
@@ -124,6 +126,7 @@ private:
   bool is_init_;
   std::string soc_version_;
   std::string short_soc_version_;
+  std::string npu_arch_;
   uint32_t ai_core_num_;
   std::vector<uint32_t> vir_type_list_;
   std::array<int64_t, static_cast<size_t>(PlatformInfoItem::ItemBottom)> pm_item_vec_;
