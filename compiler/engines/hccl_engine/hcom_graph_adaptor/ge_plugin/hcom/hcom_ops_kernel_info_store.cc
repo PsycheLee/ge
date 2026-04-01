@@ -1108,7 +1108,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherVOpKernel(const ge::GETaskInfo &
  	CHK_RET(IsUsingOpenSource(openSourceTag));
  	if (openSourceTag) {      
  	HCCL_INFO("[HcomAllGatherVOpKernel] enter opensource produce, call HcceAllGatherVGraphMode");
- 	CHK_PRT(HcceAllGatherVGraphMode(
+ 	CHK_RET(HcceAllGatherVGraphMode(
        inputDataPtr, outputDataPtr, sendCount, recvCounts, recvDispls, dataType, groupName, streamMain,
        resParams.tag.c_str(), resParams.streamArray, resParams.streamCount,
        resParams.scratchMemAddr, resParams.scratchMemSize));
@@ -1459,7 +1459,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterOpKernel(const ge::GETaskInf
     CHK_RET(IsUsingOpenSource(openSourceTag));
     if (openSourceTag) {      
       HCCL_INFO("[HcomReduceScatterOpKernel] enter opensource produce, call HcceReduceScatterGraphMode");
-      CHK_PRT(HcceReduceScatterGraphMode(inputDataPtr, outputDataPtr, count, dataType, reduceType,
+      CHK_RET(HcceReduceScatterGraphMode(inputDataPtr, outputDataPtr, count, dataType, reduceType,
                                         groupName, streamMain, resParams.tag.c_str(), resParams.streamArray, resParams.streamCount,
                                         resParams.scratchMemAddr, resParams.scratchMemSize));
       HCCL_INFO("[HcomReduceScatterOpKernel] HcceReduceScatterGraphMode end");
@@ -1625,10 +1625,10 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterLoop(const ge::GETaskInfo &t
  	  }
  	  HCCL_INFO("[HcomReduceScatterLoop] groupName[%s]", groupName);
  	  bool openSourceTag = false;
- 	  CHK_PRT(IsUsingOpenSource(openSourceTag));
+ 	  CHK_RET(IsUsingOpenSource(openSourceTag));
  	  if (openSourceTag) {
  	    HCCL_INFO("[HcomReduceScatterLoop] enter opensource produce, call HcceReduceScatterGraphMode");
- 	    CHK_PRT(HcceReduceScatterGraphMode(commInputPtr, commOutputPtr, curCount, dataType, reduceType,
+ 	    CHK_RET(HcceReduceScatterGraphMode(commInputPtr, commOutputPtr, curCount, dataType, reduceType,
  	                                       groupName, streamMain, tagVec[loopTime].c_str(), 
  	                                       resParams.streamArray, resParams.streamCount, resParams.scratchMemAddr, resParams.scratchMemSize));
  	    } else {
