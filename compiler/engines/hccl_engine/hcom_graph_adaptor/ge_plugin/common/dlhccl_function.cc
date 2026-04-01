@@ -131,6 +131,9 @@ HcclResult DlHcclFunction::init() {
   dlHcclReduceScatterGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclReduceScatterGraphMode");
   CHK_PTR_NULL(dlHcclReduceScatterGraphModeFunc);
 
+  dlHcclReduceScatterGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclReduceScatterGraphMode");
+  CHK_PTR_NULL(dlHcclReduceScatterGraphModeFunc);
+
   return HCCL_SUCCESS;
 }
 
