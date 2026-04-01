@@ -1461,7 +1461,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterOpKernel(const ge::GETaskInf
 
   if (task.needRefresh) {
     CHK_RET(HcomReduceScatterLoop(task, tagVec, shapeType, comm, group, inputDataPtr, outputDataPtr, count, dataType,
-                                  reduceType, streamMain, reduceType, streamMain, streams, scratchMemAddr, scratchMemSize));
+                                  reduceType, streamMain, streams, scratchMemAddr, scratchMemSize));
   } else {
     CHK_RET(CleanIntervalMemoryOpKernel(task, tagVec[0], reinterpret_cast<uintptr_t>(inputDataPtr), 0, streamMain,
                                         HcclCMDType::HCCL_CMD_REDUCE_SCATTER));
