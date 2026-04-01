@@ -1388,6 +1388,7 @@ HcclResult HcomOpsKernelBuilder::GetCountFromOpDesc(const ge::OpDescPtr &op, con
                                  "overflow.",
                                  sCollectiveType.c_str(), static_cast<u64>(inputSize)),
                       HCCL_E_PARA);
+          HCCL_INFO("[GetCountFromOpDesc] index[%llu] inputSize[%llu] alignSize[%llu] INVALID_U64[%llu]", i, inputSize, alignSize, INVALID_U64);
           blockSize = (static_cast<u64>(inputSize) + alignSize - 1) / alignSize * alignSize;
         }
       }
