@@ -14,6 +14,7 @@
 #include <mutex>
 #include <dlfcn.h>
 #include <functional>
+#include <memory>
 #include "hccl/hccl_types.h"
 #include "hccl/hcom.h"
 #include "hcom_log.h"
@@ -156,37 +157,37 @@ class DlHcclFunction {
       dlHcomGetandClearOverFlowTasksFunc;
 
   // 图模式相关函数指针
-  std::function<HcclResult(OpParamGraphModePtr *)>
+  std::function<HcclResult(OpParamGraphModePtr *opParam)>
       dlHcclCreateOpParamGraphModeFunc;
-  std::function<HcclResult(OpParamGraphModePtr)>
+  std::function<HcclResult(OpParamGraphModePtr opParam)>
       dlHcclDestroyOpParamGraphModeFunc;
-  std::function<HcclResult(OpParamGraphModePtr, const char *)>
+  std::function<HcclResult(OpParamGraphModePtr opParam, const char *opType)>
       dlHcclSetOpParamGraphModeOpTypeFunc;
-  std::function<HcclResult(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *)>
+  std::function<HcclResult(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum)>
       dlHcclCalcOpResOfflineGraphModeFunc;
-  std::function<HcclResult(OpParamGraphModePtr, u64 *, u32 *, u32 *, u32 *)>
+  std::function<HcclResult(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum)>
       dlHcclCalcOpResOnlineGraphModeFunc;
-  std::function<HcclResult(void *, void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclAllGatherGraphModeFunc;
-  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclBroadcastGraphModeFunc;
-  std::function<HcclResult(void *, const void *, const void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
- 	  dlHcclReduceScatterVGraphModeFunc;
-  std::function<HcclResult(void *, void *, uint64_t, const void *, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
- 	  dlHcclAllGatherVGraphModeFunc;
-  std::function<HcclResult(const void *, uint64_t, HcclDataType, const void *, uint64_t, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *sendBuf, const void *sendCounts, const void *sendDispls, void *recvBuf, uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
+      dlHcclReduceScatterVGraphModeFunc;
+  std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t sendCount, const void *recvCounts, const void *recvDispls, HcclDataType dataType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
+      dlHcclAllGatherVGraphModeFunc;
+  std::function<HcclResult(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, const void *recvBuf, uint64_t recvCount, HcclDataType recvType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclAlltoAllGraphModeFunc;
-  std::function<HcclResult(const void *, const void *, const void *, HcclDataType, const void *, const void *, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(const void *sendBuf, const void *sendCounts, const void *sdispls, HcclDataType sendType, const void *recvBuf, const void *recvCounts, const void *rdispls, HcclDataType recvType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclAlltoAllVGraphModeFunc;
-  std::function<HcclResult(const void *, const void *, HcclDataType, const void *, HcclDataType, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, const void *recvBuf, HcclDataType recvType, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclAlltoAllVCGraphModeFunc;
-  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclSendGraphModeFunc;
-  std::function<HcclResult(void *, uint64_t, HcclDataType, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const char *group, void *stream, const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclRecvGraphModeFunc;
-  std::function<HcclResult(void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, HcclReduceOp op, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclAllReduceGraphModeFunc;
-  std::function<HcclResult(void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t)>
+  std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize)>
       dlHcclReduceScatterGraphModeFunc;
 };
 

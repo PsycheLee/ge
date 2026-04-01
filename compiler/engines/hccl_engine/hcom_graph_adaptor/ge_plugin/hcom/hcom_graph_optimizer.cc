@@ -1062,6 +1062,10 @@ HcclResult HcomGraphOptimizer::CalcOpRunningResources(const ge::Node &node, std:
     
     OpParamGraphModePtr opParamPtr = nullptr;
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
+    
+    // 使用RAII模式管理资源
+    OpParamGraphModeGuard opParamGuard(opParamPtr);
+    
     CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType));
     
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
@@ -1073,11 +1077,9 @@ HcclResult HcomGraphOptimizer::CalcOpRunningResources(const ge::Node &node, std:
     if (!ge::AttrUtils::SetInt(node.GetOpDesc(), "hccl_aiv_core_num", static_cast<int64_t>(aivCoreNum))) {
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set aivCore number[%llu] to OpDesc failed.", 
                  HCCL_E_PARA, sCollectiveType.c_str(), aivCoreNum);
-      HcceDestroyOpParamGraphMode(opParamPtr);
       return HCCL_E_INTERNAL;
     }
     
-    HcceDestroyOpParamGraphMode(opParamPtr);
     HCCL_INFO("[HcomGraphOptimizer][HcomCalcOpRunningParam] end opensource produce");
   } else {
     HcomResResponse hcomResResponse;
