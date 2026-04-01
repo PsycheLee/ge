@@ -60,13 +60,20 @@ HcclResult HcceReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfo, s32 *len);
 
 // 图模式相关函数
-typedef void *OpParamGraphModePtr;
-
 // OpParamGraphModePtr 操作函数
 HcclResult HcceCreateOpParamGraphMode(OpParamGraphModePtr *opParam);
 HcclResult HcceDestroyOpParamGraphMode(OpParamGraphModePtr opParam);
 HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType);
-
+// RAII 工具类，用于管理 OpParamGraphModePtr 资源
+struct OpParamGraphModeDeleter {
+  void operator()(OpParamGraphModePtr ptr) {
+    if (ptr != nullptr) {
+      HcceDestroyOpParamGraphMode(ptr);
+    }
+  }
+};
+// 用于管理 OpParamGraphModePtr 资源的智能指针类型
+using OpParamGraphModeGuard = std::unique_ptr<void, OpParamGraphModeDeleter>;
 // 资源计算函数
 HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
 HcclResult HcceCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);

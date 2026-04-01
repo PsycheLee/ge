@@ -25,7 +25,6 @@
 namespace hccl {
 constexpr u32 CRACK_MEMORY_SIZE = 32;        // 申请32B内存，当缝隙SIZE小于32B时，用D2D Memcopy进行清零操作
 constexpr u32 CRACK_MEMORY_MAX_SIZE = 1024;  // 缝隙最大memory size
-constexpr uint32_t HCCL_TAG_LENGTH = 255;    // 传递给hccl算子的tag最大长度
 
 enum kernelHcclInfoIndex { KERNEL_HCCL_INFO_IDX_0 = 0, KERNEL_HCCL_INFO_IDX_NUM = 1 };
 
@@ -180,8 +179,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomReduceScatterLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                    const int64_t &comm, const std::string &group, void *&inputDataPtr,
                                    void *&outputDataPtr, u64 count, HcclDataType dataType, HcclReduceOp reduceType,
-                                   rtStream_t streamMain, std::vector<rtStream_t> &streams,
- 	                                 void *scratchMemAddr, uint64_t scratchMemSize);
+                                   rtStream_t streamMain, HcclOpExecResParams &resParams);
   HcclResult RefreshReduceScatterInputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                            const std::string &sGroup, void *&inputAddr, u64 inputOffset, u64 curSize,
                                            u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,
