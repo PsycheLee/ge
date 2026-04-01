@@ -273,6 +273,20 @@ static bool FindCustomKernelsPartitionForModelHelperUt(const std::shared_ptr<OmF
   return false;
 }
 
+static std::vector<uint8_t> BuildExpectedCustomKernelsDataForModelHelperUt(const std::string &op_type,
+                                                                            const std::vector<uint8_t> &kernel_bin) {
+  CustomKernelItemHeader header{};
+  header.magic = kCustomKernelItemMagic;
+  header.name_len = static_cast<uint32_t>(op_type.size());
+  header.bin_len = static_cast<uint32_t>(kernel_bin.size());
+
+  std::vector<uint8_t> expected(sizeof(CustomKernelItemHeader));
+  (void)std::memcpy(expected.data(), &header, sizeof(CustomKernelItemHeader));
+  expected.insert(expected.end(), op_type.begin(), op_type.end());
+  expected.insert(expected.end(), kernel_bin.begin(), kernel_bin.end());
+  return expected;
+}
+
 static bool FindSoBinsPartitionForModelHelperUt(const std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                                 ModelPartition &partition) {
   if (om_file_save_helper == nullptr || om_file_save_helper->model_contexts_.empty()) {
@@ -1072,10 +1086,44 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionHasSerializablePortableOpsSav
 
   ModelPartition custom_partition;
   ASSERT_TRUE(FindCustomKernelsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
+  ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
+  ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
+  EXPECT_EQ(custom_partition.data, om_file_save_helper->model_contexts_[0U].owned_partitions_[0U]->data());
 
   const auto expected_partition_size =
       sizeof(CustomKernelItemHeader) + strlen(kPortableOpTypeForModelHelper) + kPortableKernelBinForModelHelper.size();
   ASSERT_EQ(custom_partition.size, expected_partition_size);
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSaveModelToBufferBytesStable) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  ASSERT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
+  ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
+
+  const std::vector<uint8_t> expected_partition = BuildExpectedCustomKernelsDataForModelHelperUt(
+      kPortableOpTypeForModelHelper, kPortableKernelBinForModelHelper);
+
+  // Overwrite allocator cache to stress payload lifetime before delayed SaveModel serialization.
+  std::vector<uint8_t> memory_noise(expected_partition.size(), 0xABU);
+  ASSERT_FALSE(memory_noise.empty());
+
+  ModelBufferData model_buffer;
+  ASSERT_EQ(om_file_save_helper->SaveModel("unused.om", model_buffer, false), SUCCESS);
+  ASSERT_NE(model_buffer.data, nullptr);
+  ASSERT_GT(model_buffer.length, 0U);
+  ASSERT_GE(model_buffer.length, expected_partition.size());
+  const auto *tail = model_buffer.data.get() + (model_buffer.length - expected_partition.size());
+  const std::vector<uint8_t> loaded_data(tail, tail + expected_partition.size());
+  EXPECT_EQ(loaded_data, expected_partition);
 }
 
 TEST_F(UtestModelHelper, SaveCustomKernelsPartitionPortableAndNonPortableFails)
@@ -1114,6 +1162,9 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSkipsRootGraphRepeatedInSubgr
 
   ModelPartition custom_partition;
   ASSERT_TRUE(FindCustomKernelsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
+  ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
+  ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
+  EXPECT_EQ(custom_partition.data, om_file_save_helper->model_contexts_[0U].owned_partitions_[0U]->data());
 
   const auto expected_partition_size =
       sizeof(CustomKernelItemHeader) + strlen(kPortableOpTypeForModelHelper) + kPortableKernelBinForModelHelper.size();
