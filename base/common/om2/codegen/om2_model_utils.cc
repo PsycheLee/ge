@@ -159,10 +159,7 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
 
   GE_IF_BOOL_EXEC(params.non_const_index >= params.input_offsets.size(), return FAILED);
   const int64_t input_offset = params.input_offsets[params.non_const_index];
-
-  REPORT_INNER_ERR_MSG("E19999", "[OM2] *************BuildSingleInputAddrNode input_offset: %zu, op: %s, *************",
-                     input_offset, context.op_desc->GetName().c_str());
-
+  
   if (context.file_constant_offset_to_varname.find(input_offset) != context.file_constant_offset_to_varname.end()) {
     input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeFix;
     input_addr_node.var_name = context.file_constant_offset_to_varname[input_offset];
