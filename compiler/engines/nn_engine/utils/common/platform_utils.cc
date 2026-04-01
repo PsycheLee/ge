@@ -270,6 +270,14 @@ Status PlatformUtils::InitPlatformInfoParameters() {
   }
   FE_LOGD("Short soc version of [%s] is [%s].", soc_version_.c_str(), short_soc_version_.c_str());
 
+  // npu arch
+  if (!platform_infos.GetPlatformRes("version", "NpuArch", npu_arch_) ||
+      npu_arch_.empty()) {
+    FE_LOGE("npu_arch_ is empty.");
+    return FAILED;
+  }
+  FE_LOGD("npu_arch of [%s] is [%s].", soc_version_.c_str(), npu_arch_.c_str());
+
   // aic num
   ai_core_num_ = optional_infos.GetAICoreNum();
   FE_LOGD("AI core count for [%s] is [%u].", soc_version_.c_str(), ai_core_num_);
@@ -516,6 +524,10 @@ const std::string& PlatformUtils::GetSocVersion() const {
 
 const std::string& PlatformUtils::GetShortSocVersion() const {
   return short_soc_version_;
+}
+
+const std::string& PlatformUtils::GetNpuArch() const {
+  return npu_arch_;
 }
 
 bool PlatformUtils::IsEnableCubeHighPrecision() const {
