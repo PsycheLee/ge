@@ -37,8 +37,8 @@ constexpr uint32_t REMAINDER_TMP_BUF_FACTOR = 3U;  // Need 3 temp buffers for di
  * @tparam T Input data type (float or int32)
  * @tparam DstType Output data type (defaults to float for int32 input, same as T for float input)
  */
-template <typename T, typename DstType = typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type, bool isReuseSource = false>
-__aicore__ inline void RemainderExtend(const AscendC::LocalTensor<DstType> &dst, const AscendC::LocalTensor<T> &dividend,
+template <typename T, bool isReuseSource = false>
+__aicore__ inline void RemainderExtend(const AscendC::LocalTensor<typename std::conditional<AscendC::IsSameType<T, int32_t>::value, float, T>::type> &dst, const AscendC::LocalTensor<T> &dividend,
                                  const AscendC::LocalTensor<T> &divisor, const AscendC::LocalTensor<uint8_t> &tmp_buf,
                                  const uint32_t calCount) {
   // Static type check: only support float and int32 for input
