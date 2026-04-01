@@ -865,8 +865,18 @@ bool ExecutorDumper::IsOpInDumpList(const ge::DumpProperties &dump_properties, c
   if (dump_properties.IsOpDebugOpen() || (IsSingleOpScene() && dump_properties.IsSingleOpNeedDump())) {
     return true;
   }
+  // Check root graph for subgraph
+  std::string root_graph_name = "";
+  auto parent_graph = extend_info_->exe_graph->GetParentGraph();
+  while (parent_graph != nullptr) {
+    root_graph_name = parent_graph->GetName();
+    parent_graph = parent_graph->GetParentGraph();
+  }
   if (dump_properties.IsLayerNeedDump(
-    extend_info_->model_name, extend_info_->model_data.om_name, op_name) || IsInDumpOpRange(op_name)) {
+    extend_info_->model_name, extend_info_->model_data.om_name, op_name) ||
+      (!root_graph_name.empty() && dump_properties.IsLayerNeedDump(root_graph_name, extend_info_->model_data.om_name, op_name)) ||
+      dump_properties.IsLayerNeedDump(ge::DUMP_LAYER_OP_MODEL, extend_info_->model_data.om_name, op_name) ||
+      IsInDumpOpRange(op_name)) {
     return true;
   }
   std::vector<std::string> original_names;
@@ -878,7 +888,8 @@ bool ExecutorDumper::IsOpInDumpList(const ge::DumpProperties &dump_properties, c
   if (ge::AttrUtils::GetListStr(iter->second.node->GetOpDescBarePtr(),
     ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names) && !original_names.empty()) {
     for (const auto &name : original_names) {
-      if (dump_properties.IsLayerNeedDump(extend_info_->model_name, extend_info_->model_data.om_name, name)) {
+      if (dump_properties.IsLayerNeedDump(extend_info_->model_name, extend_info_->model_data.om_name, name) ||
+          (!root_graph_name.empty() && dump_properties.IsLayerNeedDump(root_graph_name, extend_info_->model_data.om_name, name))) {
         return true;
       }
     }
@@ -892,6 +903,14 @@ ge::Status ExecutorDumper::UpdateFftsplusLaunchTask(const Node *node) {
   if ((!ffts_dump_op_.IsFftsDumpInfoEmpty()) && (IsLaunchFFTSPlusTaskNode(kernel_type))) {
     ffts_dump_op_.SetDynamicModelInfo(extend_info_->model_name, extend_info_->model_data.om_name,
                                       extend_info_->model_id);
+    // Get root graph name for subgraph
+    std::string root_graph_name = "";
+    auto parent_graph = extend_info_->exe_graph->GetParentGraph();
+    while (parent_graph != nullptr) {
+      root_graph_name = parent_graph->GetName();
+      parent_graph = parent_graph->GetParentGraph();
+    }
+    ffts_dump_op_.SetRootGraphName(root_graph_name);
     const auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
     if (!IsSingleOpScene()) {
       ffts_dump_op_.SetLoopAddr(global_step_addr_, 0U, 0U);
@@ -946,6 +965,14 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
 
   ge::DumpOp dump_op;
   dump_op.SetDynamicModelInfo(extend_info_->model_name, extend_info_->model_data.om_name, extend_info_->model_id);
+  // Get root graph name for subgraph
+  std::string root_graph_name = "";
+  auto parent_graph = extend_info_->exe_graph->GetParentGraph();
+  while (parent_graph != nullptr) {
+    root_graph_name = parent_graph->GetName();
+    parent_graph = parent_graph->GetParentGraph();
+  }
+  dump_op.SetRootGraphName(root_graph_name);
 
   ge::OpDescPtr op_desc_dump = nullptr;
   GE_MAKE_SHARED(op_desc_dump = std::make_shared<ge::OpDesc>(*op_desc), return ge::FAILED);

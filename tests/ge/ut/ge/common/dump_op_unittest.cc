@@ -540,4 +540,36 @@ TEST_F(UTEST_dump_op, dump_omname_opblacklist_input_ok) {
   free(addr_out);
 }
 
+TEST_F(UTEST_dump_op, RootGraphBlacklistCheck_success) {
+  DumpOp dump_op;
+  DumpProperties dump_properties;
+  OpDescPtr op_desc = std::make_shared<OpDesc>("conv1", "Convolution");
+  op_desc->AddInputDesc(GeTensorDesc(GeShape({1, 3, 224, 224}), FORMAT_NCHW, DT_FLOAT));
+  op_desc->AddOutputDesc(GeTensorDesc(GeShape({1, 64, 112, 112}), FORMAT_NCHW, DT_FLOAT));
+
+  // Add blacklist on rootgraph
+  dump_properties.AddOutputToOpNameBlacklist("test_rootgraph", "conv1", 0);
+  dump_properties.AddInputToOpTypeBlacklist("test_rootgraph", "Convolution", 0);
+
+  dump_op.SetDynamicModelInfo("test_model", "test.om", 1);
+  dump_op.SetRootGraphName("test_rootgraph");
+
+  std::vector<uintptr_t> input_addrs = {0x1000};
+  std::vector<uintptr_t> output_addrs = {0x2000};
+  dump_op.SetDumpInfo(dump_properties, op_desc, input_addrs, output_addrs, nullptr);
+
+  toolkit::aicpu::dump::Task task;
+  // DumpOutput should skip due to blacklist
+  Status ret = dump_op.DumpOutput(task, op_desc, output_addrs, false);
+  // Task output should be empty since conv1 output 0 is blacklisted
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(task.output_size(), 0);
+
+  // DumpInput should skip due to blacklist
+  toolkit::aicpu::dump::Task task_input;
+  ret = dump_op.DumpInput(task_input, op_desc, input_addrs, false);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(task_input.input_size(), 0);
+}
+
 }  // namespace ge

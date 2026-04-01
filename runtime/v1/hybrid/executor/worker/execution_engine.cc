@@ -153,12 +153,17 @@ Status NodeDoneCallback::DumpDynamicNode() {
   const std::string dynamic_model_name = model->GetModelName();
   const std::string dynamic_om_name = model->GetOmName();
   const uint32_t model_id = model->GetModelId();
+  std::string root_graph_name = model->GetRootGraphName();
   if ((!context_->GetDumpProperties().IsLayerNeedDump(dynamic_model_name, dynamic_om_name, op_desc->GetName())) &&
+      (root_graph_name.empty() || !context_->GetDumpProperties().IsLayerNeedDump(root_graph_name, dynamic_om_name, op_desc->GetName())) &&
+      (!context_->GetDumpProperties().IsLayerNeedDump(ge::DUMP_LAYER_OP_MODEL, dynamic_om_name, op_desc->GetName())) &&
       (!context_->IsOverFlow())) {
-    GELOGI("[%s] is not in dump list, no need dump", op_desc->GetName().c_str());
+    GELOGI("[%s] is not in dump list (checked model [%s] and root [%s]), no need dump",
+           op_desc->GetName().c_str(), dynamic_model_name.c_str(), root_graph_name.c_str());
     return SUCCESS;
   }
   dump_op_.SetDynamicModelInfo(dynamic_model_name, dynamic_om_name, model_id);
+  dump_op_.SetRootGraphName(root_graph_name);
 
   const auto stream = context_->GetStream();
   std::vector<uintptr_t> input_addrs;

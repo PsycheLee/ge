@@ -2756,4 +2756,32 @@ TEST_F(ExecutorDumperUT, InitOrderHoldersFromExeGraph_UT) {
   dumper->InitOrderHoldersFromExeGraph("WaitEvents_1025", &dump_unit);
   EXPECT_EQ(dumper->kernel_idxes_to_dump_units_[2].size(), 0);
 }
+
+TEST_F(UtestExecutorDumper, IsOpInDumpList_RootGraphCheck) {
+  auto extend_info = MakeShared<SubscriberExtendInfo>();
+  extend_info->model_name = "subgraph_model";
+  extend_info->model_data.om_name = "test.om";
+  extend_info->model_id = 1;
+
+  // Create a subgraph with parent root graph
+  auto root_graph = MakeShared<ComputeGraph>("root_graph");
+  extend_info->exe_graph = MakeShared<ExeGraph>("subgraph");
+  extend_info->exe_graph->SetParentGraph(root_graph);
+
+  ExecutorDumper dumper(extend_info);
+
+  ge::DumpProperties dump_properties;
+  // Add op to dump on root_graph
+  std::set<std::string> ops = {"target_op"};
+  dump_properties.model_dump_layers_map_["root_graph"] = ops;
+
+  // Check that root graph configuration works for subgraph
+  EXPECT_TRUE(dumper.IsOpInDumpList(dump_properties, "target_op"));
+  // Other ops not in dump list should return false
+  EXPECT_FALSE(dumper.IsOpInDumpList(dump_properties, "other_op"));
+
+  // Clear parent - should not find
+  extend_info->exe_graph->SetParentGraph(nullptr);
+  EXPECT_FALSE(dumper.IsOpInDumpList(dump_properties, "target_op"));
+}
 }  // namespace gert

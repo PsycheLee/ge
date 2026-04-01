@@ -1253,4 +1253,34 @@ TEST_F(UtestDataDumper, DumpOpWithAdump_StreamNull_Fail) {
   EXPECT_EQ(g_adump_call.call_count, 0);
 }
 
+TEST_F(UtestDataDumper, RootGraphBlacklistCheck_success) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test_subgraph");
+  data_dumper.SetModelId(2333);
+  data_dumper.SetRootGraphName("test_rootgraph");
+
+  OpDescPtr op_desc = CreateOpDesc("conv1", CONVOLUTION);
+  op_desc->AddInputDesc("input", GeTensorDesc(GeShape({1, 3, 224, 224}), FORMAT_NCHW, DT_FLOAT));
+  op_desc->AddOutputDesc("output", GeTensorDesc(GeShape({1, 64, 112, 112}), FORMAT_NCHW, DT_FLOAT));
+
+  // Add op to blacklist on rootgraph
+  DumpProperties dump_properties;
+  // Add output name blacklist for rootgraph
+  dump_properties.AddOutputToOpNameBlacklist("test_rootgraph", "conv1", 0);
+  // Add input type blacklist for rootgraph
+  dump_properties.AddInputToOpTypeBlacklist("test_rootgraph", CONVOLUTION, 0);
+
+  data_dumper.SetDumpProperties(dump_properties);
+
+  // Check blacklist - should be skipped due to rootgraph blacklist
+  EXPECT_TRUE(data_dumper.IsInOutputOpBlackIist(op_desc, 0));
+  EXPECT_TRUE(data_dumper.IsInInputOpBlackIist(op_desc, 0));
+
+  // Remove root graph name, should not be in blacklist
+  data_dumper.SetRootGraphName("");
+  EXPECT_FALSE(data_dumper.IsInOutputOpBlackIist(op_desc, 0));
+  EXPECT_FALSE(data_dumper.IsInInputOpBlackIist(op_desc, 0));
+}
+
 }  // namespace ge

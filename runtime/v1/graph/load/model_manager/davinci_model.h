@@ -654,7 +654,13 @@ class DavinciModel {
       return false;
     }
 
-    return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name) || IsInDumpOpRange(op_name);
+    if (GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name) ||
+        !root_graph_name_.empty() && GetDumpProperties().IsLayerNeedDump(root_graph_name_, om_name_, op_name) ||
+        GetDumpProperties().IsLayerNeedDump(ge::DUMP_LAYER_OP_MODEL, om_name_, op_name) ||
+        IsInDumpOpRange(op_name)) {
+      return true;
+    }
+    return false;
   }
 
   bool OpNeedSetDumpFlagOnWatcherModel(const std::string &op_name) const {
@@ -1437,6 +1443,7 @@ class DavinciModel {
   // used for inference data dump
   std::string om_name_;
   std::string dump_model_name_;
+  std::string root_graph_name_;
   // used for file constant path
   std::string file_constant_weight_dir_;
 

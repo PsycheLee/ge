@@ -327,6 +327,14 @@ Status HcclTaskInfo::InsertDumpOp(const std::string &dump_mode) {
   dump_op->SetDynamicModelInfo(davinci_model_->GetDumpModelName(),
                                davinci_model_->GetOmName(),
                                davinci_model_->GetDumpModelId());
+  // Get root graph name for subgraph
+  ComputeGraphPtr root_graph = davinci_model_->GetComputeGraph();
+  while (root_graph != nullptr && root_graph->GetParentGraph() != nullptr) {
+    root_graph = root_graph->GetParentGraph();
+  }
+  if (root_graph != nullptr) {
+    dump_op->SetRootGraphName(root_graph->GetName());
+  }
   return dump_op->LaunchDumpOp(false, (stream_flag_ & RT_STREAM_FORCE_COPY) == 0U);
 }
 

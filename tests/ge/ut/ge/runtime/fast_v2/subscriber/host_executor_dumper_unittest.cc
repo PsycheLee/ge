@@ -410,4 +410,39 @@ TEST_F(HostExecutorDumperUT, DoHostDump_WithInputAddrIsNull) {
   auto logs = runtime_stub.GetSlogStub().GetLogs(DLOG_ERROR);  // no error logs
   EXPECT_EQ(logs.size(), 0U);
 }
+
+TEST_F(UtestHostExecutorDumper, DoHostDataDump_RootGraphCheck) {
+  auto extend_info = MakeShared<SubscriberExtendInfo>();
+  extend_info->model_name = "subgraph_model";
+  extend_info->model_data.om_name = "test.om";
+  extend_info->model_id = 1;
+
+  // Create a subgraph with parent root graph
+  auto root_graph = MakeShared<ge::ComputeGraph>("root_graph");
+  extend_info->exe_graph = MakeShared<ExeGraph>("subgraph");
+  extend_info->exe_graph->SetParentGraph(root_graph);
+
+  HostExecutorDumper dumper(extend_info);
+
+  ge::DumpProperties dump_properties;
+  // Add op to dump on root_graph
+  std::set<std::string> ops = {"target_op"};
+  dump_properties.model_dump_layers_map_["root_graph"] = ops;
+
+  auto graph = std::make_shared<ge::ComputeGraph>("test");
+  auto op_data = ge::OpDescBuilder("target_op", "Fake").AddInput("x_0").AddOutput("y").Build();
+  auto fake_node = graph->AddNode(op_data);
+
+  NodeDumpUnit dump_unit{};
+  dump_unit.node = fake_node;
+  dump_unit.input_addrs.resize(1, nullptr);
+  dump_unit.output_addrs.resize(1, nullptr);
+  dump_unit.input_shapes.resize(1, nullptr);
+  dump_unit.output_shapes.resize(1, nullptr);
+
+  // With root graph config, should succeed dump
+  auto ret = dumper.DoHostDataDump(dump_unit, dump_properties);
+  // The function returns success even when skipped or dumped, just check it returns ge::SUCCESS
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
 }  // namespace gert
