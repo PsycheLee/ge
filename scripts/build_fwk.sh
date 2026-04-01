@@ -550,7 +550,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       rm -rf ${BUILD_PATH}/compiler/plugin/opskernel
       export LD_PRELOAD=$(echo "$LD_PRELOAD" | sed -e "s|^${USE_ASAN}:*||g")
       echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
-echo "LD_PRELOAD:${LD_PRELOAD}"
+      echo "LD_PRELOAD:${LD_PRELOAD}"
       unset ASAN_OPTIONS
       COV_DIRS+=("${BUILD_PATH}/graph_metadef")
       COV_DIRS+=("${BUILD_PATH}/compiler")
