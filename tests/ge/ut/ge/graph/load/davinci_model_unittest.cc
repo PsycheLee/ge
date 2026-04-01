@@ -1296,6 +1296,32 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_TRUE(model.OpNeedDump("deque"));
   }
 
+  {
+    // Scene 9: OpNeedDump check with root graph (subgraph case)
+    DavinciModel model(0, nullptr);
+    DumpProperties dump_properties;
+    dump_properties.SetDumpMode("output");
+    // Add layer to dump on rootgraph
+    dump_properties.AddPropertyValue("root_graph", {"conv_sub", "deque_sub"});
+    model.SetDumpProperties(dump_properties);
+    model.om_name_ = "test.om";
+    model.dump_model_name_ = "subgraph";
+    model.root_graph_name_ = "root_graph";
+    model.Assign(ge_model);
+    EXPECT_EQ(model.Init(), SUCCESS);
+
+    // conv_sub is configured on root_graph should need dump
+    EXPECT_TRUE(model.OpNeedDump("conv_sub"));
+    // deque_sub is configured on root_graph should need dump
+    EXPECT_TRUE(model.OpNeedDump("deque_sub"));
+    // other node should not need dump
+    EXPECT_FALSE(model.OpNeedDump("other"));
+
+    // Clear root_graph_name, should not need dump
+    model.root_graph_name_ = "";
+    EXPECT_FALSE(model.OpNeedDump("conv_sub"));
+  }
+
   graph_options[STATIC_MEMORY_POLICY] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
 }

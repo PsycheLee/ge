@@ -49,6 +49,7 @@ class DumpOp {
   void SetLoopAddr(const uintptr_t global_step, const uintptr_t loop_per_iter, const uintptr_t loop_cond);
   void SetDynamicModelInfo(const std::string &dynamic_model_name, const std::string &dynamic_om_name,
                            const uint32_t dynamic_model_id);
+  void SetRootGraphName(const std::string &name) { root_graph_name_ = name; }
   void SaveFftsSubOpInfo(const OpDescPtr &op_desc, const std::vector<Context> &context);
   Status GenerateFftsDump(const DumpProperties &dump_properties, void *&load_dump_info, uint32_t &load_dump_len,
                           void *&unload_dump_info, uint32_t &unload_dump_len, const bool is_single_op_dump);
@@ -99,6 +100,7 @@ class DumpOp {
   uint32_t stream_id_{0U};
   std::string dynamic_model_name_;
   std::string dynamic_om_name_;
+  std::string root_graph_name_;
   std::uint32_t dynamic_model_id_;
   void *launch_kernel_args_dev_mem_ = nullptr;
 };
