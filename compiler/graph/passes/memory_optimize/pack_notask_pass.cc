@@ -32,6 +32,22 @@ bool PackNotaskPass::CheckDim(const ge::OpDescPtr &op_desc) const {
       continue;
     }
 
+    // axis==rank时新维度在末尾，所有原始维度都为1时才可优化（单元素tensor无交错）
+    // 不走CheckDimForInput是因为axis=rank在输入shape的轴映射中无对应条目，传入会越界
+    // 此处直接检查所有原始维度为1，已覆盖CheckDimForInput中的两项校验：
+    //   - CheckRealDim：要求"axis前维度为1"，axis=rank时"前"即全部维度，此处条件更强
+    //   - CheckDimAlignment：检查ori_shape[axis]的padding对齐，axis=rank指向输出新增的N维，输入中不存在，无需检查
+    if (static_cast<size_t>(pack_dim) == input_orinal_shape.GetDimNum()) {
+      for (size_t d = 0; d < input_orinal_shape.GetDimNum(); ++d) {
+        if (input_orinal_shape.GetDim(d) != 1) {
+          GELOGD("Pack [%s] axis==rank but dim[%zu]=%lld != 1, interleaved layout cannot be no-task optimized.",
+            op_desc->GetName().c_str(), d, input_orinal_shape.GetDim(d));
+          return false;
+        }
+      }
+      continue;
+    }
+
     if (!CheckDimForInput(op_desc, pack_dim, i)) {
       return false;
     }

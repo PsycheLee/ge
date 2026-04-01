@@ -267,6 +267,49 @@ TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_fail) {
   EXPECT_EQ(notask, false);
 }
 
+// 构建单输入 Pack 图: data -> relu -> pack
+static Graph BuildSingleInputPackGraph(Format storage_format, Format origin_format,
+                                       const std::vector<int64_t> &origin_shape,
+                                       const std::vector<int64_t> &shape) {
+  DEF_GRAPH(g1) {
+    auto data1 = OP_DATA(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288}).Build("data_1");
+    auto relu1 = OP_CFG(RELU)
+        .InCnt(1).OutCnt(1).Build("relu_1");
+    relu1->MutableOutputDesc(0)->SetOriginFormat(origin_format);
+    relu1->MutableOutputDesc(0)->SetFormat(storage_format);
+    relu1->MutableOutputDesc(0)->SetOriginShape(GeShape(origin_shape));
+    relu1->MutableOutputDesc(0)->SetShape(GeShape(shape));
+    auto pack = OP_CFG("Pack")
+        .InCnt(1).OutCnt(1).Build("pack");
+    pack->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    pack->MutableInputDesc(0)->SetFormat(storage_format);
+    pack->MutableInputDesc(0)->SetOriginShape(GeShape(origin_shape));
+    pack->MutableInputDesc(0)->SetShape(GeShape(shape));
+    CHAIN(NODE(data1)->NODE(relu1)->EDGE(0, 0)->NODE(pack));
+    ADD_OUTPUT(pack, 0);
+  };
+  return ToGeGraph(g1);
+}
+
+// axis=rank，所有维度为1，单输入Pack，应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_all_ones_success) {
+  auto train_graph =
+      BuildSingleInputPackGraph(FORMAT_ND, FORMAT_ND, {1, 1, 1}, {1, 1, 1});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  // axis=3 == rank of {1, 1, 1}
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 3);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
 // NCHW -> NC1HWC0 format 转换场景, axis=0 应标记NoTask
 TEST_F(UtestPackNotaskPass, pack_format_nchw_to_nc1hwc0_success) {
   auto train_graph =
