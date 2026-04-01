@@ -31,6 +31,7 @@
 #include "compiler/graph/fusion/pass/pass_registry.h"
 #include "ge/fusion/pass/decompose_pass.h"
 #undef private
+#include "compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h"
 
 namespace ge {
 namespace fusion {
@@ -40,18 +41,76 @@ std::string GetCodeDir() {
   getcwd(current_path, MMPA_MAX_PATH);
   return current_path;
 }
+
+struct PythonFusionBasePassRuntimeSnapshot {
+  int create_count{0};
+  int destroy_count{0};
+  int run_count{0};
+  Status run_status{SUCCESS};
+  std::string last_holder_key;
+  std::string last_pass_name;
+  std::string last_context_pass_name;
+  std::string last_graph_name;
+};
+
+struct PythonFusionBasePassHolderForUt {
+  std::string holder_key;
+  std::string pass_name;
+};
+
+PythonFusionBasePassRuntimeSnapshot g_python_fusion_base_runtime_snapshot;
+
+void ResetPythonFusionBasePassRuntimeSnapshot() {
+  g_python_fusion_base_runtime_snapshot = {};
+}
+
+void *CreatePythonFusionBasePassHolderForUt(const PythonPassDescriptor *pass_desc) {
+  ++g_python_fusion_base_runtime_snapshot.create_count;
+  if (pass_desc == nullptr) {
+    return nullptr;
+  }
+  auto *holder = new (std::nothrow) PythonFusionBasePassHolderForUt{pass_desc->holder_key, pass_desc->pass_name};
+  return holder;
+}
+
+void DestroyPythonFusionBasePassHolderForUt(void *holder) {
+  ++g_python_fusion_base_runtime_snapshot.destroy_count;
+  delete static_cast<PythonFusionBasePassHolderForUt *>(holder);
+}
+
+Status RunPythonFusionBasePassHolderForUt(void *holder, GraphPtr &graph, CustomPassContext &pass_context) {
+  ++g_python_fusion_base_runtime_snapshot.run_count;
+  const auto *typed_holder = static_cast<PythonFusionBasePassHolderForUt *>(holder);
+  if (typed_holder != nullptr) {
+    g_python_fusion_base_runtime_snapshot.last_holder_key = typed_holder->holder_key;
+    g_python_fusion_base_runtime_snapshot.last_pass_name = typed_holder->pass_name;
+  }
+  g_python_fusion_base_runtime_snapshot.last_context_pass_name = pass_context.GetPassName().GetString();
+  g_python_fusion_base_runtime_snapshot.last_graph_name = graph->GetName();
+  return g_python_fusion_base_runtime_snapshot.run_status;
+}
 } // namespace
 using namespace ge::es;
 class UtestFusionPassExecutor : public testing::Test {
  public:
   void SetUp() override {
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
+    PassRegistry::GetInstance().holder_key_2_python_pass_descs_.clear();
+    PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
+    ClearCurrentPythonPassCreateContext();
+    ClearPythonFusionBasePassRuntimeRegistry();
+    ResetPythonFusionBasePassRuntimeSnapshot();
     global_options_bak_ = ge::GetThreadLocalContext().GetAllGlobalOptions();
     session_options_bak_ = ge::GetThreadLocalContext().GetAllSessionOptions();
     graph_options_bak_ = ge::GetThreadLocalContext().GetAllGraphOptions();
   }
   void TearDown() override {
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
+    PassRegistry::GetInstance().holder_key_2_python_pass_descs_.clear();
+    PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
+    ClearCurrentPythonPassCreateContext();
+    ClearPythonFusionBasePassRuntimeRegistry();
+    ResetPythonFusionBasePassRuntimeSnapshot();
 
     GetThreadLocalContext().SetGlobalOption(global_options_bak_);
     GetThreadLocalContext().SetSessionOption(session_options_bak_);
@@ -597,6 +656,64 @@ TEST_F(UtestFusionPassExecutor, DecomposePass_Run_AfterInferShape_Failed) {
   auto ret = pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape);
   EXPECT_NE(ret, SUCCESS);
   EXPECT_NE(ret, NOT_CHANGED);
+}
+
+TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_CreateExecuteDestroy) {
+  PythonPassDescriptor pass_desc;
+  pass_desc.holder_key = "python.fusion.base.stage2";
+  pass_desc.pass_name = "PythonFusionBaseStage2Pass";
+  pass_desc.module_name = "python.pass.sample";
+  pass_desc.class_name = "PythonFusionBaseStage2Pass";
+  pass_desc.stage = CustomPassStage::kAfterInferShape;
+  pass_desc.kind = PythonPassKind::kFusionBase;
+
+  PythonFusionBasePassCallbacks callbacks;
+  callbacks.create = CreatePythonFusionBasePassHolderForUt;
+  callbacks.destroy = DestroyPythonFusionBasePassHolderForUt;
+  callbacks.run = RunPythonFusionBasePassHolderForUt;
+
+  ASSERT_TRUE(RegisterPythonFusionBasePass(pass_desc, callbacks));
+
+  auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
+  {
+    FusionPassExecutor pass_executor;
+    EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+    EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.create_count, 1);
+    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.run_count, 2);
+    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.last_holder_key, pass_desc.holder_key);
+    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.last_pass_name, pass_desc.pass_name);
+    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.last_context_pass_name, pass_desc.pass_name);
+  }
+  EXPECT_EQ(g_python_fusion_base_runtime_snapshot.destroy_count, 1);
+}
+
+TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_Failed) {
+  PythonPassDescriptor pass_desc;
+  pass_desc.holder_key = "python.fusion.base.stage2.failed";
+  pass_desc.pass_name = "PythonFusionBaseStage2FailedPass";
+  pass_desc.module_name = "python.pass.sample";
+  pass_desc.class_name = "PythonFusionBaseStage2FailedPass";
+  pass_desc.stage = CustomPassStage::kAfterInferShape;
+  pass_desc.kind = PythonPassKind::kFusionBase;
+
+  PythonFusionBasePassCallbacks callbacks;
+  callbacks.create = CreatePythonFusionBasePassHolderForUt;
+  callbacks.destroy = DestroyPythonFusionBasePassHolderForUt;
+  callbacks.run = RunPythonFusionBasePassHolderForUt;
+
+  ASSERT_TRUE(RegisterPythonFusionBasePass(pass_desc, callbacks));
+  g_python_fusion_base_runtime_snapshot.run_status = FAILED;
+
+  auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
+  {
+    FusionPassExecutor pass_executor;
+    const auto ret = pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape);
+    EXPECT_EQ(ret, FAILED);
+    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.create_count, 1);
+    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.run_count, 1);
+  }
+  EXPECT_EQ(g_python_fusion_base_runtime_snapshot.destroy_count, 1);
 }
 } // namespace fusion
 } // namespace ge
