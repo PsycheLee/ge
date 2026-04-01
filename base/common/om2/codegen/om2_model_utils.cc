@@ -155,9 +155,13 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
   } else {
     GE_IF_BOOL_EXEC(params.non_const_index >= params.input_offsets.size(), return FAILED);
     const int64_t input_offset = params.input_offsets[params.non_const_index];
-    const auto iter = params.fileconstant_addr_mapping.find(input_offset);
-    if (iter != params.fileconstant_addr_mapping.end()) {
+
+    const auto iter = context.file_constant_offset_to_varname.find(input_offset);
+    if (iter != context.file_constant_offset_to_varname.end()) {
       input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeFix;
+      GE_ASSERT_TRUE(context.file_constant_offset_to_varname.find(input_offset) != context.file_constant_offset_to_varname.end(),
+                     "[OM2] File Constant input offset %" PRId64 " not found, op %s", input_offset, context.op_desc->GetName().c_str());
+      input_ptr_name = context.file_constant_offset_to_varname[input_offset];
     } else {
       uint64_t memory_type = RT_MEMORY_DEFAULT;
       GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, params.v_memory_type, input_idx, memory_type));
@@ -189,8 +193,7 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
 
   input_addr_nodes.reserve(inputs_size);
   size_t non_const_index = 0UL;
-  std::map<int64_t, uintptr_t> fileconstant_addr_mapping;
-  InputAddrBuildParams build_params{v_is_input_const, input_offsets, v_memory_type, non_const_index, fileconstant_addr_mapping};
+  InputAddrBuildParams build_params{v_is_input_const, input_offsets, v_memory_type, non_const_index};
   for (size_t i = 0U; i < context.op_desc->GetAllInputsSize(); ++i) {
     const GeTensorDescPtr tensor_desc = context.op_desc->MutableInputDesc(static_cast<uint32_t>(i));
     GE_IF_BOOL_EXEC(tensor_desc == nullptr,

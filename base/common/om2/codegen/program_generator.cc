@@ -22,6 +22,7 @@
 #include "graph/utils/node_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/debug/ge_op_types.h"
 
 namespace ge {
 Status GetStreamFlags(const GeModelPtr &ge_model, std::vector<std::string> &stream_flags_list);
@@ -722,33 +723,33 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
         "[OM2] Aicore binary kernel registry code is generated, (kernel_name=%s, kernel_file_name=%s, magic=%s, "
         "func_handle_index=%d)",
         kernel_name.c_str(), kernel_file_name.c_str(), magic.c_str(), func_handle_index);
-  } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
-    // 支持内置Aicpu算子
-    uint32_t func_handle_index = func_handle_indices.size();
-    std::string op_type = op_desc->GetType();
-    std::string so_name = task_def.kernel().so_name();
-    std::string kernel_name = task_def.kernel().kernel_name();
-    std::string op_kernel_lib = "AICPUKernel";
-    std::string aicpu_kernel_sign = op_type + kernel_name;
-    if (func_handle_indices.find(aicpu_kernel_sign) != func_handle_indices.end()) {
-      return SUCCESS;
-    }
+      } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
+        // 支持内置Aicpu算子
+        uint32_t func_handle_index = func_handle_indices.size();
+        std::string op_type = op_desc->GetType();
+        std::string so_name = task_def.kernel().so_name();
+        std::string kernel_name = task_def.kernel().kernel_name();
+        std::string op_kernel_lib = "AICPUKernel";
+        std::string aicpu_kernel_sign = op_type + kernel_name;
+        if (func_handle_indices.find(aicpu_kernel_sign) != func_handle_indices.end()) {
+          return SUCCESS;
+        }
 
-    code_stream << "  OM2_CHK_STATUS(RegisterAicpuKernel(bin_handles_[" << func_handle_index << "], func_handles_["
-                << func_handle_index << "], {\"" << op_type << "\", \"" << so_name << "\", \"" << kernel_name
-                << "\", \"" << op_kernel_lib << "\"}));";
-    
-    func_handle_indices[aicpu_kernel_sign] = func_handle_index;
-    GELOGI(
-        "[OM2] Aicpu binary kernel registry code is generated, (op_type=%s, so_name=%s, kernel_name=%s, "
-        "op_kernel_lib=%s, func_handle_index=%d)",
-        op_type.c_str(), so_name.c_str(), kernel_name.c_str(), op_kernel_lib.c_str(), func_handle_index);
-  } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
-    GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-             task_def.ShortDebugString().c_str());
-    return FAILED;
-  }
+        code_stream << "  OM2_CHK_STATUS(RegisterAicpuKernel(bin_handles_[" << func_handle_index << "], func_handles_["
+                    << func_handle_index << "], {\"" << op_type << "\", \"" << so_name << "\", \"" << kernel_name
+                    << "\", \"" << op_kernel_lib << "\"}));";
+
+        func_handle_indices[aicpu_kernel_sign] = func_handle_index;
+        GELOGI(
+            "[OM2] Aicpu binary kernel registry code is generated, (op_type=%s, so_name=%s, kernel_name=%s, "
+            "op_kernel_lib=%s, func_handle_index=%d)",
+            op_type.c_str(), so_name.c_str(), kernel_name.c_str(), op_kernel_lib.c_str(), func_handle_index);
+      } else {
+        REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
+        GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+                 task_def.ShortDebugString().c_str());
+        return FAILED;
+      }
   nodes.push_back(RawCodeStmt::Create(ast_ctx, {{RawCodeStmt::LANG_CPP, code_stream.str()}}));
   GELOGD("[OM2] GenBinRegisterCode finished.");
   return SUCCESS;
@@ -770,7 +771,7 @@ Status ProgramGenerator::GenRegisterKernelsImpl(Program &program) {
       const OpDescPtr op_desc = FindOpDescByIndex(op_index);
       GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
       GE_ASSERT_SUCCESS(GenBinRegisterCode(ast_ctx_, ast_nodes, op_desc, *task_def, func_handle_indices_));
-    }
+        }
   }
   runtime_param_.kernel_bin_num = func_handle_indices_.size();
   WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, "aclError Om2Model::RegisterKernels() {"));
@@ -811,6 +812,28 @@ Status ProgramGenerator::GenConstInputs(std::vector<AstNode *> &const_input_ast_
       const_input_ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name + " = GET_ADDR(total_weight_mem_ptr_, " +
         std::to_string(data_offset) + ");"));
       weight_offset_to_varname[data_offset] = input_ptr_name;
+    }
+  }
+  return SUCCESS;
+}
+
+Status ProgramGenerator::GenFileConstantInputs(std::vector<AstNode *> &file_constant_input_ast_nodes,
+              const OpDescPtr &op_desc, std::unordered_map<int64_t, std::string> &file_constant_offset_to_varname) {
+
+  if (op_desc->GetType() == FILECONSTANT) {
+    for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
+      int64_t data_offset = 0;
+      if (!AttrUtils::GetInt(op_desc, ATTR_NAME_OFFSET, data_offset)){
+        GELOGE(FAILED, "[OM2] Failed to get file op desc attr offset, op_desc=%s", op_desc->GetName().c_str());
+        return FAILED;
+      }
+      if (file_constant_offset_to_varname.find(data_offset) != file_constant_offset_to_varname.end()) {
+        continue;
+      }
+      std::string input_ptr_name = "file_constant_" + std::to_string(file_constant_offset_to_varname.size());
+      file_constant_input_ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name
+                          + " = GET_ADDR(total_weight_mem_ptr_, " + std::to_string(data_offset) + ");"));
+      file_constant_offset_to_varname[data_offset] = input_ptr_name;
     }
   }
   return SUCCESS;
@@ -1236,8 +1259,11 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
   GE_ASSERT_SUCCESS(BuildOpInputEdges(compute_graph, op_id_to_input_edges));
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
   std::vector<AstNode *> const_input_ast_nodes;
+  std::vector<AstNode *> file_constant_input_ast_nodes;
+  std::unordered_map<int64_t, std::string> file_constant_offset_to_varname;
   LoadTaskParams load_task_params{&distribution_code, &dist_impl_code, &model_task_types, &op_id_to_input_edges,
-                                  &weight_offset_to_varname, &const_input_ast_nodes};
+                                  &weight_offset_to_varname, &const_input_ast_nodes, &file_constant_offset_to_varname,
+                                  &file_constant_input_ast_nodes};
 
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
@@ -1246,6 +1272,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
   }
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, "  dev_ext_info_mem_ptrs_.resize(" + std::to_string(aicpu_task_num_) + ");"));
   load_impl_code.insert(load_impl_code.end(), const_input_ast_nodes.begin(), const_input_ast_nodes.end());
+  load_impl_code.insert(load_impl_code.end(), file_constant_input_ast_nodes.begin(), file_constant_input_ast_nodes.end());
   load_impl_code.insert(load_impl_code.end(), distribution_code.begin(), distribution_code.end());
   std::stringstream code;
   EMIT_CODE(code, "  OM2_CHK_STATUS(aclmdlRIBuildEnd(model_handle_, nullptr));");
@@ -1274,6 +1301,7 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
     op_desc = FindOpDescByIndex(op_index);
     GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
     GE_ASSERT_SUCCESS(GenConstInputs(*params.const_input_ast_nodes, op_desc, *params.weight_offset_to_varname));
+    GE_ASSERT_SUCCESS(GenFileConstantInputs(*params.file_constant_input_ast_nodes, op_desc, *params.file_constant_offset_to_varname));
     auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? task_def.kernel_with_handle().context().kernel_type()
                                                                 : task_def.kernel().context().kernel_type();
     is_aicpu_task = static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU;
@@ -1282,7 +1310,7 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
   TaskDistributionContext task_dist_ctx = {
       ast_ctx_, *params.distribution_code, op_desc, task_def, op_index, func_handle_indices_,
       *params.op_id_to_input_edges, *params.weight_offset_to_varname, runtime_param_, current_aicpu_task_index, args_info_,
-      args_table_index_, model_io_offsets_};
+      args_table_index_, model_io_offsets_, *params.file_constant_offset_to_varname};
   GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
   if (is_aicpu_task) {
     ++aicpu_task_num_;
