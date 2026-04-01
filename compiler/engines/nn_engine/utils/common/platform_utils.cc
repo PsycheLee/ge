@@ -62,7 +62,8 @@ const std::map<PlatformUtils::PlatformInfoItem, PlatformUtils::PmItemParseFunc> 
         {PlatformUtils::PlatformInfoItem::L2CacheMode, &PlatformUtils::ParseL2CacheMode},
         {PlatformUtils::PlatformInfoItem::SupportVectorEngine, &PlatformUtils::ParseSupportVectorEngine},
         {PlatformUtils::PlatformInfoItem::SpecifiedMemBase, &PlatformUtils::ParseSpecifiedMemBase},
-        {PlatformUtils::PlatformInfoItem::HardwareCoreSync, &PlatformUtils::ParseHardwareCoreSync}
+        {PlatformUtils::PlatformInfoItem::HardwareCoreSync, &PlatformUtils::ParseHardwareCoreSync},
+        {PlatformUtils::PlatformInfoItem::NpuArch, &PlatformUtils::ParseNpuArch}
 };
 
 PlatformUtils::PlatformUtils() : is_init_(false), ai_core_num_(0) {}
@@ -496,6 +497,16 @@ int64_t PlatformUtils::ParseHardwareCoreSync(PlatFormInfos &platform_infos) {
   return static_cast<int64_t>(is_core_sync);
 }
 
+int64_t PlatformUtils::ParseNpuArch(PlatFormInfos &platform_infos) {
+  std::string npu_arch_str;
+  int64_t npu_arch = 0;
+  if (platform_infos.GetPlatformRes("version", "NpuArch", npu_arch_str) && !npu_arch_str.empty()) {
+    FE_LOGD("Parameter[npu_arch] is [%s]", npu_arch_str.c_str());
+    npu_arch = static_cast<int64_t>(std::atoi(npu_arch_str.c_str()));
+  }
+  return npu_arch;
+}
+
 Status PlatformUtils::Finalize() {
   if (!is_init_) {
     return SUCCESS;
@@ -593,6 +604,10 @@ bool PlatformUtils::IsSpecifiedMemBase() const {
 
 bool PlatformUtils::IsHardwareSupportCoreSync() const  {
   return static_cast<bool>(pm_item_vec_[static_cast<size_t>(PlatformInfoItem::HardwareCoreSync)]);
+}
+
+int64_t PlatformUtils::GetNpuArch() const {
+  return static_cast<int64_t>(pm_item_vec_[static_cast<size_t>(PlatformInfoItem::NpuArch)]);
 }
 
 bool PlatformUtils::IsDCSoc() const {
