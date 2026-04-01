@@ -8,6 +8,7 @@ GE-PY 模块包含以下核心组件：
 
 - **graph 模块** - 图基础操作模块，提供 Graph、Node、Tensor 等核心类
 - **ge_global 模块** - GE 全局初始化和析构接口
+- **aclgrph 模块** - 离线图编译接口
 - **session 模块** - 图编译执行接口
 - **es 模块** - Eager-Style 图构建接口，提供函数式风格的图构建方式
 
@@ -16,6 +17,7 @@ GE-PY 模块包含以下核心组件：
 ### 设计文档
 
 - **[GE-PY 模块类关系文档](design/ge_python.md)** - Graph、Node、Tensor、Session 等基础模块的详细说明
+  - 离线图编译接口：`ge.aclgrph.aclgrph_build_initialize`、`ge.aclgrph.aclgrph_build_model`、`ge.aclgrph.aclgrph_save_model`
   - Graph 类：图操作的主要接口
   - Node 类：图节点操作接口
   - Tensor 类：张量数据类
@@ -32,6 +34,7 @@ GE-PY 模块包含以下核心组件：
 - **es 模块** - 提供函数式图构建方式，最终构建出 graph 模块的 Graph 对象
 - **session 模块** - 使用 graph 模块构建的图进行编译和执行
 - **ge_global 模块** - 提供全局初始化和资源管理
+- **aclgrph 模块** - 提供离线图编译、模型导出和 bundle 编译能力
 
 ## 使用示例
 
@@ -39,6 +42,12 @@ GE-PY 模块包含以下核心组件：
 
 参考 [使用es的python api构图sample](../../examples/es/transformer/python/README.md)的方式执行用例， 特别需要说明的是:
 [需要先安装包并设置对应的环境变量](../../examples/es/transformer/python/README.md#31准备cann包)
+
+### 离线图编译执行示例
+
+参考 [offline_compile_run/python](../../examples/es/offline_compile_run/python/README.md) 样例完成：
+- GE Python 构图并生成 `om` 离线模型
+- pyACL 加载并执行 `om` 离线模型
 
 ### 更多示例
 
@@ -59,6 +68,7 @@ GE-PY 模块包含以下核心组件：
 - [x] [***December 2025***]基础接口已经完成设计和落地。
 - [x] [***February 2026***] es 的 python 算子 api 支持，详见[es api集成路标](../es/README.md#api-集成)。
 - [ ] [***March 2026***] 图异步执行的python接口提供
+- [x] [***March 2026***] 离线图编译执行的 Python 接口提供
 
 ### sample和相关文档
 
