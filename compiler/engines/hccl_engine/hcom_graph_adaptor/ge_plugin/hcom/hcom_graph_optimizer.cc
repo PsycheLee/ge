@@ -1429,7 +1429,6 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, OpParamGraph
   HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
   HcclCMDType opType = HcclCMDType::HCCL_CMD_INVALID;
   u32 aivCoreLimit = 0;
-  bool ifAiv = false;
   
   // 计算Aiv参数
  	CHK_RET(GetAivParam(node, sCollectiveType, group, count, dataType, reduction, opType, aivCoreLimit, ifAiv));
@@ -1458,6 +1457,7 @@ HcclResult HcomGraphOptimizer::GetAivParam(const ge::Node &node, std::string &sC
   //   ret != HCCL_SUCCESS,
   //   HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: GetCommFromOpDesc failed. ret[%d]", sCollectiveType.c_str(), ret),
   //   ret);
+  (void)ifAiv;
   HcclResult ret;
   u32 rankSize = 0;
   CHK_RET(HcomGetRankSize(group, &rankSize));
