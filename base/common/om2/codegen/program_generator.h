@@ -44,6 +44,8 @@ class ProgramGenerator {
     std::unordered_map<int64_t, OpInputEdges> *op_id_to_input_edges = nullptr;
     std::unordered_map<int64_t, std::string> *weight_offset_to_varname = nullptr;
     std::vector<AstNode *> *const_input_ast_nodes = nullptr;
+    std::unordered_map<int64_t, std::string> *file_constant_offset_to_varname = nullptr;
+    std::vector<AstNode *> *file_constant_input_ast_nodes = nullptr;
   };
 
   Status PrepareGraphData();
@@ -59,6 +61,8 @@ class ProgramGenerator {
   Status GenAicpuArgsCommon(Program &program);
   Status GenConstInputs(std::vector<AstNode *> &const_input_ast_nodes, const OpDescPtr &op_desc,
                         std::unordered_map<int64_t, std::string> &weight_offset_to_varname);
+  Status GenFileConstantInputs(std::vector<AstNode *> &file_constant_input_ast_nodes, const OpDescPtr &op_desc,
+                               std::unordered_map<int64_t, std::string> &file_constant_offset_to_varname);
   Status GenArgsTableImpl(std::vector<AstNode *> &ast_nodes);
   void GenInterfaceHeaderMacros(Program &program);
   void GenInterfaceHeaderCommonFunc(Program &program);

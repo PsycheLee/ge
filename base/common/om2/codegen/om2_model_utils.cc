@@ -153,20 +153,25 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
                    context.op_desc->GetName().c_str(), input_idx);
     input_ptr_name = context.weight_offset_to_varname[data_offset];
   } else {
-    uint64_t memory_type = RT_MEMORY_DEFAULT;
-    GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, params.v_memory_type, input_idx, memory_type));
     GE_IF_BOOL_EXEC(params.non_const_index >= params.input_offsets.size(), return FAILED);
     const int64_t input_offset = params.input_offsets[params.non_const_index];
-    if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
-      return FAILED;
+    if (context.file_constant_offset_to_varname.find(input_offset) != context.file_constant_offset_to_varname.end()) {
+      input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeFix;
+      input_ptr_name = context.file_constant_offset_to_varname[input_offset];
+    } else {
+      uint64_t memory_type = RT_MEMORY_DEFAULT;
+      GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, params.v_memory_type, input_idx, memory_type));
+      if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
+        return FAILED;
+      }
+      if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
+        input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
+        input_addr_node.compile_state_io_addr_offset = input_offset;
+      }
+      GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, input_idx, params.non_const_index, params.input_offsets,
+                                                input_ptr_name, input_addr_node.nodes));
     }
-    if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
-      input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
-      input_addr_node.compile_state_io_addr_offset = input_offset;
     }
-    GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, input_idx, params.non_const_index, params.input_offsets,
-                                              input_ptr_name, input_addr_node.nodes));
-  }
   input_addr_node.var_name = input_ptr_name;
   ++params.non_const_index;
   return SUCCESS;
