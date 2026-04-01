@@ -8123,7 +8123,14 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
   data_dumper_.SetOmName(om_name_);
   data_dumper_.SetComputeGraph(graph);
   data_dumper_.SetRefInfo(saved_task_addrs_);
-  
+  // Get root graph name when current graph is subgraph
+  ComputeGraphPtr root_graph = graph;
+  while (root_graph != nullptr && root_graph->GetParentGraph() != nullptr) {
+    root_graph = root_graph->GetParentGraph();
+  }
+  if (root_graph != nullptr) {
+    data_dumper_.SetRootGraphName(root_graph->GetName());
+  }
   int32_t tmp_device_id = -1;
   GE_CHK_RT_RET(aclrtGetDevice(&tmp_device_id));
   data_dumper_.SetDeviceId(static_cast<uint32_t>(tmp_device_id));

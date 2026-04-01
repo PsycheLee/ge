@@ -251,6 +251,10 @@ class DataDumper {
   std::vector<AdxStub::DumpAttr> BuildDumpAttrs() const;
   bool IsInInputOpBlackIist(const std::shared_ptr<OpDesc>& op_desc, size_t index) const;
   bool IsInOutputOpBlackIist(const std::shared_ptr<OpDesc>& op_desc, size_t index) const;
+  void SetRootGraphName(const std::string &name) { root_graph_name_ = name; }
+
+ private:
+  std::string root_graph_name_;
 };
 struct DataDumper::InnerDumpInfo {
   uint32_t task_id;
