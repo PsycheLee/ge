@@ -39,6 +39,8 @@ class PlatformUtils {
 
   const std::string& GetShortSocVersion() const;
 
+  const std::string& GetNpuArch() const;
+
   bool IsEnableCubeHighPrecision() const;
 
   bool IsEnableAllowHF32() const;
@@ -102,6 +104,8 @@ class PlatformUtils {
   static int64_t ParseSupportVectorEngine(PlatFormInfos &platform_infos);
   static int64_t ParseSpecifiedMemBase(PlatFormInfos &platform_infos);
   static int64_t ParseHardwareCoreSync(PlatFormInfos &platform_infos);
+  static int64_t ParseNpuArch(PlatFormInfos &platform_infos);
+
 
 private:
   enum class PlatformInfoItem {
@@ -119,6 +123,7 @@ private:
     SupportVectorEngine,
     SpecifiedMemBase,
     HardwareCoreSync,
+    NpuArch,
     ItemBottom
   };
   bool is_init_;
