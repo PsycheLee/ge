@@ -120,8 +120,7 @@ Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper>
   }
 
   GELOGI("[CUSTOM OP] custom kernels partition size:%zu", merged_kernels.size());
-  return SaveModelPartition(om_file_save_helper, ModelPartitionType::CUSTOM_KERNELS,
-                            merged_kernels.data(), merged_kernels.size(), 0U);
+  return om_file_save_helper->AddOwnedPartition(ModelPartitionType::CUSTOM_KERNELS, std::move(merged_kernels), 0U);
 }
 
 Status ModelHelper::LoadCustomKernels(const OmFileLoadHelper &om_load_helper) const {
