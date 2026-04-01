@@ -237,7 +237,7 @@ ge::Status ConcatRegApiCall::CanUseGather(ConcatTiling &tiling) const {
   if (tiling.dst_col_size_expr.IsConstExpr()) {
     uint32_t dst_col_size = 0;
     GE_ASSERT_TRUE(tiling.dst_col_size_expr.GetConstValue(dst_col_size));
-    constexpr uint32_t kMaxDstSize = 128U;
+    constexpr uint32_t kMaxDstSize = 256U;
     if (dst_col_size * tiling.data_type_size > kMaxDstSize) {
       GELOGD("dst col size = %u, over %u, can not use Gather", tiling.dst_col_size * tiling.data_type_size,
              kMaxDstSize);
