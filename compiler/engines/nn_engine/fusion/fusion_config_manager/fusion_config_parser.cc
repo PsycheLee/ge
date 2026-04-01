@@ -488,17 +488,17 @@ void FusionConfigParser::ParseSupportFusionPassFile() {
     return;
   }
 
-  std::string short_soc_version = PlatformUtils::Instance().GetShortSocVersion();
-  auto iter = support_fusion_pass_file_json.find(short_soc_version);
+  std::string npu_arch = PlatformUtils::Instance().GetNpuArch();
+  auto iter = support_fusion_pass_file_json.find(npu_arch);
   if (iter != support_fusion_pass_file_json.end()) {
     has_support_fusion_pass_ = true;
     std::string cur_support_fusion_pass = iter.value();
     support_fusion_pass_vec_ = StringUtils::Split(StringUtils::Trim(cur_support_fusion_pass), ',');
-    FE_LOGD("Support fusion pass vec is %s with cur_soc_version[%s].",
-             StringUtils::StrVecToString(support_fusion_pass_vec_).c_str(), short_soc_version.c_str());
+    FE_LOGD("Support fusion pass vec is %s with cur_npu_arch[%s].",
+             StringUtils::StrVecToString(support_fusion_pass_vec_).c_str(), npu_arch.c_str());
   } else {
     has_support_fusion_pass_ = false;
-    FE_LOGI("Not configure support fusion pass with cur soc_version[%s].", short_soc_version.c_str());
+    FE_LOGI("Not configure support fusion pass with cur npu_arch[%s].", npu_arch.c_str());
   }
 
   FE_TIMECOST_END(ParseSupportFusionPassFile, "FusionConfigParser::ParseSupportFusionPassFile");
