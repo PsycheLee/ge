@@ -1460,7 +1460,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterOpKernel(const ge::GETaskInf
     if (openSourceTag) {      
       HCCL_INFO("[HcomReduceScatterOpKernel] enter opensource produce, call HcceReduceScatterGraphMode");
       CHK_PRT(HcceReduceScatterGraphMode(inputDataPtr, outputDataPtr, count, dataType, reduceType,
-                                        groupName, streamMain, resParams.tag.c_str(), resParams.streamArrary, resParams.streamCount,
+                                        groupName, streamMain, resParams.tag.c_str(), resParams.streamArray, resParams.streamCount,
                                         resParams.scratchMemAddr, resParams.scratchMemSize));
       HCCL_INFO("[HcomReduceScatterOpKernel] HcceReduceScatterGraphMode end");
     } else {
