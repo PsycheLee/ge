@@ -23,7 +23,6 @@
 
 namespace gert {
 constexpr size_t kMaxHostInputDataLen = 128U;  // 64 aligned
-constexpr size_t kHostInputDataAlginSize = 32U;  // 32 alignd
 struct DynDesc {
   bool is_group_first{false};
   uint32_t io_group_id{0};
