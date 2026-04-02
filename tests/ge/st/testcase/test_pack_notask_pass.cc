@@ -9,10 +9,10 @@
  */
 
 #include <gtest/gtest.h>
+#include <map>
 #include <vector>
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge/ge_api.h"
-#include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
 #include "ge_running_env/ge_running_env_faker.h"
@@ -30,7 +30,6 @@ constexpr char kGeLocalEngine[] = "DNN_VM_GE_LOCAL";
 constexpr char kGeLocalOpStore[] = "DNN_VM_GE_LOCAL_OP_STORE";
 constexpr char kDataPackNode[] = "pack_data";
 constexpr char kConstPackNode[] = "pack_const";
-constexpr char kDumpFile[] = "/tmp/pack_notask_pass_after_build.txt";
 constexpr int64_t kPackInputNum = 4;
 
 GeTensorPtr MakeShapeTensor(const std::vector<int64_t> &shape_value) {
@@ -239,6 +238,8 @@ class PackNotaskPassTest : public testing::Test {
  * Identity is inserted before Pack because PackNotaskPass does not optimize Pack fed directly by Data/Const.
  */
 TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
+  DUMP_GRAPH_WHEN("PreRunAfterBuild");
+
   MockPackNotaskPassEnv mock_env;
   auto const_weight = GenerateTensor(DT_FLOAT16, {256, 192});
   auto reshape_shape = MakeShapeTensor({100, 192});
@@ -347,34 +348,41 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
 
   std::vector<InputTensorInfo> inputs;
   ASSERT_EQ(session.BuildGraph(1, inputs), SUCCESS);
-  EXPECT_EQ(GraphUtils::DumpGEGraphByPath(compute_graph, kDumpFile, ge::DumpLevel::NO_DUMP), GRAPH_SUCCESS);
 
-  for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
-    const auto node = compute_graph->FindNode(node_name);
-    ASSERT_NE(node, nullptr);
-    const auto op_desc = node->GetOpDesc();
+  CHECK_GRAPH(PreRunAfterBuild) {
+    std::map<std::string, NodePtr> name_to_node;
+    for (const auto &node : graph->GetAllNodes()) {
+      name_to_node[node->GetName()] = node;
+    }
 
-    bool notask = false;
-    bool output_reuse_input = false;
-    bool nopadding_continuous_input = false;
-    int64_t reuse_input_dim = -1;
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, notask);
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, output_reuse_input);
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, nopadding_continuous_input);
-    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, reuse_input_dim);
+    for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
+      const auto iter = name_to_node.find(node_name);
+      ASSERT_NE(iter, name_to_node.end());
+      const auto &node = iter->second;
+      ASSERT_NE(node, nullptr);
+      const auto op_desc = node->GetOpDesc();
 
-    EXPECT_TRUE(notask);
-    EXPECT_TRUE(output_reuse_input);
-    EXPECT_TRUE(nopadding_continuous_input);
-    EXPECT_EQ(reuse_input_dim, 0);
-  }
+      bool notask = false;
+      bool output_reuse_input = false;
+      bool nopadding_continuous_input = false;
+      int64_t reuse_input_dim = -1;
+      (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, notask);
+      (void)AttrUtils::GetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, output_reuse_input);
+      (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, nopadding_continuous_input);
+      (void)AttrUtils::GetInt(op_desc, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, reuse_input_dim);
 
-  for (const auto &node_name : {"data_pre0", "const_pre0"}) {
-    const auto node = compute_graph->FindNode(node_name);
-    ASSERT_NE(node, nullptr);
-    bool can_reuse = true;
-    (void)AttrUtils::GetBool(node->GetOpDesc()->MutableOutputDesc(0), "can_reused_for_pack_optimize", can_reuse);
-    EXPECT_FALSE(can_reuse);
-  }
+      EXPECT_TRUE(notask);
+      EXPECT_TRUE(output_reuse_input);
+      EXPECT_TRUE(nopadding_continuous_input);
+      EXPECT_EQ(reuse_input_dim, 0);
+
+      for (const auto &input_node : node->GetInDataNodes()) {
+        ASSERT_NE(input_node, nullptr);
+        bool can_reuse = true;
+        (void)AttrUtils::GetBool(input_node->GetOpDesc()->MutableOutputDesc(0), "can_reused_for_pack_optimize", can_reuse);
+        EXPECT_FALSE(can_reuse);
+      }
+    }
+  };
 }
 }  // namespace ge
