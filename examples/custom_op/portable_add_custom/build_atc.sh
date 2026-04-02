@@ -20,11 +20,15 @@ if [[ ! -f "${AIR_PATH}" ]]; then
 fi
 
 export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}"
+export ASCEND_GLOBAL_LOG_LEVEL=0
+export ASCEND_SLOG_PRINT_TO_STDOUT=1
 
 "${ATC_BIN}" \
   --model="${AIR_PATH}" \
   --framework=1 \
   --output="${OM_PATH%.*}" \
-  --soc_version=Ascend910B1
+  --soc_version=Ascend910B1 \
+  --log=debug \
+  > "${OUTPUT_DIR}/atc_conversion.log" 2>&1
 
 echo "[INFO] ATC done: ${OM_PATH}"
