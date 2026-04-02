@@ -11,6 +11,7 @@
 #ifndef BASE_COMMON_HELPER_CUSTOM_OP_SO_LOADER_H_
 #define BASE_COMMON_HELPER_CUSTOM_OP_SO_LOADER_H_
 
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -32,14 +33,26 @@ class CustomOpSoLoader {
   CustomOpSoLoader(const CustomOpSoLoader &) = delete;
   CustomOpSoLoader &operator=(const CustomOpSoLoader &) = delete;
 
+  struct SoBinFingerprint {
+    uint32_t bin_size;
+    uint64_t content_hash;
+
+    bool operator==(const SoBinFingerprint &other) const {
+      return (bin_size == other.bin_size) && (content_hash == other.content_hash);
+    }
+  };
+
   Status GetRestoreDir(std::string &restore_dir, bool &is_fallback_restore_dir);
-  Status RestoreSoBin(const OpSoBinPtr &op_so_bin, const std::string &restore_dir, std::string &so_path) const;
+  Status GetRestoreSoPath(const OpSoBinPtr &op_so_bin, const std::string &restore_dir, std::string &so_path) const;
+  Status CalculateSoBinFingerprint(const OpSoBinPtr &op_so_bin, SoBinFingerprint &fingerprint) const;
+  Status RestoreSoBin(const OpSoBinPtr &op_so_bin, const std::string &so_path) const;
   Status DlopenSo(const std::string &so_path);
   void Cleanup();
   bool IsPathUsable(const std::string &path) const;
 
   mutable std::mutex mutex_;
   std::unordered_map<std::string, void *> loaded_handles_;
+  std::unordered_map<std::string, SoBinFingerprint> loaded_bin_fingerprints_;
   std::unordered_set<std::string> fallback_restore_dirs_;
   std::unordered_set<std::string> fallback_restore_so_paths_;
 };
