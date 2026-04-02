@@ -12,6 +12,25 @@
 
 ## 2. 分步计划
 
+### 2.1 测试策略说明
+
+本计划中的 UT/ST 看护按三层组织，避免把 `FileConst` 的核心逻辑错误地压在 executor 的 `dlopen` 桩路径上测试：
+
+- `FileConst` 模块 UT
+  - 直接测试 `FileConst` 独立模块的接口；
+  - 不依赖完整 executor，不依赖最终 `dlopen`；
+  - 重点覆盖路径恢复、`file_name` 查找、`offset/size` 校验、`INDIVIDUAL / COMBINED` 内部维护与外部传入逻辑。
+- executor UT
+  - 继续基于 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc) 中现有 fake so / `dlopen` 测试模式；
+  - 重点验证 executor 对 `model_meta.json` / `constants.json` 的消费、`work_mem` 与 `constants[]` 的组装，以及最终对 `Om2ModelCreate` 的调用边界；
+  - 不把文件加载、combined cache 等核心 `FileConst` 行为只放在这一层验证。
+- ST
+  - 走真实打包产物 + executor 加载链路；
+  - 允许底层模型 so 仍使用 fake model 实现；
+  - 重点验证 ACL 入参、打包产物、路径恢复、权重加载与最终加载成功的整链路行为。
+
+按这个策略，`FileConst` 相关能力的主看护应以独立模块 UT 为主，executor UT 只负责最后一公里的组装和集成边界。
+
 ### Step 1：打包元信息基础落地
 
 **目标**
@@ -95,6 +114,7 @@
   - 接口原型包含 `void **constants, void *work_mem`
 - 扩展 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc) 中的 fake interface/header
 - 确保测试工程仍可被 executor 正常加载
+- 该层仍以 fake so 为基础，只验证新接口参数是否被正确传入，不承担 `FileConst` 文件加载逻辑主看护
 
 **ST 看护**
 
@@ -157,6 +177,7 @@
   - `work_mem` 内部申请路径
   - `INTERNAL` const 使用外部 `weight_ptr`
   - `INTERNAL` const 使用内部 H2D 后地址回填
+  - fake `Om2ModelCreate` 接收到的 `work_mem` 和 `constants[]` 是否符合预期
 
 **ST 看护**
 
@@ -184,9 +205,9 @@
 
 **UT 看护**
 
-- 新增或扩展 `FileConst` 模块对应 UT
-- 若独立模块有单独源文件，优先新增 `tests/ge/ut/ge/executor` 下对应 UT
-- 同时扩展 [file_constant_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/file_constant_unittest.cc)
+- 新增 `FileConst` 模块对应 UT
+- 若独立模块落在 `runtime/om2`，优先在 `tests/ge/ut/ge/executor` 下新增 `file_const_loader_unittest.cc` 或同类文件；
+- [file_constant_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/file_constant_unittest.cc) 仅作为路径恢复、文件切片读取等通用能力的补充参考，不作为 OM2 executor 主看护
 - 重点覆盖：
   - `weight_path` 优先
   - `om_path -> weight_dir` 推导
@@ -219,7 +240,7 @@
 
 **UT 看护**
 
-- 扩展 `FileConst` 模块 UT / [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc)
+- 扩展 `FileConst` 模块 UT，并补充 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc) 的集成边界校验
 - 重点覆盖：
   - `COMBINED` 用户内存路径
   - `COMBINED` 内部维护路径
@@ -256,6 +277,7 @@
   - [program_generator_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/program_generator_unittest.cc)
   - [om2_codegen_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/om2_codegen_unittest.cc)
   - [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc)
+  - `FileConst` 模块新增 UT
   - [file_constant_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/file_constant_unittest.cc)
   - [acl_model_unittest.cpp](/home/xiezhengkai/gitcode/ge/tests/acl_ut/ut/acl/testcase/acl_model_unittest.cpp)
 

@@ -826,11 +826,8 @@ sequenceDiagram
     EXE->>FC: ResolveFileConstWeightDir(model_data)
     loop 遍历 constants.json 中所有 const
         alt external == INTERNAL
-            alt 外部传入内置权重
-                EXE->>EXE: 校验 weight_size 并用 weight_ptr + offset 回填
-            else 内部维护内置权重
-                EXE->>EXE: host 权重做 H2D，使用 base + offset 回填
-            end
+            EXE->>EXE: 外部传入则校验 weight_size 并回填
+            EXE->>EXE: 否则将 host 权重做 H2D 后按 base + offset 回填
         else external == COMBINED
             EXE->>FC: PrepareExternalConst(const_meta, ...)
             FC->>FC: 按 file_name 处理 combined cache 或用户内存
