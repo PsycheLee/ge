@@ -10,7 +10,7 @@
 
 #include <iostream>
 #include <climits>
-#include "gen_model_info/stub_graph.h"
+#include "stub_graph.h"
 namespace att {
 
 using namespace ge::ascir_op;

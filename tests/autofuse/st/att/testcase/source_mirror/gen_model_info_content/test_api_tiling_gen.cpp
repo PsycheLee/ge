@@ -596,7 +596,7 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   GE_ASSERT_TRUE(ret == 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   GE_ASSERT_TRUE(ret == 0);
@@ -680,26 +680,26 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
 
   /* 拷贝tiling_api.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/lib/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h /tests/autofuse/st/att/testcase/scenario/tiling_data/ -f").c_str());
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -808,26 +808,26 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
 
   /* 拷贝tiling_api.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/lib/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h /tests/autofuse/st/att/testcase/scenario/tiling_data/ -f").c_str());
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -907,12 +907,12 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
 
   /* 拷贝tiling_api.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/lib/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
@@ -922,11 +922,11 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1006,12 +1006,12 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
 
   /* 拷贝tiling_api.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/lib/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
@@ -1021,11 +1021,11 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1105,12 +1105,12 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
 
   /* 拷贝tiling_api.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/lib/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
@@ -1120,11 +1120,11 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1204,12 +1204,12 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
 
   /* 拷贝tiling_api.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/lib/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
@@ -1219,11 +1219,11 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1303,12 +1303,12 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
 
   /* 拷贝tiling_api.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/lib/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
@@ -1318,11 +1318,11 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1415,14 +1415,14 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("softmax", "FlashSoftmax_tiling_data");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ret, 0);
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(
       "g++ tiling_func_main_softmax.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
@@ -1559,7 +1559,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("softmax_var", "FlashSoftmax_tiling_data");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1658,14 +1658,14 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("mat_mul", "MatMul_tiling_data");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ret, 0);
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(
       "g++ tiling_func_main_mat_mul.cpp mat_mul_tiling_func.cpp -o tiling_func_main_mat_mul -I ./ "

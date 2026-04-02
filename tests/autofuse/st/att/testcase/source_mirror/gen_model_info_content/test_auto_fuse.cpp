@@ -13,7 +13,7 @@
 #include "gtest/gtest.h"
 #include "tiling_code_generator.h"
 #include "api_tiling_gen/gen_api_tiling.h"
-#include "gen_model_info/stub_graph.h"
+#include "stub_graph.h"
 #include "base/att_const_values.h"
 #include "gen_tiling_impl.h"
 #include "graph_construct_utils.h"
@@ -282,7 +282,7 @@ TEST_F(TestAutoFuse, casev2)
   res = GenTilingImpl(op_name, {graph}, options);
   EXPECT_EQ(res, true);
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
 

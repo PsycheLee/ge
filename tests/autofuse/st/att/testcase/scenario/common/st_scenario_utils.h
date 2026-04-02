@@ -140,7 +140,7 @@ inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_re
 
   // 复制必要的stub文件
   auto ret = std::system(
-    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   // 创建tiling和register目录并拷贝文件
   (void)std::system("mkdir -p ./tiling ./register");
   ret = std::system(

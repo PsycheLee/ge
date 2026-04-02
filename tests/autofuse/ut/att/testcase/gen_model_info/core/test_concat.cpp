@@ -936,7 +936,7 @@ void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1049,7 +1049,7 @@ TEST_F(TestGenConcat, tque_tbuf_case1)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

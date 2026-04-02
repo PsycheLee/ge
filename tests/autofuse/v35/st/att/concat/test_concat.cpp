@@ -24,7 +24,7 @@
 #include "graph/utils/graph_utils.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "test_common_utils.h"
-#include "gen_model_info/runtime_stub.h"
+#include "runtime_stub.h"
 #include "common/platform_context.h"
 using namespace ge::ascir_op;
 namespace ascir {
@@ -408,7 +408,7 @@ ge::Status GenTilingImplForGraphS0WithVectorFunc(bool tile_key=false) {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   GE_ASSERT_EQ(ret, 0);
   return ge::SUCCESS;
@@ -565,7 +565,7 @@ void GenerateTwoGroupTilingFuncAndData(const ascir::FusedScheduledResult &fused_
 
 // 辅助函数：准备测试环境
 void PrepareTwoGroupTestEnv() {
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ResultCheckerUtils::ReplaceLogMacrosGeneric("Concat_tiling_func.cpp"), true);

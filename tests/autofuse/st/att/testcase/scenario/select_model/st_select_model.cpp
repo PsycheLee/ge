@@ -13,7 +13,7 @@
 #include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/preprocess/args_manager.h"
-#include "gen_model_info/stub_graph.h"
+#include "gen_model_info_content/stub_graph.h"
 #include "select_model/stub_regex.h"
 #include "preprocess/test_stub.h"
 #include "stub_model_info.h"
@@ -75,7 +75,7 @@ TEST_F(SelectModelST, st_test_select_model) {
 
   generator.GenTilingCode(op_name, model_info_list, config);
   std::system("cp ../test/st/testcase/tiling_func_select_main_fa.cpp ./ -f");
-  std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
+  std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   std::system("g++ -DDEBUG tiling_func_select_main_fa.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_select_main_fa");
   auto ret = std::system("./tiling_func_select_main_fa > ./info.log");

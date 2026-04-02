@@ -51,7 +51,7 @@ class TestProfiler : public ::testing::Test {
     generator.GenTilingCode(op_name, modelInfos, config);
     AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_attlog_main.cpp ./ -f").c_str());
-    std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
+    std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
     autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/scenario/profiler/profiler.py ./ -f").c_str());
     std::system("g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*tiling_func.cpp -I ./ -o tiling_func_log_main");
