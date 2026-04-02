@@ -215,7 +215,10 @@ if [[ ${RUN_RUN_OM} -eq 1 ]]; then
   fi
   (
     cd "${BUILD_DIR}"
-    ./portable_add_demo_om "${MODEL_PATH}" "${ACL_CONFIG_PATH}"
+    unset ASCEND_CUSTOM_OPP_PATH
+    export ASCEND_GLOBAL_LOG_LEVEL=0
+    export ASCEND_SLOG_PRINT_TO_STDOUT=1
+    ./portable_add_demo_om "${MODEL_PATH}" "${ACL_CONFIG_PATH}" > "${OUTPUT_DIR}/run_om.log" 2>&1
   )
 fi
 
