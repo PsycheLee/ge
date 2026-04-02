@@ -99,6 +99,9 @@ Graph BuildVariableGraph() {
     CHAIN(NODE(var1)->EDGE(0, 0)->NODE(trans2)->NODE(relu2)->NODE("output"));
     CHAIN(NODE(data1)->NODE(relu3)->NODE(trans3)->NODE(var_ref)->NODE("output"));
     CHAIN(NODE(relu3)->NODE(summary));
+    ADD_OUTPUT(relu1, 0);
+    ADD_OUTPUT(relu2, 0);
+    ADD_OUTPUT(var_ref, 0);
   };
   return ToGeGraph(g1);
 }
