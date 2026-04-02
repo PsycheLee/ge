@@ -16,6 +16,7 @@
 #include "kernel/memory/multi_stream_mem_block.h"
 #include "graph/def_types.h"
 #include "graph/utils/type_utils.h"
+#include "acl/acl_rt.h"
 
 namespace gert {
 namespace kernel {
@@ -49,7 +50,21 @@ void ShapeToStringStream(std::stringstream &ss, const Shape &shape) {
   ss << "]";
 }
 
-void PrintTensor(std::stringstream &ss, const gert::Tensor *tensor) {
+template <typename T>
+void PrintTensorValue(const T *arr, size_t elem_size) {
+  if ((arr == nullptr) && (elem_size == 0)) {
+    GELOGW("Skip printing tensor, arr is %p and elem_size is %zu", arr, elem_size);
+    return;
+  }
+
+  std::cout << "Tensor elements (" << elem_size << "):" << std::endl;
+  for (size_t i = 0; i < elem_size; ++i) {
+    std::cout << "  [" << i << "] = " << arr[i] << std::endl;
+  }
+  std::cout << "--- End of tensor ---" << std::endl;
+}
+
+ge::Status PrintTensor(std::stringstream &ss, const gert::Tensor *tensor) {
   ss << "format: ";
   ss << ge::TypeUtils::FormatToSerialString(tensor->GetStorageFormat()) << ", ";
   ss << "datatype: ";
@@ -57,7 +72,14 @@ void PrintTensor(std::stringstream &ss, const gert::Tensor *tensor) {
   ss << "shape: ";
   ShapeToStringStream(ss, tensor->GetStorageShape());
   ss << ", addr: " << ge::PtrToValue(tensor->GetAddr());
-}
+
+  void *host_ptr = nullptr;
+  const auto n_elements = tensor->GetShapeSize();
+  const auto tensor_size = tensor->GetSize();
+  GE_ASSERT_RT_OK(aclrtMallocHost(&host_ptr, tensor_size));
+  GE_ASSERT_RT_OK(aclrtMemcpy(host_ptr, tensor_size, tensor->GetAddr(), tensor_size, ACL_MEMCPY_DEVICE_TO_HOST));
+  PrintTensorValue(static_cast<float *>(host_ptr), n_elements);
+  return ge::SUCCESS;
 }
 
 ge::graphStatus FindCustomOpFunc(KernelContext *context) {
@@ -127,6 +149,10 @@ static std::vector<std::string> CustomOpExecuteKernelTrace(const KernelContext *
     return {PrintNodeType(context), "compute_node_info is nullptr"};
   }
   auto *eager_op_context = reinterpret_cast<const EagerOpExecutionContext *>(context);
+
+  // 执行kernel结束后打印Tensor
+  GE_ASSERT_RT_OK(aclrtSynchronizeStream(eager_op_context->GetStream()));
+
   std::stringstream input_tensor_ss;
   input_tensor_ss << "input tensor: ";
   for (size_t i = 0U; i < compute_node_info->GetInputsNum(); ++i) {
