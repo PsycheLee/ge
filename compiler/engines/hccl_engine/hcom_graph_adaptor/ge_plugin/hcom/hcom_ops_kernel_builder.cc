@@ -1987,6 +1987,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
     count = *std::max_element(&sendCounts[0], &sendCounts[0] + rankSize);
     ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
     HCCL_DEBUG("ALLTOALLV Count[%llu]", count);
+    
     CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
