@@ -397,6 +397,7 @@ const 元信息至少包含 `index / external / file_name / offset / size` 五�
 - 在全局维护 `FILECONSTANT` 变量名映射，作用与当前内嵌 const 的 `weight_offset_to_varname` 类似，用于保证同一 `FILECONSTANT` 多次使用时变量名稳定且不重复声明；
 - `GenConstInputs` 从生成 `GET_ADDR(total_weight_mem_ptr_, offset)` 改为生成 `constants[index]`；
 - `om2_model_utils` 在获取地址表达式时，先查询 `FILECONSTANT` 变量名映射，再处理当前内嵌 const 分支和普通 IO 逻辑；首版不要求为 `FILECONSTANT` 额外设置 `mem_type`，只要求能按已登记变量名正确接线；
+- 当前这部分描述首先覆盖 `GenConstInputs / GenInputAddrCode` 对输入侧 const 的处理；同时需要确认 `FILECONSTANT` 是否会通过 `om2_model_utils::GenOutputAddrCode` 及 `output_var_names` 链路被下游消费，若存在，该场景也需要同步纳入变量名映射和接线逻辑；
 - `Om2ModelCreate` 的接口语义从 `host_weight_mem_ptr` 改为 `constants + work_mem`；
 - `Om2Model` 内部不再拥有 const memory 和 work memory 的申请、释放职责。
 
@@ -429,6 +430,7 @@ aclError Om2ModelCreate(
 - `weight_offset_to_varname` 继续服务当前内嵌 const；
 - 新增 `fileconst_key_to_varname`，用于按唯一 `FILECONSTANT` 标识复用变量名；
 - `GenConstInputs` 和后续 `om2_model_utils` 接线都优先复用该映射中的变量名；
+- 除输入侧 `GenInputAddrCode` 外，还需要确认 `GenOutputAddrCode` 是否存在 `FILECONSTANT` 输出变量被下游复用的场景；若存在，该链路也要复用同一套映射；
 - 这样可以保证同一 `FILECONSTANT` 被多个 task/op 使用时，生成代码只声明一次地址变量。
 
 #### 5.3.1.1 `Om2Model` 类和资源初始化语义变化
@@ -544,7 +546,8 @@ sequenceDiagram
     PG->>PG: 对 FILECONSTANT 补充静态收集
     PG->>PG: 维护 fileconst_key_to_varname
     PG->>PG: 提取 offset / size，生成 index 和 constants[index]
-    PG->>PG: om2_model_utils 先查 FILECONSTANT 变量名再处理内嵌 const
+    PG->>PG: om2_model_utils 输入链路先查 FILECONSTANT 变量名
+    PG->>PG: 需确认输出链路是否也存在 FILECONSTANT 变量复用
     PG->>PG: 按当前 const 接口和最终 file_path 聚合语义确定 external
     PG-->>OC: 返回生成源码 + const 元信息
     OC-->>CodegenSave: 返回产物路径 + const 元信息

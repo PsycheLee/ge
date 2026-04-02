@@ -75,6 +75,7 @@
 - 对 `FILECONSTANT` 补充静态收集逻辑；
 - 新增 `FILECONSTANT` 全局变量名映射，作用与当前内嵌 const 的 `weight_offset_to_varname` 类似，用于稳定复用同一 `FILECONSTANT` 的变量名；
 - 调整 `om2_model_utils` 接线顺序：先查询 `FILECONSTANT` 变量名，再处理当前内嵌 const 分支；
+- 确认 `FILECONSTANT` 是否会通过 `GenOutputAddrCode / output_var_names` 链路被下游消费；若存在，将该输出链路同步纳入变量名映射与接线范围；
 - `Om2CodegenAndCompile` 返回 `output_files + const_metas`；
 - `SaveCodegenArtifacts` 接收并向上回传 const 元信息。
 
@@ -87,6 +88,7 @@
   - 多个 const 编号稳定
   - 同一 `FILECONSTANT` 多次使用时变量名稳定且不重复声明
   - `om2_model_utils` 能优先命中 `FILECONSTANT` 变量名映射
+  - 若存在 output 侧 `FILECONSTANT` 变量复用场景，`GenOutputAddrCode / output_var_names` 也能命中同一套映射
 - 视需要扩展 [om2_codegen_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/om2_codegen_unittest.cc)
 - 验证 codegen 结果可带出 const 元信息
 
@@ -316,6 +318,7 @@
 - `op_name` 若存在，则来源明确，直接对应源 const 节点名；
 - codegen 统一按 `constants[index]` 消费 const；
 - `FILECONSTANT` 变量名映射稳定生效，`om2_model_utils` 接线顺序与设计一致；
+- 若确认存在 output 侧 `FILECONSTANT` 消费场景，其变量名复用链路也已被纳入实现和 UT；
 - `Om2ModelCreate` 与 executor 新接口语义一致；
 - `total_dev_mem_ptr_` 若保留命名，其语义已明确为外部传入 work memory 基址；
 - ACL 到 OM2 executor 的参数链路打通；
