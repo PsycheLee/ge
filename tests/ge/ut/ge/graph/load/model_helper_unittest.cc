@@ -36,6 +36,7 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "faker/space_registry_faker.h"
 #include "common/path_utils.h"
+#include "common/plugin/plugin_manager.h"
 #include "ge/framework/common/taskdown_common.h"
 #include "stub/gert_runtime_stub.h"
 #include "common/share_graph.h"
@@ -149,6 +150,27 @@ static bool ReadSoDataForModelHelperUt(const std::string &so_path, std::vector<c
     return false;
   }
   return true;
+}
+
+static bool WriteElfHeaderForModelHelperUt(const std::string &so_path, const uint16_t e_machine) {
+  std::vector<uint8_t> elf_header(64U, 0U);
+  elf_header[0] = 0x7FU;
+  elf_header[1] = static_cast<uint8_t>('E');
+  elf_header[2] = static_cast<uint8_t>('L');
+  elf_header[3] = static_cast<uint8_t>('F');
+  elf_header[4] = 2U;  // ELFCLASS64
+  elf_header[5] = 1U;  // ELFDATA2LSB
+  elf_header[6] = 1U;  // EV_CURRENT
+  elf_header[16] = 3U;  // ET_DYN
+  elf_header[18] = static_cast<uint8_t>(e_machine & 0xFFU);
+  elf_header[19] = static_cast<uint8_t>((e_machine >> 8U) & 0xFFU);
+
+  std::ofstream file(so_path, std::ios::binary | std::ios::trunc);
+  if (!file.good()) {
+    return false;
+  }
+  file.write(reinterpret_cast<const char *>(elf_header.data()), static_cast<std::streamsize>(elf_header.size()));
+  return file.good();
 }
 
 static OpSoBinPtr BuildCustomOpSoBinForModelHelperUt(const std::string &so_name, const std::string &vendor_name,
@@ -1257,6 +1279,28 @@ TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMCrossModePortableOpShouldPreferEnv
   system(("rm -rf " + custom_opp_path).c_str());
 }
 
+TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMSameArchShouldKeepExistingBehavior) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::string current_env_os;
+  std::string current_env_cpu;
+  PluginManager::GetCurEnvPackageOsAndCpuType(current_env_os, current_env_cpu);
+  ASSERT_FALSE(current_env_os.empty());
+  ASSERT_FALSE(current_env_cpu.empty());
+
+  ScopedHostEnvForModelHelperUt host_env_guard(current_env_os, current_env_cpu);
+  ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
+  mmSetEnv(kEnvNameCustom, "", 1);
+
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_FALSE(ge_root_model->GetCustomOpSoSet().empty());
+}
+
 TEST_F(UtestModelHelper, FindCustomOpSoFromEnvPathAmbiguousMatchShouldFail) {
   ScopedHostEnvForModelHelperUt host_env_guard("linux", "aarch64");
   ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
@@ -1292,10 +1336,10 @@ TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMPortableOpTargetArchMismatchShould
   std::string opp_path = __FILE__;
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
   const std::string custom_opp_path = opp_path + "custom_opp_arch_mismatch_ut";
-  const std::string mismatch_so_dir = custom_opp_path + "/op_proto/lib/linux/x86_64";
+  const std::string mismatch_so_dir = custom_opp_path + "/op_proto/lib/linux/aarch64";
   const std::string mismatch_so_path = mismatch_so_dir + "/lib" + std::string(kPortableOpTypeForModelHelper) + "_ut.so";
   system(("mkdir -p " + mismatch_so_dir).c_str());
-  system(("touch " + mismatch_so_path).c_str());
+  ASSERT_TRUE(WriteElfHeaderForModelHelperUt(mismatch_so_path, 62U));  // EM_X86_64
   mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
 
   EXPECT_NE(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
