@@ -56,10 +56,10 @@ Status ModelHelper::SerializeCustomOpKernel(PortableOp *serializable_op, const s
   }
 
   GELOGI("[CUSTOM OP] serialize custom kernel, op_type:%s, kernel_bin_size:%zu, merged_size_before:%zu",
-         op_type.GetString(), kernel_bin.size(), merged_kernels.size());
+         op_type_str.c_str(), kernel_bin.size(), merged_kernels.size());
 
   if (kernel_bin.empty()) {
-    GELOGI("[CUSTOM OP] serialize custom kernel got empty bin, skip append, op_type:%s", op_type.GetString());
+    GELOGI("[CUSTOM OP] serialize custom kernel got empty bin, skip append, op_type:%s", op_type_str.c_str());
     return SUCCESS;
   }
 
@@ -70,7 +70,7 @@ Status ModelHelper::SerializeCustomOpKernel(PortableOp *serializable_op, const s
   header.bin_len = static_cast<uint32_t>(kernel_bin.size());
 
   GELOGI("[CUSTOM OP] append custom kernel item, op_type:%s, name_len:%u, bin_len:%u, entry_size:%zu",
-         op_type.GetString(), header.name_len, header.bin_len,
+         op_type_str.c_str(), header.name_len, header.bin_len,
          sizeof(CustomKernelItemHeader) + kernel_name.size() + kernel_bin.size());
 
   const auto *header_ptr = reinterpret_cast<const uint8_t *>(&header);
@@ -78,7 +78,7 @@ Status ModelHelper::SerializeCustomOpKernel(PortableOp *serializable_op, const s
   merged_kernels.insert(merged_kernels.end(), kernel_name.begin(), kernel_name.end());
   merged_kernels.insert(merged_kernels.end(), kernel_bin.begin(), kernel_bin.end());
   GELOGI("[CUSTOM OP] append custom kernel item done, op_type:%s, merged_size_after:%zu",
-         op_type.GetString(), merged_kernels.size());
+         op_type_str.c_str(), merged_kernels.size());
   return SUCCESS;
 }
 
@@ -104,7 +104,7 @@ Status ModelHelper::SaveCustomKernelsPartition(std::shared_ptr<OmFileSaveHelper>
       GELOGE(FAILED, "[Save][CustomKernelsPartition] create custom op failed, op_type:%s", op_type_str.c_str());
       return FAILED;
     }
-    auto *serializable_op = dynamic_cast<PortableOp *>(op.get());
+    auto *serializable_op = dynamic_cast<PortableOp *>(op);
     if (serializable_op == nullptr) {
       has_non_serializable_custom_op = true;
     } else {
