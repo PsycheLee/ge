@@ -25,6 +25,9 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTrueDivTmpSize(const ge::AscNod
         // int32类型：tmp_buf大小需要 >= 2* size * sizeof(int32_t)
         // 用于原地计算时的数据暂存或中间结果存储
         const Expression total_size = ge::Symbol(data_type_size) * input_size * ge::Symbol(2);
+        if (HasScalarOrUbScalar(node_inputs)) {
+            total_size += ge::Symbol(32);
+        }
         GELOGD("Node %s[%s] TrueDivExtend int32 tmp buffer size: %s (input_size: %s, type_size: %d)",
             node.GetTypePtr(), node.GetNamePtr(), total_size.Str().get(),
             input_size.Str().get(), data_type_size);
