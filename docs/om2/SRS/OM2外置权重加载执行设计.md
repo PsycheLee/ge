@@ -802,44 +802,43 @@ executor / `FileConst` 模块的依赖建议如下：
 
 ```mermaid
 sequenceDiagram
-    participant ACL as aclmdlLoadWithConfig
-    participant GE as ge_executor
-    participant EXE as Om2ModelExecutor
-    participant FC as FileConst模块
-    participant CREATE as Om2ModelCreate
+    participant ACL as ACL
+    participant GE as GEExecutor
+    participant EXE as Om2Executor
+    participant FC as FileConst
+    participant CRT as ModelCreate
 
-    ACL->>GE: 传入 Om2ModelLoadArg
-    GE->>EXE: LoadOm2ExecutorFromData(model_data, load_arg, ...)
-    EXE->>EXE: ParseModel()
-    EXE->>EXE: 读取 model_meta.json / constants.json
-    EXE->>EXE: 解出 codegen so 与内置权重 host buffer(若存在)
+    ACL->>GE: loadWithConfig with Om2ModelLoadArg
+    GE->>EXE: LoadOm2ExecutorFromData
+    EXE->>EXE: ParseModel and read json files
+    EXE->>EXE: Extract codegen so and internal weight host buffer
 
-    EXE->>EXE: PrepareWorkMemory(load_arg, model_meta, ...)
-    alt 外部传入 IO/FM 内存
-        EXE->>EXE: 校验 mem_size >= work_size
-    else 内部维护 IO/FM 内存
-        EXE->>EXE: 按 model_meta.work_size 申请 work_mem
+    EXE->>EXE: PrepareWorkMemory
+    alt external work memory
+        EXE->>EXE: validate mem_size and use dev_ptr
+    else internal work memory
+        EXE->>EXE: allocate work_mem by model_meta.work_size
     end
 
-    EXE->>EXE: PrepareConstants(model_data, load_arg, constants_json, ...)
-    EXE->>FC: BuildUserFileConstMemMap(file_constant_mems)
-    EXE->>FC: ResolveFileConstWeightDir(model_data)
-    loop 遍历 constants.json 中所有 const
-        alt external == INTERNAL
-            EXE->>EXE: 外部传入则校验 weight_size 并回填
-            EXE->>EXE: 否则将 host 权重做 H2D 后按 base + offset 回填
-        else external == COMBINED
-            EXE->>FC: PrepareExternalConst(const_meta, ...)
-            FC->>FC: 按 file_name 处理 combined cache 或用户内存
-            FC-->>EXE: 返回 const device addr
-        else external == INDIVIDUAL
-            EXE->>FC: PrepareExternalConst(const_meta, ...)
-            FC->>FC: 按 file_name 逐文件加载或使用用户内存
-            FC-->>EXE: 返回 const device addr
+    EXE->>EXE: PrepareConstants
+    EXE->>FC: BuildUserFileConstMemMap
+    EXE->>FC: ResolveFileConstWeightDir
+    loop for each const in constants.json
+        alt INTERNAL
+            EXE->>EXE: use weight_ptr or copy host weight to device
+            EXE->>EXE: fill constants by base plus offset
+        else COMBINED
+            EXE->>FC: PrepareExternalConst
+            FC->>FC: load combined file or use user memory
+            FC-->>EXE: return const device addr
+        else INDIVIDUAL
+            EXE->>FC: PrepareExternalConst
+            FC->>FC: load individual file or use user memory
+            FC-->>EXE: return const device addr
         end
     end
 
-    EXE->>CREATE: Om2ModelCreate(..., constants, work_mem, ...)
+    EXE->>CRT: Om2ModelCreate with constants and work_mem
 ```
 
 该流程中的关键点如下：
