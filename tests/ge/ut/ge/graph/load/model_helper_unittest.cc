@@ -110,6 +110,29 @@ class ScopedEnvVarForModelHelperUt {
   bool has_old_value_ = false;
 };
 
+class ScopedHostEnvForModelHelperUt {
+ public:
+  ScopedHostEnvForModelHelperUt(const std::string &host_env_os, const std::string &host_env_cpu) {
+    (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_OS, old_host_env_os_);
+    (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_CPU, old_host_env_cpu_);
+    std::map<std::string, std::string> options_map;
+    options_map[OPTION_HOST_ENV_OS] = host_env_os;
+    options_map[OPTION_HOST_ENV_CPU] = host_env_cpu;
+    (void)GetThreadLocalContext().SetGlobalOption(options_map);
+  }
+
+  ~ScopedHostEnvForModelHelperUt() {
+    std::map<std::string, std::string> restore_options;
+    restore_options[OPTION_HOST_ENV_OS] = old_host_env_os_;
+    restore_options[OPTION_HOST_ENV_CPU] = old_host_env_cpu_;
+    (void)GetThreadLocalContext().SetGlobalOption(restore_options);
+  }
+
+ private:
+  std::string old_host_env_os_;
+  std::string old_host_env_cpu_;
+};
+
 static bool ReadSoDataForModelHelperUt(const std::string &so_path, std::vector<char_t> &so_data) {
   std::ifstream file(so_path, std::ios::binary | std::ios::ate);
   if (!file.good()) {
@@ -1201,6 +1224,82 @@ TEST_F(UtestModelHelper, FindCustomOpSoFromEnvPathNoMatchShouldFail) {
   restore_options[OPTION_HOST_ENV_CPU] = old_host_env_cpu;
   GetThreadLocalContext().SetGlobalOption(restore_options);
   mmSetEnv(kEnvNameCustom, "", 1);
+  system(("rm -rf " + custom_opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMCrossModePortableOpShouldPreferEnvPath) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  ScopedHostEnvForModelHelperUt host_env_guard("linux", "aarch64");
+  ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  const std::string custom_opp_path = opp_path + "custom_opp_cross_mode_ut";
+  const std::string target_so_dir = custom_opp_path + "/op_proto/lib/linux/aarch64";
+  const std::string target_so_path = target_so_dir + "/lib" + std::string(kPortableOpTypeForModelHelper) + "_ut.so";
+  system(("mkdir -p " + target_so_dir).c_str());
+  system(("touch " + target_so_path).c_str());
+  mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
+
+  ASSERT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  ASSERT_FALSE(ge_root_model->GetCustomOpSoSet().empty());
+  EXPECT_NE(ge_root_model->GetCustomOpSoSet().count(target_so_path), 0U);
+  for (const auto &so_path : ge_root_model->GetCustomOpSoSet()) {
+    EXPECT_NE(so_path.find("/op_proto/lib/linux/aarch64/"), std::string::npos);
+  }
+
+  system(("rm -rf " + custom_opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, FindCustomOpSoFromEnvPathAmbiguousMatchShouldFail) {
+  ScopedHostEnvForModelHelperUt host_env_guard("linux", "aarch64");
+  ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  const std::string custom_opp_path = opp_path + "custom_opp_ambiguous_match_ut";
+  const std::string target_so_dir = custom_opp_path + "/op_proto/lib/linux/aarch64";
+  constexpr const char *kAmbiguousOpType = "ModelHelperAmbiguousOpTypeForUt";
+  system(("mkdir -p " + target_so_dir).c_str());
+  system(("touch " + target_so_dir + "/libaaa_" + std::string(kAmbiguousOpType) + "_v1.so").c_str());
+  system(("touch " + target_so_dir + "/libbbb_" + std::string(kAmbiguousOpType) + "_v2.so").c_str());
+  mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
+
+  GeRootModel ge_root_model;
+  std::string so_path;
+  EXPECT_NE(ge_root_model.FindCustomOpSoFromEnvPath(kAmbiguousOpType, so_path), SUCCESS);
+
+  system(("rm -rf " + custom_opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMPortableOpTargetArchMismatchShouldFail) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  ScopedHostEnvForModelHelperUt host_env_guard("linux", "aarch64");
+  ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  const std::string custom_opp_path = opp_path + "custom_opp_arch_mismatch_ut";
+  const std::string mismatch_so_dir = custom_opp_path + "/op_proto/lib/linux/x86_64";
+  const std::string mismatch_so_path = mismatch_so_dir + "/lib" + std::string(kPortableOpTypeForModelHelper) + "_ut.so";
+  system(("mkdir -p " + mismatch_so_dir).c_str());
+  system(("touch " + mismatch_so_path).c_str());
+  mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
+
+  EXPECT_NE(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+
   system(("rm -rf " + custom_opp_path).c_str());
 }
 
