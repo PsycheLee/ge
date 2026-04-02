@@ -34,7 +34,7 @@ struct NpuGetFloatStatusArgsHolder {
 ge::graphStatus NpuGetFloatStatus(KernelContext *const context) {
   auto args_dev = context->GetInputValue<gert::GertTensorData *>(kGetFloatDevArgsIdx);
   auto args_holder = context->GetInputValue<NpuGetFloatStatusArgsHolder *>(kGetFloatHostArgsIdx);
-  auto stream = context->GetInputValue<rtStream_t>(kGetFloatStreamIdx);
+  auto stream = context->GetInputValue<aclrtStream>(kGetFloatStreamIdx);
 
   GE_ASSERT_NOTNULL(args_dev);
   GE_ASSERT_NOTNULL(args_holder);
@@ -68,7 +68,7 @@ ge::graphStatus CreateNpuGetFloatStatusArgs(const ge::FastNode *node, KernelCont
 REGISTER_KERNEL(NpuGetFloatStatusArgs).RunFunc(NpuGetFloatStatusArgs).OutputsCreator(CreateNpuGetFloatStatusArgs);
 
 ge::graphStatus NpuClearFloatStatus(KernelContext *const context) {
-  auto stream = context->GetInputValue<rtStream_t>(0UL);
+  auto stream = context->GetInputValue<aclrtStream>(0UL);
   GE_ASSERT_RT_OK(ge::rtNpuClearFloatStatus(0UL, stream));
   return ge::GRAPH_SUCCESS;
 }
@@ -77,7 +77,7 @@ REGISTER_KERNEL(NpuClearFloatStatus).RunFunc(NpuClearFloatStatus);
 ge::graphStatus NpuGetFloatDebugStatus(KernelContext *const context) {
   auto args_dev = context->GetInputValue<gert::GertTensorData *>(kGetFloatDevArgsIdx);
   auto args_holder = context->GetInputValue<NpuGetFloatStatusArgsHolder *>(kGetFloatHostArgsIdx);
-  auto stream = context->GetInputValue<rtStream_t>(kGetFloatStreamIdx);
+  auto stream = context->GetInputValue<aclrtStream>(kGetFloatStreamIdx);
 
   GE_ASSERT_NOTNULL(args_dev);
   GE_ASSERT_NOTNULL(args_holder);
@@ -90,7 +90,7 @@ ge::graphStatus NpuGetFloatDebugStatus(KernelContext *const context) {
 REGISTER_KERNEL(NpuGetFloatDebugStatus).RunFunc(NpuGetFloatDebugStatus);
 
 ge::graphStatus NpuClearFloatDebugStatus(KernelContext *const context) {
-  auto stream = context->GetInputValue<rtStream_t>(0UL);
+  auto stream = context->GetInputValue<aclrtStream>(0UL);
   GE_ASSERT_RT_OK(ge::rtNpuClearFloatDebugStatus(0UL, stream));
   return ge::GRAPH_SUCCESS;
 }

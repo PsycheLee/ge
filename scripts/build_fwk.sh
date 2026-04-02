@@ -362,6 +362,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       unset ASAN_OPTIONS
       COV_DIRS+=("${BUILD_PATH}/graph_metadef")
       COV_DIRS+=("${BUILD_PATH}/compiler")
+      COV_DIRS+=("${BUILD_PATH}/runtime/v1")
     fi
     if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
       echo "[TEST GE RT] Begin to run tests with leaks check"
@@ -542,8 +543,10 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
         exit 1;
       fi
+      rm -rf ${BUILD_PATH}/compiler/plugin/opskernel
       COV_DIRS+=("${BUILD_PATH}/graph_metadef")
       COV_DIRS+=("${BUILD_PATH}/compiler")
+      COV_DIRS+=("${BUILD_PATH}/runtime/v1")
     fi
 
     if [[ "X$ENABLE_RT3_ST" = "Xon" ]]; then
@@ -563,6 +566,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       COV_DIRS+=("${BUILD_PATH}/runtime/v2")
       COV_DIRS+=("${BUILD_PATH}/runtime/stub")
       COV_DIRS+=("${BUILD_PATH}/runtime/ops")
+      COV_DIRS+=("${BUILD_PATH}/compiler")
     fi
 
     if [[ "X$ENABLE_RT2_ST" = "Xon" ]]; then
