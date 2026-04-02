@@ -1847,7 +1847,9 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpParam *hcomOpParam, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType) {
+HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpParam *hcomOpParam, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType,
+                                                std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
+                                                std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls) {
   HCCL_INFO("[Calc][SetHcclOpParam] with [%s].", sCollectiveType.c_str());
   HcclResult ret;
   sCollectiveType = node.GetOpDesc()->GetType();
@@ -1935,6 +1937,55 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
       ret);
+  
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
+    // reducescatterv复用HcomOpParam的All2AllDataDes字段
+    CHK_RET(
+        HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCounts, sendDispls, recvCounts));
+    count = *std::max_element(sendCounts, sendCounts + rankSize);
+    ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
+    CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
+      ret);
+  }
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHERV) {
+    // allgatherv复用HcomOpParam的All2AllDataDes字段
+    CHK_RET(HcomOpUtils::GetAllGatherVCountsDispl(const_cast<ge::Node &>(node), sendCounts, recvCounts, recvDispls));
+    count = *std::max_element(sendCounts, sendCounts + rankSize);
+    ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
+    CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
+      ret);
+  }
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLTOALLV) {
+    HcclDataType sendType;
+    HcclDataType recvType;
+    CHK_RET(HcomOpUtils::GetAlltoAllDataType(node.GetOpDesc(), sendType, recvType));
+
+    auto op = node.GetOpDesc();
+    if (ge::AttrUtils::HasAttr(op, "send_counts")) {
+      CHK_RET(HcomOpUtils::GetAlltoAllCountsDispl(op, sendCounts, sendDispls, recvCounts, recvDispls));
+    } else {
+      CHK_RET(HcomOpUtils::GetAlltoAllCountsDispl(const_cast<ge::Node &>(node), sendCounts, sendDispls, recvCounts,
+                                                  recvDispls));
+    }
+
+    if (sendCounts.size() < rankSize) {
+      HCCL_ERROR("[sendCounts] size[%u] is invalid, expect size: %llu", sendCounts.size(), rankSize);
+      return HCCL_E_PARA;
+    }
+
+    count = *std::max_element(sendCounts, sendCounts + rankSize);
+    ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
+    CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
+      ret);
+  }
   
   // 获取cclbuffer size
   u64 cclBuffSize;
