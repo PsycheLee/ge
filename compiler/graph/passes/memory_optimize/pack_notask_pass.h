@@ -20,6 +20,7 @@ protected:
   bool IsTargetOp(const ge::OpDescPtr &op_desc) const override {
     return op_desc->GetType() == "Pack";
   }
+  bool CheckFormat(const ge::OpDescPtr &op_desc) const override;
   bool CheckDim(const ge::OpDescPtr &op_desc) const override;
   std::string GetOpLabel() const override { return "pack"; }
 };
