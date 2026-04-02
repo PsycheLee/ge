@@ -32,17 +32,21 @@ Status CustomOpFactoryImpl::RegisterCustomOpCreator(const AscendString &op_type,
 }
 
 std::unique_ptr<BaseCustomOp> CustomOpFactoryImpl::CreateCustomOp(const AscendString &op_type) {
-  const std::lock_guard<std::mutex> lock(mu_);
-  const auto it = custom_op_creators_.find(op_type);
-  if (it != custom_op_creators_.cend()) {
+  BaseOpCreator op_creator;
+  {
+    const std::lock_guard<std::mutex> lock(mu_);
+    const auto it = custom_op_creators_.find(op_type);
+    if (it == custom_op_creators_.cend()) {
+      GELOGW("[CUSTOM OP] get custom operator creator failed for %s.", op_type.GetString());
+      return nullptr;
+    }
     if (it->second == nullptr) {
       GELOGE(GRAPH_PARAM_INVALID, "[Check][Param] custom op creator for %s is null.", op_type.GetString());
       return nullptr;
     }
-    return it->second();
+    op_creator = it->second;
   }
-  GELOGW("[CUSTOM OP] get custom operator creator failed for %s.", op_type.GetString());
-  return nullptr;
+  return op_creator();
 }
 Status CustomOpFactoryImpl::GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops) {
   const std::lock_guard<std::mutex> lock(mu_);
