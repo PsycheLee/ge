@@ -55,6 +55,7 @@ if(PORTABLE_ADD_BUILD_CUSTOM_OP)
     target_link_libraries(cust_opapi PRIVATE
       -Wl,--no-as-needed
       ascendcl
+      graph
       lowering
       -Wl,--as-needed
     )
