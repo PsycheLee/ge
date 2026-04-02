@@ -476,8 +476,8 @@ TEST_F(ProgramGeneratorUt, GenerateResourcesSource_Ok) {
   const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
-Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id)
-  : host_weight_mem_ptr_(host_weight_mem_ptr), session_id_(session_id), kernel_id_(0) {
+Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id)
+  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0) {
   for (size_t i = 0; i < bin_num; ++i) {
     bin_info_map_[std::string(bin_files[i])] = BinDataInfo{bin_data[i], bin_size[i]};
   }
@@ -491,14 +491,7 @@ aclError Om2Model::InitResources() {
   // 1. 创建 model
   OM2_CHK_STATUS(aclmdlRIBuildBegin(&model_handle_, 0));
 
-  // 2. 申请内存
-  OM2_CHK_STATUS(aclrtMallocAlign32(&total_dev_mem_ptr_, 0, ACL_MEM_MALLOC_HUGE_FIRST));
-  OM2_CHK_STATUS(aclrtMallocAlign32(&total_weight_mem_ptr_, 0, ACL_MEM_MALLOC_HUGE_FIRST));
-
-  // 3. 下沉权重
-  OM2_CHK_STATUS(aclrtMemcpy(total_weight_mem_ptr_, 0, host_weight_mem_ptr_, 0, ACL_MEMCPY_HOST_TO_DEVICE));
-
-  // 4. 创建其他资源
+  // 2. 创建其他资源
   // 创建下沉Stream并绑定模型
   uint32_t stream0_flag = ACL_STREAM_PERSISTENT;
   OM2_CHK_STATUS(aclrtCreateStreamWithConfig(&stream_list_[0], 0, stream0_flag));
@@ -520,8 +513,6 @@ aclError Om2Model::ReleaseResources() {
   }
 
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
-  OM2_CHK_STATUS(aclrtFree(total_dev_mem_ptr_));
-  OM2_CHK_STATUS(aclrtFree(total_weight_mem_ptr_));
   for (int i = 0; i < dev_ext_info_mem_ptrs_.size(); i++) {
     if (dev_ext_info_mem_ptrs_[i] != nullptr) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
@@ -699,7 +690,7 @@ class Om2ArgsTable {
 
 class Om2Model {
  public:
-  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id);
   ~Om2Model();
   aclError InitResources();
   aclError RegisterKernels();
@@ -708,11 +699,10 @@ class Om2Model {
   aclError RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data);
   aclError ReleaseResources();
  private:
-  void *host_weight_mem_ptr_;
+  void **constants_;
   aclmdlRI model_handle_;
   std::vector<aclrtStream> stream_list_;
   void *total_dev_mem_ptr_;
-  void *total_weight_mem_ptr_;
   bool is_stream_list_bind_;
   std::unordered_map<std::string, BinDataInfo> bin_info_map_;
   Om2ArgsTable args_table_;
@@ -726,7 +716,7 @@ class Om2Model {
 extern "C" {
 #endif
 
-aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id);
 aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
@@ -1079,11 +1069,11 @@ aclError Om2Model::Run(
 }
 
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
@@ -1141,6 +1131,13 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok_CollectConstMetas) {
   EXPECT_EQ(const_metas[1].file_name, "constant_1");
   EXPECT_EQ(const_metas[1].offset, 200704);
   EXPECT_EQ(const_metas[1].size, 200704);
+
+  auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
+  ASSERT_FALSE(load_and_run_nodes.empty());
+  std::stringstream output;
+  EmitCodeFromNodes(load_and_run_nodes, output);
+  EXPECT_NE(output.str().find("auto const_0 = constants_[0];"), std::string::npos);
+  EXPECT_NE(output.str().find("auto const_1 = constants_[1];"), std::string::npos);
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
@@ -1280,11 +1277,11 @@ aclError Om2Model::Run(
 }
 
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
@@ -1528,11 +1525,11 @@ aclError Om2Model::Run(
 }
 
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
@@ -1716,11 +1713,11 @@ aclError Om2Model::Run(
 }
 
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
