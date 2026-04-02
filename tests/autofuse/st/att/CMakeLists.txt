@@ -15,36 +15,53 @@ add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(ST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 
 file(GLOB SOURCES
+        # common stub
         ${TOP_DIR}/tests/autofuse/common/stub/stub_model_info.cpp
         ${TOP_DIR}/tests/autofuse/common/stub/stub_matmul_modelinfo.cpp
         ${TOP_DIR}/tests/autofuse/common/stub/stub_ffn_modelinfo.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/matmul/test_matmul.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/ffn/test_ffn.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/att_st_test/att_test.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/preprocess/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/axes_reorder_solver_gen/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/l0_solver_gen/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass/l0_solver/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass/l2_solver/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass/general_solver/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_manager/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/select_model/*.cpp
+        # --- source_mirror: generator ---
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/preprocess/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass/l0_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass/l2_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass/general_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass/src/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass_gen/l0_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass_gen/l2_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass_gen/general_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass_gen/axes_reorder_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass_gen/manager/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/test_generator.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/tiling_func/src/*.cpp
+        # --- source_mirror: gen_model_info ---
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/gen_model_info_content/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/gen_model_info_content/api_tiling_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/gen_model_info_content/api_tiling_gen/api/*.cpp
+        # --- source_mirror: util ---
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/util/test_log/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/util/utils_test/*.cpp
+        # --- scenario ---
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/matmul/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/concat/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/add_layer_norm/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/ffn/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/reduce_split_penalty/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/e2e_st_test/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/e2e_brc_buf/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/profiler_e2e/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/att_st_test/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/select_model/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/tiling_data/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/user_src/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/gen_data_st/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/gen_code_st/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/gen_code_st/utils/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/depends/fake/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/depends/common/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/depends/binary/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/examples/*/user_src/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/common/*.cpp
+        # stub
         ${TOP_DIR}/tests/autofuse/st/att/testcase/stub/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/utils_test/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/gen_model_info/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/gen_model_info/api_tiling_gen/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/gen_model_info/api_tiling_gen/api/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/test_log/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/add_layer_norm/test_add_layer_norm.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/add_layer_norm/add_layer_norm.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/concat/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/cache/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/reduce_split_penalty/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/e2e_st_test/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/profiler_e2e/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/e2e_brc_buf/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/utils/*.cpp
 )
 
@@ -55,11 +72,17 @@ file(GLOB DEPENDS
 add_executable(att_st
         ${DEPENDS}
         ${SOURCES}
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/kernel_tiling/kernel_tiling.h
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/kernel_tiling.h
 )
 target_link_directories(att_st PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_include_directories(att_st PRIVATE
         ${TOP_DIR}/tests/autofuse/st/att/testcase
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/gen_model_info_content
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/util
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/common
         ${TOP_DIR}/tests/autofuse/st/att/utils
         ${TOP_DIR}/tests/autofuse/common/stub
         ${TOP_DIR}
