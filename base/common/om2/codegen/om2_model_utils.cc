@@ -407,9 +407,13 @@ Status Om2ModelUtils::GetRtAddress(TaskDistributionContext &context, const uintp
        context.runtime_param.mem_size))) {
     mem_type = kFmMemType;
     size_t logical_offset = logic_addr - context.runtime_param.logic_mem_base;
+    GELOGI("logical_offset %lu, index %u", logical_offset, index);
     if (isInput) {
-      GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, index, index, {static_cast<int64_t>(logical_offset)},
-                                              addr_node.var_name, addr_node.nodes));
+      std::vector<int64_t> input_offsets;
+      input_offsets.resize(index + 1);
+      input_offsets[index] = logical_offset;
+      GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, index, index, input_offsets, addr_node.var_name,
+                                                addr_node.nodes));
     } else {
       const int64_t current_op_id = context.op_desc->GetId();
       const size_t outputs_size = context.op_desc->GetOutputsSize();
@@ -428,7 +432,6 @@ Status Om2ModelUtils::GetRtAddress(TaskDistributionContext &context, const uintp
                                               std::to_string(logical_offset) + ");"));
       addr_node.var_name = output_ptr_name;
       current_edges.output_var_names[index] = addr_node.var_name;
-      GELOGI("op_index %ld, current_op_id %ld", op_index, current_op_id);
     }
     return SUCCESS;
   } else {

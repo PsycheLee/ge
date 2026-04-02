@@ -18,12 +18,12 @@ constexpr uint8_t kGotoBranchMax = 1U;
 
 class LabelGotoExTaskCodeGenerator : public TaskCodeGenerator {
  public:
+  Status GenTaskInitCode(TaskInitContext &context) override;
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
   Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 private:
   Status GenMallocDynamicMemoryFunc(TaskDistributionImplContext &context);
-  Status GenGetLabelGotoAddrFunc(TaskDistributionImplContext &context);
 };
 }  // namespace ge
 

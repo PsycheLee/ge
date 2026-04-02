@@ -16,17 +16,12 @@
 #include "common/om2/codegen/om2_model_utils.h"
 
 namespace ge {
-Status LabelSwitchByIndexTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  std::vector<AddrGenInfo> input_addr_nodes;
-  GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes));
 
+Status LabelSwitchByIndexTaskCodeGenerator::GenTaskInitCode(TaskInitContext &context) {
+  // labelList
   const domi::LabelSwitchByIndexDef &label_switch = context.task_def.label_switch_by_index();
   uint32_t branch_max = label_switch.label_max();
-  uint32_t stream_id = context.task_def.stream_id();
 
-  std::string op_head = "op" + std::to_string(label_switch.op_index()) + "_";
-
-  // labelList
   std::vector<uint32_t> label_idx_list;
   if (!AttrUtils::GetListInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_LIST, label_idx_list)) {
     REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail, attribute value not set",
@@ -47,32 +42,44 @@ Status LabelSwitchByIndexTaskCodeGenerator::GenTaskDistributionCode(TaskDistribu
            context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(), label_idx_list.size(), branch_max);
     return INTERNAL_ERROR;
   }
+  
+  int64_t op_index = ParseOpIndex(context.task_def);
+  std::stringstream code_stream;
+  code_stream << "  OM2_CHK_STATUS(CreateLabelListForLabelSwitch(" + std::to_string(op_index) + ", {";
+  uint32_t label_id;
+  for (size_t idx = 0U; idx < label_idx_list.size() - 1; ++idx) {
+    label_id = label_idx_list[idx];
+    code_stream << std::to_string(label_id) <<", ";
+  }
+  label_id = label_idx_list[label_idx_list.size() - 1];
+  code_stream << std::to_string(label_id) << "}));";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
+  return SUCCESS;
+}
+
+
+Status LabelSwitchByIndexTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
+  std::vector<AddrGenInfo> input_addr_nodes;
+  GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes));
+
+  const domi::LabelSwitchByIndexDef &label_switch = context.task_def.label_switch_by_index();
+  uint32_t branch_max = label_switch.label_max();
+  int64_t op_index = label_switch.op_index();
+  uint32_t stream_id = context.task_def.stream_id();
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
 
   // 渲染
-  std::stringstream code_stream;
-  std::string label_used_name = op_head + "label_used";
-  std::string label_list_name = op_head + "label_list";
-  code_stream << "  std::vector<rtLabel_t> "<< label_used_name << "(static_cast<size_t>("
-              << std::to_string(branch_max) << "), nullptr);\n";
-  for (size_t idx = 0U; idx < label_idx_list.size(); ++idx) {
-    const uint32_t label_id = label_idx_list[idx];
-    code_stream << "  "+ label_used_name +"[" + std::to_string(idx) + "] = label_list_[static_cast<size_t>(" + std::to_string(label_id) + ")];\n";
-  }
-
-  code_stream << "  aclrtLabelList " + label_list_name + "{nullptr};\n";
-  code_stream << "  aclrtCreateLabelList(" + label_used_name + ".data(), " +label_used_name + ".size(), &"
-                 + label_list_name + ");";
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
     "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
     + " ==============================="));
   for (auto input_addr_node : input_addr_nodes) {
     context.nodes.insert(context.nodes.cend(), input_addr_node.nodes.cbegin(), input_addr_node.nodes.cend());
   }
-  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
-  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelLabelSwitchByIndexDistribute("
-    + input_addr_nodes[0].var_name +", "
-    + std::to_string(branch_max) + ", " + label_list_name + ", stream_list_[" + std::to_string(stream_id) + "]));"
-    ));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  OM2_CHK_STATUS(KernelLabelSwitchByIndexDistribute(" + input_addr_nodes[0].var_name +", "
+    + std::to_string(branch_max) + ", label_switch_label_list_[" + std::to_string(op_index) + "], stream_list_["
+    + std::to_string(stream_id) + "]));"));
   return SUCCESS;
 }
 

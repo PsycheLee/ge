@@ -496,29 +496,16 @@ void EmitInitNotifyEventLabelCode(const Om2RuntimeParam &runtime_param, std::str
     EMIT_CODE(code, "  for (size_t i = 0; i < " + std::to_string(runtime_param.label_num) + "; ++i) {");
     EMIT_CODE(code, "    OM2_CHK_STATUS(aclrtCreateLabel(&label_list_[i]));");
     EMIT_CODE(code, "  }");
-    EMIT_CODE(code, "  OM2_CHK_STATUS(aclrtCreateLabelList(label_list_.data(), label_list_.size(), &aclrt_label_list_));");
   }
 }
 
 void EmitReleaseResourcesCode(const Om2RuntimeParam &runtime_param, std::stringstream &code) {
   if (runtime_param.label_num > 0U) {
-    EMIT_CODE(code, R"(
-  for (auto label_goto_ex_index_value : label_goto_ex_index_values_) {
-    OM2_CHK_STATUS(aclrtFree(label_goto_ex_index_value));
-  }
-  for (const auto& item : label_goto_args_) {
-    void* arg_addr = item.second.first;
-    if (arg_addr != nullptr) {
-      OM2_CHK_STATUS(aclrtDestroyLabelList(arg_addr));
-    }
-  }
-  label_goto_args_.clear();
-  for (auto label : label_list_) {
+    EMIT_CODE(code, R"(for (auto label : label_list_) {
     if (label != nullptr) {
       OM2_CHK_STATUS(aclrtDestroyLabel(label));
     }
-  }
-  OM2_CHK_STATUS(aclrtDestroyLabelList(aclrt_label_list_));)");
+  })");
   }
   if (runtime_param.event_num > 0U) {
     EMIT_CODE(code, R"(
@@ -977,6 +964,12 @@ Status ProgramGenerator::CreateTaskCodeGenerators() {
     GE_ASSERT_NOTNULL(task_code_generator, "Failed to create task code generator from type %d, task index %zu",
                       task_def->type(), i);
     GELOGD("[OM2] TaskCodeGenerator for type %d is successfully created.", task_type);
+    if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX) {
+      has_label_switch_code_ = true;
+    }
+    if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO) {
+      has_label_goto_code_ = true;
+    }
   }
   return SUCCESS;
 }
@@ -1135,6 +1128,19 @@ class Om2Model {
     EMIT_CODE(code, "  std::vector<aclrtLabel> label_list_;");
     EMIT_CODE(code, "  aclrtLabelList aclrt_label_list_;");
   }
+  if (has_label_switch_code_ || has_label_goto_code_) {
+    EMIT_CODE(code, "  std::vector<aclrtLabelList> label_used_;");
+    if (has_label_switch_code_) {
+      EMIT_CODE(code, "  aclError CreateLabelListForLabelSwitch(uint32_t op_index, std::vector<uint32_t> label_list_indexs);");
+      EMIT_CODE(code, "  std::map<uint32_t, aclrtLabelList> label_switch_label_list_;");
+    }
+    if (has_label_goto_code_) {
+      EMIT_CODE(code, "  aclError CreateLabelListForLabelGotoEx(uint32_t op_index, uint32_t label_index);");
+      EMIT_CODE(code, "  std::vector<void *> label_goto_ex_index_values_;");
+      EMIT_CODE(code, "  std::map<uint32_t, std::pair<void *, uint32_t>> label_goto_args_;");
+      EMIT_CODE(code, "  std::map<uint32_t, aclrtLabelList> label_goto_ex_label_list_;");
+    }
+  }
   EMIT_CODE(code, R"(  void *total_dev_mem_ptr_;
   void *total_weight_mem_ptr_;
   bool is_stream_list_bind_;
@@ -1143,8 +1149,6 @@ class Om2Model {
   uint64_t *session_id_;
   uint64_t kernel_id_;
   std::vector<void *> dev_ext_info_mem_ptrs_;
-  std::vector<void *> label_goto_ex_index_values_;
-  std::map<uint32_t, std::pair<void *, uint32_t>> label_goto_args_;
 };)");
   WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model class definition is generated.");
@@ -1212,10 +1216,13 @@ Status ProgramGenerator::GenInitResourcesImpl(Program &program) {
   EmitInitResourcesBaseCode(code, *model_task_def);
   GE_ASSERT_SUCCESS(EmitInitStreamCode(ge_model_, runtime_param_, code));
   EmitInitNotifyEventLabelCode(runtime_param_, code);
-  EMIT_CODE(code, "  args_table_.Init();");
-  EMIT_CODE(code, "  return ACL_SUCCESS;");
-  EMIT_CODE(code, "}");
   WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, code.str()));
+  for (const auto &node : task_init_nodes_) {
+    WriteResourcesSource(program, node);
+  }
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, "  args_table_.Init();"));
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, "  return ACL_SUCCESS;"));
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, "}"));
   GELOGD(
       "[OM2] Om2Model::InitResources() implementation is generated, resource summary: "
       "kernel_bins=%u, streams=%u, notifies=%u, events=%u, labels=%u",
@@ -1228,6 +1235,31 @@ void ProgramGenerator::GenReleaseResourcesImpl(Program &program) {
   std::stringstream code;
   EMIT_CODE(code, "aclError Om2Model::ReleaseResources() {");
   EmitReleaseResourcesCode(runtime_param_, code);
+  if (has_label_switch_code_) {
+    EMIT_CODE(code, R"(
+    for (auto& item : label_switch_label_list_) {
+      if (item.second != nullptr) {
+        OM2_CHK_STATUS(aclrtDestroyLabelList(item.second));
+      }
+    }
+)");
+  }
+
+  if (has_label_goto_code_) {
+    EMIT_CODE(code, R"(
+  for (auto label_goto_ex_index_value : label_goto_ex_index_values_) {
+    OM2_CHK_STATUS(aclrtFree(label_goto_ex_index_value));
+  }
+  for (const auto& item : label_goto_args_) {
+    void* arg_addr = item.second.first;
+    if (arg_addr != nullptr) {
+      OM2_CHK_STATUS(aclrtDestroyLabelList(arg_addr));
+    }
+  }
+  label_goto_args_.clear();
+)");
+  }
+
   EMIT_CODE(code, R"(
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
   OM2_CHK_STATUS(aclrtFree(total_dev_mem_ptr_));
@@ -1241,6 +1273,45 @@ void ProgramGenerator::GenReleaseResourcesImpl(Program &program) {
 })");
   WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model::ReleaseResources() implementation is generated.");
+}
+
+void ProgramGenerator::GenCreateLabelListForLabelSwitch(Program &program) {
+  std::stringstream code;
+  EMIT_CODE(code, R"(
+aclError Om2Model::CreateLabelListForLabelSwitch(uint32_t op_index, std::vector<uint32_t> label_list_indexs)
+{
+  label_switch_label_list_[op_index] = nullptr;
+  uint32_t label_used_size = label_list_indexs.size();
+  label_used_.resize(label_used_size, nullptr);
+  for (uint32_t i = 0; i < label_used_size; i++) {
+    label_used_[i] = label_list_[label_list_indexs[i]];
+  }
+  OM2_CHK_STATUS(aclrtCreateLabelList(label_used_.data(), label_used_.size(), &(label_switch_label_list_[op_index])));
+  return ACL_SUCCESS;
+})");
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, code.str()));
+  GELOGD("[OM2] Om2Model::CreateLabelListForLabelGotoEx() implementation is generated.");
+}
+
+void ProgramGenerator::GenCreateLabelListForLabelGotoEx(Program &program) {
+  std::stringstream code;
+  EMIT_CODE(code, R"(
+aclError Om2Model::CreateLabelListForLabelGotoEx(uint32_t op_index, uint32_t label_index)
+{
+  label_goto_ex_label_list_[op_index] = nullptr;
+  const auto it = label_goto_args_.find(label_index);
+  if (it != label_goto_args_.cend()) {
+    label_goto_ex_label_list_[op_index] = it->second.first;
+  } else {
+    label_used_.resize(1, nullptr);
+    label_used_[0] = label_list_[static_cast<size_t>(label_index)];
+    OM2_CHK_STATUS(aclrtCreateLabelList(label_used_.data(), label_used_.size(), &(label_goto_ex_label_list_[op_index])));
+    label_goto_args_[label_index] = {label_goto_ex_label_list_[op_index], static_cast<uint32_t>(sizeof(rtLabelDevInfo))};
+  }
+  return ACL_SUCCESS;
+})");
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, code.str()));
+  GELOGD("[OM2] Om2Model::CreateLabelListForLabelGotoEx() implementation is generated.");
 }
 
 Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
@@ -1305,6 +1376,14 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
       *params.op_id_to_input_edges, *params.weight_offset_to_varname, runtime_param_, current_aicpu_task_index, args_info_,
       args_table_index_, model_io_offsets_, *params.op_index_to_count_map};
   GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
+
+  std::vector<AstNode *> task_init_nodes;
+  TaskInitContext task_init_ctx = {ast_ctx_, task_init_nodes, op_desc, task_def, runtime_param_};
+  auto gen_result = task_code_generator->GenTaskInitCode(task_init_ctx);
+  if (gen_result == SUCCESS && !task_init_nodes.empty()) {
+    task_init_nodes_.insert(task_init_nodes_.end(), task_init_nodes.begin(), task_init_nodes.end());
+  }
+
   if (is_aicpu_task) {
     ++aicpu_task_num_;
   }
@@ -1407,6 +1486,12 @@ Status ProgramGenerator::GenerateResourcesSource(Program &program) {
   GenOm2ModelDestructor(program);
   GE_ASSERT_SUCCESS(GenInitResourcesImpl(program));
   GenReleaseResourcesImpl(program);
+  if (has_label_switch_code_) {
+    GenCreateLabelListForLabelSwitch(program);
+  }
+  if (has_label_goto_code_) {
+    GenCreateLabelListForLabelGotoEx(program);
+  }
   WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace om2")));
   GELOGD("[OM2] Interface header file code is generated.");
   return SUCCESS;
@@ -1445,6 +1530,9 @@ Status ProgramGenerator::GenerateLoadAndRunSource(Program &program) {
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace {")));
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "constexpr const size_t max_launch_cfg_num = 8UL;"));
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();"));
+  if (has_label_goto_code_) {
+    WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "constexpr int64_t label_goto_branch_index = 0U;"));
+  }
   std::vector<AstNode *> run_impl_code;
   std::vector<AstNode *> load_impl_code;
   std::vector<AstNode *> dist_impl_code;
