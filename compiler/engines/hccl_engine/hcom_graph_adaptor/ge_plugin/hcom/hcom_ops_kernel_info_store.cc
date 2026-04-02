@@ -903,7 +903,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceLoop(const ge::GETaskInfo &task,
   // 获取 in ccl buf
   u64 commInputSize;
   CHK_RET(GetHcomInCCLbufferSize(commInputSize, shapeType, comm, group));
-
+  (void)resParams;
   // 计算出cclbuffer支持最大的count数量
   u32 unitSize = SIZE_TABLE[dataType];
   u64 maxCountPerLoop = commInputSize / unitSize;  // ccl buffer内存单次最多能够接受的input count
@@ -1771,7 +1771,7 @@ HcclResult HcomOpsKernelInfoStore::HcomBroadcastLoop(const std::vector<std::stri
   // 获取 in ccl buf
   u64 commInputSize;
   CHK_RET(GetHcomInCCLbufferSize(commInputSize, shapeType, comm, group));
-
+  (void)resParams;
   // 计算出cclbuffer支持最大的count数量
   u32 unitSize = SIZE_TABLE[dataType];
   u64 maxCountPerLoop = commInputSize / unitSize;  // ccl buffer内存单次最多能够接受的input count
@@ -2119,7 +2119,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendLoop(
   // 获取 in ccl buf
   u64 commInputSize;
   CHK_RET(GetHcomInCCLbufferSize(commInputSize, shapeType, comm, group));
-
+  (void)resParams;
   // 计算出cclbuffer支持最大的count数量
   u32 unitSize = SIZE_TABLE[dataType];
   u64 maxCountPerLoop = commInputSize / unitSize;  // ccl buffer内存单次最多能够接受的input count
@@ -2269,7 +2269,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveLoop(
   // 获取 in ccl buf
   u64 commOutputSize;
   GetHcomOutCCLbufferSize(commOutputSize, shapeType, comm, group);
-
+  (void)resParams;
   // 计算出cclbuffer支持最大的count数量
   u32 unitSize = SIZE_TABLE[dataType];
   u64 maxCountPerLoop = commOutputSize / unitSize;  // ccl buffer内存单次最多能够接受的input count
@@ -3479,8 +3479,14 @@ HcclResult HcomOpsKernelInfoStore::SetAivCoreLimit(const ge::GETaskInfo &task) {
               HCCL_ERROR("[HcomOpsKernelInfoStore][SetAivCoreLimit] aivCoreLimit shouledn't be 0"), HCCL_E_PARA);
   CHK_RET(GetCommFromTaskInfo(task, comm));
   if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
+    bool openSourceTag = false;
+    CHK_RET(IsUsingOpenSource(openSourceTag));
     CHK_RET(GetGroupFromTaskInfo(task, group));
-    CHK_RET(HcomSetAivCoreLimit(group.c_str(), privateDefBuf->aivCoreLimit));
+    if (openSourceTag) {
+      CHK_RET(HcceSetAivCoreLimitGraphMode(group.c_str(), privateDefBuf->aivCoreLimit));
+    } else {
+      CHK_RET(HcomSetAivCoreLimit(group.c_str(), privateDefBuf->aivCoreLimit));
+    }
   } else {
     char *groupname = nullptr;
     CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));

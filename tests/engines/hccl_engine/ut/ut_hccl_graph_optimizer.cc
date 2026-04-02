@@ -1476,7 +1476,7 @@ TEST_F(HcomGraphOptimizerTest, ut_SetHcclOpParam)
     .will(returnValue(HCCL_SUCCESS));
 
     HcclResult ret = graphOptimizer.SetHcclOpParam(*addedNodePtr0, &hcomOpParam, opParamPtr, sCollectiveType, 
-                                                  sendCounts, sendDispls, recvCounts, recvDispls);
+                                                  sendCounts, sendDispls, recvCounts, recvDispls, group);
     EXPECT_EQ(ret, HCCL_SUCCESS);
 
     GlobalMockObject::verify();
