@@ -26,6 +26,8 @@
 #include "ge/ge_ir_build.h"
 
 namespace ge {
+class PortableOp;
+
 struct FixedFeatureMemory {
   std::string ToString() const {
     std::stringstream ss;
@@ -180,6 +182,10 @@ struct FixedFeatureMemory {
   Status CheckAndSetOpMasterDevice();
   Status CheckAndSetAutofuseSo();
   Status CheckAndSetCustomOpSo();
+  Status GetTargetHostEnv(std::string &host_env_os, std::string &host_env_cpu) const;
+  bool IsCrossCompileTarget(const std::string &target_os, const std::string &target_cpu) const;
+  Status ResolvePortableOpSoPath(const std::string &op_type, PortableOp *portable_op, std::string &so_path);
+  Status CheckSoArchMatchesTarget(const std::string &so_path, const std::string &target_cpu) const;
   Status FindCustomOpSoFromEnvPath(const std::string &op_type, std::string &so_path);
 
   ComputeGraphPtr root_graph_ = nullptr;
