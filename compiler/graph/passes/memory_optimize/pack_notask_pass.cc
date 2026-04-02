@@ -15,9 +15,9 @@ namespace ge {
 // 当前仅支持ND格式的Pack算子，非ND格式跳过不优化
 bool PackNotaskPass::CheckFormat(const ge::OpDescPtr &op_desc) const {
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
-    if (op_desc->GetInputDesc(i).GetFormat() != ge::FORMAT_ND) {
-      GELOGW("Pack [%s] input[%zu] has non-ND format(%d), only ND format is supported, skip optimization.",
-        op_desc->GetName().c_str(), i, static_cast<int>(op_desc->GetInputDesc(i).GetFormat()));
+    if (op_desc->GetInputDesc(i).GetOriginFormat() != ge::FORMAT_ND) {
+      GELOGW("Pack [%s] input[%zu] has non-ND origin format(%d), only ND format is supported, skip optimization.",
+        op_desc->GetName().c_str(), i, static_cast<int>(op_desc->GetInputDesc(i).GetOriginFormat()));
       return false;
     }
   }
