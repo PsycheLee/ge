@@ -893,48 +893,168 @@ Status LogicalStreamAllocator::DoAssign(const ComputeGraphPtr &graph, const Grap
   return SUCCESS;
 }
 
-Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph) {
-  std::map<int32_t, NodePtr> node_map;
-  std::map<NodePtr, int32_t> id_map;
-  // 给所有direct节点按1-n重新编号
-  int32_t id = 1;
+// 判断节点是否是Aiv和Aic节点 
+bool IsAivNode(const NodePtr &node) {
+  std::string core_type;
+  const auto op_desc = node->GetOpDesc();
+  bool is_aiv = false;
+  if (ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
+    if ((core_type == kTaskTypeAiv) || (core_type == kTaskTypeMixAiv)) {
+      is_aiv = true;
+    } else {
+      if ((core_type == "MIX")) {
+        (void)ge::AttrUtils::GetBool(op_desc, "_mix_is_aiv", is_aiv);
+      }
+    }
+  }
+  return is_aiv;
+}
+
+bool IsAicNode(const NodePtr &node) {
+  std::string core_type;
+  const auto op_desc = node->GetOpDesc();
+  if (ge::AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
+    return !IsAivNode(node);
+  }
+  return false;
+}
+
+// 从图中提取aic aiv节点以及这些节点间连接关系
+std::map<NodePtr, std::set<NodePtr>> DevideOpToDifferentStreamPass::ExtractCVConnection(const ComputeGraphPtr &graph) {
+  std::map<NodePtr, std::set<NodePtr>> cv_node_input;
+  // 初始化cv算子的输入节点
   for (auto node : graph->GetDirectNode()) {
-    node_map[id] = node;
-    id_map[node] = id++; 
-  }
-  int32_t node_num = (int32_t)graph->GetDirectNodesSize();
-  Hopcroft_Karp hk(node_num);
-  // 添加边
-  for (auto src_node : graph->GetDirectNode()) {
-    int32_t u = id_map[src_node];
-    for (auto dst_node : src_node->GetOutNodes()) {
-      int32_t v = id_map[dst_node];
-      hk.add_edge(u, v + node_num, 1);
+    if (IsAicNode(node) || IsAivNode(node)) {
+      cv_node_input.insert(std::make_pair(node, std::set<NodePtr>()));
     }
   }
-  int32_t flow_num = hk.min_stream();
-  GELOGI("stream num:%d", flow_num);
-  auto res = hk.get_route();
-  std::vector<std::vector<int>> route;
-  for (auto stream : res) {
-    route.push_back({});
-    for (auto stream_id : stream) {
-      route.back().emplace_back(stream_id);
+  // 更新输入节点
+  for (auto pair : cv_node_input) {
+    std::queue<NodePtr> Q;
+    for (auto node : pair.first->GetInNodes()) {
+      Q.push(node);
+    }
+    while (!Q.empty()) {
+      // 从队列中取出一个节点，根据节点类型处理，直到队列为空
+      auto node = Q.front();
+      Q.pop();
+      // 若该节点是aic或者aiv节点，则加入到结果中。
+      if (IsAivNode(node) || IsAicNode(node)) {
+        pair.second.insert(node);
+      } else { // 否则，将这个节点的输入节点加入到队列。
+        for (auto input : node->GetInNodes()) {
+          Q.push(input);
+        }
+      }
     }
   }
-  for (int i = 0; i < (int)route.size(); i++) {
+  return cv_node_input;
+}
+
+Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, Context &context) {
+  std::map<NodePtr, int32_t> id_map;
+  std::map<int32_t, NodePtr> node_map;
+  int idx = 1;
+  // 给aiv aic节点从1开始(为适配算法)重新编号，并记录新id和node的对应关系
+  for (auto node : graph->GetDirectNode()) {
+    if (IsAicNode(node) || IsAivNode(node)) {
+      node_map[idx] = node;
+      id_map[node] = idx++; 
+    }
+  }
+  // cv算子间的输入关系
+  auto cv_node_input = ExtractCVConnection(graph);
+  int32_t cv_node_num = (int32_t)cv_node_input.size();
+  Hopcroft_Karp hk(cv_node_num);
+  for (auto pair : cv_node_input) {
+    auto dst_node = pair.first;
+    int32_t v = id_map[dst_node];
+    for (auto src_node : pair.second) {
+      int32_t u = id_map[src_node];
+      hk.add_edge(u, v + cv_node_num, 1);
+    }
+  }
+  int32_t stream_num = hk.min_stream();
+  auto streams = hk.get_route();
+
+  GELOGI("only cv ops stream num:%d", stream_num);
+  for (int i = 0; i < (int)streams.size(); i++) {
     std::string str = "";
-    for (int j = 0; j < (int)route[i].size(); j++) {
-      str += (std::to_string(route[i][j]) + " ");
+    for (int j = 0; j < (int)streams[i].size(); j++) {
+      str += (std::to_string(streams[i][j]) + " " + node_map[streams[i][j]]->GetName() + " ");
     }
     GELOGI("stream %d : %s", i, str.c_str());
   }
+
+  // 记录各个节点所在的stream编号以便快速查找
+  std::map<NodePtr, int32_t> stream_map;
+  // 各个流包含的节点
+  std::vector<std::vector<NodePtr>> routes;
+  int32_t stream_id = 0;
+  // 如果第一个节点是非cv节点，表示还需要在所有stream之前单独分一条流出来，所以stream id从1开始
+  if (!IsAicNode(*(graph->GetDirectNode().begin())) && !IsAivNode(*(graph->GetDirectNode().begin()))) {
+    stream_id = 1;
+  }
+  for (auto stream : streams) {
+    routes.push_back({});
+    for (auto node_id : stream) {
+      auto node = node_map[node_id];
+      routes.back().emplace_back(node);
+      stream_map[node] = stream_id;
+    }
+    stream_id++;
+  }
+  // 遍历所有节点，将非cv节点插入到最近的cv节点所在流位置的后方
+  auto start = graph->GetDirectNode().begin();
+  NodePtr last_cv_node = nullptr;
+  for (auto nodeit = graph->GetDirectNode().begin(); nodeit != graph->GetDirectNode().end(); nodeit++) {
+    // 若该节点是cv节点
+    if (IsAicNode(*nodeit) || IsAivNode(*nodeit)) {
+      // last_cv_node为空，且nodeit不是第一个节点，表示第一个cv节点前有非cv节点，把这些节点单独分一条流
+      if (last_cv_node == nullptr && nodeit != graph->GetDirectNode().begin()) {
+        std::vector<NodePtr> tmp;
+        tmp.insert(tmp.begin(), start, nodeit);
+        routes.insert(routes.begin(), tmp);
+        // 更新数据
+        last_cv_node = *nodeit;
+        start = nodeit + 1;
+      } else if (last_cv_node != nullptr) { // last_cv_node非空，插入相应位置
+        // 从stream_map获取last_cv_node节点所在的流id，即可直接访问相应流
+        int32_t stream_id = stream_map[last_cv_node];
+        auto stream_vec = routes[stream_id];
+        // 在vec中寻找node位置
+        auto it = std::find(stream_vec.begin(), stream_vec.end(), *nodeit);
+        if (it != stream_vec.end()) {
+          stream_vec.insert(it + 1, start, nodeit);
+        }
+        last_cv_node = *nodeit;
+        start = nodeit + 1;
+      }
+    } else if (nodeit == graph->GetDirectNode().end() - 1) { 
+      // 若最后一个节点是非cv节点，则把最后的连续非cv节点插入到最后一个cv节点后
+      int32_t stream_id = stream_map[last_cv_node];
+      auto stream_vec = routes[stream_id];
+      // 在vec中寻找node位置
+      auto it = std::find(stream_vec.begin(), stream_vec.end(), *nodeit);
+      if (it != stream_vec.end()) {
+        stream_vec.insert(it + 1, start, graph->GetDirectNode().end());
+      }
+    }
+  }
+  int64_t next_stream_id = context.next_stream;
+  for (auto route : routes) {
+    for (auto node : route) {
+      node->GetOpDesc()->SetStreamId(next_stream_id);
+    }
+    next_stream_id++;
+  }
+  context.next_stream = next_stream_id;
   return SUCCESS;
 }
 
 
 
-Status OptimizeIneffectiveMultiStreamPass::Run(const ComputeGraphPtr &graph) {
+Status OptimizeIneffectiveMultiStreamPass::Run(const ComputeGraphPtr &graph, Context &context) {
   char disable_flag_str[MMPA_MAX_PATH] = {"0"};
   mmGetEnv(kDisableIneffectiveMultiStreamOptimize, &disable_flag_str[0], static_cast<uint32_t>(MMPA_MAX_PATH));
   int32_t disable_flag;
@@ -1043,7 +1163,7 @@ Status LogicalStreamAllocator::RunOptimizeByTopoPasses(const ComputeGraphPtr &gr
   for (auto &pass : passes) {
     GE_CHECK_NOTNULL(pass);
 
-    Status status = pass->Run(graph);
+    Status status = pass->Run(graph, context_);
     if (status == SUCCESS) {
       GELOGI("[Show][Status]Stream pass %s return SUCCESS.", pass->GetName().c_str());
     } else if (status == NOT_CHANGED) {
