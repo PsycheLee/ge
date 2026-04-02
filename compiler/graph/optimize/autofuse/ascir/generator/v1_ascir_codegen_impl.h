@@ -1273,6 +1273,14 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"true_div.h"};
   }
+  bool IsBrcInlineSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    (void)is_scalar_list; // 支持任意输入是scalar
+    return true;
+  }
   std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_vec_binary_intf.h",
@@ -1282,8 +1290,6 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
     };
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
-    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
-                   node.GetNamePtr());
     GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node, {true, {0, 1}}), "Node %s[%s] check shape consistency failed",
                       node.GetTypePtr(), node.GetNamePtr());
     return true;
