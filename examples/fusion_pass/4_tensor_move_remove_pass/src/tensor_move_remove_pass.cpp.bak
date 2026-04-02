@@ -1,0 +1,128 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <iostream>
+#include "es_all_ops.h"
+#include "ge/fusion/pass/pattern_fusion_pass.h"
+
+using namespace ge;
+using namespace fusion;
+// |o>-----------------------------------
+// |o>      a  b
+// |o>      \ /                a    b    c
+// |o>     MatMul     c   ==>   \   |   /
+// |o>        \      /            GEMM
+// |o>           Add
+// |o>-----------------------------------
+// 融合说明：本例识别上图中左边的MatMul+Add结构并通过图修改接口替换为右边的单个GEMM节点
+class TensorMoveRemovePass : public PatternFusionPass {
+ protected:
+   std::vector<PatternUniqPtr> Patterns() override {
+     std::cout << "Define pattern for TensorMoveRemovePass" << std::endl;
+     std::vector<PatternUniqPtr> patterns;
+
+     auto gb = es::EsGraphBuilder("pattern");
+     auto inputs = gb.CreateInputs<18>();
+     auto &in0  = inputs[0];   // token_x
+     auto &in1  = inputs[1];   // weight_dq
+     auto &in2  = inputs[2];   // weight_uq_qr
+     auto &in3  = inputs[3];   // weight_uk
+     auto &in4  = inputs[4];   // weight_dkv_kr
+     auto &in5  = inputs[5];   // rmsnorm_gamma_cq
+     auto &in6  = inputs[6];   // rmsnorm_gamma_ckv
+     auto &in7  = inputs[7];   // rope_sin
+     auto &in8  = inputs[8];   // rope_cos
+     auto &in9  = inputs[9];   // kv_cache_raw (feeds TM1)
+     auto &in10 = inputs[10];  // kr_cache
+     auto &in11 = inputs[11];  // cache_index (optional)
+     auto &in12 = inputs[12];  // scatter_indices
+     auto &in13 = inputs[13];  // scatter_updates
+     auto &in14 = inputs[14];  // reshape const1
+     auto &in15 = inputs[15];  // reshape const2
+     auto &in16 = inputs[16];  // reshape const2
+     auto &in17 = inputs[17];  // reshape const2
+
+     // TM1: wraps kv_cache_raw before feeding MlaPrologV3.input[9]
+     auto tm1 = es::TensorMove(in9);
+
+     // MlaPrologV3 with TM1's output as kv_cache input (index 9)
+     auto mla = es::MlaPrologV3(in0, in1, in2, in3, in4, in5, in6, in7, in8,
+                                       tm1, in10, in11);
+     auto reshape1 = es::Reshape(mla.ref_kv_cache, in14);
+     auto reshape2 = es::Reshape(reshape1, in15);
+     auto reshape3 = es::Reshape(reshape2, in16);
+
+     // TM2: wraps MlaPrologV3.output[2] (kv_cache)
+     auto tm2 = es::TensorMove(reshape3);
+
+     auto index = es::IndexByTensor(reshape3, {in17});
+
+     // ScatterNdUpdate: TM2 at input[0], scatter_indices at [1], scatter_updates at [2]
+     auto scatter = es::ScatterNdUpdate(tm2, in12, index);
+
+     // mla.kv_cache is multi-referenced (has consumers outside this pattern),
+     // so it must also appear as a pattern output to preserve external edges.
+     auto graph = gb.BuildAndReset({scatter, mla.ref_kv_cache, reshape3});
+
+     auto pattern = std::make_unique<Pattern>(std::move(*graph));
+     patterns.emplace_back(std::move(pattern));
+     return patterns;
+   }
+
+   /**
+   * Replacement: same graph but without TM1 and TM2.
+   *   kv_cache_raw → MlaPrologV3.input[9] directly
+   *   MlaPrologV3.output[2] → ScatterNdUpdate.input[0] directly
+    */
+   GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override {
+     std::cout << "Define replacement for TensorMoveRemovePass" << std::endl;
+     auto gb = es::EsGraphBuilder("replacement");
+     auto inputs = gb.CreateInputs<18>();
+     auto &in0  = inputs[0];
+     auto &in1  = inputs[1];
+     auto &in2  = inputs[2];
+     auto &in3  = inputs[3];
+     auto &in4  = inputs[4];
+     auto &in5  = inputs[5];
+     auto &in6  = inputs[6];
+     auto &in7  = inputs[7];
+     auto &in8  = inputs[8];
+     auto &in9  = inputs[9];   // kv_cache_raw: now feeds MlaPrologV3 directly
+     auto &in10 = inputs[10];
+     auto &in11 = inputs[11];
+     auto &in12 = inputs[12];
+     auto &in13 = inputs[13];
+     auto &in14 = inputs[14];  // reshape const1
+     auto &in15 = inputs[15];  // reshape const2
+     auto &in16 = inputs[16];  // reshape const2
+     auto &in17 = inputs[17];  // reshape const2
+
+     auto mla = es::MlaPrologV3(in0, in1, in2, in3, in4, in5, in6, in7, in8,
+                                       in9, in10, in11);
+
+     auto reshape1 = es::Reshape(mla.ref_kv_cache, in14);
+     auto reshape2 = es::Reshape(reshape1, in15);
+     auto reshape3 = es::Reshape(reshape2, in16);
+
+     auto index = es::IndexByTensor(reshape3, {in17});
+
+     auto scatter = es::ScatterNdUpdate(reshape3, in12, index);
+
+     // kv_cache is still multi-referenced in replacement – keep it as output
+     return gb.BuildAndReset({scatter, mla.ref_kv_cache, reshape3});
+   }
+};
+REG_FUSION_PASS(TensorMoveRemovePass).Stage(CustomPassStage::kBeforeInferShape);
