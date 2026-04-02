@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -9,6 +9,11 @@
  */
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
+#include <fstream>
+#include <sstream>
+#include <cstdio>
+#include <cstdlib>
+#include <unistd.h>
 #include "common/share_graph.h"
 #include "es_ge_test_ops.h"
 #include "graph/debug/ge_attr_define.h"
@@ -32,6 +37,7 @@
 #include "ge/fusion/pass/decompose_pass.h"
 #undef private
 #include "compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h"
+#include "compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h"
 
 namespace ge {
 namespace fusion {
@@ -40,6 +46,55 @@ std::string GetCodeDir() {
   ge::char_t current_path[MMPA_MAX_PATH] = {'\0'};
   getcwd(current_path, MMPA_MAX_PATH);
   return current_path;
+}
+
+std::string GetPythonPassPackageRoot() {
+  return std::string(AIR_CODE_DIR) + "/api/python/ge";
+}
+
+class ScopedTempDir {
+ public:
+  ScopedTempDir() {
+    char dir_template[] = "/tmp/ge_python_pass_ut_XXXXXX";
+    const auto *created_dir = mkdtemp(dir_template);
+    dir_path_ = (created_dir == nullptr) ? std::string() : std::string(created_dir);
+  }
+
+  ~ScopedTempDir() {
+    if (dir_path_.empty()) {
+      return;
+    }
+    for (const auto &file_name : created_files_) {
+      (void)remove((dir_path_ + "/" + file_name).c_str());
+    }
+    (void)rmdir(dir_path_.c_str());
+  }
+
+  std::string FilePath(const std::string &file_name) const {
+    return dir_path_ + "/" + file_name;
+  }
+
+  void TrackFile(const std::string &file_name) {
+    created_files_.push_back(file_name);
+  }
+
+ private:
+  std::string dir_path_;
+  std::vector<std::string> created_files_;
+};
+
+void WriteFile(const std::string &file_path, const std::string &content) {
+  std::ofstream file(file_path, std::ios::out | std::ios::trunc);
+  ASSERT_TRUE(file.is_open());
+  file << content;
+  file.close();
+}
+
+std::string ReadFile(const std::string &file_path) {
+  std::ifstream file(file_path);
+  std::stringstream buffer;
+  buffer << file.rdbuf();
+  return buffer.str();
 }
 
 struct PythonFusionBasePassRuntimeSnapshot {
@@ -99,6 +154,7 @@ class UtestFusionPassExecutor : public testing::Test {
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
     ClearCurrentPythonPassCreateContext();
     ClearPythonFusionBasePassRuntimeRegistry();
+    ResetPythonFusionBasePassPybindBridgeForUt();
     ResetPythonFusionBasePassRuntimeSnapshot();
     global_options_bak_ = ge::GetThreadLocalContext().GetAllGlobalOptions();
     session_options_bak_ = ge::GetThreadLocalContext().GetAllSessionOptions();
@@ -110,6 +166,7 @@ class UtestFusionPassExecutor : public testing::Test {
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
     ClearCurrentPythonPassCreateContext();
     ClearPythonFusionBasePassRuntimeRegistry();
+    ResetPythonFusionBasePassPybindBridgeForUt();
     ResetPythonFusionBasePassRuntimeSnapshot();
 
     GetThreadLocalContext().SetGlobalOption(global_options_bak_);
@@ -714,6 +771,59 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_Failed) {
     EXPECT_EQ(g_python_fusion_base_runtime_snapshot.run_count, 1);
   }
   EXPECT_EQ(g_python_fusion_base_runtime_snapshot.destroy_count, 1);
+}
+
+TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
+  ScopedTempDir temp_dir;
+  const auto marker_file = temp_dir.FilePath("bridge_success_marker.txt");
+  const auto pass_file = temp_dir.FilePath("bridge_success_pass.py");
+  temp_dir.TrackFile("bridge_success_marker.txt");
+  temp_dir.TrackFile("bridge_success_pass.py");
+
+  std::ostringstream pass_code;
+  pass_code << "from pathlib import Path\n"
+            << "from ge.passes import FusionBasePass, PassStage, register_fusion_pass\n\n"
+            << "MARKER_FILE = r'" << marker_file << "'\n\n"
+            << "@register_fusion_pass(name='PythonPybindBridgePass', stage=PassStage.AFTER_INFER_SHAPE)\n"
+            << "class PythonPybindBridgePass(FusionBasePass):\n"
+            << "    def run(self, graph, context):\n"
+            << "        Path(MARKER_FILE).write_text(f\"{graph['name']}|{context.pass_name}\", encoding='utf-8')\n"
+            << "        return 0\n";
+  WriteFile(pass_file, pass_code.str());
+
+  PythonPassPluginConfig config;
+  config.python_paths.emplace_back(GetPythonPassPackageRoot());
+  config.pass_paths.emplace_back(pass_file);
+  ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(config), SUCCESS);
+
+  auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
+  const auto expected_graph_name = target_compute_graph->GetName();
+  FusionPassExecutor pass_executor;
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+  EXPECT_EQ(ReadFile(marker_file), expected_graph_name + "|PythonPybindBridgePass");
+}
+
+TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunFailedOnPythonException) {
+  ScopedTempDir temp_dir;
+  const auto pass_file = temp_dir.FilePath("bridge_failed_pass.py");
+  temp_dir.TrackFile("bridge_failed_pass.py");
+
+  std::ostringstream pass_code;
+  pass_code << "from ge.passes import FusionBasePass, PassStage, register_fusion_pass\n\n"
+            << "@register_fusion_pass(name='PythonPybindBridgeFailedPass', stage=PassStage.AFTER_INFER_SHAPE)\n"
+            << "class PythonPybindBridgeFailedPass(FusionBasePass):\n"
+            << "    def run(self, graph, context):\n"
+            << "        raise RuntimeError('python bridge run failed')\n";
+  WriteFile(pass_file, pass_code.str());
+
+  PythonPassPluginConfig config;
+  config.python_paths.emplace_back(GetPythonPassPackageRoot());
+  config.pass_paths.emplace_back(pass_file);
+  ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(config), SUCCESS);
+
+  auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
+  FusionPassExecutor pass_executor;
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), FAILED);
 }
 } // namespace fusion
 } // namespace ge

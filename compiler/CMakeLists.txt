@@ -168,6 +168,7 @@ set(COMPILER_SRC_LIST
     "graph/fusion/pass/pattern_fusion_pass.cc"
     "graph/fusion/pass/fusion_pass_executor.cc"
     "graph/fusion/pass/python_fusion_base_pass_adapter.cc"
+    "graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc"
     "graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "graph/label/case_op_label_maker.cc"
     "graph/label/if_op_label_maker.cc"
@@ -424,6 +425,8 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
+    ${HI_PYTHON_INC}
+    ${pybind11_INCLUDE_DIR}
     ${METADEF_DIR}/base/registry
     ${METADEF_DIR}/register
     ${METADEF_DIR}/pkg_inc
@@ -458,6 +461,8 @@ target_link_libraries(ge_compiler
         unified_dlog
         runtime_headers
         aihac_symbolizer
+        Python3::Python
+        pybind_options
         -Wl,--as-needed
         json
         -lrt
