@@ -140,6 +140,28 @@ class SymbolicInferUtil {
   static std::string DumpSymbolTensor(const gert::SymbolTensor &symbolic_tensor);
   static bool IsSupportCondNode(const NodePtr &node);
   static NodePtr GetCondInput(const NodePtr &node);
+
+  template <typename T>
+  static bool GetConstTensorValues(const gert::InferSymbolShapeContext *context, size_t input_idx,
+                                   std::vector<T> &values) {
+    const auto tensor = context->GetInputSymbolTensor(input_idx);
+    if (tensor == nullptr || tensor->GetSymbolicValue() == nullptr) {
+      return false;
+    }
+    const auto &symbolic_values = *tensor->GetSymbolicValue();
+    if (symbolic_values.empty()) {
+      return false;
+    }
+    values.clear();
+    for (const auto &expr : symbolic_values) {
+      T value;
+      if (!expr.GetConstValue<T>(value)) {
+        return false;
+      }
+      values.push_back(value);
+    }
+    return true;
+  }
 };
 }  // namespace ge
 
