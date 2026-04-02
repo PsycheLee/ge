@@ -42,7 +42,7 @@ Status CalcTensorSize(const DataType data_type, const std::vector<int64_t> &shap
     tensor_size *= dim;
   }
 
-  const int64_t padding_size = GetPaddingSize();
+  const int64_t padding_size = TensorUtils::GetPaddingSize();
   const int64_t append_size = kAlignment + padding_size;
   GE_CHK_STATUS_RET(
       CheckInt64AddOverflow(tensor_size, append_size - 1),

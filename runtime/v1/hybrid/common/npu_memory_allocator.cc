@@ -222,7 +222,7 @@ void *NpuMemoryAllocator::AllocateHbmBuffer(const uint64_t size, const Allocatio
     GELOGD("Padding size [%" PRIu64 "] by user specified %d. final size = [%" PRIu64 "].",
            size, padding, allocate_size);
   } else {
-    const size_t platform_padding = static_cast<size_t>(ge::GetPaddingSize());
+    const size_t platform_padding = static_cast<size_t>(ge::TensorUtils::GetPaddingSize());
     const uint64_t append_size = kAlignSize + static_cast<uint64_t>(platform_padding);
     allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
     GELOGD("Padding size [%" PRIu64 "] by platform padding [%zu]. final size = [%" PRIu64 "].",

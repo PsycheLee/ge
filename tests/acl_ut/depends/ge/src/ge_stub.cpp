@@ -1634,7 +1634,7 @@ std::map<string, AnyValue> g_geAttrMap;
     {
     }
 
-    int64_t GetPaddingSize()
+    int64_t TensorUtils::GetPaddingSize()
     {
         return kDefaultPaddingSize;
     }

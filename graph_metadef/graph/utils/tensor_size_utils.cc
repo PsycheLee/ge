@@ -114,7 +114,7 @@ bool QueryPaddingSizeFromSocSpec(int64_t &padding_size) {
 }
 }  // namespace
 
-int64_t GetPaddingSize() {
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY int64_t TensorUtils::GetPaddingSize() {
   static std::once_flag g_padding_size_flag;
   static int64_t g_cached_padding_size = 0;
 
