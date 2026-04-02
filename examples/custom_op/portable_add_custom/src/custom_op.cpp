@@ -13,7 +13,7 @@
 
 using namespace ge;
 
-class Add : public PortableOp {
+class PortableAddCustomOp : public PortableOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -98,7 +98,7 @@ class Add : public PortableOp {
   static constexpr const char *kKernelBinDeserializedPath = "output/deserialized/addcustom_kernel_bin.o";
 };
 
-REG_AUTO_MAPPING_OP(Add);
+REG_AUTO_MAPPING_OP(PortableAddCustomOp);
 #else
 extern "C" int portable_add_custom_placeholder_symbol() {
   return 0;

@@ -21,6 +21,7 @@ set(COMMON_COMPILE_OPTIONS
 
 set(PROJECT_OUTPUT_DIR "${CMAKE_SOURCE_DIR}/output")
 file(MAKE_DIRECTORY "${PROJECT_OUTPUT_DIR}")
+set(GE_ROOT_DIR "${CMAKE_SOURCE_DIR}/../../..")
 
 set(ASCEND_HOME_PATH_OVERRIDE "" CACHE PATH "Optional ASCEND_HOME_PATH override")
 if(ASCEND_HOME_PATH_OVERRIDE)
@@ -44,6 +45,7 @@ if(PORTABLE_ADD_BUILD_CUSTOM_OP)
 
   if(ASCEND_HOME_PATH)
     target_include_directories(cust_opapi PRIVATE
+      "${GE_ROOT_DIR}/inc/graph_metadef/external"
       "${ASCEND_HOME_PATH}/include"
       "${ASCEND_HOME_PATH}/include/graph"
       "${ASCEND_HOME_PATH}/include/register"
