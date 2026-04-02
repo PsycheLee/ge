@@ -73,6 +73,8 @@
 - 在 `ProgramGenerator` 中建立唯一 const 注册表；
 - 用当前 `const_0 / const_1 / ...` 语义作为 `index` 唯一来源；
 - 对 `FILECONSTANT` 补充静态收集逻辑；
+- 新增 `FILECONSTANT` 全局变量名映射，作用与当前内嵌 const 的 `weight_offset_to_varname` 类似，用于稳定复用同一 `FILECONSTANT` 的变量名；
+- 调整 `om2_model_utils` 接线顺序：先查询 `FILECONSTANT` 变量名，再处理当前内嵌 const 分支；
 - `Om2CodegenAndCompile` 返回 `output_files + const_metas`；
 - `SaveCodegenArtifacts` 接收并向上回传 const 元信息。
 
@@ -83,6 +85,8 @@
   - 内嵌 const 的 `index` 固化
   - `FILECONSTANT` 可被补充收集
   - 多个 const 编号稳定
+  - 同一 `FILECONSTANT` 多次使用时变量名稳定且不重复声明
+  - `om2_model_utils` 能优先命中 `FILECONSTANT` 变量名映射
 - 视需要扩展 [om2_codegen_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/om2_codegen_unittest.cc)
 - 验证 codegen 结果可带出 const 元信息
 
@@ -105,6 +109,9 @@
 - 更新 `GenerateInterfaceHeader / GenerateResourcesSource / GenerateLoadAndRunSource`
 - 修改 `Om2ModelCreate` 和 `CreateFunc` 原型
 - 调整生成的 `Om2Model` 资源持有语义
+- 保留 `total_dev_mem_ptr_` 命名，但将其语义改为外部传入的 work memory 基址
+- const 访问统一切到 `constants[]`，不再依赖单一权重基址
+- `InitResources / ReleaseResources` 不再申请或释放外部传入的 work / const memory
 
 **UT 看护**
 
@@ -112,6 +119,7 @@
 - 新增断言：
   - 生成代码中使用 `constants[index]`
   - 接口原型包含 `void **constants, void *work_mem`
+  - 生成的 `Om2Model` 资源初始化代码不再申请 / 释放外部传入 work / const memory
 - 扩展 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc) 中的 fake interface/header
 - 确保测试工程仍可被 executor 正常加载
 - 该层仍以 fake so 为基础，只验证新接口参数是否被正确传入，不承担 `FileConst` 文件加载逻辑主看护
@@ -175,6 +183,8 @@
 - 实现 `PrepareConstants` 中 `INTERNAL` 分支
 - 内部维护场景下，parse 后 host 权重专门执行 H2D
 - 外部传入场景下，使用 `weight_ptr/weight_size` 做校验并直接回填
+- fake create 和模型侧需能验证 `work_mem -> total_dev_mem_ptr_` 的承接关系
+- executor 只负责传入 `constants[]`，模型侧不再拥有 work / const memory 生命周期
 
 **UT 看护**
 
@@ -185,6 +195,7 @@
   - `INTERNAL` const 使用外部 `weight_ptr`
   - `INTERNAL` const 使用内部 H2D 后地址回填
   - fake `Om2ModelCreate` 接收到的 `work_mem` 和 `constants[]` 是否符合预期
+  - 外部传入的 work / const memory 不会被 `ReleaseResources` 释放
 
 **ST 看护**
 
@@ -304,7 +315,9 @@
 - `constants.json` 和 `model_meta.json` 能完整表达 executor 所需静态信息；
 - `op_name` 若存在，则来源明确，直接对应源 const 节点名；
 - codegen 统一按 `constants[index]` 消费 const；
+- `FILECONSTANT` 变量名映射稳定生效，`om2_model_utils` 接线顺序与设计一致；
 - `Om2ModelCreate` 与 executor 新接口语义一致；
+- `total_dev_mem_ptr_` 若保留命名，其语义已明确为外部传入 work memory 基址；
 - ACL 到 OM2 executor 的参数链路打通；
 - ACL 行为与 OM 保持一致，未设置用户外置权重内存等约束场景不出现语义分叉；
 - 同类错误场景下 OM 与 OM2 返回一致错误码；

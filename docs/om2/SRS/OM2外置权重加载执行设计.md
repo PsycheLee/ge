@@ -394,7 +394,9 @@ const 元信息至少包含 `index / external / file_name / offset / size` 五�
 - 在 codegen 阶段显式收集唯一 const 集合，并为其分配稳定 `index`；
 - 使用当前 codegen const index 作为 `index` 的唯一来源；
 - 生成 const 元信息，包括 `index / external / file_name / offset / size`；
+- 在全局维护 `FILECONSTANT` 变量名映射，作用与当前内嵌 const 的 `weight_offset_to_varname` 类似，用于保证同一 `FILECONSTANT` 多次使用时变量名稳定且不重复声明；
 - `GenConstInputs` 从生成 `GET_ADDR(total_weight_mem_ptr_, offset)` 改为生成 `constants[index]`；
+- `om2_model_utils` 在获取地址表达式时，先查询 `FILECONSTANT` 变量名映射，再处理当前内嵌 const 分支和普通 IO 逻辑；首版不要求为 `FILECONSTANT` 额外设置 `mem_type`，只要求能按已登记变量名正确接线；
 - `Om2ModelCreate` 的接口语义从 `host_weight_mem_ptr` 改为 `constants + work_mem`；
 - `Om2Model` 内部不再拥有 const memory 和 work memory 的申请、释放职责。
 
@@ -421,6 +423,37 @@ aclError Om2ModelCreate(
 - `constants`：外部提供的 const device 地址数组；
 - `work_mem`：外部提供的工作内存 device 地址；
 - `Om2Model` 不再负责 const 权重 H2D 拷贝，也不再负责这两类内存的生命周期。
+
+为避免 `FILECONSTANT` 在生成 load 代码时重复声明地址变量，codegen 侧需要在 `ProgramGenerator` 中维护一份与 `weight_offset_to_varname` 并行的全局映射。其语义如下：
+
+- `weight_offset_to_varname` 继续服务当前内嵌 const；
+- 新增 `fileconst_key_to_varname`，用于按唯一 `FILECONSTANT` 标识复用变量名；
+- `GenConstInputs` 和后续 `om2_model_utils` 接线都优先复用该映射中的变量名；
+- 这样可以保证同一 `FILECONSTANT` 被多个 task/op 使用时，生成代码只声明一次地址变量。
+
+#### 5.3.1.1 `Om2Model` 类和资源初始化语义变化
+
+`Om2Model` 的资源语义需要与新接口一起调整，而不只是修改 `Om2ModelCreate` 签名。
+
+建议保留 `total_dev_mem_ptr_` 这一成员命名，以降低代码改动面，但其语义需要改为：
+
+- 由 executor 传入的 work memory 基址；
+- 不再由 `Om2Model::InitResources` 内部申请；
+- 不再由 `Om2Model::ReleaseResources` 内部释放。
+
+权重相关语义则调整为：
+
+- 不再依赖单一 `total_weight_mem_ptr_` 作为 const 访问基址；
+- const 统一通过 `constants[]` 传入并消费；
+- `Om2Model` 只保存并使用 `constants[]`，不拥有其生命周期。
+
+因此，`InitResources / ReleaseResources` 调整后的职责应为：
+
+- 继续初始化和释放模型内部真正创建的 stream、event、bin handle 等资源；
+- 不再申请或释放 work memory；
+- 不再申请或释放 const memory。
+
+这样处理后，模型类从“内部拥有并初始化运行时大块内存”切换为“消费 executor 已准备好的运行时资源”。
 
 #### 5.3.2 `SaveCodegenArtifacts`
 
@@ -486,6 +519,7 @@ aclError Om2ModelCreate(
   - `ProgramGenerator::GenLoadImpl -> ProcessLoadTask -> GenConstInputs`：当前处理 const 输入的主链路。
 - 新增接口语义：
   - `ProgramGenerator` 新增“收集 const 元信息”的能力，并将结果与当前 codegen const index 对齐；
+  - `ProgramGenerator` 新增“维护 FILECONSTANT 变量名映射”的能力，保证生成 load 代码时变量名稳定复用；
   - `Om2Codegen::Om2CodegenAndCompile` 新增“回传 const 元信息”的能力；
   - `Om2PackageHelper::SaveConstants` 新增“消费 const 元信息并生成 constants.json”的能力。
 
@@ -508,8 +542,10 @@ sequenceDiagram
     PG->>PG: GenLoadImpl -> ProcessLoadTask -> GenConstInputs
     PG->>PG: 当前 GetIsInputConst 处理内嵌 const
     PG->>PG: 对 FILECONSTANT 补充静态收集
+    PG->>PG: 维护 fileconst_key_to_varname
     PG->>PG: 提取 offset / size，生成 index 和 constants[index]
-    PG->>PG: 按节点类型和最终 file_path 聚合语义确定 external
+    PG->>PG: om2_model_utils 先查 FILECONSTANT 变量名再处理内嵌 const
+    PG->>PG: 按当前 const 接口和最终 file_path 聚合语义确定 external
     PG-->>OC: 返回生成源码 + const 元信息
     OC-->>CodegenSave: 返回产物路径 + const 元信息
     CodegenSave->>Zip: 写入 .so / .o 等运行时文件
@@ -604,6 +640,12 @@ Om2Model *Om2ModelCreate(const char **bin_files,
 - 新增 `work_mem`；
 - executor 先准备资源，再调用 create func；
 - `Om2Model` 不再内部拥有 IO/FM 和 const memory 的申请/释放职责。
+
+对应到 `Om2Model` 类本身：
+
+- `total_dev_mem_ptr_` 可继续保留成员命名，但其语义改为 executor 外部传入的 work memory 基址；
+- const 访问统一走 `constants[]`，不再依赖 `total_weight_mem_ptr_`；
+- `InitResources / ReleaseResources` 只管理模型内部创建的资源，不管理外部传入的 work / const memory。
 
 #### 6.2.2 `LoadOm2ExecutorFromData`
 
@@ -852,6 +894,8 @@ sequenceDiagram
     end
 
     EXE->>CRT: Om2ModelCreate with constants and work_mem
+    Note right of CRT: work_mem maps to total_dev_mem_ptr_
+    Note right of CRT: constants[] is the only const input
 ```
 
 该流程中的关键点如下：
