@@ -951,7 +951,7 @@ std::map<NodePtr, std::set<NodePtr>> DevideOpToDifferentStreamPass::ExtractCVCon
   return cv_node_input;
 }
 
-Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, Context &context) {
+Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalStreamPass::Context &context) {
   std::map<NodePtr, int32_t> id_map;
   std::map<int32_t, NodePtr> node_map;
   int idx = 1;
@@ -1052,9 +1052,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, Context 
   return SUCCESS;
 }
 
-
-
-Status OptimizeIneffectiveMultiStreamPass::Run(const ComputeGraphPtr &graph, Context &context) {
+Status OptimizeIneffectiveMultiStreamPass::Run(const ComputeGraphPtr &graph, LogicalStreamPass::Context &context) {
   char disable_flag_str[MMPA_MAX_PATH] = {"0"};
   mmGetEnv(kDisableIneffectiveMultiStreamOptimize, &disable_flag_str[0], static_cast<uint32_t>(MMPA_MAX_PATH));
   int32_t disable_flag;

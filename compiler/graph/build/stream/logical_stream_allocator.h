@@ -183,7 +183,7 @@ class OptimizeByTopoPass {
   OptimizeByTopoPass(const OptimizeByTopoPass &) = delete;
   OptimizeByTopoPass &operator=(const OptimizeByTopoPass &) = delete;
   virtual ~OptimizeByTopoPass() = default;
-  virtual Status Run(const ComputeGraphPtr &graph, Context &context) = 0;
+  virtual Status Run(const ComputeGraphPtr &graph, LogicalStreamPass::Context &context) = 0;
   const std::string &GetName() const;
 
  private:
@@ -195,13 +195,13 @@ using OptimizeByTopoPassPtr = std::shared_ptr<OptimizeByTopoPass>;
 class OptimizeIneffectiveMultiStreamPass : public OptimizeByTopoPass {
  public:
   OPTIMIZE_BY_STRUCTURE_PASS_DEFAULT_FUNC(OptimizeIneffectiveMultiStreamPass);
-  Status Run(const ComputeGraphPtr &graph, Context &context) override;
+  Status Run(const ComputeGraphPtr &graph, LogicalStreamPass::Context &context) override;
 };
 
 class DevideOpToDifferentStreamPass : public OptimizeByTopoPass {
 public:
   OPTIMIZE_BY_STRUCTURE_PASS_DEFAULT_FUNC(DevideOpToDifferentStreamPass);
-  Status Run(const ComputeGraphPtr &graph, Context &context) override;
+  Status Run(const ComputeGraphPtr &graph, LogicalStreamPass::Context &context) override;
 private:
   std::map<NodePtr, std::set<NodePtr>> ExtractCVConnection(const ComputeGraphPtr &graph);
 };
