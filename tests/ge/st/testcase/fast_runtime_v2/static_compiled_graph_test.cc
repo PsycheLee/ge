@@ -282,6 +282,8 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_WithVariable_And_SubMemInfo_Execut
   ge::OpDescUtilsEx::SetType(op_desc, "Variable");
   ge::TensorUtils::SetSize(*op_desc->MutableOutputDesc(0), 64);
   op_desc->SetOutputOffset({137438959572U});
+  int64_t aligned_mem_size = 0U;
+  ge::TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(op_desc, aligned_mem_size);
 
   UtestRt2VarManager manager;
   Rt2VarManagerFaker rt2_var_manager_faker(manager);
