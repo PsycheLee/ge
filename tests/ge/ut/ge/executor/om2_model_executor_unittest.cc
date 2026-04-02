@@ -117,6 +117,7 @@ std::string MakeModelMetaJson() {
             "size": 4
         }
     ],
+    "work_size": 2048,
     "user_designate_shape_order": []
 })";
 }
@@ -135,7 +136,7 @@ struct FakeModel {
 
 extern "C" {
 int Om2ModelCreate(void **model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num,
-                   void *host_weight_mem_ptr, uint64_t *session_id);
+                   void **constants, void *work_ptr, uint64_t *session_id);
 int Om2ModelRunAsync(void **model_handle, void *stream, int input_count, void **input_data, int output_count,
                      void **output_data);
 int Om2ModelRun(void **model_handle, int input_count, void **input_data, int output_count, void **output_data);
@@ -149,7 +150,8 @@ std::string MakeLoadAndRunCpp() {
 
 #include <new>
 
-extern "C" int Om2ModelCreate(void **model_handle, const char **, const void **, size_t *, int, void *, uint64_t *session_id) {
+extern "C" int Om2ModelCreate(void **model_handle, const char **, const void **, size_t *, int, void **, void *,
+                              uint64_t *session_id) {
   if (model_handle == nullptr) {
     return 1;
   }
@@ -253,7 +255,7 @@ class Om2ModelExecutorUt : public testing::Test {
       ASSERT_EQ(mmAccess2(so_path.c_str(), M_F_OK), EOK);
 
       WriteBinaryFile(archive_constant_path, std::vector<uint8_t>(16U, 0U));
-      WriteTextFile(archive_constant_cfg_path, R"({"constant_file":"constant_0"})");
+      WriteTextFile(archive_constant_cfg_path, R"({"weight_size":16,"consts":{}})");
 
       ZipArchiveWriter zip_writer(om2_file_path_);
       ASSERT_TRUE(zip_writer.IsMemFileOpened());
@@ -468,5 +470,24 @@ TEST_F(Om2ModelExecutorUt, IsOm2Model_Ok_FromFileMultiScene) {
   is_support = false;
   EXPECT_EQ(gert::IsOm2Model(test_file.c_str(), is_support), SUCCESS);
   EXPECT_FALSE(is_support);
+}
+
+TEST_F(Om2ModelExecutorUt, get_mem_and_weight_size_from_file_ok) {
+  PrepareOm2File();
+  size_t work_size = 0U;
+  size_t weight_size = 0U;
+  EXPECT_EQ(gert::GetOm2MemAndWeightSize(om2_file_path_, work_size, weight_size), SUCCESS);
+  EXPECT_EQ(work_size, 2048U);
+  EXPECT_EQ(weight_size, 16U);
+}
+
+TEST_F(Om2ModelExecutorUt, get_mem_and_weight_size_from_mem_ok) {
+  auto model_data_holder = LoadValidModelData();
+  size_t work_size = 0U;
+  size_t weight_size = 0U;
+  EXPECT_EQ(gert::GetOm2MemAndWeightSize(model_data_holder.model_data.model_data,
+                                         model_data_holder.model_data.model_len, work_size, weight_size), SUCCESS);
+  EXPECT_EQ(work_size, 2048U);
+  EXPECT_EQ(weight_size, 16U);
 }
 }  // namespace ge

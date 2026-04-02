@@ -138,7 +138,7 @@ OM2 支持外置权重后，用户可以在模型加载前预先分配和初始�
 适配修改：
 
 1. 增加 OM2 分支；
-2. 调用 OM2 执行器的 `GetMemAndWeightSize()` 接口获取工作内存大小和权重大小。
+2. 调用 OM2 执行器的 `GetOm2MemAndWeightSize()` 接口获取工作内存大小和权重大小。
 
 #### 3.2.6 `aclmdlQuerySizeFromMem`
 
@@ -147,7 +147,7 @@ OM2 支持外置权重后，用户可以在模型加载前预先分配和初始�
 适配修改：
 
 1. 增加 OM2 分支；
-2. 调用 OM2 执行器的 `GetMemAndWeightSize()` 接口获取工作内存大小和权重大小。
+2. 调用 OM2 执行器的 `GetOm2MemAndWeightSize()` 接口获取工作内存大小和权重大小。
 
 ### 3.3 非功能需求
 

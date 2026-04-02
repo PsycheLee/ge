@@ -31,8 +31,8 @@ constexpr size_t FILE_MAGIC_HEADER_SIZE = 4U;
 constexpr uint8_t OM2_MAGIC[] = {0x50, 0x4B, 0x03, 0x04};
 
 using Om2ModelHandle = void *;
-using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *,
-                                       uint64_t *);
+using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void **,
+                                       void *, uint64_t *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
 using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **);
 using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, void **, int, void **);
@@ -113,6 +113,33 @@ ge::Status SetTensorDesc(ge::JsonFile::json &tensor_array_json, std::vector<ge::
 uint64_t GetNextSessionId() {
   static std::atomic<uint64_t> atomic_session_id(0);
   return atomic_session_id.fetch_add(1);
+}
+
+ge::Status GetOm2MemAndWeightSizeFromArchive(ge::RAIIZipArchive &archive, size_t &work_size, size_t &weight_size) {
+  work_size = 0U;
+  weight_size = 0U;
+  const auto file_names = archive.ListFiles();
+  for (const auto &file_name : file_names) {
+    if (IsFileNameEndsWith(file_name, "model_meta.json")) {
+      size_t buff_size = 0UL;
+      auto buff_data = archive.ExtractToMem(file_name, buff_size);
+      GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
+      const ge::JsonFile model_meta_json(buff_data.get(), buff_size);
+      GE_ASSERT_TRUE(model_meta_json.IsValid());
+      GE_ASSERT_SUCCESS(GetModelJsonValue("work_size", work_size, model_meta_json));
+      continue;
+    }
+    if (IsFileNameEndsWith(file_name, "_constants_config.json")) {
+      size_t buff_size = 0UL;
+      auto buff_data = archive.ExtractToMem(file_name, buff_size);
+      GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
+      const ge::JsonFile constants_json(buff_data.get(), buff_size);
+      GE_ASSERT_TRUE(constants_json.IsValid());
+      GE_ASSERT_SUCCESS(GetModelJsonValue("weight_size", weight_size, constants_json));
+      return ge::SUCCESS;
+    }
+  }
+  return ge::SUCCESS;
 }
 }  // namespace
 
@@ -214,11 +241,13 @@ class Om2ModelExecutor::Impl {
     return ge::SUCCESS;
   }
 
-  ge::Status CreateModel(ge::UniqueByteBuffer &weight_buf, std::vector<KernelBinInfo> &kernel_bin_info) {
+  ge::Status CreateModel(ge::UniqueByteBuffer &weight_buf, std::vector<KernelBinInfo> &kernel_bin_info,
+                         const Om2ModelLoadArg &load_arg) {
     GE_ASSERT_TRUE(has_model_);
     std::vector<const char *> bin_files(kernel_bin_info.size());
     std::vector<const void *> bin_data(kernel_bin_info.size());
     std::vector<size_t> bin_sizes(kernel_bin_info.size());
+    std::vector<void *> constants;
     for (auto i = 0U; i < kernel_bin_info.size(); ++i) {
       bin_files[i] = kernel_bin_info[i].file.c_str();
       bin_data[i] = kernel_bin_info[i].data.get();
@@ -226,7 +255,8 @@ class Om2ModelExecutor::Impl {
     }
     uint64_t new_session_id = GetNextSessionId();
     GE_ASSERT_SUCCESS(run_model_info_.create_func(&run_model_info_.model_handle, bin_files.data(), bin_data.data(),
-                                                  bin_sizes.data(), bin_data.size(), weight_buf.get(),
+                                                  bin_sizes.data(), static_cast<int>(bin_data.size()),
+                                                  constants.empty() ? nullptr : constants.data(), load_arg.work_ptr,
                                                   &new_session_id));
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
@@ -319,13 +349,18 @@ Om2ModelExecutor::~Om2ModelExecutor() {
 }
 
 ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data) const {
+  const Om2ModelLoadArg load_arg;
+  return Load(model_data, load_arg);
+}
+
+ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadArg &load_arg) const {
   ge::UniqueByteBuffer weight_buf;
   std::vector<KernelBinInfo> kernel_bin_info;
   GE_CHK_STATUS_RET(impl_->ParseModel(model_data, weight_buf, kernel_bin_info),
                     "[OM2][Load] Parse model failed.");
   GE_ASSERT_SUCCESS(impl_->LoadSharedObject());
   GE_ASSERT_SUCCESS(impl_->ResolveSymbols());
-  GE_ASSERT_SUCCESS(impl_->CreateModel(weight_buf, kernel_bin_info));
+  GE_ASSERT_SUCCESS(impl_->CreateModel(weight_buf, kernel_bin_info, load_arg));
   return ge::SUCCESS;
 }
 
@@ -397,16 +432,36 @@ ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &mod
   return ge::SUCCESS;
 }
 
-std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data, ge::Status &error_code) {
+std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data, const Om2ModelLoadArg &load_arg,
+                                                          ge::Status &error_code) {
   auto executor = std::unique_ptr<Om2ModelExecutor>(new (std::nothrow) Om2ModelExecutor());
   if (executor == nullptr) {
     error_code = ge::FAILED;
     GELOGE(ge::FAILED, "Constructing Om2ModelExecutor failed.");
     return executor;
   }
-  error_code = executor->Load(model_data);
+  error_code = executor->Load(model_data, load_arg);
   GE_ASSERT_SUCCESS(error_code);
   return executor;
+}
+
+ge::Status GetOm2MemAndWeightSize(const std::string &model_path, size_t &work_size, size_t &weight_size) {
+  ge::ModelData model_data;
+  GE_CHK_STATUS_RET(LoadOm2DataFromFile(model_path, model_data), "[OM2][Query] Load model data from file failed.");
+  std::shared_ptr<void> data_guarder(model_data.model_data, [](const void *const p) {
+    if (p != nullptr) {
+      delete[] static_cast<const uint8_t *>(p);
+    }
+  });
+  ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
+  GE_ASSERT_TRUE(archive.IsGood());
+  return GetOm2MemAndWeightSizeFromArchive(archive, work_size, weight_size);
+}
+
+ge::Status GetOm2MemAndWeightSize(const void *model_data, size_t model_size, size_t &work_size, size_t &weight_size) {
+  ge::RAIIZipArchive archive(static_cast<uint8_t *>(const_cast<void *>(model_data)), model_size);
+  GE_ASSERT_TRUE(archive.IsGood());
+  return GetOm2MemAndWeightSizeFromArchive(archive, work_size, weight_size);
 }
 
 ge::Status IsOm2Model(const void *data, size_t size, bool &is_support) {

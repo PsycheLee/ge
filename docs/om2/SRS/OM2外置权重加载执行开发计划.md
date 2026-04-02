@@ -146,7 +146,7 @@
 
 - 更新 ACL 侧 OM2 分支
 - 更新 `LoadOm2ExecutorFromData` 新签名
-- OM2 执行器补充 `GetMemAndWeightSize()` 消费 `model_meta.json` / `constants.json`
+- OM2 执行器补充 `GetOm2MemAndWeightSize()` 消费 `model_meta.json` / `constants.json`
 - 增加 ACL 行为一致性约束：
   - 若 OM 路径下未设置用户外置权重内存，则 OM2 路径也不得引入不同的默认用户内存语义；
   - OM 与 OM2 在相同类型的参数错误、配置错误和资源错误场景下返回一致的错误码。
