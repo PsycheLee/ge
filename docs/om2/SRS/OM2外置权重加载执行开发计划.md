@@ -22,7 +22,7 @@
   - 重点覆盖路径恢复、`file_name` 查找、`offset/size` 校验、`INDIVIDUAL / COMBINED` 内部维护与外部传入逻辑。
 - executor UT
   - 继续基于 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc) 中现有 fake so / `dlopen` 测试模式；
-  - 重点验证 executor 对 `model_meta.json` / `constants.json` 的消费、`work_mem` 与 `constants[]` 的组装，以及最终对 `Om2ModelCreate` 的调用边界；
+  - 重点验证 executor 对 `model_meta.json` / `constants.json` 的消费、`work_ptr` 与 `constants[]` 的组装，以及最终对 `Om2ModelCreate` 的调用边界；
   - 不把文件加载、combined cache 等核心 `FileConst` 行为只放在这一层验证。
 - ST
   - 走真实打包产物 + executor 加载链路；
@@ -97,12 +97,12 @@
 - 扩展 [test_om2.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_om2.cc)
 - 验证实际打包后的 `constants.json` 与 codegen const index 对齐
 
-### Step 3：codegen 接口改造为 `constants + work_mem`
+### Step 3：codegen 接口改造为 `constants + work_ptr`
 
 **目标**
 
 - `GenConstInputs` 从 `GET_ADDR(total_weight_mem_ptr_, offset)` 切换为 `constants[index]`；
-- `Om2ModelCreate/CreateFunc` 切换为 `constants + work_mem` 语义；
+- `Om2ModelCreate/CreateFunc` 切换为 `constants + work_ptr` 语义；
 - 生成代码不再依赖模型内部申请 const/work memory。
 
 **实现重点**
@@ -111,7 +111,7 @@
 - 更新 `GenerateInterfaceHeader / GenerateResourcesSource / GenerateLoadAndRunSource`
 - 修改 `Om2ModelCreate` 和 `CreateFunc` 原型
 - 调整生成的 `Om2Model` 资源持有语义
-- 保留 `total_dev_mem_ptr_` 命名，但将其语义改为外部传入的 work memory 基址
+- 保留 `total_dev_mem_ptr_` 命名，但将其语义改为外部传入的 `work_ptr` 基址
 - const 访问统一切到 `constants[]`，不再依赖单一权重基址
 - `InitResources / ReleaseResources` 不再申请或释放外部传入的 work / const memory
 
@@ -120,7 +120,7 @@
 - 扩展 [program_generator_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/program_generator_unittest.cc)
 - 新增断言：
   - 生成代码中使用 `constants[index]`
-  - 接口原型包含 `void **constants, void *work_mem`
+  - 接口原型包含 `void **constants, void *work_ptr`
   - 生成的 `Om2Model` 资源初始化代码不再申请 / 释放外部传入 work / const memory
 - 扩展 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc) 中的 fake interface/header
 - 确保测试工程仍可被 executor 正常加载
@@ -171,7 +171,7 @@
   - `loadWithConfig` 路径
   - `QuerySize` 路径
 
-### Step 5：executor 内部 `work_mem` 与 `INTERNAL` const 处理
+### Step 5：executor 内部 `work_ptr` 与 `INTERNAL` const 处理
 
 **目标**
 
@@ -184,19 +184,20 @@
 - 实现 `PrepareWorkMemory`
 - 实现 `PrepareConstants` 中 `INTERNAL` 分支
 - 内部维护场景下，parse 后 host 权重专门执行 H2D
-- 外部传入场景下，使用 `weight_ptr/weight_size` 做校验并直接回填
-- fake create 和模型侧需能验证 `work_mem -> total_dev_mem_ptr_` 的承接关系
+- 外部传入场景下，将 `weight_ptr/weight_size` 视为外部提供的 host 权重内存，完成大小校验后仍执行一次 H2D，再按拷贝后的 device base 回填
+- fake create 和模型侧需能验证 `work_ptr -> total_dev_mem_ptr_` 的承接关系
 - executor 只负责传入 `constants[]`，模型侧不再拥有 work / const memory 生命周期
+- 内部维护场景统一通过 rt 接口申请内存，不再依赖 `MemManager`
 
 **UT 看护**
 
 - 扩展 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc)
 - 重点覆盖：
-  - `work_mem` 外部传入校验成功/失败
-  - `work_mem` 内部申请路径
-  - `INTERNAL` const 使用外部 `weight_ptr`
+  - `work_ptr` 外部传入校验成功/失败
+  - `work_ptr` 内部申请路径
+  - `INTERNAL` const 使用外部 `weight_ptr` 时仍执行 H2D
   - `INTERNAL` const 使用内部 H2D 后地址回填
-  - fake `Om2ModelCreate` 接收到的 `work_mem` 和 `constants[]` 是否符合预期
+  - fake `Om2ModelCreate` 接收到的 `work_ptr` 和 `constants[]` 是否符合预期
   - 外部传入的 work / const memory 不会被 `ReleaseResources` 释放
 
 **ST 看护**
@@ -291,7 +292,7 @@
 - 回归确认 ACL 行为一致性：
   - OM 不允许的资源配置行为，OM2 也不放开；
   - 同类错误场景下 OM 与 OM2 使用一致错误码；
-- 明确 `MemManager` 仍为待决策项，不阻塞主功能闭环
+- 明确内部维护场景统一通过 rt 接口申请内存，不引入 `MemManager`
 
 **UT 看护**
 
@@ -320,7 +321,7 @@
 - `FILECONSTANT` 变量名映射稳定生效，`om2_model_utils` 接线顺序与设计一致；
 - 若确认存在 output 侧 `FILECONSTANT` 消费场景，其变量名复用链路也已被纳入实现和 UT；
 - `Om2ModelCreate` 与 executor 新接口语义一致；
-- `total_dev_mem_ptr_` 若保留命名，其语义已明确为外部传入 work memory 基址；
+- `total_dev_mem_ptr_` 若保留命名，其语义已明确为外部传入 `work_ptr` 基址；
 - ACL 到 OM2 executor 的参数链路打通；
 - ACL 行为与 OM 保持一致，未设置用户外置权重内存等约束场景不出现语义分叉；
 - 同类错误场景下 OM 与 OM2 返回一致错误码；
@@ -331,5 +332,5 @@
 ## 4. 说明
 
 - `ThreadPool` 允许作为实现依赖引入，但只作为 `COMBINED / INDIVIDUAL` 文件加载优化手段；
-- `MemManager` 当前保持待决策状态，不作为主链路闭环的前置条件；
+- 内部维护场景统一通过 rt 接口申请内存，不引入 `MemManager`；
 - 若实现过程中发现某一步需要额外拆分，应保持“每步功能可独立验收、每步有 UT/ST 看护”的原则继续细化。

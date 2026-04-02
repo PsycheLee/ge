@@ -398,7 +398,7 @@ const 元信息至少包含 `index / external / file_name / offset / size` 五�
 - `GenConstInputs` 从生成 `GET_ADDR(total_weight_mem_ptr_, offset)` 改为生成 `constants[index]`；
 - `om2_model_utils` 在获取地址表达式时，先查询 `FILECONSTANT` 变量名映射，再处理当前内嵌 const 分支和普通 IO 逻辑；首版不要求为 `FILECONSTANT` 额外设置 `mem_type`，只要求能按已登记变量名正确接线；
 - 当前这部分描述首先覆盖 `GenConstInputs / GenInputAddrCode` 对输入侧 const 的处理；同时需要确认 `FILECONSTANT` 是否会通过 `om2_model_utils::GenOutputAddrCode` 及 `output_var_names` 链路被下游消费，若存在，该场景也需要同步纳入变量名映射和接线逻辑；
-- `Om2ModelCreate` 的接口语义从 `host_weight_mem_ptr` 改为 `constants + work_mem`；
+- `Om2ModelCreate` 的接口语义从 `host_weight_mem_ptr` 改为 `constants + work_ptr`；
 - `Om2Model` 内部不再拥有 const memory 和 work memory 的申请、释放职责。
 
 一句话描述承接关系：
@@ -415,14 +415,14 @@ aclError Om2ModelCreate(
     size_t *bin_size,
     int bin_num,
     void **constants,
-    void *work_mem,
+    void *work_ptr,
     uint64_t *session_id);
 ```
 
 调整后的关键语义如下：
 
 - `constants`：外部提供的 const device 地址数组；
-- `work_mem`：外部提供的工作内存 device 地址；
+- `work_ptr`：外部提供的工作内存 device 地址；
 - `Om2Model` 不再负责 const 权重 H2D 拷贝，也不再负责这两类内存的生命周期。
 
 为避免 `FILECONSTANT` 在生成 load 代码时重复声明地址变量，codegen 侧需要在 `ProgramGenerator` 中维护一份与 `weight_offset_to_varname` 并行的全局映射。其语义如下：
@@ -439,7 +439,7 @@ aclError Om2ModelCreate(
 
 建议保留 `total_dev_mem_ptr_` 这一成员命名，以降低代码改动面，但其语义需要改为：
 
-- 由 executor 传入的 work memory 基址；
+- 由 executor 传入的 `work_ptr` 基址；
 - 不再由 `Om2Model::InitResources` 内部申请；
 - 不再由 `Om2Model::ReleaseResources` 内部释放。
 
@@ -560,7 +560,7 @@ sequenceDiagram
 
 ## 6. Executor 侧设计
 
-本章只描述运行时加载侧需要新增或修改的接口、模块和主流程，不再重复展开第 5 章已经说明的打包 / codegen 细节。executor 的职责是消费 `model_meta.json` 与 `constants.json` 中已固化的静态信息，将其转换为真实的 `work_mem` 和 `constants[]`，再调用新的 `Om2ModelCreate`。  
+本章只描述运行时加载侧需要新增或修改的接口、模块和主流程，不再重复展开第 5 章已经说明的打包 / codegen 细节。executor 的职责是消费 `model_meta.json` 与 `constants.json` 中已固化的静态信息，将其转换为真实的 `work_ptr` 和 `constants[]`，再调用新的 `Om2ModelCreate`。  
 本章默认 executor 不再依赖图侧 `OpDesc(FILECONSTANT)` 解析能力，外置权重完整路径统一通过 `model_data.weight_path/om_path + file_name` 恢复。
 
 ### 6.1 executor 新接口
@@ -569,7 +569,7 @@ OM2 模型加载参数继续以 `Om2ModelLoadArg` 为入口，但其语义从“
 
 ```cpp
 struct Om2ModelLoadArg {
-  void *dev_ptr = nullptr;
+  void *work_ptr = nullptr;
   size_t mem_size = 0U;
   void *weight_ptr = nullptr;
   size_t weight_size = 0U;
@@ -581,8 +581,8 @@ struct Om2ModelLoadArg {
 
 其中：
 
-- `dev_ptr / mem_size`：外部传入 IO/FM 内存；
-- `weight_ptr / weight_size`：外部传入内置权重对应的 device memory；
+- `work_ptr / mem_size`：外部传入 IO/FM 内存；
+- `weight_ptr / weight_size`：外部传入的内置权重 host 内存；executor 仍需执行一次 H2D，再将拷贝后的 device base 用于 `INTERNAL` const 组装；
 - `file_constant_mems`：外部传入外置权重的 device memory，按 `file_name` 建立映射；
 - `rt_session`：沿用现有运行时会话；
 - `need_clear_dfx_cache`：沿用现有调试配置。
@@ -592,7 +592,7 @@ struct Om2ModelLoadArg {
 ```cpp
 Status PrepareWorkMemory(const Om2ModelLoadArg &load_arg,
                          const JsonFile &model_meta,
-                         void *&work_mem,
+                         void *&work_ptr,
                          bool &is_inner_alloc);
 
 Status PrepareConstants(const ge::ModelData &model_data,
@@ -632,7 +632,7 @@ Om2Model *Om2ModelCreate(const char **bin_files,
                          size_t *bin_size,
                          size_t bin_num,
                          void **constants,
-                         void *work_mem,
+                         void *work_ptr,
                          uint64_t *session_id);
 ```
 
@@ -640,13 +640,13 @@ Om2Model *Om2ModelCreate(const char **bin_files,
 
 - 删除 `host_weight_mem_ptr`；
 - 新增 `constants`；
-- 新增 `work_mem`；
+- 新增 `work_ptr`；
 - executor 先准备资源，再调用 create func；
 - `Om2Model` 不再内部拥有 IO/FM 和 const memory 的申请/释放职责。
 
 对应到 `Om2Model` 类本身：
 
-- `total_dev_mem_ptr_` 可继续保留成员命名，但其语义改为 executor 外部传入的 work memory 基址；
+- `total_dev_mem_ptr_` 可继续保留成员命名，但其语义改为 executor 外部传入的 `work_ptr` 基址；
 - const 访问统一走 `constants[]`，不再依赖 `total_weight_mem_ptr_`；
 - `InitResources / ReleaseResources` 只管理模型内部创建的资源，不管理外部传入的 work / const memory。
 
@@ -683,8 +683,8 @@ OM2 路径的对外入口仍通过 ACL `loadWithConfig` 进入，但其承接的
 
 | ge_executor.h::ModelLoadArg | Om2ModelLoadArg | 说明 |
 |-----|-----|------|
-| void *dev_ptr, size_t mem_size | 直接保留 | 工作内存配置 |
-| void *weight_ptr, size_t weight_size | 直接保留 | 内嵌权重配置 |
+| void *work_ptr, size_t mem_size | 直接保留 | 工作内存配置 |
+| void *weight_ptr, size_t weight_size | 直接保留 | 内嵌权重 host 内存配置 |
 | RtSession *rt_session | 直接保留 | 运行时会话 |
 | bool need_clear_dfx_cache | 直接保留 | 调试配置 |
 | std::vector<FileConstantMem> file_constant_mems | 直接保留 | 外置权重的用户内存配置 |
@@ -701,8 +701,8 @@ struct FileConstantMem {
 
 #### 6.3.2 C 接口层的语义变化
 
-- `loadWithConfig` 传入 `dev_ptr/mem_size` 时，表示 IO/FM 内存由外部维护；
-- `loadWithConfig` 传入 `weight_ptr/weight_size` 时，表示内置权重 device memory 由外部维护；
+- `loadWithConfig` 传入 `work_ptr/mem_size` 时，表示 IO/FM 内存由外部维护；
+- `loadWithConfig` 传入 `weight_ptr/weight_size` 时，表示外部提供内置权重 host 内存；executor 仍需执行一次 H2D，不能直接将其作为 device 基址使用；
 - `loadWithConfig` 传入 `file_constant_mems` 时，表示外置权重 device memory 由外部维护；
 - 当对应字段为空时，executor 按 `model_meta.json` 和 `constants.json` 在内部申请并维护资源。
 - ACL 到 OM2 的资源配置行为需要与 OM 保持一致；
@@ -715,8 +715,8 @@ struct FileConstantMem {
 
 其语义如下：
 
-- 内部维护场景：executor 根据 `work_size` 申请 IO/FM 内存；
-- 外部传入场景：executor 校验 `load_arg.mem_size >= work_size`。
+- 内部维护场景：executor 通过 rt 内存申请接口根据 `work_size` 申请 IO/FM 内存；
+- 外部传入场景：executor 校验 `load_arg.mem_size >= work_size` 并直接使用 `work_ptr`。
 
 对于外置权重目录，executor 侧沿用老流程中的恢复规则：
 
@@ -825,7 +825,7 @@ executor / `FileConst` 模块的依赖建议如下：
 |------|----------|----------|--------------|------|
 | `ge::FileConstantMem` | 纯头文件 / 类型定义 | 承接 `file_constant_mems`，建立用户内存映射 | 是 | 轻依赖 |
 | `JsonFile` | 头文件内联实现 | 读取 `model_meta.json`、`constants.json` | 是 | 轻依赖 |
-| runtime memory / memcpy 接口 | 运行时接口依赖 | H2D、device 地址处理 | 是 | executor 天然依赖 |
+| runtime memory / memcpy 接口 | 运行时接口依赖 | H2D、device 地址处理、内部内存申请 | 是 | executor 天然依赖，内部维护场景统一通过 rt 接口申请 |
 | 路径/文件 helper | 轻实现依赖 | 权重目录恢复、文件存在性检查、路径拼接 | 是 | 建议收敛为小 helper |
 | `FileConstantUtils` 中择出的轻量能力 | 可裁剪实现依赖 | 文件切片读取、文件切片 H2D | 是 | 不直接依赖整类 |
 | `ThreadPool` | 实现依赖 | `COMBINED / INDIVIDUAL` 并行加载 | 是 | `GE context / error_manager` 依赖可接受 |
@@ -836,7 +836,7 @@ executor / `FileConst` 模块的依赖建议如下：
 
 - executor 不再依赖图侧 `AttrUtils / OpDescUtils / NodeUtils / ComputeGraph`；
 - 完整路径通过 `file_name + model_data.weight_path/om_path` 恢复；
-- `MemManager` 作为遗留问题单列，本轮不在 executor 首版方案中写死。
+- 内部维护场景统一通过 rt 内存申请 / 释放接口处理，不再依赖 `MemManager`。
 
 依赖引入计划如下：
 
@@ -844,15 +844,13 @@ executor / `FileConst` 模块的依赖建议如下：
   - 直接在 OM2 executor / `FileConst` 模块中引头文件即可，不需要额外增加独立实现源文件；
 - runtime memory / memcpy 接口、路径/文件 helper
   - 直接在实现文件中引头文件，并在 `runtime/om2/CMakeLists.txt` 中补齐对应依赖；
+  - 内部维护场景的 work memory、内置权重 device buffer 和外置权重 device buffer 统一通过 rt 接口申请；
 - `ThreadPool`
   - 通过在 `runtime/om2/CMakeLists.txt` 中补充对应依赖并在实现文件中引入头文件的方式接入；
   - 若后续决定首版先串行实现，可暂时不启用并行加载逻辑，但依赖接入方式保持不变；
 - `FileConstantUtils` 中择出的轻量能力
   - 不直接依赖整类；
   - 将加载期真正需要的文件切片读取与拷贝能力收敛到 OM2 侧 helper 或 `FileConst` 模块内部，再通过修改 `runtime/om2/CMakeLists.txt` 和引头文件接入；
-- `MemManager`
-  - 当前作为待决策项保留；
-  - 后续需单独确定是由 executor 直接复用 GE 现有内存管理能力，还是通过新的 allocator 抽象间接接入，再决定是否修改 CMake 和引入相关头文件。
 
 ### 6.5 executor 主流程图
 
@@ -872,10 +870,10 @@ sequenceDiagram
     EXE->>EXE: Extract codegen so and internal weight host buffer
 
     EXE->>EXE: PrepareWorkMemory
-    alt external work memory
-        EXE->>EXE: validate mem_size and use dev_ptr
-    else internal work memory
-        EXE->>EXE: allocate work_mem by model_meta.work_size
+    alt external work_ptr
+        EXE->>EXE: validate mem_size and use work_ptr
+    else internal work_ptr
+        EXE->>EXE: allocate work_ptr by rt api
     end
 
     EXE->>EXE: PrepareConstants
@@ -883,7 +881,8 @@ sequenceDiagram
     EXE->>FC: ResolveFileConstWeightDir
     loop for each const in constants.json
         alt INTERNAL
-            EXE->>EXE: use weight_ptr or copy host weight to device
+            EXE->>EXE: use parsed host weight or external weight_ptr host buffer
+            EXE->>EXE: copy host weight to device by H2D
             EXE->>EXE: fill constants by base plus offset
         else COMBINED
             EXE->>FC: PrepareExternalConst
@@ -896,15 +895,15 @@ sequenceDiagram
         end
     end
 
-    EXE->>CRT: Om2ModelCreate with constants and work_mem
-    Note right of CRT: work_mem maps to total_dev_mem_ptr_
+    EXE->>CRT: Om2ModelCreate with constants and work_ptr
+    Note right of CRT: work_ptr maps to total_dev_mem_ptr_
     Note right of CRT: constants[] is the only const input
 ```
 
 该流程中的关键点如下：
 
-- IO/FM 内存由 `model_meta.work_size + load_arg.dev_ptr/mem_size` 共同决定来源和校验逻辑；
-- `INTERNAL` const 统一走 `weight_ptr` 或 parse 后 H2D 得到的内置权重 base；
+- IO/FM 内存由 `model_meta.work_size + load_arg.work_ptr/mem_size` 共同决定来源和校验逻辑；
+- `INTERNAL` const 无论使用 parse 得到的 host 权重还是外部传入的 `weight_ptr`，都统一先执行一次 H2D，再得到内置权重 device base；
 - `COMBINED / INDIVIDUAL` const 统一委托 `FileConst` 模块处理；
 - executor 最终统一组装 `constants[index]`，不再依赖图侧静态信息。
 
