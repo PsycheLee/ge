@@ -1629,6 +1629,7 @@ Status CheckInputReuseMemIndexesOption(const std::map<std::string, std::string> 
 
 Status CheckIoReuseMemIndexesOption(const ComputeGraphPtr &compute_graph,
                                     const std::map<std::string, std::string> &options) {
+  (void)compute_graph;
   bool has_input_set_reuse_mem = false;
   bool has_output_set_reuse_mem = false;
   GE_ASSERT_SUCCESS(CheckInputReuseMemIndexesOption(options, has_input_set_reuse_mem));
@@ -1636,12 +1637,6 @@ Status CheckIoReuseMemIndexesOption(const ComputeGraphPtr &compute_graph,
 
   if ((!has_input_set_reuse_mem) && (!has_output_set_reuse_mem)) {
     return SUCCESS;
-  }
-
-  if (has_input_set_reuse_mem) {
-    GE_ASSERT_TRUE(!compute_graph->GetNeedIteration(),
-                   "[Check][Option]Check option failed because option(%s) conflict with graph iteration.",
-                   OPTION_INPUT_REUSE_MEM_INDEXES);
   }
 
   std::string alloc_mode;
