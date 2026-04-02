@@ -43,7 +43,7 @@
 **实现重点**
 
 - 定义 OM2 const 元信息结构，至少包含 `index / external / file_name / offset / size`；
-- 若 codegen 可稳定定位到源 const 节点，则额外记录 `op_name`，并直接使用源节点 `op_desc->GetName()` 作为 json 展示 key 或调试字段；
+- `constants.json` 中每个 const 条目以 `file_name` 作为 key，value 内写入 `index / external / offset / size`，若 codegen 可稳定定位到源 const 节点，则额外记录 `op_name`；
 - 更新 `SaveConstants` 的 json 输出；
 - 更新 `SaveModelInfo` 或相关元信息输出，补充 `work_size`。
 
@@ -53,7 +53,8 @@
 - 新增断言：
   - `model_meta.json` 中包含 `work_size`
   - `constants.json` 中包含 const 粒度字段
-  - `INTERNAL` 场景下 `index / file_name / offset / size` 正确
+  - `INTERNAL` 场景下 `constant_0: {...}` 这类 key/value 结构正确
+  - `INTERNAL` 场景下 `index / offset / size` 正确
 
 **ST 看护**
 
@@ -316,7 +317,7 @@
 按本计划完成后，验收要求如下：
 
 - `constants.json` 和 `model_meta.json` 能完整表达 executor 所需静态信息；
-- `op_name` 若存在，则来源明确，直接对应源 const 节点名；
+- `op_name` 若存在，则来源明确，直接对应源 const 节点名，并作为 const 条目的辅助字段保存；
 - codegen 统一按 `constants[index]` 消费 const；
 - `FILECONSTANT` 变量名映射稳定生效，`om2_model_utils` 接线顺序与设计一致；
 - 若确认存在 output 侧 `FILECONSTANT` 消费场景，其变量名复用链路也已被纳入实现和 UT；

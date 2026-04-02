@@ -76,13 +76,23 @@ GeRootModelPtr CreateGeRootModelWithAicoreOp() {
     } else {
       op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
       op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 1024));
+      if (op_desc->GetType() == "Add") {
+        op_desc->SetIsInputConst({true, true});
+        auto input_desc0 = op_desc->MutableInputDesc(0);
+        auto input_desc1 = op_desc->MutableInputDesc(1);
+        if ((input_desc0 == nullptr) || (input_desc1 == nullptr)) {
+          return nullptr;
+        }
+        TensorUtils::SetDataOffset(*input_desc0, 0);
+        TensorUtils::SetDataOffset(*input_desc1, 200704);
+      }
     }
   }
 
   const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
-  std::vector<uint64_t> weights_value(64, 1024);
-  const size_t weight_size = weights_value.size() * sizeof(uint64_t);
-  ge_model->SetWeight(Buffer::CopyFrom(reinterpret_cast<uint8_t *>(weights_value.data()), weight_size));
+  std::vector<uint8_t> weights_value(401408, 1U);
+  const size_t weight_size = weights_value.size();
+  ge_model->SetWeight(Buffer::CopyFrom(weights_value.data(), weight_size));
 
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2048);
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weight_size);
@@ -117,6 +127,9 @@ class Om2PackageHelperUt : public testing::Test {
     test_work_dir = EnvPath().GetOrCreateCaseTmpPath(test_case_name);
     const auto ascend_install_path = EnvPath().GetAscendInstallPath();
     setenv("ASCEND_HOME_PATH", ascend_install_path.c_str(), 1);
+    setenv("ASCEND_WORK_PATH", test_work_dir.c_str(), 1);
+    om2_workspace_base_dir_ = std::filesystem::path(test_work_dir) / ".ascend_temp" / ".tmp_om2_workspace";
+    std::filesystem::create_directories(om2_workspace_base_dir_);
     asan_guard_ = std::make_unique<ScopedEnvVar>("ASAN_OPTIONS", "detect_leaks=0:halt_on_error=0");
     lsan_guard_ = std::make_unique<ScopedEnvVar>("LSAN_OPTIONS", "exitcode=0");
   }
@@ -125,12 +138,14 @@ class Om2PackageHelperUt : public testing::Test {
     asan_guard_.reset();
     EnvPath().RemoveRfCaseTmpPath(test_case_name);
     unsetenv("ASCEND_HOME_PATH");
+    unsetenv("ASCEND_WORK_PATH");
   }
 
  public:
   std::string test_case_name;
   std::string test_work_dir;
   const std::string kZipFileBaseName = "fake_test";
+  std::filesystem::path om2_workspace_base_dir_;
 
  private:
   std::unique_ptr<ScopedEnvVar> asan_guard_;
@@ -194,6 +209,7 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
   EXPECT_EQ(model_meta_json.Raw().at("dynamic_batch_info"), JsonFile::json::array());
   EXPECT_EQ(model_meta_json.Raw().at("dynamic_output_shape"), JsonFile::json::array());
   EXPECT_EQ(model_meta_json.Raw().at("dynamic_type"), JsonFile::json(0));
+  EXPECT_EQ(model_meta_json.Raw().at("work_size"), JsonFile::json(2048));
   EXPECT_EQ(model_meta_json.Raw().at("user_designate_shape_order"), JsonFile::json::array());
 
   const JsonFile::json expected_inputs = JsonFile::json::array({
@@ -226,6 +242,28 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
                                                                         {"size", 4}},
                                                                 });
   EXPECT_EQ(model_meta_json.Raw().at("outputs"), expected_outputs);
+
+  size_t constants_config_size = 0;
+  const auto constants_config_buf =
+      archive.ExtractToMem("fake_test/data/constants/model_0_constants_config.json", constants_config_size);
+  ASSERT_NE(constants_config_buf, nullptr);
+  const JsonFile constants_json(reinterpret_cast<const uint8_t *>(constants_config_buf.get()), constants_config_size);
+  ASSERT_TRUE(constants_json.IsValid());
+  EXPECT_EQ(constants_json.Raw().at("weight_size"), JsonFile::json(401408));
+  ASSERT_TRUE(constants_json.Raw().contains("consts"));
+  const auto &consts = constants_json.Raw().at("consts");
+  ASSERT_TRUE(consts.is_object());
+  ASSERT_EQ(consts.size(), 2U);
+  ASSERT_TRUE(consts.contains("constant_0"));
+  ASSERT_TRUE(consts.contains("constant_1"));
+  EXPECT_EQ(consts.at("constant_0").at("index"), JsonFile::json(0));
+  EXPECT_EQ(consts.at("constant_0").at("external"), JsonFile::json("INTERNAL"));
+  EXPECT_EQ(consts.at("constant_0").at("offset"), JsonFile::json(0));
+  EXPECT_EQ(consts.at("constant_0").at("size"), JsonFile::json(200704));
+  EXPECT_EQ(consts.at("constant_1").at("index"), JsonFile::json(1));
+  EXPECT_EQ(consts.at("constant_1").at("external"), JsonFile::json("INTERNAL"));
+  EXPECT_EQ(consts.at("constant_1").at("offset"), JsonFile::json(200704));
+  EXPECT_EQ(consts.at("constant_1").at("size"), JsonFile::json(200704));
 }
 
 TEST_F(Om2PackageHelperUt, ConvertOm2Model_Fail_GenFailedAndRemoveOm2File) {

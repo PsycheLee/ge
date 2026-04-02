@@ -14,16 +14,17 @@
 
 本文档中的“const 元信息”是指针对每一个 const 单独记录的一组描述信息。它本身不是权重数据，也不是设备地址，而是后续打包、加载和地址映射都要依赖的静态描述数据。
 
-在本方案中，const 元信息至少包含以下字段：
+在本方案中，`constants.json` 中的 const 条目采用“以 `file_name` 作为 key”的形式组织，例如：
 
 ```json
 {
-  "op_name": "fc1_weight",
-  "index": 0,
-  "external": "INTERNAL",
-  "offset": 0,
-  "size": 1024,
-  "file_name": "constant_0"
+  "constant_0": {
+    "op_name": "fc1_weight",
+    "index": 0,
+    "external": "INTERNAL",
+    "offset": 0,
+    "size": 1024
+  }
 }
 ```
 
@@ -31,12 +32,12 @@
 
 | 字段 | 含义 |
 |------|------|
+| `constant_0` 这类 key | 当前 const 对应的 `file_name`；外置场景下 executor 用它查用户传入内存并恢复真实文件路径，内嵌场景下则作为 const 的逻辑名称 |
 | index | 当前 codegen const index，用于和 `constants[index]` 对齐 |
 | external | 权重组织方式，取值为 `INTERNAL` / `INDIVIDUAL` / `COMBINED` |
 | offset | 当权重来自内嵌权重块或 combined 外置文件时，对应的偏移 |
 | size | 当前 const 对应权重数据大小 |
-| file_name | 当前 const 对应的权重文件名；内嵌场景也保留该字段，便于统一处理 |
-| op_name | 若 codegen 在收集 const 元信息时可定位到对应的源 const 节点，则使用该节点的 `op_desc->GetName()` 作为展示 key 或辅助标识；executor 不依赖该字段 |
+| op_name | 若 codegen 在收集 const 元信息时可定位到对应的源 const 节点，则使用该节点的 `op_desc->GetName()` 作为辅助标识字段；executor 不依赖该字段 |
 
 const 元信息的职责是“描述 const 应该如何被定位和获取”，不是“保存 const 数据本体”。
 
@@ -353,16 +354,16 @@ using CreateFunc = ge::graphStatus (*)(
 
 #### 5.2.2 const 元信息字段与来源
 
-const 元信息至少包含 `index / external / file_name / offset / size` 五个字段；若 codegen 可以稳定获取到对应 const 的源节点名，则建议额外记录 `op_name`，并优先将其作为 json 中 const 条目的展示 key。executor 运行时仍只依赖 `index / external / file_name / offset / size`，不依赖 `op_name`。其来源如下：
+const 元信息在打包阶段仍至少需要维护 `index / external / file_name / offset / size` 五个字段；其中 `file_name` 在 `constants.json` 中直接作为 const 条目的 key，不再在 value 内重复保存。若 codegen 可以稳定获取到对应 const 的源节点名，则建议额外记录 `op_name`。executor 运行时仍只依赖 `file_name(key) / index / external / offset / size`，不依赖 `op_name`。其来源如下：
 
 | 字段 | 来源 | 说明 |
 |------|------|------|
 | index | 当前 codegen const index | 使用现有 `const_0 / const_1 / ...` 语义 |
 | offset | internal 场景来自 `data_offset`；外置场景承接老 OM FileConst 的静态 offset 语义 | 用于定位内嵌权重或 combined 文件中的具体位置 |
 | size | const 对应 tensor 的静态字节数 | 对应老流程中基于 tensor desc 的大小计算 |
-| file_name | 最终打包落盘文件名 | 承接老 OM 编译期最终文件组织和文件名规整语义 |
+| file_name | const 对外暴露的统一名称；外置场景下对应最终落盘文件名，内嵌场景下对应 const 的逻辑名称 | 承接老 OM 编译期最终文件组织和文件名规整语义，同时保证 `constants.json` 中的 key 唯一 |
 | external | 当前 codegen const 接口与最终落盘方式 | 内嵌 const 沿用当前 `GetIsInputConst() + data_offset` 语义对应 `INTERNAL`；`FILECONSTANT` 参照老流程中按最终 `file_path` 聚合的判别语义，在打包阶段固化为 `COMBINED` 或 `INDIVIDUAL` |
-| op_name | codegen 收集 const 元信息时所定位到的源 const 节点名 | 建议直接使用源节点的 `op_desc->GetName()`；作为 json 展示 key 或调试辅助字段，便于排查，不参与 executor 地址组装 |
+| op_name | codegen 收集 const 元信息时所定位到的源 const 节点名 | 建议直接使用源节点的 `op_desc->GetName()`；作为 json 中的辅助字段，便于排查，不参与 executor 地址组装 |
 
 其中：
 
@@ -484,7 +485,7 @@ aclError Om2ModelCreate(
   - `INTERNAL`：保留内嵌权重块；
   - `COMBINED`：写一个 combined 外置权重文件；
   - `INDIVIDUAL`：写多个 individual 外置权重文件；
-- 统一生成 `constants.json`，写入 `index / external / file_name / offset / size`。
+- 统一生成 `constants.json`，其中每个 const 条目以 `file_name` 作为 key，value 内写入 `index / external / offset / size`，必要时补充 `op_name`。
 
 一句话描述承接关系：
 
