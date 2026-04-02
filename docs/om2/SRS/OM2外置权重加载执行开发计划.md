@@ -43,7 +43,7 @@
 **实现重点**
 
 - 定义 OM2 const 元信息结构，至少包含 `index / external / file_name / offset / size`；
-- 若 codegen 可稳定拿到 const 节点名，则额外记录 `op_name`，仅作为 json 展示 key 或调试字段；
+- 若 codegen 可稳定定位到源 const 节点，则额外记录 `op_name`，并直接使用源节点 `op_desc->GetName()` 作为 json 展示 key 或调试字段；
 - 更新 `SaveConstants` 的 json 输出；
 - 更新 `SaveModelInfo` 或相关元信息输出，补充 `work_size`。
 
@@ -80,7 +80,7 @@
 
 - 扩展 [program_generator_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/program_generator_unittest.cc)
 - 重点覆盖：
-  - `CONSTANT` 的 `index` 固化
+  - 内嵌 const 的 `index` 固化
   - `FILECONSTANT` 可被补充收集
   - 多个 const 编号稳定
 - 视需要扩展 [om2_codegen_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/om2_codegen_unittest.cc)
@@ -128,12 +128,17 @@
 - ACL 到 `LoadOm2ExecutorFromData` 的 `Om2ModelLoadArg` 贯通；
 - `loadWithConfig`、`LoadFromFileWithMem`、`LoadFromMemWithMem` 能将 OM2 路径所需参数正确下传；
 - `QuerySize / QuerySizeFromMem` 能在 OM2 路径下返回正确结果。
+- OM2 的 ACL 资源配置行为与 OM 保持一致；
+- 同类错误场景的错误码与 OM 保持一致。
 
 **实现重点**
 
 - 更新 ACL 侧 OM2 分支
 - 更新 `LoadOm2ExecutorFromData` 新签名
 - OM2 执行器补充 `GetMemAndWeightSize()` 消费 `model_meta.json` / `constants.json`
+- 增加 ACL 行为一致性约束：
+  - 若 OM 路径下未设置用户外置权重内存，则 OM2 路径也不得引入不同的默认用户内存语义；
+  - OM 与 OM2 在相同类型的参数错误、配置错误和资源错误场景下返回一致的错误码。
 
 **UT 看护**
 
@@ -142,6 +147,8 @@
   - `loadWithConfig` OM2 分支路由
   - `LoadFromFileWithMem / LoadFromMemWithMem` OM2 分支组装 `Om2ModelLoadArg`
   - `QuerySize / QuerySizeFromMem` OM2 返回值
+  - 未设置用户外置权重内存时，OM2 行为与 OM 保持一致
+  - 同类错误场景下返回与 OM 一致的错误码
 - 扩展 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc)
 - 验证 `LoadOm2ExecutorFromData` 新签名路径
 
@@ -268,6 +275,9 @@
 - 完成 `loadWithConfig` 到 `Om2ModelCreate` 的全链路联调
 - 验证 `INTERNAL / COMBINED / INDIVIDUAL` 混合存在场景
 - 收敛错误码、日志和边界校验
+- 回归确认 ACL 行为一致性：
+  - OM 不允许的资源配置行为，OM2 也不放开；
+  - 同类错误场景下 OM 与 OM2 使用一致错误码；
 - 明确 `MemManager` 仍为待决策项，不阻塞主功能闭环
 
 **UT 看护**
@@ -292,9 +302,12 @@
 按本计划完成后，验收要求如下：
 
 - `constants.json` 和 `model_meta.json` 能完整表达 executor 所需静态信息；
+- `op_name` 若存在，则来源明确，直接对应源 const 节点名；
 - codegen 统一按 `constants[index]` 消费 const；
 - `Om2ModelCreate` 与 executor 新接口语义一致；
 - ACL 到 OM2 executor 的参数链路打通；
+- ACL 行为与 OM 保持一致，未设置用户外置权重内存等约束场景不出现语义分叉；
+- 同类错误场景下 OM 与 OM2 返回一致错误码；
 - `INTERNAL / COMBINED / INDIVIDUAL` 三种模式均可正常加载；
 - IO/FM 内存、内置权重、外置权重均支持外部传入和内部维护；
 - 对应 UT/ST 全部补齐并通过。

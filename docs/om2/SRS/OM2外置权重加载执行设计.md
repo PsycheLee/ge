@@ -36,7 +36,7 @@
 | offset | 当权重来自内嵌权重块或 combined 外置文件时，对应的偏移 |
 | size | 当前 const 对应权重数据大小 |
 | file_name | 当前 const 对应的权重文件名；内嵌场景也保留该字段，便于统一处理 |
-| op_name | 若 codegen 可获取到对应 const 节点名，则作为 json 中的展示 key 或辅助标识；executor 不依赖该字段 |
+| op_name | 若 codegen 在收集 const 元信息时可定位到对应的源 const 节点，则使用该节点的 `op_desc->GetName()` 作为展示 key 或辅助标识；executor 不依赖该字段 |
 
 const 元信息的职责是“描述 const 应该如何被定位和获取”，不是“保存 const 数据本体”。
 
@@ -153,6 +153,14 @@ OM2 支持外置权重后，用户可以在模型加载前预先分配和初始�
 - OM2 外置权重接口行为与现有 ACL 接口保持一致；
 - 支持 OM2 与 OM 模型加载接口的混合使用。
 
+#### 3.3.2 行为一致性与错误码约束
+
+- OM2 在 ACL 侧的资源配置行为需要与 OM 保持一致；
+- 对于 OM 路径下不允许出现的资源配置方式，OM2 路径也不允许放开；
+- 例如：若 OM 在传给 `ge_executor` 时未设置用户外置权重内存，则 OM2 路径也不能额外引入不同的默认行为；
+- 对于同一类错误场景，OM2 需要与 OM 复用相同的错误码语义；
+- 尤其在外置权重地址缺失、大小不足、路径恢复失败、配置不支持等场景下，OM2 应与 OM 保持同类错误码一致。
+
 ### 3.4 验收标准
 
 #### 3.4.1 功能验收
@@ -210,7 +218,7 @@ OM2 支持外置权重后，用户可以在模型加载前预先分配和初始�
 
 这部分流程中，有两类职责需要区分：
 
-- 编译期可前移的静态职责：const 识别、唯一化、`offset / size / file_name / external` 确定，其中 `CONSTANT` 可直接对应 `INTERNAL`，`FILECONSTANT` 则可参照老流程中按最终 `file_path` 聚合的判别语义确定为 `COMBINED` 或 `INDIVIDUAL`；
+- 编译期可前移的静态职责：const 识别、唯一化、`offset / size / file_name / external` 确定，其中内嵌 const 可沿用当前 `GetIsInputConst() + data_offset` 语义对应 `INTERNAL`，`FILECONSTANT` 则可参照老流程中按最终 `file_path` 聚合的判别语义确定为 `COMBINED` 或 `INDIVIDUAL`；
 - 必须保留在加载期的动态职责：路径恢复、用户地址处理、读文件、申请内存、组装最终可用地址。
 
 ### 4.3 老 OM FileConst 简要时序图
@@ -325,7 +333,7 @@ using CreateFunc = ge::graphStatus (*)(
 
 ### 5.2 改造目标与总体方案
 
-本次方案采用方案 B：
+本次改造采用如下职责拆分：
 
 - `ProgramGenerator` 负责生成结构化 const 元信息；
 - `SaveCodegenArtifacts` 负责调用 codegen，并将 const 元信息返回给打包层；
@@ -345,7 +353,7 @@ using CreateFunc = ge::graphStatus (*)(
 
 #### 5.2.2 const 元信息字段与来源
 
-方案中的 const 元信息至少包含 `index / external / file_name / offset / size` 五个字段；若 codegen 可以稳定获取到对应 const 的节点名，则建议额外记录 `op_name`，并优先将其作为 json 中 const 条目的展示 key。executor 运行时仍只依赖 `index / external / file_name / offset / size`，不依赖 `op_name`。其来源如下：
+const 元信息至少包含 `index / external / file_name / offset / size` 五个字段；若 codegen 可以稳定获取到对应 const 的源节点名，则建议额外记录 `op_name`，并优先将其作为 json 中 const 条目的展示 key。executor 运行时仍只依赖 `index / external / file_name / offset / size`，不依赖 `op_name`。其来源如下：
 
 | 字段 | 来源 | 说明 |
 |------|------|------|
@@ -353,15 +361,15 @@ using CreateFunc = ge::graphStatus (*)(
 | offset | internal 场景来自 `data_offset`；外置场景承接老 OM FileConst 的静态 offset 语义 | 用于定位内嵌权重或 combined 文件中的具体位置 |
 | size | const 对应 tensor 的静态字节数 | 对应老流程中基于 tensor desc 的大小计算 |
 | file_name | 最终打包落盘文件名 | 承接老 OM 编译期最终文件组织和文件名规整语义 |
-| external | 节点类型与最终落盘方式 | `CONSTANT` 对应 `INTERNAL`；`FILECONSTANT` 参照老流程中按最终 `file_path` 聚合的判别语义，在打包阶段固化为 `COMBINED` 或 `INDIVIDUAL` |
-| op_name | codegen 可获取到的 const 节点名 | 作为 json 展示 key 或调试辅助字段，便于排查，不参与 executor 地址组装 |
+| external | 当前 codegen const 接口与最终落盘方式 | 内嵌 const 沿用当前 `GetIsInputConst() + data_offset` 语义对应 `INTERNAL`；`FILECONSTANT` 参照老流程中按最终 `file_path` 聚合的判别语义，在打包阶段固化为 `COMBINED` 或 `INDIVIDUAL` |
+| op_name | codegen 收集 const 元信息时所定位到的源 const 节点名 | 建议直接使用源节点的 `op_desc->GetName()`；作为 json 展示 key 或调试辅助字段，便于排查，不参与 executor 地址组装 |
 
 其中：
 
 - `offset / size` 的静态提取承接了老 `ProcessFileConstantNode` 的能力；
 - `file_name` 的规整承接了老 `SetFileConstantPath / ChangeFilePathAttr` 的语义；
-- `external` 的确定承接了老 OM 中“节点类型 + 按最终 `file_path` 聚合判别 combined / individual”的语义。
-- `op_name` 仅用于提升 json 的可读性和可排查性，不作为运行时查找 key。
+- `external` 的确定承接了老 OM 中“当前 codegen const 接口 + 按最终 `file_path` 聚合判别 combined / individual”的语义。
+- `op_name` 建议在 codegen 收集唯一 const 时，通过其源 const 节点的 `op_desc->GetName()` 获取；仅用于提升 json 的可读性和可排查性，不作为运行时查找 key。
 
 #### 5.2.3 三种模式的统一消费方式
 
@@ -436,7 +444,7 @@ aclError Om2ModelCreate(
 需要修改的重点如下：
 
 - 接收 `ProgramGenerator` 生成的 const 元信息；
-- 根据节点类型和最终打包布局确定 `file_name` 和 `external`，其中 `CONSTANT` 直接对应 `INTERNAL`，`FILECONSTANT` 再参照老流程按最终 `file_path` 聚合的判别语义固化为 `COMBINED` 或 `INDIVIDUAL`；
+- 根据当前 codegen const 接口和最终打包布局确定 `file_name` 和 `external`，其中内嵌 const 沿用 `GetIsInputConst() + data_offset` 语义固化为 `INTERNAL`，`FILECONSTANT` 再参照老流程按最终 `file_path` 聚合的判别语义固化为 `COMBINED` 或 `INDIVIDUAL`；
 - 按三种模式写入实际权重文件：
   - `INTERNAL`：保留内嵌权重块；
   - `COMBINED`：写一个 combined 外置权重文件；
@@ -456,7 +464,7 @@ aclError Om2ModelCreate(
 | 唯一 const 识别与 `index` 固化 | 承接老 OM 对 FileConst 稳定处理单元的静态准备语义 |
 | `offset / size` 静态提取 | 承接老 `ProcessFileConstantNode` 的静态信息提取能力 |
 | `file_name` 规整 | 承接老编译期 `SetFileConstantPath / ChangeFilePathAttr` 的文件名保留语义 |
-| `external` 固化 | 承接老 OM 中 `CONSTANT / FILECONSTANT` 区分以及按最终 `file_path` 聚合判别 `COMBINED / INDIVIDUAL` 的语义 |
+| `external` 固化 | 承接当前 codegen 的内嵌 const 接口语义以及老 OM 按最终 `file_path` 聚合判别 `COMBINED / INDIVIDUAL` 的语义 |
 | 统一生成 `constants[index]` 消费代码 | 为后续 executor 承接老加载期地址落地职责提供统一入口 |
 
 与之对应，以下能力仍保留在 executor：
@@ -652,6 +660,9 @@ struct FileConstantMem {
 - `loadWithConfig` 传入 `weight_ptr/weight_size` 时，表示内置权重 device memory 由外部维护；
 - `loadWithConfig` 传入 `file_constant_mems` 时，表示外置权重 device memory 由外部维护；
 - 当对应字段为空时，executor 按 `model_meta.json` 和 `constants.json` 在内部申请并维护资源。
+- ACL 到 OM2 的资源配置行为需要与 OM 保持一致；
+- 若 OM 路径下未设置用户外置权重内存，则 OM2 路径也不得引入不同的默认用户内存语义；
+- 对于同一类参数错误、配置错误和资源错误，OM2 需要与 OM 保持一致的错误码返回。
 
 为支撑 IO/FM 内存的来源判定，需要在 `model_meta.json` 中新增：
 
@@ -758,6 +769,8 @@ Status CopyFileSliceToDevice(void *dev_ptr,
   - 承接 `GetUserDeviceMemForFileConstant`
 - executor 遍历 `constants.json` 并回填 `constants[index]`
   - 承接老加载期地址落地职责
+- 外置权重地址缺失、大小不足和路径恢复失败时的错误语义
+  - 需要与老 OM 保持一致的错误码类别
 
 #### 6.4.4 依赖分析
 
