@@ -54,6 +54,11 @@ Status NotaskPassBase::Run(ComputeGraphPtr graph) {
       continue;
     }
 
+    if (!CheckFormat(op_desc)) {
+      GELOGI("%s node [%s] format does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+      continue;
+    }
+
     if (!CheckDim(op_desc)) {
       GELOGI("%s node [%s] dim does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
       continue;
