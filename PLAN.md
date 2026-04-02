@@ -1,97 +1,377 @@
-# GE Pass Python化 V1 方案（用户易用版）
+# GE Pass Python化 V1 计划与当前进展
 
-## 概要
+## 1. 目标范围
 
 - 不强制用户先把 pass 打成 whl，也不把 `entry_points` 作为唯一路径。
-- V1 改为双轨模式：开发态支持“路径/模块直传”，发布态支持“pip 包 + entry_points”。
-- Python pass 仍复用现有 GE pass 执行框架与 `ge.es` 构图能力，不新增第二套运行机制。
-- 当前仓直接产出 `ge_py` 主 wheel 和 `cp39-cp312` 多版本 pybind 子 wheel；无匹配版本时走 fallback codegen。
-- `examples/fusion_pass` 下现有 9 个示例全部提供 Python 对照版。
+- V1 采用双轨模式：
+  - 开发态支持路径和模块直传
+  - 发布态支持 pip 包和 `entry_points`
+- Python pass 复用现有 GE pass 执行框架与 `ge.es` 构图能力，不新增第二套执行机制。
+- 当前仓直接产出 `ge_py` 主 wheel 和多版本 native 子 wheel；未命中版本时由 `prepare` 或运行时 fallback 兜底。
+- 当前实现优先打通 `FusionBasePass` 的最小端到端链路；`PatternFusionPass` 和 `DecomposePass` 在后续阶段补齐。
 
-## 关键实现
+## 2. 当前已落地范围
 
-- 新增通用 Python bridge `.so`，继续走 GE 现有 `custom_fusion_passes` 的 `dlopen` 链路。
-- bridge 进入 Python 后统一调用 `ge.pass.bootstrap.load_pass_plugins()`，再把 Python pass 动态注册进现有 `PassRegistry`。
-- `ge.pass.bootstrap` 的发现优先级固定为：
-- 1. 显式传入的路径列表 `py_pass_path`
-- 2. 显式传入的模块列表 `py_pass_module`
-- 3. 已安装插件包的 `entry_points(group="ge.pass.plugins")`
-- 4. 环境变量 `ASCEND_GE_PY_PASS_PATH` 兜底
-- 用户开发态只需要写普通 `.py` 文件或普通 Python package，然后通过路径或模块名告诉 GE/ATC；不需要先做 whl。
-- 用户发布态如果希望团队分发、环境固化、自动发现，再选择把 pass 做成独立 pip 包并声明 `entry_points`。
-- `entry_points` 继续保留，但从“强制要求”降为“产品化分发能力”。
+当前真正打通并验证通过的范围是：
 
-## 公共接口与用户接入
+- Python `FusionBasePass` 的最小注册链路
+- Python `FusionBasePass` 的最小创建/执行/销毁链路
+- Python 侧路径加载、模块加载、`entry_points`、环境变量兜底
+- C++ 侧 `PassRegistry -> FusionPassExecutor -> Python adapter -> pybind bridge -> Python pass` 的端到端 UT
 
-- 新增 Python 包 `ge.pass`，提供：
-- `FusionBasePass`
-- `PatternFusionPass`
-- `DecomposePass`
-- `register_fusion_pass`
-- `register_decompose_pass`
-- `PassStage`
-- `PassContext`
-- `MatchResult`
-- 方法接口默认采用 Python 风格，同时兼容 C++ sample 风格别名：
-- `run` / `Run`
-- `patterns` / `Patterns`
-- `meet_requirements` / `MeetRequirements`
-- `replacement` / `Replacement`
-- 新增统一发现入口：
-- `ge.pass.bootstrap.load_pass_plugins(py_pass_path=None, py_pass_module=None)`
-- `ge.pass.bootstrap.get_registered_passes()`
-- 为后续 Python ATC 入口预留统一参数名：
-- CLI：`--py_pass_path`、`--py_pass_module`
-- C++/GE option：`ge.py_pass_path`、`ge.py_pass_module`
-- Python API：对应 `pass_paths`、`pass_modules` 参数
-- 用户包如果走发布态，entry point group 固定为 `ge.pass.plugins`；模块 import 后通过装饰器完成注册。
+当前还没有完成的范围是：
 
-## `ge.graph` / `ge.es` 补齐
+- `PatternFusionPass` 的 Python 化执行链路
+- `DecomposePass` 的 Python 化执行链路
+- 正式 `bridge so` 落到 `custom_fusion_passes` 并走 GE `dlopen` 装载
+- `Graph/Node/Tensor/TensorDesc/Shape/MatchResult` 的正式 Python wrapper
+- `--py_pass_path` / `--py_pass_module` 的 ATC/GE 产品化入口
+- 多版本 native 子 wheel、`prepare`、fallback codegen
+- `examples/fusion_pass` 的 Python 对照 sample
 
-- 不新做 Python ES，直接复用已有 `ge.es.GraphBuilder`。
-- 补齐 Python pass 编写所需 wrapper：
-- `Graph` borrowed/non-owning 句柄模式
-- `Node.get_input_desc`
-- `Node.update_input_desc`
-- `Node.update_output_desc`
-- `Node.get_input_const_tensor` 或等价接口
-- `TensorDesc`
-- `Shape`
-- `MatchResult` 的命中节点和 captured tensor 访问
-- 为覆盖 decompose sample，一并补齐：
-- `GeUtils.InferShape`
-- `GeUtils.CheckNodeSupportOnAicore`
+## 2.1 当前代码量口径
 
-## 测试与验收
+截至当前工作区，Python pass 主链相关代码量建议按 `cloc` 的“有效代码量”口径看，也就是默认扣掉空行和注释后的代码行数。
 
-- 9 个 sample 的 Python 对照版全部跑通。
-- 开发态路径直传模式可用，不要求用户先打包。
-- 模块名直传模式可用。
-- `entry_points` 自动发现模式可用。
-- 环境变量兜底模式可用。
-- `cp39-cp312` 子 wheel 选择正确。
-- 无匹配版本时 fallback codegen 可用；失败时只禁用 Python pass，不影响 C++ pass。
-- 单个 Python pass 的导入异常、注册异常、执行异常都能隔离。
-- 后续 Python ATC 入口能直接复用 `bootstrap`，无需再做第二套发现逻辑。
+- 纯新增文件有效代码量：约 `1060+` 行
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h`
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h`
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
+  - `api/python/ge/ge/pass/base.py`
+  - `api/python/ge/ge/pass/registry.py`
+  - `api/python/ge/ge/pass/bootstrap.py`
+  - `api/python/ge/ge/pass/_bridge.py`
+  - `api/python/ge/ge/pass/__init__.py`
+  - `api/python/ge/ge/passes/__init__.py`
+  - `api/python/ge/ge/__init__.py`
+  - `api/python/ge/setup.py`
+  - 上述 `13` 个新增文件，`cloc` 统计结果为 `1062` 行有效代码
+- 当前实现主链有效代码量：约 `1320+` 行
+  - C++ 主链相关文件约 `937` 行有效代码
+  - Python 主链相关文件约 `379` 行有效代码
+- 当前测试相关有效代码量：约 `1080+` 行
+  - `reg_pass_unittest.cc`
+  - `fusion_pass_executor_unittest.cc`
+  - `test_pass_bootstrap.py`
+  - 上述 `3` 个测试文件，`cloc` 统计结果为 `1085` 行有效代码
+- 当前“实现 + 验证”主链有效代码量：约 `2400+` 行
+  - 这是更适合评审和排期参考的口径
 
-## 代码量预估
+说明：
 
-- GE bridge 与动态注册：`1000-1400` 行 C++
-- pybind/native trampoline：`1100-1600` 行 C++
-- `ge.pass` 包、bootstrap、双轨发现逻辑：`1000-1500` 行 Python
-- `ge.graph`/`ge.es` wrapper 补齐：`1000-1500` 行
-- 构建、打包、版本选择、fallback：`500-800` 行
-- 9 个 sample、测试、文档：`1800-2600` 行
+- 这里不再使用整文件 `wc -l` 体量，因为那会把许可证头、空行、注释全部算进去，偏大。
+- 这里也没有把整份 `compiler/CMakeLists.txt` 和 `tests/ge/ut/ge/CMakeLists.txt` 的全文件体量算入“新增代码量”，因为这两个文件是老文件上的局部改动，直接按整文件统计会继续放大数字。
 
-- 核心实现代码：`4200-6200` 行
-- 含 sample、测试、文档、打包：`6500-9400` 行
+## 3. 工作任务状态
 
-## 默认约束
+### 3.1 已完成
 
-- 正式开发仓：`/home/gengc/code/open_source/tmp`
-- 当前仓直接构建主 wheel 与多版本子 wheel
-- V1 不强制用户打包 whl
-- V1 默认推荐用户开发态通过 `--py_pass_path` / `--py_pass_module` 接入
-- `entry_points` 作为发布态和团队共享的推荐方式保留
-- 未来 Python ATC 入口与当前 C++ GE 入口复用同一套 `ge.pass.bootstrap` 协议
+| 工作流 | 阶段 | 任务 | 当前状态 | 代码位置 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| A | 阶段 1 | Python pass descriptor 注册表 | 已完成 | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` | 在 C++ 内部维护 `PythonPassDescriptor`、`holder_key -> descriptor`、`pass_name -> create_context` |
+| A | 阶段 1 | 创建期 TLS 上下文注入 | 已完成 | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` | 通过 `PythonPassCreateScope` 在调用通用 creator 前注入当前 Python pass 路由信息 |
+| A | 阶段 1 | `PassRegistry::CreatePass` 统一创建入口 | 已完成 | `compiler/graph/fusion/pass/pass_registry.cc` `compiler/graph/fusion/pass/fusion_pass_executor.cc` | 新 pass 流程已不直接裸调 `create_fn()` |
+| A | 阶段 1 | C++ 侧注册链路 UT | 已完成 | `tests/ge/ut/ge/fusion/pass/reg_pass_unittest.cc` | 已覆盖 TLS 恢复、descriptor 解析、重复 `holder_key` 拒绝等场景 |
+| A | 阶段 2 | `FusionBasePass` adapter/runtime registry | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h` `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` | 引入 `adapter` 和 `holder` 两层，打通 `create/run/destroy` 运行时托管 |
+| A | 阶段 2 | `FusionBasePass` pybind bridge | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` | 已可初始化解释器、导入 `ge.pass._bridge`、创建 holder、执行 Python `run` |
+| A | 阶段 2 | 编译目标接入 | 已完成 | `compiler/CMakeLists.txt` | `ge_compiler` 已编入 `python_fusion_base_pass_adapter.cc` 与 `python_fusion_base_pass_pybind_bridge.cc` |
+| A | 阶段 2 | 端到端 UT 构建链打通 | 已完成 | `tests/ge/ut/ge/CMakeLists.txt` | `ut_fusion_pass_executor_utest` 已显式依赖 `build_es_ge_test`，并补齐 ES 生成头 include |
+| A | 阶段 2 | `FusionBasePass` 端到端 UT | 已完成 | `tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc` | 已通过 native mock 和真实 Python bridge 两组用例 |
+| B | 阶段 1 | Python pass 基类与装饰器 | 已完成 | `api/python/ge/ge/pass/base.py` `api/python/ge/ge/pass/registry.py` | 已提供 `FusionBasePass`、`PatternFusionPass`、`DecomposePass`、`PassStage`、注册装饰器 |
+| B | 阶段 1 | Python 发现入口 | 已完成 | `api/python/ge/ge/pass/bootstrap.py` | 已支持路径、模块、`entry_points`、环境变量四种发现来源 |
+| B | 阶段 1 | Python bridge 辅助层 | 已完成 | `api/python/ge/ge/pass/_bridge.py` | 已提供 descriptor 导出、holder 创建、运行、销毁 |
+| B | 阶段 1 | 用户 import 别名 | 已完成 | `api/python/ge/ge/pass/__init__.py` `api/python/ge/ge/passes/__init__.py` `api/python/ge/ge/__init__.py` | 内部用 `ge.pass`，用户侧用 `ge.passes` |
+| B | 阶段 1 | 打包入口骨架 | 已完成 | `api/python/ge/setup.py` | 已补 `ge.pass.plugins` 入口组 |
+| B | 阶段 2 | Python 侧 UT | 已完成 | `api/python/ge/tests/test_pass_bootstrap.py` | 已覆盖路径、模块、环境变量、`entry_points`、holder 生命周期 |
 
+### 3.2 未完成
+
+| 工作流 | 阶段 | 任务 | 当前状态 | 计划代码位置 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| A | 阶段 2 | 正式 `bridge so` 落地并接 `custom_fusion_passes` | 未开始 | `api/python/ge/ge_api_c_wrapper/` 或 `compiler/graph/fusion/pass/` | 当前 pybind bridge 只在 UT/编译链里可用，还未接 GE 正式 `dlopen` 装载 |
+| A | 阶段 2 | `PatternFusionPass` Python bridge | 未开始 | `compiler/graph/fusion/pass/` | 当前只支持 `FusionBasePass` |
+| A | 阶段 2 | `DecomposePass` Python bridge | 未开始 | `compiler/graph/fusion/pass/` | 当前只支持 `FusionBasePass` |
+| A | 阶段 3 | 解释器生命周期、卸载顺序、长期 session 收敛 | 部分完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` | 当前只覆盖 UT 级生命周期，产品化卸载和 `dlclose` 收敛还没做 |
+| A | 阶段 3 | C wrapper 与真实图对象桥接 | 未开始 | `api/python/ge/ge_api_c_wrapper/` | 当前 Python `graph/context` 还是轻量 dict，不是正式 Graph wrapper |
+| B | 阶段 2 | `PatternFusionPass` Python 接口补齐 | 未开始 | `api/python/ge/ge/pass/` | 基类已在，但未进入可执行态 |
+| B | 阶段 2 | `DecomposePass` Python 接口补齐 | 未开始 | `api/python/ge/ge/pass/` | 基类已在，但未进入可执行态 |
+| B | 阶段 2 | `MatchResult` 正式绑定 | 未开始 | `api/python/ge/ge/pass/base.py` `api/python/ge/ge/graph/` | 当前 `MatchResult` 只是 placeholder |
+| B | 阶段 3 | `Graph/Node/Tensor/TensorDesc/Shape` Python wrapper | 未开始 | `api/python/ge/ge/graph/` | 当前还没有给 Python pass 暴露正式图编辑接口 |
+| B | 阶段 3 | `examples/fusion_pass` Python 对照 sample | 未开始 | `examples/fusion_pass/` | 当前只有 UT 里的临时 Python pass 文件 |
+| A+B | 阶段 3 | `--py_pass_path` / `--py_pass_module` 产品化入口 | 未开始 | `api/atc/` 或 CLI option 注册点 | 当前 UT 通过 `PythonPassPluginConfig` 直接传配置 |
+| A+B | 阶段 4 | 多版本 native 子 wheel、`prepare`、fallback codegen | 未开始 | `api/python/ge/setup.py` 与后续打包脚本 | 当前只有最小 `setup.py` 骨架 |
+| A+B | 阶段 4 | ST 与安装态验证 | 未开始 | `tests/ge/st/` | 当前只完成 UT 和 Python unittest |
+
+### 3.3 关键改动点的必要性
+
+| 改动点 | 为什么需要 | 代码位置 |
+| --- | --- | --- |
+| `PythonPassDescriptor` | C++ 现有 `PassRegistry` 只认识静态 C++ pass；Python pass 必须先被正规化成一份可注册、可路由、可校验的 descriptor，才能复用现有 pass 执行框架 | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` |
+| 创建期 `TLS` | 当前 `CreateFusionPassFn` 还是无参函数指针，通用 Python creator 本身不知道“当前要创建哪个 Python pass”；TLS 用来在不改外部 ABI 的前提下，把 `holder_key/pass_name/kind` 这种最小路由信息临时透传给 creator | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` |
+| `PassRegistry::CreatePass` 统一入口 | 如果仍然在 executor 里直接裸调 `create_fn()`，就没有地方注入 Python 创建上下文；统一入口是把新老 pass 创建行为收口到一个可扩展的内部 helper 里 | `compiler/graph/fusion/pass/pass_registry.cc` `compiler/graph/fusion/pass/fusion_pass_executor.cc` |
+| `adapter` | `FusionPassExecutor` 只认 `FusionBasePass *`，不能直接执行 Python 对象；adapter 的职责是对外伪装成一个普通 C++ pass，对内把 `Run` 调用转发到 Python runtime | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h` `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` |
+| `holder` | 真正的 Python pass instance、GIL、异常、引用计数都不适合直接挂在 executor 持有的 `FusionBasePass` 对象上；holder 负责托管 Python runtime 资源，把 C++ pass 生命周期和 Python 实例生命周期隔开 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` `api/python/ge/ge/pass/_bridge.py` |
+| runtime registry | 需要一个以 `holder_key` 为主键的运行时中心，统一管理 `create/run/destroy` callback、holder 懒创建、引用计数和锁；否则 adapter 自身会过重，且多实例共享和回收很难收口 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` |
+| pybind bridge | C++ 侧需要真正跨到 Python：初始化解释器、拿 GIL、导入 Python 模块、把 descriptor 和 run 参数传过去、再把 Python 异常翻译回 GE `Status`；这层职责既不是 executor，也不该放到纯 Python 包里 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` |
+| `bootstrap.py` | Python 发现机制必须统一，否则 C++ GE 入口、未来 Python ATC 入口、UT 和用户手工加载会分裂成多套协议；`bootstrap.py` 用来固定 path/module/entry_points/env 的优先级 | `api/python/ge/ge/pass/bootstrap.py` |
+| `registry.py` 装饰器注册 | 用户侧需要 Pythonic 的写法，不能要求每个 Python 用户手写 descriptor；装饰器把“类定义”自动转换成 bridge 可消费的 `PassDescriptor` | `api/python/ge/ge/pass/registry.py` |
+| `_bridge.py` | C++ bridge 直接操控用户 pass 包细节会太重，也不利于后续 Python ATC 复用；`_bridge.py` 负责提供稳定的 Python 侧协议面：导 descriptor、建 holder、run、destroy | `api/python/ge/ge/pass/_bridge.py` |
+| `ge.passes` 别名 | `pass` 是 Python 关键字，用户没法自然写 `from ge.pass import ...`；保留内部 `ge.pass` 给 bridge 用，再通过 `ge.passes` 暴露给用户，能兼顾实现和 Python 语法体验 | `api/python/ge/ge/pass/__init__.py` `api/python/ge/ge/passes/__init__.py` |
+| UT 显式依赖 `build_es_ge_test` | 当前 `fusion_pass_executor_unittest.cc` 依赖 `es_ge_test_ops.h`，如果 UT 目标不显式依赖 ES 代码生成，就会出现“本地偶现缺头”的伪失败；把这条依赖写死后，UT 才能稳定复现和验收 | `tests/ge/ut/ge/CMakeLists.txt` |
+
+### 3.4 视角：如果删掉这一层会出什么问题
+
+#### 如果删掉 `PythonPassDescriptor`
+
+- C++ 侧无法把 Python pass 正规化成统一的注册单元。
+- `PassRegistry` 只能看到一个“通用 Python creator”，却不知道它对应哪个 pass、哪个 stage、哪个 kind。
+- 后续做去重、日志、错误定位、按 stage 过滤时都没有稳定主键。
+
+对应代码位置：
+
+- `compiler/graph/fusion/pass/pass_registry.h`
+- `compiler/graph/fusion/pass/pass_registry.cc`
+
+#### 如果删掉创建期 `TLS`
+
+- 当前 `CreateFusionPassFn` 还是无参函数指针，通用 creator 在被调用时拿不到“现在到底要创建哪个 Python pass”。
+- 结果要么必须改对外 ABI，要么 creator 里只能写死一个 pass，无法支持多 Python pass 并存。
+- 也就没法在不改外部接口的前提下，把 Python pass 动态挂进现有注册体系。
+
+对应代码位置：
+
+- `compiler/graph/fusion/pass/pass_registry.h`
+- `compiler/graph/fusion/pass/pass_registry.cc`
+
+#### 如果删掉 `PassRegistry::CreatePass` 统一入口
+
+- executor 仍然会直接裸调 `create_fn()`，那就没有一个集中位置可以做 TLS 注入、后续也没法插入统计、审计、实例化策略扩展。
+- Python pass 和 C++ pass 的创建路径会在 executor 里分叉，后续维护成本会越来越高。
+
+对应代码位置：
+
+- `compiler/graph/fusion/pass/pass_registry.cc`
+- `compiler/graph/fusion/pass/fusion_pass_executor.cc`
+
+#### 如果删掉 `adapter`
+
+- `FusionPassExecutor` 只认 `FusionBasePass *`，不能直接持有和调用 Python 对象。
+- 那就只能改 executor 的核心接口去理解 Python，这会把整个 pass 框架都拖进多语言分支逻辑里。
+- adapter 的作用就是把“对 executor 来说还是一个普通 C++ pass”这件事保住。
+
+对应代码位置：
+
+- `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h`
+- `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+
+#### 如果删掉 `holder`
+
+- Python pass instance、GIL、异常信息、引用计数就只能直接挂在 adapter 上。
+- adapter 会同时承担“GE pass 对象”和“Python runtime 资源容器”两种职责，生命周期会强耦合。
+- 一旦未来接 `dlclose`、解释器收敛、重复初始化，很容易在析构顺序上踩雷。
+
+对应代码位置：
+
+- `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+- `api/python/ge/ge/pass/_bridge.py`
+
+#### 如果删掉 runtime registry
+
+- `create/run/destroy` 的 callback、holder 懒创建、引用计数、并发控制都只能散落在 adapter 里。
+- 多个 adapter 实例之间就无法共享同一个 holder 生命周期，也没地方统一做 `Acquire/Release`。
+- 后续想支持更多 pass kind 时，会把 adapter 代码膨胀成一坨不可维护的状态机。
+
+对应代码位置：
+
+- `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+
+#### 如果删掉 pybind bridge
+
+- C++ 就没有正式路径进入 Python：没法初始化解释器、拿 GIL、导入 Python 模块、翻译 Python 异常。
+- 只能退化成纯 mock callback UT，证明不了真正的 Python 端到端执行链。
+- 也就是说可以测到“C++ 插槽存在”，但测不到“Python pass 真能跑”。
+
+对应代码位置：
+
+- `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h`
+- `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
+
+#### 如果删掉 `bootstrap.py`
+
+- 路径加载、模块加载、`entry_points`、环境变量四套发现逻辑会分散到多个入口里。
+- GE C++ 入口、未来 Python ATC 入口、单测入口可能各自实现一套加载顺序，最终行为不一致。
+- 用户今天在 UT 里能加载，明天在产品入口里不一定还能加载。
+
+对应代码位置：
+
+- `api/python/ge/ge/pass/bootstrap.py`
+
+#### 如果删掉 `registry.py` 装饰器注册
+
+- 用户必须手工拼 descriptor，或用非 Pythonic 的显式注册语句。
+- 这会直接拉高 Python pass 的编写门槛，也会让用户代码和 bridge 协议耦合得太死。
+- 装饰器的意义是把“声明一个 pass 类”和“完成注册”收成同一件自然的 Python 事情。
+
+对应代码位置：
+
+- `api/python/ge/ge/pass/registry.py`
+
+#### 如果删掉 `_bridge.py`
+
+- C++ pybind bridge 就得直接操作用户 pass 包内部实现细节。
+- 一旦 Python 侧注册表、holder 组织方式、返回格式有调整，C++ 就要跟着改，边界会非常脆。
+- `_bridge.py` 的价值是给 C++ 提供一个稳定、很薄的协议面。
+
+对应代码位置：
+
+- `api/python/ge/ge/pass/_bridge.py`
+
+#### 如果删掉 `ge.passes` 别名
+
+- 用户只能面对内部模块名 `ge.pass`，但 `pass` 是 Python 关键字，用户体验很差，也容易踩语法边界。
+- 内部桥接层仍然需要 `ge.pass` 这个稳定模块名，所以不能简单重命名整个内部实现。
+- `ge.passes` 的必要性在于兼顾实现稳定性和用户侧 Pythonic 体验。
+
+对应代码位置：
+
+- `api/python/ge/ge/pass/__init__.py`
+- `api/python/ge/ge/passes/__init__.py`
+
+#### 如果删掉 UT 对 `build_es_ge_test` 的显式依赖
+
+- `ut_fusion_pass_executor_utest` 在一些 build tree 下会找不到 `es_ge_test_ops.h`。
+- 这种失败不是功能问题，而是构建依赖没收口，会让阶段验收结果变成偶现。
+- 评审时这类问题最容易被误判成“新功能不稳定”，所以必须在 CMake 里把依赖写死。
+
+对应代码位置：
+
+- `tests/ge/ut/ge/CMakeLists.txt`
+
+## 4. 当前实现的关键边界
+
+- 当前已实现的 Python pass 执行范围仅限 `FusionBasePass`。
+- 当前 pybind bridge 只把 `graph` 以轻量 dict 形式传给 Python，暂未暴露真实 Graph/Node/Tensor 对象。
+- 当前产品化装载入口还没接到 `custom_fusion_passes` 的正式 `.so` 装载路径；现在主要通过 UT 验证这条链路。
+- 当前 `setup.py` 只提供最小包骨架，还没有多 Python 版本子 wheel、`prepare` 和 fallback 编译流程。
+
+## 5. 验收与当前结果
+
+### 5.1 已完成验证
+
+- Python 单测通过：
+  - 命令：`PYTHONPATH=api/python/ge python3 -m unittest discover -s api/python/ge/tests -p "test_*.py"`
+  - 结果：`5/5` 通过
+- `FusionBasePass` 端到端 UT 通过：
+  - 目标：`cmake-build-gcov-mypkg6/tests/ge/ut/ge/ut_fusion_pass_executor_utest`
+  - 命令：`PYTHONPATH=api/python/ge ASAN_OPTIONS=detect_leaks=0 LSAN_OPTIONS=detect_leaks=0 ./cmake-build-gcov-mypkg6/tests/ge/ut/ge/ut_fusion_pass_executor_utest --gtest_filter=UtestFusionPassExecutor.PythonFusionBasePass_* --gtest_color=no`
+  - 结果：新增 `4` 个用例全部通过
+
+### 5.2 已验证通过的用例
+
+- `PythonFusionBasePass_Run_CreateExecuteDestroy`
+- `PythonFusionBasePass_Run_Failed`
+- `PythonFusionBasePass_PybindBridge_RunSuccess`
+- `PythonFusionBasePass_PybindBridge_RunFailedOnPythonException`
+
+对应代码位置：
+
+- `tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc`
+
+## 6. 一个 Python FusionBasePass 的端到端流程
+
+### 6.1 流程图
+
+```mermaid
+flowchart TD
+    A[用户 Python pass 文件<br/>@register_fusion_pass] --> B[Python registry.py<br/>生成 PassDescriptor]
+    B --> C[bootstrap.py<br/>按 path/module/entry_points/env 加载模块]
+    C --> D[_bridge.py<br/>load_and_get_pass_descriptors]
+    D --> E[C++ pybind bridge<br/>RegisterPythonFusionBasePassesFromPlugin]
+    E --> F[C++ runtime registry<br/>RegisterPythonFusionBasePass]
+    F --> G[PassRegistry<br/>RegisterPythonPass]
+    G --> H[FusionPassExecutor::InitPassesIfNeed]
+    H --> I[PassRegistry::CreatePass<br/>TLS 注入 create_context]
+    I --> J[CreatePythonFusionBasePassAdapter]
+    J --> K[PythonFusionBasePassRuntimeRegistry::Acquire]
+    K --> L[pybind bridge CreateHolder]
+    L --> M[_bridge.py create_pass_holder<br/>实例化 Python pass]
+    M --> N[FusionPassExecutor::RunPasses]
+    N --> O[PythonFusionBasePassAdapter::Run]
+    O --> P[PythonFusionBasePassRuntimeRegistry::Run]
+    P --> Q[pybind bridge Run]
+    Q --> R[_bridge.py run_fusion_base_pass]
+    R --> S[Python pass instance.run]
+    S --> T[状态返回到 C++ executor]
+    T --> U[executor 析构]
+    U --> V[PythonFusionBasePassAdapter 析构]
+    V --> W[PythonFusionBasePassRuntimeRegistry::Release]
+    W --> X[pybind bridge DestroyHolder]
+    X --> Y[_bridge.py destroy_pass_holder]
+```
+
+### 6.2 分段说明与代码位置
+
+#### 注册阶段
+
+- 用户在 Python 文件里写：
+  - `@register_fusion_pass(...)`
+  - `class XxxPass(FusionBasePass):`
+- 注册装饰器把类转换成 `PassDescriptor`：
+  - `api/python/ge/ge/pass/registry.py`
+- 模块发现由 `bootstrap.py` 完成：
+  - `api/python/ge/ge/pass/bootstrap.py`
+- Python 侧向 C++ 导出 descriptor 列表：
+  - `api/python/ge/ge/pass/_bridge.py`
+- C++ pybind bridge 拉取 descriptor 并逐个注册：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
+- C++ 运行时 registry 保存 callback 与 holder 管理单元：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+- `PassRegistry` 保存 `pass_name -> create_context` 和 `holder_key -> descriptor`：
+  - `compiler/graph/fusion/pass/pass_registry.cc`
+
+#### 创建实例阶段
+
+- `FusionPassExecutor` 在初始化 pass 时拿到 `FusionPassRegistrationData`：
+  - `compiler/graph/fusion/pass/fusion_pass_executor.cc`
+- `PassRegistry::CreatePass` 在调用通用 creator 前注入 TLS：
+  - `compiler/graph/fusion/pass/pass_registry.cc`
+- `CreatePythonFusionBasePassAdapter()` 从 TLS 解析当前 Python pass descriptor：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+- `PythonFusionBasePassRuntimeRegistry::Acquire` 为当前 adapter 获取 holder 引用，并在 holder 不存在时懒创建：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+- pybind bridge 调 `_bridge.create_pass_holder(holder_key)` 创建真实 Python 实例：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
+  - `api/python/ge/ge/pass/_bridge.py`
+
+#### 运行阶段
+
+- `FusionPassExecutor::RunPasses` 调 `pass->Run(graph, context)`：
+  - `compiler/graph/fusion/pass/fusion_pass_executor.cc`
+- `PythonFusionBasePassAdapter::Run` 把调用转发给 runtime registry：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+- runtime registry 调 pybind bridge 的 `run` callback：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+- pybind bridge 把 `GraphPtr` 和 `CustomPassContext` 转成 Python 参数并调用 `_bridge.run_fusion_base_pass(...)`：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
+- `_bridge.py` 拿到 holder 对应的 Python instance，最终调用 `instance.run(graph, context)`：
+  - `api/python/ge/ge/pass/_bridge.py`
+
+#### 销毁阶段
+
+- `FusionPassExecutor` 析构时释放 C++ pass：
+  - `compiler/graph/fusion/pass/fusion_pass_executor.cc`
+- `PythonFusionBasePassAdapter` 析构后走 `Release`：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+- `Release` 在最后一个 adapter 引用释放时销毁 holder：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
+- pybind bridge 调 `_bridge.destroy_pass_holder(holder_key)`：
+  - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
+  - `api/python/ge/ge/pass/_bridge.py`
+
+## 7. 下一阶段建议
+
+- 先沿用当前 `FusionBasePass` 打通方式，复制到 `PatternFusionPass`。
+- 再补 `DecomposePass` 和 `MatchResult` 的真实桥接。
+- 然后把正式 `bridge so` 接到 GE 的 `custom_fusion_passes` 装载链路。
+- 最后再做 Graph wrapper、sample、ATC 参数、多版本子 wheel 与 fallback。
