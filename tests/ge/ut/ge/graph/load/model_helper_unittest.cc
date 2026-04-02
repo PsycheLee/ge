@@ -1491,6 +1491,91 @@ TEST_F(UtestModelHelper, CustomOpSoLoaderCleanupKeepsUserCacheDirAndClosesHandle
   CleanupDirForModelHelperUt(cache_dir);
 }
 
+TEST_F(UtestModelHelper, CustomOpSoLoaderLoadSamePathSameContentSkipsReload) {
+  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
+  std::string source_so_path;
+  ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
+  std::vector<char_t> so_data;
+  ASSERT_TRUE(ReadSoDataForModelHelperUt(source_so_path, so_data));
+  const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_same_path_ut.so", "vendor_ut", so_data);
+  ASSERT_NE(so_bin, nullptr);
+
+  const std::string cache_dir =
+      "/tmp/custom_op_loader_ut_same_content_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid());
+  CleanupDirForModelHelperUt(cache_dir);
+  ASSERT_EQ(CreateDir(cache_dir), 0);
+  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, cache_dir.c_str(), 1);
+
+  std::string restored_so_path;
+  {
+    CustomOpSoLoader loader;
+    ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
+    ASSERT_EQ(loader.loaded_bin_fingerprints_.size(), 1U);
+    restored_so_path = loader.loaded_handles_.begin()->first;
+
+    ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+    EXPECT_EQ(loader.loaded_handles_.size(), 1U);
+    EXPECT_EQ(loader.loaded_bin_fingerprints_.size(), 1U);
+    EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+
+    loader.Cleanup();
+    EXPECT_TRUE(loader.loaded_handles_.empty());
+    EXPECT_TRUE(loader.loaded_bin_fingerprints_.empty());
+  }
+
+  EXPECT_EQ(mmAccess2(cache_dir.c_str(), M_F_OK), EN_OK);
+  EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+  CleanupPathForModelHelperUt(restored_so_path);
+  CleanupDirForModelHelperUt(cache_dir);
+}
+
+TEST_F(UtestModelHelper, CustomOpSoLoaderLoadSamePathDifferentContentShouldFail) {
+  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
+  std::string source_so_path;
+  ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
+  std::vector<char_t> so_data;
+  ASSERT_TRUE(ReadSoDataForModelHelperUt(source_so_path, so_data));
+  ASSERT_FALSE(so_data.empty());
+
+  const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_conflict_ut.so", "vendor_ut", so_data);
+  ASSERT_NE(so_bin, nullptr);
+
+  std::vector<char_t> modified_so_data = so_data;
+  modified_so_data[0U] = static_cast<char_t>(modified_so_data[0U] ^ 0x1);
+  const auto modified_so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_conflict_ut.so", "vendor_ut",
+                                                                   modified_so_data);
+  ASSERT_NE(modified_so_bin, nullptr);
+
+  const std::string cache_dir =
+      "/tmp/custom_op_loader_ut_conflict_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid());
+  CleanupDirForModelHelperUt(cache_dir);
+  ASSERT_EQ(CreateDir(cache_dir), 0);
+  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, cache_dir.c_str(), 1);
+
+  std::string restored_so_path;
+  {
+    CustomOpSoLoader loader;
+    ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
+    ASSERT_EQ(loader.loaded_bin_fingerprints_.size(), 1U);
+    restored_so_path = loader.loaded_handles_.begin()->first;
+
+    EXPECT_NE(loader.LoadCustomOpSoBins({modified_so_bin}), SUCCESS);
+    EXPECT_EQ(loader.loaded_handles_.size(), 1U);
+    EXPECT_EQ(loader.loaded_bin_fingerprints_.size(), 1U);
+
+    loader.Cleanup();
+    EXPECT_TRUE(loader.loaded_handles_.empty());
+    EXPECT_TRUE(loader.loaded_bin_fingerprints_.empty());
+  }
+
+  EXPECT_EQ(mmAccess2(cache_dir.c_str(), M_F_OK), EN_OK);
+  EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+  CleanupPathForModelHelperUt(restored_so_path);
+  CleanupDirForModelHelperUt(cache_dir);
+}
+
 TEST_F(UtestModelHelper, LoadOpSoBinDataFail)
 {
   OmFileLoadHelper load_helper;
