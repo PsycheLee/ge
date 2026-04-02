@@ -126,6 +126,7 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/cpu_queue_schedule_unittest.cc"
     "graph/load/model_parser_base_unittest.cc"
     "executor/ge_executor_unittest.cc"
+    "executor/ge_executor_aclrtmemcpy_unittest.cc"
     "executor/om2_model_executor_unittest.cc"
     "executor/executor_utils_unittest.cc"
     "executor/runtime/model_rt_var_manager_unittest.cc"
