@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "solver_pass_manager/stub_model_info.h"
+#include "stub_solver_model_info.h"
 namespace att {
 ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
 {

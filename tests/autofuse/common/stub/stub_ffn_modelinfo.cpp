@@ -9,7 +9,7 @@
  */
 
 #include <iostream>
-#include "ffn/stub_modelinfo.h"
+#include "stub_ffn_modelinfo.h"
 namespace att {
 ModelInfo GenFFNModelInfo() {
   ModelInfo model_info;

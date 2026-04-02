@@ -13,7 +13,10 @@ add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(UT_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 
 file(GLOB SOURCES
-        ${TOP_DIR}/tests/autofuse/ut/att/testcase/test_expr/*.cpp
+        ${TOP_DIR}/tests/autofuse/common/stub/stub_model_info.cpp
+        ${TOP_DIR}/tests/autofuse/common/stub/stub_matmul_modelinfo.cpp
+        ${TOP_DIR}/tests/autofuse/common/stub/stub_solver_model_info.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/preprocess/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_gen/axes_reorder_gen/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
@@ -21,7 +24,7 @@ file(GLOB SOURCES
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass/l0_solver/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass/l2_solver/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass/general_solver/*.cpp
-        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_manager/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_manager/test_solver_pass_manager.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/util/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/generator/att_generator_unittest.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/api_perf_register/*.cpp
@@ -33,7 +36,7 @@ file(GLOB SOURCES
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/equivalent_graph_recongnizer/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/ascir/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/check_input/*.cpp
-        ${TOP_DIR}/tests/autofuse/ut/att/testcase/matmul/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/matmul/test_matmul.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/concat/*.cpp
         ${TOP_DIR}/tests/autofuse/ut/att/utils/*.cpp
     )
@@ -47,6 +50,7 @@ target_link_directories(att_ut PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/tests/autofuse/ut/att/testcase
         ${TOP_DIR}/tests/autofuse/ut/att/utils
+        ${TOP_DIR}/tests/autofuse/common/stub
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info
         ${TOP_DIR}/
         ${TOP_DIR}/compiler/graph/optimize/autofuse

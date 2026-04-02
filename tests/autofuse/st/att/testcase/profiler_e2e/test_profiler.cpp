@@ -14,7 +14,7 @@
 #include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/preprocess/args_manager.h"
-#include "stub/stub_model_info.h"
+#include "stub_model_info.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "common/test_common_utils.h"

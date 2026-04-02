@@ -13,7 +13,7 @@
 #include <string>
 #include <regex>
 #include "gtest/gtest.h"
-#include "ffn/stub_modelinfo.h"
+#include "stub_ffn_modelinfo.h"
 #include "gen_tiling_impl.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"

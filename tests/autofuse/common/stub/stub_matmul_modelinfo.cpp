@@ -9,7 +9,7 @@
  */
 
 #include <iostream>
-#include "matmul/stub_modelinfo.h"
+#include "stub_matmul_modelinfo.h"
 namespace att {
 ModelInfo GenMatmulModelInfo() {
   ModelInfo model_info;

@@ -9,7 +9,8 @@
  */
 
 #include <iostream>
-#include "stub/stub_model_info.h"
+#include "stub_model_info.h"
+#include "reuse_group_utils/reuse_group_utils.h"
 namespace att {
 ModelInfo CreateModelInfo(const ge::ExprType expr_type)
 {
@@ -19,7 +20,7 @@ ModelInfo CreateModelInfo(const ge::ExprType expr_type)
   if (expr_type == ge::ExprType::kExprConstantRation) {
     default_expr = ge::Symbol(8, "tmp") / ge::Symbol(3, "tmp");
   } else if (expr_type == ge::ExprType::kExprConstantInteger) {
-    default_expr = ge::Symbol(2, "tmp");
+    default_expr = ge::Symbol(16, "tmp");
   } else if (expr_type == ge::ExprType::kExprVariable) {
     is_const = false;
   }
@@ -86,7 +87,6 @@ ModelInfo CreateModelInfo(const ge::ExprType expr_type)
   test_optional.data_type = "int32_t";
   test_optional.min_value = "1";
   test_optional.max_value = "100";
-  model_info.graph_input_infos.optional_atts[1U] = test_optional;
   
   // set n
   Expr expr_n = CreateExpr("n_size");

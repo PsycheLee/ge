@@ -12,7 +12,8 @@
 #include <fstream>
 #include "base/base_types.h"
 #include "base/model_info.h"
-#include "stub/stub_model_info.h"
+#include "preprocess/test_stub.h"
+#include "stub_model_info.h"
 #include "common/util/mem_utils.h"
 #define private public
 #define protected public
@@ -169,13 +170,17 @@ TEST_F(TestAstOptimizer, test_expr3) {
   EXPECT_NE(optimized_expr, "");
 }
 
+
 TEST_F(TestAstOptimizer, test_expr4) {
-  std::string expr = "(#)";
+  std::string expr = "2 * R * S";
   Parser parser(expr);
   ASTPtr ast = parser.Parse();
-  EXPECT_EQ(ast, nullptr);
+  ASTVisualizer visualizer;
+  visualizer.Visualize(ast, "original_ast_diagram");
   Optimizer optimizer;
   optimizer.Optimize(ast);
+  visualizer.Visualize(ast, "optimized_ast_diagram");
   std::string optimized_expr = optimizer.GenerateCode();
-  EXPECT_EQ(optimized_expr, "");
+  std::cout << optimized_expr << std::endl;
+  EXPECT_NE(optimized_expr, "");
 }

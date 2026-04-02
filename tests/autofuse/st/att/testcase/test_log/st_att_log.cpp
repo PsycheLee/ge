@@ -12,7 +12,7 @@
 #include <regex>
 #include "gtest/gtest.h"
 #include "base/model_info.h"
-#include "stub/stub_model_info.h"
+#include "stub_model_info.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "result_checker_utils.h"

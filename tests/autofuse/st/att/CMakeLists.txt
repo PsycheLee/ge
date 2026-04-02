@@ -15,10 +15,13 @@ add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(ST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 
 file(GLOB SOURCES
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/matmul/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/ffn/*.cpp
+        ${TOP_DIR}/tests/autofuse/common/stub/stub_model_info.cpp
+        ${TOP_DIR}/tests/autofuse/common/stub/stub_matmul_modelinfo.cpp
+        ${TOP_DIR}/tests/autofuse/common/stub/stub_ffn_modelinfo.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/matmul/test_matmul.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/ffn/test_ffn.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/att_st_test/att_test.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/test_expr/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/preprocess/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/axes_reorder_solver_gen/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
@@ -58,6 +61,7 @@ target_link_directories(att_st PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_include_directories(att_st PRIVATE
         ${TOP_DIR}/tests/autofuse/st/att/testcase
         ${TOP_DIR}/tests/autofuse/st/att/utils
+        ${TOP_DIR}/tests/autofuse/common/stub
         ${TOP_DIR}
         ${TOP_DIR}/compiler/graph/optimize/autofuse
         ${TOP_DIR}/common

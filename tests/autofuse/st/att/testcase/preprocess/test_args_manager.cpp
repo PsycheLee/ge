@@ -12,8 +12,8 @@
 #include <fstream>
 #include "base/base_types.h"
 #include "base/model_info.h"
-#include "test_expr/test_stub.h"
-#include "stub/stub_model_info.h"
+#include "preprocess/test_stub.h"
+#include "stub_model_info.h"
 #include "common/util/mem_utils.h"
 #define private public
 #define protected public

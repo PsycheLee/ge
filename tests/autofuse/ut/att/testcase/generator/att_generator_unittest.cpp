@@ -27,7 +27,7 @@
 #include <symengine/add.h>
 #include <symengine/mul.h>
 #include <symengine/integer.h>
-#include "solver_pass_manager/stub_model_info.h"
+#include "stub_solver_model_info.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "base/base_types.h"

@@ -13,7 +13,7 @@
 #include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/solver_pass_gen/solver_pass_manager.h"
-#include "stub/stub_model_info.h"
+#include "stub_model_info.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "test_common_utils.h"

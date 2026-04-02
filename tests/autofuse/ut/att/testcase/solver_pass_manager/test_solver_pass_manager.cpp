@@ -14,7 +14,7 @@
 #define private public
 #define protected public
 #include "generator/solver_pass_gen/solver_pass_manager.h"
-#include "solver_pass_manager/stub_model_info.h"
+#include "stub_solver_model_info.h"
 #include <symengine/functions.h>
 #include <symengine/simplify.h>
 #include <symengine/integer.h>
