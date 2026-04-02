@@ -64,6 +64,21 @@ class TensorUtils {
                                                       int64_t &mem_size);
   // 待废弃接口，为保持兼容暂时保留。后续请使用GetTensorMemorySizeInBytesWithAutoPadding替代GetTensorMemorySizeInBytes.
   static ge::graphStatus GetTensorMemorySizeInBytes(const GeTensorDesc &desc_temp, int64_t &size_temp);
+
+  /**
+   * @brief Calculate tensor memory size with automatic alignment padding.
+   *
+   * This function calculates the tensor memory size with automatic alignment padding
+   * added, ensuring the memory allocation meets hardware alignment requirements.
+   * Compared to GetTensorMemorySizeInBytes, this function additionally considers
+   * the actual SoC padding size.
+   *
+   * @param [in] desc_temp Tensor descriptor containing shape, data type, format, etc.
+   * @param [out] size_temp Calculated memory size in bytes, including alignment padding.
+   * @return ge::GRAPH_SUCCESS on success; ge::GRAPH_FAILED on failure.
+   *
+   * @note Recommended to use this function instead of GetTensorMemorySizeInBytes.
+   */
   static ge::graphStatus GetTensorMemorySizeInBytesWithAutoPadding(const GeTensorDesc &desc_temp, int64_t &size_temp);
   static ge::graphStatus GetTensorSizeInBytes(const GeTensorDesc &desc_temp, int64_t &size_temp);
   static ge::graphStatus CheckShapeByShapeRange(const GeShape &shape,
