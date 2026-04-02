@@ -1117,7 +1117,8 @@ void ProgramGenerator::GenInterfaceHeaderOm2ModelClass(Program &program) {
   EMIT_CODE(code, R"(
 class Om2Model {
  public:
-  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id,
+           void *user_work_dev_mem_ptr, void *user_weight_dev_mem_ptr, void **user_file_constant_dev_mem_ptrs);
   ~Om2Model();
   aclError InitResources();
   aclError RegisterKernels();
@@ -1155,7 +1156,7 @@ class Om2Model {
   std::vector<void *> dev_ext_info_mem_ptrs_;
   void *user_work_dev_mem_ptr_;
   void *user_weight_dev_mem_ptr_;
-  std::vector<void *> user_file_constant_dev_mem_ptrs_;
+  void **user_file_constant_dev_mem_ptrs_;
 };)");
   WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model class definition is generated.");
@@ -1167,7 +1168,7 @@ extern "C" {
 #endif
 
 aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id,
-                        void *user_work_dev_mem_ptr, void *user_weight_dev_mem_ptr, void *user_file_constant_dev_mem_ptrs);
+                        void *user_work_dev_mem_ptr, void *user_weight_dev_mem_ptr, void **user_file_constant_dev_mem_ptrs);
 aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
@@ -1184,7 +1185,7 @@ void ProgramGenerator::GenOm2ModelConstructor(Program &program) {
   EMIT_CODE(
       code,
       R"(Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id,
-         void *user_work_dev_mem_ptr, void *user_weight_dev_mem_ptr, std::vector<void *> user_file_constant_dev_mem_ptrs)
+         void *user_work_dev_mem_ptr, void *user_weight_dev_mem_ptr, void **user_file_constant_dev_mem_ptrs)
   : host_weight_mem_ptr_(host_weight_mem_ptr), session_id_(session_id), kernel_id_(0), user_work_dev_mem_ptr_(user_work_dev_mem_ptr),
     user_weight_dev_mem_ptr_(user_weight_dev_mem_ptr), user_file_constant_dev_mem_ptrs_(user_file_constant_dev_mem_ptrs) {
   for (size_t i = 0; i < bin_num; ++i) {
@@ -1345,7 +1346,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
 void ProgramGenerator::GenExternalApiImpl(Program &program) {
   std::string content =
       R"(aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id,
-                                 void *user_work_dev_mem_ptr, void *user_weight_dev_mem_ptr, void *user_file_constant_dev_mem_ptrs) {
+                                 void *user_work_dev_mem_ptr, void *user_weight_dev_mem_ptr, void **user_file_constant_dev_mem_ptrs) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
