@@ -23,6 +23,7 @@
 #include "common/helper/om2/zip_archive.h"
 #include "common/helper/om2/json_file.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
+#include "executor/ge_executor.h"
 
 namespace gert {
 namespace {
@@ -214,7 +215,8 @@ class Om2ModelExecutor::Impl {
     return ge::SUCCESS;
   }
 
-  ge::Status CreateModel(ge::UniqueByteBuffer &weight_buf, std::vector<KernelBinInfo> &kernel_bin_info) {
+  ge::Status CreateModel(ge::UniqueByteBuffer &weight_buf, std::vector<KernelBinInfo> &kernel_bin_info,
+                         const ge::ModelLoadArg &loadArgs) {
     GE_ASSERT_TRUE(has_model_);
     std::vector<const char *> bin_files(kernel_bin_info.size());
     std::vector<const void *> bin_data(kernel_bin_info.size());
@@ -318,14 +320,14 @@ Om2ModelExecutor::~Om2ModelExecutor() {
   }
 }
 
-ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data) const {
+ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data, const ge::ModelLoadArg &loadArgs) const {
   ge::UniqueByteBuffer weight_buf;
   std::vector<KernelBinInfo> kernel_bin_info;
   GE_CHK_STATUS_RET(impl_->ParseModel(model_data, weight_buf, kernel_bin_info),
                     "[OM2][Load] Parse model failed.");
   GE_ASSERT_SUCCESS(impl_->LoadSharedObject());
   GE_ASSERT_SUCCESS(impl_->ResolveSymbols());
-  GE_ASSERT_SUCCESS(impl_->CreateModel(weight_buf, kernel_bin_info));
+  GE_ASSERT_SUCCESS(impl_->CreateModel(weight_buf, kernel_bin_info, loadArgs));
   return ge::SUCCESS;
 }
 
@@ -397,14 +399,15 @@ ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &mod
   return ge::SUCCESS;
 }
 
-std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data, ge::Status &error_code) {
+std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data, const ge::ModelLoadArg &loadArgs,
+                                                          ge::Status &error_code) {
   auto executor = std::unique_ptr<Om2ModelExecutor>(new (std::nothrow) Om2ModelExecutor());
   if (executor == nullptr) {
     error_code = ge::FAILED;
     GELOGE(ge::FAILED, "Constructing Om2ModelExecutor failed.");
     return executor;
   }
-  error_code = executor->Load(model_data);
+  error_code = executor->Load(model_data, loadArgs);
   GE_ASSERT_SUCCESS(error_code);
   return executor;
 }
