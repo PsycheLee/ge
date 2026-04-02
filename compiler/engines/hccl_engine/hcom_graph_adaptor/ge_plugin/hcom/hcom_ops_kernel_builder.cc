@@ -821,7 +821,9 @@ HcclResult HcomOpsKernelBuilder::CalcOpRunningResources(const ge::Node &node, st
     // 使用RAII模式管理资源
     OpParamGraphModeGuard opParamGuard(opParamPtr);
     
-    CHK_RET(SetHcclOpParam(node, &hcomOpParam, opParamPtr, sCollectiveType));
+    // 设置Op参数
+    CHK_RET(SetHcclOpParam(node, &hcomOpParam, opParamPtr, sCollectiveType, sendCounts,
+                         sendDispls, recvCounts, recvDispls));
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));

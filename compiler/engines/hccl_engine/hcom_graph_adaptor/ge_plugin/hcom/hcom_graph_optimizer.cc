@@ -1066,7 +1066,8 @@ HcclResult HcomGraphOptimizer::CalcOpRunningResources(const ge::Node &node, std:
     // 使用RAII模式管理资源
     OpParamGraphModeGuard opParamGuard(opParamPtr);
     // 设置Op参数
-    CHK_RET(SetHcclOpParam(node, &hcomOpParam, opParamPtr, sCollectiveType));
+    CHK_RET(SetHcclOpParam(node, &hcomOpParam, opParamPtr, sCollectiveType, sendCounts,
+                         sendDispls, recvCounts, recvDispls));
     
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));
