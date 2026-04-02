@@ -48,6 +48,59 @@ constexpr const char kInputTensorDescName[] = "input_tensor_desc";
 constexpr const char kOutputTensorDescName[] = "output_tensor_desc";
 const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
 const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
+
+bool IsShareInputs(const ge::AscNodePtr &node) {
+  std::set<int64_t> queue_ids;
+  for (uint32_t i = 0; i < node->inputs.Size(); ++i) {
+    queue_ids.emplace(node->inputs[i].attr.que.id);
+  }
+  return queue_ids.size() == 1UL;
+}
+
+Status RequireContiguousInputBufs(const ge::AscNodePtr &node, ApiCall &api_call, TPipe &tpipe) {
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((!ascir::utils::AreAllInputDistinct(node)), ge::SUCCESS,
+                                 "%s can not require contiguous inputs, contain multi-ref input", node->GetNamePtr());
+  if (ascir::utils::AreAllInputsFromPosition(node, ge::Position::kPositionVecIn)) {
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsShareInputs(node)), ge::SUCCESS,
+                                   "%s(%s) can not require contiguous inputs, not sharing single input TQue",
+                                   node->GetNamePtr(), api_call.api_name_.c_str());
+    GELOGD("%s(%s) can require contiguous inputs, all inputs are from single shared TQue");
+    for (size_t i = 0; i < api_call.inputs.size(); ++i) {
+      auto &in_tensor = api_call.inputs[i];
+      in_tensor->share_order = static_cast<int32_t>(i);
+    }
+    api_call.is_input_tbuf_contiguous = true;
+    return ge::SUCCESS;
+  }
+
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((!ascir::utils::AreAllInputsFromPosition(node, ge::Position::kPositionVecCalc)),
+                                 ge::SUCCESS,
+                                 "%s(%s) can not require contiguous inputs, inputs come from multiple position",
+                                 node->GetNamePtr(), api_call.api_name_.c_str());
+  std::vector<ascir::BufId> input_buf_ids;
+  for (const auto &input : api_call.inputs) {
+    const auto input_tensor = tpipe.GetTensor(input->id);
+    GE_ASSERT_NOTNULL(input_tensor);
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(input_tensor->alloc_type != ge::AllocType::kAllocTypeBuffer, ge::SUCCESS,
+                                   "%s(%s) can not require contiguous TBufs, input contains non-TBuf",
+                                   node->GetNamePtr(), api_call.api_name_.c_str());
+    const auto &buf = tpipe.GetBuf(input_tensor->buf_id);
+    const auto ref_count = buf.merge_scopes.size() + buf.not_merge_tensors.size() + buf.tmp_buf_size_list.size();
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(
+        (ref_count > 1UL), ge::SUCCESS,
+        "%s(%s) can not require contiguous TBufs, input buf is reused with other tensors, buf_id = %ld",
+        node->GetNamePtr(), api_call.api_name_.c_str(), input_tensor->buf_id);
+    input_buf_ids.emplace_back(input_tensor->buf_id);
+  }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((!tpipe.contiguous_buf_ids.empty()), ge::SUCCESS,
+                                 "%s(%s) can not require contiguous tbufs, already required by other ApiCall",
+                                 node->GetNamePtr(), api_call.api_name_.c_str());
+  tpipe.contiguous_buf_ids = std::move(input_buf_ids);
+  api_call.is_input_tbuf_contiguous = true;
+  GELOGD("%s(%s) can require contiguous input TBuf, buf list = %s", node->GetNamePtr(), api_call.api_name_.c_str(),
+         ge::ToString(tpipe.contiguous_buf_ids).c_str());
+  return ge::SUCCESS;
+}
 }  // namespace
 
 std::ostream &operator<<(std::ostream &os, const Code &obj) {
@@ -1451,8 +1504,10 @@ Status TPipe::LocalTBufAlloc(const TBuf &buf, std::string &result, const bool wi
     reuse_buf_tensors[0]->no_need_realloc = true;
     for (size_t i = 1UL; i < reuse_buf_tensors.size(); i++) {
       reuse_buf_tensors[i]->no_need_realloc = true;
-      ss << "LocalTensor<" << reuse_dtype_name << "> " << reuse_buf_tensors[i]->name << " = "
-          << reuse_buf_tensors[0]->name << ";" << std::endl;
+      if (with_define) {
+        ss << "LocalTensor<" << reuse_dtype_name << "> ";
+      }
+      ss << reuse_buf_tensors[i]->name << " = " << reuse_buf_tensors[0]->name << ";" << std::endl;
     }
   }
   result = ss.str();
@@ -1462,7 +1517,19 @@ Status TPipe::LocalTBufAlloc(const TBuf &buf, std::string &result, const bool wi
 Status TPipe::LocalTBufAllocLoopTwice(std::string &result, const bool with_define) const {
   stringstream ss;
   std::string tmp;
+  // 优先分配需要连续的TBuf, 不会与tmp buf进行复用
+  for (const auto buf_id : this->contiguous_buf_ids) {
+    const auto it = this->bufs.find(buf_id);
+    GE_ASSERT_TRUE(it != this->bufs.cend(), "buf not found, buf_id = %ld", buf_id);
+    const auto &buf = it->second;
+    GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp, with_define), "Codegen TBuf alloc failed(no tmp buf).");
+    ss << tmp;
+  }
+  std::set<ascir::BufId> allocated{this->contiguous_buf_ids.cbegin(), this->contiguous_buf_ids.cend()};
   for (auto &pair : this->bufs) {
+    if (allocated.find(pair.first) != allocated.end()) {
+      continue;
+    }
     auto &buf = pair.second;
     if (!buf.tmp_buf_reuse) {
       GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp, with_define), "Codegen TBuf alloc failed(no tmp buf).");
@@ -1666,28 +1733,6 @@ Status ApiCall::Init(const ascir::NodeView &node) {
 
 Status ApiCall::ParseAttr(const ascir::NodeView &node) {
   (void) node;
-  return ge::SUCCESS;
-}
-
-Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                        std::string &result) {
-  (void)binaryname;
-  (void)api_attr;
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-  stringstream ss;
-  std::string dtype_name;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
-                    static_cast<int32_t>(y.dtype));
-  std::string int64_tmp_buf = "";
-  if (y.dtype == ge::DT_INT64) {
-    int64_tmp_buf = ", " + tpipe.tmp_buf.name;
-  }
-  ss << "Duplicate(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], (" << dtype_name
-     << ")0, " << x.actual_size << int64_tmp_buf << ");" << std::endl;
-  result = ss.str();
   return ge::SUCCESS;
 }
 
@@ -2475,8 +2520,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     call->axis = current_loop->axis_id;
     call->depth = current_axis.size();
     InitApiCallContext(node, tpipe, call, lifecycle_edge);
-    const auto is_cont_buf_required = call->IsContiguousBufRequired();
-    int32_t input_index = 0;
+    const auto are_cont_bufs_preferred = call->AreContiguousBufsPreferred();
     for (auto in : node->inputs()) {
       if (in == nullptr) {
         call->inputs.emplace_back(nullptr);
@@ -2490,16 +2534,14 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
 
       auto in_index = ge::ascir::AscTensorUtils::Index(*in);
       auto in_tensor = &in_call->second->outputs[in_index];
-      if (is_cont_buf_required) {
-        in_tensor->share_order = input_index;
-      }
       in_tensor->reads.push_back(call);
       call->inputs.emplace_back(in_tensor);
       GELOGI("node[%s] input tensor id[%ld] from call type[%s] outputs[%d], read by call type[%s]", node->GetNamePtr(),
              in->attr.mem.tensor_id, in_call->second->type.c_str(), in_index, call->type.c_str());
-      ++input_index;
     }
-
+    if (are_cont_bufs_preferred) {
+      GE_ASSERT_SUCCESS(RequireContiguousInputBufs(node, *call, tpipe));
+    }
     if (IsOps<Output>(node)) {
       continue;
     }
@@ -2719,12 +2761,6 @@ std::string Loop::GetReduceType() const {
   }
   GELOGI("No Reduce type found");
   return "";
-}
-
-bool Loop::IsReduceAxisNeedDivideSum(const TPipe &tpipe) const {
-  (void)tpipe;
-  auto reduce_type = GetReduceType();
-  return false;
 }
 
 /* 获取reduce api的输入/输出tensor */
@@ -4589,12 +4625,12 @@ Status TPipe::BlkTensorAssign(std::string &result) const {
   return ge::SUCCESS;
 }
 
-Status Loop::ActualSizeDefine(const Tiler &tiler, const TPipe &tpipe, std::string &result) {
+Status Loop::ActualSizeDefine(const Tiler &tiler, const TPipe &tpipe, std::string dtype_name, std::string &result) {
   std::stringstream ss;
   if (this->axis_id == ge::kIdNone) {
     for (const auto &body : this->bodys) {
       if (body.type == LoopType::LOOP) {
-        GE_CHK_STATUS_RET(body.loop->ActualSizeDefine(tiler, tpipe, result), "Get axis id failed.");
+        GE_CHK_STATUS_RET(body.loop->ActualSizeDefine(tiler, tpipe, dtype_name, result), "Get axis id failed.");
       }
     }
     return ge::SUCCESS;
@@ -4604,7 +4640,7 @@ Status Loop::ActualSizeDefine(const Tiler &tiler, const TPipe &tpipe, std::strin
     const auto &tile_inner = tiler.GetAxis(axis.split_pair_other_id);
     ge::Expression actual_size = ge::Symbol(tile_inner.actual_size.name.c_str());
     tpipe.tiler.actual_sizes.emplace_back(std::make_pair(tile_inner.size_expr, actual_size));
-    ss << tile_inner.actual_size.AsArg() << " = stage_size;" << std::endl;
+    ss << tile_inner.actual_size.AsArg() << " = stage_size / sizeof(" << dtype_name << ");" << std::endl;
   }
   result = ss.str();
   return ge::SUCCESS;
@@ -4710,11 +4746,11 @@ class AutoFusionVector {
   result << "stage_size_type = static_cast<int64_t>(autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? " << std::endl;
   result << "autofuse_tiling_size.STAGE_SIZE_NAME : basen_basem_align / sizeof(" << dtype_name << "));" << std::endl;
 
-  GE_CHK_STATUS_RET(this->root_loop.ActualSizeDefine(this->tiler, this->tpipe, tmp), "actual size define failed");
+  GE_CHK_STATUS_RET(this->root_loop.ActualSizeDefine(this->tiler, this->tpipe, dtype_name, tmp), "actual size define failed");
   result << tmp;
 
   result << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
- 
+
   GE_CHK_STATUS_RET(this->tpipe.TensorSizeAssign(dtype_name, tmp), "Tensor size assign failed");
   result << tmp;
 
@@ -4750,32 +4786,34 @@ class AutoFusionVector {
   result << ss.str() << std::endl;
 
   result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, "
-            "int64_t shapeN, int64_t curAlignN, int64_t stageSize) {";
+            "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
   result << std::endl;
+  result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
   GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage1),
                     "Codegen root loop Generate failed");
   result << tmp;
   result << "}" << std::endl;
 
   result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t curAivM, int64_t curAivN, "
-            "int64_t shapeN, int64_t curAlignN, int64_t stageSize) {";
+            "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
   result << std::endl;
+  result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
   GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage2),
                     "Codegen root loop Generate failed");
   result << tmp;
   result << "}" << std::endl;
 
   result << "inline __aicore__ void operator()(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, "
-            "int64_t curAlignN, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
+            "int64_t shapeM, int64_t curAlignN, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
          << std::endl
          << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();" << std::endl
          << "if (stage == 1) {" << std::endl
-         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, curAlignN, stageSize);" << std::endl
+         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);" << std::endl
          << "} else if (stage == 2) {" << std::endl
-         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, curAlignN, stageSize);" << std::endl
+         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);" << std::endl
          << "} else {" << std::endl
-         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, curAlignN, stageSize);" << std::endl
-         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, curAlignN, stageSize);" << std::endl
+         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);" << std::endl
+         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);" << std::endl
          << "}" << std::endl
          << "}" << std::endl;
 

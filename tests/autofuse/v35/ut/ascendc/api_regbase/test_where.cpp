@@ -207,7 +207,7 @@ class TestRegbaseApiWhereUT : public testing::Test {
     GmToUb(l_y, param.y, param.y_stride * param.m);
 
     if constexpr (dim == 1) {
-        const uint16_t output_dims[dim] = {param.size};
+        const uint16_t output_dims[dim] = {(uint16_t)param.size};
         const uint16_t output_stride[dim] = {1};
         const uint16_t mask_stride[dim] = {1};
         const uint16_t input_stride[dim] = {1};
@@ -222,10 +222,10 @@ class TestRegbaseApiWhereUT : public testing::Test {
           WhereExtend<false, false, 1, T, T, T>(l_y, l_x1, l_x2, l_x3, output_dims, output_stride, mask_stride, input_stride);
         }
     } else if constexpr (dim == 2) {
-        const uint16_t output_dims[dim] = {param.m, param.size};
-        const uint16_t output_stride[dim] = {param.y_stride, 1};
-        const uint16_t mask_stride[dim] = {param.x1_stride, 1};
-        const uint16_t input_stride[dim] = {param.x2_stride, 1};
+        const uint16_t output_dims[dim] = {(uint16_t)param.m, (uint16_t)param.size};
+        const uint16_t output_stride[dim] = {(uint16_t)param.y_stride, 1};
+        const uint16_t mask_stride[dim] = {(uint16_t)param.x1_stride, 1};
+        const uint16_t input_stride[dim] = {(uint16_t)param.x2_stride, 1};
         
         if (param.x2_bcast && param.x3_bcast) {
           WhereExtend<true, true, 2, T, T, T>(l_y, l_x1, l_x2_, l_x3_, output_dims, output_stride, mask_stride, input_stride);
@@ -439,4 +439,44 @@ TEST_F(TestRegbaseApiWhereUT, Where_uint8_normal) {
   WhereNormalTest<uint8_t, 2>(71, (ONE_BLK_SIZE - sizeof(uint8_t)) / sizeof(uint8_t));
   WhereNormalTest<uint8_t, 2>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(uint8_t));
 }
+
+// 场景8: uint16 测试
+TEST_F(TestRegbaseApiWhereUT, Where_uint16_count) {
+  WhereNormalTest<uint16_t, 1>(1, ONE_BLK_SIZE / sizeof(uint16_t));
+  WhereNormalTest<uint16_t, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(uint16_t));
+  WhereNormalTest<uint16_t, 1>(1, (ONE_BLK_SIZE - sizeof(uint16_t)) / sizeof(uint16_t));
+}
+
+TEST_F(TestRegbaseApiWhereUT, Where_uint16_normal) {
+  WhereNormalTest<uint16_t, 2>(71, ONE_REPEAT_BYTE_SIZE / sizeof(uint16_t));
+  WhereNormalTest<uint16_t, 2>(71, (ONE_BLK_SIZE - sizeof(uint16_t)) / sizeof(uint16_t));
+  WhereNormalTest<uint16_t, 2>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(uint16_t));
+}
+
+// 场景9: uint32 测试
+TEST_F(TestRegbaseApiWhereUT, Where_uint32_count) {
+  WhereNormalTest<uint32_t, 1>(1, ONE_BLK_SIZE / sizeof(uint32_t));
+  WhereNormalTest<uint32_t, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(uint32_t));
+  WhereNormalTest<uint32_t, 1>(1, (ONE_BLK_SIZE - sizeof(uint32_t)) / sizeof(uint32_t));
+}
+
+TEST_F(TestRegbaseApiWhereUT, Where_uint32_normal) {
+  WhereNormalTest<uint32_t, 2>(71, ONE_REPEAT_BYTE_SIZE / sizeof(uint32_t));
+  WhereNormalTest<uint32_t, 2>(71, (ONE_BLK_SIZE - sizeof(uint32_t)) / sizeof(uint32_t));
+  WhereNormalTest<uint32_t, 2>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(uint32_t));
+}
+
+// 场景10: uint64 测试
+TEST_F(TestRegbaseApiWhereUT, Where_uint64_count) {
+  WhereNormalTest<uint64_t, 1>(1, ONE_BLK_SIZE / sizeof(uint64_t));
+  WhereNormalTest<uint64_t, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(uint64_t));
+  WhereNormalTest<uint64_t, 1>(1, (ONE_BLK_SIZE - sizeof(uint64_t)) / sizeof(uint64_t));
+}
+
+TEST_F(TestRegbaseApiWhereUT, Where_uint64_normal) {
+  WhereNormalTest<uint64_t, 2>(71, ONE_REPEAT_BYTE_SIZE / sizeof(uint64_t));
+  WhereNormalTest<uint64_t, 2>(71, (ONE_BLK_SIZE - sizeof(uint64_t)) / sizeof(uint64_t));
+  WhereNormalTest<uint64_t, 2>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(uint64_t));
+}
+
 }  // namespace ge

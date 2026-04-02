@@ -37,7 +37,6 @@ target_compile_options(ut_flow_graph PRIVATE
 )
 
 target_compile_definitions(ut_flow_graph PRIVATE
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         google=ascend_private
         FUNC_VISIBILITY
 )
@@ -48,7 +47,7 @@ target_link_options(ut_flow_graph PRIVATE
 )
 
 target_link_libraries(ut_flow_graph PRIVATE
-        intf_pub
+        intf_llt_pub
         -lgcov
         metadef_headers
         ascend_protobuf
@@ -58,7 +57,7 @@ target_link_libraries(ut_flow_graph PRIVATE
         json
         graph
         graph_base
-        metadef
+        mmpa_stub
         error_manager
         flow_graph
         metadef

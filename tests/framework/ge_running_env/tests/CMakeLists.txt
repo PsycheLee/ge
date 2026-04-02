@@ -16,16 +16,12 @@ target_include_directories(ge_running_env_test
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_compile_definitions(ge_running_env_test PRIVATE
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-)
-
 target_compile_options(ge_running_env_test PRIVATE
     -g
     -DFUNC_VISIBILITY
 )
 
-target_link_libraries(ge_running_env_test PUBLIC intf_pub GTest::gtest ge_running_env ge_common_base
+target_link_libraries(ge_running_env_test PUBLIC intf_llt_pub GTest::gtest ge_running_env ge_common_base
         ge_compiler
         ge_runner
         flow_graph ascendcl_stub

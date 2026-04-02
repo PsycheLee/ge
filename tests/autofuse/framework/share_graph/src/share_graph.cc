@@ -1673,6 +1673,54 @@ ge::ComputeGraphPtr ShareGraph::CeilBf16FusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+static void CreateTruncBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Trunc trunc("trunc");
+  trunc.x = xLocal.y;
+  trunc.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = trunc.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::TruncBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("trunc_bf16_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("trunc_bf16_test");
+  CreateTruncBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 static void CreateCosBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
   ge::ascir_op::Data x("data", graph);
   x.y.dtype = ge::DataType::DT_BF16;
@@ -1781,6 +1829,399 @@ ge::ComputeGraphPtr ShareGraph::ErfBf16FusedGraph(size_t dims_size) {
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
   ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
   return compute_graph;
+}
+
+static void CreateLog1pBfloat16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data0", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.y.dtype = ge::DataType::DT_BF16;
+  x1Local.x = x.y;
+
+  ge::ascir_op::Log1p log1p("log1p");
+  log1p.x = x1Local.y;
+  log1p.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store log1p_store("store");
+  log1p_store.x = log1p.y;
+  log1p_store.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = log1p_store.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::Log1pBfloat16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("log1p_bfloat16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("log1p_bfloat16_test");
+  CreateLog1pBfloat16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateFloorToIntFloatAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+
+  ge::ascir_op::FloorToInt floortoint("floortoint");
+  floortoint.x = xLocal.y;
+  floortoint.y.dtype = ge::DT_INT32;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = floortoint.y;
+  x_out.y.dtype = ge::DT_INT32;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.y.dtype = ge::DT_INT32;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::FloorToIntFloatFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("floortoint_float_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("floortoint_float");
+  CreateFloorToIntFloatAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateFmodFloatAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_FLOAT;
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Fmod fmod("fmod");
+  fmod.x1 = x1Local.y;
+  fmod.x2 = x2Local.y;
+  fmod.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = fmod.y;
+  x_out.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::FmodFloatFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("fmod_float_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("fmod_float");
+  CreateFmodFloatAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *     logicalxor
+ *       /   \
+ *   load0   load1
+ *     |       |
+ *   data0   data1
+ */
+static void CreateLogicalXorFloatAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::LogicalXor logicalxor("logicalxor");
+  logicalxor.x1 = x1Local.y;
+  logicalxor.x2 = x2Local.y;
+  logicalxor.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = logicalxor.y;
+  x_out.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.y.dtype = ge::DT_UINT8;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::LogicalXorFloatFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("logicalxor_float_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("logicalxor_float");
+  CreateLogicalXorFloatAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *       hypot
+ *       /   \
+ *   load0   load1
+ *     |       |
+ *   data0   data1
+ */
+static void CreateHypotFloatAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+
+  ge::ascir_op::Hypot hypot("hypot");
+  hypot.x1 = x1Local.y;
+  hypot.x2 = x2Local.y;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = hypot.y;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::HypotFloatFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("hypot_float_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("hypot_float");
+  CreateHypotFloatAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *       lgamma
+ *         |
+ *       load0
+ *         |
+ *       data0
+ */
+static void CreateLgammaFloatAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Lgamma lgamma("lgamma");
+  lgamma.x = xLocal.y;
+  lgamma.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = lgamma.y;
+  x_out.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DT_FLOAT;
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::LgammaFloatFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("lgamma_float_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("lgamma_float");
+  CreateLgammaFloatAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateLoadLog10StoreAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Log10 log10("log10");
+  log10.x = x1Local.y;
+
+  ge::ascir_op::Store log10_store("store");
+  log10_store.x = log10.y;
+
+  ge::ascir_op::Output y("output");
+  y.x = log10_store.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::LoadLog10StoreFusedGraph(size_t dims_size) {
+    auto builder = GraphBuilder("log10_float_test");
+    auto data0 = builder.AddNode("data0", "Data", 0, 1);
+    ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+    auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+    auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+    builder.AddDataEdge(data0, 0, ascbc, 0);
+    builder.AddDataEdge(ascbc, 0, netoutput, 0);
+    ComputeGraphPtr compute_graph = builder.GetGraph();
+    if (compute_graph == nullptr) {
+      return nullptr;
+    }
+    auto ascbc_node = compute_graph->FindNode("ascbc");
+    ge::AscGraph sub_graph("log10_float_test");
+    CreateLoadLog10StoreAscGraph(sub_graph, dims_size);
+
+    std::string sub_graph_str;
+    ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+    ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+    return compute_graph;
 }
 
 static void CreateAbsClipAscGraph(ge::AscGraph &graph, size_t dims_size) {
@@ -2241,6 +2682,52 @@ static void CreateCastAbsAscGraph(ge::AscGraph &graph, size_t dims_size, ge::Dat
 }
 
 /**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        add
+ *       /   \
+ *   load0    cast
+ *     |       |
+ *   data0   Scalar
+ */
+static void CreateScalarCastAddAscGraph(ge::AscGraph &graph, size_t dims_size, ge::DataType in_dtype,
+                                  ge::DataType out_dtype) {
+  ge::ascir_op::Data data("data0", graph);
+  data.ir_attr.SetIndex(0);
+  data.y.dtype = out_dtype;
+
+  ge::ascir_op::Load load("load");
+  load.x = data.y;
+  load.y.dtype = out_dtype;
+
+  ge::ascir_op::Scalar scalar("scalar", graph);
+  scalar.ir_attr.SetValue("1.0");
+  scalar.y.dtype = in_dtype;
+
+  ge::ascir_op::Cast cast("cast");
+  cast.x = scalar.y;
+  cast.y.dtype = out_dtype;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load.y;
+  add.x2 = cast.y;
+  add.y.dtype = out_dtype;
+
+  ge::ascir_op::Store store("store");
+  store.x = add.y;
+  store.y.dtype = out_dtype;
+
+  ge::ascir_op::Output output("output");
+  output.x = store.y;
+  output.ir_attr.SetIndex(0);
+  output.y.dtype = out_dtype;
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
  *       data0
  *         |
  *       AscBc
@@ -2264,6 +2751,37 @@ ge::ComputeGraphPtr ShareGraph::CastCastFusedGraph(size_t dims_size, ge::DataTyp
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("cast_abs");
   CreateCastAbsAscGraph(sub_graph, dims_size, in_dtype, out_dtype);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *       data0
+ *         |
+ *       AscBc
+ *        |
+ *     NetOutput
+ */
+ge::ComputeGraphPtr ShareGraph::ScalarCastAddFusedGraph(size_t dims_size, ge::DataType in_dtype, ge::DataType out_dtype) {
+  auto builder = GraphBuilder("scalar_cast_add_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("scalar_cast_add");
+  CreateScalarCastAddAscGraph(sub_graph, dims_size, in_dtype, out_dtype);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
@@ -3179,6 +3697,172 @@ ge::ComputeGraphPtr ShareGraph::SubTransposeAbsFusedGraph(size_t dims_size, vect
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("sub_transpose_abs");
   CreateSubTransposeAbsAscGraph(sub_graph, dims_size, perms);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateFmaInt8AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_INT8;
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_INT8;
+  ge::ascir_op::Data x3("data2", graph);
+  x3.ir_attr.SetIndex(2);
+  x3.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load x3Local("load2");
+  x3Local.x = x3.y;
+  x3Local.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Fma fma("fma");
+  fma.x1 = x1Local.y;
+  fma.x2 = x2Local.y;
+  fma.x3 = x3Local.y;
+  fma.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = fma.y;
+  x_out.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::FmaInt8FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("fma_int8_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+  auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 3, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(data2, 0, ascbc, 2);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("fma_int8");
+  CreateFmaInt8AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateIsfiniteBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::IsFinite isfinite("isfinite");
+  isfinite.x = xLocal.y;
+  isfinite.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = isfinite.y;
+  x_out.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::IsfiniteBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("isfinite_bf16_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("isfinite_bf16_test");
+  CreateIsfiniteBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateIsnanBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Isnan isnan("isnan");
+  isnan.x = xLocal.y;
+  isnan.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = isnan.y;
+  x_out.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::IsnanBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("isnan_bf16_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("isnan_bf16_test");
+  CreateIsnanBf16AscGraph(sub_graph, dims_size);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
@@ -5500,6 +6184,55 @@ static void CreateLoadTanhStoreAscGraph(ge::AscGraph &graph, size_t dims_size) {
   ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
 
+static void CreateLoadTanhBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Tanh tanh("tanh");
+  tanh.x = xLocal.y;
+  tanh.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = tanh.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::LoadTanhBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_tanh_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_tanh_bf16_test");
+  CreateLoadTanhBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 /**
  *      NetOutput
  *         |
@@ -6440,6 +7173,7 @@ static void LoadGatherAbsStore_BeforeAutofuse(ge::AscGraph &graph, int64_t gathe
    gather.x1 = x1.y;
    gather.x2 = x2.y;
    gather.ir_attr.SetAxis(gather_axis);
+   gather.ir_attr.SetNegative_index_support(false);
    gather.attr.sched.axis = {z0.id, z1.id, z5.id, z6.id, z3.id, z4.id};
    *gather.y.axis = {z0.id, z1.id, z5.id, z6.id, z3.id, z4.id};
    *gather.y.repeats = {s0, s1, s5, s6, s3, s4};
@@ -6531,6 +7265,7 @@ static void LoadGatherTailAbsStore_BeforeAutofuse(ge::AscGraph &graph, int64_t g
    gather.x1 = x1.y;
    gather.x2 = x2.y;
    gather.ir_attr.SetAxis(gather_axis);
+   gather.ir_attr.SetNegative_index_support(false);
    gather.attr.sched.axis = {z0.id, z1.id, z3.id, z4.id};
    *gather.y.axis = {z0.id, z1.id, z3.id, z4.id};
    *gather.y.repeats = {s0, s1, s3, s4};
@@ -6636,6 +7371,7 @@ static void ConstructVVAscGraphAxisInfoForOneAxisGather(ge::AscGraph &graph, siz
       const auto &attr = op->GetAttrsGroup<AscNodeAttr>();
       auto gather_ir_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
       gather_ir_attr->SetAxis(0);
+      gather_ir_attr->SetNegative_index_support(false);
     }
   }
 }
@@ -6723,6 +7459,7 @@ static void GatherReduceStore_BeforeAutofuse(ge::AscGraph &graph, int64_t gather
    gather.x1 = x1.y;
    gather.x2 = x2.y;
    gather.ir_attr.SetAxis(0);
+   gather.ir_attr.SetNegative_index_support(false);
    gather.attr.sched.axis = {z2.id, z3.id, z1.id};
    *gather.y.axis = {z2.id, z3.id, z1.id};
    *gather.y.repeats = {s2, s3, s1};
@@ -7610,6 +8347,128 @@ ge::ComputeGraphPtr ShareGraph::DivAbsFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+static void CreateTrueDivBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.y.dtype = ge::DataType::DT_BF16;
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Data x2("data1", graph);
+  x2.y.dtype = ge::DataType::DT_BF16;
+  x2.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::TrueDiv trueDiv("trueDiv");
+  trueDiv.x1 = x1Local.y;
+  trueDiv.x2 = x2Local.y;
+  trueDiv.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = trueDiv.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::TrueDivBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("truediv_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("truediv_bf16");
+  CreateTrueDivBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateTruncDivBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.y.dtype = ge::DataType::DT_BF16;
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Data x2("data1", graph);
+  x2.y.dtype = ge::DataType::DT_BF16;
+  x2.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::TruncDiv truncDiv("truncDiv");
+  truncDiv.x1 = x1Local.y;
+  truncDiv.x2 = x2Local.y;
+  truncDiv.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = truncDiv.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::TruncDivBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("truncdiv_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("truncdiv_bf16");
+  CreateTruncDivBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 /**
  *                where
  *          /           \  \
@@ -8241,4 +9100,1681 @@ ge::ComputeGraphPtr ShareGraph::BinaryApiScalarFusedGraph() {
   ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
   return compute_graph;
 }
+
+static void CreateAcoshBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data0", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.y.dtype = ge::DataType::DT_BF16;
+  x1Local.x = x.y;
+
+  // Acosh 操作
+  ge::ascir_op::Acosh acosh("acosh");
+  acosh.x = x1Local.y;
+  acosh.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store acosh_store("store");
+  acosh_store.x = acosh.y;
+  acosh_store.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = acosh_store.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
+
+ge::ComputeGraphPtr ShareGraph::AcoshBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("acosh_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("acosh_bf16_test");
+  CreateAcoshBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateAsinBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Cast 节点 (BF16 -> FLOAT)
+  ge::ascir_op::Cast cast("cast");
+  cast.x = xLocal.y;
+  cast.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Asin 操作
+  ge::ascir_op::Asin asin("asin");
+  asin.x = cast.y;
+  asin.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Cast 节点 (FLOAT -> BF16)
+  ge::ascir_op::Cast castBack("cast_back");
+  castBack.x = asin.y;
+  castBack.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = castBack.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::AsinBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("asin_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("asin_bf16_test");
+  CreateAsinBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateAsinhBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Cast 节点 (BF16 -> FLOAT)
+  ge::ascir_op::Cast cast("cast");
+  cast.x = xLocal.y;
+  cast.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Asinh 操作
+  ge::ascir_op::Asinh asinh("asinh");
+  asinh.x = cast.y;
+  asinh.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Cast 节点 (FLOAT -> BF16)
+  ge::ascir_op::Cast castBack("cast_back");
+  castBack.x = asinh.y;
+  castBack.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = castBack.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::AsinhBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("asinh_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("asinh_bf16_test");
+  CreateAsinhBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateAtanBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Atan 操作
+  ge::ascir_op::Atan atan("atan");
+  atan.x = xLocal.y;
+  atan.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = atan.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::AtanBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("atan_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("atan_bf16_test");
+  CreateAtanBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateAtanhBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Cast 节点 (BF16 -> FLOAT)
+  ge::ascir_op::Cast cast("cast");
+  cast.x = xLocal.y;
+  cast.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Atanh 操作
+  ge::ascir_op::Atanh atanh("atanh");
+  atanh.x = cast.y;
+  atanh.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Cast 节点 (FLOAT -> BF16)
+  ge::ascir_op::Cast castBack("cast_back");
+  castBack.x = atanh.y;
+  castBack.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = castBack.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::AtanhBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("atanh_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("atanh_bf16_test");
+  CreateAtanhBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateCoshBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Cast 节点 (BF16 -> FLOAT)
+  ge::ascir_op::Cast cast("cast");
+  cast.x = xLocal.y;
+  cast.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Cosh 操作
+  ge::ascir_op::Cosh cosh("cosh");
+  cosh.x = cast.y;
+  cosh.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Cast 节点 (FLOAT -> BF16)
+  ge::ascir_op::Cast castBack("cast_back");
+  castBack.x = cosh.y;
+  castBack.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = castBack.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::CoshBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("cosh_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("cosh_bf16_test");
+  CreateCoshBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateDigammaBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Cast 节点 (BF16 -> FLOAT)
+  ge::ascir_op::Cast cast("cast");
+  cast.x = xLocal.y;
+  cast.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Digamma 操作
+  ge::ascir_op::Digamma digamma("digamma");
+  digamma.x = cast.y;
+  digamma.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Cast 节点 (FLOAT -> BF16)
+  ge::ascir_op::Cast castBack("cast_back");
+  castBack.x = digamma.y;
+  castBack.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = castBack.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::DigammaBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("digamma_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("digamma_bf16_test");
+  CreateDigammaBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateErfcBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Cast 节点 (BF16 -> FLOAT)
+  ge::ascir_op::Cast cast("cast");
+  cast.x = xLocal.y;
+  cast.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Erfc 操作
+  ge::ascir_op::Erfc erfc("erfc");
+  erfc.x = cast.y;
+  erfc.y.dtype = ge::DataType::DT_FLOAT;
+
+  // Cast 节点 (FLOAT -> BF16)
+  ge::ascir_op::Cast castBack("cast_back");
+  castBack.x = erfc.y;
+  castBack.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = castBack.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::ErfcBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("erfc_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("erfc_bf16_test");
+  CreateErfcBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        pow(bf16)
+ *       /   \
+ *   load0   load1
+ *     |       |
+ *   data0   data1
+ */
+static void CreatePowBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_BF16;
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Pow pow("pow");
+  pow.x1 = x1Local.y;
+  pow.x2 = x2Local.y;
+  pow.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = pow.y;
+  x_out.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+static void CreateTanBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Tan 操作
+  ge::ascir_op::Tan tan("tan");
+  tan.x = xLocal.y;
+  tan.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = tan.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::TanBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("tan_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("tan_bf16_test");
+  CreateTanBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateSquareUint8AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_UINT8;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_UINT8;
+
+  // Square 操作
+  ge::ascir_op::Square square("square");
+  square.x = xLocal.y;
+  square.y.dtype = ge::DataType::DT_UINT8;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = square.y;
+  x_out.y.dtype = ge::DataType::DT_UINT8;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_UINT8;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::SquareUint8FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("square_uint8_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("square_uint8_test");
+  CreateSquareUint8AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateXorUint8AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DataType::DT_UINT8;
+
+  // Load 节点
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DataType::DT_UINT8;
+
+  // Xor 操作
+  ge::ascir_op::Xor xor_op("xor");
+  xor_op.x1 = x1Local.y;
+  xor_op.x2 = x2Local.y;
+  xor_op.y.dtype = ge::DataType::DT_UINT8;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = xor_op.y;
+  x_out.y.dtype = ge::DataType::DT_UINT8;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_UINT8;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::XorUint8FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("xor_uint8_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("xor_uint8_test");
+  CreateXorUint8AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateSinhBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = ge::DataType::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  // Sinh 操作
+  ge::ascir_op::Sinh sinh("sinh");
+  sinh.x = xLocal.y;
+  sinh.y.dtype = ge::DataType::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = sinh.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::SinhBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("sinh_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("sinh_bf16_test");
+  CreateSinhBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::PowBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("pow_bf16_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("pow_bf16");
+  CreatePowBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *        data
+ *         |
+ *        load
+ *         |
+ *       reciprocal
+ *         |
+ *       store
+ *         |
+ *      output
+ */
+static void CreateReciprocalBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Reciprocal reciprocal("reciprocal");
+  reciprocal.x = xLocal.y;
+  reciprocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = reciprocal.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *         data
+ *          |
+ *        load
+ *          |
+ *        Round
+ *          |
+ *        store
+ *          |
+ *       output
+ */
+static void CreateRoundBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Round round("round");
+  round.x = xLocal.y;
+  round.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = round.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::ReciprocalBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("reciprocal_bf16_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("reciprocal_bf16_test");
+  CreateReciprocalBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *         |
+ *       data
+ */
+ge::ComputeGraphPtr ShareGraph::RoundBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("round_bf16_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("round_bf16_test");
+  CreateRoundBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *         data
+ *          |
+ *        load
+ *          |
+ *        Relu
+ *          |
+ *        store
+ *          |
+ *       output
+ */
+static void CreateReluUint8AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_UINT8;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Relu relu("relu");
+  relu.x = xLocal.y;
+  relu.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = relu.y;
+  x_out.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *         |
+ *       data
+ */
+ge::ComputeGraphPtr ShareGraph::ReluUint8FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("relu_uint8_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("relu_uint8_test");
+  CreateReluUint8AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateRshiftUint8AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DataType::DT_UINT8;
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DataType::DT_INT8;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DataType::DT_INT8;
+
+  ge::ascir_op::RShift rshift("rshift");
+  rshift.x1 = x1Local.y;
+  rshift.x2 = x2Local.y;
+  rshift.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = rshift.y;
+  x_out.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::RshiftUint8FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("rshift_uint8_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("rshift_uint8");
+  CreateRshiftUint8AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateSignUint8AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_UINT8;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Sign sign("sign");
+  sign.x = xLocal.y;
+  sign.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = sign.y;
+  x_out.y.dtype = ge::DataType::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::SignUint8FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("sign_uint8_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("sign_uint8_test");
+  CreateSignUint8AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateSignBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Sign sign("sign");
+  sign.x = xLocal.y;
+  sign.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = sign.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::SignBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("sign_bf16_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("sign_bf16_test");
+  CreateSignBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateAtan2Bf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_BF16;
+
+  // Atan2 操作
+  ge::ascir_op::Atan2 atan2("atan2");
+  atan2.x1 = x1Local.y;
+  atan2.x2 = x2Local.y;
+  atan2.y.dtype = ge::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = atan2.y;
+  x_out.y.dtype = ge::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *      atan2
+ *       /   \
+ *   load0   load1
+ *     |       |
+ *   data0   data1
+ */
+ge::ComputeGraphPtr ShareGraph::Atan2Bf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("atan2_bf16_test");
+
+  // 创建 data 节点
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  // 创建 AscGraph 节点
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  // 连接边
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+
+  // 获取计算图
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  // 创建并序列化子图
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("atan2_bf16");
+  CreateAtan2Bf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *    copysign
+ *      /     \
+ *  load0   load1
+ *    |        |
+ *  data0   data1
+ */
+static void CreateCopysignBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  // Data 节点
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_BF16;
+
+  // Load 节点
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_BF16;
+
+  // CopySign 操作
+  ge::ascir_op::CopySign copysign("copysign");
+  copysign.x1 = x1Local.y;
+  copysign.x2 = x2Local.y;
+  copysign.y.dtype = ge::DT_BF16;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = copysign.y;
+  x_out.y.dtype = ge::DT_BF16;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DT_BF16;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::CopysignBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("copysign_bf16_test");
+
+  // 创建 data 节点
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  // 创建 AscGraph 节点
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  // 连接边
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+
+  // 获取计算图
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  // 创建并序列化子图
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("copysign_bf16");
+  CreateCopysignBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateCeil2intBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Ceil2Int ceil2int("ceil2int");
+  ceil2int.x = xLocal.y;
+  ceil2int.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = ceil2int.y;
+  x_out.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_INT32;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::Ceil2intBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("ceil2int_bf16_test");
+
+  // 创建 data 节点
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  // 创建 AscGraph 节点
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  // 连接边
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+
+  // 获取计算图
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  // 创建并序列化子图
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("ceil2int_bf16");
+  CreateCeil2intBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateErfcxTestAscGraph(ge::AscGraph &graph, size_t dims_size, ge::DataType dtype) {
+  // Data 节点
+  ge::ascir_op::Data x("data0", graph);
+  x.ir_attr.SetIndex(0);
+  x.y.dtype = dtype;
+
+  // Load 节点
+  ge::ascir_op::Load xLocal("load0");
+  xLocal.x = x.y;
+  xLocal.y.dtype = dtype;
+
+  // Erfcx 操作
+  ge::ascir_op::Erfcx erfcx("erfcx");
+  erfcx.x = xLocal.y;
+  erfcx.y.dtype = dtype;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = erfcx.y;
+  x_out.y.dtype = dtype;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = dtype;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::ErfcxTestFusedGraph(size_t dims_size, ge::DataType dtype) {
+  auto builder = GraphBuilder("erfcx_bf16_test");
+
+  // 创建 data 节点
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  // 创建 AscGraph 节点
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  // 连接边
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+
+  // 获取计算图
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+
+  // 创建并序列化子图
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("erfcx_test");
+  CreateErfcxTestAscGraph(sub_graph, dims_size, dtype);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+
+  return compute_graph;
+}
+
+static void CreateExpmBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Expm expm("expm");
+  expm.x = xLocal.y;
+  expm.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = expm.y;
+  x_out.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DataType::DT_BF16;
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0
+ */
+ge::ComputeGraphPtr ShareGraph::ExpmBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("expm_bf16_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("expm_bf16_test");
+  CreateExpmBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+static void CreateRoundToIntFloatToInt32AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_FLOAT;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::RoundToInt round_to_int("round_to_int");
+  round_to_int.x = xLocal.y;
+  round_to_int.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = round_to_int.y;
+  x_out.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::RoundToIntFloatToInt32FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("round_to_int_float_to_int32_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("round_to_int_float_to_int32_test");
+  CreateRoundToIntFloatToInt32AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateTruncToIntBf16ToInt32AscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x("data", graph);
+  x.y.dtype = ge::DataType::DT_BF16;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load xLocal("load");
+  xLocal.x = x.y;
+  xLocal.y.dtype = ge::DataType::DT_BF16;
+
+  ge::ascir_op::TruncToInt trunc_to_int("trunc_to_int");
+  trunc_to_int.x = xLocal.y;
+  trunc_to_int.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = trunc_to_int.y;
+  x_out.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::TruncToIntBf16ToInt32FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("trunc_to_int_bf16_to_int32_test");
+  auto data = builder.AddNode("data", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("trunc_to_int_bf16_to_int32_test");
+  CreateTruncToIntBf16ToInt32AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+static void CreateRemainderBf16AscGraph(ge::AscGraph &graph, size_t dims_size, ge::DataType dtype) {
+  // Data 节点
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = dtype;
+
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = dtype;
+
+  // Load 节点
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = dtype;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = dtype;
+
+  // Remainder 操作
+  ge::ascir_op::Remainder remainder("remainder");
+  remainder.x1 = x1Local.y;
+  remainder.x2 = x2Local.y;
+  remainder.y.dtype = dtype;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = remainder.y;
+  x_out.y.dtype = dtype;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = dtype;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+ge::ComputeGraphPtr ShareGraph::RemainderBf16FusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("remainder_bf16_test");
+
+  // 创建 data 节点
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  // 创建 AscGraph 节点
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  // 连接边
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+
+  // 获取计算图
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+
+  // 创建并序列化子图
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("remainder_bf16");
+  CreateRemainderBf16AscGraph(sub_graph, dims_size, ge::DataType::DT_BF16);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+
+  return compute_graph;
+}
+
+}  // namespace ascir

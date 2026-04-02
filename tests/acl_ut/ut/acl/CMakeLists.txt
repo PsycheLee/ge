@@ -130,7 +130,6 @@ target_include_directories(ut_acl_model_src PRIVATE
 target_compile_definitions(ut_acl_model_src PRIVATE
     google=ascend_private
     RUN_TEST
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
 )
 
@@ -141,7 +140,7 @@ target_compile_options(ut_acl_model_src PRIVATE
 )
 
 target_link_libraries(ut_acl_model_src PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     c_sec
     json
@@ -177,7 +176,6 @@ target_include_directories(ut_acl_cblas_src PRIVATE
 target_compile_definitions(ut_acl_cblas_src PRIVATE
     google=ascend_private
     RUN_TEST
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
 )
 
@@ -188,7 +186,7 @@ target_compile_options(ut_acl_cblas_src PRIVATE
 )
 
 target_link_libraries(ut_acl_cblas_src PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     ut_acl_model_src
     c_sec
@@ -228,7 +226,6 @@ target_include_directories(ut_acl_op_exec_src PRIVATE
 target_compile_definitions(ut_acl_op_exec_src PRIVATE
     google=ascend_private
     RUN_TEST
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
 )
 
@@ -239,7 +236,7 @@ target_compile_options(ut_acl_op_exec_src PRIVATE
 )
 
 target_link_libraries(ut_acl_op_exec_src PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     ut_acl_model_src
     c_sec
@@ -280,7 +277,6 @@ target_include_directories(ut_acl_op_compiler_src PRIVATE
 target_compile_definitions(ut_acl_op_compiler_src PRIVATE
     google=ascend_private
     RUN_TEST
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
 )
 
@@ -291,7 +287,7 @@ target_compile_options(ut_acl_op_compiler_src PRIVATE
 )
 
 target_link_libraries(ut_acl_op_compiler_src PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     ut_acl_op_exec_src
     c_sec
@@ -346,7 +342,7 @@ target_compile_definitions(acl_utest PRIVATE
 )
 
 target_link_libraries(acl_utest PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     -Wl,--whole-archive
     c_sec

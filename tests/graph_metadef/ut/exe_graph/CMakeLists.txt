@@ -32,7 +32,6 @@ target_compile_options(ut_exe_graph PRIVATE
         )
 
 target_compile_definitions(ut_exe_graph PRIVATE
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         google=ascend_private
         )
 
@@ -42,7 +41,7 @@ target_link_options(ut_exe_graph PRIVATE
 		)
 
 target_link_libraries(ut_exe_graph PRIVATE
-        intf_pub
+        intf_llt_pub
         -Wl,--no-as-needed
         slog_headers
         platform
@@ -57,6 +56,7 @@ target_link_libraries(ut_exe_graph PRIVATE
         metadef_headers
         graph
         graph_base
+		unified_dlog
 		aihac_symbolizer
         -Wl,--as-needed
         )

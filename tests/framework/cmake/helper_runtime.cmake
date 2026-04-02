@@ -43,7 +43,6 @@ add_library(helper_runtime SHARED
 )
 
 target_compile_definitions(helper_runtime PRIVATE
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     google=ascend_private
 )
 
@@ -81,7 +80,7 @@ target_compile_options(helper_runtime PRIVATE
 )
 
 target_link_libraries(helper_runtime PUBLIC
-    intf_pub
+    intf_llt_pub
     mmpa_headers
     slog_headers
     metadef_headers
@@ -117,7 +116,6 @@ add_library(helper_runtime_no_grpc SHARED
         )
 
 target_compile_definitions(helper_runtime_no_grpc PRIVATE
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         google=ascend_private
         )
 
@@ -152,7 +150,7 @@ target_compile_options(helper_runtime_no_grpc PRIVATE
         )
 
 target_link_libraries(helper_runtime_no_grpc PUBLIC
-        intf_pub
+        intf_llt_pub
         mmpa_headers
         slog_headers
         metadef_headers

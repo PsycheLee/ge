@@ -68,12 +68,14 @@ target_include_directories(st_flow_func_executor PRIVATE
 target_link_libraries(st_flow_func_executor PRIVATE
         c_sec
         ascend_protobuf
+        ascendalog
         flow_func
         udf_static
         udf_dump
         reader_writer
         udf_profiling
         -rdynamic
+        mockcpp_static
         $<BUILD_INTERFACE:intf_llt_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:mmpa_headers>

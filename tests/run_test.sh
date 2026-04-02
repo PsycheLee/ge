@@ -19,15 +19,18 @@ BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 echo "LD_PRELOAD:${LD_PRELOAD}"
+echo "ASCEND_OPP_PATH:${ASCEND_OPP_PATH}"
 unset LD_LIBRARY_PATH
 unset PYTHONPATH
 # delete ascend dir in LD_LIBRARY_PATH for test
 export LD_LIBRARY_PATH=$(echo "$LD_LIBRARY_PATH" | sed -e 's/:*[^:]*Ascend[^:]*:*//g' -e 's/^://' -e 's/:$//')
 export LD_LIBRARY_PATH=$(echo "$LD_LIBRARY_PATH" | sed -e 's/:*[^:]*cann[^:]*:*//g' -e 's/^://' -e 's/:$//')
 unset LD_PRELOAD
+unset ASCEND_OPP_PATH
 echo "PYTHONPATH:${PYTHONPATH}"
 echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
 echo "LD_PRELOAD:${LD_PRELOAD}"
+echo "ASCEND_OPP_PATH:${ASCEND_OPP_PATH}"
 
 # print usage message
 usage() {
@@ -71,6 +74,7 @@ usage() {
   echo "        =executor_c       Build executor_c st"
   echo "        =autofuse_framework         Build autofuse_framework st"
   echo "        =autofuse_ascendc_api       Build autofuse_ascendc_api st"
+  echo "        =autofuse_e2e       Build autofuse_e2e st"
   echo "    -h, --help     Print usage"
   echo "    -c, --cov      Build ut/st with coverage tag"
   echo "                   Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
@@ -129,6 +133,7 @@ checkopts() {
   ENABLE_GE_AUTOFUSE="off"
   ENABLE_GE_AUTOFUSE_FRAMEWORK="off"
   ENABLE_GE_AUTOFUSE_ASCENDC_API="off"
+  ENABLE_GE_AUTOFUSE_E2E="off"
   ENABLE_ACL_UT="off"
 
   ENABLE_GE_BENCHMARK="off"
@@ -385,6 +390,10 @@ checkopts() {
             ENABLE_GE_AUTOFUSE_ASCENDC_API="on"
             shift 2
             ;;
+          "autofuse_e2e")
+            ENABLE_GE_AUTOFUSE_E2E="on"
+            shift 2
+            ;;
           *)
             usage
             exit 1
@@ -488,13 +497,28 @@ check_changed_files() {
       continue
     fi
 
+    # check if file is in .claude/ directory
+    if echo "$file" | grep -q "^\.claude/"; then
+      continue
+    fi
+
+    # check if file is in .opencode/ directory
+    if echo "$file" | grep -q "^\.opencode/"; then
+      continue
+    fi
+
+    # check if file is AGENTS.md (case insensitive)
+    if echo "$file" | grep -qi "^AGENTS\.md$"; then
+      continue
+    fi
+
     # if any file doesn't match the above patterns, don't skip build
     skip_build=false
     break
   done
 
   if [ "$skip_build" = true ]; then
-    echo "[INFO] Changed files only contain docs/, examples/, README.md or CONTRIBUTING.md, skipping test."
+    echo "[INFO] Changed files only contain docs/, examples/, .claude/, .opencode/, README.md, CONTRIBUTING.md or AGENTS.md, skipping test."
     echo "[INFO] Changed files: $changed_files"
     return 0
   fi
@@ -793,6 +817,14 @@ main() {
     # autofuse_ascendc_api st
     if [ "X$ENABLE_ST" = "Xon" ]; then
       bash scripts/test/run_autofuse_test.sh -s -m ascendc_api -j $THREAD_NUM $VERBOSE $COVERAGE
+    fi
+  fi
+
+  # module autofuse_e2e
+  if [ "X$ENABLE_GE_AUTOFUSE_E2E" == "Xon" ]; then
+    # autofuse_e2e st
+    if [ "X$ENABLE_ST" = "Xon" ]; then
+      bash scripts/test/run_autofuse_test.sh -s -m e2e -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
 

@@ -16,15 +16,11 @@ target_include_directories(ge_runtime_stub_test
         PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${AIR_CODE_DIR}/inc ${AIR_CODE_DIR}/inc/framework ${AIR_CODE_DIR}/inc/external
         )
 
-target_compile_definitions(ge_runtime_stub_test PRIVATE
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-        )
-
 target_compile_options(ge_runtime_stub_test PRIVATE
         -g
         )
 
-target_link_libraries(ge_runtime_stub_test PUBLIC intf_pub GTest::gtest GTest::gtest_main ge_runtime_stub gert)
+target_link_libraries(ge_runtime_stub_test PUBLIC intf_llt_pub GTest::gtest GTest::gtest_main ge_runtime_stub gert)
 
 include(CTest)
 enable_testing()

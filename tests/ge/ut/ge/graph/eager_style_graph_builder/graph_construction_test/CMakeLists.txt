@@ -22,7 +22,7 @@ add_library(stub_geir_ops SHARED
 target_compile_options(stub_geir_ops PRIVATE)
 target_link_libraries(stub_geir_ops
         PRIVATE
-        intf_pub
+        intf_llt_pub
         graph
         graph_base
         error_manager
@@ -55,14 +55,15 @@ target_compile_options(ut_graph_construction PRIVATE)
 target_link_libraries(ut_graph_construction
         PRIVATE
         GTest::gtest GTest::gtest_main
+        unified_dlog
         es_ut_test
         graph_base
         graph
-        intf_pub
+        intf_llt_pub
         ascend_protobuf
         c_sec
         aihac_symbolizer
-        unified_dlog
+        ascendalog
         metadef
         )
 set_target_properties(ut_graph_construction PROPERTIES CXX_STANDARD 17)

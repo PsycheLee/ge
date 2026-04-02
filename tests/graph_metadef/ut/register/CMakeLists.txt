@@ -38,7 +38,6 @@ target_compile_options(ut_register PRIVATE
 
 target_compile_definitions(ut_register PRIVATE
     google=ascend_private
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_link_options(ut_register PRIVATE
@@ -46,7 +45,7 @@ target_link_options(ut_register PRIVATE
 )
 
 target_link_libraries(ut_register
-    intf_pub
+    intf_llt_pub
     metadef_headers
     runtime_headers
     slog_headers

@@ -8,8 +8,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${AIR_CODE_DIR}/cmake/build_type.cmake)
-
 ######### for base #############
 set(GRAPH_BASE_SOURCE_LIST
     "type/types.cc"
@@ -155,7 +153,6 @@ target_compile_options(graph_base PRIVATE
 
 target_compile_definitions(graph_base PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:FMK_SUPPORT_DUMP>
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     google=ascend_private
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
@@ -171,6 +168,7 @@ target_include_directories(graph_base PRIVATE
 
 target_link_options(graph_base PRIVATE
     -Wl,-Bsymbolic
+    -Wl,--no-undefined
 )
 
 target_link_libraries(graph_base
@@ -190,7 +188,7 @@ target_link_libraries(graph_base
 )
 
 target_link_libraries(graph_base PRIVATE ascend_protobuf error_manager)
-target_compile_options(graph_base PRIVATE -O2 -Werror -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph_base PRIVATE ${OPTIMIZE_OPTION} -DNO_METADEF_ABI_COMPATIABLE)
 
 ######### libgraph_base.a #############
 if (NOT ENABLE_OPEN_SRC)
@@ -224,7 +222,6 @@ target_compile_options(graph PRIVATE
 
 target_compile_definitions(graph PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:FMK_SUPPORT_DUMP>
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     google=ascend_private
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
@@ -262,7 +259,7 @@ target_link_libraries(graph
 )
 
 target_link_libraries(graph PRIVATE graph_base error_manager)
-target_compile_options(graph PRIVATE -O2 -Werror)
+target_compile_options(graph PRIVATE ${OPTIMIZE_OPTION})
 
 if (${ENABLE_OPEN_SRC} STREQUAL "True")
 else()
@@ -283,7 +280,6 @@ else()
 
     target_compile_definitions(graph_share PRIVATE
             $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:FMK_SUPPORT_DUMP>
-            $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
             google=ascend_private
             $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
             $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
@@ -322,9 +318,8 @@ else()
 
     target_link_libraries(graph_share PRIVATE ascend_protobuf error_manager)
     target_link_libraries(graph_static PRIVATE ascend_protobuf_static)
-
-    target_compile_options(graph_share PRIVATE -O2)
-    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-O2 -fPIC -Wextra -Wfloat-equal>)
+    target_compile_options(graph_share PRIVATE ${OPTIMIZE_OPTION})
+    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:${OPTIMIZE_OPTION} -fPIC>)
 
     set_target_properties(graph_static PROPERTIES
             WINDOWS_EXPORT_ALL_SYMBOLS TRUE
@@ -342,6 +337,7 @@ set(STUB_HEADER_LIST
     ${GE_METADEF_INC_DIR}/external/graph/operator_factory.h
     ${GE_METADEF_INC_DIR}/external/graph/types.h
     ${GE_METADEF_INC_DIR}/external/hcom/hcom_topo_info.h
+    ${GE_METADEF_INC_DIR}/graph/custom_op_factory.h
     ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils.h
     ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils_ex.h
     ${GE_METADEF_INC_DIR}/graph/utils/node_utils_ex.h
@@ -403,6 +399,7 @@ target_compile_options(atc_stub_graph PRIVATE
     -fno-common
     -Os
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 target_link_libraries(atc_stub_graph
@@ -448,6 +445,7 @@ add_dependencies(fwk_stub_graph graph_stub)
 target_compile_options(fwk_stub_graph PRIVATE
     -Wfloat-equal
     -fno-common
+    -Wno-unused-parameter
 )
 
 target_include_directories(fwk_stub_graph PRIVATE

@@ -1,9 +1,9 @@
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
@@ -192,7 +192,6 @@ target_compile_definitions(ge_common PRIVATE
     OS_CENTOS
     google=ascend_private
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
 )
 
@@ -265,7 +264,6 @@ target_compile_definitions(ge_common_base PRIVATE
     OS_CENTOS
     google=ascend_private
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
@@ -303,6 +301,7 @@ target_link_libraries(ge_common_base
         static_mmpa
         -Wl,--no-as-needed
         runtime
+        acl_rt
         graph_base
         ascend_protobuf
         c_sec
@@ -344,7 +343,6 @@ target_compile_definitions(ge_common_static PRIVATE
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
     LOG_CPP
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(ge_common_static PRIVATE
@@ -399,7 +397,6 @@ target_compile_definitions(ge_common PRIVATE
     google=ascend_private
     LOG_CPP
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(ge_common PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
@@ -464,7 +461,6 @@ target_compile_definitions(ge_common_base PRIVATE
     google=ascend_private
     LOG_CPP
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
@@ -501,6 +497,7 @@ target_link_libraries(ge_common_base
         ascend_protobuf_static
         -Wl,--no-as-needed
         runtime
+        acl_rt
         graph_base
         c_sec
         error_manager
@@ -596,6 +593,7 @@ target_compile_definitions(ge_common_stub PRIVATE
 target_compile_options(ge_common_stub PRIVATE
     -fvisibility=default -O2 -fno-common -Wfloat-equal
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 target_include_directories(ge_common_stub PRIVATE

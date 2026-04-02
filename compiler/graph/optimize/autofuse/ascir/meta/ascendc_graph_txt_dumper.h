@@ -24,14 +24,16 @@ constexpr const char *kData = "Data";
 constexpr const char *kOutput = "Output";
 constexpr const char *kWorkspace = "Workspace";
 constexpr const char *kScalar = "Scalar";
+constexpr const char *kStore = "Store";
 } // namespace NodeType
 
 // 魔法数字常量
 constexpr int64_t kInvalidLoopAxis = -1;
 constexpr int64_t kInvalidAxisId = -1;
-constexpr size_t kIndentSpaces = 2; // 循环缩进空格数
-constexpr size_t kPropertyIndent = 8; // 属性缩进空格数 (VIEW 2)
-constexpr size_t kNodeIndent = 4; // 节点缩进空格数
+constexpr size_t kIndentSpaces = 2UL; // 循环缩进空格数
+constexpr size_t kPropertyIndent = 8UL; // 属性缩进空格数 (VIEW 2)
+constexpr size_t kTensorPropertyIndent = 12UL; // tensor 属性缩进空格数 (VIEW 2)
+constexpr size_t kNodeIndent = 4UL; // 节点缩进空格数
 
 /**
  * @brief Dtype 信息结构体
@@ -153,6 +155,34 @@ struct ParamInfo {
 };
 
 /**
+ * @brief 函数签名参数（按 data, workspace, output 顺序）
+ */
+struct FunctionParams {
+  std::vector<ParamInfo> data_params;      // Data 节点
+  std::vector<ParamInfo> workspace_params; // Workspace 节点
+  std::vector<ParamInfo> output_params;    // Output 节点
+};
+
+/**
+ * @brief Dump 上下文，缓存重复计算的数据
+ */
+struct DumpContext {
+  std::vector<ge::AxisPtr> all_axis;
+  std::vector<ge::SizeVarPtr> all_size_vars;
+  std::map<ge::AxisId, std::string> axis_id_to_name;
+  std::map<int64_t, ge::Axis::Type> axis_id_to_type;
+  SSAMappingInfo ssa_mapping;
+  FunctionParams func_params;  // 函数参数（data, workspace, output）
+};
+
+/**
+ * @brief 构建 Dump 上下文
+ * @param graph 图对象
+ * @return Dump 上下文
+ */
+DumpContext BuildDumpContext(const ascir::Graph &graph);
+
+/**
  * @brief Tile/Block 分解树的节点
  */
 struct AxisTreeNode {
@@ -165,17 +195,19 @@ struct AxisTreeNode {
  * @brief Queue 节点信息
  */
 struct QueueNodeInfo {
-  size_t topo_id;
+  size_t topo_id = 0;
   std::string node_name;
-  int32_t reuse_id;
+  int32_t reuse_id = -1;
+  std::string size_str;  // tensor 的 vector<> 格式大小
 };
 
 /**
  * @brief Queue 信息
  */
 struct QueueInfo {
-  int32_t que_id;
-  int32_t depth;
+  int32_t que_id = 0;
+  int32_t depth = 0;
+  int32_t buf_num = 0;   // queue 的 buf_num
   std::string position;
   std::vector<QueueNodeInfo> nodes;
 };
@@ -184,33 +216,38 @@ struct QueueInfo {
  * @brief Buffer 节点信息
  */
 struct BufferNodeInfo {
-  size_t topo_id;
+  size_t topo_id = 0;
   std::string node_name;
+  std::string size_str;  // tensor 的 vector<> 格式大小
+  bool is_tmpbuf = false;  // 是否为节点的 tmpbuf
+  int32_t tmpbuf_idx = 0;  // tmpbuf 的索引（仅当 is_tmpbuf=true 时有效）
 };
 
 /**
  * @brief Buffer 信息
  */
 struct BufferInfo {
-  int32_t buf_id;
+  int32_t buf_id = 0;
   std::vector<BufferNodeInfo> nodes;
 };
 
 /**
  * @brief 生成 VIEW 1: Loop Execution 的文本
  * @param graph 图对象
+ * @param ctx Dump 上下文（缓存重复计算的数据）
  * @return VIEW 1 的文本内容
  */
-std::string DumpLoopExecutionView(const ascir::Graph &graph);
+std::string DumpLoopExecutionView(const ascir::Graph &graph, const DumpContext &ctx);
 
 /**
  * @brief 生成 VIEW 2: Graph Structure 的文本
  * @param graph 图对象
+ * @param ctx Dump 上下文（缓存重复计算的数据）
  * @param verbose 是否显示详细信息
  * @param is_subgraph 是否为子图
  * @return VIEW 2 的文本内容
  */
-std::string DumpGraphStructureView(const ascir::Graph &graph, bool verbose, bool is_subgraph);
+std::string DumpGraphStructureView(const ascir::Graph &graph, const DumpContext &ctx, bool verbose, bool is_subgraph);
 
 /**
  * @brief 生成 VIEW 3: Memory Layout 的文本

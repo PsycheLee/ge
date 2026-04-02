@@ -30,7 +30,6 @@ set(GERT_COMPILE_DEF
     google=ascend_private
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     LOG_CPP
 )
 
@@ -91,6 +90,7 @@ target_link_libraries(gert_stub PRIVATE
 target_compile_options(gert_stub PRIVATE
     -fvisibility=hidden -Os -fno-common -Wfloat-equal
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 set_target_properties(gert_stub PROPERTIES

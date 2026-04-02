@@ -9,6 +9,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <chrono>
+#include <filesystem>
 #include <gtest/gtest.h>
 
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
@@ -52,6 +53,23 @@ REGISTER_LOWERING(DynamicQuantStub) {
   (void)loop::Store(node->GetOutDataAnchor(1), loop::Exp(loop::Load(node->GetInDataAnchor(0))));
   return GRAPH_SUCCESS;
 }
+
+class ScopedSubgraphRecoverFlag {
+ public:
+  ScopedSubgraphRecoverFlag()
+      : flag_(AutoFuseConfig::MutableLoweringConfig().enable_subgraph_recover), old_(flag_) {}
+  ~ScopedSubgraphRecoverFlag() {
+    flag_ = old_;
+  }
+
+  void Set(const bool value) {
+    flag_ = value;
+  }
+
+ private:
+  bool &flag_;
+  bool old_;
+};
 
 std::string ReadableComputeGraph(const ComputeGraphPtr &graph, bool only_can_reached = true) {
   std::stringstream ss;
@@ -496,7 +514,7 @@ ununsed nodes: []
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
-tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs_Abs, [tmp1])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_2Abs, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 ununsed nodes: []
 )");
@@ -634,6 +652,31 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLowering) {
   EXPECT_TRUE(readable.find("ge.ConcatD") != std::string::npos);
 }
 
+void MakeConcatLiftingGraph(std::string &readable_lifting) {
+  int j = 0;
+  int concatN = 64;
+  for (; j < concatN; j++) {
+    readable_lifting += "tmp" + to_string(j) + " = ge.Data(data" + to_string(j) + ", [])\n";
+  }
+  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_pointwise_0_2Abs, [tmp0])\n";
+  string concatStr = "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_concat_1_ConcatD, [tmp1";
+  for (int k = 2; k <= concatN; k++) {
+    concatStr += ", tmp" + to_string(k);
+  }
+  concatStr += "])\n";
+  readable_lifting += concatStr;
+  int current_j = j;
+  int pre_j = j - 1;
+  j++;
+  readable_lifting += "tmp" + to_string(current_j) + " = ge.AscBackend(autofuse_pointwise_2_2Abs, [tmp" + to_string(pre_j) + "])\n";
+  current_j = j;
+  pre_j = j - 1;
+  j++;
+  readable_lifting += "tmp" + to_string(current_j) + " = ge.NetOutput(NetOutput, [tmp" + to_string(pre_j) + "])\n";
+  readable_lifting += "ununsed nodes: []\n";
+  return;
+}
+
 TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
   int concatN = 64;
   [this, concatN]() {
@@ -668,20 +711,7 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   string readable_lifting = "ComputeGraph(graph)\n";
-  int j = 0;
-  for (; j < concatN; j++) {
-    readable_lifting += "tmp" + to_string(j) + " = ge.Data(data" + to_string(j) + ", [])\n";
-  }
-  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_pointwise_0_Abs_Abs, [tmp0])\n";
-  string concatStr = "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_concat_1_ConcatD, [tmp1";
-  for (int k = 2; k <= concatN; k++) {
-    concatStr += ", tmp" + to_string(k);
-  }
-  concatStr += "])\n";
-  readable_lifting += concatStr;
-  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_pointwise_2_Abs_Abs, [tmp" + to_string(j - 1) + "])\n";
-  readable_lifting += "tmp" + to_string(j++) + " = ge.NetOutput(NetOutput, [tmp" + to_string(j - 1) + "])\n";
-  readable_lifting += "ununsed nodes: []\n";
+  (void)MakeConcatLiftingGraph(readable_lifting);
   EXPECT_EQ(ReadableComputeGraph(cg, false), readable_lifting);
 }
 
@@ -886,11 +916,44 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleLoweringName) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(x, [])
-tmp1 = ge.AscBackend(autofuse_reduce_0_Abs_Abs_ReduceSumD, [tmp0])
+tmp1 = ge.AscBackend(autofuse_reduce_0_2Abs_ReduceSumD, [tmp0])
 tmp2 = ge.Abs(Abs_3, [tmp1])
 tmp3 = ge.Squeeze(Squeeze_4, [tmp2])
 tmp4 = ge.NetOutput(NetOutput, [tmp3])
 ununsed nodes: []
 )");
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, SubgraphRecoverEnabledDoesNotBreakLowering) {
+  ScopedSubgraphRecoverFlag scoped_subgraph_recover_flag;
+  // 使能 enable_subgraph_recover=true，Lowering 会深拷贝原始图
+  // DfxForAscBackendOp 中 DumpSubgraphFromOriginNodes 尝试落盘，但不影响主流程返回值
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(x);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_TRUE(AttrUtils::SetStr(cg, "_session_graph_id", "0"));
+
+  scoped_subgraph_recover_flag.Set(true);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(x, [])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Exp, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+ununsed nodes: []
+)");
+  std::filesystem::remove_all("./subgraph_recover");
 }
 }  // namespace ge

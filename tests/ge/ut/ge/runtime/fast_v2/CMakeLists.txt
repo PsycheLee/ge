@@ -40,7 +40,6 @@ target_compile_options(ut_fast_runtime2_test PRIVATE
 
 target_compile_definitions(ut_fast_runtime2_test PRIVATE
         google=ascend_private
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
         )
 
@@ -69,7 +68,7 @@ target_link_options(ut_fast_runtime2_test PRIVATE
         )
 
 target_link_libraries(ut_fast_runtime2_test PRIVATE
-        intf_pub
+        intf_llt_pub
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         rt2_registry_static

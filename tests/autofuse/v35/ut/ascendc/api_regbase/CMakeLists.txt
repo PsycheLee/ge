@@ -15,6 +15,18 @@ add_library(test_regbase_ascendc OBJECT
     ./test_bitwise_and.cpp
     ./test_rshift.cpp
     ./test_sin.cpp
+    ./test_pow.cpp
+    ./test_reciprocal.cpp
+    ./test_relu.cpp
+    ./test_round.cpp
+    ./test_sinh.cpp
+    ./test_tan.cpp
+    ./test_square.cpp
+    ./test_round_to_int.cpp
+    ./test_trunc_div.cpp
+    ./test_trunc_to_int.cpp
+    ./test_xor.cpp
+    ./test_remainder.cpp
     )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
