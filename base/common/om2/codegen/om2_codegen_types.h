@@ -45,6 +45,15 @@ struct ArgsInfo {
   uint64_t host_args_len = 0U;
 };
 
+struct Om2ConstMeta {
+  size_t index = 0U;
+  std::string external;
+  std::string file_name;
+  int64_t offset = 0;
+  int64_t size = 0;
+  std::string op_name;
+};
+
 struct TaskDistributionContext {
   AstContext &ast_ctx;
   std::vector<AstNode *> &nodes;
@@ -54,6 +63,7 @@ struct TaskDistributionContext {
   std::unordered_map<std::string, uint32_t> &func_handle_indices;
   std::unordered_map<int64_t, OpInputEdges> &op_id_to_input_edges;
   std::unordered_map<int64_t, std::string> &weight_offset_to_varname;
+  std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname;
   Om2RuntimeParam runtime_param;
   uint64_t aicpu_task_index;
   ArgsInfo &args_info;

@@ -117,6 +117,17 @@ Status Om2ModelUtils::GetOrCreateInputVarName(TaskDistributionContext &context, 
   return SUCCESS;
 }
 
+bool Om2ModelUtils::GetFileConstInputVarName(const int64_t input_offset,
+                                             const std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname,
+                                             std::string &input_ptr_name) {
+  const auto iter = fileconst_output_offset_to_varname.find(input_offset);
+  if (iter == fileconst_output_offset_to_varname.end()) {
+    return false;
+  }
+  input_ptr_name = iter->second;
+  return true;
+}
+
 Status Om2ModelUtils::ValidateInputMemTypeList(const TaskDistributionContext &context, const bool has_mem_type_attr,
                                                const std::vector<int64_t> &v_memory_type, const size_t inputs_size) {
   const bool check_failed = has_mem_type_attr && (v_memory_type.size() != inputs_size);
@@ -141,6 +152,14 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
 
   input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeFix;
   std::string input_ptr_name;
+  if (params.non_const_index < params.input_offsets.size()) {
+    const auto input_offset = params.input_offsets[params.non_const_index];
+    if (GetFileConstInputVarName(input_offset, context.fileconst_output_offset_to_varname, input_ptr_name)) {
+      input_addr_node.var_name = input_ptr_name;
+      ++params.non_const_index;
+      return SUCCESS;
+    }
+  }
   if ((input_idx < params.v_is_input_const.size()) && params.v_is_input_const[input_idx]) {
     int64_t data_offset = 0;
     GE_CHK_STATUS(TensorUtils::GetDataOffset(*tensor_desc, data_offset));
