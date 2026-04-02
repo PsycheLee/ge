@@ -14,6 +14,7 @@
 #include "hcom_reduce_fusion.h"
 #include "hcom_ops_kernel_info_store.h"
 #include "hcom_op_utils.h"
+#include "common/op_hcom_comm.h"
 #include "hccl/hcom.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/tensor_utils.h"
@@ -658,6 +659,89 @@ HcclResult HcomGraphOptimizer::SetHcomOpParallelLabel(ge::Node &node, std::strin
   return HCCL_SUCCESS;
 }
 
+HcclResult HcomGraphOptimizer::HcomGetAccuracyCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
+                                            HcclDataType dataType, u64 &count, u32 rankSize) {
+  u32 dataTypeSize = 0;
+  CHK_RET(SalGetDataTypeSize(dataType, dataTypeSize));
+  CHK_PRT_RET(dataTypeSize == 0,
+              HCCL_ERROR("[Get][CountFromOpDesc]dataType size is zero."),
+              HCCL_E_PARA);
+  
+  // Receive 算子不支持获取count
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_RECEIVE) {
+    HCCL_WARNING("[%s][Get][Count] op[%s] get count failed. receive op not support get count.",
+              __func__, sCollectiveType.c_str());
+    return HCCL_SUCCESS;
+  }
+
+  // broadcast等搬运算子在图优化阶段没有input，只有output，无法通过getsize方式获取到数据量，需要用memoutput的方式获取
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST) {
+    CHK_RET(GetMemOutPutForCountCalc(op, sCollectiveType, dataTypeSize, count));
+    return HCCL_SUCCESS;
+  }
+  // 其他算子通用处理
+  CHK_RET(HcomOpUtils::CalcCommonCount(op, sCollectiveType, dataTypeSize, rankSize, count));
+  return HCCL_SUCCESS;
+}
+
+// broadcast等搬运算子在图优化阶段没有input，只有output，无法通过getsize方式获取到数据量，需要用memoutput的方式获取
+HcclResult HcomGraphOptimizer::MemOutputForOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
+                                                  u32 i, int64_t &memSize) {
+  ge::GeTensorDesc outputTensor = op->GetOutputDesc(i);
+  ge::GeShape outputShape = outputTensor.GetShape();
+  ge::Format format = outputTensor.GetFormat();
+  ge::DataType dataType = outputTensor.GetDataType();
+  // 获取内存大小
+  bool bErr = (ge::GRAPH_SUCCESS != ge::TensorUtils::CalcTensorMemSize(outputShape, format, dataType, memSize));
+  CHK_PRT_RET(bErr,
+              HCCL_ERROR("[Set][OpOutputMemSize]In get output mem size, error outputSize because no"
+                          "know shape, Format[%d], dataType[%d], outputSize[%lld], index[%u]",
+                          format, dataType, memSize, i),
+              HCCL_E_PARA);
+
+  if (memSize == -1) {  // memsize 为-1 时，表示输入的shape不正确
+    HCCL_ERROR(
+        "[Set][OpOutputMemSize]In get output mem size, error outputSize because unknow shape,"
+        "Format[%d], dataType[%d], outputSize[%lld], index[%u]",
+        format, dataType, memSize, i);
+    return HCCL_E_PARA;
+  }
+
+  // 根据 规则重新计算内存大小
+  CHK_RET(CalcHCCLOutputMemSize(sCollectiveType, memSize));
+
+  // 更新output Tensor
+  if (op->UpdateOutputDesc(i, outputTensor) != ge::GRAPH_SUCCESS) {
+    HCCL_ERROR(
+        "[Set][OpOutputMemSize]In get output mem size, update output desc error,"
+        "Format[%d], dataType[%d], outputSize[%lld], index[%u]",
+        format, dataType, memSize, i);
+    return HCCL_E_PARA;
+  }
+  
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomGraphOptimizer::GetMemOutPutForCountCalc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
+                                                        u32 dataTypeSize, u64& count) {
+  constexpr u32 alignSize = 512;  // 以512字节对齐
+  u64 totalSize = 0;
+  for (u32 i = 0; i < op->GetOutputsSize(); i++) {
+    int64_t memSize = 0;
+    CHK_RET(MemOutputForOpDesc(op, sCollectiveType, i, memSize));
+    // 对齐到512字节的倍数
+    CHK_PRT_RET((static_cast<u64>(memSize) > INVALID_U64 - alignSize),
+                HCCL_ERROR("[Set][OpOutputMemSize]op[%s] memSize[%lld] is overflow.",
+                          op->GetName().c_str(), memSize),
+                HCCL_E_PARA);
+    memSize = (static_cast<u64>(memSize) + alignSize - 1) / alignSize * alignSize;
+    totalSize += memSize;
+  }
+  count = totalSize / dataTypeSize;
+  HCCL_INFO("[%s]In get output MemSize, sCollectiveType[%s], get count[%llu]", __func__, sCollectiveType.c_str(), count);
+  return HCCL_SUCCESS;
+}
+
 HcclResult HcomGraphOptimizer::GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                                   HcclDataType dataType, u64 &count) {
   HcclResult ret;
@@ -763,41 +847,11 @@ HcclResult HcomGraphOptimizer::GetCommFromOpDesc(const ge::OpDescPtr &op, int64_
 HcclResult HcomGraphOptimizer::SetOpOutputMemSize(ge::Node &node, const std::string &sCollectiveType) {
   ge::OpDescPtr op = node.GetOpDesc();
   for (u32 i = 0; i < op->GetOutputsSize(); i++) {
-    int64_t memSize = 0;
     ge::GeTensorDesc outputTensor = op->GetOutputDesc(i);
-    ge::GeShape outputShape = outputTensor.GetShape();
-    ge::Format format = outputTensor.GetFormat();
-    ge::DataType dataType = outputTensor.GetDataType();
-    // 获取内存大小
-    bool bErr = (ge::GRAPH_SUCCESS != ge::TensorUtils::CalcTensorMemSize(outputShape, format, dataType, memSize));
-    CHK_PRT_RET(bErr,
-                HCCL_ERROR("[Set][OpOutputMemSize]In get output mem size, error outputSize because no"
-                           "know shape, Format[%d], dataType[%d], outputSize[%lld], index[%u]",
-                           format, dataType, memSize, i),
-                HCCL_E_PARA);
-
-    if (memSize == -1) {  // memsize 为-1 时，表示输入的shape不正确
-      HCCL_ERROR(
-          "[Set][OpOutputMemSize]In get output mem size, error outputSize because unknow shape,"
-          "Format[%d], dataType[%d], outputSize[%lld], index[%u]",
-          format, dataType, memSize, i);
-      return HCCL_E_PARA;
-    }
-
-    // 根据 规则重新计算内存大小
-    CHK_RET(CalcHCCLOutputMemSize(sCollectiveType, memSize));
-
+    int64_t memSize = 0;
+    CHK_RET(MemOutputForOpDesc(op, sCollectiveType, i, memSize));
     // 将内存大小重新传给上层
     ge::TensorUtils::SetSize(outputTensor, memSize);
-
-    // 更新output Tensor
-    if (op->UpdateOutputDesc(i, outputTensor) != ge::GRAPH_SUCCESS) {
-      HCCL_ERROR(
-          "[Set][OpOutputMemSize]In get output mem size, update output desc error,"
-          "Format[%d], dataType[%d], outputSize[%lld], index[%u]",
-          format, dataType, memSize, i);
-      return HCCL_E_PARA;
-    }
     HCCL_INFO("In set output MemSize, sCollectiveType[%s], opMemSize[%lld]", sCollectiveType.c_str(), memSize);
   }
   return HCCL_SUCCESS;
@@ -964,11 +1018,28 @@ HcclResult HcomGraphOptimizer::GetHcomReceiveOpOutputSize(const ge::OpDescPtr &o
 HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknownShapeGraph) {
   HCCL_INFO("calculate hccl runing parameters start.");
 
-  HcclResult ret;
-  HcomOpParam hcomOpParam;
-  OpParamGraphModePtr opParamPtr = nullptr;
-  HcomResResponse hcomResResponse;
   std::string sCollectiveType;
+  u32 streamNum = 0;
+  u64 opMemSize = 0;
+  u32 taskNum = 0;
+  u32 aivCoreNum = 0;
+  CHK_RET(CalcOpRunningResources(node, sCollectiveType, streamNum, opMemSize, taskNum, aivCoreNum));
+
+  CHK_RET(SetOpRunningParamAttributes(node, sCollectiveType, streamNum, opMemSize));
+
+  if (uknownShapeGraph) {
+    u32 cleanTaskNum = 0;
+    CHK_RET(HcomOpUtils::GetTensorCleanTaskNum(node, sCollectiveType, cleanTaskNum));
+    taskNum += cleanTaskNum;
+    CHK_RET(CheckForceUnknown(node, taskNum));
+  }
+
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomGraphOptimizer::CalcOpRunningResources(const ge::Node &node, std::string &sCollectiveType,
+                                                       u32 &streamNum, u64 &opMemSize, u32 &taskNum, u32 &aivCoreNum) {
+  HcomOpParam hcomOpParam;
   std::string sGroup;
   std::string socVersion;
   std::vector<int64_t> sendCountMatrix;
@@ -979,19 +1050,21 @@ HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknow
   std::vector<u32> curRanks;
   std::string rankTableStr;
   std::string rankTableM;
-  u32 streamNum;
-  u64 opMemSize;
-  u32 taskNum;
-  u32 aivCoreNum = 0;
+  
   CHK_RET(SetHcomOpParam(node, &hcomOpParam, sCollectiveType, sGroup, socVersion, sendCountMatrix, sendCounts,
                          sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
+
   bool openSourceTag = false;
   CHK_RET(IsUsingOpenSource(openSourceTag));
+
   if (openSourceTag) {
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
-    // 创建 OpParamGraphMode
+    
+    OpParamGraphModePtr opParamPtr = nullptr;
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
     
+    // 使用RAII模式管理资源
+    OpParamGraphModeGuard opParamGuard(opParamPtr);
     // 设置Op参数
     CHK_RET(SetHcclOpParam(node, &hcomOpParam, opParamPtr, sCollectiveType));
     
@@ -1000,16 +1073,16 @@ HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknow
     } else {
       CHK_RET(HcceCalcOpResOnlineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));
     }
-    if (ge::AttrUtils::SetInt(node.GetOpDesc(), "hccl_aiv_core_num", static_cast<int64_t>(aivCoreNum)) == false) {
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set aivCore number[%llu] to OpDesc failed.", HCCL_E_PARA,
-               sCollectiveType.c_str(), aivCoreNum);
-      HcceDestroyOpParamGraphMode(opParamPtr);
+    
+    if (!ge::AttrUtils::SetInt(node.GetOpDesc(), "hccl_aiv_core_num", static_cast<int64_t>(aivCoreNum))) {
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set aivCore number[%llu] to OpDesc failed.", 
+                 HCCL_E_PARA, sCollectiveType.c_str(), aivCoreNum);
       return HCCL_E_INTERNAL;
     }
-    // 销毁 OpParamGraphMode
-    HcceDestroyOpParamGraphMode(opParamPtr);
+    
     HCCL_INFO("[HcomGraphOptimizer][HcomCalcOpRunningParam] end opensource produce");
   } else {
+    HcomResResponse hcomResResponse;
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcomCalcOpResOffline(&hcomOpParam, &hcomResResponse));
     } else {
@@ -1019,52 +1092,48 @@ HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknow
     opMemSize = hcomResResponse.opMemSize;
     taskNum = static_cast<u32>(hcomResResponse.taskNum);
   }
+
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomGraphOptimizer::SetOpRunningParamAttributes(ge::Node &node, const std::string &sCollectiveType,
+                                                            u32 &streamNum, u64 opMemSize) {
   std::string nodeName = node.GetName();
+  
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_SEND || sCollectiveType == HCCL_KERNEL_OP_TYPE_RECEIVE ||
       (sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST && nodeName.find(NO_CALCULATION) != std::string::npos)) {
-    // 重新刷新从流为0
     streamNum = 0;
   }
 
-  if (ge::AttrUtils::SetInt(node.GetOpDesc(), "used_stream_num", streamNum) == false) {
-    HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set stream number[%llu] to OpDesc failed.", HCCL_E_PARA,
-               sCollectiveType.c_str(), streamNum);
+  if (!ge::AttrUtils::SetInt(node.GetOpDesc(), "used_stream_num", streamNum)) {
+    HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set stream number[%llu] to OpDesc failed.", 
+               HCCL_E_PARA, sCollectiveType.c_str(), streamNum);
     return HCCL_E_INTERNAL;
   }
 
   CHK_RET(SetOpWorkerSpaceForKnowShape(node, opMemSize));
-  ret = SetOpMemAttr(node, node.GetOpDesc()->GetType(), opMemSize);
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set node[%s] mem attr failed.", ret, node.GetName().c_str()),
-      HCCL_E_INTERNAL);
-
-  // 设置output size 大小
-  ret = SetOpOutputMemSize(node,sCollectiveType.c_str());
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] output size failed.", ret, sCollectiveType.c_str()),
-      HCCL_E_INTERNAL);
-
-  // 设定atomic index参数
-  ret = SetOpAtomicInputIndex(node, sCollectiveType.c_str());
+  
+  HcclResult ret = SetOpMemAttr(node, node.GetOpDesc()->GetType(), opMemSize);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
-              HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] atomic input index failed.", ret,
-                         sCollectiveType.c_str()),
+              HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set node[%s] mem attr failed.", 
+                         ret, node.GetName().c_str()),
               HCCL_E_INTERNAL);
 
-  HCCL_INFO(
-      "[Calc][OpRunningParam] node[%s] calculate hccl runing parameters completed. stream num:[%llu], workspace "
-      "size:[%llu]bytes",
-      node.GetName().c_str(), streamNum, opMemSize);
+  ret = SetOpOutputMemSize(node, sCollectiveType.c_str());
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] output size failed.", 
+                         ret, sCollectiveType.c_str()),
+              HCCL_E_INTERNAL);
 
-  if (uknownShapeGraph) {  // 动态图+集合通信算子+send/recv
-    // 计算清零task数量，累加到算出的taskNum
-    u32 cleanTaskNum = 0;
-    CHK_RET(HcomOpUtils::GetTensorCleanTaskNum(node, sCollectiveType, cleanTaskNum));
-    taskNum += cleanTaskNum;
-    CHK_RET(CheckForceUnknown(node, taskNum));
-  }
+  ret = SetOpAtomicInputIndex(node, sCollectiveType.c_str());
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] atomic input index failed.", 
+                         ret, sCollectiveType.c_str()),
+              HCCL_E_INTERNAL);
+
+  HCCL_INFO("[Calc][OpRunningParam] node[%s] calculate hccl runing parameters completed. "
+            "stream num:[%llu], workspace size:[%llu]bytes",
+            node.GetName().c_str(), streamNum, opMemSize);
 
   return HCCL_SUCCESS;
 }
@@ -1212,8 +1281,7 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
   }
 
   u64 count = 0;
-  const u32 deviceEight = 8;
-  ret = HcomOpUtils::GetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
+  ret = HcomGetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
               ret);
@@ -1446,26 +1514,6 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, HcomOpParam 
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
       ret);
 
-  return HCCL_SUCCESS;
-}
-
-HcclResult HcomGraphOptimizer::IsUsingOpenSource(bool &opensource) const {
-
-  std::string socVersion{};
-  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
-    HCCL_ERROR("[HcomGraphOptimizer][IsUsingOpenSource] get soc version failed");
-    return HCCL_E_NOT_FOUND;
-  }
-  HCCL_INFO("[HcomGraphOptimizer] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
-
-  if (socVersion.find("Ascend950") == std::string::npos) {
-    opensource = false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    opensource = true;
-  } else {
-    opensource = false;
-  }
   return HCCL_SUCCESS;
 }
 

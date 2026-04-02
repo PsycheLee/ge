@@ -532,10 +532,9 @@ HcclResult HcomOpUtils::CheckAlltoAllvcRank(const ge::Node &node, const int64_t 
       HCCL_E_PARA);
 
   if (rankId != alltoallvcRank) {
-    REPORT_PREDEFINED_ERR_MSG("EI0003", std::vector<const char *>({"ccl_op", "parameter", "value", "tips"}),
-                              std::vector<const char *>({"CheckAlltoAllvcRank", "rankId",
-                                                         std::to_string(rankId).c_str(), "please check rankId"}));
-    ;
+    REPORT_PREDEFINED_ERR_MSG("EI0003", std::vector<const char *>({"ccl_op", "value", "parameter", "expect"}),
+                              std::vector<const char *>({"CheckAlltoAllvcRank", std::to_string(alltoallvcRank).c_str(), "rankId",
+                                                         std::to_string(rankId).c_str()}));
   }
   CHK_PRT_RET(rankId != alltoallvcRank,
               HCCL_ERROR("[%s][%s]errNo[0x%016llx] AlltoAllvc rank is invalid. "
@@ -661,9 +660,9 @@ HcclResult HcomOpUtils::GetAccuracyCountFromOpDesc(const ge::OpDescPtr &op, cons
     return HCCL_SUCCESS;
   }
 
-  // ALLREDUCE 特殊处理：使用 TensorUtils::GetSize 获取大小并立即返回
-  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE) {
-    CHK_RET(CalcAllReduceCount(op, sCollectiveType, dataTypeSize, count));
+  // ALLREDUCE 与 BROADCAST 算子特殊处理：都需要做 512 字节对齐
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST) {
+    CHK_RET(CalcCountForAlignedOp(op, sCollectiveType, dataTypeSize, count));
     return HCCL_SUCCESS;  
   }
 
@@ -672,10 +671,9 @@ HcclResult HcomOpUtils::GetAccuracyCountFromOpDesc(const ge::OpDescPtr &op, cons
   return HCCL_SUCCESS;
 }
 
-// ALLREDUCE 的count专用计算
-HcclResult HcomOpUtils::CalcAllReduceCount(const ge::OpDescPtr &op, const std::string &sCollectiveType,
-                                          u32 dataTypeSize, u64 &count) {
-  constexpr u32 alignSize = 512; // 对齐大小为512字节的倍数
+// 需要进行512字节对齐的算子count计算，比如ALLREDUCE和BROADCAST算子
+HcclResult HcomOpUtils::CalcCountForAlignedOp(const ge::OpDescPtr &op, const std::string &sCollectiveType,
+                                              u32 dataTypeSize, u64 &count) {
   u64 totalSize = 0;
 
   for (u64 i = 0; i < op->GetInputsSize(); i++) {
@@ -686,11 +684,11 @@ HcclResult HcomOpUtils::CalcAllReduceCount(const ge::OpDescPtr &op, const std::s
                   HCOM_ERROR_CODE(HCCL_E_PARA), sCollectiveType.c_str(), i),
         HCCL_E_PARA);
     
-    CHK_PRT_RET((static_cast<u64>(tensorSize) > INVALID_U64 - alignSize),
+    CHK_PRT_RET((static_cast<u64>(tensorSize) > INVALID_U64 - ALIGNED_SIZE),
         HCCL_ERROR("op[%s] input size[%llu] is overflow.", sCollectiveType.c_str(), static_cast<u64>(tensorSize)),
         HCCL_E_PARA);
 
-    totalSize += ((static_cast<u64>(tensorSize) + alignSize - 1) / alignSize * alignSize);
+    totalSize += ((static_cast<u64>(tensorSize) + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE);
   }
 
   count = totalSize / dataTypeSize;
@@ -701,7 +699,10 @@ HcclResult HcomOpUtils::CalcAllReduceCount(const ge::OpDescPtr &op, const std::s
 // 除了allreduce算子以外的通用算子count计算
 HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                         u32 dataTypeSize, u32 rankSize, u64 &count) {
-  constexpr u32 alignSize = 512; // 对齐大小为512字节的倍数
+  // 内存连续类型的算子后续需要做对齐
+  bool is_continuous_input = false;
+  (void)ge::AttrUtils::GetBool(op, ge::ATTR_NAME_CONTINUOUS_INPUT, is_continuous_input);
+
   u64 totalSize = 0;
 
   for (u64 i = 0; i < op->GetInputsSize(); i++) {
@@ -719,13 +720,14 @@ HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::stri
 
     // 根据算子类型计算 blockSize
     u64 blockSize = 0;
-    if (sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST) {
-      blockSize = (inputSize + alignSize - 1) / alignSize * alignSize;
-    } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) {
-      blockSize = inputSize / rankSize;
-    } else {
+    if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) {
+      blockSize = is_continuous_input ? inputSize / rankSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE : inputSize / rankSize;
+    } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER) {
       // ALLGATHER 和其他算子
-      blockSize = inputSize;
+      blockSize = is_continuous_input ? inputSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE : inputSize;
+    } else {
+      // 其他算子默认对齐
+      blockSize = inputSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE;
     }
     
     // 溢出检查
