@@ -1512,6 +1512,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterVOpKernel(const ge::GETaskIn
   GetReduceScatterVParams(task, inputAddr, sendCounts, sendDispls, outputAddr, recvCount);
   void *inputDataPtr = reinterpret_cast<void *>(inputAddr);
   void *outputDataPtr = reinterpret_cast<void *>(outputAddr);
+  HCCL_INFO("[HcomReduceScatterVOpKernel] recvCount: [%s]", recvCount);
 
   HcclOpExecResParams resParams;
   CHK_RET(PrepareOpExecutionParams(tagVec, hcclInfo, resParams));
