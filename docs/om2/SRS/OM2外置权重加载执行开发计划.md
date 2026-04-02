@@ -185,7 +185,7 @@
 - 实现 `PrepareWorkMemory`
 - 实现 `PrepareConstants` 中 `INTERNAL` 分支
 - 内部维护场景下，parse 后 host 权重专门执行 H2D
-- 外部传入场景下，将 `weight_ptr/weight_size` 视为外部提供的 host 权重内存，完成大小校验后仍执行一次 H2D，再按拷贝后的 device base 回填
+- 外部传入场景下，将 `weight_ptr/weight_size` 视为外部提供的 device 权重内存，完成大小校验后，将 parse 得到的 host 权重拷贝到该 device 基址，再按该基址回填
 - fake create 和模型侧需能验证 `work_ptr -> total_dev_mem_ptr_` 的承接关系
 - executor 只负责传入 `constants[]`，模型侧不再拥有 work / const memory 生命周期
 - 内部维护场景统一通过 rt 接口申请内存，不再依赖 `MemManager`
@@ -196,7 +196,7 @@
 - 重点覆盖：
   - `work_ptr` 外部传入校验成功/失败
   - `work_ptr` 内部申请路径
-  - `INTERNAL` const 使用外部 `weight_ptr` 时仍执行 H2D
+  - `INTERNAL` const 使用外部 `weight_ptr` 时，将 archive 中的 host 权重拷贝到该外部 device 基址
   - `INTERNAL` const 使用内部 H2D 后地址回填
   - fake `Om2ModelCreate` 接收到的 `work_ptr` 和 `constants[]` 是否符合预期
   - 外部传入的 work / const memory 不会被 `ReleaseResources` 释放
@@ -224,6 +224,7 @@
 - 实现 `ResolveFileConstWeightDir / ResolveFileConstFilePath`
 - 实现 `PrepareExternalConst` 和 `HandleIndividualConst`
 - 将 `ReadFileSliceToHost / CopyFileSliceToDevice` 以 OM2 侧 helper 方式接入
+- 接入 `ThreadPool`，用于 `INDIVIDUAL` 内部维护路径的并行文件读取与 H2D
 
 **UT 看护**
 
@@ -236,6 +237,7 @@
   - `file_name` 到真实路径恢复
   - `INDIVIDUAL` 用户内存映射
   - `INDIVIDUAL` 文件读取与 H2D
+  - `INDIVIDUAL` 基于 `ThreadPool` 的并行内部维护路径
 
 **ST 看护**
 
@@ -251,14 +253,14 @@
 - 打通 `COMBINED` 场景；
 - 支持用户传入 combined 文件对应的 device memory；
 - 支持内部维护时整文件加载一次并按 `offset` 复用；
-- 若启用 `ThreadPool`，并行能力仅作为优化，不改变功能语义。
+- 接入 `ThreadPool`，使 `COMBINED` 内部维护路径按文件粒度并发加载，同时保持功能语义不变。
 
 **实现重点**
 
 - 实现 `HandleCombinedConst`
 - 增加 `file_name -> combined base addr` 缓存
 - 按 `offset + size` 做边界校验
-- 可选使用 `ThreadPool` 优化文件加载
+- 使用 `ThreadPool` 按文件粒度并发加载 combined 权重文件，并在加载完成后复用 combined base addr
 
 **UT 看护**
 
@@ -268,6 +270,7 @@
   - `COMBINED` 内部维护路径
   - 同文件多个 const 的地址复用
   - `offset/size` 越界校验
+  - `COMBINED` 基于 `ThreadPool` 的并发加载路径
 
 **ST 看护**
 
@@ -331,6 +334,6 @@
 
 ## 4. 说明
 
-- `ThreadPool` 允许作为实现依赖引入，但只作为 `COMBINED / INDIVIDUAL` 文件加载优化手段；
+- `ThreadPool` 作为 `COMBINED / INDIVIDUAL` 内部维护路径的并发加载基础设施引入；
 - 内部维护场景统一通过 rt 接口申请内存，不引入 `MemManager`；
 - 若实现过程中发现某一步需要额外拆分，应保持“每步功能可独立验收、每步有 UT/ST 看护”的原则继续细化。

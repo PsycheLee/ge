@@ -687,7 +687,7 @@ OM2 路径的对外入口仍通过 ACL `loadWithConfig` 进入，但其承接的
 | ge_executor.h::ModelLoadArg | Om2ModelLoadArg | 说明 |
 |-----|-----|------|
 | void *work_ptr, size_t mem_size | 直接保留 | 工作内存配置 |
-| void *weight_ptr, size_t weight_size | 直接保留 | 内嵌权重 host 内存配置 |
+| void *weight_ptr, size_t weight_size | 直接保留 | 内嵌权重 device 内存配置 |
 | RtSession *rt_session | 直接保留 | 运行时会话 |
 | bool need_clear_dfx_cache | 直接保留 | 调试配置 |
 | std::vector<FileConstantMem> file_constant_mems | 直接保留 | 外置权重的用户内存配置 |
@@ -705,7 +705,7 @@ struct FileConstantMem {
 #### 6.3.2 C 接口层的语义变化
 
 - `loadWithConfig` 传入 `work_ptr/mem_size` 时，表示 IO/FM 内存由外部维护；
-- `loadWithConfig` 传入 `weight_ptr/weight_size` 时，表示外部提供内置权重 host 内存；executor 仍需执行一次 H2D，不能直接将其作为 device 基址使用；
+- `loadWithConfig` 传入 `weight_ptr/weight_size` 时，表示外部提供内置权重 device 内存；executor 仍需将 `ParseModel` 解出的 host 权重拷贝到该 device 基址，不能把 `weight_ptr` 当作 host buffer 解释；
 - `loadWithConfig` 传入 `file_constant_mems` 时，表示外置权重 device memory 由外部维护；
 - 当对应字段为空时，executor 按 `model_meta.json` 和 `constants.json` 在内部申请并维护资源。
 - ACL 到 OM2 的资源配置行为需要与 OM 保持一致；
@@ -799,8 +799,8 @@ Status CopyFileSliceToDevice(void *dev_ptr,
 - `ResolveFileConstWeightDir`：优先基于 `model_data.weight_path` 恢复外置权重目录；若为空则按 `dirname(model_data.om_path) + "/weight/"` 推导；
 - `ResolveFileConstFilePath`：通过 `weight_dir + file_name` 恢复真实路径；
 - `PrepareExternalConst`：单个外置 const 的统一入口，内部按 `COMBINED / INDIVIDUAL` 分流；
-- `HandleCombinedConst`：承接老 `HandleCombinedWeights / MapNodeAddressesToCombinedWeight`；
-- `HandleIndividualConst`：承接老 `HandleIndividualWeights`；
+- `HandleCombinedConst`：承接老 `HandleCombinedWeights / MapNodeAddressesToCombinedWeight`，并在内部维护场景中基于 `ThreadPool` 并发执行文件加载与地址回填；
+- `HandleIndividualConst`：承接老 `HandleIndividualWeights`，并在内部维护场景中基于 `ThreadPool` 并发执行逐文件加载；
 - `ReadFileSliceToHost / CopyFileSliceToDevice`：从 `FileConstantUtils` 中择出的加载期轻量能力。
 
 #### 6.4.3 与老 `DavinciModel` 的迁移关系
@@ -831,7 +831,7 @@ executor / `FileConst` 模块的依赖建议如下：
 | runtime memory / memcpy 接口 | 运行时接口依赖 | H2D、device 地址处理、内部内存申请 | 是 | executor 天然依赖，内部维护场景统一通过 rt 接口申请 |
 | 路径/文件 helper | 轻实现依赖 | 权重目录恢复、文件存在性检查、路径拼接 | 是 | 建议收敛为小 helper |
 | `FileConstantUtils` 中择出的轻量能力 | 可裁剪实现依赖 | 文件切片读取、文件切片 H2D | 是 | 不直接依赖整类 |
-| `ThreadPool` | 实现依赖 | `COMBINED / INDIVIDUAL` 并行加载 | 是 | `GE context / error_manager` 依赖可接受 |
+| `ThreadPool` | 实现依赖 | `COMBINED / INDIVIDUAL` 内部维护路径的并行加载 | 是 | `GE context / error_manager` 依赖可接受，作为 FileConst 模块的并发执行基础设施 |
 | `TensorUtils` | 实现依赖 | 仅在运行时需要重新计算 tensor size 时使用 | 否 | `size` 已由 json 固化 |
 | `TypeUtils` | 实现依赖 | 类型转换辅助 | 否 | 首版不需要 |
 
@@ -850,7 +850,7 @@ executor / `FileConst` 模块的依赖建议如下：
   - 内部维护场景的 work memory、内置权重 device buffer 和外置权重 device buffer 统一通过 rt 接口申请；
 - `ThreadPool`
   - 通过在 `runtime/om2/CMakeLists.txt` 中补充对应依赖并在实现文件中引入头文件的方式接入；
-  - 若后续决定首版先串行实现，可暂时不启用并行加载逻辑，但依赖接入方式保持不变；
+  - 在 `COMBINED / INDIVIDUAL` 的内部维护路径中承担并行文件加载与 H2D 任务分发职责；
 - `FileConstantUtils` 中择出的轻量能力
   - 不直接依赖整类；
   - 将加载期真正需要的文件切片读取与拷贝能力收敛到 OM2 侧 helper 或 `FileConst` 模块内部，再通过修改 `runtime/om2/CMakeLists.txt` 和引头文件接入；
@@ -884,15 +884,15 @@ sequenceDiagram
     EXE->>FC: ResolveFileConstWeightDir
     loop for each const in constants.json
         alt INTERNAL
-            EXE->>EXE: use parsed host weight or external weight_ptr host buffer
-            EXE->>EXE: copy host weight to device by H2D
+            EXE->>EXE: use parsed host weight from archive
+            EXE->>EXE: copy host weight to external or internal device weight buffer
             EXE->>EXE: fill constants by base plus offset
         else COMBINED
-            EXE->>FC: PrepareExternalConst
+            EXE->>FC: PrepareExternalConst by ThreadPool
             FC->>FC: load combined file or use user memory
             FC-->>EXE: return const device addr
         else INDIVIDUAL
-            EXE->>FC: PrepareExternalConst
+            EXE->>FC: PrepareExternalConst by ThreadPool
             FC->>FC: load individual file or use user memory
             FC-->>EXE: return const device addr
         end
@@ -906,7 +906,7 @@ sequenceDiagram
 该流程中的关键点如下：
 
 - IO/FM 内存由 `model_meta.work_size + load_arg.work_ptr/mem_size` 共同决定来源和校验逻辑；
-- `INTERNAL` const 无论使用 parse 得到的 host 权重还是外部传入的 `weight_ptr`，都统一先执行一次 H2D，再得到内置权重 device base；
+- `INTERNAL` const 始终以 `ParseModel` 解出的 host 权重为源；若外部传入 `weight_ptr`，则拷贝到该外部 device 基址，否则由 executor 内部申请 device weight buffer 后执行 H2D；
 - `COMBINED / INDIVIDUAL` const 统一委托 `FileConst` 模块处理；
 - executor 最终统一组装 `constants[index]`，不再依赖图侧静态信息。
 
