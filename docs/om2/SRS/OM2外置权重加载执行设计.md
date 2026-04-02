@@ -608,7 +608,11 @@ Status PrepareConstants(const ge::ModelData &model_data,
 其中：
 
 - `PrepareWorkMemory` 负责 IO/FM 内存的来源判定、大小校验和内部申请；
-- `PrepareConstants` 负责遍历 `constants.json`，统一组装 `constants[index]`。
+- `PrepareConstants` 负责解析并分类 `constants.json`，再通过三个 helper 统一组装 `constants[index]`；
+- `PrepareInternalConsts` 负责 `INTERNAL` 的 host weight H2D 和 `base + offset` 回填；
+- `PrepareCombinedConsts` 负责 `COMBINED` 的串行整文件加载和 `combined base addr` 复用；
+- `PrepareIndividualConsts` 负责 `INDIVIDUAL` 的用户内存路径，以及内部维护场景下基于 `ThreadPool` 的节点级并发文件加载。
+- 三类 helper 组合后，executor 需要支持混合资源场景：同一模型内同时存在 `INTERNAL / COMBINED / INDIVIDUAL`，且 `work_ptr`、内置权重和外置权重可以分别选择外部传入或内部维护。
 
 ### 6.2 老接口改动
 
@@ -799,8 +803,8 @@ Status CopyFileSliceToDevice(void *dev_ptr,
 - `ResolveFileConstWeightDir`：优先基于 `model_data.weight_path` 恢复外置权重目录；若为空则按 `dirname(model_data.om_path) + "/weight/"` 推导；
 - `ResolveFileConstFilePath`：通过 `weight_dir + file_name` 恢复真实路径；
 - `PrepareExternalConst`：单个外置 const 的统一入口，内部按 `COMBINED / INDIVIDUAL` 分流；
-- `HandleCombinedConst`：承接老 `HandleCombinedWeights / MapNodeAddressesToCombinedWeight`，并在内部维护场景中基于 `ThreadPool` 并发执行文件加载与地址回填；
-- `HandleIndividualConst`：承接老 `HandleIndividualWeights`，并在内部维护场景中基于 `ThreadPool` 并发执行逐文件加载；
+- `HandleCombinedConst`：承接老 `HandleCombinedWeights / MapNodeAddressesToCombinedWeight`，内部维护场景按文件维度串行加载一次并复用 combined base addr；
+- `HandleIndividualConst`：承接老 `HandleIndividualWeights`，若后续补充并发优化，`ThreadPool` 应优先落在该路径，对齐老 `InitNodes -> InitFileConstant` 的节点级文件拷贝语义；
 - `ReadFileSliceToHost / CopyFileSliceToDevice`：从 `FileConstantUtils` 中择出的加载期轻量能力。
 
 #### 6.4.3 与老 `DavinciModel` 的迁移关系
@@ -831,7 +835,7 @@ executor / `FileConst` 模块的依赖建议如下：
 | runtime memory / memcpy 接口 | 运行时接口依赖 | H2D、device 地址处理、内部内存申请 | 是 | executor 天然依赖，内部维护场景统一通过 rt 接口申请 |
 | 路径/文件 helper | 轻实现依赖 | 权重目录恢复、文件存在性检查、路径拼接 | 是 | 建议收敛为小 helper |
 | `FileConstantUtils` 中择出的轻量能力 | 可裁剪实现依赖 | 文件切片读取、文件切片 H2D | 是 | 不直接依赖整类 |
-| `ThreadPool` | 实现依赖 | `COMBINED / INDIVIDUAL` 内部维护路径的并行加载 | 是 | `GE context / error_manager` 依赖可接受，作为 FileConst 模块的并发执行基础设施 |
+| `ThreadPool` | 实现依赖 | 预留给 `INDIVIDUAL` 内部维护路径的并发文件加载优化 | 可选 | `GE context / error_manager` 依赖可接受；不用于 `COMBINED` 的主路径实现 |
 | `TensorUtils` | 实现依赖 | 仅在运行时需要重新计算 tensor size 时使用 | 否 | `size` 已由 json 固化 |
 | `TypeUtils` | 实现依赖 | 类型转换辅助 | 否 | 首版不需要 |
 
@@ -849,8 +853,8 @@ executor / `FileConst` 模块的依赖建议如下：
   - 直接在实现文件中引头文件，并在 `runtime/om2/CMakeLists.txt` 中补齐对应依赖；
   - 内部维护场景的 work memory、内置权重 device buffer 和外置权重 device buffer 统一通过 rt 接口申请；
 - `ThreadPool`
-  - 通过在 `runtime/om2/CMakeLists.txt` 中补充对应依赖并在实现文件中引入头文件的方式接入；
-  - 在 `COMBINED / INDIVIDUAL` 的内部维护路径中承担并行文件加载与 H2D 任务分发职责；
+  - 如需补充与老 `DavinciModel::InitNodes -> InitFileConstant` 更接近的并发优化，可通过在 `runtime/om2/CMakeLists.txt` 中补充对应依赖并在实现文件中引入头文件的方式接入；
+  - 该能力优先用于 `INDIVIDUAL` 的内部维护路径，不进入 `COMBINED` 的主路径实现；
 - `FileConstantUtils` 中择出的轻量能力
   - 不直接依赖整类；
   - 将加载期真正需要的文件切片读取与拷贝能力收敛到 OM2 侧 helper 或 `FileConst` 模块内部，再通过修改 `runtime/om2/CMakeLists.txt` 和引头文件接入；
@@ -888,11 +892,11 @@ sequenceDiagram
             EXE->>EXE: copy host weight to external or internal device weight buffer
             EXE->>EXE: fill constants by base plus offset
         else COMBINED
-            EXE->>FC: PrepareExternalConst by ThreadPool
+            EXE->>FC: PrepareExternalConst
             FC->>FC: load combined file or use user memory
             FC-->>EXE: return const device addr
         else INDIVIDUAL
-            EXE->>FC: PrepareExternalConst by ThreadPool
+            EXE->>FC: PrepareExternalConst
             FC->>FC: load individual file or use user memory
             FC-->>EXE: return const device addr
         end

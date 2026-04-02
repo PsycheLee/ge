@@ -189,6 +189,22 @@ bool CheckConst0(void **constants) {
   const auto expect = static_cast<unsigned char>(std::stoul(value, nullptr, 10));
   return *(static_cast<unsigned char *>(constants[0])) == expect;
 }
+
+bool CheckConstByIndex(void **constants, size_t index, const char *mode_env, const char *value_env) {
+  const char *mode = std::getenv(mode_env);
+  if ((mode == nullptr) || (mode[0] == '\0')) {
+    return true;
+  }
+  if ((constants == nullptr) || (constants[index] == nullptr)) {
+    return false;
+  }
+  const char *value = std::getenv(value_env);
+  if (value == nullptr) {
+    return false;
+  }
+  const auto expect = static_cast<unsigned char>(std::stoul(value, nullptr, 10));
+  return *(static_cast<unsigned char *>(constants[index])) == expect;
+}
 }  // namespace
 
 extern "C" int Om2ModelCreate(void **model_handle, const char **, const void **, size_t *, int, void **constants,
@@ -196,7 +212,9 @@ extern "C" int Om2ModelCreate(void **model_handle, const char **, const void **,
   if (model_handle == nullptr) {
     return 1;
   }
-  if (!CheckWorkPtr(work_ptr) || !CheckConst0(constants)) {
+  if (!CheckWorkPtr(work_ptr) || !CheckConst0(constants) ||
+      !CheckConstByIndex(constants, 1U, "OM2_EXPECT_CONST1_MODE", "OM2_EXPECT_CONST1_FIRST_BYTE") ||
+      !CheckConstByIndex(constants, 2U, "OM2_EXPECT_CONST2_MODE", "OM2_EXPECT_CONST2_FIRST_BYTE")) {
     return 1;
   }
   auto *model = new (std::nothrow) om2::FakeModel();
@@ -292,6 +310,54 @@ std::string MakeIndividualConstantsConfigJson() {
   })";
 }
 
+std::string MakeCombinedConstantsConfigJson() {
+  return R"({
+    "weight_size": 0,
+    "consts": {
+      "fc1_weight": {
+        "file_name": "combined.bin",
+        "index": 0,
+        "external": "COMBINED",
+        "offset": 1,
+        "size": 2,
+        "op_name": "fc1_weight"
+      }
+    }
+  })";
+}
+
+std::string MakeMixedConstantsConfigJson() {
+  return R"({
+    "weight_size": 16,
+    "consts": {
+      "fc0_weight": {
+        "file_name": "constant_0",
+        "index": 0,
+        "external": "INTERNAL",
+        "offset": 0,
+        "size": 16,
+        "op_name": "fc0_weight"
+      },
+      "fc1_weight": {
+        "file_name": "mixed_fc.bin",
+        "index": 1,
+        "external": "INDIVIDUAL",
+        "offset": 1,
+        "size": 2,
+        "op_name": "fc1_weight"
+      },
+      "fc2_weight": {
+        "file_name": "mixed_combined.bin",
+        "index": 2,
+        "external": "COMBINED",
+        "offset": 1,
+        "size": 2,
+        "op_name": "fc2_weight"
+      }
+    }
+  })";
+}
+
 std::string PtrToHexString(const void *ptr) {
   std::ostringstream oss;
   oss << std::hex << reinterpret_cast<uintptr_t>(ptr);
@@ -306,6 +372,10 @@ class Om2ModelExecutorUt : public testing::Test {
     unsetenv("OM2_EXPECT_WORK_PTR_VALUE");
     unsetenv("OM2_EXPECT_CONST0_MODE");
     unsetenv("OM2_EXPECT_CONST0_FIRST_BYTE");
+    unsetenv("OM2_EXPECT_CONST1_MODE");
+    unsetenv("OM2_EXPECT_CONST1_FIRST_BYTE");
+    unsetenv("OM2_EXPECT_CONST2_MODE");
+    unsetenv("OM2_EXPECT_CONST2_FIRST_BYTE");
   }
 
   void TearDown() override {
@@ -313,6 +383,10 @@ class Om2ModelExecutorUt : public testing::Test {
     unsetenv("OM2_EXPECT_WORK_PTR_VALUE");
     unsetenv("OM2_EXPECT_CONST0_MODE");
     unsetenv("OM2_EXPECT_CONST0_FIRST_BYTE");
+    unsetenv("OM2_EXPECT_CONST1_MODE");
+    unsetenv("OM2_EXPECT_CONST1_FIRST_BYTE");
+    unsetenv("OM2_EXPECT_CONST2_MODE");
+    unsetenv("OM2_EXPECT_CONST2_FIRST_BYTE");
   }
 
   static void SetUpTestSuite() {
@@ -320,8 +394,12 @@ class Om2ModelExecutorUt : public testing::Test {
     setenv("ASCEND_WORK_PATH", test_work_dir_.c_str(), 1);
     om2_file_path_ = PathUtils::Join({test_work_dir_, std::string(kOm2BaseName) + ".om2"});
     om2_fileconst_file_path_ = PathUtils::Join({test_work_dir_, std::string(kOm2BaseName) + "_fileconst.om2"});
+    om2_combined_file_path_ = PathUtils::Join({test_work_dir_, std::string(kOm2BaseName) + "_combined.om2"});
+    om2_mixed_file_path_ = PathUtils::Join({test_work_dir_, std::string(kOm2BaseName) + "_mixed.om2"});
     PrepareOm2File();
     PrepareFileConstOm2File();
+    PrepareCombinedFileConstOm2File();
+    PrepareMixedOm2File();
   }
 
   static void TearDownTestSuite() {
@@ -422,6 +500,104 @@ class Om2ModelExecutorUt : public testing::Test {
     });
   }
 
+  static void PrepareCombinedFileConstOm2File() {
+    std::call_once(prepare_combined_once_, []() {
+      const std::string runtime_dir = PathUtils::Join({test_work_dir_, "fake_runtime_combined"});
+      const std::string build_dir = PathUtils::Join({runtime_dir, "build"});
+      const std::string so_path = PathUtils::Join({runtime_dir, "libg1_om2.so"});
+      const std::string archive_constant_cfg_path = PathUtils::Join({test_work_dir_, "model_2_constants_config.json"});
+      const std::string weight_dir = PathUtils::Join({test_work_dir_, "weight"});
+      const std::string file_const_path = PathUtils::Join({weight_dir, "combined.bin"});
+
+      (void)PathUtils::RemoveDirectories(runtime_dir);
+      ASSERT_EQ(CreateDir(runtime_dir), 0);
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_interface.h"}), MakeInterfaceHeader());
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_resources.cpp"}), MakeEmptyCpp("g1_interface.h"));
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_kernel_reg.cpp"}), MakeEmptyCpp("g1_interface.h"));
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_args_manager.cpp"}), MakeEmptyCpp("g1_interface.h"));
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_load_and_run.cpp"}), MakeLoadAndRunCpp());
+      WriteTextFile(PathUtils::Join({runtime_dir, "CMakeLists.txt"}), MakeCMakeLists());
+
+      const std::string cmake_config_cmd = "cmake -S " + runtime_dir + " -B " + build_dir;
+      const std::string cmake_build_cmd = "cmake --build " + build_dir + " -j1";
+      RunCommandOrAssert(cmake_config_cmd);
+      RunCommandOrAssert(cmake_build_cmd);
+      ASSERT_EQ(mmAccess2(so_path.c_str(), M_F_OK), EOK);
+
+      WriteTextFile(archive_constant_cfg_path, MakeCombinedConstantsConfigJson());
+      WriteBinaryFile(file_const_path, {41U, 42U, 43U, 44U});
+
+      ZipArchiveWriter zip_writer(om2_combined_file_path_);
+      ASSERT_TRUE(zip_writer.IsMemFileOpened());
+      const auto manifest = MakeManifestJson();
+      const auto model_meta = MakeModelMetaJson();
+      ASSERT_TRUE(zip_writer.WriteBytes("manifest.json", manifest.data(), manifest.size(), false));
+      ASSERT_TRUE(zip_writer.WriteBytes("data/model_0/model_meta.json", model_meta.data(), model_meta.size(), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/CMakeLists.txt", PathUtils::Join({runtime_dir, "CMakeLists.txt"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_interface.h", PathUtils::Join({runtime_dir, "g1_interface.h"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_resources.cpp", PathUtils::Join({runtime_dir, "g1_resources.cpp"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_kernel_reg.cpp", PathUtils::Join({runtime_dir, "g1_kernel_reg.cpp"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_args_manager.cpp", PathUtils::Join({runtime_dir, "g1_args_manager.cpp"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_load_and_run.cpp", PathUtils::Join({runtime_dir, "g1_load_and_run.cpp"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/libg1_om2.so", so_path, false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/constants/model_2_constants_config.json", archive_constant_cfg_path, false));
+      ASSERT_TRUE(zip_writer.SaveModelDataToFile());
+      ASSERT_EQ(mmAccess2(om2_combined_file_path_.c_str(), M_F_OK), EOK);
+    });
+  }
+
+  static void PrepareMixedOm2File() {
+    std::call_once(prepare_mixed_once_, []() {
+      const std::string runtime_dir = PathUtils::Join({test_work_dir_, "fake_runtime_mixed"});
+      const std::string build_dir = PathUtils::Join({runtime_dir, "build"});
+      const std::string so_path = PathUtils::Join({runtime_dir, "libg1_om2.so"});
+      const std::string archive_constant_path = PathUtils::Join({test_work_dir_, "constant_mixed_0"});
+      const std::string archive_constant_cfg_path = PathUtils::Join({test_work_dir_, "model_3_constants_config.json"});
+      const std::string weight_dir = PathUtils::Join({test_work_dir_, "weight"});
+      const std::string individual_path = PathUtils::Join({weight_dir, "mixed_fc.bin"});
+      const std::string combined_path = PathUtils::Join({weight_dir, "mixed_combined.bin"});
+
+      (void)PathUtils::RemoveDirectories(runtime_dir);
+      ASSERT_EQ(CreateDir(runtime_dir), 0);
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_interface.h"}), MakeInterfaceHeader());
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_resources.cpp"}), MakeEmptyCpp("g1_interface.h"));
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_kernel_reg.cpp"}), MakeEmptyCpp("g1_interface.h"));
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_args_manager.cpp"}), MakeEmptyCpp("g1_interface.h"));
+      WriteTextFile(PathUtils::Join({runtime_dir, "g1_load_and_run.cpp"}), MakeLoadAndRunCpp());
+      WriteTextFile(PathUtils::Join({runtime_dir, "CMakeLists.txt"}), MakeCMakeLists());
+
+      const std::string cmake_config_cmd = "cmake -S " + runtime_dir + " -B " + build_dir;
+      const std::string cmake_build_cmd = "cmake --build " + build_dir + " -j1";
+      RunCommandOrAssert(cmake_config_cmd);
+      RunCommandOrAssert(cmake_build_cmd);
+      ASSERT_EQ(mmAccess2(so_path.c_str(), M_F_OK), EOK);
+
+      WriteBinaryFile(archive_constant_path, std::vector<uint8_t>{1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U,
+                                                                  9U, 10U, 11U, 12U, 13U, 14U, 15U, 16U});
+      WriteTextFile(archive_constant_cfg_path, MakeMixedConstantsConfigJson());
+      WriteBinaryFile(individual_path, {61U, 62U, 63U, 64U});
+      WriteBinaryFile(combined_path, {71U, 72U, 73U, 74U});
+
+      ZipArchiveWriter zip_writer(om2_mixed_file_path_);
+      ASSERT_TRUE(zip_writer.IsMemFileOpened());
+      const auto manifest = MakeManifestJson();
+      const auto model_meta = MakeModelMetaJson();
+      ASSERT_TRUE(zip_writer.WriteBytes("manifest.json", manifest.data(), manifest.size(), false));
+      ASSERT_TRUE(zip_writer.WriteBytes("data/model_0/model_meta.json", model_meta.data(), model_meta.size(), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/CMakeLists.txt", PathUtils::Join({runtime_dir, "CMakeLists.txt"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_interface.h", PathUtils::Join({runtime_dir, "g1_interface.h"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_resources.cpp", PathUtils::Join({runtime_dir, "g1_resources.cpp"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_kernel_reg.cpp", PathUtils::Join({runtime_dir, "g1_kernel_reg.cpp"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_args_manager.cpp", PathUtils::Join({runtime_dir, "g1_args_manager.cpp"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/g1_load_and_run.cpp", PathUtils::Join({runtime_dir, "g1_load_and_run.cpp"}), false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/libg1_om2.so", so_path, false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/constants/constant_0", archive_constant_path, false));
+      ASSERT_TRUE(zip_writer.WriteFile("data/constants/model_3_constants_config.json", archive_constant_cfg_path, false));
+      ASSERT_TRUE(zip_writer.SaveModelDataToFile());
+      ASSERT_EQ(mmAccess2(om2_mixed_file_path_.c_str(), M_F_OK), EOK);
+    });
+  }
+
   static ModelDataHolder LoadValidModelData() {
     PrepareOm2File();
     uint32_t model_buf_size = 0U;
@@ -452,6 +628,36 @@ class Om2ModelExecutorUt : public testing::Test {
     return holder;
   }
 
+  static ModelDataHolder LoadValidCombinedModelData() {
+    PrepareCombinedFileConstOm2File();
+    uint32_t model_buf_size = 0U;
+    auto model_buf = GetBinDataFromFile(om2_combined_file_path_, model_buf_size);
+    EXPECT_NE(model_buf, nullptr);
+    EXPECT_GT(model_buf_size, 0U);
+
+    ModelDataHolder holder;
+    holder.model_data.model_data = model_buf.get();
+    holder.model_data.model_len = model_buf_size;
+    holder.model_data.om_path = om2_combined_file_path_;
+    holder.buffer = std::move(model_buf);
+    return holder;
+  }
+
+  static ModelDataHolder LoadValidMixedModelData() {
+    PrepareMixedOm2File();
+    uint32_t model_buf_size = 0U;
+    auto model_buf = GetBinDataFromFile(om2_mixed_file_path_, model_buf_size);
+    EXPECT_NE(model_buf, nullptr);
+    EXPECT_GT(model_buf_size, 0U);
+
+    ModelDataHolder holder;
+    holder.model_data.model_data = model_buf.get();
+    holder.model_data.model_len = model_buf_size;
+    holder.model_data.om_path = om2_mixed_file_path_;
+    holder.buffer = std::move(model_buf);
+    return holder;
+  }
+
   static void ConstructIoTensors(std::vector<gert::Tensor> &input_tensors, std::vector<gert::Tensor> &output_tensors,
                                  std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs) {
     input_tensors.resize(2);
@@ -467,15 +673,23 @@ class Om2ModelExecutorUt : public testing::Test {
   static std::string test_work_dir_;
   static std::string om2_file_path_;
   static std::string om2_fileconst_file_path_;
+  static std::string om2_combined_file_path_;
+  static std::string om2_mixed_file_path_;
   static std::once_flag prepare_once_;
   static std::once_flag prepare_fileconst_once_;
+  static std::once_flag prepare_combined_once_;
+  static std::once_flag prepare_mixed_once_;
 };
 
 std::string Om2ModelExecutorUt::test_work_dir_;
 std::string Om2ModelExecutorUt::om2_file_path_;
 std::string Om2ModelExecutorUt::om2_fileconst_file_path_;
+std::string Om2ModelExecutorUt::om2_combined_file_path_;
+std::string Om2ModelExecutorUt::om2_mixed_file_path_;
 std::once_flag Om2ModelExecutorUt::prepare_once_;
 std::once_flag Om2ModelExecutorUt::prepare_fileconst_once_;
+std::once_flag Om2ModelExecutorUt::prepare_combined_once_;
+std::once_flag Om2ModelExecutorUt::prepare_mixed_once_;
 
 TEST_F(Om2ModelExecutorUt, load_invalid_model_data) {
   gert::Om2ModelExecutor executor;
@@ -550,6 +764,61 @@ TEST_F(Om2ModelExecutorUt, load_ok_with_individual_fileconst_from_user_mem) {
   load_arg.file_constant_mems.push_back({"fc.bin", user_mem.data(), user_mem.size()});
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "32", 1), 0);
+  EXPECT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
+}
+
+TEST_F(Om2ModelExecutorUt, load_ok_with_combined_fileconst_from_file) {
+  auto model_data_holder = LoadValidCombinedModelData();
+  gert::Om2ModelExecutor executor;
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "42", 1), 0);
+  EXPECT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+}
+
+TEST_F(Om2ModelExecutorUt, load_ok_with_combined_fileconst_from_user_mem) {
+  auto model_data_holder = LoadValidCombinedModelData();
+  gert::Om2ModelExecutor executor;
+  std::vector<uint8_t> user_mem{51U, 52U, 53U, 54U};
+  gert::Om2ModelLoadArg load_arg;
+  load_arg.file_constant_mems.push_back({"combined.bin", user_mem.data(), user_mem.size()});
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "52", 1), 0);
+  EXPECT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
+}
+
+TEST_F(Om2ModelExecutorUt, load_ok_with_mixed_consts_from_file) {
+  auto model_data_holder = LoadValidMixedModelData();
+  gert::Om2ModelExecutor executor;
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "1", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST1_MODE", "NON_NULL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST1_FIRST_BYTE", "62", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST2_MODE", "NON_NULL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST2_FIRST_BYTE", "72", 1), 0);
+  EXPECT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+}
+
+TEST_F(Om2ModelExecutorUt, load_ok_with_mixed_consts_and_external_resources) {
+  auto model_data_holder = LoadValidMixedModelData();
+  gert::Om2ModelExecutor executor;
+  std::vector<uint8_t> device_weight(16U, 0U);
+  std::vector<uint8_t> individual_mem{80U, 81U, 82U, 83U};
+  std::vector<uint8_t> combined_mem{90U, 91U, 92U, 93U};
+  gert::Om2ModelLoadArg load_arg;
+  load_arg.work_ptr = reinterpret_cast<void *>(0x34567);
+  load_arg.work_size = 2048U;
+  load_arg.weight_ptr = device_weight.data();
+  load_arg.weight_size = device_weight.size();
+  load_arg.file_constant_mems.push_back({"mixed_fc.bin", individual_mem.data(), individual_mem.size()});
+  load_arg.file_constant_mems.push_back({"mixed_combined.bin", combined_mem.data(), combined_mem.size()});
+  ASSERT_EQ(setenv("OM2_EXPECT_WORK_PTR_MODE", "EQUAL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_WORK_PTR_VALUE", PtrToHexString(load_arg.work_ptr).c_str(), 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "1", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST1_MODE", "NON_NULL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST1_FIRST_BYTE", "81", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST2_MODE", "NON_NULL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST2_FIRST_BYTE", "91", 1), 0);
   EXPECT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 }
 

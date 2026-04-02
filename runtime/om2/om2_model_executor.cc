@@ -11,6 +11,7 @@
 #include <string>
 #include <fstream>
 #include <regex>
+#include <future>
 #include "registry/op_impl_space_registry_v2.h"
 #include "runtime/om2_model_executor.h"
 #include "common/checker.h"
@@ -23,6 +24,7 @@
 #include "common/helper/om2/zip_archive.h"
 #include "common/helper/om2/json_file.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
+#include "common/thread_pool/thread_pool.h"
 #include "file_const_loader.h"
 
 namespace gert {
@@ -55,6 +57,13 @@ struct KernelBinInfo {
   std::string file;
   ge::UniqueByteBuffer data;
   size_t data_size;
+};
+
+struct ClassifiedConstItems {
+  std::vector<Om2ConstItem> internal_consts;
+  std::vector<Om2ConstItem> combined_consts;
+  std::vector<Om2ConstItem> individual_consts;
+  size_t max_index = 0U;
 };
 
 std::pair<std::string, std::string> ExtractParentDirAndFileName(const std::string &abs_path) {
@@ -189,6 +198,28 @@ ge::Status ParseConstItems(const ge::JsonFile &constants_json, std::vector<Om2Co
     GE_ASSERT_TRUE(const_item_json.Get("offset", const_item.offset));
     GE_ASSERT_TRUE(const_item_json.Get("size", const_item.size));
     const_items.emplace_back(const_item);
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status ClassifyConstItems(const std::vector<Om2ConstItem> &const_items, ClassifiedConstItems &classified_items) {
+  classified_items = ClassifiedConstItems();
+  for (const auto &const_item : const_items) {
+    classified_items.max_index = std::max(classified_items.max_index, const_item.index);
+    if (const_item.external == "INTERNAL") {
+      classified_items.internal_consts.emplace_back(const_item);
+      continue;
+    }
+    if (const_item.external == "COMBINED") {
+      classified_items.combined_consts.emplace_back(const_item);
+      continue;
+    }
+    if (const_item.external == "INDIVIDUAL") {
+      classified_items.individual_consts.emplace_back(const_item);
+      continue;
+    }
+    GELOGE(ge::FAILED, "[OM2][Check] Unsupported external const type, external=%s", const_item.external.c_str());
+    return ge::FAILED;
   }
   return ge::SUCCESS;
 }
@@ -422,53 +453,116 @@ class Om2ModelExecutor::Impl {
     if (const_items.empty()) {
       return ge::SUCCESS;
     }
-
-    size_t max_index = 0U;
-    bool has_internal = false;
-    for (const auto &const_item : const_items) {
-      max_index = std::max(max_index, const_item.index);
-      has_internal = has_internal || (const_item.external == "INTERNAL");
-    }
-    constants.resize(max_index + 1U, nullptr);
-    void *device_weight_base = nullptr;
-    auto *device_weight_bytes = static_cast<uint8_t *>(device_weight_base);
-    if (has_internal) {
-      GE_ASSERT_TRUE(weight_buf != nullptr, "[OM2][Check] Missing internal host weight buffer.");
-      const void *host_weight_base = weight_buf.get();
-      if (load_arg.weight_ptr != nullptr) {
-        GE_ASSERT_TRUE(load_arg.weight_size >= weight_size, "[OM2][Check] Invalid external device weight size.");
-        device_weight_base = load_arg.weight_ptr;
-      } else {
-        GE_ASSERT_SUCCESS(RtMallocBuffer(weight_size, device_weight_base));
-        if (device_weight_base != nullptr) {
-          owned_buffers_.push_back(device_weight_base);
-        }
-      }
-      GE_ASSERT_SUCCESS(RtMemcpyH2D(device_weight_base, weight_size, host_weight_base, weight_size));
-      device_weight_bytes = static_cast<uint8_t *>(device_weight_base);
-    }
-
+    ClassifiedConstItems classified_items;
+    GE_ASSERT_SUCCESS(ClassifyConstItems(const_items, classified_items));
+    constants.resize(classified_items.max_index + 1U, nullptr);
     std::map<std::string, ge::FileConstantMem> user_file_const_mems;
     GE_ASSERT_SUCCESS(BuildUserFileConstMemMap(load_arg.file_constant_mems, user_file_const_mems));
+    GE_ASSERT_SUCCESS(PrepareInternalConsts(weight_buf, load_arg, classified_items.internal_consts, weight_size, constants));
+    GE_ASSERT_SUCCESS(PrepareCombinedConsts(model_data, user_file_const_mems, classified_items.combined_consts, constants));
+    return PrepareIndividualConsts(model_data, user_file_const_mems, classified_items.individual_consts, constants);
+  }
+
+  ge::Status PrepareInternalConsts(const ge::UniqueByteBuffer &weight_buf, const Om2ModelLoadArg &load_arg,
+                                   const std::vector<Om2ConstItem> &const_items, size_t weight_size,
+                                   std::vector<void *> &constants) {
+    if (const_items.empty()) {
+      return ge::SUCCESS;
+    }
+    GE_ASSERT_TRUE(weight_buf != nullptr, "[OM2][Check] Missing internal host weight buffer.");
+    const void *host_weight_base = weight_buf.get();
+    void *device_weight_base = load_arg.weight_ptr;
+    if (device_weight_base != nullptr) {
+      GE_ASSERT_TRUE(load_arg.weight_size >= weight_size, "[OM2][Check] Invalid external device weight size.");
+    } else {
+      GE_ASSERT_SUCCESS(RtMallocBuffer(weight_size, device_weight_base));
+      if (device_weight_base != nullptr) {
+        owned_buffers_.push_back(device_weight_base);
+      }
+    }
+    GE_ASSERT_SUCCESS(RtMemcpyH2D(device_weight_base, weight_size, host_weight_base, weight_size));
+    auto *device_weight_bytes = static_cast<uint8_t *>(device_weight_base);
+    for (const auto &const_item : const_items) {
+      GE_ASSERT_TRUE((const_item.offset + const_item.size) <= weight_size,
+                     "[OM2][Check] Invalid INTERNAL const offset or size.");
+      constants[const_item.index] = device_weight_bytes + const_item.offset;
+    }
+    return ge::SUCCESS;
+  }
+
+  ge::Status PrepareCombinedConsts(const ge::ModelData &model_data,
+                                   const std::map<std::string, ge::FileConstantMem> &user_file_const_mems,
+                                   const std::vector<Om2ConstItem> &const_items, std::vector<void *> &constants) {
+    if (const_items.empty()) {
+      return ge::SUCCESS;
+    }
     std::string weight_dir;
     GE_ASSERT_SUCCESS(ResolveFileConstWeightDir(model_data, weight_dir));
+    std::map<std::string, void *> combined_file_bases;
+    std::map<std::string, size_t> combined_file_sizes;
+    std::mutex combined_mutex;
+    FileConstContext file_const_ctx;
+    file_const_ctx.weight_dir = weight_dir;
+    file_const_ctx.user_file_const_mems = &user_file_const_mems;
+    file_const_ctx.combined_file_bases = &combined_file_bases;
+    file_const_ctx.combined_file_sizes = &combined_file_sizes;
+    file_const_ctx.combined_mutex = &combined_mutex;
+    file_const_ctx.owned_buffers = &owned_buffers_;
+    for (const auto &const_item : const_items) {
+      GE_ASSERT_SUCCESS(PrepareCombinedConst(const_item, file_const_ctx, constants[const_item.index]));
+    }
+    return ge::SUCCESS;
+  }
+
+  ge::Status PrepareIndividualConsts(const ge::ModelData &model_data,
+                                     const std::map<std::string, ge::FileConstantMem> &user_file_const_mems,
+                                     const std::vector<Om2ConstItem> &const_items, std::vector<void *> &constants) {
+    if (const_items.empty()) {
+      return ge::SUCCESS;
+    }
+    std::string weight_dir;
+    GE_ASSERT_SUCCESS(ResolveFileConstWeightDir(model_data, weight_dir));
+    std::mutex owned_buffers_mutex;
     FileConstContext file_const_ctx;
     file_const_ctx.weight_dir = weight_dir;
     file_const_ctx.user_file_const_mems = &user_file_const_mems;
     file_const_ctx.owned_buffers = &owned_buffers_;
+    file_const_ctx.owned_buffers_mutex = &owned_buffers_mutex;
+
+    std::vector<const Om2ConstItem *> inner_individual_consts;
     for (const auto &const_item : const_items) {
-      if (const_item.external == "INTERNAL") {
-        GE_ASSERT_TRUE((const_item.offset + const_item.size) <= weight_size,
-                       "[OM2][Check] Invalid INTERNAL const offset or size.");
-        constants[const_item.index] = device_weight_bytes + const_item.offset;
-        continue;
-      }
-      if (const_item.external == "INDIVIDUAL") {
+      if (user_file_const_mems.find(const_item.file_name) != user_file_const_mems.end()) {
         GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, file_const_ctx, constants[const_item.index]));
-        continue;
+      } else {
+        inner_individual_consts.push_back(&const_item);
       }
-      GELOGE(ge::FAILED, "[OM2][Check] Unsupported external const type, external=%s", const_item.external.c_str());
-      return ge::FAILED;
+    }
+    if (inner_individual_consts.empty()) {
+      return ge::SUCCESS;
+    }
+
+    const uint32_t pool_size = static_cast<uint32_t>(std::min<size_t>(4U, inner_individual_consts.size()));
+    ge::ThreadPool thread_pool("om2fc", pool_size == 0U ? 1U : pool_size, false);
+    struct IndividualConstResult {
+      ge::Status status = ge::SUCCESS;
+      size_t index = 0U;
+      void *const_addr = nullptr;
+    };
+    std::vector<std::future<IndividualConstResult>> futures;
+    futures.reserve(inner_individual_consts.size());
+    for (const auto *const_item : inner_individual_consts) {
+      futures.emplace_back(thread_pool.commit([const_item, &file_const_ctx]() {
+        IndividualConstResult result;
+        result.index = const_item->index;
+        result.status = PrepareIndividualConst(*const_item, file_const_ctx, result.const_addr);
+        return result;
+      }));
+    }
+    for (auto &future : futures) {
+      GE_ASSERT_TRUE(future.valid(), "[OM2][Check] Invalid individual const future.");
+      auto result = future.get();
+      GE_ASSERT_SUCCESS(result.status);
+      constants[result.index] = result.const_addr;
     }
     return ge::SUCCESS;
   }

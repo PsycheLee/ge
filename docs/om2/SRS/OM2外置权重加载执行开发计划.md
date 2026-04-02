@@ -224,7 +224,9 @@
 - 实现 `ResolveFileConstWeightDir / ResolveFileConstFilePath`
 - 实现 `PrepareExternalConst` 和 `HandleIndividualConst`
 - 将 `ReadFileSliceToHost / CopyFileSliceToDevice` 以 OM2 侧 helper 方式接入
-- 接入 `ThreadPool`，用于 `INDIVIDUAL` 内部维护路径的并行文件读取与 H2D
+- `PrepareConstants` 先按 `external` 将 const 分类为 `INTERNAL / COMBINED / INDIVIDUAL`
+- executor 侧拆分 `PrepareInternalConsts / PrepareCombinedConsts / PrepareIndividualConsts`
+- `ThreadPool` 落在 `PrepareIndividualConsts` 的内部维护子路径，对齐老 `DavinciModel::InitNodes -> InitFileConstant`
 
 **UT 看护**
 
@@ -237,7 +239,8 @@
   - `file_name` 到真实路径恢复
   - `INDIVIDUAL` 用户内存映射
   - `INDIVIDUAL` 文件读取与 H2D
-  - `INDIVIDUAL` 基于 `ThreadPool` 的并行内部维护路径
+  - `INDIVIDUAL` 内部维护路径
+  - `INDIVIDUAL` 基于 `ThreadPool` 的内部维护路径
 
 **ST 看护**
 
@@ -253,14 +256,15 @@
 - 打通 `COMBINED` 场景；
 - 支持用户传入 combined 文件对应的 device memory；
 - 支持内部维护时整文件加载一次并按 `offset` 复用；
-- 接入 `ThreadPool`，使 `COMBINED` 内部维护路径按文件粒度并发加载，同时保持功能语义不变。
+- `COMBINED` 主路径保持串行整文件加载一次并复用，不引入额外并发分发。
 
 **实现重点**
 
 - 实现 `HandleCombinedConst`
+- `PrepareConstants` 分类后由 `PrepareCombinedConsts` 统一处理 `COMBINED`
 - 增加 `file_name -> combined base addr` 缓存
 - 按 `offset + size` 做边界校验
-- 使用 `ThreadPool` 按文件粒度并发加载 combined 权重文件，并在加载完成后复用 combined base addr
+- 通过 `file_name -> combined base addr` 缓存复用整文件加载结果
 
 **UT 看护**
 
@@ -270,7 +274,7 @@
   - `COMBINED` 内部维护路径
   - 同文件多个 const 的地址复用
   - `offset/size` 越界校验
-  - `COMBINED` 基于 `ThreadPool` 的并发加载路径
+  - `COMBINED` 串行加载 + 地址复用路径
 
 **ST 看护**
 
@@ -292,6 +296,7 @@
 
 - 完成 `loadWithConfig` 到 `Om2ModelCreate` 的全链路联调
 - 验证 `INTERNAL / COMBINED / INDIVIDUAL` 混合存在场景
+- 验证混合资源场景：同一模型同时使用外部 `work_ptr`、外部内置权重 device 内存，以及用户传入的 `INDIVIDUAL / COMBINED` 外置权重内存
 - 收敛错误码、日志和边界校验
 - 回归确认 ACL 行为一致性：
   - OM 不允许的资源配置行为，OM2 也不放开；
@@ -334,6 +339,6 @@
 
 ## 4. 说明
 
-- `ThreadPool` 作为 `COMBINED / INDIVIDUAL` 内部维护路径的并发加载基础设施引入；
+- 若后续补充并发优化，`ThreadPool` 优先用于 `INDIVIDUAL` 内部维护路径，不进入 `COMBINED` 主路径；
 - 内部维护场景统一通过 rt 接口申请内存，不引入 `MemManager`；
 - 若实现过程中发现某一步需要额外拆分，应保持“每步功能可独立验收、每步有 UT/ST 看护”的原则继续细化。
