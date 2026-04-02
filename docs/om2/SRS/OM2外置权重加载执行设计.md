@@ -2,24 +2,23 @@
 
 ## 1. 概述
 
-本文档描述 OM2 支持外置权重时，在 ATC 选项处理、OM2 打包与 codegen、以及 executor 当前接口适配这三部分需要补充的设计。
+本文档描述 OM2 支持外置权重时，在 ATC、OM2 打包与 codegen、以及 executor 三部分需要补充的设计。本文重点聚焦打包与 codegen 侧，目标是将老 OM 在 FileConst 场景下编译期可确定的静态语义前移到 OM2 打包产物中，并让 codegen 生成代码统一按 `constants[index]` 消费 const 地址。
 
-当前方案分为三层：
+当前整体职责划分如下：
 
-- **ATC 侧**：放开 `external_weight` 相关校验，使外置权重配置能够进入 OM2 打包流程；
-- **打包 + codegen 侧**：补充 const 粒度的描述信息，并将 codegen 生成接口从“内部申请资源”改为“外部传入资源”；
-- **executor 侧**：定义 ACL 向 `om2_model_executor` 透传外置权重相关加载参数的接口形态。
-
-本阶段文档重点是把这三层的职责边界和接口变化描述清楚。其中加载阶段如何消费这些信息，后续再单独展开。
+- `ATC`：放开 `external_weight` 相关校验，使外置权重配置能够进入 OM2 打包流程；
+- `OM2 打包 + codegen`：生成 const 粒度元信息，并将 codegen 接口从“内部申请资源”改为“外部传入资源”；
+- `executor`：消费打包阶段固化的元信息，完成路径恢复、权重加载、用户地址处理和 `constants[]` 组装。
 
 ### 1.1 术语说明：const 元信息
 
-本文档中的“const 元信息”是指针对每一个 const 节点单独记录的一组描述信息。它本身不是权重数据，也不是设备地址，而是后续打包、加载、地址映射都要依赖的描述数据。
+本文档中的“const 元信息”是指针对每一个 const 单独记录的一组描述信息。它本身不是权重数据，也不是设备地址，而是后续打包、加载和地址映射都要依赖的静态描述数据。
 
 在本方案中，const 元信息至少包含以下字段：
 
 ```json
-"const_0": {
+{
+  "op_name": "fc1_weight",
   "index": 0,
   "external": "INTERNAL",
   "offset": 0,
@@ -32,11 +31,12 @@
 
 | 字段 | 含义 |
 |------|------|
-| index | const 在 codegen 侧分配的索引，用于和 `constants[index]` 对齐 |
+| index | 当前 codegen const index，用于和 `constants[index]` 对齐 |
 | external | 权重组织方式，取值为 `INTERNAL` / `INDIVIDUAL` / `COMBINED` |
 | offset | 当权重来自内嵌权重块或 combined 外置文件时，对应的偏移 |
 | size | 当前 const 对应权重数据大小 |
 | file_name | 当前 const 对应的权重文件名；内嵌场景也保留该字段，便于统一处理 |
+| op_name | 若 codegen 可获取到对应 const 节点名，则作为 json 中的展示 key 或辅助标识；executor 不依赖该字段 |
 
 const 元信息的职责是“描述 const 应该如何被定位和获取”，不是“保存 const 数据本体”。
 
@@ -44,39 +44,240 @@ const 元信息的职责是“描述 const 应该如何被定位和获取”，�
 
 ### 2.1 `external_weight` 选项处理
 
-当前 ATC 对 `external_weight` 选项存在校验逻辑。为支持 OM2 外置权重，需要放开该校验，使 OM2 打包流程能够继续向下执行。
+当前 ATC 对 `external_weight` 选项存在校验逻辑。为支持 OM2 外置权重，需要放开该校验，使不同权重组织方式都能够进入 OM2 打包流程。
 
-本次方案已明确需要支持：
+本次方案覆盖以下三种模式：
 
-- `external_weight=0`
-- `external_weight=2`
+- `external_weight=0`：不使用外置权重文件，对应 `INTERNAL`
+- `external_weight=1`：使用 individual 外置权重文件，对应 `INDIVIDUAL`
+- `external_weight=2`：使用 combined 外置权重文件，对应 `COMBINED`
 
-其中：
+ATC 侧在本方案中的职责仅限于放开选项校验并将配置传递到后续打包流程；具体的文件组织、const 元信息生成和加载方式选择由 OM2 打包、codegen 和 executor 分别承接。
 
-- `0` 表示不使用 individual 外置权重文件；
-- `2` 表示使用 combined 外置权重文件。
+## 3. ACL 接口适配
 
-对于 `external_weight=1`，即 individual 外置权重文件模式，当前仍标记为待决策项，后续根据需求范围决定是否纳入本次方案。
+本章整合同目录下 ACL 侧外置权重设计内容，描述 OM2 场景下 ACL 入口需要承接的接口、兼容性要求和验收标准。ACL 侧的职责是将用户通过加载接口和配置接口传入的资源信息，转换为后续 `ge_executor` 与 OM2 executor 可消费的 `Om2ModelLoadArg`。
 
----
+### 3.1 背景与现状
 
-## 3. 打包与 Codegen 侧设计
+OM2 支持外置权重后，用户可以在模型加载前预先分配和初始化权重内存，从而自行管理模型运行内存，提升内存复用效率。当前 ACL 接口需要适配 OM2 场景的外置权重加载，主要涉及两类能力：
 
-运行时加载设计之外，OM2 外置权重还依赖编译打包和 codegen 侧补充若干前置能力。本节仅描述这些能力的职责边界和接口改造方向，不展开加载阶段如何消费这些信息。
+- 模型加载接口：支持从文件或内存加载模型，并指定外置权重内存；
+- 模型查询接口：获取模型执行所需的工作内存大小和权重内存大小。
 
-### 3.1 权重 json 信息补充
+本次需要覆盖的 ACL 相关接口如下：
 
-当前 `SaveConstants` 阶段写入的 json 内容较少，仅包含整体 `weight_size` 信息，无法描述 const 节点级别的权重组织方式。OM2 支持外置权重后，需要在权重 json 中增加 const 粒度的描述信息，用于描述每个 const 节点对应的权重组织形式。
+| 接口 | 功能说明 |
+|------|----------|
+| `aclmdlLoadFromFileWithMem` | 从文件加载离线模型数据，由用户自行管理模型运行的内存 |
+| `aclmdlLoadFromMemWithMem` | 从内存加载离线模型数据，由用户自行管理模型运行的内存 |
+| `aclmdlLoadWithConfig` | 指定模型加载时需要的配置信息，并进行模型加载 |
+| `aclmdlSetExternalWeightAddress` | 配置存放外置权重的 Device 内存；若存在多个外置权重文件，则需多次调用 |
+| `aclmdlQuerySize` | 根据模型文件获取模型执行时所需的权值内存大小、工作内存大小 |
+| `aclmdlQuerySizeFromMem` | 根据内存中的模型数据获取模型执行时所需的权值内存大小、工作内存大小 |
 
-这些信息不在 `SaveCodegenArtifacts` 中直接写入 json，而是由 codegen 侧生成一份结构化描述数据，经 `SaveCodegenArtifacts` 返回后，在 `SaveConstants` 中统一写入当前权重 json。
+### 3.2 详细设计
 
-职责划分如下：
+#### 3.2.1 `aclmdlLoadFromFileWithMem`
 
-- `ProgramGenerator::GenConstInputs` 负责生成 const 粒度的描述数据；
-- `Om2PackageHelper::SaveCodegenArtifacts` 负责调用 codegen，并返回该描述数据；
-- `Om2PackageHelper::SaveConstants` 负责将这些信息写入当前保存的权重 json 文件。
+功能说明：从文件加载离线模型数据，由用户自行管理模型运行的内存。
 
-### 3.2 当前 C 接口现状
+执行步骤：
+
+1. 校验模型为 OM2 模型；
+2. 组装 `Om2ModelLoadArg`；
+3. 调用 `LoadOm2ExecutorFromData`，将 `Om2ModelLoadArg` 传递给 executor。
+
+适配修改：
+
+1. 适配 `aclmdlLoadFromFileWithMemImpl`：增加 OM2 分支，组装 `Om2ModelLoadArg`；
+2. 适配 `Om2ModelLoadLoadFromFileWithMem`：增加入参传递 `Om2ModelLoadArg`；
+3. 适配 `LoadOm2ExecutorFromData`：传递 `Om2ModelLoadArg`。
+
+#### 3.2.2 `aclmdlLoadFromMemWithMem`
+
+功能说明：从内存加载离线模型数据，由用户自行管理模型运行的内存。
+
+执行步骤：同 `aclmdlLoadFromFileWithMem`。
+
+适配修改：
+
+1. 适配 `aclmdlLoadFromMemWithMemImpl`：增加 OM2 分支，组装 `Om2ModelLoadArg`；
+2. 适配 `Om2ModelLoadFromMemWithMem`：增加入参传递 `Om2ModelLoadArg`；
+3. 适配 `LoadOm2ExecutorFromData`：传递 `Om2ModelLoadArg`。
+
+#### 3.2.3 `aclmdlLoadWithConfig`
+
+功能说明：指定模型加载时需要的配置信息，并进行模型加载。
+
+支持场景：
+
+- `ACL_MDL_LOAD_FROM_FILE`
+- `ACL_MDL_LOAD_FROM_FILE_WITH_MEM`
+- `ACL_MDL_LOAD_FROM_MEM`
+- `ACL_MDL_LOAD_FROM_MEM_WITH_MEM`
+
+适配修改：
+
+1. `aclmdlLoadWithConfigImpl` 增加 OM2 执行分支；
+2. `aclmdlLoadWithConfigImpl` 增加对不支持场景的校验拦截。
+
+#### 3.2.4 `aclmdlSetExternalWeightAddress`
+
+功能说明：配置存放外置权重的 Device 内存，调用方需在模型加载前将外置权重数据复制到该内存中。
+
+适配说明：接口无需针对 OM2 做额外适配，但其传入的 `file_name -> device_mem` 语义需要由后续 OM2 executor 保持一致承接。
+
+#### 3.2.5 `aclmdlQuerySize`
+
+功能说明：根据模型文件获取模型执行时所需的权值内存大小、工作内存大小。
+
+适配修改：
+
+1. 增加 OM2 分支；
+2. 调用 OM2 执行器的 `GetMemAndWeightSize()` 接口获取工作内存大小和权重大小。
+
+#### 3.2.6 `aclmdlQuerySizeFromMem`
+
+功能说明：根据内存中的模型数据获取模型执行时所需的权值内存大小、工作内存大小。
+
+适配修改：
+
+1. 增加 OM2 分支；
+2. 调用 OM2 执行器的 `GetMemAndWeightSize()` 接口获取工作内存大小和权重大小。
+
+### 3.3 非功能需求
+
+#### 3.3.1 兼容性需求
+
+- OM2 外置权重接口行为与现有 ACL 接口保持一致；
+- 支持 OM2 与 OM 模型加载接口的混合使用。
+
+### 3.4 验收标准
+
+#### 3.4.1 功能验收
+
+| 验收项 | 验收标准 |
+|--------|----------|
+| `aclmdlLoadFromFileWithMem` | OM2 模型能从文件加载，用户可自行管理内存 |
+| `aclmdlLoadFromMemWithMem` | OM2 模型能从内存加载，用户可自行管理内存 |
+| `aclmdlLoadWithConfig` | 支持带配置加载 OM2 模型 |
+| `aclmdlSetExternalWeightAddress` | 能正确配置外置权重地址 |
+| `aclmdlQuerySize` | 能正确查询 OM2 模型的内存需求 |
+| `aclmdlQuerySizeFromMem` | 能正确从内存查询 OM2 模型的内存需求 |
+
+## 4. 老 OM FileConst 相关流程现状
+
+本章用于交代老 OM 在 FileConst 场景下已经具备的能力。OM2 本次改造不是照搬整套老流程，而是把其中编译期可确定的静态语义前移到打包/codegen 阶段，把依赖加载输入的动态能力保留在 executor。
+
+### 4.1 老 OM 编译时对 FileConst 的处理
+
+老 OM 在编译阶段已经具备将 const 转换为 FileConst 并固化静态信息的能力。相关逻辑主要集中在 `FileConstantUtils` 一侧，典型流程包括：
+
+- `ConvertConstToFileConst`：将图中的 const 转为 `FILECONSTANT` 节点；
+- `SaveWeightToFileWithReuse` / `SaveWeightToOneFileWithReuse`：根据编译期策略决定采用 individual 文件还是 combined 文件组织方式；
+- `SetFileConstantPath`：将 `location / offset / length` 固化到图属性中；
+- `ChangeFilePath` / `ChangeFilePathAttr`：在最终模型落盘时将绝对路径规整为文件名语义，并将权重文件移动到模型配套目录。
+
+这一阶段已经完成了几类关键工作：
+
+- 识别哪些 const 需要转为 FileConst；
+- 根据文件组织结果确定单文件或多文件布局；
+- 为每个 FileConst 固化静态路径、偏移和长度；
+- 在最终产物语义上保留文件名，而不是保留编译机绝对路径。
+
+这些能力说明，老 OM 的很多 FileConst 语义并不是到加载时才第一次出现，而是在编译期已经被静态确定。本次 OM2 打包/codegen 改造承接的，正是这部分“编译期可确定的 FileConst 静态语义”。
+
+### 4.2 `DavinciModel` 加载时对 FileConst 的处理
+
+老 OM 在加载阶段由 `DavinciModel` 承接 FileConst 的动态处理流程，核心入口是 `PreProcessFileConstants`。其主流程可以概括为：
+
+1. 遍历图中所有节点，识别 `FILECONSTANT` 节点；
+2. 对每个 FileConst 提取静态信息，包括文件路径、偏移、大小等；
+3. 对 `FILECONSTANT` 节点根据最终 `file_path` 聚合关系判断当前模型采用 combined 还是 individual 模式；
+4. 如果用户通过 ACL 预先传入了外置权重地址，则做地址和大小校验，并在需要时按 `offset` 做地址偏移；
+5. 如果用户未提供地址，则按模式读取外部文件并申请 device memory；
+6. 将最终地址落到 `fileconstant_addr_mapping`，供后续执行阶段消费。
+
+与该流程对应的关键接口包括：
+
+- `PreProcessFileConstants`：整体入口，负责遍历和分发；
+- `ProcessFileConstantNode`：识别 FileConst，提取 `file_path / offset / size` 等静态信息；
+- `HandleCombinedWeights`：处理 combined 文件的一次加载和共享映射；
+- `HandleIndividualWeights`：处理 individual 文件的逐 const 加载；
+- `GetUserDeviceMemForFileConstant`：查找并校验用户传入地址；
+- `MapNodeAddressesToCombinedWeight`：将 combined 文件中的不同偏移映射到各个 FileConst。
+
+这部分流程中，有两类职责需要区分：
+
+- 编译期可前移的静态职责：const 识别、唯一化、`offset / size / file_name / external` 确定，其中 `CONSTANT` 可直接对应 `INTERNAL`，`FILECONSTANT` 则可参照老流程中按最终 `file_path` 聚合的判别语义确定为 `COMBINED` 或 `INDIVIDUAL`；
+- 必须保留在加载期的动态职责：路径恢复、用户地址处理、读文件、申请内存、组装最终可用地址。
+
+### 4.3 老 OM FileConst 简要时序图
+
+```mermaid
+sequenceDiagram
+    participant Compile as 编译流程
+    participant FCU as FileConstantUtils
+    participant OM as 老OM产物
+    participant DM as DavinciModel
+
+    Compile->>FCU: ConvertConstToFileConst / 保存权重文件
+    FCU->>FCU: 固化 location / offset / length
+    FCU->>OM: 落盘模型与配套权重文件
+    DM->>OM: 读取 FileConst 静态信息
+    DM->>DM: 按最终 file_path 聚合判定 combined / individual
+    DM->>DM: 处理用户地址或读文件申请内存
+    DM->>DM: 形成最终地址映射
+```
+
+## 5. OM2 打包 / codegen 改造设计
+
+本章聚焦当前 OM2 打包与 codegen 现状、改造目标和具体修改点。章节内同时包含现状说明、方案说明和主流程图，避免相关信息在其他章节重复出现。
+
+### 5.1 当前 OM2 相关现状
+
+当前 OM2 的打包流程由 `SaveToOmModel` 串起，核心步骤包括：
+
+1. `SaveCodegenArtifacts` 调用 codegen 并保存 `.so`、`.o` 等运行时产物；
+2. `SaveConstants` 保存内嵌常量和权重配置；
+3. `SaveTbeKernels`、`SaveModelInfo`、`SaveManifest` 继续补齐其余 archive 内容。
+
+在与本次方案相关的部分，当前 OM2 现状如下：
+
+#### 5.1.1 `SaveConstants` 现状
+
+当前 `SaveConstants` 仅做两件事：
+
+- 如果 `ge_model->GetWeightSize() > 0`，则将整块内嵌权重保存为 `constant_*` 文件；
+- 生成一个只包含 `weight_size` 的 json。
+
+这意味着当前打包产物中没有 const 粒度的描述信息，无法表达：
+
+- 某个 const 对应哪个 index；
+- 某个 const 来自 internal、combined 还是 individual；
+- 某个 const 对应哪个文件、偏移和大小。
+
+#### 5.1.2 `SaveCodegenArtifacts` 现状
+
+当前 `SaveCodegenArtifacts` 只是调用 codegen 并保存输出文件，不会回传 const 粒度元信息。因此打包层无法获得与 codegen const index 对齐的结构化描述数据。
+
+#### 5.1.3 `ProgramGenerator` 现状
+
+当前 `ProgramGenerator::GenConstInputs` 通过 `op_desc->GetIsInputConst()` 识别 const 输入，并继续按“单块内嵌权重基址 + offset”的方式生成 const 地址访问代码。生成形式类似如下：
+
+```cpp
+auto const_0 = GET_ADDR(total_weight_mem_ptr_, data_offset);
+```
+
+这里需要注意两点：
+
+- 当前 `GetIsInputConst()` 主要覆盖的是可按内嵌权重处理的 `CONSTANT / CONSTANTOP` 输入；
+- `FILECONSTANT` 虽然在图语义上属于 const-like 节点，但当前不会自动落入这条 `GetIsInputConst() -> data_offset -> GET_ADDR(total_weight_mem_ptr_, ...)` 路径。
+
+因此，当前 `const_0 / const_1 / ...` 虽然已经体现了 codegen 的 const index 语义，但这套编号既没有被显式固化到打包产物中，也没有覆盖外置权重相关的 `FILECONSTANT` 静态描述。
+
+#### 5.1.4 codegen 生成接口现状
 
 当前 codegen 生成的模型创建接口为：
 
@@ -104,42 +305,96 @@ using CreateFunc = ge::graphStatus (*)(
     uint64_t *);
 ```
 
-当前接口语义如下：
+当前生成的 `Om2Model` 内部仍持有如下与本次方案相关的成员和语义：
 
-- `bin_files / bin_data / bin_size / bin_num`：编译生成的 kernel 二进制信息；
-- `host_weight_mem_ptr`：内嵌权重在 host 侧的起始地址；
-- `session_id`：运行时会话信息。
+- `host_weight_mem_ptr_`：接收内嵌权重的 host 地址；
+- `total_weight_mem_ptr_`：模型内部申请并维护的整块权重 device memory；
+- `total_dev_mem_ptr_`：模型内部申请并维护的整块工作内存；
+- `InitResources`：内部申请 `total_dev_mem_ptr_` 和 `total_weight_mem_ptr_`；
+- `ReleaseResources`：内部释放上述资源；
+- `Load`：通过 `GET_ADDR(total_weight_mem_ptr_, offset)` 获取 const 地址。
 
-在当前实现中，codegen 生成的 `Om2Model` 内部会：
+#### 5.1.5 当前 OM2 与本次方案的差距
 
-- 在 `InitResources` 中自行申请 `total_dev_mem_ptr_`；
-- 自行申请 `total_weight_mem_ptr_`；
-- 将 `host_weight_mem_ptr` 指向的内嵌权重整体拷贝到 `total_weight_mem_ptr_`；
-- 后续在 `Load` 中通过 `GET_ADDR(total_weight_mem_ptr_, offset)` 获取 const 地址。
+当前 OM2 缺少两类关键能力：
 
-这一套机制的前提是：
+- 没有把当前 codegen const index 对应的静态 const 语义固化到打包产物中；
+- 没有将 const 地址消费方式从 `base + offset` 统一切换为 `constants[index]`。
 
-- 工作内存由模型内部申请并维护；
-- 权重内存由模型内部申请并维护；
-- const 地址通过“单块权重基址 + offset”推导得到。
+因此，当前 OM2 无法承接老 OM 编译期已有的 FileConst 静态语义，也无法为后续 executor 统一组装 `constants[]` 提供可靠输入。
 
-### 3.3 C 接口改造方向
+### 5.2 改造目标与总体方案
 
-为支持外置权重，`Om2ModelCreate` 的接口语义需要从“传入内嵌 host 权重，由模型内部完成设备侧资源申请和权重下沉”，调整为“由外部准备好设备资源，模型仅消费这些资源”。
+本次方案采用方案 B：
 
-改造后的核心变化有两点：
+- `ProgramGenerator` 负责生成结构化 const 元信息；
+- `SaveCodegenArtifacts` 负责调用 codegen，并将 const 元信息返回给打包层；
+- `SaveConstants` 负责根据最终打包布局写权重文件和 `constants.json`。
 
-1. const 权重地址不再通过单块 `host_weight_mem_ptr` 表示，而是改为由外部传入 `void **constants`：
-   - 数组中的每一项表示一个 const 对应的 device 地址；
-   - `constants[index]` 与 const 节点索引一一对应；
-   - 模型内部不再负责 const 权重的 H2D 拷贝。
+整体目标是让 OM2 打包与 codegen 承接老 OM 编译期的静态 FileConst 语义，并统一形成 executor 后续可消费的 const 元信息。
 
-2. work memory 不再由模型内部申请，而是增加一个外部传入的 device 指针：
-   - 用于替代当前内部维护的 `total_dev_mem_ptr_`；
-   - codegen 生成代码中的 workspace、输入输出中间地址都基于这块外部传入的内存计算；
-   - 该内存生命周期由外部管理，而非 `Om2Model` 内部管理。
+#### 5.2.1 `index` 的定义
 
-目标接口可表达为类似如下形式：
+`index` 直接采用当前 codegen 的 const index 语义，也就是现在生成代码里的 `const_0 / const_1 / ...` 这套编号顺序。该字段在本方案中同时用于：
+
+- json 中的 `index` 字段；
+- codegen 生成代码中的 `constants[index]`；
+- executor 最终组装 `constants[]` 的数组下标。
+
+本方案不再引入第二套编号规则，避免 codegen、打包和 executor 各自维护独立的 const 编号。
+
+#### 5.2.2 const 元信息字段与来源
+
+方案中的 const 元信息至少包含 `index / external / file_name / offset / size` 五个字段；若 codegen 可以稳定获取到对应 const 的节点名，则建议额外记录 `op_name`，并优先将其作为 json 中 const 条目的展示 key。executor 运行时仍只依赖 `index / external / file_name / offset / size`，不依赖 `op_name`。其来源如下：
+
+| 字段 | 来源 | 说明 |
+|------|------|------|
+| index | 当前 codegen const index | 使用现有 `const_0 / const_1 / ...` 语义 |
+| offset | internal 场景来自 `data_offset`；外置场景承接老 OM FileConst 的静态 offset 语义 | 用于定位内嵌权重或 combined 文件中的具体位置 |
+| size | const 对应 tensor 的静态字节数 | 对应老流程中基于 tensor desc 的大小计算 |
+| file_name | 最终打包落盘文件名 | 承接老 OM 编译期最终文件组织和文件名规整语义 |
+| external | 节点类型与最终落盘方式 | `CONSTANT` 对应 `INTERNAL`；`FILECONSTANT` 参照老流程中按最终 `file_path` 聚合的判别语义，在打包阶段固化为 `COMBINED` 或 `INDIVIDUAL` |
+| op_name | codegen 可获取到的 const 节点名 | 作为 json 展示 key 或调试辅助字段，便于排查，不参与 executor 地址组装 |
+
+其中：
+
+- `offset / size` 的静态提取承接了老 `ProcessFileConstantNode` 的能力；
+- `file_name` 的规整承接了老 `SetFileConstantPath / ChangeFilePathAttr` 的语义；
+- `external` 的确定承接了老 OM 中“节点类型 + 按最终 `file_path` 聚合判别 combined / individual”的语义。
+- `op_name` 仅用于提升 json 的可读性和可排查性，不作为运行时查找 key。
+
+#### 5.2.3 三种模式的统一消费方式
+
+本方案统一要求 codegen 生成代码都按 `constants[index]` 消费 const 地址：
+
+- `INTERNAL`：executor 将内嵌权重块中的对应地址组装为 `constants[index]`；
+- `COMBINED`：executor 将 combined 文件中的对应地址组装为 `constants[index]`；
+- `INDIVIDUAL`：executor 将各个 individual 文件或用户地址组装为 `constants[index]`。
+
+这样处理后，codegen 不再区分 internal 和 external 的地址来源，只消费统一的 const 数组接口。
+
+### 5.3 具体修改点
+
+本节按组件说明当前 OM2 需要修改的内容，并对每个修改点用一句话说明其承接的老 OM 能力。
+
+#### 5.3.1 `ProgramGenerator` / codegen
+
+`ProgramGenerator` 需要从“边生成代码边隐式识别 const”调整为“显式收集 const 元信息，再生成代码消费逻辑”。
+
+需要修改的重点如下：
+
+- 在 codegen 阶段显式收集唯一 const 集合，并为其分配稳定 `index`；
+- 使用当前 codegen const index 作为 `index` 的唯一来源；
+- 生成 const 元信息，包括 `index / external / file_name / offset / size`；
+- `GenConstInputs` 从生成 `GET_ADDR(total_weight_mem_ptr_, offset)` 改为生成 `constants[index]`；
+- `Om2ModelCreate` 的接口语义从 `host_weight_mem_ptr` 改为 `constants + work_mem`；
+- `Om2Model` 内部不再拥有 const memory 和 work memory 的申请、释放职责。
+
+一句话描述承接关系：
+
+- 这部分承接了老 OM 编译期对 FileConst 的静态识别、唯一化和静态描述固化能力。
+
+目标接口可表达为：
 
 ```cpp
 aclError Om2ModelCreate(
@@ -153,64 +408,117 @@ aclError Om2ModelCreate(
     uint64_t *session_id);
 ```
 
-这里的重点不是最终参数名是否完全固定，而是语义需要固定为：
+调整后的关键语义如下：
 
 - `constants`：外部提供的 const device 地址数组；
 - `work_mem`：外部提供的工作内存 device 地址；
-- `Om2Model` 不再拥有这两类内存的申请与释放职责。
+- `Om2Model` 不再负责 const 权重 H2D 拷贝，也不再负责这两类内存的生命周期。
 
-### 3.4 对 codegen 生成逻辑的影响
+#### 5.3.2 `SaveCodegenArtifacts`
 
-上述接口语义变化后，codegen 生成代码需要同步调整：
+`SaveCodegenArtifacts` 需要从“只保存 codegen 输出文件”调整为“保存 codegen 输出文件并回传 const 元信息”。
 
-- `Om2Model` 成员变量中不再以 `host_weight_mem_ptr_` 表示权重输入；
-- `total_dev_mem_ptr_` 不再在 `InitResources` 中内部申请，而是保存外部传入的 work memory 地址；
-- `total_weight_mem_ptr_` 不再由模型内部申请和维护；
-- `ReleaseResources` 中不再释放外部传入的 work memory 和 const memory；
-- `GenConstInputs` 生成 const 地址的方式，从 `GET_ADDR(total_weight_mem_ptr_, offset)` 改为 `constants[index]`；
-- index 分配规则与 `const_xx` 的编号保持一致，即 `const_0` 对应 `constants[0]`，`const_1` 对应 `constants[1]`。
+需要修改的重点如下：
 
-这样改造后，OM2 codegen 侧对外暴露的是“资源消费接口”，而不再隐含“资源申请 + 权重下沉”的内部行为。
+- 调用 codegen 时接收结构化 const 元信息；
+- 保存 `.so`、`.o` 等运行时产物的逻辑保持不变；
+- 不在这里写 `constants.json`；
+- 将 const 元信息返回给上层，交由 `SaveConstants` 统一落盘。
 
-### 3.5 Codegen / 打包阶段对 DavinciModel FileConst 流程的承接
+一句话描述承接关系：
 
-下表描述哪些对标 DavinciModel 的 FileConst 流程需要前移到 OM2 的 codegen / 打包阶段处理。迁移原则是：凡是依赖图信息、且可以在编译时确定的流程，都在该阶段完成，并最终体现在 json 或 codegen 输出代码中。
+- 这部分承接了老 OM 编译期“静态信息先准备好，再进入最终产物落盘”的中间交接能力。
 
-| OM2 codegen / 打包流程 | 对标 DavinciModel 流程 | 模式适用 | 在 OM2 中的具体处理 | 与 json 的关系 |
-|---|---|---|---|---|
-| const 识别与遍历 | `PreProcessFileConstants` 遍历图，`ProcessFileConstantNode` 识别 `FILECONSTANT` 节点 | `INTERNAL / COMBINED / INDIVIDUAL` | 在 codegen 阶段遍历图中所有 const 输入，建立需要进入外置权重处理的 const 集合 | json 入口流程 |
-| const 去重 | `ProcessFileConstantNode` 中对每个 FileConstant 建立唯一处理对象的静态语义 | `INTERNAL / COMBINED / INDIVIDUAL` | 对重复 const 做统一识别，避免后续重复生成 const 槽位 | 决定 json 中唯一 const 集合 |
-| const index 分配 | DavinciModel 最终每个 FileConstant 对应稳定处理单元的语义 | `INTERNAL / COMBINED / INDIVIDUAL` | 为每个唯一 const 分配稳定 `index`，并保证与生成代码中的 `constants[index]` 一致 | 生成 `index` |
-| 获取 offset | `ProcessFileConstantNode` 通过 `GetFilePath` 获取 `offset` | `INTERNAL / COMBINED / INDIVIDUAL` | 在 codegen 阶段提取 const 的静态偏移信息 | 生成 `offset` |
-| 获取 size | `ProcessFileConstantNode`、`GetUserDeviceMemForFileConstant` 中获取 tensor size 的语义 | `INTERNAL / COMBINED / INDIVIDUAL` | 在 codegen 阶段计算 const 对应字节数 | 生成 `size` |
-| 获取 file_name | 编译期 `SetFileConstantPath`、`ChangeFilePathAttr` 最终保留文件名的语义 | `COMBINED / INDIVIDUAL`，`INTERNAL` 可选保留 | 在打包阶段根据最终落盘文件确定 `file_name`；不在 json 中保存绝对路径 | 生成 `file_name` |
-| 判定 `external` | `ProcessFileConstantNode` 中通过最终文件分布判断 `combined / individual` 的语义 | `INTERNAL / COMBINED / INDIVIDUAL` | 对标 DavinciModel 的判定语义，在 codegen / 打包阶段根据最终文件组织结果生成 `INTERNAL / COMBINED / INDIVIDUAL` | 生成 `external` |
-| 生成 const json | 老 OM 编译期将 `location / offset / length` 固化到图属性的语义 | `INTERNAL / COMBINED / INDIVIDUAL` | 将 `index / external / file_name / offset / size` 固化到 json 中 | 最终产出 json |
-| 生成 `constants[index]` 消费代码 | DavinciModel 最终把 FileConstant 转成可用地址的结果语义 | `INTERNAL / COMBINED / INDIVIDUAL` | codegen 侧不再生成 `GET_ADDR(total_weight_mem_ptr_, offset)`，而是直接生成 `constants[index]` 的访问方式 | 消费与 json 同源的 `index` 语义 |
+#### 5.3.3 `SaveConstants`
 
-### 3.6 Executor 阶段对 DavinciModel FileConst 流程的承接
+`SaveConstants` 需要从“仅保存内嵌权重块和 `weight_size`”调整为“统一保存权重文件和 const 元信息”。
 
-下表描述哪些对标 DavinciModel 的 FileConst 流程保留在 OM2 executor 阶段处理。保留原则是：凡是依赖加载时输入、外部文件、用户传入地址、动态申请内存的流程，都由 executor 处理。
+需要修改的重点如下：
 
-| OM2 executor 流程 | 对标 DavinciModel 流程 | 模式适用 | 在 OM2 中的具体处理 | 与 json 的关系 |
-|---|---|---|---|---|
-| 权重目录恢复与绝对路径拼接 | `SetExternalPath`、`FileConstantUtils::GetExternalWeightDir`、`FileConstantUtils::SetExternalPath` | `COMBINED / INDIVIDUAL` | 根据 `weight_path` 或 `om2` 路径恢复外置权重目录，再与 `file_name` 拼接得到最终文件路径 | 消费 `file_name` |
-| 读取外部权重文件 | `AllocateCombinedWeightMemory`、`ReadExternalWeightFromFile`、`CopyOneWeightFromFileWithFilehandler` | `COMBINED / INDIVIDUAL` | 按 json 中描述的文件名、偏移、大小读取文件内容 | 消费 `file_name / offset / size` |
-| 用户传入地址处理 | `GetUserDeviceMemForFileConstant`，以及 `HandleCombinedWeights`、`HandleIndividualWeights` 中 user mem 分支 | `COMBINED / INDIVIDUAL` | 校验用户通过 ACL 传入的地址和大小，必要时按 `offset` 做地址偏移 | 消费 `file_name / offset / size / index` |
-| 动态申请内存 | `HandleCombinedWeights`、`HandleIndividualWeights` | `COMBINED / INDIVIDUAL` | 在用户未提供可用地址时，由 executor 负责申请 device 内存 | 消费 `external / size` |
-| combined 整体加载与共享 | `HandleCombinedWeights`、`MapNodeAddressesToCombinedWeight` | `COMBINED` | 对 combined 文件只做一次加载，再将同一文件中的不同 const 映射到各自 `index` | 消费 `external / file_name / offset / size / index` |
-| individual 逐 const 加载 | `HandleIndividualWeights` | `INDIVIDUAL` | 按 const 粒度分别加载外部文件或使用用户传入地址 | 消费 `external / file_name / size / index` |
-| 运行时去重与复用 | `VarManager` 相关语义，以及 `MapNodeAddressesToCombinedWeight` 的复用结果语义 | 重点是 `INDIVIDUAL`，`COMBINED` 也适用 | 避免重复读文件、重复申请内存，并将复用结果反映到最终 `constants[]` | 消费 `file_name / offset / size / index` |
-| 组装 `constants[]` | `fileconstant_addr_mapping` 最终形成可用地址的语义 | `INTERNAL / COMBINED / INDIVIDUAL` | 将内置权重、外置权重、用户地址和运行时申请地址统一组装成 `constants[index]` | 消费全部字段 |
-| 调用 C 接口创建模型 | DavinciModel 完成 FileConstant 地址落地后的后续执行语义 | `INTERNAL / COMBINED / INDIVIDUAL` | 将 `constants[]` 和 `work_mem` 传入 `Om2ModelCreate`，其余 const 使用逻辑在 codegen 生成代码中完成 | 使用由 json 驱动生成的 `constants[]` |
+- 接收 `ProgramGenerator` 生成的 const 元信息；
+- 根据节点类型和最终打包布局确定 `file_name` 和 `external`，其中 `CONSTANT` 直接对应 `INTERNAL`，`FILECONSTANT` 再参照老流程按最终 `file_path` 聚合的判别语义固化为 `COMBINED` 或 `INDIVIDUAL`；
+- 按三种模式写入实际权重文件：
+  - `INTERNAL`：保留内嵌权重块；
+  - `COMBINED`：写一个 combined 外置权重文件；
+  - `INDIVIDUAL`：写多个 individual 外置权重文件；
+- 统一生成 `constants.json`，写入 `index / external / file_name / offset / size`。
 
----
+一句话描述承接关系：
 
-## 4. Executor 当前涉及部分
+- 这部分承接了老 OM 编译期“最终文件组织和文件名规整”的能力，并将其转为 OM2 的 archive 语义。
 
-### 4.1 核心数据结构：Om2ModelLoadArg
+#### 5.3.4 哪些能力迁移自老 OM
 
-OM2 模型加载参数，完全对齐 `ge_executor.h::ModelLoadArg`。
+为避免前后重复，这里集中总结本次 OM2 打包/codegen 改造承接的老 OM 能力：
+
+| OM2 打包 / codegen 修改点 | 承接的老 OM 能力 |
+|---|---|
+| 唯一 const 识别与 `index` 固化 | 承接老 OM 对 FileConst 稳定处理单元的静态准备语义 |
+| `offset / size` 静态提取 | 承接老 `ProcessFileConstantNode` 的静态信息提取能力 |
+| `file_name` 规整 | 承接老编译期 `SetFileConstantPath / ChangeFilePathAttr` 的文件名保留语义 |
+| `external` 固化 | 承接老 OM 中 `CONSTANT / FILECONSTANT` 区分以及按最终 `file_path` 聚合判别 `COMBINED / INDIVIDUAL` 的语义 |
+| 统一生成 `constants[index]` 消费代码 | 为后续 executor 承接老加载期地址落地职责提供统一入口 |
+
+与之对应，以下能力仍保留在 executor：
+
+- 路径恢复与绝对路径拼接；
+- 用户地址处理与校验；
+- 外部文件读取；
+- device memory 申请；
+- `constants[]` 组装与最终地址落地。
+
+### 5.4 OM2 打包 / codegen 主流程时序图
+
+这里先按接口视角说明当前 codegen 主链路中与本次改造直接相关的调用关系：
+
+- 已有接口：
+  - `Om2PackageHelper::SaveCodegenArtifacts`：调用 codegen 并保存 runtime 产物；
+  - `Om2Codegen::Om2CodegenAndCompile`：驱动 `ProgramGenerator` 生成各类源码并完成编译；
+  - `ProgramGenerator::GenerateInterfaceHeader / GenerateResourcesSource / GenerateLoadAndRunSource`：分别生成接口头、资源初始化代码和加载运行代码；
+  - `ProgramGenerator::GenLoadImpl -> ProcessLoadTask -> GenConstInputs`：当前处理 const 输入的主链路。
+- 新增接口语义：
+  - `ProgramGenerator` 新增“收集 const 元信息”的能力，并将结果与当前 codegen const index 对齐；
+  - `Om2Codegen::Om2CodegenAndCompile` 新增“回传 const 元信息”的能力；
+  - `Om2PackageHelper::SaveConstants` 新增“消费 const 元信息并生成 constants.json”的能力。
+
+下图只表达与本次改造直接相关的主流程细节和接口职责：
+
+```mermaid
+sequenceDiagram
+    participant Save as SaveToOmModel
+    participant CodegenSave as SaveCodegenArtifacts
+    participant OC as Om2CodegenAndCompile
+    participant PG as ProgramGenerator
+    participant ConstSave as SaveConstants
+    participant Zip as ZipArchiveWriter
+
+    Save->>CodegenSave: 调用 codegen 保存运行时产物
+    CodegenSave->>OC: Om2CodegenAndCompile(ge_model, ...)
+    OC->>PG: GenerateInterfaceHeader()
+    OC->>PG: GenerateResourcesSource()
+    OC->>PG: GenerateLoadAndRunSource()
+    PG->>PG: GenLoadImpl -> ProcessLoadTask -> GenConstInputs
+    PG->>PG: 当前 GetIsInputConst 处理内嵌 const
+    PG->>PG: 对 FILECONSTANT 补充静态收集
+    PG->>PG: 提取 offset / size，生成 index 和 constants[index]
+    PG->>PG: 按节点类型和最终 file_path 聚合语义确定 external
+    PG-->>OC: 返回生成源码 + const 元信息
+    OC-->>CodegenSave: 返回产物路径 + const 元信息
+    CodegenSave->>Zip: 写入 .so / .o 等运行时文件
+    CodegenSave-->>Save: 返回 const 元信息
+    Save->>ConstSave: SaveConstants(..., const_metas)
+    ConstSave->>ConstSave: 按最终布局落盘并确定 file_name / external
+    ConstSave->>Zip: 写入权重文件与 constants.json
+```
+
+## 6. Executor 侧设计
+
+本章只描述运行时加载侧需要新增或修改的接口、模块和主流程，不再重复展开第 5 章已经说明的打包 / codegen 细节。executor 的职责是消费 `model_meta.json` 与 `constants.json` 中已固化的静态信息，将其转换为真实的 `work_mem` 和 `constants[]`，再调用新的 `Om2ModelCreate`。  
+本章默认 executor 不再依赖图侧 `OpDesc(FILECONSTANT)` 解析能力，外置权重完整路径统一通过 `model_data.weight_path/om_path + file_name` 恢复。
+
+### 6.1 executor 新接口
+
+OM2 模型加载参数继续以 `Om2ModelLoadArg` 为入口，但其语义从“只传内嵌权重和工作内存”扩展为“统一承接外部传入资源”。
 
 ```cpp
 struct Om2ModelLoadArg {
@@ -224,41 +532,83 @@ struct Om2ModelLoadArg {
 };
 ```
 
-**字段说明：**
+其中：
 
-| 字段 | 类型 | 用途 | 备注 |
-|------|------|------|------|
-| dev_ptr | void* | 工作内存起始地址 | 模型运行时的中间数据内存 |
-| mem_size | size_t | 工作内存大小 | 字节数 |
-| weight_ptr | void* | 内嵌权重内存地址 | 当权重内嵌于 OM2 包时使用 |
-| weight_size | size_t | 内嵌权重大小 | 字节数 |
-| rt_session | RtSession* | 运行时会话 | 管理运行时资源 |
-| file_constant_mems | std::vector<ge::FileConstantMem> | 外置权重数组 | 用户预分配的权重内存映射 |
-| need_clear_dfx_cache | bool | 是否清理 DFX 缓存 | 调试和分析相关 |
+- `dev_ptr / mem_size`：外部传入 IO/FM 内存；
+- `weight_ptr / weight_size`：外部传入内置权重对应的 device memory；
+- `file_constant_mems`：外部传入外置权重的 device memory，按 `file_name` 建立映射；
+- `rt_session`：沿用现有运行时会话；
+- `need_clear_dfx_cache`：沿用现有调试配置。
 
-其中 `FileConstantMem` 来自 `ge_types.h`：
+为支撑该语义，executor 内部建议新增两类处理入口：
+
 ```cpp
-struct FileConstantMem {
-  std::string file_name;     // 权重文件名（如 "constant_0"）
-  const void *device_mem;    // 用户预分配的设备内存地址
-  size_t mem_size;           // 内存大小（bytes）
-};
+Status PrepareWorkMemory(const Om2ModelLoadArg &load_arg,
+                         const JsonFile &model_meta,
+                         void *&work_mem,
+                         bool &is_inner_alloc);
+
+Status PrepareConstants(const ge::ModelData &model_data,
+                        const Om2ModelLoadArg &load_arg,
+                        const JsonFile &constants_json,
+                        std::vector<void *> &constants,
+                        WeightResourceHolder &holder);
 ```
 
----
+其中：
 
-### 4.2 函数签名修改
+- `PrepareWorkMemory` 负责 IO/FM 内存的来源判定、大小校验和内部申请；
+- `PrepareConstants` 负责遍历 `constants.json`，统一组装 `constants[index]`。
 
-#### 4.2.1 LoadOm2ExecutorFromData
+### 6.2 老接口改动
 
-**原签名：**
+本次 executor 侧改造的核心是 `CreateFunc/Om2ModelCreate` 语义变化，以及由此带来的加载链路调整。
+
+#### 6.2.1 `Om2ModelCreate`
+
+旧接口形态：
+
+```cpp
+Om2Model *Om2ModelCreate(const char **bin_files,
+                         const void **bin_data,
+                         size_t *bin_size,
+                         size_t bin_num,
+                         void *host_weight_mem_ptr,
+                         uint64_t *session_id);
+```
+
+新接口形态：
+
+```cpp
+Om2Model *Om2ModelCreate(const char **bin_files,
+                         const void **bin_data,
+                         size_t *bin_size,
+                         size_t bin_num,
+                         void **constants,
+                         void *work_mem,
+                         uint64_t *session_id);
+```
+
+变化点如下：
+
+- 删除 `host_weight_mem_ptr`；
+- 新增 `constants`；
+- 新增 `work_mem`；
+- executor 先准备资源，再调用 create func；
+- `Om2Model` 不再内部拥有 IO/FM 和 const memory 的申请/释放职责。
+
+#### 6.2.2 `LoadOm2ExecutorFromData`
+
+旧签名：
+
 ```cpp
 std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(
     ge::ModelData &model_data,
     ge::graphStatus &error_code);
 ```
 
-**新签名：**
+新签名：
+
 ```cpp
 std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(
     ge::ModelData &model_data,
@@ -266,58 +616,244 @@ std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(
     ge::graphStatus &error_code);
 ```
 
-**参数说明：**
-- `model_data`：模型数据（OM2 包）
-- `load_arg`：加载参数，由 ACL 层构造，包含工作内存、权重内存、外置权重映射等
-- `error_code`：错误码输出参数
+变化点如下：
 
----
+- 将 `Om2ModelLoadArg` 显式传入 executor；
+- executor 按 `load_arg` 判定资源来源是“外部传入”还是“内部维护”；
+- `ParseModel` 结束后不再直接把 host 权重传给 create func，而是进入 `PrepareWorkMemory + PrepareConstants`。
 
-### 4.3 与 ge_executor.h::ModelLoadArg 的对应关系
+### 6.3 OM2 的 C 接口改动
+
+OM2 路径的对外入口仍通过 ACL `loadWithConfig` 进入，但其承接的资源语义发生变化。上层在 OM2 路径中组装并传入 `Om2ModelLoadArg`，再经 `ge_executor` 路由到 OM2 executor。
+
+#### 6.3.1 与 `ge_executor.h::ModelLoadArg` 的对应关系
 
 | ge_executor.h::ModelLoadArg | Om2ModelLoadArg | 说明 |
 |-----|-----|------|
-| std::vector<FileConstantMem> file_constant_mems | const Om2FileConstantMem *file_constant_mems + size_t file_constant_mems_count | POD 化，避免 so 边界的 STL 兼容问题；FileConstantMem 中的 std::string file_name 改为 const char* |
 | void *dev_ptr, size_t mem_size | 直接保留 | 工作内存配置 |
-| void *weight_ptr, size_t weight_size | 直接保留 | 权重内存配置 |
-| gert::RtSession *rt_session | 直接保留 | 运行时会话 |
+| void *weight_ptr, size_t weight_size | 直接保留 | 内嵌权重配置 |
+| RtSession *rt_session | 直接保留 | 运行时会话 |
 | bool need_clear_dfx_cache | 直接保留 | 调试配置 |
+| std::vector<FileConstantMem> file_constant_mems | 直接保留 | 外置权重的用户内存配置 |
 
----
+其中 `FileConstantMem` 来自 `ge_types.h`：
 
-### 4.4 调用流程（高层）
-
-```
-ACL API (aclmdlLoadFromFileWithMem / aclmdlLoadFromMemWithMem)
-  ↓
-ACL 层组装 Om2ModelLoadArg
-  ├─ dev_ptr/mem_size ← 用户通过内存管理接口提供
-  ├─ weight_ptr/weight_size ← 用户预分配或为 nullptr
-  ├─ rt_session ← 当前会话
-  ├─ file_constant_mems ← aclmdlSetExternalWeightAddress 记录的外置权重
-  └─ file_constant_mems_count ← 调用次数
-  ↓
-LoadOm2ExecutorFromData(model_data, load_arg, error_code)
-  ↓
-Om2ModelExecutor::Load(model_data, load_arg)
-  ├─ 解析 OM2 archive（constant_* 文件）
-  ├─ 如果 file_constant_mems 非空 → 使用外置权重
-  ├─ 否则 → 使用内嵌权重或 weight_ptr
-  └─ 调用编译生成的 create_func 初始化模型
+```cpp
+struct FileConstantMem {
+  std::string file_name;
+  const void *device_mem;
+  size_t mem_size;
+};
 ```
 
----
+#### 6.3.2 C 接口层的语义变化
 
-### 4.5 位置定义
+- `loadWithConfig` 传入 `dev_ptr/mem_size` 时，表示 IO/FM 内存由外部维护；
+- `loadWithConfig` 传入 `weight_ptr/weight_size` 时，表示内置权重 device memory 由外部维护；
+- `loadWithConfig` 传入 `file_constant_mems` 时，表示外置权重 device memory 由外部维护；
+- 当对应字段为空时，executor 按 `model_meta.json` 和 `constants.json` 在内部申请并维护资源。
 
-文件路径：`inc/framework/runtime/om2_model_executor.h`
+为支撑 IO/FM 内存的来源判定，需要在 `model_meta.json` 中新增：
 
-两个结构体定义在 `namespace gert` 内，紧邻 `Om2ModelExecutor` 类定义。
+- `work_size`
 
----
+其语义如下：
 
-## 5. 下一步
+- 内部维护场景：executor 根据 `work_size` 申请 IO/FM 内存；
+- 外部传入场景：executor 校验 `load_arg.mem_size >= work_size`。
 
-1. **om2_model_executor.cc 内部处理**：`Om2ModelExecutor::Load` 接收 `load_arg` 后如何处理外置权重
-2. **地址映射机制**：如何将 file_name 映射到实际的 device_mem
-3. **与 create_func 的交互**：是否直接透传 load_arg，还是在 executor 层处理
+对于外置权重目录，executor 侧沿用老流程中的恢复规则：
+
+- 若 `model_data.weight_path` 非空，则优先使用其真实路径作为 `weight_dir`；
+- 否则从 `model_data.om_path` 推导 `weight_dir = dirname(om_path) + "/weight/"`。
+
+后续外置权重文件读取统一使用：
+
+- `real_path = weight_dir + file_name`
+
+因此 `constants.json` 中保存的 `file_name` 可以同时作为：
+
+- 用户传入 `file_constant_mems` 的查找 key；
+- executor 做文件读取时的路径拼接输入。
+
+### 6.4 FileConst 模块处理
+
+executor 侧建议新增独立 `FileConst` 模块，由 executor 调用其接口处理所有 `external != INTERNAL` 的 const。该模块承接老 `DavinciModel` 中依赖加载输入和运行时资源的动态能力，但不再承担静态信息提取职责。
+
+#### 6.4.1 模块职责
+
+`FileConst` 模块负责：
+
+- 根据 `model_data.weight_path/om_path` 恢复外置权重目录；
+- 根据 `file_name` 恢复真实文件路径；
+- 将 `file_constant_mems` 转为 `file_name -> user device mem` 映射；
+- 处理 `COMBINED / INDIVIDUAL` 的内部维护和外部传入场景；
+- 返回单个 const 对应的最终 device 地址。
+
+`FileConst` 模块不负责：
+
+- `index / external / file_name / offset / size` 的静态提取；
+- 图侧 `OpDesc(FILECONSTANT)` 解析；
+- codegen / 打包逻辑。
+
+#### 6.4.2 模块接口
+
+建议对外提供如下内部接口：
+
+```cpp
+Status BuildUserFileConstMemMap(const std::vector<ge::FileConstantMem> &file_constant_mems,
+                                std::map<std::string, ge::FileConstantMem> &file_name_to_mem);
+
+Status ResolveFileConstWeightDir(const ge::ModelData &model_data,
+                                 std::string &weight_dir);
+
+Status ResolveFileConstFilePath(const std::string &weight_dir,
+                                const std::string &file_name,
+                                std::string &file_path);
+
+Status PrepareExternalConst(const Om2ConstMeta &const_meta,
+                            const FileConstContext &ctx,
+                            void *&const_addr);
+
+Status HandleCombinedConst(const Om2ConstMeta &const_meta,
+                           const FileConstContext &ctx,
+                           void *&const_addr);
+
+Status HandleIndividualConst(const Om2ConstMeta &const_meta,
+                             const FileConstContext &ctx,
+                             void *&const_addr);
+
+Status ReadFileSliceToHost(const std::string &file_path,
+                           size_t offset,
+                           size_t size,
+                           char *buffer);
+
+Status CopyFileSliceToDevice(void *dev_ptr,
+                             const std::string &file_path,
+                             size_t offset,
+                             size_t size);
+```
+
+这些接口的职责分别如下：
+
+- `BuildUserFileConstMemMap`：参照老 `DavinciModel::SetFileConstantUserDeviceMem` 建立 `file_name -> user mem` 映射；
+- `ResolveFileConstWeightDir`：优先基于 `model_data.weight_path` 恢复外置权重目录；若为空则按 `dirname(model_data.om_path) + "/weight/"` 推导；
+- `ResolveFileConstFilePath`：通过 `weight_dir + file_name` 恢复真实路径；
+- `PrepareExternalConst`：单个外置 const 的统一入口，内部按 `COMBINED / INDIVIDUAL` 分流；
+- `HandleCombinedConst`：承接老 `HandleCombinedWeights / MapNodeAddressesToCombinedWeight`；
+- `HandleIndividualConst`：承接老 `HandleIndividualWeights`；
+- `ReadFileSliceToHost / CopyFileSliceToDevice`：从 `FileConstantUtils` 中择出的加载期轻量能力。
+
+#### 6.4.3 与老 `DavinciModel` 的迁移关系
+
+`FileConst` 模块承接的老能力如下：
+
+- `BuildUserFileConstMemMap`
+  - 承接 `SetFileConstantUserDeviceMem`
+- `HandleCombinedConst`
+  - 承接 `HandleCombinedWeights`
+- `HandleIndividualConst`
+  - 承接 `HandleIndividualWeights`
+- 用户内存按 `file_name` 查找并按 `offset/size` 校验
+  - 承接 `GetUserDeviceMemForFileConstant`
+- executor 遍历 `constants.json` 并回填 `constants[index]`
+  - 承接老加载期地址落地职责
+
+#### 6.4.4 依赖分析
+
+executor / `FileConst` 模块的依赖建议如下：
+
+| 依赖 | 类型判断 | 当前用途 | 首版是否引入 | 说明 |
+|------|----------|----------|--------------|------|
+| `ge::FileConstantMem` | 纯头文件 / 类型定义 | 承接 `file_constant_mems`，建立用户内存映射 | 是 | 轻依赖 |
+| `JsonFile` | 头文件内联实现 | 读取 `model_meta.json`、`constants.json` | 是 | 轻依赖 |
+| runtime memory / memcpy 接口 | 运行时接口依赖 | H2D、device 地址处理 | 是 | executor 天然依赖 |
+| 路径/文件 helper | 轻实现依赖 | 权重目录恢复、文件存在性检查、路径拼接 | 是 | 建议收敛为小 helper |
+| `FileConstantUtils` 中择出的轻量能力 | 可裁剪实现依赖 | 文件切片读取、文件切片 H2D | 是 | 不直接依赖整类 |
+| `ThreadPool` | 实现依赖 | `COMBINED / INDIVIDUAL` 并行加载 | 是 | `GE context / error_manager` 依赖可接受 |
+| `TensorUtils` | 实现依赖 | 仅在运行时需要重新计算 tensor size 时使用 | 否 | `size` 已由 json 固化 |
+| `TypeUtils` | 实现依赖 | 类型转换辅助 | 否 | 首版不需要 |
+
+其中：
+
+- executor 不再依赖图侧 `AttrUtils / OpDescUtils / NodeUtils / ComputeGraph`；
+- 完整路径通过 `file_name + model_data.weight_path/om_path` 恢复；
+- `MemManager` 作为遗留问题单列，本轮不在 executor 首版方案中写死。
+
+依赖引入计划如下：
+
+- `ge::FileConstantMem`、`JsonFile`
+  - 直接在 OM2 executor / `FileConst` 模块中引头文件即可，不需要额外增加独立实现源文件；
+- runtime memory / memcpy 接口、路径/文件 helper
+  - 直接在实现文件中引头文件，并在 `runtime/om2/CMakeLists.txt` 中补齐对应依赖；
+- `ThreadPool`
+  - 通过在 `runtime/om2/CMakeLists.txt` 中补充对应依赖并在实现文件中引入头文件的方式接入；
+  - 若后续决定首版先串行实现，可暂时不启用并行加载逻辑，但依赖接入方式保持不变；
+- `FileConstantUtils` 中择出的轻量能力
+  - 不直接依赖整类；
+  - 将加载期真正需要的文件切片读取与拷贝能力收敛到 OM2 侧 helper 或 `FileConst` 模块内部，再通过修改 `runtime/om2/CMakeLists.txt` 和引头文件接入；
+- `MemManager`
+  - 当前作为待决策项保留；
+  - 后续需单独确定是由 executor 直接复用 GE 现有内存管理能力，还是通过新的 allocator 抽象间接接入，再决定是否修改 CMake 和引入相关头文件。
+
+### 6.5 executor 主流程图
+
+下图从 ACL `loadWithConfig` 入口开始，描述 executor 在 IO/FM 内存、内置权重和外置权重三类资源上的统一处理流程。图中只展开与本次方案直接相关的主链路。
+
+```mermaid
+sequenceDiagram
+    participant ACL as aclmdlLoadWithConfig
+    participant GE as ge_executor
+    participant EXE as Om2ModelExecutor
+    participant FC as FileConst模块
+    participant CREATE as Om2ModelCreate
+
+    ACL->>GE: 传入 Om2ModelLoadArg
+    GE->>EXE: LoadOm2ExecutorFromData(model_data, load_arg, ...)
+    EXE->>EXE: ParseModel()
+    EXE->>EXE: 读取 model_meta.json / constants.json
+    EXE->>EXE: 解出 codegen so 与内置权重 host buffer(若存在)
+
+    EXE->>EXE: PrepareWorkMemory(load_arg, model_meta, ...)
+    alt 外部传入 IO/FM 内存
+        EXE->>EXE: 校验 mem_size >= work_size
+    else 内部维护 IO/FM 内存
+        EXE->>EXE: 按 model_meta.work_size 申请 work_mem
+    end
+
+    EXE->>EXE: PrepareConstants(model_data, load_arg, constants_json, ...)
+    EXE->>FC: BuildUserFileConstMemMap(file_constant_mems)
+    EXE->>FC: ResolveFileConstWeightDir(model_data)
+    loop 遍历 constants.json 中所有 const
+        alt external == INTERNAL
+            alt 外部传入内置权重
+                EXE->>EXE: 校验 weight_size 并用 weight_ptr + offset 回填
+            else 内部维护内置权重
+                EXE->>EXE: host 权重做 H2D，使用 base + offset 回填
+            end
+        else external == COMBINED
+            EXE->>FC: PrepareExternalConst(const_meta, ...)
+            FC->>FC: 按 file_name 处理 combined cache 或用户内存
+            FC-->>EXE: 返回 const device addr
+        else external == INDIVIDUAL
+            EXE->>FC: PrepareExternalConst(const_meta, ...)
+            FC->>FC: 按 file_name 逐文件加载或使用用户内存
+            FC-->>EXE: 返回 const device addr
+        end
+    end
+
+    EXE->>CREATE: Om2ModelCreate(..., constants, work_mem, ...)
+```
+
+该流程中的关键点如下：
+
+- IO/FM 内存由 `model_meta.work_size + load_arg.dev_ptr/mem_size` 共同决定来源和校验逻辑；
+- `INTERNAL` const 统一走 `weight_ptr` 或 parse 后 H2D 得到的内置权重 base；
+- `COMBINED / INDIVIDUAL` const 统一委托 `FileConst` 模块处理；
+- executor 最终统一组装 `constants[index]`，不再依赖图侧静态信息。
+
+## 7. 下一步
+
+1. 细化 `ProgramGenerator` 如何显式收集 const 元信息；
+2. 细化 `SaveCodegenArtifacts` 和 `SaveConstants` 之间的元信息传递形态；
+3. 细化 executor 如何消费 `constants.json` 并组装最终 `constants[]`。

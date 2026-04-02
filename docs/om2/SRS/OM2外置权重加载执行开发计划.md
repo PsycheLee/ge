@@ -1,0 +1,284 @@
+# OM2外置权重加载执行开发计划
+
+## 1. 目标
+
+本文档基于 [OM2外置权重加载执行设计.md](./OM2外置权重加载执行设计.md) 拆分实现步骤，目标是按小步推进 OM2 外置权重能力落地，并在每一步同步补齐足够的 UT/ST 看护。  
+每一步都要求满足以下原则：
+
+- 代码功能可独立验收；
+- 新增行为有明确的 UT 看护；
+- 关键用户路径有对应 ST 覆盖；
+- 本步骤完成后主干仍保持可编译、可测试、可继续增量演进。
+
+## 2. 分步计划
+
+### Step 1：打包元信息基础落地
+
+**目标**
+
+- 在 OM2 打包侧引入 const 元信息结构；
+- `SaveConstants` 不再只写 `weight_size`，同时写出 const 粒度配置；
+- `model_meta.json` 增加 `work_size`；
+- 保持当前 executor 兼容，先以“元信息落盘正确”为验收目标。
+
+**实现重点**
+
+- 定义 OM2 const 元信息结构，至少包含 `index / external / file_name / offset / size`；
+- 若 codegen 可稳定拿到 const 节点名，则额外记录 `op_name`，仅作为 json 展示 key 或调试字段；
+- 更新 `SaveConstants` 的 json 输出；
+- 更新 `SaveModelInfo` 或相关元信息输出，补充 `work_size`。
+
+**UT 看护**
+
+- 扩展 [om2_package_helper_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/graph/load/om2_package_helper_unittest.cc)
+- 新增断言：
+  - `model_meta.json` 中包含 `work_size`
+  - `constants.json` 中包含 const 粒度字段
+  - `INTERNAL` 场景下 `index / file_name / offset / size` 正确
+
+**ST 看护**
+
+- 扩展 [test_om2.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_om2.cc)
+- 验证 OM2 打包产物中 `model_meta.json` 和 `constants.json` 存在且结构正确
+
+### Step 2：codegen 侧固化 const index 与元信息回传
+
+**目标**
+
+- `ProgramGenerator` 显式收集 const 元信息；
+- 将当前 codegen const index 固化到元信息中；
+- `Om2CodegenAndCompile` 和 `SaveCodegenArtifacts` 能回传这份元信息。
+
+**实现重点**
+
+- 在 `ProgramGenerator` 中建立唯一 const 注册表；
+- 用当前 `const_0 / const_1 / ...` 语义作为 `index` 唯一来源；
+- 对 `FILECONSTANT` 补充静态收集逻辑；
+- `Om2CodegenAndCompile` 返回 `output_files + const_metas`；
+- `SaveCodegenArtifacts` 接收并向上回传 const 元信息。
+
+**UT 看护**
+
+- 扩展 [program_generator_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/program_generator_unittest.cc)
+- 重点覆盖：
+  - `CONSTANT` 的 `index` 固化
+  - `FILECONSTANT` 可被补充收集
+  - 多个 const 编号稳定
+- 视需要扩展 [om2_codegen_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/om2_codegen_unittest.cc)
+- 验证 codegen 结果可带出 const 元信息
+
+**ST 看护**
+
+- 扩展 [test_om2.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_om2.cc)
+- 验证实际打包后的 `constants.json` 与 codegen const index 对齐
+
+### Step 3：codegen 接口改造为 `constants + work_mem`
+
+**目标**
+
+- `GenConstInputs` 从 `GET_ADDR(total_weight_mem_ptr_, offset)` 切换为 `constants[index]`；
+- `Om2ModelCreate/CreateFunc` 切换为 `constants + work_mem` 语义；
+- 生成代码不再依赖模型内部申请 const/work memory。
+
+**实现重点**
+
+- 更新 `ProgramGenerator::GenConstInputs`
+- 更新 `GenerateInterfaceHeader / GenerateResourcesSource / GenerateLoadAndRunSource`
+- 修改 `Om2ModelCreate` 和 `CreateFunc` 原型
+- 调整生成的 `Om2Model` 资源持有语义
+
+**UT 看护**
+
+- 扩展 [program_generator_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/program_generator_unittest.cc)
+- 新增断言：
+  - 生成代码中使用 `constants[index]`
+  - 接口原型包含 `void **constants, void *work_mem`
+- 扩展 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc) 中的 fake interface/header
+- 确保测试工程仍可被 executor 正常加载
+
+**ST 看护**
+
+- 扩展 [test_om2.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_om2.cc)
+- 验证新接口生成的 OM2 模型仍可正常跑通基本加载与执行
+
+### Step 4：ACL 与 OM2 executor 入参贯通
+
+**目标**
+
+- ACL 到 `LoadOm2ExecutorFromData` 的 `Om2ModelLoadArg` 贯通；
+- `loadWithConfig`、`LoadFromFileWithMem`、`LoadFromMemWithMem` 能将 OM2 路径所需参数正确下传；
+- `QuerySize / QuerySizeFromMem` 能在 OM2 路径下返回正确结果。
+
+**实现重点**
+
+- 更新 ACL 侧 OM2 分支
+- 更新 `LoadOm2ExecutorFromData` 新签名
+- OM2 执行器补充 `GetMemAndWeightSize()` 消费 `model_meta.json` / `constants.json`
+
+**UT 看护**
+
+- 扩展 [acl_model_unittest.cpp](/home/xiezhengkai/gitcode/ge/tests/acl_ut/ut/acl/testcase/acl_model_unittest.cpp)
+- 重点覆盖：
+  - `loadWithConfig` OM2 分支路由
+  - `LoadFromFileWithMem / LoadFromMemWithMem` OM2 分支组装 `Om2ModelLoadArg`
+  - `QuerySize / QuerySizeFromMem` OM2 返回值
+- 扩展 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc)
+- 验证 `LoadOm2ExecutorFromData` 新签名路径
+
+**ST 看护**
+
+- 扩展 [test_om2.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_om2.cc)
+- 覆盖：
+  - 从文件加载
+  - 从内存加载
+  - `loadWithConfig` 路径
+  - `QuerySize` 路径
+
+### Step 5：executor 内部 `work_mem` 与 `INTERNAL` const 处理
+
+**目标**
+
+- executor 支持 IO/FM 内存“外部传入 / 内部维护”两种场景；
+- executor 支持内置权重“外部传入 / 内部维护”两种场景；
+- 能正确组装所有 `external == INTERNAL` 的 `constants[index]`。
+
+**实现重点**
+
+- 实现 `PrepareWorkMemory`
+- 实现 `PrepareConstants` 中 `INTERNAL` 分支
+- 内部维护场景下，parse 后 host 权重专门执行 H2D
+- 外部传入场景下，使用 `weight_ptr/weight_size` 做校验并直接回填
+
+**UT 看护**
+
+- 扩展 [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc)
+- 重点覆盖：
+  - `work_mem` 外部传入校验成功/失败
+  - `work_mem` 内部申请路径
+  - `INTERNAL` const 使用外部 `weight_ptr`
+  - `INTERNAL` const 使用内部 H2D 后地址回填
+
+**ST 看护**
+
+- 扩展 [test_om2.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_om2.cc)
+- 覆盖：
+  - work memory 外部传入
+  - work memory 内部维护
+  - 内置权重外部传入
+  - 内置权重内部维护
+
+### Step 6：`FileConst` 模块基础能力与 `INDIVIDUAL` 场景
+
+**目标**
+
+- 新增独立 `FileConst` 模块；
+- 支持外置权重目录恢复、`file_name` 查找、用户内存 map 构建；
+- 先打通 `INDIVIDUAL` 场景的外部传入和内部维护。
+
+**实现重点**
+
+- 实现 `BuildUserFileConstMemMap`
+- 实现 `ResolveFileConstWeightDir / ResolveFileConstFilePath`
+- 实现 `PrepareExternalConst` 和 `HandleIndividualConst`
+- 将 `ReadFileSliceToHost / CopyFileSliceToDevice` 以 OM2 侧 helper 方式接入
+
+**UT 看护**
+
+- 新增或扩展 `FileConst` 模块对应 UT
+- 若独立模块有单独源文件，优先新增 `tests/ge/ut/ge/executor` 下对应 UT
+- 同时扩展 [file_constant_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/file_constant_unittest.cc)
+- 重点覆盖：
+  - `weight_path` 优先
+  - `om_path -> weight_dir` 推导
+  - `file_name` 到真实路径恢复
+  - `INDIVIDUAL` 用户内存映射
+  - `INDIVIDUAL` 文件读取与 H2D
+
+**ST 看护**
+
+- 扩展 [test_file_constant.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_file_constant.cc)
+- 覆盖：
+  - `INDIVIDUAL` 外置权重外部传入
+  - `INDIVIDUAL` 外置权重内部维护
+
+### Step 7：`COMBINED` 场景与复用逻辑
+
+**目标**
+
+- 打通 `COMBINED` 场景；
+- 支持用户传入 combined 文件对应的 device memory；
+- 支持内部维护时整文件加载一次并按 `offset` 复用；
+- 若启用 `ThreadPool`，并行能力仅作为优化，不改变功能语义。
+
+**实现重点**
+
+- 实现 `HandleCombinedConst`
+- 增加 `file_name -> combined base addr` 缓存
+- 按 `offset + size` 做边界校验
+- 可选使用 `ThreadPool` 优化文件加载
+
+**UT 看护**
+
+- 扩展 `FileConst` 模块 UT / [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc)
+- 重点覆盖：
+  - `COMBINED` 用户内存路径
+  - `COMBINED` 内部维护路径
+  - 同文件多个 const 的地址复用
+  - `offset/size` 越界校验
+
+**ST 看护**
+
+- 扩展 [test_file_constant.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_file_constant.cc)
+- 覆盖：
+  - `COMBINED` 外部传入
+  - `COMBINED` 内部维护
+  - 多 const 共享同一 combined 文件
+
+### Step 8：联调收口与回归补齐
+
+**目标**
+
+- 联通 ACL、打包/codegen、executor 三段链路；
+- 覆盖内置权重、外置权重、IO/FM 内存混合场景；
+- 补齐回归 UT/ST，确保功能完成后覆盖足够。
+
+**实现重点**
+
+- 完成 `loadWithConfig` 到 `Om2ModelCreate` 的全链路联调
+- 验证 `INTERNAL / COMBINED / INDIVIDUAL` 混合存在场景
+- 收敛错误码、日志和边界校验
+- 明确 `MemManager` 仍为待决策项，不阻塞主功能闭环
+
+**UT 看护**
+
+- 回归执行：
+  - [om2_package_helper_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/graph/load/om2_package_helper_unittest.cc)
+  - [program_generator_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/program_generator_unittest.cc)
+  - [om2_codegen_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/om2_codegen_unittest.cc)
+  - [om2_model_executor_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/executor/om2_model_executor_unittest.cc)
+  - [file_constant_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/file_constant_unittest.cc)
+  - [acl_model_unittest.cpp](/home/xiezhengkai/gitcode/ge/tests/acl_ut/ut/acl/testcase/acl_model_unittest.cpp)
+
+**ST 看护**
+
+- 回归执行：
+  - [test_om2.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_om2.cc)
+  - [test_file_constant.cc](/home/xiezhengkai/gitcode/ge/tests/ge/st/testcase/test_file_constant.cc)
+
+## 3. 验收要求
+
+按本计划完成后，验收要求如下：
+
+- `constants.json` 和 `model_meta.json` 能完整表达 executor 所需静态信息；
+- codegen 统一按 `constants[index]` 消费 const；
+- `Om2ModelCreate` 与 executor 新接口语义一致；
+- ACL 到 OM2 executor 的参数链路打通；
+- `INTERNAL / COMBINED / INDIVIDUAL` 三种模式均可正常加载；
+- IO/FM 内存、内置权重、外置权重均支持外部传入和内部维护；
+- 对应 UT/ST 全部补齐并通过。
+
+## 4. 说明
+
+- `ThreadPool` 允许作为实现依赖引入，但只作为 `COMBINED / INDIVIDUAL` 文件加载优化手段；
+- `MemManager` 当前保持待决策状态，不作为主链路闭环的前置条件；
+- 若实现过程中发现某一步需要额外拆分，应保持“每步功能可独立验收、每步有 UT/ST 看护”的原则继续细化。
