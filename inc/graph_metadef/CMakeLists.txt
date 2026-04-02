@@ -76,13 +76,16 @@ message(STATUS "copy head files from ${SRC_GRAPH_DIR} to ${GE_METADEF_INC_DIR}/e
 # 兼容以./方式包含其他头文件，如#include "./operator.h"
 file(GLOB METADEF_HEAD_FILES "${SRC_GRAPH_DIR}/*.h")
 
-# 安装包下是软连接，需要转换为真实路径
+# 安装包下是软连接，需要转换为真实路径。
+# 这里必须始终覆盖本地缓存头，否则升级 CANN 安装包后会继续使用旧版本头文件。
 foreach(head_file IN LISTS METADEF_HEAD_FILES)
     get_filename_component(ABS_PATH_NAME ${head_file} REALPATH)
     get_filename_component(file_name ${ABS_PATH_NAME} NAME)
-    if (NOT EXISTS "${GE_METADEF_INC_DIR}/external/graph/${file_name}")
-        file(COPY ${ABS_PATH_NAME} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
+    set(DEST_GRAPH_HEADER "${GE_METADEF_INC_DIR}/external/graph/${file_name}")
+    if (EXISTS "${DEST_GRAPH_HEADER}")
+        file(REMOVE "${DEST_GRAPH_HEADER}")
     endif()
+    file(COPY ${ABS_PATH_NAME} DESTINATION ${GE_METADEF_INC_DIR}/external/graph)
 endforeach()
 
 get_target_property(INCLUDE_PATHS metadef_headers INTERFACE_INCLUDE_DIRECTORIES)

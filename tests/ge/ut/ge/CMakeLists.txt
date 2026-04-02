@@ -886,6 +886,7 @@ target_include_directories(ut_libge_others_utest PRIVATE
 
 target_compile_definitions(ut_libge_others_utest PRIVATE
     google=ascend_private
+    AIR_CODE_DIR=\"${AIR_CODE_DIR}\"
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
@@ -918,6 +919,82 @@ target_link_libraries(ut_libge_others_utest
 
 add_test(NAME ut_libge_others_utest COMMAND ut_libge_others_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_others_utest.xml)
 set_tests_properties(ut_libge_others_utest PROPERTIES LABELS "ut;ge_common;ut_libge_others_utest" DEPENDS ut_libge_distinct_load_utest)
+
+# ut_fusion_pass_executor_utest
+add_executable(ut_fusion_pass_executor_utest
+    ${COMMON_TEST_FILES}
+    "fusion/pass/fusion_pass_executor_unittest.cc"
+)
+
+add_dependencies(ut_fusion_pass_executor_utest
+    mdat
+    es_ge_test
+)
+
+target_compile_options(ut_fusion_pass_executor_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+    -Werror=format
+    -Wno-deprecated-declarations
+    -Wall -Wfloat-equal -Werror
+    -Wno-subobject-linkage
+)
+
+target_include_directories(ut_fusion_pass_executor_utest PRIVATE
+    ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+    ${AIR_CODE_DIR}/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code
+    ${AIR_CODE_DIR}/tests/framework/eager_style_graph_builder/build/es_output/include/es_ge_test
+    ${AIR_CODE_DIR}/inc/external/ge/eager_style_graph_builder/c
+    ${AIR_CODE_DIR}/inc/external/ge/eager_style_graph_builder/cpp
+    ${AIR_CODE_DIR}/inc/framework/graph/eager_style_graph_builder
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCGEN_DIR}/inc
+)
+
+target_compile_definitions(ut_fusion_pass_executor_utest PRIVATE
+    google=ascend_private
+    AIR_CODE_DIR=\"${AIR_CODE_DIR}\"
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_link_options(ut_fusion_pass_executor_utest PRIVATE
+    -Wl,--disable-new-dtags
+    -Wl,-rpath,${CMAKE_CURRENT_LIST_DIR}
+)
+
+target_link_libraries(ut_fusion_pass_executor_utest
+    intf_llt_pub
+    metadef_headers
+    ascendcl_stub
+    ${AIR_COMMON_LINK_OPTION}
+    ge_compiler
+    gert
+    register
+    graph
+    graph_base
+    unified_dlog
+    -Wl,-z,muldefs
+    -Wl,--whole-archive
+    ge_runtime_stub
+    rt2_registry_static
+    -Wl,--no-whole-archive
+    ge_running_env
+    ${COMMON_SHARED_LIBRARIES}
+    GTest::gtest
+    GTest::gtest_main
+    GTest::gmock_main
+    -lrt
+    -ldl
+    -Wl,--no-as-needed
+    GTest::gmock
+    -Wl,--as-needed
+)
+
+target_link_options(ut_fusion_pass_executor_utest PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
+
+add_test(NAME ut_fusion_pass_executor_utest COMMAND ut_fusion_pass_executor_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_fusion_pass_executor_utest.xml)
+set_tests_properties(ut_fusion_pass_executor_utest PROPERTIES LABELS "ut;ge_common;ut_fusion_pass_executor_utest")
 
 # libge_label_maker_utest
 add_executable(ut_libge_label_maker_utest
