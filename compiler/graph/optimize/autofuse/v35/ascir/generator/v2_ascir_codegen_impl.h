@@ -300,7 +300,7 @@ class AbsAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -350,7 +350,7 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -572,7 +572,7 @@ class LnAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -744,7 +744,7 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -828,7 +828,7 @@ class NegAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -877,7 +877,7 @@ class ReluAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -1721,7 +1721,7 @@ class DivAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "DivExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"div_reg_base.h"};
+    return {"div_reg_base.h", "utils_reg_base.h"};
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
@@ -1779,7 +1779,7 @@ class SubAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -1876,7 +1876,7 @@ class MulAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {"scalar_mul.h"};
   }
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -1931,7 +1931,7 @@ class TrueDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -1993,7 +1993,7 @@ class MinimumAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return OnlySecondInputSupportScalar(is_scalar_list);
   }
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -2046,7 +2046,7 @@ class MaximumAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -3005,7 +3005,7 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -3119,7 +3119,7 @@ class BitwiseNotAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroScalarApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
