@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 #include <vector>
 #include "ge_graph_dsl/graph_dsl.h"
+#include "ge_graph_dsl/assert/graph_assert.h"
 #include "ge/ge_api.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -30,7 +31,6 @@ constexpr char kGeLocalEngine[] = "DNN_VM_GE_LOCAL";
 constexpr char kGeLocalOpStore[] = "DNN_VM_GE_LOCAL_OP_STORE";
 constexpr char kDataPackNode[] = "pack_data";
 constexpr char kConstPackNode[] = "pack_const";
-constexpr char kDumpFile[] = "/tmp/pack_notask_pass_after_build.txt";
 constexpr int64_t kPackInputNum = 4;
 
 GeTensorPtr MakeShapeTensor(const std::vector<int64_t> &shape_value) {
@@ -240,6 +240,7 @@ class PackNotaskPassTest : public testing::Test {
  */
 TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   MockPackNotaskPassEnv mock_env;
+  DUMP_GRAPH_WHEN("PreRunAfterBuild");
   auto const_weight = GenerateTensor(DT_FLOAT16, {256, 192});
   auto reshape_shape = MakeShapeTensor({100, 192});
 
@@ -347,34 +348,41 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
 
   std::vector<InputTensorInfo> inputs;
   ASSERT_EQ(session.BuildGraph(1, inputs), SUCCESS);
-  EXPECT_EQ(GraphUtils::DumpGEGraphByPath(compute_graph, kDumpFile, ge::DumpLevel::NO_DUMP), GRAPH_SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
+      const auto node = graph->FindNode(node_name);
+      ASSERT_NE(node, nullptr);
+      const auto op_desc = node->GetOpDesc();
+      ASSERT_NE(op_desc, nullptr);
 
-  for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
-    const auto node = compute_graph->FindNode(node_name);
-    ASSERT_NE(node, nullptr);
-    const auto op_desc = node->GetOpDesc();
+      bool notask = false;
+      bool output_reuse_input = false;
+      bool nopadding_continuous_input = false;
+      int64_t reuse_input_dim = -1;
+      EXPECT_TRUE(AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, notask));
+      EXPECT_TRUE(AttrUtils::GetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, output_reuse_input));
+      EXPECT_TRUE(AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, nopadding_continuous_input));
+      EXPECT_TRUE(AttrUtils::GetInt(op_desc, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, reuse_input_dim));
 
-    bool notask = false;
-    bool output_reuse_input = false;
-    bool nopadding_continuous_input = false;
-    int64_t reuse_input_dim = -1;
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, notask);
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, output_reuse_input);
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, nopadding_continuous_input);
-    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, reuse_input_dim);
+      EXPECT_TRUE(notask);
+      EXPECT_TRUE(output_reuse_input);
+      EXPECT_TRUE(nopadding_continuous_input);
+      EXPECT_EQ(reuse_input_dim, 0);
 
-    EXPECT_TRUE(notask);
-    EXPECT_TRUE(output_reuse_input);
-    EXPECT_TRUE(nopadding_continuous_input);
-    EXPECT_EQ(reuse_input_dim, 0);
-  }
+      for (const auto &input_anchor : node->GetAllInDataAnchors()) {
+        ASSERT_NE(input_anchor, nullptr);
+        const auto peer_out_anchor = input_anchor->GetPeerOutAnchor();
+        ASSERT_NE(peer_out_anchor, nullptr);
+        const auto peer_node = peer_out_anchor->GetOwnerNode();
+        ASSERT_NE(peer_node, nullptr);
+        const auto output_tensor_desc = peer_node->GetOpDesc()->MutableOutputDesc(peer_out_anchor->GetIdx());
+        ASSERT_NE(output_tensor_desc, nullptr);
 
-  for (const auto &node_name : {"data_pre0", "const_pre0"}) {
-    const auto node = compute_graph->FindNode(node_name);
-    ASSERT_NE(node, nullptr);
-    bool can_reuse = true;
-    (void)AttrUtils::GetBool(node->GetOpDesc()->MutableOutputDesc(0), "can_reused_for_pack_optimize", can_reuse);
-    EXPECT_FALSE(can_reuse);
-  }
+        bool can_reuse = true;
+        EXPECT_TRUE(AttrUtils::GetBool(output_tensor_desc, "can_reused_for_pack_optimize", can_reuse));
+        EXPECT_FALSE(can_reuse);
+      }
+    }
+  };
 }
 }  // namespace ge
