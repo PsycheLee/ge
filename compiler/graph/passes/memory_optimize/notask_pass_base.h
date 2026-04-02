@@ -27,6 +27,8 @@ protected:
   virtual bool IsTargetOp(const ge::OpDescPtr &op_desc) const = 0;
   // 子类必须实现：轴维度校验（dim 解析 + 调用 CheckDimForInput）
   virtual bool CheckDim(const ge::OpDescPtr &op_desc) const = 0;
+  // 子类可选实现：格式校验，默认不做额外限制
+  virtual bool CheckFormat(const ge::OpDescPtr &op_desc) const { return true; }
   // 子类可选实现：返回算子名用于日志
   virtual std::string GetOpLabel() const { return "notask"; }
 
