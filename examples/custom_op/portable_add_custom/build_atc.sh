@@ -19,7 +19,7 @@ if [[ ! -f "${AIR_PATH}" ]]; then
   exit 1
 fi
 
-export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}/kernel"
+export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}"
 
 "${ATC_BIN}" \
   --model="${AIR_PATH}" \
