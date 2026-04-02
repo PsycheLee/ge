@@ -22,7 +22,7 @@
 #include "ascendc_ir_dump_utils.h"
 #include "common_utils.h"
 #include "graph_construct_utils.h"
-#include "common/test_common_utils.h"
+#include "common/st_scenario_utils.h"
 #include "test_common_utils.h"
 
 using namespace ge::ascir_op;
@@ -669,7 +669,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -797,7 +797,7 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -896,7 +896,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -995,7 +995,7 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -1094,7 +1094,7 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -1193,7 +1193,7 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -1292,7 +1292,7 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");

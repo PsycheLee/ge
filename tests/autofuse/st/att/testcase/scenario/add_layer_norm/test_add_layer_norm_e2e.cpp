@@ -345,9 +345,9 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_origin) {
   auto ret = std::system("rm -rf ./*_tiling_data.h");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/tiling_func ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/source_mirror/generator/generator_utils/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/create_struct.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("testcase/scenario/tiling_data/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
@@ -416,9 +416,9 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_decision_tree) {
   ret = std::system("rm -rf ./*_tiling_data.h");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/tiling_func ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/source_mirror/generator/generator_utils/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/create_struct.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("testcase/scenario/tiling_data/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
@@ -482,9 +482,9 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case_axes_reorder) {
   auto ret = std::system("rm -rf ./*_tiling_data.h");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/tiling_func ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/source_mirror/generator/generator_utils/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/create_struct.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("testcase/scenario/tiling_data/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);

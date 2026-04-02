@@ -17,7 +17,7 @@
 #include "base/att_const_values.h"
 #include "gen_tiling_impl.h"
 #include "graph_construct_utils.h"
-#include "common/test_common_utils.h"
+#include "common/st_scenario_utils.h"
 #include "test_common_utils.h"
 
 using namespace att;
@@ -281,7 +281,7 @@ TEST_F(TestAutoFuse, casev2)
   options.emplace(kGenTilingDataDef, "1");
   res = GenTilingImpl(op_name, {graph}, options);
   EXPECT_EQ(res, true);
-  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

@@ -20,7 +20,7 @@
 #include "gen_tiling_impl.h"
 #include "graph/utils/graph_utils.h"
 #include "autofuse_config/auto_fuse_config.h"
-#include "common/test_common_utils.h"
+#include "common/st_scenario_utils.h"
 #include "test_common_utils.h"
 using namespace ge::ascir_op;
 namespace ascir {
@@ -2356,7 +2356,7 @@ TEST_F(STestGenConcat, case_axes_reorder)
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("Concat", graphs, options), true);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_concat.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_concat.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);

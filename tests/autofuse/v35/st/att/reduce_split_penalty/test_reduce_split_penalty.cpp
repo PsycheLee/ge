@@ -11,7 +11,7 @@
 #include "common/platform_context.h"
 #include "gen_model_info/runtime_stub.h"
 #include "common/test_common_headers.h"
-#include "common/test_common_utils.h"
+#include "common/st_scenario_compat.h"
 
 using namespace att;
 class STestReduceSplitPenaltyV2 : public ::testing::Test {

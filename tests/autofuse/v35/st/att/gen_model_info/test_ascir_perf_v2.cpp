@@ -13,7 +13,7 @@
 #include "gtest/gtest.h"
 #include "api_perf_register/ascendc_api_perf.h"
 #include "api_perf_register/api_perf_factory.h"
-#include "../../../../st/att/testcase/gen_model_info/runtime_stub.h"
+#include "../../../../st/att/testcase/source_mirror/gen_model_info_content/runtime_stub.h"
 #include "common/platform_context.h"
 #include "compiler/graph/optimize/autofuse/v35/att/api_perf_register/ascir_api_perf_v2.h"
 #include "compiler/graph/optimize/autofuse/v35/att/api_perf_register/perf_param_v2.h"

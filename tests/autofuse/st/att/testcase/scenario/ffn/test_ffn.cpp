@@ -17,7 +17,7 @@
 #include "gen_tiling_impl.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
-#include "common/test_common_utils.h"
+#include "common/st_scenario_utils.h"
 #include "test_common_utils.h"
 
 using namespace att;
@@ -60,7 +60,7 @@ TEST_F(TestGenFFNModelInfoE2E, case1) {
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   
-  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ffn_main.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_ffn_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -84,7 +84,7 @@ TEST_F(TestGenFFNModelInfoE2E, axes_reorder) {
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   
-  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ffn_main.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_ffn_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

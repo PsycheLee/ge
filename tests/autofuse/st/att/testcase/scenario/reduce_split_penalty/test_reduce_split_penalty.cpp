@@ -9,7 +9,7 @@
  */
 
 #include "common/test_common_headers.h"
-#include "common/test_common_utils.h"
+#include "common/st_scenario_utils.h"
 
 using namespace att;
 

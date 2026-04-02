@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef TESTS_AUTOFUSE_ST_ATT_TESTCASE_COMMON_TEST_COMMON_UTILS_H_
-#define TESTS_AUTOFUSE_ST_ATT_TESTCASE_COMMON_TEST_COMMON_UTILS_H_
+#ifndef TESTS_AUTOFUSE_ST_ATT_TESTCASE_COMMON_ST_SCENARIO_UTILS_H_
+#define TESTS_AUTOFUSE_ST_ATT_TESTCASE_COMMON_ST_SCENARIO_UTILS_H_
 
 #include <string>
 #include <map>
@@ -269,4 +269,4 @@ inline void CleanupTestArtifacts() {
 }  // namespace test_common
 }  // namespace att
 
-#endif  // TESTS_AUTOFUSE_ST_ATT_TESTCASE_COMMON_TEST_COMMON_UTILS_H_
+#endif  // TESTS_AUTOFUSE_ST_ATT_TESTCASE_COMMON_ST_SCENARIO_UTILS_H_

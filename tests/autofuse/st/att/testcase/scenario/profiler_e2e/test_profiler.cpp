@@ -17,7 +17,7 @@
 #include "stub_model_info.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
-#include "common/test_common_utils.h"
+#include "common/st_scenario_utils.h"
 #include "test_common_utils.h"
 
 using namespace att;
@@ -50,10 +50,10 @@ class TestProfiler : public ::testing::Test {
     EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
     generator.GenTilingCode(op_name, modelInfos, config);
     AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-    std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_attlog_main.cpp ./ -f").c_str());
+    std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_attlog_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
     autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-    std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/profiler/profiler.py ./ -f").c_str());
+    std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/scenario/profiler/profiler.py ./ -f").c_str());
     std::system("g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*tiling_func.cpp -I ./ -o tiling_func_log_main");
   }
 

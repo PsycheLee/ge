@@ -50,20 +50,17 @@ file(GLOB SOURCES
         ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/profiler_e2e/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/att_st_test/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/select_model/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/tiling_data/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/user_src/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/gen_data_st/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/gen_code_st/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/gen_code_st/utils/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/depends/fake/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/depends/common/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/depends/binary/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/sample/examples/*/user_src/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario/common/*.cpp
         # stub
         ${TOP_DIR}/tests/autofuse/st/att/testcase/stub/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/utils/*.cpp
 )
+
+# 排除依赖不可用头文件的测试（旧版本就不在编译列表中）
+list(FILTER SOURCES EXCLUDE REGEX "test_add_layer_norm_e2e\\.cpp$")
+# tiling_func/src/*.cpp 依赖 sample/depends/fake/ 头文件，旧版本不编译
+list(FILTER SOURCES EXCLUDE REGEX "tiling_func/src/.+\\.cpp$")
+# solver_pass/src/*.cpp 是源码镜像，旧版本从 ATT_DIR 编译
+list(FILTER SOURCES EXCLUDE REGEX "solver_pass/src/.+\\.cpp$")
 
 file(GLOB DEPENDS
         ${ATT_PATH}/sample/depends/fake/*.cpp

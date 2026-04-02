@@ -18,7 +18,7 @@
 #include "preprocess/test_stub.h"
 #include "stub_model_info.h"
 #include "tiling_code_generator.h"
-#include "common/test_common_utils.h"
+#include "common/st_scenario_utils.h"
 #include "test_common_utils.h"
 
 using namespace att;
