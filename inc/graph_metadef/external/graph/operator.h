@@ -17,10 +17,10 @@
 #include <string>
 #include <vector>
 
-#include "graph/ge_error_codes.h"
-#include "graph/inference_context.h"
-#include "graph/tensor.h"
-#include "graph/types.h"
+#include "./ge_error_codes.h"
+#include "./inference_context.h"
+#include "./tensor.h"
+#include "./types.h"
 
 #ifndef USER_GE_LOGI
 #define USER_GE_LOGI(...)
