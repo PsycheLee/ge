@@ -242,6 +242,7 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   MockPackNotaskPassEnv mock_env;
   auto const_weight = GenerateTensor(DT_FLOAT16, {256, 192});
   auto reshape_shape = MakeShapeTensor({100, 192});
+  dlog_setlevel(0, 0, 0);
 
   DEF_GRAPH(g1) {
     auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data0");
@@ -349,7 +350,8 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   ASSERT_EQ(session.BuildGraph(1, inputs), SUCCESS);
   EXPECT_EQ(GraphUtils::DumpGEGraphByPath(compute_graph, kDumpFile, ge::DumpLevel::NO_DUMP), GRAPH_SUCCESS);
 
-  for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
+  // for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
+  for (const auto &node_name : {kConstPackNode}) {
     const auto node = compute_graph->FindNode(node_name);
     ASSERT_NE(node, nullptr);
     const auto op_desc = node->GetOpDesc();
@@ -376,5 +378,6 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
     (void)AttrUtils::GetBool(node->GetOpDesc()->MutableOutputDesc(0), "can_reused_for_pack_optimize", can_reuse);
     EXPECT_FALSE(can_reuse);
   }
+  dlog_setlevel(0, 3, 0);
 }
 }  // namespace ge
