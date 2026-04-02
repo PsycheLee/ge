@@ -1082,6 +1082,8 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
 
     GeTensorDesc output_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
+    int64_t aligned_mem_size = 0U;
+    ge::TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(output_desc, aligned_mem_size);
     std::vector<uint8_t> arg_3(512, 0);  // mem_offset += (2 * 4 * 8 * 2 * sizeof(float));
     GeTensor nn_tensor_21(output_desc, arg_3.data(), arg_3.size());
     std::vector<GeTensor> nn_outputs{ nn_tensor_21 };
