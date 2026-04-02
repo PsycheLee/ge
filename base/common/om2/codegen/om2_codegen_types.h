@@ -46,6 +46,14 @@ struct ArgsInfo {
   uint64_t host_args_len = 0U;
 };
 
+struct TaskInitContext {
+  AstContext &ast_ctx;
+  std::vector<AstNode *> &nodes;
+  const OpDescPtr op_desc;
+  const domi::TaskDef &task_def;
+  Om2RuntimeParam runtime_param;
+};
+
 struct TaskDistributionContext {
   AstContext &ast_ctx;
   std::vector<AstNode *> &nodes;

@@ -33,12 +33,8 @@ Status NotifyRecordTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCo
 
   // stream
   const uint32_t stream_id = context.task_def.stream_id();
-  if (stream_id >= context.runtime_param.stream_num) {
-    REPORT_INNER_ERR_MSG("E19999", "Task stream_id:%u > model stream size:%u, check invalid",
-                         stream_id, context.runtime_param.stream_num);
-    GELOGE(INTERNAL_ERROR, "[Check][Param] stream list size:%zu, cur:%u!", context.runtime_param.stream_num,
-                           stream_id);
-  }
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
   GELOGI("Notify Record Task Codegen: op[%s], notify id[%u] , stream id[%u].", context.op_desc->GetName().c_str(),
          notify_id, stream_id);
 
