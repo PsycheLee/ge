@@ -7006,6 +7006,117 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGatherNd) {
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({ge::Symbol("s2"), ge::Symbol("s3")}));
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForGatherElements) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  ASSERT_EQ(data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"})), 0);
+
+  std::vector<int64_t> const_data = {11, 22, 33, 44, 55, 66};
+  auto const0 = builder_->CreateVector(const_data);
+  ASSERT_NE(const0, nullptr);
+
+  auto output = es::GatherElements(const0, data0, false);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("GatherElements");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  std::vector<Expression> expect_dim = {Symbol("s0"), Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  ExpectNodeInfo expect_node("GatherElements", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentSum) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  ASSERT_EQ(data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"})), 0);
+  auto data1 = builder_->CreateInput(1, "data1");
+  ASSERT_EQ(data1.SetOriginSymbolShape(std::vector<const char *>({"s0"})), 0);
+
+  std::vector<int32_t> const_data = {5};
+  auto const0 = builder_->CreateVector(const_data);
+  ASSERT_NE(const0, nullptr);
+
+  auto output = es::UnsortedSegmentSum(data0, data1, const0, false, false);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("UnsortedSegmentSum");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(2)->SetDataType(DT_INT32);
+
+  std::vector<Expression> expect_dim = {Symbol(5), Symbol("s1"), Symbol("s2")};
+  ExpectNodeInfo expect_node("UnsortedSegmentSum", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForRandomLikeConstInput) {
+  std::vector<int32_t> const_data = {4, 5, 6, 7};
+  auto const0 = builder_->CreateVector(const_data);
+  ASSERT_NE(const0, nullptr);
+
+  auto output = es::RandomUniform(const0, DT_INT32, 0, 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("RandomUniform");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetDataType(DT_INT32);
+
+  std::vector<Expression> expect_dim = {Symbol(4), Symbol(5), Symbol(6), Symbol(7)};
+  ExpectNodeInfo expect_node("RandomUniform", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForRandomLikeDataInput) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  ASSERT_NE(data0, nullptr);
+
+  auto output = es::TruncatedNormal(data0, 0, 0, DT_INT32);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindNode("data0");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto data_input = op_desc->MutableOutputDesc(0);
+  ASSERT_NE(data_input, nullptr);
+  auto ptr = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr, nullptr);
+  ptr->emplace_back(Symbol("s0"));
+  ptr->emplace_back(Symbol(1));
+  ptr->emplace_back(Symbol(2));
+  auto data_input_desc_attr = data_input->template GetOrCreateAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_input_desc_attr, nullptr);
+  data_input_desc_attr->symbolic_tensor.SetSymbolicValue(std::move(ptr));
+
+  std::vector<Expression> expect_dim = {Symbol("s0"), Symbol(1), Symbol(2)};
+  ExpectNodeInfo expect_node("TruncatedNormal", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
 REG_OP(MatMul)
     .INPUT(x1, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
     .INPUT(x2, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
