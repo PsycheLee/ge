@@ -9,7 +9,11 @@
  */
 
 #include "common/model/ge_root_model.h"
+#include <algorithm>
+#include <cctype>
 #include <dlfcn.h>
+#include <elf.h>
+#include <fstream>
 #include <unistd.h>
 #include <set>
 #include "common/op_so_store/op_so_store_utils.h"
@@ -28,6 +32,65 @@
 
 namespace ge {
 namespace {
+constexpr uint8_t kElfMachineOffset = 18U;
+
+std::string ToLowerCopy(std::string value) {
+  std::transform(value.begin(), value.end(), value.begin(),
+                 [](const unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+  return value;
+}
+
+bool GetExpectedElfMachine(const std::string &target_cpu, uint16_t &expected_machine) {
+  const auto normalized_target_cpu = ToLowerCopy(target_cpu);
+  if ((normalized_target_cpu == "x86_64") || (normalized_target_cpu == "amd64")) {
+    expected_machine = EM_X86_64;
+    return true;
+  }
+  if ((normalized_target_cpu == "aarch64") || (normalized_target_cpu == "arm64")) {
+    expected_machine = EM_AARCH64;
+    return true;
+  }
+  return false;
+}
+
+bool ReadElfMachine(const std::string &so_path, uint16_t &machine, bool &is_elf) {
+  std::ifstream file(so_path, std::ios::binary);
+  if (!file.good()) {
+    return false;
+  }
+
+  uint8_t ident[EI_NIDENT] = {0};
+  file.read(reinterpret_cast<char *>(ident), EI_NIDENT);
+  if (file.gcount() != EI_NIDENT) {
+    return false;
+  }
+  if ((ident[EI_MAG0] != ELFMAG0) || (ident[EI_MAG1] != ELFMAG1) || (ident[EI_MAG2] != ELFMAG2) ||
+      (ident[EI_MAG3] != ELFMAG3)) {
+    is_elf = false;
+    return true;
+  }
+  is_elf = true;
+  if ((ident[EI_DATA] != ELFDATA2LSB) && (ident[EI_DATA] != ELFDATA2MSB)) {
+    return false;
+  }
+
+  uint8_t machine_bytes[2] = {0};
+  file.seekg(kElfMachineOffset, std::ios::beg);
+  if (!file.good()) {
+    return false;
+  }
+  file.read(reinterpret_cast<char *>(machine_bytes), sizeof(machine_bytes));
+  if (file.gcount() != static_cast<std::streamsize>(sizeof(machine_bytes))) {
+    return false;
+  }
+  if (ident[EI_DATA] == ELFDATA2MSB) {
+    machine = static_cast<uint16_t>((machine_bytes[0] << 8U) | machine_bytes[1]);
+  } else {
+    machine = static_cast<uint16_t>((machine_bytes[1] << 8U) | machine_bytes[0]);
+  }
+  return true;
+}
+
 /*
  * P2P类型的feature map内存，目前只给hccl算子使用，而大部分hccl算子都是fixed地址的，所以这里简化处理，将全部p2p内存作为fixed内存，
  * 并将子图中最大的长度作为整图fix内存大小
@@ -133,6 +196,7 @@ Status GeRootModel::FindCustomOpSoFromEnvPath(const std::string &op_type, std::s
                  "host_env_os or host_env_cpu is empty when finding custom op so.");
   const std::string os_cpu_type = host_env_os + "/" + host_env_cpu;
 
+  std::vector<std::string> matched_files;
   for (const auto &vendor_path : vendors) {
     if (vendor_path.empty()) {
       continue;
@@ -146,14 +210,95 @@ Status GeRootModel::FindCustomOpSoFromEnvPath(const std::string &op_type, std::s
       continue;
     }
     for (const auto &file : so_files) {
-      if (file.find(op_type) != std::string::npos) {
-        so_path = file;
-        return SUCCESS;
+      const auto split_pos = file.find_last_of('/');
+      const std::string so_name = (split_pos == std::string::npos) ? file : file.substr(split_pos + 1U);
+      if (so_name.find(op_type) != std::string::npos) {
+        matched_files.emplace_back(file);
       }
     }
   }
+  if (matched_files.size() == 1U) {
+    so_path = matched_files[0U];
+    return SUCCESS;
+  }
+  if (matched_files.size() > 1U) {
+    GELOGE(FAILED, "[CustomOp] Multiple so files[%zu] match op[%s] from env paths.", matched_files.size(),
+           op_type.c_str());
+    return FAILED;
+  }
   GELOGE(FAILED, "[CustomOp] Cannot find custom op so for op[%s] from env paths.", op_type.c_str());
   return FAILED;
+}
+
+Status GeRootModel::GetTargetHostEnv(std::string &host_env_os, std::string &host_env_cpu) const {
+  (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_OS, host_env_os);
+  (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_CPU, host_env_cpu);
+  if (host_env_os.empty() || host_env_cpu.empty()) {
+    PluginManager::GetCurEnvPackageOsAndCpuType(host_env_os, host_env_cpu);
+  }
+  GE_ASSERT_TRUE(!host_env_os.empty() && !host_env_cpu.empty(),
+                 "host_env_os or host_env_cpu is empty when resolving custom op so.");
+  return SUCCESS;
+}
+
+bool GeRootModel::IsCrossCompileTarget(const std::string &target_os, const std::string &target_cpu) const {
+  std::string current_env_os;
+  std::string current_env_cpu;
+  PluginManager::GetCurEnvPackageOsAndCpuType(current_env_os, current_env_cpu);
+  if (current_env_os.empty() || current_env_cpu.empty()) {
+    GELOGW("[CustomOp] Current env os/cpu is empty, treat as same-arch path.");
+    return false;
+  }
+  return (ToLowerCopy(target_os) != ToLowerCopy(current_env_os)) ||
+         (ToLowerCopy(target_cpu) != ToLowerCopy(current_env_cpu));
+}
+
+Status GeRootModel::CheckSoArchMatchesTarget(const std::string &so_path, const std::string &target_cpu) const {
+  uint16_t expected_machine = 0U;
+  if (!GetExpectedElfMachine(target_cpu, expected_machine)) {
+    GELOGW("[CustomOp] Skip so arch check for unsupported target cpu[%s].", target_cpu.c_str());
+    return SUCCESS;
+  }
+
+  uint16_t actual_machine = 0U;
+  bool is_elf = false;
+  if (!ReadElfMachine(so_path, actual_machine, is_elf)) {
+    GELOGW("[CustomOp] Failed to parse elf header for so[%s], skip arch check.", so_path.c_str());
+    return SUCCESS;
+  }
+  if (!is_elf) {
+    GELOGW("[CustomOp] so[%s] is not an ELF file, skip arch check.", so_path.c_str());
+    return SUCCESS;
+  }
+  if (actual_machine != expected_machine) {
+    GELOGE(FAILED, "[CustomOp] so[%s] arch mismatch, target cpu[%s] expects e_machine[%u], actual[%u].",
+           so_path.c_str(), target_cpu.c_str(), expected_machine, actual_machine);
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status GeRootModel::ResolvePortableOpSoPath(const std::string &op_type, PortableOp *portable_op, std::string &so_path) {
+  GE_ASSERT_NOTNULL(portable_op);
+  std::string target_os;
+  std::string target_cpu;
+  GE_ASSERT_SUCCESS(GetTargetHostEnv(target_os, target_cpu), "Get target host env failed.");
+  const bool is_cross_compile = IsCrossCompileTarget(target_os, target_cpu);
+
+  if (!is_cross_compile) {
+    Dl_info dl_info;
+    auto **vtable = reinterpret_cast<void ***>(portable_op);
+    if ((vtable != nullptr) && (*vtable != nullptr) && ((*vtable)[0] != nullptr) &&
+        (dladdr((*vtable)[0], &dl_info) != 0) && (dl_info.dli_fname != nullptr)) {
+      so_path = dl_info.dli_fname;
+    }
+  }
+  if (so_path.empty()) {
+    GE_ASSERT_SUCCESS(FindCustomOpSoFromEnvPath(op_type, so_path),
+                      "Cannot find custom op so from env path for op[%s].", op_type.c_str());
+  }
+  GE_ASSERT_SUCCESS(CheckSoArchMatchesTarget(so_path, target_cpu), "Custom op so arch check failed.");
+  return SUCCESS;
 }
 
 Status GeRootModel::CheckAndSetCustomOpSo() {
@@ -188,15 +333,8 @@ Status GeRootModel::CheckAndSetCustomOpSo() {
     }
 
     std::string so_path;
-    Dl_info dl_info;
-    auto **vtable = reinterpret_cast<void ***>(portable_op);
-    if ((vtable != nullptr) && (*vtable != nullptr) && ((*vtable)[0] != nullptr) &&
-        (dladdr((*vtable)[0], &dl_info) != 0) && (dl_info.dli_fname != nullptr)) {
-      so_path = dl_info.dli_fname;
-    } else {
-      GE_ASSERT_SUCCESS(FindCustomOpSoFromEnvPath(op_type, so_path),
-                        "Cannot find custom op so from env path for op[%s].", op_type.c_str());
-    }
+    GE_ASSERT_SUCCESS(ResolvePortableOpSoPath(op_type, portable_op, so_path),
+                      "Resolve custom op so path failed for op[%s].", op_type.c_str());
 
     GE_ASSERT_TRUE(access(so_path.c_str(), R_OK) == 0, "custom op so[%s] is not readable.", so_path.c_str());
     (void)custom_op_so_set_.insert(so_path);
