@@ -37,14 +37,6 @@ struct ModelMetaExtraInfo {
   int32_t dynamic_type = 0;
 };
 
-struct InternalConstMeta {
-  size_t index = 0U;
-  int64_t offset = 0;
-  int64_t size = 0;
-  std::string file_name;
-  std::string op_name;
-};
-
 Status GetDynamicBatchInfo(const OpDescPtr &op_desc, JsonFile::json &batch_info,
                            JsonFile::json &user_designate_shape_order, int32_t &dynamic_type) {
   uint32_t batch_num = 0U;
@@ -197,47 +189,6 @@ void FillModelMetaInfo(const GeModelPtr &ge_model, const JsonFile::json &input_j
   model_meta_info.Set("name", ge_model->GetName());
 }
 
-Status CollectInternalConstMetas(const ComputeGraphPtr &graph, const size_t model_index,
-                                 std::vector<InternalConstMeta> &const_metas) {
-  GE_ASSERT_NOTNULL(graph);
-  std::map<int64_t, size_t> offset_to_index;
-  for (const auto &node : graph->GetDirectNode()) {
-    GE_ASSERT_NOTNULL(node);
-    const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    const vector_bit_t &is_input_const = op_desc->GetIsInputConst();
-    for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
-      if ((i >= is_input_const.size()) || !is_input_const[i]) {
-        continue;
-      }
-      const auto &tensor_desc = op_desc->GetInputDescPtr(static_cast<uint32_t>(i));
-      GE_ASSERT_NOTNULL(tensor_desc);
-      int64_t data_offset = 0;
-      GE_CHK_STATUS_RET(TensorUtils::GetDataOffset(*tensor_desc, data_offset), "[OM2] Failed to get data offset.");
-      if (offset_to_index.find(data_offset) != offset_to_index.end()) {
-        continue;
-      }
-      int64_t tensor_size = 0;
-      GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size),
-                        "[OM2] Failed to get tensor size.");
-      InternalConstMeta const_meta;
-      const_meta.index = const_metas.size();
-      const_meta.offset = data_offset;
-      const_meta.size = tensor_size;
-      const_meta.file_name = std::string(OM2_CONSTANTS_FILE_PREFIX) + std::to_string(const_meta.index);
-      const auto in_anchor = node->GetInDataAnchor(static_cast<int32_t>(i));
-      if ((in_anchor != nullptr) && (in_anchor->GetPeerOutAnchor() != nullptr)) {
-        const auto src_node = in_anchor->GetPeerOutAnchor()->GetOwnerNode();
-        if (src_node != nullptr) {
-          const_meta.op_name = src_node->GetName();
-        }
-      }
-      offset_to_index.emplace(data_offset, const_meta.index);
-      const_metas.emplace_back(std::move(const_meta));
-    }
-  }
-  return SUCCESS;
-}
 }  // namespace
 Status Om2PackageHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const std::string &output_file,
                                            ModelBufferData &model, const bool is_unknown_shape) {
@@ -266,11 +217,12 @@ Status Om2PackageHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::st
   auto zip_writer = MakeShared<ZipArchiveWriter>(output_file);
   GE_ASSERT_NOTNULL(zip_writer);
   GE_ASSERT_TRUE(zip_writer->IsMemFileOpened());
+  std::vector<Om2ConstMeta> const_metas;
 
   // 1. Codegen and shared library
-  GE_ASSERT_SUCCESS(SaveCodegenArtifacts(zip_writer, ge_model, 0UL));
+  GE_ASSERT_SUCCESS(SaveCodegenArtifacts(zip_writer, ge_model, 0UL, const_metas));
   // 2. Save constants/weights
-  GE_ASSERT_SUCCESS(SaveConstants(zip_writer, ge_model, 0UL));
+  GE_ASSERT_SUCCESS(SaveConstants(zip_writer, ge_model, 0UL, const_metas));
   // 3. Save TBE kernels
   GE_ASSERT_SUCCESS(SaveTbeKernels(zip_writer, ge_model));
   // 4. Save meta infos of the compiled model
@@ -290,12 +242,8 @@ void Om2PackageHelper::SetSaveMode(const bool val) {
 }
 
 Status Om2PackageHelper::SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model,
-                                       const size_t model_index) {
+                                       const size_t model_index, const std::vector<Om2ConstMeta> &const_metas) {
   GELOGI("[OM2] Begin to save model constants");
-  std::vector<InternalConstMeta> const_metas;
-  const auto &graph = ge_model->GetGraph();
-  GE_ASSERT_NOTNULL(graph);
-  GE_ASSERT_SUCCESS(CollectInternalConstMetas(graph, model_index, const_metas));
   if (ge_model->GetWeightSize() > 0) {
     const auto constant_file_name = FormatOm2Path("%s%s%zu", OM2_CONSTANTS_DIR, OM2_CONSTANTS_FILE_PREFIX, model_index);
     GE_ASSERT_TRUE(
@@ -308,13 +256,15 @@ Status Om2PackageHelper::SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_wr
   for (const auto &const_meta : const_metas) {
     JsonFile const_info;
     const_info.Set("index", const_meta.index);
-    const_info.Set("external", "INTERNAL");
+    const_info.Set("external", const_meta.external);
+    const_info.Set("file_name", const_meta.file_name);
     const_info.Set("offset", const_meta.offset);
     const_info.Set("size", const_meta.size);
     if (!const_meta.op_name.empty()) {
       const_info.Set("op_name", const_meta.op_name);
     }
-    const_json_object[const_meta.file_name] = const_info.Raw();
+    const std::string const_key = const_meta.op_name.empty() ? const_meta.file_name : const_meta.op_name;
+    const_json_object[const_key] = const_info.Raw();
   }
   json_file.Set("consts", const_json_object);
   const std::string constants_json_str = json_file.Dump();
@@ -391,12 +341,12 @@ Status Om2PackageHelper::SaveManifest(std::shared_ptr<ZipArchiveWriter> &zip_wri
 }
 
 Status Om2PackageHelper::SaveCodegenArtifacts(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model,
-                                              const size_t model_index) {
+                                              const size_t model_index, std::vector<Om2ConstMeta> &const_metas) {
   GELOGI("[OM2] Begin to save codegen artifacts");
   Om2Codegen codegen;
 
   std::vector<std::string> output_files;
-  GE_ASSERT_SUCCESS(codegen.Om2CodegenAndCompile(ge_model, output_files));
+  GE_ASSERT_SUCCESS(codegen.Om2CodegenAndCompile(ge_model, output_files, const_metas));
   GE_ASSERT_TRUE(!output_files.empty());
   const std::string artifacts_base_dir = FormatOm2Path(OM2_RUNTIME_DIR_FORMAT, std::to_string(model_index).c_str());
   for (const auto &src_file_path : output_files) {

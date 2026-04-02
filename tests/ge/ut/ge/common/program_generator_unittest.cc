@@ -17,6 +17,7 @@
 #include "ge_runtime_stub/include/faker/aicore_taskdef_faker.h"
 #include "ge_runtime_stub/include/faker/aicpu_taskdef_faker.h"
 #include "graph/debug/ge_attr_define.h"
+#include "graph/utils/tensor_utils.h"
 
 #include <cinttypes>
 #include <securec.h>
@@ -203,6 +204,58 @@ GeRootModelPtr CreateGeRootModelWithAicoreOp2() {
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
   std::cout << ge_model->GetModelTaskDefPtr()->DebugString() << std::endl;
 
+  return ge_root_model;
+}
+
+GeRootModelPtr CreateGeRootModelWithInternalConstInputs() {
+  auto graph = gert::ShareGraph::AicoreStaticGraph();
+  graph->TopologicalSorting();
+  gert::GeModelBuilder builder(graph);
+  auto ge_root_model =
+      builder
+          .AddTaskDef("Add",
+                      gert::AiCoreTaskDefFaker("add_stub").ArgsFormat("{i_instance0*}{i_instance1*}{o_instance0*}{ws0*}"))
+          .FakeTbeBin({"Add"})
+          .BuildGeRootModel();
+  auto &compute_graph = ge_root_model->GetRootGraph();
+
+  compute_graph->SetGraphUnknownFlag(false);
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      return nullptr;
+    }
+    if ((op_desc->GetType() == DATA)) {
+      op_desc->SetOutputOffset({1024});
+    } else if (op_desc->GetType() == NETOUTPUT) {
+      op_desc->SetInputOffset({1024});
+    } else {
+      op_desc->AppendIrInput("x1", kIrInputRequired);
+      op_desc->AppendIrInput("x2", kIrInputRequired);
+      op_desc->AppendIrOutput("y", kIrOutputRequired);
+      op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
+      op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 1024));
+      op_desc->SetWorkspaceBytes(std::vector<int64_t>(1, 64));
+      op_desc->SetWorkspace(std::vector<int64_t>(1, 0));
+      if (op_desc->GetType() == "Add") {
+        op_desc->SetIsInputConst({true, true});
+        auto input_desc0 = op_desc->MutableInputDesc(0);
+        auto input_desc1 = op_desc->MutableInputDesc(1);
+        if ((input_desc0 == nullptr) || (input_desc1 == nullptr)) {
+          return nullptr;
+        }
+        TensorUtils::SetDataOffset(*input_desc0, 0);
+        TensorUtils::SetDataOffset(*input_desc1, 200704);
+      }
+    }
+  }
+
+  const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  std::vector<uint8_t> weights_value(401408, 1U);
+  ge_model->SetWeight(Buffer::CopyFrom(weights_value.data(), weights_value.size()));
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2048);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weights_value.size());
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
   return ge_root_model;
 }
 
@@ -1066,6 +1119,28 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
   return ACL_SUCCESS;
 })";
   ASSERT_EQ(output.str(), expected + "\n");
+}
+
+TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok_CollectConstMetas) {
+  ProgramGenerator generator;
+  Program program;
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithInternalConstInputs();
+  ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
+  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
+  ASSERT_EQ(generator.GenerateLoadAndRunSource(program), SUCCESS);
+
+  const auto &const_metas = generator.GetConstMetas();
+  ASSERT_EQ(const_metas.size(), 2U);
+  EXPECT_EQ(const_metas[0].index, 0U);
+  EXPECT_EQ(const_metas[0].external, "INTERNAL");
+  EXPECT_EQ(const_metas[0].file_name, "constant_0");
+  EXPECT_EQ(const_metas[0].offset, 0);
+  EXPECT_EQ(const_metas[0].size, 200704);
+  EXPECT_EQ(const_metas[1].index, 1U);
+  EXPECT_EQ(const_metas[1].external, "INTERNAL");
+  EXPECT_EQ(const_metas[1].file_name, "constant_1");
+  EXPECT_EQ(const_metas[1].offset, 200704);
+  EXPECT_EQ(const_metas[1].size, 200704);
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {

@@ -14,12 +14,13 @@
 
 本文档中的“const 元信息”是指针对每一个 const 单独记录的一组描述信息。它本身不是权重数据，也不是设备地址，而是后续打包、加载和地址映射都要依赖的静态描述数据。
 
-在本方案中，`constants.json` 中的 const 条目采用“以 `file_name` 作为 key”的形式组织，例如：
+在本方案中，`constants.json` 中的 const 条目采用“以 `op_name` 作为 key，并在 value 内显式保存 `file_name`”的形式组织，例如：
 
 ```json
 {
-  "constant_0": {
+  "fc1_weight": {
     "op_name": "fc1_weight",
+    "file_name": "constant_0",
     "index": 0,
     "external": "INTERNAL",
     "offset": 0,
@@ -32,12 +33,13 @@
 
 | 字段 | 含义 |
 |------|------|
-| `constant_0` 这类 key | 当前 const 对应的 `file_name`；外置场景下 executor 用它查用户传入内存并恢复真实文件路径，内嵌场景下则作为 const 的逻辑名称 |
+| `fc1_weight` 这类 key | 当前 const 对应的 `op_name`；仅用于提升 json 可读性和排查效率，executor 不依赖该 key |
+| file_name | 当前 const 对应的统一文件名；外置场景下 executor 用它查用户传入内存并恢复真实文件路径，内嵌场景下对应打包出的逻辑文件名 |
 | index | 当前 codegen const index，用于和 `constants[index]` 对齐 |
 | external | 权重组织方式，取值为 `INTERNAL` / `INDIVIDUAL` / `COMBINED` |
 | offset | 当权重来自内嵌权重块或 combined 外置文件时，对应的偏移 |
 | size | 当前 const 对应权重数据大小 |
-| op_name | 若 codegen 在收集 const 元信息时可定位到对应的源 const 节点，则使用该节点的 `op_desc->GetName()` 作为辅助标识字段；executor 不依赖该字段 |
+| op_name | 若 codegen 在收集 const 元信息时可定位到对应的源 const 节点，则使用该节点的 `op_desc->GetName()` 作为辅助标识字段；默认同时作为 json key 使用；executor 不依赖该字段 |
 
 const 元信息的职责是“描述 const 应该如何被定位和获取”，不是“保存 const 数据本体”。
 
@@ -354,23 +356,23 @@ using CreateFunc = ge::graphStatus (*)(
 
 #### 5.2.2 const 元信息字段与来源
 
-const 元信息在打包阶段仍至少需要维护 `index / external / file_name / offset / size` 五个字段；其中 `file_name` 在 `constants.json` 中直接作为 const 条目的 key，不再在 value 内重复保存。若 codegen 可以稳定获取到对应 const 的源节点名，则建议额外记录 `op_name`。executor 运行时仍只依赖 `file_name(key) / index / external / offset / size`，不依赖 `op_name`。其来源如下：
+const 元信息在打包阶段仍至少需要维护 `index / external / file_name / offset / size` 五个字段，并建议补充 `op_name`。`constants.json` 中条目默认以 `op_name` 作为 key，`file_name` 显式保存在 value 内；当暂时无法稳定获取源 const 节点名时，可退化为使用 `constant_<index>` 作为 key，但 executor 运行时仍只依赖 `file_name / index / external / offset / size`，不依赖 json key。其来源如下：
 
 | 字段 | 来源 | 说明 |
 |------|------|------|
 | index | 当前 codegen const index | 使用现有 `const_0 / const_1 / ...` 语义 |
 | offset | internal 场景来自 `data_offset`；外置场景承接老 OM FileConst 的静态 offset 语义 | 用于定位内嵌权重或 combined 文件中的具体位置 |
 | size | const 对应 tensor 的静态字节数 | 对应老流程中基于 tensor desc 的大小计算 |
-| file_name | const 对外暴露的统一名称；外置场景下对应最终落盘文件名，内嵌场景下对应 const 的逻辑名称 | 承接老 OM 编译期最终文件组织和文件名规整语义，同时保证 `constants.json` 中的 key 唯一 |
+| file_name | const 对外暴露的统一文件名；外置场景下对应最终落盘文件名，内嵌场景下对应 const 的逻辑文件名 | 承接老 OM 编译期最终文件组织和文件名规整语义；executor 运行时按该字段查用户内存并恢复真实路径 |
 | external | 当前 codegen const 接口与最终落盘方式 | 内嵌 const 沿用当前 `GetIsInputConst() + data_offset` 语义对应 `INTERNAL`；`FILECONSTANT` 参照老流程中按最终 `file_path` 聚合的判别语义，在打包阶段固化为 `COMBINED` 或 `INDIVIDUAL` |
-| op_name | codegen 收集 const 元信息时所定位到的源 const 节点名 | 建议直接使用源节点的 `op_desc->GetName()`；作为 json 中的辅助字段，便于排查，不参与 executor 地址组装 |
+| op_name | codegen 收集 const 元信息时所定位到的源 const 节点名 | 建议直接使用源节点的 `op_desc->GetName()`；默认作为 json key，便于排查，不参与 executor 地址组装 |
 
 其中：
 
 - `offset / size` 的静态提取承接了老 `ProcessFileConstantNode` 的能力；
 - `file_name` 的规整承接了老 `SetFileConstantPath / ChangeFilePathAttr` 的语义；
 - `external` 的确定承接了老 OM 中“当前 codegen const 接口 + 按最终 `file_path` 聚合判别 combined / individual”的语义。
-- `op_name` 建议在 codegen 收集唯一 const 时，通过其源 const 节点的 `op_desc->GetName()` 获取；仅用于提升 json 的可读性和可排查性，不作为运行时查找 key。
+- `op_name` 建议在 codegen 收集唯一 const 时，通过其源 const 节点的 `op_desc->GetName()` 获取；默认作为 json key 使用，仅用于提升可读性和可排查性，不作为运行时查找 key。
 
 #### 5.2.3 三种模式的统一消费方式
 
@@ -395,10 +397,9 @@ const 元信息在打包阶段仍至少需要维护 `index / external / file_nam
 - 在 codegen 阶段显式收集唯一 const 集合，并为其分配稳定 `index`；
 - 使用当前 codegen const index 作为 `index` 的唯一来源；
 - 生成 const 元信息，包括 `index / external / file_name / offset / size`；
-- 在全局维护 `FILECONSTANT` 变量名映射，作用与当前内嵌 const 的 `weight_offset_to_varname` 类似，用于保证同一 `FILECONSTANT` 多次使用时变量名稳定且不重复声明；
+- 在全局维护 `FILECONSTANT` 变量名映射，作用与当前内嵌 const 的 `weight_offset_to_varname` 类似，但其 key 取 `FILECONSTANT` 的编译态 output offset，用于保证同一 `FILECONSTANT` 多次使用时变量名稳定且不重复声明；
 - `GenConstInputs` 从生成 `GET_ADDR(total_weight_mem_ptr_, offset)` 改为生成 `constants[index]`；
-- `om2_model_utils` 在获取地址表达式时，先查询 `FILECONSTANT` 变量名映射，再处理当前内嵌 const 分支和普通 IO 逻辑；首版不要求为 `FILECONSTANT` 额外设置 `mem_type`，只要求能按已登记变量名正确接线；
-- 当前这部分描述首先覆盖 `GenConstInputs / GenInputAddrCode` 对输入侧 const 的处理；同时需要确认 `FILECONSTANT` 是否会通过 `om2_model_utils::GenOutputAddrCode` 及 `output_var_names` 链路被下游消费，若存在，该场景也需要同步纳入变量名映射和接线逻辑；
+- `om2_model_utils` 在获取地址表达式时，先根据源 `FILECONSTANT` 节点的 output offset 查询变量名映射，再处理当前内嵌 const 分支和普通 IO 逻辑；首版不要求为 `FILECONSTANT` 额外设置 `mem_type`，只要求能按已登记变量名正确接线；
 - `Om2ModelCreate` 的接口语义从 `host_weight_mem_ptr` 改为 `constants + work_ptr`；
 - `Om2Model` 内部不再拥有 const memory 和 work memory 的申请、释放职责。
 
@@ -429,9 +430,10 @@ aclError Om2ModelCreate(
 为避免 `FILECONSTANT` 在生成 load 代码时重复声明地址变量，codegen 侧需要在 `ProgramGenerator` 中维护一份与 `weight_offset_to_varname` 并行的全局映射。其语义如下：
 
 - `weight_offset_to_varname` 继续服务当前内嵌 const；
-- 新增 `fileconst_key_to_varname`，用于按唯一 `FILECONSTANT` 标识复用变量名；
-- `GenConstInputs` 和后续 `om2_model_utils` 接线都优先复用该映射中的变量名；
-- 除输入侧 `GenInputAddrCode` 外，还需要确认 `GenOutputAddrCode` 是否存在 `FILECONSTANT` 输出变量被下游复用的场景；若存在，该链路也要复用同一套映射；
+- 新增 `fileconst_output_offset_to_varname`，用于按 `FILECONSTANT` 的编译态 output offset 复用变量名；
+- 参照老 `DavinciModel::MapNodeAddressesToCombinedWeight` 的语义，当前默认 `FILECONSTANT` 只有一个输出，变量名映射直接取唯一 output offset，不再遍历 output offset 数组；
+- `ProgramGenerator::ProcessLoadTask` 在处理 `FILECONSTANT` 任务时，先按唯一 output offset 预登记变量名；
+- 后续 `om2_model_utils` 输入侧接线优先复用该映射中的变量名；
 - 这样可以保证同一 `FILECONSTANT` 被多个 task/op 使用时，生成代码只声明一次地址变量。
 
 #### 5.3.1.1 `Om2Model` 类和资源初始化语义变化
@@ -485,7 +487,7 @@ aclError Om2ModelCreate(
   - `INTERNAL`：保留内嵌权重块；
   - `COMBINED`：写一个 combined 外置权重文件；
   - `INDIVIDUAL`：写多个 individual 外置权重文件；
-- 统一生成 `constants.json`，其中每个 const 条目以 `file_name` 作为 key，value 内写入 `index / external / offset / size`，必要时补充 `op_name`。
+- 统一生成 `constants.json`，其中每个 const 条目优先以 `op_name` 作为 key，value 内写入 `file_name / index / external / offset / size`。
 
 一句话描述承接关系：
 
@@ -545,10 +547,10 @@ sequenceDiagram
     PG->>PG: GenLoadImpl -> ProcessLoadTask -> GenConstInputs
     PG->>PG: 当前 GetIsInputConst 处理内嵌 const
     PG->>PG: 对 FILECONSTANT 补充静态收集
-    PG->>PG: 维护 fileconst_key_to_varname
+    PG->>PG: 维护 fileconst_output_offset_to_varname
     PG->>PG: 提取 offset / size，生成 index 和 constants[index]
-    PG->>PG: om2_model_utils 输入链路先查 FILECONSTANT 变量名
-    PG->>PG: 需确认输出链路是否也存在 FILECONSTANT 变量复用
+    PG->>PG: ProcessLoadTask 先按 output offset 预登记 FILECONSTANT 变量名
+    PG->>PG: om2_model_utils 输入链路按源 FILECONSTANT output offset 查变量名
     PG->>PG: 按当前 const 接口和最终 file_path 聚合语义确定 external
     PG-->>OC: 返回生成源码 + const 元信息
     OC-->>CodegenSave: 返回产物路径 + const 元信息

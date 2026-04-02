@@ -9,6 +9,7 @@
  */
 
 #include "framework/common/helper/om2_package_helper.h"
+#include "framework/common/types.h"
 #include "common/helper/om2/json_file.h"
 #include "file_utils.h"
 #include <gtest/gtest.h>
@@ -98,6 +99,30 @@ GeRootModelPtr CreateGeRootModelWithAicoreOp() {
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weight_size);
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
 
+  return ge_root_model;
+}
+
+GeRootModelPtr CreateGeRootModelWithFileConstOp() {
+  auto ge_root_model = CreateGeRootModelWithAicoreOp();
+  if (ge_root_model == nullptr) {
+    return nullptr;
+  }
+
+  auto &compute_graph = ge_root_model->GetRootGraph();
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      return nullptr;
+    }
+    if (op_desc->GetName() == "data2") {
+      op_desc->SetType(FILECONSTANT);
+      (void)AttrUtils::SetStr(op_desc, ATTR_NAME_LOCATION, "weight_combined.bin");
+      (void)AttrUtils::SetInt(op_desc, ATTR_NAME_OFFSET, 64);
+      (void)AttrUtils::SetInt(op_desc, ATTR_NAME_LENGTH, 200704);
+    } else if (op_desc->GetType() == "Add") {
+      op_desc->SetIsInputConst({true, false});
+    }
+  }
   return ge_root_model;
 }
 
@@ -258,10 +283,12 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
   ASSERT_TRUE(consts.contains("constant_1"));
   EXPECT_EQ(consts.at("constant_0").at("index"), JsonFile::json(0));
   EXPECT_EQ(consts.at("constant_0").at("external"), JsonFile::json("INTERNAL"));
+  EXPECT_EQ(consts.at("constant_0").at("file_name"), JsonFile::json("constant_0"));
   EXPECT_EQ(consts.at("constant_0").at("offset"), JsonFile::json(0));
   EXPECT_EQ(consts.at("constant_0").at("size"), JsonFile::json(200704));
   EXPECT_EQ(consts.at("constant_1").at("index"), JsonFile::json(1));
   EXPECT_EQ(consts.at("constant_1").at("external"), JsonFile::json("INTERNAL"));
+  EXPECT_EQ(consts.at("constant_1").at("file_name"), JsonFile::json("constant_1"));
   EXPECT_EQ(consts.at("constant_1").at("offset"), JsonFile::json(200704));
   EXPECT_EQ(consts.at("constant_1").at("size"), JsonFile::json(200704));
 }
@@ -274,5 +301,47 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Fail_GenFailedAndRemoveOm2File) {
   const std::string output_file = PathUtils::Join({test_work_dir, kZipFileBaseName + "_invalid.om2"});
   ASSERT_NE(om2_packager.SaveToOmRootModel(ge_root_model, output_file, model_data, false), SUCCESS);
   ASSERT_NE(mmAccess2(output_file.c_str(), M_F_OK), EOK);
+}
+
+TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithFileConstMeta) {
+  Om2PackageHelper om2_packager;
+  const auto ge_root_model = CreateGeRootModelWithFileConstOp();
+  ASSERT_NE(ge_root_model, nullptr);
+  ModelBufferData model_data;
+  const std::string output_file = PathUtils::Join({test_work_dir, "fake_fileconst.om2"});
+  ASSERT_EQ(om2_packager.SaveToOmRootModel(ge_root_model, output_file, model_data, false), SUCCESS);
+
+  uint32_t model_buf_size = 0;
+  const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
+  RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
+  ASSERT_TRUE(archive.IsGood());
+
+  size_t constants_config_size = 0;
+  const auto constants_config_buf =
+      archive.ExtractToMem("fake_fileconst/data/constants/model_0_constants_config.json", constants_config_size);
+  ASSERT_NE(constants_config_buf, nullptr);
+  const JsonFile constants_json(reinterpret_cast<const uint8_t *>(constants_config_buf.get()), constants_config_size);
+  ASSERT_TRUE(constants_json.IsValid());
+  ASSERT_TRUE(constants_json.Raw().contains("consts"));
+  const auto &consts = constants_json.Raw().at("consts");
+  ASSERT_TRUE(consts.is_object());
+  ASSERT_EQ(consts.size(), 2U);
+  ASSERT_TRUE(consts.contains("constant_0"));
+  ASSERT_TRUE(consts.contains("data2"));
+
+  const auto &internal_const = consts.at("constant_0");
+  EXPECT_EQ(internal_const.at("index"), JsonFile::json(0));
+  EXPECT_EQ(internal_const.at("external"), JsonFile::json("INTERNAL"));
+  EXPECT_EQ(internal_const.at("file_name"), JsonFile::json("constant_0"));
+  EXPECT_EQ(internal_const.at("offset"), JsonFile::json(0));
+  EXPECT_EQ(internal_const.at("size"), JsonFile::json(200704));
+
+  const auto &file_const = consts.at("data2");
+  EXPECT_EQ(file_const.at("op_name"), JsonFile::json("data2"));
+  EXPECT_EQ(file_const.at("index"), JsonFile::json(1));
+  EXPECT_EQ(file_const.at("external"), JsonFile::json("COMBINED"));
+  EXPECT_EQ(file_const.at("file_name"), JsonFile::json("weight_combined.bin"));
+  EXPECT_EQ(file_const.at("offset"), JsonFile::json(64));
+  EXPECT_EQ(file_const.at("size"), JsonFile::json(200704));
 }
 }  // namespace ge

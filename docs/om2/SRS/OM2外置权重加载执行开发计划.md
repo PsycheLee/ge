@@ -43,7 +43,7 @@
 **实现重点**
 
 - 定义 OM2 const 元信息结构，至少包含 `index / external / file_name / offset / size`；
-- `constants.json` 中每个 const 条目以 `file_name` 作为 key，value 内写入 `index / external / offset / size`，若 codegen 可稳定定位到源 const 节点，则额外记录 `op_name`；
+- `constants.json` 中每个 const 条目优先以 `op_name` 作为 key，value 内写入 `file_name / index / external / offset / size`；若暂时无法稳定定位源 const 节点，则允许退化为 `constant_<index>`；
 - 更新 `SaveConstants` 的 json 输出；
 - 更新 `SaveModelInfo` 或相关元信息输出，补充 `work_size`。
 
@@ -53,7 +53,7 @@
 - 新增断言：
   - `model_meta.json` 中包含 `work_size`
   - `constants.json` 中包含 const 粒度字段
-  - `INTERNAL` 场景下 `constant_0: {...}` 这类 key/value 结构正确
+  - `INTERNAL` 场景下 const 条目 key/value 结构正确，且 value 中包含 `file_name`
   - `INTERNAL` 场景下 `index / offset / size` 正确
 
 **ST 看护**
@@ -74,9 +74,10 @@
 - 在 `ProgramGenerator` 中建立唯一 const 注册表；
 - 用当前 `const_0 / const_1 / ...` 语义作为 `index` 唯一来源；
 - 对 `FILECONSTANT` 补充静态收集逻辑；
-- 新增 `FILECONSTANT` 全局变量名映射，作用与当前内嵌 const 的 `weight_offset_to_varname` 类似，用于稳定复用同一 `FILECONSTANT` 的变量名；
-- 调整 `om2_model_utils` 接线顺序：先查询 `FILECONSTANT` 变量名，再处理当前内嵌 const 分支；
-- 确认 `FILECONSTANT` 是否会通过 `GenOutputAddrCode / output_var_names` 链路被下游消费；若存在，将该输出链路同步纳入变量名映射与接线范围；
+- 新增 `FILECONSTANT` 全局变量名映射，作用与当前内嵌 const 的 `weight_offset_to_varname` 类似，但 key 取 `FILECONSTANT` 的编译态 output offset；
+- 参照老 `DavinciModel::MapNodeAddressesToCombinedWeight` 的语义，当前按单输出 `FILECONSTANT` 处理，直接使用唯一 output offset 建映射；
+- `ProcessLoadTask` 在处理 `FILECONSTANT` 任务时按唯一 output offset 预登记变量名；
+- 调整 `om2_model_utils` 接线顺序：先根据源 `FILECONSTANT` 节点的 output offset 查询变量名，再处理当前内嵌 const 分支；
 - `Om2CodegenAndCompile` 返回 `output_files + const_metas`；
 - `SaveCodegenArtifacts` 接收并向上回传 const 元信息。
 
@@ -88,8 +89,7 @@
   - `FILECONSTANT` 可被补充收集
   - 多个 const 编号稳定
   - 同一 `FILECONSTANT` 多次使用时变量名稳定且不重复声明
-  - `om2_model_utils` 能优先命中 `FILECONSTANT` 变量名映射
-  - 若存在 output 侧 `FILECONSTANT` 变量复用场景，`GenOutputAddrCode / output_var_names` 也能命中同一套映射
+  - `om2_model_utils` 能按源 `FILECONSTANT` 的 output offset 优先命中变量名映射
 - 视需要扩展 [om2_codegen_unittest.cc](/home/xiezhengkai/gitcode/ge/tests/ge/ut/ge/common/om2_codegen_unittest.cc)
 - 验证 codegen 结果可带出 const 元信息
 
@@ -320,7 +320,6 @@
 - `op_name` 若存在，则来源明确，直接对应源 const 节点名，并作为 const 条目的辅助字段保存；
 - codegen 统一按 `constants[index]` 消费 const；
 - `FILECONSTANT` 变量名映射稳定生效，`om2_model_utils` 接线顺序与设计一致；
-- 若确认存在 output 侧 `FILECONSTANT` 消费场景，其变量名复用链路也已被纳入实现和 UT；
 - `Om2ModelCreate` 与 executor 新接口语义一致；
 - `total_dev_mem_ptr_` 若保留命名，其语义已明确为外部传入 `work_ptr` 基址；
 - ACL 到 OM2 executor 的参数链路打通；
