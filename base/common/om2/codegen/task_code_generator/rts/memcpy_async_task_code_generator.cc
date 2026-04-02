@@ -41,15 +41,12 @@ Status MemcpyAsyncTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCon
   uint64_t count = memcpy_async.count();
   uint32_t kind = memcpy_async.kind();
   const uint32_t stream_id = context.task_def.stream_id();
-  if (stream_id >= context.runtime_param.stream_num) {
-    REPORT_INNER_ERR_MSG("E19999", "Task stream_id:%u > model stream size:%u, check invalid",
-                         stream_id, context.runtime_param.stream_num);
-    GELOGE(INTERNAL_ERROR, "[Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num,
-                           stream_id);
-  }
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
   GELOGI("Memcpy Async Task Codegen: op[%s], dst max[%lu], count[%lu], kind[%u], stream id[%u].",
          context.op_desc->GetName().c_str(), dst_max, count, kind, stream_id);
   GELOGI("op_index %ld, op_id %ld", memcpy_async.op_index(), context.op_desc->GetId());
+  
   // 渲染
   std::string op_head = "op" + std::to_string(ParseOpIndex(context.task_def)) + "_";
   std::string op_name = op_head + "name";

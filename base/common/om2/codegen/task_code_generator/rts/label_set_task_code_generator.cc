@@ -17,6 +17,9 @@
 namespace ge {
 Status LabelSetTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
   uint32_t stream_id = context.task_def.stream_id();
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
+
   uint32_t label_index = 0U;
   if (!AttrUtils::GetInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index)) {
     REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail",

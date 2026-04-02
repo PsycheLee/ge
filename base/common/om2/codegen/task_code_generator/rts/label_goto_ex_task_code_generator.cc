@@ -16,45 +16,55 @@
 #include "common/om2/codegen/om2_model_utils.h"
 
 namespace ge {
+Status LabelGotoExTaskCodeGenerator::GenTaskInitCode(TaskInitContext &context) {
+  // op_index
+  int64_t op_index = context.task_def.label_goto_ex().op_index();
+  // label_index
+  uint32_t label_index = 0U;
+  if (!AttrUtils::GetInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index)) {
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_LABEL_SWITCH_INDEX.c_str(),
+                         context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+    GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail.", ATTR_NAME_LABEL_SWITCH_INDEX.c_str(),
+           context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+    return FAILED;
+  }
+
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  OM2_CHK_STATUS(CreateLabelListForLabelGotoEx(" + std::to_string(op_index) + ", " + std::to_string(label_index)
+    + "));"));
+  return SUCCESS;
+}
+
+
 Status LabelGotoExTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
   // memory type
   const uint32_t memory_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT,
                                           static_cast<uint32_t>(sizeof(uint64_t)));
-  GELOGI("memory_type: %u", memory_type);
-
-  // label_index
-  uint32_t label_index = 0U;
-  if (!AttrUtils::GetInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail",
-                       ATTR_NAME_LABEL_SWITCH_INDEX.c_str(),
-                       context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
-    GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail.",
-           ATTR_NAME_LABEL_SWITCH_INDEX.c_str(), context.op_desc->GetName().c_str(),
-           context.op_desc->GetType().c_str());
-    return FAILED;
-  }
 
   // stream
   uint32_t stream_id = context.task_def.stream_id();
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
+  
+  int64_t op_index = context.task_def.label_goto_ex().op_index();
+
+  GELOGI("memory_type: %u, stream_id %u, op_index %ld", memory_type, stream_id, op_index);
   
   // 渲染
-  std::string op_head = "op" + std::to_string(context.task_def.label_goto_ex().op_index()) + "_";
+  std::string op_head = "op" + std::to_string(op_index) + "_";
   std::string index_value_name = op_head + "index_value";
-  std::string label_list_name = op_head + "label_list";
   std::stringstream code_stream;
   code_stream << "  void *" + index_value_name + "{nullptr};\n";
-  code_stream << "  void *" + label_list_name + "{nullptr};\n";
-  code_stream << "  OM2_CHK_STATUS(GetLabelGotoAddr(" + std::to_string(label_index)
-                 + ", " + label_list_name + ", label_goto_args_, label_list_));\n";
   code_stream << "  OM2_CHK_STATUS(MallocDynamicMemory(" + index_value_name + ", sizeof(uint64_t), " + std::to_string(memory_type) + "));\n";
+  code_stream << "  OM2_CHK_STATUS(aclrtMemcpy(" + index_value_name + ", sizeof(uint64_t), &label_goto_branch_index, sizeof(uint64_t), ACL_MEMCPY_HOST_TO_DEVICE));\n";
   code_stream << "  label_goto_ex_index_values_.push_back(" + index_value_name + ");";
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
     "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
     + " ==============================="));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelLabelGotoExDistribute("
-    + index_value_name + ", " + std::to_string(kGotoBranchMax) + ", " + label_list_name + ", stream_list_["
-    + std::to_string(stream_id) + "]));"));
+    + index_value_name + ", " + std::to_string(kGotoBranchMax) + ", label_goto_ex_label_list_["
+    + std::to_string(op_index) + "], stream_list_[" + std::to_string(stream_id) + "]));"));
   return SUCCESS;
 }
 
