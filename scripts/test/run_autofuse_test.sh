@@ -767,7 +767,27 @@ build_backend() {
                       ceil2int_bf16_test_e2e_v2 \
                       copysign_bf16_test_e2e_v2 \
                       erfcx_test_e2e_v2 \
-                      expm_test_e2e_v2"
+                      expm_test_e2e_v2 \
+                      add_rsqrt_test_e2e_v2 \
+                      concat_test_e2e_v2 \
+                      cast_isfinite_test_e2e_v2 \
+                      cast_reciprocal_test_e2e_v2 \
+                      load_sigmoid_store_test_e2e_v2 \
+                      load_erf_store_test_e2e_v2 \
+                      split_test_e2e_v2 \
+                      bf16_sin_test_e2e_v2 \
+                      bf16_sqrt_test_e2e_v2 \
+                      bf16_rsqrt_test_e2e_v2 \
+                      bf16_sigmoid_test_e2e_v2 \
+                      square_uint8_test_e2e_v2 \
+                      xor_uint8_test_e2e_v2 \
+                      trunc_bf16_test_e2e_v2 \
+                      truncdiv_bf16_test_e2e_v2 \
+                      sinh_bf16_test_e2e_v2 \
+                      tan_bf16_test_e2e_v2 \
+                      round_to_int_float_to_int32_test_e2e_v2 \
+                      trunc_to_int_bf16_to_int32_test_e2e_v2 \
+                      remainder_bf16_test_e2e_v2"
   fi
   MAKE_TARGET_LIST_CODEGEN=$(echo "${MAKE_TARGET_LIST}" | sed 's/e2e/codegen/g')
   echo "MAKE_TARGET_LIST_CODEGEN"
