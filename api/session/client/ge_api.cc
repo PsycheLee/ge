@@ -500,44 +500,50 @@ static void PrintOutputResult(std::vector<Tensor> &outputs) {
     GELOGW("outputs is empty or data is nullptr.");
     return;
   }
-
-  const DataType data_type = outputs[0].GetTensorDesc().GetDataType();
-  if (CONST_OPDATA_TYPE_SIZE_MAP.find(data_type) == CONST_OPDATA_TYPE_SIZE_MAP.end()) {
-    GELOGI("DataType %s has not defined size", TypeUtils::DataTypeToSerialString(data_type).c_str());
-    return;
-  }
-  // take first 10 at most
-  for (size_t i = 0UL; (i < 10UL) && (i < (outputs[0].GetSize() / CONST_OPDATA_TYPE_SIZE_MAP[data_type])); ++i) {
-    switch (data_type) {
-      case DT_BOOL:
-      case DT_INT8:
-      case DT_UINT8:
-      case DT_HIFLOAT8: case DT_FLOAT8_E5M2: case DT_FLOAT8_E4M3FN:
-      case DT_FLOAT8_E8M0: case DT_FLOAT6_E3M2: case DT_FLOAT6_E2M3:
-      case DT_FLOAT4_E2M1: case DT_FLOAT4_E1M2:
-        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int8_t *>(outputs[0].GetData()) + i));
-        break;
-      case DT_INT16:
-      case DT_UINT16:
-        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int16_t *>(outputs[0].GetData()) + i));
-        break;
-      case DT_INT32:
-      case DT_UINT32:
-        GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int32_t *>(outputs[0].GetData()) + i));
-        break;
-      case DT_INT64:
-      case DT_UINT64:
-        GELOGI("output data[%zu]=%ld", i, *(reinterpret_cast<int64_t *>(outputs[0].GetData()) + i));
-        break;
-      case DT_FLOAT:
-        GELOGI("output data[%zu]=%f", i, *(reinterpret_cast<float *>(outputs[0].GetData()) + i));
-        break;
-      case DT_DOUBLE:
-        GELOGI("output data[%zu]=%lf", i, *(reinterpret_cast<double *>(outputs[0].GetData()) + i));
-        break;
-      default:
-        GELOGI("Output datatype %s is not supported.", TypeUtils::DataTypeToSerialString(data_type).c_str());
-        return;
+  for (const auto &output : outputs) {
+    const DataType data_type = output.GetTensorDesc().GetDataType();
+    if (CONST_OPDATA_TYPE_SIZE_MAP.find(data_type) == CONST_OPDATA_TYPE_SIZE_MAP.end()) {
+      GELOGI("DataType %s has not defined size", TypeUtils::DataTypeToSerialString(data_type).c_str());
+      return;
+    }
+    // take first 10 at most
+    for (size_t i = 0UL; (i < 10UL) && (i < (output.GetSize() / CONST_OPDATA_TYPE_SIZE_MAP[data_type])); ++i) {
+      switch (data_type) {
+        case DT_BOOL:
+        case DT_INT8:
+        case DT_UINT8:
+        case DT_HIFLOAT8:
+        case DT_FLOAT8_E5M2:
+        case DT_FLOAT8_E4M3FN:
+        case DT_FLOAT8_E8M0:
+        case DT_FLOAT6_E3M2:
+        case DT_FLOAT6_E2M3:
+        case DT_FLOAT4_E2M1:
+        case DT_FLOAT4_E1M2:
+          GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int8_t *>(output.GetData()) + i));
+          break;
+        case DT_INT16:
+        case DT_UINT16:
+          GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int16_t *>(output.GetData()) + i));
+          break;
+        case DT_INT32:
+        case DT_UINT32:
+          GELOGI("output data[%zu]=%d", i, *(reinterpret_cast<int32_t *>(output.GetData()) + i));
+          break;
+        case DT_INT64:
+        case DT_UINT64:
+          GELOGI("output data[%zu]=%ld", i, *(reinterpret_cast<int64_t *>(output.GetData()) + i));
+          break;
+        case DT_FLOAT:
+          GELOGI("output data[%zu]=%f", i, *(reinterpret_cast<float *>(output.GetData()) + i));
+          break;
+        case DT_DOUBLE:
+          GELOGI("output data[%zu]=%lf", i, *(reinterpret_cast<double *>(output.GetData()) + i));
+          break;
+        default:
+          GELOGI("Output datatype %s is not supported.", TypeUtils::DataTypeToSerialString(data_type).c_str());
+          return;
+      }
     }
   }
 }
