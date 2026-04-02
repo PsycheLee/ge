@@ -14,33 +14,6 @@ project(CANN-GRAPH-ENGINE)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
-# 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
-# 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
-if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
-    set(ENABLE_OPEN_SRC True)
-    set(ENABLE_GE_UT ON)
-    set(ENABLE_GE_ST ON)
-    set(ENABLE_TEST True)
-    # Read the file into a list of lines
-    file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
-
-    # Process each line
-    foreach(line IN LISTS DEV_ENV_LINES)
-        string(STRIP "${line}" line)
-        if(line MATCHES "^([^=]+)=(.*)$")
-            set(var_name "${CMAKE_MATCH_1}")
-            set(var_value "${CMAKE_MATCH_2}")
-            # Remove any leading/trailing whitespace
-            string(STRIP "${var_name}" var_name)
-            string(STRIP "${var_value}" var_value)
-            # Set the variable
-            set(${var_name} ${var_value})
-        endif()
-    endforeach()
- 
-    set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
-endif()
-
 find_program(CCACHE_PROGRAM ccache)
 if(CCACHE_PROGRAM)
     set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
@@ -125,8 +98,6 @@ else()
 endif()
 
 if (ENABLE_ACL_UT)
-    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/base/metadef)
-
     include(cmake/intf_pub_linux.cmake)
     find_package(GTest CONFIG REQUIRED)
     find_package(securec MODULE REQUIRED)
@@ -156,6 +127,11 @@ cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_
 cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT
         ENABLE_HCCE_LLT ENABLE_RTS_LLT ENABLE_UT ENABLE_ST, HI_PYTHON ENABLE_ASAN ENABLE_GCOV)
 
+# 针对 GCC/Clang 编译器, 开启编译告警转报错
+# TODO(For autofuse): Remove ' AND (NOT DEFINED ENV{DISABLE_COMPILATION_WERROR})' and fix the related compilation errors.
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND (NOT DEFINED ENV{DISABLE_COMPILATION_WERROR}))
+    add_compile_options(-Wall -Wextra -Werror -Wfloat-equal)
+endif()
 # 针对 Clang 编译器，关闭特定警告（避免 -Werror 触发编译错误）
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     message(STATUS "Add compile option for Clang.")
@@ -180,6 +156,7 @@ set(INSTALL_INCLUDE_DIR include)
 set(INSTALL_CONFIG_DIR cmake)
 
 include(CMakePackageConfigHelpers)
+include(cmake/intf_pub_linux.cmake)
 include(cmake/build_type.cmake)
 
 if (ENABLE_DFLOW_UT OR ENABLE_DFLOW_ST)
@@ -230,25 +207,18 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     endif()
     set(TARGET_SYSTEM_NAME "Linux")
     set(OP_PROTO_DIR ${AIR_CODE_DIR}/tests/depends/op_stub/op_proto/inc)
-    set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
-    set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
-    set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
-
-    set(PARSER_DIR ${AIR_CODE_DIR}/parser)
-    set(ASCGEN_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
-
-    include(cmake/intf_pub_linux.cmake)
     include(cmake/test_utils.cmake)
 else ()
-    set(PARSER_DIR ${TOP_DIR}/parser)
     set(METADEF_DIR ${TOP_DIR}/metadef)
     set(OP_PROTO_DIR ${TOP_DIR}/asl/ops/cann/ops/built-in/op_proto/inc)
-    set(ASCGEN_DIR ${TOP_DIR}/air/compiler/graph/optimize/autofuse)
-    set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
-    set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
 endif ()
+
 include(cmake/python_depends.cmake)
 
+set(PARSER_DIR ${AIR_CODE_DIR}/parser)
+set(ASCGEN_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
+set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
+set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
 set(METADEF_PROTO_DIR ${GE_METADEF_DIR}/proto)
 
 message("metadef proto dir is ${METADEF_PROTO_DIR}")
@@ -262,7 +232,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     add_subdirectory(${AIR_CODE_DIR}/inc/graph_metadef)
 endif()
 
-if ((BUILD_METADEF) AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
+if (BUILD_METADEF)
     add_subdirectory(${GE_METADEF_DIR})
 endif()
 
