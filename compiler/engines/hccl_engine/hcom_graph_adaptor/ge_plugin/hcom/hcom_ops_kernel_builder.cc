@@ -813,7 +813,7 @@ HcclResult HcomOpsKernelBuilder::CalcOpRunningResources(const ge::Node &node, st
     
     OpParamGraphModePtr opParamPtr = nullptr;
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
-    CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType));
+    CHK_RET(SetHcclOpParam(node, opParamPtr, sCollectiveType, sGroup.c_str()));
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));
@@ -1841,7 +1841,7 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType) {
+HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType, const char* group) {
   HCCL_INFO("[HcomOpsKernelBuilder][SetHcclOpParam] with [%s].", sCollectiveType.c_str());
   HcclResult ret;
   sCollectiveType = node.GetOpDesc()->GetType();
@@ -1850,12 +1850,68 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGra
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] op type[%s] is not supported.", ret, sCollectiveType.c_str()),
       HCCL_E_NOT_SUPPORT);
+  // aiv参数
+  u64 count = 0;
+  void* counts = nullptr;
+  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
+  HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+  HcclCMDType opType = HcclCMDType::HCCL_CMD_INVALID;
+  u32 aivCoreLimit = 0;
+  bool ifAiv = false;
+  
+  // 计算Aiv参数
+ 	CHK_RET(GetAivParam(node, sCollectiveType, group, count, dataType, reduction, opType, aivCoreLimit, ifAiv));
+  // 设置aiv参数
+  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, group, count, counts, dataType, reduction, opType, aivCoreLimit, ifAiv);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", ret),
+      ret);
   // 设置 opType
   ret = HcceSetOpParamGraphModeOpType(opParamPtr, sCollectiveType.c_str());
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
       ret);
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::GetAivParam(const ge::Node &node, std::string &sCollectiveType, const char* group,
+                                          u64 &count, HcclDataType &dataType, HcclReduceOp &reduction, HcclCMDType &opType,
+                                          u32 &aivCoreLimit, bool ifAiv) {
+  CHK_RET(HcomOpUtils::GetAivCoreLimit(node.GetOpDesc(), sCollectiveType, aivCoreLimit));
+
+  // ret = GetCommFromOpDesc(node.GetOpDesc(), comm, sGroup);
+  // CHK_PRT_RET(
+  //   ret != HCCL_SUCCESS,
+  //   HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: GetCommFromOpDesc failed. ret[%d]", sCollectiveType.c_str(), ret),
+  //   ret);
+  (void)ifAiv;
+  HcclResult ret;
+  u32 rankSize = 0;
+  CHK_RET(HcomGetRankSize(group, &rankSize));
+
+  ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+
+  ret = HcomOpUtils::GetCountFromOpDescSuperkernel(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+
+  auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
+  if (iter != HCCL_OPTYPE_NAME_MAP.end()) {
+    opType = iter->second;
+  }
+
+  if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
+    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
+  }
+
   return HCCL_SUCCESS;
 }
 
