@@ -7,6 +7,7 @@ BUILD_DIR="${PROJECT_DIR}/build"
 OUTPUT_DIR="${PROJECT_DIR}/output"
 KERNEL_DIR="${OUTPUT_DIR}/kernel"
 MANIFEST_PATH="${KERNEL_DIR}/kernel_artifacts.txt"
+CUSTOM_OPP_DIR="${OUTPUT_DIR}/custom_opp"
 MODEL_PATH="${OUTPUT_DIR}/single_add.om"
 ACL_CONFIG_PATH="${PROJECT_DIR}/src/acl.json"
 
@@ -26,7 +27,7 @@ Usage:
   bash run.sh [options]
 
 Options:
-  --compile-custom-op      仅执行自定义算子编译（cust_opapi + kernel 产物）
+  --compile-custom-op      仅执行自定义算子编译（cust_opapi + kernel + custom_opp 打包）
   --gen-air                仅执行 AIR 生成（single_add.air）
   --convert-om             仅执行 AIR -> OM（single_add.om）
   --build-om-demo          仅编译 OM 运行 demo 二进制（portable_add_demo_om）
@@ -40,6 +41,8 @@ Options:
   1. 若不传任何步骤参数，默认执行全流程：
      compile-custom-op -> gen-air -> convert-om -> build-om-demo -> run-om
   2. 可组合多个步骤参数，脚本会按上述固定顺序执行。
+  3. 可通过环境变量设置 target 打包参数：
+     PORTABLE_ADD_HOST_ENV_OS / PORTABLE_ADD_HOST_ENV_CPU / PORTABLE_ADD_TARGET_SO
 EOF
 }
 
@@ -165,6 +168,21 @@ if [[ ${RUN_COMPILE_CUSTOM_OP} -eq 1 ]]; then
   fi
   printf '%s\n' "${KERNEL_FILES[@]}" > "${MANIFEST_PATH}"
   echo "[INFO] Kernel artifact manifest generated: ${MANIFEST_PATH}"
+
+  HOST_ENV_OS="${PORTABLE_ADD_HOST_ENV_OS:-linux}"
+  HOST_ENV_CPU="${PORTABLE_ADD_HOST_ENV_CPU:-x86_64}"
+  TARGET_SO="${PORTABLE_ADD_TARGET_SO:-${OUTPUT_DIR}/libcust_opapi.so}"
+  if [[ "${TARGET_SO}" != /* ]]; then
+    TARGET_SO="${PROJECT_DIR}/${TARGET_SO}"
+  fi
+
+  bash "${PROJECT_DIR}/scripts/package_custom_opp.sh" \
+    --host-lib "${OUTPUT_DIR}/libcust_opapi.so" \
+    --target-lib "${TARGET_SO}" \
+    --target-os "${HOST_ENV_OS}" \
+    --target-cpu "${HOST_ENV_CPU}" \
+    --op-type "PortableAddCustomOp" \
+    --out "${CUSTOM_OPP_DIR}"
 fi
 
 if [[ ${RUN_GEN_AIR} -eq 1 ]]; then
