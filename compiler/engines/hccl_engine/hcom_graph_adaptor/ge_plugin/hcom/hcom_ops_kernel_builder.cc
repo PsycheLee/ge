@@ -1876,4 +1876,43 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGra
   return HCCL_SUCCESS;
 }
 
+HcclResult HcomOpsKernelBuilder::GetAivParam(const ge::Node &node, std::string &sCollectiveType, const char* group,
+                                          u64 &count, HcclDataType &dataType, HcclReduceOp &reduction, HcclCMDType &opType,
+                                          u32 &aivCoreLimit, bool ifAiv) {
+  CHK_RET(HcomOpUtils::GetAivCoreLimit(node.GetOpDesc(), sCollectiveType, aivCoreLimit));
+
+  // ret = GetCommFromOpDesc(node.GetOpDesc(), comm, sGroup);
+  // CHK_PRT_RET(
+  //   ret != HCCL_SUCCESS,
+  //   HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: GetCommFromOpDesc failed. ret[%d]", sCollectiveType.c_str(), ret),
+  //   ret);
+  (void)ifAiv;
+  HcclResult ret;
+  u32 rankSize = 0;
+  CHK_RET(HcomGetRankSize(group, &rankSize));
+
+  ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+
+  ret = HcomOpUtils::GetCountFromOpDescSuperkernel(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+
+  auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
+  if (iter != HCCL_OPTYPE_NAME_MAP.end()) {
+    opType = iter->second;
+  }
+
+  if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
+    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
+  }
+
+  return HCCL_SUCCESS;
+}
+
 }  // namespace hccl
