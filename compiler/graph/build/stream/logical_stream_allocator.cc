@@ -1054,6 +1054,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
 
 Status OptimizeIneffectiveMultiStreamPass::Run(const ComputeGraphPtr &graph, LogicalStreamPass::Context &context) {
   int64_t next = context.next_stream;
+  next++;
   char disable_flag_str[MMPA_MAX_PATH] = {"0"};
   mmGetEnv(kDisableIneffectiveMultiStreamOptimize, &disable_flag_str[0], static_cast<uint32_t>(MMPA_MAX_PATH));
   int32_t disable_flag;
