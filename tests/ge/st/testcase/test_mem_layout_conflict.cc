@@ -1158,6 +1158,10 @@ TEST_F(MemLayoutConflictTest, ConstConnectToNoPaddingContinuousOutput_InsertIden
   ge::TensorUtils::GetTensorSizeInBytes(split_out_0_tensor, split_out_size);
   EXPECT_EQ(split_out_offsets[0], split_in_offsets[0]);
   EXPECT_EQ(split_out_offsets[1], split_out_offsets[0] + split_out_size);
+
+  TensorDesc desc(Shape({2, 2, 2}));
+  int64_t aligned_mem_size = 0U;
+  ge::TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(desc, aligned_mem_size);
 }
 
 /*
