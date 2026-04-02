@@ -18,12 +18,13 @@ bool GenGraph(Graph& graph) {
     data.update_input_desc_x(desc_data);
     data.update_output_desc_y(desc_data);
 
-    auto add1 = op::Add("add1")
-        .set_input_x1(data)
-        .set_input_x2(data);
+    Operator custom_add("custom_add", "PortableAddCustomOp");
+    custom_add.SetInput("x1", data);
+    custom_add.SetInput("x2", data);
+    custom_add.UpdateOutputDesc("y", desc_data);
 
     std::vector<Operator> inputs{data};
-    std::vector<Operator> outputs{add1};
+    std::vector<Operator> outputs{custom_add};
 
     graph.SetInputs(inputs).SetOutputs(outputs);
     graph.SaveToFile("./single_add.air");

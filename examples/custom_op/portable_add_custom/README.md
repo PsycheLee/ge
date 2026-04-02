@@ -1,12 +1,11 @@
-# portable_add_custom（离线编译最小 demo）
+# portable_add_custom（cross 适配版）
 
-这是一个用于自定义算子离线编译链路的最小 demo，覆盖：
+该 demo 展示了离线编译场景下的双产物流程：
 
-1. 生成自定义算子交付件（`libcust_opapi.so`）
-2. 生成 kernel 编译产物并记录清单（`output/kernel/kernel_artifacts.txt`）
-3. C++ IR 导出 `.air`
-4. `atc` 将 `.air` 转 `.om`
-5. 加载 `.om` 并通过 ACL 执行，校验输出结果
+1. host 侧注册库：`libcust_opapi.so`
+2. target 侧打包库：`custom_opp/op_proto/lib/<host_env_os>/<host_env_cpu>/libPortableAddCustomOp_target.so`
+
+其中 `PortableAddCustomOp` 为 demo 专用自定义算子类型，AIR 图中显式使用该类型。
 
 ## 目录结构
 
@@ -16,6 +15,8 @@ portable_add_custom
 ├── README.md
 ├── run.sh
 ├── build_atc.sh
+├── scripts
+│   └── package_custom_opp.sh
 ├── src
 │   ├── custom_op.cpp
 │   ├── sample_portable_add_custom_om.cpp
@@ -28,71 +29,89 @@ portable_add_custom
 
 ## 前置依赖
 
-- 已正确安装并配置 CANN 环境（`source .../set_env.sh`）
-- `cmake`、`g++`、`python3` 可用
-- `atc` 命令可用
+- 已正确安装并配置 CANN（`source .../set_env.sh`）
+- `cmake`、`g++`、`python3`、`atc`
 - Python 环境具备 `torch`、`torch_npu`、`triton-ascend`
 
-## 一键执行
+## Docker 约束
+
+本 demo 的编译与运行应在 Docker 容器中执行（参考 `build-ge-in-docker` 约束），不要在宿主机直接构建。
+
+示例（在仓库根目录执行）：
 
 ```bash
-bash run.sh
+docker run --rm \
+  -v /path/to/ge:/workspace/ge \
+  -v ge-cann-9-0-0-aarch64:/usr/local/Ascend \
+  -w /workspace/ge/examples/custom_op/portable_add_custom \
+  ge-dev:ubuntu22.04 \
+  bash -lc 'source /usr/local/Ascend/cann/set_env.sh && PORTABLE_ADD_SKIP_KERNEL_BUILD=1 bash run.sh --compile-custom-op --gen-air --convert-om'
 ```
 
-执行顺序：
+## 关键产物
 
-1. CMake 编译 `libcust_opapi.so` 与 IR 导出程序
-2. 执行 Triton 编译链路，生成 `output/kernel/` 下真实产物
-3. 生成 AIR（`output/single_add.air`）
-4. 调用 ATC（固定 `soc_version=Ascend910B1`）生成 `output/single_add.om`
-5. 执行 `portable_add_demo_om`，加载 `single_add.om` 并校验输出（期望 `output = input + input`）
+执行 `bash run.sh --compile-custom-op` 后会生成：
 
-## 按步骤执行（参数化）
+- `output/libcust_opapi.so`
+- `output/custom_opp/libcust_opapi.so`
+- `output/custom_opp/op_proto/lib/<os>/<cpu>/libPortableAddCustomOp_target.so`
 
-`run.sh` 支持按需执行某些步骤；可单独执行，也可组合执行（按固定顺序：编译算子 -> 生成 AIR -> 转换 OM -> 推理）。
+## 使用方式
+
+### 1) same-arch 快速流程
 
 ```bash
-# 只运行自定义算子编译（cust_opapi + kernel）
-bash run.sh --compile-custom-op
-
-# 只运行 AIR 生成
-bash run.sh --gen-air
-
-# 只运行 OM 转换
-bash run.sh --convert-om
-
-# 只编译 OM 运行 demo 二进制（不执行推理）
-bash run.sh --build-om-demo
-
-# 只运行 OM 推理（可指定模型与 acl.json）
-bash run.sh --run-om --model output/single_add.om --acl-config src/acl.json
-
-# 组合执行：编译算子 + 生成 AIR + 转换 OM（不做推理）
 bash run.sh --compile-custom-op --gen-air --convert-om
-
-# 跳过 kernel 重新编译，复用 output/kernel 下已有产物
-bash run.sh --compile-custom-op --skip-kernel-build
 ```
 
-查看完整参数说明：
+默认会使用：
+
+- `PORTABLE_ADD_HOST_ENV_OS=linux`
+- `PORTABLE_ADD_HOST_ENV_CPU=x86_64`
+- `PORTABLE_ADD_TARGET_SO=output/libcust_opapi.so`
+
+### 2) cross 流程（指定 target so）
 
 ```bash
-bash run.sh --help
+PORTABLE_ADD_HOST_ENV_OS=linux \
+PORTABLE_ADD_HOST_ENV_CPU=aarch64 \
+PORTABLE_ADD_TARGET_SO=/abs/path/to/aarch64/libcust_opapi.so \
+bash run.sh --compile-custom-op --gen-air --convert-om
 ```
 
-## 手动分步命令
+上述命令会把 `PORTABLE_ADD_TARGET_SO` 打包到：
+`output/custom_opp/op_proto/lib/linux/aarch64/libPortableAddCustomOp_target.so`。
+
+### 3) 运行 OM（可选）
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j"$(nproc)"
-python3 add_custom_kernel/add_custom_kernel.py
-( cd output && ../build/portable_add_demo_ir )
-bash build_atc.sh
-( cd build && ./portable_add_demo_om ../output/single_add.om ../src/acl.json )
+bash run.sh --build-om-demo --run-om
 ```
 
-## kernel 产物说明
+## 常用参数
 
-- `add_custom_kernel.py` 不再生成占位文件；会实际调用 Triton 编译。
-- 产物文件名不做硬编码，最终以 `output/kernel/kernel_artifacts.txt` 为准。
-- 若环境缺失（如 `torch_npu`/`triton-ascend` 不可用），脚本会直接失败并给出提示。
+- `PORTABLE_ADD_HOST_ENV_OS`：传给 `atc --host_env_os`
+- `PORTABLE_ADD_HOST_ENV_CPU`：传给 `atc --host_env_cpu`
+- `PORTABLE_ADD_TARGET_SO`：target 架构 so 路径
+- `PORTABLE_ADD_SKIP_KERNEL_BUILD=1`：跳过 kernel 重编译
+
+`run.sh --help` 可查看完整步骤参数。
+
+## 排障
+
+1. so 架构检查：
+```bash
+file /abs/path/to/libcust_opapi.so
+readelf -h /abs/path/to/libcust_opapi.so | grep Machine
+```
+2. 检查 ATC 是否收到目标环境参数：
+```bash
+rg -n "ge.host_env_(os|cpu)" output/atc_conversion.log
+```
+3. 检查 `custom_opp` 打包路径是否命中：
+```bash
+find output/custom_opp -maxdepth 6 -type f | sort
+```
+4. `ASCEND_CUSTOM_OPP_PATH` 应指向 `output/custom_opp`，而不是 `output/`。
+5. 同目录下若存在多个包含同一 op_type 的 so 文件，GE 会按歧义处理并报错，请保持唯一命名。
+6. 若 ATC 日志出现 `ModuleNotFoundError: No module named 'decorator'`（`EC0010`），说明容器 Python 依赖不完整，需要在容器内补齐 `decorator` 包后重试。
