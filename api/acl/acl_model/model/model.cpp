@@ -418,8 +418,9 @@ static aclError RuntimeV2ModelLoadFromFileWithMem(const char_t *const modelPath,
 }
 
 static aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
-                                            const ge::ModelLoadArg &loadArgs) {
-    auto rtSession = (loadArgs.rt_session != nullptr) ? loadArgs.rt_session :
+                                            const ge::ModelLoadArg &loadArgs,
+                                            const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr) {
+    auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
                                                     acl::AclResourceManager::GetInstance().CreateRtSession();
     ACL_REQUIRES_NOT_NULL(rtSession);
     ge::ModelData modelData;
