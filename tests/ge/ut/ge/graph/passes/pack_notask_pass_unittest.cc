@@ -310,8 +310,8 @@ TEST_F(UtestPackNotaskPass, pack_axis_equal_rank_all_ones_success) {
   EXPECT_EQ(notask, true);
 }
 
-// NCHW -> NC1HWC0 format 转换场景, axis=0 应标记NoTask
-TEST_F(UtestPackNotaskPass, pack_format_nchw_to_nc1hwc0_success) {
+// 非ND格式不支持，跳过不优化
+TEST_F(UtestPackNotaskPass, pack_private_format_skip) {
   auto train_graph =
       BuildPackGraph(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, {1, 2, 16, 16, 16});
   auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
@@ -324,5 +324,5 @@ TEST_F(UtestPackNotaskPass, pack_format_nchw_to_nc1hwc0_success) {
   EXPECT_EQ(ret, SUCCESS);
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, true);
+  EXPECT_EQ(notask, false);
 }
