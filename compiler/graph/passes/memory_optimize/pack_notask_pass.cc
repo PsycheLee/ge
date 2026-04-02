@@ -12,12 +12,16 @@
 #include "common/checker.h"
 
 namespace ge {
-// 当前仅支持ND格式的Pack算子，非ND格式跳过不优化
+// 当前仅支持ND格式的Pack算子，存在格式转换（拆轴/合轴）时跳过不优化
 bool PackNotaskPass::CheckFormat(const ge::OpDescPtr &op_desc) const {
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
-    if (op_desc->GetInputDesc(i).GetOriginFormat() != ge::FORMAT_ND) {
-      GELOGW("Pack [%s] input[%zu] has non-ND origin format(%d), only ND format is supported, skip optimization.",
-        op_desc->GetName().c_str(), i, static_cast<int>(op_desc->GetInputDesc(i).GetOriginFormat()));
+    const ge::GeTensorDesc input_desc = op_desc->GetInputDesc(i);
+    const auto origin_format = input_desc.GetOriginFormat();
+    const auto format = input_desc.GetFormat();
+    if (origin_format != format) {
+      GELOGW("Pack [%s] input[%zu] has format conversion (origin=%d, storage=%d), "
+        "only ND format is supported, skip optimization.",
+        op_desc->GetName().c_str(), i, static_cast<int>(origin_format), static_cast<int>(format));
       return false;
     }
   }
