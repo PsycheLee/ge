@@ -1431,6 +1431,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterVOpKernel(const ge::GETaskIn
   GetReduceScatterVParams(task, inputAddr, sendCounts, sendDispls, outputAddr, recvCount);
   void *inputDataPtr = reinterpret_cast<void *>(inputAddr);
   void *outputDataPtr = reinterpret_cast<void *>(outputAddr);
+  HCCL_INFO("[HcomReduceScatterVOpKernel] recvCount: [%s]", recvCount);
 
   // 准备平铺参数
   char tag[TAG_LENGTH];
