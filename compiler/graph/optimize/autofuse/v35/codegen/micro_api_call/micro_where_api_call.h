@@ -17,7 +17,20 @@ class MicroWhereApiCall final : public MicroApiCall {
  public:
   explicit MicroWhereApiCall(const std::string &api_name) : MicroApiCall(api_name) {}
   ~MicroWhereApiCall() override = default;
+  Status Init(const ascir::NodeView &node) override;
   Status Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result) override;
+
+ protected:
+  void GenerateIntermediateTensors(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
+                                    const std::string &dtype_name, std::vector<std::string> &intermediate_tensor_names,
+                                    stringstream &ss);
+  void GenerateNonMaskInputs(const TensorManager &tensor_mng, const TPipe &tpipe,
+                               const std::vector<std::string> &intermediate_tensor_names, stringstream &ss);
+  void GenerateMaskInputs(const TensorManager &tensor_mng, const TPipe &tpipe,
+                           const std::vector<std::string> &intermediate_tensor_names, stringstream &ss);
+  std::string GetDtypeName(const TensorManager &tensor_mng);
+
+  std::vector<bool> input_scalar_;
 };
 }  // namespace codegen
 

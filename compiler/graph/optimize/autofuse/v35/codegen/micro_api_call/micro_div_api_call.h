@@ -17,7 +17,19 @@ class MicroDivApiCall final : public MicroApiCall {
  public:
   explicit MicroDivApiCall(const std::string &api_name) : MicroApiCall(api_name) {}
   ~MicroDivApiCall() override = default;
+  Status Init(const ascir::NodeView &node) override;
   Status Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result) override;
+
+ protected:
+  void GenerateIntermediateTensors(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
+                                    const std::string &dtype_name, std::vector<std::string> &intermediate_tensor_names,
+                                    stringstream &ss);
+  void GenerateOriginalApiCall(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
+                                const std::vector<std::string> &intermediate_tensor_names,
+                                const std::string &input_dtype_name, ge::DataType input_dtype, stringstream &ss);
+  std::string GetDtypeName(const TensorManager &tensor_mng);
+
+  std::vector<bool> input_scalar_;
 };
 }  // namespace codegen
 

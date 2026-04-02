@@ -52,17 +52,12 @@ Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeV
       GE_CHECK_NOTNULL(next_in_anchor);
       const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
       GE_CHECK_NOTNULL(next_node);
-      // step1: 判断节点是否是高阶API，此处优化只针对高阶API
-      if (ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
-        GELOGD("Not support vector function node %s(%s).", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;  // 直接返回， is_supported 为 false
-      }
-      // step2: 若当前节点支持全部是Scalar，则继续校验其他节点
+      // step1: 若当前节点支持全部是Scalar，则继续校验其他节点
       if (ascgen_utils::IsNodeSupportsAllScalar(next_node)) {
         continue;
       }
 
-      // step3: 不支持全部是Scalar，则判断当前输入是Scalar时是否支持，若支持，则继续校验其他节点
+      // step2: 不支持全部是Scalar，则判断当前输入是Scalar时是否支持，若支持，则继续校验其他节点
       std::vector<bool> is_scalar_list;
       GE_ASSERT_SUCCESS(GetNodeScalarInputList(next_node, is_scalar_list));
       const auto idx = static_cast<size_t>(next_in_anchor->GetIdx());
@@ -79,12 +74,12 @@ Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeV
         return ge::SUCCESS;  // 直接返回， is_supported 为 false
       }
 
-      // step4: 判断调换输入是否可以支持，若不支持，则结束
+      // step3: 判断调换输入是否可以支持，若不支持，则结束
       if (!ascgen_utils::IsNodeSupportsScalarIfExchangeInputs(next_node, is_scalar_list)) {
         return ge::SUCCESS;  // 直接返回， is_supported 为 false
       }
 
-      // step5: 若调换的输入已经是scalar，则不支持，结束
+      // step4: 若调换的输入已经是scalar，则不支持，结束
       const int32_t swap_input_index = kSecondInputIndex - static_cast<int32_t>(idx);  // 总共2个输入
       if (ascgen_utils::IsScalarInput(next_node->inputs[swap_input_index].attr.repeats)) {
         GELOGD("The input index 1 of %s[%s] is already scalar, not support swap with %d.", next_node->GetTypePtr(),
@@ -92,13 +87,13 @@ Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeV
         return ge::SUCCESS;  // 直接返回， is_supported 为 false
       }
 
-      // step6: 可以交换顺序，但又不支持全部是Scalar，则不允许输入是相同节点（即输入都是Scalar），结束。
+      // step5: 可以交换顺序，但又不支持全部是Scalar，则不允许输入是相同节点（即输入都是Scalar），结束。
       if (ScheduleUtils::HasSameInput(next_node)) {
         GELOGD("Node %s(%s) has same input, not support.", next_node->GetTypePtr(), next_node->GetNamePtr());
         return ge::SUCCESS;
       }
 
-      // step7: 交换两个输入
+      // step6: 交换两个输入
       GE_ASSERT_SUCCESS(ScheduleUtils::SwapInputIndex(next_node, kFirstInputIndex, kSecondInputIndex));
     }
   }
