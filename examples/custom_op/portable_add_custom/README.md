@@ -114,4 +114,7 @@ find output/custom_opp -maxdepth 6 -type f | sort
 ```
 4. `ASCEND_CUSTOM_OPP_PATH` 应指向 `output/custom_opp`，而不是 `output/`。
 5. 同目录下若存在多个包含同一 op_type 的 so 文件，GE 会按歧义处理并报错，请保持唯一命名。
-6. 若 ATC 日志出现 `ModuleNotFoundError: No module named 'decorator'`（`EC0010`），说明容器 Python 依赖不完整，需要在容器内补齐 `decorator` 包后重试。
+6. 若 ATC 日志出现 `ModuleNotFoundError`（常见为 `decorator/sympy/scipy/attr`，错误码 `EC0010`），说明容器 Python 依赖不完整。可在容器内先补齐后重试：
+```bash
+python3 -m pip install --user decorator sympy scipy attrs cloudpickle psutil pyyaml networkx
+```
