@@ -59,6 +59,7 @@ struct TaskDistributionContext {
   ArgsInfo &args_info;
   uint64_t &args_table_index;
   std::set<int64_t> model_io_offsets;
+  std::unordered_map<int64_t, std::string> &file_constant_offset_to_varname;
 };
 
 struct TaskDistributionImplContext {
