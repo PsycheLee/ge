@@ -418,8 +418,8 @@ static aclError RuntimeV2ModelLoadFromFileWithMem(const char_t *const modelPath,
 }
 
 static aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
-                                            const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr) {
-    auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
+                                            const ge::ModelLoadArg &loadArgs) {
+    auto rtSession = (loadArgs.rt_session != nullptr) ? loadArgs.rt_session :
                                                     acl::AclResourceManager::GetInstance().CreateRtSession();
     ACL_REQUIRES_NOT_NULL(rtSession);
     ge::ModelData modelData;
@@ -2258,7 +2258,8 @@ aclError aclmdlLoadFromFileImpl(const char *modelPath, uint32_t *modelId)
     bool isSupportOm2 = false;
     ACL_REQUIRES_OK(gert::IsOm2Model(modelPath, isSupportOm2));
     if (isSupportOm2) {
-        const aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
+        ge::ModelLoadArg loadArgs{};
+        const aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId, loadArgs);
         if (ret != ACL_SUCCESS) {
             ACL_LOG_ERROR("Load OM2 model from file failed, path [%s], errorCode [%u]", modelPath, ret);
         }
