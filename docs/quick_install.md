@@ -99,7 +99,7 @@ docker run --name cann_container \
 
 - **场景1（仅编译构建）**：
     ```bash
-    git clone https://gitcode.com/cann/ge.git && cp ge/scripts/init_env.sh ./ && rm -rf ge && bash init_env.sh --skip-cann
+    git clone https://gitcode.com/cann/ge.git && cp ge/scripts/init_env.sh ./ && rm -rf ge && bash init_env.sh
     ```
 
 - **场景2（需要运行样例，以910b为例）**：
