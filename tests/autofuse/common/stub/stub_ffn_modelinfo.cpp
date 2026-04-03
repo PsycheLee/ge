@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -39,7 +39,7 @@ ModelInfo GenFFNModelInfo() {
   maxTokens->is_last = false;
   maxTokens->is_node_innerest_dim = false;
   maxTokens->size = sym_maxTokens;
-  
+
   basem1->name = "base_m1";
   basem1->axis_pos = AxisPosition::INNER;
   basem1->bind_multicore = false;
@@ -48,7 +48,7 @@ ModelInfo GenFFNModelInfo() {
   basem1->size = sym_basem1;
   basem1->orig_axis.push_back(maxTokens.get());
   basem1->from_axis = {maxTokens.get()};
-  
+
   ubm->name = "ub_m";
   ubm->axis_pos = AxisPosition::INNER;
   ubm->bind_multicore = false;
@@ -57,7 +57,7 @@ ModelInfo GenFFNModelInfo() {
   ubm->size = sym_ubm;
   ubm->orig_axis.push_back(maxTokens.get());
   ubm->from_axis = {basem1.get()};
-  
+
   basem2->name = "base_m2";
   basem2->axis_pos = AxisPosition::INNER;
   basem2->bind_multicore = false;
@@ -82,7 +82,7 @@ ModelInfo GenFFNModelInfo() {
   n1->is_last = false;
   n1->is_node_innerest_dim = false;
   n1->size = sym_n1;
-  
+
   basen1->name = "base_n1";
   basen1->axis_pos = AxisPosition::INNER;
   basen1->bind_multicore = false;
@@ -101,7 +101,6 @@ ModelInfo GenFFNModelInfo() {
   k1->is_last = false;
   k1->is_node_innerest_dim = false;
   k1->size = sym_k1;
-
 
   Expr expr_n2 = CreateExpr("N2");
   Expr expr_basen2 = CreateExpr("base_n2");
@@ -128,13 +127,14 @@ ModelInfo GenFFNModelInfo() {
   basen2->from_axis = {n2.get()};
 
   Expr btbuf_occupy = ge::sym::Max((CreateExpr(4) * expr_basen1), (CreateExpr(4) * expr_basen2));
-  Expr l0c_occupy = ge::sym::Max((CreateExpr(4) * expr_basen1 * expr_basem1), (CreateExpr(4) * expr_basen2 * expr_basem2));
+  Expr l0c_occupy =
+      ge::sym::Max((CreateExpr(4) * expr_basen1 * expr_basem1), (CreateExpr(4) * expr_basen2 * expr_basem2));
   Expr ub_occupy = (CreateExpr(4) * expr_basen1 * expr_ubm);
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::BTBUF] = btbuf_occupy;
   model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
   model_info.hardware_cons[HardwareDef::UB] = ub_occupy;
-  
+
   Expr m1_cnt = ge::sym::Ceiling(expr_maxTokens / expr_basem1);
   Expr m2_cnt = ge::sym::Ceiling(expr_maxTokens / expr_basem2);
   Expr n1_cnt = ge::sym::Ceiling(expr_n1 / expr_basen1);
@@ -149,29 +149,43 @@ ModelInfo GenFFNModelInfo() {
   Expr mte3_ub = ((CreateExpr(0.01741f) * expr_basen1 * expr_ubm) + CreateExpr(0.22f));
   Expr v_mte3 = mte3_ub * (m1_cnt * n1_cnt * ubm_cnt);
 
-  Expr mte2_n1 = ((CreateExpr(5.01f) / (CreateExpr(27240.69f) + expr_basen1)) + CreateExpr(1051.66f)) * (expr_basen1 / CreateExpr(30421.24f));
-  Expr mte2_n2 = ((CreateExpr(5.01f) / (CreateExpr(27240.69f) + expr_basen2)) + CreateExpr(1051.66f)) * (expr_basen2 / CreateExpr(30421.24f));
+  Expr mte2_n1 = ((CreateExpr(5.01f) / (CreateExpr(27240.69f) + expr_basen1)) + CreateExpr(1051.66f)) *
+                 (expr_basen1 / CreateExpr(30421.24f));
+  Expr mte2_n2 = ((CreateExpr(5.01f) / (CreateExpr(27240.69f) + expr_basen2)) + CreateExpr(1051.66f)) *
+                 (expr_basen2 / CreateExpr(30421.24f));
   Expr mte2_ub = (CreateExpr(0.007f) * expr_basen1 * expr_ubm) + CreateExpr(7.97f);
   Expr v_mte2 = mte2_n1 * n1_cnt + mte2_n2 * n2_cnt + mte2_ub * (m1_cnt * n1_cnt * ubm_cnt);
 
-  Expr expr_m1n1 = ((((CreateExpr(0.05624f) * expr_basem1) + CreateExpr(0.3984f)) * CreateExpr(6.2712e-05f) * expr_k1 * expr_basen1) + (CreateExpr(0.0008295f) * expr_k1 * expr_basen1));
+  Expr expr_m1n1 = ((((CreateExpr(0.05624f) * expr_basem1) + CreateExpr(0.3984f)) * CreateExpr(6.2712e-05f) * expr_k1 *
+                     expr_basen1) +
+                    (CreateExpr(0.0008295f) * expr_k1 * expr_basen1));
   Expr weight_m1n1 = ((CreateExpr(0.05761f) * expr_basen1) + CreateExpr(0.0f));
-  Expr mte2_m1n1 = expr_m1n1  * weight_m1n1;
-  Expr expr_n1m1 = ((((CreateExpr(0.05940f) * expr_basen1) + CreateExpr(20.0944f)) * CreateExpr(6.2712e-05f) * expr_k1 * expr_basem1) + (CreateExpr(0.0008295f) * expr_k1 * expr_basem1));
+  Expr mte2_m1n1 = expr_m1n1 * weight_m1n1;
+  Expr expr_n1m1 = ((((CreateExpr(0.05940f) * expr_basen1) + CreateExpr(20.0944f)) * CreateExpr(6.2712e-05f) * expr_k1 *
+                     expr_basem1) +
+                    (CreateExpr(0.0008295f) * expr_k1 * expr_basem1));
   Expr weight_n1m1 = ((CreateExpr(0.07543f) * expr_k1) + CreateExpr(0.0f));
-  Expr mte2_n1m1 = expr_n1m1  * weight_n1m1;
-  Expr weight1_cube1 = (CreateExpr(0.000216f) * expr_basen1) + (CreateExpr(0.0003614f) * expr_basem1) + (CreateExpr(0.0005757f) * expr_k1);
-  Expr weight2_cube1 = (CreateExpr(0.0f) * expr_k1 * expr_basem1) + (CreateExpr(0.0f) * expr_basem1 * expr_basen1) + (CreateExpr(0.0f) * expr_k1 * expr_basen1);
+  Expr mte2_n1m1 = expr_n1m1 * weight_n1m1;
+  Expr weight1_cube1 = (CreateExpr(0.000216f) * expr_basen1) + (CreateExpr(0.0003614f) * expr_basem1) +
+                       (CreateExpr(0.0005757f) * expr_k1);
+  Expr weight2_cube1 = (CreateExpr(0.0f) * expr_k1 * expr_basem1) + (CreateExpr(0.0f) * expr_basem1 * expr_basen1) +
+                       (CreateExpr(0.0f) * expr_k1 * expr_basen1);
   Expr mte2_cube1 = (mte2_m1n1 + mte2_n1m1) * (n1_cnt * m1_cnt) / (weight1_cube1 + weight2_cube1);
 
-  Expr expr_m2n2 = ((((CreateExpr(0.05624f) * expr_basem2) + CreateExpr(0.3984f)) * CreateExpr(6.2712e-05f) * expr_n1 * expr_basen2) + (CreateExpr(0.0008295f) * expr_n1 * expr_basen2));
+  Expr expr_m2n2 = ((((CreateExpr(0.05624f) * expr_basem2) + CreateExpr(0.3984f)) * CreateExpr(6.2712e-05f) * expr_n1 *
+                     expr_basen2) +
+                    (CreateExpr(0.0008295f) * expr_n1 * expr_basen2));
   Expr weight_m2n2 = ((CreateExpr(0.05761f) * expr_basen2) + CreateExpr(0.0f));
-  Expr mte2_m2n2 = expr_m2n2  * weight_m2n2;
-  Expr expr_n2m2 = ((((CreateExpr(0.05940f) * expr_basen2) + CreateExpr(20.0944f)) * CreateExpr(6.2712e-05f) * expr_n1 * expr_basem2) + (CreateExpr(0.0008295f) * expr_n1 * expr_basem2));
+  Expr mte2_m2n2 = expr_m2n2 * weight_m2n2;
+  Expr expr_n2m2 = ((((CreateExpr(0.05940f) * expr_basen2) + CreateExpr(20.0944f)) * CreateExpr(6.2712e-05f) * expr_n1 *
+                     expr_basem2) +
+                    (CreateExpr(0.0008295f) * expr_n1 * expr_basem2));
   Expr weight_n2m2 = ((CreateExpr(0.07543f) * expr_n1) + CreateExpr(0.0f));
-  Expr mte2_n2m2 = expr_n2m2  * weight_n2m2;
-  Expr weight1_cube2 = (CreateExpr(0.000216f) * expr_basen2) + (CreateExpr(0.0003614f) * expr_basem2) + (CreateExpr(0.0005757f) * expr_n1);
-  Expr weight2_cube2 = (CreateExpr(0.0f) * expr_n1 * expr_basem2) + (CreateExpr(0.0f) * expr_basem2 * expr_basen2) + (CreateExpr(0.0f) * expr_n1 * expr_basen2);
+  Expr mte2_n2m2 = expr_n2m2 * weight_n2m2;
+  Expr weight1_cube2 = (CreateExpr(0.000216f) * expr_basen2) + (CreateExpr(0.0003614f) * expr_basem2) +
+                       (CreateExpr(0.0005757f) * expr_n1);
+  Expr weight2_cube2 = (CreateExpr(0.0f) * expr_n1 * expr_basem2) + (CreateExpr(0.0f) * expr_basem2 * expr_basen2) +
+                       (CreateExpr(0.0f) * expr_n1 * expr_basen2);
   Expr mte2_cube2 = (mte2_m2n2 + mte2_n2m2) * (n2_cnt * m2_cnt) / (weight1_cube2 + weight2_cube2);
   Expr mte2 = mte2_cube1 + mte2_cube2;
 
@@ -182,7 +196,7 @@ ModelInfo GenFFNModelInfo() {
   model_info.tiling_case_id = 0;
   model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_basem1, expr_ubm));
   model_info.output_size = 1;
-  
+
   model_info.arg_list.emplace_back(maxTokens);
   model_info.arg_list.emplace_back(basen1);
   model_info.arg_list.emplace_back(basen2);

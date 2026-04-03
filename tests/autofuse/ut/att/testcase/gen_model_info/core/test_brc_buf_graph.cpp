@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -139,7 +139,7 @@ void BrcBufAfterScheduler1(ge::AscGraph &graph) {
   graph.ApplyReorder(cast0, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
   cast0->attr.sched.loop_axis = z1T.id;
   cast0->outputs[0].attr.vectorized_axis = VectorizedAxis;
-  
+
   auto broadcast = graph.FindNode("broadcast");
   graph.ApplySplit(broadcast, z1T.id, z1t.id);
   graph.ApplySplit(broadcast, z2T.id, z2t.id);
@@ -202,7 +202,7 @@ void BrcBufAfterQueBufAlloc1(ge::AscGraph &graph) {
   load->outputs[0].attr.que.depth = 2;
   load->outputs[0].attr.que.buf_num = 2;
   load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast0 = graph.FindNode("cast0");
   cast0->outputs[0].attr.mem.tensor_id = tensorID++;
   cast0->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -214,7 +214,7 @@ void BrcBufAfterQueBufAlloc1(ge::AscGraph &graph) {
   cast0->outputs[0].attr.que.depth = ge::kIdNone;
   cast0->outputs[0].attr.que.buf_num = ge::kIdNone;
   cast0->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto broadcast = graph.FindNode("broadcast");
   broadcast->outputs[0].attr.mem.tensor_id = tensorID++;
   broadcast->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -238,7 +238,7 @@ void BrcBufAfterQueBufAlloc1(ge::AscGraph &graph) {
   sum->outputs[0].attr.que.depth = ge::kIdNone;
   sum->outputs[0].attr.que.buf_num = ge::kIdNone;
   sum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast1 = graph.FindNode("cast1");
   cast1->outputs[0].attr.mem.tensor_id = tensorID++;
   cast1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -464,7 +464,7 @@ void BrcBufAfterScheduler3(ge::AscGraph &graph) {
   graph.ApplyReorder(cast0, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
   cast0->attr.sched.loop_axis = z1T.id;
   cast0->outputs[0].attr.vectorized_axis = VectorizedAxis;
-  
+
   auto broadcast = graph.FindNode("broadcast");
   graph.ApplySplit(broadcast, z1T.id, z1t.id);
   graph.ApplySplit(broadcast, z2T.id, z2t.id);
@@ -518,7 +518,7 @@ void BrcBufAfterQueBufAlloc3(ge::AscGraph &graph) {
   load->outputs[0].attr.que.depth = 2;
   load->outputs[0].attr.que.buf_num = 2;
   load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast0 = graph.FindNode("cast0");
   cast0->outputs[0].attr.mem.tensor_id = tensorID++;
   cast0->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -530,7 +530,7 @@ void BrcBufAfterQueBufAlloc3(ge::AscGraph &graph) {
   cast0->outputs[0].attr.que.depth = ge::kIdNone;
   cast0->outputs[0].attr.que.buf_num = ge::kIdNone;
   cast0->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto broadcast = graph.FindNode("broadcast");
   broadcast->outputs[0].attr.mem.tensor_id = tensorID++;
   broadcast->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -542,7 +542,7 @@ void BrcBufAfterQueBufAlloc3(ge::AscGraph &graph) {
   broadcast->outputs[0].attr.que.depth = ge::kIdNone;
   broadcast->outputs[0].attr.que.buf_num = ge::kIdNone;
   broadcast->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast1 = graph.FindNode("cast1");
   cast1->outputs[0].attr.mem.tensor_id = tensorID++;
   cast1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -735,7 +735,7 @@ void BrcBufAfterQueBufAlloc4(ge::AscGraph &graph) {
   load->outputs[0].attr.que.depth = 2;
   load->outputs[0].attr.que.buf_num = 2;
   load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast0 = graph.FindNode("cast0");
   cast0->outputs[0].attr.mem.tensor_id = tensorID++;
   cast0->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -759,7 +759,7 @@ void BrcBufAfterQueBufAlloc4(ge::AscGraph &graph) {
   sum->outputs[0].attr.que.depth = ge::kIdNone;
   sum->outputs[0].attr.que.buf_num = ge::kIdNone;
   sum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast1 = graph.FindNode("cast1");
   cast1->outputs[0].attr.mem.tensor_id = tensorID++;
   cast1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -780,4 +780,4 @@ void BrcBufAfterQueBufAlloc4(ge::AscGraph &graph) {
   store->outputs[0].attr.mem.reuse_id = 0;
   store->outputs[0].attr.opt.ref_tensor = 0;
 }
-}
+}  // namespace att

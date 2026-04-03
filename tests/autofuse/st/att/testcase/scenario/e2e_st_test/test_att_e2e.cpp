@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -30,7 +30,7 @@ constexpr const char *kGenDataLog = "./tiling_func.log";
 constexpr const char kSampleDir[] = "./test/sample/";
 constexpr const char kInstallDir[] = "./tests/autofuse/st/att/testcase/sample/";
 
-std::string ReadFile(const std::string& filename) {
+std::string ReadFile(const std::string &filename) {
   std::ifstream file(filename, std::ios::binary);
   std::string content;
 
@@ -63,8 +63,7 @@ bool FileExists(const std::string &directory, const std::string &filename_suffix
   bool ret = false;
   for (const auto &entry : std::filesystem::directory_iterator(directory)) {
     std::string filename = entry.path().filename().string();
-    if (filename.size() >= sizeof(filename_suffix) &&
-        (filename.find(filename_suffix) != std::string::npos)) {
+    if (filename.size() >= sizeof(filename_suffix) && (filename.find(filename_suffix) != std::string::npos)) {
       std::cout << "Found file: " << filename << std::endl;
       ret = true;
     }
@@ -101,15 +100,13 @@ std::string GetGenDataCmd() {
   std::cout << "build_cmd=" << build_cmd << std::endl;
   return build_cmd;
 }
-}
+}  // namespace
 class TestAttE2e : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
   static bool IsGenDataSuccess() {
@@ -118,7 +115,7 @@ class TestAttE2e : public ::testing::Test {
     constexpr int64_t kMaxHbmSize = 180 * 1024 * 1024;
     auto gen_data_cmd = GetGenDataCmd().append(" > ").append(kGenDataLog);
     std::cout << "gen_data_cmd=" << gen_data_cmd << std::endl;
-    auto ret = std::system(gen_data_cmd.c_str());
+    (void)std::system(gen_data_cmd.c_str());
     // 执行失败
     if (ret != 0) {
       auto cat_cmd = std::string("cat ").append(kGenDataLog);
@@ -169,7 +166,7 @@ class TestAttE2e : public ::testing::Test {
 };
 #if 0
 TEST_F(TestAttE2e, test_elementwise_gelu_003) {
-  auto ret = std::system(GetGenCodeCmd("gelu").c_str());
+  (void)std::system(GetGenCodeCmd("gelu").c_str());
   system("pwd");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
@@ -219,7 +216,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
 
 TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
   setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
-  auto ret = std::system(GetGenCodeCmd("gelu_v2").c_str());
+  (void)std::system(GetGenCodeCmd("gelu_v2").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
@@ -266,7 +263,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
 
 TEST_F(TestAttE2e, test_elementwise_gelu_007_autofuse) {
   setenv("ASCEND_GLOBAL_LOG_LEVEL", "1", 1);
-  auto ret = std::system(GetGenCodeCmd("gelu", "autofuse").c_str());
+  (void)std::system(GetGenCodeCmd("gelu", "autofuse").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));

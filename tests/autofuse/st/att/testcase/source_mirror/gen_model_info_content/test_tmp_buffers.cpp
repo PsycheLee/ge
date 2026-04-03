@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -28,31 +28,19 @@ class TestTmpBuffers : public ::testing::Test {
     graph = std::make_shared<ge::AscGraph>("graph");
     EXPECT_NE(graph, nullptr);
   }
-  void TearDown() override {
-  }
+  void TearDown() override {}
   std::shared_ptr<ge::AscGraph> graph;
 };
 
-TEST_F(TestTmpBuffers, case0)
-{
+TEST_F(TestTmpBuffers, case0) {
   att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
   std::map<int64_t, Expr> max_tmp_buffers_map;
   std::vector<ge::TmpBuffer> tmp_buffers;
-  tmp_buffers = {
-      {{CreateExpr(100), 1}},
-      {{CreateExpr(200), 2}},
-      {{CreateExpr(50), 1}},
-      {{CreateExpr(300), 2}}
-  };
+  tmp_buffers = {{{CreateExpr(100), 1}}, {{CreateExpr(200), 2}}, {{CreateExpr(50), 1}}, {{CreateExpr(300), 2}}};
   parser.SaveTmpBufferInfos("", max_tmp_buffers_map, tmp_buffers);
-  tmp_buffers = {
-      {{CreateExpr(220), 1}},
-      {{CreateExpr(200), 2}},
-      {{CreateExpr(50), 1}},
-      {{CreateExpr(300), 2}}
-  };
+  tmp_buffers = {{{CreateExpr(220), 1}}, {{CreateExpr(200), 2}}, {{CreateExpr(50), 1}}, {{CreateExpr(300), 2}}};
   parser.SaveTmpBufferInfos("", max_tmp_buffers_map, tmp_buffers);
   Expr sum = CreateExpr(0.0f);
   for (const auto &pair : max_tmp_buffers_map) {
@@ -60,4 +48,4 @@ TEST_F(TestTmpBuffers, case0)
   }
   EXPECT_EQ(Str(sum), "770");
 }
-}
+}  // namespace att

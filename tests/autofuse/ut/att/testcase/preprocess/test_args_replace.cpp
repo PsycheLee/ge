@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -18,35 +18,27 @@ using namespace att;
 
 class ArgsReplaceUtest : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  void SetUp() override {
-  }
+  void SetUp() override {}
 
-  void TearDown() override {
-  }
-  void dumps(const std::string& res)
-  {
+  void TearDown() override {}
+  void dumps(const std::string &res) {
     std::cout << res << std::endl;
   }
 };
 
-VarInfo StubVarInfo(const uint32_t align,
-                    const Expr& parent_size, bool do_search)
-{
+VarInfo StubVarInfo(const uint32_t align, const Expr &parent_size, bool do_search) {
   VarInfo info;
   info.align = ge::Symbol(align);
   info.from_axis_size = {parent_size};
   info.do_search = do_search;
   return info;
 }
-
 
 // TEST_F(ArgsReplaceUtest, test_init)
 // {
@@ -76,8 +68,7 @@ VarInfo StubVarInfo(const uint32_t align,
 //   EXPECT_TRUE(args_replacer.expr_factors_map_.size() == args_replacer.factor_expr_map_.size());
 // }
 
-TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_1)
-{
+TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_1) {
   ExprInfoMap expr_info_map;
   Expr basem = CreateExpr("basem");
   Expr stepm = CreateExpr("stepm");
@@ -91,15 +82,13 @@ TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_1)
   EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.size() == 1u);
   EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.size() == 1u);
   EXPECT_TRUE(args_replacer.replaced_expr_queue_.size() == 1);
-  EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.find(basem) !=
-              args_replacer.ori_expr_new_expr_map_.end());
+  EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.find(basem) != args_replacer.ori_expr_new_expr_map_.end());
   dumps(Str(args_replacer.ori_expr_new_expr_map_[basem]));
   EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(CreateExpr("basem_base")) !=
               args_replacer.new_expr_ori_expr_map_.end());
 }
 
-TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_1)
-{
+TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_1) {
   ExprInfoMap expr_info_map;
   Expr basem = CreateExpr("basem");
   Expr stepm = CreateExpr("stepm");
@@ -113,8 +102,7 @@ TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_1)
   EXPECT_FALSE(res);
 }
 
-TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_2)
-{
+TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_2) {
   ExprInfoMap expr_info_map;
   Expr basem = CreateExpr("basem");
   Expr stepm = CreateExpr("stepm");
@@ -128,13 +116,11 @@ TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_2)
   EXPECT_TRUE(res);
   EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.size() == 1);
   EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.size() == 1);
-  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(basem) !=
-              args_replacer.new_expr_ori_expr_map_.end());
+  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(basem) != args_replacer.new_expr_ori_expr_map_.end());
   EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_[basem] == basem);
 }
 
-TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_3)
-{
+TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_3) {
   ExprInfoMap expr_info_map;
   Expr basem = CreateExpr("basem");
   Expr stepm = CreateExpr("stepm");
@@ -148,13 +134,11 @@ TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_success_3)
   EXPECT_TRUE(res);
   EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.size() == 1);
   EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.size() == 1);
-  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(basem) !=
-              args_replacer.new_expr_ori_expr_map_.end());
+  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(basem) != args_replacer.new_expr_ori_expr_map_.end());
   EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_[basem] == basem);
 }
 
-TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_2)
-{
+TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_2) {
   ExprInfoMap expr_info_map;
   Expr basem = CreateExpr("basem");
   Expr stepm = CreateExpr("stepm");
@@ -169,8 +153,7 @@ TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_2)
   EXPECT_FALSE(res);
 }
 
-TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_3)
-{
+TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_3) {
   ExprInfoMap expr_info_map;
   Expr basem = CreateExpr("basem");
   Expr stepm = CreateExpr("stepm");
@@ -182,8 +165,7 @@ TEST_F(ArgsReplaceUtest, test_get_leaf_exprs_failed_3)
   EXPECT_FALSE(res);
 }
 
-TEST_F(ArgsReplaceUtest, test_align_replace)
-{
+TEST_F(ArgsReplaceUtest, test_align_replace) {
   ExprInfoMap expr_info_map;
   Expr basem = CreateExpr("basem");
   Expr stepm = CreateExpr("stepm");
@@ -200,8 +182,7 @@ TEST_F(ArgsReplaceUtest, test_align_replace)
   dumps(Str(args_replacer.ori_expr_new_expr_map_[stepm]));
 }
 
-TEST_F(ArgsReplaceUtest, test_factor_replace_1)
-{
+TEST_F(ArgsReplaceUtest, test_factor_replace_1) {
   ExprInfoMap expr_info_map;
   Expr basem = CreateExpr("basem");
   Expr stepm = CreateExpr("stepm");
@@ -213,8 +194,7 @@ TEST_F(ArgsReplaceUtest, test_factor_replace_1)
   args_replacer.factor_expr_map_[basem] = stepm;
   args_replacer.ori_expr_new_expr_map_[basem] = basem;
   args_replacer.GetFactorReplacedVars(stepm);
-  EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.find(stepm) !=
-              args_replacer.ori_expr_new_expr_map_.end());
+  EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.find(stepm) != args_replacer.ori_expr_new_expr_map_.end());
   Expr root_replaces_vars = args_replacer.ori_expr_new_expr_map_[stepm];
   dumps(Str(root_replaces_vars));
   args_replacer.ori_expr_new_expr_map_.clear();
@@ -222,15 +202,13 @@ TEST_F(ArgsReplaceUtest, test_factor_replace_1)
   args_replacer.factor_expr_map_[stepm] = tilem;
   args_replacer.ori_expr_new_expr_map_[basem] = basem;
   args_replacer.GetFactorReplacedVars(stepm);
-  EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.find(stepm) !=
-              args_replacer.ori_expr_new_expr_map_.end());
+  EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_.find(stepm) != args_replacer.ori_expr_new_expr_map_.end());
   Expr no_root_replaces_vars = args_replacer.ori_expr_new_expr_map_[stepm];
   dumps(Str(no_root_replaces_vars));
   EXPECT_FALSE(root_replaces_vars == (no_root_replaces_vars));
 }
 
-TEST_F(ArgsReplaceUtest, test_replace_parent_exprs)
-{
+TEST_F(ArgsReplaceUtest, test_replace_parent_exprs) {
   ExprInfoMap expr_info_map;
   Expr expr_null;
   Expr basem = CreateExpr("basem");
@@ -250,15 +228,14 @@ TEST_F(ArgsReplaceUtest, test_replace_parent_exprs)
   EXPECT_EQ(args_replacer.ori_expr_new_expr_map_.size(), 3);
   EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_[basem] == (basem));
   dumps(Str(args_replacer.ori_expr_new_expr_map_[stepm]));
-  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(CreateExpr("stepm_base"))
-              != args_replacer.new_expr_ori_expr_map_.end());
-  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(CreateExpr("tilem_div_align"))
-              != args_replacer.ori_expr_new_expr_map_.end());
+  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(CreateExpr("stepm_base")) !=
+              args_replacer.new_expr_ori_expr_map_.end());
+  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(CreateExpr("tilem_div_align")) !=
+              args_replacer.ori_expr_new_expr_map_.end());
   dumps(Str(args_replacer.ori_expr_new_expr_map_[tilem]));
 }
 
-TEST_F(ArgsReplaceUtest, test_replace_parent_exprs_2)
-{
+TEST_F(ArgsReplaceUtest, test_replace_parent_exprs_2) {
   ExprInfoMap expr_info_map;
   Expr expr_null;
   Expr basem = CreateExpr("basem");
@@ -278,15 +255,13 @@ TEST_F(ArgsReplaceUtest, test_replace_parent_exprs_2)
   EXPECT_EQ(args_replacer.ori_expr_new_expr_map_.size(), 3);
   EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_[basem] == (basem));
   dumps(Str(args_replacer.ori_expr_new_expr_map_[stepm]));
-  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(CreateExpr("stepm_base"))
-              != args_replacer.new_expr_ori_expr_map_.end());
-  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(tilem)
-              != args_replacer.ori_expr_new_expr_map_.end());
+  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(CreateExpr("stepm_base")) !=
+              args_replacer.new_expr_ori_expr_map_.end());
+  EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_.find(tilem) != args_replacer.ori_expr_new_expr_map_.end());
   EXPECT_TRUE(args_replacer.new_expr_ori_expr_map_[tilem] == (tilem));
 }
 
-TEST_F(ArgsReplaceUtest, test_replace_naive_exprs)
-{
+TEST_F(ArgsReplaceUtest, test_replace_naive_exprs) {
   ExprInfoMap expr_info_map;
   Expr expr_null;
   Expr basem = CreateExpr("basem");
@@ -301,8 +276,7 @@ TEST_F(ArgsReplaceUtest, test_replace_naive_exprs)
   EXPECT_TRUE(args_replacer.ori_expr_new_expr_map_[tilem] == (tilem));
 }
 
-TEST_F(ArgsReplaceUtest, test_get_result)
-{
+TEST_F(ArgsReplaceUtest, test_get_result) {
   ExprInfoMap expr_info_map;
   Expr expr_null;
   Expr basem = CreateExpr("basem");
@@ -322,9 +296,7 @@ TEST_F(ArgsReplaceUtest, test_get_result)
   EXPECT_TRUE(replacements.find(stepm) != replacements.end());
 }
 
-
-TEST_F(ArgsReplaceUtest, test_do_replace)
-{
+TEST_F(ArgsReplaceUtest, test_do_replace) {
   ExprInfoMap expr_info_map;
   Expr expr_null;
   Expr basem = CreateExpr("basem");

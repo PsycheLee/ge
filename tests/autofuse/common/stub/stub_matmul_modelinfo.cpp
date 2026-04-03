@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -43,7 +43,7 @@ ModelInfo GenMatmulModelInfo() {
   m->is_last = false;
   m->is_node_innerest_dim = false;
   m->size = sym_m;
-  
+
   tilem->name = "tilem";
   tilem->axis_pos = AxisPosition::INNER;
   tilem->bind_multicore = false;
@@ -81,7 +81,7 @@ ModelInfo GenMatmulModelInfo() {
   n->is_last = false;
   n->is_node_innerest_dim = false;
   n->size = sym_n;
-  
+
   tilen->name = "tilen";
   tilen->axis_pos = AxisPosition::INNER;
   tilen->bind_multicore = false;
@@ -99,7 +99,6 @@ ModelInfo GenMatmulModelInfo() {
   basen->size = sym_basen;
   basen->orig_axis.push_back(n.get());
   basen->from_axis = {tilen.get()};
-
 
   // setk
   Expr expr_k = CreateExpr("k_size");
@@ -165,11 +164,11 @@ ModelInfo GenMatmulModelInfo() {
   model_info.arg_list.emplace_back(n);
   model_info.arg_list.emplace_back(k);
 
-  Expr l0a_occupy =  expr_basem * expr_basek * CreateExpr(4);
-  Expr l0b_occupy =  expr_basek * expr_basen * CreateExpr(4);
-  Expr l0c_occupy =  expr_basem * expr_basen * CreateExpr(4);
-  Expr l1_occupy =  (expr_stepka * expr_basem * CreateExpr(4)) + (expr_stepkb * expr_basen * CreateExpr(4));
-  Expr l2_occupy =  (expr_tilen * expr_tilem * CreateExpr(2)) + ((expr_tilen + expr_tilem) * expr_k * CreateExpr(2));
+  Expr l0a_occupy = expr_basem * expr_basek * CreateExpr(4);
+  Expr l0b_occupy = expr_basek * expr_basen * CreateExpr(4);
+  Expr l0c_occupy = expr_basem * expr_basen * CreateExpr(4);
+  Expr l1_occupy = (expr_stepka * expr_basem * CreateExpr(4)) + (expr_stepkb * expr_basen * CreateExpr(4));
+  Expr l2_occupy = (expr_tilen * expr_tilem * CreateExpr(2)) + ((expr_tilen + expr_tilem) * expr_k * CreateExpr(2));
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
@@ -177,9 +176,10 @@ ModelInfo GenMatmulModelInfo() {
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::UB] = CreateExpr(0L);
-  
+
   Expr tile_cnt = ((expr_n / expr_tilen) * (expr_m / expr_tilem));
-  Expr base_cnt = ge::sym::Max(ge::sym::kSymbolOne, (((expr_tilem / expr_basem) * (expr_tilen / expr_basen)) / expr_corenum));
+  Expr base_cnt =
+      ge::sym::Max(ge::sym::kSymbolOne, (((expr_tilem / expr_basem) * (expr_tilen / expr_basen)) / expr_corenum));
   Expr al1_cnt = expr_k / expr_stepka;
   Expr bl1_cnt = expr_stepka / expr_stepkb;
   Expr l1_cnt = al1_cnt * bl1_cnt;
@@ -190,16 +190,21 @@ ModelInfo GenMatmulModelInfo() {
   Expr l0_mte1 = al0_mte1 + bl0_mte1;
   Expr mte1 = (tile_cnt * base_cnt * l1_cnt * l0_cnt) * l0_mte1;
   std::cout << "mte1: " << mte1 << std::endl;
-  
-  Expr l0_mac = ge::sym::Ceiling(expr_basem / CreateExpr(16)) * ge::sym::Ceiling(expr_basek / CreateExpr(16)) * ge::sym::Ceiling(expr_basen / CreateExpr(16));
+
+  Expr l0_mac = ge::sym::Ceiling(expr_basem / CreateExpr(16)) * ge::sym::Ceiling(expr_basek / CreateExpr(16)) *
+                ge::sym::Ceiling(expr_basen / CreateExpr(16));
   Expr mac = (tile_cnt * base_cnt * l1_cnt * l0_cnt) * l0_mac;
   std::cout << "mac: " << mac << std::endl;
-  
-  Expr al1_mte2 = (((expr_basem * expr_stepka) * CreateExpr(2)) / (CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne, (CreateExpr(256) / expr_stepka)))) + CreateExpr(210);
-  Expr bl1_mte2 = (((expr_stepkb * expr_basen) * CreateExpr(2)) / (CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne, (CreateExpr(256) / expr_basen)))) + CreateExpr(210);
+
+  Expr al1_mte2 = (((expr_basem * expr_stepka) * CreateExpr(2)) /
+                   (CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne, (CreateExpr(256) / expr_stepka)))) +
+                  CreateExpr(210);
+  Expr bl1_mte2 = (((expr_stepkb * expr_basen) * CreateExpr(2)) /
+                   (CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne, (CreateExpr(256) / expr_basen)))) +
+                  CreateExpr(210);
   Expr mte2 = tile_cnt * base_cnt * al1_cnt * (al1_mte2 + (bl1_cnt * bl1_mte2));
   std::cout << "mte2: " << mte2 << std::endl;
-  
+
   Expr base_fixpipe = ((expr_basem * expr_basen) * CreateExpr(4)) / CreateExpr(32);
   Expr fixpipe = (tile_cnt * base_cnt) * base_fixpipe;
 

@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -16,7 +16,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   /* 以下仅作为示例参考代码 */
   auto ONE = ge::expression::Expression::CreateExpression(1);
   // Expression::CreateExpression:创建一个符号，用于表达原始轴的大小，注意原始轴的大小是tiling函数运行时TilingContext的输入
-  auto ND = ge::expression::Expression::CreateExpression("ND"); // 创建一个变量符号ND
+  auto ND = ge::expression::Expression::CreateExpression("ND");  // 创建一个变量符号ND
   // AscGraph::CreateAxis:创建一根轴
   auto nd = graph.CreateAxis("nd", ND);
   std::initializer_list<ge::AxisId> elementwise_axis = {nd.id};
@@ -24,11 +24,11 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   std::initializer_list<ge::expression::ExpressionPtr> elementwise_stride = {ONE};
   // 定义输入节点
   int32_t exec_order = 0;
-  Data input("input", graph); // 定义Data输入参数
-  input.attr.sched.exec_order = exec_order++; // 设置调度顺序
-  input.attr.sched.axis = elementwise_axis; // 设置调度轴
-  input.y.dtype = ge::DT_FLOAT; // 设置类型
-  *input.y.axis = elementwise_axis; // 设置节点轴信息
+  Data input("input", graph);                  // 定义Data输入参数
+  input.attr.sched.exec_order = exec_order++;  // 设置调度顺序
+  input.attr.sched.axis = elementwise_axis;    // 设置调度轴
+  input.y.dtype = ge::DT_FLOAT;                // 设置类型
+  *input.y.axis = elementwise_axis;            // 设置节点轴信息
   *input.y.repeats = elementwise_repeat;
   *input.y.strides = elementwise_stride;
   // 定义加载节点

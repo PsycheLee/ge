@@ -1,17 +1,16 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #include "stub_solver_model_info.h"
 namespace att {
-ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
-{
+ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type) {
   ModelInfo model_info;
   Expr default_expr;
   bool is_const = true;
@@ -55,7 +54,7 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   map_info[1] = {INT64_MAX};
   map_info[2] = {3};
   map_info[3] = {4};
-  
+
   tilem->name = "tilem";
   tilem->axis_pos = AxisPosition::INNER;
   tilem->bind_multicore = false;
@@ -119,7 +118,7 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   n->is_last = false;
   n->is_node_innerest_dim = false;
   n->size = sym_n;
-  
+
   tilen->name = "tilen";
   tilen->axis_pos = AxisPosition::INNER;
   tilen->bind_multicore = false;
@@ -147,7 +146,6 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   basen->orig_axis.push_back(n.get());
   basen->from_axis = {stepn.get()};
 
-
   model_info.arg_list.emplace_back(n);
   model_info.arg_list.emplace_back(tilen);
   model_info.arg_list.emplace_back(stepn);
@@ -166,7 +164,6 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   k->size = sym_k;
   model_info.arg_list.emplace_back(k);
 
-
   Expr l0a_occupy = expr_basem * expr_k * CreateExpr(4);
   Expr l0b_occupy = expr_k * expr_basen * CreateExpr(4);
   Expr l0c_occupy = expr_basem * expr_basen * CreateExpr(4);
@@ -181,7 +178,7 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::UB] = expr_m * CreateExpr(10);
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
-  
+
   Expr mac = ((expr_basem * expr_basen * expr_k) / (CreateExpr(16) * CreateExpr(256)));
   Expr mte = (((expr_stepm * expr_k) / CreateExpr(32)) + ((expr_stepn * expr_k) / CreateExpr(32)));
   model_info.objects[PipeType::AIC_MAC] = mac;

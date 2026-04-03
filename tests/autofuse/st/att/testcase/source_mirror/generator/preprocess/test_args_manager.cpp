@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -25,26 +25,22 @@ using namespace att;
 
 class TestArgManager : public ::testing::Test {
  public:
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  
+
   void SetUp() override {
     model_info_ = CreateModelInfo();
   }
 
-  void TearDown() override {
-  }
- ModelInfo model_info_;
+  void TearDown() override {}
+  ModelInfo model_info_;
 };
 
-std::set<std::string> GetVarsName(const std::vector<Expr>& args)
-{
+std::set<std::string> GetVarsName(const std::vector<Expr> &args) {
   std::set<std::string> vars_set;
   for (const auto arg : args) {
     DUMPS(Str(arg));
@@ -71,8 +67,7 @@ TEST_F(TestArgManager, test_split_args) {
   }
 }
 
-TEST_F(TestArgManager, process_no_replace)
-{
+TEST_F(TestArgManager, process_no_replace) {
   ArgsManager args_manager(model_info_);
   EXPECT_TRUE(args_manager.Process(false));
   auto search_args = args_manager.GetSearchableVars();
@@ -171,8 +166,8 @@ TEST_F(TestArgManager, process_no_replace)
   EXPECT_TRUE(args_manager.GetMaxValue(CreateExpr("tilem_size")) == (CreateExpr("m_size")));
 
   EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("basem_size")) == (CreateExpr("m_size")));
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size")) == (CreateExpr(16)));   // align
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("tilem_size")) == (CreateExpr(16)));   // align
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size")) == (CreateExpr(16)));  // align
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("tilem_size")) == (CreateExpr(16)));  // align
   EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("k_size")) == (CreateExpr(128)));
 
   EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("basem_size"))[0] == (CreateExpr("stepm_size")));
@@ -189,16 +184,14 @@ TEST_F(TestArgManager, process_no_replace)
   EXPECT_TRUE(innerest_dims_set == target_innerest_dims);
 }
 
-TEST_F(TestArgManager, process_do_replace)
-{
+TEST_F(TestArgManager, process_do_replace) {
   ArgsManager args_manager(model_info_);
   EXPECT_TRUE(args_manager.Process(true));
   EXPECT_EQ(args_manager.GetTilingCaseId(), 0);
   auto search_args = args_manager.GetSearchableVars();
   auto search_args_set = GetVarsName(search_args);
-  std::set<std::string> target_search_args = {"tilem_size_div_align", "stepm_size_div_align",
-                                              "basem_size_base", "tilen_size_div_align",
-                                              "stepn_size_div_align", "basen_size_base"};
+  std::set<std::string> target_search_args = {"tilem_size_div_align", "stepm_size_div_align", "basem_size_base",
+                                              "tilen_size_div_align", "stepn_size_div_align", "basen_size_base"};
   EXPECT_TRUE(search_args_set == target_search_args);
 
   auto input_args = args_manager.GetInputVars();
@@ -296,10 +289,11 @@ TEST_F(TestArgManager, process_do_replace)
   EXPECT_FALSE(args_manager.GetMaxValue(CreateExpr("stepm_size_div_align")) == (CreateExpr("m_size")));
   EXPECT_FALSE(args_manager.GetMaxValue(CreateExpr("tilem_size_div_align")) == (CreateExpr("m_size")));
 
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("basem_size_base")) == (ge::sym::Log((CreateExpr("m_size") / CreateExpr(16)), CreateExpr(2))));
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("basem_size_base")) ==
+              (ge::sym::Log((CreateExpr("m_size") / CreateExpr(16)), CreateExpr(2))));
   DUMPS(Str(args_manager.GetDefaultInitValue(CreateExpr("basem_size_base"))));
-  EXPECT_FALSE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == (CreateExpr(16)));   // align
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == ge::sym::kSymbolOne);   // align
+  EXPECT_FALSE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == (CreateExpr(16)));    // align
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == ge::sym::kSymbolOne);  // align
   DUMPS(Str(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align"))));
   EXPECT_FALSE(args_manager.GetDefaultInitValue(CreateExpr("tilem_size_div_align")) == (CreateExpr(16)));
   EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("tilem_size_div_align")) == ge::sym::kSymbolOne);
@@ -317,20 +311,18 @@ TEST_F(TestArgManager, process_do_replace)
 
   auto innerest_dims = args_manager.GetNodeInnerestDimSizes();
   auto innerest_dims_set = GetVarsName(innerest_dims);
-  std::set<std::string> target_innerest_dims = {"tilem_size_div_align", "stepm_size_div_align",
-                                              "basem_size_base", "tilen_size_div_align",
-                                              "stepn_size_div_align", "basen_size_base"};
+  std::set<std::string> target_innerest_dims = {"tilem_size_div_align", "stepm_size_div_align", "basem_size_base",
+                                                "tilen_size_div_align", "stepn_size_div_align", "basen_size_base"};
   EXPECT_TRUE(innerest_dims_set == target_innerest_dims);
 }
 
-TEST_F(TestArgManager, process_replace_after_no_replace)
-{
+TEST_F(TestArgManager, process_replace_after_no_replace) {
   ArgsManager args_manager(model_info_);
   EXPECT_TRUE(args_manager.Process(false));
   auto ori_search_args = args_manager.GetSearchableVars();
   auto ori_search_args_set = GetVarsName(ori_search_args);
   std::set<std::string> ori_target_search_args = {"tilem_size", "stepm_size", "basem_size",
-                                              "tilen_size", "stepn_size", "basen_size"};
+                                                  "tilen_size", "stepn_size", "basen_size"};
   EXPECT_TRUE(ori_search_args_set == ori_target_search_args);
 
   auto input_args = args_manager.GetInputVars();
@@ -357,8 +349,8 @@ TEST_F(TestArgManager, process_replace_after_no_replace)
   EXPECT_TRUE(manager_solved_args_set == target_solved_args);
   auto search_args = args_manager.GetSearchableVars();
   auto search_args_set = GetVarsName(search_args);
-  std::set<std::string> target_search_args = {"tilem_size_div_align", "stepm_size_div_align",
-                                              "tilen_size_div_align", "stepn_size_div_align"};
+  std::set<std::string> target_search_args = {"tilem_size_div_align", "stepm_size_div_align", "tilen_size_div_align",
+                                              "stepn_size_div_align"};
   EXPECT_TRUE(search_args_set == target_search_args);
   auto replaced_vars = args_manager.GetVarsRelations();
   EXPECT_FALSE(replaced_vars.empty());
@@ -400,11 +392,11 @@ TEST_F(TestArgManager, IsConcatOuterDim) {
   Expr undefined_var = CreateExpr("undefined_var");
 
   ArgsManager manager(model_info_);
-  
+
   VarInfo info1;
   info1.is_concat_outer_dim = true;
   manager.vars_infos_[var1] = info1;
-  
+
   VarInfo info2;
   info2.is_concat_outer_dim = false;
   manager.vars_infos_[var2] = info2;
@@ -419,11 +411,11 @@ TEST_F(TestArgManager, IsConcatInnerDim) {
   Expr undefined_var = CreateExpr("undefined_var");
 
   ArgsManager manager(model_info_);
-  
+
   VarInfo info1;
-  info1.is_concat_inner_dim= true;
+  info1.is_concat_inner_dim = true;
   manager.vars_infos_[var1] = info1;
-  
+
   VarInfo info2;
   info2.is_concat_inner_dim = false;
   manager.vars_infos_[var2] = info2;
@@ -457,8 +449,8 @@ TEST_F(TestArgManager, test_small_shape_pattern) {
   TilingCodeGenConfig config;
   TilingModelInfo model_infos{model_info};
   ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
-    "op", config, model_infos, score_funcs, false));
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
+      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
   ArgsManager args_manager(model_info);
   EXPECT_TRUE(args_manager.Process(true));
   EXPECT_FALSE(impl->HitSmallShapePattern(args_manager));
@@ -471,19 +463,18 @@ TEST_F(TestArgManager, test_small_shape_pattern_case2) {
   SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
   AttAxisPtr z0 = std::make_shared<AttAxis>();
   z0->axis_pos = AxisPosition::ORIGIN;
-  z0->size = sym_m; 
+  z0->size = sym_m;
   z0->name = "z0";
 
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
   AttAxisPtr z0t = std::make_shared<AttAxis>();
   z0t->axis_pos = AxisPosition::INNER;
-  z0t->size = sym_n; 
+  z0t->size = sym_n;
   z0t->name = "z0t";
   z0t->orig_axis.emplace_back(z0.get());
-  
+
   model_info.arg_list.emplace_back(z0);
   model_info.arg_list.emplace_back(z0t);
-
 
   std::map<HardwareDef, Expr> hardware_cons;
   hardware_cons[HardwareDef::UB] = CreateExpr(1024) * s1;
@@ -492,8 +483,8 @@ TEST_F(TestArgManager, test_small_shape_pattern_case2) {
   TilingCodeGenConfig config;
   TilingModelInfo model_infos = {model_info};
   ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
-    "op", config, model_infos, score_funcs, false));
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
+      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
   ArgsManager args_manager(model_info);
   EXPECT_TRUE(args_manager.Process(true));
   EXPECT_TRUE(impl->HitSmallShapePattern(args_manager));

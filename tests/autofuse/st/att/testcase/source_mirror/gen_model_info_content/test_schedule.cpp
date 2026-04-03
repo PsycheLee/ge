@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <iostream>
 #include <fstream>
 #include "gtest/gtest.h"
@@ -21,15 +22,14 @@
 #include "test_common_utils.h"
 
 using namespace att;
+using namespace att::test;
 using namespace ge::ascir_op;
 class TestSchedule : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {
@@ -45,10 +45,9 @@ class TestSchedule : public ::testing::Test {
   }
 };
 
-
 /**
  * 测试场景1：按基本块分多核
- * (z0, z1) -> (z0T, z0t, z1T, z1t) -> (z0T, z1T, z0t, z1t) -> (z0Tz1T, z0t, z1t) -> (z0Tz1TB, z0Tz1Tb, z0t, z1t)  
+ * (z0, z1) -> (z0T, z0t, z1T, z1t) -> (z0T, z1T, z0t, z1t) -> (z0Tz1T, z0t, z1t) -> (z0Tz1TB, z0Tz1Tb, z0t, z1t)
  */
 void OriGraphBasicBlock(ge::AscGraph &graph) {
   auto ONE = ge::sym::kSymbolOne;
@@ -86,8 +85,6 @@ void OriGraphBasicBlock(ge::AscGraph &graph) {
   *data_out.y.strides = strides;
 }
 
-
-
 void ScheduleBasicBlock(ge::AscGraph &graph) {
   auto z0 = graph.GetAllAxis()[0]->id;
   auto z1 = graph.GetAllAxis()[1]->id;
@@ -107,7 +104,6 @@ void ScheduleBasicBlock(ge::AscGraph &graph) {
   graph.ApplySplit(load, z0Tz1TB->id, z0Tz1Tb->id);
   load->attr.sched.loop_axis = z0Tz1Tb->id;
   load->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
-
 }
 
 void MemoryAllocBasicBlock(ge::AscGraph &graph) {
@@ -190,7 +186,6 @@ void ScheduleReduceScalar(ge::AscGraph &graph) {
   graph.ApplySplit(reduce_sum, z0B->id, z0b->id);
   reduce_sum->attr.sched.loop_axis = z1T->id;
   reduce_sum->outputs[0].attr.vectorized_axis = {z1t->id};
-
 }
 
 void MemoryReduceScalar(ge::AscGraph &graph) {
@@ -211,7 +206,6 @@ void MemoryReduceScalar(ge::AscGraph &graph) {
   reduce_sum->outputs[0].attr.buf.id = reudeBuf;
 }
 
-extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 TEST_F(TestSchedule, case0) {
   std::vector<ge::AscGraph> graphs;
   std::vector<att::ModelInfo> model_info_list;
@@ -239,7 +233,7 @@ TEST_F(TestSchedule, case0) {
   auto res = GenTilingImpl(op_name, graphs, options);
   EXPECT_EQ(res, true);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_special.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_special.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

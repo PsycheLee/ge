@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -36,8 +36,7 @@ class SelectModelST : public ::testing::Test {
     std::cout << "Test begin." << std::endl;
   }
 
-  void SetUp() override {
-  }
+  void SetUp() override {}
 
   void TearDown() override {
     // 清理测试生成的临时文件
@@ -78,7 +77,7 @@ TEST_F(SelectModelST, st_test_select_model) {
   std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   std::system("g++ -DDEBUG tiling_func_select_main_fa.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_select_main_fa");
-  auto ret = std::system("./tiling_func_select_main_fa > ./info.log");
+  (void)std::system("./tiling_func_select_main_fa > ./info.log");
   EXPECT_EQ(ret, 0);
 
   bool valid_tilingkey = CheckValidTilingkey();

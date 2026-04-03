@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <fstream>
 #include <regex>
 #include "gtest/gtest.h"
@@ -20,8 +21,7 @@
 #include "test_common_utils.h"
 
 using namespace att;
-
-extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
+using namespace att::test;
 
 class TestAttLog : public ::testing::Test {
  public:
@@ -58,7 +58,8 @@ class TestAttLog : public ::testing::Test {
     std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_attlog_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
     autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-    std::string build_cmd = "g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*_tiling_func.cpp -DLOG_CPP -I ./ -I ./stub";
+    std::string build_cmd =
+        "g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*_tiling_func.cpp -DLOG_CPP -I ./ -I ./stub";
     build_cmd.append(ResultCheckerUtils::GetDependAscendIncPath()).append(" -o tiling_func_log_main");
     std::system(build_cmd.c_str());
   }
@@ -67,10 +68,10 @@ class TestAttLog : public ::testing::Test {
     // 清理测试生成的临时文件
     autofuse::test::CleanupTestArtifacts();
   }
- ModelInfo model_info_;
+  ModelInfo model_info_;
 };
 
-bool CheckOutput(const std::string& pattern) {
+bool CheckOutput(const std::string &pattern) {
   std::string str;
   std::string line;
   std::ifstream file("./att_info.log");
@@ -87,34 +88,30 @@ bool CheckOutput(const std::string& pattern) {
   return it != end;
 }
 
-TEST_F(TestAttLog, test_att_logd)
-{
-  auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
+TEST_F(TestAttLog, test_att_logd) {
+  (void)std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]Start initializing the input."));
   EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]The solver executed successfully."));
 }
 
-TEST_F(TestAttLog, test_att_logi)
-{
-  auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
+TEST_F(TestAttLog, test_att_logi) {
+  (void)std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[INFO\\]\\[OpTest6\\]The user didn't specify tiling_case_id, iterate all templates."));
 }
 
-TEST_F(TestAttLog, test_att_logw)
-{
-  auto ret = std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
+TEST_F(TestAttLog, test_att_logw) {
+  (void)std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[WARNING\\]\\[OpTest6\\]The solver executed failed."));
 }
 
-TEST_F(TestAttLog, test_att_loge)
-{
-  auto ret = std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
+TEST_F(TestAttLog, test_att_loge) {
+  (void)std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[ERROR\\]\\[OpTest6\\]Failed to execute tiling func."));

@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -23,8 +23,8 @@ using namespace ge::ascir_op;
 class TestGenModelInfo : public ::testing::Test {
  public:
   void TearDown() override {
-     // 清理测试生成的临时文件
-     autofuse::test::CleanupTestArtifacts();
+    // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
   }
 };
 
@@ -52,7 +52,7 @@ TEST_F(TestGenModelInfo, case0)
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), ge::SUCCESS);
 
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -79,7 +79,7 @@ TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
   options.emplace(kGenConfigType, "HighPerf");
   EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system("sed -i 's/TilingData/graphTilingData/g' tiling_func_main_fa.cpp");
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
@@ -130,7 +130,7 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), ge::SUCCESS);
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ tiling_func_main_fa.cpp FA_tiling_func.cpp -I ./ -o tiling_func_main_fa");
@@ -163,7 +163,7 @@ TEST_F(TestGenModelInfo, input_check_01)
   ge::AscGraph graph("graph");
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
-  
+
   auto B = ge::Symbol("B");
   auto N = ge::Symbol("N");
   auto G = ge::Symbol("G");
@@ -206,7 +206,7 @@ TEST_F(TestGenModelInfo, input_check_02)
   ge::AscGraph graph("graph");
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
-  
+
   auto B = ge::Symbol("B");
   auto N = ge::Symbol("N");
   auto G = ge::Symbol("G");
@@ -250,7 +250,7 @@ TEST_F(TestGenModelInfo, input_check_03)
   ge::AscGraph graph("graph");
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
-  
+
   auto B = ge::Symbol("B");
   auto N = ge::Symbol("N");
   auto G = ge::Symbol("G");
@@ -294,7 +294,7 @@ TEST_F(TestGenModelInfo, input_check_04)
   ge::AscGraph graph("graph");
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
-  
+
   auto B = ge::Symbol("B");
   auto N = ge::Symbol("N");
   auto G = ge::Symbol("G");
@@ -338,7 +338,7 @@ TEST_F(TestGenModelInfo, input_check_05)
   ge::AscGraph graph("graph");
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
-  
+
   auto B = ge::Symbol("B");
   auto N = ge::Symbol("N");
   auto G = ge::Symbol("G");
@@ -386,7 +386,7 @@ TEST_F(TestGenModelInfo, input_check_06)
   ge::AscGraph graph("graph");
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
-  
+
   auto B = ge::Symbol("B");
   auto N = ge::Symbol("N");
   auto G = ge::Symbol("G");
@@ -512,7 +512,7 @@ TEST_F(TestGenModelInfo, OptionTest05)
   std::string op_name = "FA";
   EXPECT_EQ(GenTilingImpl(op_name, graphs, options), true);
 
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -602,7 +602,7 @@ TEST_F(TestGenModelInfo, case_axes_reorder)
   FaAfterQueBufAlloc(graph);
   graphs.emplace_back(graph);
 
-  
+
   std::map<std::string, std::string> options;
   options[kOutputFilePath] = "./";
   options[kGenConfigType] = "AxesReorder";
@@ -612,7 +612,7 @@ TEST_F(TestGenModelInfo, case_axes_reorder)
 
   EXPECT_TRUE(GenTilingImpl("FA", graphs, options));
 
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

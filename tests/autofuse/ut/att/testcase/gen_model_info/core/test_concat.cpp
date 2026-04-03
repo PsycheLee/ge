@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -17,23 +17,22 @@
 #include "base/att_const_values.h"
 #include "graph_construct_utils.h"
 #include "test_common_utils.h"
+#include "common_gen_utils.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
-constexpr int64_t ID_NONE = -1; //取多少？
+constexpr int64_t ID_NONE = -1;  //取多少？
 using namespace ge;
-using HintGraph=AscGraph;
-}
+using HintGraph = AscGraph;
+}  // namespace ascir
 using namespace att;
 
 class TestGenConcat : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {
@@ -63,59 +62,6 @@ std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
   }
 
   return oss.str();
-}
-
-void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result) {
-  const std::string tiling_head = "TilingHead";  // TilingHead作为开头拼接其他文件
-  const std::string tiling_data = "TilingData";  // 要排除的 TilingData 子串
-  result += RemoveAutoFuseTilingHeadGuards(tilings.at(tiling_head));  // 删除头文件的宏保护，cpp文件不需要
-  const std::string include_str = "#include \"autofuse_tiling_func_common.h\"";
-
-  // 遍历所有非 TilingHead 和 TilingData 的条目，去掉第一行后拼接
-  for (const auto &[key, value] : tilings) {
-    if (key == tiling_head || key.find(tiling_data) != std::string::npos) {
-      continue;
-    }
-
-    // 查找并跳过第一行头文件行
-    size_t include_pos = value.find(include_str);
-    if (include_pos != std::string::npos) {
-      // 找到 include 行，跳过它，并去掉后面的换行符
-      size_t content_start = include_pos + include_str.length();
-      while (content_start < value.size() && (value[content_start] == '\n' || value[content_start] == '\r')) {
-        content_start++;
-      }
-      result += value.substr(content_start);
-    } else {
-      // 如果没有 include 行，直接拼接整个内容
-      result += value;
-    }
-
-    if (!result.empty() && result.back() != '\n') {
-      result += '\n';
-    }
-  }
-}
-void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name) {
-    std::string content;
-    std::ifstream in_file(file_name);
-    if (in_file.is_open()) {
-        std::string line;
-        while (std::getline(in_file, line)) {
-            content += line + "\n";
-        }
-        in_file.close();
-    }
-
-    std::ofstream out_file;
-    out_file.open(file_name, std::ios::out);
-    out_file << "#ifndef " << macro_name << "\n";
-    out_file << "#define " << macro_name << "\n";
-    out_file << "\n";
-    out_file << content;
-    out_file << "\n";
-    out_file << "#endif // " << macro_name << "\n";
-    out_file.close();
 }
 void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   auto ONE = ge::sym::kSymbolOne;
@@ -187,7 +133,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   mean.x = {x1Local.y, x2Local.y, biasLocal.y};
   mean.attr.sched.exec_order = exec_order++;
   mean.attr.sched.axis = {a.id, r.id, bl.id};
-  mean.y.dtype = ge::DT_FLOAT;        // x fp32
+  mean.y.dtype = ge::DT_FLOAT;  // x fp32
   *mean.y.axis = {a.id, r.id, bl.id};
   *mean.y.repeats = {A, R, ONE};
   *mean.y.strides = {R, ONE, ZERO};
@@ -222,7 +168,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   rstd.attr.sched.exec_order = exec_order++;
   rstd.attr.sched.axis = {a.id, r.id, bl.id};
   rstd.x = {mean.y, mean.y, one.y};
-  rstd.y.dtype = ge::DT_FLOAT;      // x-mean
+  rstd.y.dtype = ge::DT_FLOAT;  // x-mean
   *rstd.y.axis = {a.id, r.id, bl.id};
   *rstd.y.repeats = {A, R, ONE};
   *rstd.y.strides = {R, ONE, ZERO};
@@ -371,7 +317,7 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   auto r = graph.FindAxis(1)->id;
   auto bl = graph.FindAxis(2)->id;
 
-  auto [aBO, aBI] = graph.BlockSplit(a, "nbi", "nbo");   // AB Ab
+  auto [aBO, aBI] = graph.BlockSplit(a, "nbi", "nbo");         // AB Ab
   auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii", "nio");  // AbT Abt
   // graph.UpdateAxisAlign(aBI.id, 1u);
   // graph.UpdateAxisAlign(aBII.id, 8u);
@@ -406,15 +352,15 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   x2Local->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto biasLocal = graph.FindNode("biasLocal");
-  graph.ApplySplit(biasLocal,aBO->id, aBI->id);
+  graph.ApplySplit(biasLocal, aBO->id, aBI->id);
   graph.ApplySplit(biasLocal, aBIO->id, aBII->id);
   biasLocal->attr.sched.loop_axis = aBIO->id;
   biasLocal->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto mean = graph.FindNode("mean");
   mean->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  graph.ApplySplit(mean,aBO->id, aBI->id);
-  graph.ApplySplit(mean,aBIO->id, aBII->id);
+  graph.ApplySplit(mean, aBO->id, aBI->id);
+  graph.ApplySplit(mean, aBIO->id, aBII->id);
   mean->attr.sched.loop_axis = aBIO->id;
   mean->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
@@ -432,53 +378,52 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
 
   auto rstd = graph.FindNode("rstd");
   rstd->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  graph.ApplySplit(rstd,aBO->id, aBI->id);
-  graph.ApplySplit(rstd,aBIO->id, aBII->id);
+  graph.ApplySplit(rstd, aBO->id, aBI->id);
+  graph.ApplySplit(rstd, aBIO->id, aBII->id);
   rstd->attr.sched.loop_axis = aBIO->id;
   rstd->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto rstd_out = graph.FindNode("rstd_out");
   rstd_out->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  graph.ApplySplit(rstd_out,aBO->id, aBI->id);
-  graph.ApplySplit(rstd_out,aBIO->id, aBII->id);
+  graph.ApplySplit(rstd_out, aBO->id, aBI->id);
+  graph.ApplySplit(rstd_out, aBIO->id, aBII->id);
   rstd_out->attr.sched.loop_axis = aBIO->id;
   rstd_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto betaLocal = graph.FindNode("betaLocal");
-  graph.ApplySplit(betaLocal,aBO->id, aBI->id);
-  graph.ApplySplit(betaLocal,aBIO->id, aBII->id);
+  graph.ApplySplit(betaLocal, aBO->id, aBI->id);
+  graph.ApplySplit(betaLocal, aBIO->id, aBII->id);
   betaLocal->attr.sched.loop_axis = aBIO->id;
   betaLocal->outputs[0].attr.vectorized_axis = {r};
 
   auto gammaLocal = graph.FindNode("gammaLocal");
-  graph.ApplySplit(gammaLocal,aBO->id, aBI->id);
-  graph.ApplySplit(gammaLocal,aBIO->id, aBII->id);
+  graph.ApplySplit(gammaLocal, aBO->id, aBI->id);
+  graph.ApplySplit(gammaLocal, aBIO->id, aBII->id);
   gammaLocal->attr.sched.loop_axis = aBIO->id;
   gammaLocal->outputs[0].attr.vectorized_axis = {r};
 
   auto y = graph.FindNode("y");
-  graph.ApplySplit(y,aBO->id, aBI->id);
-  graph.ApplySplit(y,aBIO->id, aBII->id);
+  graph.ApplySplit(y, aBO->id, aBI->id);
+  graph.ApplySplit(y, aBIO->id, aBII->id);
   y->attr.sched.loop_axis = aBIO->id;
   y->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
-
   auto concat = graph.FindNode("concat");
-  graph.ApplySplit(concat,aBO->id, aBI->id);
-  graph.ApplySplit(concat,aBIO->id, aBII->id);
+  graph.ApplySplit(concat, aBO->id, aBI->id);
+  graph.ApplySplit(concat, aBIO->id, aBII->id);
   concat->attr.api.unit = ge::ComputeUnit::kUnitVector;
   concat->attr.sched.loop_axis = aBIO->id;
   concat->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto y_out = graph.FindNode("y_out");
-  graph.ApplySplit(y_out,aBO->id, aBI->id);
-  graph.ApplySplit(y_out,aBIO->id, aBII->id);
+  graph.ApplySplit(y_out, aBO->id, aBI->id);
+  graph.ApplySplit(y_out, aBIO->id, aBII->id);
   y_out->attr.sched.loop_axis = aBIO->id;
   y_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto cat_out = graph.FindNode("cat_out");
-  graph.ApplySplit(cat_out,aBO->id, aBI->id);
-  graph.ApplySplit(cat_out,aBIO->id, aBII->id);
+  graph.ApplySplit(cat_out, aBO->id, aBI->id);
+  graph.ApplySplit(cat_out, aBIO->id, aBII->id);
   cat_out->attr.sched.loop_axis = aBIO->id;
   cat_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
 }
@@ -585,7 +530,7 @@ void Concat_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   rstd->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   rstd->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   rstd->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
-  rstd->outputs[0].attr.buf.id =ascir::ID_NONE;
+  rstd->outputs[0].attr.buf.id = ascir::ID_NONE;
   rstd->outputs[0].attr.que.id = yQue;
   rstd->outputs[0].attr.que.depth = 1;
   rstd->outputs[0].attr.que.buf_num = 1;
@@ -660,8 +605,7 @@ void Concat_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   cat_out->outputs[0].attr.mem.position = ge::Position::kPositionGM;
 }
 
-TEST_F(TestGenConcat, case_axes_reorder)
-{
+TEST_F(TestGenConcat, case_axes_reorder) {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -680,7 +624,6 @@ TEST_F(TestGenConcat, case_axes_reorder)
   Concat_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
   graphs.emplace_back(graph_normal);
-
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -691,9 +634,11 @@ TEST_F(TestGenConcat, case_axes_reorder)
   EXPECT_EQ(GenTilingImpl("Concat", graphs, options), true);
 }
 
-TEST_F(TestGenConcat, case_axes_reorder_by_env)
-{
-  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder;--att_enable_small_shape_strategy=true;--att_enable_multicore_ub_tradeoff=true;--att_corenum_threshold=70;--att_ub_threshold=30", 1);
+TEST_F(TestGenConcat, case_axes_reorder_by_env) {
+  setenv("AUTOFUSE_DFX_FLAGS",
+         "--autofuse_att_algorithm=AxesReorder;--att_enable_small_shape_strategy=true;--att_enable_multicore_ub_"
+         "tradeoff=true;--att_corenum_threshold=70;--att_ub_threshold=30",
+         1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -711,7 +656,6 @@ TEST_F(TestGenConcat, case_axes_reorder_by_env)
   GraphConstructUtils::UpdateGraphVectorizedStride(graph_normal);
   Concat_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
-
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -723,8 +667,7 @@ TEST_F(TestGenConcat, case_axes_reorder_by_env)
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
-TEST_F(TestGenConcat, case_axes_reorder_replace)
-{
+TEST_F(TestGenConcat, case_axes_reorder_replace) {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -823,10 +766,10 @@ Status BuildTqueTbufAscendGraph_multi_case_g0(ge::AscGraph &graph) {
     }
   }
   auto data_node = graph.FindNode("load1");
-  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {},0});
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   auto data1_node = graph.FindNode("load2");
-  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {},0});
-  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {},0});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}, 0});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2 * 1024), 0}, {}, 0});
   return ge::SUCCESS;
 }
 
@@ -869,10 +812,10 @@ Status BuildTqueTbufAscendGraph_multi_case_g1(ge::AscGraph &graph) {
   data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}, 0});
   return ge::SUCCESS;
 }
-}
-}
-}
-bool IsFileContainsString(const std::string& filename, const std::string& searchString) {
+}  // namespace cg
+}  // namespace ascir
+}  // namespace ge
+bool IsFileContainsString(const std::string &filename, const std::string &searchString) {
   std::ifstream file(filename);
   if (!file.is_open()) {
     std::cerr << "无法打开文件: " << filename << std::endl;
@@ -936,7 +879,8 @@ void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -971,24 +915,22 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
-  ret = std::system("g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  ret = std::system(
+      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);
 }
 
-TEST_F(TestGenConcat, tque_tbuf_case0)
-{
+TEST_F(TestGenConcat, tque_tbuf_case0) {
   TestGenConcat_tque_tbuf_test(false);
 }
 
-TEST_F(TestGenConcat, tque_tbuf_reuse_temp_buffer)
-{
+TEST_F(TestGenConcat, tque_tbuf_reuse_temp_buffer) {
   TestGenConcat_tque_tbuf_test(true);
 }
 
-TEST_F(TestGenConcat, tque_tbuf_case1)
-{
+TEST_F(TestGenConcat, tque_tbuf_case1) {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduledResult schedule_result1;
@@ -1020,7 +962,7 @@ TEST_F(TestGenConcat, tque_tbuf_case1)
   schedule_results.emplace_back(schedule_result2);
 
   std::map<std::string, std::string> options;
-    std::map<std::string, std::string> tiling_funcs;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
@@ -1049,7 +991,8 @@ TEST_F(TestGenConcat, tque_tbuf_case1)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1094,7 +1037,8 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
-  ret = std::system("g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  ret = std::system(
+      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);

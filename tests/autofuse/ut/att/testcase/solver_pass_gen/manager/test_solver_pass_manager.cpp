@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -23,27 +23,24 @@ using namespace att;
 
 class TestSolverPassManager : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {
-     // Code here will be called immediately after the constructor (right
-     // before each test).
+    // Code here will be called immediately after the constructor (right
+    // before each test).
   }
 
   void TearDown() override {
-     // Code here will be called immediately after each test (right
-     // before the destructor).
+    // Code here will be called immediately after each test (right
+    // before the destructor).
   }
 };
 
-TEST_F(TestSolverPassManager, TEST_CHECK_ARG_EXIST)
-{
+TEST_F(TestSolverPassManager, TEST_CHECK_ARG_EXIST) {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
   att::SolverPassManager manager(args_manager, {0}, "TilingData");
@@ -59,8 +56,7 @@ TEST_F(TestSolverPassManager, TEST_CHECK_ARG_EXIST)
   EXPECT_EQ(case1, true);
 }
 
-TEST_F(TestSolverPassManager, TEST_GET_L0_ARGS)
-{
+TEST_F(TestSolverPassManager, TEST_GET_L0_ARGS) {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
   att::SolverPassManager manager(args_manager, {0}, "TilingData");
@@ -69,8 +65,7 @@ TEST_F(TestSolverPassManager, TEST_GET_L0_ARGS)
   EXPECT_EQ(l0_args.size(), 2);
 }
 
-TEST_F(TestSolverPassManager, TEST_IS_NEED_SOLVER)
-{
+TEST_F(TestSolverPassManager, TEST_IS_NEED_SOLVER) {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
   args_manager.Process(false);
@@ -81,8 +76,7 @@ TEST_F(TestSolverPassManager, TEST_IS_NEED_SOLVER)
   EXPECT_EQ(is_need, true);
 }
 
-TEST_F(TestSolverPassManager, case0)
-{
+TEST_F(TestSolverPassManager, case0) {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
   att::SolverPassManager manager(args_manager, {0}, "TilingData");

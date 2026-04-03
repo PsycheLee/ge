@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -18,25 +18,18 @@
 namespace att {
 class TestAscendGraphParser : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  void SetUp() override
-  {
-  }
-  void TearDown() override
-  {
-  }
+  void SetUp() override {}
+  void TearDown() override {}
   std::shared_ptr<ge::AscGraph> graph;
 };
 
-TEST_F(TestAscendGraphParser, case_global_container)
-{
+TEST_F(TestAscendGraphParser, case_global_container) {
   att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
@@ -48,8 +41,7 @@ TEST_F(TestAscendGraphParser, case_global_container)
   EXPECT_EQ(ascend_graph_parser.ParseTensorMemInfo(ascir_tensor_info, node_type, tensor), ge::SUCCESS);
 }
 
-TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_1_dim)
-{
+TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_1_dim) {
   att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   TensorPtr tensor = std::make_shared<att::Tensor>();
@@ -58,7 +50,7 @@ TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_1_dim)
   tensor->repeat = {dim1};
   tensor->gm_stride = {ge::sym::kSymbolOne};
   NodeInfo node;
-  node.outputs.emplace_back(tensor); 
+  node.outputs.emplace_back(tensor);
   tuning_space->node_infos.emplace_back(node);
   att::GenerateTilingExpr tiling_expr(tuning_space);
   ModelInfo model_info;
@@ -66,8 +58,7 @@ TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_1_dim)
   EXPECT_EQ(model_info.tiling_schedule_config.trade_off_config.is_enable, false);
 }
 
-TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff)
-{
+TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff) {
   att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   TensorPtr tensor = std::make_shared<att::Tensor>();
@@ -78,11 +69,11 @@ TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff)
   tensor->repeat = {dim1, dim2, dim3};
   tensor->gm_stride = {dim2 * dim3, dim3 * dim2, ge::sym::kSymbolOne};
   NodeInfo node;
-  node.outputs.emplace_back(tensor); 
+  node.outputs.emplace_back(tensor);
   tuning_space->node_infos.emplace_back(node);
   att::GenerateTilingExpr tiling_expr(tuning_space);
   ModelInfo model_info;
   tiling_expr.UpdateNeedUBMCTradeoff(model_info);
   EXPECT_EQ(model_info.tiling_schedule_config.trade_off_config.is_enable, true);
 }
-}
+}  // namespace att

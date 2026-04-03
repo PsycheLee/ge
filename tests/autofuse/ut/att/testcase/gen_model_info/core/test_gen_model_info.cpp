@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <iostream>
 #include <regex>
 #include "gtest/gtest.h"
@@ -76,7 +77,7 @@ namespace ascir {
 namespace cg {
 
 // 辅助函数：验证排列有效性
-bool IsValidPermutation(const std::vector<int64_t>& perm) {
+bool IsValidPermutation(const std::vector<int64_t> &perm) {
   std::set<int64_t> unique(perm.begin(), perm.end());
   if (unique.size() != perm.size()) return false;
   for (auto idx : perm) {
@@ -86,13 +87,10 @@ bool IsValidPermutation(const std::vector<int64_t>& perm) {
 }
 
 static ge::Expression One = ge::Symbol(1);
-Status Build2DTransposeAscendGraph(
-    ge::AscGraph &graph,
-    const std::vector<int64_t>& perm = {1, 0}
-) {
+Status Build2DTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {1, 0}) {
   // 参数校验
   if (perm.size() != 2 || !IsValidPermutation(perm)) {
-    return ge::FAILED; // 仅支持3D转置
+    return ge::FAILED;  // 仅支持3D转置
   }
 
   auto s0 = graph.CreateSizeVar("s0");
@@ -162,13 +160,10 @@ Status Build2DTransposeAscendGraph(
   return ge::SUCCESS;
 }
 
-Status Build2DPadAscendGraph(
-    ge::AscGraph &graph,
-    const std::vector<int64_t>& perm = {1, 0}
-) {
+Status Build2DPadAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {1, 0}) {
   // 参数校验
   if (perm.size() != 2 || !IsValidPermutation(perm)) {
-    return ge::FAILED; // 仅支持3D转置
+    return ge::FAILED;  // 仅支持3D转置
   }
 
   auto s0 = graph.CreateSizeVar("s0");
@@ -239,7 +234,6 @@ Status Build2DPadAscendGraph(
 }
 
 Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
-
   auto s0 = graph.CreateSizeVar(16);
   auto s1 = graph.CreateSizeVar(32);
   auto s2 = graph.CreateSizeVar(128);
@@ -256,9 +250,8 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
 
-
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
-  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2},  FORMAT_ND);
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
 
   // 根据原始维度设置repeats和strides
   *data1.repeats = {s0, s1, s2};
@@ -274,18 +267,18 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
       auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
 
       // 根据perm动态设置转置属性
-      *(add.axis) =             {z0T->id,               z0t->id,    z1.id,  z2.id};
-      *(add.repeats) =          {s0 / z0t->size,        z0t->size,  s1,     s2};
-      *(add.strides) =          {z0t->size * s1 * s2,   s1 * s2,    s2,     One};
-      *(add.vectorized_axis) =                      {   z0t->id,    z1.id,  z2.id};
+      *(add.axis) = {z0T->id, z0t->id, z1.id, z2.id};
+      *(add.repeats) = {s0 / z0t->size, z0t->size, s1, s2};
+      *(add.strides) = {z0t->size * s1 * s2, s1 * s2, s2, One};
+      *(add.vectorized_axis) = {z0t->id, z1.id, z2.id};
 
       auto transpose = Transpose("transpose", add).TQue(Position::kPositionVecOut, 1, 2);
 
       // 关键修改点：根据perm参数动态设置
-      *(transpose.axis) =             {z0T->id,               z0t->id,    z2.id,  z1.id};
-      *(transpose.repeats) =          {s0 / z0t->size,        z0t->size,  s2,     s1};
-      *(transpose.strides) =          {z0t->size * s1 * s2,   s1 * s2,    s1,     One};
-      *(transpose.vectorized_axis) =                      {   z0t->id,    z2.id,  z1.id};
+      *(transpose.axis) = {z0T->id, z0t->id, z2.id, z1.id};
+      *(transpose.repeats) = {s0 / z0t->size, z0t->size, s2, s1};
+      *(transpose.strides) = {z0t->size * s1 * s2, s1 * s2, s1, One};
+      *(transpose.vectorized_axis) = {z0t->id, z2.id, z1.id};
 
       auto store = Store("store", transpose);
       auto output = Output("output", store);
@@ -305,13 +298,11 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status BuildTransposeAscendGraph(
-    ge::AscGraph &graph,
-    const std::vector<int64_t>& perm = {0, 2, 1} /* 默认021转置 */
+Status BuildTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {0, 2, 1} /* 默认021转置 */
 ) {
   // 参数校验
   if (perm.size() != 3 || !IsValidPermutation(perm)) {
-    return ge::FAILED; // 仅支持3D转置
+    return ge::FAILED;  // 仅支持3D转置
   }
 
   auto s0 = graph.CreateSizeVar("s0");
@@ -384,13 +375,10 @@ Status BuildTransposeAscendGraph(
   return ge::SUCCESS;
 }
 
-Status Build4DTransposeAscendGraph(
-    ge::AscGraph &graph,
-    const std::vector<int64_t>& perm = {0, 1, 2, 3}
-) {
+Status Build4DTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {0, 1, 2, 3}) {
   // 参数校验
   if (perm.size() != 4 || !IsValidPermutation(perm)) {
-    return ge::FAILED; // 仅支持4D转置
+    return ge::FAILED;  // 仅支持4D转置
   }
 
   // 创建4D尺寸变量
@@ -413,8 +401,7 @@ Status Build4DTransposeAscendGraph(
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
 
-  auto data = graph.CreateContiguousData("input", DT_FLOAT, {z0, z1, z2, z3},FORMAT_ND);
-
+  auto data = graph.CreateContiguousData("input", DT_FLOAT, {z0, z1, z2, z3}, FORMAT_ND);
 
   // 根据原始维度设置repeats和strides
   *data.repeats = {s0, s1, s2, s3};
@@ -634,13 +621,8 @@ class TestGenModelInfo : public ::testing::Test {
   void SetUp() override {
     att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
   }
-  void TearDown() override {
-  }
+  void TearDown() override {}
 };
-
-extern std::string RemoveAutoFuseTilingHeadGuards(const std::string &input);
-extern void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result);
-extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 
 TEST_F(TestGenModelInfo, GetModelMap) {
   ge::AscGraph graph("graph");
@@ -708,7 +690,8 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFunc) {
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
   ASSERT_EQ(schedule_results.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
-  schedule_results.node_idx_to_scheduled_results[0][0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
+  schedule_results.node_idx_to_scheduled_results[0][0].score_func =
+      "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
   EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
@@ -731,7 +714,8 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFuncByEnv) {
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
   ASSERT_EQ(schedule_results.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
-  schedule_results.node_idx_to_scheduled_results[0][0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
+  schedule_results.node_idx_to_scheduled_results[0][0].score_func =
+      "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
   EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
@@ -744,7 +728,8 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithPGOByEnv) {
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
   setenv("AUTOFUSE_DFX_FLAGS",
          "--autofuse_att_algorithm=HighPerf;--att_accuracy_level=0;--att_ub_threshold=20;--force_template_op_name="
-         "Concat;--force_tiling_case=0;--force_schedule_result=0;--autofuse_pgo_algo=algo_invalid;--autofuse_pgo_step_max=32",
+         "Concat;--force_tiling_case=0;--force_schedule_result=0;--autofuse_pgo_algo=algo_invalid;--autofuse_pgo_step_"
+         "max=32",
          1);
   ge::AscGraph graph("graph");
   FusedParsedScheduleResult all_model_infos;
@@ -756,7 +741,8 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithPGOByEnv) {
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
   ASSERT_EQ(schedule_results.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
-  schedule_results.node_idx_to_scheduled_results[0][0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
+  schedule_results.node_idx_to_scheduled_results[0][0].score_func =
+      "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
   EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
@@ -813,7 +799,7 @@ TEST_F(TestGenModelInfo, Pad) {
   ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
   auto &got_api_code = model_info_list[0].node_name_to_api_code["pad"];
   EXPECT_TRUE(!got_api_code.function_invoke.empty());
-  EXPECT_TRUE(got_api_code.function_impl.empty()); // GetPadTilingDefine为空
+  EXPECT_TRUE(got_api_code.function_impl.empty());  // GetPadTilingDefine为空
   EXPECT_TRUE(!got_api_code.head_files.empty());
 }
 
@@ -984,8 +970,7 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
-TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
-{
+TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success) {
   setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   std::vector<ge::AscGraph> graphs;
@@ -1025,8 +1010,7 @@ TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
 
-TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
-{
+TEST_F(TestGenModelInfo, gen_schedule_group_cache_success) {
   // 设置环境变量启用 OperatorCache
   setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
   att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
@@ -1102,8 +1086,7 @@ TEST_F(TestGenModelInfo, gen_workspace_with_tensor_id) {
   EXPECT_NE(tiling_func.find("tiling_data.set_workspace0(it0->second);"), std::string::npos);
 }
 
-TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r)
-{
+TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r) {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1131,7 +1114,8 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r)
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
   oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
   oss << tiling_func;
-  oss.close();TilingCodeGenerator generator;
+  oss.close();
+  TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
   FusedParsedScheduleResult all_model_infos;
@@ -1151,8 +1135,7 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r)
   EXPECT_TRUE(tiling_func.find("solver.Run(false, ") != std::string::npos);
 }
 
-TEST_F(TestGenModelInfo, gen_tiling_with_heavy_op)
-{
+TEST_F(TestGenModelInfo, gen_tiling_with_heavy_op) {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1179,7 +1162,8 @@ TEST_F(TestGenModelInfo, gen_tiling_with_heavy_op)
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
   oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
   oss << tiling_func;
-  oss.close();TilingCodeGenerator generator;
+  oss.close();
+  TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
   FusedParsedScheduleResult all_model_infos;
@@ -1198,9 +1182,9 @@ TEST_F(TestGenModelInfo, gen_tiling_with_heavy_op)
   EXPECT_TRUE(tiling_func.find("solver.Run(true, ") != std::string::npos);
 }
 
-TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r)
-{
-  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder;--force_tiling_case=0_R;--force_schedule_result=0", 1);
+TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r) {
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder;--force_tiling_case=0_R;--force_schedule_result=0",
+         1);
   std::vector<ge::AscGraph> graphs;
   ge::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
@@ -1226,7 +1210,8 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r)
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
   oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
   oss << tiling_func;
-  oss.close();TilingCodeGenerator generator;
+  oss.close();
+  TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
   FusedParsedScheduleResult all_model_infos;
@@ -1238,7 +1223,7 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r)
   EXPECT_EQ(att::AutoFuseConfig::MutableAttStrategyConfig().Init(), ge::SUCCESS);
   EXPECT_EQ(att::AutoFuseConfig::GetAttStrategyConfig().set_force_tiling_case, true);
   EXPECT_EQ(ge::AttStrategyConfigUtils::ParseForceTilingCase(
-            att::AutoFuseConfig::GetAttStrategyConfig().force_tiling_case, generator_config.force_tiling_case),
+                att::AutoFuseConfig::GetAttStrategyConfig().force_tiling_case, generator_config.force_tiling_case),
             ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
@@ -1251,8 +1236,7 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r)
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
-TEST_F(TestGenModelInfo, gen_schedule_group_with_var_relation)
-{
+TEST_F(TestGenModelInfo, gen_schedule_group_with_var_relation) {
   setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
   setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
   std::vector<ge::AscGraph> graphs;
@@ -1284,7 +1268,9 @@ TEST_F(TestGenModelInfo, gen_schedule_group_with_var_relation)
   std::map<std::string, std::string> tiling_funcs;
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_NE(tiling_func.find("graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"), std::string::npos);
+  EXPECT_NE(tiling_func.find(
+                "graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"),
+            std::string::npos);
 }
 
 // ============================================================================

@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -18,20 +18,14 @@ using namespace att;
 using namespace ge::sym;
 class TestAscendcApiPerf : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  void SetUp() override
-  {
-  }
-  void TearDown() override
-  {
-  }
+  void SetUp() override {}
+  void TearDown() override {}
 };
 
 namespace {
@@ -60,13 +54,12 @@ ge::AscNodePtr ConstructStoreOp() {
   store_asc_node->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   return store_asc_node;
 }
-}
+}  // namespace
 
-TEST_F(TestAscendcApiPerf, case0)
-{
+TEST_F(TestAscendcApiPerf, case0) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.data_type_size = 2U;
@@ -99,11 +92,10 @@ TEST_F(TestAscendcApiPerf, case0)
   EXPECT_EQ(Str(res), "Rational(51200 , 387)");
 }
 
-TEST_F(TestAscendcApiPerf, case1)
-{
+TEST_F(TestAscendcApiPerf, case1) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.data_type_size = 2U;
@@ -136,11 +128,10 @@ TEST_F(TestAscendcApiPerf, case1)
   EXPECT_EQ(Str(res), "Rational(56960 , 9)");
 }
 
-TEST_F(TestAscendcApiPerf, case2)
-{
+TEST_F(TestAscendcApiPerf, case2) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.data_type_size = 2U;
@@ -173,11 +164,10 @@ TEST_F(TestAscendcApiPerf, case2)
   EXPECT_EQ(Str(res), "Rational(8656 , 99)");
 }
 
-TEST_F(TestAscendcApiPerf, case3)
-{
+TEST_F(TestAscendcApiPerf, case3) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input1;
   input1.data_type = "float16";
   input1.data_type_size = 2U;
@@ -220,11 +210,10 @@ TEST_F(TestAscendcApiPerf, case3)
   EXPECT_EQ(Str(res), "Rational(232875 , 4096)");
 }
 
-TEST_F(TestAscendcApiPerf, case4)
-{
+TEST_F(TestAscendcApiPerf, case4) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.data_type_size = 2U;
@@ -257,11 +246,10 @@ TEST_F(TestAscendcApiPerf, case4)
   EXPECT_EQ(Str(res), "Rational(4132 , 33)");
 }
 
-TEST_F(TestAscendcApiPerf, case5)
-{
+TEST_F(TestAscendcApiPerf, case5) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.data_type_size = 2U;
@@ -293,7 +281,7 @@ TEST_F(TestAscendcApiPerf, case5)
 TEST_F(TestAscendcApiPerf, Abs) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input;
   input.data_type_size = 2U;
   input.loc = att::HardwareDef::UB;
@@ -330,7 +318,7 @@ TEST_F(TestAscendcApiPerf, Abs) {
 TEST_F(TestAscendcApiPerf, Adds) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input;
   input.data_type_size = 2U;
   input.loc = att::HardwareDef::UB;
@@ -367,7 +355,7 @@ TEST_F(TestAscendcApiPerf, Adds) {
 TEST_F(TestAscendcApiPerf, And) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo input;
   input.data_type_size = 2U;
   input.loc = att::HardwareDef::UB;
@@ -404,7 +392,7 @@ TEST_F(TestAscendcApiPerf, And) {
 TEST_F(TestAscendcApiPerf, Broadcast) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo output;
   output.data_type_size = 2U;
   output.loc = att::HardwareDef::UB;
@@ -464,7 +452,7 @@ TEST_F(TestAscendcApiPerf, Broadcast) {
 TEST_F(TestAscendcApiPerf, BroadcastFourDim) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::TensorShapeInfo output;
   output.data_type_size = 2U;
   output.loc = att::HardwareDef::UB;
@@ -488,7 +476,7 @@ TEST_F(TestAscendcApiPerf, BroadcastFourDim) {
   input2.data_type = "float16";
   input2.dims = {dim0, CreateExpr(1), dim2, CreateExpr(1)};
   input_shapes2.emplace_back(input2);
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
@@ -522,7 +510,7 @@ TEST_F(TestAscendcApiPerf, BroadcastFourDim) {
 TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   // 构造输入形状（float16类型）
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -552,7 +540,8 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -562,7 +551,6 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
 TEST_F(TestAscendcApiPerf, TestCastFloat32ToFloat16) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -590,7 +578,8 @@ TEST_F(TestAscendcApiPerf, TestCastFloat32ToFloat16) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -600,7 +589,6 @@ TEST_F(TestAscendcApiPerf, TestCastFloat32ToFloat16) {
 TEST_F(TestAscendcApiPerf, TestCastFloat16ToUint8) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -628,7 +616,8 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToUint8) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -638,10 +627,10 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToUint8) {
 TEST_F(TestAscendcApiPerf, TestCastEmptyInputShapes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
   output_shapes[0].data_type = "float32";
   output_shapes[0].dims = {CreateExpr(10)};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
@@ -649,7 +638,8 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyInputShapes) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -657,10 +647,10 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyInputShapes) {
 TEST_F(TestAscendcApiPerf, TestCastEmptyOutputShapes) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   input_shapes[0].data_type = "float16";
   input_shapes[0].dims = {CreateExpr(5)};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
@@ -668,7 +658,8 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyOutputShapes) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -676,7 +667,6 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyOutputShapes) {
 TEST_F(TestAscendcApiPerf, TestCastUnsupportedDataType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].data_type_size = 1;
@@ -688,7 +678,7 @@ TEST_F(TestAscendcApiPerf, TestCastUnsupportedDataType) {
   output_shapes[0].dims = {CreateExpr(100)};
   output_shapes[0].repeats = {CreateExpr(100)};
   output_shapes[0].strides = {CreateExpr(1)};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
@@ -696,7 +686,8 @@ TEST_F(TestAscendcApiPerf, TestCastUnsupportedDataType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -704,7 +695,6 @@ TEST_F(TestAscendcApiPerf, TestCastUnsupportedDataType) {
 TEST_F(TestAscendcApiPerf, TestCastEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   output_shapes[0].data_type = "float32";
@@ -716,16 +706,15 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
-
 
 // 测试 CompareScalarEQ API
 TEST_F(TestAscendcApiPerf, TestCompareScalarEQ) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -756,7 +745,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQ) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -766,7 +756,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQ) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarGE) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -797,7 +786,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGE) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -807,7 +797,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGE) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarGT) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -838,7 +827,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGT) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -848,7 +838,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGT) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarLE) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -879,7 +868,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLE) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -888,7 +878,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLE) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarLT) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -913,7 +902,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLT) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "297.189291000366");
@@ -923,7 +913,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLT) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarNE) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -948,7 +937,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNE) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "297.162590026855");
@@ -958,7 +948,6 @@ TEST_F(TestAscendcApiPerf, TestPowerTensorTensor) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
 
-
   // 构造输入形状
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -983,7 +972,8 @@ TEST_F(TestAscendcApiPerf, TestPowerTensorTensor) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "24297.4187011719");
@@ -993,7 +983,6 @@ TEST_F(TestAscendcApiPerf, TestPowerTensorScalar) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
 
-
   // 构造输入形状
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -1017,7 +1006,8 @@ TEST_F(TestAscendcApiPerf, TestPowerTensorScalar) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "23804.9104003906");
@@ -1046,34 +1036,46 @@ TEST_F(TestAscendcApiPerf, TestCompareAscir) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
   op_type = kEq;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
   op_type = kNe;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
   op_type = kGt;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
   op_type = kLe;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
   op_type = kLt;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareInt64Ascir) {
@@ -1099,27 +1101,34 @@ TEST_F(TestAscendcApiPerf, TestCompareInt64Ascir) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
   op_type = kEq;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
   op_type = kNe;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
   op_type = kGt;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
   op_type = kLe;
   perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
 }
@@ -1128,7 +1137,6 @@ TEST_F(TestAscendcApiPerf, TestCompareInt64Ascir) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -1140,7 +1148,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -1148,7 +1157,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyOutput) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   input_shapes[0].data_type = "float16";
   input_shapes[0].dims = {CreateExpr(10)};
@@ -1160,7 +1168,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyOutput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -1168,7 +1177,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyOutput) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarUnsupportedDataType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].data_type_size = 8;
@@ -1184,7 +1192,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarUnsupportedDataType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -1192,7 +1201,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarUnsupportedDataType) {
 TEST_F(TestAscendcApiPerf, TestDiv) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1219,7 +1227,8 @@ TEST_F(TestAscendcApiPerf, TestDiv) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1229,7 +1238,6 @@ TEST_F(TestAscendcApiPerf, TestDiv) {
 TEST_F(TestAscendcApiPerf, TestEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -1241,7 +1249,8 @@ TEST_F(TestAscendcApiPerf, TestEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -1249,7 +1258,6 @@ TEST_F(TestAscendcApiPerf, TestEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestUnsupportedDataType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -1265,7 +1273,8 @@ TEST_F(TestAscendcApiPerf, TestUnsupportedDataType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -1273,7 +1282,6 @@ TEST_F(TestAscendcApiPerf, TestUnsupportedDataType) {
 TEST_F(TestAscendcApiPerf, TestExp) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1300,7 +1308,8 @@ TEST_F(TestAscendcApiPerf, TestExp) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1310,7 +1319,6 @@ TEST_F(TestAscendcApiPerf, TestExp) {
 TEST_F(TestAscendcApiPerf, TestLogicalAnd) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1331,7 +1339,8 @@ TEST_F(TestAscendcApiPerf, TestLogicalAnd) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "58.3298370838165");
@@ -1341,7 +1350,6 @@ TEST_F(TestAscendcApiPerf, TestLogicalAnd) {
 TEST_F(TestAscendcApiPerf, TestLogicalOr) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1363,12 +1371,12 @@ TEST_F(TestAscendcApiPerf, TestLogicalOr) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "88.1791579127312");
 }
-
 
 // 测试 MoveGmToUb API
 TEST_F(TestAscendcApiPerf, TestMoveGmToUbSmallblk) {
@@ -1402,9 +1410,10 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUbSmallblk) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  
+
   // 验证结果
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(7.90520000457764), Div(CreateExpr(7.30999994277954), blockdim));
@@ -1447,9 +1456,10 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
-  
+
   // 验证结果
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(9.90740013122559), Div(CreateExpr(15.8959999084473), blockdim));
@@ -1464,7 +1474,6 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
 TEST_F(TestAscendcApiPerf, TestMoveEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -1475,7 +1484,8 @@ TEST_F(TestAscendcApiPerf, TestMoveEmptyInput) {
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -1483,7 +1493,6 @@ TEST_F(TestAscendcApiPerf, TestMoveEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestMoveEmptyOutput) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   input_shapes[0].data_type = "float16";
   input_shapes[0].dims = {CreateExpr(10)};
@@ -1494,7 +1503,8 @@ TEST_F(TestAscendcApiPerf, TestMoveEmptyOutput) {
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -1502,7 +1512,6 @@ TEST_F(TestAscendcApiPerf, TestMoveEmptyOutput) {
 TEST_F(TestAscendcApiPerf, TestMoveUnsupportedDataType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -1521,7 +1530,8 @@ TEST_F(TestAscendcApiPerf, TestMoveUnsupportedDataType) {
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -1529,7 +1539,6 @@ TEST_F(TestAscendcApiPerf, TestMoveUnsupportedDataType) {
 TEST_F(TestAscendcApiPerf, TestMaximum) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1556,7 +1565,8 @@ TEST_F(TestAscendcApiPerf, TestMaximum) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1566,7 +1576,6 @@ TEST_F(TestAscendcApiPerf, TestMaximum) {
 TEST_F(TestAscendcApiPerf, TestMaxs) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1593,7 +1602,8 @@ TEST_F(TestAscendcApiPerf, TestMaxs) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1603,7 +1613,6 @@ TEST_F(TestAscendcApiPerf, TestMaxs) {
 TEST_F(TestAscendcApiPerf, TestMax) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1630,7 +1639,8 @@ TEST_F(TestAscendcApiPerf, TestMax) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1640,7 +1650,6 @@ TEST_F(TestAscendcApiPerf, TestMax) {
 TEST_F(TestAscendcApiPerf, TestMinimum) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1667,7 +1676,8 @@ TEST_F(TestAscendcApiPerf, TestMinimum) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1677,7 +1687,6 @@ TEST_F(TestAscendcApiPerf, TestMinimum) {
 TEST_F(TestAscendcApiPerf, TestMins) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1704,7 +1713,8 @@ TEST_F(TestAscendcApiPerf, TestMins) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1714,7 +1724,6 @@ TEST_F(TestAscendcApiPerf, TestMins) {
 TEST_F(TestAscendcApiPerf, TestMin) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1741,7 +1750,8 @@ TEST_F(TestAscendcApiPerf, TestMin) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1751,7 +1761,6 @@ TEST_F(TestAscendcApiPerf, TestMin) {
 TEST_F(TestAscendcApiPerf, TestMul) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1778,7 +1787,8 @@ TEST_F(TestAscendcApiPerf, TestMul) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1788,7 +1798,6 @@ TEST_F(TestAscendcApiPerf, TestMul) {
 TEST_F(TestAscendcApiPerf, TestMuls) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1815,7 +1824,8 @@ TEST_F(TestAscendcApiPerf, TestMuls) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1825,7 +1835,6 @@ TEST_F(TestAscendcApiPerf, TestMuls) {
 TEST_F(TestAscendcApiPerf, TestNeg) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1852,7 +1861,8 @@ TEST_F(TestAscendcApiPerf, TestNeg) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1862,7 +1872,6 @@ TEST_F(TestAscendcApiPerf, TestNeg) {
 TEST_F(TestAscendcApiPerf, TestReciprocal) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1889,7 +1898,8 @@ TEST_F(TestAscendcApiPerf, TestReciprocal) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1899,7 +1909,6 @@ TEST_F(TestAscendcApiPerf, TestReciprocal) {
 TEST_F(TestAscendcApiPerf, TestRelu) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1926,7 +1935,8 @@ TEST_F(TestAscendcApiPerf, TestRelu) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1936,7 +1946,6 @@ TEST_F(TestAscendcApiPerf, TestRelu) {
 TEST_F(TestAscendcApiPerf, TestRsqrt) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1963,7 +1972,8 @@ TEST_F(TestAscendcApiPerf, TestRsqrt) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2009,11 +2019,13 @@ TEST_F(TestAscendcApiPerf, TestSelectCase1) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "where_base_node");
-  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.ternary_ops))), "TernaryOp(16320 <= 2048, -9260586.41082808, 689197.283277584)");
+  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.ternary_ops))),
+            "TernaryOp(16320 <= 2048, -9260586.41082808, 689197.283277584)");
 }
 
 // 测试 Select API
@@ -2056,18 +2068,19 @@ TEST_F(TestAscendcApiPerf, TestSelectCase2) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "where_base_node");
-  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.ternary_ops))), "TernaryOp(16320 <= 65536, 16926703.4515522, 22081696.3273777)");
+  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.ternary_ops))),
+            "TernaryOp(16320 <= 65536, 16926703.4515522, 22081696.3273777)");
 }
 
 // 测试 SetVectorMask API
 TEST_F(TestAscendcApiPerf, TestSetVectorMask) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2088,7 +2101,8 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMask) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2096,7 +2110,6 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMask) {
 TEST_F(TestAscendcApiPerf, TestSigmoid) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2123,7 +2136,8 @@ TEST_F(TestAscendcApiPerf, TestSigmoid) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2133,7 +2147,6 @@ TEST_F(TestAscendcApiPerf, TestSigmoid) {
 TEST_F(TestAscendcApiPerf, TestSign) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2160,7 +2173,8 @@ TEST_F(TestAscendcApiPerf, TestSign) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2170,7 +2184,6 @@ TEST_F(TestAscendcApiPerf, TestSign) {
 TEST_F(TestAscendcApiPerf, TestSqrt) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2197,7 +2210,8 @@ TEST_F(TestAscendcApiPerf, TestSqrt) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2207,7 +2221,6 @@ TEST_F(TestAscendcApiPerf, TestSqrt) {
 TEST_F(TestAscendcApiPerf, TestSub) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2234,7 +2247,8 @@ TEST_F(TestAscendcApiPerf, TestSub) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2244,7 +2258,6 @@ TEST_F(TestAscendcApiPerf, TestSub) {
 TEST_F(TestAscendcApiPerf, TestSum) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2271,7 +2284,8 @@ TEST_F(TestAscendcApiPerf, TestSum) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2281,7 +2295,6 @@ TEST_F(TestAscendcApiPerf, TestSum) {
 TEST_F(TestAscendcApiPerf, TestTanh) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2308,7 +2321,8 @@ TEST_F(TestAscendcApiPerf, TestTanh) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2318,7 +2332,6 @@ TEST_F(TestAscendcApiPerf, TestTanh) {
 TEST_F(TestAscendcApiPerf, TestWholeReduceMax) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2345,7 +2358,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMax) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2355,7 +2369,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMax) {
 TEST_F(TestAscendcApiPerf, TestWholeReduceMin) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2382,7 +2395,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMin) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2392,7 +2406,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMin) {
 TEST_F(TestAscendcApiPerf, TestWholeReduceSum) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2419,7 +2432,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSum) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2429,7 +2443,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSum) {
 TEST_F(TestAscendcApiPerf, TestZerosLike) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2456,7 +2469,8 @@ TEST_F(TestAscendcApiPerf, TestZerosLike) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2500,11 +2514,13 @@ TEST_F(TestAscendcApiPerf, TestWhereBase) {
   auto perf = GetPerfFunc(node_ptr->GetType());
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "where_base_node");
-  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.ternary_ops))), "TernaryOp(16320 <= 2048, -9273412.97818479, 690200.90328796)");
+  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.ternary_ops))),
+            "TernaryOp(16320 <= 2048, -9273412.97818479, 690200.90328796)");
 }
 
 // 测试Where API的WhereExtend分支
@@ -2547,7 +2563,8 @@ TEST_F(TestAscendcApiPerf, TestWhereExtend) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "3707.78800158992");
@@ -2557,7 +2574,6 @@ TEST_F(TestAscendcApiPerf, TestWhereExtend) {
 TEST_F(TestAscendcApiPerf, TestConstant) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2578,7 +2594,8 @@ TEST_F(TestAscendcApiPerf, TestConstant) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2586,7 +2603,6 @@ TEST_F(TestAscendcApiPerf, TestConstant) {
 TEST_F(TestAscendcApiPerf, TestFlashSoftmax) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2620,7 +2636,8 @@ TEST_F(TestAscendcApiPerf, TestFlashSoftmax) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2630,7 +2647,6 @@ TEST_F(TestAscendcApiPerf, TestFlashSoftmax) {
 TEST_F(TestAscendcApiPerf, TestDropOut) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2664,7 +2680,8 @@ TEST_F(TestAscendcApiPerf, TestDropOut) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2674,7 +2691,6 @@ TEST_F(TestAscendcApiPerf, TestDropOut) {
 TEST_F(TestAscendcApiPerf, TestMatMul) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状A
   att::TensorShapeInfo input_a;
@@ -2701,7 +2717,8 @@ TEST_F(TestAscendcApiPerf, TestMatMul) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2709,7 +2726,6 @@ TEST_F(TestAscendcApiPerf, TestMatMul) {
 TEST_F(TestAscendcApiPerf, TestErf) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2736,7 +2752,8 @@ TEST_F(TestAscendcApiPerf, TestErf) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2746,7 +2763,7 @@ TEST_F(TestAscendcApiPerf, TestErf) {
 TEST_F(TestAscendcApiPerf, TestBroadcastMiddle) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(16, "a");
   att::Expr dim1 = ge::Symbol(48, "b");
   att::Expr dim2 = ge::Symbol(64, "c");
@@ -2770,7 +2787,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddle) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "2113.36481142044");
@@ -2780,7 +2798,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddle) {
 TEST_F(TestAscendcApiPerf, TestBroadcastMerge) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(16, "a");
   att::Expr dim1 = ge::Symbol(2, "b");
   att::Expr dim2 = ge::Symbol(64, "c");
@@ -2806,7 +2824,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "7183.13282108307");
@@ -2816,7 +2835,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge) {
 TEST_F(TestAscendcApiPerf, TestBroadcastMerge2) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状 - 3维,中间维度为1
   att::TensorShapeInfo input;
@@ -2837,7 +2855,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge2) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2845,7 +2864,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge2) {
 TEST_F(TestAscendcApiPerf, TestBroadcastMerge3) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状 - 3维,中间维度为1
   att::TensorShapeInfo input;
@@ -2866,7 +2884,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge3) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2874,7 +2893,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge3) {
 TEST_F(TestAscendcApiPerf, TestBroadcastMiddleInvalidDims) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = CreateExpr(32);
   att::Expr dim1 = CreateExpr(64);
   att::Expr dim2 = CreateExpr(128);
@@ -2898,7 +2917,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleInvalidDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_GE(result, ge::SUCCESS);
 }
 
@@ -2906,7 +2926,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleInvalidDims) {
 TEST_F(TestAscendcApiPerf, TestBroadcastMiddleUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状 - int32类型
   att::TensorShapeInfo input;
@@ -2929,7 +2948,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2937,7 +2957,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestBroadcastMiddleFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(32, "a");
   att::Expr dim1 = ge::Symbol(64, "b");
   att::Expr dim2 = ge::Symbol(128, "c");
@@ -2961,7 +2981,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "7183.13282108307");
@@ -2971,7 +2992,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleFloat32) {
 TEST_F(TestAscendcApiPerf, TestErfFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2998,7 +3018,8 @@ TEST_F(TestAscendcApiPerf, TestErfFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3008,7 +3029,7 @@ TEST_F(TestAscendcApiPerf, TestErfFloat32) {
 TEST_F(TestAscendcApiPerf, TestBroadcastOuter) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(64, "a");
   att::Expr dim1 = ge::Symbol(128, "b");
 
@@ -3031,7 +3052,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuter) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "67.1615731632008");
@@ -3040,7 +3062,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuter) {
 TEST_F(TestAscendcApiPerf, TestBroadcastOuterFP32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(64, "a");
   att::Expr dim1 = ge::Symbol(128, "b");
 
@@ -3068,7 +3090,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterFP32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "67.5690893734203");
@@ -3077,7 +3100,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterFP32) {
 TEST_F(TestAscendcApiPerf, TestBroadcastInner) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(64, "a");
   att::Expr dim1 = ge::Symbol(128, "b");
 
@@ -3100,7 +3123,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInner) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "78.0291764239019");
@@ -3110,7 +3134,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInner) {
 TEST_F(TestAscendcApiPerf, TestBroadcastInnerWithStride) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(64, "a");
   att::Expr dim1 = ge::Symbol(128, "b");
 
@@ -3133,7 +3157,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerWithStride) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "78.1671440434225");
@@ -3143,7 +3168,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerWithStride) {
 TEST_F(TestAscendcApiPerf, TestBroadcastInner2) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(64, "a");
   att::Expr dim1 = ge::Symbol(128, "b");
   att::Expr dim2 = ge::Symbol(256, "c");
@@ -3167,7 +3192,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInner2) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -3175,7 +3201,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInner2) {
 TEST_F(TestAscendcApiPerf, TestBroadcastInnerMerge) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(4, "a");
   att::Expr dim1 = ge::Symbol(16, "b");
   att::Expr dim2 = ge::Symbol(128, "c");
@@ -3199,7 +3225,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerMerge) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "78.0291764239019");
@@ -3208,7 +3235,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerMerge) {
 TEST_F(TestAscendcApiPerf, TestBroadcastInnerFP32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(64, "a");
   att::Expr dim1 = ge::Symbol(128, "b");
 
@@ -3231,7 +3258,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerFP32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "78.3254064690833");
@@ -3241,7 +3269,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerFP32) {
 TEST_F(TestAscendcApiPerf, TestBroadcastBoth) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状 - 两个维度都为1
   att::TensorShapeInfo input;
@@ -3262,7 +3289,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBoth) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "80.8968982696533");
@@ -3272,7 +3300,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBoth) {
 TEST_F(TestAscendcApiPerf, TestBroadcastBothFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状 - 两个维度都为1
   att::TensorShapeInfo input;
@@ -3293,7 +3320,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "144.791696548462");
@@ -3303,7 +3331,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothFloat32) {
 TEST_F(TestAscendcApiPerf, TestErfEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -3315,7 +3342,8 @@ TEST_F(TestAscendcApiPerf, TestErfEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -3323,7 +3351,6 @@ TEST_F(TestAscendcApiPerf, TestErfEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestErfUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int32";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -3339,7 +3366,8 @@ TEST_F(TestAscendcApiPerf, TestErfUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -3347,7 +3375,6 @@ TEST_F(TestAscendcApiPerf, TestErfUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "bfloat16";
@@ -3373,7 +3400,8 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(7.90520000457764), Div(CreateExpr(7.30999994277954), blockdim));
@@ -3388,7 +3416,6 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
 TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "uint8";
@@ -3414,7 +3441,8 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
   auto perf = GetPerfFunc("Store");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(9.96000003814697), Div(CreateExpr(3.78999996185303), blockdim));
@@ -3429,7 +3457,6 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
 TEST_F(TestAscendcApiPerf, TestEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -3442,7 +3469,8 @@ TEST_F(TestAscendcApiPerf, TestEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -3450,7 +3478,6 @@ TEST_F(TestAscendcApiPerf, TestEmptyDims) {
 TEST_F(TestAscendcApiPerf, TestInvalidOpType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -3468,7 +3495,6 @@ TEST_F(TestAscendcApiPerf, TestInvalidOpType) {
 TEST_F(TestAscendcApiPerf, TestAbsFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -3495,7 +3521,8 @@ TEST_F(TestAscendcApiPerf, TestAbsFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3505,7 +3532,6 @@ TEST_F(TestAscendcApiPerf, TestAbsFloat32) {
 TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3531,7 +3557,8 @@ TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
   auto perf = GetPerfFunc("Store");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(9.96000003814697), Div(CreateExpr(3.78999996185303), blockdim));
@@ -3546,7 +3573,6 @@ TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
 TEST_F(TestAscendcApiPerf, TestAddsFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3571,7 +3597,8 @@ TEST_F(TestAscendcApiPerf, TestAddsFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3581,7 +3608,6 @@ TEST_F(TestAscendcApiPerf, TestAddsFloat32) {
 TEST_F(TestAscendcApiPerf, TestAddFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3606,7 +3632,8 @@ TEST_F(TestAscendcApiPerf, TestAddFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3616,7 +3643,6 @@ TEST_F(TestAscendcApiPerf, TestAddFloat32) {
 TEST_F(TestAscendcApiPerf, TestAndFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3641,7 +3667,8 @@ TEST_F(TestAscendcApiPerf, TestAndFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3651,7 +3678,6 @@ TEST_F(TestAscendcApiPerf, TestAndFloat32) {
 TEST_F(TestAscendcApiPerf, TestBroadCastOneDimFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3676,7 +3702,8 @@ TEST_F(TestAscendcApiPerf, TestBroadCastOneDimFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3686,7 +3713,6 @@ TEST_F(TestAscendcApiPerf, TestBroadCastOneDimFloat32) {
 TEST_F(TestAscendcApiPerf, TestDuplicateFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3711,7 +3737,8 @@ TEST_F(TestAscendcApiPerf, TestDuplicateFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3721,7 +3748,6 @@ TEST_F(TestAscendcApiPerf, TestDuplicateFloat32) {
 TEST_F(TestAscendcApiPerf, TestExpFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3746,7 +3772,8 @@ TEST_F(TestAscendcApiPerf, TestExpFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3756,7 +3783,6 @@ TEST_F(TestAscendcApiPerf, TestExpFloat32) {
 TEST_F(TestAscendcApiPerf, TestMaxsFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3781,7 +3807,8 @@ TEST_F(TestAscendcApiPerf, TestMaxsFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3791,7 +3818,6 @@ TEST_F(TestAscendcApiPerf, TestMaxsFloat32) {
 TEST_F(TestAscendcApiPerf, TestMaxFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3816,7 +3842,8 @@ TEST_F(TestAscendcApiPerf, TestMaxFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3826,7 +3853,6 @@ TEST_F(TestAscendcApiPerf, TestMaxFloat32) {
 TEST_F(TestAscendcApiPerf, TestMinsFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3851,7 +3877,8 @@ TEST_F(TestAscendcApiPerf, TestMinsFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3861,7 +3888,6 @@ TEST_F(TestAscendcApiPerf, TestMinsFloat32) {
 TEST_F(TestAscendcApiPerf, TestMinFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -3886,7 +3912,8 @@ TEST_F(TestAscendcApiPerf, TestMinFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3896,7 +3923,6 @@ TEST_F(TestAscendcApiPerf, TestMinFloat32) {
 TEST_F(TestAscendcApiPerf, TestLogicalAndFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -3917,7 +3943,8 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "552.477502822876");
@@ -3927,7 +3954,6 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndFloat32) {
 TEST_F(TestAscendcApiPerf, TestLogicalOrFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -3948,7 +3974,8 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "544.283803939819");
@@ -3958,7 +3985,6 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrFloat32) {
 TEST_F(TestAscendcApiPerf, TestMaximumFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -3985,18 +4011,17 @@ TEST_F(TestAscendcApiPerf, TestMaximumFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
 }
 
-
 // 测试 Minimum API - float32类型
 TEST_F(TestAscendcApiPerf, TestMinimumFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4023,7 +4048,8 @@ TEST_F(TestAscendcApiPerf, TestMinimumFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4033,7 +4059,6 @@ TEST_F(TestAscendcApiPerf, TestMinimumFloat32) {
 TEST_F(TestAscendcApiPerf, TestMulsFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4060,7 +4085,8 @@ TEST_F(TestAscendcApiPerf, TestMulsFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4070,7 +4096,6 @@ TEST_F(TestAscendcApiPerf, TestMulsFloat32) {
 TEST_F(TestAscendcApiPerf, TestMulFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4097,7 +4122,8 @@ TEST_F(TestAscendcApiPerf, TestMulFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4107,7 +4133,6 @@ TEST_F(TestAscendcApiPerf, TestMulFloat32) {
 TEST_F(TestAscendcApiPerf, TestNegFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4134,7 +4159,8 @@ TEST_F(TestAscendcApiPerf, TestNegFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4144,7 +4170,6 @@ TEST_F(TestAscendcApiPerf, TestNegFloat32) {
 TEST_F(TestAscendcApiPerf, TestReciprocalFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4171,7 +4196,8 @@ TEST_F(TestAscendcApiPerf, TestReciprocalFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4181,7 +4207,6 @@ TEST_F(TestAscendcApiPerf, TestReciprocalFloat32) {
 TEST_F(TestAscendcApiPerf, TestReluFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4208,7 +4233,8 @@ TEST_F(TestAscendcApiPerf, TestReluFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4218,7 +4244,6 @@ TEST_F(TestAscendcApiPerf, TestReluFloat32) {
 TEST_F(TestAscendcApiPerf, TestRsqrtFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4245,7 +4270,8 @@ TEST_F(TestAscendcApiPerf, TestRsqrtFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4255,7 +4281,6 @@ TEST_F(TestAscendcApiPerf, TestRsqrtFloat32) {
 TEST_F(TestAscendcApiPerf, TestSetVectorMaskFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4276,7 +4301,8 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -4284,7 +4310,6 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskFloat32) {
 TEST_F(TestAscendcApiPerf, TestSigmoidFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4311,7 +4336,8 @@ TEST_F(TestAscendcApiPerf, TestSigmoidFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4321,7 +4347,6 @@ TEST_F(TestAscendcApiPerf, TestSigmoidFloat32) {
 TEST_F(TestAscendcApiPerf, TestSignFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4348,7 +4373,8 @@ TEST_F(TestAscendcApiPerf, TestSignFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4358,7 +4384,6 @@ TEST_F(TestAscendcApiPerf, TestSignFloat32) {
 TEST_F(TestAscendcApiPerf, TestSqrtFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4385,7 +4410,8 @@ TEST_F(TestAscendcApiPerf, TestSqrtFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4395,7 +4421,6 @@ TEST_F(TestAscendcApiPerf, TestSqrtFloat32) {
 TEST_F(TestAscendcApiPerf, TestSubFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4422,7 +4447,8 @@ TEST_F(TestAscendcApiPerf, TestSubFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4432,7 +4458,6 @@ TEST_F(TestAscendcApiPerf, TestSubFloat32) {
 TEST_F(TestAscendcApiPerf, TestTanhFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4459,7 +4484,8 @@ TEST_F(TestAscendcApiPerf, TestTanhFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4505,18 +4531,19 @@ TEST_F(TestAscendcApiPerf, TestSelectFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "where_base_node");
-  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.ternary_ops))), "TernaryOp(16320 <= 8192, -7731.84273529891, 4450.97347860783)");
+  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.ternary_ops))),
+            "TernaryOp(16320 <= 8192, -7731.84273529891, 4450.97347860783)");
 }
 
 // 测试 WholeReduceMax API - float32类型
 TEST_F(TestAscendcApiPerf, TestWholeReduceMaxFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4543,7 +4570,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4553,7 +4581,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxFloat32) {
 TEST_F(TestAscendcApiPerf, TestWholeReduceMinFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4580,7 +4607,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4590,7 +4618,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinFloat32) {
 TEST_F(TestAscendcApiPerf, TestWholeReduceSumFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4617,7 +4644,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4627,7 +4655,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumFloat32) {
 TEST_F(TestAscendcApiPerf, TestZerosLikeFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4654,7 +4681,8 @@ TEST_F(TestAscendcApiPerf, TestZerosLikeFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4664,7 +4692,6 @@ TEST_F(TestAscendcApiPerf, TestZerosLikeFloat32) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarEQFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4683,7 +4710,7 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQFloat32) {
   const float h = 21.9749f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarEQ";
@@ -4691,7 +4718,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4701,7 +4729,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQFloat32) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarEQUnsupported) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4716,7 +4743,7 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQUnsupported) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.data_type_size = 1;
   output_shapes.push_back(output);
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarEQ";
@@ -4724,16 +4751,15 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQUnsupported) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
-
 
 // 测试 CompareScalarGE API - float32类型
 TEST_F(TestAscendcApiPerf, TestCompareScalarGEFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4760,7 +4786,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4770,7 +4797,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEFloat32) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarGTFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4797,7 +4823,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4807,7 +4834,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTFloat32) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarLEFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4834,7 +4860,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4844,7 +4871,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEFloat32) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarNEFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -4871,7 +4897,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4881,7 +4908,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEFloat32) {
 TEST_F(TestAscendcApiPerf, TestMatMulInsufficientInputs) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 只添加一个输入
   att::TensorShapeInfo input;
@@ -4901,7 +4927,8 @@ TEST_F(TestAscendcApiPerf, TestMatMulInsufficientInputs) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4909,7 +4936,6 @@ TEST_F(TestAscendcApiPerf, TestMatMulInsufficientInputs) {
 TEST_F(TestAscendcApiPerf, TestMatMulMismatchedDimensions) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input_a;
   input_a.data_type = "float16";
@@ -4918,7 +4944,7 @@ TEST_F(TestAscendcApiPerf, TestMatMulMismatchedDimensions) {
 
   att::TensorShapeInfo input_b;
   input_b.data_type = "float16";
-  input_b.dims = {CreateExpr(256), CreateExpr(512)}; // 维度不匹配
+  input_b.dims = {CreateExpr(256), CreateExpr(512)};  // 维度不匹配
   input_shapes.push_back(input_b);
 
   att::TensorShapeInfo output;
@@ -4933,7 +4959,8 @@ TEST_F(TestAscendcApiPerf, TestMatMulMismatchedDimensions) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -4941,11 +4968,10 @@ TEST_F(TestAscendcApiPerf, TestMatMulMismatchedDimensions) {
 TEST_F(TestAscendcApiPerf, TestMatMulInvalidDimCount) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input_a;
   input_a.data_type = "float16";
-  input_a.dims = {CreateExpr(64)}; // 只有一个维度
+  input_a.dims = {CreateExpr(64)};  // 只有一个维度
   input_shapes.push_back(input_a);
 
   att::TensorShapeInfo input_b;
@@ -4965,7 +4991,8 @@ TEST_F(TestAscendcApiPerf, TestMatMulInvalidDimCount) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4973,7 +5000,6 @@ TEST_F(TestAscendcApiPerf, TestMatMulInvalidDimCount) {
 TEST_F(TestAscendcApiPerf, TestCopyEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
@@ -4985,7 +5011,8 @@ TEST_F(TestAscendcApiPerf, TestCopyEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4993,7 +5020,6 @@ TEST_F(TestAscendcApiPerf, TestCopyEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestCopyEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5006,7 +5032,8 @@ TEST_F(TestAscendcApiPerf, TestCopyEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5014,7 +5041,6 @@ TEST_F(TestAscendcApiPerf, TestCopyEmptyDims) {
 TEST_F(TestAscendcApiPerf, TestCopyGMtoL1EmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
@@ -5026,7 +5052,8 @@ TEST_F(TestAscendcApiPerf, TestCopyGMtoL1EmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5034,7 +5061,6 @@ TEST_F(TestAscendcApiPerf, TestCopyGMtoL1EmptyInput) {
 TEST_F(TestAscendcApiPerf, TestCopyGMtoL1EmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5047,7 +5073,8 @@ TEST_F(TestAscendcApiPerf, TestCopyGMtoL1EmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5055,7 +5082,6 @@ TEST_F(TestAscendcApiPerf, TestCopyGMtoL1EmptyDims) {
 TEST_F(TestAscendcApiPerf, TestCopyFromL1EmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
@@ -5067,7 +5093,8 @@ TEST_F(TestAscendcApiPerf, TestCopyFromL1EmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5075,7 +5102,6 @@ TEST_F(TestAscendcApiPerf, TestCopyFromL1EmptyInput) {
 TEST_F(TestAscendcApiPerf, TestCopyFromL1EmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5088,7 +5114,8 @@ TEST_F(TestAscendcApiPerf, TestCopyFromL1EmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5096,7 +5123,6 @@ TEST_F(TestAscendcApiPerf, TestCopyFromL1EmptyDims) {
 TEST_F(TestAscendcApiPerf, TestCubeComputeInsufficientInputs) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -5113,7 +5139,8 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeInsufficientInputs) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5121,11 +5148,10 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeInsufficientInputs) {
 TEST_F(TestAscendcApiPerf, TestCubeComputeInvalidDimCount) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   att::TensorShapeInfo input_a;
   input_a.data_type = "float16";
-  input_a.dims = {CreateExpr(64)}; // 只有一个维度
+  input_a.dims = {CreateExpr(64)};  // 只有一个维度
   input_shapes.push_back(input_a);
 
   att::TensorShapeInfo input_b;
@@ -5143,7 +5169,8 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeInvalidDimCount) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5151,7 +5178,6 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeInvalidDimCount) {
 TEST_F(TestAscendcApiPerf, TestVectorComputeEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
@@ -5163,7 +5189,8 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5171,7 +5198,6 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestVectorComputeEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5184,7 +5210,8 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5192,7 +5219,6 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeEmptyDims) {
 TEST_F(TestAscendcApiPerf, TestDropoutComputeEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
@@ -5204,7 +5230,8 @@ TEST_F(TestAscendcApiPerf, TestDropoutComputeEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5212,7 +5239,6 @@ TEST_F(TestAscendcApiPerf, TestDropoutComputeEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestDropoutComputeEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5225,7 +5251,8 @@ TEST_F(TestAscendcApiPerf, TestDropoutComputeEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5233,7 +5260,6 @@ TEST_F(TestAscendcApiPerf, TestDropoutComputeEmptyDims) {
 TEST_F(TestAscendcApiPerf, TestSoftmaxFlashV2EmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
@@ -5245,7 +5271,8 @@ TEST_F(TestAscendcApiPerf, TestSoftmaxFlashV2EmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5253,7 +5280,6 @@ TEST_F(TestAscendcApiPerf, TestSoftmaxFlashV2EmptyInput) {
 TEST_F(TestAscendcApiPerf, TestSoftmaxFlashV2EmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5266,7 +5292,8 @@ TEST_F(TestAscendcApiPerf, TestSoftmaxFlashV2EmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5274,7 +5301,6 @@ TEST_F(TestAscendcApiPerf, TestSoftmaxFlashV2EmptyDims) {
 TEST_F(TestAscendcApiPerf, TestMatMulHighDimensions) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造4维输入形状A
   att::TensorShapeInfo input_a;
@@ -5301,7 +5327,8 @@ TEST_F(TestAscendcApiPerf, TestMatMulHighDimensions) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5309,7 +5336,6 @@ TEST_F(TestAscendcApiPerf, TestMatMulHighDimensions) {
 TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -5331,24 +5357,13 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
 
   // 测试所有可能的硬件位置组合
   std::vector<std::pair<att::HardwareDef, att::HardwareDef>> locations = {
-    {att::HardwareDef::GM, att::HardwareDef::L1},
-    {att::HardwareDef::L1, att::HardwareDef::L0A},
-    {att::HardwareDef::L1, att::HardwareDef::L0B},
-    {att::HardwareDef::L0C, att::HardwareDef::L2},
-    {att::HardwareDef::L0C, att::HardwareDef::GM},
-    {att::HardwareDef::GM, att::HardwareDef::UB},
-    {att::HardwareDef::UB, att::HardwareDef::GM}
-  };
+      {att::HardwareDef::GM, att::HardwareDef::L1},  {att::HardwareDef::L1, att::HardwareDef::L0A},
+      {att::HardwareDef::L1, att::HardwareDef::L0B}, {att::HardwareDef::L0C, att::HardwareDef::L2},
+      {att::HardwareDef::L0C, att::HardwareDef::GM}, {att::HardwareDef::GM, att::HardwareDef::UB},
+      {att::HardwareDef::UB, att::HardwareDef::GM}};
 
-  std::vector<std::string> op_types = {
-    "T_LoadTscm",
-    "T_LoadA",
-    "T_LoadB", 
-    "CopyL0CToL2",
-    "T_FixPipeTrans",
-    "Load",
-    "Store"
-  };
+  std::vector<std::string> op_types = {"T_LoadTscm",     "T_LoadA", "T_LoadB", "CopyL0CToL2",
+                                       "T_FixPipeTrans", "Load",    "Store"};
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
@@ -5365,7 +5380,8 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
     auto perf = GetPerfFunc(op_types[i]);
     NodeInfo node;
     node.node_ptr = node_ptr;
-    auto result = perf(input_shapes, output_shapes, node, perf_res);;
+    auto result = perf(input_shapes, output_shapes, node, perf_res);
+    ;
     EXPECT_EQ(result, ge::SUCCESS) << "Failed for location i=" << i;
   }
 }
@@ -5374,14 +5390,13 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
 TEST_F(TestAscendcApiPerf, TestVectorComputeDifferentTypes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   std::vector<std::string> data_types = {"float16", "float32", "int8", "int32"};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
-  for (const auto& input_type : data_types) {
-    for (const auto& output_type : data_types) {
+  for (const auto &input_type : data_types) {
+    for (const auto &output_type : data_types) {
       input_shapes.clear();
       output_shapes.clear();
 
@@ -5402,8 +5417,9 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeDifferentTypes) {
       auto perf = GetPerfFunc(op_type);
       NodeInfo node;
       node.node_ptr = node_ptr;
-      auto result = perf(input_shapes, output_shapes, node, perf_res);;
-      
+      auto result = perf(input_shapes, output_shapes, node, perf_res);
+      ;
+
       if (input_type == "float16" || input_type == "float32") {
         EXPECT_EQ(result, ge::SUCCESS);
       } else {
@@ -5417,7 +5433,6 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeDifferentTypes) {
 TEST_F(TestAscendcApiPerf, TestCubeComputeSpecialDims) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 测试1维输入
   att::TensorShapeInfo input_a;
@@ -5442,22 +5457,24 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeSpecialDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 
   // 测试3维输入
   input_shapes.clear();
   output_shapes.clear();
-  
+
   input_a.dims = {CreateExpr(8), CreateExpr(16), CreateExpr(32)};
   input_b.dims = {CreateExpr(8), CreateExpr(32), CreateExpr(64)};
   output.dims = {CreateExpr(8), CreateExpr(16), CreateExpr(64)};
-  
+
   input_shapes.push_back(input_a);
   input_shapes.push_back(input_b);
   output_shapes.push_back(output);
-  
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5465,7 +5482,7 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeSpecialDims) {
 TEST_F(TestAscendcApiPerf, TestBroadcastSpecialDims) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
   att::Expr dim0 = ge::Symbol(32, "a");
   att::Expr dim1 = ge::Symbol(64, "b");
 
@@ -5487,20 +5504,22 @@ TEST_F(TestAscendcApiPerf, TestBroadcastSpecialDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 
   // 测试3维到4维广播
   input_shapes.clear();
   output_shapes.clear();
-  
+
   input.dims = {CreateExpr(1), CreateExpr(16), CreateExpr(32)};
   output.dims = {CreateExpr(8), CreateExpr(16), CreateExpr(32), CreateExpr(64)};
-  
+
   input_shapes.push_back(input);
   output_shapes.push_back(output);
-  
-  result = perf(input_shapes, output_shapes, node, perf_res);;
+
+  result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5508,19 +5527,13 @@ TEST_F(TestAscendcApiPerf, TestBroadcastSpecialDims) {
 TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   std::vector<std::pair<std::string, int>> type_sizes = {
-    {"float16", 2},
-    {"float32", 4},
-    {"int8", 1},
-    {"int32", 4},
-    {"bfloat16", 2}
-  };
+      {"float16", 2}, {"float32", 4}, {"int8", 1}, {"int32", 4}, {"bfloat16", 2}};
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
-  for (const auto& type_size : type_sizes) {
+  for (const auto &type_size : type_sizes) {
     input_shapes.clear();
     output_shapes.clear();
 
@@ -5550,21 +5563,23 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     std::string op_type = "Load";
     node_ptr = ConstructLoadOp();
     auto perf = GetPerfFunc(op_type);
-  NodeInfo node;
-  node.node_ptr = node_ptr;
-    auto result = perf(input_shapes, output_shapes, node, perf_res);;
-    
+    NodeInfo node;
+    node.node_ptr = node_ptr;
+    auto result = perf(input_shapes, output_shapes, node, perf_res);
+    ;
+
     EXPECT_EQ(result, ge::SUCCESS);
 
     // 测试Store
     input.loc = att::HardwareDef::UB;
     output.loc = att::HardwareDef::GM;
-    
+
     op_type = "Store";
     node_ptr = ConstructStoreOp();
     perf = GetPerfFunc(op_type);
-    result = perf(input_shapes, output_shapes, node, perf_res);;
-    
+    result = perf(input_shapes, output_shapes, node, perf_res);
+    ;
+
     EXPECT_EQ(result, ge::SUCCESS);
   }
 }
@@ -5573,14 +5588,13 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
 TEST_F(TestAscendcApiPerf, TestMatMulDifferentTypes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   std::vector<std::string> data_types = {"float16", "float32", "int8", "int32"};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
-  for (const auto& type_a : data_types) {
-    for (const auto& type_b : data_types) {
+  for (const auto &type_a : data_types) {
+    for (const auto &type_b : data_types) {
       input_shapes.clear();
       output_shapes.clear();
 
@@ -5605,10 +5619,11 @@ TEST_F(TestAscendcApiPerf, TestMatMulDifferentTypes) {
       std::string op_type = "MatMul";
       node_ptr = GraphConstructUtils::ConstructSingleOp(op_type, 1, 1);
       auto perf = GetPerfFunc(op_type);
-  NodeInfo node;
-  node.node_ptr = node_ptr;
-      auto result = perf(input_shapes, output_shapes, node, perf_res);;
-      
+      NodeInfo node;
+      node.node_ptr = node_ptr;
+      auto result = perf(input_shapes, output_shapes, node, perf_res);
+      ;
+
       if (type_a == "float16" && type_b == "float16") {
         EXPECT_EQ(result, ge::SUCCESS);
       } else {
@@ -5622,18 +5637,17 @@ TEST_F(TestAscendcApiPerf, TestMatMulDifferentTypes) {
 TEST_F(TestAscendcApiPerf, TestFlashSoftmaxDifferentDims) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   std::vector<std::vector<Expr>> dim_combinations = {
-    {CreateExpr(64)},  // 1维
-    {CreateExpr(32), CreateExpr(64)},  // 2维
-    {CreateExpr(16), CreateExpr(32), CreateExpr(64)},  // 3维
-    {CreateExpr(8), CreateExpr(16), CreateExpr(32), CreateExpr(64)}  // 4维
+      {CreateExpr(64)},                                                // 1维
+      {CreateExpr(32), CreateExpr(64)},                                // 2维
+      {CreateExpr(16), CreateExpr(32), CreateExpr(64)},                // 3维
+      {CreateExpr(8), CreateExpr(16), CreateExpr(32), CreateExpr(64)}  // 4维
   };
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
-  for (const auto& dims : dim_combinations) {
+  for (const auto &dims : dim_combinations) {
     input_shapes.clear();
     output_shapes.clear();
 
@@ -5651,10 +5665,11 @@ TEST_F(TestAscendcApiPerf, TestFlashSoftmaxDifferentDims) {
 
     std::string op_type = "FlashSoftmax";
     node_ptr = GraphConstructUtils::ConstructSingleOp(op_type, 1, 1);
-  auto perf = GetPerfFunc(op_type);
-  NodeInfo node;
-  node.node_ptr = node_ptr;
-    auto result = perf(input_shapes, output_shapes, node, perf_res);;
+    auto perf = GetPerfFunc(op_type);
+    NodeInfo node;
+    node.node_ptr = node_ptr;
+    auto result = perf(input_shapes, output_shapes, node, perf_res);
+    ;
     EXPECT_EQ(result, ge::SUCCESS);
   }
 }
@@ -5663,18 +5678,17 @@ TEST_F(TestAscendcApiPerf, TestFlashSoftmaxDifferentDims) {
 TEST_F(TestAscendcApiPerf, TestDropOutDifferentDims) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   std::vector<std::vector<Expr>> dim_combinations = {
-    {CreateExpr(64)},  // 1维
-    {CreateExpr(32), CreateExpr(64)},  // 2维
-    {CreateExpr(16), CreateExpr(32), CreateExpr(64)},  // 3维
-    {CreateExpr(8), CreateExpr(16), CreateExpr(32), CreateExpr(64)}  // 4维
+      {CreateExpr(64)},                                                // 1维
+      {CreateExpr(32), CreateExpr(64)},                                // 2维
+      {CreateExpr(16), CreateExpr(32), CreateExpr(64)},                // 3维
+      {CreateExpr(8), CreateExpr(16), CreateExpr(32), CreateExpr(64)}  // 4维
   };
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
-  for (const auto& dims : dim_combinations) {
+  for (const auto &dims : dim_combinations) {
     input_shapes.clear();
     output_shapes.clear();
 
@@ -5693,9 +5707,10 @@ TEST_F(TestAscendcApiPerf, TestDropOutDifferentDims) {
     std::string op_type = "Dropout";
     node_ptr = GraphConstructUtils::ConstructSingleOp(op_type, 1, 1);
     auto perf = GetPerfFunc(op_type);
-  NodeInfo node;
-  node.node_ptr = node_ptr;
-    auto result = perf(input_shapes, output_shapes, node, perf_res);;
+    NodeInfo node;
+    node.node_ptr = node_ptr;
+    auto result = perf(input_shapes, output_shapes, node, perf_res);
+    ;
     EXPECT_EQ(result, ge::SUCCESS);
   }
 }
@@ -5714,7 +5729,6 @@ TEST_F(TestAscendcApiPerf, TestGetPerfFuncInvalidOp) {
 TEST_F(TestAscendcApiPerf, TestLogicalOrEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -5726,14 +5740,14 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestLogicalOrEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5746,14 +5760,14 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestLogicalOrUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -5769,7 +5783,8 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5777,7 +5792,6 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestLogicalAndEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -5789,14 +5803,14 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestLogicalAndEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5809,14 +5823,14 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestLogicalAndUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -5832,7 +5846,8 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5840,7 +5855,6 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestWholeReduceSumEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -5852,14 +5866,14 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestWholeReduceSumEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5872,14 +5886,14 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestWholeReduceSumUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -5895,7 +5909,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5903,7 +5918,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestWholeReduceMinEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -5915,14 +5929,14 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestWholeReduceMinEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5935,14 +5949,14 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestWholeReduceMinUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -5958,7 +5972,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5966,7 +5981,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestWholeReduceMaxEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -5978,14 +5992,14 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestWholeReduceMaxEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5998,14 +6012,14 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestWholeReduceMaxUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6021,7 +6035,8 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6029,7 +6044,6 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestSelectEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6041,14 +6055,14 @@ TEST_F(TestAscendcApiPerf, TestSelectEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSelectEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6061,14 +6075,14 @@ TEST_F(TestAscendcApiPerf, TestSelectEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSelectUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6084,7 +6098,8 @@ TEST_F(TestAscendcApiPerf, TestSelectUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6092,7 +6107,6 @@ TEST_F(TestAscendcApiPerf, TestSelectUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestTanhEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6104,14 +6118,14 @@ TEST_F(TestAscendcApiPerf, TestTanhEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestTanhEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6124,14 +6138,14 @@ TEST_F(TestAscendcApiPerf, TestTanhEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestTanhUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6147,7 +6161,8 @@ TEST_F(TestAscendcApiPerf, TestTanhUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6155,7 +6170,6 @@ TEST_F(TestAscendcApiPerf, TestTanhUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestSubEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6167,14 +6181,14 @@ TEST_F(TestAscendcApiPerf, TestSubEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSubEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6187,14 +6201,14 @@ TEST_F(TestAscendcApiPerf, TestSubEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSubUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6210,7 +6224,8 @@ TEST_F(TestAscendcApiPerf, TestSubUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6218,7 +6233,6 @@ TEST_F(TestAscendcApiPerf, TestSubUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestSqrtEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6230,14 +6244,14 @@ TEST_F(TestAscendcApiPerf, TestSqrtEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSqrtEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6250,14 +6264,14 @@ TEST_F(TestAscendcApiPerf, TestSqrtEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSqrtUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6273,7 +6287,8 @@ TEST_F(TestAscendcApiPerf, TestSqrtUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6281,7 +6296,6 @@ TEST_F(TestAscendcApiPerf, TestSqrtUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestSignEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6293,14 +6307,14 @@ TEST_F(TestAscendcApiPerf, TestSignEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSignEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6313,14 +6327,14 @@ TEST_F(TestAscendcApiPerf, TestSignEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSignUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6336,7 +6350,8 @@ TEST_F(TestAscendcApiPerf, TestSignUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6344,7 +6359,6 @@ TEST_F(TestAscendcApiPerf, TestSignUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestSigmoidEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6356,14 +6370,14 @@ TEST_F(TestAscendcApiPerf, TestSigmoidEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSigmoidEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6376,14 +6390,14 @@ TEST_F(TestAscendcApiPerf, TestSigmoidEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSigmoidUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6399,7 +6413,8 @@ TEST_F(TestAscendcApiPerf, TestSigmoidUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6407,7 +6422,6 @@ TEST_F(TestAscendcApiPerf, TestSigmoidUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestSetVectorMaskEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6419,14 +6433,14 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSetVectorMaskEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6439,14 +6453,14 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestSetVectorMaskUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6462,7 +6476,8 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6470,7 +6485,6 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestRsqrtEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6482,14 +6496,14 @@ TEST_F(TestAscendcApiPerf, TestRsqrtEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestRsqrtEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6502,7 +6516,8 @@ TEST_F(TestAscendcApiPerf, TestRsqrtEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6510,7 +6525,6 @@ TEST_F(TestAscendcApiPerf, TestRsqrtEmptyDims) {
 TEST_F(TestAscendcApiPerf, TestBroadcastOuterEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6522,14 +6536,14 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastOuterEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6542,14 +6556,14 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastOuterUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(1), CreateExpr(32)};
@@ -6565,7 +6579,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6573,17 +6588,18 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestLoadApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;node_ptr = ConstructLoadOp();
+  ge::AscNodePtr node_ptr;
+  node_ptr = ConstructLoadOp();
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6596,18 +6612,19 @@ TEST_F(TestAscendcApiPerf, TestLoadApiEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;node_ptr = ConstructLoadOp();
+  ge::AscNodePtr node_ptr;
+  node_ptr = ConstructLoadOp();
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestLoadApiUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6621,11 +6638,13 @@ TEST_F(TestAscendcApiPerf, TestLoadApiUnsupportedType) {
   output_shapes[0].data_type_size = 8;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;node_ptr = ConstructLoadOp();
+  ge::AscNodePtr node_ptr;
+  node_ptr = ConstructLoadOp();
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6657,7 +6676,8 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -6673,8 +6693,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   const std::string is_small_block = "(4 * z0t_size) < 25000";
   const std::string perf1 =
       "((4 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)";
-  const std::string perf2 =
-      "((512 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)";
+  const std::string perf2 = "((512 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)";
   const std::string perf3 =
       "((4 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)";
   const std::string always_true = "TernaryOp(IsEqual(False, 0), " + perf1 + ", " + perf2 + ")";
@@ -6682,7 +6701,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   EXPECT_EQ(Str(iter->second), expect_perf);
 }
 
-TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {  
+TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
   Expr z0z1t_size = CreateExpr("z0z1t_size");
@@ -6694,31 +6713,42 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
   // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
                              ge::sym::kSymbolOne};
-  input_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
-                             ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34),
+                                z4t_size * CreateExpr(7), CreateExpr(7), ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
-                             ge::sym::kSymbolOne};
-  output_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
-                             ge::sym::kSymbolOne};
+                              ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34),
+                                 z4t_size * CreateExpr(7), CreateExpr(7), ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;node_ptr = ConstructLoadOp();
+  ge::AscNodePtr node_ptr;
+  node_ptr = ConstructLoadOp();
   auto perf = GetPerfFunc("Load");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 外抛for循环
-  auto ternary_ops = perf_res.ternary_ops; 
+  auto ternary_ops = perf_res.ternary_ops;
   auto ret = ConcursiveReplaceVars(ternary_ops);
   EXPECT_EQ(Str(res.Replace(ret)),
-            "TernaryOp(34 < (7 * z0z1t_size), (34 * TernaryOp((392 * z0z1t_size * z4t_size) < 25000, TernaryOp(IsEqual(False, 0), ((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (392 * z0z1t_size * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((3584 * z0z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (392 * z0z1t_size * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))), (7 * TernaryOp((1904 * z4t_size) < 25000, TernaryOp(IsEqual(False, 0), ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((17408 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0z1t_size))");
+            "TernaryOp(34 < (7 * z0z1t_size), (34 * TernaryOp((392 * z0z1t_size * z4t_size) < 25000, "
+            "TernaryOp(IsEqual(False, 0), ((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (392 * "
+            "z0z1t_size * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), "
+            "((3584 * z0z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), "
+            "((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (392 * z0z1t_size * z4t_size / "
+            "(((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))), (7 * TernaryOp((1904 * "
+            "z4t_size) < 25000, TernaryOp(IsEqual(False, 0), ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + "
+            "7.90520000457764))) + 27.0100002288818), ((17408 / (((7.30999994277954 / (block_dim)) + "
+            "7.90520000457764))) + 27.0100002288818)), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + "
+            "9.90740013122559))) + 27.0100002288818)) * z0z1t_size))");
 }
 
 TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
@@ -6732,13 +6762,15 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
   input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-  input_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size,
+                                ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   // 连续 {true, false, true, true}
   output_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-  output_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size,
+                                 ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -6748,7 +6780,8 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
   auto perf = GetPerfFunc("Store");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
   auto ternary_ops = perf_res.ternary_ops;
@@ -6756,14 +6789,19 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
   auto iter = ternary_ops.find(res);
   EXPECT_TRUE(iter != ternary_ops.end());
   EXPECT_EQ(iter->second.GetTernaryOpStr(),
-            "TernaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TernaryOp(((34 * z6t_size) + -512) < 0, TernaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * 7 * z0z1t_size) + 12.0900001525879), ((952.0 * z0z1t_size * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (1904 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)))");
+            "TernaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z0z1t_size * z6t_size / (((3.78999996185303 / "
+            "(block_dim)) + 9.96000003814697))) + 12.0900001525879), TernaryOp(((34 * z6t_size) + -512) < 0, "
+            "TernaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * "
+            "z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * 7 * z0z1t_size) + 12.0900001525879), "
+            "((952.0 * z0z1t_size * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / "
+            "(block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (1904 * z0z1t_size * z6t_size / "
+            "(((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)))");
 }
 
 // 测试 StoreApi API 边界条件
 TEST_F(TestAscendcApiPerf, TestStoreApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6774,14 +6812,14 @@ TEST_F(TestAscendcApiPerf, TestStoreApiEmptyInput) {
   auto perf = GetPerfFunc("Store");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestStoreApiEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6793,14 +6831,14 @@ TEST_F(TestAscendcApiPerf, TestStoreApiEmptyDims) {
   auto perf = GetPerfFunc("Store");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestStoreApiUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6819,7 +6857,8 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUnsupportedType) {
   auto perf = GetPerfFunc("Store");
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6827,7 +6866,6 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestAbsApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6839,14 +6877,14 @@ TEST_F(TestAscendcApiPerf, TestAbsApiEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestAbsApiEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6859,14 +6897,14 @@ TEST_F(TestAscendcApiPerf, TestAbsApiEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestAbsApiUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6882,7 +6920,8 @@ TEST_F(TestAscendcApiPerf, TestAbsApiUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6890,7 +6929,6 @@ TEST_F(TestAscendcApiPerf, TestAbsApiUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestAddsApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6902,14 +6940,14 @@ TEST_F(TestAscendcApiPerf, TestAddsApiEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestAddsApiEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6922,14 +6960,14 @@ TEST_F(TestAscendcApiPerf, TestAddsApiEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestAddsApiUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6945,7 +6983,8 @@ TEST_F(TestAscendcApiPerf, TestAddsApiUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6953,7 +6992,6 @@ TEST_F(TestAscendcApiPerf, TestAddsApiUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestAddApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6965,14 +7003,14 @@ TEST_F(TestAscendcApiPerf, TestAddApiEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestAddApiEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -6985,14 +7023,14 @@ TEST_F(TestAscendcApiPerf, TestAddApiEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestAddApiUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7008,7 +7046,8 @@ TEST_F(TestAscendcApiPerf, TestAddApiUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7016,7 +7055,6 @@ TEST_F(TestAscendcApiPerf, TestAddApiUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestAndApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7028,14 +7066,14 @@ TEST_F(TestAscendcApiPerf, TestAndApiEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestAndApiEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7048,14 +7086,14 @@ TEST_F(TestAscendcApiPerf, TestAndApiEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestAndApiUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7071,7 +7109,8 @@ TEST_F(TestAscendcApiPerf, TestAndApiUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7079,7 +7118,6 @@ TEST_F(TestAscendcApiPerf, TestAndApiUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestBroadcastInnerEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7091,14 +7129,14 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastInnerEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7111,14 +7149,14 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastInnerUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32), CreateExpr(1)};
@@ -7134,7 +7172,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7142,7 +7181,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestBroadcastBothEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7154,14 +7192,14 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastBothEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7174,14 +7212,14 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastBothUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(1), CreateExpr(1)};
@@ -7197,7 +7235,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7205,7 +7244,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestBroadcastApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7217,14 +7255,14 @@ TEST_F(TestAscendcApiPerf, TestBroadcastApiEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastApiEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7237,16 +7275,15 @@ TEST_F(TestAscendcApiPerf, TestBroadcastApiEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
-
 
 // 测试 CompareScalarEQ API 边界条件
 TEST_F(TestAscendcApiPerf, TestCompareScalarEQEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7258,14 +7295,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarEQEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7278,14 +7315,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarEQUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7301,7 +7338,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7309,7 +7347,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarGEEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7321,14 +7358,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarGEEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7341,14 +7378,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarGEUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7364,7 +7401,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7372,7 +7410,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarGTEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7384,14 +7421,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarGTEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7404,14 +7441,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarGTUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7427,7 +7464,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7435,7 +7473,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarLEEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7447,14 +7484,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarLEEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7467,14 +7504,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarLEUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7490,7 +7527,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7498,7 +7536,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestCompareScalarNEEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7510,14 +7547,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarNEEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7530,14 +7567,14 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareScalarNEUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7553,7 +7590,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7561,7 +7599,6 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestDivEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7573,14 +7610,14 @@ TEST_F(TestAscendcApiPerf, TestDivEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestDivEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7593,14 +7630,14 @@ TEST_F(TestAscendcApiPerf, TestDivEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestDivUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7616,7 +7653,8 @@ TEST_F(TestAscendcApiPerf, TestDivUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7635,14 +7673,14 @@ TEST_F(TestAscendcApiPerf, TestDuplicateEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestDuplicateEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7655,14 +7693,14 @@ TEST_F(TestAscendcApiPerf, TestDuplicateEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestDuplicateUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7678,15 +7716,14 @@ TEST_F(TestAscendcApiPerf, TestDuplicateUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
-
 
 TEST_F(TestAscendcApiPerf, TestErfEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7699,14 +7736,14 @@ TEST_F(TestAscendcApiPerf, TestErfEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 // 测试 Exp API 边界条件
 TEST_F(TestAscendcApiPerf, TestExpEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7718,14 +7755,14 @@ TEST_F(TestAscendcApiPerf, TestExpEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestExpEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7738,14 +7775,14 @@ TEST_F(TestAscendcApiPerf, TestExpEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestExpUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7761,7 +7798,8 @@ TEST_F(TestAscendcApiPerf, TestExpUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7769,7 +7807,6 @@ TEST_F(TestAscendcApiPerf, TestExpUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestMaxsEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7781,14 +7818,14 @@ TEST_F(TestAscendcApiPerf, TestMaxsEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestMaxsEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7801,14 +7838,14 @@ TEST_F(TestAscendcApiPerf, TestMaxsEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestMaxsUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7824,7 +7861,8 @@ TEST_F(TestAscendcApiPerf, TestMaxsUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7832,7 +7870,6 @@ TEST_F(TestAscendcApiPerf, TestMaxsUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestMaxEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7844,14 +7881,14 @@ TEST_F(TestAscendcApiPerf, TestMaxEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestMaxEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -7864,14 +7901,14 @@ TEST_F(TestAscendcApiPerf, TestMaxEmptyDims) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
 TEST_F(TestAscendcApiPerf, TestMaxUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -7887,7 +7924,8 @@ TEST_F(TestAscendcApiPerf, TestMaxUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -7895,7 +7933,6 @@ TEST_F(TestAscendcApiPerf, TestMaxUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestMinsEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -7907,7 +7944,8 @@ TEST_F(TestAscendcApiPerf, TestMinsEmptyInput) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -7915,7 +7953,6 @@ TEST_F(TestAscendcApiPerf, TestMinsEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestDefaultApi) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -7935,7 +7972,8 @@ TEST_F(TestAscendcApiPerf, TestDefaultApi) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AICORE_MTE1];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -7945,7 +7983,6 @@ TEST_F(TestAscendcApiPerf, TestDefaultApi) {
 TEST_F(TestAscendcApiPerf, TestReduceAnyPerf) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -7964,7 +8001,8 @@ TEST_F(TestAscendcApiPerf, TestReduceAnyPerf) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "612.478002905846");
@@ -7974,7 +8012,6 @@ TEST_F(TestAscendcApiPerf, TestReduceAnyPerf) {
 TEST_F(TestAscendcApiPerf, TestReduceMaxPerf) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -7993,7 +8030,8 @@ TEST_F(TestAscendcApiPerf, TestReduceMaxPerf) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "612.478002905846");
@@ -8003,7 +8041,6 @@ TEST_F(TestAscendcApiPerf, TestReduceMaxPerf) {
 TEST_F(TestAscendcApiPerf, TestReduceAllPerf) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8022,7 +8059,8 @@ TEST_F(TestAscendcApiPerf, TestReduceAllPerf) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "612.362982153893");
@@ -8032,7 +8070,6 @@ TEST_F(TestAscendcApiPerf, TestReduceAllPerf) {
 TEST_F(TestAscendcApiPerf, TestReduceMinPerf) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8051,7 +8088,8 @@ TEST_F(TestAscendcApiPerf, TestReduceMinPerf) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "612.362982153893");
@@ -8061,7 +8099,6 @@ TEST_F(TestAscendcApiPerf, TestReduceMinPerf) {
 TEST_F(TestAscendcApiPerf, TestReduceSumPerf) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8080,7 +8117,8 @@ TEST_F(TestAscendcApiPerf, TestReduceSumPerf) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "504.153908845037");
@@ -8090,7 +8128,6 @@ TEST_F(TestAscendcApiPerf, TestReduceSumPerf) {
 TEST_F(TestAscendcApiPerf, TestReduceProdPerf) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8109,7 +8146,8 @@ TEST_F(TestAscendcApiPerf, TestReduceProdPerf) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "536.264096941799");
@@ -8119,7 +8157,6 @@ TEST_F(TestAscendcApiPerf, TestReduceProdPerf) {
 TEST_F(TestAscendcApiPerf, TestReduceMeanPerf) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8138,7 +8175,8 @@ TEST_F(TestAscendcApiPerf, TestReduceMeanPerf) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "527.964508138597");
@@ -8148,7 +8186,6 @@ TEST_F(TestAscendcApiPerf, TestReduceMeanPerf) {
 TEST_F(TestAscendcApiPerf, TestBlockReduceMax) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8167,7 +8204,8 @@ TEST_F(TestAscendcApiPerf, TestBlockReduceMax) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "1112.00416696072");
@@ -8177,7 +8215,6 @@ TEST_F(TestAscendcApiPerf, TestBlockReduceMax) {
 TEST_F(TestAscendcApiPerf, TestBlockReduceMin) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8196,7 +8233,8 @@ TEST_F(TestAscendcApiPerf, TestBlockReduceMin) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "1112.00916612148");
@@ -8206,7 +8244,6 @@ TEST_F(TestAscendcApiPerf, TestBlockReduceMin) {
 TEST_F(TestAscendcApiPerf, TestLogicalNot) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8225,7 +8262,8 @@ TEST_F(TestAscendcApiPerf, TestLogicalNot) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "105.123966054297");
@@ -8235,7 +8273,6 @@ TEST_F(TestAscendcApiPerf, TestLogicalNot) {
 TEST_F(TestAscendcApiPerf, TestOrUint16) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "uint16";
@@ -8260,7 +8297,8 @@ TEST_F(TestAscendcApiPerf, TestOrUint16) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -8270,18 +8308,19 @@ TEST_F(TestAscendcApiPerf, TestOrUint16) {
 TEST_F(TestAscendcApiPerf, TestOrEmptyInputShapes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
   output_shapes[0].data_type = "float32";
   output_shapes[0].dims = {CreateExpr(10)};
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;  
+  ge::AscNodePtr node_ptr;
   std::string op_type = "Or";
   node_ptr = GraphConstructUtils::ConstructSingleOp(op_type, 1, 1);
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -8289,7 +8328,6 @@ TEST_F(TestAscendcApiPerf, TestOrEmptyInputShapes) {
 TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat16) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8314,7 +8352,8 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat16) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -8324,7 +8363,6 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat16) {
 TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -8349,7 +8387,8 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -8359,10 +8398,10 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat32) {
 TEST_F(TestAscendcApiPerf, TestCopyUbtoUbEmptyInputShapes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
   output_shapes[0].data_type = "float32";
   output_shapes[0].dims = {CreateExpr(10)};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = kUb2ub;
@@ -8370,7 +8409,8 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbEmptyInputShapes) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -8378,7 +8418,6 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbEmptyInputShapes) {
 TEST_F(TestAscendcApiPerf, TestBrcbFloat16) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -8403,7 +8442,8 @@ TEST_F(TestAscendcApiPerf, TestBrcbFloat16) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -8413,7 +8453,6 @@ TEST_F(TestAscendcApiPerf, TestBrcbFloat16) {
 TEST_F(TestAscendcApiPerf, TestBrcb32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   att::TensorShapeInfo input;
   input.data_type = "float32";
@@ -8438,7 +8477,8 @@ TEST_F(TestAscendcApiPerf, TestBrcb32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -8448,10 +8488,10 @@ TEST_F(TestAscendcApiPerf, TestBrcb32) {
 TEST_F(TestAscendcApiPerf, TestBrcbEmptyInputShapes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
   output_shapes[0].data_type = "float32";
   output_shapes[0].dims = {CreateExpr(10)};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Brcb";
@@ -8459,7 +8499,8 @@ TEST_F(TestAscendcApiPerf, TestBrcbEmptyInputShapes) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -8489,7 +8530,8 @@ TEST_F(TestAscendcApiPerf, TestGatherFloat16) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res1 = perf_res.pipe_res[PipeType::AIV_VEC];
   Expr res2 = perf_res.pipe_res[PipeType::AIV_MTE2];
   EXPECT_EQ(result, ge::SUCCESS);
@@ -8525,7 +8567,8 @@ TEST_F(TestAscendcApiPerf, TestGather32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res1 = perf_res.pipe_res[PipeType::AIV_VEC];
   Expr res2 = perf_res.pipe_res[PipeType::AIV_MTE2];
   EXPECT_EQ(result, ge::SUCCESS);
@@ -8539,10 +8582,10 @@ TEST_F(TestAscendcApiPerf, TestGather32) {
 TEST_F(TestAscendcApiPerf, TestGatherEmptyInputShapes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
   output_shapes[0].data_type = "float32";
   output_shapes[0].dims = {CreateExpr(10)};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Gather";
@@ -8550,7 +8593,8 @@ TEST_F(TestAscendcApiPerf, TestGatherEmptyInputShapes) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -8576,7 +8620,8 @@ TEST_F(TestAscendcApiPerf, TestRemovePadFloat16) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   std::cout << Str(res) << std::endl;
@@ -8605,7 +8650,8 @@ TEST_F(TestAscendcApiPerf, TestRemovePad32) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   std::cout << Str(res) << std::endl;
@@ -8616,10 +8662,10 @@ TEST_F(TestAscendcApiPerf, TestRemovePad32) {
 TEST_F(TestAscendcApiPerf, TestRemovePadEmptyInputShapes) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
   output_shapes[0].data_type = "float32";
   output_shapes[0].dims = {CreateExpr(10)};
-  
+
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
   std::string op_type = "RemovePad";
@@ -8627,6 +8673,7 @@ TEST_F(TestAscendcApiPerf, TestRemovePadEmptyInputShapes) {
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);;
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  ;
   EXPECT_NE(result, ge::SUCCESS);
 }

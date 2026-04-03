@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <iostream>
 #include "base/base_types.h"
 #include "gtest/gtest.h"
@@ -347,6 +348,7 @@ int main() {
 )";
 }
 using namespace att;
+using namespace att::test;
 
 class STestGenConcat : public ::testing::Test {
  public:
@@ -1414,9 +1416,6 @@ Status BuildMultiCaseG1(ge::AscGraph &graph) {
 }
 }
 }
-extern std::string RemoveAutoFuseTilingHeadGuards(const std::string &input);
-extern void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result);
-extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 const std::string kFirstGraphName = "case0";
 const std::string kSecondGraphName = "case1";
 
@@ -1456,7 +1455,7 @@ TEST_F(STestGenConcat, tque_tbuf_case0)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -1550,7 +1549,7 @@ void GenerateTilingCodeForEmptyTensor(const std::string &op_name,
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[graph_name + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
 }
@@ -1581,7 +1580,7 @@ int main() {
   oss << kRunTilingFuncMainLocal;
   oss.close();
 
-  auto ret = std::system("g++ tiling_func_main_concat_empty.cpp Concat_tiling_func.cpp -o tiling_func_main_concat_empty -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat_empty.cpp Concat_tiling_func.cpp -o tiling_func_main_concat_empty -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat_empty > ./info_empty.log");
   EXPECT_EQ(ret, 0);
@@ -1737,7 +1736,7 @@ int main() {
 )";
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret = std::system(
+  (void)std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
@@ -1823,7 +1822,7 @@ int main() {
 
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret = std::system(
+  (void)std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat_equal_priority.cpp "
       "Concat_tiling_func.cpp -o tiling_func_main_concat_equal_priority -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
@@ -2026,7 +2025,7 @@ int main() {
 
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret = std::system(
+  (void)std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat_equal_priority.cpp "
       "Concat_tiling_func.cpp -o tiling_func_main_concat_equal_priority -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
@@ -2078,7 +2077,7 @@ int main() {
 )";
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret = std::system(
+  (void)std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
@@ -2122,7 +2121,7 @@ int main() {
 )";
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret = std::system(
+  (void)std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
@@ -2166,7 +2165,7 @@ int main() {
 )";
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret = std::system(
+  (void)std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
     ret = std::system("./tiling_func_main_concat");
@@ -2226,7 +2225,7 @@ ge::Status ConstructConcatTwoTilingCaseS0S1() {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   GE_ASSERT_TRUE(ret == 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -2294,7 +2293,7 @@ ge::Status ConstructTwoScheduleResultS0S1() {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   GE_ASSERT_TRUE(ret == 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -2356,7 +2355,7 @@ TEST_F(STestGenConcat, case_axes_reorder)
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("Concat", graphs, options), true);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_concat.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_concat.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -2415,7 +2414,7 @@ TEST_F(STestGenConcat, case_axes_reorder_got_static_shape)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -2490,7 +2489,7 @@ TEST_F(STestGenConcat, case_axes_reorder_got_dynamic_shape)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -2607,7 +2606,7 @@ void STestGenConcat::GenerateTilingDataAndHeader(
 }
 
 void STestGenConcat::PrepareTestEnvironmentFiles(const std::string& test_header_content) {
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
 
@@ -2622,12 +2621,12 @@ void STestGenConcat::PrepareTestEnvironmentFiles(const std::string& test_header_
 }
 
 void STestGenConcat::CompileGeneratedTilingCode() {
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 }
 
 void STestGenConcat::CompileAndRunTilingTest(const std::string& output_file) {
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG 2>&1");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG 2>&1");
   EXPECT_EQ(ret, 0);
 
   ret = std::system(("./tiling_func_main_concat > " + output_file + " 2>&1").c_str());
@@ -2720,7 +2719,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_same_input_axis_name)
   oss.close();
   CompileGeneratedTilingCode();
 
-  auto ret = std::system("./tiling_func_main_concat > ./info.log");
+  (void)std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
 
   VerifyGroupCacheBehavior();
@@ -2786,7 +2785,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -2859,7 +2858,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_search_axis_name)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -2902,7 +2901,7 @@ int main() {
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order)
 {
   EXPECT_EQ(ConstructTwoScheduleResultS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -2913,7 +2912,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
 {
   setenv("AUTOFUSE_DFX_FLAGS", "--force_schedule_result=0", 1);
   EXPECT_EQ(ConstructTwoScheduleResultS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -2925,7 +2924,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_normal_tiling_case)
 {
   EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -2937,7 +2936,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
 {
   setenv("AUTOFUSE_DFX_FLAGS", "--force_tiling_case=1", 1);
   EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -2950,7 +2949,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
 {
   setenv("AUTOFUSE_DFX_FLAGS", "--force_template_op_name=Concat;--force_tiling_case=1", 1);
   EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -2963,7 +2962,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
 {
   setenv("AUTOFUSE_DFX_FLAGS", "--force_template_op_name=Conct;--force_tiling_case=1", 1);
   EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -2976,7 +2975,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
 {
   setenv("AUTOFUSE_DFX_FLAGS", "--force_template_op_name=Concat;--force_tiling_case=g0_1", 1);
   EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -2989,7 +2988,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
 {
   setenv("AUTOFUSE_DFX_FLAGS", "--force_template_op_name=Conct;--force_schedule_result=1", 1);
   EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -3002,7 +3001,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
 {
   setenv("AUTOFUSE_DFX_FLAGS", "--force_template_op_name=Concat;--force_schedule_result=1", 1);
   EXPECT_EQ(ConstructTwoScheduleResultS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -3015,7 +3014,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_auto
 {
   setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=1", 1);
   EXPECT_EQ(ConstructTwoScheduleResultS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  (void)std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -3113,7 +3112,7 @@ TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -3269,7 +3268,7 @@ TEST_F(STestGenConcat, fused_schedule_result_tiling_case_score) {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -3382,7 +3381,7 @@ TEST_F(STestGenConcat, fused_schedule_result_tiling_case_score_same_schedule) {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_ndTilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -3469,7 +3468,7 @@ TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -3645,6 +3644,6 @@ TEST_F(STestGenConcat, multi_group_with_enable_group_parallel_optimize)
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
               ", core_num);"), true);
 
-  auto ret = std::system("./tiling_func_main_concat > ./info.log");
+  (void)std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
 }

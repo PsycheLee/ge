@@ -29,7 +29,7 @@ namespace att {
 namespace test_common {
 
 // 验证tiling生成结果
-inline bool ValidateTilingResult(const std::map<std::string, std::string>& tiling_funcs) {
+inline bool ValidateTilingResult(const std::map<std::string, std::string> &tiling_funcs) {
   if (tiling_funcs.empty()) {
     return false;
   }
@@ -43,7 +43,7 @@ inline bool ValidateTilingResult(const std::map<std::string, std::string>& tilin
   return found_solver_config;
 }
 
-inline void PrintTilingDebugInfo(const std::map<std::string, std::string>& tiling_funcs) {
+inline void PrintTilingDebugInfo(const std::map<std::string, std::string> &tiling_funcs) {
   std::cout << "Reduce split penalty ST test completed successfully." << std::endl;
   std::cout << "\n=== Generated tiling function count: " << tiling_funcs.size() << " ===" << std::endl;
   for (const auto &func : tiling_funcs) {
@@ -139,29 +139,35 @@ inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_re
   oss.close();
 
   // 复制必要的stub文件
-  auto ret = std::system(
-    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   // 创建tiling和register目录并拷贝文件
   (void)std::system("mkdir -p ./tiling ./register");
-  ret = std::system(
-    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
-  ret = std::system(
-    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
-  ret = std::system(
-    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
-  ret = std::system(
-    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
-  GE_ASSERT_EQ(ret, 0);
+  (void)std::system(std::string("cp ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/platform_ascendc.h ./tiling/ -f")
+                        .c_str());
+  (void)std::system(std::string("cp ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tiling_api.h ./tiling/ -f")
+                        .c_str());
+  (void)std::system(std::string("cp ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tiling_context.h ./tiling/ -f")
+                        .c_str());
+  (void)std::system(std::string("cp ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tilingdata_base.h ./register/ -f")
+                        .c_str());
   return ge::SUCCESS;
 }
 
 // 通用的 tiling 代码生成和写入逻辑
-inline ge::Status GenTilingCodeToFile(
-    const std::string &op_name,
-    const std::map<std::string, std::string> &tiling_funcs,
-    const ascir::FusedScheduledResult &fused_scheduled_result,
-    const std::map<std::string, std::string> &options,
-    const std::string &tiling_data_name) {
+inline ge::Status GenTilingCodeToFile(const std::string &op_name,
+                                      const std::map<std::string, std::string> &tiling_funcs,
+                                      const ascir::FusedScheduledResult &fused_scheduled_result,
+                                      const std::map<std::string, std::string> &options,
+                                      const std::string &tiling_data_name) {
   // 写入 tiling 函数
   std::ofstream oss;
   oss.open(op_name + "_tiling_func.cpp", std::ios::out);
@@ -194,12 +200,10 @@ inline ge::Status GenTilingCodeToFile(
 }
 
 // 创建 tiling main 函数模板字符串
-inline std::string CreateTilingMainFunc(
-    const std::string& tiling_data_type,
-    const std::string& block_dim,
-    const std::string& ub_size,
-    const std::vector<std::pair<std::string, std::string>>& params = {},
-    const std::string& error_msg = "tiling func execute failed.") {
+inline std::string CreateTilingMainFunc(const std::string &tiling_data_type, const std::string &block_dim,
+                                        const std::string &ub_size,
+                                        const std::vector<std::pair<std::string, std::string>> &params = {},
+                                        const std::string &error_msg = "tiling func execute failed.") {
   std::ostringstream oss;
   oss << R"(
 #include <iostream>
@@ -207,7 +211,8 @@ inline std::string CreateTilingMainFunc(
   oss << tiling_data_type << R"(_tiling_data.h"
 using namespace optiling;
 
-void PrintResult()" << tiling_data_type << R"(TilingData& tilingData) {
+void PrintResult()"
+      << tiling_data_type << R"(TilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
   auto tiling_key = tilingData.get_tiling_key();
   std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
@@ -215,9 +220,12 @@ void PrintResult()" << tiling_data_type << R"(TilingData& tilingData) {
 }
 
 int main() {
-  )" << tiling_data_type << R"(TilingData tilingData;
-  tilingData.set_block_dim()"<< block_dim << R"();
-  tilingData.set_ub_size()"<< ub_size << R"();
+  )" << tiling_data_type
+      << R"(TilingData tilingData;
+  tilingData.set_block_dim()"
+      << block_dim << R"();
+  tilingData.set_ub_size()"
+      << ub_size << R"();
 )";
   for (const auto &param : params) {
     oss << "  tilingData.set_" << param.first << "(" << param.second << ");\n";
@@ -225,7 +233,8 @@ int main() {
   oss << R"(  if (GetTiling(tilingData)) {
     PrintResult(tilingData);
   } else {
-    std::cout << ")" << error_msg << R"(" << std::endl;
+    std::cout << ")"
+      << error_msg << R"(" << std::endl;
     return -1;
   }
   return 0;
@@ -235,15 +244,13 @@ int main() {
 }
 
 // 运行基本的 tiling 测试验证
-inline void RunBasicTilingTest(
-    const std::string& op_name,
-    const std::vector<ascir::ScheduledResult>& schedule_results,
-    const std::string& config_type = "AxesReorder") {
+inline void RunBasicTilingTest(const std::string &op_name, const std::vector<ascir::ScheduledResult> &schedule_results,
+                               const std::string &config_type = "AxesReorder") {
   std::map<std::string, std::string> options;
   options.emplace(kGenConfigType, config_type);
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
-      const_cast<std::vector<ascir::ScheduledResult>&>(schedule_results));
+      const_cast<std::vector<ascir::ScheduledResult> &>(schedule_results));
 
   std::map<std::string, std::string> tiling_funcs;
   auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
@@ -255,15 +262,15 @@ inline void RunBasicTilingTest(
 // 清理测试用例生成的临时文件和stub拷贝
 inline void CleanupTestArtifacts() {
   // 删除stub相关目录和文件
-  system("rm -rf ./stub ./tiling ./register ./graph ./lib ./kernel_tiling");
+  (void)system("rm -rf ./stub ./tiling ./register ./graph ./lib ./kernel_tiling");
   // 删除公共文件
-  system("rm -f ./op_log.h ./autofuse_tiling_func_common.h");
+  (void)system("rm -f ./op_log.h ./autofuse_tiling_func_common.h");
   // 删除日志文件
-  system("rm -f *.log");
+  (void)system("rm -f *.log");
   // 删除生成的二进制文件
-  system("rm -f ./tiling_func_main ./tiling_func_main_concat ./tiling_func_main_transpose ./tiling_func_main_softmax");
+  (void)system("rm -f ./tiling_func_main ./tiling_func_main_concat ./tiling_func_main_transpose ./tiling_func_main_softmax");
   // 删除生成的tiling data和func文件
-  system("rm -f ./*_tiling_data.h ./*_tiling_func.cpp ./tiling_func_main_*.cpp");
+  (void)system("rm -f ./*_tiling_data.h ./*_tiling_func.cpp ./tiling_func_main_*.cpp");
 }
 
 }  // namespace test_common

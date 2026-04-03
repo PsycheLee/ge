@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <iostream>
 #include <regex>
 #include "gtest/gtest.h"
@@ -34,41 +35,43 @@ using HintGraph = AscGraph;
 using namespace att;
 
 // 辅助函数：生成特定操作的主程序文件
-inline void GenerateOpMainFile(const std::string& op_name, const std::string& tiling_data_type) {
-    std::ofstream oss;
-    std::string filename = "tiling_func_main_" + op_name + ".cpp";
-    oss.open(filename, std::ios::out);
-    oss << "/**\n";
-    oss << " * Copyright (c) 2026 Huawei Technologies Co., Ltd.\n";
-    oss << " * This program is free software, you can redistribute it and/or modify it under the terms and conditions of\n";
-    oss << " * CANN Open Software License Agreement Version 2.0 (the \"License\").\n";
-    oss << " * Please refer to the License for details. You may use this file except in compliance with the License.\n";
-    oss << " * THIS SOFTWARE IS PROVIDED ON AN \"AS IS\" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,\n";
-    oss << " * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.\n";
-    oss << " * See LICENSE in the root of the software repository for the full text of the License.\n";
-    oss << " */\n";
-    oss << "\n";
-    oss << "#include <iostream>\n";
-    oss << "#include \"" << tiling_data_type << ".h\"\n";
-    oss << "using namespace optiling;\n";
-    oss << "\n";
-    oss << "void PrintResult(graph_normalTilingData &tilingData) {\n";
-    oss << "    std::cout << \"====================================================\" << std::endl;\n";
-    oss << "    std::cout << \"get_tiling_key\" << \" = \" << tilingData.graph0_tiling_key_ << std::endl;\n";
-    oss << "    std::cout << \"====================================================\" << std::endl;\n";
-    oss << "}\n";
-    oss << "\n";
-    oss << "int main() {\n";
-    oss << "    graph_normalTilingData tilingData;\n";
-    oss << "    if (GetTiling(tilingData)) {\n";
-    oss << "        PrintResult(tilingData);\n";
-    oss << "    } else {\n";
-    oss << "        std::cout << \"" << op_name << " tiling func execute failed.\" << std::endl;\n";
-    oss << "        return -1;\n";
-    oss << "    }\n";
-    oss << "    return 0;\n";
-    oss << "}\n";
-    oss.close();
+inline void GenerateOpMainFile(const std::string &op_name, const std::string &tiling_data_type) {
+  std::ofstream oss;
+  std::string filename = "tiling_func_main_" + op_name + ".cpp";
+  oss.open(filename, std::ios::out);
+  oss << "/**\n";
+  oss << " * Copyright (c) 2026 Huawei Technologies Co., Ltd.\n";
+  oss << " * This program is free software, you can redistribute it and/or modify it under the terms and conditions "
+         "of\n";
+  oss << " * CANN Open Software License Agreement Version 2.0 (the \"License\").\n";
+  oss << " * Please refer to the License for details. You may use this file except in compliance with the License.\n";
+  oss << " * THIS SOFTWARE IS PROVIDED ON AN \"AS IS\" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR "
+         "IMPLIED,\n";
+  oss << " * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.\n";
+  oss << " * See LICENSE in the root of the software repository for the full text of the License.\n";
+  oss << " */\n";
+  oss << "\n";
+  oss << "#include <iostream>\n";
+  oss << "#include \"" << tiling_data_type << ".h\"\n";
+  oss << "using namespace optiling;\n";
+  oss << "\n";
+  oss << "void PrintResult(graph_normalTilingData &tilingData) {\n";
+  oss << "    std::cout << \"====================================================\" << std::endl;\n";
+  oss << "    std::cout << \"get_tiling_key\" << \" = \" << tilingData.graph0_tiling_key_ << std::endl;\n";
+  oss << "    std::cout << \"====================================================\" << std::endl;\n";
+  oss << "}\n";
+  oss << "\n";
+  oss << "int main() {\n";
+  oss << "    graph_normalTilingData tilingData;\n";
+  oss << "    if (GetTiling(tilingData)) {\n";
+  oss << "        PrintResult(tilingData);\n";
+  oss << "    } else {\n";
+  oss << "        std::cout << \"" << op_name << " tiling func execute failed.\" << std::endl;\n";
+  oss << "        return -1;\n";
+  oss << "    }\n";
+  oss << "    return 0;\n";
+  oss << "}\n";
+  oss.close();
 }
 
 class TestApiTilingGen : public ::testing::Test {
@@ -98,7 +101,7 @@ namespace ge {
 namespace ascir {
 namespace cg {
 // 辅助函数：验证排列有效性
-bool IsValidPermutation(const std::vector<int64_t>& perm) {
+bool IsValidPermutation(const std::vector<int64_t> &perm) {
   std::set<int64_t> unique(perm.begin(), perm.end());
   if (unique.size() != perm.size()) return false;
   for (auto idx : perm) {
@@ -108,13 +111,11 @@ bool IsValidPermutation(const std::vector<int64_t>& perm) {
 }
 
 static ge::Expression One = ge::Symbol(1);
-Status BuildTransposeAscendGraph(
-    ge::AscGraph &graph,
-    const std::vector<int64_t>& perm = {0, 2, 1} /* 默认021转置 */
+Status BuildTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {0, 2, 1} /* 默认021转置 */
 ) {
   // 参数校验
   if (perm.size() != 3 || !IsValidPermutation(perm)) {
-    return ge::FAILED; // 仅支持3D转置
+    return ge::FAILED;  // 仅支持3D转置
   }
 
   auto s0 = graph.CreateSizeVar(16);
@@ -132,7 +133,6 @@ Status BuildTransposeAscendGraph(
   // 分块逻辑保持不变
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-
 
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
   auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
@@ -191,7 +191,6 @@ Status BuildTransposeAscendGraph(
 }
 
 Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
-
   auto s0 = graph.CreateSizeVar(16);
   auto s1 = graph.CreateSizeVar(32);
   auto s2 = graph.CreateSizeVar(128);
@@ -226,18 +225,18 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
       auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
 
       // 根据perm动态设置转置属性
-      *(add.axis) =             {z0T->id,               z0t->id,    z1.id,  z2.id};
-      *(add.repeats) =          {s0 / z0t->size,        z0t->size,  s1,     s2};
-      *(add.strides) =          {z0t->size * s1 * s2,   s1 * s2,    s2,     One};
-      *(add.vectorized_axis) =                      {   z0t->id,    z1.id,  z2.id};
+      *(add.axis) = {z0T->id, z0t->id, z1.id, z2.id};
+      *(add.repeats) = {s0 / z0t->size, z0t->size, s1, s2};
+      *(add.strides) = {z0t->size * s1 * s2, s1 * s2, s2, One};
+      *(add.vectorized_axis) = {z0t->id, z1.id, z2.id};
 
       auto transpose = Transpose("transpose", add).TQue(Position::kPositionVecOut, 1, 2);
 
       // 关键修改点：根据perm参数动态设置
-      *(transpose.axis) =             {z0T->id,               z0t->id,    z2.id,  z1.id};
-      *(transpose.repeats) =          {s0 / z0t->size,        z0t->size,  s2,     s1};
-      *(transpose.strides) =          {z0t->size * s1 * s2,   s1 * s2,    s1,     One};
-      *(transpose.vectorized_axis) =                      {   z0t->id,    z2.id,  z1.id};
+      *(transpose.axis) = {z0T->id, z0t->id, z2.id, z1.id};
+      *(transpose.repeats) = {s0 / z0t->size, z0t->size, s2, s1};
+      *(transpose.strides) = {z0t->size * s1 * s2, s1 * s2, s1, One};
+      *(transpose.vectorized_axis) = {z0t->id, z2.id, z1.id};
 
       auto store = Store("store", transpose);
       GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, *z0t, z1, z2}, {store}, 1));
@@ -257,13 +256,10 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status Build4DTransposeAscendGraph(
-    ge::AscGraph &graph,
-    const std::vector<int64_t>& perm = {0, 1, 2, 3}
-) {
+Status Build4DTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {0, 1, 2, 3}) {
   // 参数校验
   if (perm.size() != 4 || !IsValidPermutation(perm)) {
-    return ge::FAILED; // 仅支持4D转置
+    return ge::FAILED;  // 仅支持4D转置
   }
 
   // 创建4D尺寸变量
@@ -413,8 +409,7 @@ Status BuildTilingReduceAscendGraph(ge::AscGraph &graph) {
           (*broadcast.repeats)[4] = ge::Symbol(200);  // at
           (*broadcast.strides)[4] = ge::Symbol(200);
           auto store1 = Store("store1", broadcast);
-          GE_ASSERT_SUCCESS(
-              GraphConstructUtils::UpdateOutputTensorAxes({*rTB, *rTb, *aT, *rt, *at}, {store1}, 2));
+          GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*rTB, *rTb, *aT, *rt, *at}, {store1}, 2));
           auto output1 = Output("output1", store1);
         }
       }
@@ -466,8 +461,8 @@ std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
 }
 
 void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result) {
-  const std::string tiling_head = "TilingHead";  // TilingHead作为开头拼接其他文件
-  const std::string tiling_data = "TilingData";  // 要排除的 TilingData 子串
+  const std::string tiling_head = "TilingHead";                       // TilingHead作为开头拼接其他文件
+  const std::string tiling_data = "TilingData";                       // 要排除的 TilingData 子串
   result += RemoveAutoFuseTilingHeadGuards(tilings.at(tiling_head));  // 删除头文件的宏保护，cpp文件不需要
   const std::string include_str = "#include \"autofuse_tiling_func_common.h\"";
 
@@ -501,7 +496,7 @@ void CombineTilings(const std::map<std::string, std::string> &tilings, std::stri
 }  // namespace ge
 namespace {
 namespace {
-bool IsFileContainsString(const std::string& filename, const std::string &search_sub_string) {
+bool IsFileContainsString(const std::string &filename, const std::string &search_sub_string) {
   std::ifstream file(filename);
   if (!file.is_open()) {
     std::cerr << "无法打开文件: " << filename << std::endl;
@@ -596,7 +591,8 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   GE_ASSERT_TRUE(ret == 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   GE_ASSERT_TRUE(ret == 0);
@@ -611,10 +607,8 @@ int main() {
   (void)system("cat softmax_tiling.log");
   return ge::SUCCESS;
 }
-}
-}
-// extern std::string RemoveAutoFuseTilingHeadGuards(const std::string &input);
-// extern void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result);
+}  // namespace
+}  // namespace
 TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -668,38 +662,48 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
     oss.close();
   }
 
-  auto ret = std::system(
-      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝tiling_api.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
-    auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
+    (void)std::system(std::string("cp ")
+                          .append(TOP_DIR)
+                          .append("/build/Transpose_tiling_data.h ")
+                          .append(TILING_DATA_DIR)
+                          .append("/ -f")
+                          .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    auto ret = std::system(
-        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -740,7 +744,8 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
   EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_EQ(ascgen_utils::FormatExpression("(s2 * s3)"), "static_cast<int64_t>(tiling_data.get_s2() * tiling_data.get_s3())");
+  EXPECT_EQ(ascgen_utils::FormatExpression("(s2 * s3)"),
+            "static_cast<int64_t>(tiling_data.get_s2() * tiling_data.get_s3())");
 }
 
 TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
@@ -796,38 +801,48 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
     oss.close();
   }
 
-  auto ret = std::system(
-      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph// -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph// -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝tiling_api.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
-    auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
+    (void)std::system(std::string("cp ")
+                          .append(TOP_DIR)
+                          .append("/build/Transpose_tiling_data.h ")
+                          .append(TILING_DATA_DIR)
+                          .append("/ -f")
+                          .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    auto ret = std::system(
-        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -895,38 +910,46 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
     oss.close();
   }
 
-  auto ret = std::system(
-      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝tiling_api.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("./Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f").c_str());
+    (void)std::system(std::string("cp ")
+                          .append(TOP_DIR)
+                          .append("./Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f")
+                          .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    auto ret = std::system(
-        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -994,38 +1017,46 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
     oss.close();
   }
 
-  auto ret = std::system(
-      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝tiling_api.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("./Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f").c_str());
+    (void)std::system(std::string("cp ")
+                          .append(TOP_DIR)
+                          .append("./Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f")
+                          .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    auto ret = std::system(
-        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1093,38 +1124,48 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
     oss.close();
   }
 
-  auto ret = std::system(
-      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝tiling_api.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
+    (void)std::system(std::string("cp ")
+                          .append(TOP_DIR)
+                          .append("/build/Transpose_tiling_data.h ")
+                          .append(TILING_DATA_DIR)
+                          .append("/ -f")
+                          .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    auto ret = std::system(
-        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1192,38 +1233,48 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
     oss.close();
   }
 
-  auto ret = std::system(
-      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝tiling_api.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
+    (void)std::system(std::string("cp ")
+                          .append(TOP_DIR)
+                          .append("/build/Transpose_tiling_data.h ")
+                          .append(TILING_DATA_DIR)
+                          .append("/ -f")
+                          .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    auto ret = std::system(
-        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1291,38 +1342,48 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
     oss.close();
   }
 
-  auto ret = std::system(
-      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝tiling_api.h */
-  ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f").c_str());
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
+                        .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
+    (void)std::system(std::string("cp ")
+                          .append(TOP_DIR)
+                          .append("/build/Transpose_tiling_data.h ")
+                          .append(TILING_DATA_DIR)
+                          .append("/ -f")
+                          .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    auto ret = std::system(
-        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1415,14 +1476,18 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("softmax", "FlashSoftmax_tiling_data");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ret, 0);
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(
       "g++ tiling_func_main_softmax.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
@@ -1489,7 +1554,6 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
-
 TEST_F(TestApiTilingGen, gen_schedule_pgo_env) {
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
   setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_pgo_algo=pgo_algo_invalid;--autofuse_pgo_step_max=32", 1);
@@ -1537,7 +1601,9 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_NE(tiling_func.find("graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"), std::string::npos);
+  EXPECT_NE(tiling_func.find(
+                "graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"),
+            std::string::npos);
   std::ofstream oss;
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
   oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
@@ -1559,7 +1625,8 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("softmax_var", "FlashSoftmax_tiling_data");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -1658,14 +1725,18 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("mat_mul", "MatMul_tiling_data");
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ret, 0);
   /* 拷贝kernel_tiling.h */
   ret = std::system(
-      std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f").c_str());
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(
       "g++ tiling_func_main_mat_mul.cpp mat_mul_tiling_func.cpp -o tiling_func_main_mat_mul -I ./ "

@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include "ascir_ops.h"
 #include "gtest/gtest.h"
 #include "gen_tiling_impl.h"
@@ -18,6 +19,7 @@
 #include "test_common_utils.h"
 
 using namespace att;
+using namespace att::test;
 using namespace ge::ascir_op;
 void BrcBufBeforeAutoFuse1(ge::AscGraph &graph) {
   auto ONE = ge::sym::kSymbolOne;
@@ -137,7 +139,7 @@ void BrcBufAfterScheduler1(ge::AscGraph &graph) {
   graph.ApplyReorder(cast0, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
   cast0->attr.sched.loop_axis = z1T.id;
   cast0->outputs[0].attr.vectorized_axis = VectorizedAxis;
-  
+
   auto broadcast = graph.FindNode("broadcast");
   graph.ApplySplit(broadcast, z1T.id, z1t.id);
   graph.ApplySplit(broadcast, z2T.id, z2t.id);
@@ -200,7 +202,7 @@ void BrcBufAfterQueBufAlloc1(ge::AscGraph &graph) {
   load->outputs[0].attr.que.depth = 2;
   load->outputs[0].attr.que.buf_num = 2;
   load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast0 = graph.FindNode("cast0");
   cast0->outputs[0].attr.mem.tensor_id = tensorID++;
   cast0->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -212,7 +214,7 @@ void BrcBufAfterQueBufAlloc1(ge::AscGraph &graph) {
   cast0->outputs[0].attr.que.depth = ge::kIdNone;
   cast0->outputs[0].attr.que.buf_num = ge::kIdNone;
   cast0->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto broadcast = graph.FindNode("broadcast");
   broadcast->outputs[0].attr.mem.tensor_id = tensorID++;
   broadcast->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -236,7 +238,7 @@ void BrcBufAfterQueBufAlloc1(ge::AscGraph &graph) {
   sum->outputs[0].attr.que.depth = ge::kIdNone;
   sum->outputs[0].attr.que.buf_num = ge::kIdNone;
   sum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast1 = graph.FindNode("cast1");
   cast1->outputs[0].attr.mem.tensor_id = tensorID++;
   cast1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -376,7 +378,7 @@ void BrcBufAfterScheduler2(ge::AscGraph &graph) {
   graph.ApplyReorder(cast0, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
   cast0->attr.sched.loop_axis = z1T.id;
   cast0->outputs[0].attr.vectorized_axis = VectorizedAxis;
-  
+
   auto broadcast = graph.FindNode("broadcast");
   graph.ApplySplit(broadcast, z1T.id, z1t.id);
   graph.ApplySplit(broadcast, z2T.id, z2t.id);
@@ -439,7 +441,7 @@ void BrcBufAfterQueBufAlloc2(ge::AscGraph &graph) {
   load->outputs[0].attr.que.depth = 2;
   load->outputs[0].attr.que.buf_num = 2;
   load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast0 = graph.FindNode("cast0");
   cast0->outputs[0].attr.mem.tensor_id = tensorID++;
   cast0->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -451,7 +453,7 @@ void BrcBufAfterQueBufAlloc2(ge::AscGraph &graph) {
   cast0->outputs[0].attr.que.depth = ge::kIdNone;
   cast0->outputs[0].attr.que.buf_num = ge::kIdNone;
   cast0->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto broadcast = graph.FindNode("broadcast");
   broadcast->outputs[0].attr.mem.tensor_id = tensorID++;
   broadcast->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -475,7 +477,7 @@ void BrcBufAfterQueBufAlloc2(ge::AscGraph &graph) {
   sum->outputs[0].attr.que.depth = ge::kIdNone;
   sum->outputs[0].attr.que.buf_num = ge::kIdNone;
   sum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  
+
   auto cast1 = graph.FindNode("cast1");
   cast1->outputs[0].attr.mem.tensor_id = tensorID++;
   cast1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
@@ -519,7 +521,6 @@ class TestBrcBuf : public ::testing::Test {
   }
 };
 
-extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 TEST_F(TestBrcBuf, case_01) {
   std::vector<ge::AscGraph> graphs;
   ge::AscGraph graph1("graph1");
@@ -543,8 +544,9 @@ TEST_F(TestBrcBuf, case_01) {
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("BrcBuf", graphs, options), true);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_brc.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_brc.cpp ./ -f").c_str());
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
 

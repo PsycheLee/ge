@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -21,22 +21,22 @@ using namespace ge::ascir_op;
 namespace ascir {
 constexpr int64_t ID_NONE = -1;
 using namespace ge;
-using HintGraph=AscGraph;
-}
+using HintGraph = AscGraph;
+}  // namespace ascir
 using namespace att;
 
 class EquivalentGraphRecongnizerUnitTest : public ::testing::Test {
-public:
- void SetUp() override {
-   // Code here will be called immediately after the constructor (right
-   // before each test).
-//   dlog_setlevel(GE, 0, 1);
- }
+ public:
+  void SetUp() override {
+    // Code here will be called immediately after the constructor (right
+    // before each test).
+    //   dlog_setlevel(GE, 0, 1);
+  }
 
- void TearDown() override {
-   // Code here will be called immediately after each test (right
-   // before the destructor).
- }
+  void TearDown() override {
+    // Code here will be called immediately after each test (right
+    // before the destructor).
+  }
 };
 
 namespace ge {
@@ -231,8 +231,8 @@ Status BuildAscendGraphTest7_AddDefaultInput(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto add = Add("add", load1, load2_perm).TQue(Position::kPositionVecCalc, 1, 2);
       auto store1 = Store("store1", load1);
-      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt},
-                                                                     {load1, load2_perm, add, store1}, 1));
+      GE_ASSERT_SUCCESS(
+          GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt}, {load1, load2_perm, add, store1}, 1));
       auto output1 = Output("output1", store1);
     }
   }
@@ -256,8 +256,8 @@ Status BuildAscendGraphTest7_AddSwapInput(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto add = Add("add", load2_perm, load1).TQue(Position::kPositionVecCalc, 1, 2);
       auto store1 = Store("store1", load1);
-      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt},
-                                                                     {load1, load2_perm, add, store1}, 1));
+      GE_ASSERT_SUCCESS(
+          GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt}, {load1, load2_perm, add, store1}, 1));
       auto output1 = Output("output1", store1);
     }
   }
@@ -280,8 +280,8 @@ Status BuildAscendGraphTest1_ConstND(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
-      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt},
-                                                                     {load1, load2_perm, store1, store2}, 1));
+      GE_ASSERT_SUCCESS(
+          GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt}, {load1, load2_perm, store1, store2}, 1));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -362,11 +362,11 @@ Status BuildAscendGraphTest1_InputAxes1(ge::AscGraph &graph) {
   auto S0 = ge::Symbol("S0");
   auto S1 = ge::Symbol("S1");
   auto S2 = ge::Symbol("S2");
-  auto z0 = graph.CreateAxis("z0", S0); // 0
-  auto z1 = graph.CreateAxis("z1", S1); // 1
-  auto z2 = graph.CreateAxis("z2", S2); // 2
-  auto [ndB, ndb] = graph.BlockSplit(z0.id); // 3,4
-  auto [ndbT, ndbt] = graph.TileSplit(ndb->id); // 5,6
+  auto z0 = graph.CreateAxis("z0", S0);          // 0
+  auto z1 = graph.CreateAxis("z1", S1);          // 1
+  auto z2 = graph.CreateAxis("z2", S2);          // 2
+  auto [ndB, ndb] = graph.BlockSplit(z0.id);     // 3,4
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);  // 5,6
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
   auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z1});
   LOOP(*ndB) {
@@ -389,11 +389,11 @@ Status BuildAscendGraphTest1_InputAxes2(ge::AscGraph &graph) {
   auto S0 = ge::Symbol("S1");
   auto S1 = ge::Symbol("S0");
   auto S2 = ge::Symbol("S2");
-  auto z0 = graph.CreateAxis("z0", S0); // 0
-  auto z1 = graph.CreateAxis("z1", S1); // 1
-  auto z2 = graph.CreateAxis("z2", S2); // 2
-  auto [ndB, ndb] = graph.BlockSplit(z0.id); // 3,4
-  auto [ndbT, ndbt] = graph.TileSplit(ndb->id); // 5,6
+  auto z0 = graph.CreateAxis("z0", S0);          // 0
+  auto z1 = graph.CreateAxis("z1", S1);          // 1
+  auto z2 = graph.CreateAxis("z2", S2);          // 2
+  auto [ndB, ndb] = graph.BlockSplit(z0.id);     // 3,4
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);  // 5,6
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
   auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z1});
   LOOP(*ndB) {
@@ -410,9 +410,9 @@ Status BuildAscendGraphTest1_InputAxes2(ge::AscGraph &graph) {
   }
   return ge::SUCCESS;
 }
-}
-}
-}
+}  // namespace cg
+}  // namespace ascir
+}  // namespace ge
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphGraphSizeNotEqual) {
   std::vector<ge::AscGraph> group_graphs1;
   ge::AscGraph graph1("graph");
@@ -554,7 +554,8 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1) {
   group_info2.reuse_search_axes.emplace_back("z0bt_size");
   EXPECT_TRUE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
   // init all_graphs_lists
-  std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists; // schedule result->group->tiling cases
+  std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>>
+      all_graphs_lists;  // schedule result->group->tiling cases
   all_graphs_lists.resize(1);
   std::vector<std::vector<ge::AscGraph>> groups1_graph;
   groups1_graph.emplace_back(group_graphs1);
@@ -594,7 +595,8 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1_with_AutofusePGOenv)
   group_info2.reuse_search_axes.emplace_back("z0bt_size");
   EXPECT_TRUE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
   // init all_graphs_lists
-  std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists; // schedule result->group->tiling cases
+  std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>>
+      all_graphs_lists;  // schedule result->group->tiling cases
   all_graphs_lists.resize(1);
   std::vector<std::vector<ge::AscGraph>> groups1_graph;
   groups1_graph.emplace_back(group_graphs1);
@@ -727,10 +729,10 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphNotEqualDiffNodeScheduleAxe
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes2(graph2), ge::SUCCESS);
   auto input1 = graph1.FindNode("input1");
   ASSERT_NE(input1, nullptr);
-  input1->attr.sched.axis = {1,2,3};
+  input1->attr.sched.axis = {1, 2, 3};
   auto input1_2 = graph2.FindNode("input1");
   ASSERT_NE(input1_2, nullptr);
-  input1_2->attr.sched.axis = {1,2};
+  input1_2->attr.sched.axis = {1, 2};
   group_graphs2.emplace_back(graph2);
   ReuseScheduleGroupInfo group_info1;
   group_info1.reuse_input_axes.emplace_back("S0");
@@ -930,8 +932,7 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentFreeSymbolsNotS
   tensor1.vectorized_strides.emplace_back(ge::Symbol(5));
   tensor1.vectorized_strides.emplace_back(ge::Symbol(1));
   ge::AscTensorAttr tensor2;
-  tensor2.repeats.emplace_back(ge::Symbol(10) + ge::Symbol(10) / ge::Symbol("D") +
-                               ge::Symbol(10) / ge::Symbol("E"));
+  tensor2.repeats.emplace_back(ge::Symbol(10) + ge::Symbol(10) / ge::Symbol("D") + ge::Symbol(10) / ge::Symbol("E"));
   tensor2.repeats.emplace_back(ge::Symbol(5));
   tensor2.strides.emplace_back(ge::Symbol(5));
   tensor2.strides.emplace_back(ge::Symbol(1));

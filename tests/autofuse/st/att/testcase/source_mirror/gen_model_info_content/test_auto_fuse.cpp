@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -24,12 +24,10 @@ using namespace att;
 using namespace ge::ascir_op;
 class TestAutoFuse : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {
@@ -51,13 +49,13 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
   auto s2 = ge::Symbol("s2");
-  auto z0 = graph.CreateAxis("z0", s0*s1);
+  auto z0 = graph.CreateAxis("z0", s0 * s1);
   auto z1 = graph.CreateAxis("z1", s2);
 
   auto axis_list = {z0.id, z1.id};
-  std::initializer_list<Expr> repeats = {s0*s1, s2};
+  std::initializer_list<Expr> repeats = {s0 * s1, s2};
   std::initializer_list<Expr> strides = {ZERO, ONE};
-  
+
   int32_t exec_order = 0;
   Data data("data", graph);
   data.attr.sched.exec_order = exec_order++;
@@ -138,7 +136,7 @@ void AutoFuseAfterScheduler(ge::AscGraph &graph) {
   auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T.id);
 
   auto axis_list = {z0, z1T->id, z1t->id};
-  std::initializer_list<Expr> repeats = {axis_0_size, axis_1_size/z1t_size, z1t_size};
+  std::initializer_list<Expr> repeats = {axis_0_size, axis_1_size / z1t_size, z1t_size};
   std::initializer_list<Expr> broad_strides = {axis_1_size, z1t_size, ONE};
   std::initializer_list<Expr> init_strides = {ZERO, z1t_size, ONE};
 
@@ -176,7 +174,7 @@ void AutoFuseAfterScheduler(ge::AscGraph &graph) {
   load1->attr.sched.loop_axis = z0z1Tb->id;
   load1->outputs[0].attr.vectorized_axis = {z1t->id};
 
-  auto add =  graph.FindNode("add");
+  auto add = graph.FindNode("add");
   graph.ApplySplit(add, z1T->id, z1t->id);
   graph.ApplyMerge(add, z0z1T.id);
   graph.ApplySplit(add, z0z1TB->id, z0z1Tb->id);
@@ -223,7 +221,7 @@ void AutoFuseAfterQueBufAlloc(ge::AscGraph &graph) {
   load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   load1->outputs[0].attr.buf.id = load1Buf;
 
-  auto add =  graph.FindNode("add");
+  auto add = graph.FindNode("add");
   add->outputs[0].attr.mem.tensor_id = tensorID++;
   add->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   add->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
@@ -238,8 +236,7 @@ void AutoFuseAfterQueBufAlloc(ge::AscGraph &graph) {
   store->outputs[0].attr.buf.id = addBuf;
 }
 
-TEST_F(TestAutoFuse, casev2)
-{
+TEST_F(TestAutoFuse, casev2) {
   ascir::ScheduleGroup schedule_group;
   ascir::ScheduledResult schedule_result;
   std::vector<ascir::ScheduledResult> schedule_results;
@@ -263,7 +260,7 @@ TEST_F(TestAutoFuse, casev2)
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
   auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs, true);
-  for (auto & [key, value] : tiling_funcs) {
+  for (auto &[key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;
       oss_head.open("autofuse_tiling_func_common.h", std::ios::out);
@@ -281,7 +278,7 @@ TEST_F(TestAutoFuse, casev2)
   options.emplace(kGenTilingDataDef, "1");
   res = GenTilingImpl(op_name, {graph}, options);
   EXPECT_EQ(res, true);
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -294,8 +291,7 @@ TEST_F(TestAutoFuse, casev2)
   ret = std::system("./tiling_func_main_autofuse");
 }
 
-TEST_F(TestAutoFuse, casev3)
-{
+TEST_F(TestAutoFuse, casev3) {
   ascir::ScheduleGroup schedule_group;
   ascir::ScheduledResult schedule_result;
   std::vector<ascir::ScheduledResult> schedule_results;
@@ -320,7 +316,7 @@ TEST_F(TestAutoFuse, casev3)
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
   auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs, true);
-  for (auto & [key, value] : tiling_funcs) {
+  for (auto &[key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;
       oss_head.open("autofuse_tiling_func_common.h", std::ios::out);

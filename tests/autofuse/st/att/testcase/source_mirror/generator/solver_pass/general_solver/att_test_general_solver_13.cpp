@@ -47,22 +47,26 @@ class TilingCase13Solver : public GeneralSolver {
 
 double TilingCase13Solver::GetObj(uint64_t vars[]) {
   double d_x = static_cast<double>(vars[x]);
+  if (d_x == 0.0) return 0.0;
   return ceiling(1024 * ceiling(double(8192) / 6992) / d_x) * d_x;
 }
 
 double TilingCase13Solver::GetSmoothObj(uint64_t vars[]) {
   double d_x = static_cast<double>(vars[x]);
+  if (d_x == 0.0) return 0.0;
   return (1024 * (double(8192) / 6992) / d_x);
 }
 
 double TilingCase13Solver::GetBuffCost(uint64_t vars[]) {
   double d_x = static_cast<double>(vars[x]);
+  if (d_x == 0.0) return 0.0;
   return SMIN(ceiling(1024 * ceiling(double(8192) / 6992) / d_x) - 48, 0.0) *
          SMIN(ceiling(1024 * ceiling(double(8192) / 6992) / d_x) - 48, 0.0);
 }
 
 double TilingCase13Solver::GetBuffDiff(uint64_t vars[], double *weight) {
   double d_x = static_cast<double>(vars[x]);
+  if (d_x == 0.0) return 0.0;
   double block_cost = (1024 * (double(8192) / 6992) / d_x) - 48;
   block_cost *= weight[0] < 0 ? weight[0] : 0;
   return 0;
@@ -70,12 +74,14 @@ double TilingCase13Solver::GetBuffDiff(uint64_t vars[], double *weight) {
 
 double TilingCase13Solver::GetLeqCost(uint64_t vars[]) {
   double d_x = static_cast<double>(vars[x]);
+  if (d_x == 0.0) return 0.0;
   return SMAX(ceiling(1024 * ceiling(double(8192) / 6992) / d_x) - 48, 0.0) *
          SMAX(ceiling(1024 * ceiling(double(8192) / 6992) / d_x) - 48, 0.0);
 }
 
 double TilingCase13Solver::GetLeqDiff(uint64_t vars[], double *weight) {
   double d_x = static_cast<double>(vars[x]);
+  if (d_x == 0.0) return 0.0;
   double block_cost = (1024 * (double(8192) / 6992) / d_x) - 48;
   block_cost *= weight[0] > 0 ? weight[0] : 0;
   return block_cost;
@@ -90,6 +96,10 @@ bool TilingCase13Solver::CheckLocalValid(double leqs[], int32_t idx) {
 
 void TilingCase13Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) {
   double d_x = static_cast<double>(vars[x]);
+  if (d_x == 0.0) {
+    leqs[leq0] = 0.0;
+    return;
+  }
   if (idx == all) {
     leqs[leq0] = ceiling(1024 * ceiling(double(8192) / 6992) / d_x) - 48;
   } else if (idx == x) {

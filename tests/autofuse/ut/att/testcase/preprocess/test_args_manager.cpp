@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -28,27 +28,21 @@ using namespace testing;
 
 class ArgsManagerUtest : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  void SetUp() override {
-  }
+  void SetUp() override {}
 
-  void TearDown() override {
-  }
-  void dumps(const std::string& res)
-  {
+  void TearDown() override {}
+  void dumps(const std::string &res) {
     std::cout << res << std::endl;
   }
 };
 
-TEST_F(ArgsManagerUtest, test_set_size_info)
-{
+TEST_F(ArgsManagerUtest, test_set_size_info) {
   VarInfo info;
   SymVarInfoPtr sym_var = std::make_shared<SymVarInfo>(CreateExpr("basem_size"));
   SymVarInfoPtr sym_var1 = std::make_shared<SymVarInfo>(CreateExpr("stepm_size"));
@@ -77,8 +71,7 @@ TEST_F(ArgsManagerUtest, test_set_size_info)
   EXPECT_TRUE(info.max_value == (CreateExpr("stepm_size") * CreateExpr("tilem_size")));
 }
 
-TEST_F(ArgsManagerUtest, test_set_init_info)
-{
+TEST_F(ArgsManagerUtest, test_set_init_info) {
   VarInfo info;
   info.is_const_var = true;
   info.const_value = 1u;
@@ -95,8 +88,7 @@ TEST_F(ArgsManagerUtest, test_set_init_info)
   EXPECT_TRUE(info.init_value == CreateExpr("m"));
 }
 
-ModelInfo StubModelInfo()
-{
+ModelInfo StubModelInfo() {
   ModelInfo model_info;
   // set m
   Expr expr_m = CreateExpr("m_size");
@@ -123,7 +115,7 @@ ModelInfo StubModelInfo()
   m->is_last = false;
   m->is_node_innerest_dim = false;
   m->size = sym_m;
-  
+
   tilem->name = "tilem";
   tilem->axis_pos = AxisPosition::INNER;
   tilem->bind_multicore = false;
@@ -167,7 +159,7 @@ ModelInfo StubModelInfo()
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
   model_info.hardware_cons[HardwareDef::UB] = CreateExpr(0L);
-  
+
   Expr mac = (expr_basem / CreateExpr(256));
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.tiling_case_id = 0;
@@ -176,8 +168,7 @@ ModelInfo StubModelInfo()
   return model_info;
 }
 
-TEST_F(ArgsManagerUtest, test_set_ori_exprs)
-{
+TEST_F(ArgsManagerUtest, test_set_ori_exprs) {
   ModelInfo info = StubModelInfo();
   ArgsManager args_manager(info);
   args_manager.vars_infos_ = ArgsManager::GetOrigVarInfos(info);
@@ -187,8 +178,7 @@ TEST_F(ArgsManagerUtest, test_set_ori_exprs)
   EXPECT_EQ(args_manager.cut_eq_cons_.size(), 0);
 }
 
-TEST_F(ArgsManagerUtest, test_replace_vars)
-{
+TEST_F(ArgsManagerUtest, test_replace_vars) {
   ModelInfo info = StubModelInfo();
   ArgsManager args_manager(info);
   args_manager.vars_infos_ = ArgsManager::GetOrigVarInfos(info);
@@ -201,9 +191,13 @@ TEST_F(ArgsManagerUtest, test_replace_vars)
   EXPECT_EQ(replaced_vars.size(), 3u);
   EXPECT_EQ(replacements.size(), 3u);
   EXPECT_TRUE(replacements.find(CreateExpr("basem_size")) != replacements.end());
-  EXPECT_TRUE(replacements[CreateExpr("basem_size")] == (CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_size_base"))));
+  EXPECT_TRUE(replacements[CreateExpr("basem_size")] ==
+              (CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_size_base"))));
   EXPECT_TRUE(replacements.find(CreateExpr("stepm_size")) != replacements.end());
-  EXPECT_TRUE(replacements[CreateExpr("stepm_size")] == ((ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_size_base"))), CreateExpr(16)) * CreateExpr("stepm_size_div_align"))));
+  EXPECT_TRUE(
+      replacements[CreateExpr("stepm_size")] ==
+      ((ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_size_base"))), CreateExpr(16)) *
+        CreateExpr("stepm_size_div_align"))));
   for (auto hard_cons : args_manager.hardware_cons_) {
     dumps("scope: " + std::to_string(static_cast<int32_t>(hard_cons.first)) + " --- " + Str(hard_cons.second));
   }
@@ -218,8 +212,7 @@ TEST_F(ArgsManagerUtest, test_replace_vars)
   }
 }
 
-TEST_F(ArgsManagerUtest, test_update_vars)
-{
+TEST_F(ArgsManagerUtest, test_update_vars) {
   ModelInfo model_info;
   ArgsManager args_manager(model_info);
   ExprExprMap replaced_vars;
@@ -228,9 +221,16 @@ TEST_F(ArgsManagerUtest, test_update_vars)
   replaced_vars.emplace(CreateExpr("basem_base"), CreateExpr("basem"));
   replacements.emplace(CreateExpr("basem"), (CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_base"))));
   replaced_vars.emplace(CreateExpr("stepm_align"), CreateExpr("stepm"));
-  replacements.emplace(CreateExpr("stepm"), (ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_base"))), CreateExpr(16)) * CreateExpr("stepm_align")));
-  new_expr_replacements.emplace(CreateExpr("basem_base"), ge::sym::Log(CreateExpr(2), (CreateExpr("basem") / CreateExpr(16))));
-  new_expr_replacements.emplace(CreateExpr("stepm_align"), (CreateExpr("stepm") / ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_base"))), CreateExpr(16))));
+  replacements.emplace(
+      CreateExpr("stepm"),
+      (ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_base"))), CreateExpr(16)) *
+       CreateExpr("stepm_align")));
+  new_expr_replacements.emplace(CreateExpr("basem_base"),
+                                ge::sym::Log(CreateExpr(2), (CreateExpr("basem") / CreateExpr(16))));
+  new_expr_replacements.emplace(
+      CreateExpr("stepm_align"),
+      (CreateExpr("stepm") /
+       ge::sym::Max((CreateExpr(16) * ge::sym::Pow(CreateExpr(2), CreateExpr("basem_base"))), CreateExpr(16))));
   args_manager.ori_var_init_values_ = {{CreateExpr("basem"), CreateExpr(16)}, {CreateExpr("stepm"), CreateExpr(16)}};
   args_manager.ori_var_max_values_ = {{CreateExpr("basem"), CreateExpr("m")}, {CreateExpr("stepm"), CreateExpr("m")}};
   VarInfo basem_info;
@@ -263,14 +263,13 @@ TEST_F(ArgsManagerUtest, test_update_vars)
   dumps(Str(args_manager.vars_infos_[CreateExpr("stepm_align")].max_value));
 }
 
-TEST_F(ArgsManagerUtest, test_process_true)
-{
+TEST_F(ArgsManagerUtest, test_process_true) {
   ModelInfo info = StubModelInfo();
   ArgsManager args_manager(info);
   auto res = args_manager.Process(true);
   EXPECT_TRUE(res);
   EXPECT_TRUE(args_manager.replacement_done_);
-  auto var_info_str = MakeJson(args_manager.vars_infos_);\
+  auto var_info_str = MakeJson(args_manager.vars_infos_);
   std::ofstream out_file("./vars_info_ut.json");
   if (out_file.is_open()) {
     out_file << var_info_str;
@@ -278,8 +277,7 @@ TEST_F(ArgsManagerUtest, test_process_true)
   }
 }
 
-TEST_F(ArgsManagerUtest, test_process_false)
-{
+TEST_F(ArgsManagerUtest, test_process_false) {
   ModelInfo info = StubModelInfo();
   ArgsManager args_manager(info);
   auto res = args_manager.Process(false);
@@ -287,8 +285,7 @@ TEST_F(ArgsManagerUtest, test_process_false)
   EXPECT_FALSE(args_manager.replacement_done_);
 }
 
-TEST_F(ArgsManagerUtest, test_do_var_replace)
-{
+TEST_F(ArgsManagerUtest, test_do_var_replace) {
   ModelInfo info = StubModelInfo();
   ArgsManager args_manager(info);
   auto res = args_manager.DoVarsReplace();
@@ -296,8 +293,7 @@ TEST_F(ArgsManagerUtest, test_do_var_replace)
   EXPECT_FALSE(args_manager.replacement_done_);
 }
 
-TEST_F(ArgsManagerUtest, test_do_var_replace_success)
-{
+TEST_F(ArgsManagerUtest, test_do_var_replace_success) {
   ModelInfo info = StubModelInfo();
   ArgsManager args_manager(info);
   args_manager.Process(false);
@@ -306,8 +302,7 @@ TEST_F(ArgsManagerUtest, test_do_var_replace_success)
   EXPECT_TRUE(args_manager.replacement_done_);
 }
 
-TEST_F(ArgsManagerUtest, test_get_orig_var_info)
-{
+TEST_F(ArgsManagerUtest, test_get_orig_var_info) {
   ModelInfo info = StubModelInfo();
   auto expr_infos = ArgsManager::GetOrigVarInfos(info);
   EXPECT_EQ(expr_infos.size(), 4);
@@ -325,8 +320,7 @@ TEST_F(ArgsManagerUtest, test_get_orig_var_info)
   EXPECT_EQ(tilem_info.cut_leq_cons.size(), 1);
 }
 
-TEST_F(ArgsManagerUtest, test_naive_var_info)
-{
+TEST_F(ArgsManagerUtest, test_naive_var_info) {
   ModelInfo model_info;
   ArgsManager args_manager(model_info);
   AttAxisPtr axis = std::make_shared<AttAxis>();
@@ -393,8 +387,7 @@ TEST_F(ArgsManagerUtest, test_naive_var_info)
 //   dumps(Str(updated_expr3));
 // }
 
-TEST_F(ArgsManagerUtest, test_get_searchable_vars)
-{
+TEST_F(ArgsManagerUtest, test_get_searchable_vars) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo var_info1;
@@ -408,8 +401,7 @@ TEST_F(ArgsManagerUtest, test_get_searchable_vars)
   EXPECT_TRUE(exprs[0] == CreateExpr("m"));
 }
 
-TEST_F(ArgsManagerUtest, test_get_searchable_vars2)
-{
+TEST_F(ArgsManagerUtest, test_get_searchable_vars2) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo var_info1;
@@ -427,8 +419,7 @@ TEST_F(ArgsManagerUtest, test_get_searchable_vars2)
   EXPECT_EQ(exprs.size(), 0);
 }
 
-TEST_F(ArgsManagerUtest, test_get_replaced_vars)
-{
+TEST_F(ArgsManagerUtest, test_get_replaced_vars) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo var_info1;
@@ -446,8 +437,7 @@ TEST_F(ArgsManagerUtest, test_get_replaced_vars)
   }
 }
 
-TEST_F(ArgsManagerUtest, test_get_replaced_exprs)
-{
+TEST_F(ArgsManagerUtest, test_get_replaced_exprs) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo var_info1;
@@ -465,8 +455,7 @@ TEST_F(ArgsManagerUtest, test_get_replaced_exprs)
   }
 }
 
-TEST_F(ArgsManagerUtest, test_get_input_vars)
-{
+TEST_F(ArgsManagerUtest, test_get_input_vars) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo var_info1;
@@ -480,8 +469,7 @@ TEST_F(ArgsManagerUtest, test_get_input_vars)
   EXPECT_TRUE(exprs[0] == CreateExpr("m"));
 }
 
-TEST_F(ArgsManagerUtest, test_get_const_vars)
-{
+TEST_F(ArgsManagerUtest, test_get_const_vars) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo var_info1;
@@ -498,8 +486,7 @@ TEST_F(ArgsManagerUtest, test_get_const_vars)
   }
 }
 
-TEST_F(ArgsManagerUtest, test_get_related_scope)
-{
+TEST_F(ArgsManagerUtest, test_get_related_scope) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo var_info1;
@@ -530,8 +517,7 @@ TEST_F(ArgsManagerUtest, test_split_args) {
   }
 }
 
-TEST_F(ArgsManagerUtest, test_total_scope)
-{
+TEST_F(ArgsManagerUtest, test_total_scope) {
   ModelInfo info;
   ArgsManager args_manager(info);
   auto scopes = args_manager.GetTotalHardwareCons();
@@ -541,8 +527,7 @@ TEST_F(ArgsManagerUtest, test_total_scope)
   EXPECT_EQ(scopes.size(), 1u);
 }
 
-TEST_F(ArgsManagerUtest, test_total_scope_with_replace)
-{
+TEST_F(ArgsManagerUtest, test_total_scope_with_replace) {
   ModelInfo info;
   Expr m = CreateExpr("m");
   info.variable_expr_map[m] = CreateExpr("n") + ge::sym::kSymbolOne;
@@ -554,8 +539,7 @@ TEST_F(ArgsManagerUtest, test_total_scope_with_replace)
   EXPECT_EQ(scopes.size(), 1u);
 }
 
-TEST_F(ArgsManagerUtest, test_used_scope)
-{
+TEST_F(ArgsManagerUtest, test_used_scope) {
   ModelInfo info;
   ArgsManager args_manager(info);
   auto scopes = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
@@ -565,8 +549,7 @@ TEST_F(ArgsManagerUtest, test_used_scope)
   EXPECT_TRUE(IsValid(scopes));
 }
 
-TEST_F(ArgsManagerUtest, test_get_obj)
-{
+TEST_F(ArgsManagerUtest, test_get_obj) {
   ModelInfo info;
   ArgsManager args_manager(info);
   Expr mac = (CreateExpr("m") / CreateExpr(16));
@@ -580,8 +563,7 @@ TEST_F(ArgsManagerUtest, test_get_obj)
   dumps(Str(obj[PipeType::AIC_MTE2]));
 }
 
-TEST_F(ArgsManagerUtest, test_get_ancestor)
-{
+TEST_F(ArgsManagerUtest, test_get_ancestor) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
@@ -593,8 +575,7 @@ TEST_F(ArgsManagerUtest, test_get_ancestor)
   EXPECT_TRUE(n_ori_size.empty());
 }
 
-TEST_F(ArgsManagerUtest, test_get_max_value)
-{
+TEST_F(ArgsManagerUtest, test_get_max_value) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
@@ -606,16 +587,14 @@ TEST_F(ArgsManagerUtest, test_get_max_value)
   EXPECT_TRUE(m_ori_name == 1);
 }
 
-TEST_F(ArgsManagerUtest, test_get_min_value)
-{
+TEST_F(ArgsManagerUtest, test_get_min_value) {
   ModelInfo info;
   ArgsManager args_manager(info);
   auto test = args_manager.GetMaxValue(CreateExpr("test"));
   EXPECT_TRUE(test == 1);
 }
 
-TEST_F(ArgsManagerUtest, test_get_init_value)
-{
+TEST_F(ArgsManagerUtest, test_get_init_value) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
@@ -627,8 +606,7 @@ TEST_F(ArgsManagerUtest, test_get_init_value)
   EXPECT_TRUE(m_ori_name == ge::sym::kSymbolOne);
 }
 
-TEST_F(ArgsManagerUtest, test_get_align_value)
-{
+TEST_F(ArgsManagerUtest, test_get_align_value) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
@@ -640,8 +618,7 @@ TEST_F(ArgsManagerUtest, test_get_align_value)
   EXPECT_EQ(align_value, ge::Symbol(0));
 }
 
-TEST_F(ArgsManagerUtest, test_set_solved_vars)
-{
+TEST_F(ArgsManagerUtest, test_set_solved_vars) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
@@ -660,8 +637,7 @@ TEST_F(ArgsManagerUtest, test_set_solved_vars)
   EXPECT_TRUE(vars[0] == CreateExpr("basem"));
 }
 
-TEST_F(ArgsManagerUtest, test_get_total_cut_cons)
-{
+TEST_F(ArgsManagerUtest, test_get_total_cut_cons) {
   ModelInfo info;
   ArgsManager args_manager(info);
   args_manager.cut_leq_cons_.push_back(CreateExpr("m"));
@@ -670,8 +646,7 @@ TEST_F(ArgsManagerUtest, test_get_total_cut_cons)
   EXPECT_TRUE(leq_exprs[0] == CreateExpr("m"));
 }
 
-TEST_F(ArgsManagerUtest, test_get_parent_var)
-{
+TEST_F(ArgsManagerUtest, test_get_parent_var) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
@@ -687,8 +662,7 @@ TEST_F(ArgsManagerUtest, test_get_parent_var)
   EXPECT_FALSE(parent_k.empty());
 }
 
-TEST_F(ArgsManagerUtest, test_get_innerest_var)
-{
+TEST_F(ArgsManagerUtest, test_get_innerest_var) {
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
@@ -703,8 +677,7 @@ TEST_F(ArgsManagerUtest, test_get_innerest_var)
   EXPECT_TRUE(innerest_vars[0] == CreateExpr("k"));
 }
 
-TEST_F(ArgsManagerUtest, test_replace_new_expr)
-{
+TEST_F(ArgsManagerUtest, test_replace_new_expr) {
   ExprExprMap new_expr_replacements;
   Expr new_m = CreateExpr("new_m");
   Expr m = CreateExpr("m");
@@ -739,11 +712,11 @@ TEST_F(ArgsManagerUtest, IsConcatOuterDim) {
   Expr undefined_var = CreateExpr("undefined_var");
   ModelInfo info;
   ArgsManager manager(info);
-  
+
   VarInfo info1;
   info1.is_concat_outer_dim = true;
   manager.vars_infos_[var1] = info1;
-  
+
   VarInfo info2;
   info2.is_concat_outer_dim = false;
   manager.vars_infos_[var2] = info2;
@@ -760,9 +733,9 @@ TEST_F(ArgsManagerUtest, IsConcatInnerDim) {
   ModelInfo info;
   ArgsManager manager(info);
   VarInfo info1;
-  info1.is_concat_inner_dim= true;
+  info1.is_concat_inner_dim = true;
   manager.vars_infos_[var1] = info1;
-  
+
   VarInfo info2;
   info2.is_concat_inner_dim = false;
   manager.vars_infos_[var2] = info2;
@@ -796,8 +769,8 @@ TEST_F(ArgsManagerUtest, test_small_shape_pattern) {
   TilingCodeGenConfig config;
   TilingModelInfo model_infos{model_info};
   ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
-    "op", config, model_infos, score_funcs, false));
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
+      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
   ArgsManager args_manager(model_info);
   EXPECT_TRUE(args_manager.Process(true));
   EXPECT_FALSE(impl->HitSmallShapePattern(args_manager));
@@ -810,19 +783,18 @@ TEST_F(ArgsManagerUtest, test_small_shape_pattern_case2) {
   SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
   AttAxisPtr z0 = std::make_shared<AttAxis>();
   z0->axis_pos = AxisPosition::ORIGIN;
-  z0->size = sym_m; 
+  z0->size = sym_m;
   z0->name = "z0";
 
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
   AttAxisPtr z0t = std::make_shared<AttAxis>();
   z0t->axis_pos = AxisPosition::INNER;
-  z0t->size = sym_n; 
+  z0t->size = sym_n;
   z0t->name = "z0t";
   z0t->orig_axis.emplace_back(z0.get());
-  
+
   model_info.arg_list.emplace_back(z0);
   model_info.arg_list.emplace_back(z0t);
-
 
   std::map<HardwareDef, Expr> hardware_cons;
   hardware_cons[HardwareDef::UB] = CreateExpr(1024) * s1;
@@ -831,8 +803,8 @@ TEST_F(ArgsManagerUtest, test_small_shape_pattern_case2) {
   TilingCodeGenConfig config;
   TilingModelInfo model_infos = {model_info};
   ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
-    "op", config, model_infos, score_funcs, false));
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
+      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
   ArgsManager args_manager(model_info);
   EXPECT_TRUE(args_manager.Process(true));
   EXPECT_TRUE(impl->HitSmallShapePattern(args_manager));
@@ -845,19 +817,18 @@ TEST_F(ArgsManagerUtest, test_small_shape_pattern_case3) {
   SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
   AttAxisPtr z0 = std::make_shared<AttAxis>();
   z0->axis_pos = AxisPosition::ORIGIN;
-  z0->size = sym_m; 
+  z0->size = sym_m;
   z0->name = "z0";
 
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
   AttAxisPtr z0t = std::make_shared<AttAxis>();
   z0t->axis_pos = AxisPosition::INNER;
-  z0t->size = sym_n; 
+  z0t->size = sym_n;
   z0t->name = "z0t";
   z0t->orig_axis.emplace_back(z0.get());
-  
+
   model_info.arg_list.emplace_back(z0);
   model_info.arg_list.emplace_back(z0t);
-
 
   std::map<HardwareDef, Expr> hardware_cons;
   hardware_cons[HardwareDef::L1] = CreateExpr(1024) * s1;
@@ -866,8 +837,8 @@ TEST_F(ArgsManagerUtest, test_small_shape_pattern_case3) {
   TilingCodeGenConfig config;
   TilingModelInfo model_infos = {model_info};
   ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
-    "op", config, model_infos, score_funcs, false));
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
+      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
   ArgsManager args_manager(model_info);
   EXPECT_TRUE(args_manager.Process(true));
   EXPECT_FALSE(impl->HitSmallShapePattern(args_manager));
@@ -880,19 +851,18 @@ TEST_F(ArgsManagerUtest, test_small_shape_pattern_case4) {
   SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
   AttAxisPtr z0 = std::make_shared<AttAxis>();
   z0->axis_pos = AxisPosition::ORIGIN;
-  z0->size = sym_m; 
+  z0->size = sym_m;
   z0->name = "z0";
 
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
   AttAxisPtr z0t = std::make_shared<AttAxis>();
   z0t->axis_pos = AxisPosition::INNER;
-  z0t->size = sym_n; 
+  z0t->size = sym_n;
   z0t->name = "z0t";
   z0t->orig_axis.emplace_back(z0.get());
-  
+
   model_info.arg_list.emplace_back(z0);
   model_info.arg_list.emplace_back(z0t);
-
 
   std::map<HardwareDef, Expr> hardware_cons;
   hardware_cons[HardwareDef::UB] = CreateExpr(1024);
@@ -901,8 +871,8 @@ TEST_F(ArgsManagerUtest, test_small_shape_pattern_case4) {
   TilingCodeGenConfig config;
   TilingModelInfo model_infos = {model_info};
   ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
-    "op", config, model_infos, score_funcs, false));
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
+      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
   ArgsManager args_manager(model_info);
   EXPECT_TRUE(args_manager.Process(true));
   EXPECT_FALSE(impl->HitSmallShapePattern(args_manager));

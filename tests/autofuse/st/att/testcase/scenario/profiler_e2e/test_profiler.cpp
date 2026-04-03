@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <fstream>
 #include <regex>
 #include "gtest/gtest.h"
@@ -21,8 +22,8 @@
 #include "test_common_utils.h"
 
 using namespace att;
+using namespace att::test;
 
-extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 class TestProfiler : public ::testing::Test {
  public:
   static void TearDownTestCase() {
@@ -61,32 +62,31 @@ class TestProfiler : public ::testing::Test {
     // 清理测试生成的临时文件
     autofuse::test::CleanupTestArtifacts();
   }
- ModelInfo model_info_;
+  ModelInfo model_info_;
 };
 
-bool CheckResult(const std::string& pattern) {
-    std::string str;
-    std::string line;
-    std::ifstream file("./result.txt");
-  
-    if (file.is_open()) {
-      while (getline(file, line)) {
-        str += line + "\n";
-      }
-      file.close();
-    }
-    std::regex cur_pattern(pattern);
-    std::sregex_iterator it(str.begin(), str.end(), cur_pattern);
-    std::sregex_iterator end;
-    return it != end;
-  }
+bool CheckResult(const std::string &pattern) {
+  std::string str;
+  std::string line;
+  std::ifstream file("./result.txt");
 
-TEST_F(TestProfiler, test_profiler_without_sched)
-{
-  auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./info.log");
+  if (file.is_open()) {
+    while (getline(file, line)) {
+      str += line + "\n";
+    }
+    file.close();
+  }
+  std::regex cur_pattern(pattern);
+  std::sregex_iterator it(str.begin(), str.end(), cur_pattern);
+  std::sregex_iterator end;
+  return it != end;
+}
+
+TEST_F(TestProfiler, test_profiler_without_sched) {
+  (void)std::system("./tiling_func_log_main 1024 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
   ret = std::system("python3 profiler.py --log_path=./info.log > result.txt");
   EXPECT_EQ(ret, 0);
-//  EXPECT_TRUE(CheckResult("Op Name: OpTest"));
-//  EXPECT_TRUE(CheckResult("Case: case1"));
+  //  EXPECT_TRUE(CheckResult("Op Name: OpTest"));
+  //  EXPECT_TRUE(CheckResult("Case: case1"));
 }

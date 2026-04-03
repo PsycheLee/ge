@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <regex>
 #include <map>
 #include <fstream>
@@ -23,8 +24,8 @@
 #include "test_common_utils.h"
 
 using namespace att;
+using namespace att::test;
 
-extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 class TestSelectModel : public ::testing::Test {
  public:
   static void TearDownTestCase() {
@@ -75,7 +76,7 @@ class TestSelectModel : public ::testing::Test {
 };
 
 TEST_F(TestSelectModel, att_test_select_model_01) {
-  auto ret = std::system("./tiling_func_select_main 1024 2048 2048 -1 > ./info.log");
+  (void)std::system("./tiling_func_select_main 1024 2048 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
 
   std::ifstream file("./info.log");
@@ -116,12 +117,12 @@ TEST_F(TestSelectModel, att_test_select_model_01) {
 }
 
 TEST_F(TestSelectModel, att_test_select_model_03) {
-  auto ret = std::system("./tiling_func_select_main 1 1 0 -1 > ./info.log");
+  (void)std::system("./tiling_func_select_main 1 1 0 -1 > ./info.log");
   EXPECT_TRUE(ExistOutput("failed"));
 }
 
 TEST_F(TestSelectModel, att_test_select_model_04) {
-  auto ret = std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
+  (void)std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
   std::ifstream file("./info.log");
   std::string str;
@@ -156,9 +157,8 @@ TEST_F(TestSelectModel, att_test_select_model_04) {
   }
 }
 
-TEST_F(TestSelectModel, att_test_select_model_05)
-{
-  auto ret = std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
+TEST_F(TestSelectModel, att_test_select_model_05) {
+  (void)std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
 
   uint64_t corenum = ObtainOutput("block_dim = (\\d+)");

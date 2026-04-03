@@ -1,13 +1,14 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include "gtest/gtest.h"
 #include "base/base_types.h"
 #include "base/model_info.h"
@@ -20,18 +21,17 @@
 #include "test_common_utils.h"
 
 using namespace att;
+using namespace att::test;
 
 class TestAtt : public ::testing::Test {
  public:
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  
+
   void SetUp() override {
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
     model_info_ = CreateModelInfo();
@@ -45,9 +45,7 @@ class TestAtt : public ::testing::Test {
   ModelInfo model_info_;
 };
 
-extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
-TEST_F(TestAtt, test_generator)
-{
+TEST_F(TestAtt, test_generator) {
   TilingModelInfo modelInfos;
   auto model_info = GetMatmulL2TileInfo();
   auto op_name = "OpTest0";
@@ -62,8 +60,8 @@ TEST_F(TestAtt, test_generator)
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main.cpp ./ -f").c_str());
+
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -75,8 +73,7 @@ TEST_F(TestAtt, test_generator)
   EXPECT_EQ(ret, 0);
 }
 
-TEST_F(TestAtt, test_ceiling_generator)
-{
+TEST_F(TestAtt, test_ceiling_generator) {
   TilingModelInfo modelInfos;
   auto model_info = CreateCeilingModel();
   auto op_name = "OpTest2";
@@ -90,7 +87,7 @@ TEST_F(TestAtt, test_ceiling_generator)
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_ceiling.cpp ./ -f").c_str());
+  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_ceiling.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

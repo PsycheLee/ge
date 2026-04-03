@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -131,9 +131,9 @@ TEST(GeneratorUT, InvalidConfig) {
 
 TEST(GeneratorUT, TestSymengine) {
   using namespace SymEngine;
-  using SymEngine::RCP;
-  using SymEngine::make_rcp;
   using SymEngine::Basic;
+  using SymEngine::make_rcp;
+  using SymEngine::RCP;
   using SymEngine::Symbol;
   const RCP<const Basic> x = make_rcp<SymEngine::Symbol>("x");
   EXPECT_EQ(x->__str__(), "x");
@@ -422,7 +422,8 @@ TEST(GeneratorUT, GenGetScheduleResultPGOSuccess) {
   genImpl.tiling_func_.Reset();
   EXPECT_EQ(genImpl.GenPGOGetScheduleResult(0, 0, graph_info, hardware_map), ge::SUCCESS);
 
-  std::string expectCode = R"rawliteral(inline bool GetScheduleResult0PGO(std::vector<AutofuseTilingDataPerf>& tiling_data_list, const uint32_t ori_block_dim, const int32_t tiling_case_id,AutofuseTilingData &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim,void* stream, uint32_t workspaceSize, std::vector<uint32_t*> multi_group_block_dim_list = {}) {
+  std::string expectCode =
+      R"rawliteral(inline bool GetScheduleResult0PGO(std::vector<AutofuseTilingDataPerf>& tiling_data_list, const uint32_t ori_block_dim, const int32_t tiling_case_id,AutofuseTilingData &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim,void* stream, uint32_t workspaceSize, std::vector<uint32_t*> multi_group_block_dim_list = {}) {
   std::vector<AutofuseTilingDataPerf> tiling_data_list_tmp{};
   workspaceSize = 0;
   std::unordered_map<int64_t, uint64_t> workspace_map_filter_use{};
@@ -556,4 +557,4 @@ TEST(GeneratorUT, GenHardwareCheckCode_UseDoubleType) {
   EXPECT_TRUE(found_double_type) << "Generated hardware check code should contain 'double ' type to prevent overflow";
 }
 
-}
+}  // namespace att
