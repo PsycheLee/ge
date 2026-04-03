@@ -23,7 +23,7 @@ PassContext = _pass_module.PassContext
 PassStage = _pass_module.PassStage
 PatternFusionPass = _pass_module.PatternFusionPass
 clear_registered_passes = _pass_module.clear_registered_passes
-get_registered_pass_by_holder_key = _pass_module.get_registered_pass_by_holder_key
+get_registered_pass_by_descriptor_key = _pass_module.get_registered_pass_by_descriptor_key
 get_registered_pass_dicts = _pass_module.get_registered_pass_dicts
 get_registered_passes = _pass_module.get_registered_passes
 register_decompose_pass = _pass_module.register_decompose_pass
@@ -37,7 +37,7 @@ __all__ = [
     "PassStage",
     "PatternFusionPass",
     "clear_registered_passes",
-    "get_registered_pass_by_holder_key",
+    "get_registered_pass_by_descriptor_key",
     "get_registered_pass_dicts",
     "get_registered_passes",
     "register_decompose_pass",

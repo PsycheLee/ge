@@ -24,7 +24,7 @@ from .base import PassContext
 from .base import PassStage
 from .base import PatternFusionPass
 from .registry import clear_registered_passes
-from .registry import get_registered_pass_by_holder_key
+from .registry import get_registered_pass_by_descriptor_key
 from .registry import get_registered_pass_dicts
 from .registry import get_registered_passes
 from .registry import register_decompose_pass
@@ -38,7 +38,7 @@ __all__ = [
     "PassStage",
     "PatternFusionPass",
     "clear_registered_passes",
-    "get_registered_pass_by_holder_key",
+    "get_registered_pass_by_descriptor_key",
     "get_registered_pass_dicts",
     "get_registered_passes",
     "register_decompose_pass",

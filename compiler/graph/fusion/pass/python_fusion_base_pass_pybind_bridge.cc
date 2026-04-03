@@ -15,6 +15,7 @@
 #undef PyCFunction_NewEx
 #endif
 
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <new>
@@ -45,7 +46,8 @@ constexpr const char *kPassModuleName = "ge.pass";
 constexpr const char *kPassKindFusionBase = "fusion_base";
 
 struct PythonBridgeHolder {
-  std::string holder_key;
+  std::string descriptor_key;
+  std::string instance_id;
 };
 
 CustomPassStage ParseCustomPassStage(const std::string &stage_name) {
@@ -142,17 +144,20 @@ class PythonFusionBasePassPybindBridge {
       return nullptr;
     }
     py::gil_scoped_acquire gil;
+    const std::string instance_id = BuildInstanceId(pass_desc.descriptor_key);
     try {
-      const bool created = bridge_module_.attr("create_pass_holder")(pass_desc.holder_key).cast<bool>();
+      const bool created = bridge_module_.attr("create_pass_holder")(instance_id, pass_desc.descriptor_key).cast<bool>();
       if (!created) {
-        GELOGW("Create python pass holder failed, holder key[%s].", pass_desc.holder_key.c_str());
+        GELOGW("Create python pass holder failed, descriptor key[%s], instance id[%s].",
+               pass_desc.descriptor_key.c_str(), instance_id.c_str());
         return nullptr;
       }
     } catch (const py::error_already_set &err) {
-      GELOGW("Create python pass holder[%s] failed: %s", pass_desc.holder_key.c_str(), err.what());
+      GELOGW("Create python pass holder failed, descriptor key[%s], instance id[%s]: %s",
+             pass_desc.descriptor_key.c_str(), instance_id.c_str(), err.what());
       return nullptr;
     }
-    return new (std::nothrow) PythonBridgeHolder{pass_desc.holder_key};
+    return new (std::nothrow) PythonBridgeHolder{pass_desc.descriptor_key, instance_id};
   }
 
   void DestroyHolder(PythonBridgeHolder *holder) {
@@ -163,9 +168,10 @@ class PythonFusionBasePassPybindBridge {
       py::gil_scoped_acquire gil;
       try {
         EnsureBridgeModuleUnlocked();
-        (void)bridge_module_.attr("destroy_pass_holder")(holder->holder_key);
+        (void)bridge_module_.attr("destroy_pass_holder")(holder->instance_id);
       } catch (const py::error_already_set &err) {
-        GELOGW("Destroy python pass holder[%s] failed: %s", holder->holder_key.c_str(), err.what());
+        GELOGW("Destroy python pass holder failed, descriptor key[%s], instance id[%s]: %s",
+               holder->descriptor_key.c_str(), holder->instance_id.c_str(), err.what());
       }
     }
     delete holder;
@@ -183,13 +189,14 @@ class PythonFusionBasePassPybindBridge {
     }
     py::gil_scoped_acquire gil;
     try {
-      py::object result = bridge_module_.attr("run_fusion_base_pass")(holder->holder_key,
+      py::object result = bridge_module_.attr("run_fusion_base_pass")(holder->instance_id,
                                                                       BuildPythonGraph(graph),
                                                                       BuildPythonPassContext(pass_context));
       return TranslateRunResult(result, pass_context);
     } catch (const py::error_already_set &err) {
       pass_context.SetErrorMessage(AscendString(err.what()));
-      GELOGE(FAILED, "Run python fusion base pass[%s] failed: %s", holder->holder_key.c_str(), err.what());
+      GELOGE(FAILED, "Run python fusion base pass failed, descriptor key[%s], instance id[%s]: %s",
+             holder->descriptor_key.c_str(), holder->instance_id.c_str(), err.what());
       return FAILED;
     }
   }
@@ -244,9 +251,16 @@ class PythonFusionBasePassPybindBridge {
     }
   }
 
+  std::string BuildInstanceId(const std::string &descriptor_key) {
+    const uint64_t sequence = ++instance_seq_;
+    std::ostringstream oss;
+    oss << descriptor_key << "#" << sequence;
+    return oss.str();
+  }
+
   Status ParseDescriptor(const py::dict &descriptor_dict, PythonPassDescriptor &pass_desc) const {
     try {
-      pass_desc.holder_key = py::str(descriptor_dict["holder_key"]);
+      pass_desc.descriptor_key = py::str(descriptor_dict["descriptor_key"]);
       pass_desc.pass_name = py::str(descriptor_dict["pass_name"]);
       pass_desc.module_name = py::str(descriptor_dict["module_name"]);
       pass_desc.class_name = py::str(descriptor_dict["class_name"]);
@@ -324,6 +338,7 @@ class PythonFusionBasePassPybindBridge {
   }
 
   std::mutex mutex_;
+  std::atomic<uint64_t> instance_seq_{0U};
   PythonPassPluginConfig last_config_;
   py::object bridge_module_;
 };
