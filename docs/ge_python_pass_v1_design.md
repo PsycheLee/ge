@@ -76,16 +76,18 @@ GE 在运行时自动发现已安装的 pass 插件包。
 
 ### 4.1 架构原则
 
-- GE 继续通过现有自定义 pass so 装载机制工作。
-- Python pass 不直接改变 GE 原有装载入口，而是由一个通用 Python bridge `.so` 接入。
+- GE 在初始化阶段通过一个上层统一 loader 收口 pass 插件加载。
+- legacy custom pass 继续沿用现有 `.so + dlopen` 机制。
+- Python pass 当前主方案不新增独立 bridge `.so`，而是在 compiler 层通过统一 loader 直接触发注册。
 - Python 侧统一通过 `ge.pass.bootstrap` 管理插件发现、模块导入和注册表。
 - C++ 侧只关心“得到可执行 pass descriptor 并注册到 PassRegistry”，不关心用户 Python 文件具体在哪里。
 
 ### 4.2 核心组件
 
-- `python_pass_bridge.so`
-- 放入 `custom_fusion_passes` 目录，由现有 `CustomPassHelper::Load()` 统一 `dlopen`
-- 首批用于 `PassRegistry` 体系三类 pass，后续 `REGISTER_CUSTOM_PASS` 也继续复用同一份 bridge `.so` 与同一套 Python runtime
+- `PassPluginLoader`
+- 位于 compiler 层的统一 pass 插件加载入口
+- 内部统一调 legacy `CustomPassHelper::Load()` 和 Python pass 注册逻辑
+- 保持“一个调用入口闭环”，同时不把 Python 逻辑反向塞进 `graph_metadef/register`
 
 - `ge.pass.bootstrap`
 - Python 侧统一发现入口
@@ -102,6 +104,10 @@ GE 在运行时自动发现已安装的 pass 插件包。
 - C++ pass adapter
 - 为三类 Python pass 提供对应 C++ 适配类
 - 在适配类中回调 Python 对象方法
+
+- 独立 bridge `.so`
+- 保留为后续可选产品化形态
+- 若未来需要与 legacy custom pass 插件装载模型完全对齐，可再把统一 loader 内部的 Python 注册逻辑下沉为单独制品
 
 ### 4.3 Native 绑定策略
 
@@ -126,15 +132,16 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 ### 5.1 初始化阶段
 
-1. GE 启动并触发 `CustomPassHelper::Load()`
-2. 插件管理器扫描 `opp/vendors/*/custom_fusion_passes/*.so`
-3. `python_pass_bridge.so` 被 `dlopen`
-4. bridge 初始化 Python 运行时
-5. bridge 导入 `ge.pass.bootstrap`
-6. bridge 调用 `load_pass_plugins(py_pass_path, py_pass_module)`
-7. bootstrap 发现并导入用户 pass 模块
-8. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
-9. bridge 读取注册表并在 C++ 侧动态注册到 `PassRegistry`
+1. GE 启动并触发统一入口 `LoadPassPlugins(options)`
+2. loader 内部先调用 legacy `CustomPassHelper::Load()`
+3. loader 解析 `py_pass_path / py_pass_module / py_path`
+4. loader 调用 `RegisterPythonFusionBasePassesFromPlugin(config)`
+5. pybind bridge 初始化 Python 运行时
+6. pybind bridge 导入 `ge.pass._bridge`
+7. Python bridge 调用 `load_pass_plugins(py_pass_path, py_pass_module)`
+8. bootstrap 发现并导入用户 pass 模块
+9. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
+10. pybind bridge 读取注册表并在 C++ 侧动态注册到 `PassRegistry`
 
 ### 5.2 执行阶段
 
@@ -730,7 +737,7 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 
 - `ge_py` 主 wheel
 - 多版本 `pybind11` native 子 wheel
-- `python_pass_bridge.so`
+- compiler 内部统一 loader 与 pybind bridge 实现
 
 ### 10.2 版本策略
 
@@ -1101,7 +1108,8 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 工作流 A：
 
 - 落 `FusionBasePass` 所需的 C wrapper
-- 落 bridge so
+- 落 pybind bridge
+- 落上层统一 pass 插件加载入口
 - 打通 descriptor 到 C++ 注册链路
 - 接入最小 session、内存管理、锁/GIL 策略
 - 打通 `FusionBasePass` 的 create / execute / destroy 全链路
@@ -1344,8 +1352,8 @@ V1 最终建议按以下维度做总体验收：
 - `PatternFusionPass` 的 native bridge 与 Python 执行链路
 - `DecomposePass` 的 native bridge 与 Python 执行链路
 - `MatchResult`、`Graph/Node/Tensor/TensorDesc/Shape` 的正式 wrapper
-- 正式 `python_pass_bridge.so` 与 `custom_fusion_passes` 装载链路
 - `--py_pass_path`、`--py_pass_module` 的产品化入口
+- 若后续产品化需要，再评估独立 `python_pass_bridge.so` 与 `custom_fusion_passes` 装载链路
 - 多版本 native 子 wheel、`prepare` 与 fallback codegen
 - 当前最小实现向“静态 `descriptor_key` + 动态 `instance_id`”模型收敛
 - 每次执行一个 session / 实例隔离语义的产品化落地

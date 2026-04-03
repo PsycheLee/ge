@@ -101,6 +101,8 @@ class PassRegistry {
 
   FusionBasePass *CreatePass(const FusionPassRegistrationData &reg_data) const;
 
+  void ClearPythonPasses();
+
  private:
   PassRegistry();
   bool GetPythonPassCreateContext(const std::string &pass_name, PythonPassCreateContext &create_context) const;
