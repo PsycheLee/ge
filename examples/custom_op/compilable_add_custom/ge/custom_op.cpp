@@ -16,20 +16,11 @@
 #include "acl/acl_rt.h"
 // 使用aclrtc接口需要包含的头文件
 #include "acl/acl_rt_compile.h"
-#include "graph/operator_reg.h"
+
+
+#include <cmath>
 
 using namespace ge;
-namespace ge {
-REG_OP(Add)
-    .INPUT(x1, TensorType({DT_FLOAT, DT_INT32, DT_INT64, DT_FLOAT16, DT_INT16, DT_INT8, DT_UINT8, DT_DOUBLE,
-                           DT_COMPLEX128, DT_COMPLEX64, DT_STRING}))
-    .INPUT(x2, TensorType({DT_FLOAT, DT_INT32, DT_INT64, DT_FLOAT16, DT_INT16, DT_INT8, DT_UINT8, DT_DOUBLE,
-                           DT_COMPLEX128, DT_COMPLEX64, DT_STRING}))
-    .OUTPUT(y, TensorType({DT_FLOAT, DT_INT32, DT_INT64, DT_FLOAT16, DT_INT16, DT_INT8, DT_UINT8, DT_DOUBLE,
-                           DT_COMPLEX128, DT_COMPLEX64, DT_STRING}))
-    .OP_END_FACTORY_REG(Add);
-}
-
 #define CHECK_ACL(x)                                                                  \
   do {                                                                                \
     aclError __ret = x;                                                               \
@@ -128,6 +119,17 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     } args = {
       input_x->GetAddr(), input_y->GetAddr(), output_z->GetAddr()
     };
+
+    // 获取需处理的元素个数和 grid
+    const int64_t n_elements = input_x->GetShapeSize();
+    // 核函数实现中指定的一次性处理的数据块大小
+    const int32_t BLOCK_SIZE_VALUE = 1024;
+    // 向量加法按照1维网格的方式分块处理，因此需要计算grid_x的值，grid_y/grid_z默认为1
+    const int32_t grid_x = std::ceil(static_cast<double>(n_elements) / (BLOCK_SIZE_VALUE));
+    const int32_t grid_y = 1;
+    const int32_t grid_z = 1;
+    const int32_t block_num = grid_x * grid_y * grid_z;
+
     // 获取 stream
     void *stream = ctx->GetStream();
 

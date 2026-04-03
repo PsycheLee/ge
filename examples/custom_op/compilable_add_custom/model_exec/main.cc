@@ -15,9 +15,13 @@
 #define INFO_LOG(fmt, ...) printf("[INFO] " fmt "\n", ##__VA_ARGS__)
 #define ERROR_LOG(fmt, ...) printf("[ERROR] " fmt "\n", ##__VA_ARGS__)
 
-int main() {
+int main(int argc, char *argv[]) {
     // 1. 初始化
-    const char* modelPath = "./add_model.om";
+    if (argc != 2) {
+        ERROR_LOG("Usage: %s <model_path>", argv[0]);
+        return 1;
+    }
+    const char* modelPath = argv[1];
     aclInit(nullptr);
     int32_t deviceId = 0;
     aclrtSetDevice(deviceId);

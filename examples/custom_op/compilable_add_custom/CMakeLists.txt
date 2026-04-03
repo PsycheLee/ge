@@ -42,8 +42,11 @@ endif()
 
 if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
   # GE 侧自定义算子交付件，供 ATC/GE 装载。
+  # 这里将执行逻辑（custom_op.cpp）与 shape/type 推导注册（infershape.cpp）
+  # 一并编入同一个 libcust_opapi.so，便于按单一交付件给 GE/ATC 使用。
   add_library(cust_opapi SHARED
     ge/custom_op.cpp
+    ge/infershape.cpp
   )
   target_compile_options(cust_opapi PRIVATE ${COMMON_COMPILE_OPTIONS})
   target_compile_definitions(cust_opapi PRIVATE _GLIBCXX_USE_CXX11_ABI=0)
@@ -89,12 +92,8 @@ if(COMPILABLE_ADD_BUILD_IR_DEMO)
     target_include_directories(compilable_add_demo_ir PRIVATE
       "${ASCEND_HOME_PATH}/include"
       "${ASCEND_HOME_PATH}/include/graph"
-      "${ASCEND_HOME_PATH}/include/external"
       "${ASCEND_HOME_PATH}/include/ge"
-      "${ASCEND_HOME_PATH}/include/parser"
-      "${ASCEND_HOME_PATH}/include/graph/op"
       "${ASCEND_HOME_PATH}/opp/built-in/op_proto/inc"
-      "${CMAKE_SOURCE_DIR}/../../../tests/autofuse/framework/eager_style_graph_builder"
     )
     target_link_directories(compilable_add_demo_ir PRIVATE "${ASCEND_HOME_PATH}/lib64")
     target_link_libraries(compilable_add_demo_ir PRIVATE
@@ -111,7 +110,7 @@ if(COMPILABLE_ADD_BUILD_IR_DEMO)
 endif()
 
 if(COMPILABLE_ADD_BUILD_MODEL_EXEC)
-  # ACL 执行程序：负责加载 add_model.om 并执行。
+  # ACL 执行程序：负责加载命令行传入的 OM 路径并执行。
   add_executable(compilable_add_model_exec
     model_exec/main.cc
   )

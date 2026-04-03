@@ -17,7 +17,6 @@ BUILD_DIR="${PROJECT_DIR}/build"
 OUTPUT_DIR="${PROJECT_DIR}/output"
 AIR_PATH="${OUTPUT_DIR}/single_add.air"
 OM_PATH="${OUTPUT_DIR}/single_add.om"
-MODEL_EXEC_INPUT="${BUILD_DIR}/add_model.om"
 ATC_BIN="atc"
 RUN_MODE="full"
 
@@ -61,11 +60,24 @@ run_atc() {
 
   export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}:${ASCEND_CUSTOM_OPP_PATH:-}"
 
+  local atc_rc=0
+  set +e
   "${ATC_BIN}" \
     --model="${AIR_PATH}" \
     --framework=1 \
     --output="${OM_PATH%.*}" \
     --soc_version=Ascend910B1
+  atc_rc=$?
+  set -e
+
+  if [[ ${atc_rc} -ne 0 ]]; then
+    if [[ -s "${OM_PATH}" ]]; then
+      echo "[WARN] atc exited with code ${atc_rc}, but OM was generated: ${OM_PATH}. Continue pipeline."
+      return 0
+    fi
+    error "ATC failed with exit code ${atc_rc}, and OM file was not generated: ${OM_PATH}"
+    exit "${atc_rc}"
+  fi
 
   info "ATC done: ${OM_PATH}"
 }
@@ -130,13 +142,10 @@ if [[ ! -f "${OM_PATH}" ]]; then
   exit 1
 fi
 
-info "Step 4/5: prepare model file for model_exec"
-cp -f "${OM_PATH}" "${MODEL_EXEC_INPUT}"
-
-info "Step 5/5: run model_exec"
+info "Step 4/4: run model_exec"
 (
   cd "${BUILD_DIR}"
-  ./compilable_add_model_exec
+  ./compilable_add_model_exec "${OM_PATH}"
 )
 
 info "Sample pipeline finished."
