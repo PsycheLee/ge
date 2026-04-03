@@ -596,6 +596,11 @@ ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
   if (ascgen_utils::HasCubeUBFusedScheduled(ub_schedule_result)) {
     ub_tiling_file_name_to_content =
         self->codegen->GenerateTiling(ub_schedule_result, symbol_source_info, pgo_dir, vector_core_num);
+    for (const auto &[key, value] : ub_tiling_file_name_to_content) {
+      (void)key;
+      GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "ub tilings(%s) is invalid",
+                             value.c_str());
+    }
   } else {
     GELOGI("Has no cube ub fused shcedule result, no need to generate ub tiling");
   }
@@ -604,6 +609,11 @@ ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
   GE_ASSERT_TRUE(ascgen_utils::HasCubeCommonFusedScheduled(common_schedule_result));
   std::map<std::string, std::string> common_tiling_file_name_to_content =
       self->codegen->GenerateTiling(common_schedule_result, symbol_source_info, pgo_dir, vector_core_num);
+  for (const auto &[key, value] : common_tiling_file_name_to_content) {
+    (void)key;
+    GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "common tilings(%s) is invalid",
+                           value.c_str());
+  }
 
   // 创建UB模板、兜底模板的内层字典
   PyObject *ub_dict = PyDict_New();
@@ -647,6 +657,11 @@ ge::Status CodeGen::HandleHostCodeGenForNonCVFusion(CodeGen::Object *self,
   // 非CV融合场景，生成一种结果
   std::map<std::string, std::string> tiling_file_name_to_content =
       self->codegen->GenerateTiling(fused_schedule_result, symbol_source_info, pgo_dir, vector_core_num);
+  for (const auto &[key, value] : tiling_file_name_to_content) {
+    (void)key;
+    GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
+                           value.c_str());
+  }
 
   PyObject *default_dict = PyDict_New();
   if (default_dict == nullptr) {
