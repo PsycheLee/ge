@@ -24,6 +24,7 @@
 #include <filesystem>
 
 namespace {
+constexpr const char *kFakeInvalidTilingKey = "fake_invalid_tiling_key";
 std::pair<int, std::string> execute_command(const std::string& command) {
   std::array<char, 128> buffer;
   std::string output;
@@ -150,6 +151,22 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
   protected:
   TestCodegenTiling() : codegen::TilingLib("test", "test") {}
 };
+
+TEST_F(TestCodegenTiling, Generate_ShouldReturnEarlyWhenTilingValueInvalid) {
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString("test_graph");
+  fused_schedule_result.node_idx_to_scheduled_results.push_back({});
+
+  this->codegen_func_ = [](const std::string &, const ::ascir::FusedScheduledResult &, std::map<std::string, std::string> &,
+                           std::map<std::string, std::string> &tiling_file_name_to_content, bool) {
+    tiling_file_name_to_content[kFakeInvalidTilingKey] = "invalid_tiling";
+    return true;
+  };
+
+  auto res = this->Generate(fused_schedule_result, {}, "", "0");
+  ASSERT_EQ(res[kFakeInvalidTilingKey], "invalid_tiling");
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) == res.end());
+}
 
 TEST_F(TestCodegenTiling, NoWorkspaceTest) {
   ascir::ImplGraph graph0("test_graph0");

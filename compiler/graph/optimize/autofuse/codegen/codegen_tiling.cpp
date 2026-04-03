@@ -193,8 +193,9 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
     const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, true);
   for (const auto &iter : tiling_file_name_to_content) {
-    const std::string& key = iter.first;
-    GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
+    GE_CHK_BOOL_EXEC(iter.second != INVALID_TILING,
+                     return tiling_file_name_to_content,
+                     "tiling file %s is invalid", iter.first.c_str());
   }
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
@@ -1411,7 +1412,9 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   tiling_file_name_to_content = GetTilingHeaders(elemwise_schedule_result, false, true);
 
   for (const auto &iter : tiling_file_name_to_content) {
-    GE_CHK_BOOL_RET_STATUS_NOLOG(iter.first != INVALID_TILING, tiling_file_name_to_content);
+    GE_CHK_BOOL_EXEC(iter.second != INVALID_TILING,
+                     return tiling_file_name_to_content,
+                     "cv tiling file %s is invalid", iter.first.c_str());
   }
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
@@ -1464,8 +1467,9 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
 
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, false);
   for (const auto &iter : tiling_file_name_to_content) {
-    const std::string &key = iter.first;
-    GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
+    GE_CHK_BOOL_EXEC(iter.second != INVALID_TILING,
+                     return tiling_file_name_to_content,
+                     "tiling file %s is invalid", iter.first.c_str());
   }
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
