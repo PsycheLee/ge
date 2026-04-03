@@ -54,7 +54,6 @@ target_link_libraries(lowering PRIVATE
 
 target_compile_definitions(lowering PRIVATE
     google=ascend_private
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
 )
@@ -68,6 +67,7 @@ target_compile_options(lowering PRIVATE
 target_link_libraries(lowering PRIVATE
     ascend_protobuf
     graph_base
+    graph
     register
 )
 
