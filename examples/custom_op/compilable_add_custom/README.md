@@ -17,6 +17,7 @@ compilable_add_custom
 ├── README.md
 ├── run.sh
 ├── ge
+│   ├── add_custom_kernel.asc // 在线编译时读取的 kernel 源码文件
 │   └── custom_op.cpp      // GE 侧自定义算子交付件，生成 libcust_opapi.so
 ├── ir
 │   └── demo.cc            // 构图并导出 single_add.air
@@ -35,6 +36,7 @@ compilable_add_custom
 ## 生成产物
 
 - `output/libcust_opapi.so`：GE/ATC 使用的自定义算子交付件
+- `output/add_custom_kernel.asc`：随交付件一起放置的 kernel 源码，供 `Compile()` 在运行时读取
 - `output/single_add.air`：IR demo 生成的 AIR 图
 - `output/single_add.om`：ATC 转换生成的 OM 模型
 - `build/compilable_add_demo_ir`：AIR 导出程序
@@ -93,6 +95,8 @@ bash run.sh
 
 - `output/libcust_opapi.so`
   GE/ATC 使用的自定义算子交付件，由 `ge/custom_op.cpp` 编译并安装得到。
+- `output/add_custom_kernel.asc`
+  从 `ge/add_custom_kernel.asc` 同步到 `output/` 的 kernel 源码文件，供 `libcust_opapi.so` 在 `Compile()` 阶段按同目录路径读取。
 - `output/single_add.air`
   由 `build/compilable_add_demo_ir` 导出的 AIR 图文件，是 ATC 的输入。
 - `output/single_add.om`
@@ -144,9 +148,12 @@ bash run.sh --atc-only
 
 - `ge/custom_op.cpp`
   - 注册 `AddCustom`
-  - 在 `Compile` 中通过 `aclrtcCreateProg/aclrtcCompileProg` 在线编译 kernel
+  - 在 `Compile` 中按 `libcust_opapi.so` 同目录读取 `add_custom_kernel.asc`
+  - 读取到源码后通过 `aclrtcCreateProg/aclrtcCompileProg` 在线编译 kernel
   - 在 `Serialize/Deserialize` 中序列化、反序列化编译产物
   - 在 `Execute` 中加载设备侧二进制并发起 kernel 执行
+- `ge/add_custom_kernel.asc`
+  - 保存实际传给 `aclrtc` 的 kernel 源码，便于单独维护和查看
 - `ir/demo.cc`
   - 构造一个简单的 `Add` 图并导出为 `single_add.air`
 - `model_exec/main.cc`
