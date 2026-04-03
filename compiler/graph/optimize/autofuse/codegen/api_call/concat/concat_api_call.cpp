@@ -185,8 +185,10 @@ Status ConcatApiCall::ParseConcatDim(const Tensor &x0, const Tensor &y, size_t &
                          "Codegen concat input output vectorized axis not equal");
   // 遍历向量化轴, 确定concat轴
   bool find_concat_dim = false;
-  for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
-    auto pos = y.vectorized_axis_pos[i];
+  const auto num_dims = y.vectorized_axis.size();
+  for (size_t idx = 0; idx < num_dims; idx++) {
+    const auto i = num_dims - 1 - idx;
+    const auto pos = y.vectorized_axis_pos[i];
     if (ge::SymbolicUtils::StaticCheckEq(x0.axis_size[pos], y.axis_size[pos]) != ge::TriBool::kTrue) {
       concat_dim = i;
       find_concat_dim = true;
