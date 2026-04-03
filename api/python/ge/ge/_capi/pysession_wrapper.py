@@ -67,6 +67,30 @@ session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync.restype = ctypes.POINTE
 session_lib.GeApiWrapper_Session_DestroySession.argtypes = [c_void_p]
 session_lib.GeApiWrapper_Session_DestroySession.restype = None
 
+# ============ Allocator C API ============
+
+MALLOC_FUNC = ctypes.CFUNCTYPE(c_void_p, c_void_p, c_size_t)
+FREE_FUNC = ctypes.CFUNCTYPE(None, c_void_p, c_void_p)
+MALLOC_ADVISE_FUNC = ctypes.CFUNCTYPE(c_void_p, c_void_p, c_size_t, c_void_p)
+GET_ADDR_FUNC = ctypes.CFUNCTYPE(c_void_p, c_void_p)
+ON_DESTROY_FUNC = ctypes.CFUNCTYPE(None, c_void_p)
+
+session_lib.GeApiWrapper_Session_RegisterDefaultAllocator.argtypes = [c_void_p, c_void_p]
+session_lib.GeApiWrapper_Session_RegisterDefaultAllocator.restype = c_uint32
+
+session_lib.GeApiWrapper_Session_RegisterCustomAllocator.argtypes = [
+    c_void_p, c_void_p,
+    MALLOC_FUNC, FREE_FUNC, MALLOC_ADVISE_FUNC, GET_ADDR_FUNC,
+    ON_DESTROY_FUNC, c_void_p
+]
+session_lib.GeApiWrapper_Session_RegisterCustomAllocator.restype = c_uint32
+
+session_lib.GeApiWrapper_Session_UnregisterExternalAllocator.argtypes = [c_void_p, c_void_p]
+session_lib.GeApiWrapper_Session_UnregisterExternalAllocator.restype = c_uint32
+
+session_lib.GeApiWrapper_HasExternalAllocator.argtypes = [c_void_p]
+session_lib.GeApiWrapper_HasExternalAllocator.restype = ctypes.c_bool
+
 
 def get_session_lib():
     """Get the session wrapper library handle.

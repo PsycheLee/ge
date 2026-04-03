@@ -102,7 +102,7 @@ def run_graph_add_with_session(graph: Graph, session: Session) -> int:
         # 7. 添加Graph对象
         session.add_graph(GRAPH_ID, graph)
         # 8. 编译Graph
-        session.compile_graph(GRAPH_ID)
+        # session.compile_graph(GRAPH_ID)
         # 9. 异步执行Graph，输出执行结果
         device_outputs = session.run_graph_with_stream_async(GRAPH_ID, stream, [input0, input1, input2])
 

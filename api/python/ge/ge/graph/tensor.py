@@ -135,6 +135,18 @@ class Tensor:
             if ret != 0:
                 raise RuntimeError("Failed to initialize device storage for tensor")
 
+    def close(self) -> None:
+        """Explicitly release the underlying C++ Tensor and its device memory.
+
+        After calling close(), this Tensor object becomes invalid and must not be used.
+        For output tensors from run_graph_with_stream_async with a custom allocator,
+        call close() before unregister_external_allocator() to ensure safe memory release.
+        """
+        if self._owns_handle and self._handle is not None:
+            graph_lib.GeApiWrapper_Tensor_DestroyEsCTensor(self._handle)
+            self._handle = None
+            self._owns_handle = False
+
     def __del__(self) -> None:
         """Clean up resources."""
         if self._owns_handle:

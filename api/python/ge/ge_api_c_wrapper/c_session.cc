@@ -16,10 +16,10 @@
 #include "utils/graph_utils_ex.h"
 #include "common/checker.h"
 #include "ge_api_c_wrapper_utils.h"
+#include "common/model/external_allocator_manager.h"
 
 #include <memory>
 #include <mutex>
-#include <unordered_map>
 
 #ifdef __cplusplus
 using namespace ge;
@@ -27,93 +27,101 @@ using namespace ge::c_wrapper;
 using Status = uint32_t;
 using Tensor = ge::Tensor;
 namespace {
-class PyRetainedMemBlock : public ge::MemBlock {
- public:
-  PyRetainedMemBlock(const ge::AllocatorPtr &allocator, void *addr, size_t block_size)
-      : ge::MemBlock(*allocator, addr, block_size), allocator_(allocator) {}
-  ~PyRetainedMemBlock() override = default;
+using PyMallocFunc = void *(*)(void *obj, size_t size);
+using PyFreeFunc = void (*)(void *obj, void *block);
+using PyMallocAdviseFunc = void *(*)(void *obj, size_t size, void *addr);
+using PyGetAddrFunc = void *(*)(void *block);
+using PyOnDestroyFunc = void (*)(void *prevent_gc_handle);
 
- private:
-  ge::AllocatorPtr allocator_;
+struct PyCallbackAllocator : public ge::Allocator, public std::enable_shared_from_this<PyCallbackAllocator> {
+  PyMallocFunc malloc_func = nullptr;
+  PyFreeFunc free_func = nullptr;
+  PyMallocAdviseFunc malloc_advise_func = nullptr;
+  PyGetAddrFunc get_addr_func = nullptr;
+  PyOnDestroyFunc on_destroy_func = nullptr;
+  void *prevent_gc_handle = nullptr;
+  std::mutex mutex;
+
+  ge::MemBlock *Malloc(size_t size) override;
+  void Free(ge::MemBlock *mb) override;
+  ge::MemBlock *MallocAdvise(size_t size, void *addr) override;
+
+  ~PyCallbackAllocator() override {
+    if (on_destroy_func != nullptr) {
+      on_destroy_func(prevent_gc_handle);
+    }
+  }
 };
 
-class PyDefaultExternalAllocator : public ge::Allocator,
-                                   public std::enable_shared_from_this<PyDefaultExternalAllocator> {
+class PyCallbackMemBlock : public ge::MemBlock {
  public:
-  ge::MemBlock *Malloc(size_t size) override {
-    void *mem = nullptr;
-    const auto ret = aclrtMalloc(&mem, size, ACL_MEM_MALLOC_NORMAL_ONLY);
-    if (ret != ACL_SUCCESS) {
-      return nullptr;
-    }
+  PyCallbackMemBlock(const std::shared_ptr<PyCallbackAllocator> &owner, void *addr, size_t size, void *block)
+      : ge::MemBlock(*owner, addr, size), owner_(owner), block_(block) {}
+ private:
+  std::shared_ptr<PyCallbackAllocator> owner_;
+ public:
+  void *block_;
+};
 
-    auto block = new (std::nothrow) PyRetainedMemBlock(shared_from_this(), mem, size);
-    if (block == nullptr) {
-      (void)aclrtFree(mem);
-      return nullptr;
-    }
-    return block;
+ge::MemBlock *PyCallbackAllocator::Malloc(size_t size) {
+  const std::lock_guard<std::mutex> lk(mutex);
+  auto *block = malloc_func(nullptr, size);
+  if (block == nullptr) {
+    return nullptr;
   }
+  void *addr = get_addr_func(block);
+  return new (std::nothrow) PyCallbackMemBlock(shared_from_this(), addr, size, block);
+}
 
-  ge::MemBlock *MallocAdvise(size_t size, void *addr) override {
-    (void)addr;
+void PyCallbackAllocator::Free(ge::MemBlock *mb) {
+  auto *pcmb = dynamic_cast<PyCallbackMemBlock *>(mb);
+  if (pcmb == nullptr) {
+    return;
+  }
+  const std::lock_guard<std::mutex> lk(mutex);
+  free_func(nullptr, pcmb->block_);
+  delete pcmb;
+}
+
+ge::MemBlock *PyCallbackAllocator::MallocAdvise(size_t size, void *addr) {
+  if (malloc_advise_func == nullptr) {
     return Malloc(size);
   }
-
-  void Free(ge::MemBlock *block) override {
-    if (block == nullptr) {
-      return;
-    }
-    (void)aclrtFree(block->GetAddr());
-    delete block;
+  const std::lock_guard<std::mutex> lk(mutex);
+  auto *block = malloc_advise_func(nullptr, size, addr);
+  if (block == nullptr) {
+    return nullptr;
   }
+  void *real_addr = get_addr_func(block);
+  return new (std::nothrow) PyCallbackMemBlock(shared_from_this(), real_addr, size, block);
+}
+
+struct DefaultMemBlock {
+  void *addr;
+  size_t size;
 };
 
-std::mutex &GetStreamLocksMutex() {
-  static std::mutex mutex;
-  return mutex;
+void *DefaultMalloc(void * /*obj*/, size_t size) {
+  void *ptr = nullptr;
+  if (aclrtMalloc(&ptr, size, ACL_MEM_MALLOC_NORMAL_ONLY) != ACL_SUCCESS) {
+    return nullptr;
+  }
+  auto *block = new (std::nothrow) DefaultMemBlock{ptr, size};
+  return block;
 }
 
-std::unordered_map<void *, std::shared_ptr<std::mutex>> &GetStreamLocks() {
-  static std::unordered_map<void *, std::shared_ptr<std::mutex>> locks;
-  return locks;
+void DefaultFree(void * /*obj*/, void *block) {
+  auto *mb = static_cast<DefaultMemBlock *>(block);
+  if (mb != nullptr && mb->addr != nullptr) {
+    (void)aclrtFree(mb->addr);
+  }
+  delete mb;
 }
 
-std::shared_ptr<std::mutex> GetOrCreateStreamLock(void *stream) {
-  std::lock_guard<std::mutex> lock(GetStreamLocksMutex());
-  auto &locks = GetStreamLocks();
-  auto &stream_lock = locks[stream];
-  if (stream_lock == nullptr) {
-    stream_lock = std::make_shared<std::mutex>();
-  }
-  return stream_lock;
+void *DefaultGetAddr(void *block) {
+  auto *mb = static_cast<DefaultMemBlock *>(block);
+  return (mb != nullptr) ? mb->addr : nullptr;
 }
-
-class ScopedExecutionAllocatorRegistration {
- public:
-  ScopedExecutionAllocatorRegistration(Session *session, void *stream) : session_(session), stream_(stream) {
-    allocator_ = std::make_shared<PyDefaultExternalAllocator>();
-    status_ = session->RegisterExternalAllocator(stream_, allocator_);
-    registered_ = (status_ == GRAPH_SUCCESS);
-  }
-
-  ~ScopedExecutionAllocatorRegistration() {
-    if (registered_) {
-      (void)session_->UnregisterExternalAllocator(stream_);
-    }
-  }
-
-  Status GetStatus() const {
-    return status_;
-  }
-
- private:
-  Session *session_;
-  void *stream_;
-  ge::AllocatorPtr allocator_;
-  Status status_{GRAPH_FAILED};
-  bool registered_{false};
-};
 }  // namespace
 extern "C" {
 #endif
@@ -162,6 +170,7 @@ Status GeApiWrapper_Session_RemoveGraph(Session *session, uint32_t graph_id) {
   return session->RemoveGraph(graph_id);
 }
 
+// todo 如果不需要可删除
 Status GeApiWrapper_Session_CompileGraph(Session *session, uint32_t graph_id) {
   GE_ASSERT_NOTNULL(session);
   return session->CompileGraph(graph_id);
@@ -195,10 +204,6 @@ Tensor** GeApiWrapper_Session_RunGraphWithStreamAsync(Session *session, uint32_t
     inputs_vector.push_back(*tn);
   }
 
-  const auto stream_lock = GetOrCreateStreamLock(stream);
-  const std::lock_guard<std::mutex> lock(*stream_lock);
-  ScopedExecutionAllocatorRegistration scoped_allocator(session, stream);
-  GE_ASSERT_GRAPH_SUCCESS(scoped_allocator.GetStatus());
   std::vector<Tensor> outputs_vector;
   GE_ASSERT_GRAPH_SUCCESS(session->RunGraphWithStreamAsync(graph_id, stream, inputs_vector, outputs_vector));
   return VecTensorToArray(outputs_vector, tensor_num);
@@ -206,6 +211,48 @@ Tensor** GeApiWrapper_Session_RunGraphWithStreamAsync(Session *session, uint32_t
 
 void GeApiWrapper_Session_DestroySession(const Session *session) {
   delete session;
+}
+
+Status GeApiWrapper_Session_RegisterDefaultAllocator(Session *session, void *stream) {
+  GE_ASSERT_NOTNULL(session);
+  GE_ASSERT_NOTNULL(stream);
+  auto allocator = std::make_shared<PyCallbackAllocator>();
+  allocator->malloc_func = DefaultMalloc;
+  allocator->free_func = DefaultFree;
+  allocator->malloc_advise_func = nullptr;
+  allocator->get_addr_func = DefaultGetAddr;
+  return session->RegisterExternalAllocator(stream, allocator);
+}
+
+Status GeApiWrapper_Session_RegisterCustomAllocator(
+    Session *session, void *stream,
+    PyMallocFunc malloc_fn, PyFreeFunc free_fn,
+    PyMallocAdviseFunc malloc_advise_fn,
+    PyGetAddrFunc get_addr_fn,
+    PyOnDestroyFunc on_destroy_fn, void *prevent_gc_handle) {
+  GE_ASSERT_NOTNULL(session);
+  GE_ASSERT_NOTNULL(stream);
+  GE_ASSERT_NOTNULL(malloc_fn);
+  GE_ASSERT_NOTNULL(free_fn);
+  GE_ASSERT_NOTNULL(get_addr_fn);
+  auto allocator = std::make_shared<PyCallbackAllocator>();
+  allocator->malloc_func = malloc_fn;
+  allocator->free_func = free_fn;
+  allocator->malloc_advise_func = malloc_advise_fn;
+  allocator->get_addr_func = get_addr_fn;
+  allocator->on_destroy_func = on_destroy_fn;
+  allocator->prevent_gc_handle = prevent_gc_handle;
+  return session->RegisterExternalAllocator(stream, allocator);
+}
+
+Status GeApiWrapper_Session_UnregisterExternalAllocator(Session *session, void *stream) {
+  GE_ASSERT_NOTNULL(session);
+  GE_ASSERT_NOTNULL(stream);
+  return session->UnregisterExternalAllocator(stream);
+}
+
+bool GeApiWrapper_HasExternalAllocator(void *stream) {
+  return ge::ExternalAllocatorManager::GetExternalAllocator(stream) != nullptr;
 }
 
 #ifdef __cplusplus
