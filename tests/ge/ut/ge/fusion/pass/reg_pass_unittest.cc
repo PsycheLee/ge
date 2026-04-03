@@ -76,14 +76,14 @@ class UtestRegPass : public testing::Test {
  public:
   void SetUp() override {
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
-    PassRegistry::GetInstance().holder_key_2_python_pass_descs_.clear();
+    PassRegistry::GetInstance().descriptor_key_2_python_pass_descs_.clear();
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
     ClearCurrentPythonPassCreateContext();
     ResetPythonCreateSnapshot();
   }
   void TearDown() override {
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
-    PassRegistry::GetInstance().holder_key_2_python_pass_descs_.clear();
+    PassRegistry::GetInstance().descriptor_key_2_python_pass_descs_.clear();
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
     ClearCurrentPythonPassCreateContext();
     ResetPythonCreateSnapshot();
@@ -284,16 +284,16 @@ TEST_F(UtestRegPass, PythonPassCreateScope_RestorePreviousContext) {
   {
     PythonPassCreateScope outer_scope(outer_context);
     ASSERT_TRUE(GetCurrentPythonPassCreateContext(current_context));
-    EXPECT_EQ(current_context.holder_key, outer_context.holder_key);
+    EXPECT_EQ(current_context.descriptor_key, outer_context.descriptor_key);
     {
       PythonPassCreateScope inner_scope(inner_context);
       ASSERT_TRUE(GetCurrentPythonPassCreateContext(current_context));
-      EXPECT_EQ(current_context.holder_key, inner_context.holder_key);
+      EXPECT_EQ(current_context.descriptor_key, inner_context.descriptor_key);
       EXPECT_EQ(current_context.pass_name, inner_context.pass_name);
       EXPECT_EQ(current_context.kind, inner_context.kind);
     }
     ASSERT_TRUE(GetCurrentPythonPassCreateContext(current_context));
-    EXPECT_EQ(current_context.holder_key, outer_context.holder_key);
+    EXPECT_EQ(current_context.descriptor_key, outer_context.descriptor_key);
     EXPECT_EQ(current_context.pass_name, outer_context.pass_name);
     EXPECT_EQ(current_context.kind, outer_context.kind);
   }
@@ -302,7 +302,7 @@ TEST_F(UtestRegPass, PythonPassCreateScope_RestorePreviousContext) {
 
 TEST_F(UtestRegPass, PythonPassDescriptor_Reg_CreatePassWithTlsContext) {
   PythonPassDescriptor pass_desc;
-  pass_desc.holder_key = "stage1.python.holder";
+  pass_desc.descriptor_key = "stage1.python.descriptor";
   pass_desc.pass_name = "Stage1PythonPass";
   pass_desc.module_name = "stage1.sample.module";
   pass_desc.class_name = "Stage1PythonPass";
@@ -314,7 +314,7 @@ TEST_F(UtestRegPass, PythonPassDescriptor_Reg_CreatePassWithTlsContext) {
   auto passes = PassRegistry::GetInstance().GetFusionPassRegDataByStage(CustomPassStage::kAfterInferShape);
   ASSERT_EQ(passes.size(), 1);
   PythonPassDescriptor stored_desc;
-  ASSERT_TRUE(PassRegistry::GetInstance().GetPythonPassDescriptor(pass_desc.holder_key, stored_desc));
+  ASSERT_TRUE(PassRegistry::GetInstance().GetPythonPassDescriptor(pass_desc.descriptor_key, stored_desc));
   EXPECT_EQ(stored_desc.pass_name, pass_desc.pass_name);
   EXPECT_EQ(stored_desc.module_name, pass_desc.module_name);
   EXPECT_EQ(stored_desc.class_name, pass_desc.class_name);
@@ -328,21 +328,21 @@ TEST_F(UtestRegPass, PythonPassDescriptor_Reg_CreatePassWithTlsContext) {
   ASSERT_NE(created_pass, nullptr);
   EXPECT_TRUE(g_python_create_snapshot.has_context);
   EXPECT_TRUE(g_python_create_snapshot.has_descriptor);
-  EXPECT_EQ(g_python_create_snapshot.create_context.holder_key, pass_desc.holder_key);
+  EXPECT_EQ(g_python_create_snapshot.create_context.descriptor_key, pass_desc.descriptor_key);
   EXPECT_EQ(g_python_create_snapshot.create_context.pass_name, pass_desc.pass_name);
   EXPECT_EQ(g_python_create_snapshot.descriptor.module_name, pass_desc.module_name);
   EXPECT_EQ(g_python_create_snapshot.descriptor.class_name, pass_desc.class_name);
 
   auto *python_pass = dynamic_cast<Stage1PythonFusionPass *>(created_pass);
   ASSERT_NE(python_pass, nullptr);
-  EXPECT_EQ(python_pass->GetDescriptor().holder_key, pass_desc.holder_key);
+  EXPECT_EQ(python_pass->GetDescriptor().descriptor_key, pass_desc.descriptor_key);
   EXPECT_EQ(python_pass->GetDescriptor().pass_name, pass_desc.pass_name);
   delete created_pass;
 }
 
 TEST_F(UtestRegPass, PythonPassDescriptor_Reg_DuplicateHolderKeyRejected) {
   PythonPassDescriptor first_pass_desc;
-  first_pass_desc.holder_key = "stage1.python.dup";
+  first_pass_desc.descriptor_key = "stage1.python.dup";
   first_pass_desc.pass_name = "Stage1PythonPassA";
   first_pass_desc.module_name = "sample.module_a";
   first_pass_desc.class_name = "Stage1PythonPassA";

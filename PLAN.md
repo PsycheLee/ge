@@ -73,12 +73,12 @@
 
 | 工作流 | 阶段 | 任务 | 当前状态 | 代码位置 | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| A | 阶段 1 | Python pass descriptor 注册表 | 已完成 | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` | 当前最小实现已在 C++ 内部维护 `PythonPassDescriptor`、`holder_key -> descriptor`、`pass_name -> create_context`；后续需收敛到 `descriptor_key -> descriptor` |
+| A | 阶段 1 | Python pass descriptor 注册表 | 已完成 | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` | 当前 C++ 侧已维护 `PythonPassDescriptor`、`descriptor_key -> descriptor`、`pass_name -> create_context` |
 | A | 阶段 1 | 创建期 TLS 上下文注入 | 已完成 | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` | 通过 `PythonPassCreateScope` 在调用通用 creator 前注入当前 Python pass 路由信息 |
 | A | 阶段 1 | `PassRegistry::CreatePass` 统一创建入口 | 已完成 | `compiler/graph/fusion/pass/pass_registry.cc` `compiler/graph/fusion/pass/fusion_pass_executor.cc` | 新 pass 流程已不直接裸调 `create_fn()` |
 | A | 阶段 1 | C++ 侧注册链路 UT | 已完成 | `tests/ge/ut/ge/fusion/pass/reg_pass_unittest.cc` | 已覆盖 TLS 恢复、descriptor 解析、重复静态 key 拒绝等场景 |
-| A | 阶段 2 | `FusionBasePass` adapter/runtime registry | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h` `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` | 引入 `adapter` 和 `holder` 两层，打通 `create/run/destroy` 运行时托管 |
-| A | 阶段 2 | `FusionBasePass` pybind bridge | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` | 已可初始化解释器、导入 `ge.pass._bridge`、创建 holder、执行 Python `run` |
+| A | 阶段 2 | `FusionBasePass` adapter/runtime registry | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h` `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` | 引入 `adapter` 和 `holder` 两层，并收敛为“descriptor 注册共享、holder/instance 按 adapter 独占”的运行时模型 |
+| A | 阶段 2 | `FusionBasePass` pybind bridge | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` | 已可初始化解释器、导入 `ge.pass._bridge`、按 `descriptor_key + instance_id` 创建 holder、执行 Python `run` |
 | A | 阶段 2 | Python bridge 清理接口收口 | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` `tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc` | 已移除对外 `Reset...ForUt` 测试专用接口，UT 改为复用正式 `UnloadPythonFusionBasePasses()` 生命周期入口 |
 | A | 阶段 2 | 上层统一 pass 插件加载入口 | 已完成 | `compiler/graph/fusion/pass/pass_plugin_loader.h` `compiler/graph/fusion/pass/pass_plugin_loader.cc` | 保持“一个调用入口闭环”，同时避免把 Python 逻辑反向塞进 `graph_metadef/register` |
 | A | 阶段 2 | 编译目标接入 | 已完成 | `compiler/CMakeLists.txt` | `ge_compiler` 已编入 `python_fusion_base_pass_adapter.cc` 与 `python_fusion_base_pass_pybind_bridge.cc` |
@@ -90,7 +90,7 @@
 | B | 阶段 1 | Python bridge 辅助层 | 已完成 | `api/python/ge/ge/pass/_bridge.py` | 已提供 descriptor 导出、holder 创建、运行、销毁 |
 | B | 阶段 1 | 用户 import 别名 | 已完成 | `api/python/ge/ge/pass/__init__.py` `api/python/ge/ge/passes/__init__.py` `api/python/ge/ge/__init__.py` | 内部用 `ge.pass`，用户侧用 `ge.passes` |
 | B | 阶段 1 | 打包入口骨架 | 已完成 | `api/python/ge/setup.py` | 已补 `ge.pass.plugins` 入口组 |
-| B | 阶段 2 | Python 侧 UT | 已完成 | `api/python/ge/tests/test_pass_bootstrap.py` | 已覆盖路径、模块、环境变量、`entry_points`、holder 生命周期 |
+| B | 阶段 2 | Python 侧 UT | 已完成 | `api/python/ge/tests/test_pass_bootstrap.py` | 已覆盖路径、模块、环境变量、`entry_points`、以及 `descriptor_key + instance_id` holder 生命周期 |
 
 ### 3.2 未完成
 
@@ -116,12 +116,12 @@
 | 改动点 | 为什么需要 | 代码位置 |
 | --- | --- | --- |
 | `PythonPassDescriptor` | C++ 现有 `PassRegistry` 只认识静态 C++ pass；Python pass 必须先被正规化成一份可注册、可路由、可校验的 descriptor，才能复用现有 pass 执行框架 | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` |
-| 创建期 `TLS` | 当前 `CreateFusionPassFn` 还是无参函数指针，通用 Python creator 本身不知道“当前要创建哪个 Python pass”；TLS 用来在不改外部 ABI 的前提下，把最小路由信息临时透传给 creator。当前最小实现用的是 `holder_key/pass_name/kind`，最终目标应收敛到 `descriptor_key` | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` |
+| 创建期 `TLS` | 当前 `CreateFusionPassFn` 还是无参函数指针，通用 Python creator 本身不知道“当前要创建哪个 Python pass”；TLS 用来在不改外部 ABI 的前提下，把最小路由信息临时透传给 creator。当前已收敛到 `descriptor_key/pass_name/kind` | `compiler/graph/fusion/pass/pass_registry.h` `compiler/graph/fusion/pass/pass_registry.cc` |
 | `PassRegistry::CreatePass` 统一入口 | 如果仍然在 executor 里直接裸调 `create_fn()`，就没有地方注入 Python 创建上下文；统一入口是把新老 pass 创建行为收口到一个可扩展的内部 helper 里 | `compiler/graph/fusion/pass/pass_registry.cc` `compiler/graph/fusion/pass/fusion_pass_executor.cc` |
 | 上层 pass 插件 loader | 如果直接把 Python 注册塞进 `CustomPassHelper::Load()`，会让 `graph_metadef/register` 反向依赖 `compiler + pybind + Python runtime`；上层统一 loader 保持“一个调用入口闭环”，同时不破坏现有分层 | `compiler/graph/fusion/pass/pass_plugin_loader.h` `compiler/graph/fusion/pass/pass_plugin_loader.cc` |
 | `adapter` | `FusionPassExecutor` 只认 `FusionBasePass *`，不能直接执行 Python 对象；adapter 的职责是对外伪装成一个普通 C++ pass，对内把 `Run` 调用转发到 Python runtime | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h` `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` |
 | `holder` | 真正的 Python pass instance、GIL、异常、引用计数都不适合直接挂在 executor 持有的 `FusionBasePass` 对象上；holder 负责托管 Python runtime 资源，把 C++ pass 生命周期和 Python 实例生命周期隔开 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` `api/python/ge/ge/pass/_bridge.py` |
-| runtime registry | 需要一个运行时中心统一管理 `create/run/destroy` callback、holder 懒创建、引用计数和锁；当前最小实现以 `holder_key` 为主键，最终目标应拆成“静态 `descriptor_key` + 动态 `instance_id`”，避免把共享实例语义固化成产品约束 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` |
+| runtime registry | 需要一个运行时中心统一管理 descriptor、callback、活跃 adapter 计数与卸载保护；holder/instance 生命周期已经从共享 registry 里剥离，收敛到“静态 `descriptor_key` + 动态 `instance_id`”模型，避免把共享实例语义固化成产品约束 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` |
 | pybind bridge | C++ 侧需要真正跨到 Python：初始化解释器、拿 GIL、导入 Python 模块、把 descriptor 和 run 参数传过去、再把 Python 异常翻译回 GE `Status`；这层职责既不是 executor，也不该放到纯 Python 包里 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` |
 | `bootstrap.py` | Python 发现机制必须统一，否则 C++ GE 入口、未来 Python ATC 入口、UT 和用户手工加载会分裂成多套协议；`bootstrap.py` 用来固定 path/module/entry_points/env 的优先级 | `api/python/ge/ge/pass/bootstrap.py` |
 | `registry.py` 装饰器注册 | 用户侧需要 Pythonic 的写法，不能要求每个 Python 用户手写 descriptor；装饰器把“类定义”自动转换成 bridge 可消费的 `PassDescriptor` | `api/python/ge/ge/pass/registry.py` |
@@ -340,9 +340,9 @@ flowchart TD
   - `api/python/ge/ge/pass/_bridge.py`
 - C++ pybind bridge 拉取 descriptor 并逐个注册：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
-- C++ 运行时 registry 保存 callback 与 holder 管理单元：
+- C++ 运行时 registry 保存 callback 与活跃 adapter 管理单元：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
-- `PassRegistry` 当前最小实现保存 `pass_name -> create_context` 和 `holder_key -> descriptor`，最终目标收敛为 `descriptor_key -> descriptor`：
+- `PassRegistry` 当前已保存 `pass_name -> create_context` 和 `descriptor_key -> descriptor`：
   - `compiler/graph/fusion/pass/pass_registry.cc`
 
 #### 创建实例阶段
@@ -353,9 +353,9 @@ flowchart TD
   - `compiler/graph/fusion/pass/pass_registry.cc`
 - `CreatePythonFusionBasePassAdapter()` 从 TLS 解析当前 Python pass descriptor：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
-- `PythonFusionBasePassRuntimeRegistry::Acquire` 为当前 adapter 获取 holder 引用，并在 holder 不存在时懒创建；当前最小实现按 `holder_key` 复用，最终目标是按执行期 `instance_id` 隔离：
+- `PythonFusionBasePassRuntimeRegistry::Acquire` 为当前 adapter 获取 descriptor 对应的 callback，并记录活跃 adapter：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
-- pybind bridge 当前通过 `_bridge.create_pass_holder(holder_key)` 创建真实 Python 实例；最终目标是 `create_pass_holder(instance_id, descriptor_key)`：
+- adapter 构造时调用 pybind bridge 创建独立 holder；当前已是 `create_pass_holder(instance_id, descriptor_key)`：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
   - `api/python/ge/ge/pass/_bridge.py`
 
@@ -363,24 +363,20 @@ flowchart TD
 
 - `FusionPassExecutor::RunPasses` 调 `pass->Run(graph, context)`：
   - `compiler/graph/fusion/pass/fusion_pass_executor.cc`
-- `PythonFusionBasePassAdapter::Run` 把调用转发给 runtime registry：
-  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
-- runtime registry 调 pybind bridge 的 `run` callback：
+- `PythonFusionBasePassAdapter::Run` 直接用 adapter 自己持有的 holder 调运行 callback：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
 - pybind bridge 把 `GraphPtr` 和 `CustomPassContext` 转成 Python 参数并调用 `_bridge.run_fusion_base_pass(...)`：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
-- `_bridge.py` 当前按 `holder_key` 拿到 Python instance，最终目标改为按 `instance_id` 查找该次执行的 Python instance，并调用 `instance.run(graph, context)`：
+- `_bridge.py` 当前已按 `instance_id` 查找该次执行的 Python instance，并调用 `instance.run(graph, context)`：
   - `api/python/ge/ge/pass/_bridge.py`
 
 #### 销毁阶段
 
 - `FusionPassExecutor` 析构时释放 C++ pass：
   - `compiler/graph/fusion/pass/fusion_pass_executor.cc`
-- `PythonFusionBasePassAdapter` 析构后走 `Release`：
+- `PythonFusionBasePassAdapter` 析构时先销毁自己持有的 holder，再走 `Release`：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
-- `Release` 在最后一个 adapter 引用释放时销毁 holder：
-  - `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc`
-- pybind bridge 当前调 `_bridge.destroy_pass_holder(holder_key)`；最终目标改为按执行期 `instance_id` 销毁 holder：
+- pybind bridge 当前按执行期 `instance_id` 调 `_bridge.destroy_pass_holder(instance_id)`：
   - `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
   - `api/python/ge/ge/pass/_bridge.py`
 

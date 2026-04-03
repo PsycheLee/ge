@@ -23,17 +23,17 @@ enum class PythonPassKind : uint32_t {
 };
 
 struct PythonPassCreateContext {
-  std::string holder_key;
+  std::string descriptor_key;
   std::string pass_name;
   PythonPassKind kind{PythonPassKind::kFusionBase};
 
   bool IsValid() const {
-    return (!holder_key.empty()) && (!pass_name.empty());
+    return (!descriptor_key.empty()) && (!pass_name.empty());
   }
 };
 
 struct PythonPassDescriptor {
-  std::string holder_key;
+  std::string descriptor_key;
   std::string pass_name;
   std::string module_name;
   std::string class_name;
@@ -42,11 +42,11 @@ struct PythonPassDescriptor {
   std::vector<std::string> op_types;
 
   bool IsValid() const {
-    return (!holder_key.empty()) && (!pass_name.empty());
+    return (!descriptor_key.empty()) && (!pass_name.empty());
   }
 
   PythonPassCreateContext ToCreateContext() const {
-    return PythonPassCreateContext{holder_key, pass_name, kind};
+    return PythonPassCreateContext{descriptor_key, pass_name, kind};
   }
 };
 
@@ -95,7 +95,7 @@ class PassRegistry {
 
   std::vector<FusionPassRegistrationData> GetFusionPassRegDataByStage(CustomPassStage stage) const;
 
-  bool GetPythonPassDescriptor(const std::string &holder_key, PythonPassDescriptor &pass_desc) const;
+  bool GetPythonPassDescriptor(const std::string &descriptor_key, PythonPassDescriptor &pass_desc) const;
 
   bool ResolveCurrentPythonPassDescriptor(PythonPassDescriptor &pass_desc) const;
 
@@ -107,7 +107,7 @@ class PassRegistry {
   PassRegistry();
   bool GetPythonPassCreateContext(const std::string &pass_name, PythonPassCreateContext &create_context) const;
   std::map<std::string, FusionPassRegistrationData> name_2_fusion_pass_regs_;
-  std::map<std::string, PythonPassDescriptor> holder_key_2_python_pass_descs_;
+  std::map<std::string, PythonPassDescriptor> descriptor_key_2_python_pass_descs_;
   std::map<std::string, PythonPassCreateContext> pass_name_2_python_pass_create_contexts_;
 };
 }  // namespace fuison
