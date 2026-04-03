@@ -16,7 +16,6 @@ compilable_add_custom
 ├── CMakeLists.txt
 ├── README.md
 ├── run.sh
-├── build_atc.sh
 ├── ge
 │   └── custom_op.cpp      // GE 侧自定义算子交付件，生成 libcust_opapi.so
 ├── ir
@@ -86,7 +85,7 @@ bash run.sh
 5. 将 `single_add.om` 复制为 `build/add_model.om`
 6. 进入 `build/` 目录执行 `./compilable_add_model_exec`
 
-其中第 4 步会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 ATC 加载同目录下的 `libcust_opapi.so`。
+其中第 4 步已经直接集成在 `run.sh` 内部，会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 ATC 加载同目录下的 `libcust_opapi.so`。
 
 ### 1.1 `run.sh` 执行后会产出的文件
 
@@ -97,7 +96,7 @@ bash run.sh
 - `output/single_add.air`
   由 `build/compilable_add_demo_ir` 导出的 AIR 图文件，是 ATC 的输入。
 - `output/single_add.om`
-  由 `build_atc.sh` 调用 `atc` 生成的 OM 模型文件，是最终待执行模型。
+  由 `run.sh` 内部调用 `atc` 生成的 OM 模型文件，是最终待执行模型。
 - `build/compilable_add_demo_ir`
   AIR 导出可执行程序，由 `ir/demo.cc` 编译得到。
 - `build/compilable_add_model_exec`
@@ -118,7 +117,7 @@ cd output
 ../build/compilable_add_demo_ir
 cd ..
 
-bash build_atc.sh
+bash run.sh --atc-only
 
 cp output/single_add.om build/add_model.om
 cd build
@@ -127,6 +126,12 @@ cd ..
 ```
 
 之所以需要复制为 `build/add_model.om`，是因为当前 [main.cc](/home/ekoxier/Code/ge/examples/custom_op/compilable_add_custom/model_exec/main.cc) 默认读取的是当前工作目录下的 `./add_model.om`。
+
+如果只想单独执行 AIR -> OM，也可以直接运行：
+
+```bash
+bash run.sh --atc-only
+```
 
 若模型执行成功，终端会打印类似如下信息：
 
@@ -144,12 +149,11 @@ cd ..
   - 在 `Execute` 中加载设备侧二进制并发起 kernel 执行
 - `ir/demo.cc`
   - 构造一个简单的 `Add` 图并导出为 `single_add.air`
-  - 
 - `model_exec/main.cc`
   - 使用 ACL 初始化、加载 OM、准备输入输出并执行模型
 
 ## 备注
 
-- 当前 `build_atc.sh` 直接固定 `soc_version=Ascend910B1`，如需适配其他产品请按实际环境调整。
+- 当前 `run.sh` 直接固定 `soc_version=Ascend910B1`，如需适配其他产品请按实际环境调整。
 - 当前 `run.sh` 已经兼容 `model_exec/main.cc` 固定读取 `add_model.om` 的约束。
-- 当前 `build_atc.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`。
+- 当前 `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`。

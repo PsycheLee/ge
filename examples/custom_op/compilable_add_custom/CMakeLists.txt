@@ -2,8 +2,8 @@ cmake_minimum_required(VERSION 3.14)
 project(compilable_add_custom LANGUAGES CXX)
 
 # 分别控制 GE 交付件、AIR 导出程序、OM 执行程序的构建。
-option(COMPILABLE_ADD_BUILD_CUSTOM_OP "Build libcust_opapi.so for GE/ATC" ON)
-option(COMPILABLE_ADD_BUILD_IR_DEMO "Build AIR graph export demo" ON)
+option(COMPILABLE_ADD_BUILD_CUSTOM_OP "Build libcust_opapi.so for GE" ON)
+option(COMPILABLE_ADD_BUILD_IR_DEMO "Build AIR graph demo for ATC" ON)
 option(COMPILABLE_ADD_BUILD_MODEL_EXEC "Build OM execution demo" ON)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -68,10 +68,6 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
     LIBRARY_OUTPUT_DIRECTORY "${PROJECT_OUTPUT_DIR}"
   )
 
-  # 安装阶段也落到 output/，便于 run.sh 和 README 中统一引用。
-  install(TARGETS cust_opapi
-    LIBRARY DESTINATION "${PROJECT_OUTPUT_DIR}"
-  )
 endif()
 
 if(COMPILABLE_ADD_BUILD_IR_DEMO)

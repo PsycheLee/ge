@@ -18,6 +18,8 @@ OUTPUT_DIR="${PROJECT_DIR}/output"
 AIR_PATH="${OUTPUT_DIR}/single_add.air"
 OM_PATH="${OUTPUT_DIR}/single_add.om"
 MODEL_EXEC_INPUT="${BUILD_DIR}/add_model.om"
+ATC_BIN="atc"
+RUN_MODE="full"
 
 info() {
   echo "[INFO] $*"
@@ -35,12 +37,70 @@ detect_jobs() {
   echo 8
 }
 
+usage() {
+  cat <<'EOF'
+Usage:
+  bash run.sh
+  bash run.sh --atc-only
+
+Options:
+  --atc-only    仅执行 AIR -> OM 转换
+EOF
+}
+
+run_atc() {
+  if [[ -n "${ASCEND_HOME_PATH:-}" && -x "${ASCEND_HOME_PATH}/bin/atc" ]]; then
+    ATC_BIN="${ASCEND_HOME_PATH}/bin/atc"
+  fi
+
+  if [[ ! -f "${AIR_PATH}" ]]; then
+    error "AIR file not found: ${AIR_PATH}"
+    error "Please generate ${AIR_PATH} first."
+    exit 1
+  fi
+
+  export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}:${ASCEND_CUSTOM_OPP_PATH:-}"
+
+  "${ATC_BIN}" \
+    --model="${AIR_PATH}" \
+    --framework=1 \
+    --output="${OM_PATH%.*}" \
+    --soc_version=Ascend910B1
+
+  info "ATC done: ${OM_PATH}"
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --atc-only)
+      RUN_MODE="atc_only"
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      error "Unknown option: $1"
+      usage
+      exit 1
+      ;;
+  esac
+  shift
+done
+
 if [[ -z "${ASCEND_HOME_PATH:-}" ]]; then
   error "ASCEND_HOME_PATH is empty. Please source CANN set_env.sh first."
   exit 1
 fi
 
 mkdir -p "${BUILD_DIR}" "${OUTPUT_DIR}"
+
+if [[ "${RUN_MODE}" == "atc_only" ]]; then
+  info "Run mode: ATC only"
+  rm -f "${OM_PATH}"
+  run_atc
+  exit 0
+fi
 
 JOBS="$(detect_jobs)"
 
@@ -63,7 +123,7 @@ fi
 
 info "Step 3/5: convert AIR to OM by ATC"
 rm -f "${OM_PATH}"
-bash "${PROJECT_DIR}/build_atc.sh"
+run_atc
 
 if [[ ! -f "${OM_PATH}" ]]; then
   error "OM file was not generated: ${OM_PATH}"
