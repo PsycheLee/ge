@@ -51,14 +51,6 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSizeV2(const ge::AscNo
     return tmp_buf_desc;
   }
 
-  bool is_reuse_source = false;
-  auto node_in_anchor = node.GetInDataAnchor(0);
-  auto peer_out_anchor = node_in_anchor->GetPeerOutAnchor();
-  const auto &in_node = std::dynamic_pointer_cast<ge::AscNode>(peer_out_anchor->GetOwnerNode());
-  if (in_node->GetOutAllNodes().size() == 1UL) {
-    is_reuse_source = true;
-  }
-
   bool isAr = SymbolicUtils::StaticCheckEq(
                   node_outputs[0].attr.vectorized_strides.back(), sym::kSymbolZero) == TriBool::kTrue;
   auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
@@ -90,10 +82,9 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSizeV2(const ge::AscNo
     if (isAr) {
       api_size = sym::Add(api_size, ge::Symbol(kBlockSize));
     }
-    if (!is_reuse_source) {
-      ge::TmpBufDesc desc2 = {api_size, -1};
-      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
-    }
+
+    ge::TmpBufDesc desc2 = {api_size, -1};
+    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
 
     // UB 间
     if (isAr) {
@@ -104,11 +95,9 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSizeV2(const ge::AscNo
     tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
   } else {
     // 高阶api部分 先按照最大的申请
-    if (!is_reuse_source) {
-      ge::Expression api_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
-      ge::TmpBufDesc desc1 = {api_size, -1};
-      tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc1));
-    }
+    ge::Expression api_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
+    ge::TmpBufDesc desc1 = {api_size, -1};
+    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc1));
 
     // UB 间
     if (isAr) {
