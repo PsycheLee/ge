@@ -180,11 +180,15 @@ install_python_deps() {
 
     if [ ${#to_install[@]} -ne 0 ]; then
         log_info "Installing Python packages: ${to_install[*]}"
-        $python -m pip install --upgrade pip -q 2>/dev/null || true
+        $python -m pip install --upgrade pip --quiet 2>/dev/null || true
 
         local failed=()
         for pkg in "${to_install[@]}"; do
-            if ! $python -m pip install "$pkg" -q 2>/dev/null; then
+            echo -n "  Installing $pkg... "
+            if $python -m pip install "$pkg" --quiet 2>/dev/null; then
+                echo "✓"
+            else
+                echo "✗"
                 failed+=("$pkg")
             fi
         done
