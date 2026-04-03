@@ -9,6 +9,7 @@
 | 安装方式       | 说明                                                         | 使用场景                                                     |
 | :------------- | :----------------------------------------------------------- | :----------------------------------------------------------- |
 | 使用WebIDE安装 | WebIDE可提供在线直接运行的昇腾环境，当前可提供单机算力，默认安装最新商发版CANN软件包（目前是CANN 8.5.0）和固件/驱动包。 | 适用于没有昇腾设备的开发者。                                 |
+|  Docker  | Docker镜像是一种高效部署方式，一键部署CANN包和必备依赖。<br>当前OS仅支持Ubuntu操作系统。 |适用于快速搭建编译构建环境的开发者。<br>**暂不支持docker容器作为运行环境使用。**|
 | 手动安装软件包 | -                                                            | 适用有昇腾设备，想体验手动安装CANN包或体验最新master分支能力的开发者。 |
 
 ### 方式一：使用WebIDE安装
@@ -23,8 +24,48 @@
 
    <img src="./figures/webIDE.png" alt="云平台"  width="1000px" height="150px">
 
+### 方式二：Docker部署
 
-### 方式二：手动安装软件包
+对于不依赖昇腾设备的开发者，若您想快速搭建编译构建环境，可使用Docker镜像部署。
+
+> **说明**：<br>· 镜像文件比较大，下载需要一定时间，请您耐心等待。关于docker命令的选项介绍可通过`docker --help`查询。<br>· 暂不支持docker容器作为运行环境使用。
+
+1.**下载镜像**
+
+- 步骤1：以root用户登录宿主机。确保宿主机已安装Docker引擎（版本1.11.2及以上）。
+- 步骤2：从[昇腾镜像仓库](https://www.hiascend.com/developer/ascendhub/detail/17da20d1c2b6493cb38765adeba85884)拉取已预集成CANN软件包及开发所需依赖的镜像。命令如下，根据实际架构选择：
+
+    ```bash
+    # 示例：拉取ARM架构的CANN开发镜像
+    docker pull --platform=arm64 swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:8.5.0-910b-ubuntu22.04-py3.10-ops
+    # 示例：拉取X86架构的CANN开发镜像
+    docker pull --platform=amd64 swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:8.5.0-910b-ubuntu22.04-py3.10-ops
+    ```
+
+2.**运行Docker**
+拉取镜像后，需要以特定参数启动容器，以便容器内能访问宿主设备。
+
+```bash
+docker run --name image_env -it -u root --privileged=true -v /home/image/:/home/image swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:8.5.0-910b-ubuntu22.04-py3.10-ops /bin/bash
+```
+| 参数 | 说明 | 注意事项 |
+| :--- | :--- | :--- |
+| `--name image_env` | 为容器指定名称，便于管理。 | 可选（取值可自定义）。 |
+| `-it` | `-i`（交互式）和 `-t`（分配伪终端）的组合参数。 | 必选 |
+| `-u root` | 以 root（管理员）身份进入容器。 | 建议 |
+| `--privileged=true` | 开启容器最高特权模式。 | 建议 |
+| `-v /home/image/:/home/image` | 目录挂载（最常用功能）<br>左边 /home/image/：本机（宿主机）的文件夹<br>右边 /home/image：容器里面的文件夹。 | 建议（地址修改为自定义地址） |
+| `swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:8.5.0-910b-ubuntu22.04-py3.10-ops` | 指定要运行的Docker镜像。 | 必选，请确保此镜像名和标签（tag）与你通过`docker pull`拉取的镜像完全一致。 |
+| `/bin/bash` | 容器启动后立即执行的命令。 | 必选 |
+
+3.**初始化环境**
+进入容器后，执行以下命令初始化环境：
+
+```bash
+git clone https://gitcode.com/cann/ge.git && cp ge/scripts/init_env.sh ./ && rm -rf ge && bash init_env.sh
+```
+
+### 方式三：手动安装软件包
 
 1. **安装驱动与固件（可选，仅运行[样例](../examples/README.md)依赖）**
 
