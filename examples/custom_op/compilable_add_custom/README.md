@@ -18,7 +18,8 @@ compilable_add_custom
 ├── run.sh
 ├── ge
 │   ├── add_custom_kernel.asc // 在线编译时读取的 kernel 源码文件
-│   └── custom_op.cpp      // GE 侧自定义算子交付件，生成 libcust_opapi.so
+│   ├── custom_op.cpp      // 执行/编译/序列化逻辑，编入 libcust_opapi.so
+│   └── infershape.cpp     // shape/type 推导注册逻辑，编入 libcust_opapi.so
 ├── ir
 │   └── demo.cc            // 构图并导出 single_add.air
 └── model_exec
@@ -35,7 +36,7 @@ compilable_add_custom
 
 ## 生成产物
 
-- `output/libcust_opapi.so`：GE/ATC 使用的自定义算子交付件
+- `output/libcust_opapi.so`：GE/ATC 使用的自定义算子交付件，内含执行逻辑与 infer shape/type 注册逻辑
 - `output/add_custom_kernel.asc`：随交付件一起放置的 kernel 源码，供 `Compile()` 在运行时读取
 - `output/single_add.air`：IR demo 生成的 AIR 图
 - `output/single_add.om`：ATC 转换生成的 OM 模型
@@ -55,6 +56,7 @@ cmake --install build
 说明：
 
 - `libcust_opapi.so` 会输出到 `output/`
+- `ge/custom_op.cpp` 和 `ge/infershape.cpp` 会一起编译进同一个 `libcust_opapi.so`
 - `compilable_add_demo_ir` 与 `compilable_add_model_exec` 会输出到 `build/`
 - `run.sh` 会在此基础上继续完成 AIR 导出、ATC 转 OM 和模型执行
 
@@ -66,6 +68,7 @@ cmake --install build
 - `PROJECT_OUTPUT_DIR` 注释说明为什么将 so、air、om 统一放在 `output/`
 - `ASCEND_HOME_PATH_OVERRIDE` 注释说明 CANN 路径的来源与覆盖方式
 - 每个 target 前面的注释说明该 target 在完整链路中的位置
+- `cust_opapi` 前面的注释说明为什么把 `custom_op.cpp` 与 `infershape.cpp` 合并进同一个 so
 - `install(...)` 前的注释说明安装路径为什么仍然落到 `output/`
 
 ## 执行步骤
@@ -94,7 +97,7 @@ bash run.sh
 `run.sh` 主要会生成或覆盖以下产物：
 
 - `output/libcust_opapi.so`
-  GE/ATC 使用的自定义算子交付件，由 `ge/custom_op.cpp` 编译并安装得到。
+  GE/ATC 使用的自定义算子交付件，由 `ge/custom_op.cpp` 与 `ge/infershape.cpp` 一起编译并安装得到。
 - `output/add_custom_kernel.asc`
   从 `ge/add_custom_kernel.asc` 同步到 `output/` 的 kernel 源码文件，供 `libcust_opapi.so` 在 `Compile()` 阶段按同目录路径读取。
 - `output/single_add.air`
@@ -152,6 +155,9 @@ bash run.sh --atc-only
   - 读取到源码后通过 `aclrtcCreateProg/aclrtcCompileProg` 在线编译 kernel
   - 在 `Serialize/Deserialize` 中序列化、反序列化编译产物
   - 在 `Execute` 中加载设备侧二进制并发起 kernel 执行
+- `ge/infershape.cpp`
+  - 提供 `AddCustom` 对应的 shape/type 推导与相关注册逻辑
+  - 与 `ge/custom_op.cpp` 一起编译进同一个 `libcust_opapi.so`
 - `ge/add_custom_kernel.asc`
   - 保存实际传给 `aclrtc` 的 kernel 源码，便于单独维护和查看
 - `ir/demo.cc`
