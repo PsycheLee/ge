@@ -591,7 +591,7 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
-  (void)std::system(
+  auto ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   GE_ASSERT_TRUE(ret == 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
@@ -610,6 +610,7 @@ int main() {
 }  // namespace
 }  // namespace
 TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
+  int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -662,10 +663,10 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
     oss.close();
   }
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  (void)std::system("mkdir ./graph/");
+  ret = std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
   ret = std::system(std::string("cp -r ")
                         .append(TOP_DIR)
@@ -690,7 +691,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
-    (void)std::system(std::string("cp ")
+    ret = std::system(std::string("cp ")
                           .append(TOP_DIR)
                           .append("/build/Transpose_tiling_data.h ")
                           .append(TILING_DATA_DIR)
@@ -698,7 +699,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
                           .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -749,6 +750,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
+  int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -801,10 +803,10 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
     oss.close();
   }
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  (void)std::system("mkdir ./graph/");
+  ret = std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
   ret = std::system(std::string("cp -r ")
                         .append(TOP_DIR)
@@ -829,7 +831,7 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
-    (void)std::system(std::string("cp ")
+    ret = std::system(std::string("cp ")
                           .append(TOP_DIR)
                           .append("/build/Transpose_tiling_data.h ")
                           .append(TILING_DATA_DIR)
@@ -837,7 +839,7 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
                           .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -858,6 +860,7 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
+  int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -910,10 +913,10 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
     oss.close();
   }
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  (void)std::system("mkdir ./graph/");
+  ret = std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
   ret = std::system(std::string("cp -r ")
                         .append(TOP_DIR)
@@ -938,13 +941,13 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    (void)std::system(std::string("cp ")
+    ret = std::system(std::string("cp ")
                           .append(TOP_DIR)
                           .append("./Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f")
                           .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -965,6 +968,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
+  int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1017,10 +1021,10 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
     oss.close();
   }
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  (void)std::system("mkdir ./graph/");
+  ret = std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
   ret = std::system(std::string("cp -r ")
                         .append(TOP_DIR)
@@ -1045,13 +1049,13 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    (void)std::system(std::string("cp ")
+    ret = std::system(std::string("cp ")
                           .append(TOP_DIR)
                           .append("./Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f")
                           .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -1072,6 +1076,7 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
+  int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1124,10 +1129,10 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
     oss.close();
   }
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  (void)std::system("mkdir ./graph/");
+  ret = std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
   ret = std::system(std::string("cp -r ")
                         .append(TOP_DIR)
@@ -1152,7 +1157,7 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    (void)std::system(std::string("cp ")
+    ret = std::system(std::string("cp ")
                           .append(TOP_DIR)
                           .append("/build/Transpose_tiling_data.h ")
                           .append(TILING_DATA_DIR)
@@ -1160,7 +1165,7 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
                           .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -1181,6 +1186,7 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
+  int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1233,10 +1239,10 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
     oss.close();
   }
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  (void)std::system("mkdir ./graph/");
+  ret = std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
   ret = std::system(std::string("cp -r ")
                         .append(TOP_DIR)
@@ -1261,7 +1267,7 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    (void)std::system(std::string("cp ")
+    ret = std::system(std::string("cp ")
                           .append(TOP_DIR)
                           .append("/build/Transpose_tiling_data.h ")
                           .append(TILING_DATA_DIR)
@@ -1269,7 +1275,7 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
                           .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -1290,6 +1296,7 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
+  int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1342,10 +1349,10 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
     oss.close();
   }
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  (void)std::system("mkdir ./graph/");
+  ret = std::system("mkdir ./graph/");
   /* 拷贝Tensor.h */
   ret = std::system(std::string("cp -r ")
                         .append(TOP_DIR)
@@ -1370,7 +1377,7 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
-    (void)std::system(std::string("cp ")
+    ret = std::system(std::string("cp ")
                           .append(TOP_DIR)
                           .append("/build/Transpose_tiling_data.h ")
                           .append(TILING_DATA_DIR)
@@ -1378,7 +1385,7 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
                           .c_str());
     EXPECT_EQ(ret, 0);
   } else {
-    (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -1425,6 +1432,7 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
+  int32_t ret = 0;
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -1476,7 +1484,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("softmax", "FlashSoftmax_tiling_data");
-  (void)std::system(
+  ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
@@ -1569,6 +1577,7 @@ TEST_F(TestApiTilingGen, gen_schedule_pgo_env) {
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
+  int32_t ret = 0;
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
@@ -1625,7 +1634,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("softmax_var", "FlashSoftmax_tiling_data");
-  (void)std::system(
+  ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
@@ -1675,6 +1684,7 @@ TEST_F(TestApiTilingGen, gen_workspace_with_tensor_id) {
 }
 
 TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
+  int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1725,7 +1735,7 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   oss.close();
   // 生成正确的主程序文件
   GenerateOpMainFile("mat_mul", "MatMul_tiling_data");
-  (void)std::system(
+  ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");

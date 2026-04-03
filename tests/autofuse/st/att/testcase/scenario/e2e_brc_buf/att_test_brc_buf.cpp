@@ -522,6 +522,7 @@ class TestBrcBuf : public ::testing::Test {
 };
 
 TEST_F(TestBrcBuf, case_01) {
+  int32_t ret = 0;
   std::vector<ge::AscGraph> graphs;
   ge::AscGraph graph1("graph1");
   graph1.SetTilingKey(1101u);
@@ -544,7 +545,7 @@ TEST_F(TestBrcBuf, case_01) {
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("BrcBuf", graphs, options), true);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_brc.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_brc.cpp ./ -f").c_str());
   ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");

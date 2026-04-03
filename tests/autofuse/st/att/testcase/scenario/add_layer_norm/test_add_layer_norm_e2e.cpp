@@ -342,7 +342,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_origin) {
   options["duration_level"] = "1";
   options["solver_type"] = "HighPerf";
   options[kDumpDebugInfo] = "./";
-  (void)std::system("rm -rf ./*_tiling_data.h");
+  auto ret = std::system("rm -rf ./*_tiling_data.h");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/source_mirror/generator/generator_utils/tiling_func ./ -f").c_str());
@@ -409,7 +409,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_decision_tree) {
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
   options[kDumpDebugInfo] = "./";
-  (void)std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/decision_tree/config_files/add_layer_norm_e2e_36.json ./ -f").c_str());
+  auto ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/decision_tree/config_files/add_layer_norm_e2e_36.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e_36.json";
 
@@ -479,7 +479,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case_axes_reorder) {
   options["with_tiling_context"] = "1";
   options["duration_level"] = "1";
   options["solver_type"] = "AxesReorder";
-  (void)std::system("rm -rf ./*_tiling_data.h");
+  auto ret = std::system("rm -rf ./*_tiling_data.h");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/source_mirror/generator/generator_utils/tiling_func ./ -f").c_str());

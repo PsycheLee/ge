@@ -89,7 +89,7 @@ bool CheckOutput(const std::string &pattern) {
 }
 
 TEST_F(TestAttLog, test_att_logd) {
-  (void)std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
+  auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]Start initializing the input."));
@@ -97,21 +97,21 @@ TEST_F(TestAttLog, test_att_logd) {
 }
 
 TEST_F(TestAttLog, test_att_logi) {
-  (void)std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
+  auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[INFO\\]\\[OpTest6\\]The user didn't specify tiling_case_id, iterate all templates."));
 }
 
 TEST_F(TestAttLog, test_att_logw) {
-  (void)std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
+  auto ret = std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[WARNING\\]\\[OpTest6\\]The solver executed failed."));
 }
 
 TEST_F(TestAttLog, test_att_loge) {
-  (void)std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
+  auto ret = std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[ERROR\\]\\[OpTest6\\]Failed to execute tiling func."));

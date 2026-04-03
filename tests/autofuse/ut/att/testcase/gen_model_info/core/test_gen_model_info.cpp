@@ -25,6 +25,7 @@
 #include "graph_construct_utils.h"
 
 using namespace att;
+using att::test::CombineTilings;
 using namespace ge::ascir_op;
 namespace {
 ge::Status CreateFaAscGraphWithAllModelInfos(const ge::char_t *tiling_data_name, const ge::char_t *algorithm_type,

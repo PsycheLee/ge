@@ -237,6 +237,7 @@ void AutoFuseAfterQueBufAlloc(ge::AscGraph &graph) {
 }
 
 TEST_F(TestAutoFuse, casev2) {
+  int32_t ret = 0;
   ascir::ScheduleGroup schedule_group;
   ascir::ScheduledResult schedule_result;
   std::vector<ascir::ScheduledResult> schedule_results;
@@ -278,7 +279,7 @@ TEST_F(TestAutoFuse, casev2) {
   options.emplace(kGenTilingDataDef, "1");
   res = GenTilingImpl(op_name, {graph}, options);
   EXPECT_EQ(res, true);
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

@@ -76,7 +76,7 @@ class TestSelectModel : public ::testing::Test {
 };
 
 TEST_F(TestSelectModel, att_test_select_model_01) {
-  (void)std::system("./tiling_func_select_main 1024 2048 2048 -1 > ./info.log");
+  auto ret = std::system("./tiling_func_select_main 1024 2048 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
 
   std::ifstream file("./info.log");
@@ -117,12 +117,12 @@ TEST_F(TestSelectModel, att_test_select_model_01) {
 }
 
 TEST_F(TestSelectModel, att_test_select_model_03) {
-  (void)std::system("./tiling_func_select_main 1 1 0 -1 > ./info.log");
+  auto ret = std::system("./tiling_func_select_main 1 1 0 -1 > ./info.log");
   EXPECT_TRUE(ExistOutput("failed"));
 }
 
 TEST_F(TestSelectModel, att_test_select_model_04) {
-  (void)std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
+  auto ret = std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
   std::ifstream file("./info.log");
   std::string str;
@@ -158,7 +158,7 @@ TEST_F(TestSelectModel, att_test_select_model_04) {
 }
 
 TEST_F(TestSelectModel, att_test_select_model_05) {
-  (void)std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
+  auto ret = std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
 
   uint64_t corenum = ObtainOutput("block_dim = (\\d+)");

@@ -207,6 +207,7 @@ void MemoryReduceScalar(ge::AscGraph &graph) {
 }
 
 TEST_F(TestSchedule, case0) {
+  int32_t ret = 0;
   std::vector<ge::AscGraph> graphs;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -233,7 +234,7 @@ TEST_F(TestSchedule, case0) {
   auto res = GenTilingImpl(op_name, graphs, options);
   EXPECT_EQ(res, true);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_special.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_special.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

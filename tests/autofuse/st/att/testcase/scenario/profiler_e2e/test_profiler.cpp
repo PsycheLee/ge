@@ -83,7 +83,8 @@ bool CheckResult(const std::string &pattern) {
 }
 
 TEST_F(TestProfiler, test_profiler_without_sched) {
-  (void)std::system("./tiling_func_log_main 1024 2048 -1 > ./info.log");
+  int32_t ret = 0;
+  ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
   ret = std::system("python3 profiler.py --log_path=./info.log > result.txt");
   EXPECT_EQ(ret, 0);

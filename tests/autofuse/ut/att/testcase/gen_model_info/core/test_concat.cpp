@@ -26,6 +26,7 @@ using namespace ge;
 using HintGraph = AscGraph;
 }  // namespace ascir
 using namespace att;
+using att::test::CombineTilings;
 
 class TestGenConcat : public ::testing::Test {
  public:
@@ -879,7 +880,7 @@ void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  (void)std::system(
+  auto ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
@@ -931,6 +932,7 @@ TEST_F(TestGenConcat, tque_tbuf_reuse_temp_buffer) {
 }
 
 TEST_F(TestGenConcat, tque_tbuf_case1) {
+  int32_t ret = 0;
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduledResult schedule_result1;
@@ -991,7 +993,7 @@ TEST_F(TestGenConcat, tque_tbuf_case1) {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  (void)std::system(
+  ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");

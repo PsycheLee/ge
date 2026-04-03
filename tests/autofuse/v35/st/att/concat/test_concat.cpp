@@ -65,6 +65,7 @@ int main() {
 )RAW";
 
 using namespace att;
+using att::test::CombineTilings;
 
 namespace {
 // 辅助函数：从单行文本中提取block_dim值
@@ -402,7 +403,7 @@ ge::Status GenTilingImplForGraphS0WithVectorFunc(bool tile_key = false) {
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
-  (void)std::system(
+  auto ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   GE_ASSERT_EQ(ret, 0);
@@ -556,7 +557,7 @@ void GenerateTwoGroupTilingFuncAndData(const ascir::FusedScheduledResult &fused_
 
 // 辅助函数：准备测试环境
 void PrepareTwoGroupTestEnv() {
-  (void)std::system(
+  auto ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -570,7 +571,7 @@ void PrepareTwoGroupTestEnv() {
 
 // 辅助函数：编译和运行测试
 void CompileAndRunTwoGroupTest() {
-  (void)std::system(
+  auto ret = std::system(
       "g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 

@@ -46,6 +46,7 @@ class TestAtt : public ::testing::Test {
 };
 
 TEST_F(TestAtt, test_generator) {
+  int32_t ret = 0;
   TilingModelInfo modelInfos;
   auto model_info = GetMatmulL2TileInfo();
   auto op_name = "OpTest0";
@@ -61,7 +62,7 @@ TEST_F(TestAtt, test_generator) {
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -74,6 +75,7 @@ TEST_F(TestAtt, test_generator) {
 }
 
 TEST_F(TestAtt, test_ceiling_generator) {
+  int32_t ret = 0;
   TilingModelInfo modelInfos;
   auto model_info = CreateCeilingModel();
   auto op_name = "OpTest2";
@@ -87,7 +89,7 @@ TEST_F(TestAtt, test_ceiling_generator) {
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_ceiling.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_ceiling.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

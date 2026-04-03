@@ -115,12 +115,12 @@ class TestAttE2e : public ::testing::Test {
     constexpr int64_t kMaxHbmSize = 180 * 1024 * 1024;
     auto gen_data_cmd = GetGenDataCmd().append(" > ").append(kGenDataLog);
     std::cout << "gen_data_cmd=" << gen_data_cmd << std::endl;
-    (void)std::system(gen_data_cmd.c_str());
+    auto ret = std::system(gen_data_cmd.c_str());
     // 执行失败
     if (ret != 0) {
       auto cat_cmd = std::string("cat ").append(kGenDataLog);
       std::cout << "cat_cmd=" << cat_cmd << std::endl;
-      (void)std::system(cat_cmd.c_str());
+      auto ret = std::system(cat_cmd.c_str());
       return false;
     }
     auto cat_cmd = std::string("cat ")
@@ -130,7 +130,7 @@ class TestAttE2e : public ::testing::Test {
                        .append("'>")
                        .append(kGenDataFile);
     std::cout << "cat_cmd=" << cat_cmd << std::endl;
-    (void)std::system(cat_cmd.c_str());
+    ret = std::system(cat_cmd.c_str());
     auto read_string = ReadFile(kGenDataFile);
     std::map<std::string, std::string> result = ParseKeyValuePairs(read_string, " is ");
     std::map<std::string, std::pair<int64_t, int64_t>> expect_res = {
@@ -146,10 +146,10 @@ class TestAttE2e : public ::testing::Test {
     return true;
   }
   void SetUp() override {
-    (void)std::system((std::string("rm ") + kGenDataFile).c_str());
-    (void)std::system((std::string("rm ") + kGenDataFile).c_str());
-    // (void)std::system((std::string(kSampleDir) + "./build.sh --build_type=clean").c_str());
-    (void)std::system((std::string(kSampleDir) + "build.sh --build_type=clean").c_str());
+    auto ret = std::system((std::string("rm ") + kGenDataFile).c_str());
+    ret = std::system((std::string("rm ") + kGenDataFile).c_str());
+    // auto ret = std::system((std::string(kSampleDir) + "./build.sh --build_type=clean").c_str());
+    ret = std::system((std::string(kSampleDir) + "build.sh --build_type=clean").c_str());
     (void)system(("rm -rf " + std::string(kSampleDir)).c_str());
     // Code here will be called immediately after the constructor (right
     // before each test).
@@ -166,7 +166,7 @@ class TestAttE2e : public ::testing::Test {
 };
 #if 0
 TEST_F(TestAttE2e, test_elementwise_gelu_003) {
-  (void)std::system(GetGenCodeCmd("gelu").c_str());
+  auto ret = std::system(GetGenCodeCmd("gelu").c_str());
   system("pwd");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
@@ -216,7 +216,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
 
 TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
   setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
-  (void)std::system(GetGenCodeCmd("gelu_v2").c_str());
+  auto ret = std::system(GetGenCodeCmd("gelu_v2").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
@@ -263,7 +263,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
 
 TEST_F(TestAttE2e, test_elementwise_gelu_007_autofuse) {
   setenv("ASCEND_GLOBAL_LOG_LEVEL", "1", 1);
-  (void)std::system(GetGenCodeCmd("gelu", "autofuse").c_str());
+  auto ret = std::system(GetGenCodeCmd("gelu", "autofuse").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));

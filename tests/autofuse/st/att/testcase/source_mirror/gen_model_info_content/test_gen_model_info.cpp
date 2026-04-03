@@ -52,7 +52,7 @@ TEST_F(TestGenModelInfo, case0)
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), ge::SUCCESS);
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -79,7 +79,7 @@ TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
   options.emplace(kGenConfigType, "HighPerf");
   EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system("sed -i 's/TilingData/graphTilingData/g' tiling_func_main_fa.cpp");
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
@@ -130,7 +130,7 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), ge::SUCCESS);
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ tiling_func_main_fa.cpp FA_tiling_func.cpp -I ./ -o tiling_func_main_fa");
@@ -512,7 +512,7 @@ TEST_F(TestGenModelInfo, OptionTest05)
   std::string op_name = "FA";
   EXPECT_EQ(GenTilingImpl(op_name, graphs, options), true);
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -612,7 +612,7 @@ TEST_F(TestGenModelInfo, case_axes_reorder)
 
   EXPECT_TRUE(GenTilingImpl("FA", graphs, options));
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

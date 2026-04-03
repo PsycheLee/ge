@@ -47,6 +47,7 @@ class TestGenFFNModelInfoE2E : public ::testing::Test {
 };
 
 TEST_F(TestGenFFNModelInfoE2E, case1) {
+  int32_t ret = 0;
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = GenFFNModelInfo();
   modelInfos.emplace_back(modelInfo);
@@ -60,7 +61,7 @@ TEST_F(TestGenFFNModelInfoE2E, case1) {
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_ffn_main.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_ffn_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -71,6 +72,7 @@ TEST_F(TestGenFFNModelInfoE2E, case1) {
 }
 
 TEST_F(TestGenFFNModelInfoE2E, axes_reorder) {
+  int32_t ret = 0;
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = GenFFNModelInfo();
   modelInfos.emplace_back(modelInfo);
@@ -84,7 +86,7 @@ TEST_F(TestGenFFNModelInfoE2E, axes_reorder) {
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
 
-  (void)std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_ffn_main.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_ffn_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
