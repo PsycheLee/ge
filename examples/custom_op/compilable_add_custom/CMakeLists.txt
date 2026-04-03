@@ -23,6 +23,8 @@ set(COMMON_COMPILE_OPTIONS
 # 与 sample 运行时目录对齐：so、air、om 都统一放到 output/ 下。
 set(PROJECT_OUTPUT_DIR "${CMAKE_SOURCE_DIR}/output")
 file(MAKE_DIRECTORY "${PROJECT_OUTPUT_DIR}")
+set(KERNEL_SOURCE_FILE "${CMAKE_SOURCE_DIR}/ge/add_custom_kernel.asc")
+configure_file("${KERNEL_SOURCE_FILE}" "${PROJECT_OUTPUT_DIR}/add_custom_kernel.asc" COPYONLY)
 
 # 默认从环境变量读取 CANN 安装路径，也支持通过 cache 变量手动覆盖。
 set(ASCEND_HOME_PATH_OVERRIDE "" CACHE PATH "Optional ASCEND_HOME_PATH override")
@@ -59,6 +61,7 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
       ascendcl
       acl_rtc
       lowering
+      dl
       -Wl,--as-needed
     )
   endif()
@@ -66,6 +69,10 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
   set_target_properties(cust_opapi PROPERTIES
     OUTPUT_NAME "cust_opapi"
     LIBRARY_OUTPUT_DIRECTORY "${PROJECT_OUTPUT_DIR}"
+  )
+
+  install(FILES "${KERNEL_SOURCE_FILE}"
+    DESTINATION "${PROJECT_OUTPUT_DIR}"
   )
 
 endif()
