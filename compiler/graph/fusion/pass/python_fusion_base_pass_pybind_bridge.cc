@@ -336,5 +336,11 @@ Status RegisterPythonFusionBasePassesFromPlugin(const PythonPassPluginConfig &co
 void ResetPythonFusionBasePassPybindBridgeForUt() {
   PythonFusionBasePassPybindBridge::GetInstance().ResetForUt();
 }
+
+void UnloadPythonFusionBasePasses() {
+  PythonFusionBasePassPybindBridge::GetInstance().ResetForUt();
+  PythonFusionBasePassRuntimeRegistry::GetInstance().Clear();
+  PassRegistry::GetInstance().ClearPythonPasses();
+}
 }  // namespace fusion
 }  // namespace ge
