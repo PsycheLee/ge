@@ -26,6 +26,8 @@
 - `PatternFusionPass`
 - `DecomposePass`
 
+- 首个端到端可交付链路以 `FusionBasePass` 为先，`PatternFusionPass` 与 `DecomposePass` 在后续阶段补齐，但整体仍属于本设计文档的 V1 范围。
+
 - 支持四类发现方式，优先级固定为：
 - 显式路径列表 `py_pass_path`
 - 显式模块列表 `py_pass_module`
@@ -35,11 +37,12 @@
 - 补齐 Python pass 编写所需的最小图接口能力。
 - 当前仓直接产出 `ge_py` 主 wheel 和多版本 native 子 wheel。
 - `examples/fusion_pass` 下现有 9 个 sample 规划提供 Python 对照版本。
+- `REGISTER_CUSTOM_PASS` 需要支持，但不作为首批主链路目标，放在后续扩展阶段基于同一套 bridge / registry / session 机制复用实现。
 
 ### 2.3 非目标
 
 - V1 不强制用户将 pass 打成 whl。
-- V1 不以 legacy `REGISTER_CUSTOM_PASS` 体系作为主要 Python 化对象，优先覆盖 `PassRegistry` 体系的三类 pass。
+- V1 首批不以 legacy `REGISTER_CUSTOM_PASS` 体系作为主要 Python 化对象，优先覆盖 `PassRegistry` 体系的三类 pass；但架构和文档需要预留后续接入能力。
 - V1 不新建第二套 Python-only pass 执行器。
 
 ## 3. 用户体验设计
@@ -82,6 +85,7 @@ GE 在运行时自动发现已安装的 pass 插件包。
 
 - `python_pass_bridge.so`
 - 放入 `custom_fusion_passes` 目录，由现有 `CustomPassHelper::Load()` 统一 `dlopen`
+- 首批用于 `PassRegistry` 体系三类 pass，后续 `REGISTER_CUSTOM_PASS` 也继续复用同一份 bridge `.so` 与同一套 Python runtime
 
 - `ge.pass.bootstrap`
 - Python 侧统一发现入口
@@ -134,7 +138,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 ### 5.2 执行阶段
 
-1. `FusionPassExecutor` 或兼容路径按现有流程从 `PassRegistry` 获取 pass
+1. `FusionPassExecutor` 按现有流程从 `PassRegistry` 获取 pass
 2. 若 pass 为 Python pass，则实际创建的是对应的 C++ adapter 实例
 3. adapter 在 `Run` 或相关阶段回调 Python pass 对象
 4. Python pass 通过 `ge.graph` 与 `ge.es` 接口读写图和构建 replacement graph
@@ -305,14 +309,15 @@ V1 不建议把它直接改成 `std::function<FusionBasePass *()>`。原因有�
 推荐实现方式如下：
 
 1. 在消费 `create_fn()` 的位置设置 TLS 创建上下文
-- 例如 `FusionPassExecutor`、`graph_fusion.cc` 中，在调用 `create_fn()` 前先设置当前 `pass_name`
+- 最终建议传入 `descriptor_key`
+- 某些现有调用点短期更容易拿到 `pass_name` 时，可先做过渡映射，但不建议把 `pass_name` 固化为最终 creator 路由键
 
 2. 为三类 Python pass 提供少量通用 creator 函数
 - `CreatePythonFusionPass()`
 - `CreatePythonPatternPass()`
 - `CreatePythonDecomposePass()`
 
-3. 通用 creator 从 TLS 中读取当前 `pass_name`
+3. 通用 creator 从 TLS 中读取当前 `descriptor_key`
 - 再据此从 bridge 注册表中找到对应 descriptor
 - 然后构造对应 adapter
 
@@ -330,46 +335,52 @@ V1 不建议把它直接改成 `std::function<FusionBasePass *()>`。原因有�
 
 ```cpp
 struct PythonPassCreateContext {
-  std::string pass_name;
+  std::string descriptor_key;
 };
 ```
 
 并提供如下辅助设施：
 
-- `SetCurrentPythonPassCreateContext(pass_name)`
+- `SetCurrentPythonPassCreateContext(descriptor_key)`
 - `GetCurrentPythonPassCreateContext()`
 - `ClearCurrentPythonPassCreateContext()`
 - RAII scope guard，例如 `PythonPassCreateScope`
 
 使用方式如下：
 
-1. 在调用 `create_fn()` 前，由调用方设置当前 `pass_name`
-2. 通用 creator 读取 TLS 中的 `pass_name`
+1. 在调用 `create_fn()` 前，由调用方设置当前 `descriptor_key`
+2. 通用 creator 读取 TLS 中的 `descriptor_key`
 3. 通用 creator 再到 bridge 注册表中查找对应 descriptor
 4. 构造对应 adapter
 5. `create_fn()` 返回后自动清理 TLS
+
+如果某些现有调用点短期内更容易拿到 `pass_name`，最小实现阶段也可以先用 `pass_name` 过渡；但最终建议统一收敛为 `descriptor_key`，避免同名 pass 的歧义并与运行时实例模型对齐。
 
 V1 建议在以下调用点接入该 scope：
 
 - `compiler/graph/fusion/pass/fusion_pass_executor.cc`
 - `FusionPassExecutor::InitPassesIfNeed`
 
-- `compiler/engines/nn_engine/fusion/graph_optimizer/graph_fusion/graph_fusion.cc`
-- `RunOnePassFusion`
-- `RunOnePassFusionByType`
+其中：
 
-这几个位置已经是当前仓里消费 `CreateFusionPassFn` 的核心位置，覆盖它们即可让 Python pass 与现有 pass 路径共存。
+- 首批与后续主链路都只覆盖 `FusionPassExecutor`
+- `graph_fusion.cc` 不在本方案后续支持范围内
+
+这样可以避免把 Python 化范围扩散到 legacy 兼容链路，同时保证 creator / TLS / descriptor 方案围绕主链闭环演进。
 
 ### 8.6 bridge 进程级注册表细化
 
-bridge 内部建议维护一个进程级注册表，存放“静态 descriptor + Python 对象 holder”。逻辑上可拆成两部分：
+bridge 内部建议维护两个层次的注册信息，而不是继续让一个 `holder_key` 同时承担“静态身份”和“运行时实例”两种语义。逻辑上可拆成两部分：
 
 - `PythonPassDescriptor`
 - 注册期静态信息
 
-- `PythonPassHolder`
-- Python 模块对象、类对象、异常状态、懒初始化状态
-- 不持有跨执行长期存活的 Python pass 实例
+- `PythonPassInstanceHolder`
+- 执行期实例信息
+- Python pass 实例
+- 运行期状态
+- 异常状态
+- session / instance 关联信息
 
 其中 `PythonPassDescriptor` 建议至少包含：
 
@@ -379,9 +390,27 @@ bridge 内部建议维护一个进程级注册表，存放“静态 descriptor +
 - `module_name`
 - `class_qualname`
 - `op_types`
-- `holder_key`
+- `descriptor_key`
 
-其中 `holder_key` 是 bridge 内部查找 key，可直接复用 `pass_name`，也可以采用 `module_name + class_qualname + pass_name` 组成更稳定的复合 key。
+其中：
+
+- `descriptor_key`
+- 表示“这个 pass 类是谁”的静态 key
+- 建议格式为 `module_name + class_qualname + pass_name`
+- 用于注册去重、descriptor 查找、日志定位
+
+- `instance_id`
+- 表示“这次运行时实例是谁”的动态 key
+- 由 adapter / session 在创建时生成
+- 用于 holder 查找、实例生命周期管理、执行期隔离
+
+当前实现里把 `holder_key` 同时用于 descriptor 查找和 holder 查找，是为了先打通最小闭环。最终目标应当明确拆成：
+
+- `descriptor_key`
+- 静态身份
+
+- `instance_id`
+- 动态实例身份
 
 V1 建议注册表只由 bridge 自己持有和析构，不暴露给其他全局单例持有对象，避免再次产生跨 so 生命周期耦合。
 
@@ -401,10 +430,11 @@ V1 建议为三类 pass 分别提供 adapter：
 
 三者共同特征：
 
-- 构造时只接收 `holder_key` 或 `pass_name`
+- 构造时只接收 `descriptor_key` 或 `pass_name`
 - 构造时不直接持有 Python 临时对象裸指针
-- 每次执行前通过 bridge 注册表取 holder
-- 每次 `Run` 创建一个 execution session，并在 session 内创建新的 Python pass 实例
+- 构造期只完成 descriptor 绑定，不创建长期共享的 Python pass 实例
+- 每次 `Run` 创建一个 execution session，并在 session 内生成新的 `instance_id`
+- 每次执行通过 `instance_id` 在 bridge 实例仓库中创建、查找和释放 holder
 - 执行时统一做 GIL 获取、异常转译、状态映射
 
 这样即使 adapter 本身由 GE 长期持有，它也只依赖 bridge 稳定管理的 holder，不依赖 creator 闭包对象。
@@ -414,7 +444,7 @@ V1 建议为三类 pass 分别提供 adapter：
 为避免对 Python pass 写法施加不必要限制，V1 建议引入“每次执行一个 session”的模型：
 
 - 一个 adapter 的一次 `Run` 调用，对应一个 `PythonPassExecutionSession`
-- session 内创建新的 Python pass 实例
+- session 内创建新的 Python pass 实例，并分配唯一 `instance_id`
 - 同一 session 内，多次 Python 回调共用同一个实例
 - session 结束时统一释放该实例及其临时包装对象
 
@@ -452,9 +482,9 @@ V1 的内存管理目标是：
 注册期对象包括：
 
 - descriptor
-- holder
 - Python 模块对象
 - Python 类对象
+- descriptor 注册表
 
 这些对象由 bridge 注册表统一持有，桥接层负责引用计数和清理。对 Python 用户透明。
 
@@ -462,11 +492,13 @@ V1 的内存管理目标是：
 
 执行期对象包括：
 
+- instance holder
 - Python pass 实例
 - callback 中创建的 `Graph` / `Node` / `MatchResult` / `NodeOutput` Python 包装对象
 - 可能的临时 `TensorDesc` / `Shape` / `Tensor` 包装对象
+- `instance_id`
 
-这些对象都绑定到 execution session。
+这些对象都绑定到 execution session，而不是绑定到全局 descriptor。
 
 session 结束时：
 
@@ -609,6 +641,61 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 - 如果用户跨执行长期保存 borrowed graph 视图对象，后续再次访问时会得到 Python 异常，而不是被静默支持到无限期
 
 这两类边界是框架接入所必需的，但不应把用户逼到“必须按非 Pythonic 模式写代码”。
+
+### 8.12 `REGISTER_CUSTOM_PASS` 后续支持设计
+
+`REGISTER_CUSTOM_PASS` 需要支持，但建议放在三类 `PassRegistry` pass 稳定之后的扩展阶段实施。原因是：
+
+- 其执行路径与 `FusionPassExecutor` 体系不同，当前更多走 `CustomPassHelper` / legacy custom pass 链路
+- 首批优先打通三类 pass，能更快把 descriptor、session、bridge、holder、GIL、异常隔离这些公共底座做稳定
+- 等底座稳定后，再接 `REGISTER_CUSTOM_PASS`，可以显著提高代码复用度，避免再做第二套 Python bridge
+
+推荐复用方式如下：
+
+- 继续复用同一套 Python 发现机制
+  - `ge.pass.bootstrap`
+  - 路径 / 模块 / `entry_points` / 环境变量
+
+- 继续复用同一套 Python 注册表与 descriptor 机制
+  - 在 `PythonPassKind` 中新增 `legacy_custom`
+  - descriptor 新增 legacy custom pass 所需元数据
+
+- 继续复用同一套 pybind bridge
+  - 不另起第二套 Python runtime 初始化
+  - 不另起第二套 holder / session 管理
+
+- 继续复用“静态 `descriptor_key` + 动态 `instance_id`”模型
+  - 避免 legacy custom pass 再次引入共享 Python 实例导致的状态限制
+
+- 在 C++ 侧新增 `PythonLegacyCustomPassAdapter`
+  - 适配 `REGISTER_CUSTOM_PASS` 所需的接口与执行入口
+  - 仅在最外层接口适配上与三类 pass 区分
+
+换句话说，`REGISTER_CUSTOM_PASS` 的后续支持应该是：
+
+- 复用同一套 `bootstrap`
+- 复用同一套 `registry`
+- 复用同一套 `pybind bridge`
+- 复用同一套 `session / holder / instance_id`
+- 仅新增一层 legacy custom path 的 adapter 和少量 descriptor 字段
+
+这能保证后续扩展不需要再造一套平行体系。
+
+建议把 legacy custom pass 的接入拆成两层：
+
+- 发现与注册层
+  - 继续复用 `ge.pass.bootstrap`、`ge.pass.registry`、`ge.pass._bridge`
+  - Python 侧只需新增 `legacy_custom` descriptor 字段与装饰器/注册入口
+
+- 执行适配层
+  - 在现有 `CustomPassHelper` / legacy custom pass 链路上增加 `PythonLegacyCustomPassAdapter`
+  - 该 adapter 继续复用同一套 pybind bridge、同一套 `descriptor_key -> instance_id` 生命周期协议
+
+这样做的直接收益是：
+
+- Python pass 的发现、模块加载、异常翻译、GIL、session、holder 回收只维护一套实现
+- legacy custom pass 只新增最外层接口适配，而不复制 Python runtime 托管逻辑
+- 后续若要同时支持 `PassRegistry` pass 与 `REGISTER_CUSTOM_PASS`，两边仍然共享同一份 Python 用户开发体验
 
 ## 9. Python 图接口补齐设计
 
@@ -856,7 +943,6 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 
 - `compiler/graph/fusion/pass/pass_registry.cc`
 - `compiler/graph/fusion/pass/fusion_pass_executor.cc`
-- `compiler/engines/nn_engine/fusion/graph_optimizer/graph_fusion/graph_fusion.cc`
 - 新增创建期上下文管理文件，例如：
 - `compiler/graph/fusion/pass/pass_create_context.h`
 - `compiler/graph/fusion/pass/pass_create_context.cc`
@@ -875,11 +961,13 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 - `fusion_pass_executor.cc`
 - 在 `InitPassesIfNeed` 中围绕 `create_fn()` 加 scope
 
-- `graph_fusion.cc`
-- 在 `RunOnePassFusion`、`RunOnePassFusionByType` 中围绕 `create_fn()` 加 scope
-
 - bridge 注册函数
 - 将 Python pass descriptor 注册为“固定 creator 函数 + pass_name 元数据”
+
+说明：
+
+- `graph_fusion.cc` 属于 legacy 兼容链路，不纳入本方案后续支持范围
+- `REGISTER_CUSTOM_PASS` 的后续支持走独立扩展阶段，但仍复用同一套 descriptor / bridge / session 机制
 
 ### 12.5 ATC 参数接入
 
@@ -1086,6 +1174,32 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 - 开发态与发布态两条使用路径都可验证
 - 形成可用于评审和试用的交付件
 
+### 13.8 扩展阶段：`REGISTER_CUSTOM_PASS`
+
+目标是在不新增第二套 Python bridge 的前提下，把 legacy custom pass 也纳入同一套 Python 化基础设施。
+
+本阶段建议完成：
+
+工作流 A：
+
+- 接入 `REGISTER_CUSTOM_PASS` 所在执行链路
+- 新增 `PythonLegacyCustomPassAdapter`
+- 复用现有 descriptor / TLS / bridge / session / `instance_id` 机制
+- 补齐 legacy custom pass 所需的 C++ 适配层
+
+工作流 B：
+
+- 扩展 Python 注册元数据以覆盖 legacy custom pass 所需字段
+- 提供至少 1 个 `REGISTER_CUSTOM_PASS` 的 Python 示例
+- 补齐 legacy custom pass 对应的 Python 单测与集成测试
+- 更新用户文档，说明三类 pass 与 legacy custom pass 的使用差异
+
+本阶段结束时，应能做到：
+
+- `REGISTER_CUSTOM_PASS` 具备 Python 化能力
+- 不新增第二套 Python bridge / registry / bootstrap
+- 与三类 pass 共享同一套生命周期和实例隔离语义
+
 ## 14. 验证与验收要求
 
 ### 14.1 测试分层
@@ -1172,6 +1286,8 @@ V1 的测试建议分四层组织：
   - 开发态与发布态都具备验证结果
   - 打包、安装、fallback、异常隔离有完整测试记录
 
+扩展阶段验收建议单独进行，不与阶段四的首批交付验收绑死。原因是 `REGISTER_CUSTOM_PASS` 复用度高，但执行路径与首批三类 pass 不同，单独验收更有利于控制风险和排查边界问题。
+
 ### 14.4 建议验收输出物
 
 每次正式验收建议至少沉淀以下输出物：
@@ -1206,6 +1322,41 @@ V1 最终建议按以下维度做总体验收：
 - Python pass 导入失败可隔离
 - Python pass 执行异常可隔离
 - 无匹配版本时 fallback 可用
+
+### 14.6 当前实现与待完成差异
+
+截至当前阶段，已经打通并完成验证的主链是：
+
+- `FusionBasePass` 的最小端到端链路
+- Python 侧路径 / 模块 / `entry_points` / 环境变量发现
+- C++ 侧 `PassRegistry -> FusionPassExecutor -> adapter -> pybind bridge -> Python pass` 的端到端 UT
+
+当前已具备的实现特征：
+
+- `PassRegistry` 已支持 Python descriptor 注册与创建期 TLS 上下文
+- 已有 `PythonFusionBasePassAdapter`
+- 已有 `PythonFusionBasePassPybindBridge`
+- Python 侧已有 `bootstrap / registry / _bridge`
+- `FusionBasePass` 相关 Python 单测与 C++ 端到端 UT 已可通过
+
+当前仍待完成的关键项包括：
+
+- `PatternFusionPass` 的 native bridge 与 Python 执行链路
+- `DecomposePass` 的 native bridge 与 Python 执行链路
+- `MatchResult`、`Graph/Node/Tensor/TensorDesc/Shape` 的正式 wrapper
+- 正式 `python_pass_bridge.so` 与 `custom_fusion_passes` 装载链路
+- `--py_pass_path`、`--py_pass_module` 的产品化入口
+- 多版本 native 子 wheel、`prepare` 与 fallback codegen
+- 当前最小实现向“静态 `descriptor_key` + 动态 `instance_id`”模型收敛
+- 每次执行一个 session / 实例隔离语义的产品化落地
+- `REGISTER_CUSTOM_PASS` 的后续扩展支持
+
+另外需要特别说明的是：
+
+- 当前最小实现里，`holder_key` 仍存在“静态 descriptor key 与运行时 holder key 合并”的简化痕迹
+- 本文档已经把最终目标更新为“静态 `descriptor_key` + 动态 `instance_id`”模型
+- 后续阶段需要按这个目标继续收敛实现，避免把“Python pass 必须无状态”固化成产品约束
+- `REGISTER_CUSTOM_PASS` 的设计也以这一目标为前提，不应再引入“一个静态 key 对应一份共享 Python 实例”的旧语义
 
 ## 15. 风险与关注点
 
