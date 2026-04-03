@@ -95,8 +95,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     CHECK_ACL(aclrtBinaryLoadFromData(deviceELF_.data(), deviceELF_.size(), &binary_load_options, &bin_handle));
     std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << deviceELF_.size() << std::endl;
 
-    CHECK_ACL(aclrtBinaryGetFunction(bin_handle, "add_kernel", &func_handle));
-    std::cout << __FILE__ << ":" << __LINE__ << " function add_kernel obtained successfully" << std::endl;
+    CHECK_ACL(aclrtBinaryGetFunction(bin_handle, "add_custom", &func_handle));
+    std::cout << __FILE__ << ":" << __LINE__ << " function add_custom obtained successfully" << std::endl;
 
     // 获取算子输入 Tensor
     const gert::Tensor *input_x = ctx->GetInputTensor(0);

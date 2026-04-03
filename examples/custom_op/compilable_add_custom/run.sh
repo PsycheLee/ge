@@ -58,8 +58,6 @@ run_atc() {
     exit 1
   fi
 
-  export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}:${ASCEND_CUSTOM_OPP_PATH:-}"
-
   local atc_rc=0
   set +e
   "${ATC_BIN}" \
@@ -120,6 +118,7 @@ info "Step 1/5: configure and build sample targets"
 cmake -S "${PROJECT_DIR}" -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
 cmake --build "${BUILD_DIR}" -j"${JOBS}"
 cmake --install "${BUILD_DIR}"
+export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}:${ASCEND_CUSTOM_OPP_PATH:-}"
 
 info "Step 2/5: export AIR graph"
 rm -f "${AIR_PATH}"
