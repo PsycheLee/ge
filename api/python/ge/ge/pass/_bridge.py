@@ -18,12 +18,13 @@ from typing import Any, Dict, Optional
 
 from .base import PassContext
 from .bootstrap import get_registered_passes, load_pass_plugins
-from .registry import get_registered_pass_by_holder_key
+from .registry import get_registered_pass_by_descriptor_key
 
 
 @dataclass
 class _PassHolder:
-    holder_key: str
+    descriptor_key: str
+    instance_id: str
     instance: Any
 
 
@@ -37,27 +38,31 @@ def load_and_get_pass_descriptors(py_pass_path: Optional[Any] = None,
     return get_registered_passes()
 
 
-def create_pass_holder(holder_key: str) -> bool:
-    descriptor = get_registered_pass_by_holder_key(holder_key)
+def create_pass_holder(instance_id: str, descriptor_key: str) -> bool:
+    descriptor = get_registered_pass_by_descriptor_key(descriptor_key)
     if descriptor is None:
-        raise KeyError(f"python pass holder_key not found: {holder_key}")
+        raise KeyError(f"python pass descriptor_key not found: {descriptor_key}")
     with _HOLDER_LOCK:
-        if holder_key in _PASS_HOLDERS:
+        if instance_id in _PASS_HOLDERS:
             return True
-        _PASS_HOLDERS[holder_key] = _PassHolder(holder_key=holder_key, instance=descriptor.cls())
+        _PASS_HOLDERS[instance_id] = _PassHolder(
+            descriptor_key=descriptor_key,
+            instance_id=instance_id,
+            instance=descriptor.cls(),
+        )
     return True
 
 
-def destroy_pass_holder(holder_key: str) -> bool:
+def destroy_pass_holder(instance_id: str) -> bool:
     with _HOLDER_LOCK:
-        return _PASS_HOLDERS.pop(holder_key, None) is not None
+        return _PASS_HOLDERS.pop(instance_id, None) is not None
 
 
-def run_fusion_base_pass(holder_key: str, graph: Any, context: Optional[Any] = None) -> Any:
+def run_fusion_base_pass(instance_id: str, graph: Any, context: Optional[Any] = None) -> Any:
     with _HOLDER_LOCK:
-        holder = _PASS_HOLDERS.get(holder_key)
+        holder = _PASS_HOLDERS.get(instance_id)
     if holder is None:
-        raise KeyError(f"python pass holder is not created: {holder_key}")
+        raise KeyError(f"python pass holder is not created: {instance_id}")
     if isinstance(context, PassContext):
         pass_context = context
     elif isinstance(context, dict):

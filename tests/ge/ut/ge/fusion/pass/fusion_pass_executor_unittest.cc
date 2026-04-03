@@ -102,14 +102,14 @@ struct PythonFusionBasePassRuntimeSnapshot {
   int destroy_count{0};
   int run_count{0};
   Status run_status{SUCCESS};
-  std::string last_holder_key;
+  std::string last_descriptor_key;
   std::string last_pass_name;
   std::string last_context_pass_name;
   std::string last_graph_name;
 };
 
 struct PythonFusionBasePassHolderForUt {
-  std::string holder_key;
+  std::string descriptor_key;
   std::string pass_name;
 };
 
@@ -124,7 +124,7 @@ void *CreatePythonFusionBasePassHolderForUt(const PythonPassDescriptor *pass_des
   if (pass_desc == nullptr) {
     return nullptr;
   }
-  auto *holder = new (std::nothrow) PythonFusionBasePassHolderForUt{pass_desc->holder_key, pass_desc->pass_name};
+  auto *holder = new (std::nothrow) PythonFusionBasePassHolderForUt{pass_desc->descriptor_key, pass_desc->pass_name};
   return holder;
 }
 
@@ -137,7 +137,7 @@ Status RunPythonFusionBasePassHolderForUt(void *holder, GraphPtr &graph, CustomP
   ++g_python_fusion_base_runtime_snapshot.run_count;
   const auto *typed_holder = static_cast<PythonFusionBasePassHolderForUt *>(holder);
   if (typed_holder != nullptr) {
-    g_python_fusion_base_runtime_snapshot.last_holder_key = typed_holder->holder_key;
+    g_python_fusion_base_runtime_snapshot.last_descriptor_key = typed_holder->descriptor_key;
     g_python_fusion_base_runtime_snapshot.last_pass_name = typed_holder->pass_name;
   }
   g_python_fusion_base_runtime_snapshot.last_context_pass_name = pass_context.GetPassName().GetString();
@@ -151,7 +151,7 @@ class UtestFusionPassExecutor : public testing::Test {
   void SetUp() override {
     UnloadPythonFusionBasePasses();
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
-    PassRegistry::GetInstance().holder_key_2_python_pass_descs_.clear();
+    PassRegistry::GetInstance().descriptor_key_2_python_pass_descs_.clear();
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
     ClearCurrentPythonPassCreateContext();
     ClearPythonFusionBasePassRuntimeRegistry();
@@ -163,7 +163,7 @@ class UtestFusionPassExecutor : public testing::Test {
   void TearDown() override {
     UnloadPythonFusionBasePasses();
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
-    PassRegistry::GetInstance().holder_key_2_python_pass_descs_.clear();
+    PassRegistry::GetInstance().descriptor_key_2_python_pass_descs_.clear();
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
     ClearCurrentPythonPassCreateContext();
     ClearPythonFusionBasePassRuntimeRegistry();
@@ -717,7 +717,7 @@ TEST_F(UtestFusionPassExecutor, DecomposePass_Run_AfterInferShape_Failed) {
 
 TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_CreateExecuteDestroy) {
   PythonPassDescriptor pass_desc;
-  pass_desc.holder_key = "python.fusion.base.stage2";
+  pass_desc.descriptor_key = "python.fusion.base.stage2";
   pass_desc.pass_name = "PythonFusionBaseStage2Pass";
   pass_desc.module_name = "python.pass.sample";
   pass_desc.class_name = "PythonFusionBaseStage2Pass";
@@ -738,7 +738,7 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_CreateExecuteDestroy) {
     EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
     EXPECT_EQ(g_python_fusion_base_runtime_snapshot.create_count, 1);
     EXPECT_EQ(g_python_fusion_base_runtime_snapshot.run_count, 2);
-    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.last_holder_key, pass_desc.holder_key);
+    EXPECT_EQ(g_python_fusion_base_runtime_snapshot.last_descriptor_key, pass_desc.descriptor_key);
     EXPECT_EQ(g_python_fusion_base_runtime_snapshot.last_pass_name, pass_desc.pass_name);
     EXPECT_EQ(g_python_fusion_base_runtime_snapshot.last_context_pass_name, pass_desc.pass_name);
   }
@@ -747,7 +747,7 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_CreateExecuteDestroy) {
 
 TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_Failed) {
   PythonPassDescriptor pass_desc;
-  pass_desc.holder_key = "python.fusion.base.stage2.failed";
+  pass_desc.descriptor_key = "python.fusion.base.stage2.failed";
   pass_desc.pass_name = "PythonFusionBaseStage2FailedPass";
   pass_desc.module_name = "python.pass.sample";
   pass_desc.class_name = "PythonFusionBaseStage2FailedPass";

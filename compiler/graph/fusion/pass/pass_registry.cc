@@ -86,8 +86,8 @@ bool PassRegistry::RegisterPythonPass(const PythonPassDescriptor &pass_desc,
     return false;
   }
 
-  if (holder_key_2_python_pass_descs_.find(pass_desc.holder_key) != holder_key_2_python_pass_descs_.cend()) {
-    GELOGI("Python pass holder key [%s] has already registered.", pass_desc.holder_key.c_str());
+  if (descriptor_key_2_python_pass_descs_.find(pass_desc.descriptor_key) != descriptor_key_2_python_pass_descs_.cend()) {
+    GELOGI("Python pass descriptor key [%s] has already registered.", pass_desc.descriptor_key.c_str());
     return false;
   }
   if (name_2_fusion_pass_regs_.find(pass_desc.pass_name) != name_2_fusion_pass_regs_.cend()) {
@@ -98,10 +98,10 @@ bool PassRegistry::RegisterPythonPass(const PythonPassDescriptor &pass_desc,
   FusionPassRegistrationData reg_data(pass_desc.pass_name.c_str());
   reg_data.Stage(pass_desc.stage).CreatePassFn(create_fusion_pass_fn);
   RegisterFusionPass(reg_data);
-  holder_key_2_python_pass_descs_.emplace(pass_desc.holder_key, pass_desc);
+  descriptor_key_2_python_pass_descs_.emplace(pass_desc.descriptor_key, pass_desc);
   pass_name_2_python_pass_create_contexts_.emplace(pass_desc.pass_name, pass_desc.ToCreateContext());
-  GELOGI("Python pass descriptor registered success, pass name[%s], holder key[%s].",
-         pass_desc.pass_name.c_str(), pass_desc.holder_key.c_str());
+  GELOGI("Python pass descriptor registered success, pass name[%s], descriptor key[%s].",
+         pass_desc.pass_name.c_str(), pass_desc.descriptor_key.c_str());
   return true;
 }
 
@@ -116,9 +116,9 @@ std::vector<FusionPassRegistrationData> PassRegistry::GetFusionPassRegDataByStag
   return fusion_passes;
 }
 
-bool PassRegistry::GetPythonPassDescriptor(const std::string &holder_key, PythonPassDescriptor &pass_desc) const {
-  auto iter = holder_key_2_python_pass_descs_.find(holder_key);
-  if (iter == holder_key_2_python_pass_descs_.cend()) {
+bool PassRegistry::GetPythonPassDescriptor(const std::string &descriptor_key, PythonPassDescriptor &pass_desc) const {
+  auto iter = descriptor_key_2_python_pass_descs_.find(descriptor_key);
+  if (iter == descriptor_key_2_python_pass_descs_.cend()) {
     return false;
   }
   pass_desc = iter->second;
@@ -130,7 +130,7 @@ bool PassRegistry::ResolveCurrentPythonPassDescriptor(PythonPassDescriptor &pass
   if (!GetCurrentPythonPassCreateContext(create_context)) {
     return false;
   }
-  if (!GetPythonPassDescriptor(create_context.holder_key, pass_desc)) {
+  if (!GetPythonPassDescriptor(create_context.descriptor_key, pass_desc)) {
     return false;
   }
   return (pass_desc.pass_name == create_context.pass_name) && (pass_desc.kind == create_context.kind);
@@ -152,11 +152,11 @@ FusionBasePass *PassRegistry::CreatePass(const FusionPassRegistrationData &reg_d
 }
 
 void PassRegistry::ClearPythonPasses() {
-  for (const auto &item : holder_key_2_python_pass_descs_) {
+  for (const auto &item : descriptor_key_2_python_pass_descs_) {
     (void)name_2_fusion_pass_regs_.erase(item.second.pass_name);
     (void)pass_name_2_python_pass_create_contexts_.erase(item.second.pass_name);
   }
-  holder_key_2_python_pass_descs_.clear();
+  descriptor_key_2_python_pass_descs_.clear();
 }
 
 bool PassRegistry::GetPythonPassCreateContext(const std::string &pass_name,
