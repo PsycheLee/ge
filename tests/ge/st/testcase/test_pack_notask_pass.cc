@@ -175,6 +175,7 @@ class MockPackNotaskPassEnv {
         .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder(kGeLocalOpStore).InferShape(ForwardInfer))
         .Install(FakeOp("PhonySplit").InfoStoreAndBuilder(kGeLocalOpStore).InferShape(ForwardInfer))
         .Install(FakeOp("Identity").InfoStoreAndBuilder(kAiCoreLib).InferShape(ForwardInfer))
+        .Install(FakeOp("Relu").InfoStoreAndBuilder(kAiCoreLib).InferShape(ForwardInfer))
         .Install(FakeOp("Pack").InfoStoreAndBuilder(kAiCoreLib).InferShape(PackInfer))
         .Install(FakeOp(BATCHMATMUL).InfoStoreAndBuilder(kAiCoreLib).InferShape(BatchMatMulInfer))
         .Install(FakeOp("SplitD").InfoStoreAndBuilder(kAiCoreLib).InferShape(SplitInfer))
@@ -220,15 +221,15 @@ class PackNotaskPassTest : public testing::Test {
 /*
  * Graph topology under test:
  *
- *   data0[100x256] -> Identity(data_pre0) --\
- *   data1[100x256] -> Identity(data_pre1) ---\
- *   data2[100x256] -> Identity(data_pre2) ----> Pack(pack_data, axis=0) ----\
- *   data3[100x256] -> Identity(data_pre3) ---/   output:[4x100x256]         \
+ *   data0[100x256] -> Relu(data_pre0) --\
+ *   data1[100x256] -> Relu(data_pre1) ---\
+ *   data2[100x256] -> Relu(data_pre2) ----> Pack(pack_data, axis=0) ----\
+ *   data3[100x256] -> Relu(data_pre3) ---/   output:[4x100x256]         \
  *                                                                                BatchMatMul
- *   const0[256x192] -> Identity(const_pre0) --\                               /  output:[4x100x192]
- *   const1[256x192] -> Identity(const_pre1) ---\                             /
- *   const2[256x192] -> Identity(const_pre2) ----> Pack(pack_const, axis=0) -/
- *   const3[256x192] -> Identity(const_pre3) ---/   output:[4x256x192]
+ *   const0[256x192] -> Relu(const_pre0) --\                               /  output:[4x100x192]
+ *   const1[256x192] -> Relu(const_pre1) ---\                             /
+ *   const2[256x192] -> Relu(const_pre2) ----> Pack(pack_const, axis=0) -/
+ *   const3[256x192] -> Relu(const_pre3) ---/   output:[4x256x192]
  *
  *   BatchMatMul -> SplitD(axis=0, num_split=4)
  *                |- y0[1x100x192] -> Reshape0(shape=[100,192]) -> out0[100x192]
@@ -236,7 +237,8 @@ class PackNotaskPassTest : public testing::Test {
  *                |- y2[1x100x192] -> Reshape2(shape=[100,192]) -> out2[100x192]
  *                `- y3[1x100x192] -> Reshape3(shape=[100,192]) -> out3[100x192]
  *
- * Identity is inserted before Pack because PackNotaskPass does not optimize Pack fed directly by Data/Const.
+ * Relu is inserted before Pack because PackNotaskPass does not optimize Pack fed directly by Data/Const.
+ * Identity cannot be used here as it is a ref/reuse-input op, GetFirstNotRefNode would trace through it to Data/Const.
  */
 TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   MockPackNotaskPassEnv mock_env;
@@ -259,15 +261,15 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
     auto const3 = OP_CFG(CONSTANT).Weight(const_weight)
         .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(0).OutCnt(1).Build("const3");
 
-    auto data_pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre0");
-    auto data_pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre1");
-    auto data_pre2 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre2");
-    auto data_pre3 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre3");
+    auto data_pre0 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre0");
+    auto data_pre1 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre1");
+    auto data_pre2 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre2");
+    auto data_pre3 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre3");
 
-    auto const_pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre0");
-    auto const_pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre1");
-    auto const_pre2 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre2");
-    auto const_pre3 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre3");
+    auto const_pre0 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre0");
+    auto const_pre1 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre1");
+    auto const_pre2 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre2");
+    auto const_pre3 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre3");
 
     auto pack_data = OP_CFG("Pack")
         .InCnt(kPackInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {4, 100, 256}).Attr("axis", 0).Attr("N", kPackInputNum)
@@ -350,8 +352,7 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   ASSERT_EQ(session.BuildGraph(1, inputs), SUCCESS);
   EXPECT_EQ(GraphUtils::DumpGEGraphByPath(compute_graph, kDumpFile, ge::DumpLevel::NO_DUMP), GRAPH_SUCCESS);
 
-  // for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
-  for (const auto &node_name : {kConstPackNode}) {
+  for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
     const auto node = compute_graph->FindNode(node_name);
     ASSERT_NE(node, nullptr);
     const auto op_desc = node->GetOpDesc();
