@@ -7006,6 +7006,194 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGatherNd) {
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({ge::Symbol("s2"), ge::Symbol("s3")}));
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForGatherElements) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+
+  std::vector<int64_t> const_data = {11, 22, 33, 44, 55, 66};
+  auto const0 = builder_->CreateVector(const_data);
+
+  auto output = es::GatherElements(const0, data0, false);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("GatherElements");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2"), Symbol("s3")}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentSum) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  auto data1 = builder_->CreateInput(1, "data1");
+  data1.SetOriginSymbolShape(std::vector<const char *>({"s0"}));
+
+  std::vector<int32_t> const_data = {5};
+  auto const0 = builder_->CreateVector(const_data);
+
+  auto output = es::UnsortedSegmentSum(data0, data1, const0, false, false);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("UnsortedSegmentSum");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(2)->SetDataType(DT_INT32);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol(5), Symbol("s1"), Symbol("s2")}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForRandomLikeConstInput) {
+  std::vector<int32_t> const_data = {4, 5, 6, 7};
+  auto const0 = builder_->CreateVector(const_data);
+
+  auto output = es::RandomUniform(const0, DT_INT32, 0, 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("RandomUniform");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetDataType(DT_INT32);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol(4), Symbol(5), Symbol(6), Symbol(7)}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForRandomLikeDataInput) {
+  auto data0 = builder_->CreateInput(0, "data0");
+
+  auto output = es::TruncatedNormal(data0, 0, 0, DT_INT32);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindNode("data0");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto data_input = op_desc->MutableOutputDesc(0);
+  ASSERT_NE(data_input, nullptr);
+  auto ptr = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr, nullptr);
+  ptr->emplace_back(Symbol("s0"));
+  ptr->emplace_back(Symbol(1));
+  ptr->emplace_back(Symbol(2));
+  auto data_input_desc_attr = data_input->template GetOrCreateAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_input_desc_attr, nullptr);
+  data_input_desc_attr->symbolic_tensor.SetSymbolicValue(std::move(ptr));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  node = cg->FindFirstNodeMatchType("TruncatedNormal");
+  ASSERT_NE(node, nullptr);
+  op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol("s0"), Symbol(1), Symbol(2)}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForHstuDenseForward) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  auto data1 = builder_->CreateInput(1, "data1");
+  data1.SetOriginSymbolShape(std::vector<const char *>({"s3", "s4", "s5"}));
+  auto data2 = builder_->CreateInput(2, "data2");
+  data2.SetOriginSymbolShape(std::vector<const char *>({"s6", "s7", "s8"}));
+
+  auto output = es::HstuDenseForward(data0, data1, data2, nullptr, nullptr, 0, 0, 1.0f);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("HstuDenseForward");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s8")}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForHstuDenseBackward) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  auto data1 = builder_->CreateInput(1, "data1");
+  data1.SetOriginSymbolShape(std::vector<const char *>({"s3", "s4", "s5"}));
+  auto data2 = builder_->CreateInput(2, "data2");
+  data2.SetOriginSymbolShape(std::vector<const char *>({"s6", "s7", "s8"}));
+  auto data3 = builder_->CreateInput(3, "data3");
+  data3.SetOriginSymbolShape(std::vector<const char *>({"s9", "s10", "s11"}));
+
+  auto output = es::HstuDenseBackward(data0, data1, data2, data3,
+                                      nullptr, data3, nullptr, nullptr, nullptr, nullptr,
+                                      "normal", 0, 0, 0, 1.0f, 0, 1.0f);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output.q_grad, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output.k_grad, 1), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output.v_grad, 2), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output.attn_bias_grad, 3), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("HstuDenseBackward");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol("s3"), Symbol("s4"), Symbol("s5")}));
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol("s3"), Symbol("s4"), Symbol("s5")}));
+  auto attr2 = op_desc->GetOutputDesc(2).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr2, nullptr);
+  EXPECT_EQ(attr2->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol("s3"), Symbol("s4"), Symbol("s5")}));
+  auto attr3 = op_desc->GetOutputDesc(3).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr3, nullptr);
+  EXPECT_EQ(attr3->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol("s9"), Symbol("s10"), Symbol("s11")}));
+}
+
 REG_OP(MatMul)
     .INPUT(x1, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
     .INPUT(x2, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
