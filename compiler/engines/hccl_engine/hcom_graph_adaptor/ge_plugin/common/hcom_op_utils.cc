@@ -726,8 +726,8 @@ HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::stri
       // ALLGATHER 和其他算子
       blockSize = is_continuous_input ? inputSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE : inputSize;
     } else {
-      // 其他算子默认对齐
-      blockSize = inputSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE;
+      // 其他算子默认不对齐
+      blockSize = inputSize;
     }
     
     // 溢出检查
