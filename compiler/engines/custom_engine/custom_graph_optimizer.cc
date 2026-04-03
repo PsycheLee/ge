@@ -10,6 +10,8 @@
 
 #include "custom_graph_optimizer.h"
 
+#include <unordered_map>
+
 #include "custom_op_factory.h"
 #include "common/ge_common/ge_types.h"
 #include "graph/utils/attr_utils.h"
@@ -35,15 +37,37 @@ uint32_t GetThreadNum() {
 }
 
 struct CompileTask {
+  CompileTask(ge::CompilableOp *op_ptr, gert::KernelContextHolder &&holder, std::string type)
+      : compilable_op_ptr(op_ptr), op_compile_context_holder(std::move(holder)), op_type(std::move(type)) {}
+
+  CompileTask(CompileTask &&) = default;
+  CompileTask &operator=(CompileTask &&) = default;
+  CompileTask(const CompileTask &) = delete;
+  CompileTask &operator=(const CompileTask &) = delete;
+
   ge::CompilableOp *compilable_op_ptr;
-  gert::OpCompileContext *op_compile_context;
+  gert::KernelContextHolder op_compile_context_holder;
   std::string op_type;
 };
 
-ge::Status CompileCustomOp(ge::CompilableOp *compilable_op_ptr, gert::OpCompileContext *op_compile_context,
-                              const std::string &op_type) {
-  GELOGI("call compile for custom op %s", op_type.c_str());
-  compilable_op_ptr->Compile(op_compile_context);
+ge::Status CompileCustomOp(CompileTask *task) {
+  GELOGI("call compile for custom op %s", task->op_type.c_str());
+  auto *const op_compile_context =
+      reinterpret_cast<gert::OpCompileContext *>(task->op_compile_context_holder.GetKernelContext());
+  if (op_compile_context == nullptr) {
+    GELOGE(ge::FAILED, "[Compile][CustomOp] compile context is null, op_type:%s", task->op_type.c_str());
+    return ge::FAILED;
+  }
+  return task->compilable_op_ptr->Compile(op_compile_context);
+}
+
+ge::Status CompileCustomOpSerially(const std::vector<CompileTask *> *tasks) {
+  for (auto *task : *tasks) {
+    const auto ret = CompileCustomOp(task);
+    if (ret != ge::SUCCESS) {
+      return ret;
+    }
+  }
   return ge::SUCCESS;
 }
 }
@@ -98,12 +122,8 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
         GELOGI("%s is custom op but did not implement compilable_op", op_type_.GetString());
         continue;
       }
-      const auto op_compile_context_holder = gert::KernelRunContextBuilder().Build(node->GetOpDesc());
-      const auto op_compile_context = reinterpret_cast<gert::OpCompileContext *>(op_compile_context_holder.context_);
-      fe::PlatFormInfos platform_info;
-      fe::OptionalInfos optional_infos;
-      op_compile_context->GetPlatformInfos(platform_info, optional_infos);
-      compile_tasks.push_back({compilable_op_ptr, op_compile_context, op_type});
+      auto op_compile_context_holder = gert::KernelRunContextBuilder().Build(node->GetOpDesc());
+      compile_tasks.emplace_back(compilable_op_ptr, std::move(op_compile_context_holder), op_type);
     }
   }
   if (compile_tasks.empty()) {
@@ -113,9 +133,13 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   GELOGI("Custom op compile thread num is %u", actual_thread_num);
   ThreadPool executor("custom_opt_compile", actual_thread_num, false);
   std::vector<std::future<Status>> vector_future;
+  std::unordered_map<CompilableOp *, std::vector<CompileTask *>> compile_tasks_by_op;
+  for (auto &task : compile_tasks) {
+    compile_tasks_by_op[task.compilable_op_ptr].push_back(&task);
+  }
   
-  for (const auto &task : compile_tasks) {
-    std::future<Status> f = executor.commit(CompileCustomOp, task.compilable_op_ptr, task.op_compile_context, task.op_type);
+  for (auto &compile_task_group : compile_tasks_by_op) {
+    std::future<Status> f = executor.commit(CompileCustomOpSerially, &compile_task_group.second);
     if (!f.valid()) {
       GELOGE(FAILED, "[Call][Commit] failed, Future is invalid");
       return FAILED;
