@@ -149,24 +149,24 @@ using namespace ge::es;
 class UtestFusionPassExecutor : public testing::Test {
  public:
   void SetUp() override {
+    UnloadPythonFusionBasePasses();
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
     PassRegistry::GetInstance().holder_key_2_python_pass_descs_.clear();
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
     ClearCurrentPythonPassCreateContext();
     ClearPythonFusionBasePassRuntimeRegistry();
-    ResetPythonFusionBasePassPybindBridgeForUt();
     ResetPythonFusionBasePassRuntimeSnapshot();
     global_options_bak_ = ge::GetThreadLocalContext().GetAllGlobalOptions();
     session_options_bak_ = ge::GetThreadLocalContext().GetAllSessionOptions();
     graph_options_bak_ = ge::GetThreadLocalContext().GetAllGraphOptions();
   }
   void TearDown() override {
+    UnloadPythonFusionBasePasses();
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
     PassRegistry::GetInstance().holder_key_2_python_pass_descs_.clear();
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
     ClearCurrentPythonPassCreateContext();
     ClearPythonFusionBasePassRuntimeRegistry();
-    ResetPythonFusionBasePassPybindBridgeForUt();
     ResetPythonFusionBasePassRuntimeSnapshot();
 
     GetThreadLocalContext().SetGlobalOption(global_options_bak_);
