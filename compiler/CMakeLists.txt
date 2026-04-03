@@ -167,6 +167,7 @@ set(COMPILER_SRC_LIST
     "graph/fusion/pass/decompose_pass.cc"
     "graph/fusion/pass/pattern_fusion_pass.cc"
     "graph/fusion/pass/fusion_pass_executor.cc"
+    "graph/fusion/pass/pass_plugin_loader.cc"
     "graph/fusion/pass/python_fusion_base_pass_adapter.cc"
     "graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc"
     "graph/fuzz_compile/fuzz_compile_bin_selector.cc"
