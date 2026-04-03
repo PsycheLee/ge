@@ -28,7 +28,7 @@ PASS_KIND_DECOMPOSE = "decompose"
 class PassDescriptor:
     """Normalized Python pass descriptor."""
 
-    holder_key: str
+    descriptor_key: str
     pass_name: str
     module_name: str
     class_name: str
@@ -39,7 +39,7 @@ class PassDescriptor:
 
     def to_bridge_dict(self) -> dict:
         return {
-            "holder_key": self.holder_key,
+            "descriptor_key": self.descriptor_key,
             "pass_name": self.pass_name,
             "module_name": self.module_name,
             "class_name": self.class_name,
@@ -52,37 +52,37 @@ class PassDescriptor:
 class _PassRegistry:
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._holder_key_to_desc: Dict[str, PassDescriptor] = {}
+        self._descriptor_key_to_desc: Dict[str, PassDescriptor] = {}
         self._pass_name_to_desc: Dict[str, PassDescriptor] = {}
 
     def clear(self) -> None:
         with self._lock:
-            self._holder_key_to_desc.clear()
+            self._descriptor_key_to_desc.clear()
             self._pass_name_to_desc.clear()
 
     def register(self, descriptor: PassDescriptor) -> PassDescriptor:
         with self._lock:
-            if descriptor.holder_key in self._holder_key_to_desc:
-                raise ValueError(f"python pass holder_key already exists: {descriptor.holder_key}")
+            if descriptor.descriptor_key in self._descriptor_key_to_desc:
+                raise ValueError(f"python pass descriptor_key already exists: {descriptor.descriptor_key}")
             if descriptor.pass_name in self._pass_name_to_desc:
                 raise ValueError(f"python pass name already exists: {descriptor.pass_name}")
-            self._holder_key_to_desc[descriptor.holder_key] = descriptor
+            self._descriptor_key_to_desc[descriptor.descriptor_key] = descriptor
             self._pass_name_to_desc[descriptor.pass_name] = descriptor
         return descriptor
 
-    def get_by_holder_key(self, holder_key: str) -> Optional[PassDescriptor]:
+    def get_by_descriptor_key(self, descriptor_key: str) -> Optional[PassDescriptor]:
         with self._lock:
-            return self._holder_key_to_desc.get(holder_key)
+            return self._descriptor_key_to_desc.get(descriptor_key)
 
     def get_all(self) -> List[PassDescriptor]:
         with self._lock:
-            return list(self._holder_key_to_desc.values())
+            return list(self._descriptor_key_to_desc.values())
 
 
 _PASS_REGISTRY = _PassRegistry()
 
 
-def _build_holder_key(module_name: str, class_name: str, pass_name: str) -> str:
+def _build_descriptor_key(module_name: str, class_name: str, pass_name: str) -> str:
     return f"{module_name}:{class_name}:{pass_name}"
 
 
@@ -91,7 +91,7 @@ def _register_pass_class(cls: Type[FusionBasePass], *, kind: str, name: str, sta
     module_name = cls.__module__
     class_name = cls.__name__
     descriptor = PassDescriptor(
-        holder_key=_build_holder_key(module_name, class_name, name),
+        descriptor_key=_build_descriptor_key(module_name, class_name, name),
         pass_name=name,
         module_name=module_name,
         class_name=class_name,
@@ -144,5 +144,5 @@ def get_registered_pass_dicts() -> List[dict]:
     return [item.to_bridge_dict() for item in get_registered_passes()]
 
 
-def get_registered_pass_by_holder_key(holder_key: str) -> Optional[PassDescriptor]:
-    return _PASS_REGISTRY.get_by_holder_key(holder_key)
+def get_registered_pass_by_descriptor_key(descriptor_key: str) -> Optional[PassDescriptor]:
+    return _PASS_REGISTRY.get_by_descriptor_key(descriptor_key)

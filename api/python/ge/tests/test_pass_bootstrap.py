@@ -117,16 +117,23 @@ class TestPassBootstrap(unittest.TestCase):
             module_path = _write_python_pass_module(Path(tmpdir), "bridge_pass", "BridgePass")
             descriptors = bridge.load_and_get_pass_descriptors(py_pass_path=str(module_path))
             self.assertEqual(len(descriptors), 1)
-            holder_key = descriptors[0]["holder_key"]
-            self.assertTrue(bridge.create_pass_holder(holder_key))
-            first = bridge.run_fusion_base_pass(holder_key, graph={"name": "g1"},
+            descriptor_key = descriptors[0]["descriptor_key"]
+            first_instance_id = "BridgePass#1"
+            second_instance_id = "BridgePass#2"
+            self.assertTrue(bridge.create_pass_holder(first_instance_id, descriptor_key))
+            self.assertTrue(bridge.create_pass_holder(second_instance_id, descriptor_key))
+            first = bridge.run_fusion_base_pass(first_instance_id, graph={"name": "g1"},
                                                 context={"pass_name": "BridgePass"})
-            second = bridge.run_fusion_base_pass(holder_key, graph={"name": "g2"},
+            first_again = bridge.run_fusion_base_pass(first_instance_id, graph={"name": "g1"},
+                                                      context={"pass_name": "BridgePass"})
+            second = bridge.run_fusion_base_pass(second_instance_id, graph={"name": "g2"},
                                                  context={"pass_name": "BridgePass"})
             self.assertEqual(first["counter"], 1)
-            self.assertEqual(second["counter"], 2)
+            self.assertEqual(first_again["counter"], 2)
+            self.assertEqual(second["counter"], 1)
             self.assertEqual(second["context_pass_name"], "BridgePass")
-            self.assertTrue(bridge.destroy_pass_holder(holder_key))
+            self.assertTrue(bridge.destroy_pass_holder(first_instance_id))
+            self.assertTrue(bridge.destroy_pass_holder(second_instance_id))
 
 
 if __name__ == "__main__":

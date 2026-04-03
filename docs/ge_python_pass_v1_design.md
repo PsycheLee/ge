@@ -411,7 +411,7 @@ bridge 内部建议维护两个层次的注册信息，而不是继续让一个 
 - 由 adapter / session 在创建时生成
 - 用于 holder 查找、实例生命周期管理、执行期隔离
 
-当前实现里把 `holder_key` 同时用于 descriptor 查找和 holder 查找，是为了先打通最小闭环。最终目标应当明确拆成：
+最小实现阶段曾把 `holder_key` 同时用于 descriptor 查找和 holder 查找。当前 `FusionBasePass` 已完成拆分，后续其余 pass 也应保持这套模型：
 
 - `descriptor_key`
 - 静态身份
@@ -439,9 +439,10 @@ V1 建议为三类 pass 分别提供 adapter：
 
 - 构造时只接收 `descriptor_key` 或 `pass_name`
 - 构造时不直接持有 Python 临时对象裸指针
-- 构造期只完成 descriptor 绑定，不创建长期共享的 Python pass 实例
-- 每次 `Run` 创建一个 execution session，并在 session 内生成新的 `instance_id`
-- 每次执行通过 `instance_id` 在 bridge 实例仓库中创建、查找和释放 holder
+- 构造期完成 descriptor 绑定，并为当前 adapter 创建独立 `instance_id`
+- adapter 生命周期内独占自己的 Python pass 实例，不复用长期共享 holder
+- 执行时通过 `instance_id` 在 bridge 实例仓库中查找当前 adapter 对应的 holder
+- 析构时通过 `instance_id` 释放 holder
 - 执行时统一做 GIL 获取、异常转译、状态映射
 
 这样即使 adapter 本身由 GE 长期持有，它也只依赖 bridge 稳定管理的 holder，不依赖 creator 闭包对象。
@@ -1346,6 +1347,7 @@ V1 最终建议按以下维度做总体验收：
 - 已有 `PythonFusionBasePassPybindBridge`
 - Python 侧已有 `bootstrap / registry / _bridge`
 - `FusionBasePass` 相关 Python 单测与 C++ 端到端 UT 已可通过
+- `FusionBasePass` 已收敛到“静态 `descriptor_key` + 动态 `instance_id`”模型，adapter 默认独占自己的 Python pass 实例，不再复用共享 holder
 - Python bridge 的公开接口已收口到正式生命周期方法，不再暴露 `Reset...ForUt` 这类测试专用 API；UT 通过复用 `UnloadPythonFusionBasePasses()` 做清理
 
 当前仍待完成的关键项包括：
@@ -1356,15 +1358,15 @@ V1 最终建议按以下维度做总体验收：
 - `--py_pass_path`、`--py_pass_module` 的产品化入口
 - 若后续产品化需要，再评估独立 `python_pass_bridge.so` 与 `custom_fusion_passes` 装载链路
 - 多版本 native 子 wheel、`prepare` 与 fallback codegen
-- 当前最小实现向“静态 `descriptor_key` + 动态 `instance_id`”模型收敛
-- 每次执行一个 session / 实例隔离语义的产品化落地
+- `PatternFusionPass`、`DecomposePass`、`REGISTER_CUSTOM_PASS` 继续沿用“静态 `descriptor_key` + 动态 `instance_id`”模型完成收敛
+- 更完整的 session / 生命周期 / 卸载语义产品化落地
 - `REGISTER_CUSTOM_PASS` 的后续扩展支持
 
 另外需要特别说明的是：
 
-- 当前最小实现里，`holder_key` 仍存在“静态 descriptor key 与运行时 holder key 合并”的简化痕迹
-- 本文档已经把最终目标更新为“静态 `descriptor_key` + 动态 `instance_id`”模型
-- 后续阶段需要按这个目标继续收敛实现，避免把“Python pass 必须无状态”固化成产品约束
+- `FusionBasePass` 这条链已经不再使用“一个静态 key 对应一份共享 Python 实例”的旧语义
+- 本文档定义的“静态 `descriptor_key` + 动态 `instance_id`”模型已在 `FusionBasePass` 上落地
+- 后续阶段需要让 `PatternFusionPass`、`DecomposePass` 与 `REGISTER_CUSTOM_PASS` 对齐这套模型，避免把“Python pass 必须无状态”固化成产品约束
 - `REGISTER_CUSTOM_PASS` 的设计也以这一目标为前提，不应再引入“一个静态 key 对应一份共享 Python 实例”的旧语义
 
 ## 15. 风险与关注点
