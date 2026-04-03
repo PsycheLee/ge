@@ -151,6 +151,14 @@ FusionBasePass *PassRegistry::CreatePass(const FusionPassRegistrationData &reg_d
   return create_fn();
 }
 
+void PassRegistry::ClearPythonPasses() {
+  for (const auto &item : holder_key_2_python_pass_descs_) {
+    (void)name_2_fusion_pass_regs_.erase(item.second.pass_name);
+    (void)pass_name_2_python_pass_create_contexts_.erase(item.second.pass_name);
+  }
+  holder_key_2_python_pass_descs_.clear();
+}
+
 bool PassRegistry::GetPythonPassCreateContext(const std::string &pass_name,
                                               PythonPassCreateContext &create_context) const {
   const auto iter = pass_name_2_python_pass_create_contexts_.find(pass_name);
