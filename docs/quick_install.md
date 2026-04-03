@@ -45,17 +45,17 @@
 2.**运行Docker**
 根据使用场景选择不同的启动方式：
 
-**场景1：仅编译构建（不需要运行样例）**
+- **场景1：仅编译构建（不需要运行样例）**
 
-如果只需要进行代码编译构建，无需访问NPU设备，使用以下简化命令：
+  如果只需要进行代码编译构建，无需访问NPU设备，使用以下简化命令：
 
-```bash
-docker run --name cann_container -it -u root --privileged=true -v /home/ge/:/home/ge swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:9.0.0-beta.1-910-ubuntu22.04-py3.11 bash
-```
+  ```bash
+  docker run --name cann_container -it -u root --privileged=true -v /home/ge/:/home/ge swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:9.0.0-beta.1-910-ubuntu22.04-py3.11 bash
+  ```
 
-**场景2：需要运行样例（需要访问NPU设备）**
+- **场景2：需要运行样例（需要访问NPU设备）**
 
-如果需要运行样例或测试，容器需要访问宿主机的NPU设备。以910b芯片为例：
+  如果需要运行样例或测试，容器需要访问宿主机的NPU设备。以910b芯片为例：
 
 ```bash
 docker run --name cann_container \
