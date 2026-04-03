@@ -724,10 +724,10 @@ HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::stri
       blockSize = is_continuous_input ? inputSize / rankSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE : inputSize / rankSize;
     } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER) {
       // ALLGATHER 和其他算子
-      blockSize = is_continuous_input ? inputSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE : inputSize;
+      blockSize = is_continuous_input ? inputSize / rankSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE : inputSize / rankSize;
     } else {
       // 其他算子默认对齐
-      blockSize = inputSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE;
+      blockSize = inputSize / rankSize * (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE;
     }
     
     // 溢出检查
