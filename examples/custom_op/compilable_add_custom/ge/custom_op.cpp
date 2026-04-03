@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <dlfcn.h>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -59,7 +58,15 @@ std::string GetCurrentLibraryDir() {
   if ((dladdr(reinterpret_cast<void *>(&GetCurrentLibraryDir), &info) == 0) || (info.dli_fname == nullptr)) {
     return {};
   }
-  return std::filesystem::path(info.dli_fname).parent_path().string();
+  const std::string library_path = info.dli_fname;
+  const auto pos = library_path.find_last_of('/');
+  if (pos == std::string::npos) {
+    return ".";
+  }
+  if (pos == 0) {
+    return "/";
+  }
+  return library_path.substr(0, pos);
 }
 
 std::string GetKernelSourcePath() {
@@ -67,7 +74,10 @@ std::string GetKernelSourcePath() {
   if (library_dir.empty()) {
     return {};
   }
-  return (std::filesystem::path(library_dir) / kKernelSourceFileName).string();
+  if (library_dir == "/") {
+    return library_dir + kKernelSourceFileName;
+  }
+  return library_dir + "/" + kKernelSourceFileName;
 }
 }  // namespace
 
