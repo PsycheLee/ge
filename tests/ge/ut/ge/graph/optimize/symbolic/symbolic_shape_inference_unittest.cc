@@ -3293,6 +3293,117 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForRandomLikeDataInput) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
 
+TEST_F(SymbolicShapeInferenceUT, InferShapeForHstuDenseForward) {
+  auto data0 = EsCreateGraphInputWithDetails(
+      graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+
+  auto data1 = EsCreateGraphInputWithDetails(
+      graph_, 1, "data1", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s4", "s2", "s5"}).data(), 4), 0);
+
+  auto data2 = EsCreateGraphInputWithDetails(
+      graph_, 2, "data2", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data2, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s6", "s5"}).data(), 4), 0);
+
+  auto output = EsHstuDenseForward(data0, data1, data2, nullptr, nullptr, 0, 0, 1.0f);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  std::vector<Expression> expect_dim = {Symbol("s0"), Symbol("s1"), Symbol("s2"), Symbol("s5")};
+  ExpectNodeInfo expect_node("HstuDenseForward", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, InferShapeForHstuDenseForwardInvalidInput) {
+  auto data0 = EsCreateGraphInputWithDetails(
+      graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+
+  auto data1 = EsCreateGraphInputWithDetails(
+      graph_, 1, "data1", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s4", "s2", "s5"}).data(), 4), 0);
+
+  auto data2 = EsCreateGraphInputWithDetails(
+      graph_, 2, "data2", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data2, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s6"}).data(), 3), 0);
+
+  auto output = EsHstuDenseForward(data0, data1, data2, nullptr, nullptr, 0, 0, 1.0f);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  std::vector<Expression> expect_dim = {Symbol("s0"), Symbol("s1"), Symbol("s2"), Symbol("s5")};
+  ExpectNodeInfo expect_node("HstuDenseForward", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, InferShapeForHstuDenseBackward) {
+  auto data0 = EsCreateGraphInputWithDetails(
+      graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+
+  auto data1 = EsCreateGraphInputWithDetails(
+      graph_, 1, "data1", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+
+  auto data2 = EsCreateGraphInputWithDetails(
+      graph_, 2, "data2", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data2, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s2", "s5"}).data(), 4), 0);
+
+  auto data3 = EsCreateGraphInputWithDetails(
+      graph_, 3, "data3", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(data3, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(data3, std::vector<const char *>({"s0", "s4", "s6", "s5"}).data(), 4), 0);
+
+  auto output = EsHstuDenseBackward(data0, data1, data2, data3,
+                                    nullptr, data3, nullptr, nullptr, nullptr, nullptr,
+                                    "normal", 0, 0, 0, 1.0f, 0, 1.0f);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output.q_grad, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output.k_grad, 1), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output.v_grad, 2), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output.attn_bias_grad, 3), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  std::vector<Expression> expect_q_grad_dim = {Symbol("s0"), Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  std::vector<Expression> &expect_k_grad_dim = expect_q_grad_dim;
+  std::vector<Expression> &expect_v_grad_dim = expect_q_grad_dim;
+  std::vector<Expression> expect_attn_bias_grad_dim = {Symbol("s0"), Symbol("s4"), Symbol("s6"), Symbol("s5")};
+
+  ExpectNodeInfo expect_node_q_grad("HstuDenseBackward", expect_q_grad_dim, {}, {}, {}, 0);
+  ExpectNodeInfo expect_node_k_grad("HstuDenseBackward", expect_k_grad_dim, {}, {}, {}, 1);
+  ExpectNodeInfo expect_node_v_grad("HstuDenseBackward", expect_v_grad_dim, {}, {}, {}, 2);
+  ExpectNodeInfo expect_node_attn_bias_grad("HstuDenseBackward", expect_attn_bias_grad_dim, {}, {}, {}, 3);
+
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node_q_grad);
+  expect_node_vec.push_back(expect_node_k_grad);
+  expect_node_vec.push_back(expect_node_v_grad);
+  expect_node_vec.push_back(expect_node_attn_bias_grad);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
 TEST_F(SymbolicShapeInferenceUT, InferShapeForBroadCastToGraphWithGuard) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   std::vector<int32_t> const_data0 = {3, 2, 3, 4};
