@@ -3170,6 +3170,16 @@ bool BackendUtils::OnlyHasTypesInAscgraph(const NodePtr &node, const std::vector
   return true;
 }
 
+bool BackendUtils::IsOnlyPointwise(const NodePtr &node) {
+  const auto attr = BackendUtils::GetNodeAutoFuseAttr(node);
+  GE_ASSERT_NOTNULL(attr);
+
+  uint64_t mask = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise)) |
+                  (1UL << static_cast<uint64_t>(loop::FuseType::kReshape));
+  uint64_t all_fuse_type = attr->GetAllFuseType();
+  return (all_fuse_type & ~mask) == 0;
+}
+
 void BackendUtils::SetReduceOriginalAxisInfo(AutofuseInnerAttrs &attr_new, const AutofuseInnerAttrs &attr1,
                                              const AutofuseInnerAttrs &attr2) {
   // 目前业界暂不支持融合reduce和reduce，即融合的两个节点只有一个是reduce，后期如果要融合两个reduce则需要根据reduce节点名字保存对应的原始轴信息
