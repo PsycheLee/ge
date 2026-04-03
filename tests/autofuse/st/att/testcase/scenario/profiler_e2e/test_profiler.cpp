@@ -50,7 +50,7 @@ class TestProfiler : public ::testing::Test {
     EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
     generator.GenTilingCode(op_name, modelInfos, config);
     AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-    std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_attlog_main.cpp ./ -f").c_str());
+    std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_attlog_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
     autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/scenario/profiler/profiler.py ./ -f").c_str());

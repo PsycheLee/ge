@@ -13,6 +13,7 @@ set(ATT_DIR ${TOP_DIR}/compiler/graph/optimize/autofuse/att)
 
 add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(ST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
+add_compile_definitions(TILING_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/testcase/scenario/tiling_data\")
 
 file(GLOB SOURCES
         # common stub

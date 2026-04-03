@@ -281,7 +281,7 @@ TEST_F(TestAutoFuse, casev2)
   options.emplace(kGenTilingDataDef, "1");
   res = GenTilingImpl(op_name, {graph}, options);
   EXPECT_EQ(res, true);
-  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

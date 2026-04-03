@@ -347,7 +347,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_origin) {
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/source_mirror/generator/generator_utils/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp ").append(ST_DIR).append("testcase/scenario/tiling_data/create_struct.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
@@ -418,7 +418,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_decision_tree) {
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/source_mirror/generator/generator_utils/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp ").append(ST_DIR).append("testcase/scenario/tiling_data/create_struct.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);
@@ -484,7 +484,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case_axes_reorder) {
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/source_mirror/generator/generator_utils/tiling_func ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp ").append(ST_DIR).append("testcase/scenario/tiling_data/create_struct.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/create_struct.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ -std=c++17 create_struct.cpp -o create_struct");
   EXPECT_EQ(ret, 0);

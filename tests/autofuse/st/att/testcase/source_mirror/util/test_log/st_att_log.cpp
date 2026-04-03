@@ -55,7 +55,7 @@ class TestAttLog : public ::testing::Test {
       std::cout << "Replace log macros failed" << std::endl;
     }
     AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-    std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_attlog_main.cpp ./ -f").c_str());
+    std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_attlog_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
     autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
     std::string build_cmd = "g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*_tiling_func.cpp -DLOG_CPP -I ./ -I ./stub";

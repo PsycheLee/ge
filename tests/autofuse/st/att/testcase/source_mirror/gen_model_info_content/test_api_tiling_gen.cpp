@@ -669,7 +669,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -691,11 +691,11 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h /tests/autofuse/st/att/testcase/scenario/tiling_data/ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -797,7 +797,7 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -819,11 +819,11 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h /tests/autofuse/st/att/testcase/scenario/tiling_data/ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -896,7 +896,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -922,7 +922,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -995,7 +995,7 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -1021,7 +1021,7 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -1094,7 +1094,7 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -1116,11 +1116,11 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ../tests/autofuse/st/att/testcase/ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -1193,7 +1193,7 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -1215,11 +1215,11 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ../tests/autofuse/st/att/testcase/ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 
@@ -1292,7 +1292,7 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   }
 
   auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/tiling_func_main_transpose.cpp ./ -f").c_str());
+      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   (void)std::system("mkdir ./graph/");
@@ -1314,11 +1314,11 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ../tests/autofuse/st/att/testcase/ -f").c_str());
+        std::string("cp ").append(TOP_DIR).append("/build/Transpose_tiling_data.h ").append(TILING_DATA_DIR).append("/ -f").c_str());
     EXPECT_EQ(ret, 0);
   } else {
     auto ret = std::system(
-        std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/scenario/tiling_data/Transpose_tiling_data.h ./ -f").c_str());
+        std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
     EXPECT_EQ(ret, 0);
   }
 

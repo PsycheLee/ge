@@ -78,7 +78,7 @@ TEST_F(TestGenMatmulModelInfoE2E, case1) {
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   
-  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_matmul_main.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_matmul_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
@@ -104,7 +104,7 @@ TEST_F(TestGenMatmulModelInfoE2E, axes_reorder) {
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), ge::SUCCESS);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   
-  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_matmul_main.cpp ./ -f").c_str());
+  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_matmul_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);

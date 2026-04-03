@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory.h>
+#include <algorithm>
 #ifdef DEBUG
 #define ATT_LOG(log)
 do {

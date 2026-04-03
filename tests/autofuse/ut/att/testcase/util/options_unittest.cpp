@@ -14,7 +14,7 @@
 #include <iostream>
 #include <string>
 #include "util/duration.h"
-#include "gen_model_info/test_fa_ascir_graph.h"
+#include "test_fa_ascir_graph.h"
 #include "util/option_register.h"
 #include "base/att_const_values.h"
 

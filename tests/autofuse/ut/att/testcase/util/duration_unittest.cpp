@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <string>
 #include "util/duration.h"
-#include "gen_model_info/test_fa_ascir_graph.h"
+#include "test_fa_ascir_graph.h"
 #include "gen_tiling_impl.h"
 #include "base/att_const_values.h"
 #include "graph_construct_utils.h"

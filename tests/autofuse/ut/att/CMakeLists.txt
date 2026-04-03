@@ -55,6 +55,9 @@ file(GLOB SOURCES
         ${TOP_DIR}/tests/autofuse/ut/att/utils/*.cpp
     )
 
+# solver_pass/src/*.cpp 是源码镜像，从 ATT_DIR 编译，排除以避免 multiple definition
+list(FILTER SOURCES EXCLUDE REGEX "solver_pass/src/.+\\.cpp$")
+
 add_executable(att_ut
         ${SOURCES}
         )
@@ -66,6 +69,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/tests/autofuse/ut/att/utils
         ${TOP_DIR}/tests/autofuse/common/stub
         ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/core
         ${TOP_DIR}/
         ${TOP_DIR}/compiler/graph/optimize/autofuse
         ${TOP_DIR}/common

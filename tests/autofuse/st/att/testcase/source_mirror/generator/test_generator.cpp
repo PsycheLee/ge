@@ -31,7 +31,7 @@ TEST(GeneratorST, Normal) {
   // TilingCodeGenerator generator;
   // EXPECT_EQ(generator.GenTilingCode(modelInfos, config), ge::SUCCESS);
   
-  // auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/scenario/tiling_data/tiling_func_main.cpp ./ -f").c_str());
+  // auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main.cpp ./ -f").c_str());
   // EXPECT_EQ(ret, 0);
 
   // ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp -o tiling_func_main");
