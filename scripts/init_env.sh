@@ -181,14 +181,25 @@ install_python_deps() {
     if [ ${#to_install[@]} -ne 0 ]; then
         log_info "Installing Python packages: ${to_install[*]}"
         $python -m pip install --upgrade pip -q 2>/dev/null || true
-        $python -m pip install "${to_install[@]}" -q 2>/dev/null || \
-            log_warn "Some Python packages may have failed to install"
+
+        local failed=()
+        for pkg in "${to_install[@]}"; do
+            if ! $python -m pip install "$pkg" -q 2>/dev/null; then
+                failed+=("$pkg")
+            fi
+        done
+
+        if [ ${#failed[@]} -ne 0 ]; then
+            log_warn "Failed to install: ${failed[*]}, try again or install manually."
+        else
+            log_info "All Python packages installed successfully"
+        fi
     else
         log_info "All Python dependencies satisfied"
     fi
 
-    check_command pytest && log_info "pytest: $(pytest --version 2>&1 | head -1)"
-    check_command coverage && log_info "coverage: $(coverage --version 2>&1 | head -1)"
+    check_command pytest && log_info "pytest: $(pytest --version 2>&1 | head -1)" || true
+    check_command coverage && log_info "coverage: $(coverage --version 2>&1 | head -1)" || true
 }
 
 show_help() {
