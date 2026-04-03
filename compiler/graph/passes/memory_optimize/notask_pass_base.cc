@@ -405,17 +405,17 @@ bool NotaskPassBase::InputCheck(const ge::NodePtr &node) {
     auto pre_op_desc = pre_node->GetOpDesc();
 
     if (IsScalarInput(node, i)) {
-      GELOGD("Node [%s] has scalar input[%zu] which does not meet optimize condition.", cur_pro_node_name_.c_str(), i);
+      GELOGI("Node [%s] has scalar input[%zu] which does not meet optimize condition.", cur_pro_node_name_.c_str(), i);
       return false;
     }
 
     if (!CheckTensorAlign(node, i)) {
-      GELOGD("node [%s] check tensor align failed.", node->GetName().c_str());
+      GELOGI("node [%s] check tensor align failed.", node->GetName().c_str());
       return false;
     }
 
     if (HasSameSourceAnchor(in_anchor, src_anchors)) {
-      GELOGD("node [%s] has same source anchor.", node->GetName().c_str());
+      GELOGI("node [%s] has same source anchor.", node->GetName().c_str());
       return false;
     }
 
@@ -424,17 +424,17 @@ bool NotaskPassBase::InputCheck(const ge::NodePtr &node) {
     }
 
     if (IsPreNodeWithSubgraph(in_anchor)) {
-      GELOGD("Pre node [%s] has subgraph, [%s] can't optimize.", pre_node->GetName().c_str(), node->GetName().c_str());
+      GELOGI("Pre node [%s] has subgraph, [%s] can't optimize.", pre_node->GetName().c_str(), node->GetName().c_str());
       return false;
     }
 
     if (!IsPreOutAnchorCanReuse(pre_out_anchor)) {
-      GELOGD("node [%s] pre node [%s] can not reused.", node->GetName().c_str(), pre_node->GetName().c_str());
+      GELOGI("node [%s] pre node [%s] can not reused.", node->GetName().c_str(), pre_node->GetName().c_str());
       return false;
     }
 
     if (!IsPreOutAnchorValidMultiRef(pre_out_anchor)) {
-      GELOGD("Previous node [%s] connect to netoutput, [%s] can't optimize.", pre_node->GetName().c_str(),
+      GELOGI("Previous node [%s] connect to netoutput, [%s] can't optimize.", pre_node->GetName().c_str(),
         cur_pro_node_name_.c_str());
       return false;
     }
@@ -502,7 +502,7 @@ bool NotaskPassBase::IsPreNodeTypeValid(const ge::InDataAnchorPtr &in_anchor) {
   const std::string op_type = node->GetType();
   static std::set<std::string> not_support_type = {DATA, REFDATA, VARIABLE, CONSTANTOP, CONSTANT};
   if (not_support_type.count(op_type) != 0U) {
-    GELOGD("node [%s] pre node [%s] opType is %s.", cur_pro_node_name_.c_str(),
+    GELOGI("node [%s] pre node [%s] opType is %s.", cur_pro_node_name_.c_str(),
       node->GetName().c_str(), op_type.c_str());
     return false;
   }
@@ -554,7 +554,7 @@ bool NotaskPassBase::IsPreNodeAttrValid(const ge::OpDescPtr &pre_op_desc) {
   (void)ge::AttrUtils::GetBool(pre_op_desc, ge::ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, no_padding_continuous_input);
 
   if (is_continous_input || is_continous_output || is_ref) {
-    GELOGD("Previous node %s attribute: continuous_input %s, continuous_output %s,"
+    GELOGI("Previous node %s attribute: continuous_input %s, continuous_output %s,"
       " reference %s, node %s can't optimize.",
       pre_node_name.c_str(), is_continous_input ? "true" : "false", is_continous_output ? "true" : "false",
       is_ref ? "true" : "false", cur_pro_node_name_.c_str());
@@ -563,12 +563,12 @@ bool NotaskPassBase::IsPreNodeAttrValid(const ge::OpDescPtr &pre_op_desc) {
 
   bool is_virtual_op = no_task || output_reuse_input || no_padding_continuous_input;
   if (is_virtual_op) {
-    GELOGD("Previous node %s has _no_task attribute, %s can't optimize.", pre_node_name.c_str(),
+    GELOGI("Previous node %s has _no_task attribute, %s can't optimize.", pre_node_name.c_str(),
            cur_pro_node_name_.c_str());
     return false;
   }
   if (!output_index.empty()) {
-    GELOGD("Previous node %s has atomic output, %s can not optimize.", pre_node_name.c_str(),
+    GELOGI("Previous node %s has atomic output, %s can not optimize.", pre_node_name.c_str(),
            cur_pro_node_name_.c_str());
     return false;
   }
