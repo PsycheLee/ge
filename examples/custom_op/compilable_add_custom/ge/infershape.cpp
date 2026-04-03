@@ -28,6 +28,7 @@ graphStatus AddCustomInferDataTypeFn(gert::InferDataTypeContext *ctx) {
   return GRAPH_SUCCESS;
 }
 graphStatus AddCustomInferShapeRange(gert::InferShapeRangeContext *ctx) {
+  (void)ctx;
   return GRAPH_SUCCESS;
 }
 
