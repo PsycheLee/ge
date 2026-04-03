@@ -28,15 +28,6 @@ using namespace reduce_base;
 
 Status RegReduceApiCall::ParseAttr(const ascir::NodeView &node) {
   GE_CHECK_NOTNULL(node);
-  auto node_in_anchor = node->GetInDataAnchor(0);
-  GE_CHECK_NOTNULL(node_in_anchor);
-  auto peer_out_anchor = node_in_anchor->GetPeerOutAnchor();
-  GE_CHECK_NOTNULL(peer_out_anchor);
-  const auto &in_node = std::dynamic_pointer_cast<ge::AscNode>(peer_out_anchor->GetOwnerNode());
-  GE_CHECK_NOTNULL(in_node);
-  if (in_node->GetOutAllNodes().size() == 1UL) {
-    is_reuse_source_ = "true";
-  }
   return ge::SUCCESS;
 }
 
@@ -48,7 +39,7 @@ Status RegReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   int64_t life_time_axis_id = -1L;
   int64_t id = -1L;
   auto it = this->tmp_buf_id.find(life_time_axis_id);
-  GE_ASSERT_TRUE(it != this->tmp_buf_id.end() || is_reuse_source_ == "true", "RegReduceApiCall(id) cannot find tmp buffer id to use.");
+  GE_ASSERT_TRUE(it != this->tmp_buf_id.end());
   if (it != this->tmp_buf_id.end()) {
     id = it->second;
   }
