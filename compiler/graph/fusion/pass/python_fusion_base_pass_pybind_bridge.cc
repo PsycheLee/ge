@@ -122,7 +122,7 @@ class PythonFusionBasePassPybindBridge {
     return SUCCESS;
   }
 
-  void ResetForUt() {
+  void ResetBridgeState() {
     if (Py_IsInitialized() == 0) {
       return;
     }
@@ -132,7 +132,7 @@ class PythonFusionBasePassPybindBridge {
       (void)bridge_module_.attr("clear_pass_holders")();
       (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
     } catch (const py::error_already_set &err) {
-      GELOGW("Reset python fusion base pybind bridge for UT failed: %s", err.what());
+      GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
     }
   }
 
@@ -333,12 +333,8 @@ Status RegisterPythonFusionBasePassesFromPlugin(const PythonPassPluginConfig &co
   return PythonFusionBasePassPybindBridge::GetInstance().RegisterFusionBasePasses(config);
 }
 
-void ResetPythonFusionBasePassPybindBridgeForUt() {
-  PythonFusionBasePassPybindBridge::GetInstance().ResetForUt();
-}
-
 void UnloadPythonFusionBasePasses() {
-  PythonFusionBasePassPybindBridge::GetInstance().ResetForUt();
+  PythonFusionBasePassPybindBridge::GetInstance().ResetBridgeState();
   PythonFusionBasePassRuntimeRegistry::GetInstance().Clear();
   PassRegistry::GetInstance().ClearPythonPasses();
 }

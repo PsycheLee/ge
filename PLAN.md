@@ -79,6 +79,7 @@
 | A | 阶段 1 | C++ 侧注册链路 UT | 已完成 | `tests/ge/ut/ge/fusion/pass/reg_pass_unittest.cc` | 已覆盖 TLS 恢复、descriptor 解析、重复静态 key 拒绝等场景 |
 | A | 阶段 2 | `FusionBasePass` adapter/runtime registry | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h` `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` | 引入 `adapter` 和 `holder` 两层，打通 `create/run/destroy` 运行时托管 |
 | A | 阶段 2 | `FusionBasePass` pybind bridge | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` | 已可初始化解释器、导入 `ge.pass._bridge`、创建 holder、执行 Python `run` |
+| A | 阶段 2 | Python bridge 清理接口收口 | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` `tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc` | 已移除对外 `Reset...ForUt` 测试专用接口，UT 改为复用正式 `UnloadPythonFusionBasePasses()` 生命周期入口 |
 | A | 阶段 2 | 上层统一 pass 插件加载入口 | 已完成 | `compiler/graph/fusion/pass/pass_plugin_loader.h` `compiler/graph/fusion/pass/pass_plugin_loader.cc` | 保持“一个调用入口闭环”，同时避免把 Python 逻辑反向塞进 `graph_metadef/register` |
 | A | 阶段 2 | 编译目标接入 | 已完成 | `compiler/CMakeLists.txt` | `ge_compiler` 已编入 `python_fusion_base_pass_adapter.cc` 与 `python_fusion_base_pass_pybind_bridge.cc` |
 | A | 阶段 2 | 产品初始化调用点统一接入 | 已完成 | `api/session/client/ge_api_v2.cc` `compiler/api/generator/ge_generator.cc` `compiler/api/aclgrph/ge_ir_build.cc` | 三个初始化入口已统一改为 `fusion::LoadPassPlugins(options)` / `fusion::UnloadPassPlugins()` |

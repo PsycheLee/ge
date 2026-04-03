@@ -1346,6 +1346,7 @@ V1 最终建议按以下维度做总体验收：
 - 已有 `PythonFusionBasePassPybindBridge`
 - Python 侧已有 `bootstrap / registry / _bridge`
 - `FusionBasePass` 相关 Python 单测与 C++ 端到端 UT 已可通过
+- Python bridge 的公开接口已收口到正式生命周期方法，不再暴露 `Reset...ForUt` 这类测试专用 API；UT 通过复用 `UnloadPythonFusionBasePasses()` 做清理
 
 当前仍待完成的关键项包括：
 

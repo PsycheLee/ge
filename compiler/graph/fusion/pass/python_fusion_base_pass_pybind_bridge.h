@@ -26,7 +26,6 @@ struct PythonPassPluginConfig {
 
 Status RegisterPythonFusionBasePassesFromPlugin(const PythonPassPluginConfig &config);
 void UnloadPythonFusionBasePasses();
-void ResetPythonFusionBasePassPybindBridgeForUt();
 }  // namespace fusion
 }  // namespace ge
 
