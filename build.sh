@@ -45,7 +45,7 @@ usage() {
   echo "    --dflow         Build dflow-executor run package with kernel bin"
   echo "    --asan            Enable AddressSanitizer"
   echo "    --cov             Enable Coverage"
-  echo "    --build_type=<TYPE>, --build-type=<TYPE>"
+  echo "    --build-type=<TYPE>"
   echo "                      Specify build type (TYPE option: Release/Debug), Default: Release"
   echo "    --output_path=<PATH>"
   echo "                      Set output path, default ./output"
