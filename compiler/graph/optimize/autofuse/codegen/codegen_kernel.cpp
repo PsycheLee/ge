@@ -2516,6 +2516,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     call->enable_cache = this->is_graph_has_reduce_node
                               ? IsNodeSplitB(node, tiler, call->enable_cache_with_condition, current_loop->is_ar)
                               : IsValidCacheCondition(call->exec_condition);
+    GELOGI("wwwwwwwwwww node:%s, ComputeUnit:%u, enable_cache:%d\r\n", node->GetNamePtr(), static_cast<uint32_t>(node->attr.api.unit), call->enable_cache);
     call->axis = current_loop->axis_id;
     call->depth = current_axis.size();
     InitApiCallContext(node, tpipe, call, lifecycle_edge);
@@ -2711,6 +2712,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         bool is_enable_cache = axis.is_split_b && body.call->enable_cache;
         bool is_double_tile = IsReduceDoubleTile(tiler, tpipe, this->is_graph_has_reduce_node) &&
                               current_axis.size() > kDoubleTileAxisSize;
+        GELOGI("wwwwwwwwwww1 node, is_enable_cache:%d, is_double_tile:%d\r\n", is_enable_cache, is_double_tile);
         if (is_enable_cache && is_double_tile) {
           ss << "if (" << body.call->enable_cache_with_condition << ") {" << std::endl;
         } else if (is_enable_cache && !this->is_graph_has_reduce_node) {
