@@ -1935,7 +1935,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
               HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
               ret);
   ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
-  HCCL_DEBUG("Count[%llu]", count);
+  HCCL_INFO("Count[%llu]", count);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
@@ -1947,7 +1947,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
         HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCounts, sendDispls, recvCounts));
     count = *std::max_element(&sendCounts[0], &sendCounts[0] + rankSize);
     ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
-    HCCL_DEBUG("REDUCESCATTERV Count[%llu]", count);
+    HCCL_INFO("REDUCESCATTERV Count[%llu]", count);
     CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
@@ -1959,7 +1959,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
     CHK_RET(HcomOpUtils::GetAllGatherVCountsDispl(const_cast<ge::Node &>(node), sendCounts, recvCounts, recvDispls));
     count = *std::max_element(&sendCounts[0], &sendCounts[0] + rankSize);
     ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
-    HCCL_DEBUG("ALLGATHERV Count[%llu]", count);
+    HCCL_INFO("ALLGATHERV Count[%llu]", count);
     CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
@@ -1986,8 +1986,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
 
     count = *std::max_element(&sendCounts[0], &sendCounts[0] + rankSize);
     ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
-    HCCL_DEBUG("ALLTOALLV Count[%llu]", count);
-    
+    HCCL_INFO("ALLTOALLV Count[%llu]", count);
     CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
