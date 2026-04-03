@@ -955,6 +955,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   std::map<NodePtr, int32_t> id_map;
   std::map<int32_t, NodePtr> node_map;
   int idx = 1;
+  GELOGI("renumbering.");
   // 给aiv aic节点从1开始(为适配算法)重新编号，并记录新id和node的对应关系
   for (auto node : graph->GetDirectNode()) {
     if (IsAicNode(node) || IsAivNode(node)) {
@@ -962,8 +963,10 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
       id_map[node] = idx++; 
     }
   }
+  GELOGI("extract cv ops connect relationship.");
   // cv算子间的输入关系
   auto cv_node_input = ExtractCVConnection(graph);
+  GELOGI("devide streams.");
   int32_t cv_node_num = (int32_t)cv_node_input.size();
   Hopcroft_Karp hk(cv_node_num);
   for (auto pair : cv_node_input) {
@@ -985,7 +988,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
     }
     GELOGI("stream %d : %s", i, str.c_str());
   }
-
+  GELOGI("insert Non-cv ops to stream.");
   // 记录各个节点所在的stream编号以便快速查找
   std::map<NodePtr, int32_t> stream_map;
   // 各个流包含的节点
@@ -995,6 +998,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   if (!IsAicNode(*(graph->GetDirectNode().begin())) && !IsAivNode(*(graph->GetDirectNode().begin()))) {
     stream_id = 1;
   }
+  GELOGI("record each cv node's stream id");
   for (auto stream : streams) {
     routes.push_back({});
     for (auto node_id : stream) {
@@ -1004,14 +1008,17 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
     }
     stream_id++;
   }
+  GELOGI("record each cv node's stream id");
   // 遍历所有节点，将非cv节点插入到最近的cv节点所在流位置的后方
   auto start = graph->GetDirectNode().begin();
   NodePtr last_cv_node = nullptr;
+  GELOGI("insert non-cv ops");
   for (auto nodeit = graph->GetDirectNode().begin(); nodeit != graph->GetDirectNode().end(); nodeit++) {
     // 若该节点是cv节点
     if (IsAicNode(*nodeit) || IsAivNode(*nodeit)) {
       // last_cv_node为空，且nodeit不是第一个节点，表示第一个cv节点前有非cv节点，把这些节点单独分一条流
       if (last_cv_node == nullptr && nodeit != graph->GetDirectNode().begin()) {
+        GELOGI("insert first non-cv ops to a single stream");
         std::vector<NodePtr> tmp;
         tmp.insert(tmp.begin(), start, nodeit);
         routes.insert(routes.begin(), tmp);
@@ -1020,6 +1027,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
         start = nodeit + 1;
       } else if (last_cv_node != nullptr) { // last_cv_node非空，插入相应位置
         // 从stream_map获取last_cv_node节点所在的流id，即可直接访问相应流
+        GELOGI("insert common non-cv ops to recent stream");
         int32_t stream_id = stream_map[last_cv_node];
         auto stream_vec = routes[stream_id];
         // 在vec中寻找node位置
@@ -1031,6 +1039,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
         start = nodeit + 1;
       }
     } else if (nodeit == graph->GetDirectNode().end() - 1) { 
+      GELOGI("insert last non-cv ops to recent stream");
       // 若最后一个节点是非cv节点，则把最后的连续非cv节点插入到最后一个cv节点后
       int32_t stream_id = stream_map[last_cv_node];
       auto stream_vec = routes[stream_id];
@@ -1041,6 +1050,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
       }
     }
   }
+  GELOGI("set stream id");
   int64_t next_stream_id = context.next_stream;
   for (auto route : routes) {
     for (auto node : route) {
@@ -1048,6 +1058,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
     }
     next_stream_id++;
   }
+  GELOGI("update context");
   context.next_stream = next_stream_id;
   return SUCCESS;
 }
