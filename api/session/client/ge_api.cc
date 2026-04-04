@@ -1256,6 +1256,11 @@ ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t g
   return session.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
 }
 
+ge::Status GeSessionDumpDebugJSONPrint(ge::Session &session, uint32_t graph_id, uint32_t flags,
+                                       std::string *json_result) {
+  return session.DumpDebugJSONPrint(graph_id, flags, json_result);
+}
+
 ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::AscendString, ge::AscendString>> &inputs,
                               std::vector<std::pair<ge::AscendString, ge::AscendString>> &outputs,
                               std::vector<std::pair<ge::AscendString, ge::AscendString>> &attrs) {

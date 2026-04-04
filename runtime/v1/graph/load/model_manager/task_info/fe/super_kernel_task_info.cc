@@ -208,6 +208,7 @@ Status SuperKernelV2TaskInfo::Distribute() {
 
   // set for task_id_
   UpdateTaskId();
+  CacheLastTaskExtendInfoIfCollective(op_name, op_desc_->GetType());
   GELOGI(
       "SuperKernelV2TaskInfo Distribute Success, node: %s, task_type: %u, args: %p, argsize: %u, "
       "is no need h2d copy : %u, block dim: %u, stream_id: %u, stream: %p, task_id: %u, local memory size: %u, "

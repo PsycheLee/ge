@@ -293,6 +293,12 @@ aclError AclRuntimeStub::aclrtResetDevice(int32_t deviceId) {
   return ACL_SUCCESS;
 }
 
+aclError AclRuntimeStub::aclrtCacheLastTaskExtendInfo(char *const pExtendInfo, const size_t num) {
+  (void)pExtendInfo;
+  (void)num;
+  return ACL_SUCCESS;
+}
+
 aclError AclRuntimeStub::aclrtGetDevice(int32_t *deviceId) {
   if (__FUNCTION__ == g_acl_stub_mock) {
     return ACL_ERROR_RT_INTERNAL_ERROR;
@@ -1290,6 +1296,10 @@ aclError aclrtSetDevice(int32_t deviceId) {
 
 aclError aclrtResetDevice(int32_t deviceId) {
   return ge::AclRuntimeStub::GetInstance()->aclrtResetDevice(deviceId);
+}
+
+aclError aclrtCacheLastTaskExtendInfo(char *const pExtendInfo, const size_t num) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtCacheLastTaskExtendInfo(pExtendInfo, num);
 }
 
 aclError aclrtGetDevice(int32_t *deviceId) {
