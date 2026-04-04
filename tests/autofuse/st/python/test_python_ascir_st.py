@@ -69,15 +69,19 @@ class TestComputeGraphInput():
 
         compute_graph = self.construct_compute_graph()
         schedule_results = scheduler.scheduleV2(compute_graph)
-        shape_info = ascir.ShapeInfo({"s0": "GetDimValueFromGraphInputData(0, 0);",
-                                      "s1": "GetDimValueFromGraphInputData(0, 1);",
-                                      "s2": "GetDimValueFromGraphInputData(1, 0);"})
+        shape_info = ascir.ShapeInfo(None)
+        for key, value in {
+            "s0": "GetDimValueFromGraphInputData(0, 0);",
+            "s1": "GetDimValueFromGraphInputData(0, 1);",
+            "s2": "GetDimValueFromGraphInputData(1, 0);"
+        }.items():
+            shape_info[key] = value
 
         kernel_path = "./fused_graph_kernel.o"
-        with open(kernel_path, "wb") as o_file:
-            o_file.write(b"This is a .o file content.")
+        with open(kernel_path, "wb") as output_file:
+            output_file.write(b"This is a .o file content.")
 
-        data = {
+        payload = {
             "name": "Alice",
             "age": 30,
             "is_student": False,
@@ -85,7 +89,7 @@ class TestComputeGraphInput():
         }
         json_path = "./fused_graph_kernel.json"
         with open(json_path, "w") as json_file:
-            json.dump(data, json_file, indent=4)
+            json.dump(payload, json_file, indent=4)
 
         tiling_data, op_kernel = codegen.device_code_generator(schedule_results)
         assert tiling_data == "".join([
