@@ -9,10 +9,14 @@
  */
 
 #include "graph/load/model_manager/task_info/task_info.h"
-#include "common/checker.h"
+
+#include <cstring>
+
+#include "graph/manager/util/hcom_ome_util.h"
 
 namespace ge {
 namespace {
+extern "C" aclError aclrtCacheLastTaskExtendInfo(char *const pExtendInfo, const size_t num);
 constexpr std::array<const char *, static_cast<size_t>(ArgsPlacement::kEnd) + 1U> g_placement_str = {
     "hbm",  // kArgsPlacementHbm
     "ts",   // kArgsPlacementTs
@@ -37,6 +41,20 @@ Status TaskInfo::SetStream(const uint32_t stream_id, const std::vector<rtStream_
 void TaskInfo::SetTaskTag(const char_t *const op_name) {
   GE_CHK_RT(rtSetTaskTag(op_name));
 }
+void TaskInfo::CacheLastTaskExtendInfoIfCollective(const std::string &op_name,
+                                                  const std::string &op_type) {
+  if (!HcomOmeUtil::IsCollectiveCommOp(op_type)) {
+    return;
+  }
+
+  static char_t kCommunicationTaskType[] = "taskType:communication";
+  const auto rt_ret = aclrtCacheLastTaskExtendInfo(kCommunicationTaskType, strlen(kCommunicationTaskType));
+  if (rt_ret != RT_ERROR_NONE) {
+    GELOGW("[Call][aclrtCacheLastTaskExtendInfo] failed, op:%s(%s), extend info:%s, ret:%d",
+           op_name.c_str(), op_type.c_str(), kCommunicationTaskType, rt_ret);
+  }
+}
+
 const char_t *GetArgsPlacementStr(ArgsPlacement placement) {
   auto i = static_cast<size_t>(placement);
   if (i > static_cast<size_t>(ArgsPlacement::kEnd)) {
