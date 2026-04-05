@@ -11,8 +11,6 @@
 #include <queue>
 #include "securec.h"
 #include "runtime_stub.h"
-#include "runtime/rt.h"
-#include "runtime/base.h"
 
 namespace ge {
 std::shared_ptr<RuntimeStub> RuntimeStub::instance_;

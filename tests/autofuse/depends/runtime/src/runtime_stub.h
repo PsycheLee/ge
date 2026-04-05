@@ -11,12 +11,15 @@
 #ifndef __INC_LLT_RUNTIME_STUB_H
 #define __INC_LLT_RUNTIME_STUB_H
 
+#include <cstdint>
 #include <vector>
 #include <memory>
 #include <mutex>
 #include "mmpa/mmpa_api.h"
-#include "runtime/rt.h"
 #include "rt_error_codes.h"
+
+using rtError_t = int32_t;
+constexpr rtError_t RT_ERROR_NONE = 0;
 namespace ge {
 class RuntimeStub {
 public:

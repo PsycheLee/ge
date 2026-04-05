@@ -10,194 +10,218 @@
 
 #include <iostream>
 #include "stub_ffn_modelinfo.h"
-namespace att {
-ModelInfo GenFFNModelInfo() {
-  ModelInfo model_info;
 
-  Expr expr_maxTokens = CreateExpr("maxTokens");
-  Expr expr_basem1 = CreateExpr("base_m1");
-  Expr expr_basem2 = CreateExpr("base_m2");
-  Expr expr_ubm = CreateExpr("ub_m");
-  SymVarInfoPtr sym_maxTokens = std::make_shared<SymVarInfo>(expr_maxTokens);
+namespace {
+using att::AttAxis;
+using att::AttAxisPtr;
+using att::AxisPosition;
+using att::CreateExpr;
+using att::Expr;
+using att::HardwareDef;
+using att::ModelInfo;
+using att::PipeType;
+using att::SymInfoPtr;
+using att::SymVarInfo;
+using att::SymVarInfoPtr;
+using att::kFatherToChildNoTail;
+
+Expr NonZeroExpr(const Expr &expr) {
+  return ge::sym::Max(ge::sym::kSymbolOne, expr);
+}
+
+AttAxisPtr CreateOriginAxis(const std::string &name, const SymInfoPtr &sym) {
+  AttAxisPtr axis = std::make_shared<AttAxis>();
+  axis->name = name;
+  axis->axis_pos = AxisPosition::ORIGIN;
+  axis->bind_multicore = false;
+  axis->is_last = false;
+  axis->is_node_innerest_dim = false;
+  axis->size = sym;
+  return axis;
+}
+
+AttAxisPtr CreateInnerAxis(const std::string &name, const SymInfoPtr &sym, AttAxis *orig_axis, AttAxis *from_axis,
+                          const bool is_last, const bool is_innerest_dim) {
+  AttAxisPtr axis = std::make_shared<AttAxis>();
+  axis->name = name;
+  axis->axis_pos = AxisPosition::INNER;
+  axis->bind_multicore = false;
+  axis->is_last = is_last;
+  axis->is_node_innerest_dim = is_innerest_dim;
+  axis->size = sym;
+  axis->orig_axis.push_back(orig_axis);
+  axis->from_axis = {from_axis};
+  return axis;
+}
+
+void AppendMAxes(Expr &expr_max_tokens, Expr &expr_basem1, Expr &expr_basem2, Expr &expr_ubm, AttAxisPtr &max_tokens,
+                 AttAxisPtr &basem1, AttAxisPtr &basem2, AttAxisPtr &ubm) {
+  expr_max_tokens = CreateExpr("maxTokens");
+  expr_basem1 = CreateExpr("base_m1");
+  expr_basem2 = CreateExpr("base_m2");
+  expr_ubm = CreateExpr("ub_m");
+  SymVarInfoPtr sym_max_tokens = std::make_shared<SymVarInfo>(expr_max_tokens);
   SymVarInfoPtr sym_basem1 = std::make_shared<SymVarInfo>(expr_basem1);
+  SymVarInfoPtr sym_basem2 = std::make_shared<SymVarInfo>(expr_basem2);
+  SymVarInfoPtr sym_ubm = std::make_shared<SymVarInfo>(expr_ubm);
   sym_basem1->align = ge::Symbol(8);
   sym_basem1->related_scope = {HardwareDef::L0C};
-  SymVarInfoPtr sym_ubm = std::make_shared<SymVarInfo>(expr_ubm);
-  sym_ubm->align = ge::Symbol(8);
-  sym_ubm->related_scope = {HardwareDef::UB};
-  SymVarInfoPtr sym_basem2 = std::make_shared<SymVarInfo>(expr_basem2);
   sym_basem2->align = ge::Symbol(8);
   sym_basem2->related_scope = {HardwareDef::L0C};
-  AttAxisPtr maxTokens = std::make_shared<AttAxis>();
-  AttAxisPtr basem1 = std::make_shared<AttAxis>();
-  AttAxisPtr ubm = std::make_shared<AttAxis>();
-  AttAxisPtr basem2 = std::make_shared<AttAxis>();
+  sym_ubm->align = ge::Symbol(8);
+  sym_ubm->related_scope = {HardwareDef::UB};
+  max_tokens = CreateOriginAxis("maxTokens", sym_max_tokens);
+  basem1 = CreateInnerAxis("base_m1", sym_basem1, max_tokens.get(), max_tokens.get(), false, false);
+  ubm = CreateInnerAxis("ub_m", sym_ubm, max_tokens.get(), basem1.get(), true, false);
+  basem2 = CreateInnerAxis("base_m2", sym_basem2, max_tokens.get(), max_tokens.get(), true, false);
+}
 
-  maxTokens->name = "maxTokens";
-  maxTokens->axis_pos = AxisPosition::ORIGIN;
-  maxTokens->bind_multicore = false;
-  maxTokens->is_last = false;
-  maxTokens->is_node_innerest_dim = false;
-  maxTokens->size = sym_maxTokens;
-
-  basem1->name = "base_m1";
-  basem1->axis_pos = AxisPosition::INNER;
-  basem1->bind_multicore = false;
-  basem1->is_last = false;
-  basem1->is_node_innerest_dim = false;
-  basem1->size = sym_basem1;
-  basem1->orig_axis.push_back(maxTokens.get());
-  basem1->from_axis = {maxTokens.get()};
-
-  ubm->name = "ub_m";
-  ubm->axis_pos = AxisPosition::INNER;
-  ubm->bind_multicore = false;
-  ubm->is_last = true;
-  ubm->is_node_innerest_dim = false;
-  ubm->size = sym_ubm;
-  ubm->orig_axis.push_back(maxTokens.get());
-  ubm->from_axis = {basem1.get()};
-
-  basem2->name = "base_m2";
-  basem2->axis_pos = AxisPosition::INNER;
-  basem2->bind_multicore = false;
-  basem2->is_last = true;
-  basem2->is_node_innerest_dim = false;
-  basem2->size = sym_basem2;
-  basem2->orig_axis.push_back(maxTokens.get());
-  basem2->from_axis = {maxTokens.get()};
-
-  Expr expr_n1 = CreateExpr("N1");
-  Expr expr_basen1 = CreateExpr("base_n1");
+void AppendN1Axes(Expr &expr_n1, Expr &expr_basen1, AttAxisPtr &n1, AttAxisPtr &basen1) {
+  expr_n1 = CreateExpr("N1");
+  expr_basen1 = CreateExpr("base_n1");
   SymVarInfoPtr sym_n1 = std::make_shared<SymVarInfo>(expr_n1);
   SymVarInfoPtr sym_basen1 = std::make_shared<SymVarInfo>(expr_basen1);
   sym_basen1->align = ge::Symbol(8);
   sym_basen1->related_scope = {HardwareDef::L0C, HardwareDef::UB, HardwareDef::BTBUF};
-  AttAxisPtr n1 = std::make_shared<AttAxis>();
-  AttAxisPtr basen1 = std::make_shared<AttAxis>();
+  n1 = CreateOriginAxis("N1", sym_n1);
+  basen1 = CreateInnerAxis("base_n1", sym_basen1, n1.get(), n1.get(), true, true);
+}
 
-  n1->name = "N1";
-  n1->axis_pos = AxisPosition::ORIGIN;
-  n1->bind_multicore = false;
-  n1->is_last = false;
-  n1->is_node_innerest_dim = false;
-  n1->size = sym_n1;
-
-  basen1->name = "base_n1";
-  basen1->axis_pos = AxisPosition::INNER;
-  basen1->bind_multicore = false;
-  basen1->is_last = true;
-  basen1->is_node_innerest_dim = true;
-  basen1->size = sym_basen1;
-  basen1->orig_axis.push_back(n1.get());
-  basen1->from_axis = {n1.get()};
-
-  Expr expr_k1 = CreateExpr("K1");
+void AppendK1Axis(Expr &expr_k1, AttAxisPtr &k1) {
+  expr_k1 = CreateExpr("K1");
   SymVarInfoPtr sym_k1 = std::make_shared<SymVarInfo>(expr_k1);
-  AttAxisPtr k1 = std::make_shared<AttAxis>();
-  k1->name = "K1";
-  k1->axis_pos = AxisPosition::ORIGIN;
-  k1->bind_multicore = false;
-  k1->is_last = false;
-  k1->is_node_innerest_dim = false;
-  k1->size = sym_k1;
+  k1 = CreateOriginAxis("K1", sym_k1);
+}
 
-  Expr expr_n2 = CreateExpr("N2");
-  Expr expr_basen2 = CreateExpr("base_n2");
+void AppendN2Axes(Expr &expr_n2, Expr &expr_basen2, AttAxisPtr &n2, AttAxisPtr &basen2) {
+  expr_n2 = CreateExpr("N2");
+  expr_basen2 = CreateExpr("base_n2");
   SymVarInfoPtr sym_n2 = std::make_shared<SymVarInfo>(expr_n2);
   SymVarInfoPtr sym_basen2 = std::make_shared<SymVarInfo>(expr_basen2);
   sym_basen2->align = ge::Symbol(8);
   sym_basen2->related_scope = {HardwareDef::L0C, HardwareDef::BTBUF};
-  AttAxisPtr n2 = std::make_shared<AttAxis>();
-  AttAxisPtr basen2 = std::make_shared<AttAxis>();
-  n2->name = "N2";
-  n2->axis_pos = AxisPosition::ORIGIN;
-  n2->bind_multicore = false;
-  n2->is_last = false;
-  n2->is_node_innerest_dim = false;
-  n2->size = sym_n2;
+  n2 = CreateOriginAxis("N2", sym_n2);
+  basen2 = CreateInnerAxis("base_n2", sym_basen2, n2.get(), n2.get(), true, true);
+}
 
-  basen2->name = "base_n2";
-  basen2->axis_pos = AxisPosition::INNER;
-  basen2->bind_multicore = false;
-  basen2->is_last = true;
-  basen2->is_node_innerest_dim = true;
-  basen2->size = sym_basen2;
-  basen2->orig_axis.push_back(n2.get());
-  basen2->from_axis = {n2.get()};
-
-  Expr btbuf_occupy = ge::sym::Max((CreateExpr(4) * expr_basen1), (CreateExpr(4) * expr_basen2));
-  Expr l0c_occupy =
+void FillHardwareConstraints(ModelInfo &model_info, const Expr &expr_basen1, const Expr &expr_basen2,
+                             const Expr &expr_basem1, const Expr &expr_basem2, const Expr &expr_ubm) {
+  model_info.hardware_cons[HardwareDef::BTBUF] = ge::sym::Max((CreateExpr(4) * expr_basen1), (CreateExpr(4) * expr_basen2));
+  model_info.hardware_cons[HardwareDef::L0C] =
       ge::sym::Max((CreateExpr(4) * expr_basen1 * expr_basem1), (CreateExpr(4) * expr_basen2 * expr_basem2));
-  Expr ub_occupy = (CreateExpr(4) * expr_basen1 * expr_ubm);
-  std::map<HardwareDef, Expr> hardware_cons;
-  model_info.hardware_cons[HardwareDef::BTBUF] = btbuf_occupy;
-  model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
-  model_info.hardware_cons[HardwareDef::UB] = ub_occupy;
+  model_info.hardware_cons[HardwareDef::UB] = CreateExpr(4) * expr_basen1 * expr_ubm;
+}
 
-  Expr m1_cnt = ge::sym::Ceiling(expr_maxTokens / expr_basem1);
-  Expr m2_cnt = ge::sym::Ceiling(expr_maxTokens / expr_basem2);
-  Expr n1_cnt = ge::sym::Ceiling(expr_n1 / expr_basen1);
-  Expr n2_cnt = ge::sym::Ceiling(expr_n2 / expr_basen2);
-  Expr ubm_cnt = ge::sym::Ceiling(expr_basem1 / expr_ubm);
+void BuildCountExprs(const Expr &expr_max_tokens, const Expr &expr_basem1, const Expr &expr_basem2, const Expr &expr_n1,
+                     const Expr &expr_basen1, const Expr &expr_n2, const Expr &expr_basen2, const Expr &expr_ubm,
+                     Expr &m1_cnt, Expr &m2_cnt, Expr &n1_cnt, Expr &n2_cnt, Expr &ubm_cnt) {
+  m1_cnt = ge::sym::Ceiling(expr_max_tokens / NonZeroExpr(expr_basem1));
+  m2_cnt = ge::sym::Ceiling(expr_max_tokens / NonZeroExpr(expr_basem2));
+  n1_cnt = ge::sym::Ceiling(expr_n1 / NonZeroExpr(expr_basen1));
+  n2_cnt = ge::sym::Ceiling(expr_n2 / NonZeroExpr(expr_basen2));
+  ubm_cnt = ge::sym::Ceiling(expr_basem1 / NonZeroExpr(expr_ubm));
+}
 
-  Expr vec_ub = ((CreateExpr(4) * expr_basen1 * expr_ubm) / (CreateExpr(-1) + expr_basen1) + CreateExpr(4));
-  Expr vec_m1n1 = ((CreateExpr(8) * expr_basem1 * expr_basen1) / (CreateExpr(-1) + expr_basen1) + CreateExpr(4));
-  Expr vec_m2n2 = ((CreateExpr(8) * expr_basem2 * expr_basen2) / (CreateExpr(-1) + expr_basen2) + CreateExpr(4));
-  Expr vec = (vec_ub * (m1_cnt * n1_cnt * ubm_cnt)) + (vec_m1n1 * (m1_cnt * n1_cnt)) + (vec_m2n2 * (m2_cnt * n2_cnt));
+Expr BuildVecExpr(const Expr &expr_basen1, const Expr &expr_ubm, const Expr &expr_basem1, const Expr &expr_basem2,
+                  const Expr &expr_basen2, const Expr &m1_cnt, const Expr &n1_cnt, const Expr &ubm_cnt,
+                  const Expr &m2_cnt, const Expr &n2_cnt) {
+  Expr vec_ub = ((CreateExpr(4) * expr_basen1 * expr_ubm) / NonZeroExpr(CreateExpr(-1) + expr_basen1)) + CreateExpr(4);
+  Expr vec_m1n1 =
+      ((CreateExpr(8) * expr_basem1 * expr_basen1) / NonZeroExpr(CreateExpr(-1) + expr_basen1)) + CreateExpr(4);
+  Expr vec_m2n2 =
+      ((CreateExpr(8) * expr_basem2 * expr_basen2) / NonZeroExpr(CreateExpr(-1) + expr_basen2)) + CreateExpr(4);
+  return (vec_ub * (m1_cnt * n1_cnt * ubm_cnt)) + (vec_m1n1 * (m1_cnt * n1_cnt)) + (vec_m2n2 * (m2_cnt * n2_cnt));
+}
 
-  Expr mte3_ub = ((CreateExpr(0.01741f) * expr_basen1 * expr_ubm) + CreateExpr(0.22f));
-  Expr v_mte3 = mte3_ub * (m1_cnt * n1_cnt * ubm_cnt);
+Expr BuildMte3Expr(const Expr &expr_basen1, const Expr &expr_ubm, const Expr &m1_cnt, const Expr &n1_cnt,
+                   const Expr &ubm_cnt) {
+  Expr mte3_ub = (CreateExpr(0.01741f) * expr_basen1 * expr_ubm) + CreateExpr(0.22f);
+  return mte3_ub * (m1_cnt * n1_cnt * ubm_cnt);
+}
 
+Expr BuildCubeMte2Expr(const Expr &expr_base_m, const Expr &expr_base_n, const Expr &expr_k, const Expr &n_cnt,
+                       const Expr &m_cnt) {
+  Expr expr_mn = ((((CreateExpr(0.05624f) * expr_base_m) + CreateExpr(0.3984f)) * CreateExpr(6.2712e-05f) * expr_k *
+                   expr_base_n) +
+                  (CreateExpr(0.0008295f) * expr_k * expr_base_n));
+  Expr expr_nm = ((((CreateExpr(0.05940f) * expr_base_n) + CreateExpr(20.0944f)) * CreateExpr(6.2712e-05f) * expr_k *
+                   expr_base_m) +
+                  (CreateExpr(0.0008295f) * expr_k * expr_base_m));
+  Expr weight_mn = (CreateExpr(0.05761f) * expr_base_n) + CreateExpr(0.0f);
+  Expr weight_nm = (CreateExpr(0.07543f) * expr_k) + CreateExpr(0.0f);
+  Expr weight1 = (CreateExpr(0.000216f) * expr_base_n) + (CreateExpr(0.0003614f) * expr_base_m) +
+                 (CreateExpr(0.0005757f) * expr_k);
+  Expr weight2 = (CreateExpr(0.0f) * expr_k * expr_base_m) + (CreateExpr(0.0f) * expr_base_m * expr_base_n) +
+                 (CreateExpr(0.0f) * expr_k * expr_base_n);
+  return ((expr_mn * weight_mn) + (expr_nm * weight_nm)) * (n_cnt * m_cnt) / NonZeroExpr(weight1 + weight2);
+}
+
+Expr BuildMte2Expr(const Expr &expr_basen1, const Expr &expr_basen2, const Expr &expr_ubm, const Expr &m1_cnt,
+                   const Expr &m2_cnt, const Expr &n1_cnt, const Expr &n2_cnt, const Expr &ubm_cnt,
+                   const Expr &expr_basem1, const Expr &expr_basem2, const Expr &expr_k1, const Expr &expr_n1) {
   Expr mte2_n1 = ((CreateExpr(5.01f) / (CreateExpr(27240.69f) + expr_basen1)) + CreateExpr(1051.66f)) *
                  (expr_basen1 / CreateExpr(30421.24f));
   Expr mte2_n2 = ((CreateExpr(5.01f) / (CreateExpr(27240.69f) + expr_basen2)) + CreateExpr(1051.66f)) *
                  (expr_basen2 / CreateExpr(30421.24f));
   Expr mte2_ub = (CreateExpr(0.007f) * expr_basen1 * expr_ubm) + CreateExpr(7.97f);
-  Expr v_mte2 = mte2_n1 * n1_cnt + mte2_n2 * n2_cnt + mte2_ub * (m1_cnt * n1_cnt * ubm_cnt);
+  Expr aiv_mte2 = mte2_n1 * n1_cnt + mte2_n2 * n2_cnt + mte2_ub * (m1_cnt * n1_cnt * ubm_cnt);
+  Expr cube1 = BuildCubeMte2Expr(expr_basem1, expr_basen1, expr_k1, n1_cnt, m1_cnt);
+  Expr cube2 = BuildCubeMte2Expr(expr_basem2, expr_basen2, expr_n1, n2_cnt, m2_cnt);
+  return aiv_mte2 + cube1 + cube2;
+}
+}  // namespace
 
-  Expr expr_m1n1 = ((((CreateExpr(0.05624f) * expr_basem1) + CreateExpr(0.3984f)) * CreateExpr(6.2712e-05f) * expr_k1 *
-                     expr_basen1) +
-                    (CreateExpr(0.0008295f) * expr_k1 * expr_basen1));
-  Expr weight_m1n1 = ((CreateExpr(0.05761f) * expr_basen1) + CreateExpr(0.0f));
-  Expr mte2_m1n1 = expr_m1n1 * weight_m1n1;
-  Expr expr_n1m1 = ((((CreateExpr(0.05940f) * expr_basen1) + CreateExpr(20.0944f)) * CreateExpr(6.2712e-05f) * expr_k1 *
-                     expr_basem1) +
-                    (CreateExpr(0.0008295f) * expr_k1 * expr_basem1));
-  Expr weight_n1m1 = ((CreateExpr(0.07543f) * expr_k1) + CreateExpr(0.0f));
-  Expr mte2_n1m1 = expr_n1m1 * weight_n1m1;
-  Expr weight1_cube1 = (CreateExpr(0.000216f) * expr_basen1) + (CreateExpr(0.0003614f) * expr_basem1) +
-                       (CreateExpr(0.0005757f) * expr_k1);
-  Expr weight2_cube1 = (CreateExpr(0.0f) * expr_k1 * expr_basem1) + (CreateExpr(0.0f) * expr_basem1 * expr_basen1) +
-                       (CreateExpr(0.0f) * expr_k1 * expr_basen1);
-  Expr mte2_cube1 = (mte2_m1n1 + mte2_n1m1) * (n1_cnt * m1_cnt) / (weight1_cube1 + weight2_cube1);
-
-  Expr expr_m2n2 = ((((CreateExpr(0.05624f) * expr_basem2) + CreateExpr(0.3984f)) * CreateExpr(6.2712e-05f) * expr_n1 *
-                     expr_basen2) +
-                    (CreateExpr(0.0008295f) * expr_n1 * expr_basen2));
-  Expr weight_m2n2 = ((CreateExpr(0.05761f) * expr_basen2) + CreateExpr(0.0f));
-  Expr mte2_m2n2 = expr_m2n2 * weight_m2n2;
-  Expr expr_n2m2 = ((((CreateExpr(0.05940f) * expr_basen2) + CreateExpr(20.0944f)) * CreateExpr(6.2712e-05f) * expr_n1 *
-                     expr_basem2) +
-                    (CreateExpr(0.0008295f) * expr_n1 * expr_basem2));
-  Expr weight_n2m2 = ((CreateExpr(0.07543f) * expr_n1) + CreateExpr(0.0f));
-  Expr mte2_n2m2 = expr_n2m2 * weight_n2m2;
-  Expr weight1_cube2 = (CreateExpr(0.000216f) * expr_basen2) + (CreateExpr(0.0003614f) * expr_basem2) +
-                       (CreateExpr(0.0005757f) * expr_n1);
-  Expr weight2_cube2 = (CreateExpr(0.0f) * expr_n1 * expr_basem2) + (CreateExpr(0.0f) * expr_basem2 * expr_basen2) +
-                       (CreateExpr(0.0f) * expr_n1 * expr_basen2);
-  Expr mte2_cube2 = (mte2_m2n2 + mte2_n2m2) * (n2_cnt * m2_cnt) / (weight1_cube2 + weight2_cube2);
-  Expr mte2 = mte2_cube1 + mte2_cube2;
-
-  model_info.objects[PipeType::AIV_MTE2] = v_mte2;
-  model_info.objects[PipeType::AIV_MTE3] = v_mte3;
-  model_info.objects[PipeType::AIC_MTE2] = mte2;
-  model_info.objects[PipeType::AIV_VEC] = vec;
+namespace att {
+ModelInfo GenFFNModelInfo() {
+  ModelInfo model_info;
+  Expr expr_max_tokens;
+  Expr expr_basem1;
+  Expr expr_basem2;
+  Expr expr_ubm;
+  Expr expr_n1;
+  Expr expr_basen1;
+  Expr expr_k1;
+  Expr expr_n2;
+  Expr expr_basen2;
+  Expr m1_cnt;
+  Expr m2_cnt;
+  Expr n1_cnt;
+  Expr n2_cnt;
+  Expr ubm_cnt;
+  AttAxisPtr max_tokens;
+  AttAxisPtr basem1;
+  AttAxisPtr basem2;
+  AttAxisPtr ubm;
+  AttAxisPtr n1;
+  AttAxisPtr basen1;
+  AttAxisPtr k1;
+  AttAxisPtr n2;
+  AttAxisPtr basen2;
+  AppendMAxes(expr_max_tokens, expr_basem1, expr_basem2, expr_ubm, max_tokens, basem1, basem2, ubm);
+  AppendN1Axes(expr_n1, expr_basen1, n1, basen1);
+  AppendK1Axis(expr_k1, k1);
+  AppendN2Axes(expr_n2, expr_basen2, n2, basen2);
+  FillHardwareConstraints(model_info, expr_basen1, expr_basen2, expr_basem1, expr_basem2, expr_ubm);
+  BuildCountExprs(expr_max_tokens, expr_basem1, expr_basem2, expr_n1, expr_basen1, expr_n2, expr_basen2, expr_ubm,
+                  m1_cnt, m2_cnt, n1_cnt, n2_cnt, ubm_cnt);
+  model_info.objects[PipeType::AIV_VEC] =
+      BuildVecExpr(expr_basen1, expr_ubm, expr_basem1, expr_basem2, expr_basen2, m1_cnt, n1_cnt, ubm_cnt, m2_cnt,
+                   n2_cnt);
+  model_info.objects[PipeType::AIV_MTE3] = BuildMte3Expr(expr_basen1, expr_ubm, m1_cnt, n1_cnt, ubm_cnt);
+  Expr all_mte2 = BuildMte2Expr(expr_basen1, expr_basen2, expr_ubm, m1_cnt, m2_cnt, n1_cnt, n2_cnt, ubm_cnt,
+                                expr_basem1, expr_basem2, expr_k1, expr_n1);
+  Expr mte2_n1 = ((CreateExpr(5.01f) / (CreateExpr(27240.69f) + expr_basen1)) + CreateExpr(1051.66f)) *
+                 (expr_basen1 / CreateExpr(30421.24f));
+  Expr mte2_n2 = ((CreateExpr(5.01f) / (CreateExpr(27240.69f) + expr_basen2)) + CreateExpr(1051.66f)) *
+                 (expr_basen2 / CreateExpr(30421.24f));
+  Expr mte2_ub = (CreateExpr(0.007f) * expr_basen1 * expr_ubm) + CreateExpr(7.97f);
+  Expr aiv_mte2 = mte2_n1 * n1_cnt + mte2_n2 * n2_cnt + mte2_ub * (m1_cnt * n1_cnt * ubm_cnt);
+  model_info.objects[PipeType::AIV_MTE2] = all_mte2;
+  model_info.objects[PipeType::AIC_MTE2] = all_mte2 - aiv_mte2;
   model_info.tiling_case_id = 0;
   model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_basem1, expr_ubm));
   model_info.output_size = 1;
-
-  model_info.arg_list.emplace_back(maxTokens);
+  model_info.arg_list.emplace_back(max_tokens);
   model_info.arg_list.emplace_back(basen1);
   model_info.arg_list.emplace_back(basen2);
   model_info.arg_list.emplace_back(n1);
