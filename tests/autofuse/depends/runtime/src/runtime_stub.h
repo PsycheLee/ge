@@ -62,4 +62,16 @@ class RuntimeStubV2Common : public RuntimeStub {
   }
 };
 }  // namespace ge
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+rtError_t rtGetSocVersion(char *version, const uint32_t maxLen);
+rtError_t rtGetSocSpec(const char* label, const char* key, char* val, const uint32_t maxLen);
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif // __INC_LLT_RUNTIME_STUB_H
