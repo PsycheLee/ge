@@ -1018,13 +1018,13 @@ TEST_F(VfPartition, ScalarInputDisableVf) {
   abs1.y.dtype = ge::DT_FLOAT16;
 
   ge::ascir_op::Scalar scalar0("scalar0", graph);
-  ge::ascir_op::Maximum maximum("maximum");
-  maximum.x1 = abs1.y;
-  maximum.x2 = scalar0.y;
-  maximum.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Max max("max");
+  max.x1 = abs1.y;
+  max.x2 = scalar0.y;
+  max.y.dtype = ge::DT_FLOAT16;
 
   ge::ascir_op::Store store("store");
-  store.x = maximum.y;
+  store.x = max.y;
   store.y.dtype = ge::DT_FLOAT16;
 
   ge::ascir_op::Output out("out");
@@ -1043,7 +1043,7 @@ TEST_F(VfPartition, ScalarInputDisableVf) {
   auto scalar_node = graph.FindNode("scalar0");
   ASSERT_NE(scalar_node, nullptr);
 
-  auto maximum_node = graph.FindNode("maximum");
+  auto maximum_node = graph.FindNode("max");
   ASSERT_NE(maximum_node, nullptr);
 
   auto abs_node = sub_graphs[0].FindNode("abs");
