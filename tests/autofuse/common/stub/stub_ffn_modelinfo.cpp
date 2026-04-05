@@ -169,6 +169,23 @@ Expr BuildMte2Expr(const Expr &expr_basen1, const Expr &expr_basen2, const Expr 
   Expr cube2 = BuildCubeMte2Expr(expr_basem2, expr_basen2, expr_n1, n2_cnt, m2_cnt);
   return aiv_mte2 + cube1 + cube2;
 }
+
+void FillFFNMeta(ModelInfo &model_info, const Expr &expr_basem1, const Expr &expr_ubm, const AttAxisPtr &max_tokens,
+                 const AttAxisPtr &basen1, const AttAxisPtr &basen2, const AttAxisPtr &n1, const AttAxisPtr &basem1,
+                 const AttAxisPtr &k1, const AttAxisPtr &n2, const AttAxisPtr &basem2, const AttAxisPtr &ubm) {
+  model_info.tiling_case_id = 0;
+  model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_basem1, expr_ubm));
+  model_info.output_size = 1;
+  model_info.arg_list.emplace_back(max_tokens);
+  model_info.arg_list.emplace_back(basen1);
+  model_info.arg_list.emplace_back(basen2);
+  model_info.arg_list.emplace_back(n1);
+  model_info.arg_list.emplace_back(basem1);
+  model_info.arg_list.emplace_back(k1);
+  model_info.arg_list.emplace_back(n2);
+  model_info.arg_list.emplace_back(basem2);
+  model_info.arg_list.emplace_back(ubm);
+}
 }  // namespace
 
 namespace att {
@@ -218,18 +235,7 @@ ModelInfo GenFFNModelInfo() {
   Expr aiv_mte2 = mte2_n1 * n1_cnt + mte2_n2 * n2_cnt + mte2_ub * (m1_cnt * n1_cnt * ubm_cnt);
   model_info.objects[PipeType::AIV_MTE2] = all_mte2;
   model_info.objects[PipeType::AIC_MTE2] = all_mte2 - aiv_mte2;
-  model_info.tiling_case_id = 0;
-  model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_basem1, expr_ubm));
-  model_info.output_size = 1;
-  model_info.arg_list.emplace_back(max_tokens);
-  model_info.arg_list.emplace_back(basen1);
-  model_info.arg_list.emplace_back(basen2);
-  model_info.arg_list.emplace_back(n1);
-  model_info.arg_list.emplace_back(basem1);
-  model_info.arg_list.emplace_back(k1);
-  model_info.arg_list.emplace_back(n2);
-  model_info.arg_list.emplace_back(basem2);
-  model_info.arg_list.emplace_back(ubm);
+  FillFFNMeta(model_info, expr_basem1, expr_ubm, max_tokens, basen1, basen2, n1, basem1, k1, n2, basem2, ubm);
   return model_info;
 }
 }  // namespace att

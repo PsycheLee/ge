@@ -54,50 +54,16 @@ using namespace ascir::cg;
 constexpr int64_t ID_NONE = -1;  // 取多少？
 constexpr ge::DataType dtypes[3] = {ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_BF16};
 
-/*
-for aBO
-  for aBIO
-    for aBII
-      for r
-        load x1
-        load x2
-        load bias
-        CalcMean
-        CalcRstd
-        Store X
-        Store mean
-        Load beta
-        Load gamma
-        CalcRstd
-        Store rstd
-        CalcY
-        Store y
-*/
 void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
-  auto ONE = ge::sym::kSymbolOne;
-  auto ZERO = ge::sym::kSymbolZero;
-  // 定义轴的大小
-  auto A = ge::Symbol("A");
-  auto R = ge::Symbol("R");
-  auto BL = ge::Symbol(8, "BL");
-  // 定义轴
+  auto A = ge::Symbol("A"), R = ge::Symbol("R"), BL = ge::Symbol(8, "BL");
+  auto ONE = ge::sym::kSymbolOne, ZERO = ge::sym::kSymbolZero;
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
   auto bl = graph.CreateAxis("BL", BL);
-  // 切分轴
-  auto [aBO, aBI] = graph.BlockSplit(a.id, "nbi", "nbo");      // AB Ab
-  auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii", "nio");  // AbT Abt
+  auto [aBO, aBI] = graph.BlockSplit(a.id, "nbi", "nbo");
+  auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii", "nio");
   aBI->align = ge::Symbol(1);
   aBII->align = ge::Symbol(1);
-  /*
-  // 是否需要输出x
-  if (is_addtional_output) {
-    graph.CreateOptionalAtt("additional_output", 1, 1, 1);
-  } else {
-    graph.CreateOptionalAtt("additional_output", 1, 0, 0);
-  }
-  */
-  // 创建输入节点
   auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto gamma = graph.CreateContiguousData("gamma", dtypes[dtype_index], {r});
@@ -105,7 +71,6 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
   auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", dtypes[dtype_index], {r})
                               : graph.CreateContiguousData("bias", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto one = TbufData("one", graph, ge::DT_FLOAT, {bl.id}, {BL}, {ONE});
-  // 构建schedule图
   LOOP(*aBO) {
     LOOP(*aBIO) {
       auto x1Local = Load("x1Local", x1).TQue(Position::kPositionVecIn, 1, 1);
@@ -124,7 +89,6 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
       auto gammaLocal = Load("gammaLocal", gamma).TQue(Position::kPositionVecIn, 1, 1);
       auto y = CalcY("y", xSubMean, betaLocal, gammaLocal, rtsd).Use(xSubMean);
       auto y_out = Store("y_out", y);
-      // 图的输出
       if (is_addtional_output) {
         auto x_out = Store("x_out", xOut);
         auto buf1 = Output("buf1", x_out);
@@ -136,60 +100,23 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
   }
 }
 
-/*
-for aBO
-  for aBI
-    for rO
-      for rI
-        load x1
-        load x2
-        load bias
-        CalcMean
-        Store X
-        Load beta
-        Load gamma
-        CalcRstd
-        Store mean
-        Store rstd
-        CalcY
-        Store y
-*/
 void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
-  auto ONE = ge::sym::kSymbolOne;
-  auto ZERO = ge::sym::kSymbolZero;
-  // 定义轴的大小
-  auto A = ge::Symbol("A");
-  auto R = ge::Symbol("R");
-  // 定义轴
-  auto a = graph.CreateAxis("A", A);
-  auto r = graph.CreateAxis("R", R);
-  // 轴变化
+  auto A = ge::Symbol("A"), R = ge::Symbol("R");
+  auto ONE = ge::sym::kSymbolOne, ZERO = ge::sym::kSymbolZero;
+  auto a = graph.CreateAxis("A", A), r = graph.CreateAxis("R", R);
   auto [aBO, aBI] = graph.BlockSplit(a.id, "sbi", "sbo");
   auto [rO, rI] = graph.TileSplit(r.id, "sii", "sio");
-  aBI->align = ge::Symbol(1);
-  rI->align = ge::Symbol(16);
-  /*
-  // 是否需要输出x
-  if (is_addtional_output) {
-    graph.CreateOptionalAtt("additional_output", 1, 1, 1);
-  } else {
-    graph.CreateOptionalAtt("additional_output", 1, 0, 0);
-  }
-  */
+  aBI->align = ge::Symbol(1); rI->align = ge::Symbol(16);
   auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto gamma = graph.CreateContiguousData("gamma", dtypes[dtype_index], {r});
   auto beta = graph.CreateContiguousData("beta", dtypes[dtype_index], {r});
   auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", dtypes[dtype_index], {r})
                               : graph.CreateContiguousData("bias", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
-
   LOOP(*aBO) {
     LOOP(*aBI) {
-      VectorizedOutTensor xFp32({rO->id, rI->id});
-      VectorizedOutTensor xSubMean({rO->id, rI->id});
-      VectorizedOutTensor betaLocal({rO->id, rI->id});
-      VectorizedOutTensor gammaLocal({rO->id, rI->id});
-      VectorizedOutTensor y({rO->id, rI->id});
+      VectorizedOutTensor xFp32({rO->id, rI->id}), xSubMean({rO->id, rI->id}), betaLocal({rO->id, rI->id});
+      VectorizedOutTensor gammaLocal({rO->id, rI->id}), y({rO->id, rI->id});
       LOOP(*rO) {
         auto x1Local = Load("x1Local", x1).TQue(Position::kPositionVecIn, 1, 1);
         auto x2Local = Load("x2Local", x2).TQue(Position::kPositionVecIn, 1, 1);
@@ -212,7 +139,6 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
                                               rtsd)
                                             .Use(static_cast<AscOpOutput>(xSubMean)));
         auto y_out = Store("y_out", static_cast<AscOpOutput>(y));
-        // 图的输出
         if (is_addtional_output) {
           auto x_out = Store("x_out", xOut);
           auto buf1 = Output("buf1", x_out);
@@ -225,53 +151,20 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
   }
 }
 
-/*
-for aBO
-  for aBI
-    for rO
-      for rI
-        load x1
-        load x2
-        load bias
-        CalcMean
-        Store X
-        Load beta
-        Load gamma
-        CalcRstd
-        Store mean
-        Store rstd
-        CalcY
-        Store y
-*/
 void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_cast, bool is_addtional_output, int dtype_index) {
-  auto ONE = ge::sym::kSymbolOne;
-  auto ZERO = ge::sym::kSymbolZero;
-  // 定义轴的大小
-  auto A = ge::Symbol("A");
-  auto R = ge::Symbol("R");
-  // 定义轴
-  auto a = graph.CreateAxis("A", A);
-  auto r = graph.CreateAxis("R", R);
-  // 轴变化
+  auto A = ge::Symbol("A"), R = ge::Symbol("R");
+  auto ONE = ge::sym::kSymbolOne, ZERO = ge::sym::kSymbolZero;
+  auto a = graph.CreateAxis("A", A), r = graph.CreateAxis("R", R);
   auto [aBO, aBI] = graph.BlockSplit(a.id, "wbi", "wbo");
   auto [rO, rI] = graph.TileSplit(r.id, "wii", "wio");
   aBI->align = ge::Symbol(1);
   rI->align = ge::Symbol(1);
-  /*
-  // 是否需要输出x
-  if (is_addtional_output) {
-    graph.CreateOptionalAtt("additional_output", 1, 1, 1);
-  } else {
-    graph.CreateOptionalAtt("additional_output", 1, 0, 0);
-  }
-  */
   auto x1 = graph.CreateContiguousData("x1", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto x2 = graph.CreateContiguousData("x2", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
   auto gamma = graph.CreateContiguousData("gamma", dtypes[dtype_index], {r});
   auto beta = graph.CreateContiguousData("beta", dtypes[dtype_index], {r});
   auto bias = bias_broad_cast ? graph.CreateContiguousData("bias", dtypes[dtype_index], {r})
                               : graph.CreateContiguousData("bias", dtypes[dtype_index], {a, r}, {{0, -2}, {-1}});
-
   LOOP(*aBO) {
     VectorizedOutTensor workspace({aBI->id, rO->id, rI->id});
     LOOP(*aBI) {
@@ -297,7 +190,6 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
         auto gammaLocal = Load("gammaLocal", gamma).Use(biasLocal);
         auto y = VFCalcYWelford("y", x32, betaLocal, gammaLocal).Use(m);
         auto y_out = Store("y_out", y);
-        // 图的输出
         if (is_addtional_output) {
           auto x_out = Store("x_out", xOut);
           auto buf1 = Output("buf1", x_out);
