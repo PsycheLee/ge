@@ -921,6 +921,7 @@ bool ScheduleUtils::IsMicroApiSupportsScalarInput(const ge::AscNodePtr &node) {
          ge::ops::IsOps<ge::ascir_op::Ne>(node) || ge::ops::IsOps<ge::ascir_op::Le>(node) ||
          ge::ops::IsOps<ge::ascir_op::Lt>(node) || ge::ops::IsOps<ge::ascir_op::Gt>(node) ||
          ge::ops::IsOps<ge::ascir_op::Add>(node) || ge::ops::IsOps<ge::ascir_op::Min>(node) ||
-         ge::ops::IsOps<ge::ascir_op::Max>(node) || ge::ops::IsOps<ge::ascir_op::LogicalAnd>(node);
+         ge::ops::IsOps<ge::ascir_op::Max>(node) || ge::ops::IsOps<ge::ascir_op::Minimum>(node) ||
+         ge::ops::IsOps<ge::ascir_op::Maximum>(node) || ge::ops::IsOps<ge::ascir_op::LogicalAnd>(node);
 }
 }  // namespace optimize

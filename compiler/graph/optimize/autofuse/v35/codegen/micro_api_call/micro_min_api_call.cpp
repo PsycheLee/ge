@@ -19,7 +19,9 @@ Status MicroMinApiCall::Generate(const codegen::TensorManager &tensor_mng, [[may
   GE_ASSERT_TRUE(this->outputs_.size() == 1, "Min api call must have 1 output");
 
   std::stringstream ss;
-  ss << "AscendC::MicroAPI::" << this->api_name_ << (this->second_input_scalar_ ? "s" : "") << "(";
+  // 构建API调用名称，scalar输入时添加's'后缀
+  const auto api_suffix = this->second_input_scalar_ ? "s" : "";
+  ss << "AscendC::MicroAPI::" << this->api_name_ << api_suffix << "(";
   GE_ASSERT_NOTNULL(tensor_mng.GetTensor(this->outputs_[0].second));
   ss << *(tensor_mng.GetTensor(this->outputs_[0].second)) << ", ";
   GE_ASSERT_NOTNULL(tensor_mng.GetTensor(this->inputs_[0].second));
