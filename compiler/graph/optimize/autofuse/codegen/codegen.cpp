@@ -199,35 +199,6 @@ std::map<std::string, std::string> Codegen::GenerateTiling(
   return tiling_file_name_to_content;
 }
 
-Status Codegen::GenerateTilingForCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
-                                          const std::map<std::string, std::string> &symbol_source_info,
-                                          const std::string &pgo_dir, const std::string &core_num,
-                                          CVFusionTilingResult &result) const {
-  ascir::FusedScheduledResult ub_schedule_result = fused_schedule_result;
-  ascir::FusedScheduledResult common_schedule_result = fused_schedule_result;
-
-  GE_CHK_STATUS_RET(ascgen_utils::FilterCVFusionUBResult(ub_schedule_result), "filter cv fusion ub result failed");
-  GE_CHK_STATUS_RET(ascgen_utils::FilterCVFusionCommonResult(common_schedule_result),
-                    "filter cv fusion common result failed");
-
-  // 生成UB模板的代码，存在没有UB模板的场景
-  if (ascgen_utils::HasCubeUBFusedScheduled(ub_schedule_result)) {
-    GE_CHK_STATUS_RET(GenerateTiling(ub_schedule_result, symbol_source_info, pgo_dir, core_num, result.ub_tiling),
-                      "generate ub tiling failed");
-  } else {
-    GELOGI("Has no cube ub fused schedule result, no need to generate ub tiling");
-  }
-
-  // 生成兜底模板的代码，必须有兜底模板
-  GE_ASSERT_TRUE(ascgen_utils::HasCubeCommonFusedScheduled(common_schedule_result),
-                 "common schedule result must exist for cv fusion");
-  GE_CHK_STATUS_RET(
-      GenerateTiling(common_schedule_result, symbol_source_info, pgo_dir, core_num, result.common_tiling),
-      "generate common tiling failed");
-
-  return ge::SUCCESS;
-}
-
 std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                         const std::map<std::string, string> &shape_info) const {
   InfershapeGen gen;
