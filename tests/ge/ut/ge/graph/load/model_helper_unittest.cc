@@ -65,8 +65,6 @@ constexpr const char *kPortableOpEmptyTypeForModelHelper = "ModelHelperPortableO
 constexpr const char *kPortableOpSerializeFailTypeForModelHelper = "ModelHelperPortableOpSerializeFailForUt";
 constexpr const char *kNonPortableOpTypeForModelHelper = "ModelHelperNonPortableOpForUt";
 constexpr const char *kUnregisteredPortableOpTypeForModelHelper = "ModelHelperUnregisteredPortableOpForUt";
-constexpr const char *kCustomOpCacheDirEnvForModelHelper = "GE_CUSTOM_OP_CACHE_DIR";
-constexpr const char *kFallbackRestoreRootForModelHelper = "/tmp/ge_custom_ops/";
 const std::vector<uint8_t> kPortableKernelBinForModelHelper = {0x11U, 0x22U, 0x33U};
 
 static bool FindNotLoadedSystemSoForModelHelperUt(std::string &so_path) {
@@ -189,18 +187,8 @@ static OpSoBinPtr BuildCustomOpSoBinForModelHelperUt(const std::string &so_name,
                                    SoBinType::kCustomOp);
 }
 
-static void CleanupPathForModelHelperUt(const std::string &path) {
-  if ((path.empty()) || (mmAccess2(path.c_str(), M_F_OK) != EN_OK)) {
-    return;
-  }
-  (void)mmUnlink(path.c_str());
-}
-
-static void CleanupDirForModelHelperUt(const std::string &path) {
-  if ((path.empty()) || (mmAccess2(path.c_str(), M_F_OK) != EN_OK)) {
-    return;
-  }
-  (void)mmRmdir(path.c_str());
+static std::string BuildProcFdPathForModelHelperUt(const int32_t fd) {
+  return "/proc/self/fd/" + std::to_string(fd);
 }
 
 class ModelHelperPortableOpForUt : public PortableOp {
@@ -1416,10 +1404,7 @@ TEST_F(UtestModelHelper, LoadOpSoBinCustomTypeInvalidPayloadShouldFail) {
   EXPECT_NE(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
 }
 
-TEST_F(UtestModelHelper, CustomOpSoLoaderCleanupFallbackDirRemovesRestoredSoAndTempDir) {
-  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
-  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, "", 1);
-
+TEST_F(UtestModelHelper, CustomOpSoLoaderLoadSuccessAndCleanupShouldReleaseHandleAndFd) {
   std::string source_so_path;
   ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
   std::vector<char_t> so_data;
@@ -1427,72 +1412,58 @@ TEST_F(UtestModelHelper, CustomOpSoLoaderCleanupFallbackDirRemovesRestoredSoAndT
   const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_fallback_ut.so", "vendor_ut", so_data);
   ASSERT_NE(so_bin, nullptr);
 
-  std::string restored_so_path;
-  std::string restored_dir;
+  std::string so_key;
+  std::string fd_path;
   {
     CustomOpSoLoader loader;
     ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
-    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
-    restored_so_path = loader.loaded_handles_.begin()->first;
-    ASSERT_EQ(restored_so_path.find(kFallbackRestoreRootForModelHelper), 0U);
-    const auto slash_pos = restored_so_path.rfind('/');
-    ASSERT_NE(slash_pos, std::string::npos);
-    restored_dir = restored_so_path.substr(0U, slash_pos);
-    ASSERT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
-    ASSERT_EQ(mmAccess2(restored_dir.c_str(), M_F_OK), EN_OK);
+    ASSERT_EQ(loader.loaded_states_.size(), 1U);
+    so_key = loader.loaded_states_.begin()->first;
+    const auto &state = loader.loaded_states_.begin()->second;
+    ASSERT_NE(state.handle, nullptr);
+    ASSERT_NE(state.mem_fd, -1);
+    fd_path = BuildProcFdPathForModelHelperUt(state.mem_fd);
+    ASSERT_EQ(mmAccess2(fd_path.c_str(), M_F_OK), EN_OK);
 
     loader.Cleanup();
-    EXPECT_TRUE(loader.loaded_handles_.empty());
+    EXPECT_TRUE(loader.loaded_states_.empty());
   }
 
-  EXPECT_NE(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
-  EXPECT_NE(mmAccess2(restored_dir.c_str(), M_F_OK), EN_OK);
-
-  CleanupPathForModelHelperUt(restored_so_path);
-  CleanupDirForModelHelperUt(restored_dir);
+  EXPECT_FALSE(so_key.empty());
+  EXPECT_NE(mmAccess2(fd_path.c_str(), M_F_OK), EN_OK);
 }
 
-TEST_F(UtestModelHelper, CustomOpSoLoaderCleanupKeepsUserCacheDirAndClosesHandle) {
-  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
+TEST_F(UtestModelHelper, CustomOpSoLoaderShouldIgnoreLegacyCacheDirEnvAndNeverWriteDiskSo) {
+  ScopedEnvVarForModelHelperUt env_guard("GE_CUSTOM_OP_CACHE_DIR");
+  const std::string cache_dir =
+      "/tmp/custom_op_loader_env_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid());
+  (void)mmRmdir(cache_dir.c_str());
+  ASSERT_EQ(CreateDir(cache_dir), 0);
+  ASSERT_EQ(mmSetEnv("GE_CUSTOM_OP_CACHE_DIR", cache_dir.c_str(), 1), EN_OK);
+
   std::string source_so_path;
   ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
   std::vector<char_t> so_data;
   ASSERT_TRUE(ReadSoDataForModelHelperUt(source_so_path, so_data));
-  const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_user_dir_ut.so", "vendor_ut", so_data);
+  const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_cache_env_ut.so", "vendor_ut", so_data);
   ASSERT_NE(so_bin, nullptr);
 
-  const std::string cache_dir =
-      "/tmp/custom_op_loader_ut_cache_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid());
-  CleanupDirForModelHelperUt(cache_dir);
-  ASSERT_EQ(CreateDir(cache_dir), 0);
-  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, cache_dir.c_str(), 1);
-
-  std::string restored_so_path;
+  const std::string expected_disk_so_path = cache_dir + "/vendor_ut_libcustom_op_loader_cache_env_ut.so";
   {
     CustomOpSoLoader loader;
     ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
-    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
-    restored_so_path = loader.loaded_handles_.begin()->first;
-    ASSERT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
-
+    ASSERT_EQ(loader.loaded_states_.size(), 1U);
+    EXPECT_NE(mmAccess2(expected_disk_so_path.c_str(), M_F_OK), EN_OK);
     loader.Cleanup();
-    EXPECT_TRUE(loader.loaded_handles_.empty());
+    EXPECT_TRUE(loader.loaded_states_.empty());
   }
 
-  void *no_load_handle = dlopen(restored_so_path.c_str(), RTLD_NOW | RTLD_NOLOAD);
-  EXPECT_EQ(no_load_handle, nullptr);
-  if (no_load_handle != nullptr) {
-    (void)dlclose(no_load_handle);
-  }
   EXPECT_EQ(mmAccess2(cache_dir.c_str(), M_F_OK), EN_OK);
-  EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
-
-  CleanupPathForModelHelperUt(restored_so_path);
-  CleanupDirForModelHelperUt(cache_dir);
+  EXPECT_NE(mmAccess2(expected_disk_so_path.c_str(), M_F_OK), EN_OK);
+  (void)mmRmdir(cache_dir.c_str());
 }
 
 TEST_F(UtestModelHelper, CustomOpSoLoaderLoadSamePathSameContentSkipsReload) {
-  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
   std::string source_so_path;
   ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
   std::vector<char_t> so_data;
@@ -1500,38 +1471,32 @@ TEST_F(UtestModelHelper, CustomOpSoLoaderLoadSamePathSameContentSkipsReload) {
   const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_same_path_ut.so", "vendor_ut", so_data);
   ASSERT_NE(so_bin, nullptr);
 
-  const std::string cache_dir =
-      "/tmp/custom_op_loader_ut_same_content_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid());
-  CleanupDirForModelHelperUt(cache_dir);
-  ASSERT_EQ(CreateDir(cache_dir), 0);
-  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, cache_dir.c_str(), 1);
-
-  std::string restored_so_path;
   {
     CustomOpSoLoader loader;
     ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
-    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
-    ASSERT_EQ(loader.loaded_bin_fingerprints_.size(), 1U);
-    restored_so_path = loader.loaded_handles_.begin()->first;
+    ASSERT_EQ(loader.loaded_states_.size(), 1U);
+    const auto first_it = loader.loaded_states_.begin();
+    const auto first_key = first_it->first;
+    const auto first_state = first_it->second;
+    ASSERT_NE(first_state.handle, nullptr);
+    ASSERT_NE(first_state.mem_fd, -1);
+    ASSERT_EQ(mmAccess2(BuildProcFdPathForModelHelperUt(first_state.mem_fd).c_str(), M_F_OK), EN_OK);
 
     ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
-    EXPECT_EQ(loader.loaded_handles_.size(), 1U);
-    EXPECT_EQ(loader.loaded_bin_fingerprints_.size(), 1U);
-    EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+    ASSERT_EQ(loader.loaded_states_.size(), 1U);
+    const auto second_it = loader.loaded_states_.find(first_key);
+    ASSERT_NE(second_it, loader.loaded_states_.end());
+    EXPECT_EQ(second_it->second.handle, first_state.handle);
+    EXPECT_EQ(second_it->second.mem_fd, first_state.mem_fd);
+    EXPECT_EQ(second_it->second.fingerprint.bin_size, first_state.fingerprint.bin_size);
+    EXPECT_EQ(second_it->second.fingerprint.content_hash, first_state.fingerprint.content_hash);
 
     loader.Cleanup();
-    EXPECT_TRUE(loader.loaded_handles_.empty());
-    EXPECT_TRUE(loader.loaded_bin_fingerprints_.empty());
+    EXPECT_TRUE(loader.loaded_states_.empty());
   }
-
-  EXPECT_EQ(mmAccess2(cache_dir.c_str(), M_F_OK), EN_OK);
-  EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
-  CleanupPathForModelHelperUt(restored_so_path);
-  CleanupDirForModelHelperUt(cache_dir);
 }
 
 TEST_F(UtestModelHelper, CustomOpSoLoaderLoadSamePathDifferentContentShouldFail) {
-  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
   std::string source_so_path;
   ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
   std::vector<char_t> so_data;
@@ -1547,33 +1512,26 @@ TEST_F(UtestModelHelper, CustomOpSoLoaderLoadSamePathDifferentContentShouldFail)
                                                                    modified_so_data);
   ASSERT_NE(modified_so_bin, nullptr);
 
-  const std::string cache_dir =
-      "/tmp/custom_op_loader_ut_conflict_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid());
-  CleanupDirForModelHelperUt(cache_dir);
-  ASSERT_EQ(CreateDir(cache_dir), 0);
-  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, cache_dir.c_str(), 1);
-
-  std::string restored_so_path;
   {
     CustomOpSoLoader loader;
     ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
-    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
-    ASSERT_EQ(loader.loaded_bin_fingerprints_.size(), 1U);
-    restored_so_path = loader.loaded_handles_.begin()->first;
+    ASSERT_EQ(loader.loaded_states_.size(), 1U);
+    const auto first_it = loader.loaded_states_.begin();
+    const auto first_key = first_it->first;
+    const auto first_state = first_it->second;
 
     EXPECT_NE(loader.LoadCustomOpSoBins({modified_so_bin}), SUCCESS);
-    EXPECT_EQ(loader.loaded_handles_.size(), 1U);
-    EXPECT_EQ(loader.loaded_bin_fingerprints_.size(), 1U);
+    ASSERT_EQ(loader.loaded_states_.size(), 1U);
+    const auto second_it = loader.loaded_states_.find(first_key);
+    ASSERT_NE(second_it, loader.loaded_states_.end());
+    EXPECT_EQ(second_it->second.handle, first_state.handle);
+    EXPECT_EQ(second_it->second.mem_fd, first_state.mem_fd);
+    EXPECT_EQ(second_it->second.fingerprint.bin_size, first_state.fingerprint.bin_size);
+    EXPECT_EQ(second_it->second.fingerprint.content_hash, first_state.fingerprint.content_hash);
 
     loader.Cleanup();
-    EXPECT_TRUE(loader.loaded_handles_.empty());
-    EXPECT_TRUE(loader.loaded_bin_fingerprints_.empty());
+    EXPECT_TRUE(loader.loaded_states_.empty());
   }
-
-  EXPECT_EQ(mmAccess2(cache_dir.c_str(), M_F_OK), EN_OK);
-  EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
-  CleanupPathForModelHelperUt(restored_so_path);
-  CleanupDirForModelHelperUt(cache_dir);
 }
 
 TEST_F(UtestModelHelper, LoadOpSoBinDataFail)
