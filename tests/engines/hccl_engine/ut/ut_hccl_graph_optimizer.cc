@@ -1405,103 +1405,42 @@ TEST_F(HcomGraphOptimizerTest, ut_SetHcclOpParam)
 
     // 准备测试参数
     HcomOpParam hcomOpParam;
-    OpParamGraphModePtr opParamPtr = reinterpret_cast<OpParamGraphModePtr>(0x12345678);
     std::string sCollectiveType;
+    OpParamGraphModePtr opParamPtr = reinterpret_cast<OpParamGraphModePtr>(0x12345678);
     std::vector<int64_t> sendCounts;
     std::vector<int64_t> sendDispls;
     std::vector<int64_t> recvCounts;
     std::vector<int64_t> recvDispls;
 
-    // 模拟必要的函数调用
-    MOCKER(CheckSupportedOP)
-    .expects(atMost(1))
-    .with(mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
+    // // 模拟IsUsingOpenSource返回true，使用开源版本
+    // MOCKER(IsUsingOpenSource)
+    // .expects(atMost(1))
+    // .with(outBound(true))
+    // .will(returnValue(HCCL_SUCCESS));
 
-    // 模拟HcceSetOpParamGraphModeOpType函数
-    MOCKER(HcceSetOpParamGraphModeOpType)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
+    // // 模拟HcceCreateOpParamGraphMode函数
+    // OpParamGraphModePtr opParamPtr = reinterpret_cast<OpParamGraphModePtr>(0x12345678);
+    // MOCKER(HcceCreateOpParamGraphMode)
+    // .expects(atMost(1))
+    // .with(outBound(opParamPtr))
+    // .will(returnValue(HCCL_SUCCESS));
 
-    // 模拟HcomOpUtils::ConversionOpDataType函数
-    MOCKER(&HcomOpUtils::ConversionOpDataType)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
+    // // 模拟SetHcclOpParam函数
+    // MOCKER(SetHcclOpParam)
+    // .expects(atMost(1))
+    // .will(returnValue(HCCL_SUCCESS));
 
-    // 模拟HcceSetOpParamGraphModeDataType函数
-    MOCKER(HcceSetOpParamGraphModeDataType)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
+    // // 模拟HcceCalcOpResOfflineGraphMode函数
+    // MOCKER(HcceCalcOpResOfflineGraphMode)
+    // .expects(atMost(1))
+    // .with(mockcpp::any(), outBound(&opMemSize), outBound(&streamNum), outBound(&taskNum), outBound(&aivCoreNum))
+    // .will(returnValue(HCCL_SUCCESS));
 
-    // 模拟GetCommFromOpDesc函数
-    MOCKER(GetCommFromOpDesc)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
+    // // 模拟IsOfflineCompilation返回true
+    // MOCKER(IsOfflineCompilation)
+    // .expects(atMost(1))
+    // .will(returnValue(true));
 
-    // 模拟IsOfflineCompilation函数
-    MOCKER(IsOfflineCompilation)
-    .expects(atMost(1))
-    .will(returnValue(true));
-
-    // 模拟HcceSetOpParamGraphModeRankSize函数
-    MOCKER(HcceSetOpParamGraphModeRankSize)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 模拟GetCountFromOpDesc函数
-    MOCKER(&HcomGraphOptimizer::GetCountFromOpDesc)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 模拟HcceSetOpParamGraphModeCount函数
-    MOCKER(HcceSetOpParamGraphModeCount)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 模拟HcomOpUtils::GetReduction函数
-    MOCKER(&HcomOpUtils::GetReduction)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 模拟GetDeterministic函数
-    MOCKER(GetDeterministic)
-    .expects(atMost(1))
-    .with(mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 模拟HcceSetOpParamGraphModeReduceOp函数
-    MOCKER(HcceSetOpParamGraphModeReduceOp)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 模拟HcceSetOpParamGraphModeDeterministic函数
-    MOCKER(HcceSetOpParamGraphModeDeterministic)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 模拟HcomOpUtils::GetAivCoreLimit函数
-    MOCKER(&HcomOpUtils::GetAivCoreLimit)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 模拟HcceSetOpParamGraphModeAivCoreLimit函数
-    MOCKER(HcceSetOpParamGraphModeAivCoreLimit)
-    .expects(atMost(1))
-    .with(mockcpp::any(), mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    // 测试SetHcclOpParam方法
     HcclResult ret = graphOptimizer.SetHcclOpParam(*addedNodePtr0, &hcomOpParam, opParamPtr, sCollectiveType, 
                                                   sendCounts, sendDispls, recvCounts, recvDispls);
     EXPECT_EQ(ret, HCCL_SUCCESS);
