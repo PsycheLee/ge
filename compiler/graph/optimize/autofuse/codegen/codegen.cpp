@@ -168,17 +168,6 @@ Status Codegen::GenerateTilingForInductor(
   return ge::SUCCESS;
 }
 
-std::map<std::string, std::string> Codegen::GenerateTilingForInductor(
-    const ascir::FusedScheduledResult &fused_schedule_result) const {
-  std::map<std::string, std::string> tiling_file_name_to_content;
-  const auto ret = GenerateTilingForInductor(fused_schedule_result, tiling_file_name_to_content);
-  GE_CHK_BOOL_EXEC(ret == ge::SUCCESS,
-                   return tiling_file_name_to_content,
-                   "GenerateTilingForInductor failed, graph:%s",
-                   fused_schedule_result.fused_graph_name.GetString());
-  return tiling_file_name_to_content;
-}
-
 Status Codegen::GenerateTiling(
     const ascir::FusedScheduledResult &fused_schedule_result,
     const std::map<std::string, std::string> &shape_info, const std::string &pgo_dir,
@@ -190,19 +179,6 @@ Status Codegen::GenerateTiling(
                            pair.second.c_str());
   }
   return ge::SUCCESS;
-}
-
-std::map<std::string, std::string> Codegen::GenerateTiling(
-    const ascir::FusedScheduledResult &fused_schedule_result,
-    const std::map<std::string, std::string> &shape_info, const std::string &pgo_dir,
-    const std::string &core_num) const {
-  std::map<std::string, std::string> tiling_file_name_to_content;
-  const auto ret = GenerateTiling(fused_schedule_result, shape_info, pgo_dir, core_num, tiling_file_name_to_content);
-  GE_CHK_BOOL_EXEC(ret == ge::SUCCESS,
-                   return tiling_file_name_to_content,
-                   "GenerateTiling failed, graph:%s",
-                   fused_schedule_result.fused_graph_name.GetString());
-  return tiling_file_name_to_content;
 }
 
 std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
