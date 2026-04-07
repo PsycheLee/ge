@@ -1866,5 +1866,149 @@ TEST_F(UtestGeExecutor, test_ge_initialize_without_hccl) {
     {OPTION_EXEC_HCCL_FLAG, "0"}});
   EXPECT_EQ(executor.Initialize(options), SUCCESS);
 }
+
+TEST_F(UtestGeExecutor, SetDynamicBatchSize_InvalidModelId) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  
+  uint32_t model_id = 999999;
+  uint64_t dynamic_batch_size = 4;
+  auto ret = executor.SetDynamicBatchSize(model_id, dynamic_batch_size);
+  EXPECT_NE(ret, SUCCESS);
+  
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicBatchSize_InvalidBatchSize) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  
+  uint32_t model_id = 0;
+  uint64_t dynamic_batch_size = 0;
+  auto ret = executor.SetDynamicBatchSize(model_id, dynamic_batch_size);
+  EXPECT_NE(ret, SUCCESS);
+  
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicImageSize_InvalidModelId) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  
+  uint32_t model_id = 999999;
+  uint32_t image_height = 224;
+  uint32_t image_width = 224;
+  auto ret = executor.SetDynamicImageSize(model_id, image_height, image_width);
+  EXPECT_NE(ret, SUCCESS);
+  
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicImageSize_InvalidSize) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  
+  uint32_t model_id = 0;
+  uint32_t image_height = 0;
+  uint32_t image_width = 0;
+  auto ret = executor.SetDynamicImageSize(model_id, image_height, image_width);
+  EXPECT_NE(ret, SUCCESS);
+  
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicDims_InvalidModelId) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  
+  uint32_t model_id = 999999;
+  std::vector<int64_t> dynamic_dims = {4, 224, 224};
+  auto ret = executor.SetDynamicDims(model_id, dynamic_dims);
+  EXPECT_NE(ret, SUCCESS);
+  
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicDims_EmptyDims) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  
+  uint32_t model_id = 0;
+  std::vector<int64_t> dynamic_dims;
+  auto ret = executor.SetDynamicDims(model_id, dynamic_dims);
+  EXPECT_NE(ret, SUCCESS);
+  
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicAippData_InvalidModelId) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  
+  uint32_t model_id = 999999;
+  std::string aipp_data;
+  auto ret = executor.SetDynamicAippData(model_id, aipp_data);
+  EXPECT_NE(ret, SUCCESS);
+  
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicAippData_EmptyData) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  
+  uint32_t model_id = 0;
+  std::string aipp_data;
+  auto ret = executor.SetDynamicAippData(model_id, aipp_data);
+  EXPECT_NE(ret, SUCCESS);
+  
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicBatchSize_AfterFinalize) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+  
+  uint32_t model_id = 0;
+  uint64_t dynamic_batch_size = 4;
+  auto ret = executor.SetDynamicBatchSize(model_id, dynamic_batch_size);
+  EXPECT_NE(ret, SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicImageSize_AfterFinalize) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+  
+  uint32_t model_id = 0;
+  uint32_t image_height = 224;
+  uint32_t image_width = 224;
+  auto ret = executor.SetDynamicImageSize(model_id, image_height, image_width);
+  EXPECT_NE(ret, SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicDims_AfterFinalize) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+  
+  uint32_t model_id = 0;
+  std::vector<int64_t> dynamic_dims = {4, 224, 224};
+  auto ret = executor.SetDynamicDims(model_id, dynamic_dims);
+  EXPECT_NE(ret, SUCCESS);
+}
+
+TEST_F(UtestGeExecutor, SetDynamicAippData_AfterFinalize) {
+  GeExecutor executor;
+  EXPECT_EQ(executor.Initialize(), SUCCESS);
+  EXPECT_EQ(executor.Finalize(), SUCCESS);
+  
+  uint32_t model_id = 0;
+  std::string aipp_data = "test_aipp_data";
+  auto ret = executor.SetDynamicAippData(model_id, aipp_data);
+  EXPECT_NE(ret, SUCCESS);
+}
+
 } // namespace ge
 
