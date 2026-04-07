@@ -11,23 +11,25 @@
 #include "common/helper/custom_op_so_loader.h"
 
 #include <cerrno>
-#include <cstdlib>
+#include <cstddef>
 #include <cstdint>
+#include <unistd.h>
+#include <sys/syscall.h>
 #include <utility>
 #include <vector>
 
 #include "common/checker.h"
-#include "common/helper/file_saver.h"
 #include "framework/common/debug/log.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
 
 namespace ge {
 namespace {
-constexpr const char_t *kCustomOpCacheDirEnv = "GE_CUSTOM_OP_CACHE_DIR";
-constexpr const char_t *kFallbackRestoreRoot = "/tmp/ge_custom_ops/";
 constexpr uint64_t kFnvOffsetBasis = 14695981039346656037ULL;
 constexpr uint64_t kFnvPrime = 1099511628211ULL;
+constexpr int32_t kInvalidFd = -1;
+constexpr const char_t *kProcFdPrefix = "/proc/self/fd/";
+constexpr const char_t *kNoDiskFallbackHint = "strict no-disk-fallback is enabled.";
 
 uint64_t CalculateFnv1a64(const uint8_t *data, const size_t data_len) {
   uint64_t hash = kFnvOffsetBasis;
@@ -36,6 +38,16 @@ uint64_t CalculateFnv1a64(const uint8_t *data, const size_t data_len) {
     hash *= kFnvPrime;
   }
   return hash;
+}
+
+int32_t CreateMemFdBySyscall(const std::string &name) {
+#if defined(__NR_memfd_create)
+  return static_cast<int32_t>(syscall(__NR_memfd_create, name.c_str(), 0));
+#else
+  (void)name;
+  errno = ENOSYS;
+  return kInvalidFd;
+#endif
 }
 }
 
@@ -48,37 +60,10 @@ CustomOpSoLoader::~CustomOpSoLoader() {
   Cleanup();
 }
 
-bool CustomOpSoLoader::IsPathUsable(const std::string &path) const {
-  if (path.empty()) {
-    return false;
-  }
-  if ((CreateDir(path) != 0) || (mmAccess2(path.c_str(), M_W_OK) != EN_OK)) {
-    GELOGW("[CustomOpSoLoader] cache dir[%s] is not usable.", path.c_str());
-    return false;
-  }
-  return true;
-}
-
-Status CustomOpSoLoader::GetRestoreDir(std::string &restore_dir, bool &is_fallback_restore_dir) {
-  is_fallback_restore_dir = false;
-  const char *cache_dir = std::getenv(kCustomOpCacheDirEnv);
-  if ((cache_dir != nullptr) && IsPathUsable(cache_dir)) {
-    restore_dir = cache_dir;
-    return SUCCESS;
-  }
-
-  restore_dir = std::string(kFallbackRestoreRoot) + std::to_string(mmGetPid());
-  GE_ASSERT_TRUE(IsPathUsable(restore_dir), "fallback restore dir[%s] is not usable.", restore_dir.c_str());
-  is_fallback_restore_dir = true;
-  return SUCCESS;
-}
-
-Status CustomOpSoLoader::GetRestoreSoPath(const OpSoBinPtr &op_so_bin, const std::string &restore_dir,
-                                          std::string &so_path) const {
+Status CustomOpSoLoader::GetSoKey(const OpSoBinPtr &op_so_bin, std::string &so_key) const {
   GE_ASSERT_NOTNULL(op_so_bin);
-  const std::string file_name =
-      GetSanitizedName(op_so_bin->GetVendorName()) + "_" + GetSanitizedName(op_so_bin->GetSoName());
-  so_path = restore_dir + "/" + file_name;
+  so_key = GetSanitizedName(op_so_bin->GetVendorName()) + "_" + GetSanitizedName(op_so_bin->GetSoName());
+  GE_ASSERT_TRUE(!so_key.empty(), "custom op so key is empty.");
   return SUCCESS;
 }
 
@@ -94,26 +79,52 @@ Status CustomOpSoLoader::CalculateSoBinFingerprint(const OpSoBinPtr &op_so_bin,
   return SUCCESS;
 }
 
-Status CustomOpSoLoader::RestoreSoBin(const OpSoBinPtr &op_so_bin, const std::string &so_path) const {
-  GE_ASSERT_NOTNULL(op_so_bin);
-  GE_ASSERT_TRUE(op_so_bin->GetBinData() != nullptr, "so[%s] bin data is null.", op_so_bin->GetSoName().c_str());
-  GE_ASSERT_TRUE(op_so_bin->GetBinDataSize() > 0U, "so[%s] bin data size is zero.", op_so_bin->GetSoName().c_str());
-
-  GE_ASSERT_SUCCESS(FileSaver::SaveToFile(so_path, static_cast<const void *>(op_so_bin->GetBinData()),
-                                          op_so_bin->GetBinDataSize(), false),
-                    "save custom op so[%s] to file[%s] failed.", op_so_bin->GetSoName().c_str(), so_path.c_str());
+Status CustomOpSoLoader::CreateSoMemFd(const std::string &so_key, int32_t &mem_fd) const {
+  GE_ASSERT_TRUE(!so_key.empty(), "custom op so key is empty.");
+  const int32_t fd = CreateMemFdBySyscall(so_key);
+  GE_ASSERT_TRUE(fd != kInvalidFd,
+                 "[CustomOpSoLoader] create memfd for custom op so[%s] failed, errno:%d, %s",
+                 so_key.c_str(), errno, kNoDiskFallbackHint);
+  const std::string proc_fd_path = std::string(kProcFdPrefix) + std::to_string(fd);
+  if (mmAccess2(proc_fd_path.c_str(), M_R_OK) != EN_OK) {
+    GELOGE(FAILED,
+           "[CustomOpSoLoader] proc fd path[%s] is not readable for custom op so[%s], errno:%d, %s",
+           proc_fd_path.c_str(), so_key.c_str(), errno, kNoDiskFallbackHint);
+    (void)mmClose(fd);
+    return FAILED;
+  }
+  mem_fd = fd;
   return SUCCESS;
 }
 
-Status CustomOpSoLoader::DlopenSo(const std::string &so_path) {
-  if (loaded_handles_.find(so_path) != loaded_handles_.end()) {
-    return SUCCESS;
+Status CustomOpSoLoader::WriteSoBinToFd(const OpSoBinPtr &op_so_bin, const int32_t mem_fd) const {
+  GE_ASSERT_NOTNULL(op_so_bin);
+  GE_ASSERT_TRUE(mem_fd != kInvalidFd, "mem fd is invalid for custom op so[%s].", op_so_bin->GetSoName().c_str());
+  GE_ASSERT_TRUE(op_so_bin->GetBinData() != nullptr, "so[%s] bin data is null.", op_so_bin->GetSoName().c_str());
+  GE_ASSERT_TRUE(op_so_bin->GetBinDataSize() > 0U, "so[%s] bin data size is zero.", op_so_bin->GetSoName().c_str());
+  size_t written_len = 0U;
+  const auto *bin_data = reinterpret_cast<const uint8_t *>(op_so_bin->GetBinData());
+  const size_t bin_size = static_cast<size_t>(op_so_bin->GetBinDataSize());
+  while (written_len < bin_size) {
+    const ssize_t current_write_len = write(mem_fd, bin_data + written_len, bin_size - written_len);
+    GE_ASSERT_TRUE(current_write_len > 0,
+                   "[CustomOpSoLoader] write memfd for custom op so[%s] failed, errno:%d",
+                   op_so_bin->GetSoName().c_str(), errno);
+    written_len += static_cast<size_t>(current_write_len);
   }
+  GE_ASSERT_TRUE(lseek(mem_fd, 0, SEEK_SET) != -1,
+                 "[CustomOpSoLoader] reset memfd for custom op so[%s] failed, errno:%d",
+                 op_so_bin->GetSoName().c_str(), errno);
+  return SUCCESS;
+}
+
+Status CustomOpSoLoader::DlopenSoByFd(const int32_t mem_fd, void *&handle) const {
+  GE_ASSERT_TRUE(mem_fd != kInvalidFd, "mem fd is invalid when loading custom op so.");
+  const std::string so_path = std::string(kProcFdPrefix) + std::to_string(mem_fd);
   const int32_t open_flag =
       static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) | static_cast<uint32_t>(MMPA_RTLD_GLOBAL));
-  void *handle = mmDlopen(so_path.c_str(), open_flag);
+  handle = mmDlopen(so_path.c_str(), open_flag);
   GE_ASSERT_TRUE(handle != nullptr, "dlopen custom op so[%s] failed, errmsg:%s", so_path.c_str(), mmDlerror());
-  loaded_handles_[so_path] = handle;
   GELOGI("[CustomOpSoLoader] dlopen custom op so[%s] success.", so_path.c_str());
   return SUCCESS;
 }
@@ -123,65 +134,58 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
     return SUCCESS;
   }
   std::lock_guard<std::mutex> lock(mutex_);
-  std::string restore_dir;
-  bool is_fallback_restore_dir = false;
-  GE_ASSERT_SUCCESS(GetRestoreDir(restore_dir, is_fallback_restore_dir));
-  if (is_fallback_restore_dir) {
-    fallback_restore_dirs_.insert(restore_dir);
-  }
   for (const auto &so_bin : custom_so_bins) {
-    std::string so_path;
-    GE_ASSERT_SUCCESS(GetRestoreSoPath(so_bin, restore_dir, so_path));
+    std::string so_key;
+    GE_ASSERT_SUCCESS(GetSoKey(so_bin, so_key));
     SoBinFingerprint current_fingerprint;
     GE_ASSERT_SUCCESS(CalculateSoBinFingerprint(so_bin, current_fingerprint));
-    const auto loaded_handle_it = loaded_handles_.find(so_path);
-    if (loaded_handle_it != loaded_handles_.end()) {
-      const auto loaded_fingerprint_it = loaded_bin_fingerprints_.find(so_path);
-      GE_ASSERT_TRUE(loaded_fingerprint_it != loaded_bin_fingerprints_.end(),
-                     "fingerprint for loaded custom op so[%s] is missing.", so_path.c_str());
-      if (loaded_fingerprint_it->second == current_fingerprint) {
-        GELOGI("[CustomOpSoLoader] custom op so[%s] already loaded with same content, skip reload.", so_path.c_str());
+    const auto loaded_state_it = loaded_states_.find(so_key);
+    if (loaded_state_it != loaded_states_.end()) {
+      if (loaded_state_it->second.fingerprint == current_fingerprint) {
+        GELOGI("[CustomOpSoLoader] custom op so key[%s] already loaded with same content, skip reload.",
+               so_key.c_str());
         continue;
       }
-      GELOGE(FAILED, "[CustomOpSoLoader] custom op so path[%s] already loaded with different content.",
-             so_path.c_str());
+      GELOGE(FAILED, "[CustomOpSoLoader] custom op so key[%s] already loaded with different content.",
+             so_key.c_str());
       return FAILED;
     }
-    GE_ASSERT_SUCCESS(RestoreSoBin(so_bin, so_path));
-    if (is_fallback_restore_dir) {
-      fallback_restore_so_paths_.insert(so_path);
+    int32_t mem_fd = kInvalidFd;
+    GE_ASSERT_SUCCESS(CreateSoMemFd(so_key, mem_fd));
+    if (WriteSoBinToFd(so_bin, mem_fd) != SUCCESS) {
+      (void)mmClose(mem_fd);
+      return FAILED;
     }
-    GE_ASSERT_SUCCESS(DlopenSo(so_path));
-    loaded_bin_fingerprints_[so_path] = current_fingerprint;
+    void *handle = nullptr;
+    if (DlopenSoByFd(mem_fd, handle) != SUCCESS) {
+      (void)mmClose(mem_fd);
+      return FAILED;
+    }
+    const auto emplace_ret = loaded_states_.emplace(so_key, LoadedSoState{current_fingerprint, handle, mem_fd});
+    if (!emplace_ret.second) {
+      if (handle != nullptr) {
+        (void)mmDlclose(handle);
+      }
+      (void)mmClose(mem_fd);
+      GELOGE(FAILED, "[CustomOpSoLoader] emplace loaded custom op so key[%s] failed.", so_key.c_str());
+      return FAILED;
+    }
   }
   return SUCCESS;
 }
 
 void CustomOpSoLoader::Cleanup() {
   std::lock_guard<std::mutex> lock(mutex_);
-  for (const auto &loaded_handle : loaded_handles_) {
-    if (loaded_handle.second == nullptr) {
-      continue;
+  for (const auto &loaded_state : loaded_states_) {
+    if ((loaded_state.second.handle != nullptr) && (mmDlclose(loaded_state.second.handle) != 0)) {
+      GELOGW("[CustomOpSoLoader] dlclose custom op so key[%s] failed, errmsg:%s",
+             loaded_state.first.c_str(), mmDlerror());
     }
-    if (mmDlclose(loaded_handle.second) != 0) {
-      GELOGW("[CustomOpSoLoader] dlclose custom op so[%s] failed, errmsg:%s", loaded_handle.first.c_str(), mmDlerror());
-    }
-  }
-  loaded_handles_.clear();
-  loaded_bin_fingerprints_.clear();
-
-  for (const auto &so_path : fallback_restore_so_paths_) {
-    if ((mmAccess2(so_path.c_str(), M_F_OK) == EN_OK) && (mmUnlink(so_path.c_str()) != 0)) {
-      GELOGW("[CustomOpSoLoader] remove fallback custom op so[%s] failed, errno:%d", so_path.c_str(), errno);
+    if ((loaded_state.second.mem_fd != kInvalidFd) && (mmClose(loaded_state.second.mem_fd) != EN_OK)) {
+      GELOGW("[CustomOpSoLoader] close mem fd for custom op so key[%s] failed, errno:%d",
+             loaded_state.first.c_str(), errno);
     }
   }
-  fallback_restore_so_paths_.clear();
-
-  for (const auto &restore_dir : fallback_restore_dirs_) {
-    if ((mmAccess2(restore_dir.c_str(), M_F_OK) == EN_OK) && (mmRmdir(restore_dir.c_str()) != 0)) {
-      GELOGW("[CustomOpSoLoader] remove fallback restore dir[%s] failed, errno:%d", restore_dir.c_str(), errno);
-    }
-  }
-  fallback_restore_dirs_.clear();
+  loaded_states_.clear();
 }
 }  // namespace ge
