@@ -1394,6 +1394,121 @@ HcclResult GetOffDeviceTypeWithoutDevMock(DevType &devType)
     return HCCL_SUCCESS;
 }
 
+TEST_F(HcomGraphOptimizerTest, ut_SetHcclOpParam)
+{
+    // 测试SetHcclOpParam函数
+    HcomGraphOptimizer graphOptimizer;
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
+    auto descPtr0 = std::make_shared<ge::OpDesc>("Allreduce0", HCCL_KERNEL_OP_TYPE_ALLREDUCE);
+    auto addedNodePtr0 = graph->AddNode(descPtr0);
+    EXPECT_NE(addedNodePtr0, nullptr);
+
+    // 准备测试参数
+    HcomOpParam hcomOpParam;
+    OpParamGraphModePtr opParamPtr = reinterpret_cast<OpParamGraphModePtr>(0x12345678);
+    std::string sCollectiveType;
+    std::vector<int64_t> sendCounts;
+    std::vector<int64_t> sendDispls;
+    std::vector<int64_t> recvCounts;
+    std::vector<int64_t> recvDispls;
+
+    // 模拟必要的函数调用
+    MOCKER(CheckSupportedOP)
+    .expects(atMost(1))
+    .with(mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcceSetOpParamGraphModeOpType函数
+    MOCKER(HcceSetOpParamGraphModeOpType)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcomOpUtils::ConversionOpDataType函数
+    MOCKER(&HcomOpUtils::ConversionOpDataType)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcceSetOpParamGraphModeDataType函数
+    MOCKER(HcceSetOpParamGraphModeDataType)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟GetCommFromOpDesc函数
+    MOCKER(GetCommFromOpDesc)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟IsOfflineCompilation函数
+    MOCKER(IsOfflineCompilation)
+    .expects(atMost(1))
+    .will(returnValue(true));
+
+    // 模拟HcceSetOpParamGraphModeRankSize函数
+    MOCKER(HcceSetOpParamGraphModeRankSize)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟GetCountFromOpDesc函数
+    MOCKER(&HcomGraphOptimizer::GetCountFromOpDesc)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcceSetOpParamGraphModeCount函数
+    MOCKER(HcceSetOpParamGraphModeCount)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcomOpUtils::GetReduction函数
+    MOCKER(&HcomOpUtils::GetReduction)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟GetDeterministic函数
+    MOCKER(GetDeterministic)
+    .expects(atMost(1))
+    .with(mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcceSetOpParamGraphModeReduceOp函数
+    MOCKER(HcceSetOpParamGraphModeReduceOp)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcceSetOpParamGraphModeDeterministic函数
+    MOCKER(HcceSetOpParamGraphModeDeterministic)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcomOpUtils::GetAivCoreLimit函数
+    MOCKER(&HcomOpUtils::GetAivCoreLimit)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcceSetOpParamGraphModeAivCoreLimit函数
+    MOCKER(HcceSetOpParamGraphModeAivCoreLimit)
+    .expects(atMost(1))
+    .with(mockcpp::any(), mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 测试SetHcclOpParam方法
+    HcclResult ret = graphOptimizer.SetHcclOpParam(*addedNodePtr0, &hcomOpParam, opParamPtr, sCollectiveType, 
+                                                  sendCounts, sendDispls, recvCounts, recvDispls);
+    EXPECT_EQ(ret, HCCL_SUCCESS);
+
+    GlobalMockObject::verify();
+}
+
 TEST_F(HcomGraphOptimizerTest, ut_OptimizeFusedGraph_allreduce)
 {
     ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
