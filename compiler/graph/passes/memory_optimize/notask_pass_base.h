@@ -22,6 +22,9 @@ public:
   ~NotaskPassBase() override = default;
   Status Run(ComputeGraphPtr graph) override;
 
+private:
+  void TryOptimizeNode(const ge::NodePtr &node, const ge::OpDescPtr &op_desc);
+
 protected:
   // 子类必须实现：判断节点类型是否为目标算子
   virtual bool IsTargetOp(const ge::OpDescPtr &op_desc) const = 0;
