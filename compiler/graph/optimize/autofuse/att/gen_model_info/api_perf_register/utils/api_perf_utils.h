@@ -74,6 +74,7 @@ inline std::string GetNodeOutTensorName(const ge::AscNodePtr &node, const uint32
 }
 // 获取融合算子头开销
 [[nodiscard]] ge::Status GetOpHeadCost(Expr &head_cost);
+
 }
 #endif  // ATT_UTIL_TOOL_FUNC_H_
 

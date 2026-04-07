@@ -73,6 +73,7 @@ ge::Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe
   return ge::SUCCESS;
 }
 
+
 ge::Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons) {
   Expr block_dim_max_expr = CreateExpr(0U);
   // 所有block dim取最大值

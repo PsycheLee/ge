@@ -47,10 +47,26 @@ struct NodeDetail {
   }
 };
 using TernaryOpMap = std::map<Expr, TernaryOp, ExprCmp>;
+
 struct PerfOutputInfo {
   std::map<PipeType, Expr> pipe_res;
   TernaryOpMap ternary_ops;
   vector<CacheLineConfig> *cache_line_config{nullptr};
+
+  // 紧凑型输出：base_cycles=172 + head_cost=27 = 199
+  std::string ToCompactString() const {
+    std::string res;
+    auto replace_vars = ConcursiveReplaceVars(ternary_ops);
+    for (const auto &pair : pipe_res) {
+      auto pipe_iter = PipeType2Str.find(pair.first);
+      if (pipe_iter == PipeType2Str.end()) {
+        continue;
+      }
+      res += pipe_iter->second + " = " + Str(pair.second.Replace(replace_vars));
+    }
+    return res;
+  }
+
   std::string ToString() {
     std::string res;
     auto replace_vars = ConcursiveReplaceVars(ternary_ops);
@@ -58,6 +74,18 @@ struct PerfOutputInfo {
       res += PipeType2Str.at(pair.first) + ":" + Str(pair.second.Replace(replace_vars)) + ",";
     }
     return res;
+  }
+
+private:
+  static std::string join_strings(const std::vector<std::string> &strs, const std::string &delimiter) {
+    std::string result;
+    for (size_t i = 0; i < strs.size(); ++i) {
+      if (i > 0) {
+        result += delimiter;
+      }
+      result += strs[i];
+    }
+    return result;
   }
 };
 using MicroPerfFunc = ge::Status (*)(const std::vector<NodePerfInfo> &node_perf_infos, Expr &res);

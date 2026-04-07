@@ -1,0 +1,134 @@
+{
+  "status": "DONE_WITH_CONCERNS",
+  "task": "Task 12 Stage A naming/structure verification",
+  "repo_root": "/home/zhangshengjie/code/GE3/ge",
+  "artifacts": [
+    "/home/zhangshengjie/code/GE3/ge/.claude/worktrees/att-perf-structured-formula/docs/att_perf_task12_stage_a_verification.md",
+    "/home/zhangshengjie/code/GE3/ge/.claude/worktrees/att-perf-structured-formula/docs/att_perf_task12_stage_a_verification.json"
+  ],
+  "scan_scope": {
+    "regenerated_st_outputs": [
+      "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g0_3.cpp",
+      "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g1_3.cpp",
+      "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result1_g0_3.cpp"
+    ],
+    "baseline_contract_source": "/home/zhangshengjie/code/GE3/ge/.claude/worktrees/att-perf-structured-formula/docs/att_perf_task0_ternary_baseline_summary.json",
+    "baseline_csv": "/home/zhangshengjie/code/GE3/ge/.claude/worktrees/att-perf-structured-formula/docs/att_perf_task0_ternary_baseline.csv",
+    "evidence_boundary_note": "This verification is intentionally scoped to real regenerated ST outputs under build/tests/autofuse/st/att. Baseline denominator 40 is retained as Task 0 contract, but no false one-to-one closure is claimed without a reconciler."
+  },
+  "commands_and_methods": {
+    "compile_validation": [
+      "compile_commands.json command replay for /home/zhangshengjie/code/GE3/ge/compiler/graph/optimize/autofuse/att/util/ternary_op.cpp",
+      "compile_commands.json command replay for /home/zhangshengjie/code/GE3/ge/compiler/graph/optimize/autofuse/att/generator/solver_pass_gen/axes_reorder_solver/axes_reorder_solver_gen.cpp"
+    ],
+    "rebuild": "make -C /home/zhangshengjie/code/GE3/ge/build att_ut -j8",
+    "regeneration_run": "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/att_st --gtest_filter='TestGenAddLayerNormalModelInfo.test_autofuse_v2_axes_reorder'",
+    "output_scan_rules": {
+      "forbidden_placeholder_family": [
+        "*_condN",
+        "*_caseN",
+        "*_branchN"
+      ],
+      "forbidden_flat_ternary": "double x = TernaryOp(...)",
+      "positive_condition_prefix": "is_",
+      "positive_semantic_locals": "readable branch-local names and *_perf families are allowed, including result-suffixed unique names",
+      "trivial_alias_block_flatten": "single-line initialization replacing semantic_perf -> result alias blocks"
+    }
+  },
+  "summary": {
+    "rendering_path_switched": true,
+    "stage_a_major_regression_resolved_for_regenerated_targets": true,
+    "strict_baseline_40_accounting_closed": false,
+    "strict_baseline_40_accounting_status": "PARTIAL"
+  },
+  "forbidden_placeholder_scan": {
+    "judgement": "PASS",
+    "placeholder_total": 0,
+    "flat_ternary_total": 0,
+    "notes": [
+      "The regenerated target files no longer contain *_condN, *_caseN, or *_branchN placeholder families.",
+      "The regenerated target files no longer contain flat double x = TernaryOp(...) rendering."
+    ]
+  },
+  "block_structure_coverage": {
+    "judgement": "PASS_WITH_TARGETED_FLATTEN",
+    "notes": [
+      "Regenerated targets remain on the structured rendering path rather than the old flat ternary path.",
+      "Block rendering still exists where needed for more complex formulas.",
+      "A subset of simple branch outer blocks is now flattened into readable branch-local initializers without outer braces."
+    ],
+    "samples": [
+      {
+        "file": "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g0_3.cpp",
+        "line": 60,
+        "text": "bool is_small_load_for_betaLocal_Load_load_node = (2 * R) < 25000;"
+      },
+      {
+        "file": "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g1_3.cpp",
+        "line": 66,
+        "text": "bool is_small_load_for_biasLocal_Load_load_node = (2 * sio_size) < 25000;"
+      },
+      {
+        "file": "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result1_g0_3.cpp",
+        "line": 60,
+        "text": "bool is_small_load_for_betaLocal_Load_load_node = (2 * wio_size) < 25000;"
+      }
+    ]
+  },
+  "positive_naming_constraints": {
+    "judgement": "PASS",
+    "notes": [
+      "bool is_* names are present throughout regenerated targets, including unique readable names such as is_small_load_for_betaLocal_Load_load_node and is_small_load_for_biasLocal_Load_load_node.",
+      "Semantic locals such as small_load_perf_for_betaLocal_Load_load_node, normal_load_perf_for_betaLocal_Load_load_node, aligned_perf, dim_product, block_count, throughput, head_cost, penalty, store_a_slope are present.",
+      "Readable branch-local perf names are uniquified by result variable suffix when multiple same-family load branches coexist in one generated function."
+    ]
+  },
+  "sample_recheck": {
+    "betaLocal_Load_load_node": {
+      "judgement": "FLATTENED_READABLE",
+      "samples": [
+        "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g0_3.cpp:60-63",
+        "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g1_3.cpp:60-63",
+        "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result1_g0_3.cpp:60-63"
+      ],
+      "note": "The sample now renders as a readable branch-local selection with unique condition and perf variable names instead of an outer block or inlined nested ternary."
+    },
+    "mean_out_and_rstd_out_store_aiv_mte3_contrib": {
+      "judgement": "FLATTENED",
+      "samples": [
+        "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g0_3.cpp:80",
+        "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g0_3.cpp:84"
+      ],
+      "note": "Former semantic_perf alias blocks remain rendered as single-line initialization without an intermediate local."
+    },
+    "mte2_pipe_head": {
+      "judgement": "FLATTENED_READABLE",
+      "samples": [
+        "/home/zhangshengjie/code/GE3/ge/build/tests/autofuse/st/att/add_layer_norm_autofuse_tiling_func_asc_graph0_schedule_result0_g0_3.cpp:81"
+      ],
+      "note": "The sample remains flattened as a direct conditional initializer without nested ternary regression."
+    }
+  },
+  "baseline_cross_check": {
+    "judgement": "PARTIAL",
+    "baseline_instance_count": 40,
+    "safe_conclusions": [
+      "Task 0 denominator 40 remains the baseline contract.",
+      "Rendering path migration is confirmed for the 3 regenerated target files.",
+      "Stage A major regression is resolved for regenerated target files."
+    ],
+    "remaining_gap": "A strict baseline-40 one-to-one accounting report is still unavailable from this verification alone, so full 40/40 closure is not claimed."
+  },
+  "compile_and_run": {
+    "compile_validation": "PASS",
+    "rebuild_att_ut_target": "PASS",
+    "targeted_st": {
+      "status": "PASS",
+      "result": "[  PASSED  ] 1 test.",
+      "note": "gcov .gcda timestamp warnings were emitted but did not affect pass/fail."
+    }
+  },
+  "remaining_gaps": [
+    "Baseline 40 strict one-to-one accounting remains open."
+  ]
+}

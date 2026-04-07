@@ -514,6 +514,7 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
   return ge::SUCCESS;
 }
 
+
 // 获取节点性能（内部方法，包含VectorFunc特殊处理）
 ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                                               std::map<Expr, TernaryOp, ExprCmp> &ternary_ops) const {

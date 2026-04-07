@@ -36,6 +36,57 @@ class TestAxesReorderSolverGen : public ::testing::Test {
   }
 };
 
+namespace {
+std::string RenderSingleTernary(const TernaryOp &ternary_op, const std::string &var_name) {
+  AxesReorderSolverGen solver_gen("case_test", "TilingData");
+  std::set<std::string> declared_vars;
+  std::map<std::string, std::string> content_to_first_var;
+  return solver_gen.GenSingleTenaryVar(ternary_op, var_name, declared_vars, content_to_first_var);
+}
+
+TernaryOp MakeSimpleBranchTernary(const std::string &cond_label,
+                                  const std::string &var_name,
+                                  const std::string &true_expr,
+                                  const std::string &false_expr) {
+  TernaryOp ternary_op(CondType::K_LT, CreateExpr("block_dim"), CreateExpr(16), CreateExpr(true_expr.c_str()),
+                       CreateExpr(false_expr.c_str()));
+  ternary_op.SetVariable(CreateExpr(var_name.c_str()));
+  ternary_op.SetCondLabel(cond_label);
+  return ternary_op;
+}
+
+TernaryOp MakeAliasDependentBranchTernary(const std::string &var_name) {
+  TernaryOp ternary_op(CondType::K_LT, CreateExpr("block_dim"), CreateExpr(16),
+                       CreateExpr("1.0 * block_dim + 3 + extra_bias"),
+                       CreateExpr("2.0 * block_dim + 5 + extra_bias"));
+  ternary_op.SetVariable(CreateExpr(var_name.c_str()));
+  ternary_op.SetCondLabel("small_mte2_head");
+  return ternary_op;
+}
+
+TernaryOp MakeNestedBranchTernary(const std::string &var_name) {
+  auto nested_true = std::make_shared<IfCase>(
+      CondType::K_LT, CreateExpr("nio_size"), CreateExpr(8), std::make_shared<IfCase>(CreateExpr("1.0 * block_dim + 3")),
+      std::make_shared<IfCase>(CreateExpr("2.0 * block_dim + 5")));
+  nested_true->SetCondLabel("small_load");
+
+  auto root = std::make_shared<IfCase>(CondType::K_LT, CreateExpr("block_dim"), CreateExpr(16), std::move(nested_true),
+                                       std::make_shared<IfCase>(CreateExpr("7.0 * block_dim + 11")));
+  root->SetCondLabel("small_mte2_head");
+  return TernaryOp(CreateExpr(var_name.c_str()), std::move(root), {CreateExpr("block_dim"), CreateExpr("nio_size")});
+}
+
+TernaryOp MakeReadableLoadBranchTernary(const std::string &var_name) {
+  TernaryOp ternary_op(
+      CondType::K_LT, CreateExpr("2 * R"), CreateExpr(25000),
+      CreateExpr("2 * (R / (((7.31 / block_dim) + 7.9052))) + 27.01"),
+      CreateExpr("2 * (R / (((15.896 / block_dim) + 9.9074))) + 27.01"));
+  ternary_op.SetVariable(CreateExpr(var_name.c_str()));
+  ternary_op.SetCondLabel("small_load");
+  return ternary_op;
+}
+}  // namespace
+
 TEST_F(TestAxesReorderSolverGen, TEST_ARRANGE)
 {
   Expr x0 = CreateExpr("x0");
@@ -244,9 +295,9 @@ TEST_F(TestAxesReorderSolverGen, GenUpperBoundFunc_ConstExpr) {
     Expr var = CreateExpr("var");
     AxesReorderSolverGen solver_gen("case_test", "TilingData");
     solver_gen.from_axes_map_[var] = {CreateExpr(2), CreateExpr(3)};
-    
+
     std::string result = solver_gen.GenUpperBoundFunc(var);
-    
+
     std::string expected = R"(    GetUpperBoundFuncPtr var_upper_bound = [](Variable **parent_vars) {
       int64_t upper_bound = 1;
       upper_bound *= 2;
@@ -256,6 +307,111 @@ TEST_F(TestAxesReorderSolverGen, GenUpperBoundFunc_ConstExpr) {
     var.upper_bound = var_upper_bound;
 )";
     EXPECT_EQ(result, expected);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSolverClassImpl_FlattensTrivialAliasBlock) {
+  AxesReorderSolverGen solver_gen("case_test", "TilingData");
+  TernaryOp ternary_op(CreateExpr("foo + bar + baz + qux + quux + corge + grault"));
+  ternary_op.SetVariable(CreateExpr("branch_perf"));
+
+  std::set<std::string> declared_vars;
+  std::map<std::string, std::string> content_to_first_var;
+  const std::string rendered =
+      solver_gen.GenSingleTenaryVar(ternary_op, "branch_perf", declared_vars, content_to_first_var);
+
+  EXPECT_EQ(rendered.find("double branch_perf;\n  {"), std::string::npos);
+  EXPECT_EQ(rendered.find("double semantic_perf"), std::string::npos);
+  EXPECT_NE(rendered.find("double branch_perf = "), std::string::npos);
+  EXPECT_NE(rendered.find("foo"), std::string::npos);
+  EXPECT_NE(rendered.find("grault"), std::string::npos);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSingleTenaryVar_FlattensSimpleBranchOuterBlock) {
+  const TernaryOp ternary_op =
+      MakeSimpleBranchTernary("small_mte2_head", "mte2_pipe_head", "1.0 * block_dim + 3", "2.0 * block_dim + 5");
+
+  const std::string rendered = RenderSingleTernary(ternary_op, "mte2_pipe_head");
+
+  EXPECT_EQ(rendered.find("double mte2_pipe_head;\n  {"), std::string::npos);
+  EXPECT_NE(rendered.find("double mte2_pipe_head = "), std::string::npos);
+  EXPECT_NE(rendered.find("block_dim < 16 ?"), std::string::npos);
+  EXPECT_EQ(rendered.find("small_mte2_head_perf"), std::string::npos);
+  EXPECT_EQ(rendered.find("normal_mte2_head_perf"), std::string::npos);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSingleTenaryVar_DoesNotFlattenWhenResultDependsOnLocalAlias) {
+  const TernaryOp ternary_op = MakeNestedBranchTernary("mte2_pipe_head");
+
+  const std::string rendered = RenderSingleTernary(ternary_op, "mte2_pipe_head");
+
+  EXPECT_NE(rendered.find("double mte2_pipe_head;\n  {"), std::string::npos);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSingleTenaryVar_DoesNotFlattenWhenMultipleResultWritesExist) {
+  const TernaryOp ternary_op = MakeNestedBranchTernary("betaLocal_Load_load_node");
+
+  const std::string rendered = RenderSingleTernary(ternary_op, "betaLocal_Load_load_node");
+
+  EXPECT_NE(rendered.find("double betaLocal_Load_load_node;\n  {"), std::string::npos);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSingleTenaryVar_DoesNotFlattenWhenNestedIfExists) {
+  const TernaryOp ternary_op = MakeNestedBranchTernary("mte2_pipe_head");
+
+  const std::string rendered = RenderSingleTernary(ternary_op, "mte2_pipe_head");
+
+  EXPECT_NE(rendered.find("double mte2_pipe_head;\n  {"), std::string::npos);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSingleTenaryVar_DoesNotFlattenWhenLocalNameWouldLeak) {
+  const TernaryOp ternary_op =
+      MakeSimpleBranchTernary("small_mte2_head", "base_cost", "1.0 * block_dim + 3", "2.0 * block_dim + 5");
+
+  const std::string rendered = RenderSingleTernary(ternary_op, "base_cost");
+
+  EXPECT_NE(rendered.find("double base_cost;\n  {"), std::string::npos);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSingleTenaryVar_ReusesCanonicalSimpleBranchRendering) {
+  AxesReorderSolverGen solver_gen("case_test", "TilingData");
+  TernaryOp first =
+      MakeSimpleBranchTernary("small_mte2_head", "mte2_pipe_head", "1.0 * block_dim + 3", "2.0 * block_dim + 5");
+  TernaryOp second =
+      MakeSimpleBranchTernary("small_mte2_head", "mte2_pipe_head_copy", "1.0 * block_dim + 3", "2.0 * block_dim + 5");
+
+  std::set<std::string> declared_vars;
+  std::map<std::string, std::string> content_to_first_var;
+  const std::string first_rendered =
+      solver_gen.GenSingleTenaryVar(first, "mte2_pipe_head", declared_vars, content_to_first_var);
+  const std::string second_rendered =
+      solver_gen.GenSingleTenaryVar(second, "mte2_pipe_head_copy", declared_vars, content_to_first_var);
+
+  EXPECT_NE(first_rendered.find("double mte2_pipe_head = "), std::string::npos);
+  EXPECT_EQ(second_rendered, "  double mte2_pipe_head_copy = mte2_pipe_head;\n");
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSingleTenaryVar_FlattensSimpleBranchOuterBlockWithoutNestedTernary) {
+  const TernaryOp ternary_op =
+      MakeSimpleBranchTernary("small_mte2_head", "mte2_pipe_head", "1.0 * block_dim + 3", "2.0 * block_dim + 5");
+
+  const std::string rendered = RenderSingleTernary(ternary_op, "mte2_pipe_head");
+
+  EXPECT_EQ(rendered.find("? 1.0 * (block_dim) + ((block_dim < 16) ? 3 : 5)"), std::string::npos);
+  EXPECT_NE(rendered.find("? 1.0 * (block_dim) + (3) : 2.0 * (block_dim) + (5);"), std::string::npos);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenSingleTenaryVar_FlattensSimpleLoadBranchToReadablePerfNames) {
+  const TernaryOp ternary_op = MakeReadableLoadBranchTernary("betaLocal_Load_load_node");
+
+  const std::string rendered = RenderSingleTernary(ternary_op, "betaLocal_Load_load_node");
+
+  EXPECT_EQ(rendered.find("double betaLocal_Load_load_node;\n  {"), std::string::npos);
+  EXPECT_NE(rendered.find("bool is_small_load_for_betaLocal_Load_load_node = "), std::string::npos);
+  EXPECT_NE(rendered.find("small_load_perf"), std::string::npos);
+  EXPECT_NE(rendered.find("normal_load_perf"), std::string::npos);
+  EXPECT_NE(rendered.find("double betaLocal_Load_load_node = is_small_load_for_betaLocal_Load_load_node ? "),
+            std::string::npos);
+  EXPECT_EQ(rendered.find("2 * ((2 * R) < 25000 ?"), std::string::npos);
 }
 
 TEST_F(TestAxesReorderSolverGen, GenUpperBoundInfo_ConstExpr) {

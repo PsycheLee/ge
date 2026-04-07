@@ -258,6 +258,7 @@ struct ModelInfo {
   const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};
   TilingScheduleConfig tiling_schedule_config;  // Model 级别的 Tiling 调度配置
   bool is_enable_equal_order_tiling{false}; // 使能等order tiling算法
+
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;

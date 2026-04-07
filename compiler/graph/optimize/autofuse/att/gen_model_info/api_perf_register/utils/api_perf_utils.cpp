@@ -202,6 +202,7 @@ StrideResult CreateDynamicStrideResult(const Expr &last_stride,
   TernaryOp ternary_op = TernaryOp(CondType::K_GT, last_stride, CreateExpr(kContinueLastStrideVal),
                                 std::move(non_continuous_case), std::move(normal_case));
   ternary_op.SetVariable(res);
+  ternary_op.SetCondLabel("non_continuous");  // last_stride > 1: 尾轴非连续访存路径
 
   StrideResult result(res, block_count_idx);
   result.ternary_ops[res] = ternary_op;
@@ -477,6 +478,7 @@ ge::Status UpdateSwapPerf(const NodeDetail &node_info, const int32_t supported_m
                                         node_info.input_dims[dim_size - supported_max_dma_len - 1],
                                         GetPipeCost(swap_perf, pipe_type), GetPipeCost(non_swap_perf, pipe_type));
     perf_res.ternary_ops[res].SetVariable(res);
+    perf_res.ternary_ops[res].SetCondLabel("need_swap");  // inner_dim < outer_dim: 交换轴以提升DMA效率
     perf_res.pipe_res[pipe_type] = res;
   }
   return ge::SUCCESS;
