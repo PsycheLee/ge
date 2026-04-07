@@ -37,9 +37,9 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_001) {
   ge::SizeVar s1(ge::Symbol("s1"));
   ge::SizeVar s2(ge::Symbol("s2"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));
@@ -135,9 +135,9 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_002) {
   ge::SizeVar s1(ge::Symbol("s1"));
   ge::SizeVar s2(ge::Symbol("s2"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));
@@ -234,10 +234,10 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_003) {
   ge::SizeVar s2(ge::Symbol("s2"));
   ge::SizeVar s3(ge::Symbol("s3"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr};
-  ge::Axis z3{.id = 3, .name = "z3", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s3.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr, .from = {}};
+  ge::Axis z3{.id = 3, .name = "z3", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s3.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));
@@ -335,9 +335,9 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_004) {
   ge::SizeVar s1(ge::Symbol("s1"));
   ge::SizeVar s2(ge::Symbol("s2"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeBlockInner, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeBlockInner, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));
@@ -434,9 +434,9 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_All_Reduce) {
   ge::SizeVar s1(ge::Symbol("s1"));
   ge::SizeVar s2(ge::Symbol("s2"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));
@@ -534,9 +534,9 @@ TEST_F(ReduceApicallTest, ReduceApicallTest_Int32_Inner) {
   ge::SizeVar s1(ge::Symbol("s1"));
   ge::SizeVar s2(ge::Symbol("s2"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeBlockInner, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeBlockInner, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));
@@ -634,9 +634,9 @@ TEST_F(ReduceApicallTest, ReduceApicallTest_Int32_Outer) {
   ge::SizeVar s1(ge::Symbol("s1"));
   ge::SizeVar s2(ge::Symbol("s2"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s2.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));
@@ -734,9 +734,9 @@ TEST_F(ReduceApicallTest, ReduceApicallTest_ReduceMean_NoNeed_MultiReduce_Int32)
   ge::SizeVar s1(ge::Symbol("s1"));
   ge::SizeVar s2(ge::Symbol("s2"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));
@@ -834,9 +834,9 @@ TEST_F(ReduceApicallTest, ReduceApicallTest_ReduceMean_NoNeed_MultiReduce_Float)
   ge::SizeVar s1(ge::Symbol("s1"));
   ge::SizeVar s2(ge::Symbol("s2"));
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s0.expr, .from = {}};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s1.expr, .from = {}};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr, .from = {}};
 
   codegen::Tiler tiler;
   tiler.AddSizeVar(ge::SizeVar(s0));

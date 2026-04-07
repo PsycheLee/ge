@@ -60,7 +60,7 @@ TEST(CodegenKernel, CastApiCall_Zero_Stride) {
   load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
   load->attr.sched.loop_axis = z0.id;
 
-  auto size = ge::GetSizeByDataType(ge::DT_FLOAT16);
+  (void)ge::GetSizeByDataType(ge::DT_FLOAT16);
   load->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   load->outputs[0].attr.vectorized_strides = {Zero, One};
   load->outputs[0].attr.dtype = ge::DT_FLOAT;

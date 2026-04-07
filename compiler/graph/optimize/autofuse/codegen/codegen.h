@@ -25,6 +25,11 @@ struct CodegenResult {
   std::string infer_shape = "";
 };
 
+struct CVFusionTilingResult {
+  std::map<std::string, std::string> ub_tiling;
+  std::map<std::string, std::string> common_tiling;
+};
+
 struct CodegenOptions {
   std::string tiling_lib_path;
   std::string tiling_lib_codegen_symbol;
@@ -41,11 +46,21 @@ class Codegen {
 
   std::string GenerateTilingData(const ::ascir::FusedScheduledResult& fused_schedule_result) const;
 
+  Status GenerateTiling(const ::ascir::FusedScheduledResult &fused_schedule_result,
+                        const std::map<std::string, std::string> &shape_info, const std::string& pgo_dir,
+                        const std::string &core_num,
+                        std::map<std::string, std::string> &tiling_file_name_to_content) const;
   std::map<std::string, std::string> GenerateTiling(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                     const std::map<std::string, std::string> &shape_info, const std::string& pgo_dir,
                                                     const std::string &core_num) const;
+  Status GenerateTilingForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                   std::map<std::string, std::string> &tiling_file_name_to_content) const;
   std::map<std::string, std::string> GenerateTilingForInductor(
       const ::ascir::FusedScheduledResult &fused_schedule_result) const;
+  Status GenerateTilingForCVFusion(const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                   const std::map<std::string, std::string> &symbol_source_info,
+                                   const std::string &pgo_dir, const std::string &core_num,
+                                   CVFusionTilingResult &result) const;
 
   Status GenerateKernel(const ::ascir::FusedScheduledResult& fused_schedule_result, std::string &result,
                         bool is_inductor = false) const;

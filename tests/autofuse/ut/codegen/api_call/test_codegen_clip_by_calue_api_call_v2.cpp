@@ -36,7 +36,7 @@ void ClipByValueV2Float_BeforeAutofuse(ge::AscGraph &graph, codegen::Tiler &tile
   tiler.AddAxis(z0);
   tiler.AddSizeVar(ge::SizeVar(s0));
 
-  int order = 0;
+  (void)0;
 
   Data x1("x1");
   graph.AddNode(x1);

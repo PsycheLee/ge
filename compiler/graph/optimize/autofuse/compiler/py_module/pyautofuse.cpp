@@ -454,6 +454,11 @@ class CodeGen {
   static ge::Status HandleDeviceCodeGenForNonCVFusion(CodeGen::Object *self,
                                                       const ascir::FusedScheduledResult &fused_schedule_result,
                                                       PyObject *tiling_dict, PyObject *kernel_dict);
+  static ge::Status GenerateTilingWithCheck(CodeGen::Object *self,
+                                            const ascir::FusedScheduledResult &schedule_result,
+                                            const std::map<std::string, std::string> &symbol_source_info,
+                                            const char *pgo_dir, const char *vector_core_num,
+                                            std::map<std::string, std::string> &tiling_content);
   static ge::Status HandleHostCodeGenForCVFusion(CodeGen::Object *self,
                                                  const ascir::FusedScheduledResult &fused_schedule_result,
                                                  const std::map<std::string, std::string> &symbol_source_info,
@@ -580,30 +585,26 @@ ge::Status CodeGen::HandleDeviceCodeGenForNonCVFusion(CodeGen::Object *self,
   return ge::SUCCESS;
 }
 
+ge::Status CodeGen::GenerateTilingWithCheck(CodeGen::Object *self,
+                                            const ascir::FusedScheduledResult &schedule_result,
+                                            const std::map<std::string, std::string> &symbol_source_info,
+                                            const char *pgo_dir, const char *vector_core_num,
+                                            std::map<std::string, std::string> &tiling_content) {
+  GE_CHK_STATUS_RET(self->codegen->GenerateTiling(schedule_result, symbol_source_info, pgo_dir, vector_core_num,
+                                                   tiling_content),
+                    "generate tiling failed");
+  return ge::SUCCESS;
+}
+
 ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
                                                  const ascir::FusedScheduledResult &fused_schedule_result,
                                                  const std::map<std::string, std::string> &symbol_source_info,
                                                  const char *pgo_dir, const char *vector_core_num,
                                                  PyObject *py_tilings) {
-  ascir::FusedScheduledResult ub_schedule_result = fused_schedule_result;
-  ascir::FusedScheduledResult common_schedule_result = fused_schedule_result;
-
-  GE_ASSERT_SUCCESS(ascgen_utils::FilterCVFusionUBResult(ub_schedule_result));
-  GE_ASSERT_SUCCESS(ascgen_utils::FilterCVFusionCommonResult(common_schedule_result));
-
-  // 生成UB模板的代码,存在没有UB模板的场景
-  std::map<std::string, std::string> ub_tiling_file_name_to_content;
-  if (ascgen_utils::HasCubeUBFusedScheduled(ub_schedule_result)) {
-    ub_tiling_file_name_to_content =
-        self->codegen->GenerateTiling(ub_schedule_result, symbol_source_info, pgo_dir, vector_core_num);
-  } else {
-    GELOGI("Has no cube ub fused shcedule result, no need to generate ub tiling");
-  }
-
-  // 生成兜底模板的代码，必须有兜底模板
-  GE_ASSERT_TRUE(ascgen_utils::HasCubeCommonFusedScheduled(common_schedule_result));
-  std::map<std::string, std::string> common_tiling_file_name_to_content =
-      self->codegen->GenerateTiling(common_schedule_result, symbol_source_info, pgo_dir, vector_core_num);
+  codegen::CVFusionTilingResult cv_result;
+  GE_CHK_STATUS_RET(self->codegen->GenerateTilingForCVFusion(fused_schedule_result, symbol_source_info, pgo_dir,
+                                                              vector_core_num, cv_result),
+                    "generate cv fusion tiling failed");
 
   // 创建UB模板、兜底模板的内层字典
   PyObject *ub_dict = PyDict_New();
@@ -619,12 +620,12 @@ ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
   GE_DISMISSABLE_GUARD(common_dict_guard, [common_dict]() { Py_DECREF(common_dict); });
 
   // 将UB模板的结果添加到内层字典中
-  for (const auto &[key, value] : ub_tiling_file_name_to_content) {
+  for (const auto &[key, value] : cv_result.ub_tiling) {
     PyDict_SetItemString(ub_dict, key.c_str(), PyUnicode_FromString(value.c_str()));
   }
 
   // 将兜底模板的结果添加到内层字典中
-  for (const auto &[key, value] : common_tiling_file_name_to_content) {
+  for (const auto &[key, value] : cv_result.common_tiling) {
     PyDict_SetItemString(common_dict, key.c_str(), PyUnicode_FromString(value.c_str()));
   }
 
@@ -645,8 +646,10 @@ ge::Status CodeGen::HandleHostCodeGenForNonCVFusion(CodeGen::Object *self,
                                                     const char *pgo_dir, const char *vector_core_num,
                                                     PyObject *py_tilings) {
   // 非CV融合场景，生成一种结果
-  std::map<std::string, std::string> tiling_file_name_to_content =
-      self->codegen->GenerateTiling(fused_schedule_result, symbol_source_info, pgo_dir, vector_core_num);
+  std::map<std::string, std::string> tiling_file_name_to_content;
+  GE_CHK_STATUS_RET(GenerateTilingWithCheck(self, fused_schedule_result, symbol_source_info, pgo_dir,
+                                            vector_core_num, tiling_file_name_to_content),
+                    "generate tiling failed");
 
   PyObject *default_dict = PyDict_New();
   if (default_dict == nullptr) {

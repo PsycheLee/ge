@@ -150,6 +150,22 @@ bool IsNeedFfts() {
   GE_ASSERT_NOTNULL(backend_spec);
   return backend_spec->pgo_spec.need_ffts;
 }
+
+bool ValidateTilingContent(const std::map<std::string, std::string> &tiling_file_name_to_content) {
+  for (const auto &iter : tiling_file_name_to_content) {
+    GE_CHK_BOOL_EXEC(iter.second != INVALID_TILING, return false, "tiling file %s is invalid", iter.first.c_str());
+  }
+  return true;
+}
+
+std::stringstream BuildTilingHeadStream() {
+  std::stringstream ss;
+  ss << kTilingHeadInclude << std::endl;
+  ss << kTilingHeadCceKtTestGuard << std::endl;
+  ss << kTilingHeadTilingContext << std::endl;
+  ss << kTilingHeadEndGuard << std::endl;
+  return ss;
+}
 }
 
 TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name) {
@@ -192,15 +208,9 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
 std::map<std::string, std::string> TilingLib::GenerateForInductor(
     const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, true);
-  for (const auto &iter : tiling_file_name_to_content) {
-    const std::string& key = iter.first;
-    GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
-  }
-  std::stringstream ss;
-  ss << kTilingHeadInclude << std::endl;
-  ss << kTilingHeadCceKtTestGuard << std::endl;
-  ss << kTilingHeadTilingContext << std::endl;
-  ss << kTilingHeadEndGuard << std::endl;
+  GE_CHK_BOOL_EXEC(ValidateTilingContent(tiling_file_name_to_content),
+                   return tiling_file_name_to_content, "tiling content is invalid");
+  std::stringstream ss = BuildTilingHeadStream();
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result) << std::endl;
@@ -1411,7 +1421,9 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   tiling_file_name_to_content = GetTilingHeaders(elemwise_schedule_result, false, true);
 
   for (const auto &iter : tiling_file_name_to_content) {
-    GE_CHK_BOOL_RET_STATUS_NOLOG(iter.first != INVALID_TILING, tiling_file_name_to_content);
+    GE_CHK_BOOL_EXEC(iter.second != INVALID_TILING,
+                     return tiling_file_name_to_content,
+                     "cv tiling file %s is invalid", iter.first.c_str());
   }
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
@@ -1463,15 +1475,9 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   }
 
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, false);
-  for (const auto &iter : tiling_file_name_to_content) {
-    const std::string &key = iter.first;
-    GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
-  }
-  std::stringstream ss;
-  ss << kTilingHeadInclude << std::endl;
-  ss << kTilingHeadCceKtTestGuard << std::endl;
-  ss << kTilingHeadTilingContext << std::endl;
-  ss << kTilingHeadEndGuard << std::endl;
+  GE_CHK_BOOL_EXEC(ValidateTilingContent(tiling_file_name_to_content),
+                   return tiling_file_name_to_content, "tiling content is invalid");
+  std::stringstream ss = BuildTilingHeadStream();
   ss << TilingFuncDef(fused_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
@@ -1593,10 +1599,13 @@ std::map<std::string, std::string> TilingLib::GetTilingHeaders(const ascir::Fuse
     tiling_file_name_to_content[kTilingHeadIdentify] += ss.str();
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "AxesReorder");
-    GE_CHK_BOOL_EXEC(this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(), fused_schedule_result,
-                                         options, tiling_file_name_to_content, is_inductor_scene),
-                     return tiling_file_name_to_content, "Codegen Gen tiling func failed, graph:%s",
-                     graph_name.c_str());
+    if (!this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(), fused_schedule_result,
+                             options, tiling_file_name_to_content, is_inductor_scene)) {
+      GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
+      tiling_file_name_to_content[kTilingHeadIdentify] += "#endif // __AUTOFUSE_TILING_FUNC_COMMON_H__\n";
+      tiling_file_name_to_content[kTilingDefAndConstIdentify] = INVALID_TILING;
+      return tiling_file_name_to_content;
+    }
   } else {
     GELOGI("TilingLib generate stub GetTiling func start");
     ss << GetStubTilingHeaders(fused_schedule_result);
