@@ -12,9 +12,9 @@
 #define BASE_COMMON_HELPER_CUSTOM_OP_SO_LOADER_H_
 
 #include <cstdint>
+#include <cstddef>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 #include <mutex>
 
@@ -42,19 +42,21 @@ class CustomOpSoLoader {
     }
   };
 
-  Status GetRestoreDir(std::string &restore_dir, bool &is_fallback_restore_dir);
-  Status GetRestoreSoPath(const OpSoBinPtr &op_so_bin, const std::string &restore_dir, std::string &so_path) const;
+  struct LoadedSoState {
+    SoBinFingerprint fingerprint;
+    void *handle;
+    int32_t mem_fd;
+  };
+
+  Status GetSoKey(const OpSoBinPtr &op_so_bin, std::string &so_key) const;
   Status CalculateSoBinFingerprint(const OpSoBinPtr &op_so_bin, SoBinFingerprint &fingerprint) const;
-  Status RestoreSoBin(const OpSoBinPtr &op_so_bin, const std::string &so_path) const;
-  Status DlopenSo(const std::string &so_path);
+  Status CreateSoMemFd(const std::string &so_key, int32_t &mem_fd) const;
+  Status WriteSoBinToFd(const OpSoBinPtr &op_so_bin, const int32_t mem_fd) const;
+  Status DlopenSoByFd(const int32_t mem_fd, void *&handle) const;
   void Cleanup();
-  bool IsPathUsable(const std::string &path) const;
 
   mutable std::mutex mutex_;
-  std::unordered_map<std::string, void *> loaded_handles_;
-  std::unordered_map<std::string, SoBinFingerprint> loaded_bin_fingerprints_;
-  std::unordered_set<std::string> fallback_restore_dirs_;
-  std::unordered_set<std::string> fallback_restore_so_paths_;
+  std::unordered_map<std::string, LoadedSoState> loaded_states_;
 };
 }  // namespace ge
 
