@@ -1024,7 +1024,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
         routes.insert(routes.begin(), tmp);
       } else { // 已有cv节点，插入最后一个cv节点后
         int32_t stream_idx = stream_map[last_cv_node];
-        auto it = std::find(stream_vec[stream_idx].begin(), stream_vec[stream_idx].end(), last_cv_node);
+        auto it = std::find(routes[stream_idx].begin(), routes[stream_idx].end(), last_cv_node);
         routes[stream_idx].insert(it + 1, tmp.begin(), tmp.end());
       }
       // 插入结束后清空
@@ -1038,7 +1038,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   // 若最后tmp仍非空，插入到最后一个cv节点后
   if (!tmp.empty()) {
     int32_t stream_idx = stream_map[last_cv_node];
-    auto it = std::find(stream_vec[stream_idx].begin(), stream_vec[stream_idx].end(), last_cv_node);
+    auto it = std::find(routes[stream_idx].begin(), routes[stream_idx].end(), last_cv_node);
     routes[stream_idx].insert(it + 1, tmp.begin(), tmp.end());
   }    
   GELOGI("set stream id");
