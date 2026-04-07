@@ -416,10 +416,35 @@ LoopVar Permute(const LoopVar &op, std::vector<size_t> order) {
   return LoopVar(std::make_shared<PermuteOp>(op.Op(), std::move(order)));
 }
 
-bool IsStaticShape(std::vector<Expression> output_dims) {
+bool IsStaticShape(std::vector<Expression> output_dims, const ge::OutDataAnchorPtr &dst,
+                   const std::vector<ge::InDataAnchorPtr> &inputs) {
   for (const auto &exp : output_dims) {
     if (!exp.IsConstExpr()) {
       return false;
+    }
+  }
+  LOWERING_ASSERT_NOTNULL(dst);
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode());
+  const auto &outputs_op_desc = dst->GetOwnerNode()->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(outputs_op_desc);
+  for (size_t i = 0UL; i < outputs_op_desc->GetAllOutputsSize(); i++) {
+    const auto output_desc = outputs_op_desc->MutableOutputDesc(i);
+    GE_ASSERT_NOTNULL(output_desc);
+    for (const auto shape_value : output_desc->GetOriginShape()) {
+      if (shape_value == -1) {
+        return false;
+    }
+  }
+  LOWERING_ASSERT_NOTNULL(inputs);
+  LOWERING_ASSERT_NOTNULL(inputs->GetOwnerNode());
+  const auto &inputs_op_desc = inputs->GetOwnerNode()->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(inputs_op_desc);
+  for (size_t i = 0UL; i < inputs_op_desc->GetAllInputsSize(); i++) {
+    const auto input_desc = inputs_op_desc->MutableInputDesc(i);
+    GE_ASSERT_NOTNULL(input_desc);
+    for (const auto shape_value : input_desc->GetOriginShape()) {
+      if (shape_value == -1) {
+        return false;
     }
   }
   return true;
@@ -493,7 +518,7 @@ KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
     return StoreExtern(dst);
   }
 
-  if (!IsStaticShape(dims)) {
+  if (!IsStaticShape(dims, dst, inputs)) {
     GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
     return StoreExtern(dst);
   }
