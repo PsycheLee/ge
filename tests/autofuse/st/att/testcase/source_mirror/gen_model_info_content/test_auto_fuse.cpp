@@ -22,6 +22,39 @@
 
 using namespace att;
 using namespace ge::ascir_op;
+
+namespace {
+template <typename NodeT>
+void InitNode(NodeT &node, int32_t &exec_order, std::initializer_list<int64_t> axis, ge::DataType dtype,
+              std::initializer_list<ge::Expression> repeats, std::initializer_list<ge::Expression> strides) {
+  node.attr.sched.exec_order = exec_order++;
+  node.attr.sched.axis = axis;
+  node.y.dtype = dtype;
+  *node.y.axis = axis;
+  *node.y.repeats = repeats;
+  *node.y.strides = strides;
+}
+
+template <typename NodeT, typename InputT>
+void InitInputNode(NodeT &node, const InputT &input, int32_t &exec_order, std::initializer_list<int64_t> axis,
+                   ge::DataType dtype, std::initializer_list<ge::Expression> repeats,
+                   std::initializer_list<ge::Expression> strides) {
+  node.x = input;
+  InitNode(node, exec_order, axis, dtype, repeats, strides);
+}
+
+void ApplySchedulerTransform(ge::AscGraph &graph, const char *name, int64_t z1T, int64_t z1t, int64_t z0z1T,
+                              int64_t z0z1TB, int64_t z0z1Tb, int64_t loop_axis,
+                              std::initializer_list<int64_t> vectorized_axis) {
+  auto node = graph.FindNode(name);
+  graph.ApplySplit(node, z1T, z1t);
+  graph.ApplyMerge(node, z0z1T);
+  graph.ApplySplit(node, z0z1TB, z0z1Tb);
+  node->attr.sched.loop_axis = loop_axis;
+  node->outputs[0].attr.vectorized_axis = vectorized_axis;
+}
+}  // namespace
+
 class TestAutoFuse : public ::testing::Test {
  public:
   static void TearDownTestCase() {
@@ -53,70 +86,32 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   auto z1 = graph.CreateAxis("z1", s2);
 
   auto axis_list = {z0.id, z1.id};
-  std::initializer_list<Expr> repeats = {s0 * s1, s2};
-  std::initializer_list<Expr> strides = {ZERO, ONE};
+  auto repeats = std::initializer_list<Expr>{s0 * s1, s2};
+  auto strides = std::initializer_list<Expr>{ZERO, ONE};
 
   int32_t exec_order = 0;
   Data data("data", graph);
-  data.attr.sched.exec_order = exec_order++;
-  data.attr.sched.axis = axis_list;
-  data.y.dtype = ge::DT_FLOAT16;
-  *data.y.axis = axis_list;
-  *data.y.repeats = repeats;
-  *data.y.strides = strides;
+  InitNode(data, exec_order, axis_list, ge::DT_FLOAT16, repeats, strides);
 
   Load load("load");
-  load.x = data.y;
-  load.attr.sched.exec_order = exec_order++;
-  load.attr.sched.axis = axis_list;
-  load.y.dtype = ge::DT_FLOAT16;
-  *load.y.axis = axis_list;
-  *load.y.repeats = repeats;
-  *load.y.strides = strides;
+  InitInputNode(load, data.y, exec_order, axis_list, ge::DT_FLOAT16, repeats, strides);
 
   Data data1("data1", graph);
-  data1.attr.sched.exec_order = exec_order++;
-  data1.attr.sched.axis = axis_list;
-  data1.y.dtype = ge::DT_FLOAT16;
-  *data1.y.axis = axis_list;
-  *data1.y.repeats = repeats;
-  *data1.y.strides = strides;
+  InitNode(data1, exec_order, axis_list, ge::DT_FLOAT16, repeats, strides);
 
   Load load1("load1");
-  load1.x = data1.y;
-  load1.attr.sched.exec_order = exec_order++;
-  load1.attr.sched.axis = axis_list;
-  load1.y.dtype = ge::DT_FLOAT16;
-  *load1.y.axis = axis_list;
-  *load1.y.repeats = repeats;
-  *load1.y.strides = strides;
+  InitInputNode(load1, data1.y, exec_order, axis_list, ge::DT_FLOAT16, repeats, strides);
 
   ge::ascir_op::Add add("add");
   add.x1 = load.y;
   add.x2 = load1.y;
-  add.attr.sched.exec_order = exec_order++;
-  add.attr.sched.axis = axis_list;
-  add.y.dtype = ge::DT_FLOAT16;
-  *add.y.axis = axis_list;
-  *add.y.repeats = repeats;
-  *add.y.strides = strides;
+  InitNode(add, exec_order, axis_list, ge::DT_FLOAT16, repeats, strides);
 
   Store store("store");
-  store.x = add.y;
-  store.attr.sched.exec_order = exec_order++;
-  store.attr.sched.axis = axis_list;
-  store.y.dtype = ge::DT_FLOAT16;
-  *store.y.axis = axis_list;
-  *store.y.repeats = repeats;
-  *store.y.strides = strides;
+  InitInputNode(store, add.y, exec_order, axis_list, ge::DT_FLOAT16, repeats, strides);
 
   Output data_out("out");
-  data_out.x = store.y;
-  data_out.attr.sched.exec_order = exec_order++;
-  data_out.y.dtype = ge::DT_FLOAT16;
-  *data_out.y.axis = axis_list;
-  *data_out.y.repeats = repeats;
-  *data_out.y.strides = strides;
+  InitInputNode(data_out, store.y, exec_order, axis_list, ge::DT_FLOAT16, repeats, strides);
   std::cout << graph.GetAllAxis()[0]->id << std::endl;
   std::cout << graph.GetAllAxis()[0]->id << std::endl;
   std::cout << graph.GetAllAxis()[0]->id << std::endl;
@@ -125,8 +120,6 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
 void AutoFuseAfterScheduler(ge::AscGraph &graph) {
   auto z0 = graph.GetAllAxis()[0]->id;
   auto z1 = graph.GetAllAxis()[1]->id;
-  auto ONE = ge::sym::kSymbolOne;
-  auto ZERO = ge::sym::kSymbolZero;
   auto axis_0_size = (graph.GetAllAxis()[0])->size;
   auto axis_1_size = (graph.GetAllAxis()[1])->size;
 
@@ -136,57 +129,24 @@ void AutoFuseAfterScheduler(ge::AscGraph &graph) {
   auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T.id);
 
   auto axis_list = {z0, z1T->id, z1t->id};
-  std::initializer_list<Expr> repeats = {axis_0_size, axis_1_size / z1t_size, z1t_size};
-  std::initializer_list<Expr> broad_strides = {axis_1_size, z1t_size, ONE};
-  std::initializer_list<Expr> init_strides = {ZERO, z1t_size, ONE};
+  auto repeats = std::initializer_list<Expr>{axis_0_size, axis_1_size / z1t_size, z1t_size};
+  auto init_strides = std::initializer_list<Expr>{ge::Symbol(0), z1t_size, ge::sym::kSymbolOne};
 
-  auto data = graph.FindNode("data");
-  graph.ApplySplit(data, z1T->id, z1t->id);
-  graph.ApplyMerge(data, z0z1T.id);
-  graph.ApplySplit(data, z0z1TB->id, z0z1Tb->id);
-  data->attr.sched.loop_axis = z0z1Tb->id;
-  data->outputs[0].attr.axis = axis_list;
-  data->outputs[0].attr.repeats = repeats;
-  data->outputs[0].attr.strides = init_strides;
-  data->outputs[0].attr.vectorized_axis = {z1t->id};
+  for (const auto *name : {"data", "load"}) {
+    auto node = graph.FindNode(name);
+    graph.ApplySplit(node, z1T->id, z1t->id);
+    graph.ApplyMerge(node, z0z1T.id);
+    graph.ApplySplit(node, z0z1TB->id, z0z1Tb->id);
+    node->attr.sched.loop_axis = z0z1Tb->id;
+    node->outputs[0].attr.axis = axis_list;
+    node->outputs[0].attr.repeats = repeats;
+    node->outputs[0].attr.strides = init_strides;
+    node->outputs[0].attr.vectorized_axis = {z1t->id};
+  }
 
-  auto load = graph.FindNode("load");
-  graph.ApplySplit(load, z1T->id, z1t->id);
-  graph.ApplyMerge(load, z0z1T.id);
-  graph.ApplySplit(load, z0z1TB->id, z0z1Tb->id);
-  load->attr.sched.loop_axis = z0z1Tb->id;
-  load->outputs[0].attr.axis = axis_list;
-  load->outputs[0].attr.repeats = repeats;
-  load->outputs[0].attr.strides = init_strides;
-  load->outputs[0].attr.vectorized_axis = {z1t->id};
-
-  auto data1 = graph.FindNode("data1");
-  graph.ApplySplit(data1, z1T->id, z1t->id);
-  graph.ApplyMerge(data1, z0z1T.id);
-  graph.ApplySplit(data1, z0z1TB->id, z0z1Tb->id);
-  data1->attr.sched.loop_axis = z0z1Tb->id;
-  data1->outputs[0].attr.vectorized_axis = {z1t->id};
-
-  auto load1 = graph.FindNode("load1");
-  graph.ApplySplit(load1, z1T->id, z1t->id);
-  graph.ApplyMerge(load1, z0z1T.id);
-  graph.ApplySplit(load1, z0z1TB->id, z0z1Tb->id);
-  load1->attr.sched.loop_axis = z0z1Tb->id;
-  load1->outputs[0].attr.vectorized_axis = {z1t->id};
-
-  auto add = graph.FindNode("add");
-  graph.ApplySplit(add, z1T->id, z1t->id);
-  graph.ApplyMerge(add, z0z1T.id);
-  graph.ApplySplit(add, z0z1TB->id, z0z1Tb->id);
-  add->attr.sched.loop_axis = z0z1Tb->id;
-  add->outputs[0].attr.vectorized_axis = {z1t->id};
-
-  auto store = graph.FindNode("store");
-  graph.ApplySplit(store, z1T->id, z1t->id);
-  graph.ApplyMerge(store, z0z1T.id);
-  graph.ApplySplit(store, z0z1TB->id, z0z1Tb->id);
-  store->attr.sched.loop_axis = z0z1Tb->id;
-  store->outputs[0].attr.vectorized_axis = {z1t->id};
+  for (const auto *name : {"data1", "load1", "add", "store"}) {
+    ApplySchedulerTransform(graph, name, z1T->id, z1t->id, z0z1T.id, z0z1TB->id, z0z1Tb->id, z0z1Tb->id, {z1t->id});
+  }
 }
 
 void AutoFuseAfterQueBufAlloc(ge::AscGraph &graph) {
