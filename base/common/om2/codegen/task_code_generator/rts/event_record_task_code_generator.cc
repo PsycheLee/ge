@@ -17,18 +17,19 @@ namespace ge {
 
 Status EventRecordTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context)
 {
+  GELOGI("EventRecordTaskCodeGenerator::GenTaskDistributionCode 1, task def:%s", context.task_def.ShortDebugString().c_str());
   // stream
   const uint32_t stream_id = context.task_def.stream_id();
   GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
                  "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
-
+  GELOGI("EventRecordTaskCodeGenerator::GenTaskDistributionCode 2");
   // event
   const size_t event_id = context.task_def.event_id();
+  GELOGI("EventRecordTaskCodeGenerator::GenTaskDistributionCode 21");
   GE_ASSERT_TRUE(event_id < context.runtime_param.event_num,
                  "[OM2][Check][Param] event list size:%u, cur:%lu!", context.runtime_param.event_num, event_id);
-  
-  GELOGI("Event Record Task Codegen: op[%s], event id[%u] , stream id[%u].", context.op_desc->GetName().c_str(),
-         event_id, stream_id);
+  GELOGI("EventRecordTaskCodeGenerator::GenTaskDistributionCode 22");
+  GELOGI("Event Record Task Codegen: event id[%lu] , stream id[%u].", event_id, stream_id);
   
   uint32_t op_index = 0;
   if (context.task_def.has_event_ex()) {
