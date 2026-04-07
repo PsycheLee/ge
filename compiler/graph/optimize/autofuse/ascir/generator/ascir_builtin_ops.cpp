@@ -957,7 +957,44 @@ REG_ASC_IR(BatchMatMulOffsetBias)
                             ge::ascir::AscIrImplCreator<ge::ascir::BatchMatMulAscIrCodegenImpl>(),
                             {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
                              {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
-                             {"T3", TensorType{DT_INT8, DT_INT4}}}});
+                              {"T3", TensorType{DT_INT8, DT_INT4}}}});
+
+REG_ASC_IR(Conv2D)
+    .Input("x", "T1")
+    .Input("filter", "T1")
+    .Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .Attr<std::vector<int64_t>>("stride")
+    .Attr<std::vector<int64_t>>("pad")
+    .Attr<std::vector<int64_t>>("dilation")
+    .Attr<int64_t>("groups")
+    .Attr<int64_t>("has_relu")
+    .Attr<std::string>("pad_mode")
+    .ComputeType(ge::ComputeType::kComputeCube)
+    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<Conv2DAscIrAttImpl>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::Conv2DAscIrCodegenImpl>(),
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
+
+REG_ASC_IR(Conv2DBias)
+    .Input("x", "T1")
+    .Input("filter", "T1")
+    .Input("bias", "T2")
+    .Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .Attr<std::vector<int64_t>>("stride")
+    .Attr<std::vector<int64_t>>("pad")
+    .Attr<std::vector<int64_t>>("dilation")
+    .Attr<int64_t>("groups")
+    .Attr<int64_t>("has_relu")
+    .Attr<std::string>("pad_mode")
+    .ComputeType(ge::ComputeType::kComputeCube)
+    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<Conv2DAscIrAttImpl>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::Conv2DAscIrCodegenImpl>(),
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
 REG_ASC_IR(Split)
     .Input("x", "T")
