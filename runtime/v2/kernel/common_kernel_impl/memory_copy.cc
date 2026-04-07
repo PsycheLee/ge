@@ -436,6 +436,9 @@ ge::graphStatus TensorToOut(const StorageShape &shape, GertTensorData &tensor_da
       GE_ASSERT_SUCCESS(l2_allocator->MoveL2ToL1(msb));
     }
     TensorUtils::ShareGtdToTd(tensor_data, out_tensor.MutableTensorData());
+
+    GELOGI("[HAHA] gert td addr=%p, out_tensor addr=%p", tensor_data.GetAddr(), out_tensor.GetAddr());
+
     return ge::GRAPH_SUCCESS;
   }
 

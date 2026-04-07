@@ -51,8 +51,9 @@ Tensor *EagerOpExecutionContext::MallocOutputTensor(size_t index, const StorageS
 
   size_t aligned_tensor_size = tensor_size;
   GE_ASSERT_TRUE(!ge::RoundUpOverflow(tensor_size, kMemAlignment, aligned_tensor_size));
-  auto gert_tensor_data = gert_allocator->MallocTensorData(aligned_tensor_size);
-  output_tensor->SetData(std::move(gert_tensor_data.MutableTensorData()));
+  auto tensor_data = gert_allocator->MallocTensorDataFromL1(aligned_tensor_size);
+  // output_tensor->SetData(std::move(gert_tensor_data.MutableTensorData()));
+  output_tensor->MutableTensorData().ShareFrom(tensor_data);
   return output_tensor;
 }
 

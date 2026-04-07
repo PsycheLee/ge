@@ -151,13 +151,18 @@ void TensorUtils::ShareGtdToTd(GertTensorData &gtd, TensorData &td) {
   auto msb = reinterpret_cast<memory::MultiStreamMemBlock *>(gtd.GetGertMemBlock());
   if (msb == nullptr) {
     RefGtdToTd(gtd, td);
+    GELOGI("[HAHA] RefGtdToTd, addr=%p, size=%zu", gtd.GetAddr(), gtd.GetSize());
   } else {
     if (msb->GetAllocType().GetType() == memory::BlockAllocType::kTensorDataWrapped) {
+      GELOGI("[HAHA] ShareTd TensorDataWrapped before, addr=%p, size=%zu, count=%zu", gtd.GetAddr(), gtd.GetSize(), msb->GetMemBlock()->GetCount());
       auto mb = reinterpret_cast<memory::TiBlock *>(msb->GetMemBlock());
       td.ShareFrom(mb->GetTd());
+      GELOGI("[HAHA] ShareTd TensorDataWrapped after, addr=%p, size=%zu, count=%zu", gtd.GetAddr(), gtd.GetSize(), msb->GetMemBlock()->GetCount());
     } else {
+      GELOGI("[HAHA] ShareTd xx before, addr=%p, size=%zu, count=%zu", gtd.GetAddr(), gtd.GetSize(), msb->GetMemBlock()->GetCount());
       msb->GetMemBlock()->AddCount();
       td = TensorUtils::ToTensorData(msb->GetMemBlock(), gtd.GetSize(), gtd.GetPlacement());
+      GELOGI("[HAHA] ShareTd xx after, addr=%p, size=%zu, count=%zu", gtd.GetAddr(), gtd.GetSize(), msb->GetMemBlock()->GetCount());
     }
   }
 }
