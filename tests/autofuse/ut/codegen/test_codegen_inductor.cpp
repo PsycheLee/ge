@@ -4,8 +4,8 @@
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the software repository for the full text of the License.
  */
 
 #include "gtest/gtest.h"
@@ -23,6 +23,36 @@
 
 namespace {
 
+void SetupNodeAttrs(const ge::AscNodePtr &x, const ge::AscNodePtr &y, const ge::AscNodePtr &load,
+                    const ge::AscNodePtr &store, uint32_t axis_id, const ge::Expression &axis_size) {
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+
+  load->outputs[0].attr.axis = {axis_id};
+  load->outputs[0].attr.vectorized_axis = {axis_id};
+  load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  load->outputs[0].attr.repeats = {axis_size};
+  load->outputs[0].attr.strides = {ge::ops::One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.axis = {axis_id};
+  store->outputs[0].attr.vectorized_axis = {axis_id};
+  store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  store->outputs[0].attr.repeats = {axis_size};
+  store->outputs[0].attr.strides = {ge::ops::One};
+}
+
 class TestCodegenInductor : public testing::Test {
  protected:
   void SetUp() override {
@@ -39,7 +69,7 @@ class TestCodegenInductor : public testing::Test {
   ascir::FusedScheduledResult CreateMinimalFusedScheduleResult() {
     ge::AscGraph graph("test_graph");
     auto s0 = graph.CreateSizeVar("s0");
-    auto z0 = graph.CreateAxis("z0", ge::ops::Zero);
+    auto z0 = graph.CreateAxis("z0", ge::ops::One);
 
     ge::ascir_op::Data x_op("x", graph);
     x_op.ir_attr.SetIndex(0);
@@ -60,33 +90,7 @@ class TestCodegenInductor : public testing::Test {
     auto load = graph.FindNode("load");
     auto store = graph.FindNode("store");
     auto y = graph.FindNode("y");
-
-    x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
-    x->outputs[0].attr.mem.tensor_id = 0;
-    x->attr.api.unit = ge::ComputeUnit::kUnitNone;
-    y->attr.api.unit = ge::ComputeUnit::kUnitNone;
-
-    load->outputs[0].attr.axis = {z0.id};
-    load->outputs[0].attr.vectorized_axis = {z0.id};
-    load->outputs[0].attr.vectorized_strides = {ge::ops::One};
-    load->outputs[0].attr.repeats = {z0.size};
-    load->outputs[0].attr.strides = {ge::ops::One};
-    load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-    load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-    load->outputs[0].attr.mem.tensor_id = 1;
-    load->outputs[0].attr.que.id = 0;
-    load->outputs[0].attr.mem.reuse_id = 0;
-    load->outputs[0].attr.que.depth = 2;
-    load->outputs[0].attr.que.buf_num = 2;
-    load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-
-    store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
-    store->outputs[0].attr.mem.tensor_id = 2;
-    store->outputs[0].attr.axis = {z0.id};
-    store->outputs[0].attr.vectorized_axis = {z0.id};
-    store->outputs[0].attr.vectorized_strides = {ge::ops::One};
-    store->outputs[0].attr.repeats = {z0.size};
-    store->outputs[0].attr.strides = {ge::ops::One};
+    SetupNodeAttrs(x, y, load, store, z0.id, z0.size);
 
     ::ascir::ScheduledResult schedule_result;
     schedule_result.schedule_groups.resize(1);

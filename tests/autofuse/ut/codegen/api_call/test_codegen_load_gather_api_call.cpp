@@ -212,7 +212,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsNotLastAxisAndOneVecAxis(ge::AscGra
   auto axes = graph.GetAllAxis();
   auto z0_id = axes[0]->id;
   auto z1_id = axes[1]->id;
-  auto z2_id = axes[2]->id;
+  (void)axes[2]->id;
   auto z3_id = axes[3]->id;
   auto z4_id = axes[4]->id;
   auto z5_id = axes[5]->id;
@@ -241,7 +241,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsNotLastAxisAndOneVecAxis(ge::AscGra
     tiler.AddAxis(*axis);
   }
 
-  auto size = ge::GetSizeByDataType(T);
+  (void)ge::GetSizeByDataType(T);
   vector<ge::Expression> vectorized_strides{One};
 
   // Vectorized/Loop axis
@@ -388,7 +388,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsNotLastAxisAndTwoVecAxis(ge::AscGra
   auto axes = graph.GetAllAxis();
   auto z0_id = axes[0]->id;
   auto z1_id = axes[1]->id;
-  auto z2_id = axes[2]->id;
+  (void)axes[2]->id;
   auto z3_id = axes[3]->id;
   auto z4_id = axes[4]->id;
   auto z5_id = axes[5]->id;
@@ -569,7 +569,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasMoreThanOneAxis(
   auto z1_id = axes[1]->id;
   auto z2_id = axes[2]->id;
   auto z3_id = axes[3]->id;
-  auto z4_id = axes[4]->id;
+  (void)axes[4]->id;
   auto z5_id = axes[5]->id;
   auto z6_id = axes[6]->id;
 
@@ -596,7 +596,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasMoreThanOneAxis(
     tiler.AddAxis(*axis);
   }
 
-  auto size = ge::GetSizeByDataType(T);
+  (void)ge::GetSizeByDataType(T);
   vector<ge::Expression> vectorized_strides{One};
 
   // Vectorized/Loop axis
@@ -732,8 +732,8 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasOnlyOneAxis(ge::
 
   // Scheduler
   auto axes = graph.GetAllAxis();
-  auto z0_id = axes[0]->id;
-  auto z1_id = axes[1]->id;
+  (void)axes[0]->id;
+  (void)axes[1]->id;
 
   auto [z1T, z1t] = graph.TileSplit(z1.id);
   auto [z1TB, z1Tb] = graph.BlockSplit(z1T->id);
@@ -752,7 +752,7 @@ std::vector<ge::AxisId> CreateGraphAttrAxisIsLastAxisAndParamHasOnlyOneAxis(ge::
     tiler.AddAxis(*axis);
   }
 
-  auto size = ge::GetSizeByDataType(T);
+  (void)ge::GetSizeByDataType(T);
   vector<ge::Expression> vectorized_strides{One};
 
   // Vectorized/Loop axis
