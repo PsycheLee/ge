@@ -659,7 +659,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_set_log_debug)
   EXPECT_TRUE(GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true));
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_NE(tiling_func.find(R"( GELOGD(["%s"]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
+  EXPECT_NE(tiling_func.find("OP_LOGD(OP_NAME"), std::string::npos);
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
 
