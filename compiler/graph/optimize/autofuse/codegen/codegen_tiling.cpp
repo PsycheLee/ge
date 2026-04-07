@@ -209,8 +209,9 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
 std::map<std::string, std::string> TilingLib::GenerateForInductor(
     const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, true);
-  GE_CHK_BOOL_RET_STATUS(CheckTilingHeadersValid(tiling_file_name_to_content), tiling_file_name_to_content,
-                         "GenerateForInductor check tiling headers failed");
+  GE_CHK_BOOL_EXEC(CheckTilingHeadersValid(tiling_file_name_to_content),
+                   return tiling_file_name_to_content,
+                   "GenerateForInductor check tiling headers failed");
   std::stringstream ss;
   AppendCommonTilingHeaders(ss);
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
@@ -1422,8 +1423,9 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   }
   tiling_file_name_to_content = GetTilingHeaders(elemwise_schedule_result, false, true);
 
-  GE_CHK_BOOL_RET_STATUS(CheckTilingHeadersValid(tiling_file_name_to_content), tiling_file_name_to_content,
-                         "GenerateCVFusion check tiling headers failed");
+  GE_CHK_BOOL_EXEC(CheckTilingHeadersValid(tiling_file_name_to_content),
+                   return tiling_file_name_to_content,
+                   "GenerateCVFusion check tiling headers failed");
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
   ss << kCubeTilingHeadInclude << std::endl;
@@ -1474,8 +1476,9 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   }
 
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, false);
-  GE_CHK_BOOL_RET_STATUS(CheckTilingHeadersValid(tiling_file_name_to_content), tiling_file_name_to_content,
-                         "Generate check tiling headers failed");
+  GE_CHK_BOOL_EXEC(CheckTilingHeadersValid(tiling_file_name_to_content),
+                   return tiling_file_name_to_content,
+                   "Generate check tiling headers failed");
   std::stringstream ss;
   AppendCommonTilingHeaders(ss);
   ss << TilingFuncDef(fused_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
