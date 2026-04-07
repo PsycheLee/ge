@@ -1596,13 +1596,12 @@ std::map<std::string, std::string> TilingLib::GetTilingHeaders(const ascir::Fuse
     tiling_file_name_to_content[kTilingHeadIdentify] += ss.str();
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "AxesReorder");
-    if (!this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(), fused_schedule_result,
-                             options, tiling_file_name_to_content, is_inductor_scene)) {
-      GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
-      tiling_file_name_to_content[kTilingHeadIdentify] += "#endif // __AUTOFUSE_TILING_FUNC_COMMON_H__\n";
-      tiling_file_name_to_content[kTilingDefAndConstIdentify] = INVALID_TILING;
-      return tiling_file_name_to_content;
-    }
+    GE_CHK_BOOL_EXEC(this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(), fused_schedule_result,
+                                          options, tiling_file_name_to_content, is_inductor_scene),
+                     GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
+                     tiling_file_name_to_content[kTilingHeadIdentify] += "#endif // __AUTOFUSE_TILING_FUNC_COMMON_H__\n";
+                     tiling_file_name_to_content[kTilingDefAndConstIdentify] = INVALID_TILING;
+                     return tiling_file_name_to_content);
   } else {
     GELOGI("TilingLib generate stub GetTiling func start");
     ss << GetStubTilingHeaders(fused_schedule_result);
