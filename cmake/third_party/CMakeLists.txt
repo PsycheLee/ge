@@ -196,6 +196,8 @@ foreach(dep ${selected_targets})
     endif()
 endforeach()
 
+file(MAKE_DIRECTORY ${CMAKE_THIRD_PARTY_LIB_DIR}/cmake)
+
 install(DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/scripts/modules
         DESTINATION ${CMAKE_THIRD_PARTY_LIB_DIR}/cmake
 )
