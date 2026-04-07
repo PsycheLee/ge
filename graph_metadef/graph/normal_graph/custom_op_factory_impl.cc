@@ -12,9 +12,15 @@
 
 #include "debug/ge_log.h"
 #include "common/util/mem_utils.h"
+#include "framework/common/types.h"
 
 namespace ge {
 Status CustomOpFactoryImpl::RegisterCustomOpCreator(const AscendString &op_type, const BaseOpCreator &op_creator) {
+  const std::lock_guard<std::mutex> lock(mu_);
+  if (op_creator == nullptr) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][Param] custom op creator for %s is null.", op_type.GetString());
+    return GRAPH_PARAM_INVALID;
+  }
   const auto it = custom_op_creators_.find(op_type);
   if (it != custom_op_creators_.cend()) {
     GELOGW("[CUSTOM OP] custom op creator for %s already exist.", op_type.GetString());
@@ -26,14 +32,20 @@ Status CustomOpFactoryImpl::RegisterCustomOpCreator(const AscendString &op_type,
 }
 
 std::unique_ptr<BaseCustomOp> CustomOpFactoryImpl::CreateCustomOp(const AscendString &op_type) {
+  const std::lock_guard<std::mutex> lock(mu_);
   const auto it = custom_op_creators_.find(op_type);
   if (it != custom_op_creators_.cend()) {
+    if (it->second == nullptr) {
+      GELOGE(GRAPH_PARAM_INVALID, "[Check][Param] custom op creator for %s is null.", op_type.GetString());
+      return nullptr;
+    }
     return it->second();
   }
   GELOGW("[CUSTOM OP] get custom operator creator failed for %s.", op_type.GetString());
   return nullptr;
 }
 Status CustomOpFactoryImpl::GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops) {
+  const std::lock_guard<std::mutex> lock(mu_);
   for (const auto &op_creator : custom_op_creators_) {
     all_registered_ops.push_back(op_creator.first);
   }
@@ -41,7 +53,78 @@ Status CustomOpFactoryImpl::GetAllRegisteredOps(std::vector<AscendString> &all_r
 }
 
 bool CustomOpFactoryImpl::IsExistOp(const AscendString &op_type) {
+  const std::lock_guard<std::mutex> lock(mu_);
   return custom_op_creators_.find(op_type) != custom_op_creators_.end();
+}
+
+graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data, size_t len) {
+  if ((data == nullptr) || (len == 0U)) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][Data] custom kernels partition data is invalid, data %p, len %zu.", data,
+           len);
+    return GRAPH_PARAM_INVALID;
+  }
+
+  size_t offset = 0U;
+  while (offset < len) {
+    // 1. 检查剩余空间是否足够读取 header
+    if (offset + sizeof(CustomKernelItemHeader) > len) {
+      GELOGE(GRAPH_FAILED, "[Check][Data] Insufficient data for CustomKernelItemHeader at offset %zu", offset);
+      return GRAPH_FAILED;
+    }
+
+    // 2. 解析 header
+    const auto *header = reinterpret_cast<const CustomKernelItemHeader *>(data + offset);
+    if (header->magic != kCustomKernelItemMagic) {
+      GELOGE(GRAPH_FAILED, "[Check][Magic] Invalid magic in CustomKernelItemHeader: 0x%X, expected 0x%X",
+             header->magic, kCustomKernelItemMagic);
+      return GRAPH_FAILED;
+    }
+
+    // 3. 检查剩余空间是否足够读取 name + bin
+    const size_t entry_size = sizeof(CustomKernelItemHeader) + header->name_len + header->bin_len;
+    if (offset + entry_size > len) {
+      GELOGE(GRAPH_FAILED, "[Check][Data] Insufficient data for kernel entry at offset %zu, need %zu bytes",
+             offset, entry_size);
+      return GRAPH_FAILED;
+    }
+
+    // 4. 读取 kernel_name
+    const char *kernel_name_ptr = reinterpret_cast<const char *>(data + offset + sizeof(CustomKernelItemHeader));
+    const std::string kernel_name(kernel_name_ptr, header->name_len);
+
+    // 5. 创建算子实例
+    auto op = CreateCustomOp(AscendString(kernel_name.c_str()));
+    if (op == nullptr) {
+      GELOGE(GRAPH_FAILED, "[Load][CustomKernelsPartition] Custom op '%s' not found in registry, "
+             "environment mismatch detected", kernel_name.c_str());
+      return GRAPH_FAILED;
+    }
+
+    // 6. 能力检测
+    auto *serializable_op = dynamic_cast<PortableOp *>(op.get());
+    if (serializable_op == nullptr) {
+      GELOGE(GRAPH_FAILED, "[Load][CustomKernelsPartition] Custom op '%s' is not PortableOp, "
+             "type mismatch or version inconsistency detected", kernel_name.c_str());
+      return GRAPH_FAILED;
+    }
+
+    // 7. 调用反序列化
+    const uint8_t *kernel_bin = data + offset + sizeof(CustomKernelItemHeader) + header->name_len;
+    const std::vector<uint8_t> kernel_bin_buffer(kernel_bin, kernel_bin + header->bin_len);
+    const auto ret = serializable_op->Deserialize(kernel_bin_buffer);
+    if (ret != GRAPH_SUCCESS) {
+      GELOGE(ret, "[Load][CustomKernelsPartition] Failed to deserialize custom op '%s'", kernel_name.c_str());
+      return ret;
+    }
+
+    GELOGI("[CUSTOM OP] Successfully deserialized custom op '%s'", kernel_name.c_str());
+
+    // 8. 推进 offset
+    offset += entry_size;
+  }
+
+  GELOGI("[CUSTOM OP] load custom kernels partition success.");
+  return GRAPH_SUCCESS;
 }
 
 CustomOpFactoryImpl::CustomOpFactoryImpl() = default;

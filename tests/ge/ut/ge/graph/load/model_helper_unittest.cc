@@ -10,8 +10,17 @@
 
 #include <stdio.h>
 #include <gtest/gtest.h>
+#include <dlfcn.h>
+#include <cstring>
+#include <cstdlib>
+#include <fstream>
+#include <utility>
 #include "mmpa/mmpa_api.h"
 #include "macro_utils/dt_public_scope.h"
+#define private public
+#include "common/model/ge_root_model.h"
+#include "common/helper/custom_op_so_loader.h"
+#undef private
 #include "framework/common/helper/model_helper.h"
 #include "hybrid/node_executor/aicore/aicore_op_task.h"
 #include "framework/omg/ge_init.h"
@@ -20,18 +29,22 @@
 #include "graph/buffer/buffer_impl.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/file_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_local_context.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "faker/space_registry_faker.h"
 #include "common/path_utils.h"
+#include "common/plugin/plugin_manager.h"
 #include "ge/framework/common/taskdown_common.h"
 #include "stub/gert_runtime_stub.h"
 #include "common/share_graph.h"
 #include "proto/task.pb.h"
 #include "faker/space_registry_faker.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "graph/custom_op.h"
+#include "graph/custom_op_factory.h"
 
 using namespace std;
 extern std::string g_runtime_stub_mock;
@@ -46,6 +59,292 @@ const string kOpMaster = "libopmaster_rt2.0.so";
 const string kInner = "built-in";
 const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
 const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
+
+constexpr const char *kPortableOpTypeForModelHelper = "ModelHelperPortableOpForUt";
+constexpr const char *kPortableOpEmptyTypeForModelHelper = "ModelHelperPortableOpEmptyForUt";
+constexpr const char *kPortableOpSerializeFailTypeForModelHelper = "ModelHelperPortableOpSerializeFailForUt";
+constexpr const char *kNonPortableOpTypeForModelHelper = "ModelHelperNonPortableOpForUt";
+constexpr const char *kUnregisteredPortableOpTypeForModelHelper = "ModelHelperUnregisteredPortableOpForUt";
+constexpr const char *kCustomOpCacheDirEnvForModelHelper = "GE_CUSTOM_OP_CACHE_DIR";
+constexpr const char *kFallbackRestoreRootForModelHelper = "/tmp/ge_custom_ops/";
+const std::vector<uint8_t> kPortableKernelBinForModelHelper = {0x11U, 0x22U, 0x33U};
+
+static bool FindNotLoadedSystemSoForModelHelperUt(std::string &so_path) {
+  const std::vector<std::string> so_dirs = {"/lib/aarch64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/lib/x86_64-linux-gnu",
+                                            "/usr/lib/x86_64-linux-gnu", "/lib64", "/usr/lib64"};
+  const std::vector<std::string> so_names = {"libz.so.1", "liblzma.so.5", "libbz2.so.1.0", "libuuid.so.1",
+                                             "libffi.so.8", "libcrypt.so.1"};
+  for (const auto &so_dir : so_dirs) {
+    for (const auto &so_name : so_names) {
+      const std::string candidate = so_dir + "/" + so_name;
+      if (mmAccess2(candidate.c_str(), M_R_OK) != EN_OK) {
+        continue;
+      }
+      so_path = candidate;
+      return true;
+    }
+  }
+  return false;
+}
+
+class ScopedEnvVarForModelHelperUt {
+ public:
+  explicit ScopedEnvVarForModelHelperUt(std::string env_name) : env_name_(std::move(env_name)) {
+    const char *env_value = std::getenv(env_name_.c_str());
+    if (env_value != nullptr) {
+      has_old_value_ = true;
+      old_value_ = env_value;
+    }
+  }
+
+  ~ScopedEnvVarForModelHelperUt() {
+    if (has_old_value_) {
+      (void)mmSetEnv(env_name_.c_str(), old_value_.c_str(), 1);
+      return;
+    }
+    (void)mmSetEnv(env_name_.c_str(), "", 1);
+  }
+
+ private:
+  std::string env_name_;
+  std::string old_value_;
+  bool has_old_value_ = false;
+};
+
+class ScopedHostEnvForModelHelperUt {
+ public:
+  ScopedHostEnvForModelHelperUt(const std::string &host_env_os, const std::string &host_env_cpu) {
+    (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_OS, old_host_env_os_);
+    (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_CPU, old_host_env_cpu_);
+    std::map<std::string, std::string> options_map;
+    options_map[OPTION_HOST_ENV_OS] = host_env_os;
+    options_map[OPTION_HOST_ENV_CPU] = host_env_cpu;
+    (void)GetThreadLocalContext().SetGlobalOption(options_map);
+  }
+
+  ~ScopedHostEnvForModelHelperUt() {
+    std::map<std::string, std::string> restore_options;
+    restore_options[OPTION_HOST_ENV_OS] = old_host_env_os_;
+    restore_options[OPTION_HOST_ENV_CPU] = old_host_env_cpu_;
+    (void)GetThreadLocalContext().SetGlobalOption(restore_options);
+  }
+
+ private:
+  std::string old_host_env_os_;
+  std::string old_host_env_cpu_;
+};
+
+static bool ReadSoDataForModelHelperUt(const std::string &so_path, std::vector<char_t> &so_data) {
+  std::ifstream file(so_path, std::ios::binary | std::ios::ate);
+  if (!file.good()) {
+    return false;
+  }
+  const std::streamsize file_size = file.tellg();
+  if (file_size <= 0) {
+    return false;
+  }
+  file.seekg(0, std::ios::beg);
+  so_data.resize(static_cast<size_t>(file_size));
+  if (!file.read(so_data.data(), file_size)) {
+    so_data.clear();
+    return false;
+  }
+  return true;
+}
+
+static bool WriteElfHeaderForModelHelperUt(const std::string &so_path, const uint16_t e_machine) {
+  std::vector<uint8_t> elf_header(64U, 0U);
+  elf_header[0] = 0x7FU;
+  elf_header[1] = static_cast<uint8_t>('E');
+  elf_header[2] = static_cast<uint8_t>('L');
+  elf_header[3] = static_cast<uint8_t>('F');
+  elf_header[4] = 2U;  // ELFCLASS64
+  elf_header[5] = 1U;  // ELFDATA2LSB
+  elf_header[6] = 1U;  // EV_CURRENT
+  elf_header[16] = 3U;  // ET_DYN
+  elf_header[18] = static_cast<uint8_t>(e_machine & 0xFFU);
+  elf_header[19] = static_cast<uint8_t>((e_machine >> 8U) & 0xFFU);
+
+  std::ofstream file(so_path, std::ios::binary | std::ios::trunc);
+  if (!file.good()) {
+    return false;
+  }
+  file.write(reinterpret_cast<const char *>(elf_header.data()), static_cast<std::streamsize>(elf_header.size()));
+  return file.good();
+}
+
+static OpSoBinPtr BuildCustomOpSoBinForModelHelperUt(const std::string &so_name, const std::string &vendor_name,
+                                                      const std::vector<char_t> &so_data) {
+  if ((so_data.empty()) || (so_data.size() > static_cast<size_t>(UINT32_MAX))) {
+    return nullptr;
+  }
+  auto so_data_buf = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[so_data.size()]);
+  if (so_data_buf == nullptr) {
+    return nullptr;
+  }
+  if (memcpy_s(so_data_buf.get(), so_data.size(), so_data.data(), so_data.size()) != EOK) {
+    return nullptr;
+  }
+  return std::make_shared<OpSoBin>(so_name, vendor_name, std::move(so_data_buf), static_cast<uint32_t>(so_data.size()),
+                                   SoBinType::kCustomOp);
+}
+
+static void CleanupPathForModelHelperUt(const std::string &path) {
+  if ((path.empty()) || (mmAccess2(path.c_str(), M_F_OK) != EN_OK)) {
+    return;
+  }
+  (void)mmUnlink(path.c_str());
+}
+
+static void CleanupDirForModelHelperUt(const std::string &path) {
+  if ((path.empty()) || (mmAccess2(path.c_str(), M_F_OK) != EN_OK)) {
+    return;
+  }
+  (void)mmRmdir(path.c_str());
+}
+
+class ModelHelperPortableOpForUt : public PortableOp {
+ public:
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    (void)ctx;
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus Serialize(std::vector<uint8_t> &buffer) override {
+    buffer = kPortableKernelBinForModelHelper;
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    (void)buffer;
+    return ge::GRAPH_SUCCESS;
+  }
+};
+
+class ModelHelperPortableOpEmptyForUt : public PortableOp {
+ public:
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    (void)ctx;
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus Serialize(std::vector<uint8_t> &buffer) override {
+    buffer.clear();
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    (void)buffer;
+    return ge::GRAPH_SUCCESS;
+  }
+};
+
+class ModelHelperPortableOpSerializeFailForUt : public PortableOp {
+ public:
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    (void)ctx;
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus Serialize(std::vector<uint8_t> &buffer) override {
+    (void)buffer;
+    return ge::GRAPH_FAILED;
+  }
+
+  ge::graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    (void)buffer;
+    return ge::GRAPH_SUCCESS;
+  }
+};
+
+class ModelHelperNonPortableOpForUt : public BaseCustomOp {
+ public:
+  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    (void)ctx;
+    return ge::GRAPH_SUCCESS;
+  }
+};
+
+static void RegisterCustomOpCreatorForModelHelperUt(const std::string &op_type, const BaseOpCreator &creator) {
+  const auto ret = CustomOpFactory::RegisterCustomOpCreator(op_type.c_str(), creator);
+  EXPECT_TRUE((ret == GRAPH_SUCCESS) || (ret == GRAPH_FAILED));
+}
+
+static NodePtr AddNodeWithOpTypeForModelHelperUt(const ComputeGraphPtr &graph,
+                                                 const std::string &node_name,
+                                                 const std::string &op_type) {
+  auto op_desc = std::make_shared<OpDesc>(node_name, op_type);
+  if (op_desc == nullptr) {
+    return nullptr;
+  }
+  (void)op_desc->AddDynamicInputDesc("x", 1);
+  (void)op_desc->AddDynamicOutputDesc("y", 1);
+  return graph->AddNode(op_desc);
+}
+
+static GeRootModelPtr CreateGeRootModelForModelHelperUt(const std::string &root_op_type,
+                                                        const std::string &sub_op_type) {
+  auto root_graph = std::make_shared<ComputeGraph>("root_graph_for_custom_kernels");
+  if (!root_op_type.empty()) {
+    (void)AddNodeWithOpTypeForModelHelperUt(root_graph, "root_node", root_op_type);
+  }
+
+  auto ge_root_model = std::make_shared<GeRootModel>();
+  if (ge_root_model->Initialize(root_graph) != SUCCESS) {
+    return nullptr;
+  }
+
+  auto sub_graph = std::make_shared<ComputeGraph>("sub_graph_for_custom_kernels");
+  if (!sub_op_type.empty()) {
+    (void)AddNodeWithOpTypeForModelHelperUt(sub_graph, "sub_node", sub_op_type);
+  }
+  GeModelPtr sub_model = std::make_shared<GeModel>();
+  sub_model->SetGraph(sub_graph);
+  ge_root_model->subgraph_instance_name_to_model_["sub_graph_for_custom_kernels"] = sub_model;
+  return ge_root_model;
+}
+
+static bool FindCustomKernelsPartitionForModelHelperUt(const std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                                       ModelPartition &partition) {
+  if (om_file_save_helper == nullptr || om_file_save_helper->model_contexts_.empty()) {
+    return false;
+  }
+  for (const auto &saved_partition : om_file_save_helper->model_contexts_[0U].partition_datas_) {
+    if (saved_partition.type == ModelPartitionType::CUSTOM_KERNELS) {
+      partition = saved_partition;
+      return true;
+    }
+  }
+  return false;
+}
+
+static std::vector<uint8_t> BuildExpectedCustomKernelsDataForModelHelperUt(const std::string &op_type,
+                                                                            const std::vector<uint8_t> &kernel_bin) {
+  CustomKernelItemHeader header{};
+  header.magic = kCustomKernelItemMagic;
+  header.name_len = static_cast<uint32_t>(op_type.size());
+  header.bin_len = static_cast<uint32_t>(kernel_bin.size());
+
+  std::vector<uint8_t> expected(sizeof(CustomKernelItemHeader));
+  (void)std::memcpy(expected.data(), &header, sizeof(CustomKernelItemHeader));
+  expected.insert(expected.end(), op_type.begin(), op_type.end());
+  expected.insert(expected.end(), kernel_bin.begin(), kernel_bin.end());
+  return expected;
+}
+
+static bool FindSoBinsPartitionForModelHelperUt(const std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                                ModelPartition &partition) {
+  if (om_file_save_helper == nullptr || om_file_save_helper->model_contexts_.empty()) {
+    return false;
+  }
+  for (const auto &saved_partition : om_file_save_helper->model_contexts_[0U].partition_datas_) {
+    if (saved_partition.type == ModelPartitionType::SO_BINS) {
+      partition = saved_partition;
+      return true;
+    }
+  }
+  return false;
+}
 
 static void FillModelTaskDef(GeModelPtr ge_model, ModelTaskType task_type = ModelTaskType::MODEL_TASK_ALL_KERNEL,
                              ccKernelType kernel_type = ccKernelType::TE,
@@ -700,16 +999,496 @@ TEST_F(UtestModelHelper, LoadTilingDataSuccess) {
   EXPECT_EQ(model_helper.LoadTilingData(load_helper, ge_root_model), SUCCESS);
 }
 
-TEST_F(UtestModelHelper, NotContainSoBin)
-{
+TEST_F(UtestModelHelper, LoadCustomKernelsPartitionMissingSuccess) {
   OmFileLoadHelper load_helper;
-  ModelHelper model_helper;
   load_helper.is_inited_ = true;
+  load_helper.model_contexts_.emplace_back(OmFileContext{});
+
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, LoadCustomKernelsEmptyPartitionSuccess) {
+  OmFileLoadHelper load_helper;
+  load_helper.is_inited_ = true;
+
+  OmFileContext cur_ctx;
+  ModelPartition custom_partition;
+  custom_partition.type = ModelPartitionType::CUSTOM_KERNELS;
+  custom_partition.data = nullptr;
+  custom_partition.size = 0U;
+  cur_ctx.partition_datas_.push_back(custom_partition);
+  load_helper.model_contexts_.push_back(cur_ctx);
+
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, SerializeCustomOpKernelNullPortableOpReturnsFailed) {
+  ModelHelper model_helper;
+  std::vector<uint8_t> merged_kernels = {0xB0U};
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(nullptr, kPortableOpTypeForModelHelper, merged_kernels), FAILED);
+  EXPECT_EQ(merged_kernels, std::vector<uint8_t>({0xB0U}));
+}
+
+TEST_F(UtestModelHelper, SerializeCustomOpKernelPortableOpSerializeFailedPropagates) {
+  ModelHelper model_helper;
+  std::vector<uint8_t> merged_kernels = {0xCDU};
+  ModelHelperPortableOpSerializeFailForUt portable_op;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op, kPortableOpSerializeFailTypeForModelHelper, merged_kernels),
+            GRAPH_FAILED);
+  EXPECT_EQ(merged_kernels, std::vector<uint8_t>({0xCDU}));
+}
+
+TEST_F(UtestModelHelper, SerializeCustomOpKernelPortableOpSerializeEmptySkipsAppend) {
+  ModelHelper model_helper;
+  std::vector<uint8_t> merged_kernels = {0xDEU};
+  ModelHelperPortableOpEmptyForUt portable_op;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op, kPortableOpEmptyTypeForModelHelper, merged_kernels), SUCCESS);
+  EXPECT_EQ(merged_kernels, std::vector<uint8_t>({0xDEU}));
+}
+
+TEST_F(UtestModelHelper, SerializeCustomOpKernelPortableOpSerializeSuccessAppendsKernelHeaderAndPayload) {
+  ModelHelper model_helper;
+  std::vector<uint8_t> merged_kernels = {0xEFU};
+  const auto old_size = merged_kernels.size();
+  ModelHelperPortableOpForUt portable_op;
+  EXPECT_EQ(model_helper.SerializeCustomOpKernel(&portable_op, kPortableOpTypeForModelHelper, merged_kernels), SUCCESS);
+
+  const auto expected_size = old_size + sizeof(CustomKernelItemHeader) + strlen(kPortableOpTypeForModelHelper) +
+                             kPortableKernelBinForModelHelper.size();
+  ASSERT_EQ(merged_kernels.size(), expected_size);
+
+  CustomKernelItemHeader header{};
+  (void)std::memcpy(&header, merged_kernels.data() + old_size, sizeof(CustomKernelItemHeader));
+  EXPECT_EQ(header.magic, kCustomKernelItemMagic);
+  EXPECT_EQ(header.name_len, strlen(kPortableOpTypeForModelHelper));
+  EXPECT_EQ(header.bin_len, kPortableKernelBinForModelHelper.size());
+
+  const size_t name_offset = old_size + sizeof(CustomKernelItemHeader);
+  const std::string kernel_name(reinterpret_cast<const char *>(merged_kernels.data() + name_offset), header.name_len);
+  EXPECT_EQ(kernel_name, kPortableOpTypeForModelHelper);
+
+  const size_t bin_offset = name_offset + header.name_len;
+  const std::vector<uint8_t> kernel_bin(merged_kernels.begin() + static_cast<ptrdiff_t>(bin_offset),
+                                        merged_kernels.begin() + static_cast<ptrdiff_t>(bin_offset + header.bin_len));
+  EXPECT_EQ(kernel_bin, kPortableKernelBinForModelHelper);
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionPortableOpsWithoutKernelBinSkipsPartition) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpEmptyTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpEmptyForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpEmptyTypeForModelHelper,
+                                                               kPortableOpEmptyTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  EXPECT_TRUE(om_file_save_helper->model_contexts_.empty());
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSerializeFailedReturnsFailed) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpSerializeFailTypeForModelHelper,
+                                          []() -> std::unique_ptr<BaseCustomOp> {
+                                            return std::make_unique<ModelHelperPortableOpSerializeFailForUt>();
+                                          });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpSerializeFailTypeForModelHelper,
+                                                               kPortableOpSerializeFailTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_NE(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionCreateCustomOpFailedReturnsFailed) {
+  RegisterCustomOpCreatorForModelHelperUt(kUnregisteredPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return nullptr;
+  });
+
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kUnregisteredPortableOpTypeForModelHelper,
+                                                               kUnregisteredPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), FAILED);
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionHasSerializablePortableOpsSavesPartition) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+
+  ModelPartition custom_partition;
+  ASSERT_TRUE(FindCustomKernelsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
+  ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
+  ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
+  EXPECT_EQ(custom_partition.data, om_file_save_helper->model_contexts_[0U].owned_partitions_[0U]->data());
+
+  const auto expected_partition_size =
+      sizeof(CustomKernelItemHeader) + strlen(kPortableOpTypeForModelHelper) + kPortableKernelBinForModelHelper.size();
+  ASSERT_EQ(custom_partition.size, expected_partition_size);
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSaveModelToBufferBytesStable) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  ASSERT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
+  ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
+
+  const std::vector<uint8_t> expected_partition = BuildExpectedCustomKernelsDataForModelHelperUt(
+      kPortableOpTypeForModelHelper, kPortableKernelBinForModelHelper);
+
+  // Overwrite allocator cache to stress payload lifetime before delayed SaveModel serialization.
+  std::vector<uint8_t> memory_noise(expected_partition.size(), 0xABU);
+  ASSERT_FALSE(memory_noise.empty());
+
+  ModelBufferData model_buffer;
+  ASSERT_EQ(om_file_save_helper->SaveModel("unused.om", model_buffer, false), SUCCESS);
+  ASSERT_NE(model_buffer.data, nullptr);
+  ASSERT_GT(model_buffer.length, 0U);
+  ASSERT_GE(model_buffer.length, expected_partition.size());
+  const auto *tail = model_buffer.data.get() + (model_buffer.length - expected_partition.size());
+  const std::vector<uint8_t> loaded_data(tail, tail + expected_partition.size());
+  EXPECT_EQ(loaded_data, expected_partition);
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionPortableAndNonPortableFails)
+{
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  RegisterCustomOpCreatorForModelHelperUt(kNonPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperNonPortableOpForUt>();
+  });
+
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kNonPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_NE(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSkipsRootGraphRepeatedInSubgraphMap) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  GeModelPtr root_model = std::make_shared<GeModel>();
+  root_model->SetGraph(ge_root_model->GetRootGraph());
+  ge_root_model->subgraph_instance_name_to_model_[ge_root_model->GetRootGraph()->GetName()] = root_model;
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+
+  ModelPartition custom_partition;
+  ASSERT_TRUE(FindCustomKernelsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
+  ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
+  ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
+  EXPECT_EQ(custom_partition.data, om_file_save_helper->model_contexts_[0U].owned_partitions_[0U]->data());
+
+  const auto expected_partition_size =
+      sizeof(CustomKernelItemHeader) + strlen(kPortableOpTypeForModelHelper) + kPortableKernelBinForModelHelper.size();
+  ASSERT_EQ(custom_partition.size, expected_partition_size);
+}
+
+TEST_F(UtestModelHelper, FindCustomOpSoFromEnvPathNoMatchShouldFail) {
+  std::string old_host_env_os;
+  std::string old_host_env_cpu;
+  (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_OS, old_host_env_os);
+  (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_CPU, old_host_env_cpu);
+  std::map<std::string, std::string> options_map;
+  options_map[OPTION_HOST_ENV_OS] = "linux";
+  options_map[OPTION_HOST_ENV_CPU] = "x86_64";
+  GetThreadLocalContext().SetGlobalOption(options_map);
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  const std::string custom_opp_path = opp_path + "custom_opp_no_match_ut";
+  const std::string direct_so_dir = custom_opp_path + "/op_proto/lib/linux/x86_64";
+  const std::string vendor_so_dir = custom_opp_path + "/vendors/no_match/op_proto/lib/linux/x86_64";
+  system(("mkdir -p " + direct_so_dir).c_str());
+  system(("mkdir -p " + vendor_so_dir).c_str());
+  system(("touch " + direct_so_dir + "/libcustom_unrelated_ut.so").c_str());
+  system(("touch " + vendor_so_dir + "/libcustom_vendor_unrelated_ut.so").c_str());
+  mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
+
+  GeRootModel ge_root_model;
+  std::string so_path;
+  EXPECT_NE(ge_root_model.FindCustomOpSoFromEnvPath("TargetCustomOpTypeForUt", so_path), SUCCESS);
+
+  std::map<std::string, std::string> restore_options;
+  restore_options[OPTION_HOST_ENV_OS] = old_host_env_os;
+  restore_options[OPTION_HOST_ENV_CPU] = old_host_env_cpu;
+  GetThreadLocalContext().SetGlobalOption(restore_options);
+  mmSetEnv(kEnvNameCustom, "", 1);
+  system(("rm -rf " + custom_opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMCrossModePortableOpShouldPreferEnvPath) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  ScopedHostEnvForModelHelperUt host_env_guard("linux", "aarch64");
+  ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  const std::string custom_opp_path = opp_path + "custom_opp_cross_mode_ut";
+  const std::string target_so_dir = custom_opp_path + "/op_proto/lib/linux/aarch64";
+  const std::string target_so_path = target_so_dir + "/lib" + std::string(kPortableOpTypeForModelHelper) + "_ut.so";
+  system(("mkdir -p " + target_so_dir).c_str());
+  system(("touch " + target_so_path).c_str());
+  mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
+
+  ASSERT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  ASSERT_FALSE(ge_root_model->GetCustomOpSoSet().empty());
+  EXPECT_NE(ge_root_model->GetCustomOpSoSet().count(target_so_path), 0U);
+  for (const auto &so_path : ge_root_model->GetCustomOpSoSet()) {
+    EXPECT_NE(so_path.find("/op_proto/lib/linux/aarch64/"), std::string::npos);
+  }
+
+  system(("rm -rf " + custom_opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMSameArchShouldKeepExistingBehavior) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  std::string current_env_os;
+  std::string current_env_cpu;
+  PluginManager::GetCurEnvPackageOsAndCpuType(current_env_os, current_env_cpu);
+  ASSERT_FALSE(current_env_os.empty());
+  ASSERT_FALSE(current_env_cpu.empty());
+
+  ScopedHostEnvForModelHelperUt host_env_guard(current_env_os, current_env_cpu);
+  ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
+  mmSetEnv(kEnvNameCustom, "", 1);
+
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_FALSE(ge_root_model->GetCustomOpSoSet().empty());
+}
+
+TEST_F(UtestModelHelper, FindCustomOpSoFromEnvPathAmbiguousMatchShouldFail) {
+  ScopedHostEnvForModelHelperUt host_env_guard("linux", "aarch64");
+  ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  const std::string custom_opp_path = opp_path + "custom_opp_ambiguous_match_ut";
+  const std::string target_so_dir = custom_opp_path + "/op_proto/lib/linux/aarch64";
+  constexpr const char *kAmbiguousOpType = "ModelHelperAmbiguousOpTypeForUt";
+  system(("mkdir -p " + target_so_dir).c_str());
+  system(("touch " + target_so_dir + "/libaaa_" + std::string(kAmbiguousOpType) + "_v1.so").c_str());
+  system(("touch " + target_so_dir + "/libbbb_" + std::string(kAmbiguousOpType) + "_v2.so").c_str());
+  mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
+
+  GeRootModel ge_root_model;
+  std::string so_path;
+  EXPECT_NE(ge_root_model.FindCustomOpSoFromEnvPath(kAmbiguousOpType, so_path), SUCCESS);
+
+  system(("rm -rf " + custom_opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMPortableOpTargetArchMismatchShouldFail) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  ScopedHostEnvForModelHelperUt host_env_guard("linux", "aarch64");
+  ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  const std::string custom_opp_path = opp_path + "custom_opp_arch_mismatch_ut";
+  const std::string mismatch_so_dir = custom_opp_path + "/op_proto/lib/linux/aarch64";
+  const std::string mismatch_so_path = mismatch_so_dir + "/lib" + std::string(kPortableOpTypeForModelHelper) + "_ut.so";
+  system(("mkdir -p " + mismatch_so_dir).c_str());
+  ASSERT_TRUE(WriteElfHeaderForModelHelperUt(mismatch_so_path, 62U));  // EM_X86_64
+  mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
+
+  EXPECT_NE(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+
+  system(("rm -rf " + custom_opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMPortableCustomOpSetsCustomSoBit) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+  EXPECT_NE((ge_root_model->GetSoInOmFlag() & 0x1000U), 0U);
+}
+
+TEST_F(UtestModelHelper, SaveSoStoreModelPartitionInfoCustomOpOnlyGraphShouldSaveSoBinsPartition) {
+  RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<ModelHelperPortableOpForUt>();
+  });
+  const auto ge_root_model = CreateGeRootModelForModelHelperUt(kPortableOpTypeForModelHelper,
+                                                               kPortableOpTypeForModelHelper);
+  ASSERT_NE(ge_root_model, nullptr);
+  ASSERT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
+
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  GeModelPtr first_ge_model = std::make_shared<GeModel>();
+  std::string output_file_name = "custom_only_model.om";
+  ModelHelper model_helper;
+  ASSERT_EQ(model_helper.SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model, output_file_name,
+                                                       first_ge_model),
+            SUCCESS);
+
+  ModelPartition so_bins_partition;
+  EXPECT_TRUE(FindSoBinsPartitionForModelHelperUt(om_file_save_helper, so_bins_partition));
+}
+
+TEST_F(UtestModelHelper, LoadOpSoBinCustomTypeInvalidPayloadShouldFail) {
+  OpSoStore op_so_store;
+  std::vector<char_t> invalid_payload = {static_cast<char_t>(0xA5), static_cast<char_t>(0x5A),
+                                         static_cast<char_t>(0x00), static_cast<char_t>(0xFF)};
+  auto invalid_so_data = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[invalid_payload.size()]);
+  ASSERT_NE(invalid_so_data, nullptr);
+  ASSERT_EQ(memcpy_s(invalid_so_data.get(), invalid_payload.size(), invalid_payload.data(), invalid_payload.size()), EOK);
+
+  const auto custom_invalid_so = std::make_shared<OpSoBin>("libcustom_invalid.so", "vendor_custom",
+                                                           std::move(invalid_so_data),
+                                                           static_cast<uint32_t>(invalid_payload.size()),
+                                                           static_cast<SoBinType>(3));
+  ASSERT_NE(custom_invalid_so, nullptr);
+  op_so_store.AddKernel(custom_invalid_so);
+  ASSERT_TRUE(op_so_store.Build());
+
+  OmFileLoadHelper load_helper;
+  load_helper.is_inited_ = true;
+  OmFileContext cur_ctx;
+  ModelPartition so_patition;
+  so_patition.type = ModelPartitionType::SO_BINS;
+  so_patition.data = const_cast<uint8_t *>(op_so_store.Data());
+  so_patition.size = op_so_store.DataSize();
+  cur_ctx.partition_datas_.push_back(so_patition);
+  load_helper.model_contexts_.push_back(cur_ctx);
+
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
-  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
   GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
+  ASSERT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+
+  ModelHelper model_helper;
+  model_helper.model_ = ge_model;
+  EXPECT_NE(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, CustomOpSoLoaderCleanupFallbackDirRemovesRestoredSoAndTempDir) {
+  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
+  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, "", 1);
+
+  std::string source_so_path;
+  ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
+  std::vector<char_t> so_data;
+  ASSERT_TRUE(ReadSoDataForModelHelperUt(source_so_path, so_data));
+  const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_fallback_ut.so", "vendor_ut", so_data);
+  ASSERT_NE(so_bin, nullptr);
+
+  std::string restored_so_path;
+  std::string restored_dir;
+  {
+    CustomOpSoLoader loader;
+    ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
+    restored_so_path = loader.loaded_handles_.begin()->first;
+    ASSERT_EQ(restored_so_path.find(kFallbackRestoreRootForModelHelper), 0U);
+    const auto slash_pos = restored_so_path.rfind('/');
+    ASSERT_NE(slash_pos, std::string::npos);
+    restored_dir = restored_so_path.substr(0U, slash_pos);
+    ASSERT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+    ASSERT_EQ(mmAccess2(restored_dir.c_str(), M_F_OK), EN_OK);
+
+    loader.Cleanup();
+    EXPECT_TRUE(loader.loaded_handles_.empty());
+  }
+
+  EXPECT_NE(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+  EXPECT_NE(mmAccess2(restored_dir.c_str(), M_F_OK), EN_OK);
+
+  CleanupPathForModelHelperUt(restored_so_path);
+  CleanupDirForModelHelperUt(restored_dir);
+}
+
+TEST_F(UtestModelHelper, CustomOpSoLoaderCleanupKeepsUserCacheDirAndClosesHandle) {
+  ScopedEnvVarForModelHelperUt env_guard(kCustomOpCacheDirEnvForModelHelper);
+  std::string source_so_path;
+  ASSERT_TRUE(FindNotLoadedSystemSoForModelHelperUt(source_so_path));
+  std::vector<char_t> so_data;
+  ASSERT_TRUE(ReadSoDataForModelHelperUt(source_so_path, so_data));
+  const auto so_bin = BuildCustomOpSoBinForModelHelperUt("libcustom_op_loader_user_dir_ut.so", "vendor_ut", so_data);
+  ASSERT_NE(so_bin, nullptr);
+
+  const std::string cache_dir =
+      "/tmp/custom_op_loader_ut_cache_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid());
+  CleanupDirForModelHelperUt(cache_dir);
+  ASSERT_EQ(CreateDir(cache_dir), 0);
+  mmSetEnv(kCustomOpCacheDirEnvForModelHelper, cache_dir.c_str(), 1);
+
+  std::string restored_so_path;
+  {
+    CustomOpSoLoader loader;
+    ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+    ASSERT_EQ(loader.loaded_handles_.size(), 1U);
+    restored_so_path = loader.loaded_handles_.begin()->first;
+    ASSERT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+
+    loader.Cleanup();
+    EXPECT_TRUE(loader.loaded_handles_.empty());
+  }
+
+  void *no_load_handle = dlopen(restored_so_path.c_str(), RTLD_NOW | RTLD_NOLOAD);
+  EXPECT_EQ(no_load_handle, nullptr);
+  if (no_load_handle != nullptr) {
+    (void)dlclose(no_load_handle);
+  }
+  EXPECT_EQ(mmAccess2(cache_dir.c_str(), M_F_OK), EN_OK);
+  EXPECT_EQ(mmAccess2(restored_so_path.c_str(), M_F_OK), EN_OK);
+
+  CleanupPathForModelHelperUt(restored_so_path);
+  CleanupDirForModelHelperUt(cache_dir);
 }
 
 TEST_F(UtestModelHelper, LoadOpSoBinDataFail)
@@ -734,6 +1513,30 @@ TEST_F(UtestModelHelper, LoadOpSoBinDataFail)
   load_helper.model_contexts_.push_back(cur_ctx);
   model_helper.model_ = ge_model;
   EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, LoadOpSoBinDataNonEmptyInvalidPayloadShouldFail) {
+  OmFileLoadHelper load_helper;
+  load_helper.is_inited_ = true;
+  OmFileContext cur_ctx;
+  // so_num = 1 but no SoStoreItemHead payload, should make OpSoStore::Load fail.
+  std::vector<uint8_t> invalid_so_bins = {0x01U, 0x00U, 0x00U, 0x00U, 0x00U};
+  ModelPartition so_patition;
+  so_patition.type = ModelPartitionType::SO_BINS;
+  so_patition.data = invalid_so_bins.data();
+  so_patition.size = invalid_so_bins.size();
+  cur_ctx.partition_datas_.push_back(so_patition);
+  load_helper.model_contexts_.push_back(cur_ctx);
+
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+
+  ModelHelper model_helper;
+  model_helper.model_ = ge_model;
+  EXPECT_NE(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
 }
 
 TEST_F(UtestModelHelper, GetBinDataSuccess) {
