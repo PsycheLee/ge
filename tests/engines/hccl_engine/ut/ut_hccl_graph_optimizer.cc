@@ -1412,34 +1412,17 @@ TEST_F(HcomGraphOptimizerTest, ut_SetHcclOpParam)
     std::vector<int64_t> recvCounts;
     std::vector<int64_t> recvDispls;
 
-    // // 模拟IsUsingOpenSource返回true，使用开源版本
-    // MOCKER(IsUsingOpenSource)
-    // .expects(atMost(1))
-    // .with(outBound(true))
-    // .will(returnValue(HCCL_SUCCESS));
+    // 模拟IsUsingOpenSource返回true，使用开源版本
+    MOCKER(IsUsingOpenSource)
+    .expects(atMost(1))
+    .with(outBound(true))
+    .will(returnValue(HCCL_SUCCESS));
 
-    // // 模拟HcceCreateOpParamGraphMode函数
-    // OpParamGraphModePtr opParamPtr = reinterpret_cast<OpParamGraphModePtr>(0x12345678);
-    // MOCKER(HcceCreateOpParamGraphMode)
-    // .expects(atMost(1))
-    // .with(outBound(opParamPtr))
-    // .will(returnValue(HCCL_SUCCESS));
-
-    // // 模拟SetHcclOpParam函数
-    // MOCKER(SetHcclOpParam)
-    // .expects(atMost(1))
-    // .will(returnValue(HCCL_SUCCESS));
-
-    // // 模拟HcceCalcOpResOfflineGraphMode函数
-    // MOCKER(HcceCalcOpResOfflineGraphMode)
-    // .expects(atMost(1))
-    // .with(mockcpp::any(), outBound(&opMemSize), outBound(&streamNum), outBound(&taskNum), outBound(&aivCoreNum))
-    // .will(returnValue(HCCL_SUCCESS));
-
-    // // 模拟IsOfflineCompilation返回true
-    // MOCKER(IsOfflineCompilation)
-    // .expects(atMost(1))
-    // .will(returnValue(true));
+    // 模拟HcceCreateOpParamGraphMode函数
+    MOCKER(HcceCreateOpParamGraphMode)
+    .expects(atMost(1))
+    .with(outBound(opParamPtr))
+    .will(returnValue(HCCL_SUCCESS));
 
     HcclResult ret = graphOptimizer.SetHcclOpParam(*addedNodePtr0, &hcomOpParam, opParamPtr, sCollectiveType, 
                                                   sendCounts, sendDispls, recvCounts, recvDispls);
