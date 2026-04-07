@@ -11,6 +11,7 @@
 #include "common/model/ge_root_model.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <dlfcn.h>
 #include <elf.h>
 #include <fstream>
@@ -18,6 +19,7 @@
 #include <set>
 #include "common/op_so_store/op_so_store_utils.h"
 #include "common/plugin/plugin_manager.h"
+#include "common/ge_common/string_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/checker.h"
@@ -181,53 +183,50 @@ Status GeRootModel::CheckAndSetNeedSoInOM() {
   return SUCCESS;
 }
 
-Status GeRootModel::FindCustomOpSoFromEnvPath(const std::string &op_type, std::string &so_path) {
-  std::vector<std::string> vendors;
-  PluginManager::GetPackageSoPath(vendors);
+Status GeRootModel::CollectCustomOpSoFromCustomOppPath(const std::string &target_os, const std::string &target_cpu) {
+  GE_ASSERT_TRUE(!target_os.empty() && !target_cpu.empty(), "target_os or target_cpu is empty.");
 
-  std::string host_env_os;
-  std::string host_env_cpu;
-  (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_OS, host_env_os);
-  (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_CPU, host_env_cpu);
-  if (host_env_os.empty() || host_env_cpu.empty()) {
-    PluginManager::GetCurEnvPackageOsAndCpuType(host_env_os, host_env_cpu);
+  std::string custom_opp_path;
+  const char *custom_opp_env = std::getenv("ASCEND_CUSTOM_OPP_PATH");
+  if (custom_opp_env != nullptr) {
+    custom_opp_path = custom_opp_env;
   }
-  GE_ASSERT_TRUE(!host_env_os.empty() && !host_env_cpu.empty(),
-                 "host_env_os or host_env_cpu is empty when finding custom op so.");
-  const std::string os_cpu_type = host_env_os + "/" + host_env_cpu;
+  if (custom_opp_path.empty()) {
+    PluginManager::GetPluginPathFromCustomOppPath("", custom_opp_path);
+  }
+  GE_ASSERT_TRUE(!custom_opp_path.empty(),
+                 "[CustomOp] ASCEND_CUSTOM_OPP_PATH is empty in cross-compile mode.");
 
-  std::vector<std::string> matched_files;
-  for (const auto &vendor_path : vendors) {
-    if (vendor_path.empty()) {
+  const auto custom_opp_roots = StringUtils::Split(custom_opp_path, ':');
+  const std::string os_cpu_type = target_os + "/" + target_cpu;
+  const std::vector<std::string> so_sub_dirs = {
+      "/op_proto/lib/" + os_cpu_type,
+      "/op_tiling/lib/" + os_cpu_type,
+      "/op_impl/ai_core/tbe/op_tiling/lib/" + os_cpu_type
+  };
+
+  for (const auto &custom_opp_root : custom_opp_roots) {
+    if (custom_opp_root.empty()) {
       continue;
     }
-    std::vector<std::string> so_files;
-    PluginManager::GetFileListWithSuffix(vendor_path + "/op_proto/lib/" + os_cpu_type, ".so", so_files);
-    PluginManager::GetFileListWithSuffix(vendor_path + "/op_tiling/lib/" + os_cpu_type, ".so", so_files);
-    PluginManager::GetFileListWithSuffix(vendor_path + "/op_impl/ai_core/tbe/op_tiling/lib/" + os_cpu_type, ".so",
-                                         so_files);
-    if (so_files.empty()) {
-      continue;
-    }
-    for (const auto &file : so_files) {
-      const auto split_pos = file.find_last_of('/');
-      const std::string so_name = (split_pos == std::string::npos) ? file : file.substr(split_pos + 1U);
-      if (so_name.find(op_type) != std::string::npos) {
-        matched_files.emplace_back(file);
+    for (const auto &so_sub_dir : so_sub_dirs) {
+      std::vector<std::string> so_files;
+      PluginManager::GetFileListWithSuffix(custom_opp_root + so_sub_dir, ".so", so_files);
+      for (const auto &so_path : so_files) {
+        GE_ASSERT_TRUE(access(so_path.c_str(), R_OK) == 0, "custom op so[%s] is not readable.", so_path.c_str());
+        GE_ASSERT_SUCCESS(CheckSoArchMatchesTarget(so_path, target_cpu), "Custom op so arch check failed.");
+        const auto insert_ret = custom_op_so_set_.insert(so_path);
+        if (insert_ret.second) {
+          GELOGI("[CustomOp] Collect custom op so[%s] from custom opp path in cross-compile mode.", so_path.c_str());
+        }
       }
     }
   }
-  if (matched_files.size() == 1U) {
-    so_path = matched_files[0U];
-    return SUCCESS;
-  }
-  if (matched_files.size() > 1U) {
-    GELOGE(FAILED, "[CustomOp] Multiple so files[%zu] match op[%s] from env paths.", matched_files.size(),
-           op_type.c_str());
-    return FAILED;
-  }
-  GELOGE(FAILED, "[CustomOp] Cannot find custom op so for op[%s] from env paths.", op_type.c_str());
-  return FAILED;
+
+  GE_ASSERT_TRUE(!custom_op_so_set_.empty(),
+                 "[CustomOp] Cannot find target env custom op so from ASCEND_CUSTOM_OPP_PATH, target env[%s/%s].",
+                 target_os.c_str(), target_cpu.c_str());
+  return SUCCESS;
 }
 
 Status GeRootModel::GetTargetHostEnv(std::string &host_env_os, std::string &host_env_cpu) const {
@@ -246,7 +245,18 @@ bool GeRootModel::IsCrossCompileTarget(const std::string &target_os, const std::
   std::string current_env_cpu;
   PluginManager::GetCurEnvPackageOsAndCpuType(current_env_os, current_env_cpu);
   if (current_env_os.empty() || current_env_cpu.empty()) {
-    GELOGW("[CustomOp] Current env os/cpu is empty, treat as same-arch path.");
+    GELOGW("[CustomOp] Current env os/cpu is empty, fallback to compile-time arch for cross-compile decision.");
+#if defined(__linux__)
+    current_env_os = "linux";
+#endif
+#if defined(__aarch64__) || defined(__arm64__)
+    current_env_cpu = "aarch64";
+#elif defined(__x86_64__) || defined(__amd64__)
+    current_env_cpu = "x86_64";
+#endif
+  }
+  if (current_env_os.empty() || current_env_cpu.empty()) {
+    GELOGW("[CustomOp] Current env os/cpu is still empty after fallback, treat as same-arch path.");
     return false;
   }
   return (ToLowerCopy(target_os) != ToLowerCopy(current_env_os)) ||
@@ -284,25 +294,28 @@ Status GeRootModel::ResolvePortableOpSoPath(const std::string &op_type, Portable
   std::string target_cpu;
   GE_ASSERT_SUCCESS(GetTargetHostEnv(target_os, target_cpu), "Get target host env failed.");
   const bool is_cross_compile = IsCrossCompileTarget(target_os, target_cpu);
-
-  if (!is_cross_compile) {
-    Dl_info dl_info;
-    auto **vtable = reinterpret_cast<void ***>(portable_op);
-    if ((vtable != nullptr) && (*vtable != nullptr) && ((*vtable)[0] != nullptr) &&
-        (dladdr((*vtable)[0], &dl_info) != 0) && (dl_info.dli_fname != nullptr)) {
-      so_path = dl_info.dli_fname;
-    }
+  GE_ASSERT_TRUE(!is_cross_compile,
+                 "Cross-compile mode should not resolve custom op so by op_type[%s].",
+                 op_type.c_str());
+  Dl_info dl_info;
+  auto **vtable = reinterpret_cast<void ***>(portable_op);
+  if ((vtable != nullptr) && (*vtable != nullptr) && ((*vtable)[0] != nullptr) &&
+      (dladdr((*vtable)[0], &dl_info) != 0) && (dl_info.dli_fname != nullptr)) {
+    so_path = dl_info.dli_fname;
   }
-  if (so_path.empty()) {
-    GE_ASSERT_SUCCESS(FindCustomOpSoFromEnvPath(op_type, so_path),
-                      "Cannot find custom op so from env path for op[%s].", op_type.c_str());
-  }
+  GE_ASSERT_TRUE(!so_path.empty(),
+                 "[CustomOp] Resolve custom op so path by dladdr failed, op_type[%s].",
+                 op_type.c_str());
   GE_ASSERT_SUCCESS(CheckSoArchMatchesTarget(so_path, target_cpu), "Custom op so arch check failed.");
   return SUCCESS;
 }
 
 Status GeRootModel::CheckAndSetCustomOpSo() {
   GE_ASSERT_NOTNULL(root_graph_);
+  std::string target_os;
+  std::string target_cpu;
+  GE_ASSERT_SUCCESS(GetTargetHostEnv(target_os, target_cpu), "Get target host env failed.");
+  const bool is_cross_compile = IsCrossCompileTarget(target_os, target_cpu);
   std::set<std::string> used_custom_op_types;
   for (const auto &node : root_graph_->GetAllNodes()) {
     const auto &op_type = node->GetType();
@@ -323,12 +336,17 @@ Status GeRootModel::CheckAndSetCustomOpSo() {
     }
   }
 
+  bool has_portable_custom_op = false;
   for (const auto &op_type : used_custom_op_types) {
     auto op = CustomOpFactory::CreateCustomOp(AscendString(op_type.c_str()));
     GE_ASSERT_NOTNULL(op);
     auto *portable_op = dynamic_cast<PortableOp *>(op.get());
     if (portable_op == nullptr) {
       GELOGI("[CustomOp] op[%s] is not PortableOp, skip so collect.", op_type.c_str());
+      continue;
+    }
+    has_portable_custom_op = true;
+    if (is_cross_compile) {
       continue;
     }
 
@@ -339,6 +357,11 @@ Status GeRootModel::CheckAndSetCustomOpSo() {
     GE_ASSERT_TRUE(access(so_path.c_str(), R_OK) == 0, "custom op so[%s] is not readable.", so_path.c_str());
     (void)custom_op_so_set_.insert(so_path);
     GELOGI("[CustomOp] Collect custom op so[%s] for op[%s].", so_path.c_str(), op_type.c_str());
+  }
+
+  if (is_cross_compile && has_portable_custom_op) {
+    GE_ASSERT_SUCCESS(CollectCustomOpSoFromCustomOppPath(target_os, target_cpu),
+                      "Collect custom op so from ASCEND_CUSTOM_OPP_PATH failed.");
   }
 
   if (!custom_op_so_set_.empty()) {
