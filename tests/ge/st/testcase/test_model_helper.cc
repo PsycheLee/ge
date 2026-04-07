@@ -73,6 +73,7 @@ std::vector<char> CreateStubBin() {
   return buf;
 }
 
+
 static void CheckDbgFileTLv(const std::string &filename) {
   std::ifstream fs(filename, std::ifstream::in);
   EXPECT_EQ(fs.is_open(), true);
