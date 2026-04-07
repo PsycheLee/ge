@@ -135,6 +135,8 @@ Status MemLayoutConflictOptimizer::SolveConflict(ComputeGraphPtr &graph, AnchorS
   if (anchors.empty()) {
     return SUCCESS;
   }
+  GELOGI("[DEBUG][MemConflict] Skip solve conflict for anchors");
+  return SUCCESS;
   const auto name_to_anchors = GetOrderedAnchors(anchors);
   for (const auto &iter : name_to_anchors) {
     const ge::AnchorPtr &anchor = iter.second;
