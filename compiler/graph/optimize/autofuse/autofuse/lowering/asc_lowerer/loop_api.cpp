@@ -502,6 +502,55 @@ KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
   return SetLoopKernel(dst, loop_var).Realize();
 }
 
+static bool IsValidConv2DInputs(const std::vector<ge::InDataAnchorPtr> &inputs) {
+  return inputs.size() >= 2 && inputs.size() <= 4;
+}
+
+KernelBox StoreConv2D(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                      const Conv2DAttr &conv2d_attr) {
+  if (!IsValidConv2DInputs(inputs)) {
+    GELOGI("Drop lower result of %s as it has err inputs num=%zu", BufferName(dst).c_str(), inputs.size());
+    return StoreExtern(dst);
+  }
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  if (dims.size() != 4) {
+    GELOGI("Drop lower result of %s as output shape dim=%zu not support", BufferName(dst).c_str(), dims.size());
+    return StoreExtern(dst);
+  }
+  std::vector<LoopOpPtr> input_buffers;
+  std::vector<std::vector<Expression>> input_dims;
+  input_dims.resize(inputs.size());
+  for (size_t i = 0; i < inputs.size(); i++) {
+    if ((inputs[i] == nullptr) || (inputs[i]->GetPeerOutAnchor() == nullptr)) {
+      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+      return StoreExtern(dst);
+    }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
+    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
+    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
+      GELOGI("Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+             BufferName(buffer).c_str());
+      return StoreExtern(dst);
+    }
+    if (input_dims[i].size() != 4) {
+      GELOGI("Drop lower result of %s as input %zu dim=%zu not support", BufferName(dst).c_str(), i, input_dims[i].size());
+      return StoreExtern(dst);
+    }
+  }
+  if (!IsStaticShape(dims)) {
+    GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+
+  auto loop_var = LoopVar(std::make_shared<StoreConv2DOp>(dst.get(), input_buffers, conv2d_attr, dims, input_dims));
+  return SetLoopKernel(dst, loop_var).Realize();
+}
+
 LoopVar Squeeze(const LoopVar &op, int64_t dim) {
   GE_WARN_ASSERT(op.IsValid());
   return LoopVar(std::make_shared<SqueezeOp>(op.Op(), dim));
