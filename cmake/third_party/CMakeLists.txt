@@ -196,6 +196,15 @@ foreach(dep ${selected_targets})
     endif()
 endforeach()
 
+# 查看某个目录下的所有内容（文件+文件夹）
+file(GLOB ALL_FILES "${CMAKE_THIRD_PARTY_LIB_DIR}/cmake/*")
+
+# 打印出来
+message("目录下所有内容：")
+foreach(FILE ${ALL_FILES})
+    message("  ${FILE}")
+endforeach()
+
 install(DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/scripts/modules
         DESTINATION ${CMAKE_THIRD_PARTY_LIB_DIR}/cmake
 )
