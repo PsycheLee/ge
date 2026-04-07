@@ -1,6 +1,6 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
@@ -39,8 +39,113 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph);
 void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph);
 void Add_Layer_Norm_Welford_AfterScheduler(ascir::HintGraph &graph);
 void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph);
+void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result);
 
 namespace {
+void SetStatsEnv() {
+  setenv("OPEN_COMPILE_STATS", "open", 1);
+  setenv("OPEN_TILINGFUNC_STATS", "open", 1);
+}
+
+ascir::AscGraph BuildNormalGraph(const std::string &name, uint32_t tiling_key, const std::string &ident = "") {
+  ascir::AscGraph graph(name);
+  graph.SetTilingKey(tiling_key);
+  Add_Layer_Norm_Normal_BeforeAutofuse(graph, ident);
+  Add_Layer_Norm_Normal_AfterScheduler(graph, ident);
+  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph);
+  return graph;
+}
+
+ascir::AscGraph BuildSliceGraph(const std::string &name, uint32_t tiling_key) {
+  ascir::AscGraph graph(name);
+  graph.SetTilingKey(tiling_key);
+  Add_Layer_Norm_Slice_BeforeAutofuse(graph);
+  Add_Layer_Norm_Slice_AfterScheduler(graph);
+  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph);
+  return graph;
+}
+
+ascir::AscGraph BuildWelfordGraph(const std::string &name, uint32_t tiling_key) {
+  ascir::AscGraph graph(name);
+  graph.SetTilingKey(tiling_key);
+  Add_Layer_Norm_Welford_BeforeAutofuse(graph);
+  Add_Layer_Norm_Welford_AfterScheduler(graph);
+  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph);
+  return graph;
+}
+
+void UpdateScheduleGroupStride(ascir::ScheduleGroup &schedule_group) {
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
+}
+
+void WriteFile(const std::string &file_name, const std::string &content) {
+  std::ofstream oss(file_name, std::ios::out);
+  oss << content;
+}
+
+void WriteTilingFiles(const std::map<std::string, std::string> &tiling_funcs,
+                      const std::string &head_file,
+                      const std::string &source_prefix,
+                      const std::string &head_include) {
+  for (const auto &[key, value] : tiling_funcs) {
+    if (key == "TilingHead") {
+      WriteFile(head_file, head_include + value);
+      continue;
+    }
+    WriteFile(source_prefix + key + "_3.cpp", value);
+  }
+}
+
+void WriteCombinedTilingFile(const std::map<std::string, std::string> &tiling_funcs,
+                             const std::string &file_name,
+                             const std::string &head_include,
+                             std::string *tiling_func = nullptr) {
+  std::string combined_tiling_func;
+  CombineTilings(tiling_funcs, combined_tiling_func);
+  WriteFile(file_name, head_include + combined_tiling_func);
+  if (tiling_func != nullptr) {
+    *tiling_func = combined_tiling_func;
+  }
+}
+
+void GenerateTilingDataFile(const std::string &op_name,
+                            const ascir::FusedScheduledResult &schedule_results,
+                            const std::map<std::string, std::string> &options,
+                            const std::string &tiling_data_name,
+                            const std::string &output_file) {
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(schedule_results, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  WriteFile(output_file, tiling_res[tiling_data_name]);
+}
+
+void CopyStubArtifacts() {
+  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
+  EXPECT_EQ(ret, 0);
+}
+
+void CopyBuildArtifacts(const std::string &main_file) {
+  auto ret = std::system(std::string("cp ").append(main_file).append(" ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  CopyStubArtifacts();
+}
+
+void BuildAndRunBinary(const std::string &compile_cmd, const std::string &run_cmd) {
+  auto ret = std::system(compile_cmd.c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system(run_cmd.c_str());
+  EXPECT_EQ(ret, 0);
+}
+
 bool IsFileContainsString(const std::string& filename, const std::string& searchString) {
   std::ifstream file(filename);
   if (!file.is_open()) {
@@ -77,53 +182,26 @@ class TestGenAddLayerNormalModelInfoV2 : public ::testing::Test {
 
 TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder)
 {
-  setenv("OPEN_COMPILE_STATS", "open", 1);
-  setenv("OPEN_TILINGFUNC_STATS", "open", 1);
+  SetStatsEnv();
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
   ascir::FusedScheduledResult schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
 
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1111u));
+  schedule_group3.impl_graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
+  UpdateScheduleGroupStride(schedule_group3);
 
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  schedule_group2.impl_graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group3.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  schedule_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  schedule_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
 
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
@@ -131,47 +209,22 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder)
   options.emplace(kGenConfigType, "AxesReorder");
 
   auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs, true);
-  for (auto & [key, value] : tiling_funcs) {
-    if (key == "TilingHead") {
-      std::ofstream oss_head;
-      oss_head.open("autofuse_tiling_func_common.h", std::ios::out);
-      oss_head << "#include \"AddLayerNorm_tiling_data.h\"\n";
-      oss_head << value;
-      oss_head.close();
-    } else {
-      std::ofstream oss;
-      oss.open("add_layer_norm_autofuse_tiling_func_" + key + "_3.cpp", std::ios::out);
-      oss << value;
-      oss.close();
-    }
-  }
+  WriteTilingFiles(tiling_funcs,
+                   "autofuse_tiling_func_common.h",
+                   "add_layer_norm_autofuse_tiling_func_",
+                   "#include \"AddLayerNorm_tiling_data.h\"\n");
   EXPECT_EQ(res, true);
 
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  std::ofstream oss1;
-  oss1.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss1 << tiling_res["graph_normalTilingData"];
-  oss1.close();
-
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func_*_3.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_add_layer_norm_autofuse");
-  EXPECT_EQ(ret, 0);
+  GenerateTilingDataFile(op_name,
+                         schedule_results,
+                         options,
+                         "graph_normalTilingData",
+                         "AddLayerNorm_tiling_data.h");
+  CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
+  BuildAndRunBinary(
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func_*_3.cpp -o "
+      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "./tiling_func_main_add_layer_norm_autofuse");
 }
 std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
   std::istringstream iss(input);
@@ -229,8 +282,7 @@ void CombineTilings(const std::map<std::string, std::string> &tilings, std::stri
 // 1. 轴重排开启group parallel，预期tiling key为1
 TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_group_parallel)
 {
-  setenv("OPEN_COMPILE_STATS", "open", 1);
-  setenv("OPEN_TILINGFUNC_STATS", "open", 1);
+  SetStatsEnv();
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
@@ -238,56 +290,23 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_gr
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
   ascir::FusedScheduledResult schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
 
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_normal1("graph_normal1");
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal1);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal1);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal1);
-  graph_normal1.SetTilingKey(1111u);
-  schedule_group2.impl_graphs.emplace_back(graph_normal1);
-
-  // 1151
-  ascir::AscGraph graph_normal2("graph_normal2");
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal2);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal2);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal2);
-  graph_normal2.SetTilingKey(1151u);
-  schedule_group3.impl_graphs.emplace_back(graph_normal2);
-  // 1155
-  ascir::AscGraph graph_slice("graph_slice");
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  graph_slice.SetTilingKey(1155u);
-  schedule_group4.impl_graphs.emplace_back(graph_slice);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group4.impl_graphs);
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildNormalGraph("graph_normal1", 1111u));
+  schedule_group3.impl_graphs.emplace_back(BuildNormalGraph("graph_normal2", 1151u));
+  schedule_group4.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1155u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
+  UpdateScheduleGroupStride(schedule_group3);
+  UpdateScheduleGroupStride(schedule_group4);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
   schedule_result2.schedule_groups.emplace_back(schedule_group4);
   schedule_result2.enable_group_parallel = true;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  schedule_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  schedule_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
 
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
@@ -296,29 +315,19 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_gr
 
   auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs, true);
   std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
+  WriteCombinedTilingFile(tiling_funcs,
+                          "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n",
+                          &tiling_func);
   EXPECT_EQ(res, true);
   EXPECT_TRUE(tiling_func.find("  ArrangeBlockOffsetsAscGraph0Result0(") == std::string::npos);
   EXPECT_TRUE(tiling_func.find("  ArrangeBlockOffsetsAscGraph0Result1(") != std::string::npos);
 
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
+  GenerateTilingDataFile(op_name,
+                         schedule_results,
+                         options,
+                         "graph_normalTilingData",
+                         "AddLayerNorm_tiling_data.h");
   std::string kAddLayerNormTilingFunc = R"(
  #include <iostream>
  #include "AddLayerNorm_tiling_data.h"
@@ -360,17 +369,13 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_gr
    return 0;
  }
 )";
-  oss.open("tiling_func_main_add_layer_norm_sche.cpp", std::ios::out);
-  oss << ResultCheckerUtils::DefineCheckerFunction() << kAddLayerNormTilingFunc;
-  oss.close();
-  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_add_layer_norm_autofuse");
-  EXPECT_EQ(ret, 0);
+  WriteFile("tiling_func_main_add_layer_norm_sche.cpp",
+            ResultCheckerUtils::DefineCheckerFunction() + kAddLayerNormTilingFunc);
+  CopyStubArtifacts();
+  BuildAndRunBinary(
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "./tiling_func_main_add_layer_norm_autofuse");
 }
 
 TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_uniq_group)
@@ -378,82 +383,32 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_uniq_grou
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduledResult schedule_result1;
   ascir::FusedScheduledResult scheduled_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  schedule_group1.impl_graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group1.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group1.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1111u));
+  schedule_group1.impl_graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
+  UpdateScheduleGroupStride(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(std::vector<ascir::ScheduledResult>{schedule_result1});
 
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
-
   auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
+  WriteCombinedTilingFile(tiling_funcs,
+                          "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n");
   EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
-  EXPECT_EQ(ret, 0);
+  GenerateTilingDataFile(op_name,
+                         scheduled_results,
+                         options,
+                         "graph_normalTilingData",
+                         "AddLayerNorm_tiling_data.h");
+  CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm.cpp"));
+  BuildAndRunBinary(
+      "g++ tiling_func_main_add_layer_norm.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
 }
 
 TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_reuse_solver)
@@ -462,80 +417,39 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_reuse_sol
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_slice, "_slice");
-  Add_Layer_Norm_Normal_AfterScheduler(graph_slice, "_slice");
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_slice);
-  schedule_group2.impl_graphs.emplace_back(graph_slice);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildNormalGraph("graph_slice", 1111u, "_slice"));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   schedule_result2.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 2;}";
   ascir::FusedScheduledResult scheduled_results;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
 
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
-
   auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
+  WriteCombinedTilingFile(tiling_funcs,
+                          "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n");
   EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_reuse_solver.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ -g -O0 tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
-  EXPECT_EQ(ret, 0);
+  GenerateTilingDataFile(op_name,
+                         scheduled_results,
+                         options,
+                         "graph_normalTilingData",
+                         "AddLayerNorm_tiling_data.h");
+  CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_reuse_solver.cpp"));
+  BuildAndRunBinary(
+      "g++ -g -O0 tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
@@ -546,40 +460,12 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
   ascir::ScheduleGroup schedule_group3;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  schedule_group2.impl_graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group3.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1111u));
+  schedule_group3.impl_graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
+  UpdateScheduleGroupStride(schedule_group3);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
@@ -587,8 +473,8 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
   schedule_result2.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 2;}";
   ascir::FusedScheduledResult scheduled_results;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
 
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
@@ -596,128 +482,68 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
   options.emplace(kGenConfigType, "AxesReorder");
   auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
+  WriteCombinedTilingFile(tiling_funcs,
+                          "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n",
+                          &tiling_func);
   EXPECT_NE(tiling_func.find("ScheduleResult0::CalcScore"), std::string::npos);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
   EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
-  EXPECT_EQ(ret, 0);
+  GenerateTilingDataFile(op_name,
+                         scheduled_results,
+                         options,
+                         "graph_normalTilingData",
+                         "AddLayerNorm_tiling_data.h");
+  CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
+  BuildAndRunBinary(
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
 TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_score_funcs_one_group)
 {
   ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group3.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group3.impl_graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group3);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
   schedule_result2.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 2;}";
   ascir::FusedScheduledResult scheduled_results;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
 
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
-
   auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
+  WriteCombinedTilingFile(tiling_funcs,
+                          "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n");
   EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-
-  auto ret = std::system(
-      std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp ./ -f").c_str());
-  ret = system("sed -i '/schedule_result0_g1_tiling_data/d' ./tiling_func_main_add_layer_norm_sche.cpp");
-  ret = system("sed -i '/schedule0_g1_tiling_data/d' ./tiling_func_main_add_layer_norm_sche.cpp");
-
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
+  GenerateTilingDataFile(op_name,
+                         scheduled_results,
+                         options,
+                         "graph_normalTilingData",
+                         "AddLayerNorm_tiling_data.h");
+  CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
+  auto ret = std::system("sed -i '/schedule_result0_g1_tiling_data/d' ./tiling_func_main_add_layer_norm_sche.cpp");
   EXPECT_EQ(ret, 0);
-  ret = std::system(
+  ret = std::system("sed -i '/schedule0_g1_tiling_data/d' ./tiling_func_main_add_layer_norm_sche.cpp");
+  EXPECT_EQ(ret, 0);
+  BuildAndRunBinary(
       "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
-  EXPECT_EQ(ret, 0);
+      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
@@ -728,86 +554,38 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_high_perf_choose_first
   ascir::ScheduleGroup schedule_group3;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  schedule_group2.impl_graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group3.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1111u));
+  schedule_group3.impl_graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
+  UpdateScheduleGroupStride(schedule_group3);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
   ascir::FusedScheduledResult scheduled_results;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
 
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
-
   auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
+  WriteCombinedTilingFile(tiling_funcs,
+                          "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n");
   EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
-  EXPECT_EQ(ret, 0);
+  GenerateTilingDataFile(op_name,
+                         scheduled_results,
+                         options,
+                         "graph_normalTilingData",
+                         "AddLayerNorm_tiling_data.h");
+  CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
+  BuildAndRunBinary(
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
@@ -818,87 +596,39 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_high_perf_choose_secon
   ascir::ScheduleGroup schedule_group3;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
-
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  schedule_group2.impl_graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group3.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1111u));
+  schedule_group3.impl_graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
+  UpdateScheduleGroupStride(schedule_group3);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group3);
   schedule_result2.schedule_groups.emplace_back(schedule_group2);
   ascir::FusedScheduledResult scheduled_results;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string>tiling_funcs;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
-
   auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
+  WriteCombinedTilingFile(tiling_funcs,
+                          "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n");
   EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
-  EXPECT_EQ(ret, 0);
+  GenerateTilingDataFile(op_name,
+                         scheduled_results,
+                         options,
+                         "graph_normalTilingData",
+                         "AddLayerNorm_tiling_data.h");
+  CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
+  BuildAndRunBinary(
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
@@ -910,46 +640,26 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_set_log_debug)
   ascir::ScheduleGroup schedule_group3;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  schedule_group2.impl_graphs.emplace_back(graph_slice);
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group3.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1111u));
+  schedule_group3.impl_graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
+  UpdateScheduleGroupStride(schedule_group3);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
   ascir::FusedScheduledResult scheduled_results;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string>tiling_funcs;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
   EXPECT_TRUE(GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true));
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_NE(tiling_func.find(R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
+  EXPECT_NE(tiling_func.find(R"( GELOGD(["%s"]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
 
@@ -961,50 +671,28 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_by_env)
   ascir::ScheduleGroup schedule_group3;
   ascir::ScheduledResult schedule_result1;
   ascir::ScheduledResult schedule_result2;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  schedule_group2.impl_graphs.emplace_back(graph_slice);
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group3.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1111u));
+  schedule_group3.impl_graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
+  UpdateScheduleGroupStride(schedule_group3);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
   ascir::FusedScheduledResult scheduled_results;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string>tiling_funcs;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("axes reorder solver"), std::string::npos);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
+  WriteCombinedTilingFile(tiling_funcs,
+                          "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n");
   EXPECT_EQ(res, true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
