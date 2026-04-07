@@ -186,7 +186,7 @@ struct FixedFeatureMemory {
   bool IsCrossCompileTarget(const std::string &target_os, const std::string &target_cpu) const;
   Status ResolvePortableOpSoPath(const std::string &op_type, PortableOp *portable_op, std::string &so_path);
   Status CheckSoArchMatchesTarget(const std::string &so_path, const std::string &target_cpu) const;
-  Status FindCustomOpSoFromEnvPath(const std::string &op_type, std::string &so_path);
+  Status CollectCustomOpSoFromCustomOppPath(const std::string &target_os, const std::string &target_cpu);
 
   ComputeGraphPtr root_graph_ = nullptr;
   std::map<std::string, GeModelPtr> subgraph_instance_name_to_model_;
