@@ -10854,4 +10854,122 @@ ge::ComputeGraphPtr ShareGraph::ArgMaxFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+/**
+ * 串行链接所有支持scalar输入的vf融合算子
+ *
+ *         output
+ *           |
+ *         store
+ *           |
+ *         maximum (11)
+ *           |
+ *         minimum (10)
+ *           |
+ *           max (9)
+ *           |
+ *           min (8)
+ *           |
+ *           add (7)
+ *           |
+ *           gt (6)
+ *           |
+ *           lt (5)
+ *           |
+ *           le (4)
+ *           |
+ *           ne (3)
+ *           |
+ *           eq (2)
+ *           |
+ *           ge (1)
+ *          /   \
+ *      load1  scalar0
+ *        |
+ *      data1
+ */
+static void CreateVfScalarFusionComprehensiveGraph(ge::AscGraph &graph) {
+  // 数据源1 - tensor输入
+  ge::ascir_op::Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  data1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load1("load1");
+  load1.y.dtype = ge::DT_FLOAT16;
+  load1.x = data1.y;
+
+  // scalar输入
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  scalar0.y.dtype = ge::DT_FLOAT16;
+
+  // 1. Add
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = load1.y;
+  add0.x2 = scalar0.y;
+  add0.y.dtype = ge::DT_FLOAT16;
+
+  // 2. Minimum
+  ge::ascir_op::Minimum min0("min0");
+  min0.x1 = add0.y;
+  min0.x2 = scalar0.y;
+  min0.y.dtype = ge::DT_FLOAT16;
+
+  // 3. Maximum
+  ge::ascir_op::Maximum max0("max0");
+  max0.x1 = min0.y;
+  max0.x2 = scalar0.y;
+  max0.y.dtype = ge::DT_FLOAT16;
+
+  // 4. Minimum
+  ge::ascir_op::Minimum minimum0("minimum0");
+  minimum0.x1 = max0.y;
+  minimum0.x2 = scalar0.y;
+  minimum0.y.dtype = ge::DT_FLOAT16;
+
+  // 5. Maximum
+  ge::ascir_op::Maximum maximum0("maximum0");
+  maximum0.x1 = minimum0.y;
+  maximum0.x2 = scalar0.y;
+  maximum0.y.dtype = ge::DT_FLOAT16;
+
+  // Store
+  ge::ascir_op::Store store_op("store");
+  store_op.x = maximum0.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+
+  // Output
+  ge::ascir_op::Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT16;
+  output_op.ir_attr.SetIndex(0);
+
+  // 使用标准函数设置 axis 信息
+  ConstructVVAscGraphAxisInfo(graph, 2);
+}
+
+ge::ComputeGraphPtr ShareGraph::VfScalarFusionComprehensiveFusedGraph() {
+  auto builder = GraphBuilder("vf_scalar_fusion_comprehensive_test");
+
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("vf_scalar_fusion_comprehensive");
+  CreateVfScalarFusionComprehensiveGraph(sub_graph);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 }  // namespace ascir
