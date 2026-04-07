@@ -970,8 +970,9 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   GELOGI("extract cv ops connect relationship.");
   // cv算子间的输入关系
   auto cv_node_input = ExtractCVConnection(graph);
-  GELOGI("devide streams.");
   int32_t cv_node_num = (int32_t)cv_node_input.size();
+  GELOGI("cv op num: %d", cv_node_num);
+  GELOGI("devide streams.");
   Hopcroft_Karp hk(cv_node_num);
   for (auto pair : cv_node_input) {
     auto dst_node = pair.first;
@@ -1036,6 +1037,11 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
       // 否则将其加入到vector等待插入
       tmp.emplace_back(node);
     }
+  }
+  // 特殊情况,全部是非cv节点
+  if (!last_cv_node) {
+    routes.insert(routes.begin(), tmp);
+    tmp.clear();
   }
   // 若最后tmp仍非空，插入到最后一个cv节点后
   if (!tmp.empty()) {
