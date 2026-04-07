@@ -988,7 +988,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   for (int i = 0; i < (int)streams.size(); i++) {
     std::string str = "";
     for (int j = 0; j < (int)streams[i].size(); j++) {
-      str += (std::to_string(streams[i][j]) + " " + node_map[streams[i][j]]->GetName() + " ");
+      str += (std::to_string(streams[i][j]) + " ");
     }
     GELOGI("stream %d : %s", i, str.c_str());
   }
@@ -1015,7 +1015,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
     }
     stream_id++;
   }
-  GELOGI("record each cv node's stream id");
+  GELOGI("insert other node to stream.");
   if (graph->GetDirectNodesSize() > 0) {
     // 遍历所有节点，将非cv节点插入到最近的cv节点所在流位置的后方
     auto start = graph->GetDirectNode().begin();
@@ -1025,56 +1025,60 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
       std::vector<NodePtr> tmp;
       tmp.insert(tmp.begin(), start, graph->GetDirectNode().end());
       routes.insert(routes.begin(), tmp);
-    }
-    GELOGI("insert non-cv ops");
-    for (auto nodeit = graph->GetDirectNode().begin(); nodeit != graph->GetDirectNode().end(); nodeit++) {
-      // 若该节点是cv节点
-      if (IsAicNode(*nodeit) || IsAivNode(*nodeit)) {
-        // last_cv_node为空，且nodeit不是第一个节点，表示第一个cv节点前有非cv节点，把这些节点单独分一条流
-        if (last_cv_node == nullptr && nodeit != graph->GetDirectNode().begin()) {
-          GELOGI("insert first non-cv ops to a single stream");
-          std::vector<NodePtr> tmp;
-          tmp.insert(tmp.begin(), start, nodeit);
-          routes.insert(routes.begin(), tmp);
-          // 更新数据
-          last_cv_node = *nodeit;
-          if (nodeit != graph->GetDirectNode().end()) {
+    } else { // 普通情况：有cv和非cv节点
+      GELOGI("insert non-cv ops");
+      for (auto nodeit = graph->GetDirectNode().begin(); nodeit != graph->GetDirectNode().end(); nodeit++) {
+        // 若该节点是cv节点
+        if (IsAicNode(*nodeit) || IsAivNode(*nodeit)) {
+          // last_cv_node为空，且nodeit不是第一个节点，表示第一个cv节点前有非cv节点，把这些节点单独分一条流
+          if (last_cv_node == nullptr && nodeit != graph->GetDirectNode().begin()) {
+            GELOGI("insert first non-cv ops to a single stream");
+            std::vector<NodePtr> tmp;
+            tmp.insert(tmp.begin(), start, nodeit);
+            routes.insert(routes.begin(), tmp);
+            // 更新数据
+            last_cv_node = *nodeit;
+            start = nodeit + 1;
+          } else if (last_cv_node != nullptr) { // last_cv_node非空，插入相应位置
+            // 从stream_map获取last_cv_node节点所在的流id，即可直接访问相应流
+            GELOGI("insert common non-cv ops to recent stream");
+            auto stream_vec = routes[stream_map[last_cv_node]];
+            // 在vec中寻找node位置
+            auto it = std::find(stream_vec.begin(), stream_vec.end(), *nodeit);
+            if (it != stream_vec.end()) {
+              stream_vec.insert(it + 1, start, nodeit);
+            }
+            last_cv_node = *nodeit;
             start = nodeit + 1;
           }
-        } else if (last_cv_node != nullptr) { // last_cv_node非空，插入相应位置
-          // 从stream_map获取last_cv_node节点所在的流id，即可直接访问相应流
-          GELOGI("insert common non-cv ops to recent stream");
+        } else if (nodeit == graph->GetDirectNode().end() - 1) { 
+          GELOGI("insert last non-cv ops to recent stream");
+          // 若最后一个节点是非cv节点，则把最后的连续非cv节点插入到最后一个cv节点后
           auto stream_vec = routes[stream_map[last_cv_node]];
           // 在vec中寻找node位置
           auto it = std::find(stream_vec.begin(), stream_vec.end(), *nodeit);
           if (it != stream_vec.end()) {
-            stream_vec.insert(it + 1, start, nodeit);
+            stream_vec.insert(it + 1, start, graph->GetDirectNode().end());
           }
-          last_cv_node = *nodeit;
-          start = nodeit + 1;
-        }
-      } else if (nodeit == graph->GetDirectNode().end() - 1) { 
-        GELOGI("insert last non-cv ops to recent stream");
-        // 若最后一个节点是非cv节点，则把最后的连续非cv节点插入到最后一个cv节点后
-        auto stream_vec = routes[stream_map[last_cv_node]];
-        // 在vec中寻找node位置
-        auto it = std::find(stream_vec.begin(), stream_vec.end(), *nodeit);
-        if (it != stream_vec.end()) {
-          stream_vec.insert(it + 1, start, graph->GetDirectNode().end());
         }
       }
     }
   }
+    
   GELOGI("set stream id");
   int64_t next_stream_id = context.next_stream;
+  int si = 0;
   for (auto route : routes) {
+    std::string str = "";
     for (auto node : route) {
+      str += (std::to_string(node->GetOpDesc()->GetId()) + " ");
       //node->GetOpDesc()->SetStreamId(next_stream_id);
     }
+    GELOGI("stream %d : %s", si++, str.c_str());
     next_stream_id++;
   }
   GELOGI("update context");
-  context.next_stream = next_stream_id;
+  //context.next_stream = next_stream_id;
   return SUCCESS;
 }
 
