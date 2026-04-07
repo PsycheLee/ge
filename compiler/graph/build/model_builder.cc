@@ -156,7 +156,7 @@ Status ModelBuilder::CalcOutputSize(const ge::NodePtr &n) const {
     GE_IF_BOOL_EXEC(dim_num > DIM_DEFAULT_SIZE, TensorUtils::SetRealDimCnt(desc_temp, dim_num));
     // calculate tensor size
     int64_t size_temp = 0;
-    graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(desc_temp, size_temp);
+    graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(desc_temp, size_temp);
     if (graph_status != GRAPH_SUCCESS) {
       REPORT_INNER_ERR_MSG("E19999", "Get tensor size in bytes failed for op:%s(%s) index:%u",
                         node_op_desc->GetName().c_str(), node_op_desc->GetType().c_str(), index);
@@ -365,9 +365,10 @@ Status ModelBuilder::SetInputOutputDesc() {
   // 导致在加载期，会存在拷贝越界情况。实际修改我们padding 32后做了512对齐，目的是确保下一个子图起始地址是512对齐的，不然copy性能会变差
   GELOGD("Before alignment processing, weight_offset_ is %zu", weight_offset_);
   if (weight_offset_ > 0U) {
-    GE_CHK_STATUS_RET(CheckSizeTAddOverflow(weight_offset_, (kAlignBytes + MEM_ALIGN_SIZE - 1)),
+    const size_t padding_size = static_cast<size_t>(ge::TensorUtils::GetPaddingSize());
+    GE_CHK_STATUS_RET(CheckSizeTAddOverflow(weight_offset_, (padding_size + MEM_ALIGN_SIZE - 1)),
                       "32-aligned weights overflow, weight_offset_ is %zu", weight_offset_);
-    weight_offset_ = (weight_offset_ + kAlignBytes + MEM_ALIGN_SIZE - 1) / MEM_ALIGN_SIZE * MEM_ALIGN_SIZE;
+    weight_offset_ = (weight_offset_ + padding_size + MEM_ALIGN_SIZE - 1) / MEM_ALIGN_SIZE * MEM_ALIGN_SIZE;
   }
   GELOGD("After add 32 and then do 512 alignment, weight_offset_ is %zu", weight_offset_);
   GE_CHK_STATUS_RET(compute_graph_->TopologicalSorting(),
