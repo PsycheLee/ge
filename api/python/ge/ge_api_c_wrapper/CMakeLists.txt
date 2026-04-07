@@ -4,6 +4,7 @@ add_library(graph_wrapper SHARED ${GE_API_C_WRAPPER})
 target_include_directories(graph_wrapper PRIVATE
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc
+        ${TOP_DIR}/runtime/include/external
 )
 target_compile_options(graph_wrapper PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 target_link_libraries(graph_wrapper PRIVATE
