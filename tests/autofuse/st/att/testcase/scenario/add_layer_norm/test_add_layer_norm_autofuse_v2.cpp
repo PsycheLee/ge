@@ -41,6 +41,8 @@ void Add_Layer_Norm_Welford_AfterScheduler(ascir::HintGraph &graph);
 void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph);
 void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result);
 
+using namespace att;
+
 namespace {
 void SetStatsEnv() {
   setenv("OPEN_COMPILE_STATS", "open", 1);
@@ -48,7 +50,7 @@ void SetStatsEnv() {
 }
 
 ascir::AscGraph BuildNormalGraph(const std::string &name, uint32_t tiling_key, const std::string &ident = "") {
-  ascir::AscGraph graph(name);
+  ascir::AscGraph graph(name.c_str());
   graph.SetTilingKey(tiling_key);
   Add_Layer_Norm_Normal_BeforeAutofuse(graph, ident);
   Add_Layer_Norm_Normal_AfterScheduler(graph, ident);
@@ -57,7 +59,7 @@ ascir::AscGraph BuildNormalGraph(const std::string &name, uint32_t tiling_key, c
 }
 
 ascir::AscGraph BuildSliceGraph(const std::string &name, uint32_t tiling_key) {
-  ascir::AscGraph graph(name);
+  ascir::AscGraph graph(name.c_str());
   graph.SetTilingKey(tiling_key);
   Add_Layer_Norm_Slice_BeforeAutofuse(graph);
   Add_Layer_Norm_Slice_AfterScheduler(graph);
@@ -66,7 +68,7 @@ ascir::AscGraph BuildSliceGraph(const std::string &name, uint32_t tiling_key) {
 }
 
 ascir::AscGraph BuildWelfordGraph(const std::string &name, uint32_t tiling_key) {
-  ascir::AscGraph graph(name);
+  ascir::AscGraph graph(name.c_str());
   graph.SetTilingKey(tiling_key);
   Add_Layer_Norm_Welford_BeforeAutofuse(graph);
   Add_Layer_Norm_Welford_AfterScheduler(graph);
@@ -163,8 +165,6 @@ bool IsFileContainsString(const std::string& filename, const std::string& search
   return false;
 }
 }
-
-using namespace att;
 
 class TestGenAddLayerNormalModelInfoV2 : public ::testing::Test {
  public:
