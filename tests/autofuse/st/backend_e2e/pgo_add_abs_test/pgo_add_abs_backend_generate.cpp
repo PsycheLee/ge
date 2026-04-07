@@ -82,7 +82,7 @@ TEST_F(TestBackendPgoAddAbsE2e, PgoAddAbsE2eCodegen) {
     EXPECT_EQ(pgo_src.empty(), false);
 
     std::map<std::string, std::string> tiling_file_name_to_content;
-    tiling_file_name_to_content = codegen.GenerateTiling(fused_schedule_result, shape_info, ".", "10");
+    EXPECT_EQ(codegen.GenerateTiling(fused_schedule_result, shape_info, ".", "10", tiling_file_name_to_content), 0);
     kernel_file << tilig_stub << RemoveSubDirInclude(kernel);
     tiling_data_file << tiling_data;
     tiling_head_file << tiling_file_name_to_content["TilingHead"];
