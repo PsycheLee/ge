@@ -34,6 +34,26 @@ bool IsTensorMove(const NodePtr &node) {
   return node->GetType() == TENSORMOVE;
 }
 
+bool HasTensorMemoryScope(const NodePtr &node) {
+  GE_WARN_ASSERT((node) != nullptr);
+  GE_WARN_ASSERT((node->GetOpDesc()) != nullptr);
+  for (const auto &in_tensor_desc : node->GetOpDesc()->GetAllInputsDescPtr()) {
+    if (AttrUtils::HasAttr(in_tensor_desc, ATTR_NAME_TENSOR_MEMORY_SCOPE)) {
+      return true;
+    }
+  }
+  for (const auto &out_tensor_desc : node->GetOpDesc()->GetAllOutputsDescPtr()) {
+    if (AttrUtils::HasAttr(out_tensor_desc, ATTR_NAME_TENSOR_MEMORY_SCOPE)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsCannotDeleteInNano(const NodePtr &tensor_move) {
+  return HasTensorMemoryScope(tensor_move);
+}
+
 /**
  * @brief 判断源节点是否为特殊的数据源节点（可能在其他图中用到）
  * 主要包含以下几类：
@@ -432,6 +452,11 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
   GE_CHECK_NOTNULL(node->GetOpDesc());
 
   if (!IsTensorMove(node) || HasReservedAttr(node)) {
+    return SUCCESS;
+  }
+
+  if (IsCannotDeleteInNano(node)) {
+    GELOGI("TensorMove %s is reserved by nano tensor memory scope constraint.", node->GetName().c_str());
     return SUCCESS;
   }
 
