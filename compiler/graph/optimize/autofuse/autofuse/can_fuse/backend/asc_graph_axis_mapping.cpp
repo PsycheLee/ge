@@ -507,12 +507,12 @@ bool AscGraphAxisMapping::CanAxisMap(std::vector<int64_t> &node1_axis, std::vect
                                      AxisPairSet &temp_node2_map) const {
   temp_node1_map.clear();
   temp_node2_map.clear();
+  
   if (node1_repeats.size() >= node2_repeats.size()) {
     std::vector<uint32_t> axis_index;
     if (FindAxisIndex(node2_repeats, node1_repeats, axis_index) != SUCCESS) {
       return false;
     }
-    // 如果已经做了轴对齐，替换轴
     if (!node1_map.empty()) {
       if (BackendUtils::ConvertAxis(node1_map, node1_axis) != SUCCESS) {
         return false;
@@ -530,7 +530,6 @@ bool AscGraphAxisMapping::CanAxisMap(std::vector<int64_t> &node1_axis, std::vect
     if (FindAxisIndex(node1_repeats, node2_repeats, axis_index) != SUCCESS) {
       return false;
     }
-    // 如果已经做了轴对齐，替换轴
     if (!node2_map.empty()) {
       if (BackendUtils::ConvertAxis(node2_map, node2_axis) != SUCCESS) {
         return false;
@@ -622,7 +621,6 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
 
   if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.node_axis,
                    cur_axis_info.node_repeats, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
-    // 1.graph1 store和 graph2 data轴是否能映射
     GELOGD_IF(open_log_, "node %s(%s) pre store and cur data axis can axis map.", node->GetNamePtr(),
               node->GetType().c_str());
     if (pre_node_is_reduction_ &&
@@ -632,13 +630,11 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
         return FAILED;
     }
   } else {
-    // 2. graph1 store节点和graph2轴能直接映射
     if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.graph_axis,
                  cur_axis_info.graph_size, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
       GELOGD_IF(open_log_, "node %s(%s) pre store and ascgraph sched axis can axis map.", node->GetNamePtr(),
                 node->GetType().c_str());
     } else {
-      // 3.graph1 和 graph2调度轴是否能映射
       if (!CanAxisMap(pre_axis_info.graph_axis, pre_axis_info.graph_size, cur_axis_info.graph_axis,
                       cur_axis_info.graph_size, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
         GELOGI_IF(open_log_,

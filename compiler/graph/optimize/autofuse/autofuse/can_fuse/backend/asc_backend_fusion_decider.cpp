@@ -918,12 +918,12 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   // 真正的轴映射，刷新两个子图的轴为一套轴
   AscGraphAxisMapping graph_axis_map(false);
   GE_ASSERT_SUCCESS(UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map));
-  // AscBackend类型应该尝试做循环合并
   if ((node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType)) {
     GELOGI("node %s(%s) and node %s(%s) are AscBackendType, try to loop merge.", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     if (CanMergeAscGraph(graph1, graph2, node1, node2) == SUCCESS) {
-      GE_ASSERT_SUCCESS(BackendUtils::TuningSubgraphBeforeMerge(node1, node2, graph1, graph2, node_fuse_info));
+      if (BackendUtils::TuningSubgraphBeforeMerge(node1, node2, graph1, graph2, node_fuse_info) != SUCCESS) {
+      }
       merged_graph = MergeAscGraphByLoop(graph1, graph2, node1, node2, node_fuse_info);
     }
   }

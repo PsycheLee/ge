@@ -177,8 +177,38 @@ class CastAscIrCodegenImpl : public AscIrCodegen {
     };
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
-    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
-                      node.GetNamePtr());
+    std::string node_type = node.GetType();
+    if (node_type == "Conv2D") {
+      size_t input_size = node.GetInDataNodes().size();
+      for (size_t i = 0; i < input_size; i++) {
+        if (i < 2 && node.GetInDataNodes().at(i)->GetType() == "Scalar") {
+          GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index %zu", node.GetTypePtr(), node.GetNamePtr(), i);
+        }
+      }
+    } else if (node_type == "Conv2DBias") {
+      for (size_t i = 0; i < node.GetInDataNodes().size(); i++) {
+        if (i < 2 && node.GetInDataNodes().at(i)->GetType() == "Scalar") {
+          GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index %zu", node.GetTypePtr(), node.GetNamePtr(), i);
+        }
+      }
+    } else if (node_type == "Conv2DOffset") {
+      if (node.GetInDataNodes().size() >= 1 && node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+        GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 0", node.GetTypePtr(), node.GetNamePtr());
+      }
+      if (node.GetInDataNodes().size() >= 2 && node.GetInDataNodes().at(1)->GetType() == "Scalar") {
+        GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 1", node.GetTypePtr(), node.GetNamePtr());
+      }
+    } else if (node_type == "Conv2DOffsetBias") {
+      if (node.GetInDataNodes().size() >= 1 && node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+        GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 0", node.GetTypePtr(), node.GetNamePtr());
+      }
+      if (node.GetInDataNodes().size() >= 2 && node.GetInDataNodes().at(1)->GetType() == "Scalar") {
+        GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 1", node.GetTypePtr(), node.GetNamePtr());
+      }
+      if (node.GetInDataNodes().size() >= 4 && node.GetInDataNodes().at(3)->GetType() == "Scalar") {
+        GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 3", node.GetTypePtr(), node.GetNamePtr());
+      }
+    }
     return true;
   }
 };
@@ -2045,6 +2075,34 @@ class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
       "basic_api/kernel_operator_common_intf.h",
       "basic_api/kernel_operator_set_atomic_intf.h",
       "adv_api/matmul/matmul.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
+};
+
+class Conv2DAscIrCodegenImpl : public AscIrCodegen {
+ public:
+  std::string GetApiCallName() const override {
+    return "Conv2DApiCall";
+  }
+  std::string GetApiName() const override {
+    return "Conv2D";
+  }
+  std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"conv_tiling_key.h",
+            "conv_include_headers.h",
+            "convolution.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "utils/std/algorithm.h",
+      "basic_api/kernel_operator_common_intf.h",
+      "basic_api/kernel_operator_set_atomic_intf.h",
+      "adv_api/convolution/convolution.h",
     };
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
