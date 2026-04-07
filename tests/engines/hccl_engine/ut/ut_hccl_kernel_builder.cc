@@ -1246,6 +1246,43 @@ TEST_F(HcomKernelBuilderTest, ut_CalcOpRunningResources_OpenSource)
     GlobalMockObject::verify();
 }
 
+TEST_F(HcomGraphOptimizerTest, ut_SetHcclOpParam)
+{
+    // 测试SetHcclOpParam函数
+    HcomGraphOptimizer graphOptimizer;
+    ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
+    auto descPtr0 = std::make_shared<ge::OpDesc>("Allreduce0", HCCL_KERNEL_OP_TYPE_ALLREDUCE);
+    auto addedNodePtr0 = graph->AddNode(descPtr0);
+    EXPECT_NE(addedNodePtr0, nullptr);
+
+    // 准备测试参数
+    HcomOpParam hcomOpParam;
+    std::string sCollectiveType;
+    OpParamGraphModePtr opParamPtr = reinterpret_cast<OpParamGraphModePtr>(0x12345678);
+    std::vector<int64_t> sendCounts;
+    std::vector<int64_t> sendDispls;
+    std::vector<int64_t> recvCounts;
+    std::vector<int64_t> recvDispls;
+
+    // 模拟IsUsingOpenSource返回true，使用开源版本
+    MOCKER(IsUsingOpenSource)
+    .expects(atMost(1))
+    .with(outBound(true))
+    .will(returnValue(HCCL_SUCCESS));
+
+    // 模拟HcceCreateOpParamGraphMode函数
+    MOCKER(HcceCreateOpParamGraphMode)
+    .expects(atMost(1))
+    .with(outBound(opParamPtr))
+    .will(returnValue(HCCL_SUCCESS));
+
+    HcclResult ret = graphOptimizer.SetHcclOpParam(*addedNodePtr0, &hcomOpParam, opParamPtr, sCollectiveType, 
+                                                  sendCounts, sendDispls, recvCounts, recvDispls);
+    EXPECT_EQ(ret, HCCL_SUCCESS);
+
+    GlobalMockObject::verify();
+}
+
 TEST_F(HcomKernelBuilderTest, ut_getAlltoAllCountsDispl_across_graph)
 {
     ge::NodePtr nodeptr(new NodeTest);
