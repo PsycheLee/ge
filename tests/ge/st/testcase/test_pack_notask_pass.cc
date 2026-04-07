@@ -9,6 +9,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <array>
 #include <vector>
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge/ge_api.h"
@@ -30,8 +31,46 @@ constexpr char kGeLocalEngine[] = "DNN_VM_GE_LOCAL";
 constexpr char kGeLocalOpStore[] = "DNN_VM_GE_LOCAL_OP_STORE";
 constexpr char kDataPackNode[] = "pack_data";
 constexpr char kConstPackNode[] = "pack_const";
+constexpr char kBatchMatMulNode[] = "batch_matmul";
+constexpr char kSplitNode[] = "split";
 constexpr char kDumpFile[] = "/tmp/pack_notask_pass_after_build.txt";
+constexpr size_t kPackBranchCount = 4U;
 constexpr int64_t kPackInputNum = 4;
+using IndexedNodes = std::array<OpDescPtr, kPackBranchCount>;
+
+template <typename Builder>
+IndexedNodes BuildIndexedNodes(const std::string &prefix, Builder &&builder) {
+  IndexedNodes nodes{};
+  for (size_t i = 0U; i < nodes.size(); ++i) {
+    nodes[i] = builder(prefix + std::to_string(i));
+  }
+  return nodes;
+}
+
+IndexedNodes BuildDataNodes(const std::string &prefix, const std::vector<int64_t> &shape) {
+  return BuildIndexedNodes(prefix, [&](const std::string &name) {
+    return OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, shape).Build(name);
+  });
+}
+
+IndexedNodes BuildConstNodes(const std::string &prefix, GeTensorPtr &weight, DataType data_type,
+                             const std::vector<int64_t> &shape) {
+  return BuildIndexedNodes(prefix, [&](const std::string &name) {
+    return OP_CFG(CONSTANT).Weight(weight).TensorDesc(FORMAT_ND, data_type, shape).InCnt(0).OutCnt(1).Build(name);
+  });
+}
+
+IndexedNodes BuildReluNodes(const std::string &prefix, const std::vector<int64_t> &shape) {
+  return BuildIndexedNodes(prefix, [&](const std::string &name) {
+    return OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, shape).InCnt(1).OutCnt(1).Build(name);
+  });
+}
+
+IndexedNodes BuildReshapeNodes(const std::string &prefix) {
+  return BuildIndexedNodes(prefix, [&](const std::string &name) {
+    return OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).Build(name);
+  });
+}
 
 GeTensorPtr MakeShapeTensor(const std::vector<int64_t> &shape_value) {
   GeTensorDesc desc(GeShape({static_cast<int64_t>(shape_value.size())}), FORMAT_ND, DT_INT64);
@@ -205,6 +244,97 @@ void SetAiCoreEngine(const ComputeGraphPtr &compute_graph, const std::vector<std
     }
   }
 }
+
+Graph BuildPackConnectBatchMatmulSplitReshapeGraph(GeTensorPtr &const_weight, GeTensorPtr &reshape_shape) {
+  const std::vector<int64_t> data_shape{100, 256};
+  const std::vector<int64_t> weight_shape{256, 192};
+  const std::vector<int64_t> pack_data_shape{4, 100, 256};
+  const std::vector<int64_t> pack_const_shape{4, 256, 192};
+  const std::vector<int64_t> batch_matmul_shape{4, 100, 192};
+  const std::vector<int64_t> split_shape{1, 100, 192};
+  const std::vector<int64_t> reshape_const_shape{2};
+
+  DEF_GRAPH(g1) {
+    auto data_nodes = BuildDataNodes("data", data_shape);
+    auto const_nodes = BuildConstNodes("const", const_weight, DT_FLOAT16, weight_shape);
+    auto data_pre_nodes = BuildReluNodes("data_pre", data_shape);
+    auto const_pre_nodes = BuildReluNodes("const_pre", weight_shape);
+    auto pack_data = OP_CFG("Pack").InCnt(kPackInputNum).OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, pack_data_shape).Attr("axis", 0).Attr("N", kPackInputNum)
+        .Build(kDataPackNode);
+    auto pack_const = OP_CFG("Pack").InCnt(kPackInputNum).OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, pack_const_shape).Attr("axis", 0).Attr("N", kPackInputNum)
+        .Build(kConstPackNode);
+    auto batch_matmul = OP_CFG(BATCHMATMUL).InCnt(2).OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, batch_matmul_shape).Build(kBatchMatMulNode);
+    auto split = OP_CFG("SplitD").InCnt(1).OutCnt(kPackInputNum)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, split_shape).Attr("split_dim", 0).Attr("num_split", kPackInputNum)
+        .Build(kSplitNode);
+    auto shape_nodes = BuildConstNodes("shape", reshape_shape, DT_INT64, reshape_const_shape);
+    auto reshape_nodes = BuildReshapeNodes("reshape");
+
+    for (size_t i = 0U; i < kPackBranchCount; ++i) {
+      CHAIN(NODE(data_nodes[i])->NODE(data_pre_nodes[i])->EDGE(0, static_cast<int32_t>(i))->NODE(pack_data));
+      CHAIN(NODE(const_nodes[i])->NODE(const_pre_nodes[i])->EDGE(0, static_cast<int32_t>(i))->NODE(pack_const));
+      CHAIN(NODE(split)->EDGE(static_cast<int32_t>(i), 0)->NODE(reshape_nodes[i]));
+      CHAIN(NODE(shape_nodes[i])->EDGE(0, 1)->NODE(reshape_nodes[i]));
+      ADD_OUTPUT(reshape_nodes[i], 0);
+    }
+    CHAIN(NODE(pack_data)->EDGE(0, 0)->NODE(batch_matmul));
+    CHAIN(NODE(pack_const)->EDGE(0, 1)->NODE(batch_matmul));
+    CHAIN(NODE(batch_matmul)->NODE(split));
+  };
+  return ToGeGraph(g1);
+}
+
+void SetAiCoreEngineForPackGraph(const ComputeGraphPtr &compute_graph) {
+  std::vector<std::string> node_names{kDataPackNode, kConstPackNode, kBatchMatMulNode, kSplitNode};
+  for (const auto &prefix : {"data_pre", "const_pre", "reshape"}) {
+    for (size_t i = 0U; i < kPackBranchCount; ++i) {
+      node_names.emplace_back(std::string(prefix) + std::to_string(i));
+    }
+  }
+  SetAiCoreEngine(compute_graph, node_names);
+}
+
+std::map<AscendString, AscendString> MakePackSessionOptions() {
+  return {
+      {ge::OO_LEVEL, "O3"},
+      {ge::OO_CONSTANT_FOLDING, "false"}
+  };
+}
+
+void ExpectPackNodesOptimized(const ComputeGraphPtr &compute_graph) {
+  for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
+    const auto node = compute_graph->FindNode(node_name);
+    ASSERT_NE(node, nullptr);
+    const auto op_desc = node->GetOpDesc();
+
+    bool notask = false;
+    bool output_reuse_input = false;
+    bool nopadding_continuous_input = false;
+    int64_t reuse_input_dim = -1;
+    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, notask);
+    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, output_reuse_input);
+    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, nopadding_continuous_input);
+    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, reuse_input_dim);
+
+    EXPECT_TRUE(notask);
+    EXPECT_TRUE(output_reuse_input);
+    EXPECT_TRUE(nopadding_continuous_input);
+    EXPECT_EQ(reuse_input_dim, 0);
+  }
+}
+
+void ExpectPackInputsNotReused(const ComputeGraphPtr &compute_graph) {
+  for (const auto &node_name : {"data_pre0", "const_pre0"}) {
+    const auto node = compute_graph->FindNode(node_name);
+    ASSERT_NE(node, nullptr);
+    bool can_reuse = true;
+    (void)AttrUtils::GetBool(node->GetOpDesc()->MutableOutputDesc(0), "can_reused_for_pack_optimize", can_reuse);
+    EXPECT_FALSE(can_reuse);
+  }
+}
 }  // namespace
 
 class PackNotaskPassTest : public testing::Test {
@@ -246,139 +376,21 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   auto reshape_shape = MakeShapeTensor({100, 192});
   dlog_setlevel(0, 0, 0);
 
-  DEF_GRAPH(g1) {
-    auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data0");
-    auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data1");
-    auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data2");
-    auto data3 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data3");
-
-    auto const0 = OP_CFG(CONSTANT).Weight(const_weight)
-        .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(0).OutCnt(1).Build("const0");
-    auto const1 = OP_CFG(CONSTANT).Weight(const_weight)
-        .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(0).OutCnt(1).Build("const1");
-    auto const2 = OP_CFG(CONSTANT).Weight(const_weight)
-        .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(0).OutCnt(1).Build("const2");
-    auto const3 = OP_CFG(CONSTANT).Weight(const_weight)
-        .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(0).OutCnt(1).Build("const3");
-
-    auto data_pre0 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre0");
-    auto data_pre1 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre1");
-    auto data_pre2 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre2");
-    auto data_pre3 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre3");
-
-    auto const_pre0 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre0");
-    auto const_pre1 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre1");
-    auto const_pre2 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre2");
-    auto const_pre3 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre3");
-
-    auto pack_data = OP_CFG("Pack")
-        .InCnt(kPackInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {4, 100, 256}).Attr("axis", 0).Attr("N", kPackInputNum)
-        .Build(kDataPackNode);
-    auto pack_const = OP_CFG("Pack")
-        .InCnt(kPackInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {4, 256, 192}).Attr("axis", 0).Attr("N", kPackInputNum)
-        .Build(kConstPackNode);
-    auto batch_matmul = OP_CFG(BATCHMATMUL)
-        .InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {4, 100, 192}).Build("batch_matmul");
-    auto split = OP_CFG("SplitD")
-        .InCnt(1).OutCnt(kPackInputNum).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 100, 192})
-        .Attr("split_dim", 0).Attr("num_split", kPackInputNum)
-        .Build("split");
-
-    auto shape0 = OP_CFG(CONSTANT).Weight(reshape_shape).TensorDesc(FORMAT_ND, DT_INT64, {2})
-        .InCnt(0).OutCnt(1).Build("shape0");
-    auto shape1 = OP_CFG(CONSTANT).Weight(reshape_shape).TensorDesc(FORMAT_ND, DT_INT64, {2})
-        .InCnt(0).OutCnt(1).Build("shape1");
-    auto shape2 = OP_CFG(CONSTANT).Weight(reshape_shape).TensorDesc(FORMAT_ND, DT_INT64, {2})
-        .InCnt(0).OutCnt(1).Build("shape2");
-    auto shape3 = OP_CFG(CONSTANT).Weight(reshape_shape).TensorDesc(FORMAT_ND, DT_INT64, {2})
-        .InCnt(0).OutCnt(1).Build("shape3");
-
-    auto reshape0 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).Build("reshape0");
-    auto reshape1 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).Build("reshape1");
-    auto reshape2 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).Build("reshape2");
-    auto reshape3 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).Build("reshape3");
-
-    CHAIN(NODE(data0)->NODE(data_pre0)->EDGE(0, 0)->NODE(pack_data));
-    CHAIN(NODE(data1)->NODE(data_pre1)->EDGE(0, 1)->NODE(pack_data));
-    CHAIN(NODE(data2)->NODE(data_pre2)->EDGE(0, 2)->NODE(pack_data));
-    CHAIN(NODE(data3)->NODE(data_pre3)->EDGE(0, 3)->NODE(pack_data));
-
-    CHAIN(NODE(const0)->NODE(const_pre0)->EDGE(0, 0)->NODE(pack_const));
-    CHAIN(NODE(const1)->NODE(const_pre1)->EDGE(0, 1)->NODE(pack_const));
-    CHAIN(NODE(const2)->NODE(const_pre2)->EDGE(0, 2)->NODE(pack_const));
-    CHAIN(NODE(const3)->NODE(const_pre3)->EDGE(0, 3)->NODE(pack_const));
-
-    CHAIN(NODE(pack_data)->EDGE(0, 0)->NODE(batch_matmul));
-    CHAIN(NODE(pack_const)->EDGE(0, 1)->NODE(batch_matmul));
-    CHAIN(NODE(batch_matmul)->NODE(split));
-
-    CHAIN(NODE(split)->EDGE(0, 0)->NODE(reshape0));
-    CHAIN(NODE(shape0)->EDGE(0, 1)->NODE(reshape0));
-    CHAIN(NODE(split)->EDGE(1, 0)->NODE(reshape1));
-    CHAIN(NODE(shape1)->EDGE(0, 1)->NODE(reshape1));
-    CHAIN(NODE(split)->EDGE(2, 0)->NODE(reshape2));
-    CHAIN(NODE(shape2)->EDGE(0, 1)->NODE(reshape2));
-    CHAIN(NODE(split)->EDGE(3, 0)->NODE(reshape3));
-    CHAIN(NODE(shape3)->EDGE(0, 1)->NODE(reshape3));
-
-    ADD_OUTPUT(reshape0, 0);
-    ADD_OUTPUT(reshape1, 0);
-    ADD_OUTPUT(reshape2, 0);
-    ADD_OUTPUT(reshape3, 0);
-  };
-
-  auto graph = ToGeGraph(g1);
+  auto graph = BuildPackConnectBatchMatmulSplitReshapeGraph(const_weight, reshape_shape);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   ASSERT_NE(compute_graph, nullptr);
-  SetAiCoreEngine(compute_graph, {kDataPackNode, kConstPackNode,
-                                  "data_pre0", "data_pre1", "data_pre2", "data_pre3",
-                                  "const_pre0", "const_pre1", "const_pre2", "const_pre3",
-                                  "batch_matmul", "split", "reshape0", "reshape1", "reshape2", "reshape3"});
-
-  auto pack_data_node = compute_graph->FindNode(kDataPackNode);
-  auto pack_const_node = compute_graph->FindNode(kConstPackNode);
-  ASSERT_NE(pack_data_node, nullptr);
-  ASSERT_NE(pack_const_node, nullptr);
+  SetAiCoreEngineForPackGraph(compute_graph);
 
   // Keep the const-side Pack node in graph and explicitly enable O3 so PackNotaskPass is exercised stably.
-  std::map<AscendString, AscendString> options = {
-      {ge::OO_LEVEL, "O3"},
-      {ge::OO_CONSTANT_FOLDING, "false"}
-  };
+  auto options = MakePackSessionOptions();
   Session session(options);
   ASSERT_EQ(session.AddGraph(1, graph, options), SUCCESS);
 
   std::vector<InputTensorInfo> inputs;
   ASSERT_EQ(session.BuildGraph(1, inputs), SUCCESS);
   EXPECT_EQ(GraphUtils::DumpGEGraphByPath(compute_graph, kDumpFile, ge::DumpLevel::NO_DUMP), GRAPH_SUCCESS);
-
-  for (const auto &node_name : {kDataPackNode, kConstPackNode}) {
-    const auto node = compute_graph->FindNode(node_name);
-    ASSERT_NE(node, nullptr);
-    const auto op_desc = node->GetOpDesc();
-
-    bool notask = false;
-    bool output_reuse_input = false;
-    bool nopadding_continuous_input = false;
-    int64_t reuse_input_dim = -1;
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, notask);
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, output_reuse_input);
-    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, nopadding_continuous_input);
-    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, reuse_input_dim);
-
-    EXPECT_TRUE(notask);
-    EXPECT_TRUE(output_reuse_input);
-    EXPECT_TRUE(nopadding_continuous_input);
-    EXPECT_EQ(reuse_input_dim, 0);
-  }
-
-  for (const auto &node_name : {"data_pre0", "const_pre0"}) {
-    const auto node = compute_graph->FindNode(node_name);
-    ASSERT_NE(node, nullptr);
-    bool can_reuse = true;
-    (void)AttrUtils::GetBool(node->GetOpDesc()->MutableOutputDesc(0), "can_reused_for_pack_optimize", can_reuse);
-    EXPECT_FALSE(can_reuse);
-  }
+  ExpectPackNodesOptimized(compute_graph);
+  ExpectPackInputsNotReused(compute_graph);
   dlog_setlevel(0, 3, 0);
 }
 }  // namespace ge
