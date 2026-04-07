@@ -296,7 +296,7 @@ bool IsNodeShouldLowering(const NodePtr &node) {
                                                     GraphFusionReasonStore::FailReasonCategory::TEMPORARILY_NOT_SUPPORTED);
     return false;
   }
-
+  
   auto in_anchors = node->GetAllInDataAnchors();
   auto out_anchors = node->GetAllOutDataAnchors();
   bool is_indata_empty = std::any_of(in_anchors.begin(), in_anchors.end(), [](const InDataAnchorPtr& in_anchor) -> bool {
@@ -305,7 +305,6 @@ bool IsNodeShouldLowering(const NodePtr &node) {
   bool is_outdata_empty = std::any_of(out_anchors.begin(), out_anchors.end(), [](const OutDataAnchorPtr& out_anchor) -> bool {
     return (out_anchor != nullptr && IsOutputAnchorEmptyTensor(out_anchor.get()));
   });
-  // 空 -> 非空 不lowering
   if (is_indata_empty && !is_outdata_empty) {
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "it is in empty tensor to nonempty tensor",
                                                     GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
@@ -396,12 +395,19 @@ OpDescPtr LoweringManager::BuildOpDescForKernelBox(
   GELOGI("Realize AscendC IR graph %s for kernel box %s, loop graph:\n%s", graph_name.c_str(),
          kernel_box.DebugString().c_str(), kernel_box.Readable().c_str());
   auto asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
+  if (asc_graph == nullptr) {
+    return nullptr;
+  }
   GE_WARN_ASSERT(asc_graph != nullptr,
                  "Fall back lowering for node scope: %s. As Realize AscendC IR graph for kernel box %s failed",
                  kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
   
-  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::CheckSpecialFuseType(kernel_box, asc_graph),
+  auto check_result = LoweringUtils::CheckSpecialFuseType(kernel_box, asc_graph);
+  GE_WARN_ASSERT_GRAPH_SUCCESS(check_result,
                                "Fall back lowering, reason is showed above.");
+  if (check_result != GRAPH_SUCCESS) {
+    return nullptr;
+  }
   LoweringUtils::PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
   Operator asc_op;
@@ -448,7 +454,10 @@ graphStatus LoweringManager::FusedSubgraphLoopToAscBackendOp(
   for (auto &node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
-    NodePtr expect_position = node;  // Start position for Asc op
+    if (kernel_boxes.empty()) {
+      continue;
+    }
+    NodePtr expect_position = node;
     for (auto &kernel_box : kernel_boxes) {
       auto *target_buffer = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
       GE_ASSERT_NOTNULL(target_buffer);
@@ -550,7 +559,16 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_NOTNULL(node->GetOpDesc());
     GraphFusionReasonStore::AddCurrentGraphNode(node->GetName(), node->GetType());
-    if (!IsNodeShouldLowering(node) || Lowering(node) != GRAPH_SUCCESS) {
+    bool should_lower = IsNodeShouldLowering(node);
+    if (!should_lower) {
+      GELOGD("Fallback lowering for node %s, type %s, as: This node should not lowering, "
+             "or not register lowering func, or unable to imply lowering",
+             node->GetName().c_str(), node->GetType().c_str());
+      (void)FallbackLowering(node);
+      continue;
+    }
+    auto lower_ret = Lowering(node);
+    if (lower_ret != GRAPH_SUCCESS) {
       GELOGD("Fallback lowering for node %s, type %s, as: This node should not lowering, "
              "or not register lowering func, or unable to imply lowering",
              node->GetName().c_str(), node->GetType().c_str());
@@ -564,7 +582,6 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
 
 graphStatus LoweringManager::PostPrecessAfterLoweringNode(const NodePtr &node, const LoweringConfig &config) {
   std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
-  // Fallback just like realize all output kernel box persistent if any kernel box is invalid
   if (IsAnyKernelBoxIsExtern(kernel_boxes)) {
     GELOGI("Fallback lowering for node %s, type %s as has external kernel box",
            node->GetName().c_str(), node->GetType().c_str());
