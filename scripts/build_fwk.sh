@@ -537,6 +537,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_GE_ST" = "Xon" ]];then
       cp ${BUILD_PATH}/compiler/plugin/nnengine/*engine*.so ${BUILD_PATH}/compiler/plugin/opskernel/
       echo "Run tests with leaks check"
+      echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
+      echo "LD_PRELOAD:${LD_PRELOAD}"
       RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/graph_engine_test --gtest_output=xml:${report_dir}/st/graph_engine_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
@@ -544,6 +546,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         exit 1;
       fi
       rm -rf ${BUILD_PATH}/compiler/plugin/opskernel
+      echo "LD_LIBRARY_PATH:${LD_LIBRARY_PATH}"
+      echo "LD_PRELOAD:${LD_PRELOAD}"
       COV_DIRS+=("${BUILD_PATH}/graph_metadef")
       COV_DIRS+=("${BUILD_PATH}/compiler")
       COV_DIRS+=("${BUILD_PATH}/runtime/v1")
