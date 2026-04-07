@@ -30,6 +30,54 @@ using HintGraph=AscGraph;
 
 using namespace att;
 
+namespace {
+template <typename NodeT>
+void SetNodeScheduleAndTensor(NodeT &node,
+                              int &exec_order,
+                              std::initializer_list<int64_t> axis,
+                              ge::DataType dtype,
+                              std::initializer_list<ge::Symbol> repeats,
+                              std::initializer_list<ge::Symbol> strides) {
+  node.attr.sched.exec_order = exec_order++;
+  node.attr.sched.axis = axis;
+  node.y.dtype = dtype;
+  *node.y.axis = axis;
+  *node.y.repeats = repeats;
+  *node.y.strides = strides;
+}
+
+template <typename NodeT, typename InputT>
+void InitInputNode(NodeT &node,
+                   const InputT &input,
+                   int &exec_order,
+                   std::initializer_list<int64_t> axis,
+                   ge::DataType dtype,
+                   std::initializer_list<ge::Symbol> repeats,
+                   std::initializer_list<ge::Symbol> strides) {
+  node.x = input;
+  SetNodeScheduleAndTensor(node, exec_order, axis, dtype, repeats, strides);
+}
+
+template <typename NodeT>
+void ApplySplitAndVectorize(const ascir::HintGraphPtr &graph,
+                            const char *node_name,
+                            int64_t outer_axis,
+                            int64_t inner_axis_outer,
+                            int64_t inner_axis_inner,
+                            int64_t loop_axis,
+                            std::initializer_list<int64_t> vectorized_axis,
+                            ge::ComputeUnit compute_unit = ge::ComputeUnit::kUnitInvalid) {
+  auto node = graph.FindNode(node_name);
+  if (compute_unit != ge::ComputeUnit::kUnitInvalid) {
+    node->attr.api.unit = compute_unit;
+  }
+  graph.ApplySplit(node, outer_axis, inner_axis_outer);
+  graph.ApplySplit(node, loop_axis, inner_axis_inner);
+  node->attr.sched.loop_axis = loop_axis;
+  node->outputs[0].attr.vectorized_axis = vectorized_axis;
+}
+}
+
 class TestGenAddLayerNormalModelInfo : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -57,213 +105,82 @@ class TestGenAddLayerNormalModelInfo : public ::testing::Test {
 void Add_Layer_Norm_Normal_BeforeAutofuseConstInput(ascir::HintGraph &graph) {
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
-  // 定义轴的大小
   auto A = ge::Symbol(128, "A");
   auto R = ge::Symbol("R");
   auto BL = ge::Symbol(8, "BL");
 
-  // 定义轴
   auto a = graph.CreateAxis("A", A);
   auto r = graph.CreateAxis("R", R);
   auto bl = graph.CreateAxis("BL", BL);
+  const std::initializer_list<int64_t> axes = {a.id, r.id, bl.id};
 
-  // 定义节点
   int exec_order = 0;
   Data x1("x1", graph);
-  x1.attr.sched.exec_order = exec_order++;
-  x1.attr.sched.axis = {a.id, r.id, bl.id};
-  x1.y.dtype = ge::DT_FLOAT16;
-  *x1.y.axis = {a.id, r.id, bl.id};
-  *x1.y.repeats = {A, R, ONE};
-  *x1.y.strides = {R, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(x1, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Load x1Local("x1Local");
-  x1Local.x = x1.y;
-  x1Local.attr.sched.exec_order = exec_order++;
-  x1Local.attr.sched.axis = {a.id, r.id, bl.id};
-  x1Local.y.dtype = ge::DT_FLOAT16;
-  *x1Local.y.axis = {a.id, r.id, bl.id};
-  *x1Local.y.repeats = {A, R, ONE};
-  *x1Local.y.strides = {R, ONE, ZERO};
+  InitInputNode(x1Local, x1.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Data x2("x2", graph);
-  x2.attr.sched.exec_order = exec_order++;
-  x2.attr.sched.axis = {a.id, r.id, bl.id};
-  x2.y.dtype = ge::DT_FLOAT16;
-  *x2.y.axis = {a.id, r.id, bl.id};
-  *x2.y.repeats = {A, R, ONE};
-  *x2.y.strides = {R, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(x2, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Load x2Local("x2Local");
-  x2Local.x = x2.y;
-  x2Local.attr.sched.exec_order = exec_order++;
-  x2Local.attr.sched.axis = {a.id, r.id, bl.id};
-  x2Local.y.dtype = ge::DT_FLOAT16;
-  *x2Local.y.axis = {a.id, r.id, bl.id};
-  *x2Local.y.repeats = {A, R, ONE};
-  *x2Local.y.strides = {R, ONE, ZERO};
+  InitInputNode(x2Local, x2.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Data bias("bias", graph);
-  bias.attr.sched.exec_order = exec_order++;
-  bias.attr.sched.axis = {a.id, r.id, bl.id};
-  bias.y.dtype = ge::DT_FLOAT16;
-  *bias.y.axis = {a.id, r.id, bl.id};
-  *bias.y.repeats = {A, R, ONE};
-  *bias.y.strides = {R, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(bias, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Load biasLocal("biasLocal");
-  biasLocal.x = bias.y;
-  biasLocal.attr.sched.exec_order = exec_order++;
-  biasLocal.attr.sched.axis = {a.id, r.id, bl.id};
-  biasLocal.y.dtype = ge::DT_FLOAT16;
-  *biasLocal.y.axis = {a.id, r.id, bl.id};
-  *biasLocal.y.repeats = {A, R, ONE};
-  *biasLocal.y.strides = {R, ONE, ZERO};
+  InitInputNode(biasLocal, bias.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Concat mean("mean");
   mean.x = {x1Local.y, x2Local.y, biasLocal.y};
-  mean.attr.sched.exec_order = exec_order++;
-  mean.attr.sched.axis = {a.id, r.id, bl.id};
-  mean.y.dtype = ge::DT_FLOAT;        // x fp32
-  *mean.y.axis = {a.id, r.id, bl.id};
-  *mean.y.repeats = {A, R, ONE};
-  *mean.y.strides = {R, ONE, ZERO};
+  SetNodeScheduleAndTensor(mean, exec_order, axes, ge::DT_FLOAT, {A, R, ONE}, {R, ONE, ZERO});
 
   Store x_out("x_out");
-  x_out.attr.sched.exec_order = exec_order++;
-  x_out.attr.sched.axis = {a.id, r.id, bl.id};
-  x_out.x = mean.y;
-  x_out.y.dtype = ge::DT_FLOAT16;
-  *x_out.y.axis = {a.id, r.id, bl.id};
-  *x_out.y.repeats = {A, R, ONE};
-  *x_out.y.strides = {R, ONE, ZERO};
-
+  InitInputNode(x_out, mean.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Store mean_out("mean_out");
-  mean_out.attr.sched.exec_order = exec_order++;
-  mean_out.attr.sched.axis = {a.id, r.id, bl.id};
-  mean_out.x = mean.y;
-  mean_out.y.dtype = ge::DT_FLOAT;
-  *mean_out.y.axis = {a.id, r.id, bl.id};
-  *mean_out.y.repeats = {A, ONE, ONE};
-  *mean_out.y.strides = {ONE, ZERO, ZERO};
+  InitInputNode(mean_out, mean.y, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
 
   Data one("one", graph);
-  one.attr.sched.exec_order = exec_order++;
-  one.attr.sched.axis = {a.id, r.id, bl.id};
-  one.y.dtype = ge::DT_FLOAT;
-  *one.y.axis = {a.id, r.id, bl.id};
-  *one.y.repeats = {ONE, ONE, BL};
-  *one.y.strides = {ZERO, ZERO, ONE};
+  SetNodeScheduleAndTensor(one, exec_order, axes, ge::DT_FLOAT, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
 
   Concat rstd("rstd");
-  rstd.attr.sched.exec_order = exec_order++;
-  rstd.attr.sched.axis = {a.id, r.id, bl.id};
   rstd.x = {mean.y, mean.y, one.y};
-  rstd.y.dtype = ge::DT_FLOAT;      // x-mean
-  *rstd.y.axis = {a.id, r.id, bl.id};
-  *rstd.y.repeats = {A, R, ONE};
-  *rstd.y.strides = {R, ONE, ZERO};
+  SetNodeScheduleAndTensor(rstd, exec_order, axes, ge::DT_FLOAT, {A, R, ONE}, {R, ONE, ZERO});
 
   Store rstd_out("rstd_out");
-  rstd_out.attr.sched.exec_order = exec_order++;
-  rstd_out.attr.sched.axis = {a.id, r.id, bl.id};
-  rstd_out.x = rstd.y;
-  rstd_out.y.dtype = ge::DT_FLOAT;
-  *rstd_out.y.axis = {a.id, r.id, bl.id};
-  *rstd_out.y.repeats = {A, ONE, ONE};
-  *rstd_out.y.strides = {ONE, ZERO, ZERO};
+  InitInputNode(rstd_out, rstd.y, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
 
   Data beta("beta", graph);
-  beta.attr.sched.exec_order = exec_order++;
-  beta.attr.sched.axis = {a.id, r.id, bl.id};
-  beta.y.dtype = ge::DT_FLOAT16;
-  *beta.y.axis = {a.id, r.id, bl.id};
-  *beta.y.repeats = {ONE, R, ONE};
-  *beta.y.strides = {ZERO, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(beta, exec_order, axes, ge::DT_FLOAT16, {ONE, R, ONE}, {ZERO, ONE, ZERO});
   Load betaLocal("betaLocal");
-  betaLocal.x = beta.y;
-  betaLocal.attr.sched.exec_order = exec_order++;
-  betaLocal.attr.sched.axis = {a.id, r.id, bl.id};
-  betaLocal.y.dtype = ge::DT_FLOAT16;
-  *betaLocal.y.axis = {a.id, r.id, bl.id};
-  *betaLocal.y.repeats = {ONE, R, ONE};
-  *betaLocal.y.strides = {ZERO, ONE, ZERO};
+  InitInputNode(betaLocal, beta.y, exec_order, axes, ge::DT_FLOAT16, {ONE, R, ONE}, {ZERO, ONE, ZERO});
 
   Data gamma("gamma", graph);
-  gamma.attr.sched.exec_order = exec_order++;
-  gamma.attr.sched.axis = {a.id, r.id, bl.id};
-  gamma.y.dtype = ge::DT_FLOAT16;
-  *gamma.y.axis = {a.id, r.id, bl.id};
-  *gamma.y.repeats = {ONE, R, ONE};
-  *gamma.y.strides = {ZERO, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(gamma, exec_order, axes, ge::DT_FLOAT16, {ONE, R, ONE}, {ZERO, ONE, ZERO});
   Load gammaLocal("gammaLocal");
-  gammaLocal.x = gamma.y;
-  gammaLocal.attr.sched.exec_order = exec_order++;
-  gammaLocal.attr.sched.axis = {a.id, r.id, bl.id};
-  gammaLocal.y.dtype = ge::DT_FLOAT16;
-  *gammaLocal.y.axis = {a.id, r.id, bl.id};
-  *gammaLocal.y.repeats = {ONE, R, ONE};
-  *gammaLocal.y.strides = {ZERO, ONE, ZERO};
+  InitInputNode(gammaLocal, gamma.y, exec_order, axes, ge::DT_FLOAT16, {ONE, R, ONE}, {ZERO, ONE, ZERO});
 
   Concat y("y");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  y.attr.sched.exec_order = exec_order++;
-  y.attr.sched.axis = {a.id, r.id, bl.id};
-  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};                 // x-mean
-  y.y.dtype = ge::DT_FLOAT16;
-  *y.y.axis = {a.id, r.id, bl.id};
-  *y.y.repeats = {A, R, ONE};
-  *y.y.strides = {R, ONE, ZERO};
+  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};
+  SetNodeScheduleAndTensor(y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Store y_out("y_out");
-  y_out.attr.sched.exec_order = exec_order++;
-  y_out.attr.sched.axis = {a.id, r.id, bl.id};
-  y_out.x = y.y;
-  y_out.y.dtype = ge::DT_FLOAT16;
-  *y_out.y.axis = {a.id, r.id, bl.id};
-  *y_out.y.repeats = {A, R, ONE};
-  *y_out.y.strides = {R, ONE, ZERO};
+  InitInputNode(y_out, y.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Output buf1("buf1");
-  buf1.x = x_out.y;
-  buf1.attr.sched.exec_order = exec_order++;
-  buf1.y.dtype = ge::DT_FLOAT16;
-  *buf1.y.axis = {a.id, r.id, bl.id};
-  *buf1.y.repeats = {A, R, ONE};
-  *buf1.y.strides = {R, ONE, ZERO};
-
+  InitInputNode(buf1, x_out.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Output buf2("buf2");
-  buf2.x = mean_out.y;
-  buf2.attr.sched.exec_order = exec_order++;
-  buf2.y.dtype = ge::DT_FLOAT;
-  *buf2.y.axis = {a.id, r.id, bl.id};
-  *buf2.y.repeats = {A, ONE, ONE};
-  *buf2.y.strides = {ONE, ZERO, ZERO};
-
+  InitInputNode(buf2, mean_out.y, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
   Output buf3("buf3");
-  buf3.x = rstd_out.y;
-  buf3.attr.sched.exec_order = exec_order++;
-  buf3.y.dtype = ge::DT_FLOAT;
-  *buf3.y.axis = {a.id, r.id, bl.id};
-  *buf3.y.repeats = {A, ONE, ONE};
-  *buf3.y.strides = {ONE, ZERO, ZERO};
-
+  InitInputNode(buf3, rstd_out.y, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
   Output buf("buf");
-  buf.x = y_out.y;
-  buf.attr.sched.exec_order = exec_order++;
-  buf.y.dtype = ge::DT_FLOAT16;
-  *buf.y.axis = {a.id, r.id, bl.id};
-  *buf.y.repeats = {A, R, ONE};
-  *buf.y.strides = {R, ONE, ZERO};
+  InitInputNode(buf, y_out.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 }
 
 
 void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph, const std::string &ident = "") {
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
-  // 定义轴的大小
   std::string axis_name1("A");
   axis_name1.append(ident);
   std::string axis_name2("R");
@@ -274,201 +191,72 @@ void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph, const std::st
   auto R = ge::Symbol(axis_name2.c_str());
   auto BL = ge::Symbol(8, axis_name3.c_str());
 
-  // 定义轴
   auto a = graph.CreateAxis(axis_name1, A);
   auto r = graph.CreateAxis(axis_name2, R);
   auto bl = graph.CreateAxis(axis_name3, BL);
+  const std::initializer_list<int64_t> axes = {a.id, r.id, bl.id};
 
-  // 定义节点
   int exec_order = 0;
   Data x1("x1", graph);
-  x1.attr.sched.exec_order = exec_order++;
-  x1.attr.sched.axis = {a.id, r.id, bl.id};
-  x1.y.dtype = ge::DT_FLOAT16;
-  *x1.y.axis = {a.id, r.id, bl.id};
-  *x1.y.repeats = {A, R, ONE};
-  *x1.y.strides = {R, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(x1, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Load x1Local("x1Local");
-  x1Local.x = x1.y;
-  x1Local.attr.sched.exec_order = exec_order++;
-  x1Local.attr.sched.axis = {a.id, r.id, bl.id};
-  x1Local.y.dtype = ge::DT_FLOAT16;
-  *x1Local.y.axis = {a.id, r.id, bl.id};
-  *x1Local.y.repeats = {A, R, ONE};
-  *x1Local.y.strides = {R, ONE, ZERO};
+  InitInputNode(x1Local, x1.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Data x2("x2", graph);
-  x2.attr.sched.exec_order = exec_order++;
-  x2.attr.sched.axis = {a.id, r.id, bl.id};
-  x2.y.dtype = ge::DT_FLOAT16;
-  *x2.y.axis = {a.id, r.id, bl.id};
-  *x2.y.repeats = {A, R, ONE};
-  *x2.y.strides = {R, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(x2, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Load x2Local("x2Local");
-  x2Local.x = x2.y;
-  x2Local.attr.sched.exec_order = exec_order++;
-  x2Local.attr.sched.axis = {a.id, r.id, bl.id};
-  x2Local.y.dtype = ge::DT_FLOAT16;
-  *x2Local.y.axis = {a.id, r.id, bl.id};
-  *x2Local.y.repeats = {A, R, ONE};
-  *x2Local.y.strides = {R, ONE, ZERO};
+  InitInputNode(x2Local, x2.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Data bias("bias", graph);
-  bias.attr.sched.exec_order = exec_order++;
-  bias.attr.sched.axis = {a.id, r.id, bl.id};
-  bias.y.dtype = ge::DT_FLOAT16;
-  *bias.y.axis = {a.id, r.id, bl.id};
-  *bias.y.repeats = {A, R, ONE};
-  *bias.y.strides = {R, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(bias, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Load biasLocal("biasLocal");
-  biasLocal.x = bias.y;
-  biasLocal.attr.sched.exec_order = exec_order++;
-  biasLocal.attr.sched.axis = {a.id, r.id, bl.id};
-  biasLocal.y.dtype = ge::DT_FLOAT16;
-  *biasLocal.y.axis = {a.id, r.id, bl.id};
-  *biasLocal.y.repeats = {A, R, ONE};
-  *biasLocal.y.strides = {R, ONE, ZERO};
+  InitInputNode(biasLocal, bias.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Concat mean("mean");
   mean.x = {x1Local.y, x2Local.y, biasLocal.y};
-  mean.attr.sched.exec_order = exec_order++;
-  mean.attr.sched.axis = {a.id, r.id, bl.id};
-  mean.y.dtype = ge::DT_FLOAT;        // mean
-  *mean.y.axis = {a.id, r.id, bl.id};
-  *mean.y.repeats = {A, ONE, ONE};
-  *mean.y.strides = {ONE, ZERO, ZERO};
+  SetNodeScheduleAndTensor(mean, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
 
   Store x_out("x_out");
-  x_out.attr.sched.exec_order = exec_order++;
-  x_out.attr.sched.axis = {a.id, r.id, bl.id};
-  x_out.x = mean.y;
-  x_out.y.dtype = ge::DT_FLOAT16;
-  *x_out.y.axis = {a.id, r.id, bl.id};
-  *x_out.y.repeats = {A, R, ONE};
-  *x_out.y.strides = {R, ONE, ZERO};
-
+  InitInputNode(x_out, mean.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Store mean_out("mean_out");
-  mean_out.attr.sched.exec_order = exec_order++;
-  mean_out.attr.sched.axis = {a.id, r.id, bl.id};
-  mean_out.x = mean.y;
-  mean_out.y.dtype = ge::DT_FLOAT;
-  *mean_out.y.axis = {a.id, r.id, bl.id};
-  *mean_out.y.repeats = {A, ONE, ONE};
-  *mean_out.y.strides = {ONE, ZERO, ZERO};
+  InitInputNode(mean_out, mean.y, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
 
   Data one("one", graph);
-  one.attr.sched.exec_order = exec_order++;
-  one.attr.sched.axis = {a.id, r.id, bl.id};
-  one.y.dtype = ge::DT_FLOAT;
-  *one.y.axis = {a.id, r.id, bl.id};
-  *one.y.repeats = {ONE, ONE, BL};
-  *one.y.strides = {ZERO, ZERO, ONE};
+  SetNodeScheduleAndTensor(one, exec_order, axes, ge::DT_FLOAT, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
 
   Concat rstd("rstd");
-  rstd.attr.sched.exec_order = exec_order++;
-  rstd.attr.sched.axis = {a.id, r.id, bl.id};
   rstd.x = {mean.y, mean.y, one.y};
-  rstd.y.dtype = ge::DT_FLOAT;      // x-mean
-  *rstd.y.axis = {a.id, r.id, bl.id};
-  *rstd.y.repeats = {A, R, ONE};
-  *rstd.y.strides = {R, ONE, ZERO};
+  SetNodeScheduleAndTensor(rstd, exec_order, axes, ge::DT_FLOAT, {A, R, ONE}, {R, ONE, ZERO});
 
   Store rstd_out("rstd_out");
-  rstd_out.attr.sched.exec_order = exec_order++;
-  rstd_out.attr.sched.axis = {a.id, r.id, bl.id};
-  rstd_out.x = rstd.y;
-  rstd_out.y.dtype = ge::DT_FLOAT;
-  *rstd_out.y.axis = {a.id, r.id, bl.id};
-  *rstd_out.y.repeats = {A, ONE, ONE};
-  *rstd_out.y.strides = {ONE, ZERO, ZERO};
+  InitInputNode(rstd_out, rstd.y, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
 
   Data beta("beta", graph);
-  beta.attr.sched.exec_order = exec_order++;
-  beta.attr.sched.axis = {a.id, r.id, bl.id};
-  beta.y.dtype = ge::DT_FLOAT16;
-  *beta.y.axis = {a.id, r.id, bl.id};
-  *beta.y.repeats = {ONE, R, ONE};
-  *beta.y.strides = {ZERO, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(beta, exec_order, axes, ge::DT_FLOAT16, {ONE, R, ONE}, {ZERO, ONE, ZERO});
   Load betaLocal("betaLocal");
-  betaLocal.x = beta.y;
-  betaLocal.attr.sched.exec_order = exec_order++;
-  betaLocal.attr.sched.axis = {a.id, r.id, bl.id};
-  betaLocal.y.dtype = ge::DT_FLOAT16;
-  *betaLocal.y.axis = {a.id, r.id, bl.id};
-  *betaLocal.y.repeats = {ONE, R, ONE};
-  *betaLocal.y.strides = {ZERO, ONE, ZERO};
+  InitInputNode(betaLocal, beta.y, exec_order, axes, ge::DT_FLOAT16, {ONE, R, ONE}, {ZERO, ONE, ZERO});
 
   Data gamma("gamma", graph);
-  gamma.attr.sched.exec_order = exec_order++;
-  gamma.attr.sched.axis = {a.id, r.id, bl.id};
-  gamma.y.dtype = ge::DT_FLOAT16;
-  *gamma.y.axis = {a.id, r.id, bl.id};
-  *gamma.y.repeats = {ONE, R, ONE};
-  *gamma.y.strides = {ZERO, ONE, ZERO};
-
+  SetNodeScheduleAndTensor(gamma, exec_order, axes, ge::DT_FLOAT16, {ONE, R, ONE}, {ZERO, ONE, ZERO});
   Load gammaLocal("gammaLocal");
-  gammaLocal.x = gamma.y;
-  gammaLocal.attr.sched.exec_order = exec_order++;
-  gammaLocal.attr.sched.axis = {a.id, r.id, bl.id};
-  gammaLocal.y.dtype = ge::DT_FLOAT16;
-  *gammaLocal.y.axis = {a.id, r.id, bl.id};
-  *gammaLocal.y.repeats = {ONE, R, ONE};
-  *gammaLocal.y.strides = {ZERO, ONE, ZERO};
+  InitInputNode(gammaLocal, gamma.y, exec_order, axes, ge::DT_FLOAT16, {ONE, R, ONE}, {ZERO, ONE, ZERO});
 
   Concat y("y");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  y.attr.sched.exec_order = exec_order++;
-  y.attr.sched.axis = {a.id, r.id, bl.id};
-  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};                 // x-mean, beta, gamma, rstd
-  y.y.dtype = ge::DT_FLOAT16;
-  *y.y.axis = {a.id, r.id, bl.id};
-  *y.y.repeats = {A, R, ONE};
-  *y.y.strides = {R, ONE, ZERO};
+  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};
+  SetNodeScheduleAndTensor(y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Store y_out("y_out");
-  y_out.attr.sched.exec_order = exec_order++;
-  y_out.attr.sched.axis = {a.id, r.id, bl.id};
-  y_out.x = y.y;
-  y_out.y.dtype = ge::DT_FLOAT16;
-  *y_out.y.axis = {a.id, r.id, bl.id};
-  *y_out.y.repeats = {A, R, ONE};
-  *y_out.y.strides = {R, ONE, ZERO};
+  InitInputNode(y_out, y.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 
   Output buf1("buf1");
-  buf1.x = x_out.y;
-  buf1.attr.sched.exec_order = exec_order++;
-  buf1.y.dtype = ge::DT_FLOAT16;
-  *buf1.y.axis = {a.id, r.id, bl.id};
-  *buf1.y.repeats = {A, R, ONE};
-  *buf1.y.strides = {R, ONE, ZERO};
-
+  InitInputNode(buf1, x_out.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
   Output buf2("buf2");
-  buf2.x = mean_out.y;
-  buf2.attr.sched.exec_order = exec_order++;
-  buf2.y.dtype = ge::DT_FLOAT;
-  *buf2.y.axis = {a.id, r.id, bl.id};
-  *buf2.y.repeats = {A, ONE, ONE};
-  *buf2.y.strides = {ONE, ZERO, ZERO};
-
+  InitInputNode(buf2, mean_out.y, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
   Output buf3("buf3");
-  buf3.x = rstd_out.y;
-  buf3.attr.sched.exec_order = exec_order++;
-  buf3.y.dtype = ge::DT_FLOAT;
-  *buf3.y.axis = {a.id, r.id, bl.id};
-  *buf3.y.repeats = {A, ONE, ONE};
-  *buf3.y.strides = {ONE, ZERO, ZERO};
-
+  InitInputNode(buf3, rstd_out.y, exec_order, axes, ge::DT_FLOAT, {A, ONE, ONE}, {ONE, ZERO, ZERO});
   Output buf("buf");
-  buf.x = y_out.y;
-  buf.attr.sched.exec_order = exec_order++;
-  buf.y.dtype = ge::DT_FLOAT16;
-  *buf.y.axis = {a.id, r.id, bl.id};
-  *buf.y.repeats = {A, R, ONE};
-  *buf.y.strides = {R, ONE, ZERO};
+  InitInputNode(buf, y_out.y, exec_order, axes, ge::DT_FLOAT16, {A, R, ONE}, {R, ONE, ZERO});
 }
 
 /*
@@ -494,104 +282,28 @@ for aBO
 void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph, const std::string &ident = "") {
   auto a = graph.FindAxis(0)->id;
   auto r = graph.FindAxis(1)->id;
-  auto bl = graph.FindAxis(2)->id;
 
   auto [aBO, aBI] = graph.BlockSplit(a, "nbi" + ident, "nbo" + ident);   // AB Ab
   auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii" + ident, "nio" + ident);  // AbT Abt
-  // graph.UpdateAxisAlign(aBI.id, 1u);
-  // graph.UpdateAxisAlign(aBII.id, 8u);
-  auto x1 = graph.FindNode("x1");
-  graph.ApplySplit(x1, aBO->id, aBI->id);
-  graph.ApplySplit(x1, aBIO->id, aBII->id);
-  x1->attr.sched.loop_axis = aBIO->id;
-  x1->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
-  auto x2 = graph.FindNode("x2");
-  graph.ApplySplit(x2, aBO->id, aBI->id);
-  graph.ApplySplit(x2, aBIO->id, aBII->id);
-  x2->attr.sched.loop_axis = aBIO->id;
-  x2->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto bias = graph.FindNode("bias");
-  graph.ApplySplit(bias, aBO->id, aBI->id);
-  graph.ApplySplit(bias, aBIO->id, aBII->id);
-  bias->attr.sched.loop_axis = aBIO->id;
-  bias->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto x1Local = graph.FindNode("x1Local");
-  graph.ApplySplit(x1Local, aBO->id, aBI->id);
-  graph.ApplySplit(x1Local, aBIO->id, aBII->id);
-  x1Local->attr.sched.loop_axis = aBIO->id;
-  x1Local->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto x2Local = graph.FindNode("x2Local");
-  graph.ApplySplit(x2Local, aBO->id, aBI->id);
-  graph.ApplySplit(x2Local, aBIO->id, aBII->id);
-  x2Local->attr.sched.loop_axis = aBIO->id;
-  x2Local->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto biasLocal = graph.FindNode("biasLocal");
-  graph.ApplySplit(biasLocal,aBO->id, aBI->id);
-  graph.ApplySplit(biasLocal, aBIO->id, aBII->id);
-  biasLocal->attr.sched.loop_axis = aBIO->id;
-  biasLocal->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto mean = graph.FindNode("mean");
-  mean->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  graph.ApplySplit(mean,aBO->id, aBI->id);
-  graph.ApplySplit(mean,aBIO->id, aBII->id);
-  mean->attr.sched.loop_axis = aBIO->id;
-  mean->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto x_out = graph.FindNode("x_out");
-  graph.ApplySplit(x_out, aBO->id, aBI->id);
-  graph.ApplySplit(x_out, aBIO->id, aBII->id);
-  x_out->attr.sched.loop_axis = aBIO->id;
-  x_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto mean_out = graph.FindNode("mean_out");
-  graph.ApplySplit(mean_out, aBO->id, aBI->id);
-  graph.ApplySplit(mean_out, aBIO->id, aBII->id);
-  mean_out->attr.sched.loop_axis = aBIO->id;
-  mean_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto rstd = graph.FindNode("rstd");
-  rstd->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  graph.ApplySplit(rstd,aBO->id, aBI->id);
-  graph.ApplySplit(rstd,aBIO->id, aBII->id);
-  rstd->attr.sched.loop_axis = aBIO->id;
-  rstd->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto rstd_out = graph.FindNode("rstd_out");
-  rstd_out->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  graph.ApplySplit(rstd_out,aBO->id, aBI->id);
-  graph.ApplySplit(rstd_out,aBIO->id, aBII->id);
-  rstd_out->attr.sched.loop_axis = aBIO->id;
-  rstd_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto betaLocal = graph.FindNode("betaLocal");
-  graph.ApplySplit(betaLocal,aBO->id, aBI->id);
-  graph.ApplySplit(betaLocal,aBIO->id, aBII->id);
-  betaLocal->attr.sched.loop_axis = aBIO->id;
-  betaLocal->outputs[0].attr.vectorized_axis = {r};
-
-  auto gammaLocal = graph.FindNode("gammaLocal");
-  graph.ApplySplit(gammaLocal,aBO->id, aBI->id);
-  graph.ApplySplit(gammaLocal,aBIO->id, aBII->id);
-  gammaLocal->attr.sched.loop_axis = aBIO->id;
-  gammaLocal->outputs[0].attr.vectorized_axis = {r};
-
-  auto y = graph.FindNode("y");
-  graph.ApplySplit(y,aBO->id, aBI->id);
-  graph.ApplySplit(y,aBIO->id, aBII->id);
-  y->attr.sched.loop_axis = aBIO->id;
-  y->outputs[0].attr.vectorized_axis = {aBII->id, r};
-
-  auto y_out = graph.FindNode("y_out");
-  graph.ApplySplit(y_out,aBO->id, aBI->id);
-  graph.ApplySplit(y_out,aBIO->id, aBII->id);
-  y_out->attr.sched.loop_axis = aBIO->id;
-  y_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
+  ApplySplitAndVectorize(graph, "x1", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(graph, "x2", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(graph, "bias", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(graph, "x1Local", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(graph, "x2Local", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(graph, "biasLocal", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(
+      graph, "mean", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r}, ge::ComputeUnit::kUnitVector);
+  ApplySplitAndVectorize(graph, "x_out", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(graph, "mean_out", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(
+      graph, "rstd", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r}, ge::ComputeUnit::kUnitVector);
+  ApplySplitAndVectorize(
+      graph, "rstd_out", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r}, ge::ComputeUnit::kUnitVector);
+  ApplySplitAndVectorize(graph, "betaLocal", aBO->id, aBI->id, aBII->id, aBIO->id, {r});
+  ApplySplitAndVectorize(graph, "gammaLocal", aBO->id, aBI->id, aBII->id, aBIO->id, {r});
+  ApplySplitAndVectorize(graph, "y", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
+  ApplySplitAndVectorize(graph, "y_out", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
 }
 
 void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {

@@ -704,13 +704,6 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, case_axes_reorder_by_env)
          "strategy=true;--att_accuracy_level=1",
          1);
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  // dtype 固定fp16, 1000
-  // 固定需要输出x-out  100
-  // 分三个模板 normal(0)  slice(1) welford(5)
-  // 固定带bias，并且不需要broadcast 1
 
   // 1101
   ascir::AscGraph graph_normal("graph_normal");
@@ -720,21 +713,8 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, case_axes_reorder_by_env)
   Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
 
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  graphs.emplace_back(graph_slice);
-
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  graphs.emplace_back(graph_welford);
+  graphs.emplace_back(BuildSliceGraph("graph_slice", 1111u));
+  graphs.emplace_back(BuildWelfordGraph("graph_welford", 1151u));
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
@@ -743,16 +723,11 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, case_axes_reorder_by_env)
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
 
-  std::system("pwd");
-  auto ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
-  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_add_layer_norm");
+  CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm.cpp"));
+  BuildAndRunBinary(
+      "g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm "
+      "-I ./ -DSTUB_LOG",
+      "./tiling_func_main_add_layer_norm");
   unsetenv("AUTOFUSE_DFX_FLAGS");
   att::AutoFuseConfig::MutableAttStrategyConfig().enable_multicore_ub_tradeoff = false;
   att::AutoFuseConfig::MutableAttStrategyConfig().enable_small_shape_strategy = false;
