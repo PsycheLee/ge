@@ -83,8 +83,10 @@ ge::graphStatus TensorMoveRemovePass(ge::GraphPtr &graph, ge::CustomPassContext 
     ge::GNodePtr scatter;   int32_t scatter_in_port; // edge: TM2[0] → scatter[scatter_in_port] (==0)
   };
 
-  std::vector<MatchedPair> pairs;
-  int candidates = 0;  // TM nodes whose sole consumer is ScatterNdUpdate[0]
+  std::vector<MatchedPair> pairs;    // pattern 1 matches
+  std::vector<MatchedPair> pairs2;   // pattern 2 matches
+  int candidates = 0;   // TM nodes whose sole consumer is ScatterNdUpdate[0]
+  int candidates2 = 0;  // pattern-2 candidates (pattern 1 failed)
 
   for (auto &node : graph->GetAllNodes()) {
     // -----------------------------------------------------------------------
@@ -106,95 +108,156 @@ ge::graphStatus TensorMoveRemovePass(ge::GraphPtr &graph, ge::CustomPassContext 
               << "  → " << GNodeName(*scatter_ptr) << "[" << scatter_in_port << "]\n";
 
     // -----------------------------------------------------------------------
-    // Walk backward: TM2 ← R3 ← R2 ← R1 ← MlaPrologV3
+    // Try Pattern 1: TM2 ← R3 ← R2 ← R1 ← MlaPrologV3, TM1 at MlaPrologV3[9]
+    //                + IndexByTensor path R3 → IndexByTensor → ScatterNdUpdate[2]
     // -----------------------------------------------------------------------
-    auto [r3_ptr, r3_out_port] = node.GetInDataNodesAndPortIndexs(0);
-    if (!r3_ptr || GNodeType(*r3_ptr) != "Reshape") {
-      std::cout << "[TensorMoveRemovePass]   skip " << tm2_name
-                << ": upstream of TM2 is '" << (r3_ptr ? GNodeType(*r3_ptr) : "null")
-                << "', expected Reshape(R3)\n";
-      continue;
-    }
+    bool matched_p1 = false;
+    do {
+      auto [r3_ptr, r3_out_port] = node.GetInDataNodesAndPortIndexs(0);
+      if (!r3_ptr || GNodeType(*r3_ptr) != "Reshape") {
+        std::cout << "[TensorMoveRemovePass]   P1 skip " << tm2_name
+                  << ": upstream of TM2 is '" << (r3_ptr ? GNodeType(*r3_ptr) : "null")
+                  << "', expected Reshape(R3)\n";
+        break;
+      }
 
-    auto [r2_ptr, r2_out_port] = r3_ptr->GetInDataNodesAndPortIndexs(0);
-    if (!r2_ptr || GNodeType(*r2_ptr) != "Reshape") {
-      std::cout << "[TensorMoveRemovePass]   skip " << tm2_name
-                << ": upstream of R3(" << GNodeName(*r3_ptr) << ") is '"
-                << (r2_ptr ? GNodeType(*r2_ptr) : "null") << "', expected Reshape(R2)\n";
-      continue;
-    }
+      auto [r2_ptr, r2_out_port] = r3_ptr->GetInDataNodesAndPortIndexs(0);
+      if (!r2_ptr || GNodeType(*r2_ptr) != "Reshape") {
+        std::cout << "[TensorMoveRemovePass]   P1 skip " << tm2_name
+                  << ": upstream of R3(" << GNodeName(*r3_ptr) << ") is '"
+                  << (r2_ptr ? GNodeType(*r2_ptr) : "null") << "', expected Reshape(R2)\n";
+        break;
+      }
 
-    auto [r1_ptr, r1_out_port] = r2_ptr->GetInDataNodesAndPortIndexs(0);
-    if (!r1_ptr || GNodeType(*r1_ptr) != "Reshape") {
-      std::cout << "[TensorMoveRemovePass]   skip " << tm2_name
-                << ": upstream of R2(" << GNodeName(*r2_ptr) << ") is '"
-                << (r1_ptr ? GNodeType(*r1_ptr) : "null") << "', expected Reshape(R1)\n";
-      continue;
-    }
+      auto [r1_ptr, r1_out_port] = r2_ptr->GetInDataNodesAndPortIndexs(0);
+      if (!r1_ptr || GNodeType(*r1_ptr) != "Reshape") {
+        std::cout << "[TensorMoveRemovePass]   P1 skip " << tm2_name
+                  << ": upstream of R2(" << GNodeName(*r2_ptr) << ") is '"
+                  << (r1_ptr ? GNodeType(*r1_ptr) : "null") << "', expected Reshape(R1)\n";
+        break;
+      }
 
-    auto [mla_ptr, mla_out_port] = r1_ptr->GetInDataNodesAndPortIndexs(0);
-    if (!mla_ptr || GNodeType(*mla_ptr) != "MlaPrologV3") {
-      std::cout << "[TensorMoveRemovePass]   skip " << tm2_name
-                << ": upstream of R1(" << GNodeName(*r1_ptr) << ") is '"
-                << (mla_ptr ? GNodeType(*mla_ptr) : "null") << "', expected MlaPrologV3\n";
-      continue;
-    }
-    std::cout << "[TensorMoveRemovePass]   R3←R2←R1←MlaPrologV3(" << GNodeName(*mla_ptr) << ") OK\n";
+      auto [mla_ptr, mla_out_port] = r1_ptr->GetInDataNodesAndPortIndexs(0);
+      if (!mla_ptr || GNodeType(*mla_ptr) != "MlaPrologV3") {
+        std::cout << "[TensorMoveRemovePass]   P1 skip " << tm2_name
+                  << ": upstream of R1(" << GNodeName(*r1_ptr) << ") is '"
+                  << (mla_ptr ? GNodeType(*mla_ptr) : "null") << "', expected MlaPrologV3\n";
+        break;
+      }
+      std::cout << "[TensorMoveRemovePass]   P1 R3←R2←R1←MlaPrologV3(" << GNodeName(*mla_ptr) << ") OK\n";
+
+      auto [tm1_ptr, tm1_out_port] = mla_ptr->GetInDataNodesAndPortIndexs(9);
+      if (!tm1_ptr || GNodeType(*tm1_ptr) != "TensorMove") {
+        std::cout << "[TensorMoveRemovePass]   P1 skip " << tm2_name
+                  << ": MlaPrologV3[9] is '" << (tm1_ptr ? GNodeType(*tm1_ptr) : "null")
+                  << "', expected TensorMove(TM1)\n";
+        break;
+      }
+
+      auto down_tm1 = tm1_ptr->GetOutDataNodesAndPortIndexs(tm1_out_port);
+      if (down_tm1.size() != 1U) {
+        std::cout << "[TensorMoveRemovePass]   P1 skip " << tm2_name
+                  << ": TM1(" << GNodeName(*tm1_ptr) << ") has "
+                  << down_tm1.size() << " consumer(s), expected exactly 1\n";
+        break;
+      }
+
+      auto [tm1_src_ptr, tm1_src_port] = tm1_ptr->GetInDataNodesAndPortIndexs(0);
+      if (!tm1_src_ptr) {
+        std::cout << "[TensorMoveRemovePass]   P1 skip " << tm2_name
+                  << ": TM1(" << GNodeName(*tm1_ptr) << ") has no upstream node\n";
+        break;
+      }
+
+      const std::string scatter_name = GNodeName(*scatter_ptr);
+      bool found_ibt = false;
+      for (auto &[ibt_ptr, ibt_in_port] : r3_ptr->GetOutDataNodesAndPortIndexs(r3_out_port)) {
+        if (!ibt_ptr || GNodeType(*ibt_ptr) != "IndexByTensor" || ibt_in_port != 0) continue;
+        for (auto &[ibt_dn_ptr, ibt_dn_port] : ibt_ptr->GetOutDataNodesAndPortIndexs(0)) {
+          if (ibt_dn_ptr && ibt_dn_port == 2 && GNodeName(*ibt_dn_ptr) == scatter_name) {
+            found_ibt = true;
+            break;
+          }
+        }
+        if (found_ibt) break;
+      }
+      if (!found_ibt) {
+        std::cout << "[TensorMoveRemovePass]   P1 skip " << tm2_name
+                  << ": R3(" << GNodeName(*r3_ptr) << ") has no IndexByTensor→"
+                  << scatter_name << "[2] path\n";
+        break;
+      }
+
+      std::cout << "[TensorMoveRemovePass]   P1 MATCH: TM1=" << GNodeName(*tm1_ptr)
+                << "  TM2=" << tm2_name << "\n";
+      pairs.push_back({
+        *tm1_ptr, tm1_src_ptr, tm1_src_port, mla_ptr, 9,
+        node,     r3_ptr,      r3_out_port,  scatter_ptr, scatter_in_port
+      });
+      matched_p1 = true;
+    } while (false);
+
+    if (matched_p1) continue;
 
     // -----------------------------------------------------------------------
-    // TM1: MlaPrologV3's input 9 must be a TensorMove with a single consumer.
+    // Try Pattern 2: TM2 ← Reshape ← Squeeze ← MlaPrologV3:3, TM1 at MlaPrologV3[10]
     // -----------------------------------------------------------------------
-    auto [tm1_ptr, tm1_out_port] = mla_ptr->GetInDataNodesAndPortIndexs(9);
-    if (!tm1_ptr || GNodeType(*tm1_ptr) != "TensorMove") {
-      std::cout << "[TensorMoveRemovePass]   skip " << tm2_name
-                << ": MlaPrologV3[9] is '" << (tm1_ptr ? GNodeType(*tm1_ptr) : "null")
+    ++candidates2;
+    auto [reshape_ptr, reshape_out_port] = node.GetInDataNodesAndPortIndexs(0);
+    if (!reshape_ptr || GNodeType(*reshape_ptr) != "Reshape") {
+      std::cout << "[TensorMoveRemovePass]   P2 skip " << tm2_name
+                << ": upstream of TM2 is '" << (reshape_ptr ? GNodeType(*reshape_ptr) : "null")
+                << "', expected Reshape\n";
+      continue;
+    }
+
+    auto [squeeze_ptr, squeeze_out_port] = reshape_ptr->GetInDataNodesAndPortIndexs(0);
+    if (!squeeze_ptr || GNodeType(*squeeze_ptr) != "Squeeze") {
+      std::cout << "[TensorMoveRemovePass]   P2 skip " << tm2_name
+                << ": upstream of Reshape(" << GNodeName(*reshape_ptr) << ") is '"
+                << (squeeze_ptr ? GNodeType(*squeeze_ptr) : "null") << "', expected Squeeze\n";
+      continue;
+    }
+
+    auto [mla2_ptr, mla2_out_port] = squeeze_ptr->GetInDataNodesAndPortIndexs(0);
+    if (!mla2_ptr || GNodeType(*mla2_ptr) != "MlaPrologV3" || mla2_out_port != 3) {
+      std::cout << "[TensorMoveRemovePass]   P2 skip " << tm2_name
+                << ": upstream of Squeeze(" << GNodeName(*squeeze_ptr) << ") is '"
+                << (mla2_ptr ? GNodeType(*mla2_ptr) : "null") << "' port " << mla2_out_port
+                << ", expected MlaPrologV3:3\n";
+      continue;
+    }
+    std::cout << "[TensorMoveRemovePass]   P2 Reshape←Squeeze←MlaPrologV3("
+              << GNodeName(*mla2_ptr) << "):3 OK\n";
+
+    auto [tm1p2_ptr, tm1p2_out_port] = mla2_ptr->GetInDataNodesAndPortIndexs(10);
+    if (!tm1p2_ptr || GNodeType(*tm1p2_ptr) != "TensorMove") {
+      std::cout << "[TensorMoveRemovePass]   P2 skip " << tm2_name
+                << ": MlaPrologV3[10] is '" << (tm1p2_ptr ? GNodeType(*tm1p2_ptr) : "null")
                 << "', expected TensorMove(TM1)\n";
       continue;
     }
 
-    auto down_tm1 = tm1_ptr->GetOutDataNodesAndPortIndexs(tm1_out_port);
-    if (down_tm1.size() != 1U) {
-      std::cout << "[TensorMoveRemovePass]   skip " << tm2_name
-                << ": TM1(" << GNodeName(*tm1_ptr) << ") has "
-                << down_tm1.size() << " consumer(s), expected exactly 1\n";
+    auto down_tm1p2 = tm1p2_ptr->GetOutDataNodesAndPortIndexs(tm1p2_out_port);
+    if (down_tm1p2.size() != 1U) {
+      std::cout << "[TensorMoveRemovePass]   P2 skip " << tm2_name
+                << ": TM1(" << GNodeName(*tm1p2_ptr) << ") has "
+                << down_tm1p2.size() << " consumer(s), expected exactly 1\n";
       continue;
     }
 
-    auto [tm1_src_ptr, tm1_src_port] = tm1_ptr->GetInDataNodesAndPortIndexs(0);
-    if (!tm1_src_ptr) {
-      std::cout << "[TensorMoveRemovePass]   skip " << tm2_name
-                << ": TM1(" << GNodeName(*tm1_ptr) << ") has no upstream node\n";
+    auto [tm1p2_src_ptr, tm1p2_src_port] = tm1p2_ptr->GetInDataNodesAndPortIndexs(0);
+    if (!tm1p2_src_ptr) {
+      std::cout << "[TensorMoveRemovePass]   P2 skip " << tm2_name
+                << ": TM1(" << GNodeName(*tm1p2_ptr) << ") has no upstream node\n";
       continue;
     }
 
-    // -----------------------------------------------------------------------
-    // Verify IndexByTensor: R3 must also feed an IndexByTensor at its input 0,
-    // whose output feeds this same ScatterNdUpdate at input 2.
-    // -----------------------------------------------------------------------
-    const std::string scatter_name = GNodeName(*scatter_ptr);
-    bool found_ibt = false;
-    for (auto &[ibt_ptr, ibt_in_port] : r3_ptr->GetOutDataNodesAndPortIndexs(r3_out_port)) {
-      if (!ibt_ptr || GNodeType(*ibt_ptr) != "IndexByTensor" || ibt_in_port != 0) continue;
-      for (auto &[ibt_dn_ptr, ibt_dn_port] : ibt_ptr->GetOutDataNodesAndPortIndexs(0)) {
-        if (ibt_dn_ptr && ibt_dn_port == 2 && GNodeName(*ibt_dn_ptr) == scatter_name) {
-          found_ibt = true;
-          break;
-        }
-      }
-      if (found_ibt) break;
-    }
-    if (!found_ibt) {
-      std::cout << "[TensorMoveRemovePass]   skip " << tm2_name
-                << ": R3(" << GNodeName(*r3_ptr) << ") has no IndexByTensor→"
-                << scatter_name << "[2] path\n";
-      continue;
-    }
-
-    std::cout << "[TensorMoveRemovePass]   MATCH: TM1=" << GNodeName(*tm1_ptr)
+    std::cout << "[TensorMoveRemovePass]   P2 MATCH: TM1=" << GNodeName(*tm1p2_ptr)
               << "  TM2=" << tm2_name << "\n";
-    pairs.push_back({
-      *tm1_ptr, tm1_src_ptr, tm1_src_port, mla_ptr, 9,
-      node,     r3_ptr,      r3_out_port,  scatter_ptr, scatter_in_port
+    pairs2.push_back({
+      *tm1p2_ptr, tm1p2_src_ptr, tm1p2_src_port, mla2_ptr, 10,
+      node,       reshape_ptr,   reshape_out_port, scatter_ptr, scatter_in_port
     });
   }
 
@@ -218,10 +281,28 @@ ge::graphStatus TensorMoveRemovePass(ge::GraphPtr &graph, ge::CustomPassContext 
     graph->RemoveNode(p.tm2);
   }
 
+  for (auto &p : pairs2) {
+    std::cout << "[TensorMoveRemovePass] P2 remove TM1: " << GNodeName(p.tm1)
+              << "  TM2: " << GNodeName(p.tm2) << "\n";
+    // Bypass TM1: tm1_src[tm1_src_port] → mla[10]
+    graph->RemoveEdge(p.tm1,      0,              *p.mla,     p.mla_in_port);
+    graph->RemoveEdge(*p.tm1_src, p.tm1_src_port,  p.tm1,     0);
+    graph->AddDataEdge(*p.tm1_src, p.tm1_src_port, *p.mla,    p.mla_in_port);
+
+    // Bypass TM2: reshape[reshape_out_port] → scatter[0]
+    graph->RemoveEdge(p.tm2,  0,             *p.scatter, p.scatter_in_port);
+    graph->RemoveEdge(*p.r3,  p.r3_out_port,  p.tm2,     0);
+    graph->AddDataEdge(*p.r3, p.r3_out_port,  *p.scatter, p.scatter_in_port);
+
+    graph->RemoveNode(p.tm1);
+    graph->RemoveNode(p.tm2);
+  }
+
   std::cout << "[TensorMoveRemovePass] done — candidates=" << candidates
-            << "  matched=" << pairs.size()
-            << "  skipped=" << (candidates - static_cast<int>(pairs.size()))
-            << "  eliminated=" << pairs.size() * 2 << " TensorMove nodes\n";
+            << "  matched_p1=" << pairs.size()
+            << "  candidates2=" << candidates2
+            << "  matched_p2=" << pairs2.size()
+            << "  eliminated=" << (pairs.size() + pairs2.size()) * 2 << " TensorMove nodes\n";
   return ge::SUCCESS;
 }
 REGISTER_CUSTOM_PASS("TensorMoveRemovePass").CustomPassFn(TensorMoveRemovePass).Stage(ge::CustomPassStage::kBeforeInferShape);
