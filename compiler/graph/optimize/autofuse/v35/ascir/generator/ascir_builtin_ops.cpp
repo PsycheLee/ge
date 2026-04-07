@@ -827,6 +827,12 @@ REG_ASC_IR(BatchMatMulOffsetBias)
                              {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
                              {"T3", TensorType{DT_INT8, DT_INT4}}}});
 
+REG_ASC_IR(Conv2D)
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::Conv2DAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::Conv2DAscIrCodegenImplV2>(),
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
+
 REG_ASC_IR(Sin)
     .Input("x", "T")
     .Output("y", "T")

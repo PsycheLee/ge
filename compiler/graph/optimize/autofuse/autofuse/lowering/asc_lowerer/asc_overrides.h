@@ -382,6 +382,38 @@ class AscOverrides final : public OpOverrides {
     return CseVar(AddOutput(buffer, mm, loop_desc.repeats, loop_desc.strides).Shared());
   }
 
+  CseVar StoreConv2D(const std::string &buffer, const std::vector<CseVar> &inputs, const TensorLoopDesc &loop_desc,
+                     const Conv2DAttr &conv2d_attr, const std::vector<DataType> &explicit_output_dtypes) override {
+    GE_WARN_ASSERT(loop_desc.repeats.size() == asc_axis_.size());
+    GE_WARN_ASSERT(loop_desc.strides.size() == asc_axis_.size());
+    GE_WARN_ASSERT(inputs.size() >= 2 && inputs.size() <= 4);
+
+    std::vector<AscendAttr> conv_attrs;
+    ascir_op::SetAttr(conv_attrs, "stride", conv2d_attr.strides);
+    ascir_op::SetAttr(conv_attrs, "pad", conv2d_attr.pads);
+    ascir_op::SetAttr(conv_attrs, "dilation", conv2d_attr.dilations);
+    ascir_op::SetAttr(conv_attrs, "groups", conv2d_attr.groups);
+    ascir_op::SetAttr(conv_attrs, "pad_mode", conv2d_attr.padding);
+    ascir_op::SetAttr(conv_attrs, "has_relu", conv2d_attr.activation);
+
+    AscVar conv;
+    if (inputs.size() == 2) {
+      conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1], conv_attrs);
+    } else if (inputs.size() == 3) {
+      if (conv2d_attr.has_bias) {
+        conv = MakeAscVar<ascir_op::Conv2DBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2], conv_attrs);
+      } else {
+        conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1], conv_attrs);
+      }
+    } else {
+      conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1], conv_attrs);
+    }
+
+    const auto &buffer_shape = GetBufferShape(buffer);
+    AscendVar conv_out(conv, buffer_shape.repeats, buffer_shape.strides);
+    return CseVar(AddOutput(buffer, conv_out, buffer_shape.repeats, buffer_shape.strides).Shared());
+  }
+
   CseVar Scalar(const std::string &face, ge::DataType dtype) override {
     if (dtype == ge::DT_BOOL) {
       dtype = ge::DT_UINT8;
