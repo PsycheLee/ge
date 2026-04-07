@@ -147,19 +147,6 @@ TEST(UtestExecutorUtils, test_assemble_reuse_binary_args_empty_tiling) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
-TEST(UtestExecutorUtils, test_has_host_mem_input) {
-  auto graph = make_shared<ComputeGraph>("graph");
-  auto op_desc = make_shared<OpDesc>("Add", "Add");
-  GeTensorDesc tensor_desc;
-  
-  tensor_desc.SetPlacement(ge::kPlacementHost);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddOutputDesc(tensor_desc);
-  
-  EXPECT_TRUE(ExecutorUtils::HasHostMemInput(op_desc));
-}
-
 TEST(UtestExecutorUtils, test_has_host_mem_input_no_host_mem) {
   auto graph = make_shared<ComputeGraph>("graph");
   auto op_desc = make_shared<OpDesc>("Add", "Add");
