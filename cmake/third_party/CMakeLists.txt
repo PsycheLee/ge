@@ -196,6 +196,15 @@ foreach(dep ${selected_targets})
     endif()
 endforeach()
 
+# Ensure cmake directory exists (handle case where path exists but is not a directory)
+if(NOT EXISTS "${CMAKE_THIRD_PARTY_LIB_DIR}/cmake")
+    file(MAKE_DIRECTORY ${CMAKE_THIRD_PARTY_LIB_DIR}/cmake)
+elseif(NOT IS_DIRECTORY "${CMAKE_THIRD_PARTY_LIB_DIR}/cmake")
+    # Path exists but is not a directory (e.g., a file), remove it first
+    file(REMOVE_RECURSE ${CMAKE_THIRD_PARTY_LIB_DIR}/cmake)
+    file(MAKE_DIRECTORY ${CMAKE_THIRD_PARTY_LIB_DIR}/cmake)
+endif()
+
 install(DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/scripts/modules
         DESTINATION ${CMAKE_THIRD_PARTY_LIB_DIR}/cmake
 )
