@@ -17,11 +17,12 @@ namespace ge {
 
 Status EventRecordTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context)
 {
+  GELOGI("EventRecordTaskCodeGenerator::GenTaskDistributionCode 1");
   // stream
   const uint32_t stream_id = context.task_def.stream_id();
   GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
                  "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
-
+  GELOGI("EventRecordTaskCodeGenerator::GenTaskDistributionCode 2");
   // event
   const size_t event_id = context.task_def.event_id();
   GE_ASSERT_TRUE(event_id < context.runtime_param.event_num,

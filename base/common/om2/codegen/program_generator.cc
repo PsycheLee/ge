@@ -970,6 +970,7 @@ Status ProgramGenerator::CreateTaskCodeGenerators() {
     if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO) {
       has_label_goto_code_ = true;
     }
+    GELOGI("CreateTaskCodeGenerators i[%lu], task_type[%d].", i, static_cast<int32_t>(task_type));
   }
   return SUCCESS;
 }
@@ -1333,9 +1334,11 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
                                   &weight_offset_to_varname, &const_input_ast_nodes, &op_index_to_count_map};
 
   for (size_t i = 0UL; i < task_size; ++i) {
+    GELOGI("GenLoadImpl, i[%lu] start", i);
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
     GE_ASSERT_NOTNULL(task_def);
     GE_ASSERT_SUCCESS(ProcessLoadTask(i, *task_def, load_task_params));
+    GELOGI("GenLoadImpl, i[%lu] end", i);
   }
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, "  dev_ext_info_mem_ptrs_.resize(" + std::to_string(aicpu_task_num_) + ");"));
   load_impl_code.insert(load_impl_code.end(), const_input_ast_nodes.begin(), const_input_ast_nodes.end());
@@ -1350,35 +1353,46 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
 }
 
 Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef &task_def, LoadTaskParams &params) {
+  GELOGI("ProcessLoadTask start 0");
   auto task_type = static_cast<ModelTaskType>(task_def.type());
   auto &task_code_generator = task_code_generator_list_.at(task_index);
+  GELOGI("ProcessLoadTask start 1");
   GE_ASSERT_NOTNULL(task_code_generator, "Task code generator from type %d and task index %zu has not been created.",
                     task_def.type(), task_index);
   const auto op_index = task_code_generator->ParseOpIndex(task_def);
+  GELOGI("ProcessLoadTask start 2");
   if (params.model_task_types->insert(task_type).second) {
+    GELOGI("ProcessLoadTask start 21");
     TaskDistributionImplContext task_codegen_ctx = {.ast_ctx = ast_ctx_, .nodes = *params.dist_impl_code};
+    GELOGI("ProcessLoadTask start 22");
     GE_ASSERT_SUCCESS(task_code_generator->GenDistributionImplCode(task_codegen_ctx));
+    GELOGI("ProcessLoadTask start 23");
   }
-
+  GELOGI("ProcessLoadTask start 3");
   OpDescPtr op_desc = nullptr;
   const uint64_t current_aicpu_task_index = aicpu_task_num_;
   if (op_index != kInvalidOpIndex) {
+    GELOGI("ProcessLoadTask start 31");
     op_desc = FindOpDescByIndex(op_index);
+    GELOGI("ProcessLoadTask start 32");
     GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
     GE_ASSERT_SUCCESS(GenConstInputs(*params.const_input_ast_nodes, op_desc, *params.weight_offset_to_varname));
+    GELOGI("ProcessLoadTask start 33");
   }
+  GELOGI("ProcessLoadTask start 4");
   TaskDistributionContext task_dist_ctx = {
       ast_ctx_, *params.distribution_code, op_desc, task_def, op_index, func_handle_indices_,
       *params.op_id_to_input_edges, *params.weight_offset_to_varname, runtime_param_, current_aicpu_task_index, args_info_,
       args_table_index_, model_io_offsets_, *params.op_index_to_count_map};
   GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
-
+  GELOGI("ProcessLoadTask start 5");
   std::vector<AstNode *> task_init_nodes;
   TaskInitContext task_init_ctx = {ast_ctx_, task_init_nodes, op_desc, task_def, runtime_param_};
   auto gen_result = task_code_generator->GenTaskInitCode(task_init_ctx);
   if (gen_result == SUCCESS && !task_init_nodes.empty()) {
     task_init_nodes_.insert(task_init_nodes_.end(), task_init_nodes.begin(), task_init_nodes.end());
   }
+  GELOGI("ProcessLoadTask start 6");
 
   if (Om2CodegenUtils::IsAICpuTask(task_type, task_def)) {
     ++aicpu_task_num_;
