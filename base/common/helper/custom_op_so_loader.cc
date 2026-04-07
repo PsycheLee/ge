@@ -23,6 +23,21 @@
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
 
+/*
+ * 文件职责：
+ *   本文件实现 CustomOpSoLoader，用于将 OM 中携带的自定义算子 so 二进制以“仅内存”方式加载到当前进程。
+ *
+ * 核心流程：
+ *   1) 生成稳定标识：使用 vendor_name + so_name 生成 so_key，并计算内容指纹（bin_size + FNV1a64）。
+ *   2) 内存加载：通过 memfd_create 创建匿名 fd，写入 so 数据，再以 /proc/self/fd/<fd> 调用 mmDlopen。
+ *   3) 状态去重：以 so_key 缓存 {fingerprint, handle, mem_fd}：
+ *      - 同 key 且同内容：跳过重复加载；
+ *      - 同 key 但内容不同：直接报错失败，避免运行时行为不确定。
+ *   4) 生命周期管理：Cleanup 中统一执行 mmDlclose + mmClose，确保句柄和 fd 被可靠释放。
+ *
+ * 设计约束：
+ *   严格禁止任何“回退落盘”路径；当 memfd_create 或 /proc/self/fd 路径不可用时，直接返回失败。
+ */
 namespace ge {
 namespace {
 constexpr uint64_t kFnvOffsetBasis = 14695981039346656037ULL;
