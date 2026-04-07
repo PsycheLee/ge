@@ -612,15 +612,12 @@ ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
 
   // 创建UB模板、兜底模板的内层字典
   PyObject *ub_dict = PyDict_New();
-  if (ub_dict == nullptr) {
-    return ge::FAILED;
-  }
+  GE_ASSERT_NOTNULL(ub_dict, "PyDict_New for ub_dict failed");
+
   GE_DISMISSABLE_GUARD(ub_dict_guard, [ub_dict]() { Py_DECREF(ub_dict); });
 
   PyObject *common_dict = PyDict_New();
-  if (common_dict == nullptr) {
-    return ge::FAILED;
-  }
+  GE_ASSERT_NOTNULL(common_dict, "PyDict_New for common_dict failed");
   GE_DISMISSABLE_GUARD(common_dict_guard, [common_dict]() { Py_DECREF(common_dict); });
 
   // 将UB模板的结果添加到内层字典中

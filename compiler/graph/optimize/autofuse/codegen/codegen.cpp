@@ -161,10 +161,9 @@ Status Codegen::GenerateTilingForInductor(
     const ascir::FusedScheduledResult &fused_schedule_result,
     std::map<std::string, std::string> &tiling_file_name_to_content) const {
   tiling_file_name_to_content = this->tiling_lib_.GenerateForInductor(fused_schedule_result);
-  for (const auto &[key, value] : tiling_file_name_to_content) {
-    (void)key;
-    GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
-                           value.c_str());
+  for (const auto &pair : tiling_file_name_to_content) {
+    GE_CHK_BOOL_RET_STATUS(pair.second != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
+                           pair.second.c_str());
   }
   return ge::SUCCESS;
 }
@@ -182,10 +181,9 @@ Status Codegen::GenerateTiling(
     const std::string &core_num,
     std::map<std::string, std::string> &tiling_file_name_to_content) const {
   tiling_file_name_to_content = this->tiling_lib_.Generate(fused_schedule_result, shape_info, pgo_dir, core_num);
-  for (const auto &[key, value] : tiling_file_name_to_content) {
-    (void)key;
-    GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
-                           value.c_str());
+  for (const auto &pair : tiling_file_name_to_content) {
+    GE_CHK_BOOL_RET_STATUS(pair.second != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
+                           pair.second.c_str());
   }
   return ge::SUCCESS;
 }
