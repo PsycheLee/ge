@@ -896,6 +896,7 @@ Status LogicalStreamAllocator::DoAssign(const ComputeGraphPtr &graph, const Grap
 // 判断节点是否是Aiv和Aic节点 
 bool IsAivNode(const NodePtr &node) {
   std::string core_type;
+  GE_ASSERT_NOTNULL(node);
   const auto op_desc = node->GetOpDesc();
   bool is_aiv = false;
   if (ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
@@ -912,6 +913,7 @@ bool IsAivNode(const NodePtr &node) {
 
 bool IsAicNode(const NodePtr &node) {
   std::string core_type;
+  GE_ASSERT_NOTNULL(node);
   const auto op_desc = node->GetOpDesc();
   if (ge::AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
     return !IsAivNode(node);
@@ -1054,7 +1056,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   int64_t next_stream_id = context.next_stream;
   for (auto route : routes) {
     for (auto node : route) {
-      node->GetOpDesc()->SetStreamId(next_stream_id);
+      //node->GetOpDesc()->SetStreamId(next_stream_id);
     }
     next_stream_id++;
   }
