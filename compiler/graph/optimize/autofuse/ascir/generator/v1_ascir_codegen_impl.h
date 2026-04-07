@@ -2053,6 +2053,34 @@ class BatchMatMulAscIrCodegenImpl : public AscIrCodegen {
     return true;
   }
 };
+
+class Conv2DAscIrCodegenImpl : public AscIrCodegen {
+ public:
+  std::string GetApiCallName() const override {
+    return "Conv2DApiCall";
+  }
+  std::string GetApiName() const override {
+    return "Conv2D";
+  }
+  std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"conv_tiling_key.h",
+            "conv_include_headers.h",
+            "convolution.h"};
+  }
+  std::vector<std::string> IncludeApiHeaderFiles() const override {
+    return {
+      "utils/std/algorithm.h",
+      "basic_api/kernel_operator_common_intf.h",
+      "basic_api/kernel_operator_set_atomic_intf.h",
+      "adv_api/convolution/convolution.h",
+    };
+  }
+  [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return true;
+  }
+};
 }  // namespace ascir
 }  // namespace ge
 
