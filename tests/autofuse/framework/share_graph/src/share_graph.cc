@@ -10854,4 +10854,207 @@ ge::ComputeGraphPtr ShareGraph::ArgMaxFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+/**
+ * 串行链接所有支持scalar输入的vf融合算子，包含ScalarBroadcast场景
+ *
+ *           output
+ *              |
+ *            store
+ *              |
+ *          maximum5
+ *              |
+ *          minimum4
+ *              |
+ *            add3
+ *              |
+ *     /--------|--------\
+ *    |        |        |
+ * maximum0  minimum1   add2
+ *    |        |        |
+ *  brc3     load1    load2
+ *    |
+ *  brc2
+ *    |
+ *  brc1
+ *    |
+ *  load0
+ *    |
+ *  data0 (scalar source)   data1 (tensor source)
+ */
+static void CreateVfScalarFusionComprehensiveGraph(ge::AscGraph &graph) {
+  auto s0 = Symbol("s0");
+  auto s1 = Symbol("s1");
+  auto s2 = Symbol("s2");
+  auto z0 = graph.CreateAxis("z0", Symbol("s0"));
+  auto z1 = graph.CreateAxis("z1", Symbol("s1"));
+  auto z2 = graph.CreateAxis("z2", Symbol("s2"));
+
+  // ========== 第一个数据源（用于broadcast scalar） ==========
+  ge::ascir_op::Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id, z2.id};
+  data0.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data0.y.repeats = {ge::ops::One, ge::ops::One, ge::ops::One};
+  *data0.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::Zero};
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.repeats = {ge::ops::One, ge::ops::One, ge::ops::One};
+  *load0.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::Zero};
+
+  ge::ascir_op::Broadcast brc1("brc1");
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  brc1.x = load0.y;
+  *brc1.y.axis = {z0.id, z1.id, z2.id};
+  brc1.y.dtype = ge::DT_FLOAT16;
+  *brc1.y.repeats = {ge::ops::One, ge::ops::One, s2};
+  *brc1.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::One};
+
+  ge::ascir_op::Broadcast brc2("brc2");
+  brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  brc2.x = brc1.y;
+  *brc2.y.axis = {z0.id, z1.id, z2.id};
+  brc2.y.dtype = ge::DT_FLOAT16;
+  *brc2.y.repeats = {ge::ops::One, s1, s2};
+  *brc2.y.strides = {ge::ops::Zero, s2, ge::ops::One};
+
+  ge::ascir_op::Broadcast brc3("brc3");
+  brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  brc3.x = brc2.y;
+  *brc3.y.axis = {z0.id, z1.id, z2.id};
+  brc3.y.dtype = ge::DT_FLOAT16;
+  *brc3.y.repeats = {s0, s1, s2};
+  *brc3.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // ========== 第二个数据源（tensor输入） ==========
+  ge::ascir_op::Data data1("data1", graph);
+  data1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data1.y.dtype = ge::DT_FLOAT16;
+  *data1.y.axis = {z0.id, z1.id, z2.id};
+  data1.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data1.y.repeats = {s0, s1, s2};
+  *data1.y.strides = {s1 * s2, s2, ge::ops::One};
+  data1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.repeats = {s0, s1, s2};
+  *load1.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  ge::ascir_op::Load load2("load2");
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load2.x = data1.y;
+  *load2.y.axis = {z0.id, z1.id, z2.id};
+  load2.y.dtype = ge::DT_FLOAT16;
+  *load2.y.repeats = {s0, s1, s2};
+  *load2.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // ========== 计算节点 - 使用支持scalar输入的算子 ==========
+  // 1. Maximum (第一分支: brc3 + load1)
+  ge::ascir_op::Maximum maximum0("maximum0");
+  maximum0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  maximum0.x1 = brc3.y;
+  maximum0.x2 = load1.y;
+  maximum0.y.dtype = ge::DT_FLOAT16;
+  *maximum0.y.axis = {z0.id, z1.id, z2.id};
+  *maximum0.y.repeats = {s0, s1, s2};
+  *maximum0.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // 2. Minimum (第二分支: brc3 + load2)
+  ge::ascir_op::Minimum minimum1("minimum1");
+  minimum1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  minimum1.x1 = brc3.y;
+  minimum1.x2 = load2.y;
+  minimum1.y.dtype = ge::DT_FLOAT16;
+  *minimum1.y.axis = {z0.id, z1.id, z2.id};
+  *minimum1.y.repeats = {s0, s1, s2};
+  *minimum1.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // 3. Add (第三分支: brc3 + load2)
+  ge::ascir_op::Add add2("add2");
+  add2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add2.x1 = brc3.y;
+  add2.x2 = load2.y;
+  add2.y.dtype = ge::DT_FLOAT16;
+  *add2.y.axis = {z0.id, z1.id, z2.id};
+  *add2.y.repeats = {s0, s1, s2};
+  *add2.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // 4. 继续串联更多支持scalar输入的算子
+  ge::ascir_op::Add add3("add3");
+  add3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add3.x1 = maximum0.y;
+  add3.x2 = minimum1.y;
+  add3.y.dtype = ge::DT_FLOAT16;
+  *add3.y.axis = {z0.id, z1.id, z2.id};
+  *add3.y.repeats = {s0, s1, s2};
+  *add3.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  ge::ascir_op::Minimum minimum4("minimum4");
+  minimum4.attr.sched.axis = {z0.id, z1.id, z2.id};
+  minimum4.x1 = add3.y;
+  minimum4.x2 = add2.y;
+  minimum4.y.dtype = ge::DT_FLOAT16;
+  *minimum4.y.axis = {z0.id, z1.id, z2.id};
+  *minimum4.y.repeats = {s0, s1, s2};
+  *minimum4.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  ge::ascir_op::Maximum maximum5("maximum5");
+  maximum5.attr.sched.axis = {z0.id, z1.id, z2.id};
+  maximum5.x1 = minimum4.y;
+  maximum5.x2 = add2.y;
+  maximum5.y.dtype = ge::DT_FLOAT16;
+  *maximum5.y.axis = {z0.id, z1.id, z2.id};
+  *maximum5.y.repeats = {s0, s1, s2};
+  *maximum5.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // Store
+  ge::ascir_op::Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op.x = maximum5.y;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  store_op.y.dtype = ge::DT_FLOAT16;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  *store_op.y.repeats = {s0, s1, s2};
+  *store_op.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // Output
+  ge::ascir_op::Output output_op("output");
+  output_op.ir_attr.SetIndex(0);
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT16;
+}
+
+ge::ComputeGraphPtr ShareGraph::VfScalarFusionComprehensiveFusedGraph() {
+  auto builder = GraphBuilder("vf_scalar_fusion_comprehensive_test");
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 0, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("vf_scalar_fusion_comprehensive");
+  CreateVfScalarFusionComprehensiveGraph(sub_graph);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 }  // namespace ascir
