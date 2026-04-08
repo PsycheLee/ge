@@ -60,6 +60,20 @@ constexpr size_t kEffectiveVersionNum = 2U;
 const std::string kOpMasterDeviceLib = "/op_impl/ai_core/tbe/op_master_device/lib/";
 const std::string kOpTilingDeviceLib = "/op_impl/ai_core/tbe/op_tiling_device/lib/";
 const std::string kOppLatest = "opp_latest";
+const std::string kOpsLoaderSo = "ops_loader.so";
+const std::string kGetAllSoByOrderFunc = "GetAllSoByOrder";
+
+struct SoDesc {
+  enum SoTypeBitMap {
+    kInferShape = 1,
+    kTiling = 2,
+    kOpDef = 4,
+  };
+  std::string so_path;
+  uint64_t so_type;
+};
+
+typedef std::vector<SoDesc> (*GetAllSoByOrderFunc)();
 
 std::string TransRequiredOppAbiVersionToString(const std::vector<std::pair<uint32_t, uint32_t>> &required_version) {
   std::stringstream ss;
@@ -609,6 +623,12 @@ Status PluginManager::GetOpsProtoPath(std::string &opsproto_path) {
   Status ret = SUCCESS;
   std::string opp_path;
   GE_ASSERT_TRUE(GetOppPath(opp_path) == SUCCESS, "Failed to get opp path!");
+  
+  if (GetOpsProtoPathFromLoader(opp_path, opsproto_path) == SUCCESS) {
+    return SUCCESS;
+  }
+  
+  GELOGI("Original logic");
   if (!IsNewOppPathStruct(opp_path)) {
     ret = GetOppPluginPathOld(opp_path, "op_proto/%s/", opsproto_path);
     GELOGI("Opp plugin path structure is old version! opsproto_path:%s", opsproto_path.c_str());
@@ -619,6 +639,49 @@ Status PluginManager::GetOpsProtoPath(std::string &opsproto_path) {
     GELOGI("Opp plugin path structure is new version! opsproto_path:%s", opsproto_path.c_str());
     return ret;
   }
+}
+
+Status PluginManager::GetOpsProtoPathFromLoader(const std::string &opp_path, std::string &opsproto_path) {
+  std::string ops_loader_path = opp_path + kOpsLoaderSo;
+  std::string real_path = RealPath(ops_loader_path.c_str());
+  if (real_path.empty()) {
+    GELOGI("ops_loader.so not found, will use original logic");
+    return FAILED;
+  }
+  
+  GELOGI("ops_loader.so found at: %s, using GetAllSoByOrder to get priority list", real_path.c_str());
+  void *handle = mmDlopen(real_path.c_str(), MMPA_RTLD_NOW);
+  if (handle == nullptr) {
+    GELOGW("Failed to dlopen ops_loader.so: %s, error: %s", real_path.c_str(), mmDlerror());
+    return FAILED;
+  }
+  
+  auto *get_all_so_by_order = reinterpret_cast<GetAllSoByOrderFunc>(
+      mmDlsym(handle, kGetAllSoByOrderFunc.c_str()));
+  if (get_all_so_by_order == nullptr) {
+    GELOGW("GetAllSoByOrder function not found in %s, error: %s", real_path.c_str(), mmDlerror());
+    (void)mmDlclose(handle);
+    return FAILED;
+  }
+  
+  std::vector<SoDesc> so_desc_list = get_all_so_by_order();
+  if (so_desc_list.empty()) {
+    GELOGI("SoDesc list is empty, will use original logic");
+    (void)mmDlclose(handle);
+    return FAILED;
+  }
+  
+  GELOGI("Got SoDesc list size: %zu, building opsproto path", so_desc_list.size());
+  for (const auto &so_desc : so_desc_list) {
+    if (!so_desc.so_path.empty()) {
+      std::string full_path = opp_path + so_desc.so_path;
+      opsproto_path += full_path + ":";
+      GELOGI("Added so path: %s, so_type: %lu", full_path.c_str(), so_desc.so_type);
+    }
+  }
+  (void)mmDlclose(handle);
+  GELOGI("Built opsproto path: %s", opsproto_path.c_str());
+  return SUCCESS;
 }
 
 Status PluginManager::GetUpgradedOpsProtoPath(std::string &opsproto_path) {
