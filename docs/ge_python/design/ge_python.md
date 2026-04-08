@@ -216,6 +216,59 @@ ge_api.ge_initialize(config)
 ge_api.ge_finalize()
 ```
 
+### aclgrph模块
+#### 目录结构
+```
+
+├── __init__.py           # 模块初始化文件
+└── aclgrph.py            # aclgrph接口文件
+```
+#### 类详细说明
+##### 1. 离线图编译接口
+**文件位置**: `aclgrph.py`
+
+**功能**：提供离线图编译、模型缓冲区管理，以及 bundle 模型的编译和保存。
+
+**主要接口**:
+- `aclgrph_build_initialize(global_options)` - 初始化离线编译环境
+- `aclgrph_build_finalize()` - 释放离线编译环境
+- `aclgrph_build_model(graph, build_options)` - 编译单图并返回 `ModelBuffer`
+- `aclgrph_save_model(output_file, model)` - 保存单图 `om`
+- `aclgrph_bundle_build_model(graph_with_options)` - 编译 bundle 模型
+- `aclgrph_bundle_save_model(output_file, model)` - 保存 bundle 模型
+
+**辅助类型**:
+- `ModelBuffer` - 持有底层 `ge::ModelBufferData` 的 Python 包装对象，仅暴露 `length` 和 `to_bytes()`
+- `GraphWithOptions` - bundle 编译时的图和编译选项对
+
+**关系**:
+- 通过 `aclgrph_wrapper_lib` 调用底层 `aclgrph*` C wrapper
+- 输入依赖 `Graph` 对象
+- 输出 `ModelBuffer` 可继续传给保存接口
+
+**设计说明**:
+- `aclgrph_build_model` 不直接返回 `bytes`，而是返回 `ModelBuffer`。
+- 原因是 `aclgrph_save_model` 直接消费底层模型缓冲区语义，保留 `ModelBuffer` 可以避免在 Python 侧先复制一份完整模型数据，再交给保存接口，减少不必要的时间和内存开销。
+- Python 侧命名使用 `ModelBuffer`，而不是直接沿用底层结构名 `ModelBufferData`，因为这里暴露的是带生命周期管理的包装对象，不是底层结构体字段的逐项直出。
+- 底层 `data` 指针不作为公开属性暴露，只作为 `to_bytes()` 的内部实现细节。
+
+**使用示例**:
+```python
+from ge.aclgrph import (
+    aclgrph_build_initialize,
+    aclgrph_build_finalize,
+    aclgrph_build_model,
+    aclgrph_save_model,
+)
+
+aclgrph_build_initialize({"ge.socVersion": "Ascend910B1"})
+try:
+    model = aclgrph_build_model(graph, {"input_format": "ND"})
+    aclgrph_save_model("sample.om", model)
+finally:
+    aclgrph_build_finalize()
+```
+
 ### Session模块
 
 #### 目录结构
@@ -281,4 +334,3 @@ ES (Eager-Style) 模块提供了函数式风格的图构建接口，详细文档
 参考 [使用es的python api构图sample](../../../../examples/es/transformer/python/src/make_transformer_graph.py)
 
 更多示例请参考 [examples/es](../../../../examples/es) 目录下的 Python 用例。
-
