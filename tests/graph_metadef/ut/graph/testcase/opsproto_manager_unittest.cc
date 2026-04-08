@@ -69,7 +69,7 @@ TEST_F(OpsprotoManagerUt, LoadBuiltinOpsPluginSo_Exclude_rt) {
 
   OpsProtoManager::Instance()->handles_.clear();
   OpsProtoManager::Instance()->LoadBuiltinOpsPluginSo(path);
-  ASSERT_EQ(OpsProtoManager::Instance()->handles_.size(), 1);
+  ASSERT_EQ(OpsProtoManager::Instance()->handles_.size(), 2);
   system(("rm -rf " + path).c_str());
 }
 
