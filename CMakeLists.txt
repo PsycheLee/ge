@@ -147,6 +147,11 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     add_compile_options(-Wno-error)
 endif()
 
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+    message(STATUS "Add compile option for GCC.")
+    add_compile_options(-Wno-free-nonheap-object)
+endif()
+
 set(CMAKE_VERBOSE_MAKEFILE True)
 
 set(INSTALL_BASE_DIR "")
