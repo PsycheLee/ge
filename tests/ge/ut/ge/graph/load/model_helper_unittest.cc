@@ -243,6 +243,82 @@ static bool BuildSoBinsPayloadForModelHelperUt(const std::vector<OpSoBinPtr> &so
   return true;
 }
 
+static bool PrepareBuiltInOpMasterFilesForModelHelperUt(const std::string &opp_path, std::string &inner_op_master) {
+  inner_op_master = opp_path + "built_in/op_master_device/lib/";
+  if (system(("mkdir -p " + inner_op_master).c_str()) != 0) {
+    return false;
+  }
+  inner_op_master += "Ascend-V7.6-libopmaster.so";
+  if (system(("touch " + inner_op_master).c_str()) != 0) {
+    return false;
+  }
+  if (system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str()) != 0) {
+    return false;
+  }
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  if (system(("mkdir -p " + inner_proto_path).c_str()) != 0) {
+    return false;
+  }
+  inner_proto_path += kOpsProto;
+  if (system(("touch " + inner_proto_path).c_str()) != 0) {
+    return false;
+  }
+  if (system(("echo 'ops proto' > " + inner_proto_path).c_str()) != 0) {
+    return false;
+  }
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  if (system(("mkdir -p " + inner_tiling_path).c_str()) != 0) {
+    return false;
+  }
+  inner_tiling_path += kOpMaster;
+  if (system(("touch " + inner_tiling_path).c_str()) != 0) {
+    return false;
+  }
+  return system(("echo 'op tiling ' > " + inner_tiling_path).c_str()) == 0;
+}
+
+static bool AddAutofuseNodeAndSetBinFilePathForModelHelperUt(const ComputeGraphPtr &ge_root_graph,
+                                                              const std::string &autofuse_stub_so) {
+  if ((ge_root_graph == nullptr) || autofuse_stub_so.empty()) {
+    return false;
+  }
+  OpDescBuilder op_desc_builder("test", "AscBackend");
+  const auto &op_desc = op_desc_builder.Build();
+  auto node = ge_root_graph->AddNode(op_desc);
+  if (node == nullptr) {
+    return false;
+  }
+  node->SetOwnerComputeGraph(ge_root_graph);
+  for (const auto &n : ge_root_graph->GetAllNodesPtr()) {
+    (void)ge::AttrUtils::SetStr(n->GetOpDesc(), "bin_file_path", autofuse_stub_so);
+  }
+  return true;
+}
+
+static bool BuildOfflineAutofuseSoBinsForModelHelperUt(OmFileLoadHelper &load_helper, std::vector<uint8_t> &so_payload) {
+  load_helper.is_inited_ = true;
+  OmFileContext cur_ctx;
+  ModelPartition so_patition;
+  so_patition.type = ModelPartitionType::SO_BINS;
+  const auto op_master_so_bin = BuildOpSoBinForModelHelperUt("Ascend-V7.6-libopmaster.so", "built_in", {0x11U, 0x22U},
+                                                             SoBinType::kOpMasterDevice);
+  const auto autofuse_so_bin = BuildOpSoBinForModelHelperUt("libautofuse_for_ut.so", "autofuse_vendor",
+                                                            {0x33U, 0x44U, 0x55U}, SoBinType::kAutofuse);
+  if ((op_master_so_bin == nullptr) || (autofuse_so_bin == nullptr)) {
+    return false;
+  }
+  if (!BuildSoBinsPayloadForModelHelperUt({op_master_so_bin, autofuse_so_bin}, so_payload)) {
+    return false;
+  }
+  so_patition.data = so_payload.data();
+  so_patition.size = so_payload.size();
+  cur_ctx.partition_datas_.push_back(so_patition);
+  load_helper.model_contexts_.push_back(cur_ctx);
+  return true;
+}
+
 static std::string BuildProcFdPathForModelHelperUt(const int32_t fd) {
   return "/proc/self/fd/" + std::to_string(fd);
 }
@@ -2025,23 +2101,8 @@ TEST_F(UtestModelHelper, SaveOpMasterDevice_WithSpaceRegistry_Success) {
   std::string opp_path = __FILE__;
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1) + "/test_tmp/";
   mmSetEnv(kEnvName, opp_path.c_str(), 1);
-  std::string inner_op_master = opp_path + "built_in/op_master_device/lib/";
-  system(("mkdir -p " + inner_op_master).c_str());
-  inner_op_master += "Ascend-V7.6-libopmaster.so";
-  system(("touch " + inner_op_master).c_str());
-  system(("echo 'Ascend-V7.6-libopmaster' > " + inner_op_master).c_str());
-
-  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
-  system(("mkdir -p " + inner_proto_path).c_str());
-  inner_proto_path += kOpsProto;
-  system(("touch " + inner_proto_path).c_str());
-  system(("echo 'ops proto' > " + inner_proto_path).c_str());
-
-  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
-  system(("mkdir -p " + inner_tiling_path).c_str());
-  inner_tiling_path += kOpMaster;
-  system(("touch " + inner_tiling_path).c_str());
-  system(("echo 'op tiling ' > " + inner_tiling_path).c_str());
+  std::string inner_op_master;
+  ASSERT_TRUE(PrepareBuiltInOpMasterFilesForModelHelperUt(opp_path, inner_op_master));
 
   ModelBufferData model;
   ModelHelper model_helper;
@@ -2123,18 +2184,9 @@ TEST_F(UtestModelHelper, SaveAndLoadOfflineAutofuseSo) {
       ConstructGeRootModel(false, ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL, ccKernelType::AI_CPU, inner_op_master);
 
   auto ge_root_graph = ge_root_model->GetRootGraph();
-
-  OpDescBuilder op_desc_builder("test", "AscBackend");
-  const auto &op_desc = op_desc_builder.Build();
-  auto node = ge_root_graph->AddNode(op_desc);
-  node->SetOwnerComputeGraph(ge_root_graph);
   auto autofuse_stub_so = __FILE__;
   std::cout << "bin path: " << autofuse_stub_so << std::endl;
-  auto nodes = ge_root_graph->GetAllNodesPtr();
-  for (auto n : nodes) {
-    cout << n->GetName() << endl;
-    (void)ge::AttrUtils::SetStr(n->GetOpDesc(), "bin_file_path", autofuse_stub_so);
-  }
+  ASSERT_TRUE(AddAutofuseNodeAndSetBinFilePathForModelHelperUt(ge_root_graph, autofuse_stub_so));
 
   EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
   EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x6000);
@@ -2151,22 +2203,8 @@ TEST_F(UtestModelHelper, SaveAndLoadOfflineAutofuseSo) {
   }
 
   OmFileLoadHelper load_helper;
-  load_helper.is_inited_ = true;
-  OmFileContext cur_ctx;
-  ModelPartition so_patition;
-  so_patition.type = ModelPartitionType::SO_BINS;
   std::vector<uint8_t> so_payload;
-  const auto op_master_so_bin = BuildOpSoBinForModelHelperUt("Ascend-V7.6-libopmaster.so", "built_in", {0x11U, 0x22U},
-                                                             SoBinType::kOpMasterDevice);
-  const auto autofuse_so_bin = BuildOpSoBinForModelHelperUt("libautofuse_for_ut.so", "autofuse_vendor",
-                                                            {0x33U, 0x44U, 0x55U}, SoBinType::kAutofuse);
-  ASSERT_NE(op_master_so_bin, nullptr);
-  ASSERT_NE(autofuse_so_bin, nullptr);
-  ASSERT_TRUE(BuildSoBinsPayloadForModelHelperUt({op_master_so_bin, autofuse_so_bin}, so_payload));
-  so_patition.data = so_payload.data();
-  so_patition.size = so_payload.size();
-  cur_ctx.partition_datas_.push_back(so_patition);
-  load_helper.model_contexts_.push_back(cur_ctx);
+  ASSERT_TRUE(BuildOfflineAutofuseSoBinsForModelHelperUt(load_helper, so_payload));
   EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
 
   const auto &root_model = model_helper.GetGeRootModel();
