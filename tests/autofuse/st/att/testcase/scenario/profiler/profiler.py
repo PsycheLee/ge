@@ -39,6 +39,7 @@ cycle_ref = {
     "AIV_VEC": "aiv_total_cycles"
 }
 
+
 def get_case(info):
     res = dict()
     pattern_getcase = (r"\[INFO\][^\n]*\[([^\n\[\]]*?)\]Start GetTiling\."
@@ -50,6 +51,7 @@ def get_case(info):
             res[op_name] = []
         res[op_name].append(match[1])
     return res
+
 
 def get_sched_group(op_name, infos):
     res = dict()
@@ -63,6 +65,7 @@ def get_sched_group(op_name, infos):
         res["uniq_group"] = infos
     return res
 
+
 def get_sched_result(op_name, infos):
     res = dict()
     pattern_getcase = (r"\[INFO\][^\n]*\[{}\]\[PROF\]Among all schedule results, "
@@ -73,10 +76,12 @@ def get_sched_result(op_name, infos):
     else:
         return None
 
+
 def is_sched_result(sched_group, sched_result):
     if sched_result is None:
         return True
     return sched_group.startswith("ScheduleResult" + sched_result)
+
 
 def get_graph(op_name, infos):
     res = dict()
@@ -94,6 +99,7 @@ def get_graph(op_name, infos):
                 res[case_id] = [case_id == int(result[0][0]), match[1]]
     return res
 
+
 def pass_valid_check(op_name, infos):
     pattern_keylog = r"\[DEBUG\][^\n]*\[{}\]Execute DoTiling\.".format(op_name)
     if re.search(pattern_keylog, infos):
@@ -101,12 +107,14 @@ def pass_valid_check(op_name, infos):
     else:
         return False
 
+
 def check_context(op_name, infos):
     pattern_keylog = r"\[INFO\][^\n]*\[{}\]Start context tiling\.".format(op_name)
     if re.search(pattern_keylog, infos):
         return True
     else:
         return False
+
 
 def get_input_vars(op_name, tiling_key, infos):
     input_vars = dict()
@@ -121,10 +129,12 @@ def get_input_vars(op_name, tiling_key, infos):
         input_vars[var[0]] = int(var[1])
     return input_vars
 
+
 def find_iter_num(op_name, infos):
     pattern_keylog = r"iter : (\d+?)"
     matches = re.findall(pattern_keylog, infos)
     return len(matches)
+
 
 def find_solution(info):
     pattern_keylog = r"Feasible solution"
@@ -133,10 +143,12 @@ def find_solution(info):
     else:
         return False
 
+
 def obtain_error_log(op_name, info):
     pattern_keylog = r"\[WARNING\][^\n]*\[{}\](.*?)\n".format(op_name)
     matches = re.findall(pattern_keylog, info)
     return matches[0]
+
 
 def get_hardware_info(op_name, info):
     params = dict()
@@ -149,13 +161,20 @@ def get_hardware_info(op_name, info):
             params[item[0]] = int(item[1])
     return params
 
+
+def _calc_real_cost(df, op_name, cost_key, tiling_res):
+    real_cost = []
+    for case in df[op_name]:
+        real_cost.append(case[sim_map[cost_key]] * case[cycle_ref[cost_key]])
+    return real_cost
+
+
 def solution_analysis(op_name, tiling_key, tiling_info, tiling_res, df):
     tiling_data = dict()
     sim_cost = dict()
     sim_expr = dict()
     real_cost = dict()
     occupy = dict()
-    cycle_map = dict()
     pattern_getsolution = (r"\[DEBUG\][^\n]*\[{}\]Filling tilingdata for case{}\.\n(.*?)"
                            r"\[DEBUG\][^\n]*\[{}\]Objective value for case{} is "
                            r"(\d*?\.*?\d*?)\.\n".format(op_name, tiling_key, op_name, tiling_key))
@@ -170,12 +189,8 @@ def solution_analysis(op_name, tiling_key, tiling_info, tiling_res, df):
     status = re.findall(pattern_getstatus, split_strs[1])
     for item in status:
         sim_cost[item[0]] = float(item[1])
-        if df is not None:
-            cur_df = df[op_name]
-            if (tiling_res["best_case"]):
-                real_cost[item[0]] = []
-                for case in cur_df:
-                    real_cost[item[0]].append(case[sim_map[item[0]]] * case[cycle_ref[item[0]]])
+        if df is not None and tiling_res["best_case"]:
+            real_cost[item[0]] = _calc_real_cost(df, op_name, item[0], tiling_res)
     exprs = re.findall(pattern_expr, split_strs[1])
     for item in exprs:
         sim_expr[item[0]] = item[1]
@@ -193,6 +208,7 @@ def solution_analysis(op_name, tiling_key, tiling_info, tiling_res, df):
     tiling_res["sim_expr"] = sim_expr
     tiling_res["real_cost"] = real_cost
 
+
 def format_number(num, simplify=False):
     ret_num = num
     if isinstance(num, float):
@@ -207,9 +223,10 @@ def format_number(num, simplify=False):
             return str(round(ret_num / 1024, 2)) + "k"
     return str(ret_num)
 
-def print_dict(used_dict, compare_dict=None, header=[], simplify=False):
+
+def print_dict(used_dict, compare_dict=None, header=None, simplify=False):
     print("------------------------------------------------")
-    if (len(header) > 0):
+    if header is not None and len(header) > 0:
         header_str = "      "
         for header_item in header:
             header_str += "{:<15}".format(header_item)
@@ -224,41 +241,54 @@ def print_dict(used_dict, compare_dict=None, header=[], simplify=False):
     print("------------------------------------------------")
     print("")
 
+
+def _print_tiling_solution(tiling_res, has_summary):
+    print("    Solution:")
+    print_dict(tiling_res["solution"])
+    print("    Estimate:")
+    if has_summary:
+        print_dict(tiling_res["sim_cost"],
+                   compare_dict=tiling_res["real_cost"],
+                   header=["pipe", "sim_cost", "real_cost"])
+    else:
+        print_dict(tiling_res["sim_cost"], header=["pipe", "sim_cost"])
+    print_dict(tiling_res["occupy"], header=["loc", "occupy"], simplify=True)
+
+
+def _print_tiling_res(tiling_res, has_summary):
+    print("   tilingCaseId: {:<20}".format(tiling_res["tilingCaseId"]))
+    if not tiling_res["pass_check"]:
+        print("    Status: {}".format(tiling_res["error_msg"]))
+        return
+    if "input_var" in tiling_res:
+        print("    input vars:")
+        print_dict(tiling_res["input_var"])
+    print("    hardware params:")
+    print_dict(tiling_res["hardware_param"], simplify=True)
+    print("    exe_iter: {:<20}".format(tiling_res["exec_iter"]))
+    if tiling_res["has_solution"]:
+        _print_tiling_solution(tiling_res, has_summary)
+    else:
+        print("    Status: {}".format(tiling_res["error_msg"]))
+
+
+def _print_sched_group(sched_group, sched_info, has_summary):
+    if sched_group != "uniq_group":
+        sched_str = "  Sched Group: {}".format(sched_group)
+        if sched_info[0]:
+            sched_str += "(chosen)"
+        print(sched_str)
+    for tiling_res in sched_info[1].values():
+        _print_tiling_res(tiling_res, has_summary)
+
+
 def display_res(tiling_ret, has_summary):
     for op_name, op_info in tiling_ret.items():
         print("Op Name: {:<20}".format(op_name))
         for case_id, case_info in op_info.items():
             print(" Case: {:<20}".format(case_id))
             for sched_group, sched_info in case_info.items():
-                if sched_group != "uniq_group":
-                    sched_str = "  Sched Group: {}".format(sched_group)
-                    if sched_info[0]:
-                        sched_str += "(chosen)"
-                    print(sched_str)
-                for tiling_res in sched_info[1].values():
-                    print("   tilingCaseId: {:<20}".format(tiling_res["tilingCaseId"]))
-                    if tiling_res["pass_check"]:
-                        if "input_var" in tiling_res:
-                            print("    input vars:")
-                            print_dict(tiling_res["input_var"])
-                        print("    hardware params:")
-                        print_dict(tiling_res["hardware_param"], simplify=True)
-                        print("    exe_iter: {:<20}".format(tiling_res["exec_iter"]))
-                        if tiling_res["has_solution"]:
-                            print("    Solution:")
-                            print_dict(tiling_res["solution"])
-                            print("    Estimate:")
-                            if has_summary:
-                                print_dict(tiling_res["sim_cost"],
-                                           compare_dict=tiling_res["real_cost"],
-                                           header=["pipe", "sim_cost", "real_cost"])
-                            else:
-                                print_dict(tiling_res["sim_cost"], header=["pipe", "sim_cost"])
-                            print_dict(tiling_res["occupy"], header=["loc", "occupy"], simplify=True)
-                        else:
-                            print("    Status: {}".format(tiling_res["error_msg"]))
-                    else:
-                        print("    Status: {}".format(tiling_res["error_msg"]))
+                _print_sched_group(sched_group, sched_info, has_summary)
     print("")
 
 def analysis_info(info, df):

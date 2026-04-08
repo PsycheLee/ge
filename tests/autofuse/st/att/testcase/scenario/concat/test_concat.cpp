@@ -2723,7 +2723,24 @@ TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
     graph_nd.SetTilingKey(2U);
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS1S0_Reorder(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(3U);
-    ConstructTwoGraphTwoResult(kGraphName, graph_nd, graph_s0, fused_scheduled_result);
+    ascir::ScheduleGroup sg1;
+    ascir::ScheduleGroup sg2;
+    ascir::ScheduledResult sr1;
+    ascir::ScheduledResult sr2;
+    std::vector<ascir::ScheduledResult> srs;
+    sg1.impl_graphs.emplace_back(graph_nd);
+    sg2.impl_graphs.emplace_back(graph_s0);
+    GraphConstructUtils::UpdateGraphsVectorizedStride(sg1.impl_graphs);
+    GraphConstructUtils::UpdateGraphsVectorizedStride(sg2.impl_graphs);
+    sr1.schedule_groups.emplace_back(sg1);
+    sr1.score_func =
+        ("int32_t CalcScore(" + kGraphName + "TilingData &tiling_data) { return 3;}").c_str();
+    sr2.schedule_groups.emplace_back(sg2);
+    sr2.score_func =
+        ("int32_t CalcScore(" + kGraphName + "TilingData &tiling_data) { return 2;}").c_str();
+    srs.emplace_back(sr1);
+    srs.emplace_back(sr2);
+    fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(srs);
   }
 
   std::map<std::string, std::string> options;
@@ -2745,38 +2762,30 @@ void BuildScoreCaseFirstBlock(const std::string &graph_name,
   ascir::ScheduledResult schedule_result2;
   std::vector<ascir::ScheduledResult> schedule_results;
   ascir::AscGraph graph_nd(graph_name.c_str());
-  ascir::AscGraph sr0_g0("sr0_graph_g0");
-  ascir::AscGraph sr0_g1("sr0_graph_g1");
-  ascir::AscGraph sr0_g2("sr0_graph_g2");
-  ascir::AscGraph sr0_g3("sr0_graph_g3");
-  ascir::AscGraph sr0_g4("sr0_graph_g4");
+  const char *kSr0Names[] = {"sr0_graph_g0", "sr0_graph_g1", "sr0_graph_g2", "sr0_graph_g3", "sr0_graph_g4"};
+  std::vector<ascir::AscGraph> sr0_graphs = {ascir::AscGraph(kSr0Names[0]), ascir::AscGraph(kSr0Names[1]),
+                                              ascir::AscGraph(kSr0Names[2]), ascir::AscGraph(kSr0Names[3]),
+                                              ascir::AscGraph(kSr0Names[4])};
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_nd), ge::SUCCESS);
   graph_nd.SetTilingKey(0U);
-  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g0), ge::SUCCESS);
-  sr0_g0.SetTilingKey(1U);
-  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g1), ge::SUCCESS);
-  sr0_g1.SetTilingKey(2U);
-  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g2), ge::SUCCESS);
-  sr0_g2.SetTilingKey(3U);
-  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g3), ge::SUCCESS);
-  sr0_g3.SetTilingKey(4U);
-  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g4), ge::SUCCESS);
-  sr0_g4.SetTilingKey(5U);
+  for (size_t i = 0; i < sr0_graphs.size(); i++) {
+    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_graphs[i]), ge::SUCCESS);
+    sr0_graphs[i].SetTilingKey(static_cast<uint32_t>(i + 1));
+  }
   schedule_group1.impl_graphs.emplace_back(graph_nd);
-  schedule_group2.impl_graphs.emplace_back(sr0_g0);
-  schedule_group2.impl_graphs.emplace_back(sr0_g1);
-  schedule_group2.impl_graphs.emplace_back(sr0_g2);
-  schedule_group2.impl_graphs.emplace_back(sr0_g3);
-  schedule_group2.impl_graphs.emplace_back(sr0_g4);
+  for (auto &g : sr0_graphs) {
+    schedule_group2.impl_graphs.emplace_back(g);
+  }
+  const std::string kScoreTpl = "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return %d;}";
   schedule_group1.graph_name_to_score_funcs["graph_nd"] =
       "int32_t CalcScore(AscGraph0ScheduleResult0G0TilingData &tiling_data) {return -1;}";
-  schedule_group2.graph_name_to_score_funcs["sr0_graph_g0"] =
+  schedule_group2.graph_name_to_score_funcs[kSr0Names[0]] =
       "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 100;}";
-  schedule_group2.graph_name_to_score_funcs["sr0_graph_g1"] =
+  schedule_group2.graph_name_to_score_funcs[kSr0Names[1]] =
       "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 1;}";
-  schedule_group2.graph_name_to_score_funcs["sr0_graph_g3"] =
+  schedule_group2.graph_name_to_score_funcs[kSr0Names[3]] =
       "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 100;}";
-  schedule_group2.graph_name_to_score_funcs["sr0_graph_g4"] =
+  schedule_group2.graph_name_to_score_funcs[kSr0Names[4]] =
       "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return -1;}";
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
