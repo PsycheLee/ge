@@ -17,4 +17,3 @@
 | es构图集合通信hccl_tp样例 | [C++样例](hccl_tp/cpp/README.md)<br>[Python样例](hccl_tp/python/README.md)                                 |
 | es构图集合通信hccl_ep样例 | [C++样例](hccl_ep/cpp/README.md)<br>[Python样例](hccl_ep/python/README.md)                                 |
 | es构图异步执行的样例       | [C++样例](operator_overload_async/cpp/README.md)<br>[Python样例](operator_overload_async/python/README.md) |
-| es离线编译执行样例       | [Python样例](offline_compile_run/python/README.md)                                                          |

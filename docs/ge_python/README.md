@@ -45,14 +45,14 @@ GE-PY 模块包含以下核心组件：
 
 ### 离线图编译执行示例
 
-参考 [offline_compile_run/python](../../examples/es/offline_compile_run/python/README.md) 样例完成：
+参考 [offline_compile_run/python](../../examples/offline_compile_run/python/README.md) 样例完成：
 - GE Python 构图并生成 `om` 离线模型
 - pyACL 加载并执行 `om` 离线模型
 - GE Python 构图并生成 bundle `om`，再通过 pyACL 查询并执行 bundle 内子模型
 
 ### 更多示例
 
-更多 Python 用例请参考 [examples/es](../../examples/es) 目录下的各个子目录：
+更多 Python 用例请参考 [examples/es](../../examples/es) 和 [examples/offline_compile_run](../../examples/offline_compile_run) 目录：
 
 ## 开发路线图
 

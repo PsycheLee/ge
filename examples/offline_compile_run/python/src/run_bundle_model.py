@@ -81,12 +81,12 @@ def main():
     try:
         runner.init()
         add_outputs = runner.run_model(runner.model_ids[0], create_sample_inputs())
-        print("[Success] Add 子模型执行结果:")
+        print("[Info] Add 子模型推理结果:")
         for i, output in enumerate(add_outputs, start=1):
             print(f"Output[{i}]: \n{output}")
 
         mul_outputs = runner.run_model(runner.model_ids[1], create_sample_inputs())
-        print("[Success] Mul 子模型执行结果:")
+        print("[Info] Mul 子模型推理结果:")
         for i, output in enumerate(mul_outputs, start=1):
             print(f"Output[{i}]: \n{output}")
     finally:

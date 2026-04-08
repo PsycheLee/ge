@@ -77,7 +77,7 @@ def main():
     try:
         runner.init()
         outputs = runner.forward(create_sample_inputs())
-        print("[Info] 执行结果:")
+        print("[Info] 模型推理结果:")
         for i, output in enumerate(outputs, start=1):
             print(f"Output[{i}]: \n{output}")
     finally:
