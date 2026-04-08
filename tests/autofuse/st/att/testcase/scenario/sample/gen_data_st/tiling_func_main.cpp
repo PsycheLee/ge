@@ -16,11 +16,11 @@
 #include "OpTest_tiling_data.h"
 #include "user_input_parser.h"
 #include "kernel_context_holder_builder.h"
-using namespace att;
 namespace optiling {
 extern ge::graphStatus GetCtxTiling(gert::TilingContext *context);
 }
 int main(int32_t argc, char *argv[]) {
+  using namespace att;
   // TODO 用户可以根据实际情况，修改输入的shape
   KernelContextHolderBuilder builder;
   auto holder = builder

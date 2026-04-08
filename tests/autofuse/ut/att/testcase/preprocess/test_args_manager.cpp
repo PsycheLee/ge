@@ -330,8 +330,6 @@ TEST_F(ArgsManagerUtest, test_naive_var_info) {
   SymConstInfoPtr const_size = std::make_shared<SymConstInfo>(CreateExpr("m"));
   const_size->const_value = 16u;
   axis->size = var_size;
-  // MOCK_METHOD3(ArgsManager::SetSizeInfo).stubs().will(invoke(StubSetSizeInfo));
-  // MOCK_METHOD2(ArgsManager::SetInitSize).stubs().will(invoke(StubSetInitSize));
   info = ArgsManager::GetNaiveVarInfo(axis.get());
   EXPECT_FALSE(info.do_search);
   axis->axis_pos = AxisPosition::ORIGIN;

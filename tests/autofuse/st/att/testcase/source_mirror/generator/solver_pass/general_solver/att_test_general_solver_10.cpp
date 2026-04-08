@@ -179,31 +179,6 @@ void TestPerfTime(uint64_t a, bool simple_ver, double& used_time, double& pref)
     delete[] solution;
 }
 
-/*
-TEST_F(ATT_TEST_GENERAL_SOLVER_10, test_simple_time)
-{
-    double used_time_simple;
-    double used_time_complex;
-    double pref_simple;
-    double pref_complex;
-
-    TestPerfTime(200, true, used_time_simple, pref_simple);
-    TestPerfTime(200, false, used_time_complex, pref_complex);
-    EXPECT_LE(used_time_simple, used_time_complex);
-
-    TestPerfTime(500, true, used_time_simple, pref_simple);
-    TestPerfTime(500, false, used_time_complex, pref_complex);
-    EXPECT_LE(used_time_simple, used_time_complex);
-
-    TestPerfTime(750, true, used_time_simple, pref_simple);
-    TestPerfTime(750, false, used_time_complex, pref_complex);
-    EXPECT_LE(used_time_simple, used_time_complex);
-
-    TestPerfTime(1000, true, used_time_simple, pref_simple);
-    TestPerfTime(1000, false, used_time_complex, pref_complex);
-    EXPECT_LE(used_time_simple, used_time_complex);
-}
-*/
 
 TEST_F(ATT_TEST_GENERAL_SOLVER_10, test_simple_pref)
 {

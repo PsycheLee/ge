@@ -395,6 +395,39 @@ def _build_pipe_costs(tiling_res, pipetype, has_summary):
     return costs
 
 
+def _build_row_base(op_name, cur_sched, tiling_res):
+    col_info = [op_name, cur_sched, tiling_res["tilingCaseId"]]
+    col_info.append(_build_tiling_info_str(tiling_res))
+    if ("block_dim" in tiling_res["occupy"]):
+        col_info.append(tiling_res["occupy"]["block_dim"])
+    else:
+        col_info.append(0)
+    return col_info
+
+
+def _build_summary_rows(col_info, tiling_res):
+    rows = []
+    test_num = len(list(tiling_res["real_cost"].values())[0])
+    for i in range(test_num):
+        cur_col_info = list(col_info)
+        for pipetype in sim_map.keys():
+            pipe_costs = _build_pipe_costs(tiling_res, pipetype, True)
+            cur_col_info.append(pipe_costs[0])
+            cur_col_info.append(pipe_costs[1])
+            if i < len(tiling_res["real_cost"].get(pipetype, [])):
+                cur_col_info.append(tiling_res["real_cost"][pipetype][i])
+            else:
+                cur_col_info.append(0)
+        rows.append(cur_col_info)
+    return rows
+
+
+def _build_no_summary_row(col_info, tiling_res):
+    for pipetype in sim_map.keys():
+        col_info += _build_pipe_costs(tiling_res, pipetype, False)
+    return col_info
+
+
 def _collect_output_rows(op_ret, has_summary):
     rows = []
     for op_name, input_ret in op_ret.items():
@@ -405,29 +438,11 @@ def _collect_output_rows(op_ret, has_summary):
                 for _, tiling_res in sched_ret[1].items():
                     if (not tiling_res["best_case"]) or (len(tiling_res["sim_cost"]) == 0):
                         continue
-                    col_info = [op_name, cur_sched, tiling_res["tilingCaseId"]]
-                    col_info.append(_build_tiling_info_str(tiling_res))
-                    if ("block_dim" in tiling_res["occupy"]):
-                        col_info.append(tiling_res["occupy"]["block_dim"])
-                    else:
-                        col_info.append(0)
+                    col_info = _build_row_base(op_name, cur_sched, tiling_res)
                     if has_summary:
-                        test_num = len(list(tiling_res["real_cost"].values())[0])
-                        for i in range(test_num):
-                            cur_col_info = list(col_info)
-                            for pipetype in sim_map.keys():
-                                pipe_costs = _build_pipe_costs(tiling_res, pipetype, True)
-                                cur_col_info.append(pipe_costs[0])
-                                cur_col_info.append(pipe_costs[1])
-                                if i < len(tiling_res["real_cost"].get(pipetype, [])):
-                                    cur_col_info.append(tiling_res["real_cost"][pipetype][i])
-                                else:
-                                    cur_col_info.append(0)
-                            rows.append(cur_col_info)
+                        rows.extend(_build_summary_rows(col_info, tiling_res))
                     else:
-                        for pipetype in sim_map.keys():
-                            col_info += _build_pipe_costs(tiling_res, pipetype, False)
-                        rows.append(col_info)
+                        rows.append(_build_no_summary_row(col_info, tiling_res))
                     break
     return rows
 
