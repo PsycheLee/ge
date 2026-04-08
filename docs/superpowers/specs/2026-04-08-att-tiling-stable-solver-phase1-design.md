@@ -172,6 +172,10 @@ libatt_tiling_solver_stable.a
 - `pgo_dir` 仅用于 PGO 相关 so/txt 文件
 - 新增同级目录 `common_src/` 存放公共 stable 产物
 
+第一阶段前置约束：
+- 普通 JIT / inductor / tf 场景都必须能解析到同一语义、可共享、可写的公共 `cache_dir`
+- 若某个场景无法提供公共 `cache_dir`，则该场景不进入 stable 复用路径，退化为原有路径
+
 第一阶段 stable solver 目录定为：
 
 ```cpp
@@ -206,6 +210,12 @@ cache_dir/
 - 编译选项摘要
 - 平台 / ABI 信息
 
+第一阶段实现中，`stable generator 相关源码` 采用**固定白名单文件集合**，至少包括：
+- `generator/stable/stable_solver_codegen.*`
+- `generator/stable/stable_manifest.*`
+- `generator/stable/stable_artifact_manager.*`
+- 第一阶段实际参与生成 solver stable 输出的 `axes_reorder_solver_code` 模板文件
+
 即：
 只要 stable 模板或编译环境变化，就重建 stable solver 产物。
 
@@ -219,6 +229,25 @@ cache_dir/
 失败策略：
 - 直接失败并上报 `stable.failed`
 - 不在等待者中自动接管重试
+- 第一阶段只在 `stable_version` 变化后允许重新尝试构建
+
+### 5.5 原子落盘约束
+为避免其他进程读到半成品目录，stable solver 产物必须采用：
+- 临时目录生成
+- 编译完成后原子 rename 到正式目录
+- 最后再写 `stable.ready`
+
+示例：
+
+```cpp
+cache_dir/common_src/<stable_version>/solver.tmp.<pid>/
+```
+
+构建完成后再原子切换为：
+
+```cpp
+cache_dir/common_src/<stable_version>/solver/
+```
 
 ---
 
@@ -338,6 +367,20 @@ Status GenerateStableSplitTilingFiles(..., StableSplitTilingResult &result);
 其中：
 - `stable_solver_files`：只包含第一阶段 solver stable 文件
 - `nonstable_files`：包含当前算子实例专属的 tiling 文件
+
+第一阶段建议 `stable_solver_files` 的 key 统一使用相对 solver 根目录的相对路径，例如：
+
+```cpp
+include/tiling_solver_types.h
+include/tiling_solver_class.h
+src/tiling_solver_func.cpp
+```
+
+这样上层落盘逻辑可以直接映射到：
+
+```cpp
+cache_dir/common_src/<stable_version>/solver/
+```
 
 ### 8.2 设计收益
 显式双 map 的好处：
@@ -483,6 +526,7 @@ stable_version
 ### 11.3 inductor 场景 compile 输入规则
 - `source_files` 中只放 **合并后的 nonstable 结果**
 - `stable_solver_files` 不参与 `CombineTilings`
+- inductor 的 `entry_source` 继续沿用当前 `CombineTilings` 的产物命名和入口规则，不因 stable 引入而改变
 - stable 仍通过统一的 include/lib 注入：
   - include_dirs += stable solver include
   - static_libs += stable solver `.a`
