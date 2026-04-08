@@ -39,17 +39,20 @@ stable/
 ```
 
 ### 2.2 非stable 样板
-必须继续按融合算子生成的内容：
+必须继续按融合算子生成的核心内容：
 
 ```cpp
-当前算子输出文件（保持现有协议）
+当前算子输出核心文件（保持现有协议）
   tiling_data.h
   tiling_func_common.h
   schedule_group_tail_tiling_func.cpp
   schedule_result*_g*.cpp
-  register/*
-  tiling/*
 ```
+
+说明：
+- `round_055` snapshot 中出现的 `register/`、`tiling/` 目录仅是分析/快照配套内容
+- 它们不作为本次 ATT stable/非stable 拆分设计中的“非stable核心样板”
+- 如果现有上层编译链路仍需要相关桩文件，则继续由现有调用者逻辑处理，不纳入本设计的拆分主体
 
 ### 2.3 第一阶段边界
 第一阶段只做：
@@ -63,20 +66,63 @@ stable/
 
 ---
 
-## 3. 设计原则
+## 3. 当前文件生成与编译链路职责
 
-### 3.1 不破坏现有文件生成协议
+这是本次设计的关键前提。
+
+### 3.1 ATT 层职责
+ATT 当前接口只负责：
+- 根据输入图/融合结果生成 Tiling 相关源码文本
+- 以 `文件名 -> 文件内容` 的 map 形式返回
+
+ATT **当前不负责**：
+- 创建目录
+- 真正写文件
+- 编译源码
+- 管理跨进程锁
+- 管理 cache 目录生命周期
+
+### 3.2 Codegen 层职责
+Codegen 层当前负责：
+- 调用 ATT / tiling 相关 generator
+- 汇总生成结果
+- 在不同场景下做一定的文件组织/合并
+
+已确认的一点：
+- **inductor 路径下会将拆分的 tiling 文件再次合并**，而不是按拆分文件协议直接落盘消费
+
+### 3.3 Compile / 上层调用者职责
+上层调用者负责：
+- 真正创建目录
+- 写入文件
+- 调用编译工具链
+- 管理 `cache_dir` / `pgo_dir` 等目录
+- 管理编译缓存与复用
+
+### 3.4 设计约束
+因此本次 stable/非stable 拆分必须遵守：
+
+> ATT 负责“产出 stable/nonstable 文件内容”；
+> Codegen/Compile 上层负责“落盘、建目录、编译、加锁、复用”。
+
+这意味着第一阶段不应将 `EnsureStableArtifactsReady()` 这类职责直接下沉到 ATT 内部执行，而应由上层调用者基于 ATT 输出结果来完成。
+
+---
+
+## 4. 设计原则
+
+### 4.1 不破坏现有文件生成协议
 ATT 当前生成的非stable 文件组织方式保持不变：
 - 不新增 `oo/` 目录语义
-- 不改现有桩文件（如 `register/tiling`）的输出路径
 - 不改现有 result/tail/common/data 文件名协议
+- 不强制改变现有上层写文件/合并文件方式
 
 本次改动只改变：
 - stable solver 的公共产物生成与复用方式
 - 当前非stable 文件的内容引用方式
 - compile 输入注入 include/lib 的方式
 
-### 3.2 场景兼容优先
+### 4.2 场景兼容优先
 必须兼容：
 - 普通 ATT JIT 路径
 - inductor 场景
@@ -84,11 +130,12 @@ ATT 当前生成的非stable 文件组织方式保持不变：
 
 兼容策略为：
 
-> ATT 内部先完成 stable 产物准备，再向各 compile 场景暴露兼容旧协议的非stable文件 + 增量 stable include/lib。
+> ATT 内部只提供 stable/nonstable 文件内容；
+> Codegen/Compile 上层先完成 stable 产物准备，再向各 compile 场景暴露兼容旧协议的非stable文件 + 增量 stable include/lib。
 
 inductor/tf 不直接理解 stable/非stable 语义。
 
-### 3.3 多进程并发而非多线程并发
+### 4.3 多进程并发而非多线程并发
 当前多个算子编译是多进程并发，而不是多线程并发。
 因此不能使用：
 - 进程内 mutex
@@ -102,9 +149,9 @@ inductor/tf 不直接理解 stable/非stable 语义。
 
 ---
 
-## 4. 第一阶段总体方案
+## 5. 第一阶段总体方案
 
-### 4.1 stable 产物形态
+### 5.1 stable 产物形态
 第一阶段 stable 产物为：
 
 - 头文件：solver stable headers
@@ -117,7 +164,7 @@ inductor/tf 不直接理解 stable/非stable 语义。
 libatt_tiling_solver_stable.a
 ```
 
-### 4.2 stable 目录
+### 5.2 stable 目录
 当前已有一个公共输出根语义：
 - `cache_dir`
 
@@ -153,7 +200,7 @@ cache_dir/
           stable.meta.json
 ```
 
-### 4.3 stable version 策略
+### 5.3 stable version 策略
 采用**保守型** version 计算策略，纳入：
 - stable generator 相关源码 hash
 - 编译选项摘要
@@ -162,7 +209,7 @@ cache_dir/
 即：
 只要 stable 模板或编译环境变化，就重建 stable solver 产物。
 
-### 4.4 多进程等待策略
+### 5.4 多进程等待策略
 - 首个进程负责生成并编译 stable solver
 - 其他进程阻塞等待
 - 等待直到：
@@ -175,9 +222,9 @@ cache_dir/
 
 ---
 
-## 5. 输出物划分
+## 6. 输出物划分
 
-### 5.1 stable 输出（第一阶段）
+### 6.1 stable 输出（第一阶段）
 第一阶段只输出 solver stable 文件：
 
 ```cpp
@@ -207,17 +254,15 @@ generator/solver_pass/axes_reorder_solver_code/
   axes_reorder_solver_main.cpp
 ```
 
-### 5.2 非stable 输出
-继续保留现有 ATT 生成协议：
+### 6.2 非stable 输出
+继续保留现有 ATT 输出协议：
 
 ```cpp
-当前算子输出文件
+当前算子输出核心文件
   tiling_data.h
   tiling_func_common.h
   schedule_group_tail_tiling_func.cpp
   schedule_result*_g*.cpp
-  register/*
-  tiling/*
 ```
 
 这些文件中：
@@ -226,9 +271,85 @@ generator/solver_pass/axes_reorder_solver_code/
 
 ---
 
-## 6. 需要新增的文件
+## 7. inductor / tf 场景梳理与修改点
 
-### 6.1 `att/generator/stable/stable_codegen_context.h`
+### 7.1 当前 inductor 场景
+从当前 codegen 逻辑可确认：
+
+```cpp
+Codegen::GenerateForInductor(...)
+  -> GenerateTilingForInductor(...)
+  -> CombineTilings(...)
+```
+
+即：
+- inductor 路径不会直接按“拆分文件集合”消费 ATT 输出
+- 而是会在 Codegen 层对 tiling 文件再次合并
+
+### 7.2 设计影响
+因此：
+- stable/非stable 拆分不能在 ATT 内直接假设最终落盘形态
+- ATT 只提供 stable/nonstable 文件内容
+- Codegen 层仍有权在 inductor 场景下继续合并非stable文件
+- 但 compile 输入中需要额外注入 stable solver include/lib
+
+### 7.3 tf 场景
+对于 tf 场景，当前设计要求同样成立：
+- tf 不直接感知 stable/非stable 概念
+- tf 只接收已整理好的 compile 输入
+- stable solver 通过额外 include/lib 注入
+
+### 7.4 场景兼容原则
+总结为：
+
+- ATT：只负责内容生成
+- Codegen：按场景组织/合并非stable内容
+- Compile/调用者：负责 stable 落盘、编译、锁和最终 compile 输入拼装
+
+---
+
+## 8. 修正后的接口设计
+
+### 8.1 ATT 侧接口设计
+ATT 第一阶段不负责直接执行 stable 构建，而是负责提供两类文件内容：
+
+#### 方案 A：显式双 map
+```cpp
+struct StableSplitTilingResult {
+  std::map<std::string, std::string> stable_solver_files;
+  std::map<std::string, std::string> nonstable_files;
+};
+```
+
+#### 方案 B：单 map + 文件角色分类（可兼容现有接口）
+```cpp
+std::map<std::string, std::string> tiling_file_name_to_content;
+// 由命名规则或额外 metadata 标识哪些属于 stable solver 文件
+```
+
+第一阶段推荐：
+- 保持与现有 map 风格兼容
+- 由上层根据命名/附加 metadata 区分 stable solver 文件与 nonstable 文件
+
+### 8.2 上层 Codegen / Compile 接口设计
+由上层调用者新增：
+
+```cpp
+EnsureStableSolverArtifactsReady(...)
+WriteStableSolverFiles(...)
+CompileStableSolverLibrary(...)
+BuildCompileInputsForScene(...)
+```
+
+即：
+- ATT 不直接调用 `EnsureStableArtifactsReady()`
+- 该职责属于 Codegen / Compile / 调用者层
+
+---
+
+## 9. 需要新增的文件
+
+### 9.1 `att/generator/stable/stable_codegen_context.h`
 职责：
 - 定义 stable 构建上下文与产物信息
 
@@ -253,11 +374,11 @@ struct StableArtifactInfo {
 };
 ```
 
-### 6.2 `att/generator/stable/stable_manifest.h/.cpp`
+### 9.2 `att/generator/stable/stable_manifest.h/.cpp`
 职责：
 - 负责写/读 `stable.meta.json`
 
-### 6.3 `att/generator/stable/stable_solver_codegen.h/.cpp`
+### 9.3 `att/generator/stable/stable_solver_codegen.h/.cpp`
 职责：
 - 负责生成 solver stable 文件内容
 - 输出：
@@ -265,19 +386,18 @@ struct StableArtifactInfo {
   - `tiling_solver_class.h`
   - `tiling_solver_func.cpp`
 
-### 6.4 `att/generator/stable/stable_artifact_manager.h/.cpp`
+### 9.4 `att/generator/stable/stable_artifact_manager.h/.cpp`
 职责：
 - 管理 stable solver 目录
 - 文件锁
 - ready/failed 状态文件
-- 触发 stable solver 文件生成
-- 触发现有编译工具链生成 `.a`
+- 触发 stable solver 文件落盘与编译（由上层调用）
 
 ---
 
-## 7. 需要修改的文件
+## 10. 需要修改的文件
 
-### 7.1 `att/CMakeLists.txt`
+### 10.1 `att/CMakeLists.txt`
 新增编译：
 
 ```cpp
@@ -289,35 +409,29 @@ generator/stable/stable_artifact_manager.cpp
 说明：
 这里编译的是 stable 生成器能力，不是直接在 GE 主构建时产出 solver stable `.a`。
 
-### 7.2 `att/gen_tiling_impl.h/.cpp`
-新增职责：
-- 构造 `StableCodegenContext`
-- 在生成当前算子非stable文件前调用：
+### 10.2 `att/gen_tiling_impl.h/.cpp`
+修改职责：
+- ATT 侧只负责构造 stable/nonstable 文件内容结果
+- 不直接在 ATT 内调用 `EnsureSolverStableReady()`
 
-```cpp
-EnsureSolverStableReady(...)
-```
-
-### 7.3 `att/generator/tiling_code_generator.h/.cpp`
+### 10.3 `att/generator/tiling_code_generator.h/.cpp`
 修改职责：
 - 只负责当前算子非stable文件生成
 - 非stable文件通过 include stable solver 头来引用 solver 能力
 - 不再重复生成完整 solver 主算法实现
 
-### 7.4 codegen / compile 输入拼装路径
-需要在 compile 输入阶段新增：
-- stable include dir
-- stable static lib
-- stable version 到 cache key
-
-但不向 inductor/tf 直接暴露 stable/非stable 概念。
+### 10.4 Codegen / Compile 上层调用链
+需要在上层调用链中新增：
+- stable solver 文件落盘
+- stable solver `.a` 编译
+- compile 输入注入 include/lib/version
 
 ---
 
-## 8. compile 输入设计
+## 11. compile 输入设计
 
-### 8.1 ATT 内部统一 compile inputs
-ATT 内部统一生成 compile inputs，再分别传给 inductor/tf。
+### 11.1 上层统一 compile inputs
+compile inputs 由上层统一组织，再分别传给 inductor/tf。
 
 建议结构：
 
@@ -332,7 +446,7 @@ struct TilingCompileInputs {
 };
 ```
 
-### 8.2 第一阶段注入内容
+### 11.2 第一阶段注入内容
 在原有 compile inputs 基础上新增：
 
 #### include_dirs 增加
@@ -350,21 +464,21 @@ cache_dir/common_src/<stable_version>/solver/lib/libatt_tiling_solver_stable.a
 stable_version
 ```
 
-### 8.3 场景兼容原则
+### 11.3 场景兼容原则
 - inductor/tf 仍然只看到原有非stable文件协议
 - stable 只作为额外 include/lib 注入
 - 场景方不负责等待锁、不负责判断 stable 是否 ready
 
 ---
 
-## 9. 跨进程构建机制
+## 12. 跨进程构建机制
 
-### 9.1 锁文件
+### 12.1 锁文件
 ```cpp
 state/build.lock
 ```
 
-### 9.2 成功标记
+### 12.2 成功标记
 ```cpp
 state/stable.ready
 ```
@@ -373,20 +487,20 @@ state/stable.ready
 - `libatt_tiling_solver_stable.a` 已成功生成
 - `stable.meta.json` 已写完
 
-### 9.3 失败标记
+### 12.3 失败标记
 ```cpp
 state/stable.failed
 ```
 写入失败摘要与时间。
 
-### 9.4 等待逻辑
+### 12.4 等待逻辑
 等待者阻塞等待，释放锁后重新检查：
 - 若 `stable.ready` 存在 -> 成功继续
 - 若 `stable.failed` 存在 -> 直接失败返回
 
 ---
 
-## 10. 第一阶段实施步骤
+## 13. 第一阶段实施步骤
 
 ### Step 1
 新增 stable 相关 4 组文件：
@@ -402,18 +516,15 @@ state/stable.failed
 实现 stable solver 文件生成（先不接编译）
 
 ### Step 4
-实现 stable solver `.a` 编译与 ready/failed 状态管理
+在上层调用链中实现 stable solver 文件落盘、`.a` 编译与 ready/failed 状态管理
 
 ### Step 5
-在 `gen_tiling_impl.cpp` 接入 `EnsureSolverStableReady`
-
-### Step 6
 让 ATT 当前非stable生成结果改为引用 stable solver 头，不再重复生成 solver 实现
 
-### Step 7
+### Step 6
 在 compile inputs 中注入 stable include/lib/version
 
-### Step 8
+### Step 7
 验证：
 - 单进程首次编译
 - 单进程复用
@@ -422,29 +533,29 @@ state/stable.failed
 
 ---
 
-## 11. 验证要求
+## 14. 验证要求
 
-### 11.1 功能验证
+### 14.1 功能验证
 1. 首次编译会生成 stable solver 产物
 2. 后续算子复用 stable solver `.a`
 3. 非stable 文件协议不变
 
-### 11.2 并发验证
+### 14.2 并发验证
 1. 多进程并发时只有一个进程真正 build stable solver
 2. 其他进程等待 ready/failed
 
-### 11.3 场景验证
+### 14.3 场景验证
 1. 普通 ATT JIT 可编
 2. inductor 可编
 3. tf 可编
 
-### 11.4 性能验证
+### 14.4 性能验证
 1. 执行性能不回退
 2. 第二个算子开始，编译开销下降
 
 ---
 
-## 12. 非目标
+## 15. 非目标
 第一阶段明确不做：
 - cache stable 化
 - math/common/runtime stable 编译复用
@@ -454,7 +565,7 @@ state/stable.failed
 
 ---
 
-## 13. 后续阶段展望
+## 16. 后续阶段展望
 第二阶段可扩展：
 - `tiling_cache_types.h`
 - `tiling_cache_common.h`
