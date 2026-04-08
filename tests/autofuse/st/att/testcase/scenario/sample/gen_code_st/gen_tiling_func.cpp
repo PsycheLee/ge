@@ -120,20 +120,57 @@ void CombineTilings(const std::map<std::string, std::string> &tilings, std::stri
     }
   }
 }
+void WriteTilingFuncFiles(const std::string &op_name,
+                          const std::map<std::string, std::string> &tiling_funcs) {
+  for (const auto &[key, value] : tiling_funcs) {
+    if (key == "TilingHead") {
+      std::ofstream oss;
+      oss.open("autofuse_tiling_func_common.h", std::ios::out);
+      oss << "#include \"" << op_name << "_tiling_data.h\"\n";
+      oss << value;
+      oss.close();
+    } else if (key == "TilingData" || key.find("TilingData") != std::string::npos) {
+      continue;
+    } else {
+      std::ofstream oss;
+      oss.open(op_name + "_" + key + "_" + "tiling_func.cpp", std::ios::out);
+      oss << value;
+      oss.close();
+    }
+  }
+}
+
+void GenAutofuseTiling(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
+                       std::map<std::string, std::string> &options) {
+  options.emplace(kGenTilingDataDef, "1");
+  GE_ASSERT_TRUE(GenTilingImpl(op_name, graphs, options), "Gen tiling implement failed.");
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  for (const auto &graph : graphs) {
+    ascir::ScheduleGroup schedule_group;
+    schedule_group.impl_graphs.emplace_back(graph);
+    ascir::ScheduledResult scheduled_result;
+    scheduled_result.schedule_groups.emplace_back(schedule_group);
+    scheduled_results.emplace_back(scheduled_result);
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
+  GE_ASSERT_TRUE(GenTilingImplAutoFuseV3(op_name, fused_schedule_result, options, tiling_funcs, true),
+                 "Gen tiling implement for autofuse failed.");
+  WriteTilingFuncFiles(op_name, tiling_funcs);
+}
+
 // arg1: tiling mode:[tiling_data, tiling_context]
 // arg2: output_path: default is "./"
 // arg3: op_name: default is "OpTest"
 int main(int32_t argc, char *argv[]) {
   std::string op_name = "OpTest";
   GE_ASSERT_TRUE(argc <= kMaxArgsSize, "Get argc[%d] is invalid, valid range is [0, %d].", argc, kMaxArgsSize);
-  // user graph define
   std::vector<ge::AscGraph> graphs;
   std::map<std::string, std::string> options;
   GE_ASSERT_SUCCESS(GenerateAscGraphs(graphs));
   GeneratorAttOptions(options);
-  // default options
   options["solver_type"] = "AxesReorder";
-  // gen tiling st
   InputArgs input_args;
   GE_ASSERT_SUCCESS(ParseInputArgs(argc, argv, input_args, options));
   int32_t size = 0;
@@ -145,45 +182,12 @@ int main(int32_t argc, char *argv[]) {
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
   GE_ASSERT_TRUE(size != 0,
                  "Please implement the Ascend graph construction first, then proceed with the gen code compilation.");
-  // gen tiling code
   if (input_args.scence == kAttToolScence) {
     GELOGI("Enter att tool scence.\n");
     GE_ASSERT_TRUE(GenTilingImpl(input_args.op_name, graphs, options), "Gen tiling implement failed.");
   } else if (input_args.scence == kAutofuseScence) {
     GELOGI("Enter att autofuse scence.\n");
-    // for gen tiling data
-    options.emplace(kGenTilingDataDef, "1");
-    GE_ASSERT_TRUE(GenTilingImpl(input_args.op_name, graphs, options), "Gen tiling implement failed.");
-    // for gen tiling func
-    ascir::FusedScheduledResult fused_schedule_result;
-    std::vector<ascir::ScheduledResult> scheduled_results;
-    for (const auto &graph : graphs) {
-      ascir::ScheduleGroup schedule_group;
-      schedule_group.impl_graphs.emplace_back(graph);
-      ascir::ScheduledResult scheduled_result;
-      scheduled_result.schedule_groups.emplace_back(schedule_group);
-      scheduled_results.emplace_back(scheduled_result);
-    }
-    fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
-    std::map<std::string, std::string> tiling_funcs;
-    GE_ASSERT_TRUE(GenTilingImplAutoFuseV3(input_args.op_name, fused_schedule_result, options, tiling_funcs, true),
-                   "Gen tiling implement for autofuse failed.");
-    for (const auto &[key, value] : tiling_funcs) {
-      if (key == "TilingHead") {
-        std::ofstream oss;
-        oss.open("autofuse_tiling_func_common.h", std::ios::out);
-        oss << "#include \"" << input_args.op_name << "_tiling_data.h\"\n";
-        oss << value;
-        oss.close();
-      } else if ((key == "TilingData") || (key.find("TilingData") != std::string::npos)) {
-        // doning nothing,在上面做过处理了
-      } else {
-        std::ofstream oss;
-        oss.open(input_args.op_name + "_" + key + "_" + "tiling_func.cpp", std::ios::out);
-        oss << value;
-        oss.close();
-      }
-    }
+    GenAutofuseTiling(input_args.op_name, graphs, options);
   }
   GELOGI("Gen tiling implement successfully.\n");
   GE_ASSERT_SUCCESS(GenExecTilingUtils::GenExecFunc(graphs, input_args));

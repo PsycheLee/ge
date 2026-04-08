@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -18,7 +18,7 @@
 namespace fs = std::filesystem;
 constexpr int32_t TILING_DATA_FILENAME_SUFFIX_LENGTH = 14;
 
-int main() {
+std::string FindTilingDataFile() {
   std::string tiling_data_filename = "tiling_data.h";
   try {
     for (const auto &entry : fs::directory_iterator(".")) {
@@ -36,10 +36,52 @@ int main() {
   } catch (const std::exception &e) {
     std::cerr << "Standard exception: " << e.what() << '\n';
   }
+  return tiling_data_filename;
+}
+
+void ProcessTilingDefField(const std::smatch &match, std::string &content,
+                           std::vector<std::string> &pass_data, std::string &print_data) {
+  content += "  " + match[1].str() + " " + match[2].str() + " = 0;\n";
+  pass_data.emplace_back("(tilingData)." + match[2].str() + " = tilingDataPointer->" + match[2].str() + ";");
+  print_data += "  std::cout << \" " + match[2].str() + ": \" << tilingData." + match[2].str() + " << std::endl;\n";
+}
+
+void ProcessArrayField(const std::smatch &match, std::string &content, std::vector<std::string> &pass_data) {
+  content += "  " + match[1].str() + " " + match[3].str() + "[" + match[2].str() + "] = 0;";
+  for (uint16_t i = 0; i < std::stoul(match[2].str()); ++i) {
+    std::string idx = std::to_string(i);
+    pass_data.emplace_back("(tilingData)." + match[2].str() + "[" + idx + "] = tilingDataPointer->" +
+                           match[2].str() + "[" + idx + "];");
+  }
+}
+
+void ProcessEndTilingDef(const std::string &struct_name, std::string &content,
+                         std::vector<std::string> &pass_data, const std::string &print_data) {
+  content += "};\n#pragma pack()\n\n";
+  content += "#define CONVERT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer) \\\n";
+  content += "  tilingStruct *tilingDataPointer = reinterpret_cast<tilingStruct *>((uint8_t *)(tilingPointer));\n\n";
+  content += "#define INIT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer) \\\n";
+  content += "  CONVERT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer);\n\n";
+  content += "#define GET_TILING_DATA(tilingData, tilingPointer)                    \\\n";
+  content += "  " + struct_name + " tilingData;                                      \\\n";
+  content += "  INIT_TILING_DATA(" + struct_name + ", tilingDataPointer, tilingPointer);    \\\n";
+  for (uint16_t i = 0; i < pass_data.size(); ++i) {
+    if (i != pass_data.size() - 1) {
+      content += "  " + pass_data[i] + "                   \\\n";
+    } else {
+      content += "  " + pass_data[i];
+    }
+  }
+  content += "\n\nvoid PrintTilingData(" + struct_name + "& tilingData) {\n";
+  content += "  std::cout << \"=======================================\" << std::endl;\n";
+  content += print_data;
+  content += "  std::cout << \"=======================================\" << std::endl;\n}\n\n";
+}
+
+std::string ParseTilingFile(const std::string &tiling_data_filename) {
   std::string struct_name;
   std::string line;
   std::string content;
-  std::string idx;
   std::string print_data;
   std::vector<std::string> pass_data;
   std::ifstream file(tiling_data_filename);
@@ -56,52 +98,22 @@ int main() {
       struct_name = "Pack" + match[1].str();
       content += "struct " + struct_name + " {\n";
     } else if (std::regex_search(line, match, pattern2)) {
-      content += "  " + match[1].str() + " " + match[2].str() + " = 0;\n";
-      pass_data.emplace_back("(tilingData)." + match[2].str() + " = tilingDataPointer->" + match[2].str() + ";");
-      print_data += "  std::cout << \" " + match[2].str() + ": \" << tilingData." + match[2].str() + " << std::endl;\n";
+      ProcessTilingDefField(match, content, pass_data, print_data);
     } else if (std::regex_search(line, match, pattern3)) {
-      content += "  " + match[1].str() + " " + match[3].str() + "[" + match[2].str() + "] = 0;";
-      for (uint16_t i = 0; i < std::stoul(match[2].str()); ++i) {
-        idx = std::to_string(i);
-        pass_data.emplace_back("(tilingData)." + match[2].str() + "[" + idx + "] = tilingDataPointer->" +
-                               match[2].str() + "[" + idx + "];");
-      }
+      ProcessArrayField(match, content, pass_data);
     } else if (std::regex_search(line, match, pattern4)) {
       content += "  " + match[1].str() + " " + match[2].str() + " = {};\n";
       pass_data.emplace_back("(tilingData)." + match[2].str() + " = tilingDataPointer->" + match[2].str() + ";");
     } else if (std::regex_search(line, match, pattern5)) {
-      content += "};\n";
-      content += "#pragma pack()\n";
-      content += "\n";
-
-      content += "#define CONVERT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer) \\\n";
-      content += "  tilingStruct *tilingDataPointer = reinterpret_cast<tilingStruct *>((uint8_t *)(tilingPointer));\n";
-      content += "\n";
-
-      content += "#define INIT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer) \\\n";
-      content += "  CONVERT_TILING_DATA(tilingStruct, tilingDataPointer, tilingPointer);\n";
-      content += "\n";
-
-      content += "#define GET_TILING_DATA(tilingData, tilingPointer)                    \\\n";
-      content += "  " + struct_name + " tilingData;                                      \\\n";
-      content += "  INIT_TILING_DATA(" + struct_name + ", tilingDataPointer, tilingPointer);    \\\n";
-      for (uint16_t i = 0; i < pass_data.size(); ++i) {
-        if (i != pass_data.size() - 1) {
-          content += "  " + pass_data[i] + "                   \\\n";
-        } else {
-          content += "  " + pass_data[i];
-        }
-      }
-      content += "\n";
-
-      content += "void PrintTilingData(" + struct_name + "& tilingData) {\n";
-      content += "  std::cout << \"=======================================\" << std::endl;\n";
-      content += print_data;
-      content += "  std::cout << \"=======================================\" << std::endl;\n";
-      content += "}\n";
-      content += "\n";
+      ProcessEndTilingDef(struct_name, content, pass_data, print_data);
     }
   }
+  return content;
+}
+
+int main() {
+  std::string tiling_data_filename = FindTilingDataFile();
+  std::string content = ParseTilingFile(tiling_data_filename);
   std::ofstream output_file("struct_info.h");
   if (output_file.is_open()) {
     output_file << content;

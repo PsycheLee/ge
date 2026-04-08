@@ -291,6 +291,30 @@ def display_res(tiling_ret, has_summary):
                 _print_sched_group(sched_group, sched_info, has_summary)
     print("")
 
+
+def _analyze_tiling_cases(op_name, tiling_infos, df):
+    sched_ret = dict()
+    for tiling_case, tiling_infomation in tiling_infos.items():
+        cur_case = "tilingCase{}".format(tiling_case)
+        tiling_res = {}
+        best_case, tiling_info = tiling_infomation
+        tiling_res["best_case"] = best_case
+        tiling_res["tilingCaseId"] = tiling_case
+        tiling_res["error_msg"] = ""
+        tiling_res["hardware_param"] = get_hardware_info(op_name, tiling_info)
+        tiling_res["pass_check"] = True
+        if (check_context(op_name, tiling_info)):
+            tiling_res["input_var"] = get_input_vars(op_name, tiling_case, tiling_info)
+        tiling_res["exec_iter"] = find_iter_num(op_name, tiling_info)
+        tiling_res["has_solution"] = find_solution(tiling_info)
+        if (tiling_res["has_solution"]):
+            solution_analysis(op_name, tiling_case, tiling_info, tiling_res, df)
+        else:
+            tiling_res["error_msg"] = obtain_error_log(op_name, tiling_info)
+        sched_ret[cur_case] = tiling_res
+    return sched_ret
+
+
 def analysis_info(info, df):
     case_infos = get_case(info)
     op_ret = dict()
@@ -301,32 +325,35 @@ def analysis_info(info, df):
             case_ret = dict()
             sched_result = get_sched_result(op_name, case_info)
             sched_groups = get_sched_group(op_name, case_info)
-            for sched_group, sched_info in sched_groups.items():
-                sched_ret = dict()
+            for sched_group, _ in sched_groups.items():
                 tiling_infos = get_graph(op_name, case_info)
-                for tiling_case, tiling_infomation in tiling_infos.items():
-                    cur_case = "tilingCase{}".format(tiling_case)
-                    tiling_res = {}
-                    best_case, tiling_info = tiling_infomation
-                    tiling_res["best_case"] = best_case
-                    tiling_res["tilingCaseId"] = tiling_case
-                    tiling_res["error_msg"] = ""
-                    tiling_res["hardware_param"] = get_hardware_info(op_name, tiling_info)
-
-                    tiling_res["pass_check"] = True
-                    if (check_context(op_name, tiling_info)):
-                        tiling_res["input_var"] = get_input_vars(op_name, tiling_case, tiling_info)
-                    tiling_res["exec_iter"] = find_iter_num(op_name, tiling_info)
-                    tiling_res["has_solution"] = find_solution(tiling_info)
-                    if (tiling_res["has_solution"]):
-                        solution_analysis(op_name, tiling_case, tiling_info, tiling_res, df)
-                    else:
-                        tiling_res["error_msg"] = obtain_error_log(op_name, tiling_info)
-                    sched_ret[cur_case] = tiling_res
+                sched_ret = _analyze_tiling_cases(op_name, tiling_infos, df)
                 case_ret[sched_group] = [is_sched_result(sched_group, sched_result), sched_ret]
             input_ret[cur_input] = case_ret
         op_ret[op_name] = input_ret
     return op_ret
+
+
+def _parse_csv_to_dataframe(profiler_path):
+    data_frame = dict()
+    header = dict()
+    with open(profiler_path, 'r') as file:
+        reader = csv.reader(file)
+        for i, row in enumerate(reader):
+            if i == 0:
+                for j, col_name in enumerate(row):
+                    header[col_name] = j
+            else:
+                if row[header["op_name"]] not in data_frame:
+                    data_frame[row[header["op_name"]]] = []
+                col_info = dict()
+                for key_name in sim_map.values():
+                    col_info[key_name] = row[header[key_name]]
+                for key_name in cycle_ref.values():
+                    col_info[key_name] = row[header[key_name]]
+                data_frame[row[header["op_name"]]].append(col_info)
+    return data_frame
+
 
 def get_data_frame(folder_path):
     csv_path = os.path.join(folder_path, "mindstudio_profiler_output")
@@ -334,79 +361,82 @@ def get_data_frame(folder_path):
         for file in os.listdir(csv_path):
             if file.endswith("op_summary"):
                 profiler_path = os.path.join(csv_path, file)
-                data_frame = dict()
-                header = dict()
-                with open(profiler_path, 'r') as file:
-                    reader = csv.reader(file)
-                    for i, row in enumerate(reader):
-                        if i == 0:
-                            for j, col_name in enumerate(row):
-                                header[col_name] = j
-                        else:
-                            if row[header["op_name"]] not in data_frame:
-                                data_frame[row[header["op_name"]]] = []
-                            col_info = dict()
-                            for key_name in sim_map.values():
-                                col_info[key_name] = row[header[key_name]]
-                            for key_name in cycle_ref.values():
-                                col_info[key_name] = row[header[key_name]]
-                            data_frame[row[header["op_name"]]].append(col_info)
-                return data_frame
+                return _parse_csv_to_dataframe(profiler_path)
     return None
 
-def output_res(op_ret, has_summary, output_path):
-    header = ["op_name", "sched group", "tilingCaseId", "tilingData", "block_dim"]
-    for pipetype in sim_map.keys():
-        header += ["sim_" + pipetype, pipetype + "_expr"]
-        if has_summary:
-            header.append("real_" + pipetype)
-    data = [header]
+
+def _build_tiling_info_str(tiling_res):
+    tiling_info = ""
+    for key, value in tiling_res["solution"].items():
+        if len(tiling_info) > 0:
+            tiling_info += ","
+        tiling_info += "{} = {}".format(key, value)
+    return tiling_info
+
+
+def _build_pipe_costs(tiling_res, pipetype, has_summary):
+    costs = []
+    if pipetype in tiling_res["sim_cost"]:
+        costs += [tiling_res["sim_cost"][pipetype], tiling_res["sim_expr"][pipetype]]
+    else:
+        costs += [0, 0]
+    if has_summary and pipetype in tiling_res["real_cost"]:
+        costs.append(tiling_res["real_cost"][pipetype])
+    elif has_summary:
+        costs.append(0)
+    return costs
+
+
+def _collect_output_rows(op_ret, has_summary):
+    rows = []
     for op_name, input_ret in op_ret.items():
-        for cur_input, case_ret in input_ret.items():
+        for _, case_ret in input_ret.items():
             for cur_sched, sched_ret in case_ret.items():
                 if not sched_ret[0]:
                     continue
-                for cur_case, tiling_res in sched_ret[1].items():
+                for _, tiling_res in sched_ret[1].items():
                     if (not tiling_res["best_case"]) or (len(tiling_res["sim_cost"]) == 0):
                         continue
-                    cur_cost = []
                     col_info = [op_name, cur_sched, tiling_res["tilingCaseId"]]
-                    tiling_info = ""
-                    for key, value in tiling_res["solution"].items():
-                        if len(tiling_info) > 0:
-                            tiling_info += ","
-                        tiling_info += "{} = {}".format(key, value)
-                    col_info.append(tiling_info)
+                    col_info.append(_build_tiling_info_str(tiling_res))
                     if ("block_dim" in tiling_res["occupy"]):
                         col_info.append(tiling_res["occupy"]["block_dim"])
                     else:
                         col_info.append(0)
                     if has_summary:
-                        for value in tiling_res["real_cost"].values():
-                            test_num = len(value)
-                            break
+                        test_num = len(list(tiling_res["real_cost"].values())[0])
                         for i in range(test_num):
-                            cur_col_info = [item for item in has_summary]
+                            cur_col_info = list(col_info)
                             for pipetype in sim_map.keys():
-                                if pipetype in tiling_res["sim_cost"]:
-                                    cur_col_info += [tiling_res["sim_cost"][pipetype],
-                                                     tiling_res["sim_expr"][pipetype]]
-                                else:
-                                    cur_col_info += [0, 0]
-                                if pipetype in tiling_res["real_cost"]:
+                                pipe_costs = _build_pipe_costs(tiling_res, pipetype, True)
+                                cur_col_info.append(pipe_costs[0])
+                                cur_col_info.append(pipe_costs[1])
+                                if i < len(tiling_res["real_cost"].get(pipetype, [])):
                                     cur_col_info.append(tiling_res["real_cost"][pipetype][i])
                                 else:
                                     cur_col_info.append(0)
-                            data.append(cur_col_info)
+                            rows.append(cur_col_info)
                     else:
                         for pipetype in sim_map.keys():
-                            if pipetype in tiling_res["sim_cost"]:
-                                col_info += [tiling_res["sim_cost"][pipetype],
-                                             tiling_res["sim_expr"][pipetype]]
-                            else:
-                                col_info += [0, 0]
-                        data.append(col_info)
+                            col_info += _build_pipe_costs(tiling_res, pipetype, False)
+                        rows.append(col_info)
                     break
+    return rows
+
+
+def _build_output_header(has_summary):
+    header = ["op_name", "sched group", "tilingCaseId", "tilingData", "block_dim"]
+    for pipetype in sim_map.keys():
+        header += ["sim_" + pipetype, pipetype + "_expr"]
+        if has_summary:
+            header.append("real_" + pipetype)
+    return header
+
+
+def output_res(op_ret, has_summary, output_path):
+    header = _build_output_header(has_summary)
+    rows = _collect_output_rows(op_ret, has_summary)
+    data = [header] + rows
     with open(output_path, mode="w", newline='') as f:
         writer = csv.writer(f)
         writer.writerows(data)

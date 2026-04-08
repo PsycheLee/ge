@@ -188,12 +188,11 @@ void BuildDropoutNodes(ge::AscGraph &graph, int32_t &exec_order, std::initialize
   InitNode(storeVec1Res, exec_order, bmm1ResAxis, ge::DT_FLOAT16, vec1ResRepeat, vec1ResStride);
 }
 
-void BuildVec2Nodes(ge::AscGraph &graph, int32_t &exec_order, std::initializer_list<int64_t> bmm2ResAxis,
-                    std::initializer_list<ge::Expression> vec2ResRepeat,
-                    std::initializer_list<ge::Expression> vec2ResStride, const ge::Expression &B,
-                    const ge::Expression &N, const ge::Expression &G, const ge::Expression &S1,
-                    const ge::Expression &S2, const ge::Expression &D, const ge::Expression &ONE,
-                    const ge::Expression &ZERO) {
+AscOpOutput CreateBmm2ValueNode(ge::AscGraph &graph, int32_t &exec_order,
+                                std::initializer_list<int64_t> bmm2ResAxis,
+                                const ge::Expression &B, const ge::Expression &N, const ge::Expression &G,
+                                const ge::Expression &S1, const ge::Expression &S2, const ge::Expression &D,
+                                const ge::Expression &ONE, const ge::Expression &ZERO) {
   Data value("value", graph);
   value.format = ge::FORMAT_ND;
   value.attr.sched.exec_order = exec_order++;
@@ -212,9 +211,18 @@ void BuildVec2Nodes(ge::AscGraph &graph, int32_t &exec_order, std::initializer_l
   *bmm2.y.axis = bmm2ResAxis;
   *bmm2.y.repeats = {B, N, G, S1, ONE, D, ONE};
   *bmm2.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO};
+  return bmm2.y;
+}
 
+void BuildVec2Nodes(ge::AscGraph &graph, int32_t &exec_order, std::initializer_list<int64_t> bmm2ResAxis,
+                    std::initializer_list<ge::Expression> vec2ResRepeat,
+                    std::initializer_list<ge::Expression> vec2ResStride, const ge::Expression &B,
+                    const ge::Expression &N, const ge::Expression &G, const ge::Expression &S1,
+                    const ge::Expression &S2, const ge::Expression &D, const ge::Expression &ONE,
+                    const ge::Expression &ZERO) {
+  auto bmm2_out = CreateBmm2ValueNode(graph, exec_order, bmm2ResAxis, B, N, G, S1, S2, D, ONE, ZERO);
   Load load2("load2");
-  load2.x = bmm2.y;
+  load2.x = bmm2_out;
   InitNode(load2, exec_order, bmm2ResAxis, ge::DT_FLOAT, vec2ResRepeat, vec2ResStride);
 
   Workspace addResOut("addResOut", graph);

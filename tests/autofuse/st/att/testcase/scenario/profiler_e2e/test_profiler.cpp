@@ -88,6 +88,4 @@ TEST_F(TestProfiler, test_profiler_without_sched) {
   EXPECT_EQ(ret, 0);
   ret = std::system("python3 profiler.py --log_path=./info.log > result.txt");
   EXPECT_EQ(ret, 0);
-  //  EXPECT_TRUE(CheckResult("Op Name: OpTest"));
-  //  EXPECT_TRUE(CheckResult("Case: case1"));
 }
