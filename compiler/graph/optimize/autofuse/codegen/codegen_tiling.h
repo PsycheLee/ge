@@ -13,8 +13,11 @@
 #include <sstream>
 #include "ascir.h"
 #include "schedule_result.h"
+#include "gen_tiling_impl.h"
 
 namespace codegen {
+using StableSplitTilingResult = att::StableSplitTilingResult;
+
 const std::string kTilingHeadIdentify = "TilingHead";
 const std::string kTilingDataIdentify = "TilingData";
 const std::string kTilingHeadGuard = "__AUTOFUSE_TILING_FUNC_COMMON_H__";
@@ -27,7 +30,13 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
   using TilingLibCodegenFunc = bool (*)(const std::string &op_name,
                                         const ::ascir::FusedScheduledResult& fused_schedule_result,
                                         std::map<std::string, std::string> &options,
-                                        std::map<std::string, std::string> &tiling_file_name_to_content, bool is_inductor_scene);
+                                        std::map<std::string, std::string> &tiling_file_name_to_content,
+                                        bool is_inductor_scene);
+  using TilingLibCodegenSplitFunc = bool (*)(const std::string &op_name,
+                                             const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                             std::map<std::string, std::string> &options,
+                                             att::StableSplitTilingResult &tiling_result,
+                                             bool is_inductor_scene);
   struct PgoShapeStringStream {
     std::stringstream shape_dim_def;
     std::stringstream tiling_set_shape_dim;
@@ -42,6 +51,12 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                                 const std::string &core_num) const;
     std::map<std::string, std::string> GenerateForInductor(
         const ::ascir::FusedScheduledResult &fused_schedule_result) const;
+    StableSplitTilingResult GenerateStableSplit(
+        const ::ascir::FusedScheduledResult &fused_schedule_result,
+        const std::map<std::string, std::string> &shape_info,
+        const std::string &pgo_dir,
+        const std::string &core_num,
+        bool is_inductor_scene) const;
 
     std::string GenerateForPgo(const ::ascir::FusedScheduledResult &fused_schedule_result, const std::string& pgo_dir) const;
     std::string GetTilingIncludeHead(bool is_cv = false) const;
@@ -180,6 +195,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                         const std::string &pgo_dir) const;
     std::string GenAscirTilingAndLaunchFunc(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
+    TilingLibCodegenSplitFunc codegen_split_func_{nullptr};
     bool enable_autofuse_pgo_{false};
   };
   }  // namespace codegen
