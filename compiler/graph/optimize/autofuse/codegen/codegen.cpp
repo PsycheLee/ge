@@ -105,13 +105,14 @@ Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_sch
                                     CodegenResult &result) const {
   GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, true), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
-  auto tiling_file_name_to_content = GenerateTilingForInductor(fused_schedule_result);
-  for (const auto &[key, value] : tiling_file_name_to_content) {
+  auto split_result = GenerateStableSplit(fused_schedule_result, {}, "", "0", true);
+  result.stable_solver_files = split_result.stable_solver_files;
+  for (const auto &[key, value] : split_result.nonstable_files) {
     (void)key;
     GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
                            value.c_str());
   }
-  GE_CHK_STATUS_RET(CombineTilings(tiling_file_name_to_content, result.tiling));
+  GE_CHK_STATUS_RET(CombineTilings(split_result.nonstable_files, result.tiling));
   return ge::SUCCESS;
 }
 
@@ -119,13 +120,14 @@ Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
                          const ascir::FusedScheduledResult &fused_schedule_result, CodegenResult &result) const {
   GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, false), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
-  auto tiling_file_name_to_content = GenerateTiling(fused_schedule_result, shape_info, "", "0");
-  for (const auto &[key, value] : tiling_file_name_to_content) {
+  auto split_result = GenerateStableSplit(fused_schedule_result, shape_info, "", "0", false);
+  result.stable_solver_files = split_result.stable_solver_files;
+  for (const auto &[key, value] : split_result.nonstable_files) {
     (void)key;
     GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
                            value.c_str());
   }
-  GE_CHK_STATUS_RET(CombineTilings(tiling_file_name_to_content, result.tiling));
+  GE_CHK_STATUS_RET(CombineTilings(split_result.nonstable_files, result.tiling));
 
   return ge::SUCCESS;
 }
@@ -146,6 +148,14 @@ std::map<std::string, std::string> Codegen::GenerateTiling(
     const std::map<std::string, std::string> &shape_info, const std::string &pgo_dir,
     const std::string &core_num) const {
   return this->tiling_lib_.Generate(fused_schedule_result, shape_info, pgo_dir, core_num);
+}
+
+StableSplitTilingResult Codegen::GenerateStableSplit(
+    const ascir::FusedScheduledResult &fused_schedule_result,
+    const std::map<std::string, std::string> &shape_info, const std::string &pgo_dir,
+    const std::string &core_num, bool is_inductor_scene) const {
+  return this->tiling_lib_.GenerateStableSplit(fused_schedule_result, shape_info, pgo_dir, core_num,
+                                               is_inductor_scene);
 }
 
 std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
