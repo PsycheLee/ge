@@ -4042,7 +4042,7 @@ ge::ComputeGraphPtr ShareGraph::AddNegFusedGraph(size_t dims_size) {
  *                     |
  *                    mul
  *                /          \
- *              add0        load2
+ *             truediv      load2
  *            /       \       |
  *       broadcast1  load0  data2
  *            |        |
@@ -4103,17 +4103,17 @@ static void CreateBrcInlineAscGraph(ge::AscGraph& graph, size_t dims_size) {
   broadcast1.y.dtype = ge::DataType::DT_FLOAT;
   broadcast1.attr.api.unit = ComputeUnit::kUnitVector;
 
-  ge::ascir_op::Add add0("add0");
-  add0.x1 = load0.y;
-  add0.x2 = broadcast1.y;
-  add0.attr.api.compute_type = ComputeType::kComputeElewise;
-  add0.attr.api.type = ge::ApiType::kAPITypeCompute;
-  add0.attr.sched.axis = {z0.id, z1.id};
-  *add0.y.axis = {z0.id, z1.id};
-  *add0.y.repeats = {s0, s1};
-  *add0.y.strides = {s1, One};
-  add0.y.dtype = ge::DataType::DT_FLOAT;
-  add0.attr.api.unit = ComputeUnit::kUnitVector;
+  ge::ascir_op::TrueDiv truediv("truediv");
+  truediv.x1 = load0.y;
+  truediv.x2 = broadcast1.y;
+  truediv.attr.api.compute_type = ComputeType::kComputeElewise;
+  truediv.attr.api.type = ge::ApiType::kAPITypeCompute;
+  truediv.attr.sched.axis = {z0.id, z1.id};
+  *truediv.y.axis = {z0.id, z1.id};
+  *truediv.y.repeats = {s0, s1};
+  *truediv.y.strides = {s1, One};
+  truediv.y.dtype = ge::DataType::DT_FLOAT;
+  truediv.attr.api.unit = ComputeUnit::kUnitVector;
 
   ge::ascir_op::Data x2("x2", graph);
   x2.attr.api.compute_type = ComputeType::kComputeInvalid;
@@ -4134,7 +4134,7 @@ static void CreateBrcInlineAscGraph(ge::AscGraph& graph, size_t dims_size) {
 
   ge::ascir_op::Mul mul0("mul0");
   mul0.x1 = load2.y;
-  mul0.x2 = add0.y;
+  mul0.x2 = truediv.y;
   mul0.attr.api.compute_type = ComputeType::kComputeElewise;
   mul0.attr.api.type = ge::ApiType::kAPITypeCompute;
   mul0.attr.sched.axis = {z0.id, z1.id};
@@ -8381,6 +8381,40 @@ static void CreateTrueDivBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
   ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
 
+static void CreateTrueDivAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.y.dtype = ge::DataType::DT_FLOAT;
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Data x2("data1", graph);
+  x2.y.dtype = ge::DataType::DT_FLOAT;
+  x2.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::TrueDiv trueDiv("trueDiv");
+  trueDiv.x1 = x1Local.y;
+  trueDiv.x2 = x2Local.y;
+  trueDiv.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = trueDiv.y;
+  x_out.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
 ge::ComputeGraphPtr ShareGraph::TrueDivBf16FusedGraph(size_t dims_size) {
   auto builder = GraphBuilder("truediv_bf16_test");
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
@@ -8401,6 +8435,33 @@ ge::ComputeGraphPtr ShareGraph::TrueDivBf16FusedGraph(size_t dims_size) {
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("truediv_bf16");
   CreateTrueDivBf16AscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+ge::ComputeGraphPtr ShareGraph::TrueDivFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("truediv_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("truediv");
+  CreateTrueDivAscGraph(sub_graph, dims_size);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);

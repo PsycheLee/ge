@@ -14,12 +14,21 @@
 namespace codegen {
 class TrueDivApiCall final : public ApiCall {
 public:
- using ApiCall::Generate;
- explicit TrueDivApiCall(const std::string &api_name) : ApiCall(api_name) {}
- ~TrueDivApiCall() final = default;
- Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                 const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
+  using ApiCall::Generate;
+  explicit TrueDivApiCall(const std::string &api_name) : ApiCall(api_name) {}
+  ~TrueDivApiCall() final = default;
+  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
+  Status Init(const ascir::NodeView &node) override;
+private:
+  Status BrcInlineGenerate(const TPipe &tpipe,
+    const std::vector<ascir::AxisId> &current_axis,
+    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+    const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+private:
+  bool generalized_brc_inline_scene = false;
+  std::vector<uint8_t> input_idx_2_brc_inline;
 };
 }
 #endif // __AUTOFUSE_TRUEDIV_API_CALL_H__

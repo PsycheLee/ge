@@ -36,7 +36,7 @@ TEST_P(E2E_BackendBrcInline_Code, CalculateCorrect) {
   srand(1);
   for (int i = 0; i < test_size; i++) {
     if (i < test_shape[1]) {
-      input1[i] = i;
+      input1[i] = i + 1;
     }
     input0[i] = rand() / (double)RAND_MAX;
     input2[i] = rand() / (double)RAND_MAX;
