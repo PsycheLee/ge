@@ -503,7 +503,7 @@ const std::string ge_error_code = R"(
       "errClass": "GE Errors",
       "errTitle": "Invalid_Argument",
       "ErrCode": "E10051",
-      "ErrMessage": "Value %s for parameter --job_id exceeds the allowed maximum %s.",
+      "ErrMessage": "Value %s for parameter job_id exceeds the allowed maximum length %s.",
       "Arglist": "id, length",
       "suggestion": {
         "Possible Cause": "N/A",
