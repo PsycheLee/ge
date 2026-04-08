@@ -85,6 +85,10 @@ class ModelBuilder {
 
   Status SetInputOutputDesc();
 
+  void SetNodeFormatToND(const ge::OpDescPtr &node_op_desc) const;
+
+  void AlignWeightOffset();
+
   Status AdjustInputTensorFlag() const;
 
   Status BuildModelDef(ge::Model &model);
