@@ -233,7 +233,7 @@ target_link_libraries(fe_ut PRIVATE
         lowering
         graph
         metadef
-#        graph_base
+        graph_base_pkg
         register
         opp_registry
         op_tiling_rt2_stub
