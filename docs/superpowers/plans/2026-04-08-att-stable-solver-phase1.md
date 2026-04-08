@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 将 ATT 生成的 TilingFunc 中 solver 相关 stable 内容拆出为公共静态库 `libatt_tiling_solver_stable.a`，由上层调用者负责落盘、编译与跨进程复用，同时保持 ATT 当前 nonstable 文件输出协议不变。
+**Goal:** 将 ATT 生成的 TilingFunc 中 solver 相关 stable 内容拆出为公共静态库 `libatt_tiling_solver_stable.a`，由 Codegen/Compile 上层负责落盘、编译与跨进程复用，同时保持 ATT 当前 nonstable 文件输出协议不变。
 
-**Architecture:** ATT 第一阶段改为显式返回 `stable_solver_files` 与 `nonstable_files` 两份源码 map；Codegen/Compile 上层将 stable solver 文件落盘到 `cache_dir/common_src/<stable_version>/solver/`，通过文件锁和 ready/failed 状态管理跨进程复用，再把 stable include/lib 注入普通、inductor、tf 三类 compile 输入。inductor 仅对 `nonstable_files` 执行 `CombineTilings`，stable 路径与 tf/普通场景统一。
+**Architecture:** ATT 第一阶段显式返回 `stable_solver_files` 与 `nonstable_files` 两份源码 map；Codegen/Compile 上层将 stable solver 文件落盘到 `cache_dir/common_src/<stable_version>/solver/`，通过文件锁和 ready/failed 状态管理跨进程复用，再把 stable include/lib 注入普通、inductor、tf 三类 compile 输入。inductor 仅对 `nonstable_files` 执行 `CombineTilings`，stable 路径与 tf/普通场景统一。
 
-**Tech Stack:** C++17、ATT generator、autofuse codegen、现有 compile 工具链、文件锁（flock/fcntl）、git worktree
+**Tech Stack:** C++17、ATT generator、autofuse codegen、autofuse compiler/python 脚本、现有 compile 工具链、文件锁（flock/fcntl）、git worktree
 
 ---
 
@@ -14,23 +14,25 @@
 
 ### 新增文件
 - `compiler/graph/optimize/autofuse/att/generator/stable/stable_codegen_context.h` — 定义 stable 构建上下文与产物信息结构。
-- `compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.h` — 声明 stable meta 文件读写接口。
-- `compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.cpp` — 实现 stable.meta.json 的写入/读取。
 - `compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.h` — 声明 solver stable 文件生成器。
 - `compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.cpp` — 从 ATT solver 模板生成 `tiling_solver_types.h`、`tiling_solver_class.h`、`tiling_solver_func.cpp`。
-- `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h` — 声明 stable solver 产物管理接口。
-- `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp` — 负责 version 目录、文件锁、临时目录原子落盘、`.a` 编译与 ready/failed 状态。
 
-### 修改文件
+### 修改文件（ATT 层）
 - `compiler/graph/optimize/autofuse/att/CMakeLists.txt` — 编译 stable 生成器能力源文件。
 - `compiler/graph/optimize/autofuse/att/gen_tiling_impl.h` — 暴露 stable split 结果结构或相关接口声明。
 - `compiler/graph/optimize/autofuse/att/gen_tiling_impl.cpp` — ATT 侧返回显式双 map：`stable_solver_files` / `nonstable_files`。
 - `compiler/graph/optimize/autofuse/att/generator/tiling_code_generator.h` — 扩展生成配置，支持 nonstable 引用 stable solver 头。
 - `compiler/graph/optimize/autofuse/att/generator/tiling_code_generator.cpp` — 停止重复生成 solver 主算法实现，只在 nonstable 文件中 include stable solver 头。
-- `compiler/graph/optimize/autofuse/codegen/codegen.h` — 若需要，扩展 codegen 结果结构以承载 stable/nonstable 双 map 或 compile 输入附加字段。
+
+### 修改文件（Codegen / Compile 上层）
+- `compiler/graph/optimize/autofuse/codegen/codegen.h` — 扩展 codegen 结果结构或 compile 输入结构，承载 stable/nonstable 双 map 与 stable compile 输入附加字段。
 - `compiler/graph/optimize/autofuse/codegen/codegen.cpp` — inductor 仅对 `nonstable_files` 执行 `CombineTilings`，并把 stable include/lib/version 注入 compile 输入。
-- `compiler/graph/optimize/autofuse/codegen/codegen_tiling.h` — 若需要，声明新的 stable split 生成接口。
-- `compiler/graph/optimize/autofuse/codegen/codegen_tiling.cpp` — 实现/接线 stable split 生成、inductor nonstable 合并与稳定产物路径注入。
+- `compiler/graph/optimize/autofuse/codegen/codegen_tiling.h` — 声明新的 stable split 生成接口。
+- `compiler/graph/optimize/autofuse/codegen/codegen_tiling.cpp` — 接线 stable split 生成、inductor nonstable 合并与稳定产物路径注入。
+- `compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py` — tf 场景 host 编译入口，接收 stable include/lib 参数并把 stable 目录透传给编译脚本。
+- `compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py` — inductor/common host-device 链接脚本，支持稳定 solver include/lib 注入。
+- `compiler/graph/optimize/autofuse/compiler/python/asc_codegen_compile.py` — tf 场景完整编译链路，接收并透传 stable solver 相关参数。
+- `compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py` — 若 compile options / link inputs 需要扩展，补充 stable 参数接入。
 
 ### 只读参考文件（不直接改动，作为 stable 生成模板来源）
 - `compiler/graph/optimize/autofuse/att/generator/solver_pass/axes_reorder_solver_code/axes_reorder_solver_class_def.cpp`
@@ -47,26 +49,22 @@
 ### 测试 / 验证关注点
 - ATT 侧 stable/nonstable 双 map 内容正确性。
 - stable 目录：`cache_dir/common_src/<stable_version>/solver/`。
-- 多进程锁与 `stable.ready` / `stable.failed` 行为。
+- Codegen/Compile 上层的多进程锁与 `stable.ready` / `stable.failed` 行为。
 - 普通 / inductor / tf 三场景 compile 输入是否正确注入 stable include/lib。
 - inductor 仅合并 nonstable，stable 不参与 `CombineTilings`。
 
 ---
 
-### Task 1: 新增 stable 基础结构与 CMake 接线
+### Task 1: 新增 ATT stable solver 生成器骨架
 
 **Files:**
 - Create: `compiler/graph/optimize/autofuse/att/generator/stable/stable_codegen_context.h`
-- Create: `compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.h`
-- Create: `compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.cpp`
 - Create: `compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.h`
 - Create: `compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.cpp`
-- Create: `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h`
-- Create: `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp`
 - Modify: `compiler/graph/optimize/autofuse/att/CMakeLists.txt`
 - Test: `ninja ge_ir_proto -v`（或当前工程最小可编目标）
 
-- [ ] **Step 1: 写一个最小可编接口清单（头文件内容先占位但不留 TODO）**
+- [ ] **Step 1: 新增 stable 上下文与最小生成器接口**
 
 ```cpp
 // compiler/graph/optimize/autofuse/att/generator/stable/stable_codegen_context.h
@@ -84,14 +82,6 @@ struct StableCodegenContext {
   std::string compiler_id;
   std::string abi_tag;
   std::string compile_flags_digest;
-};
-
-struct StableArtifactInfo {
-  bool ready = false;
-  std::string version;
-  std::string root_dir;
-  std::string include_dir;
-  std::string lib_path;
 };
 
 }  // namespace ge::autofuse::att
@@ -123,50 +113,7 @@ class StableSolverCodegen {
 #endif
 ```
 
-```cpp
-// compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h
-#ifndef COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_ATT_GENERATOR_STABLE_STABLE_ARTIFACT_MANAGER_H_
-#define COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_ATT_GENERATOR_STABLE_STABLE_ARTIFACT_MANAGER_H_
-
-#include <map>
-#include <string>
-
-#include "compiler/graph/optimize/autofuse/att/generator/stable/stable_codegen_context.h"
-#include "graph/status.h"
-
-namespace ge::autofuse::att {
-
-class StableArtifactManager {
- public:
-  Status EnsureSolverStableReady(const StableCodegenContext &ctx,
-                                 const std::map<std::string, std::string> &stable_solver_files,
-                                 StableArtifactInfo &artifact) const;
-};
-
-}  // namespace ge::autofuse::att
-
-#endif
-```
-
 - [ ] **Step 2: 先写最小实现，保证新增文件能进编译**
-
-```cpp
-// compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.cpp
-#include "compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.h"
-
-namespace ge::autofuse::att {
-
-Status WriteStableManifest(const StableCodegenContext &, const StableArtifactInfo &,
-                           const std::map<std::string, std::string> &) {
-  return SUCCESS;
-}
-
-Status ReadStableManifest(const std::string &, StableArtifactInfo &) {
-  return SUCCESS;
-}
-
-}  // namespace ge::autofuse::att
-```
 
 ```cpp
 // compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.cpp
@@ -183,29 +130,10 @@ Status StableSolverCodegen::Generate(const StableCodegenContext &,
 }  // namespace ge::autofuse::att
 ```
 
-```cpp
-// compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp
-#include "compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h"
-
-namespace ge::autofuse::att {
-
-Status StableArtifactManager::EnsureSolverStableReady(const StableCodegenContext &,
-                                                      const std::map<std::string, std::string> &,
-                                                      StableArtifactInfo &artifact) const {
-  artifact = {};
-  return SUCCESS;
-}
-
-}  // namespace ge::autofuse::att
-```
-
 - [ ] **Step 3: 在 `att/CMakeLists.txt` 接线新增源文件**
 
 ```cmake
-# add these source files into the existing ATT target source list
-compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.cpp
 compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.cpp
-compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp
 ```
 
 - [ ] **Step 4: 编译验证新增模块不破坏工程**
@@ -219,111 +147,12 @@ Expected: 编译通过；若该目标不覆盖 ATT，则运行当前工程中最
 git add \
   compiler/graph/optimize/autofuse/att/CMakeLists.txt \
   compiler/graph/optimize/autofuse/att/generator/stable/stable_codegen_context.h \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.h \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.cpp \
   compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.h \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.cpp \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp
-git commit -m "feat: add ATT stable solver scaffolding"
+  compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.cpp
+git commit -m "feat: add ATT stable solver codegen scaffolding"
 ```
 
-### Task 2: 实现 stable version 与目录布局规则
-
-**Files:**
-- Modify: `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h`
-- Modify: `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp`
-- Modify: `compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.h`
-- Modify: `compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.cpp`
-- Test: 手工运行相关 helper 的 UT/最小驱动（若无 UT 则通过日志与目录结果验证）
-
-- [ ] **Step 1: 定义路径 helper 与 version 计算接口**
-
-```cpp
-// in stable_artifact_manager.h
-class StableArtifactManager {
- public:
-  Status EnsureSolverStableReady(const StableCodegenContext &ctx,
-                                 const std::map<std::string, std::string> &stable_solver_files,
-                                 StableArtifactInfo &artifact) const;
-
- private:
-  std::string BuildStableSolverVersion(const StableCodegenContext &ctx) const;
-  std::string GetCommonSrcRoot(const StableCodegenContext &ctx) const;
-  std::string GetStableSolverRoot(const StableCodegenContext &ctx) const;
-  std::string GetStableSolverTmpRoot(const StableCodegenContext &ctx, int pid) const;
-  std::string GetBuildLockFile(const std::string &solver_root) const;
-  std::string GetReadyFile(const std::string &solver_root) const;
-  std::string GetFailedFile(const std::string &solver_root) const;
-  std::string GetManifestFile(const std::string &solver_root) const;
-};
-```
-
-- [ ] **Step 2: 实现固定白名单 version 计算**
-
-```cpp
-std::string StableArtifactManager::BuildStableSolverVersion(const StableCodegenContext &ctx) const {
-  std::string digest = ctx.compiler_id + "|" + ctx.abi_tag + "|" + ctx.compile_flags_digest;
-  digest += "|stable_solver_codegen";
-  digest += "|stable_manifest";
-  digest += "|stable_artifact_manager";
-  digest += "|axes_reorder_solver_code";
-  return std::to_string(std::hash<std::string>{}(digest));
-}
-```
-
-- [ ] **Step 3: 实现目录规则，固定落到 `cache_dir/common_src/<stable_version>/solver/`**
-
-```cpp
-std::string StableArtifactManager::GetCommonSrcRoot(const StableCodegenContext &ctx) const {
-  return ctx.cache_dir + "/common_src";
-}
-
-std::string StableArtifactManager::GetStableSolverRoot(const StableCodegenContext &ctx) const {
-  return GetCommonSrcRoot(ctx) + "/" + ctx.stable_version + "/solver";
-}
-
-std::string StableArtifactManager::GetStableSolverTmpRoot(const StableCodegenContext &ctx, int pid) const {
-  return GetCommonSrcRoot(ctx) + "/" + ctx.stable_version + "/solver.tmp." + std::to_string(pid);
-}
-```
-
-- [ ] **Step 4: 实现 manifest 基本写入字段**
-
-```cpp
-Status WriteStableManifest(const StableCodegenContext &ctx, const StableArtifactInfo &artifact,
-                           const std::map<std::string, std::string> &stable_solver_files) {
-  std::ofstream out(artifact.root_dir + "/state/stable.meta.json");
-  out << "{\n";
-  out << "  \"version\": \"" << artifact.version << "\",\n";
-  out << "  \"compiler_id\": \"" << ctx.compiler_id << "\",\n";
-  out << "  \"abi_tag\": \"" << ctx.abi_tag << "\",\n";
-  out << "  \"compile_flags_digest\": \"" << ctx.compile_flags_digest << "\",\n";
-  out << "  \"stable_solver_file_count\": " << stable_solver_files.size() << "\n";
-  out << "}\n";
-  return out.good() ? SUCCESS : FAILED;
-}
-```
-
-- [ ] **Step 5: 验证路径与 version 结果稳定**
-
-Run: 通过最小调用链打印或日志输出 `stable_version`、`common_src`、`solver root`
-Expected:
-- 同样输入多次输出完全一致
-- 输出路径包含 `cache_dir/common_src/<stable_version>/solver`
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.h \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_manifest.cpp
-git commit -m "feat: add ATT stable solver version and layout rules"
-```
-
-### Task 3: 生成 ATT 显式双 map 结果结构
+### Task 2: ATT 显式输出 stable/nonstable 双 map
 
 **Files:**
 - Modify: `compiler/graph/optimize/autofuse/att/gen_tiling_impl.h`
@@ -397,11 +226,11 @@ git add \
 git commit -m "feat: split ATT tiling output into stable and nonstable maps"
 ```
 
-### Task 4: 生成 solver stable 文件内容
+### Task 3: 生成 solver stable 文件内容并保证 stable 头自包含
 
 **Files:**
 - Modify: `compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.cpp`
-- Test: 对照 `round_055`/设计文档检查 stable solver 文件文本
+- Test: 对照设计文档检查 stable solver 文件文本
 
 - [ ] **Step 1: 生成 `include/tiling_solver_types.h` 内容**
 
@@ -417,7 +246,7 @@ namespace ge::autofuse::att {
 )CPP";
 ```
 
-- [ ] **Step 2: 生成 `include/tiling_solver_class.h` 内容**
+- [ ] **Step 2: 生成 `include/tiling_solver_class.h` 内容，且仅依赖 stable 头**
 
 ```cpp
 stable_solver_files["include/tiling_solver_class.h"] = R"CPP(#ifndef ATT_TILING_SOLVER_CLASS_H_
@@ -464,12 +293,12 @@ bool AxesReorderSolver::Run(bool is_trade_off, bool block_loop_auto_tune,
 )CPP";
 ```
 
-- [ ] **Step 4: 校验 stable 头自包含约束**
+- [ ] **Step 4: 校验 stable 头不 include nonstable 文件**
 
-Run: 检查 `tiling_solver_class.h` / `tiling_solver_types.h` 不 include 当前算子的 nonstable 文件
+Run: 检查 `tiling_solver_class.h` / `tiling_solver_types.h`
 Expected:
-- 只依赖 stable 头
 - 不 include `tiling_func_common.h` / `tiling_data.h`
+- 仅依赖 stable 头自身
 
 - [ ] **Step 5: Commit**
 
@@ -478,130 +307,7 @@ git add compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_code
 git commit -m "feat: generate ATT stable solver source files"
 ```
 
-### Task 5: 上层落盘 stable solver 文件并编译 `.a`
-
-**Files:**
-- Modify: `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h`
-- Modify: `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp`
-- Test: 生成 `cache_dir/common_src/<stable_version>/solver/lib/libatt_tiling_solver_stable.a`
-
-- [ ] **Step 1: 写 stable_solver_files 到临时目录**
-
-```cpp
-Status WriteStableSolverFiles(const std::string &tmp_root,
-                              const std::map<std::string, std::string> &stable_solver_files) {
-  for (const auto &[relative_path, content] : stable_solver_files) {
-    const std::string full_path = tmp_root + "/" + relative_path;
-    // create parent dirs, then write file
-  }
-  return SUCCESS;
-}
-```
-
-- [ ] **Step 2: 复用现有 compile 工具链编译 `.a`**
-
-```cpp
-Status CompileStableSolverLibrary(const StableCodegenContext &ctx,
-                                  const std::string &solver_root,
-                                  std::string &lib_path) {
-  lib_path = solver_root + "/lib/libatt_tiling_solver_stable.a";
-  // invoke existing compile pipeline/toolchain instead of hand-written g++/ar
-  return SUCCESS;
-}
-```
-
-- [ ] **Step 3: 用 `solver.tmp.<pid>` 临时目录 + 原子 rename**
-
-```cpp
-const std::string tmp_root = GetStableSolverTmpRoot(ctx, getpid());
-const std::string final_root = GetStableSolverRoot(ctx);
-GE_CHK_STATUS_RET(WriteStableSolverFiles(tmp_root, stable_solver_files), ...);
-GE_CHK_STATUS_RET(CompileStableSolverLibrary(ctx, tmp_root, lib_path), ...);
-// rename tmp_root -> final_root
-```
-
-- [ ] **Step 4: 仅在成功后写 `stable.ready`，失败写 `stable.failed`**
-
-```cpp
-if (build_success) {
-  // write manifest
-  // write ready
-} else {
-  // write failed
-}
-```
-
-- [ ] **Step 5: 验证最终产物存在**
-
-Run: `ls cache_dir/common_src/<stable_version>/solver/lib/libatt_tiling_solver_stable.a`
-Expected: 文件存在且大小非 0
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.h \
-  compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp
-git commit -m "feat: build ATT stable solver library in common_src"
-```
-
-### Task 6: 加入多进程锁与 failed/version 约束
-
-**Files:**
-- Modify: `compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp`
-- Test: 两个进程并发验证
-
-- [ ] **Step 1: 实现 `build.lock` 获取与释放**
-
-```cpp
-Status AcquireBuildLock(const std::string &lock_file, int &fd) {
-  fd = open(lock_file.c_str(), O_CREAT | O_RDWR, 0644);
-  if (fd < 0) {
-    return FAILED;
-  }
-  return (flock(fd, LOCK_EX) == 0) ? SUCCESS : FAILED;
-}
-```
-
-- [ ] **Step 2: 等待者只检查 `stable.ready` / `stable.failed`**
-
-```cpp
-Status WaitUntilReadyOrFailed(const std::string &ready_file, const std::string &failed_file) {
-  while (true) {
-    if (access(ready_file.c_str(), F_OK) == 0) {
-      return SUCCESS;
-    }
-    if (access(failed_file.c_str(), F_OK) == 0) {
-      return FAILED;
-    }
-    usleep(100000);
-  }
-}
-```
-
-- [ ] **Step 3: `stable.failed` 仅在 `stable_version` 变化后重试**
-
-```cpp
-if (failed_exists && existing_failed_version == ctx.stable_version) {
-  return FAILED;
-}
-```
-
-- [ ] **Step 4: 验证双进程只有一个真正 build**
-
-Run: 启动两个并发进程同时请求同一 `stable_version`
-Expected:
-- 只有一个进程执行 stable 编译
-- 另一个进程等待 ready 后复用
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add compiler/graph/optimize/autofuse/att/generator/stable/stable_artifact_manager.cpp
-git commit -m "feat: add cross-process ATT stable solver build lock"
-```
-
-### Task 7: nonstable 生成结果改为引用 stable solver 头
+### Task 4: nonstable 生成结果改为引用 stable solver 头
 
 **Files:**
 - Modify: `compiler/graph/optimize/autofuse/att/generator/tiling_code_generator.h`
@@ -649,14 +355,14 @@ git add \
 git commit -m "feat: make ATT nonstable tiling reference stable solver headers"
 ```
 
-### Task 8: 在 Codegen/Compile 上层注入 stable include/lib/version
+### Task 5: Codegen 层接入显式双 map，并让 inductor 仅合并 nonstable
 
 **Files:**
 - Modify: `compiler/graph/optimize/autofuse/codegen/codegen.h`
 - Modify: `compiler/graph/optimize/autofuse/codegen/codegen.cpp`
 - Modify: `compiler/graph/optimize/autofuse/codegen/codegen_tiling.h`
 - Modify: `compiler/graph/optimize/autofuse/codegen/codegen_tiling.cpp`
-- Test: 普通 / tf / inductor 场景 compile 输入均包含 stable solver 路径
+- Test: 普通 / inductor 场景下 codegen 结果正确
 
 - [ ] **Step 1: 在 codegen 层接收 ATT 显式双 map 结果**
 
@@ -667,31 +373,157 @@ struct StableSplitTilingResult {
 };
 ```
 
-- [ ] **Step 2: 普通 / tf 场景直接消费 `nonstable_files`，并注入 stable include/lib**
+- [ ] **Step 2: 普通 / tf 路径直接消费 `nonstable_files`，保留 `stable_solver_files` 供上层落盘**
 
 ```cpp
-inputs.include_dirs.push_back(cache_dir + "/common_src/" + stable_version + "/solver/include");
-inputs.static_libs.push_back(cache_dir + "/common_src/" + stable_version + "/solver/lib/libatt_tiling_solver_stable.a");
-inputs.cache_key_suffix += stable_version;
+auto split_result = tiling_lib_.GenerateStableSplit(...);
+result.tiling_files = split_result.nonstable_files;
+result.stable_solver_files = split_result.stable_solver_files;
 ```
 
-- [ ] **Step 3: inductor 场景只对 `nonstable_files` 执行 `CombineTilings`**
+- [ ] **Step 3: inductor 路径仅对 `nonstable_files` 执行 `CombineTilings`**
 
 ```cpp
-auto combined_nonstable = CombineTilings(nonstable_files);
-inputs.source_files = {combined_nonstable.entry_file};
-inputs.entry_source = combined_nonstable.entry_file;
-inputs.include_dirs.push_back(stable_include_dir);
-inputs.static_libs.push_back(stable_lib_path);
-inputs.cache_key_suffix += stable_version;
+auto split_result = tiling_lib_.GenerateStableSplitForInductor(...);
+GE_CHK_STATUS_RET(CombineTilings(split_result.nonstable_files, result.tiling), ...);
+result.stable_solver_files = split_result.stable_solver_files;
 ```
 
 - [ ] **Step 4: 验证 inductor 不合并 stable 文件**
 
-Run: 打印或断言 inductor 路径的输入
+Run: 打印或断言 inductor 路径输入
 Expected:
-- `CombineTilings` 的输入仅来自 `nonstable_files`
-- stable solver 文件仍位于 `cache_dir/common_src/<stable_version>/solver/`
+- `CombineTilings` 输入仅来自 `nonstable_files`
+- `stable_solver_files` 仍保持 3 个独立文件
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add \
+  compiler/graph/optimize/autofuse/codegen/codegen.h \
+  compiler/graph/optimize/autofuse/codegen/codegen.cpp \
+  compiler/graph/optimize/autofuse/codegen/codegen_tiling.h \
+  compiler/graph/optimize/autofuse/codegen/codegen_tiling.cpp
+git commit -m "feat: split stable and nonstable tiling files in codegen"
+```
+
+### Task 6: 在 Compile / 上层调用者实现 stable 目录、锁、落盘与 `.a` 编译
+
+**Files:**
+- Modify: `compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py`
+- Modify: `compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py`
+- Modify: `compiler/graph/optimize/autofuse/compiler/python/asc_codegen_compile.py`
+- Modify: `compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py`
+- Test: 生成 `cache_dir/common_src/<stable_version>/solver/lib/libatt_tiling_solver_stable.a`
+
+- [ ] **Step 1: 在上层定义 stable version 与目录 helper**
+
+```python
+def build_stable_solver_version(compiler_id: str, abi_tag: str, compile_flags_digest: str) -> str:
+    digest = f"{compiler_id}|{abi_tag}|{compile_flags_digest}|stable_solver_codegen|axes_reorder_solver_code"
+    return str(hash(digest))
+
+def get_stable_solver_root(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(cache_dir, "common_src", stable_version, "solver")
+```
+
+- [ ] **Step 2: 用 `solver.tmp.<pid>` 临时目录落盘 `stable_solver_files`**
+
+```python
+def write_stable_solver_files(tmp_root: str, stable_solver_files: dict):
+    for relative_path, content in stable_solver_files.items():
+        full_path = os.path.join(tmp_root, relative_path)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        with open(full_path, "w") as f:
+            f.write(content)
+```
+
+- [ ] **Step 3: 在上层实现 `build.lock` / `stable.ready` / `stable.failed`**
+
+```python
+def get_build_lock_file(solver_root: str) -> str:
+    return os.path.join(solver_root, "state", "build.lock")
+
+def get_ready_file(solver_root: str) -> str:
+    return os.path.join(solver_root, "state", "stable.ready")
+
+def get_failed_file(solver_root: str) -> str:
+    return os.path.join(solver_root, "state", "stable.failed")
+```
+
+- [ ] **Step 4: 复用现有 compile 工具链生成 `.a`，并在成功后原子 rename + 写 ready**
+
+```python
+def ensure_stable_solver_artifacts_ready(cache_dir: str, stable_version: str,
+                                         stable_solver_files: dict, compile_options: str):
+    solver_root = get_stable_solver_root(cache_dir, stable_version)
+    ready_file = get_ready_file(solver_root)
+    failed_file = get_failed_file(solver_root)
+    if os.path.exists(ready_file):
+        return solver_root
+    tmp_root = solver_root + f".tmp.{os.getpid()}"
+    write_stable_solver_files(tmp_root, stable_solver_files)
+    compile_stable_solver_library(tmp_root, compile_options)
+    os.rename(tmp_root, solver_root)
+    open(ready_file, "w").close()
+    return solver_root
+```
+
+- [ ] **Step 5: 验证稳定库产物存在**
+
+Run: `ls cache_dir/common_src/<stable_version>/solver/lib/libatt_tiling_solver_stable.a`
+Expected: 文件存在且大小非 0
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add \
+  compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py \
+  compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py \
+  compiler/graph/optimize/autofuse/compiler/python/asc_codegen_compile.py \
+  compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py
+git commit -m "feat: build ATT stable solver artifacts in compiler layer"
+```
+
+### Task 7: 在 tf / inductor / 普通场景注入 stable include/lib/version
+
+**Files:**
+- Modify: `compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py`
+- Modify: `compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py`
+- Modify: `compiler/graph/optimize/autofuse/compiler/python/asc_codegen_compile.py`
+- Modify: `compiler/graph/optimize/autofuse/codegen/codegen.cpp`
+- Test: 三场景 compile 输入均包含 stable solver 路径
+
+- [ ] **Step 1: compile_adapter.py 增加 stable solver 参数透传**
+
+```python
+parser.add_argument('--stable_solver_include_dir', default='', type=str)
+parser.add_argument('--stable_solver_lib', default='', type=str)
+parser.add_argument('--stable_version', default='', type=str)
+```
+
+- [ ] **Step 2: ascendc_compile.py host 编译与链接注入 stable include/lib**
+
+```python
+if args.stable_solver_include_dir:
+    compile_command.extend(["-I", args.stable_solver_include_dir])
+if args.stable_solver_lib:
+    link_command.append(args.stable_solver_lib)
+```
+
+- [ ] **Step 3: asc_codegen_compile.py / ascbc_kernel_compile.py 在 tf 路径透传 stable 参数**
+
+```python
+extra_compile_args.extend(["--stable_solver_include_dir", stable_include_dir])
+extra_compile_args.extend(["--stable_solver_lib", stable_lib_path])
+extra_compile_args.extend(["--stable_version", stable_version])
+```
+
+- [ ] **Step 4: codegen.cpp 在最终 cache key 中追加 stable_version**
+
+```cpp
+result.extra_cache_key_suffix = stable_version;
+```
 
 - [ ] **Step 5: 验证三场景 compile 输入**
 
@@ -702,21 +534,22 @@ Run:
 
 Expected:
 - include_dirs 含 stable solver include
-- static_libs 含 stable solver `.a`
+- link 输入含 stable solver `.a`
 - cache key 含 `stable_version`
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add \
-  compiler/graph/optimize/autofuse/codegen/codegen.h \
-  compiler/graph/optimize/autofuse/codegen/codegen.cpp \
-  compiler/graph/optimize/autofuse/codegen/codegen_tiling.h \
-  compiler/graph/optimize/autofuse/codegen/codegen_tiling.cpp
-git commit -m "feat: inject ATT stable solver artifacts into compile inputs"
+  compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py \
+  compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py \
+  compiler/graph/optimize/autofuse/compiler/python/asc_codegen_compile.py \
+  compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py \
+  compiler/graph/optimize/autofuse/codegen/codegen.cpp
+git commit -m "feat: inject ATT stable solver inputs into tf and inductor compile paths"
 ```
 
-### Task 9: 端到端验证与回归检查
+### Task 8: 端到端验证与回归检查
 
 **Files:**
 - Modify: none (verification only)
