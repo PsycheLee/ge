@@ -9,9 +9,6 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------
-
-from __future__ import annotations
-
 import argparse
 
 from ge.aclgrph import (
@@ -37,21 +34,23 @@ def main():
     global_options = {}
     if args.soc_version:
         global_options["ge.socVersion"] = args.soc_version
+    aclgrph_build_initialize(global_options)
+    print("[Info] 系统初始化成功")
 
     graph_with_options = [
         GraphWithOptions(build_add_graph(), {"input_format": "ND"}),
         GraphWithOptions(build_mul_graph(), {"input_format": "ND"}),
     ]
-
     try:
-        aclgrph_build_initialize(global_options)
         model = aclgrph_bundle_build_model(graph_with_options)
-        print(f"[Info] Offline bundle model buffer length: {model.length} bytes")
-        model_file = "bundle_sample"
-        aclgrph_bundle_save_model(model_file, model)
-        print(f"[Success] Offline bundle model generated: {model_file}.om")
+        print(f"[Info] 模型构建成功，模型大小: {model.length} bytes")
+
+        file_name = "bundle_sample"
+        aclgrph_bundle_save_model(file_name, model)
+        print(f"[Info] 模型保存成功，{file_name}.om 模型文件已生成在当前目录。")
     finally:
         aclgrph_build_finalize()
+        print("[Info] 系统释放成功")
 
 
 if __name__ == "__main__":

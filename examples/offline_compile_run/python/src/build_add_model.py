@@ -39,9 +39,10 @@ def main():
 
         file_name = "add_sample"
         aclgrph_save_model(file_name, model)
-        print(f"[Success] 模型保存成功，{file_name}.om 模型文件已生成在当前目录。")
+        print(f"[Info] 模型保存成功，{file_name}.om 模型文件已生成在当前目录。")
     finally:
         aclgrph_build_finalize()
+        print("[Info] 系统释放成功")
 
 
 if __name__ == "__main__":

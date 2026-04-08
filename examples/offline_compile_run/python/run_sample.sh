@@ -10,8 +10,9 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------
 
-set -euo pipefail
+set -euo pipefail # 命令执行错误则退出
 
+# ---------- 函数定义 ----------
 usage() {
     cat <<EOF
 Usage: $0 [OPTIONS]
@@ -56,6 +57,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# 验证目标有效性
 VALID_TARGETS=(
     "build_model"
     "run_infer"
@@ -68,17 +70,6 @@ if [[ ! " ${VALID_TARGETS[*]} " =~ " ${TARGET} " ]]; then
     echo "错误: 无效目标 '${TARGET}'。有效目标: ${VALID_TARGETS[*]}" >&2
     exit 1
 fi
-
-is_bundle_target() {
-    case "${TARGET}" in
-        build_bundle_model|run_bundle_infer|sample_and_run_bundle_python)
-            return 0
-            ;;
-        *)
-            return 1
-            ;;
-    esac
-}
 
 echo "[Info] 目标设置为: ${TARGET}"
 
@@ -121,13 +112,29 @@ fi
 
 
 prepare_example_python_env() {
-    rm -rf "${CMAKE_BUILD_DIR}" "${INSTALL_LIB_DIR}"
+    echo "[Info] 开始清理构建目录并准备重编译"
+    rm -rf "${INSTALL_LIB_DIR}"
+    echo "[Info] 创建构建目录 ${BUILD_DIR}"
     mkdir -p "${BUILD_DIR}" "${CMAKE_BUILD_DIR}"
+    echo "[Info] 开始CMake构建"
     cmake -S . -B "${CMAKE_BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
+    echo "[Info] 开始构建ES库"
     cmake --build "${CMAKE_BUILD_DIR}" --target build_es_all -j"$(nproc)"
+    echo "[Info] 安装ES库"
     pip install --force-reinstall --upgrade --target "./${INSTALL_LIB_DIR}" "./${CMAKE_BUILD_DIR}/output/whl/es_all-1.0.0-py3-none-any.whl"
     export LD_LIBRARY_PATH="${PWD}/${CMAKE_BUILD_DIR}/output/lib64:${LD_LIBRARY_PATH}"
     export PYTHONPATH="${PWD}/${INSTALL_LIB_DIR}:${PYTHONPATH:-}"
+}
+
+target_requires_build() {
+    case "${TARGET}" in
+        build_model|sample_and_run_python|build_bundle_model|sample_and_run_bundle_python)
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
 }
 
 run_build_model() {
@@ -135,7 +142,13 @@ run_build_model() {
     if [[ -n "${SOC_VERSION}" ]]; then
         cmd+=(--soc-version "${SOC_VERSION}")
     fi
-    "${cmd[@]}"
+    echo "[Info] 开始执行单模型离线编译"
+    if "${cmd[@]}"; then
+        echo "[Success] 单模型离线编译执行成功"
+    else
+        echo "[Error] 单模型离线编译执行失败，请检查上述错误信息" >&2
+        return 1
+    fi
 }
 
 run_build_bundle_model() {
@@ -143,7 +156,13 @@ run_build_bundle_model() {
     if [[ -n "${SOC_VERSION}" ]]; then
         cmd+=(--soc-version "${SOC_VERSION}")
     fi
-    "${cmd[@]}"
+    echo "[Info] 开始执行 bundle 离线编译"
+    if "${cmd[@]}"; then
+        echo "[Success] bundle 离线编译执行成功"
+    else
+        echo "[Error] bundle 离线编译执行失败，请检查上述错误信息" >&2
+        return 1
+    fi
 }
 
 # --soc-version 仅在含离线编译步骤的 target 下使用；纯推理执行时忽略
@@ -154,20 +173,32 @@ warn_soc_ignored_for_infer_targets() {
 }
 
 run_infer() {
-    python3 "${SHOWCASE_DIR}/run_add_model.py" \
-        --device-id "${ACL_DEVICE_ID:-0}"
+    echo "[Info] 开始执行单模型推理"
+    if python3 "${SHOWCASE_DIR}/run_add_model.py"; then
+        echo "[Success] 单模型推理执行成功"
+    else
+        echo "[Error] 单模型推理执行失败，请检查上述错误信息" >&2
+        return 1
+    fi
 }
 
 run_bundle_infer() {
-    python3 "${SHOWCASE_DIR}/run_bundle_model.py" \
-        --device-id "${ACL_DEVICE_ID:-0}"
+    echo "[Info] 开始执行 bundle 推理"
+    if python3 "${SHOWCASE_DIR}/run_bundle_model.py"; then
+        echo "[Success] bundle 推理执行成功"
+    else
+        echo "[Error] bundle 推理执行失败，请检查上述错误信息" >&2
+        return 1
+    fi
 }
 
 if [[ -n "${SOC_VERSION}" && "${TARGET}" != "run_infer" && "${TARGET}" != "run_bundle_infer" ]]; then
     echo "[Info] soc-version: ${SOC_VERSION}"
 fi
 
-prepare_example_python_env
+if target_requires_build; then
+    prepare_example_python_env
+fi
 
 case "${TARGET}" in
     build_model)
@@ -193,3 +224,5 @@ case "${TARGET}" in
         run_bundle_infer
         ;;
 esac
+
+echo "[Success] 目标 ${TARGET} 执行成功"
