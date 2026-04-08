@@ -22,6 +22,7 @@
 #include "concat_slice_simplification_pass.h"
 #include "slice_forward_fusion_pass.h"
 #include "transpose_with_broadcast_eliminate_pass.h"
+#include "transpose_squeeze_insert_pass.h"
 #include "cast_remove_pass.h"
 #include "redundant_control_edge_remove_pass.h"
 
@@ -58,6 +59,11 @@ graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) {
   GE_ASSERT_GRAPH_SUCCESS(FlattenSplitPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(GatherForwardFusionPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(DecomposeLargeConstPass::Run(graph));
+
+  // ============ 符号化之后的优化pass ============
+  bool changed = false;
+  GE_ASSERT_GRAPH_SUCCESS(TransposeSqueezeInsertPass().Run(graph, changed));
+
   return graph->TopologicalSorting();
 }
 } // namespace ge
