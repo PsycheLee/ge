@@ -53,7 +53,8 @@ void InitOutputNode(Output &node, int32_t &exec_order, std::initializer_list<int
   *node.y.strides = strides;
 }
 
-void InitUnaryNode(auto &node, int32_t &exec_order, std::initializer_list<int64_t> axis, ge::DataType dtype,
+template <typename T>
+void InitUnaryNode(T &node, int32_t &exec_order, std::initializer_list<int64_t> axis, ge::DataType dtype,
                    std::initializer_list<Expr> repeats, std::initializer_list<Expr> strides) {
   node.attr.sched.exec_order = exec_order++;
   node.attr.sched.axis = axis;
@@ -108,7 +109,7 @@ struct QueBufInfo {
   bool zero_reuse;
 };
 
-void SetNodeMemAttr(ge::Node *node, int32_t &tensor_id, const QueBufInfo &info) {
+void SetNodeMemAttr(ge::AscNodePtr node, int32_t &tensor_id, const QueBufInfo &info) {
   auto &out = node->outputs[0];
   if (info.alloc_type == 0) {
     out.attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -150,7 +151,7 @@ void SetNodeMemAttr(ge::Node *node, int32_t &tensor_id, const QueBufInfo &info) 
   }
 }
 
-void SetApiAttr(ge::Node *node, ge::ApiType apiType, ge::ComputeUnit unit) {
+void SetApiAttr(ge::AscNodePtr node, ge::ApiType apiType, ge::ComputeUnit unit) {
   node->attr.api.type = apiType;
   node->attr.api.unit = unit;
 }
@@ -210,177 +211,151 @@ void ApplyVec2NodesSched(ge::AscGraph &graph, const SchedAxis &a) {
     ApplyVecSched(graph, a, s1Vec2tT.id, s1Vec2tt.id, name, vec2Cfg);
   }
 }
-struct FaCtx {
-  Expr B, N, G, S1, S2, D, BL, ONE, ZERO;
-  std::initializer_list<int64_t> bmmAxis, vec2Axis;
-  std::initializer_list<Expr> vec1R, vec1S, vec2R, vec2S, reduceR, reduceS;
-  Expr mul1Out, softmaxExpOut, flashSoftmaxOut, storeVec1ResOut;
-  int32_t exec_order = 0;
-};
+}  // namespace
 
-void BuildBmm1Stage(ge::AscGraph &graph, FaCtx &c) {
+void FaBeforeAutoFuse(ge::AscGraph &graph) {
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
+  auto B = ge::Symbol("B");
+  auto N = ge::Symbol("N");
+  auto G = ge::Symbol("G");
+  auto S1 = ge::Symbol("S1");
+  auto S2 = ge::Symbol("S2");
+  auto D = ge::Symbol("D");
+  auto BL = ge::Symbol(8, "BL");
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+  auto s1 = graph.CreateAxis("s1", S1);
+  auto s2 = graph.CreateAxis("s2", S2);
+  auto d = graph.CreateAxis("d", D);
+  auto bl = graph.CreateAxis("l", BL);
+  auto bmmAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
+  auto vec1R = std::initializer_list<Expr>{B, N, G, S1, S2, ONE, ONE};
+  auto vec1S = std::initializer_list<Expr>{N * G * S1 * S2, G * S1 * S2, S1 * S2, S2, ONE, ZERO, ZERO};
+  auto vec2R = std::initializer_list<Expr>{B, N, G, S1, ONE, D, ONE};
+  auto vec2S = std::initializer_list<Expr>{N * G * S1 * D, G * S1 * D, S1 * D, D, ZERO, ONE, ZERO};
+  auto reduceR = std::initializer_list<Expr>{ONE, ONE, ONE, S1, ONE, ONE, BL};
+  auto reduceS = std::initializer_list<Expr>{ZERO, ZERO, ZERO, BL, ZERO, ZERO, ONE};
+  int32_t exec_order = 0;
+  // BMM1 stage
   Data query("query", graph);
-  InitDataNode(query, c.exec_order, c.bmmAxis, ge::DT_FLOAT16, {c.B, c.N, c.G, c.S1, c.ONE, c.D, c.ONE},
-               {c.N * c.G * c.S1 * c.D, c.G * c.S1 * c.D, c.S1 * c.D, c.D, c.ZERO, c.ONE, c.ZERO});
+  InitDataNode(query, exec_order, bmmAxis, ge::DT_FLOAT16, {B, N, G, S1, ONE, D, ONE},
+               {N * G * S1 * D, G * S1 * D, S1 * D, D, ZERO, ONE, ZERO});
   Data key("key", graph);
-  InitDataNode(key, c.exec_order, c.bmmAxis, ge::DT_FLOAT16, {c.B, c.N, c.G, c.ONE, c.S2, c.D, c.ONE},
-               {c.N * c.S1 * c.D, c.S2 * c.D, c.S2 * c.D, c.ZERO, c.D, c.ONE, c.ZERO});
+  InitDataNode(key, exec_order, bmmAxis, ge::DT_FLOAT16, {B, N, G, ONE, S2, D, ONE},
+               {N * S1 * D, S2 * D, S2 * D, ZERO, D, ONE, ZERO});
   Add bmm1("bmm1");
   bmm1.x1 = query.y;
   bmm1.x2 = key.y;
-  InitUnaryNode(bmm1, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.vec1R, c.vec1S);
+  InitUnaryNode(bmm1, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Load load1("load1");
   load1.x = bmm1.y;
-  InitLoadNode(load1, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.vec1R, c.vec1S);
+  InitLoadNode(load1, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Data pse("pse", graph);
-  InitDataNode(pse, c.exec_order, c.bmmAxis, ge::DT_FLOAT16, c.vec1R, c.vec1S);
+  InitDataNode(pse, exec_order, bmmAxis, ge::DT_FLOAT16, vec1R, vec1S);
   Load loadPse("loadPse");
   loadPse.x = pse.y;
-  InitLoadNode(loadPse, c.exec_order, c.bmmAxis, ge::DT_FLOAT16, c.vec1R, c.vec1S);
+  InitLoadNode(loadPse, exec_order, bmmAxis, ge::DT_FLOAT16, vec1R, vec1S);
   Cast castPse("castPse");
   castPse.x = loadPse.y;
-  InitUnaryNode(castPse, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.vec1R, c.vec1S);
+  InitUnaryNode(castPse, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Add add1("add1");
   add1.x1 = load1.y;
   add1.x2 = castPse.y;
-  InitUnaryNode(add1, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.vec1R, c.vec1S);
+  InitUnaryNode(add1, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Data scaleValue("scaleValue", graph);
-  scaleValue.attr.sched.exec_order = c.exec_order++;
+  scaleValue.attr.sched.exec_order = exec_order++;
   scaleValue.y.dtype = ge::DT_FLOAT;
   Add mul1("mul1");
   mul1.x1 = add1.y;
   mul1.x2 = scaleValue.y;
-  InitUnaryNode(mul1, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.vec1R, c.vec1S);
-  c.mul1Out = mul1.y;
-}
-
-void BuildVec1Stage(ge::AscGraph &graph, FaCtx &c) {
-  auto maskR = std::initializer_list<Expr>{c.B, c.ONE, c.ONE, c.S1, c.S2, c.ONE, c.ONE};
-  auto maskS = std::initializer_list<Expr>{c.S1 * c.S2, c.S1 * c.S2, c.S1 * c.S2, c.S2, c.ONE, c.ZERO, c.ZERO};
+  InitUnaryNode(mul1, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
+  // Vec1 stage
+  auto maskR = std::initializer_list<Expr>{B, ONE, ONE, S1, S2, ONE, ONE};
+  auto maskS = std::initializer_list<Expr>{S1 * S2, S1 * S2, S1 * S2, S2, ONE, ZERO, ZERO};
   Data attenMask("attenMask", graph);
-  InitDataNode(attenMask, c.exec_order, c.bmmAxis, ge::DT_UINT8, maskR, maskS);
+  InitDataNode(attenMask, exec_order, bmmAxis, ge::DT_UINT8, maskR, maskS);
   Load loadAttenMask("loadAttenMask");
   loadAttenMask.x = attenMask.y;
-  InitLoadNode(loadAttenMask, c.exec_order, c.bmmAxis, ge::DT_UINT8, maskR, maskS);
+  InitLoadNode(loadAttenMask, exec_order, bmmAxis, ge::DT_UINT8, maskR, maskS);
   Select select("select");
-  select.x1 = c.mul1Out;
+  select.x1 = mul1.y;
   select.x2 = loadAttenMask.y;
-  InitUnaryNode(select, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.vec1R, c.vec1S);
+  InitUnaryNode(select, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Data softmaxExp("softmaxExp", graph);
-  InitDataNode(softmaxExp, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.reduceR, c.reduceS);
-  c.softmaxExpOut = softmaxExp.y;
+  InitDataNode(softmaxExp, exec_order, bmmAxis, ge::DT_FLOAT, reduceR, reduceS);
   Data softmaxApiTmpBuf("softmaxApiTmpBuf", graph);
-  InitDataNode(softmaxApiTmpBuf, c.exec_order, c.bmmAxis, ge::DT_FLOAT,
-               {c.ONE, c.ONE, c.ONE, c.S1, c.S2, c.ONE, c.ONE},
-               {c.ZERO, c.ZERO, c.ZERO, c.S2, c.ONE, c.ZERO, c.ZERO});
+  InitDataNode(softmaxApiTmpBuf, exec_order, bmmAxis, ge::DT_FLOAT,
+               {ONE, ONE, ONE, S1, S2, ONE, ONE}, {ZERO, ZERO, ZERO, S2, ONE, ZERO, ZERO});
   Concat flashSoftmax("flashSoftmax");
   flashSoftmax.x = {select.y, softmaxExp.y, softmaxApiTmpBuf.y};
-  InitUnaryNode(flashSoftmax, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.vec1R, c.vec1S);
-  c.flashSoftmaxOut = flashSoftmax.y;
+  InitUnaryNode(flashSoftmax, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Store storeSoftmaxMax("storeSoftmaxMax");
   storeSoftmaxMax.x = flashSoftmax.y;
-  InitStoreNode(storeSoftmaxMax, c.exec_order, c.bmmAxis, ge::DT_FLOAT,
-                {c.B, c.N, c.G, c.S1, c.S2, c.ONE, c.BL},
-                {c.N * c.G * c.S1 * c.BL, c.G * c.S1 * c.BL, c.S1 * c.BL, c.BL, c.ZERO, c.ZERO, c.ONE});
+  InitStoreNode(storeSoftmaxMax, exec_order, bmmAxis, ge::DT_FLOAT, {B, N, G, S1, S2, ONE, BL},
+               {N * G * S1 * BL, G * S1 * BL, S1 * BL, BL, ZERO, ZERO, ONE});
   Output softmaxMax("softmaxMax");
   softmaxMax.x = storeSoftmaxMax.y;
-  softmaxMax.attr.sched.exec_order = c.exec_order++;
+  softmaxMax.attr.sched.exec_order = exec_order++;
   Data dropMask("dropMask", graph);
-  InitDataNode(dropMask, c.exec_order, c.bmmAxis, ge::DT_UINT8, c.vec1R, c.vec1S);
+  InitDataNode(dropMask, exec_order, bmmAxis, ge::DT_UINT8, vec1R, vec1S);
   Load loadDropMask("loadDropMask");
   loadDropMask.x = dropMask.y;
-  InitLoadNode(loadDropMask, c.exec_order, c.bmmAxis, ge::DT_UINT8, c.vec1R, c.vec1S);
+  InitLoadNode(loadDropMask, exec_order, bmmAxis, ge::DT_UINT8, vec1R, vec1S);
   Add dropout("dropout");
   dropout.x1 = flashSoftmax.y;
   dropout.x2 = loadDropMask.y;
-  InitUnaryNode(dropout, c.exec_order, c.bmmAxis, ge::DT_FLOAT, c.vec1R, c.vec1S);
+  InitUnaryNode(dropout, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Cast castVec1Res("castVec1Res");
   castVec1Res.x = dropout.y;
-  InitUnaryNode(castVec1Res, c.exec_order, c.bmmAxis, ge::DT_FLOAT16, c.vec1R, c.vec1S);
+  InitUnaryNode(castVec1Res, exec_order, bmmAxis, ge::DT_FLOAT16, vec1R, vec1S);
   Store storeVec1Res("storeVec1Res");
   storeVec1Res.x = castVec1Res.y;
-  InitStoreNode(storeVec1Res, c.exec_order, c.bmmAxis, ge::DT_FLOAT16, c.vec1R, c.vec1R);
-  c.storeVec1ResOut = storeVec1Res.y;
-}
-
-void BuildBmm2Stage(ge::AscGraph &graph, FaCtx &c) {
+  InitStoreNode(storeVec1Res, exec_order, bmmAxis, ge::DT_FLOAT16, vec1R, vec1R);
+  // BMM2 stage
   Data value("value", graph);
-  InitDataNode(value, c.exec_order, c.vec2Axis, ge::DT_FLOAT16, {c.B, c.N, c.G, c.ONE, c.S2, c.D, c.ONE},
-               {c.N * c.S2 * c.D, c.S2 * c.D, c.S2 * c.D, c.ZERO, c.D, c.ONE, c.ZERO});
+  InitDataNode(value, exec_order, bmmAxis, ge::DT_FLOAT16, {B, N, G, ONE, S2, D, ONE},
+               {N * S2 * D, S2 * D, S2 * D, ZERO, D, ONE, ZERO});
   Add bmm2("bmm2");
-  bmm2.x1 = c.storeVec1ResOut;
+  bmm2.x1 = storeVec1Res.y;
   bmm2.x2 = value.y;
-  InitUnaryNode(bmm2, c.exec_order, c.vec2Axis, ge::DT_FLOAT, c.vec2R, c.vec2S);
+  InitUnaryNode(bmm2, exec_order, bmmAxis, ge::DT_FLOAT, vec2R, vec2S);
   Load load2("load2");
   load2.x = bmm2.y;
-  InitLoadNode(load2, c.exec_order, c.vec2Axis, ge::DT_FLOAT, c.vec2R, c.vec2S);
+  InitLoadNode(load2, exec_order, bmmAxis, ge::DT_FLOAT, vec2R, vec2S);
   Workspace addResOut("addResOut");
-  addResOut.attr.sched.exec_order = c.exec_order++;
-  addResOut.attr.sched.axis = c.vec2Axis;
+  addResOut.attr.sched.exec_order = exec_order++;
+  addResOut.attr.sched.axis = bmmAxis;
   addResOut.x = load2.y;
   addResOut.y.dtype = ge::DT_FLOAT;
-  *addResOut.y.axis = c.vec2Axis;
-  *addResOut.y.repeats = c.vec2R;
-  *addResOut.y.strides = c.vec2S;
+  *addResOut.y.axis = bmmAxis;
+  *addResOut.y.repeats = vec2R;
+  *addResOut.y.strides = vec2S;
   Load loadAddResOut("loadAddResOut");
   loadAddResOut.x = addResOut.y;
-  InitLoadNode(loadAddResOut, c.exec_order, c.vec2Axis, ge::DT_FLOAT, c.vec2R, c.vec2S);
+  InitLoadNode(loadAddResOut, exec_order, bmmAxis, ge::DT_FLOAT, vec2R, vec2S);
   Mul mulRes("mulRes");
   mulRes.x1 = loadAddResOut.y;
-  mulRes.x2 = c.softmaxExpOut;
-  InitUnaryNode(mulRes, c.exec_order, c.vec2Axis, ge::DT_FLOAT, c.vec2R, c.vec2S);
+  mulRes.x2 = softmaxExp.y;
+  InitUnaryNode(mulRes, exec_order, bmmAxis, ge::DT_FLOAT, vec2R, vec2S);
   Add addRes("addRes");
   addRes.x1 = load2.y;
   addRes.x2 = mulRes.y;
-  InitUnaryNode(addRes, c.exec_order, c.vec2Axis, ge::DT_FLOAT, c.vec2R, c.vec2S);
+  InitUnaryNode(addRes, exec_order, bmmAxis, ge::DT_FLOAT, vec2R, vec2S);
   Div div("div");
   div.x1 = addRes.y;
-  div.x2 = c.flashSoftmaxOut;
-  InitUnaryNode(div, c.exec_order, c.vec2Axis, ge::DT_FLOAT, c.vec2R, c.vec2S);
+  div.x2 = flashSoftmax.y;
+  InitUnaryNode(div, exec_order, bmmAxis, ge::DT_FLOAT, vec2R, vec2S);
   Cast castBmm2Res("castBmm2Res");
   castBmm2Res.x = div.y;
-  InitUnaryNode(castBmm2Res, c.exec_order, c.vec2Axis, ge::DT_FLOAT16, c.vec2R, c.vec2S);
+  InitUnaryNode(castBmm2Res, exec_order, bmmAxis, ge::DT_FLOAT16, vec2R, vec2S);
   Store store("store");
   store.x = castBmm2Res.y;
-  InitStoreNode(store, c.exec_order, c.vec2Axis, ge::DT_FLOAT16, c.vec2R, c.vec2S);
+  InitStoreNode(store, exec_order, bmmAxis, ge::DT_FLOAT16, vec2R, vec2S);
   Output buf("buf");
   buf.x = store.y;
-  InitOutputNode(buf, c.exec_order, c.vec2Axis, ge::DT_FLOAT16, c.vec2R, c.vec2S);
-}
-}  // namespace
-
-void FaBeforeAutoFuse(ge::AscGraph &graph) {
-  FaCtx c;
-  c.ONE = ge::sym::kSymbolOne;
-  c.ZERO = ge::sym::kSymbolZero;
-  c.B = ge::Symbol("B");
-  c.N = ge::Symbol("N");
-  c.G = ge::Symbol("G");
-  c.S1 = ge::Symbol("S1");
-  c.S2 = ge::Symbol("S2");
-  c.D = ge::Symbol("D");
-  c.BL = ge::Symbol(8, "BL");
-
-  auto b = graph.CreateAxis("b", c.B);
-  auto n = graph.CreateAxis("n", c.N);
-  auto g = graph.CreateAxis("g", c.G);
-  auto s1 = graph.CreateAxis("s1", c.S1);
-  auto s2 = graph.CreateAxis("s2", c.S2);
-  auto d = graph.CreateAxis("d", c.D);
-  auto bl = graph.CreateAxis("l", c.BL);
-
-  c.bmmAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
-  c.vec2Axis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
-  c.vec1R = {c.B, c.N, c.G, c.S1, c.S2, c.ONE, c.ONE};
-  c.vec1S = {c.N * c.G * c.S1 * c.S2, c.G * c.S1 * c.S2, c.S1 * c.S2, c.S2, c.ONE, c.ZERO, c.ZERO};
-  c.vec2R = {c.B, c.N, c.G, c.S1, c.ONE, c.D, c.ONE};
-  c.vec2S = {c.N * c.G * c.S1 * c.D, c.G * c.S1 * c.D, c.S1 * c.D, c.D, c.ZERO, c.ONE, c.ZERO};
-  c.reduceR = {c.ONE, c.ONE, c.ONE, c.S1, c.ONE, c.ONE, c.BL};
-  c.reduceS = {c.ZERO, c.ZERO, c.ZERO, c.BL, c.ZERO, c.ZERO, c.ONE};
-
-  BuildBmm1Stage(graph, c);
-  BuildVec1Stage(graph, c);
-  BuildBmm2Stage(graph, c);
+  InitOutputNode(buf, exec_order, bmmAxis, ge::DT_FLOAT16, vec2R, vec2S);
 }
 
 void FaAfterApiInfo(ge::AscGraph &graph) {

@@ -89,7 +89,7 @@ bool IsValidPermutation(const std::vector<int64_t> &perm) {
 
 void SetMemReuseIds(const std::vector<std::pair<std::string, int>> &id_map, ge::AscGraph &graph) {
   for (const auto &[name, id] : id_map) {
-    graph.FindNode(name)->outputs[0].attr.mem.reuse_id = id;
+    graph.FindNode(name.c_str())->outputs[0].attr.mem.reuse_id = id;
   }
 }
 

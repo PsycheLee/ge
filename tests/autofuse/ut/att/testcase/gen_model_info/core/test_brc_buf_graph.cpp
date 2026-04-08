@@ -14,7 +14,8 @@ namespace att {
 using namespace att;
 using namespace ge::ascir_op;
 namespace {
-void InitGraphNode(auto &node, int32_t &exec_order, std::initializer_list<int64_t> axis, ge::DataType dtype,
+template <typename T>
+void InitGraphNode(T &node, int32_t &exec_order, std::initializer_list<int64_t> axis, ge::DataType dtype,
                    std::initializer_list<Expr> repeats, std::initializer_list<Expr> strides) {
   node.attr.sched.exec_order = exec_order++;
   node.attr.sched.axis = axis;
@@ -35,7 +36,7 @@ struct QueBufInfo {
   bool zero_reuse;
 };
 
-void SetNodeMemAttr(ge::Node *node, int32_t &tensor_id, const QueBufInfo &info) {
+void SetNodeMemAttr(ge::AscNodePtr node, int32_t &tensor_id, const QueBufInfo &info) {
   auto &out = node->outputs[0];
   if (info.alloc_type == 0) {
     out.attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
