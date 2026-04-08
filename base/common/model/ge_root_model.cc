@@ -93,6 +93,21 @@ bool ReadElfMachine(const std::string &so_path, uint16_t &machine, bool &is_elf)
   return true;
 }
 
+void FallbackHostEnvByCompileTime(std::string &host_env_os, std::string &host_env_cpu) {
+  if (host_env_os.empty()) {
+#if defined(__linux__)
+    host_env_os = "linux";
+#endif
+  }
+  if (host_env_cpu.empty()) {
+#if defined(__aarch64__) || defined(__arm64__)
+    host_env_cpu = "aarch64";
+#elif defined(__x86_64__) || defined(__amd64__)
+    host_env_cpu = "x86_64";
+#endif
+  }
+}
+
 /*
  * P2P类型的feature map内存，目前只给hccl算子使用，而大部分hccl算子都是fixed地址的，所以这里简化处理，将全部p2p内存作为fixed内存，
  * 并将子图中最大的长度作为整图fix内存大小
@@ -235,6 +250,10 @@ Status GeRootModel::GetTargetHostEnv(std::string &host_env_os, std::string &host
   if (host_env_os.empty() || host_env_cpu.empty()) {
     PluginManager::GetCurEnvPackageOsAndCpuType(host_env_os, host_env_cpu);
   }
+  if (host_env_os.empty() || host_env_cpu.empty()) {
+    GELOGW("[CustomOp] Target host env is empty, fallback to compile-time os/cpu.");
+    FallbackHostEnvByCompileTime(host_env_os, host_env_cpu);
+  }
   GE_ASSERT_TRUE(!host_env_os.empty() && !host_env_cpu.empty(),
                  "host_env_os or host_env_cpu is empty when resolving custom op so.");
   return SUCCESS;
@@ -246,14 +265,7 @@ bool GeRootModel::IsCrossCompileTarget(const std::string &target_os, const std::
   PluginManager::GetCurEnvPackageOsAndCpuType(current_env_os, current_env_cpu);
   if (current_env_os.empty() || current_env_cpu.empty()) {
     GELOGW("[CustomOp] Current env os/cpu is empty, fallback to compile-time arch for cross-compile decision.");
-#if defined(__linux__)
-    current_env_os = "linux";
-#endif
-#if defined(__aarch64__) || defined(__arm64__)
-    current_env_cpu = "aarch64";
-#elif defined(__x86_64__) || defined(__amd64__)
-    current_env_cpu = "x86_64";
-#endif
+    FallbackHostEnvByCompileTime(current_env_os, current_env_cpu);
   }
   if (current_env_os.empty() || current_env_cpu.empty()) {
     GELOGW("[CustomOp] Current env os/cpu is still empty after fallback, treat as same-arch path.");
