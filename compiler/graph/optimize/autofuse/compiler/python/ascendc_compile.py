@@ -44,55 +44,110 @@ def get_soc_type(args):
         raise ValueError(f"Unsupported soc_version: {args.soc_version}")
 
 
-def generate_host_compile_cmd(args: argparse.Namespace, temp_dir, base_host_file, soc_version):
-    compile_command = [
-        f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
-        "-D", "kernel_EXPORTS",
-        "-I", f"{temp_dir}/host",
-        "-I", f"{ASCEND_PATH}/include",
-        "-I", f"{ASCEND_PATH}/include/base",
-        "-I", f"{ASCEND_PATH}/include/experiment",
-        "-I", f"{ASCEND_PATH}/{machine}-linux/include",
-        "-I", f"{ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform",
-        "-fPIC", f"--npu-arch={soc_version}", "-O2", "-fno-common", "-Wextra", "-Wfloat-equal", "-fvisibility=default",
-        f"{args.compile_options}",
-        "-D", "LOG_CPP", "-o",
-        f"{temp_dir}/host/{base_host_file}.o", "-c", "-x", "asc",
-        f"{temp_dir}/host/{base_host_file}"]
-    return compile_command
+def generate_cmake_base_config(args: argparse.Namespace) -> str:
+    """生成CMake的基础配置部分"""
+    source = "cmake_minimum_required(VERSION 3.16.0)\n"
+    source += f"find_package(ASC REQUIRED HINTS {ASCEND_PATH}/{machine}-linux/lib64/cmake)\n"
+    source += "project(Ascend_C LANGUAGES ASC CXX)\n"
+    source += "set(CMAKE_CXX_STANDARD 17)\n"
+    source += "set(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n"
+
+    home_dir = os.environ.get('ASCEND_OPP_PATH')
+    home_dir = os.path.realpath(home_dir + "/..")
+    if not os.path.exists(home_dir):
+        print('Error: Please set environment variable ASCEND_HOME_PATH')
+        return ''
+
+    source += f"set(ASCEND_CANN_PACKAGE_PATH \"{home_dir}\" "
+    source += "CACHE PATH \"ASCEND CANN package installation directory\")\n"
+    source += "set(RUN_MODE \"npu\" CACHE STRING \"run mode: npu\")\n"
+    source += "set(CMAKE_BUILD_TYPE \"Release\" CACHE STRING \"Build type Release/Debug (default Debug)\" FORCE)\n"
+    source += "set(CMAKE_INSTALL_PREFIX \"${CMAKE_CURRENT_LIST_DIR}/out\" CACHE STRING \"path for install()\" FORCE)\n\n"
+
+    source += "if(EXISTS ${ASCEND_CANN_PACKAGE_PATH}/tools/tikcpp/ascendc_kernel_cmake)\n"
+    source += "    set(ASCENDC_CMAKE_DIR ${ASCEND_CANN_PACKAGE_PATH}/tools/tikcpp/ascendc_kernel_cmake)\n"
+    source += "elseif(EXISTS ${ASCEND_CANN_PACKAGE_PATH}/compiler/tikcpp/ascendc_kernel_cmake)\n"
+    source += "    set(ASCENDC_CMAKE_DIR ${ASCEND_CANN_PACKAGE_PATH}/compiler/tikcpp/ascendc_kernel_cmake)\n"
+    source += "elseif(EXISTS ${ASCEND_CANN_PACKAGE_PATH}/ascendc_devkit/tikcpp/samples/cmake)\n"
+    source += "    set(ASCENDC_CMAKE_DIR ${ASCEND_CANN_PACKAGE_PATH}/ascendc_devkit/tikcpp/samples/cmake)\n"
+    source += "else()\n"
+    source += "    message(FATAL_ERROR \"ascendc_kernel_cmake does not exist, please check whether the cann package is installed.\")\n"
+    source += "endif()\n\n"
+    return source
 
 
-def generate_device_compile_cmd(args: argparse.Namespace, temp_dir, base_kernel_file, soc_version):
-    compile_command = [
-        f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
-        "-I", f"{temp_dir}/device",
-        "-fPIC", "-D", "HAVE_TILING", "-D", "AUTO_FUSE_DEVICE=1", f"--npu-arch={soc_version}",
-        "-o", f"{temp_dir}/device/{base_kernel_file}.o",
-        "-c", "-x", "asc", f"{temp_dir}/device/{base_kernel_file}"]
-    return compile_command
-
-
-def generate_target_link_cmd(args: argparse.Namespace, temp_dir, base_kernel_file, base_host_file, target_file):
-    link_command = [
-        f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
-        f"{temp_dir}/host/{base_host_file}.o",
-        f"{temp_dir}/device/{base_kernel_file}.o",
-        "-fPIC", "--shared",
-        "-o", f"{target_file}"]
-    return link_command
-
-
-def compile_autofuse_target(args: argparse.Namespace, temp_dir):
-    target_file = os.path.basename(args.output_file)
-    base_host_file = os.path.basename(args.host_files)
-    base_device_file = os.path.basename(args.device_files)
+def generate_target_configurations(args: argparse.Namespace) -> str:
+    """生成CMake的目标配置部分(库和链接设置)"""
+    base_file = os.path.basename(args.output_file)
+    base_host_files = os.path.basename(args.host_files)
+    base_device_files = os.path.basename(args.device_files)
     soc_version = get_soc_type(args)
-    host_compile_cmd = generate_host_compile_cmd(args, temp_dir, base_host_file, soc_version)
-    device_compile_cmd = generate_device_compile_cmd(args, temp_dir, base_device_file, soc_version)
-    link_cmd = generate_target_link_cmd(args, temp_dir, base_device_file, base_host_file, target_file)
-    subprocess.run(host_compile_cmd)
-    subprocess.run(device_compile_cmd)
-    subprocess.run(link_cmd)
+
+    print("base_file:", base_file)
+    if base_file.endswith('.so'):
+        base_file = base_file.rstrip('.so')
+        print("base_file:", base_file)
+    print("base_host_files:", base_host_files)
+    print("base_device_files:", base_device_files)
+
+    source = f"ascendc_library({base_file}_kernel STATIC\n"
+    source += f"    build/device/{base_device_files}\n"
+    source += ")\n\n"
+
+    source += f"ascendc_include_directories({base_file}_kernel PRIVATE\n"
+    source += "  ${CMAKE_CURRENT_SOURCE_DIR}/build/device\n"
+    source += ")\n\n"
+
+    source += "set_source_files_properties(\n"
+    source += f"    build/host/{base_host_files}\n"
+    source += "     PROPERTIES LANGUAGE ASC\n"
+    source += ")\n\n"
+
+    source += f"add_library({base_file} {args.lib_type}\n"
+    source += f"    build/host/{base_host_files}\n"
+    source += ")\n\n"
+
+    source += f"set_target_properties({base_file} PROPERTIES\n"
+    source += f"    OUTPUT_NAME {base_file}.so\n"
+    source += f"    PREFIX \"\"\n"
+    source += f"    SUFFIX \"\")\n\n"
+
+    source += f"target_link_libraries({base_file} PRIVATE -Wl,--whole-archive {base_file}_kernel"
+    source += f"    -Wl,--no-whole-archive c_sec ascendalog platform tiling_api"
+    if args.stable_solver_lib:
+        source += f" {args.stable_solver_lib}"
+    source += ")\n"
+    source += f"target_include_directories({base_file} PRIVATE\n"
+    source += "     ${CMAKE_CURRENT_SOURCE_DIR}/build/host\n"
+    source += f"    {ASCEND_PATH}/include\n"
+    source += f"    {ASCEND_PATH}/pkg_inc/base\n"
+    source += f"    {ASCEND_PATH}/include/experiment\n"
+    source += f"    {ASCEND_PATH}/{machine}-linux/include\n"
+    source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
+    if args.stable_solver_include_dir:
+        source += f"    {args.stable_solver_include_dir}\n"
+    source += "    )\n\n"
+    source += f"target_compile_options({base_file} PRIVATE\n"
+    source += f"    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch={soc_version}> -O2 -fno-common -Wextra -Wfloat-equal"
+    source += " -fvisibility=default -DLOG_CPP -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n"
+    source += ")\n\n"
+    source += f"target_compile_options({base_file}_kernel PRIVATE\n"
+    source += "    -DHAVE_TILING\n"
+    source += "    -DAUTO_FUSE_DEVICE=1\n"
+    source += f"    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch={soc_version}>\n"
+    if args.compile_options is not None:
+        source += f"  {args.compile_options}\n"
+    source += ")\n\n"
+
+    return source
+
+
+def generate_cmake_lists(args: argparse.Namespace):
+    """生成完整的CMakeLists.txt内容"""
+    source = generate_cmake_base_config(args)
+    source += generate_target_configurations(args)
+    return source
+
 
 
 def str2bool(v):
@@ -118,6 +173,9 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
     parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
     parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
+    parser.add_argument('--stable_solver_include_dir', default='', type=str, help='Stable solver include directory.')
+    parser.add_argument('--stable_solver_lib', default='', type=str, help='Stable solver static library path.')
+    parser.add_argument('--stable_version', default='', type=str, help='Stable solver version.')
 
     return parser.parse_args(argv)
 
