@@ -495,7 +495,6 @@ void CombineTilings(const std::map<std::string, std::string> &tilings, std::stri
 }  // namespace ascir
 }  // namespace ge
 namespace {
-namespace {
 bool IsFileContainsString(const std::string &filename, const std::string &search_sub_string) {
   std::ifstream file(filename);
   if (!file.is_open()) {
@@ -608,12 +607,9 @@ int main() {
   return ge::SUCCESS;
 }
 }  // namespace
-}  // namespace
 TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph_normal), ge::SUCCESS);
@@ -708,7 +704,6 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
 
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
@@ -721,8 +716,6 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
 
 TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph_normal), ge::SUCCESS);
@@ -752,8 +745,6 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
 TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {1, 0, 2}), ge::SUCCESS);
@@ -848,7 +839,6 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
 
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
@@ -862,8 +852,6 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
 TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
   int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {0, 2, 1}), ge::SUCCESS);
@@ -956,7 +944,6 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
 
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
@@ -970,8 +957,6 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
 TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {2, 1, 0}), ge::SUCCESS);
@@ -1064,7 +1049,6 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
 
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
@@ -1078,8 +1062,6 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
 TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 2, 1, 3}), ge::SUCCESS);
@@ -1174,7 +1156,6 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
 
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
@@ -1188,8 +1169,6 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
 TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {2, 1, 0, 3}), ge::SUCCESS);
@@ -1284,7 +1263,6 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
 
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
@@ -1298,8 +1276,6 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
 TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 3, 2, 1}), ge::SUCCESS);
@@ -1394,7 +1370,6 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
 
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
@@ -1407,8 +1382,6 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
 
 TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 1, 2, 3}), ge::SUCCESS);
@@ -1434,13 +1407,10 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   int32_t ret = 0;
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
-  std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
@@ -1489,7 +1459,6 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
   /* 拷贝kernel_tiling.h */
   ret = std::system(
       std::string("cp -r ")
@@ -1513,8 +1482,6 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
   att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
@@ -1582,8 +1549,6 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
@@ -1639,7 +1604,6 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ret, 0);
   ret = std::system(
       "g++ tiling_func_main_softmax_var.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
       "-DSTUB_LOG");
@@ -1654,8 +1618,6 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
 
 TEST_F(TestApiTilingGen, gen_workspace_with_tensor_id) {
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildWorkSpaceAscendGraph(graph_normal), ge::SUCCESS);
@@ -1686,8 +1648,6 @@ TEST_F(TestApiTilingGen, gen_workspace_with_tensor_id) {
 TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   int32_t ret = 0;
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildMatMulDemoAscendGraph(graph_normal), ge::SUCCESS);
@@ -1739,7 +1699,6 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
   EXPECT_EQ(ret, 0);
   /* 拷贝kernel_tiling.h */
   ret = std::system(
@@ -1803,8 +1762,6 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
   att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
 
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
@@ -1880,8 +1837,6 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
   // 不设置AUTOFUSE_FLAGS，使用默认配置（OperatorCache禁用）
 
   std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);

@@ -367,26 +367,6 @@ TEST_F(ArgsManagerUtest, test_naive_var_info) {
   EXPECT_EQ(Str(info.orig_axis_size[0]), "ori_m_size");
 }
 
-// TEST_F(ArgsManagerUtest, test_update_expr_value)
-// {
-//   Expr max_value = Mul(CreateExpr("m"), CreateExpr("k"));
-//   Expr replace_value = Mul(Max(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("new_m"))), CreateExpr("new_k"));
-//   auto updated_expr = UpdateExprValue(max_value, replace_value);
-//   dumps(Str(updated_expr));
-//   Expr replace_value1 = Max(CreateExpr(16), Pow(CreateExpr(2), CreateExpr("new_m")));
-//   auto updated_expr1 = UpdateExprValue(max_value, replace_value1);
-//   EXPECT_EQ(updated_expr1, nullptr);
-//   Expr replace_value2 = Mul(CreateExpr("x"), Pow(CreateExpr(2), CreateExpr("new_m")));
-//   auto updated_expr2 = UpdateExprValue(max_value, replace_value2);
-//   EXPECT_NE(updated_expr2, nullptr);
-//   dumps(Str(updated_expr2));
-
-//   Expr replace_value3 = Mul(Max(CreateExpr("m"), CreateExpr(16)), Pow(CreateExpr(2), CreateExpr("new_m")));
-//   auto updated_expr3 = UpdateExprValue(max_value, replace_value3);
-//   EXPECT_NE(updated_expr3, nullptr);
-//   dumps(Str(updated_expr3));
-// }
-
 TEST_F(ArgsManagerUtest, test_get_searchable_vars) {
   ModelInfo info;
   ArgsManager args_manager(info);
@@ -744,6 +724,42 @@ TEST_F(ArgsManagerUtest, IsConcatInnerDim) {
   EXPECT_FALSE(manager.IsConcatInnerDim(undefined_var));
 }
 
+// 辅助函数：构建small_shape_pattern测试的通用ModelInfo（常量z0 + 变量z0t）
+ModelInfo BuildSmallShapePatternModelInfo(std::map<HardwareDef, Expr> &hardware_cons) {
+  ModelInfo model_info;
+  Expr s0 = CreateExpr(128);
+  Expr s1 = CreateExpr("s1_size");
+  SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
+  AttAxisPtr z0 = std::make_shared<AttAxis>();
+  z0->axis_pos = AxisPosition::ORIGIN;
+  z0->size = sym_m;
+  z0->name = "z0";
+
+  SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
+  AttAxisPtr z0t = std::make_shared<AttAxis>();
+  z0t->axis_pos = AxisPosition::INNER;
+  z0t->size = sym_n;
+  z0t->name = "z0t";
+  z0t->orig_axis.emplace_back(z0.get());
+
+  model_info.arg_list.emplace_back(z0);
+  model_info.arg_list.emplace_back(z0t);
+  model_info.hardware_cons = hardware_cons;
+  return model_info;
+}
+
+// 辅助函数：构建AxesReorder impl并测试HitSmallShapePattern
+bool TestHitSmallShapePattern(ModelInfo &model_info) {
+  TilingCodeGenConfig config;
+  TilingModelInfo model_infos = {model_info};
+  ScoreFuncs score_funcs;
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
+      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
+  ArgsManager args_manager(model_info);
+  EXPECT_TRUE(args_manager.Process(true));
+  return impl->HitSmallShapePattern(args_manager);
+}
+
 TEST_F(ArgsManagerUtest, test_small_shape_pattern) {
   ModelInfo model_info;
   Expr s0 = CreateExpr("s0");
@@ -777,103 +793,25 @@ TEST_F(ArgsManagerUtest, test_small_shape_pattern) {
 }
 
 TEST_F(ArgsManagerUtest, test_small_shape_pattern_case2) {
-  ModelInfo model_info;
-  Expr s0 = CreateExpr(128);
-  Expr s1 = CreateExpr("s1_size");
-  SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
-  AttAxisPtr z0 = std::make_shared<AttAxis>();
-  z0->axis_pos = AxisPosition::ORIGIN;
-  z0->size = sym_m;
-  z0->name = "z0";
-
-  SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
-  AttAxisPtr z0t = std::make_shared<AttAxis>();
-  z0t->axis_pos = AxisPosition::INNER;
-  z0t->size = sym_n;
-  z0t->name = "z0t";
-  z0t->orig_axis.emplace_back(z0.get());
-
-  model_info.arg_list.emplace_back(z0);
-  model_info.arg_list.emplace_back(z0t);
-
   std::map<HardwareDef, Expr> hardware_cons;
-  hardware_cons[HardwareDef::UB] = CreateExpr(1024) * s1;
-  hardware_cons[HardwareDef::CORENUM] = CreateExpr(1024) * s0;
-  model_info.hardware_cons = hardware_cons;
-  TilingCodeGenConfig config;
-  TilingModelInfo model_infos = {model_info};
-  ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
-      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
-  ArgsManager args_manager(model_info);
-  EXPECT_TRUE(args_manager.Process(true));
-  EXPECT_TRUE(impl->HitSmallShapePattern(args_manager));
+  hardware_cons[HardwareDef::UB] = CreateExpr(1024) * CreateExpr("s1_size");
+  hardware_cons[HardwareDef::CORENUM] = CreateExpr(1024) * CreateExpr(128);
+  auto model_info = BuildSmallShapePatternModelInfo(hardware_cons);
+  EXPECT_TRUE(TestHitSmallShapePattern(model_info));
 }
 
 TEST_F(ArgsManagerUtest, test_small_shape_pattern_case3) {
-  ModelInfo model_info;
-  Expr s0 = CreateExpr(128);
-  Expr s1 = CreateExpr("s1_size");
-  SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
-  AttAxisPtr z0 = std::make_shared<AttAxis>();
-  z0->axis_pos = AxisPosition::ORIGIN;
-  z0->size = sym_m;
-  z0->name = "z0";
-
-  SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
-  AttAxisPtr z0t = std::make_shared<AttAxis>();
-  z0t->axis_pos = AxisPosition::INNER;
-  z0t->size = sym_n;
-  z0t->name = "z0t";
-  z0t->orig_axis.emplace_back(z0.get());
-
-  model_info.arg_list.emplace_back(z0);
-  model_info.arg_list.emplace_back(z0t);
-
   std::map<HardwareDef, Expr> hardware_cons;
-  hardware_cons[HardwareDef::L1] = CreateExpr(1024) * s1;
-  hardware_cons[HardwareDef::CORENUM] = CreateExpr(1024) * s0;
-  model_info.hardware_cons = hardware_cons;
-  TilingCodeGenConfig config;
-  TilingModelInfo model_infos = {model_info};
-  ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
-      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
-  ArgsManager args_manager(model_info);
-  EXPECT_TRUE(args_manager.Process(true));
-  EXPECT_FALSE(impl->HitSmallShapePattern(args_manager));
+  hardware_cons[HardwareDef::L1] = CreateExpr(1024) * CreateExpr("s1_size");
+  hardware_cons[HardwareDef::CORENUM] = CreateExpr(1024) * CreateExpr(128);
+  auto model_info = BuildSmallShapePatternModelInfo(hardware_cons);
+  EXPECT_FALSE(TestHitSmallShapePattern(model_info));
 }
 
 TEST_F(ArgsManagerUtest, test_small_shape_pattern_case4) {
-  ModelInfo model_info;
-  Expr s0 = CreateExpr(128);
-  Expr s1 = CreateExpr("s1_size");
-  SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
-  AttAxisPtr z0 = std::make_shared<AttAxis>();
-  z0->axis_pos = AxisPosition::ORIGIN;
-  z0->size = sym_m;
-  z0->name = "z0";
-
-  SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
-  AttAxisPtr z0t = std::make_shared<AttAxis>();
-  z0t->axis_pos = AxisPosition::INNER;
-  z0t->size = sym_n;
-  z0t->name = "z0t";
-  z0t->orig_axis.emplace_back(z0.get());
-
-  model_info.arg_list.emplace_back(z0);
-  model_info.arg_list.emplace_back(z0t);
-
   std::map<HardwareDef, Expr> hardware_cons;
   hardware_cons[HardwareDef::UB] = CreateExpr(1024);
   hardware_cons[HardwareDef::CORENUM] = CreateExpr(1024);
-  model_info.hardware_cons = hardware_cons;
-  TilingCodeGenConfig config;
-  TilingModelInfo model_infos = {model_info};
-  ScoreFuncs score_funcs;
-  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
-      ge::MakeShared<AxesReorderTilingCodeGenImpl>("op", config, model_infos, score_funcs, false));
-  ArgsManager args_manager(model_info);
-  EXPECT_TRUE(args_manager.Process(true));
-  EXPECT_FALSE(impl->HitSmallShapePattern(args_manager));
+  auto model_info = BuildSmallShapePatternModelInfo(hardware_cons);
+  EXPECT_FALSE(TestHitSmallShapePattern(model_info));
 }
