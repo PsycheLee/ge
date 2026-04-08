@@ -207,6 +207,42 @@ static OpSoBinPtr BuildCustomOpSoBinForModelHelperUt(const std::string &so_name,
                                    SoBinType::kCustomOp);
 }
 
+static OpSoBinPtr BuildOpSoBinForModelHelperUt(const std::string &so_name, const std::string &vendor_name,
+                                               const std::vector<uint8_t> &so_data, const SoBinType so_bin_type) {
+  if ((so_data.empty()) || (so_data.size() > static_cast<size_t>(UINT32_MAX))) {
+    return nullptr;
+  }
+  auto so_data_buf = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[so_data.size()]);
+  if (so_data_buf == nullptr) {
+    return nullptr;
+  }
+  if (memcpy_s(so_data_buf.get(), so_data.size(), so_data.data(), so_data.size()) != EOK) {
+    return nullptr;
+  }
+  return std::make_shared<OpSoBin>(so_name, vendor_name, std::move(so_data_buf), static_cast<uint32_t>(so_data.size()),
+                                   so_bin_type);
+}
+
+static bool BuildSoBinsPayloadForModelHelperUt(const std::vector<OpSoBinPtr> &so_bins, std::vector<uint8_t> &payload) {
+  OpSoStore op_so_store;
+  for (const auto &so_bin : so_bins) {
+    if (so_bin == nullptr) {
+      return false;
+    }
+    op_so_store.AddKernel(so_bin);
+  }
+  if (!op_so_store.Build()) {
+    return false;
+  }
+  const auto *data = op_so_store.Data();
+  const auto size = op_so_store.DataSize();
+  if ((data == nullptr) || (size == 0U)) {
+    return false;
+  }
+  payload.assign(data, data + size);
+  return true;
+}
+
 static std::string BuildProcFdPathForModelHelperUt(const int32_t fd) {
   return "/proc/self/fd/" + std::to_string(fd);
 }
@@ -963,9 +999,13 @@ TEST_F(UtestModelHelper, LoadOpSoBinSuccess)
   OmFileContext cur_ctx;
   ModelPartition so_patition;
   so_patition.type = ModelPartitionType::SO_BINS;
-  auto so_data = std::unique_ptr<char[]>(new(std::nothrow) char[20]);
-  so_patition.data = reinterpret_cast<uint8_t*>(so_data.get());
-  so_patition.size = 20;
+  std::vector<uint8_t> so_payload;
+  const auto test_so_bin = BuildOpSoBinForModelHelperUt("libload_op_so_bin_success.so", "vendor_ut", {0x1U, 0x2U, 0x3U},
+                                                        SoBinType::kAutofuse);
+  ASSERT_NE(test_so_bin, nullptr);
+  ASSERT_TRUE(BuildSoBinsPayloadForModelHelperUt({test_so_bin}, so_payload));
+  so_patition.data = so_payload.data();
+  so_patition.size = so_payload.size();
   cur_ctx.partition_datas_.push_back(so_patition);
   load_helper.model_contexts_.push_back(cur_ctx);
   EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
@@ -2115,9 +2155,16 @@ TEST_F(UtestModelHelper, SaveAndLoadOfflineAutofuseSo) {
   OmFileContext cur_ctx;
   ModelPartition so_patition;
   so_patition.type = ModelPartitionType::SO_BINS;
-  auto so_data = std::unique_ptr<char[]>(new(std::nothrow) char[20]);
-  so_patition.data = reinterpret_cast<uint8_t*>(so_data.get());
-  so_patition.size = 20;
+  std::vector<uint8_t> so_payload;
+  const auto op_master_so_bin = BuildOpSoBinForModelHelperUt("Ascend-V7.6-libopmaster.so", "built_in", {0x11U, 0x22U},
+                                                             SoBinType::kOpMasterDevice);
+  const auto autofuse_so_bin = BuildOpSoBinForModelHelperUt("libautofuse_for_ut.so", "autofuse_vendor",
+                                                            {0x33U, 0x44U, 0x55U}, SoBinType::kAutofuse);
+  ASSERT_NE(op_master_so_bin, nullptr);
+  ASSERT_NE(autofuse_so_bin, nullptr);
+  ASSERT_TRUE(BuildSoBinsPayloadForModelHelperUt({op_master_so_bin, autofuse_so_bin}, so_payload));
+  so_patition.data = so_payload.data();
+  so_patition.size = so_payload.size();
   cur_ctx.partition_datas_.push_back(so_patition);
   load_helper.model_contexts_.push_back(cur_ctx);
   EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
