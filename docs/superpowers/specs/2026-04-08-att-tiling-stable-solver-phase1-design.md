@@ -89,7 +89,7 @@ Codegen 层当前负责：
 - 在不同场景下做一定的文件组织/合并
 
 已确认的一点：
-- **inductor 路径下会将拆分的 tiling 文件再次合并**，而不是按拆分文件协议直接落盘消费
+- **inductor 路径下会将 nonstable tiling 文件再次合并**，而 stable 部分不参与合并
 
 ### 3.3 Compile / 上层调用者职责
 上层调用者负责：
@@ -131,7 +131,7 @@ ATT 当前生成的非stable 文件组织方式保持不变：
 兼容策略为：
 
 > ATT 内部只提供 stable/nonstable 文件内容；
-> Codegen/Compile 上层先完成 stable 产物准备，再向各 compile 场景暴露兼容旧协议的非stable文件 + 增量 stable include/lib。
+> Codegen/Compile 上层先完成 stable 产物准备，再向各 compile 场景暴露兼容旧协议的 nonstable 文件 + 增量 stable include/lib。
 
 inductor/tf 不直接理解 stable/非stable 语义。
 
@@ -286,34 +286,42 @@ Codegen::GenerateForInductor(...)
 - inductor 路径不会直接按“拆分文件集合”消费 ATT 输出
 - 而是会在 Codegen 层对 tiling 文件再次合并
 
-### 7.2 设计影响
-因此：
-- stable/非stable 拆分不能在 ATT 内直接假设最终落盘形态
-- ATT 只提供 stable/nonstable 文件内容
-- Codegen 层仍有权在 inductor 场景下继续合并非stable文件
-- 但 compile 输入中需要额外注入 stable solver include/lib
+### 7.2 inductor 场景的修正规则
+第一阶段明确规定：
+
+- `stable_solver_files`：**不参与** `CombineTilings`
+- `nonstable_files`：继续按当前 inductor 逻辑执行 `CombineTilings`
+- stable solver 产物目录与 tf / 普通场景保持一致：
+
+```cpp
+cache_dir/common_src/<stable_version>/solver/
+```
+
+也就是说：
+- inductor 只对当前算子实例专属文件做合并
+- stable 部分始终保持独立公共目录和统一复用方式
 
 ### 7.3 tf 场景
 对于 tf 场景，当前设计要求同样成立：
 - tf 不直接感知 stable/非stable 概念
 - tf 只接收已整理好的 compile 输入
 - stable solver 通过额外 include/lib 注入
+- stable 目录与 inductor/普通场景一致
 
 ### 7.4 场景兼容原则
 总结为：
 
 - ATT：只负责内容生成
-- Codegen：按场景组织/合并非stable内容
+- Codegen：按场景组织/合并 nonstable 内容
 - Compile/调用者：负责 stable 落盘、编译、锁和最终 compile 输入拼装
 
 ---
 
-## 8. 修正后的接口设计
+## 8. ATT 显式双 map 接口设计
 
 ### 8.1 ATT 侧接口设计
-ATT 第一阶段不负责直接执行 stable 构建，而是负责提供两类文件内容：
+ATT 第一阶段不负责直接执行 stable 构建，而是显式提供两类文件内容：
 
-#### 方案 A：显式双 map
 ```cpp
 struct StableSplitTilingResult {
   std::map<std::string, std::string> stable_solver_files;
@@ -321,17 +329,24 @@ struct StableSplitTilingResult {
 };
 ```
 
-#### 方案 B：单 map + 文件角色分类（可兼容现有接口）
+推荐 ATT 侧生成接口演进为：
+
 ```cpp
-std::map<std::string, std::string> tiling_file_name_to_content;
-// 由命名规则或额外 metadata 标识哪些属于 stable solver 文件
+Status GenerateStableSplitTilingFiles(..., StableSplitTilingResult &result);
 ```
 
-第一阶段推荐：
-- 保持与现有 map 风格兼容
-- 由上层根据命名/附加 metadata 区分 stable solver 文件与 nonstable 文件
+其中：
+- `stable_solver_files`：只包含第一阶段 solver stable 文件
+- `nonstable_files`：包含当前算子实例专属的 tiling 文件
 
-### 8.2 上层 Codegen / Compile 接口设计
+### 8.2 设计收益
+显式双 map 的好处：
+- 上层不需要通过命名规则猜哪些文件属于 stable
+- inductor 可以明确只对 `nonstable_files` 执行 `CombineTilings`
+- tf / 普通场景也能直接消费 `nonstable_files`
+- 第二阶段扩展 cache stable 化时边界更自然
+
+### 8.3 上层 Codegen / Compile 接口设计
 由上层调用者新增：
 
 ```cpp
@@ -411,20 +426,21 @@ generator/stable/stable_artifact_manager.cpp
 
 ### 10.2 `att/gen_tiling_impl.h/.cpp`
 修改职责：
-- ATT 侧只负责构造 stable/nonstable 文件内容结果
+- ATT 侧只负责构造 `StableSplitTilingResult`
 - 不直接在 ATT 内调用 `EnsureSolverStableReady()`
 
 ### 10.3 `att/generator/tiling_code_generator.h/.cpp`
 修改职责：
-- 只负责当前算子非stable文件生成
-- 非stable文件通过 include stable solver 头来引用 solver 能力
+- 只负责当前算子 nonstable 文件生成
+- nonstable 文件通过 include stable solver 头来引用 solver 能力
 - 不再重复生成完整 solver 主算法实现
 
 ### 10.4 Codegen / Compile 上层调用链
 需要在上层调用链中新增：
-- stable solver 文件落盘
+- `stable_solver_files` 落盘
 - stable solver `.a` 编译
 - compile 输入注入 include/lib/version
+- inductor 场景仅对 `nonstable_files` 执行 `CombineTilings`
 
 ---
 
@@ -464,8 +480,15 @@ cache_dir/common_src/<stable_version>/solver/lib/libatt_tiling_solver_stable.a
 stable_version
 ```
 
-### 11.3 场景兼容原则
-- inductor/tf 仍然只看到原有非stable文件协议
+### 11.3 inductor 场景 compile 输入规则
+- `source_files` 中只放 **合并后的 nonstable 结果**
+- `stable_solver_files` 不参与 `CombineTilings`
+- stable 仍通过统一的 include/lib 注入：
+  - include_dirs += stable solver include
+  - static_libs += stable solver `.a`
+
+### 11.4 场景兼容原则
+- inductor/tf 仍然只看到原有 nonstable 文件协议
 - stable 只作为额外 include/lib 注入
 - 场景方不负责等待锁、不负责判断 stable 是否 ready
 
@@ -519,7 +542,7 @@ state/stable.failed
 在上层调用链中实现 stable solver 文件落盘、`.a` 编译与 ready/failed 状态管理
 
 ### Step 5
-让 ATT 当前非stable生成结果改为引用 stable solver 头，不再重复生成 solver 实现
+让 ATT 当前 nonstable 生成结果改为引用 stable solver 头，不再重复生成 solver 实现
 
 ### Step 6
 在 compile inputs 中注入 stable include/lib/version
@@ -538,7 +561,7 @@ state/stable.failed
 ### 14.1 功能验证
 1. 首次编译会生成 stable solver 产物
 2. 后续算子复用 stable solver `.a`
-3. 非stable 文件协议不变
+3. nonstable 文件协议不变
 
 ### 14.2 并发验证
 1. 多进程并发时只有一个进程真正 build stable solver
