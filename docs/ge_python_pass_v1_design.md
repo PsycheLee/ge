@@ -16,7 +16,7 @@
 - 支持用户使用 Python 开发 GE pass。
 - 复用现有 GE pass 执行链路，不新增第二套 pass 调度框架。
 - 复用已有 `ge.es` Python 构图能力，不重新设计 Python ES。
-- 同时支持开发态和发布态两种接入模式。
+- 首先支持环境变量驱动的开发态接入，后续再补发布态自动发现。
 - 为后续 Python ATC 入口复用同一套 pass 注册和发现协议预留扩展点。
 
 ### 2.2 V1 范围
@@ -28,16 +28,24 @@
 
 - 首个端到端可交付链路以 `FusionBasePass` 为先，`PatternFusionPass` 与 `DecomposePass` 在后续阶段补齐，但整体仍属于本设计文档的 V1 范围。
 
-- 支持四类发现方式，优先级固定为：
-- 显式路径列表 `py_pass_path`
-- 显式模块列表 `py_pass_module`
-- `entry_points(group="ge.pass.plugins")`
+- 当前阶段发现机制先收敛为：
 - 环境变量 `ASCEND_GE_PY_PASS_PATH`
+
+- 后续阶段再补：
+- `entry_points(group="ge.pass.plugins")`
+
+- 当前代码已先收敛到环境变量主路径，`entry_points` 作为后续阶段能力补齐。
 
 - 补齐 Python pass 编写所需的最小图接口能力。
 - 当前仓直接产出 `ge_py` 主 wheel 和多版本 native 子 wheel。
 - `examples/fusion_pass` 下现有 9 个 sample 规划提供 Python 对照版本。
 - `REGISTER_CUSTOM_PASS` 需要支持，但不作为首批主链路目标，放在后续扩展阶段基于同一套 bridge / registry / session 机制复用实现。
+- 当前优先整改项：
+  - 发现机制先收敛到环境变量 `ASCEND_GE_PY_PASS_PATH`
+  - `entry_points` 后续补齐
+  - `python_pass_bootstrap_test.py` 迁移到 `tests/ge/ut/ge/graph/pyge_tests/` 并接入当前前端脚本
+  - 新增文件年份统一使用 `2026`，现有老文件不做批量改年份
+  - 第一优先级要以“`FusionBasePass` 正式 sample 通过环境变量方式端到端跑通”为目标，凡是这个目标涉及的能力都要正式完成，不涉及的能力可后置
 
 ### 2.3 非目标
 
@@ -49,14 +57,13 @@
 
 ### 3.1 开发态
 
-用户安装 CANN 提供的 `ge_py` 后，只需要写普通 `.py` 文件或普通 Python package，然后通过以下方式之一告诉 GE/ATC：
+用户安装 CANN 提供的 `ge_py` 后，只需要写普通 `.py` 文件或普通 Python package，并通过环境变量告诉 GE/ATC：
 
-- `--py_pass_path=/abs/path1:/abs/path2`
-- `--py_pass_module=pkg_a.pass_a,pkg_b.pass_b`
+- `ASCEND_GE_PY_PASS_PATH=/abs/path1:/abs/path2`
 
-这一路径不要求用户自己写 wheel 打包逻辑，也不要求用户理解 `entry_points`。
+当前阶段先把这一路径打磨稳定，不要求用户自己写 wheel 打包逻辑，也不要求用户理解 `entry_points`。
 
-### 3.2 发布态
+### 3.2 发布态（后续阶段）
 
 当用户需要团队共享、版本固化、自动发现时，可以把 pass 做成独立 Python 包，并声明：
 
@@ -64,13 +71,13 @@
 
 GE 在运行时自动发现已安装的 pass 插件包。
 
-### 3.3 兜底
+### 3.3 说明
 
-保留环境变量目录扫描：
+当前阶段环境变量不是兜底，而是主路径：
 
 - `ASCEND_GE_PY_PASS_PATH=/abs/path1:/abs/path2`
 
-该能力主要用于开发调试与兼容早期穿刺验证模式，不作为正式主路径。
+后续再补 `entry_points` 自动发现。
 
 ## 4. 总体架构
 
@@ -78,7 +85,7 @@ GE 在运行时自动发现已安装的 pass 插件包。
 
 - GE 在初始化阶段通过一个上层统一 loader 收口 pass 插件加载。
 - legacy custom pass 继续沿用现有 `.so + dlopen` 机制。
-- Python pass 当前主方案不新增独立 bridge `.so`，而是在 compiler 层通过统一 loader 直接触发注册。
+- Python pass 当前主方案明确不新增独立 bridge `.so`，而是在 compiler 层通过统一 loader 直接触发注册。
 - Python 侧统一通过 `ge.pass.bootstrap` 管理插件发现、模块导入和注册表。
 - C++ 侧只关心“得到可执行 pass descriptor 并注册到 PassRegistry”，不关心用户 Python 文件具体在哪里。
 
@@ -91,7 +98,7 @@ GE 在运行时自动发现已安装的 pass 插件包。
 
 - `ge.pass.bootstrap`
 - Python 侧统一发现入口
-- 负责路径、模块、entry_points、环境变量四类发现逻辑
+- 当前以环境变量发现为主，后续再补 `entry_points`
 
 - `ge.pass.registry`
 - Python 侧注册表
@@ -106,8 +113,8 @@ GE 在运行时自动发现已安装的 pass 插件包。
 - 在适配类中回调 Python 对象方法
 
 - 独立 bridge `.so`
-- 保留为后续可选产品化形态
-- 若未来需要与 legacy custom pass 插件装载模型完全对齐，可再把统一 loader 内部的 Python 注册逻辑下沉为单独制品
+- 当前主方案已明确放弃
+- 文档中凡是基于“新增独立 bridge `.so`”展开的描述，均应以“统一 loader + compiler 内部 pybind bridge”理解
 
 ### 4.3 Native 绑定策略
 
@@ -134,11 +141,11 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 1. GE 启动并触发统一入口 `LoadPassPlugins(options)`
 2. loader 内部先调用 legacy `CustomPassHelper::Load()`
-3. loader 解析 `py_pass_path / py_pass_module / py_path`
+3. loader 解析环境变量 `ASCEND_GE_PY_PASS_PATH`
 4. loader 调用 `RegisterPythonFusionBasePassesFromPlugin(config)`
 5. pybind bridge 初始化 Python 运行时
 6. pybind bridge 导入 `ge.pass._bridge`
-7. Python bridge 调用 `load_pass_plugins(py_pass_path, py_pass_module)`
+7. Python bridge 调用 `load_pass_plugins()`
 8. bootstrap 发现并导入用户 pass 模块
 9. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
 10. pybind bridge 读取注册表并在 C++ 侧动态注册到 `PassRegistry`
@@ -172,12 +179,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 ### 6.2 方法风格
 
-默认采用 Python 风格命名，同时兼容 C++ sample 风格别名：
-
-- `run` / `Run`
-- `patterns` / `Patterns`
-- `meet_requirements` / `MeetRequirements`
-- `replacement` / `Replacement`
+默认采用 Python 风格命名
 
 ### 6.3 注册接口
 
@@ -223,30 +225,26 @@ class DecomposeGroupedConv(DecomposePass):
 
 Python 侧统一提供：
 
-- `ge.pass.bootstrap.load_pass_plugins(py_pass_path=None, py_pass_module=None)`
+- `ge.pass.bootstrap.load_pass_plugins()`
 - `ge.pass.bootstrap.get_registered_passes()`
 
 ### 7.2 发现优先级
 
-优先级固定如下：
+当前阶段优先级收敛为：
 
-1. 显式路径 `py_pass_path`
-2. 显式模块 `py_pass_module`
-3. `entry_points(group="ge.pass.plugins")`
-4. 环境变量 `ASCEND_GE_PY_PASS_PATH`
+1. 环境变量 `ASCEND_GE_PY_PASS_PATH`
 
-### 7.3 路径模式
+后续阶段再补：
 
-- `py_pass_path` 支持多个目录，以 `:` 分隔
+2. `entry_points(group="ge.pass.plugins")`
+
+### 7.3 环境变量模式
+
+- `ASCEND_GE_PY_PASS_PATH` 支持多个目录，以 `:` 分隔
 - 目录中允许存在单文件模块或普通 Python package
 - bootstrap 负责将这些目录临时加入 `sys.path`
 
-### 7.4 模块模式
-
-- `py_pass_module` 支持多个模块名，以 `,` 分隔
-- 适合用户项目本身已经在 `PYTHONPATH` 中的情况
-
-### 7.5 entry_points 模式
+### 7.4 entry_points 模式（后续阶段）
 
 - group 固定为 `ge.pass.plugins`
 - value 可指向模块路径，或返回模块的 callable
@@ -295,6 +293,11 @@ V1 不建议把它直接改成 `std::function<FusionBasePass *()>`。原因有�
 
 - Python pass 来自 bridge `.so` 的动态注册，如果 creator 持有可捕获 lambda，析构链容易和 `dlclose` 顺序耦合
 - 一旦 `PassRegistry` 或其他全局对象在 bridge `.so` 已卸载后才析构，`std::function` 内部对象析构就可能访问已卸载代码，存在 `coredump` 风险
+这里当前不再以“独立 bridge `.so` 的 `dlclose` 风险”作为主原因。更准确的原因是：
+
+- 现有 creator ABI 仍是无参裸函数指针，直接改成可捕获对象会扩大影响面
+- `std::function` 会把运行时路由信息、对象析构和调用路径耦合进 creator 本身，不利于维持“creator 只做最小路由、运行时资源放在 bridge/runtime registry”的分层
+- 保留裸函数指针 + TLS 路由上下文，仍然是当前影响面最小、最稳妥的方案
 
 因此这里建议采用更稳妥的方案：
 
@@ -662,7 +665,7 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 
 - 继续复用同一套 Python 发现机制
   - `ge.pass.bootstrap`
-  - 路径 / 模块 / `entry_points` / 环境变量
+  - 当前阶段以环境变量为主路径，后续再补 `entry_points`
 
 - 继续复用同一套 Python 注册表与 descriptor 机制
   - 在 `PythonPassKind` 中新增 `legacy_custom`
@@ -894,7 +897,7 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 
 - 定义三类 pass 的 Python 基类
 - 提供装饰器和注册表
-- 实现双轨发现逻辑
+- 实现环境变量主路径发现逻辑，并为后续 `entry_points` 预留扩展
 - 统一 bridge 对外接口
 - 承载 wheel 选择与 fallback 管理
 
@@ -996,7 +999,7 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 - `examples/fusion_pass/README.md`
 - `examples/fusion_pass/python_pass开发指南.md`
 - `examples/fusion_pass/*/python/*`
-- `api/python/ge/tests/*`
+- `tests/ge/ut/ge/graph/pyge_tests/*_test.py`
 - `tests/ge/python_pass/*`
 
 职责如下：
@@ -1097,7 +1100,7 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 本阶段结束时，应能做到：
 
 - Python sample 能在纯 Python mock 环境完成导入与注册
-- 路径模式、模块模式、`entry_points`、环境变量四种发现机制至少完成 Python 侧单测
+- 环境变量主路径发现机制完成 Python 侧单测，`entry_points` 留到后续阶段
 - 不依赖 native bridge，也能验证 Python API 设计没有明显阻塞点
 
 ### 13.5 阶段二
@@ -1118,7 +1121,7 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 工作流 B：
 
 - 完成 `ge.pass` 首版可用实现，并与 native bridge 协议对齐
-- 完成路径模式、模块模式的真实加载逻辑
+- 完成环境变量主路径的真实加载逻辑
 - 提供至少 1 个 `FusionBasePass` Python sample
 - 补齐 `FusionBasePass` 所需的 Python 侧最小 graph API
 - 落首批 Python 单测和样例验证脚本
@@ -1174,7 +1177,7 @@ fallback codegen 建议只生成最小 pybind 模块，不生成用户 pass 代�
 
 - 完成 9 个 sample 的 Python 对照版
 - 完成 Python 单测、集成测试、打包与安装测试
-- 完成 `entry_points` 自动发现与环境变量兜底验证
+- 完成 `entry_points` 自动发现与环境变量主路径验证
 - 完成用户文档、样例文档和开发说明
 
 本阶段结束时，应能做到：
@@ -1217,7 +1220,7 @@ V1 的测试建议分四层组织：
 
 - Python 单测：
   - `registry`、`decorator`、`bootstrap`
-  - 路径模式、模块模式、`entry_points`、环境变量兜底
+  - 环境变量主路径、后续 `entry_points` 自动发现
   - descriptor 规范化
   - borrowed handle 的 stale 检查
 - C++ / native 单测：
@@ -1283,7 +1286,7 @@ V1 的测试建议分四层组织：
 - 通过标准：
   - `FusionBasePass` 端到端跑通
   - Python API 和 native bridge 的接口已冻结
-  - 路径模式、模块模式具备真实可用性
+  - 环境变量主路径具备真实可用性
   - Python 单测与 native 核心单测形成首批稳定用例
 
 第二个双周验收点对应阶段三 + 阶段四：
@@ -1319,10 +1322,9 @@ V1 的测试建议分四层组织：
 
 V1 最终建议按以下维度做总体验收：
 
-- 开发态路径直传模式可用
-- 模块直传模式可用
+- 开发态环境变量主路径可用
 - `entry_points` 自动发现可用
-- 环境变量兜底可用
+- 环境变量主路径可用
 - `FusionBasePass` 可执行
 - `PatternFusionPass` 可执行
 - `DecomposePass` 可执行
@@ -1337,7 +1339,7 @@ V1 最终建议按以下维度做总体验收：
 截至当前阶段，已经打通并完成验证的主链是：
 
 - `FusionBasePass` 的最小端到端链路
-- Python 侧路径 / 模块 / `entry_points` / 环境变量发现
+- Python 侧环境变量主路径发现
 - C++ 侧 `PassRegistry -> FusionPassExecutor -> adapter -> pybind bridge -> Python pass` 的端到端 UT
 
 当前已具备的实现特征：
@@ -1355,7 +1357,7 @@ V1 最终建议按以下维度做总体验收：
 - `PatternFusionPass` 的 native bridge 与 Python 执行链路
 - `DecomposePass` 的 native bridge 与 Python 执行链路
 - `MatchResult`、`Graph/Node/Tensor/TensorDesc/Shape` 的正式 wrapper
-- `--py_pass_path`、`--py_pass_module` 的产品化入口
+- 环境变量主路径与后续 `entry_points` 的产品化入口
 - 若后续产品化需要，再评估独立 `python_pass_bridge.so` 与 `custom_fusion_passes` 装载链路
 - 多版本 native 子 wheel、`prepare` 与 fallback codegen
 - `PatternFusionPass`、`DecomposePass`、`REGISTER_CUSTOM_PASS` 继续沿用“静态 `descriptor_key` + 动态 `instance_id`”模型完成收敛
@@ -1388,7 +1390,7 @@ V1 最终建议按以下维度做总体验收：
 
 以下能力后续可以直接复用到自定义算子 Python 化中：
 
-- Python 插件发现协议：`py_pass_path` / `py_pass_module` / `entry_points` / 环境变量兜底这套双轨发现机制，可以抽象成通用的 Python 扩展发现框架。
+- Python 插件发现协议：当前以环境变量主路径为基线，后续再补 `entry_points` 自动发现，这套协议可以抽象成通用的 Python 扩展发现框架。
 - 主 wheel + native 子 wheel + fallback codegen：这一套“纯 Python 主包 + 多 Python 版本 native 伴生包 + 未命中版本本地兜底编译”的发布模式，本质上与 pass/custom op 无关。
 - bridge 生命周期管理：Python 解释器初始化、重复初始化幂等、异常隔离、卸载顺序控制、日志与诊断都可以复用。
 - GIL 与锁策略：当前文档中定义的“管理锁 + session 轻量状态 + GIL 精确包围 Python 回调”的策略，适用于后续绝大多数 Python 扩展接入点。

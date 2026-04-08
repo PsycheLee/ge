@@ -52,6 +52,8 @@ std::string GetPythonPassPackageRoot() {
   return std::string(AIR_CODE_DIR) + "/api/python/ge";
 }
 
+constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
+
 class ScopedTempDir {
  public:
   ScopedTempDir() {
@@ -81,6 +83,31 @@ class ScopedTempDir {
  private:
   std::string dir_path_;
   std::vector<std::string> created_files_;
+};
+
+class ScopedEnvVar {
+ public:
+  ScopedEnvVar(const std::string &name, const std::string &value) : name_(name) {
+    const char *old_value = getenv(name_.c_str());
+    if (old_value != nullptr) {
+      has_old_value_ = true;
+      old_value_ = old_value;
+    }
+    (void)setenv(name_.c_str(), value.c_str(), 1);
+  }
+
+  ~ScopedEnvVar() {
+    if (has_old_value_) {
+      (void)setenv(name_.c_str(), old_value_.c_str(), 1);
+      return;
+    }
+    (void)unsetenv(name_.c_str());
+  }
+
+ private:
+  std::string name_;
+  std::string old_value_;
+  bool has_old_value_{false};
 };
 
 void WriteFile(const std::string &file_path, const std::string &content) {
@@ -791,9 +818,9 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
             << "        return 0\n";
   WriteFile(pass_file, pass_code.str());
 
+  ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, pass_file);
   PythonPassPluginConfig config;
   config.python_paths.emplace_back(GetPythonPassPackageRoot());
-  config.pass_paths.emplace_back(pass_file);
   ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(config), SUCCESS);
 
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
@@ -816,9 +843,9 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunFailedOnPyt
             << "        raise RuntimeError('python bridge run failed')\n";
   WriteFile(pass_file, pass_code.str());
 
+  ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, pass_file);
   PythonPassPluginConfig config;
   config.python_paths.emplace_back(GetPythonPassPackageRoot());
-  config.pass_paths.emplace_back(pass_file);
   ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(config), SUCCESS);
 
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();

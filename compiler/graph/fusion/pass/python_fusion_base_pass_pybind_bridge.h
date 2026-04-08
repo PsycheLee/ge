@@ -20,8 +20,6 @@ namespace ge {
 namespace fusion {
 struct PythonPassPluginConfig {
   std::vector<std::string> python_paths;
-  std::vector<std::string> pass_paths;
-  std::vector<std::string> pass_modules;
 };
 
 Status RegisterPythonFusionBasePassesFromPlugin(const PythonPassPluginConfig &config);
