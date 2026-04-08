@@ -14,8 +14,11 @@ import os
 import re
 import csv
 import sys
+import logging
 import argparse
 import numpy as np
+
+logging.basicConfig(level=logging.INFO, format='%(message)s')
 
 sim_map = {
     "AIC_MTE1": "aic_mte1_ratio",
@@ -225,27 +228,27 @@ def format_number(num, simplify=False):
 
 
 def print_dict(used_dict, compare_dict=None, header=None, simplify=False):
-    print("------------------------------------------------")
+    logging.info("------------------------------------------------")
     if header is not None and len(header) > 0:
         header_str = "      "
         for header_item in header:
             header_str += "{:<15}".format(header_item)
-        print(header_str)
-        print("------------------------------------------------")
+        logging.info(header_str)
+        logging.info("------------------------------------------------")
     for key, value in used_dict.items():
         if compare_dict is not None:
-            print("      {:<15}{:<15}{:<15}".format(
+            logging.info("      {:<15}{:<15}{:<15}".format(
                 key, format_number(value, simplify), format_number(compare_dict[key], simplify)))
         else:
-            print("      {:<15}{:<15}".format(key, format_number(value, simplify)))
-    print("------------------------------------------------")
-    print("")
+            logging.info("      {:<15}{:<15}".format(key, format_number(value, simplify)))
+    logging.info("------------------------------------------------")
+    logging.info("")
 
 
 def _print_tiling_solution(tiling_res, has_summary):
-    print("    Solution:")
+    logging.info("    Solution:")
     print_dict(tiling_res["solution"])
-    print("    Estimate:")
+    logging.info("    Estimate:")
     if has_summary:
         print_dict(tiling_res["sim_cost"],
                    compare_dict=tiling_res["real_cost"],
@@ -256,20 +259,20 @@ def _print_tiling_solution(tiling_res, has_summary):
 
 
 def _print_tiling_res(tiling_res, has_summary):
-    print("   tilingCaseId: {:<20}".format(tiling_res["tilingCaseId"]))
+    logging.info("   tilingCaseId: {:<20}".format(tiling_res["tilingCaseId"]))
     if not tiling_res["pass_check"]:
-        print("    Status: {}".format(tiling_res["error_msg"]))
+        logging.info("    Status: {}".format(tiling_res["error_msg"]))
         return
     if "input_var" in tiling_res:
-        print("    input vars:")
+        logging.info("    input vars:")
         print_dict(tiling_res["input_var"])
-    print("    hardware params:")
+    logging.info("    hardware params:")
     print_dict(tiling_res["hardware_param"], simplify=True)
-    print("    exe_iter: {:<20}".format(tiling_res["exec_iter"]))
+    logging.info("    exe_iter: {:<20}".format(tiling_res["exec_iter"]))
     if tiling_res["has_solution"]:
         _print_tiling_solution(tiling_res, has_summary)
     else:
-        print("    Status: {}".format(tiling_res["error_msg"]))
+        logging.info("    Status: {}".format(tiling_res["error_msg"]))
 
 
 def _print_sched_group(sched_group, sched_info, has_summary):
@@ -277,19 +280,19 @@ def _print_sched_group(sched_group, sched_info, has_summary):
         sched_str = "  Sched Group: {}".format(sched_group)
         if sched_info[0]:
             sched_str += "(chosen)"
-        print(sched_str)
+        logging.info(sched_str)
     for tiling_res in sched_info[1].values():
         _print_tiling_res(tiling_res, has_summary)
 
 
 def display_res(tiling_ret, has_summary):
     for op_name, op_info in tiling_ret.items():
-        print("Op Name: {:<20}".format(op_name))
+        logging.info("Op Name: {:<20}".format(op_name))
         for case_id, case_info in op_info.items():
-            print(" Case: {:<20}".format(case_id))
+            logging.info(" Case: {:<20}".format(case_id))
             for sched_group, sched_info in case_info.items():
                 _print_sched_group(sched_group, sched_info, has_summary)
-    print("")
+    logging.info("")
 
 
 def _analyze_tiling_cases(op_name, tiling_infos, df):
@@ -334,6 +337,15 @@ def analysis_info(info, df):
     return op_ret
 
 
+def _parse_csv_row(row, header):
+    col_info = dict()
+    for key_name in sim_map.values():
+        col_info[key_name] = row[header[key_name]]
+    for key_name in cycle_ref.values():
+        col_info[key_name] = row[header[key_name]]
+    return col_info
+
+
 def _parse_csv_to_dataframe(profiler_path):
     data_frame = dict()
     header = dict()
@@ -344,14 +356,10 @@ def _parse_csv_to_dataframe(profiler_path):
                 for j, col_name in enumerate(row):
                     header[col_name] = j
             else:
-                if row[header["op_name"]] not in data_frame:
-                    data_frame[row[header["op_name"]]] = []
-                col_info = dict()
-                for key_name in sim_map.values():
-                    col_info[key_name] = row[header[key_name]]
-                for key_name in cycle_ref.values():
-                    col_info[key_name] = row[header[key_name]]
-                data_frame[row[header["op_name"]]].append(col_info)
+                op_name = row[header["op_name"]]
+                if op_name not in data_frame:
+                    data_frame[op_name] = []
+                data_frame[op_name].append(_parse_csv_row(row, header))
     return data_frame
 
 
