@@ -99,8 +99,8 @@ static std::vector<std::string> SplitStr(const std::string &str, const char_t de
   return elems;
 }
 
-static void GetOpsProtoSoFileList(const std::string &path, std::vector<std::string> &file_list) {
-  // Support multi lib directory with ":" as delimiter
+static void GetOpsProtoSoFileList(const std::string &path, std::vector<std::string> &rt2_file_list,
+                                std::vector<std::string> &normal_file_list) {
   const std::vector<std::string> v_path = SplitStr(path, ':');
 
   std::string os_type;
@@ -114,16 +114,24 @@ static void GetOpsProtoSoFileList(const std::string &path, std::vector<std::stri
     if (result == EN_OK) {
       std::vector<std::string> file_list_unfiltered;
       PluginManager::GetFileListWithSuffix(new_path, ".so", file_list_unfiltered);
-      std::for_each(file_list_unfiltered.begin(), file_list_unfiltered.end(), [&file_list](const std::string &file) {
-        if (!PluginManager::IsEndWith(file, "rt2.0.so") && !PluginManager::IsEndWith(file, "rt.so")) {
-          file_list.emplace_back(file);
-        }
-      });
+      std::for_each(file_list_unfiltered.begin(), file_list_unfiltered.end(),
+        [&rt2_file_list, &normal_file_list](const std::string &file) {
+          if (PluginManager::IsEndWith(file, "rt2.0.so")) {
+            rt2_file_list.emplace_back(file);
+          } else if (!PluginManager::IsEndWith(file, "rt.so")) {
+            normal_file_list.emplace_back(file);
+          }
+        });
     } else {
       GELOGW("[FindSo][Check] Get path with os&cpu type [%s] unsuccessfully, reason:%s", new_path.c_str(), strerror(errno));
-      PluginManager::GetFileListWithSuffix(v_path[i], ".so", file_list);
+      std::vector<std::string> file_list_unfiltered;
+      PluginManager::GetFileListWithSuffix(v_path[i], ".so", file_list_unfiltered);
+      std::for_each(file_list_unfiltered.begin(), file_list_unfiltered.end(),
+        [&normal_file_list](const std::string &file) {
+          normal_file_list.emplace_back(file);
+        });
     }
-  }
+}
 }
 
 void OpsProtoManager::LoadOpsProtoPluginSo(const std::string &path) {
@@ -154,22 +162,22 @@ void OpsProtoManager::LoadBuiltinOpsPluginSo(const std::string &path_list) {
     GELOGE(GRAPH_FAILED, "[Check][Param] filePath is empty. please check your text file.");
     return;
   }
-  std::vector<std::string> file_list;
+  std::vector<std::string> rt2_file_list;
+  std::vector<std::string> normal_file_list;
 
-  // If there is .so file in the lib path
-  GetOpsProtoSoFileList(path_list, file_list);
+  GetOpsProtoSoFileList(path_list, rt2_file_list, normal_file_list);
 
-  // Not found any .so file in the lib path
-  if (file_list.empty()) {
+  if (rt2_file_list.empty() && normal_file_list.empty()) {
     GELOGW("[LoadSo][Check] OpsProtoManager can not find any plugin file in pluginPath: %s \n", path_list.c_str());
     return;
   }
-  // Warning message
   GELOGW("[LoadSo][Check] Shared library will not be checked. Please make sure that the source of shared library is "
          "trusted.");
 
-  // Load .so file
-  for (const auto &elem : file_list) {
+  for (const auto &elem : rt2_file_list) {
+    LoadOpsProtoPluginSo(elem);
+  }
+  for (const auto &elem : normal_file_list) {
     LoadOpsProtoPluginSo(elem);
   }
 }
