@@ -56,9 +56,12 @@ def generate_host_compile_cmd(args: argparse.Namespace, temp_dir, base_host_file
         "-I", f"{ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform",
         "-fPIC", f"--npu-arch={soc_version}", "-O2", "-fno-common", "-Wextra", "-Wfloat-equal", "-fvisibility=default",
         f"{args.compile_options}",
-        "-D", "LOG_CPP", "-o",
-        f"{temp_dir}/host/{base_host_file}.o", "-c", "-x", "asc",
-        f"{temp_dir}/host/{base_host_file}"]
+        "-D", "LOG_CPP"]
+    if args.stable_solver_include_dir:
+        compile_command.extend(["-I", args.stable_solver_include_dir])
+    compile_command.extend([
+        "-o", f"{temp_dir}/host/{base_host_file}.o", "-c", "-x", "asc",
+        f"{temp_dir}/host/{base_host_file}"])
     return compile_command
 
 
@@ -77,8 +80,10 @@ def generate_target_link_cmd(args: argparse.Namespace, temp_dir, base_kernel_fil
         f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
         f"{temp_dir}/host/{base_host_file}.o",
         f"{temp_dir}/device/{base_kernel_file}.o",
-        "-fPIC", "--shared",
-        "-o", f"{target_file}"]
+        "-fPIC", "--shared"]
+    if args.stable_solver_lib:
+        link_command.append(args.stable_solver_lib)
+    link_command.extend(["-o", f"{target_file}"])
     return link_command
 
 
@@ -118,6 +123,9 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
     parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
     parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
+    parser.add_argument('--stable_solver_include_dir', default='', type=str, help='Stable solver include directory.')
+    parser.add_argument('--stable_solver_lib', default='', type=str, help='Stable solver static library path.')
+    parser.add_argument('--stable_version', default='', type=str, help='Stable solver version.')
 
     return parser.parse_args(argv)
 

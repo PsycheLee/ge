@@ -62,7 +62,34 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
     parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
     parser.add_argument('--compile_options', default='', type=str, help='Compile options of tiling and kernel.')
+    parser.add_argument('--stable_solver_include_dir', default='', type=str, help='Stable solver include directory.')
+    parser.add_argument('--stable_solver_lib', default='', type=str, help='Stable solver static library path.')
+    parser.add_argument('--stable_version', default='', type=str, help='Stable solver version.')
     return parser.parse_args(argv)
+
+
+def get_common_src_root(cache_dir: str) -> str:
+    return os.path.join(cache_dir, "common_src")
+
+
+def get_stable_solver_root(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_common_src_root(cache_dir), stable_version, "solver")
+
+
+def get_stable_solver_include_dir(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "include")
+
+
+def get_stable_solver_lib(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "lib", "libatt_tiling_solver_stable.a")
+
+
+def append_stable_solver_args(argv: List[str], cache_dir: str, stable_version: str):
+    if not cache_dir or not stable_version:
+        return
+    argv.extend(["--stable_solver_include_dir", get_stable_solver_include_dir(cache_dir, stable_version)])
+    argv.extend(["--stable_solver_lib", get_stable_solver_lib(cache_dir, stable_version)])
+    argv.extend(["--stable_version", stable_version])
 
 
 def generate_file(dst_dir, file_name, text):
