@@ -10,6 +10,110 @@
 
 ---
 
+## 时序图（任务映射）
+
+```mermaid
+sequenceDiagram
+    autonumber
+
+    participant Op1 as 首个算子编译请求
+    participant Op2 as 第二个算子编译请求
+    participant ATT as ATT generator
+    participant CG as Codegen层
+    participant MGR as 上层stable artifact管理
+    participant FS as cache_dir/common_src
+    participant PY as Python编译脚本层
+    participant CC as 编译工具链
+
+    rect rgb(235, 245, 255)
+    Note over ATT,CG: Task 1-4<br/>ATT 显式双 map + stable solver 文件生成
+    Op1->>ATT: GenerateStableSplitTilingFiles(...)
+    ATT-->>Op1: stable_solver_files + nonstable_files
+    Op1->>CG: 接收 StableSplitTilingResult
+    end
+
+    rect rgb(245, 255, 235)
+    Note over MGR,FS: Task 6<br/>上层 stable 落盘、锁、编译、ready-failed
+    Op1->>MGR: EnsureStableSolverArtifactsReady(cache_dir, stable_version, stable_solver_files)
+    MGR->>FS: 检查 common_src/<stable_version>/solver/state/stable.ready
+    alt stable 已存在
+        FS-->>MGR: ready = true
+        MGR-->>Op1: 返回 stable include/lib 路径
+    else stable 不存在
+        MGR->>FS: 获取 build.lock
+        FS-->>MGR: 锁成功
+        MGR->>FS: 创建 solver.tmp.<pid>/
+        MGR->>FS: 落盘 stable_solver_files
+        MGR->>PY: 请求编译 stable solver .a
+        PY->>CC: 调用现有 compile 工具链
+        CC-->>PY: 生成 libatt_tiling_solver_stable.a
+        PY-->>MGR: 编译成功/失败
+        alt 编译成功
+            MGR->>FS: 原子 rename tmp -> solver/
+            MGR->>FS: 写 stable.meta.json
+            MGR->>FS: 写 stable.ready
+            MGR-->>Op1: 返回 stable include/lib 路径
+        else 编译失败
+            MGR->>FS: 写 stable.failed
+            MGR-->>Op1: 返回失败
+        end
+    end
+    end
+
+    rect rgb(255, 248, 235)
+    Note over CG,PY: Task 4-5, 7<br/>nonstable 引用 stable solver 头 + 场景 compile 输入注入
+    Op1->>CG: 继续整理 nonstable_files
+    alt 普通/tf场景
+        CG->>CG: 直接使用 nonstable_files
+    else inductor场景
+        CG->>CG: CombineTilings(nonstable_files only)
+    end
+    CG->>PY: 注入 stable include/lib/version
+    PY->>CC: 编译当前算子
+    CC-->>PY: 编译成功
+    PY-->>Op1: 首个算子编译完成
+    end
+
+    rect rgb(245, 245, 245)
+    Note over Op2,MGR: Task 6, 8<br/>第二个算子等待/复用 stable
+    Op2->>ATT: GenerateStableSplitTilingFiles(...)
+    ATT-->>Op2: stable_solver_files + nonstable_files
+    Op2->>CG: 接收 StableSplitTilingResult
+    Op2->>MGR: EnsureStableSolverArtifactsReady(...)
+    alt 首个算子仍在构建 stable
+        MGR->>FS: 检查 stable.ready / stable.failed
+        FS-->>MGR: ready 不存在，failed 不存在
+        MGR->>FS: 等待 build.lock 释放
+        alt 首个算子成功
+            FS-->>MGR: stable.ready 出现
+            MGR-->>Op2: 返回 stable include/lib 路径
+        else 首个算子失败
+            FS-->>MGR: stable.failed 出现
+            MGR-->>Op2: 失败返回
+        end
+    else stable 已就绪
+        FS-->>MGR: stable.ready = true
+        MGR-->>Op2: 直接复用 stable include/lib 路径
+    end
+
+    alt stable 已就绪
+        alt 普通/tf场景
+            CG->>CG: 使用 nonstable_files
+        else inductor场景
+            CG->>CG: CombineTilings(nonstable_files only)
+        end
+        CG->>PY: 注入 stable include/lib/version
+        PY->>CC: 编译第二个算子
+        CC-->>PY: 编译成功
+        PY-->>Op2: 第二个算子编译完成
+    else stable 失败
+        Op2-->>Op2: 编译失败退出
+    end
+    end
+```
+
+---
+
 ## 文件职责与改动范围
 
 ### 新增文件
