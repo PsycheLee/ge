@@ -257,6 +257,7 @@ public:
     bool GetResult(int32_t &solution_num, uint64_t *solution);
 
 private:
+    bool InsertSorted(VarVal **temp, uint64_t rec_num, VarVal *new_vars, double obj, double cons);
     uint32_t top_n_{0};
     uint32_t var_num_{0};
     uint32_t solution_num_{0};
