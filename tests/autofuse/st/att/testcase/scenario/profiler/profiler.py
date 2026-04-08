@@ -205,7 +205,8 @@ def PrintDict(used_dict, compare_dict = None, header = [], simplify = False):
         print("------------------------------------------------")
     for key, value in used_dict.items():
         if compare_dict is not None:
-            print("      {:<15}{:<15}{:<15}".format(key, FormatNumber(value, simplify), FormatNumber(compare_dict[key], simplify)))
+            print("      {:<15}{:<15}{:<15}".format(
+                key, FormatNumber(value, simplify), FormatNumber(compare_dict[key], simplify)))
         else:
             print("      {:<15}{:<15}".format(key, FormatNumber(value, simplify)))
     print("------------------------------------------------")
@@ -236,7 +237,9 @@ def DisplayRes(tiling_ret, has_summary):
                             PrintDict(tiling_res["solution"])
                             print("    Estimate:")
                             if has_summary:
-                                PrintDict(tiling_res["sim_cost"], compare_dict = tiling_res["real_cost"], header = ["pipe", "sim_cost", "real_cost"])
+                                PrintDict(tiling_res["sim_cost"],
+                                          compare_dict=tiling_res["real_cost"],
+                                          header=["pipe", "sim_cost", "real_cost"])
                             else:
                                 PrintDict(tiling_res["sim_cost"], header = ["pipe", "sim_cost"])
                             PrintDict(tiling_res["occupy"], header = ["loc", "occupy"], simplify = True)
@@ -367,7 +370,8 @@ def OutputRes(op_ret, has_summary, output_path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument('--log_path', type=str, help='Path to the tiling log')
-    parser.add_argument('--summary_path', type=str, default='./PROF', help='Path to the folder containing the profiling data')
+    parser.add_argument('--summary_path', type=str, default='./PROF',
+                        help='Path to the folder containing the profiling data')
     args = parser.parse_args()
     with open(args.log_path, 'r', encoding = 'utf-8') as file:
         info = file.read()
