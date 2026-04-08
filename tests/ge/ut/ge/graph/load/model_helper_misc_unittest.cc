@@ -20,13 +20,13 @@
 namespace ge {
 namespace {
 
-class UtestModelHelper : public testing::Test {
+class UtestModelHelperMisc : public testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
 };
 
-TEST_F(UtestModelHelper, CheckOsCpuInfoAndOppVersion_Success) {
+TEST_F(UtestModelHelperMisc, CheckOsCpuInfoAndOppVersion_Success) {
   ModelHelper model_helper;
   std::vector<char> data(256);
   ModelFileHeader *file_header = reinterpret_cast<ModelFileHeader *>(data.data());
@@ -40,7 +40,7 @@ TEST_F(UtestModelHelper, CheckOsCpuInfoAndOppVersion_Success) {
   ASSERT_TRUE(stub.GetSlogStub().FindLog(DLOG_DEBUG, "Check opp version[] success") >= 0);
 }
 
-TEST_F(UtestModelHelper, UpdateSessionGraphId) {
+TEST_F(UtestModelHelperMisc, UpdateSessionGraphId) {
   ModelHelper model_helper;
   bool refreshed = false;
   auto graph = gert::ShareGraph::BuildWithKnownSubgraphWithTwoConst();
