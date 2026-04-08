@@ -87,31 +87,39 @@ bool IsValidPermutation(const std::vector<int64_t> &perm) {
   return true;
 }
 
+void SetMemReuseIds(const std::vector<std::pair<std::string, int>> &id_map, ge::AscGraph &graph) {
+  for (const auto &[name, id] : id_map) {
+    graph.FindNode(name)->outputs[0].attr.mem.reuse_id = id;
+  }
+}
+
+std::vector<ge::Expression> CalcTransposedStrides(const std::vector<ge::Expression> &dims,
+                                                  const std::vector<int64_t> &perm) {
+  std::vector<ge::Expression> strides(perm.size());
+  ge::Expression stride = ge::Symbol(1);
+  for (int i = static_cast<int>(perm.size()) - 1; i >= 0; --i) {
+    strides[i] = stride;
+    stride = stride * dims[perm[i]];
+  }
+  return strides;
+}
+
 static ge::Expression One = ge::Symbol(1);
 Status Build2DTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {1, 0}) {
-  // 参数校验
   if (perm.size() != 2 || !IsValidPermutation(perm)) {
-    return ge::FAILED;  // 仅支持3D转置
+    return ge::FAILED;
   }
-
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
-
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
-
-  // 轴集合便于按perm访问
   std::vector<ge::Axis> axes = {z0, z1};
   std::vector<ge::Expression> dims = {s0, s1};
 
-  // 分块逻辑保持不变
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1}, FORMAT_ND);
   auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1}, FORMAT_ND);
-
-  // 根据原始维度设置repeats和strides
   *data1.repeats = {s0, s1};
   *data2.repeats = {s0, s1};
   *data1.strides = {s1, One};
@@ -121,36 +129,20 @@ Status Build2DTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_
     LOOP(*z0Tb) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
       auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
-
       auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
-
-      // 根据perm动态设置转置属性
       *(add.vectorized_axis) = {z0.id, z1.id};
       *(add.axis) = {z0.id, z1.id};
       *(add.repeats) = {s0, s1};
       *(add.strides) = {s1, One};
 
       auto transpose = Transpose("transpose", add).TQue(Position::kPositionVecOut, 1, 2);
-
-      // 关键修改点：根据perm参数动态设置
       *(transpose.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id};
       *(transpose.axis) = {axes[perm[0]].id, axes[perm[1]].id};
-
-      // 动态计算转置后的repeats和strides
       *(transpose.repeats) = {dims[perm[0]], dims[perm[1]]};
-
-      // 计算转置后的strides
-      auto stride = dims[perm[1]];
-      *(transpose.strides) = {stride, One};
-
+      *(transpose.strides) = CalcTransposedStrides(dims, perm);
       auto store = Store("store", transpose);
       auto output = Output("output", store);
-
-      // 内存重用ID分配
-      load1.mem->reuse_id = 0;
-      load2.mem->reuse_id = 1;
-      transpose.mem->reuse_id = 2;
-      add.mem->reuse_id = 3;
+      SetMemReuseIds({{"load1", 0}, {"load2", 1}, {"transpose", 2}, {"add", 3}}, graph);
     }
   }
 
@@ -162,29 +154,20 @@ Status Build2DTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_
 }
 
 Status Build2DPadAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {1, 0}) {
-  // 参数校验
   if (perm.size() != 2 || !IsValidPermutation(perm)) {
-    return ge::FAILED;  // 仅支持3D转置
+    return ge::FAILED;
   }
-
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
-
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
-
-  // 轴集合便于按perm访问
   std::vector<ge::Axis> axes = {z0, z1};
   std::vector<ge::Expression> dims = {s0, s1};
 
-  // 分块逻辑保持不变
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1}, FORMAT_ND);
   auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1}, FORMAT_ND);
-
-  // 根据原始维度设置repeats和strides
   *data1.repeats = {s0, s1};
   *data2.repeats = {s0, s1};
   *data1.strides = {s1, One};
@@ -194,42 +177,26 @@ Status Build2DPadAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &pe
     LOOP(*z0Tb) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
       auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
-
       auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
-
-      // 根据perm动态设置转置属性
       *(add.vectorized_axis) = {z0.id, z1.id};
       *(add.axis) = {z0.id, z1.id};
       *(add.repeats) = {s0, s1};
       *(add.strides) = {s1, One};
 
-      auto transpose = Pad("pad", add).TQue(Position::kPositionVecOut, 1, 2);
-
-      // 关键修改点：根据perm参数动态设置
-      *(transpose.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id};
-      *(transpose.axis) = {axes[perm[0]].id, axes[perm[1]].id};
-
-      // 动态计算转置后的repeats和strides
-      *(transpose.repeats) = {dims[perm[0]], dims[perm[1]]};
-
-      // 计算转置后的strides
-      auto stride = dims[perm[1]];
-      *(transpose.strides) = {stride, One};
-
-      auto store = Store("store", transpose);
+      auto pad = Pad("pad", add).TQue(Position::kPositionVecOut, 1, 2);
+      *(pad.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id};
+      *(pad.axis) = {axes[perm[0]].id, axes[perm[1]].id};
+      *(pad.repeats) = {dims[perm[0]], dims[perm[1]]};
+      *(pad.strides) = CalcTransposedStrides(dims, perm);
+      auto store = Store("store", pad);
       auto output = Output("output", store);
-
-      // 内存重用ID分配
-      load1.mem->reuse_id = 0;
-      load2.mem->reuse_id = 1;
-      transpose.mem->reuse_id = 2;
-      add.mem->reuse_id = 3;
+      SetMemReuseIds({{"load1", 0}, {"load2", 1}, {"pad", 2}, {"add", 3}}, graph);
     }
   }
 
-  auto transpose_node = graph.FindNode("pad");
-  GE_ASSERT_NOTNULL(transpose_node);
-  transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  auto pad_node = graph.FindNode("pad");
+  GE_ASSERT_NOTNULL(pad_node);
+  pad_node->attr.api.unit = ComputeUnit::kUnitVector;
   GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   return ge::SUCCESS;
 }
@@ -238,23 +205,14 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
   auto s0 = graph.CreateSizeVar(16);
   auto s1 = graph.CreateSizeVar(32);
   auto s2 = graph.CreateSizeVar(128);
-
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
 
-  // 轴集合便于按perm访问
-  std::vector<ge::Axis> axes = {z0, z1, z2};
-  std::vector<ge::Expression> dims = {s0, s1, s2};
-
-  // 分块逻辑保持不变
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
   auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
-
-  // 根据原始维度设置repeats和strides
   *data1.repeats = {s0, s1, s2};
   *data2.repeats = {s0, s1, s2};
   *data1.strides = {s1 * s2, s2, One};
@@ -264,31 +222,20 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
     LOOP(*z0Tb) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
       auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
-
       auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
-
-      // 根据perm动态设置转置属性
       *(add.axis) = {z0T->id, z0t->id, z1.id, z2.id};
       *(add.repeats) = {s0 / z0t->size, z0t->size, s1, s2};
       *(add.strides) = {z0t->size * s1 * s2, s1 * s2, s2, One};
       *(add.vectorized_axis) = {z0t->id, z1.id, z2.id};
 
       auto transpose = Transpose("transpose", add).TQue(Position::kPositionVecOut, 1, 2);
-
-      // 关键修改点：根据perm参数动态设置
       *(transpose.axis) = {z0T->id, z0t->id, z2.id, z1.id};
       *(transpose.repeats) = {s0 / z0t->size, z0t->size, s2, s1};
       *(transpose.strides) = {z0t->size * s1 * s2, s1 * s2, s1, One};
       *(transpose.vectorized_axis) = {z0t->id, z2.id, z1.id};
-
       auto store = Store("store", transpose);
       auto output = Output("output", store);
-
-      // 内存重用ID分配
-      load1.mem->reuse_id = 0;
-      load2.mem->reuse_id = 1;
-      transpose.mem->reuse_id = 2;
-      add.mem->reuse_id = 3;
+      SetMemReuseIds({{"load1", 0}, {"load2", 1}, {"transpose", 2}, {"add", 3}}, graph);
     }
   }
 
@@ -299,33 +246,23 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status BuildTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {0, 2, 1} /* 默认021转置 */
-) {
-  // 参数校验
+Status BuildTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {0, 2, 1}) {
   if (perm.size() != 3 || !IsValidPermutation(perm)) {
-    return ge::FAILED;  // 仅支持3D转置
+    return ge::FAILED;
   }
-
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
-
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
-
-  // 轴集合便于按perm访问
   std::vector<ge::Axis> axes = {z0, z1, z2};
   std::vector<ge::Expression> dims = {s0, s1, s2};
 
-  // 分块逻辑保持不变
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
   auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
-
-  // 根据原始维度设置repeats和strides
   *data1.repeats = {s0, s1, s2};
   *data2.repeats = {s0, s1, s2};
   *data1.strides = {s1 * s2, s2, One};
@@ -335,37 +272,20 @@ Status BuildTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t>
     LOOP(*z0Tb) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
       auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
-
       auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
-
-      // 根据perm动态设置转置属性
       *(add.vectorized_axis) = {z0.id, z1.id, z2.id};
       *(add.axis) = {z0.id, z1.id, z2.id};
       *(add.repeats) = {s0, s1, s2};
       *(add.strides) = {s1 * s2, s2, One};
 
       auto transpose = Transpose("transpose", add).TQue(Position::kPositionVecOut, 1, 2);
-
-      // 关键修改点：根据perm参数动态设置
       *(transpose.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id, axes[perm[2]].id};
       *(transpose.axis) = {axes[perm[0]].id, axes[perm[1]].id, axes[perm[2]].id};
-
-      // 动态计算转置后的repeats和strides
       *(transpose.repeats) = {dims[perm[0]], dims[perm[1]], dims[perm[2]]};
-
-      // 计算转置后的strides
-      auto stride0 = dims[perm[1]] * dims[perm[2]];
-      auto stride1 = dims[perm[2]];
-      *(transpose.strides) = {stride0, stride1, One};
-
+      *(transpose.strides) = CalcTransposedStrides(dims, perm);
       auto store = Store("store", transpose);
       auto output = Output("output", store);
-
-      // 内存重用ID分配
-      load1.mem->reuse_id = 0;
-      load2.mem->reuse_id = 1;
-      transpose.mem->reuse_id = 2;
-      add.mem->reuse_id = 3;
+      SetMemReuseIds({{"load1", 0}, {"load2", 1}, {"transpose", 2}, {"add", 3}}, graph);
     }
   }
 
@@ -377,34 +297,23 @@ Status BuildTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t>
 }
 
 Status Build4DTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_t> &perm = {0, 1, 2, 3}) {
-  // 参数校验
   if (perm.size() != 4 || !IsValidPermutation(perm)) {
-    return ge::FAILED;  // 仅支持4D转置
+    return ge::FAILED;
   }
-
-  // 创建4D尺寸变量
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
   auto s3 = graph.CreateSizeVar("s3");
-
-  // 创建4D轴
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
   auto z3 = graph.CreateAxis("z3", s3);
-
-  // 轴和维度集合
   std::vector<ge::Axis> axes = {z0, z1, z2, z3};
   std::vector<ge::Expression> dims = {s0, s1, s2, s3};
 
-  // 分块策略（示例：对z0和z1分块）
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-
   auto data = graph.CreateContiguousData("input", DT_FLOAT, {z0, z1, z2, z3}, FORMAT_ND);
-
-  // 根据原始维度设置repeats和strides
   *data.repeats = {s0, s1, s2, s3};
   *data.strides = {s1 * s2 * s3, s2 * s3, s3, One};
 
@@ -412,29 +321,15 @@ Status Build4DTransposeAscendGraph(ge::AscGraph &graph, const std::vector<int64_
     LOOP(*z0Tb) {
       auto load = Load("load", data).TQue(Position::kPositionVecIn, 1, 2);
       GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, z0, z1, z2, z3}, {load}, 1));
-      // 动态计算转置属性
       auto transpose = Transpose("transpose", load).TQue(Position::kPositionVecOut, 1, 2);
-
-      // 关键修改点：根据perm参数动态设置
       *(transpose.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id, axes[perm[2]].id, axes[perm[3]].id};
       *(transpose.axis) = {axes[perm[0]].id, axes[perm[1]].id, axes[perm[2]].id, axes[perm[3]].id};
-
-      // 动态计算转置后的repeats和strides
       *(transpose.repeats) = {dims[perm[0]], dims[perm[1]], dims[perm[2]], dims[perm[3]]};
-
-      // 计算转置后的strides
-      auto stride0 = dims[perm[1]] * dims[perm[2]] * dims[perm[3]];
-      auto stride1 = dims[perm[2]] * dims[perm[3]];
-      auto stride2 = dims[perm[3]];
-      *(transpose.strides) = {stride0, stride1, stride2, One};
-
+      *(transpose.strides) = CalcTransposedStrides(dims, perm);
       auto store = Store("store", transpose);
       GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, *z0t, z1, z2, z3}, {store}, 1));
       auto output = Output("output", store);
-
-      // 内存重用ID分配
-      load.mem->reuse_id = 0;
-      transpose.mem->reuse_id = 1;
+      SetMemReuseIds({{"load", 0}, {"transpose", 1}}, graph);
     }
   }
 
@@ -1186,12 +1081,9 @@ TEST_F(TestGenModelInfo, gen_tiling_with_heavy_op) {
 TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r) {
   setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder;--force_tiling_case=0_R;--force_schedule_result=0",
          1);
-  std::vector<ge::AscGraph> graphs;
   ge::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildTilingBroadcastAscendGraph(graph_normal), ge::SUCCESS);
-  graphs.emplace_back(graph_normal);
-
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
   options["solver_type"] = "AxesReorder";
