@@ -319,6 +319,79 @@ static bool BuildOfflineAutofuseSoBinsForModelHelperUt(OmFileLoadHelper &load_he
   return true;
 }
 
+struct CrossModeCustomOppPathsForModelHelperUt {
+  std::string custom_opp_path;
+  std::string target_proto_so_path;
+  std::string target_tiling_so_path;
+  std::string target_tbe_tiling_so_path;
+  std::string non_target_proto_so_path;
+};
+
+static bool ResolveCrossModeTargetEnvForModelHelperUt(std::string &current_env_os, std::string &current_env_cpu,
+                                                      std::string &target_env_cpu) {
+  PluginManager::GetCurEnvPackageOsAndCpuType(current_env_os, current_env_cpu);
+  if (current_env_os.empty()) {
+    current_env_os = "linux";
+  }
+  if (current_env_cpu.empty()) {
+#if defined(__aarch64__) || defined(__arm64__)
+    current_env_cpu = "aarch64";
+#elif defined(__x86_64__) || defined(__amd64__)
+    current_env_cpu = "x86_64";
+#endif
+  }
+  if (current_env_cpu.empty()) {
+    return false;
+  }
+  target_env_cpu = current_env_cpu;
+  std::transform(target_env_cpu.begin(), target_env_cpu.end(), target_env_cpu.begin(),
+                 [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
+  if ((target_env_cpu == "aarch64") || (target_env_cpu == "arm64")) {
+    target_env_cpu = "x86_64";
+  } else {
+    target_env_cpu = "aarch64";
+  }
+  return true;
+}
+
+static bool PrepareCrossModeCustomOppForModelHelperUt(const std::string &custom_opp_path, const std::string &current_env_os,
+                                                      const std::string &current_env_cpu, const std::string &target_env_cpu,
+                                                      CrossModeCustomOppPathsForModelHelperUt &so_paths) {
+  so_paths.custom_opp_path = custom_opp_path;
+  const std::string target_proto_so_dir = custom_opp_path + "/op_proto/lib/" + current_env_os + "/" + target_env_cpu;
+  const std::string target_tiling_so_dir = custom_opp_path + "/op_tiling/lib/" + current_env_os + "/" + target_env_cpu;
+  const std::string target_tbe_tiling_so_dir =
+      custom_opp_path + "/op_impl/ai_core/tbe/op_tiling/lib/" + current_env_os + "/" + target_env_cpu;
+  const std::string non_target_proto_so_dir = custom_opp_path + "/op_proto/lib/" + current_env_os + "/" + current_env_cpu;
+  so_paths.target_proto_so_path = target_proto_so_dir + "/libcustom_unrelated_ut.so";
+  so_paths.target_tiling_so_path = target_tiling_so_dir + "/libcustom_other_unrelated_ut.so";
+  so_paths.target_tbe_tiling_so_path = target_tbe_tiling_so_dir + "/libcustom_any_name_ut.so";
+  so_paths.non_target_proto_so_path = non_target_proto_so_dir + "/libshould_not_collect_ut.so";
+
+  if (system(("mkdir -p " + target_proto_so_dir).c_str()) != 0) {
+    return false;
+  }
+  if (system(("mkdir -p " + target_tiling_so_dir).c_str()) != 0) {
+    return false;
+  }
+  if (system(("mkdir -p " + target_tbe_tiling_so_dir).c_str()) != 0) {
+    return false;
+  }
+  if (system(("mkdir -p " + non_target_proto_so_dir).c_str()) != 0) {
+    return false;
+  }
+  if (system(("touch " + so_paths.target_proto_so_path).c_str()) != 0) {
+    return false;
+  }
+  if (system(("touch " + so_paths.target_tiling_so_path).c_str()) != 0) {
+    return false;
+  }
+  if (system(("touch " + so_paths.target_tbe_tiling_so_path).c_str()) != 0) {
+    return false;
+  }
+  return system(("touch " + so_paths.non_target_proto_so_path).c_str()) == 0;
+}
+
 static std::string BuildProcFdPathForModelHelperUt(const int32_t fd) {
   return "/proc/self/fd/" + std::to_string(fd);
 }
@@ -1373,26 +1446,8 @@ TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMCrossModePortableOpShouldCollectAl
 
   std::string current_env_os;
   std::string current_env_cpu;
-  PluginManager::GetCurEnvPackageOsAndCpuType(current_env_os, current_env_cpu);
-  if (current_env_os.empty()) {
-    current_env_os = "linux";
-  }
-  if (current_env_cpu.empty()) {
-#if defined(__aarch64__) || defined(__arm64__)
-    current_env_cpu = "aarch64";
-#elif defined(__x86_64__) || defined(__amd64__)
-    current_env_cpu = "x86_64";
-#endif
-  }
-  ASSERT_FALSE(current_env_cpu.empty());
-  std::string target_env_cpu = current_env_cpu;
-  std::transform(target_env_cpu.begin(), target_env_cpu.end(), target_env_cpu.begin(),
-                 [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
-  if ((target_env_cpu == "aarch64") || (target_env_cpu == "arm64")) {
-    target_env_cpu = "x86_64";
-  } else {
-    target_env_cpu = "aarch64";
-  }
+  std::string target_env_cpu;
+  ASSERT_TRUE(ResolveCrossModeTargetEnvForModelHelperUt(current_env_os, current_env_cpu, target_env_cpu));
 
   ScopedHostEnvForModelHelperUt host_env_guard(current_env_os, target_env_cpu);
   ScopedEnvVarForModelHelperUt custom_opp_guard(kEnvNameCustom);
@@ -1401,36 +1456,21 @@ TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMCrossModePortableOpShouldCollectAl
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
   const std::string custom_opp_path = opp_path + "custom_opp_cross_mode_ut";
   ScopedTmpDirCleanerForModelHelperUt opp_dir_guard(custom_opp_path);
-  const std::string target_proto_so_dir = custom_opp_path + "/op_proto/lib/" + current_env_os + "/" + target_env_cpu;
-  const std::string target_tiling_so_dir = custom_opp_path + "/op_tiling/lib/" + current_env_os + "/" + target_env_cpu;
-  const std::string target_tbe_tiling_so_dir = custom_opp_path + "/op_impl/ai_core/tbe/op_tiling/lib/"
-      + current_env_os + "/" + target_env_cpu;
-  const std::string non_target_proto_so_dir = custom_opp_path + "/op_proto/lib/" + current_env_os + "/" + current_env_cpu;
-  const std::string target_proto_so_path = target_proto_so_dir + "/libcustom_unrelated_ut.so";
-  const std::string target_tiling_so_path = target_tiling_so_dir + "/libcustom_other_unrelated_ut.so";
-  const std::string target_tbe_tiling_so_path = target_tbe_tiling_so_dir + "/libcustom_any_name_ut.so";
-  const std::string non_target_proto_so_path = non_target_proto_so_dir + "/libshould_not_collect_ut.so";
-  system(("mkdir -p " + target_proto_so_dir).c_str());
-  system(("mkdir -p " + target_tiling_so_dir).c_str());
-  system(("mkdir -p " + target_tbe_tiling_so_dir).c_str());
-  system(("mkdir -p " + non_target_proto_so_dir).c_str());
-  system(("touch " + target_proto_so_path).c_str());
-  system(("touch " + target_tiling_so_path).c_str());
-  system(("touch " + target_tbe_tiling_so_path).c_str());
-  system(("touch " + non_target_proto_so_path).c_str());
+  CrossModeCustomOppPathsForModelHelperUt so_paths;
+  ASSERT_TRUE(PrepareCrossModeCustomOppForModelHelperUt(custom_opp_path, current_env_os, current_env_cpu, target_env_cpu,
+                                                        so_paths));
   mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
 
   ASSERT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
-  ASSERT_EQ(ge_root_model->GetCustomOpSoSet().size(), 3U);
-  EXPECT_NE(ge_root_model->GetCustomOpSoSet().count(target_proto_so_path), 0U);
-  EXPECT_NE(ge_root_model->GetCustomOpSoSet().count(target_tiling_so_path), 0U);
-  EXPECT_NE(ge_root_model->GetCustomOpSoSet().count(target_tbe_tiling_so_path), 0U);
-  EXPECT_EQ(ge_root_model->GetCustomOpSoSet().count(non_target_proto_so_path), 0U);
-  for (const auto &so_path : ge_root_model->GetCustomOpSoSet()) {
+  const auto &custom_op_so_set = ge_root_model->GetCustomOpSoSet();
+  ASSERT_EQ(custom_op_so_set.size(), 3U);
+  EXPECT_NE(custom_op_so_set.count(so_paths.target_proto_so_path), 0U);
+  EXPECT_NE(custom_op_so_set.count(so_paths.target_tiling_so_path), 0U);
+  EXPECT_NE(custom_op_so_set.count(so_paths.target_tbe_tiling_so_path), 0U);
+  EXPECT_EQ(custom_op_so_set.count(so_paths.non_target_proto_so_path), 0U);
+  for (const auto &so_path : custom_op_so_set) {
     EXPECT_NE(so_path.find(current_env_os + "/" + target_env_cpu), std::string::npos);
   }
-
-  system(("rm -rf " + custom_opp_path).c_str());
 }
 
 TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMSameArchShouldKeepExistingBehavior) {
