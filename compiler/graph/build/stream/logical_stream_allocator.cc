@@ -928,9 +928,18 @@ std::map<NodePtr, std::set<NodePtr>> DevideOpToDifferentStreamPass::ExtractCVCon
   std::map<NodePtr, std::set<NodePtr>> cv_node_input;
   // 初始化cv算子的输入节点
   for (auto node : graph->GetDirectNode()) {
+    std::string cv = "";
     if (IsAicNode(node) || IsAivNode(node)) {
       cv_node_input.insert(std::make_pair(node, std::set<NodePtr>()));
+      cv += "true";
+    } else {
+      cv += "false";
     }
+    std::string str = "";
+    for (auto input : node->GetInNodes()) {
+      str += (input->GetName() + " ");
+    }
+    GELOGI("%s %s input: %s", node->GetName().c_str(), cv.c_str(), str.c_str());
   }
   // 更新输入节点
   for (auto pair : cv_node_input) {
