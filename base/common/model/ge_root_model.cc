@@ -127,6 +127,18 @@ Status GetP2pFixedFeatureMemorySize(const GeRootModel *ge_root_model, size_t &p2
   p2p_mem_size = p2p_max_size;
   return SUCCESS;
 }
+
+void CollectCustomOpTypesFromGraph(const ComputeGraphPtr &graph, std::set<std::string> &used_custom_op_types) {
+  if (graph == nullptr) {
+    return;
+  }
+  for (const auto &node : graph->GetAllNodes()) {
+    const auto &op_type = node->GetType();
+    if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
+      (void)used_custom_op_types.insert(op_type);
+    }
+  }
+}
 }
 Status GeRootModel::Initialize(const ComputeGraphPtr &root_graph) {
   GE_ASSERT_NOTNULL(root_graph);
@@ -329,23 +341,13 @@ Status GeRootModel::CheckAndSetCustomOpSo() {
   GE_ASSERT_SUCCESS(GetTargetHostEnv(target_os, target_cpu), "Get target host env failed.");
   const bool is_cross_compile = IsCrossCompileTarget(target_os, target_cpu);
   std::set<std::string> used_custom_op_types;
-  for (const auto &node : root_graph_->GetAllNodes()) {
-    const auto &op_type = node->GetType();
-    if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
-      (void)used_custom_op_types.insert(op_type);
-    }
-  }
+  CollectCustomOpTypesFromGraph(root_graph_, used_custom_op_types);
   for (const auto &item : subgraph_instance_name_to_model_) {
     const auto &ge_model = item.second;
     if (ge_model == nullptr || ge_model->GetGraph() == nullptr || ge_model->GetGraph() == root_graph_) {
       continue;
     }
-    for (const auto &node : ge_model->GetGraph()->GetAllNodes()) {
-      const auto &op_type = node->GetType();
-      if (CustomOpFactory::IsExistOp(AscendString(op_type.c_str()))) {
-        (void)used_custom_op_types.insert(op_type);
-      }
-    }
+    CollectCustomOpTypesFromGraph(ge_model->GetGraph(), used_custom_op_types);
   }
 
   bool has_portable_custom_op = false;
