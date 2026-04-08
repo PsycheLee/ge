@@ -309,6 +309,9 @@ graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const
     if (!IsAscBackendOpNode(node) && (node->GetType() != "FusedAscBackend")) {
       continue;
     }
+    if (node->GetOutNodes().empty()) {
+      continue;
+    }
     GE_ASSERT_NOTNULL(node->GetOpDesc());
     std::string autofuse_origin_node_name = node->GetOpDesc()->GetName();
     std::string autofuse_simplified_node_name = AutofuseUtils::SimplifyNodeName(autofuse_origin_node_name);
