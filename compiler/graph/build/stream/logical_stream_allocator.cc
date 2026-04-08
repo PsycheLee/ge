@@ -961,6 +961,14 @@ std::map<NodePtr, std::set<NodePtr>> DevideOpToDifferentStreamPass::ExtractCVCon
       }
     }
   }
+  for (auto pair : cv_node_input) {
+    std::string str = "";
+    str += (pair.first->GetName() + " input:");
+    for (auto input : pair.second) {
+      str += (input->GetName() + " ");
+    }
+    GELOGI("%s", str.c_str());
+  }
   return cv_node_input;
 }
 
@@ -979,6 +987,15 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   GELOGI("extract cv ops connect relationship.");
   // cv算子间的输入关系
   auto cv_node_input = ExtractCVConnection(graph);
+  GELOGI("extract cv ops connect relationship res.");
+  for (auto pair : cv_node_input) {
+    std::string str = "";
+    str += (pair.first->GetName() + " input:");
+    for (auto input : pair.second) {
+      str += (input->GetName() + " ");
+    }
+    GELOGI("%s", str.c_str());
+  }
   int32_t cv_node_num = (int32_t)cv_node_input.size();
   GELOGI("cv op num: %d", cv_node_num);
   GELOGI("devide streams.");
