@@ -209,45 +209,56 @@ void AppendArgList(att::ModelInfo &model_info, const att::AttAxisPtr &m, const a
   model_info.arg_list.emplace_back(k);
 }
 
-void FillModelInfo(att::ModelInfo &model_info, const MatmulExprContext &ctx)
+void FillMatmulHardwareCons(att::ModelInfo &model_info, const MatmulExprContext &ctx)
 {
-  att::Expr l0a_occupy = ctx.expr_basem * ctx.expr_basek * att::CreateExpr(4);
-  att::Expr l0b_occupy = ctx.expr_basek * ctx.expr_basen * att::CreateExpr(4);
-  att::Expr l0c_occupy = ctx.expr_basem * ctx.expr_basen * att::CreateExpr(4);
-  att::Expr l1_occupy = (ctx.expr_stepka * ctx.expr_basem * att::CreateExpr(4)) +
-                        (ctx.expr_stepkb * ctx.expr_basen * att::CreateExpr(4));
-  att::Expr l2_occupy = (ctx.expr_tilen * ctx.expr_tilem * att::CreateExpr(2)) +
-                        ((ctx.expr_tilen + ctx.expr_tilem) * ctx.expr_k * att::CreateExpr(2));
-  model_info.hardware_cons[att::HardwareDef::L0A] = l0a_occupy;
-  model_info.hardware_cons[att::HardwareDef::L0B] = l0b_occupy;
-  model_info.hardware_cons[att::HardwareDef::L0C] = l0c_occupy;
-  model_info.hardware_cons[att::HardwareDef::L1] = l1_occupy;
-  model_info.hardware_cons[att::HardwareDef::L2] = l2_occupy;
+  model_info.hardware_cons[att::HardwareDef::L0A] = ctx.expr_basem * ctx.expr_basek * att::CreateExpr(4);
+  model_info.hardware_cons[att::HardwareDef::L0B] = ctx.expr_basek * ctx.expr_basen * att::CreateExpr(4);
+  model_info.hardware_cons[att::HardwareDef::L0C] = ctx.expr_basem * ctx.expr_basen * att::CreateExpr(4);
+  model_info.hardware_cons[att::HardwareDef::L1] = (ctx.expr_stepka * ctx.expr_basem * att::CreateExpr(4)) +
+                                                    (ctx.expr_stepkb * ctx.expr_basen * att::CreateExpr(4));
+  model_info.hardware_cons[att::HardwareDef::L2] = (ctx.expr_tilen * ctx.expr_tilem * att::CreateExpr(2)) +
+                                                    ((ctx.expr_tilen + ctx.expr_tilem) * ctx.expr_k * att::CreateExpr(2));
   model_info.hardware_cons[att::HardwareDef::UB] = att::CreateExpr(0L);
+}
 
-  att::Expr tile_cnt = ((ctx.expr_n / GetSafeDivisor(ctx.expr_tilen)) *
-                        (ctx.expr_m / GetSafeDivisor(ctx.expr_tilem)));
-  att::Expr base_cnt = ge::sym::Max(ge::sym::kSymbolOne,
-                                    (((ctx.expr_tilem / GetSafeDivisor(ctx.expr_basem)) *
-                                      (ctx.expr_tilen / GetSafeDivisor(ctx.expr_basen))) /
-                                     GetSafeDivisor(ctx.expr_corenum)));
-  att::Expr al1_cnt = ctx.expr_k / GetSafeDivisor(ctx.expr_stepka);
-  att::Expr bl1_cnt = ctx.expr_stepka / GetSafeDivisor(ctx.expr_stepkb);
-  att::Expr l1_cnt = al1_cnt * bl1_cnt;
-  att::Expr l0_cnt = ctx.expr_stepkb / GetSafeDivisor(ctx.expr_basek);
+struct MatmulPerfContext {
+  att::Expr tile_cnt;
+  att::Expr base_cnt;
+  att::Expr al1_cnt;
+  att::Expr bl1_cnt;
+  att::Expr l0_cnt;
+};
 
+MatmulPerfContext CalcMatmulLoopCnts(const MatmulExprContext &ctx)
+{
+  MatmulPerfContext perf;
+  perf.tile_cnt = ((ctx.expr_n / GetSafeDivisor(ctx.expr_tilen)) *
+                   (ctx.expr_m / GetSafeDivisor(ctx.expr_tilem)));
+  perf.base_cnt = ge::sym::Max(ge::sym::kSymbolOne,
+                               (((ctx.expr_tilem / GetSafeDivisor(ctx.expr_basem)) *
+                                 (ctx.expr_tilen / GetSafeDivisor(ctx.expr_basen))) /
+                                GetSafeDivisor(ctx.expr_corenum)));
+  perf.al1_cnt = ctx.expr_k / GetSafeDivisor(ctx.expr_stepka);
+  perf.bl1_cnt = ctx.expr_stepka / GetSafeDivisor(ctx.expr_stepkb);
+  perf.l0_cnt = ctx.expr_stepkb / GetSafeDivisor(ctx.expr_basek);
+  return perf;
+}
+
+void FillMatmulPerfObjects(att::ModelInfo &model_info, const MatmulExprContext &ctx,
+                           const MatmulPerfContext &perf)
+{
+  att::Expr l1_cnt = perf.al1_cnt * perf.bl1_cnt;
   att::Expr al0_mte1 = (((ctx.expr_basem * ctx.expr_basek) * att::CreateExpr(2)) / att::CreateExpr(512)) +
                        att::CreateExpr(26);
   att::Expr bl0_mte1 = (((ctx.expr_basek * ctx.expr_basen) * att::CreateExpr(2)) / att::CreateExpr(256)) +
                        att::CreateExpr(26);
-  att::Expr l0_mte1 = al0_mte1 + bl0_mte1;
-  att::Expr mte1 = (tile_cnt * base_cnt * l1_cnt * l0_cnt) * l0_mte1;
+  att::Expr mte1 = (perf.tile_cnt * perf.base_cnt * l1_cnt * perf.l0_cnt) * (al0_mte1 + bl0_mte1);
   std::cout << "mte1: " << mte1 << std::endl;
 
   att::Expr l0_mac = ge::sym::Ceiling(ctx.expr_basem / att::CreateExpr(16)) *
                      ge::sym::Ceiling(ctx.expr_basek / att::CreateExpr(16)) *
                      ge::sym::Ceiling(ctx.expr_basen / att::CreateExpr(16));
-  att::Expr mac = (tile_cnt * base_cnt * l1_cnt * l0_cnt) * l0_mac;
+  att::Expr mac = (perf.tile_cnt * perf.base_cnt * l1_cnt * perf.l0_cnt) * l0_mac;
   std::cout << "mac: " << mac << std::endl;
 
   att::Expr al1_mte2 = (((ctx.expr_basem * ctx.expr_stepka) * att::CreateExpr(2)) /
@@ -258,16 +269,24 @@ void FillModelInfo(att::ModelInfo &model_info, const MatmulExprContext &ctx)
                         (att::CreateExpr(32) / ge::sym::Max(ge::sym::kSymbolOne,
                                                             (att::CreateExpr(256) / ctx.expr_basen)))) +
                        att::CreateExpr(210);
-  att::Expr mte2 = tile_cnt * base_cnt * al1_cnt * (al1_mte2 + (bl1_cnt * bl1_mte2));
+  att::Expr mte2 = perf.tile_cnt * perf.base_cnt * perf.al1_cnt * (al1_mte2 + (perf.bl1_cnt * bl1_mte2));
   std::cout << "mte2: " << mte2 << std::endl;
 
   att::Expr base_fixpipe = ((ctx.expr_basem * ctx.expr_basen) * att::CreateExpr(4)) / att::CreateExpr(32);
-  att::Expr fixpipe = (tile_cnt * base_cnt) * base_fixpipe;
+  att::Expr fixpipe = (perf.tile_cnt * perf.base_cnt) * base_fixpipe;
 
   model_info.objects[att::PipeType::AIC_MAC] = mac;
   model_info.objects[att::PipeType::AIC_MTE1] = mte1;
   model_info.objects[att::PipeType::AIC_MTE2] = mte2;
   model_info.objects[att::PipeType::AIC_FIXPIPE] = fixpipe;
+}
+
+void FillModelInfo(att::ModelInfo &model_info, const MatmulExprContext &ctx)
+{
+  FillMatmulHardwareCons(model_info, ctx);
+  MatmulPerfContext perf = CalcMatmulLoopCnts(ctx);
+  FillMatmulPerfObjects(model_info, ctx, perf);
+
   model_info.tiling_case_id = 1;
   model_info.eq_exprs[att::kFatherToChildNoTail].push_back(std::pair(ctx.expr_stepka, ctx.expr_stepkb));
   model_info.eq_exprs[att::kFatherToChildNoTail].push_back(std::pair(ctx.expr_stepkb, ctx.expr_basek));

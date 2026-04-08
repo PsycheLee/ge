@@ -167,6 +167,48 @@ void BuildFfnN2Axes(FfnExprContext &ctx, att::AttAxisPtr &n2, att::AttAxisPtr &b
   basen2->from_axis = {n2.get()};
 }
 
+att::Expr CalcCube1Mte2(const FfnExprContext &ctx, const att::Expr &n1_cnt, const att::Expr &m1_cnt)
+{
+  att::Expr expr_m1n1 = ((((att::CreateExpr(0.05624f) * ctx.expr_basem1) + att::CreateExpr(0.3984f)) *
+                           att::CreateExpr(6.2712e-05f) * ctx.expr_k1 * ctx.expr_basen1) +
+                         (att::CreateExpr(0.0008295f) * ctx.expr_k1 * ctx.expr_basen1));
+  att::Expr weight_m1n1 = ((att::CreateExpr(0.05761f) * ctx.expr_basen1) + att::CreateExpr(0.0f));
+  att::Expr mte2_m1n1 = expr_m1n1 * weight_m1n1;
+  att::Expr expr_n1m1 = ((((att::CreateExpr(0.05940f) * ctx.expr_basen1) + att::CreateExpr(20.0944f)) *
+                           att::CreateExpr(6.2712e-05f) * ctx.expr_k1 * ctx.expr_basem1) +
+                         (att::CreateExpr(0.0008295f) * ctx.expr_k1 * ctx.expr_basem1));
+  att::Expr weight_n1m1 = ((att::CreateExpr(0.07543f) * ctx.expr_k1) + att::CreateExpr(0.0f));
+  att::Expr mte2_n1m1 = expr_n1m1 * weight_n1m1;
+  att::Expr weight1 = (att::CreateExpr(0.000216f) * ctx.expr_basen1) +
+                      (att::CreateExpr(0.0003614f) * ctx.expr_basem1) +
+                      (att::CreateExpr(0.0005757f) * ctx.expr_k1);
+  att::Expr weight2 = (att::CreateExpr(0.0f) * ctx.expr_k1 * ctx.expr_basem1) +
+                      (att::CreateExpr(0.0f) * ctx.expr_basem1 * ctx.expr_basen1) +
+                      (att::CreateExpr(0.0f) * ctx.expr_k1 * ctx.expr_basen1);
+  return (mte2_m1n1 + mte2_n1m1) * (n1_cnt * m1_cnt) / (weight1 + weight2);
+}
+
+att::Expr CalcCube2Mte2(const FfnExprContext &ctx, const att::Expr &n2_cnt, const att::Expr &m2_cnt)
+{
+  att::Expr expr_m2n2 = ((((att::CreateExpr(0.05624f) * ctx.expr_basem2) + att::CreateExpr(0.3984f)) *
+                           att::CreateExpr(6.2712e-05f) * ctx.expr_n1 * ctx.expr_basen2) +
+                         (att::CreateExpr(0.0008295f) * ctx.expr_n1 * ctx.expr_basen2));
+  att::Expr weight_m2n2 = ((att::CreateExpr(0.05761f) * ctx.expr_basen2) + att::CreateExpr(0.0f));
+  att::Expr mte2_m2n2 = expr_m2n2 * weight_m2n2;
+  att::Expr expr_n2m2 = ((((att::CreateExpr(0.05940f) * ctx.expr_basen2) + att::CreateExpr(20.0944f)) *
+                           att::CreateExpr(6.2712e-05f) * ctx.expr_n1 * ctx.expr_basem2) +
+                         (att::CreateExpr(0.0008295f) * ctx.expr_n1 * ctx.expr_basem2));
+  att::Expr weight_n2m2 = ((att::CreateExpr(0.07543f) * ctx.expr_n1) + att::CreateExpr(0.0f));
+  att::Expr mte2_n2m2 = expr_n2m2 * weight_n2m2;
+  att::Expr weight1 = (att::CreateExpr(0.000216f) * ctx.expr_basen2) +
+                      (att::CreateExpr(0.0003614f) * ctx.expr_basem2) +
+                      (att::CreateExpr(0.0005757f) * ctx.expr_n1);
+  att::Expr weight2 = (att::CreateExpr(0.0f) * ctx.expr_n1 * ctx.expr_basem2) +
+                      (att::CreateExpr(0.0f) * ctx.expr_basem2 * ctx.expr_basen2) +
+                      (att::CreateExpr(0.0f) * ctx.expr_n1 * ctx.expr_basen2);
+  return (mte2_m2n2 + mte2_n2m2) * (n2_cnt * m2_cnt) / (weight1 + weight2);
+}
+
 void FillFfnModelInfo(att::ModelInfo &model_info, const FfnExprContext &ctx)
 {
   att::Expr btbuf_occupy = ge::sym::Max((att::CreateExpr(4) * ctx.expr_basen1), (att::CreateExpr(4) * ctx.expr_basen2));
@@ -202,41 +244,8 @@ void FillFfnModelInfo(att::ModelInfo &model_info, const FfnExprContext &ctx)
   att::Expr mte2_ub = (att::CreateExpr(0.007f) * ctx.expr_basen1 * ctx.expr_ubm) + att::CreateExpr(7.97f);
   att::Expr v_mte2 = mte2_n1 * n1_cnt + mte2_n2 * n2_cnt + mte2_ub * (m1_cnt * n1_cnt * ubm_cnt);
 
-  att::Expr expr_m1n1 = ((((att::CreateExpr(0.05624f) * ctx.expr_basem1) + att::CreateExpr(0.3984f)) *
-                           att::CreateExpr(6.2712e-05f) * ctx.expr_k1 * ctx.expr_basen1) +
-                         (att::CreateExpr(0.0008295f) * ctx.expr_k1 * ctx.expr_basen1));
-  att::Expr weight_m1n1 = ((att::CreateExpr(0.05761f) * ctx.expr_basen1) + att::CreateExpr(0.0f));
-  att::Expr mte2_m1n1 = expr_m1n1 * weight_m1n1;
-  att::Expr expr_n1m1 = ((((att::CreateExpr(0.05940f) * ctx.expr_basen1) + att::CreateExpr(20.0944f)) *
-                           att::CreateExpr(6.2712e-05f) * ctx.expr_k1 * ctx.expr_basem1) +
-                         (att::CreateExpr(0.0008295f) * ctx.expr_k1 * ctx.expr_basem1));
-  att::Expr weight_n1m1 = ((att::CreateExpr(0.07543f) * ctx.expr_k1) + att::CreateExpr(0.0f));
-  att::Expr mte2_n1m1 = expr_n1m1 * weight_n1m1;
-  att::Expr weight1_cube1 = (att::CreateExpr(0.000216f) * ctx.expr_basen1) +
-                            (att::CreateExpr(0.0003614f) * ctx.expr_basem1) +
-                            (att::CreateExpr(0.0005757f) * ctx.expr_k1);
-  att::Expr weight2_cube1 = (att::CreateExpr(0.0f) * ctx.expr_k1 * ctx.expr_basem1) +
-                            (att::CreateExpr(0.0f) * ctx.expr_basem1 * ctx.expr_basen1) +
-                            (att::CreateExpr(0.0f) * ctx.expr_k1 * ctx.expr_basen1);
-  att::Expr mte2_cube1 = (mte2_m1n1 + mte2_n1m1) * (n1_cnt * m1_cnt) / (weight1_cube1 + weight2_cube1);
-
-  att::Expr expr_m2n2 = ((((att::CreateExpr(0.05624f) * ctx.expr_basem2) + att::CreateExpr(0.3984f)) *
-                           att::CreateExpr(6.2712e-05f) * ctx.expr_n1 * ctx.expr_basen2) +
-                         (att::CreateExpr(0.0008295f) * ctx.expr_n1 * ctx.expr_basen2));
-  att::Expr weight_m2n2 = ((att::CreateExpr(0.05761f) * ctx.expr_basen2) + att::CreateExpr(0.0f));
-  att::Expr mte2_m2n2 = expr_m2n2 * weight_m2n2;
-  att::Expr expr_n2m2 = ((((att::CreateExpr(0.05940f) * ctx.expr_basen2) + att::CreateExpr(20.0944f)) *
-                           att::CreateExpr(6.2712e-05f) * ctx.expr_n1 * ctx.expr_basem2) +
-                         (att::CreateExpr(0.0008295f) * ctx.expr_n1 * ctx.expr_basem2));
-  att::Expr weight_n2m2 = ((att::CreateExpr(0.07543f) * ctx.expr_n1) + att::CreateExpr(0.0f));
-  att::Expr mte2_n2m2 = expr_n2m2 * weight_n2m2;
-  att::Expr weight1_cube2 = (att::CreateExpr(0.000216f) * ctx.expr_basen2) +
-                            (att::CreateExpr(0.0003614f) * ctx.expr_basem2) +
-                            (att::CreateExpr(0.0005757f) * ctx.expr_n1);
-  att::Expr weight2_cube2 = (att::CreateExpr(0.0f) * ctx.expr_n1 * ctx.expr_basem2) +
-                            (att::CreateExpr(0.0f) * ctx.expr_basem2 * ctx.expr_basen2) +
-                            (att::CreateExpr(0.0f) * ctx.expr_n1 * ctx.expr_basen2);
-  att::Expr mte2_cube2 = (mte2_m2n2 + mte2_n2m2) * (n2_cnt * m2_cnt) / (weight1_cube2 + weight2_cube2);
+  att::Expr mte2_cube1 = CalcCube1Mte2(ctx, n1_cnt, m1_cnt);
+  att::Expr mte2_cube2 = CalcCube2Mte2(ctx, n2_cnt, m2_cnt);
   att::Expr mte2 = mte2_cube1 + mte2_cube2;
 
   model_info.objects[att::PipeType::AIV_MTE2] = v_mte2;

@@ -490,6 +490,119 @@ Output CreateOutputNode(const char *name, int &exec_order, const ConcatNormalAxi
   return node;
 }
 
+Concat BuildMeanConcatNode(int &exec_order, const ConcatNormalAxisInfo &ax,
+                            const std::vector<ge::AscOpOutput> &inputs) {
+  auto aoo = std::vector<ge::Expression>{ax.A, ax.ONE, ax.ONE};
+  auto oss_v = std::vector<ge::Expression>{ax.ONE, ax.ZERO, ax.ZERO};
+  Concat mean("mean");
+  mean.attr.api.unit = ge::ComputeUnit::kUnitVector;
+  mean.x = inputs;
+  mean.attr.sched.exec_order = exec_order++;
+  mean.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  mean.y.dtype = ge::DT_FLOAT;
+  *mean.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  *mean.y.repeats = aoo;
+  *mean.y.strides = oss_v;
+  return mean;
+}
+
+void BuildConcatOutputNodes(int &exec_order, const ConcatNormalAxisInfo &ax,
+                             const Store &x_out, const std::vector<Store> &output_stores) {
+  auto arb = std::vector<ge::Expression>{ax.A, ax.R, ax.ONE};
+  auto rs = std::vector<ge::Expression>{ax.R, ax.ONE, ax.ZERO};
+  auto aoo = std::vector<ge::Expression>{ax.A, ax.ONE, ax.ONE};
+  auto oss_v = std::vector<ge::Expression>{ax.ONE, ax.ZERO, ax.ZERO};
+  Output buf1("buf1");
+  buf1.x = x_out.y;
+  buf1.attr.sched.exec_order = exec_order++;
+  buf1.y.dtype = ge::DT_FLOAT16;
+  *buf1.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  *buf1.y.repeats = arb;
+  *buf1.y.strides = rs;
+
+  Output buf2 = CreateOutputNode("buf2", exec_order, ax, ge::DT_FLOAT, aoo, oss_v);
+  buf2.x = output_stores[0].y;
+  Output buf3 = CreateOutputNode("buf3", exec_order, ax, ge::DT_FLOAT, aoo, oss_v);
+  buf3.x = output_stores[1].y;
+  Output buf = CreateOutputNode("buf", exec_order, ax, ge::DT_FLOAT16, arb, rs);
+  buf.x = output_stores[2].y;
+  Output buf4 = CreateOutputNode("buf4", exec_order, ax, ge::DT_FLOAT16, arb, rs);
+  buf4.x = output_stores[3].y;
+}
+
+struct ConcatVecExprs {
+  std::vector<ge::Expression> arb;
+  std::vector<ge::Expression> rs;
+  std::vector<ge::Expression> aoo;
+  std::vector<ge::Expression> oss_v;
+};
+
+Store CreateStoreFp16Node(const char *name, int &exec_order, const ConcatNormalAxisInfo &ax,
+                           const ge::AscOpOutput &input, const ConcatVecExprs &vecs) {
+  Store store(name);
+  store.attr.sched.exec_order = exec_order++;
+  store.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  store.x = input;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  *store.y.repeats = vecs.arb;
+  *store.y.strides = vecs.rs;
+  return store;
+}
+
+void BuildConcatRstdYAndOutputs(int &exec_order, const ConcatNormalAxisInfo &ax, const ConcatVecExprs &vecs,
+                                const ge::AscOpOutput &mean_y, const Store &x_out, const Store &mean_out,
+                                ascir::HintGraph &graph, const ge::AscOpOutput &x1_out, const ge::AscOpOutput &x2_out) {
+  auto oob = std::vector<ge::Expression>{ax.ONE, ax.ONE, ax.BL};
+  auto oso = std::vector<ge::Expression>{ax.ZERO, ax.ZERO, ax.ONE};
+  Data one = CreateDataNode(graph, "one", exec_order, ax, ge::DT_FLOAT, oob, oso);
+  Concat rstd("rstd");
+  rstd.attr.api.unit = ge::ComputeUnit::kUnitVector;
+  rstd.attr.sched.exec_order = exec_order++;
+  rstd.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  rstd.x = {mean_y, mean_y, one.y};
+  rstd.y.dtype = ge::DT_FLOAT;
+  *rstd.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  *rstd.y.repeats = vecs.arb;
+  *rstd.y.strides = vecs.rs;
+
+  Store rstd_out = CreateStoreNode("rstd_out", exec_order, ax, ge::DT_FLOAT, vecs.aoo, vecs.oss_v);
+  rstd_out.x = rstd.y;
+
+  auto orb = std::vector<ge::Expression>{ax.ONE, ax.R, ax.ONE};
+  auto bg_strides = std::vector<ge::Expression>{ax.ZERO, ax.ONE, ax.ZERO};
+  Data beta = CreateDataNode(graph, "beta", exec_order, ax, ge::DT_FLOAT16, orb, bg_strides);
+  Load betaLocal = CreateLoadNode("betaLocal", beta, exec_order, ax, ge::DT_FLOAT16, orb, bg_strides);
+  Data gamma = CreateDataNode(graph, "gamma", exec_order, ax, ge::DT_FLOAT16, orb, bg_strides);
+  Load gammaLocal = CreateLoadNode("gammaLocal", gamma, exec_order, ax, ge::DT_FLOAT16, orb, bg_strides);
+
+  Concat y("y");
+  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
+  y.attr.sched.exec_order = exec_order++;
+  y.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  *y.y.repeats = vecs.arb;
+  *y.y.strides = vecs.rs;
+
+  Concat concat("concat");
+  concat.attr.api.unit = ge::ComputeUnit::kUnitVector;
+  concat.x = {x1_out, x2_out};
+  concat.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
+  *concat.y.repeats = vecs.arb;
+  *concat.y.strides = vecs.rs;
+
+  Store y_out = CreateStoreFp16Node("y_out", exec_order, ax, y.y, vecs);
+  Store cat_out = CreateStoreFp16Node("cat_out", exec_order, ax, y.y, vecs);
+  (void)y_out;
+  (void)cat_out;
+
+  BuildConcatOutputNodes(exec_order, ax, x_out, {mean_out, rstd_out, y_out, cat_out});
+}
+
 void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
@@ -500,124 +613,24 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   auto r = graph.CreateAxis("R", R);
   auto bl = graph.CreateAxis("BL", BL);
   ConcatNormalAxisInfo ax{A, R, BL, ONE, ZERO, a.id, r.id, bl.id};
-  auto arb = std::vector<ge::Expression>{A, R, ONE};
-  auto rs = std::vector<ge::Expression>{R, ONE, ZERO};
-  auto aoo = std::vector<ge::Expression>{A, ONE, ONE};
-  auto oss_v = std::vector<ge::Expression>{ONE, ZERO, ZERO};
-  auto orb = std::vector<ge::Expression>{ONE, R, ONE};
-  auto oob = std::vector<ge::Expression>{ONE, ONE, BL};
-  auto oso = std::vector<ge::Expression>{ZERO, ZERO, ONE};
+  ConcatVecExprs vecs{{A, R, ONE}, {R, ONE, ZERO}, {A, ONE, ONE}, {ONE, ZERO, ZERO}};
   int exec_order = 0;
 
-  // 输入数据 + Load
+  auto arb = std::vector<ge::Expression>{ax.A, ax.R, ax.ONE};
+  auto rs = std::vector<ge::Expression>{ax.R, ax.ONE, ax.ZERO};
   Data x1 = CreateDataNode(graph, "x1", exec_order, ax, ge::DT_FLOAT16, arb, rs);
   Load x1Local = CreateLoadNode("x1Local", x1, exec_order, ax, ge::DT_FLOAT16, arb, rs);
   Data x2 = CreateDataNode(graph, "x2", exec_order, ax, ge::DT_FLOAT16, arb, rs);
   Load x2Local = CreateLoadNode("x2Local", x2, exec_order, ax, ge::DT_FLOAT16, arb, rs);
   Data bias = CreateDataNode(graph, "bias", exec_order, ax, ge::DT_FLOAT16, arb, rs);
   Load biasLocal = CreateLoadNode("biasLocal", bias, exec_order, ax, ge::DT_FLOAT16, arb, rs);
+  Concat mean = BuildMeanConcatNode(exec_order, ax, {x1Local.y, x2Local.y, biasLocal.y});
 
-  // Mean: concat(x1, x2, bias) -> x_out, mean_out
-  Concat mean("mean");
-  mean.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  mean.x = {x1Local.y, x2Local.y, biasLocal.y};
-  mean.attr.sched.exec_order = exec_order++;
-  mean.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  mean.y.dtype = ge::DT_FLOAT;
-  *mean.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  *mean.y.repeats = aoo;
-  *mean.y.strides = oss_v;
-
-  Store x_out("x_out");
-  x_out.attr.sched.exec_order = exec_order++;
-  x_out.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  x_out.x = mean.y;
-  x_out.y.dtype = ge::DT_FLOAT16;
-  *x_out.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  *x_out.y.repeats = arb;
-  *x_out.y.strides = rs;
-
-  Store mean_out = CreateStoreNode("mean_out", exec_order, ax, ge::DT_FLOAT, aoo, oss_v);
+  Store x_out = CreateStoreFp16Node("x_out", exec_order, ax, mean.y, vecs);
+  Store mean_out = CreateStoreNode("mean_out", exec_order, ax, ge::DT_FLOAT, vecs.aoo, vecs.oss_v);
   mean_out.x = mean.y;
 
-  // Rstd: concat(mean, mean, one) -> rstd_out
-  Data one = CreateDataNode(graph, "one", exec_order, ax, ge::DT_FLOAT, oob, oso);
-  Concat rstd("rstd");
-  rstd.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  rstd.attr.sched.exec_order = exec_order++;
-  rstd.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  rstd.x = {mean.y, mean.y, one.y};
-  rstd.y.dtype = ge::DT_FLOAT;
-  *rstd.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  *rstd.y.repeats = arb;
-  *rstd.y.strides = rs;
-
-  Store rstd_out = CreateStoreNode("rstd_out", exec_order, ax, ge::DT_FLOAT, aoo, oss_v);
-  rstd_out.x = rstd.y;
-
-  // Beta/Gamma: weight data + load
-  auto bg_strides = std::vector<ge::Expression>{ZERO, ONE, ZERO};
-  Data beta = CreateDataNode(graph, "beta", exec_order, ax, ge::DT_FLOAT16, orb, bg_strides);
-  Load betaLocal = CreateLoadNode("betaLocal", beta, exec_order, ax, ge::DT_FLOAT16, orb, bg_strides);
-  Data gamma = CreateDataNode(graph, "gamma", exec_order, ax, ge::DT_FLOAT16, orb, bg_strides);
-  Load gammaLocal = CreateLoadNode("gammaLocal", gamma, exec_order, ax, ge::DT_FLOAT16, orb, bg_strides);
-
-  // Y: concat(rstd, beta, gamma, rstd)
-  Concat y("y");
-  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  y.attr.sched.exec_order = exec_order++;
-  y.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};
-  y.y.dtype = ge::DT_FLOAT16;
-  *y.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  *y.y.repeats = arb;
-  *y.y.strides = rs;
-
-  // Concat + Store outputs
-  Concat concat("concat");
-  concat.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  concat.x = {x1Local.y, x2Local.y};
-  concat.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  concat.y.dtype = ge::DT_FLOAT16;
-  *concat.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  *concat.y.repeats = arb;
-  *concat.y.strides = rs;
-
-  Store concat_out("cat_out");
-  concat_out.attr.sched.exec_order = exec_order++;
-  concat_out.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  concat_out.x = y.y;
-  concat_out.y.dtype = ge::DT_FLOAT16;
-  *concat_out.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  *concat_out.y.repeats = arb;
-  *concat_out.y.strides = rs;
-
-  Store y_out("y_out");
-  y_out.attr.sched.exec_order = exec_order++;
-  y_out.attr.sched.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  y_out.x = y.y;
-  y_out.y.dtype = ge::DT_FLOAT16;
-  *y_out.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  *y_out.y.repeats = arb;
-  *y_out.y.strides = rs;
-
-  // Output nodes
-  Output buf1("buf1");
-  buf1.x = x_out.y;
-  buf1.attr.sched.exec_order = exec_order++;
-  buf1.y.dtype = ge::DT_FLOAT16;
-  *buf1.y.axis = {ax.a_id, ax.r_id, ax.bl_id};
-  *buf1.y.repeats = arb;
-  *buf1.y.strides = rs;
-
-  Output buf2 = CreateOutputNode("buf2", exec_order, ax, ge::DT_FLOAT, aoo, oss_v);
-  buf2.x = mean_out.y;
-  Output buf3 = CreateOutputNode("buf3", exec_order, ax, ge::DT_FLOAT, aoo, oss_v);
-  buf3.x = rstd_out.y;
-  Output buf = CreateOutputNode("buf", exec_order, ax, ge::DT_FLOAT16, arb, rs);
-  buf.x = y_out.y;
-  Output buf4 = CreateOutputNode("buf4", exec_order, ax, ge::DT_FLOAT16, arb, rs);
-  buf4.x = concat_out.y;
+  BuildConcatRstdYAndOutputs(exec_order, ax, vecs, mean.y, x_out, mean_out, graph, x1Local.y, x2Local.y);
 }
 
 /*
@@ -1206,51 +1219,7 @@ Status BuildMultiCaseG1(ge::AscGraph &graph) {
 }
 }
 }
-const std::string kFirstGraphName = "case0";
-const std::string kSecondGraphName = "case1";
-
-TEST_F(STestGenConcat, tque_tbuf_case0)
-{
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  const std::string kFirstGraphName = "tque_tbuf_case0";
-  ascir::AscGraph tque_tbuf_case0(kFirstGraphName.c_str());
-  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(tque_tbuf_case0), ge::SUCCESS);
-  tque_tbuf_case0.SetTilingKey(0U);
-  schedule_group1.impl_graphs.emplace_back(tque_tbuf_case0);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
-
-  std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
-  options.emplace(kGenConfigType, "AxesReorder");
-  ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_EQ(res, true);
-
-  auto tiling_res = GenerateTilingCodeCommon(
-      op_name, fused_scheduled_result, options, tiling_func, "Concat_tiling_data.h", false);
-
-  std::ofstream oss;
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
+const std::string kTqueTbufCase0Main = R"(
 #include <iostream>
 #include "Concat_tiling_data.h"
 using namespace optiling;
@@ -1272,7 +1241,45 @@ int main() {
   return 0;
 }
 )";
-  oss << kRunTilingFuncMainLocal;
+
+const std::string kFirstGraphName = "case0";
+const std::string kSecondGraphName = "case1";
+
+TEST_F(STestGenConcat, tque_tbuf_case0)
+{
+  const std::string kCaseName = "tque_tbuf_case0";
+  ascir::AscGraph graph(kCaseName.c_str());
+  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(graph), ge::SUCCESS);
+  graph.SetTilingKey(0U);
+
+  ascir::ScheduleGroup schedule_group;
+  ascir::ScheduledResult schedule_result;
+  schedule_group.impl_graphs.emplace_back(graph);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
+  schedule_result.schedule_groups.emplace_back(schedule_group);
+
+  std::map<std::string, std::string> options;
+  std::map<std::string, std::string> tiling_funcs;
+  options.emplace(kGenConfigType, "AxesReorder");
+  ascir::FusedScheduledResult fused_scheduled_result;
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result});
+  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
+  EXPECT_EQ(res, true);
+
+  auto tiling_res = GenerateTilingCodeCommon(
+      "Concat", fused_scheduled_result, options, tiling_func, "Concat_tiling_data.h", false);
+  std::ofstream oss;
+  oss.open("Concat_tiling_data.h", std::ios::out);
+  oss << tiling_res[kCaseName + "TilingData"];
+  oss.close();
+  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
+  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
+  EXPECT_EQ(ret, 0);
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  oss << kTqueTbufCase0Main;
   oss.close();
   ret = std::system(kCompileDebugCmd.c_str());
   EXPECT_EQ(ret, 0);

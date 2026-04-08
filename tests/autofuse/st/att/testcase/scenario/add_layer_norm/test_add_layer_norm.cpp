@@ -317,6 +317,17 @@ void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph, const std::st
   ApplySplitAndVectorize(graph, "y_out", aBO->id, aBI->id, aBII->id, aBIO->id, {aBII->id, r});
 }
 
+void SetGmOutputNodeByName(ascir::HintGraph &graph, const char *name) {
+  auto node = graph.FindNode(name);
+  SetGmOutputNode(node);
+}
+
+void SetQueueNodeByName(ascir::HintGraph &graph, const char *name,
+                        int &tensor_id, int queue_id, ge::Position position) {
+  auto node = graph.FindNode(name);
+  SetQueueNode(node, tensor_id, queue_id, position);
+}
+
 void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   int tensorID = 0;
   int queID = 0;
@@ -333,59 +344,27 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   queID++;  // x32Queue unused
   int oneTBuf = bufID++;
 
-  auto x1 = graph.FindNode("x1");
-  SetGmOutputNode(x1);
-
-  auto x2 = graph.FindNode("x2");
-  SetGmOutputNode(x2);
-
-  auto bias = graph.FindNode("bias");
-  SetGmOutputNode(bias);
-
-  auto x1Local = graph.FindNode("x1Local");
-  SetQueueNode(x1Local, tensorID, x1Que, ge::Position::kPositionVecIn);
-
-  auto x2Local = graph.FindNode("x2Local");
-  SetQueueNode(x2Local, tensorID, x2Que, ge::Position::kPositionVecIn);
-
-  auto biasLocal = graph.FindNode("biasLocal");
-  SetQueueNode(biasLocal, tensorID, biasQue, ge::Position::kPositionVecIn);
-
-  auto mean = graph.FindNode("mean");
-  SetQueueNode(mean, tensorID, meanQue, ge::Position::kPositionVecOut);
-
-  auto x_out = graph.FindNode("x_out");
-  SetGmOutputNode(x_out);
-
-  auto mean_out = graph.FindNode("mean_out");
-  SetGmOutputNode(mean_out);
+  SetGmOutputNodeByName(graph, "x1");
+  SetGmOutputNodeByName(graph, "x2");
+  SetGmOutputNodeByName(graph, "bias");
+  SetQueueNodeByName(graph, "x1Local", tensorID, x1Que, ge::Position::kPositionVecIn);
+  SetQueueNodeByName(graph, "x2Local", tensorID, x2Que, ge::Position::kPositionVecIn);
+  SetQueueNodeByName(graph, "biasLocal", tensorID, biasQue, ge::Position::kPositionVecIn);
+  SetQueueNodeByName(graph, "mean", tensorID, meanQue, ge::Position::kPositionVecOut);
+  SetGmOutputNodeByName(graph, "x_out");
+  SetGmOutputNodeByName(graph, "mean_out");
 
   auto one = graph.FindNode("one");
   SetBufferNode(one, tensorID, oneTBuf);
 
-  auto rstd = graph.FindNode("rstd");
-  SetQueueNode(rstd, tensorID, yQue, ge::Position::kPositionVecOut);
-
-  auto rstd_out = graph.FindNode("rstd_out");
-  SetGmOutputNode(rstd_out);
-
-  auto beta = graph.FindNode("beta");
-  SetGmOutputNode(beta);
-
-  auto betaLocal = graph.FindNode("betaLocal");
-  SetQueueNode(betaLocal, tensorID, betaQue, ge::Position::kPositionVecIn);
-
-  auto gamma = graph.FindNode("gamma");
-  SetGmOutputNode(gamma);
-
-  auto gammaLocal = graph.FindNode("gammaLocal");
-  SetQueueNode(gammaLocal, tensorID, gammaQue, ge::Position::kPositionVecIn);
-
-  auto y = graph.FindNode("y");
-  SetQueueNode(y, tensorID, yQue, ge::Position::kPositionVecOut);
-
-  auto y_out = graph.FindNode("y_out");
-  SetGmOutputNode(y_out);
+  SetQueueNodeByName(graph, "rstd", tensorID, yQue, ge::Position::kPositionVecOut);
+  SetGmOutputNodeByName(graph, "rstd_out");
+  SetGmOutputNodeByName(graph, "beta");
+  SetQueueNodeByName(graph, "betaLocal", tensorID, betaQue, ge::Position::kPositionVecIn);
+  SetGmOutputNodeByName(graph, "gamma");
+  SetQueueNodeByName(graph, "gammaLocal", tensorID, gammaQue, ge::Position::kPositionVecIn);
+  SetQueueNodeByName(graph, "y", tensorID, yQue, ge::Position::kPositionVecOut);
+  SetGmOutputNodeByName(graph, "y_out");
 }
 
 void Add_Layer_Norm_Slice_BeforeAutofuse(ascir::HintGraph &graph) {
@@ -685,62 +664,25 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   int meanQue = queID++;
   queID++;  // rstdQue unused
 
-  auto x1 = graph.FindNode("x1");
-  SetGmOutputNode(x1);
-
-  auto x2 = graph.FindNode("x2");
-  SetGmOutputNode(x2);
-
-  auto bias = graph.FindNode("bias");
-  SetGmOutputNode(bias);
-
-  auto x1Local = graph.FindNode("x1Local");
-  SetQueueNode(x1Local, tensorID, x1Que, ge::Position::kPositionVecIn);
-
-  auto x2Local = graph.FindNode("x2Local");
-  SetQueueNode(x2Local, tensorID, x2Que, ge::Position::kPositionVecIn);
-
-  auto biasLocal = graph.FindNode("biasLocal");
-  SetQueueNode(biasLocal, tensorID, biasQue, ge::Position::kPositionVecIn);
-
-  auto part1 = graph.FindNode("part1");
-  SetQueueNode(part1, tensorID, xQue, ge::Position::kPositionVecOut);
-
-  auto x_out = graph.FindNode("x_out");
-  SetGmOutputNode(x_out);
-
-  auto x_fp32_out = graph.FindNode("x_fp32_out");
-  SetGmOutputNode(x_fp32_out);
-
-  auto part1Final = graph.FindNode("part1Final");
-  SetQueueNode(part1Final, tensorID, meanQue, ge::Position::kPositionVecOut);
-
-  auto mean_out = graph.FindNode("mean_out");
-  SetGmOutputNode(mean_out);
-
-  auto rstd_out = graph.FindNode("rstd_out");
-  SetGmOutputNode(rstd_out);
-
-  auto x32 = graph.FindNode("x32");
-  SetQueueNode(x32, tensorID, vQue, ge::Position::kPositionVecIn);
-
-  auto beta = graph.FindNode("beta");
-  SetGmOutputNode(beta);
-
-  auto betaLocal = graph.FindNode("betaLocal");
-  SetQueueNode(betaLocal, tensorID, x2Que, ge::Position::kPositionVecIn);
-
-  auto gamma = graph.FindNode("gamma");
-  SetGmOutputNode(gamma);
-
-  auto gammaLocal = graph.FindNode("gammaLocal");
-  SetQueueNode(gammaLocal, tensorID, biasQue, ge::Position::kPositionVecIn);
-
-  auto y = graph.FindNode("y");
-  SetQueueNode(y, tensorID, yQue, ge::Position::kPositionVecOut);
-
-  auto y_out = graph.FindNode("y_out");
-  SetGmOutputNode(y_out);
+  SetGmOutputNodeByName(graph, "x1");
+  SetGmOutputNodeByName(graph, "x2");
+  SetGmOutputNodeByName(graph, "bias");
+  SetQueueNodeByName(graph, "x1Local", tensorID, x1Que, ge::Position::kPositionVecIn);
+  SetQueueNodeByName(graph, "x2Local", tensorID, x2Que, ge::Position::kPositionVecIn);
+  SetQueueNodeByName(graph, "biasLocal", tensorID, biasQue, ge::Position::kPositionVecIn);
+  SetQueueNodeByName(graph, "part1", tensorID, xQue, ge::Position::kPositionVecOut);
+  SetGmOutputNodeByName(graph, "x_out");
+  SetGmOutputNodeByName(graph, "x_fp32_out");
+  SetQueueNodeByName(graph, "part1Final", tensorID, meanQue, ge::Position::kPositionVecOut);
+  SetGmOutputNodeByName(graph, "mean_out");
+  SetGmOutputNodeByName(graph, "rstd_out");
+  SetQueueNodeByName(graph, "x32", tensorID, vQue, ge::Position::kPositionVecIn);
+  SetGmOutputNodeByName(graph, "beta");
+  SetQueueNodeByName(graph, "betaLocal", tensorID, x2Que, ge::Position::kPositionVecIn);
+  SetGmOutputNodeByName(graph, "gamma");
+  SetQueueNodeByName(graph, "gammaLocal", tensorID, biasQue, ge::Position::kPositionVecIn);
+  SetQueueNodeByName(graph, "y", tensorID, yQue, ge::Position::kPositionVecOut);
+  SetGmOutputNodeByName(graph, "y_out");
 }
 
 TEST_F(TestGenAddLayerNormalModelInfo, case0)

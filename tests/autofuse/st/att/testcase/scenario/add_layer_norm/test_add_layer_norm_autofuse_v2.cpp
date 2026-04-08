@@ -274,61 +274,7 @@ void CombineTilings(const std::map<std::string, std::string> &tilings, std::stri
   }
 }
 
-// 测试autofuse v2 轴重排开启group parallel
-// 测试场景：
-// 1. 轴重排开启group parallel，预期tiling key为1
-// 2. 轴重排关闭group parallel，预期tiling key为0
-// 预期：
-// 1. 轴重排开启group parallel，预期tiling key为1
-TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_group_parallel)
-{
-  SetStatsEnv();
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleGroup schedule_group4;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  ascir::FusedScheduledResult schedule_results;
-
-  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
-  schedule_group2.impl_graphs.emplace_back(BuildNormalGraph("graph_normal1", 1111u));
-  schedule_group3.impl_graphs.emplace_back(BuildNormalGraph("graph_normal2", 1151u));
-  schedule_group4.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1155u));
-  UpdateScheduleGroupStride(schedule_group1);
-  UpdateScheduleGroupStride(schedule_group2);
-  UpdateScheduleGroupStride(schedule_group3);
-  UpdateScheduleGroupStride(schedule_group4);
-
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result1.schedule_groups.emplace_back(schedule_group2);
-  schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_result2.schedule_groups.emplace_back(schedule_group4);
-  schedule_result2.enable_group_parallel = true;
-  schedule_results.node_idx_to_scheduled_results.emplace_back(
-      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
-
-  std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "AddLayerNorm";
-  options.emplace(kGenConfigType, "AxesReorder");
-
-  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs, true);
-  std::string tiling_func;
-  WriteCombinedTilingFile(tiling_funcs,
-                          "add_layer_norm_autofuse_*_tiling_func.cpp",
-                          "#include \"AddLayerNorm_tiling_data.h\"\n",
-                          &tiling_func);
-  EXPECT_EQ(res, true);
-  EXPECT_TRUE(tiling_func.find("  ArrangeBlockOffsetsAscGraph0Result0(") == std::string::npos);
-  EXPECT_TRUE(tiling_func.find("  ArrangeBlockOffsetsAscGraph0Result1(") != std::string::npos);
-
-  GenerateTilingDataFile(op_name,
-                         schedule_results,
-                         options,
-                         "graph_normalTilingData",
-                         "AddLayerNorm_tiling_data.h");
-  std::string kAddLayerNormTilingFunc = R"(
+const std::string kGroupParallelTilingMain = R"(
  #include <iostream>
  #include "AddLayerNorm_tiling_data.h"
  using namespace optiling;
@@ -369,8 +315,57 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_gr
    return 0;
  }
 )";
+
+// 测试autofuse v2 轴重排开启group parallel
+// 测试场景：
+// 1. 轴重排开启group parallel，预期tiling key为1
+// 2. 轴重排关闭group parallel，预期tiling key为0
+// 预期：
+// 1. 轴重排开启group parallel，预期tiling key为1
+TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_group_parallel)
+{
+  SetStatsEnv();
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduleGroup schedule_group3;
+  ascir::ScheduleGroup schedule_group4;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
+  ascir::FusedScheduledResult schedule_results;
+
+  schedule_group1.impl_graphs.emplace_back(BuildNormalGraph("graph_normal", 1101u));
+  schedule_group2.impl_graphs.emplace_back(BuildNormalGraph("graph_normal1", 1111u));
+  schedule_group3.impl_graphs.emplace_back(BuildNormalGraph("graph_normal2", 1151u));
+  schedule_group4.impl_graphs.emplace_back(BuildSliceGraph("graph_slice", 1155u));
+  UpdateScheduleGroupStride(schedule_group1);
+  UpdateScheduleGroupStride(schedule_group2);
+  UpdateScheduleGroupStride(schedule_group3);
+  UpdateScheduleGroupStride(schedule_group4);
+
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result1.schedule_groups.emplace_back(schedule_group2);
+  schedule_result2.schedule_groups.emplace_back(schedule_group3);
+  schedule_result2.schedule_groups.emplace_back(schedule_group4);
+  schedule_result2.enable_group_parallel = true;
+  schedule_results.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result1, schedule_result2});
+
+  std::map<std::string, std::string> options;
+  std::map<std::string, std::string> tiling_funcs;
+  options.emplace(kGenConfigType, "AxesReorder");
+
+  auto res = GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true);
+  std::string tiling_func;
+  WriteCombinedTilingFile(tiling_funcs, "add_layer_norm_autofuse_*_tiling_func.cpp",
+                          "#include \"AddLayerNorm_tiling_data.h\"\n", &tiling_func);
+  EXPECT_EQ(res, true);
+  EXPECT_TRUE(tiling_func.find("  ArrangeBlockOffsetsAscGraph0Result0(") == std::string::npos);
+  EXPECT_TRUE(tiling_func.find("  ArrangeBlockOffsetsAscGraph0Result1(") != std::string::npos);
+
+  GenerateTilingDataFile("AddLayerNorm", schedule_results, options,
+                         "graph_normalTilingData", "AddLayerNorm_tiling_data.h");
   WriteFile("tiling_func_main_add_layer_norm_sche.cpp",
-            ResultCheckerUtils::DefineCheckerFunction() + kAddLayerNormTilingFunc);
+            ResultCheckerUtils::DefineCheckerFunction() + kGroupParallelTilingMain);
   CopyStubArtifacts();
   BuildAndRunBinary(
       "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "

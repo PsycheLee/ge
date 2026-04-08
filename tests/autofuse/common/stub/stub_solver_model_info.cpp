@@ -39,6 +39,43 @@ void InitDefaultExpr(const ge::ExprType expr_type, att::Expr &default_expr, bool
   }
 }
 
+void InitSymVar(att::SymVarInfoPtr &sym, const att::Expr &expr, uint32_t align_val = 0,
+                const std::vector<att::HardwareDef> &scope = {})
+{
+  sym = std::make_shared<att::SymVarInfo>(expr);
+  if (align_val > 0) {
+    sym->align = ge::Symbol(align_val);
+  }
+  if (!scope.empty()) {
+    sym->related_scope = scope;
+  }
+}
+
+void SetAxisOrigin(att::AttAxisPtr &axis, const std::string &name, const att::SymVarInfoPtr &size)
+{
+  axis = std::make_shared<att::AttAxis>();
+  axis->name = name;
+  axis->axis_pos = att::AxisPosition::ORIGIN;
+  axis->bind_multicore = false;
+  axis->is_last = false;
+  axis->is_node_innerest_dim = false;
+  axis->size = size;
+}
+
+void SetAxisInner(att::AttAxisPtr &axis, const std::string &name, const att::SymVarInfoPtr &size,
+                  bool bind_multicore, bool is_last, att::AttAxis *orig, att::AttAxis *from)
+{
+  axis = std::make_shared<att::AttAxis>();
+  axis->name = name;
+  axis->axis_pos = att::AxisPosition::INNER;
+  axis->bind_multicore = bind_multicore;
+  axis->is_last = is_last;
+  axis->is_node_innerest_dim = true;
+  axis->size = size;
+  axis->orig_axis.push_back(orig);
+  axis->from_axis = {from};
+}
+
 void BuildMArgList(att::ModelInfo &model_info, const bool is_const, const att::Expr &default_expr,
                    const uint32_t m_align, SolverExprContext &ctx)
 {
@@ -47,64 +84,20 @@ void BuildMArgList(att::ModelInfo &model_info, const bool is_const, const att::E
   ctx.expr_stepm = is_const ? default_expr : att::CreateExpr("stepm_size");
   ctx.expr_basem = att::CreateExpr("basem_size");
 
-  att::SymVarInfoPtr sym_m = std::make_shared<att::SymVarInfo>(ctx.expr_m);
-  att::SymVarInfoPtr sym_tilem = std::make_shared<att::SymVarInfo>(ctx.expr_tilem);
-  sym_tilem->align = ge::Symbol(16);
-  sym_tilem->related_scope = {att::HardwareDef::L2};
-  att::SymVarInfoPtr sym_stepm = std::make_shared<att::SymVarInfo>(ctx.expr_stepm);
-  sym_stepm->align = ge::Symbol(16);
-  sym_stepm->related_scope = {att::HardwareDef::L1, att::HardwareDef::CORENUM};
-  att::SymVarInfoPtr sym_basem = std::make_shared<att::SymVarInfo>(ctx.expr_basem);
-  sym_basem->align = ge::Symbol(16);
-  sym_basem->related_scope = {att::HardwareDef::L0A, att::HardwareDef::L0C};
-
-  att::AttAxisPtr m = std::make_shared<att::AttAxis>();
-  att::AttAxisPtr tilem = std::make_shared<att::AttAxis>();
-  att::AttAxisPtr stepm = std::make_shared<att::AttAxis>();
-  att::AttAxisPtr basem = std::make_shared<att::AttAxis>();
-
-  m->name = "m";
-  m->axis_pos = att::AxisPosition::ORIGIN;
-  m->bind_multicore = false;
-  m->is_last = false;
-  m->is_node_innerest_dim = false;
+  att::SymVarInfoPtr sym_m, sym_tilem, sym_stepm, sym_basem;
+  InitSymVar(sym_m, ctx.expr_m);
   sym_m->value_range.first = 1;
   sym_m->value_range.second = 10000;
   sym_m->align = ge::Symbol(m_align);
-  m->size = sym_m;
+  InitSymVar(sym_tilem, ctx.expr_tilem, 16, {att::HardwareDef::L2});
+  InitSymVar(sym_stepm, ctx.expr_stepm, 16, {att::HardwareDef::L1, att::HardwareDef::CORENUM});
+  InitSymVar(sym_basem, ctx.expr_basem, 16, {att::HardwareDef::L0A, att::HardwareDef::L0C});
 
-  std::map<uint32_t, std::vector<int64_t>> map_info;
-  map_info[0] = {1, 2};
-  map_info[1] = {INT64_MAX};
-  map_info[2] = {3};
-  map_info[3] = {4};
-
-  tilem->name = "tilem";
-  tilem->axis_pos = att::AxisPosition::INNER;
-  tilem->bind_multicore = false;
-  tilem->is_last = false;
-  tilem->is_node_innerest_dim = true;
-  tilem->size = sym_tilem;
-  tilem->orig_axis.push_back(m.get());
-  tilem->from_axis = {m.get()};
-
-  stepm->name = "stepm";
-  stepm->axis_pos = att::AxisPosition::INNER;
-  stepm->bind_multicore = true;
-  stepm->is_last = false;
-  stepm->is_node_innerest_dim = true;
-  stepm->size = sym_stepm;
-  stepm->orig_axis.push_back(m.get());
-  stepm->from_axis = {tilem.get()};
-
-  basem->name = "basem";
-  basem->axis_pos = att::AxisPosition::INNER;
-  basem->bind_multicore = false;
-  basem->is_last = true;
-  basem->is_node_innerest_dim = true;
-  basem->size = sym_basem;
-  basem->orig_axis.push_back(m.get());
-  basem->from_axis = {stepm.get()};
+  att::AttAxisPtr m, tilem, stepm, basem;
+  SetAxisOrigin(m, "m", sym_m);
+  SetAxisInner(tilem, "tilem", sym_tilem, false, false, m.get(), m.get());
+  SetAxisInner(stepm, "stepm", sym_stepm, true, false, m.get(), tilem.get());
+  SetAxisInner(basem, "basem", sym_basem, false, true, m.get(), stepm.get());
 
   model_info.arg_list.emplace_back(m);
   model_info.arg_list.emplace_back(tilem);
@@ -119,55 +112,17 @@ void BuildNArgList(att::ModelInfo &model_info, const bool is_const, const att::E
   ctx.expr_stepn = is_const ? default_expr : att::CreateExpr("stepn_size");
   ctx.expr_basen = is_const ? default_expr : att::CreateExpr("basen_size");
 
-  att::SymVarInfoPtr sym_n = std::make_shared<att::SymVarInfo>(ctx.expr_n);
-  att::SymVarInfoPtr sym_tilen = std::make_shared<att::SymVarInfo>(ctx.expr_tilen);
-  sym_tilen->align = ge::Symbol(16);
-  sym_tilen->related_scope = {att::HardwareDef::L2};
-  att::SymVarInfoPtr sym_stepn = std::make_shared<att::SymVarInfo>(ctx.expr_stepn);
-  sym_stepn->align = ge::Symbol(128);
-  sym_stepn->related_scope = {att::HardwareDef::L1, att::HardwareDef::CORENUM};
-  att::SymVarInfoPtr sym_basen = std::make_shared<att::SymVarInfo>(ctx.expr_basen);
-  sym_basen->align = ge::Symbol(16);
-  sym_basen->related_scope = {att::HardwareDef::L0B, att::HardwareDef::L0C};
+  att::SymVarInfoPtr sym_n, sym_tilen, sym_stepn, sym_basen;
+  InitSymVar(sym_n, ctx.expr_n);
+  InitSymVar(sym_tilen, ctx.expr_tilen, 16, {att::HardwareDef::L2});
+  InitSymVar(sym_stepn, ctx.expr_stepn, 128, {att::HardwareDef::L1, att::HardwareDef::CORENUM});
+  InitSymVar(sym_basen, ctx.expr_basen, 16, {att::HardwareDef::L0B, att::HardwareDef::L0C});
 
-  att::AttAxisPtr n = std::make_shared<att::AttAxis>();
-  att::AttAxisPtr tilen = std::make_shared<att::AttAxis>();
-  att::AttAxisPtr stepn = std::make_shared<att::AttAxis>();
-  att::AttAxisPtr basen = std::make_shared<att::AttAxis>();
-
-  n->name = "n";
-  n->axis_pos = att::AxisPosition::ORIGIN;
-  n->bind_multicore = false;
-  n->is_last = false;
-  n->is_node_innerest_dim = false;
-  n->size = sym_n;
-
-  tilen->name = "tilen";
-  tilen->axis_pos = att::AxisPosition::INNER;
-  tilen->bind_multicore = false;
-  tilen->is_last = false;
-  tilen->is_node_innerest_dim = true;
-  tilen->size = sym_tilen;
-  tilen->orig_axis.push_back(n.get());
-  tilen->from_axis = {n.get()};
-
-  stepn->name = "stepn";
-  stepn->axis_pos = att::AxisPosition::INNER;
-  stepn->bind_multicore = true;
-  stepn->is_last = false;
-  stepn->is_node_innerest_dim = true;
-  stepn->size = sym_stepn;
-  stepn->orig_axis.push_back(n.get());
-  stepn->from_axis = {tilen.get()};
-
-  basen->name = "basen";
-  basen->axis_pos = att::AxisPosition::INNER;
-  basen->bind_multicore = false;
-  basen->is_last = true;
-  basen->is_node_innerest_dim = true;
-  basen->size = sym_basen;
-  basen->orig_axis.push_back(n.get());
-  basen->from_axis = {stepn.get()};
+  att::AttAxisPtr n, tilen, stepn, basen;
+  SetAxisOrigin(n, "n", sym_n);
+  SetAxisInner(tilen, "tilen", sym_tilen, false, false, n.get(), n.get());
+  SetAxisInner(stepn, "stepn", sym_stepn, true, false, n.get(), tilen.get());
+  SetAxisInner(basen, "basen", sym_basen, false, true, n.get(), stepn.get());
 
   model_info.arg_list.emplace_back(n);
   model_info.arg_list.emplace_back(tilen);
