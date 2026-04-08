@@ -306,7 +306,8 @@ graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const
   GE_ASSERT_NOTNULL(graph);
   const std::string aiv_cnt_key = "_op_vectorcore_num";
   for (auto &node : graph->GetAllNodes()) {
-    if (!IsAscBackendOpNode(node) && (node->GetType() != "FusedAscBackend")) {
+    if ((!IsAscBackendOpNode(node) && (node->GetType() != "FusedAscBackend")) ||
+        node->GetOutNodes().empty()) {
       continue;
     }
     GE_ASSERT_NOTNULL(node->GetOpDesc());
