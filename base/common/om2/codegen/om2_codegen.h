@@ -11,7 +11,6 @@
 #ifndef AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_H_
 #define AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_H_
 
-#include <array>
 #include <string>
 #include <vector>
 #include "common/model/ge_model.h"
@@ -20,7 +19,10 @@
 #include "common/om2/codegen/om2_code_printer.h"
 
 namespace ge {
-using Program = std::array<std::vector<AstNode *>, static_cast<size_t>(GeneratedFileIndex::kEnd)>;
+struct ProgramFile {
+  AstNode *unit{nullptr};
+  std::string content;
+};
 
 class Om2Codegen {
 public:
