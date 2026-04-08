@@ -18,25 +18,25 @@ import argparse
 import numpy as np
 
 sim_map = {
-    "AIC_MTE1" : "aic_mte1_ratio",
-    "AIC_MTE2" : "aic_mte2_ratio",
-    "AIC_FIXPIPE" : "aic_fixpipe_ratio",
-    "AIC_MAC" : "aic_mac_ratio",
-    "AICORE_VEC" : "aiv_vec_ratio",
-    "AIV_MTE2" : "aiv_mte2_ratio",
-    "AIV_MTE3" : "aiv_mte3_ratio",
-    "AIV_VEC" : "aiv_vec_ratio"
+    "AIC_MTE1": "aic_mte1_ratio",
+    "AIC_MTE2": "aic_mte2_ratio",
+    "AIC_FIXPIPE": "aic_fixpipe_ratio",
+    "AIC_MAC": "aic_mac_ratio",
+    "AICORE_VEC": "aiv_vec_ratio",
+    "AIV_MTE2": "aiv_mte2_ratio",
+    "AIV_MTE3": "aiv_mte3_ratio",
+    "AIV_VEC": "aiv_vec_ratio"
 }
 
 cycle_ref = {
-    "AIC_MTE1" : "aic_total_cycles",
-    "AIC_MTE2" : "aic_total_cycles",
-    "AIC_FIXPIPE" : "aic_total_cycles",
-    "AIC_MAC" : "aic_total_cycles",
-    "AICORE_VEC" : "aiv_total_cycles",
-    "AIV_MTE2" : "aiv_total_cycles",
-    "AIV_MTE3" : "aiv_total_cycles",
-    "AIV_VEC" : "aiv_total_cycles"
+    "AIC_MTE1": "aic_total_cycles",
+    "AIC_MTE2": "aic_total_cycles",
+    "AIC_FIXPIPE": "aic_total_cycles",
+    "AIC_MAC": "aic_total_cycles",
+    "AICORE_VEC": "aiv_total_cycles",
+    "AIV_MTE2": "aiv_total_cycles",
+    "AIV_MTE3": "aiv_total_cycles",
+    "AIV_VEC": "aiv_total_cycles"
 }
 
 def get_case(info):

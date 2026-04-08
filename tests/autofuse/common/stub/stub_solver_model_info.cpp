@@ -23,6 +23,7 @@ struct SolverExprContext {
   att::Expr expr_k;
 };
 
+
 void InitDefaultExpr(const ge::ExprType expr_type, att::Expr &default_expr, bool &is_const)
 {
   is_const = true;

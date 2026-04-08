@@ -424,6 +424,12 @@ class STestGenConcat : public ::testing::Test {
   // 辅助函数：编译并运行tiling测试，验证输出
   void CompileAndRunTilingTest(const std::string& output_file = "./info.log");
 
+  // 辅助函数：构造两个图+两个schedule_result的fused_scheduled_result
+  void ConstructTwoGraphTwoResult(
+      const std::string& graph_name,
+      ascir::AscGraph& graph1, ascir::AscGraph& graph2,
+      ascir::FusedScheduledResult& fused_scheduled_result);
+
   // 静态成员：静态shape缓存测试主函数代码
   static const std::string kStaticShapeCacheTestMain;
 };
@@ -536,6 +542,7 @@ struct ConcatVecExprs {
   std::vector<ge::Expression> aoo;
   std::vector<ge::Expression> oss_v;
 };
+
 
 Store CreateStoreFp16Node(const char *name, int &exec_order, const ConcatNormalAxisInfo &ax,
                            const ge::AscOpOutput &input, const ConcatVecExprs &vecs) {
@@ -1316,6 +1323,424 @@ std::map<std::string, std::string> GenerateTilingCodeCommon(
   return tiling_res;
 }
 
+// 完整的Concat tiling生成流水线：GenTiling → 写文件 → GenTilingCode → 写data → CopyStub
+void GenConcatTilingFullPipeline(const std::string &op_name,
+                                  const ascir::FusedScheduledResult &fused_scheduled_result,
+                                  std::map<std::string, std::string> &options,
+                                  const std::string &graph_name) {
+  std::map<std::string, std::string> tiling_funcs;
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
+  std::ofstream oss;
+  oss.open("Concat_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Concat_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  oss.open("Concat_tiling_data.h", std::ios::out);
+  oss << tiling_res[graph_name + "TilingData"];
+  oss.close();
+  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
+  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
+  EXPECT_EQ(ret, 0);
+}
+
+// 写main文件、编译、运行并检查输出
+void WriteMainCompileRunAndCheck(const std::string &main_content, const std::string &expected_output) {
+  std::ofstream oss;
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  oss << main_content;
+  oss.close();
+  auto ret = std::system(kCompileCmd.c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat > ./info.log");
+  EXPECT_EQ(ret, 0);
+  if (!expected_output.empty()) {
+    EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", expected_output), true);
+  }
+}
+
+// IsStaticShape测试的raw string常量
+const std::string kIsStaticShapeTestMain = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+extern "C" bool IsStaticShape();
+int main() {
+  if (IsStaticShape()) {
+    std::cout << "Got static graph" << std::endl;
+  } else {
+    std::cout << "Got dynamic graph" << std::endl;
+  }
+  return 0;
+}
+)";
+
+// equal_priority_tiling测试的raw string常量
+const std::string kEqualPriorityTradeoffMain = R"(
+#include <sstream>
+#include <iostream>
+#include <stdio.h>
+double g_input_ub_threshold = 0.1;
+double g_input_corenum_threshold = 1.0;
+
+#define MY_ASSERT_EQ(x, y)                                                                                    \
+ do {                                                                                                        \
+   const auto &xv = (x);                                                                                     \
+   const auto &yv = (y);                                                                                     \
+   if (xv != yv) {                                                                                           \
+     std::stringstream ss;                                                                                   \
+     ss << "Assert (" << #x << " == " << #y << ") failed, expect " << yv << " actual " << xv;                \
+     printf("%s\n", ss.str().c_str());                                                             \
+     std::exit(1);                                                                                           \
+   }                                                                                                         \
+ } while (false)
+#include <iostream>
+#include <vector>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))
+#define Rational(a, b) ((double)(a) / (double)(b))
+inline bool IsEqual(double a, double b)
+{
+  const double epsilon = 1e-8;
+  double abs = (a > b) ? (a - b) : (b - a);
+  return abs < epsilon;
+}
+template<typename T>
+inline T Ceiling(T a)
+{
+  T value = static_cast<T>(static_cast<int64_t>(a));
+  return (IsEqual(value, a)) ? value : (value + 1);
+}
+
+struct TestCase {
+  const char* name;
+  uint32_t S0;
+  uint32_t S1;
+  uint32_t ub_size;
+  bool need_square{true};
+  uint32_t expect_s0t_size{0U};
+  uint32_t expect_s1t_size{0U};
+  uint32_t expect_ub_size{0U};
+  uint32_t expect_block_dim{0U};
+};
+
+int main() {
+  std::vector<TestCase> test_cases = {
+      {"Case1_0: Equal priority", 20, 20, 40000},
+      {"Case1_1: Equal priority", 30, 30, 40000},
+      {"Case1_2: Equal priority", 40, 40, 40000},
+      {"Case1_3: Equal priority", 40, 200, 40000, false, 32},
+      {"Case1_4: Equal priority", 40, 2000, 40000, false, 40},
+      {"Case1_5: Equal priority", 40, 20000, 40000, false, 40},
+      {"Case1: Equal priority", 50, 50, 40000},
+      {"Case2: Equal priority", 100, 100, 40000},
+      {"Case3: Equal priority", 150, 150, 40000},
+      {"Case4: Equal priority", 200, 200, 40000},
+      {"Case5: Equal priority", 250, 250, 40000},
+      {"Case6: Equal priority", 300, 300, 40000},
+      {"Case7: Equal priority", 350, 350, 40000},
+      {"Case8: Equal priority", 400, 400, 40000},
+      {"Case9: Equal priority", 500, 500, 40000},
+      {"Case10: Equal priority", 550, 550, 40000},
+      {"Case11: Equal priority", 600, 600, 40000},
+      {"Case12: Equal priority", 750, 750, 40000},
+      {"Case13: Equal priority", 800, 800, 40000},
+      {"Case14: Equal priority", 850, 850, 40000},
+      {"Case15: Equal priority", 900, 900, 40000},
+      {"Case16: Equal priority", 950, 950, 40000},
+      {"Case17: Equal priority", 1000, 1000, 40000},
+  };
+
+  int64_t passed = 0;
+  int64_t failed = 0;
+  constexpr uint32_t kHardwareCoreNum = 72U;
+  constexpr uint32_t kCoreNumThreshold = kHardwareCoreNum * 0.9;
+  constexpr uint32_t kSquareTileThreshold = 5U;
+  for (const auto& tc : test_cases) {
+    case0TilingData tilingData;
+    tilingData.set_ub_size(tc.ub_size);
+    tilingData.set_S1(tc.S1);
+    tilingData.set_S0(tc.S0);
+    tilingData.set_block_dim(kHardwareCoreNum);
+
+    std::cout << "\n========== Testing: " << tc.name << " ==========" << std::endl;
+    std::cout << "Input: S0=" << tc.S0 << ", S1=" << tc.S1 << ", ub_size=" << tc.ub_size << std::endl;
+
+    if (GetTiling(tilingData)) {
+      std::cout << "tc.name s0t: " << tc.name << " " << tilingData.get_s0t_size() << std::endl;
+      std::cout << "tc.name s1t: " << tc.name << " " << tilingData.get_s1t_size() << std::endl;
+      std::cout << "tc.name q0_size: " << tc.name << " " << tilingData.get_q0_size() << std::endl;
+
+      double tensor_0 = (4 * tilingData.s1t_size_);
+      double tensor_1 = (4 * tilingData.s0t_size_ * tilingData.s1t_size_);
+      int64_t ub_size = ((32 * Ceiling((Rational(1, 32) * tensor_0))) + (32 * Ceiling((Rational(1, 32) * tensor_1))));
+      int64_t all_ub_size = ub_size * tilingData.s1Ts0Tb_size_ * tilingData.block_dim_;
+      std::cout << "tc.name ub_size: " << tc.name << " " << ub_size << std::endl;
+      std::cout << "tc.name block_dim: " << tc.name << " " << tilingData.block_dim_ << std::endl;
+      std::cout << "tc.name all_ub_size: " << tc.name << " " << all_ub_size << std::endl;
+      bool is_pass = true;
+      int64_t ub_ratio_10 = int(tc.ub_size * g_input_ub_threshold);
+      std::cout << "tc.name ub_ratio_10: " << tc.name << " " << ub_ratio_10 << std::endl;
+      auto block_dim = Max(0, Ceiling((Ceiling((static_cast<double>(tc.S0) /
+                         static_cast<double>(tilingData.s0t_size_))) * Ceiling((static_cast<double>(tc.S1) /
+                         static_cast<double>(tilingData.s1t_size_))) / (tilingData.s1Ts0Tb_size_))));
+      std::cout << "tc.name block_dim: " << tc.name << " " << block_dim << std::endl;
+      auto raw_block_dim = Ceiling((Ceiling((static_cast<double>(tc.S0) / static_cast<double>(tilingData.s0t_size_)))
+                             * Ceiling((static_cast<double>(tc.S1) / static_cast<double>(tilingData.s1t_size_)))));
+      std::cout << "tc.name raw_block_dim: " << tc.name << " " << raw_block_dim << std::endl;
+
+      if (tilingData.block_dim_ == kHardwareCoreNum && ub_size < ub_ratio_10) {
+        is_pass = false;
+      }
+      if (tilingData.block_dim_ < kCoreNumThreshold && raw_block_dim >= kCoreNumThreshold) {
+        is_pass = true;
+      }
+      if ((tc.expect_s0t_size > 0) && (tilingData.s0t_size_ != tc.expect_s0t_size)) {
+        std::cout << "expect_s0t_size=" << tc.expect_s0t_size << ", s0t=" << tilingData.s0t_size_ << std::endl;
+        is_pass = false;
+      }
+      if ((tc.expect_s1t_size > 0) && (tilingData.s1t_size_ != tc.expect_s1t_size)) {
+        std::cout << "expect_s1t_size=" << tc.expect_s1t_size << ", s1t=" << tilingData.s1t_size_ << std::endl;
+        is_pass = false;
+      }
+      if ((tc.expect_ub_size > 0) && (ub_size != tc.expect_ub_size)) {
+        std::cout << "expect_ub_size=" << tc.expect_s0t_size << ", ub_size=" << ub_size << std::endl;
+        is_pass = false;
+      }
+      if ((tc.expect_block_dim > 0) && (tilingData.block_dim_ != tc.expect_block_dim)) {
+        std::cout << "expect_block_dim=" << tc.expect_block_dim << ", s0t=" << tilingData.block_dim_ << std::endl;
+        is_pass = false;
+      }
+      bool is_square_tile = std::abs((static_cast<int64_t>(tilingData.get_s0t_size()) -
+                                      static_cast<int64_t>(tilingData.get_s1t_size()))) < kSquareTileThreshold;
+      if (!tc.need_square) {
+        is_square_tile = true;
+        if (tilingData.s1Ts0Tb_size_ > 2) {
+          is_pass = false;
+        }
+      }
+      if (is_pass && tilingData.get_s0t_size() > 0 && tilingData.get_s1t_size() > 0 && (ub_size <= tc.ub_size) &&
+          (all_ub_size >= (tc.S0 * tc.S1 * 4)) && (tilingData.block_dim_ <= kHardwareCoreNum) &&
+          (is_square_tile)) {
+        std::cout << "PASSED - Both axes are tiled" << std::endl;
+        passed++;
+      } else {
+        std::cout << "FAILED - One or both axes not tiled, is_pass=" << is_pass << ", s0t=" << tilingData.get_s0t_size()
+                  << ", s1t=" << tilingData.get_s1t_size() << ", ub_size=" << ub_size << ", all_ub_size=" << all_ub_size
+                  << ", block_dim=" << tilingData.block_dim_ << std::endl;
+        failed++;
+      }
+    } else {
+      std::cout << "FAILED - GetTiling returned false" << std::endl;
+      failed++;
+    }
+  }
+
+  std::cout << "\n==================== Test Summary ====================" << std::endl;
+  std::cout << "Total: " << (passed + failed) << std::endl;
+  std::cout << "Passed: " << passed << std::endl;
+  std::cout << "Failed: " << failed << std::endl;
+  std::cout << "====================================================" << std::endl;
+
+  return (failed == 0) ? 0 : -1;
+}
+)";
+
+const std::string kEqualPriorityTilingMain = R"(
+#include <iostream>
+#include <vector>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+struct TestCase {
+  const char *name;
+  uint32_t S0;
+  uint32_t S1;
+  uint32_t ub_size;
+};
+
+int main() {
+  std::vector<TestCase> test_cases = {
+    {"Case1: Equal priority 16x16", 16, 16, 10240},
+    {"Case2: Equal priority 32x16", 32, 16, 10240},
+    {"Case3: Equal priority 32x32", 32, 32, 20480},
+    {"Case4: Equal priority 64x32", 64, 32, 40960},
+    {"Case5: Equal priority 128x64", 128, 64, 81920},
+  };
+
+  int passed = 0;
+  int failed = 0;
+
+  for (const auto &tc : test_cases) {
+    case0TilingData tilingData;
+    tilingData.set_ub_size(tc.ub_size);
+    tilingData.set_S1(tc.S1);
+    tilingData.set_S0(tc.S0);
+    tilingData.set_block_dim(1);
+
+    std::cout << "\n========== Testing: " << tc.name << " ==========" << std::endl;
+    std::cout << "Input: S0=" << tc.S0 << ", S1=" << tc.S1 << ", ub_size=" << tc.ub_size << std::endl;
+
+    if (GetTiling(tilingData)) {
+      std::cout << "S0: " << tilingData.get_s0t_size() << std::endl;
+      std::cout << "S1: " << tilingData.get_s1t_size() << std::endl;
+      std::cout << "q0_size: " << tilingData.get_q0_size() << std::endl;
+
+      // 验证切分结果
+      if (tilingData.get_s0t_size() > 0 && tilingData.get_s1t_size() > 0) {
+        std::cout << "PASSED - Both axes are tiled" << std::endl;
+        passed++;
+      } else {
+        std::cout << "FAILED - One or both axes not tiled" << std::endl;
+        failed++;
+      }
+    } else {
+      std::cout << "FAILED - GetTiling returned false" << std::endl;
+      failed++;
+    }
+  }
+
+  std::cout << "\n==================== Test Summary ====================" << std::endl;
+  std::cout << "Total: " << (passed + failed) << std::endl;
+  std::cout << "Passed: " << passed << std::endl;
+  std::cout << "Failed: " << failed << std::endl;
+  std::cout << "====================================================" << std::endl;
+
+  return (failed == 0) ? 0 : -1;
+}
+)";
+
+// fused_schedule_result_reuse_schedule_group的raw string常量
+const std::string kFusedReuseScheduleGroupMain = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+void PrintResult(graph_ndTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  std::cout << "get_graph0_tiling_key = " << tilingData.get_graph0_tiling_key() << std::endl;
+  std::cout << "get_graph1_tiling_key = " << tilingData.get_graph1_tiling_key() << std::endl;
+  std::cout << "get_nd2bt_size = " << tilingData.graph0_result1_g0_tiling_data.get_nd2bt_size() << std::endl;
+  std::cout << "get_s0bt_size = " << tilingData.graph1_result0_g0_tiling_data.get_s0bt_size() << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_ndTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
+  tilingData.graph0_result1_g0_tiling_data.set_ND2(1024);
+  tilingData.graph1_result0_g0_tiling_data.set_S0(1024);
+  tilingData.graph1_result1_g0_tiling_data.set_S1(1024);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+
+const std::string kDiffSearchAxisMain = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+void PrintResult(graph_ndTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  auto tiling_key = tilingData.get_graph0_tiling_key();
+  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_ndTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
+  tilingData.graph0_result1_g0_tiling_data.set_ND2(1024);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+
+const std::string kScoreSameScheduleMain = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+void PrintResult(graph_ndTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  std::cout << "get_tiling_key = " << tilingData.get_tiling_key() << std::endl;
+  std::cout << "get_nd2bt_size = " << tilingData.get_nd2bt_size() << std::endl;
+  std::cout << "get_nd2t_size = " << tilingData.get_nd2t_size() << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_ndTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.set_ND2(1024);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+
+const std::string kPromptAlignedMain = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+void PrintResult(graph_ndTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  std::cout << "get_block_dim = " << tilingData.get_block_dim() << std::endl;
+  std::cout << "get_nd2t_size = " << tilingData.get_nd2t_size() << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_ndTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.set_ND2(1025);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+
 // 空tensor测试用例的辅助函数
 namespace {
 void BuildEmptyTensorGraph(const std::string &graph_name, ascir::ScheduledResult &schedule_result) {
@@ -1547,78 +1972,13 @@ int main() {
 // 1. Tiling求解成功
 // 2. S0和S1被正确切分
 // 3. UB利用率符合预期
+// 用例描述：验证同等优先级轴的切分功能
 TEST_F(STestGenConcat, equal_priority_tiling)
 {
   EXPECT_EQ(ConstructSingleCaseForMultiTile(), ge::SUCCESS);
   std::ofstream oss;
   oss.open("tiling_func_main_concat_equal_priority.cpp", std::ios::out);
-
-  // Write the test code with multiple test cases using raw string literal
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include <vector>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-struct TestCase {
-  const char *name;
-  uint32_t S0;
-  uint32_t S1;
-  uint32_t ub_size;
-};
-
-int main() {
-  std::vector<TestCase> test_cases = {
-    {"Case1: Equal priority 16x16", 16, 16, 10240},
-    {"Case2: Equal priority 32x16", 32, 16, 10240},
-    {"Case3: Equal priority 32x32", 32, 32, 20480},
-    {"Case4: Equal priority 64x32", 64, 32, 40960},
-    {"Case5: Equal priority 128x64", 128, 64, 81920},
-  };
-
-  int passed = 0;
-  int failed = 0;
-
-  for (const auto &tc : test_cases) {
-    case0TilingData tilingData;
-    tilingData.set_ub_size(tc.ub_size);
-    tilingData.set_S1(tc.S1);
-    tilingData.set_S0(tc.S0);
-    tilingData.set_block_dim(1);
-
-    std::cout << "\n========== Testing: " << tc.name << " ==========" << std::endl;
-    std::cout << "Input: S0=" << tc.S0 << ", S1=" << tc.S1 << ", ub_size=" << tc.ub_size << std::endl;
-
-    if (GetTiling(tilingData)) {
-      std::cout << "S0: " << tilingData.get_s0t_size() << std::endl;
-      std::cout << "S1: " << tilingData.get_s1t_size() << std::endl;
-      std::cout << "q0_size: " << tilingData.get_q0_size() << std::endl;
-
-      // 验证切分结果
-      if (tilingData.get_s0t_size() > 0 && tilingData.get_s1t_size() > 0) {
-        std::cout << "PASSED - Both axes are tiled" << std::endl;
-        passed++;
-      } else {
-        std::cout << "FAILED - One or both axes not tiled" << std::endl;
-        failed++;
-      }
-    } else {
-      std::cout << "FAILED - GetTiling returned false" << std::endl;
-      failed++;
-    }
-  }
-
-  std::cout << "\n==================== Test Summary ====================" << std::endl;
-  std::cout << "Total: " << (passed + failed) << std::endl;
-  std::cout << "Passed: " << passed << std::endl;
-  std::cout << "Failed: " << failed << std::endl;
-  std::cout << "====================================================" << std::endl;
-
-  return (failed == 0) ? 0 : -1;
-}
-)";
-
-  oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
+  oss << ResultCheckerUtils::DefineCheckerFunction() << kEqualPriorityTilingMain;
   oss.close();
   auto ret = std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat_equal_priority.cpp "
@@ -1639,189 +1999,8 @@ TEST_F(STestGenConcat, equal_priority_tiling_trade_off)
   setenv("AUTOFUSE_DFX_FLAGS",
          "--att_enable_multicore_ub_tradeoff=true;--att_corenum_threshold=100;--att_ub_threshold=10", 1);
   EXPECT_EQ(ConstructSingleCaseForMultiTile(), ge::SUCCESS);
-  std::ofstream oss;
-  oss.open("tiling_func_main_concat_equal_priority.cpp", std::ios::out);
-
-  // Write the test code with multiple test cases using raw string literal
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <sstream>
-#include <iostream>
-#include <stdio.h>
-double g_input_ub_threshold = 0.1;
-double g_input_corenum_threshold = 1.0;
-
-#define MY_ASSERT_EQ(x, y)                                                                                    \
- do {                                                                                                        \
-   const auto &xv = (x);                                                                                     \
-   const auto &yv = (y);                                                                                     \
-   if (xv != yv) {                                                                                           \
-     std::stringstream ss;                                                                                   \
-     ss << "Assert (" << #x << " == " << #y << ") failed, expect " << yv << " actual " << xv;                \
-     printf("%s\n", ss.str().c_str());                                                             \
-     std::exit(1);                                                                                           \
-   }                                                                                                         \
- } while (false)
-#include <iostream>
-#include <vector>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))
-#define Rational(a, b) ((double)(a) / (double)(b))
-inline bool IsEqual(double a, double b)
-{
-  const double epsilon = 1e-8;
-  double abs = (a > b) ? (a - b) : (b - a);
-  return abs < epsilon;
-}
-template<typename T>
-inline T Ceiling(T a)
-{
-  T value = static_cast<T>(static_cast<int64_t>(a));
-  return (IsEqual(value, a)) ? value : (value + 1);
-}
-
-struct TestCase {
-  const char* name;
-  uint32_t S0;
-  uint32_t S1;
-  uint32_t ub_size;
-  bool need_square{true};
-  uint32_t expect_s0t_size{0U};
-  uint32_t expect_s1t_size{0U};
-  uint32_t expect_ub_size{0U};
-  uint32_t expect_block_dim{0U};
-};
-
-int main() {
-  std::vector<TestCase> test_cases = {
-      {"Case1_0: Equal priority", 20, 20, 40000},
-      {"Case1_1: Equal priority", 30, 30, 40000},
-      {"Case1_2: Equal priority", 40, 40, 40000},
-      {"Case1_3: Equal priority", 40, 200, 40000, false, 32},
-      {"Case1_4: Equal priority", 40, 2000, 40000, false, 40},
-      {"Case1_5: Equal priority", 40, 20000, 40000, false, 40},
-      {"Case1: Equal priority", 50, 50, 40000},
-      {"Case2: Equal priority", 100, 100, 40000},
-      {"Case3: Equal priority", 150, 150, 40000},
-      {"Case4: Equal priority", 200, 200, 40000},
-      {"Case5: Equal priority", 250, 250, 40000},
-      {"Case6: Equal priority", 300, 300, 40000},
-      {"Case7: Equal priority", 350, 350, 40000},
-      {"Case8: Equal priority", 400, 400, 40000},
-      {"Case9: Equal priority", 500, 500, 40000},
-      {"Case10: Equal priority", 550, 550, 40000},
-      {"Case11: Equal priority", 600, 600, 40000},
-      {"Case12: Equal priority", 750, 750, 40000},
-      {"Case13: Equal priority", 800, 800, 40000},
-      {"Case14: Equal priority", 850, 850, 40000},
-      {"Case15: Equal priority", 900, 900, 40000},
-      {"Case16: Equal priority", 950, 950, 40000},
-      {"Case17: Equal priority", 1000, 1000, 40000},
-  };
-
-  int64_t passed = 0;
-  int64_t failed = 0;
-  constexpr uint32_t kHardwareCoreNum = 72U;
-  constexpr uint32_t kCoreNumThreshold = kHardwareCoreNum * 0.9;
-  constexpr uint32_t kSquareTileThreshold = 5U;
-  for (const auto& tc : test_cases) {
-    case0TilingData tilingData;
-    tilingData.set_ub_size(tc.ub_size);
-    tilingData.set_S1(tc.S1);
-    tilingData.set_S0(tc.S0);
-    tilingData.set_block_dim(kHardwareCoreNum);
-
-    std::cout << "\n========== Testing: " << tc.name << " ==========" << std::endl;
-    std::cout << "Input: S0=" << tc.S0 << ", S1=" << tc.S1 << ", ub_size=" << tc.ub_size << std::endl;
-
-    if (GetTiling(tilingData)) {
-      std::cout << "tc.name s0t: " << tc.name << " " << tilingData.get_s0t_size() << std::endl;
-      std::cout << "tc.name s1t: " << tc.name << " " << tilingData.get_s1t_size() << std::endl;
-      std::cout << "tc.name q0_size: " << tc.name << " " << tilingData.get_q0_size() << std::endl;
-
-      // 验证切分结果
-      double tensor_0 = (4 * tilingData.s1t_size_);
-      double tensor_1 = (4 * tilingData.s0t_size_ * tilingData.s1t_size_);
-      int64_t ub_size = ((32 * Ceiling((Rational(1, 32) * tensor_0))) + (32 * Ceiling((Rational(1, 32) * tensor_1))));
-      int64_t all_ub_size = ub_size * tilingData.s1Ts0Tb_size_ * tilingData.block_dim_;
-      std::cout << "tc.name ub_size: " << tc.name << " " << ub_size << std::endl;
-      std::cout << "tc.name block_dim: " << tc.name << " " << tilingData.block_dim_ << std::endl;
-      std::cout << "tc.name all_ub_size: " << tc.name << " " << all_ub_size << std::endl;
-      bool is_pass = true;
-      int64_t ub_ratio_10 = int(tc.ub_size * g_input_ub_threshold);
-      std::cout << "tc.name ub_ratio_10: " << tc.name << " " << ub_ratio_10 << std::endl;
-      auto block_dim = Max(0, Ceiling((Ceiling((static_cast<double>(tc.S0) /
-                         static_cast<double>(tilingData.s0t_size_))) * Ceiling((static_cast<double>(tc.S1) /
-                         static_cast<double>(tilingData.s1t_size_))) / (tilingData.s1Ts0Tb_size_))));
-      std::cout << "tc.name block_dim: " << tc.name << " " << block_dim << std::endl;
-      // 计算原始block_dim（不考虑s1Ts0Tb_size，用于验证算法效率）
-      auto raw_block_dim = Ceiling((Ceiling((static_cast<double>(tc.S0) / static_cast<double>(tilingData.s0t_size_)))
-                             * Ceiling((static_cast<double>(tc.S1) / static_cast<double>(tilingData.s1t_size_)))));
-      std::cout << "tc.name raw_block_dim: " << tc.name << " " << raw_block_dim << std::endl;
-
-      // 统一使用tilingData.block_dim_来判断（已考虑s1Ts0Tb_size）
-      if (tilingData.block_dim_ == kHardwareCoreNum && ub_size < ub_ratio_10) {
-        is_pass = false;
-      }
-      // 放宽约束：如果原始block_dim >= kCoreNumThreshold，即使实际block_dim < kCoreNumThreshold也通过
-      if (tilingData.block_dim_ < kCoreNumThreshold && raw_block_dim >= kCoreNumThreshold) {
-        is_pass = true;  // 算法已经找到了最优解，只是s1Ts0Tb_size导致实际block_dim降低
-      }
-      // 校验期望值
-      if ((tc.expect_s0t_size > 0) && (tilingData.s0t_size_ != tc.expect_s0t_size)) {
-        std::cout << "expect_s0t_size=" << tc.expect_s0t_size << ", s0t=" << tilingData.s0t_size_ << std::endl;
-        is_pass = false;
-      }
-      if ((tc.expect_s1t_size > 0) && (tilingData.s1t_size_ != tc.expect_s1t_size)) {
-        std::cout << "expect_s1t_size=" << tc.expect_s1t_size << ", s1t=" << tilingData.s1t_size_ << std::endl;
-        is_pass = false;
-      }
-      if ((tc.expect_ub_size > 0) && (ub_size != tc.expect_ub_size)) {
-        std::cout << "expect_ub_size=" << tc.expect_s0t_size << ", ub_size=" << ub_size << std::endl;
-        is_pass = false;
-      }
-      if ((tc.expect_block_dim > 0) && (tilingData.block_dim_ != tc.expect_block_dim)) {
-        std::cout << "expect_block_dim=" << tc.expect_block_dim << ", s0t=" << tilingData.block_dim_ << std::endl;
-        is_pass = false;
-      }
-      bool is_square_tile = std::abs((static_cast<int64_t>(tilingData.get_s0t_size()) -
-                                      static_cast<int64_t>(tilingData.get_s1t_size()))) < kSquareTileThreshold;
-      if (!tc.need_square) {
-        is_square_tile = true;
-        if (tilingData.s1Ts0Tb_size_ > 2) {
-          is_pass = false;
-        }
-      }
-      if (is_pass && tilingData.get_s0t_size() > 0 && tilingData.get_s1t_size() > 0 && (ub_size <= tc.ub_size) &&
-          (all_ub_size >= (tc.S0 * tc.S1 * 4)) && (tilingData.block_dim_ <= kHardwareCoreNum) &&
-          // 同优先级切分，s1t和s0t有相同的优先级,保证s0t和s1t的差值在阈值内
-          (is_square_tile)) {
-        std::cout << "PASSED - Both axes are tiled" << std::endl;
-        passed++;
-      } else {
-        std::cout << "FAILED - One or both axes not tiled, is_pass=" << is_pass << ", s0t=" << tilingData.get_s0t_size()
-                  << ", s1t=" << tilingData.get_s1t_size() << ", ub_size=" << ub_size << ", all_ub_size=" << all_ub_size
-                  << ", block_dim=" << tilingData.block_dim_ << std::endl;
-        failed++;
-      }
-    } else {
-      std::cout << "FAILED - GetTiling returned false" << std::endl;
-      failed++;
-    }
-  }
-
-  std::cout << "\n==================== Test Summary ====================" << std::endl;
-  std::cout << "Total: " << (passed + failed) << std::endl;
-  std::cout << "Passed: " << passed << std::endl;
-  std::cout << "Failed: " << failed << std::endl;
-  std::cout << "====================================================" << std::endl;
-
-  return (failed == 0) ? 0 : -1;
-}
-)";
-
-  oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
+  std::ofstream oss("tiling_func_main_concat_equal_priority.cpp", std::ios::out);
+  oss << ResultCheckerUtils::DefineCheckerFunction() << kEqualPriorityTradeoffMain;
   oss.close();
   auto ret = std::system(
       "g++ -ggdb3 -O0 tiling_func_main_concat_equal_priority.cpp "
@@ -2110,152 +2289,40 @@ TEST_F(STestGenConcat, case_axes_reorder)
 
 TEST_F(STestGenConcat, case_axes_reorder_got_static_shape)
 {
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  const std::string kFirstGraphName = "graph_static";
-  ascir::AscGraph graph_static(kFirstGraphName.c_str());
+  const std::string kGraphName = "graph_static";
+  ascir::AscGraph graph_static(kGraphName.c_str());
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphStatic(graph_static), ge::SUCCESS);
-  graph_static.SetTilingKey(0U);
-  schedule_group1.impl_graphs.emplace_back(graph_static);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
+  ascir::ScheduledResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  BuildSingleGraphToScheduleGroup(graph_static, schedule_group, 0U);
+  schedule_result.schedule_groups.emplace_back(schedule_group);
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-extern "C" bool IsStaticShape();
-int main() {
-  if (IsStaticShape()) {
-    std::cout << "Got static graph" << std::endl;
-  } else {
-    std::cout << "Got dynamic graph" << std::endl;
-  }
-  return 0;
-}
-)";
-  oss << kRunTilingFuncMainLocal;
-  oss.close();
-  ret = std::system(kCompileCmd.c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Got static graph"), true);
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result});
+  GenConcatTilingFullPipeline("Concat", fused_scheduled_result, options, kGraphName);
+  WriteMainCompileRunAndCheck(kIsStaticShapeTestMain, "Got static graph");
 }
 
 TEST_F(STestGenConcat, case_axes_reorder_got_dynamic_shape)
 {
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  const std::string kFirstGraphName = "graph_dynamic";
-  ascir::AscGraph graph_dynamic(kFirstGraphName.c_str());
+  const std::string kGraphName = "graph_dynamic";
+  ascir::AscGraph graph_dynamic(kGraphName.c_str());
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_dynamic), ge::SUCCESS);
-  graph_dynamic.SetTilingKey(0U);
-  schedule_group1.impl_graphs.emplace_back(graph_dynamic);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
+  ascir::ScheduledResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  BuildSingleGraphToScheduleGroup(graph_dynamic, schedule_group, 0U);
+  schedule_result.schedule_groups.emplace_back(schedule_group);
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-extern "C" bool IsStaticShape();
-int main() {
-  if (IsStaticShape()) {
-    std::cout << "Got static graph" << std::endl;
-  } else {
-    std::cout << "Got dynamic graph" << std::endl;
-  }
-  return 0;
-}
-)";
-  oss << kRunTilingFuncMainLocal;
-  oss.close();
-  ret = std::system(kCompileCmd.c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Got dynamic graph"), true);
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
+      std::vector<ascir::ScheduledResult>{schedule_result});
+  GenConcatTilingFullPipeline("Concat", fused_scheduled_result, options, kGraphName);
+  WriteMainCompileRunAndCheck(kIsStaticShapeTestMain, "Got dynamic graph");
 }
 
 void STestGenConcat::VerifyGroupCacheBehavior() {
@@ -2310,6 +2377,30 @@ void STestGenConcat::BuildSingleGraphToScheduleGroup(
   graph.SetTilingKey(tiling_key);
   schedule_group.impl_graphs.emplace_back(graph);
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group.impl_graphs);
+}
+
+void STestGenConcat::ConstructTwoGraphTwoResult(
+    const std::string& graph_name,
+    ascir::AscGraph& graph1, ascir::AscGraph& graph2,
+    ascir::FusedScheduledResult& fused_scheduled_result) {
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_group1.impl_graphs.emplace_back(graph1);
+  schedule_group2.impl_graphs.emplace_back(graph2);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result1.score_func =
+      ("int32_t CalcScore(" + graph_name + "TilingData &tiling_data) { return 1;}").c_str();
+  schedule_result2.schedule_groups.emplace_back(schedule_group2);
+  schedule_result2.score_func =
+      ("int32_t CalcScore(" + graph_name + "TilingData &tiling_data) { return 2;}").c_str();
+  schedule_results.emplace_back(schedule_result1);
+  schedule_results.emplace_back(schedule_result2);
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
 }
 
 void STestGenConcat::GenerateTilingFunctionAndWriteToFile(
@@ -2418,40 +2509,21 @@ int main() {
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_same_input_axis_name)
 {
-  // 构建图
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-
-  const std::string kFirstGraphName = "graph_nd";
-  ascir::AscGraph graph_nd(kFirstGraphName.c_str());
+  const std::string kGraphName = "graph_nd";
+  ascir::AscGraph graph_nd(kGraphName.c_str());
   ascir::AscGraph graph_s0("graph_s0");
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_nd), ge::SUCCESS);
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_s0), ge::SUCCESS);
 
-  // 使用辅助函数构建schedule_group
-  BuildSingleGraphToScheduleGroup(graph_nd, schedule_group1, 0U);
-  BuildSingleGraphToScheduleGroup(graph_s0, schedule_group2, 1U);
-
-  // 组装schedule_result
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result1.schedule_groups.emplace_back(schedule_group2);
-  schedule_results.emplace_back(schedule_result1);
-
-  // 配置options
   std::map<std::string, std::string> options;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-
-  // 使用辅助函数生成tiling函数和数据
-  GenerateTilingFunctionAndWriteToFile(op_name, fused_scheduled_result, options);
-  GenerateTilingDataAndHeader(op_name, kFirstGraphName, fused_scheduled_result, options);
-
-  // 准备测试环境和编译
+  ConstructTwoGraphTwoResult(kGraphName, graph_nd, graph_s0, fused_scheduled_result);
+  GenerateTilingFunctionAndWriteToFile("Concat", fused_scheduled_result, options);
+  GenerateTilingDataAndHeader("Concat", kGraphName, fused_scheduled_result, options);
   PrepareTestEnvironmentFiles(kConcatTilingTestHead);
+
+  // 验证生成的Group缓存代码
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
               "namespace AscGraph0ScheduleResult0G0"), true);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
@@ -2461,189 +2533,50 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_same_input_axis_name)
               "std::unordered_map<int64_t, uint64_t> &workspace_map, "
               "int32_t tiling_case_id, GroupLevelCache *cache"));
 
-  std::ofstream oss;
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  std::ofstream oss("tiling_func_main_concat.cpp", std::ios::out);
   oss << kRunTilingFuncMainSameND;
   oss.close();
   CompileGeneratedTilingCode();
-
   auto ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
-
   VerifyGroupCacheBehavior();
+  (void)ret;
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
 {
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  const std::string kFirstGraphName = "graph_nd";
-  ascir::AscGraph graph_nd(kFirstGraphName.c_str());
+  const std::string kGraphName = "graph_nd";
+  ascir::AscGraph graph_nd(kGraphName.c_str());
   ascir::AscGraph graph_s0("graph_s0");
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_nd), ge::SUCCESS);
   graph_nd.SetTilingKey(0U);
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0(graph_s0), ge::SUCCESS);
   graph_s0.SetTilingKey(1U);
-  schedule_group1.impl_graphs.emplace_back(graph_nd);
-  schedule_group2.impl_graphs.emplace_back(graph_s0);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result1.score_func =
-      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
-  schedule_result2.schedule_groups.emplace_back(schedule_group2);
-  schedule_result2.score_func =
-      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  oss << kRunTilingFuncMain;
-  oss.close();
-  ret = std::system(kCompileCmd.c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  ConstructTwoGraphTwoResult(kGraphName, graph_nd, graph_s0, fused_scheduled_result);
+  GenConcatTilingFullPipeline("Concat", fused_scheduled_result, options, kGraphName);
+  WriteMainCompileRunAndCheck(kRunTilingFuncMain, "get_tiling_key = 1");
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_search_axis_name)
 {
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
-  const std::string kFirstGraphName = "graph_nd";
-  ascir::AscGraph graph_nd(kFirstGraphName.c_str());
+  const std::string kGraphName = "graph_nd";
+  ascir::AscGraph graph_nd(kGraphName.c_str());
   ascir::AscGraph graph_s0("graph_s0");
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_nd), ge::SUCCESS);
   graph_nd.SetTilingKey(0U);
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(graph_s0), ge::SUCCESS);
   graph_s0.SetTilingKey(1U);
-  schedule_group1.impl_graphs.emplace_back(graph_nd);
-  schedule_group2.impl_graphs.emplace_back(graph_s0);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result1.score_func =
-      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
-  schedule_result2.schedule_groups.emplace_back(schedule_group2);
-  schedule_result2.score_func =
-      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_graph0_tiling_key();
-  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
-  tilingData.graph0_result1_g0_tiling_data.set_ND2(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
-  oss << kRunTilingFuncMainLocal;
-  oss.close();
-  ret = std::system(kCompileCmd.c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  ConstructTwoGraphTwoResult(kGraphName, graph_nd, graph_s0, fused_scheduled_result);
+  GenConcatTilingFullPipeline("Concat", fused_scheduled_result, options, kGraphName);
+  WriteMainCompileRunAndCheck(kDiffSearchAxisMain, "get_tiling_key = 1");
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order)
@@ -2773,291 +2706,110 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_auto
 TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
 {
   ascir::FusedScheduledResult fused_scheduled_result;
-  const std::string kFirstGraphName = "graph_nd";
+  const std::string kGraphName = "graph_nd";
   {
-    ascir::ScheduleGroup schedule_group1;
-    ascir::ScheduleGroup schedule_group2;
-    ascir::ScheduledResult schedule_result1;
-    ascir::ScheduledResult schedule_result2;
-    std::vector<ascir::ScheduledResult> schedule_results;
-    std::string json_info;
-    std::vector<att::ModelInfo> model_info_list;
-    ascir::AscGraph graph_nd(kFirstGraphName.c_str());
+    ascir::AscGraph graph_nd(kGraphName.c_str());
     ascir::AscGraph graph_s0("graph_s0");
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_nd), ge::SUCCESS);
     graph_nd.SetTilingKey(0U);
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(1U);
-    schedule_group1.impl_graphs.emplace_back(graph_nd);
-    schedule_group2.impl_graphs.emplace_back(graph_s0);
-    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-
-    schedule_result1.schedule_groups.emplace_back(schedule_group1);
-    schedule_result1.score_func =
-        ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
-    schedule_result2.schedule_groups.emplace_back(schedule_group2);
-    schedule_result2.score_func =
-        ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
-    schedule_results.emplace_back(schedule_result1);
-    schedule_results.emplace_back(schedule_result2);
-    fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+    ConstructTwoGraphTwoResult(kGraphName, graph_nd, graph_s0, fused_scheduled_result);
   }
   {
-    ascir::ScheduleGroup schedule_group1;
-    ascir::ScheduleGroup schedule_group2;
-    ascir::ScheduledResult schedule_result1;
-    ascir::ScheduledResult schedule_result2;
-    std::vector<ascir::ScheduledResult> schedule_results;
-    std::string json_info;
-    std::vector<att::ModelInfo> model_info_list;
     ascir::AscGraph graph_nd("graph_s0s1");
     ascir::AscGraph graph_s0("graph_s1s0");
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0S1_Reorder(graph_nd), ge::SUCCESS);
     graph_nd.SetTilingKey(2U);
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS1S0_Reorder(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(3U);
-    schedule_group1.impl_graphs.emplace_back(graph_nd);
-    schedule_group2.impl_graphs.emplace_back(graph_s0);
-    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-
-    schedule_result1.schedule_groups.emplace_back(schedule_group1);
-    schedule_result1.score_func =
-        ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 3;}").c_str();
-    schedule_result2.schedule_groups.emplace_back(schedule_group2);
-    schedule_result2.score_func =
-        ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
-    schedule_results.emplace_back(schedule_result1);
-    schedule_results.emplace_back(schedule_result2);
-    fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+    ConstructTwoGraphTwoResult(kGraphName, graph_nd, graph_s0, fused_scheduled_result);
   }
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  std::cout << "get_graph0_tiling_key = " << tilingData.get_graph0_tiling_key() << std::endl;
-  std::cout << "get_graph1_tiling_key = " << tilingData.get_graph1_tiling_key() << std::endl;
-  std::cout << "get_nd2bt_size = " << tilingData.graph0_result1_g0_tiling_data.get_nd2bt_size() << std::endl;
-  std::cout << "get_s0bt_size = " << tilingData.graph1_result0_g0_tiling_data.get_s0bt_size() << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
-  tilingData.graph0_result1_g0_tiling_data.set_ND2(1024);
-  tilingData.graph1_result0_g0_tiling_data.set_S0(1024);
-  tilingData.graph1_result1_g0_tiling_data.set_S1(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
-  oss << kRunTilingFuncMainLocal;
-  oss.close();
-  ret = std::system(kCompileCmd.c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
+  GenConcatTilingFullPipeline("Concat", fused_scheduled_result, options, kGraphName);
+  WriteMainCompileRunAndCheck(kFusedReuseScheduleGroupMain, "");
+  auto ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph0_tiling_key = 1"), true);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph1_tiling_key = 0"), true);
 }
 
+namespace {
+void BuildScoreCaseFirstBlock(const std::string &graph_name,
+                               ascir::FusedScheduledResult &fused_scheduled_result) {
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::AscGraph graph_nd(graph_name.c_str());
+  ascir::AscGraph sr0_g0("sr0_graph_g0");
+  ascir::AscGraph sr0_g1("sr0_graph_g1");
+  ascir::AscGraph sr0_g2("sr0_graph_g2");
+  ascir::AscGraph sr0_g3("sr0_graph_g3");
+  ascir::AscGraph sr0_g4("sr0_graph_g4");
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_nd), ge::SUCCESS);
+  graph_nd.SetTilingKey(0U);
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g0), ge::SUCCESS);
+  sr0_g0.SetTilingKey(1U);
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g1), ge::SUCCESS);
+  sr0_g1.SetTilingKey(2U);
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g2), ge::SUCCESS);
+  sr0_g2.SetTilingKey(3U);
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g3), ge::SUCCESS);
+  sr0_g3.SetTilingKey(4U);
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g4), ge::SUCCESS);
+  sr0_g4.SetTilingKey(5U);
+  schedule_group1.impl_graphs.emplace_back(graph_nd);
+  schedule_group2.impl_graphs.emplace_back(sr0_g0);
+  schedule_group2.impl_graphs.emplace_back(sr0_g1);
+  schedule_group2.impl_graphs.emplace_back(sr0_g2);
+  schedule_group2.impl_graphs.emplace_back(sr0_g3);
+  schedule_group2.impl_graphs.emplace_back(sr0_g4);
+  schedule_group1.graph_name_to_score_funcs["graph_nd"] =
+      "int32_t CalcScore(AscGraph0ScheduleResult0G0TilingData &tiling_data) {return -1;}";
+  schedule_group2.graph_name_to_score_funcs["sr0_graph_g0"] =
+      "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 100;}";
+  schedule_group2.graph_name_to_score_funcs["sr0_graph_g1"] =
+      "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 1;}";
+  schedule_group2.graph_name_to_score_funcs["sr0_graph_g3"] =
+      "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 100;}";
+  schedule_group2.graph_name_to_score_funcs["sr0_graph_g4"] =
+      "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return -1;}";
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result1.score_func =
+      ("int32_t CalcScore(" + graph_name + "TilingData &tiling_data) { return 1;}").c_str();
+  schedule_result2.schedule_groups.emplace_back(schedule_group2);
+  schedule_result2.score_func =
+      ("int32_t CalcScore(" + graph_name + "TilingData &tiling_data) { return 2;}").c_str();
+  schedule_results.emplace_back(schedule_result1);
+  schedule_results.emplace_back(schedule_result2);
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+}
+}  // namespace
+
 TEST_F(STestGenConcat, fused_schedule_result_tiling_case_score) {
   ascir::FusedScheduledResult fused_scheduled_result;
-  const std::string kFirstGraphName = "graph_nd";
+  const std::string kGraphName = "graph_nd";
+  BuildScoreCaseFirstBlock(kGraphName, fused_scheduled_result);
   {
-    ascir::ScheduleGroup schedule_group1;
-    ascir::ScheduleGroup schedule_group2;
-    ascir::ScheduledResult schedule_result1;
-    ascir::ScheduledResult schedule_result2;
-    std::vector<ascir::ScheduledResult> schedule_results;
-    ascir::AscGraph graph_nd(kFirstGraphName.c_str());
-    ascir::AscGraph sr0_g0("sr0_graph_g0");
-    ascir::AscGraph sr0_g1("sr0_graph_g1");
-    ascir::AscGraph sr0_g2("sr0_graph_g2");
-    ascir::AscGraph sr0_g3("sr0_graph_g3");
-    ascir::AscGraph sr0_g4("sr0_graph_g4");
-    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_nd), ge::SUCCESS);
-    graph_nd.SetTilingKey(0U);
-    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g0), ge::SUCCESS);
-    sr0_g0.SetTilingKey(1U);
-    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g1), ge::SUCCESS);
-    sr0_g1.SetTilingKey(2U);
-    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g2), ge::SUCCESS);
-    sr0_g2.SetTilingKey(3U);
-    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g3), ge::SUCCESS);
-    sr0_g3.SetTilingKey(4U);
-    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g4), ge::SUCCESS);
-    sr0_g4.SetTilingKey(5U);
-    schedule_group1.impl_graphs.emplace_back(graph_nd);
-    schedule_group2.impl_graphs.emplace_back(sr0_g0);
-    schedule_group2.impl_graphs.emplace_back(sr0_g1);
-    schedule_group2.impl_graphs.emplace_back(sr0_g2);
-    schedule_group2.impl_graphs.emplace_back(sr0_g3);
-    schedule_group2.impl_graphs.emplace_back(sr0_g4);
-    schedule_group1.graph_name_to_score_funcs["graph_nd"] =
-        "int32_t CalcScore(AscGraph0ScheduleResult0G0TilingData &tiling_data) {return -1;}";
-    schedule_group2.graph_name_to_score_funcs["sr0_graph_g0"] =
-        "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 100;}";
-    schedule_group2.graph_name_to_score_funcs["sr0_graph_g1"] =
-        "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 1;}";
-    schedule_group2.graph_name_to_score_funcs["sr0_graph_g3"] =
-        "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return 100;}";
-    schedule_group2.graph_name_to_score_funcs["sr0_graph_g4"] =
-        "int32_t CalcScore(AscGraph0ScheduleResult1G0TilingData &tiling_data) {return -1;}";
-    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-
-    schedule_result1.schedule_groups.emplace_back(schedule_group1);
-    schedule_result1.score_func =
-        ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
-    schedule_result2.schedule_groups.emplace_back(schedule_group2);
-    schedule_result2.score_func =
-        ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
-    schedule_results.emplace_back(schedule_result1);
-    schedule_results.emplace_back(schedule_result2);
-    fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  }
-  {
-    ascir::ScheduleGroup schedule_group1;
-    ascir::ScheduleGroup schedule_group2;
-    ascir::ScheduledResult schedule_result1;
-    ascir::ScheduledResult schedule_result2;
-    std::vector<ascir::ScheduledResult> schedule_results;
     ascir::AscGraph graph_nd("graph_s0s1");
     ascir::AscGraph graph_s0("graph_s1s0");
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0S1_Reorder(graph_nd), ge::SUCCESS);
     graph_nd.SetTilingKey(6U);
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS1S0_Reorder(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(7U);
-    schedule_group1.impl_graphs.emplace_back(graph_nd);
-    schedule_group2.impl_graphs.emplace_back(graph_s0);
-    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-
-    schedule_result1.schedule_groups.emplace_back(schedule_group1);
-    schedule_result1.score_func =
-        ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
-    schedule_result2.schedule_groups.emplace_back(schedule_group2);
-    schedule_result2.score_func =
-        ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
-    schedule_results.emplace_back(schedule_result1);
-    schedule_results.emplace_back(schedule_result2);
-    fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+    ConstructTwoGraphTwoResult(kGraphName, graph_nd, graph_s0, fused_scheduled_result);
   }
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  std::cout << "get_graph0_tiling_key = " << tilingData.get_graph0_tiling_key() << std::endl;
-  std::cout << "get_graph1_tiling_key = " << tilingData.get_graph1_tiling_key() << std::endl;
-  std::cout << "get_nd2bt_size = " << tilingData.graph0_result1_g0_tiling_data.get_nd2bt_size() << std::endl;
-  std::cout << "get_s0bt_size = " << tilingData.graph1_result0_g0_tiling_data.get_s0bt_size() << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
-  tilingData.graph0_result1_g0_tiling_data.set_ND2(1024);
-  tilingData.graph1_result0_g0_tiling_data.set_S0(1024);
-  tilingData.graph1_result1_g0_tiling_data.set_S1(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
-  oss << kRunTilingFuncMainLocal;
-  oss.close();
-  ret = std::system(kCompileCmd.c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph0_tiling_key = 1"), true);
+  GenConcatTilingFullPipeline("Concat", fused_scheduled_result, options, kGraphName);
+  WriteMainCompileRunAndCheck(kFusedReuseScheduleGroupMain, "get_graph0_tiling_key = 1");
 }
 
 // 场景：
@@ -3070,11 +2822,6 @@ TEST_F(STestGenConcat, fused_schedule_result_tiling_case_score_same_schedule) {
   ascir::FusedScheduledResult fused_scheduled_result;
   const std::string kGraphName = "graph_nd";
   {
-    ascir::ScheduleGroup schedule_group1;
-    ascir::ScheduleGroup schedule_group2;
-    ascir::ScheduledResult schedule_result1;
-    ascir::ScheduledResult schedule_result2;
-    std::vector<ascir::ScheduledResult> schedule_results;
     ascir::AscGraph sr0_g0_0(kGraphName.c_str());
     ascir::AscGraph sr0_g0_1("graph_nd_1");
     ascir::AscGraph sr0_g0_2("graph_nd_2");
@@ -3084,6 +2831,8 @@ TEST_F(STestGenConcat, fused_schedule_result_tiling_case_score_same_schedule) {
     sr0_g0_1.SetTilingKey(1U);
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(sr0_g0_2), ge::SUCCESS);
     sr0_g0_2.SetTilingKey(2U);
+
+    ascir::ScheduleGroup schedule_group2;
     schedule_group2.impl_graphs.emplace_back(sr0_g0_0);
     schedule_group2.impl_graphs.emplace_back(sr0_g0_1);
     schedule_group2.impl_graphs.emplace_back(sr0_g0_2);
@@ -3095,90 +2844,30 @@ TEST_F(STestGenConcat, fused_schedule_result_tiling_case_score_same_schedule) {
         "int32_t CalcScore(graph_ndTilingData &tiling_data) {return -1;}";
     GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
 
+    ascir::ScheduledResult schedule_result2;
     schedule_result2.schedule_groups.emplace_back(schedule_group2);
     schedule_result2.score_func =
         ("int32_t CalcScore(" + kGraphName + "TilingData &tiling_data) { return 2;}").c_str();
+    std::vector<ascir::ScheduledResult> schedule_results;
     schedule_results.emplace_back(schedule_result2);
     fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
   }
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_ndTilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  std::cout << "get_tiling_key = " << tilingData.get_tiling_key() << std::endl;
-  std::cout << "get_nd2bt_size = " << tilingData.get_nd2bt_size() << std::endl;
-  std::cout << "get_nd2t_size = " << tilingData.get_nd2t_size() << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.set_ND2(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
-  oss << kRunTilingFuncMainLocal;
-  oss.close();
-  ret =
-      std::system(kCompileCmd.c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = "), true);
+  GenConcatTilingFullPipeline("Concat", fused_scheduled_result, options, kGraphName);
+  WriteMainCompileRunAndCheck(kScoreSameScheduleMain, "get_tiling_key = ");
 }
 
 TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)
 {
   ascir::FusedScheduledResult fused_scheduled_result;
-  const std::string kFirstGraphName = "graph_nd";
+  const std::string kGraphName = "graph_nd";
   {
     ascir::ScheduleGroup schedule_group2;
     ascir::ScheduledResult schedule_result2;
     std::vector<ascir::ScheduledResult> schedule_results;
-    ascir::AscGraph graph_s0(kFirstGraphName.c_str());
+    ascir::AscGraph graph_s0(kGraphName.c_str());
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2TB(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(1U);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
@@ -3189,71 +2878,13 @@ TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)
   }
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = autofuse::test::CopyOpLog(TOP_DIR);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  std::cout << "get_block_dim = " << tilingData.get_block_dim() << std::endl;
-  std::cout << "get_nd2t_size = " << tilingData.get_nd2t_size() << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.set_ND2(1025);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
-  oss << kRunTilingFuncMainLocal;
-  oss.close();
-  ret = std::system(kCompileCmd.c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat");
+  GenConcatTilingFullPipeline("Concat", fused_scheduled_result, options, kGraphName);
+  WriteMainCompileRunAndCheck(kPromptAlignedMain, "");
+  auto ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_nd2t_size = 17"), true);
+  (void)ret;
 }
 
 // 测试ND为0时动态shape场景的空tensor处理
@@ -3330,65 +2961,46 @@ TEST_F(STestGenConcat, static_shape_cache_support)
 // 4. 包含group_num常量和性能调整代码
 TEST_F(STestGenConcat, multi_group_with_enable_group_parallel_optimize)
 {
-  // 构建图
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduledResult schedule_result1;
   std::vector<ascir::ScheduledResult> schedule_results;
-
-  const std::string kFirstGraphName = "graph_nd";
-  ascir::AscGraph graph_nd(kFirstGraphName.c_str());
+  const std::string kGraphName = "graph_nd";
+  ascir::AscGraph graph_nd(kGraphName.c_str());
   ascir::AscGraph graph_s0("graph_s0");
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_nd), ge::SUCCESS);
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_s0), ge::SUCCESS);
-
-  // 使用辅助函数构建schedule_group
   BuildSingleGraphToScheduleGroup(graph_nd, schedule_group1, 0U);
   BuildSingleGraphToScheduleGroup(graph_s0, schedule_group2, 1U);
-
-  // 组装schedule_result
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
-  // 关键：设置enable_group_parallel=true
   schedule_result1.enable_group_parallel = true;
   schedule_results.emplace_back(schedule_result1);
 
-  // 配置options
   std::map<std::string, std::string> options;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-
-  // 使用辅助函数生成tiling函数和数据
-  GenerateTilingFunctionAndWriteToFile(op_name, fused_scheduled_result, options);
-  GenerateTilingDataAndHeader(op_name, kFirstGraphName, fused_scheduled_result, options);
-
-  // 准备测试环境和编译
+  GenerateTilingFunctionAndWriteToFile("Concat", fused_scheduled_result, options);
+  GenerateTilingDataAndHeader("Concat", kGraphName, fused_scheduled_result, options);
   PrepareTestEnvironmentFiles(kConcatTilingTestHead);
 
-  std::ofstream oss;
-  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  std::ofstream oss("tiling_func_main_concat.cpp", std::ios::out);
   oss << kRunTilingFuncMainSameND;
   oss.close();
   CompileGeneratedTilingCode();
 
-  // 验证生成的代码包含正确的参数传递
-  // 1. FindPerfBetterTilingbyCaseId函数签名包含core_num参数
+  // 验证生成的代码包含core_num参数传递
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
               "bool FindPerfBetterTilingbyCaseId"), true);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
               ", uint32_t core_num) {"), true);
-  // 2. GetTilingCaseScoreFunc函数签名包含core_num参数
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
               "bool GetTilingCaseScoreFunc"), true);
-  // 3. GetTilingKey函数获取corenum并传递给GetTilingCaseScoreFunc
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
               "uint32_t corenum = tiling_data.get_block_dim()"), true);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
               ", corenum);"), true);
-  // 4. GetTilingCaseScoreFunc调用FindPerfBetterTilingbyCaseId时传递core_num
-  // 注意：由于代码格式可能不同，这里只检查core_num参数被传递
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp",
               ", core_num);"), true);
 
