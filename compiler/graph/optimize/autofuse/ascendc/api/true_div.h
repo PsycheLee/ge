@@ -15,24 +15,57 @@ template <typename T, typename U>
 inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<U> &dst, const AscendC::LocalTensor<T> &src1,
                                      const AscendC::LocalTensor<T> &src2, const uint32_t size,
                                      AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  static_assert(std::is_same<T, int32_t>::value, "Unsupported data type for TrueDivExtend");
-  constexpr uint32_t cast_dst_align = 32U / sizeof(U);
-  uint32_t cast_buf_size = (size + cast_dst_align - 1) / cast_dst_align * cast_dst_align;
+  static_assert(std::is_same<T, int32_t>::value || std::is_same<T, float>::value || std::is_same<T, half>::value,
+              "Unsupported data type for TrueDivExtend");
+  if constexpr (AscendC::IsSameType<T, int32_t>::value) {
+    constexpr uint32_t cast_dst_align = 32U / sizeof(U);
+    uint32_t cast_buf_size = (size + cast_dst_align - 1) / cast_dst_align * cast_dst_align;
 
-  AscendC::LocalTensor<U> cast_src1 = tmp_buf.template ReinterpretCast<U>();
-  uint32_t offset = cast_buf_size * sizeof(U);
-  AscendC::LocalTensor<U> cast_src2 = tmp_buf[offset].template ReinterpretCast<U>();
+    AscendC::LocalTensor<U> cast_src1 = tmp_buf.template ReinterpretCast<U>();
+    uint32_t offset = cast_buf_size * sizeof(U);
+    AscendC::LocalTensor<U> cast_src2 = tmp_buf[offset].template ReinterpretCast<U>();
 
-  AscendC::Cast(cast_src1, src1, AscendC::RoundMode::CAST_RINT, size);
-  AscendC::Cast(cast_src2, src2, AscendC::RoundMode::CAST_RINT, size);
-  AscendC::PipeBarrier<PIPE_V>();
-  AscendC::Div(dst, cast_src1, cast_src2, size);
+    AscendC::Cast(cast_src1, src1, AscendC::RoundMode::CAST_RINT, size);
+    AscendC::Cast(cast_src2, src2, AscendC::RoundMode::CAST_RINT, size);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Div(dst, cast_src1, cast_src2, size);
+  } else {
+    AscendC::Div(dst, src1, src2, size);
+  }
 }
 
-template <typename T>
-inline __aicore__ void TrueDivExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
-                                    const AscendC::LocalTensor<T> &src2, const uint32_t size) {
-    AscendC::Div(dst, src1, src2, size);
+template <typename T, typename U, bool IS_SCALAR_LATTER = true>
+inline __aicore__ void TrueDivExtends(const LocalTensor<U> &dst, const LocalTensor<T> &src, const T constant_x,
+                            const uint32_t calc_cnt, LocalTensor<uint8_t> &tmp_buf) {
+  static_assert(std::is_same<T, int32_t>::value || std::is_same<T, float>::value || std::is_same<T, half>::value,
+              "Unsupported data type for TrueDivExtend");
+  if constexpr (AscendC::IsSameType<T, int32_t>::value) {
+    constexpr uint32_t cast_dst_align = 32U / sizeof(U);
+    uint32_t cast_buf_size = (size + cast_dst_align - 1) / cast_dst_align * cast_dst_align;
+    AscendC::LocalTensor<U> cast_src = tmp_buf.template ReinterpretCast<U>();
+    uint32_t offset = cast_buf_size * sizeof(U);
+    AscendC::LocalTensor<uint8_t> left_tmp_buf = tmp_buf[offset].template ReinterpretCast<uint8_t>();
+
+    AscendC::Cast(cast_src, src, AscendC::RoundMode::CAST_RINT, size);
+    AscendC::PipeBarrier<PIPE_V>();
+    if constexpr (IS_SCALAR_LATTER) {
+      Divs(dst, cast_src, static_cast<U>(constant_x), calc_cnt, left_tmp_buf);
+    } else {
+      Divs(dst, static_cast<U>(constant_x), cast_src, calc_cnt, left_tmp_buf);
+    }
+  } else {
+    if constexpr (IS_SCALAR_LATTER) {
+      Divs(dst, src, constant_x, calc_cnt, tmp_buf);
+    } else {
+      Divs(dst, constant_x, src, calc_cnt, tmp_buf);
+    }
+  }
+}
+
+template <typename T, typename U>
+inline __aicore__ void TrueDivExtends(const LocalTensor<U>& dst, const T x, const T y) {
+  U res = static_cast<U>(x) / y;
+  AscendC::Duplicate(dst, res, dst.GetSize());
 }
 
 #endif  // __ASCENDC_API_TRUE_DIV_H__
