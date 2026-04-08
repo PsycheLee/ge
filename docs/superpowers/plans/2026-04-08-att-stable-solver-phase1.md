@@ -114,6 +114,34 @@ sequenceDiagram
 
 ---
 
+### 模板来源与 stable 生成关系
+- `compiler/graph/optimize/autofuse/att/generator/solver_pass/axes_reorder_solver_code/*` 是 ATT 当前 solver 代码模板来源，承载 solver 各段代码的生成素材和拼接逻辑。
+- `compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.*` 是第一阶段新增的 **stable 导出适配器**，职责不是重写一套 solver，而是复用/汇总 `axes_reorder_solver_code/*` 的稳定子集，生成：
+  - `include/tiling_solver_types.h`
+  - `include/tiling_solver_class.h`
+  - `src/tiling_solver_func.cpp`
+- 调用方向必须保持为：
+  - ATT 主生成链路调用 `stable_solver_codegen.*`
+  - `stable_solver_codegen.*` 再复用 `axes_reorder_solver_code/*` 的模板/片段生成 stable_solver_files
+- 实现约束：`stable_solver_codegen.cpp` 不允许手工长期维护一套与 `axes_reorder_solver_code/*` 平行的 solver 正文；若需要新增/修改 solver 主逻辑，应优先修改模板来源，再由 stable 导出适配器复用。
+
+### 模板来源与 stable 生成关系
+- `compiler/graph/optimize/autofuse/att/generator/solver_pass/axes_reorder_solver_code/*` 是 ATT 当前 solver 代码模板来源，承载 solver 各段代码的生成素材和拼接逻辑。
+- `compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.*` 是第一阶段新增的 **stable 导出适配器**，职责不是重写一套 solver，而是复用/汇总 `axes_reorder_solver_code/*` 的稳定子集，生成：
+  - `include/tiling_solver_types.h`
+  - `include/tiling_solver_class.h`
+  - `src/tiling_solver_func.cpp`
+- 调用方向必须保持为：
+  - ATT 主生成链路调用 `stable_solver_codegen.*`
+  - `stable_solver_codegen.*` 再复用 `axes_reorder_solver_code/*` 的模板/片段生成 `stable_solver_files`
+- 第一阶段实现上，优先方式是：
+  - 从 `axes_reorder_solver_code/*` 抽取可复用的稳定代码片段生成函数
+  - 由 `stable_solver_codegen.*` 调用这些片段函数并重组为 stable 三件套
+- 明确禁止：
+  - 在 `stable_solver_codegen.cpp` 中长期手工维护一套与 `axes_reorder_solver_code/*` 平行的 solver 正文
+  - 让 stable 与 nonstable 分别维护两套独立 solver 实现
+- 若当前阶段无法一次性把所有片段函数抽平，允许先打通 stable 骨架链路，再逐步把 solver 正文从 `axes_reorder_solver_code/*` 向可复用片段收敛。
+
 ## 文件职责与改动范围
 
 ### 新增文件
@@ -133,10 +161,10 @@ sequenceDiagram
 - `compiler/graph/optimize/autofuse/codegen/codegen.cpp` — inductor 仅对 `nonstable_files` 执行 `CombineTilings`，并把 stable include/lib/version 注入 compile 输入。
 - `compiler/graph/optimize/autofuse/codegen/codegen_tiling.h` — 声明新的 stable split 生成接口。
 - `compiler/graph/optimize/autofuse/codegen/codegen_tiling.cpp` — 接线 stable split 生成、inductor nonstable 合并与稳定产物路径注入。
-- `compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py` — tf 场景 host 编译入口，接收 stable include/lib 参数并把 stable 目录透传给编译脚本。
-- `compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py` — inductor/common host-device 链接脚本，支持稳定 solver include/lib 注入。
+- `compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py` — inductor 场景编译输入适配脚本，负责接收 stable include/lib 参数并将其透传给编译入口。
+- `compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py` — inductor/common host-device 编译与链接脚本，支持稳定 solver include/lib 注入。
 - `compiler/graph/optimize/autofuse/compiler/python/asc_codegen_compile.py` — tf 场景完整编译链路，接收并透传 stable solver 相关参数。
-- `compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py` — 若 compile options / link inputs 需要扩展，补充 stable 参数接入。
+- `compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py` — tf 场景 kernel 编译脚本，若 compile options / link inputs 需要扩展，补充 stable 参数接入。
 
 ### 只读参考文件（不直接改动，作为 stable 生成模板来源）
 - `compiler/graph/optimize/autofuse/att/generator/solver_pass/axes_reorder_solver_code/axes_reorder_solver_class_def.cpp`
@@ -168,7 +196,14 @@ sequenceDiagram
 - Modify: `compiler/graph/optimize/autofuse/att/CMakeLists.txt`
 - Test: `ninja ge_ir_proto -v`（或当前工程最小可编目标）
 
-- [ ] **Step 1: 新增 stable 上下文与最小生成器接口**
+- [ ] **Step 1: 先建立 stable 骨架链路，不抽取 solver 正文**
+
+目标：
+- `stable_solver_codegen.*` 先只提供最小可编接口
+- 不在这一步复制或重写 `axes_reorder_solver_code/*` 中的 solver 正文
+- 先保证后续可以挂接 ATT 双 map 和上层 stable artifact 生命周期
+
+- [ ] **Step 2: 新增 stable 上下文与最小生成器接口**
 
 ```cpp
 // compiler/graph/optimize/autofuse/att/generator/stable/stable_codegen_context.h
