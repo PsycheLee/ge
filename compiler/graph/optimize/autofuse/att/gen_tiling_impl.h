@@ -16,6 +16,11 @@
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 namespace att {
+struct StableSplitTilingResult {
+  std::map<std::string, std::string> stable_solver_files;
+  std::map<std::string, std::string> nonstable_files;
+};
+
 extern "C" {
 /**
  * @brief 生成Tiling函数
@@ -43,8 +48,14 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
  * @return 是否成功
  */
 bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
-                             std::map<std::string, std::string> &options, std::map<std::string, std::string> &tiling_func,
-                             bool is_inductor_scene);
+                             std::map<std::string, std::string> &options,
+                             std::map<std::string, std::string> &tiling_func, bool is_inductor_scene);
+
+bool GenTilingImplAutoFuseV3StableSplit(const std::string &op_name,
+                                        const ascir::FusedScheduledResult &fused_schedule_result,
+                                        std::map<std::string, std::string> &options,
+                                        StableSplitTilingResult &tiling_result,
+                                        bool is_inductor_scene);
 }  // extern C
 }  // namespace att
 #endif
