@@ -228,7 +228,14 @@ class PythonFusionBasePassPybindBridge {
     if (bridge_module_ && (!bridge_module_.is_none())) {
       return;
     }
+    
     bridge_module_ = py::module_::import(kBridgeModuleName);
+    
+    try {
+      InjectCustomPassContextBinding(bridge_module_);
+    } catch (const py::error_already_set &err) {
+      GELOGW("Inject CustomPassContext binding failed: %s", err.what());
+    }
   }
 
   void AppendSysPathUnlocked(const std::vector<std::string> &python_paths) {
@@ -249,6 +256,36 @@ class PythonFusionBasePassPybindBridge {
         sys_path.attr("insert")(0, path_item);
       }
     }
+  }
+
+  void InjectCustomPassContextBinding(py::module_ &bridge_module) {
+    py::class_<CustomPassContext> custom_pass_ctx(bridge_module, "CustomPassContext");
+    
+    custom_pass_ctx
+        .def(py::init<>())
+        .def("set_error_message", &CustomPassContext::SetErrorMessage,
+             py::arg("error_message"),
+             "Set error message for the pass")
+        .def("set_pass_name", &CustomPassContext::SetPassName,
+             py::arg("pass_name"),
+             "Set name of the pass")
+        .def("get_error_message", &CustomPassContext::GetErrorMessage,
+             "Get error message")
+        .def("get_pass_name", &CustomPassContext::GetPassName,
+             "Get name of the pass")
+        .def("get_option_value",
+             [](const CustomPassContext &ctx, const std::string &option_key) -> py::object {
+               AscendString option_value;
+               const auto ret = ctx.GetOptionValue(option_key.c_str(), option_value);
+               if (ret != GRAPH_SUCCESS) {
+                 throw py::key_error("Option key not found: " + option_key);
+               }
+               return py::str(option_value.GetString());
+             },
+             py::arg("option_key"),
+             "Get option value by key");
+    
+    GELOGI("CustomPassContext binding injected to ge.pass._bridge module.");
   }
 
   std::string BuildInstanceId(const std::string &descriptor_key) {
@@ -294,11 +331,8 @@ class PythonFusionBasePassPybindBridge {
     return std::move(py_graph);
   }
 
-  py::dict BuildPythonPassContext(CustomPassContext &pass_context) const {
-    py::dict py_context;
-    py_context["pass_name"] = pass_context.GetPassName().GetString();
-    py_context["options"] = py::dict();
-    return py_context;
+  py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
+    return py::cast(&pass_context, py::return_value_policy::reference);
   }
 
   Status TranslateRunResult(const py::object &result, CustomPassContext &pass_context) const {

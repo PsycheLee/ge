@@ -46,11 +46,26 @@ class MatchResult:
 class FusionBasePass:
     """Python FusionBasePass contract."""
 
-    def run(self, graph: Any, context: PassContext) -> Any:
+    def run(self, graph: Any, context: Any) -> Any:
+        """
+        Run() fusion pass.
+        
+        Args:
+            graph: The computation graph (currently a dict with 'name' field)
+            context: C++ CustomPassContext object with methods:
+                - set_error_message(error_message: str) -> None
+                - set_pass_name(pass_name: str) -> None
+                - get_error_message() -> str
+                - get_pass_name() -> str
+                - get_option_value(option_key: str) -> str
+        
+        Returns:
+            Status code (int) or bool
+        """
         raise NotImplementedError("FusionBasePass.run must be implemented")
 
     # Keep a C++-style alias for migration convenience.
-    def Run(self, graph: Any, context: PassContext) -> Any:  # noqa: N802
+    def Run(self, graph: Any, context: Any) -> Any:  # noqa: N802
         return self.run(graph, context)
 
 

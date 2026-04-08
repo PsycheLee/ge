@@ -58,21 +58,13 @@ def destroy_pass_holder(instance_id: str) -> bool:
         return _PASS_HOLDERS.pop(instance_id, None) is not None
 
 
-def run_fusion_base_pass(instance_id: str, graph: Any, context: Optional[Any] = None) -> Any:
+def run_fusion_base_pass(instance_id: str, graph: Any, context: Any) -> Any:
     with _HOLDER_LOCK:
         holder = _PASS_HOLDERS.get(instance_id)
     if holder is None:
         raise KeyError(f"python pass holder is not created: {instance_id}")
-    if isinstance(context, PassContext):
-        pass_context = context
-    elif isinstance(context, dict):
-        pass_context = PassContext(
-            pass_name=str(context.get("pass_name", "")),
-            options=dict(context.get("options", {})),
-        )
-    else:
-        pass_context = PassContext()
-    return holder.instance.run(graph, pass_context)
+    
+    return holder.instance.run(graph, context)
 
 
 def clear_pass_holders() -> None:

@@ -28,6 +28,7 @@ get_registered_pass_dicts = _pass_module.get_registered_pass_dicts
 get_registered_passes = _pass_module.get_registered_passes
 register_decompose_pass = _pass_module.register_decompose_pass
 register_fusion_pass = _pass_module.register_fusion_pass
+CustomPassContext = _pass_module.CustomPassContext
 
 __all__ = [
     "DecomposePass",
@@ -42,4 +43,5 @@ __all__ = [
     "get_registered_passes",
     "register_decompose_pass",
     "register_fusion_pass",
+    "CustomPassContext",
 ]

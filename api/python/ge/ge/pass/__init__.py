@@ -30,6 +30,11 @@ from .registry import get_registered_passes
 from .registry import register_decompose_pass
 from .registry import register_fusion_pass
 
+try:
+    from ._bridge import CustomPassContext
+except (ImportError, AttributeError):
+    CustomPassContext = None
+
 __all__ = [
     "DecomposePass",
     "FusionBasePass",
@@ -43,4 +48,5 @@ __all__ = [
     "get_registered_passes",
     "register_decompose_pass",
     "register_fusion_pass",
+    "CustomPassContext",
 ]
