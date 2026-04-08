@@ -60,6 +60,8 @@ constexpr size_t kEffectiveVersionNum = 2U;
 const std::string kOpMasterDeviceLib = "/op_impl/ai_core/tbe/op_master_device/lib/";
 const std::string kOpTilingDeviceLib = "/op_impl/ai_core/tbe/op_tiling_device/lib/";
 const std::string kOppLatest = "opp_latest";
+const std::string kOpsLoaderSo = "ops_loader.so";
+const std::string kGetAllSoByOrderFunc = "GetAllSoByOrder";
 
 std::string TransRequiredOppAbiVersionToString(const std::vector<std::pair<uint32_t, uint32_t>> &required_version) {
   std::stringstream ss;
@@ -592,10 +594,56 @@ bool PluginManager::IsSplitOpp() {
  * @param opsproto_path
  * @return
  */
+namespace {
+typedef std::vector<std::string> (*GetAllSoByOrderFunc)();
+}
+
 Status PluginManager::GetOpsProtoPath(std::string &opsproto_path) {
   GELOGI("Enter GetOpsProtoPath schedule");
   std::string opp_path;
   GE_ASSERT_TRUE(GetOppPath(opp_path) == SUCCESS, "Failed to get opp path!");
+  
+  std::string ops_loader_path = opp_path + kOpsLoaderSo;
+  std::string real_path = RealPath(ops_loader_path.c_str());
+  if (!real_path.empty()) {
+    GELOGI("ops_loader.so found at: %s, loading to get priority list", real_path.c_str());
+    void *handle = mmDlopen(real_path.c_str(), MMPA_RTLD_NOW);
+    if (handle != nullptr) {
+      auto *get_all_so_by_order = reinterpret_cast<GetAllSoByOrderFunc>(
+          mmDlsym(handle, kGetAllSoByOrderFunc.c_str()));
+      if (get_all_so_by_order != nullptr) {
+        GELOGI("GetAllSoByOrder function found, calling to get priority list");
+        std::vector<std::string> priority_list = get_all_so_by_order();
+        if (!priority_list.empty()) {
+          GELOGI("Got priority list size: %zu, building opsproto path", priority_list.size());
+          for (const auto &so_name : priority_list) {
+            if (!so_name.empty()) {
+              std::string so_path = opp_path + so_name + "/op_proto/";
+              if (IsVendorVersionValid(opp_path + so_name)) {
+                opsproto_path += so_path + ":";
+                GELOGI("Added priority so path: %s", so_path.c_str());
+              }
+            }
+          }
+          if (IsVendorVersionValid(opp_path + "/" + kBuiltIn)) {
+            opsproto_path += opp_path + kBuiltIn + "/op_proto";
+          }
+          (void)mmDlclose(handle);
+          GELOGI("Built opsproto path: %s", opsproto_path.c_str());
+          return SUCCESS;
+        }
+      } else {
+        GELOGW("GetAllSoByOrder function not found in %s, error: %s", 
+               real_path.c_str(), mmDlerror());
+      }
+      (void)mmDlclose(handle);
+    } else {
+      GELOGW("Failed to dlopen ops_loader.so: %s, error: %s", 
+             real_path.c_str(), mmDlerror());
+    }
+    GELOGI("Fall back to original logic");
+  }
+  
   if (!IsNewOppPathStruct(opp_path)) {
     GELOGI("Opp plugin path structure is old version!");
     return GetOppPluginPathOld(opp_path, "op_proto/%s/", opsproto_path);
