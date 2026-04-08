@@ -118,6 +118,12 @@ private:
   // 私有的 CheckSolvable() 成员函数，返回布尔值，用于检查问题是否可解
   bool CheckSolvable();
   void HandleClash(uint32_t loop_id, uint32_t *ori_val, uint32_t *best_val, uint64_t &max_l2_use);
+  bool CheckAllSolved();
+  void UpdateBestSolution(uint32_t *best_val, uint64_t &max_l2_use);
+  void ReduceToFitL2(uint32_t l2_size);
+  void InitTileArrays(uint32_t *best_val, uint32_t *ori_val);
+  void ApplyBestResult(uint32_t *best_val);
+  void AdjustSingleTile();
 };
 
 /**
@@ -196,6 +202,33 @@ void L2TileSolver::InitInput() {
   }
 }
 
+bool L2TileSolver::CheckAllSolved() {
+  for (uint32_t k = 0; k < input_.size; k++) {
+    if (IsClash(k)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void L2TileSolver::UpdateBestSolution(uint32_t *best_val, uint64_t &max_l2_use) {
+  uint32_t tmp_corenum = 1;
+  for (uint32_t j = 0; j < input_.size; j++) {
+    tmp_corenum *= blocknum_per_tile_[j];
+  }
+  used_corenum_ = std::min(input_.core_num, tmp_corenum);
+  if (!CheckAllSolved()) {
+    return;
+  }
+  uint64_t l2_use = GetL2Use();
+  if (l2_use > max_l2_use) {
+    for (uint32_t l = 0; l < input_.size; l++) {
+      best_val[l] = blocknum_per_tile_[l];
+    }
+    max_l2_use = l2_use;
+  }
+}
+
 void L2TileSolver::HandleClash(uint32_t loop_id, uint32_t *ori_val, uint32_t *best_val, uint64_t &max_l2_use) {
   auto max_blocknum = ori_val[loop_id];
   auto &var = input_.l2_vars[loop_id];
@@ -204,30 +237,10 @@ void L2TileSolver::HandleClash(uint32_t loop_id, uint32_t *ori_val, uint32_t *be
     size_per_tile_[loop_id] = blocknum_per_tile_[loop_id] * var.base_val;
     tilenum_[loop_id] = CeilDivision(var.max_value, size_per_tile_[loop_id]);
     var.value = size_per_tile_[loop_id];
-    if (loop_id == input_.size-1) {
-      uint32_t tmp_corenum = 1;
-      for (uint32_t j = 0; j < input_.size; j++) {
-        tmp_corenum *= blocknum_per_tile_[j];
-      }
-      used_corenum_ = std::min(input_.core_num, tmp_corenum);
-      bool solved=true;
-      for (uint32_t k = 0; k < input_.size; k++) {
-        if (IsClash(k)) {
-          solved=false;
-        }
-      }
-      if (solved) {
-        uint64_t l2_use = GetL2Use();
-        if (l2_use > max_l2_use) {
-          for (uint32_t l = 0; l < input_.size; l++) {
-            best_val[l] = blocknum_per_tile_[l];
-          }
-          max_l2_use = l2_use;
-        }
-        return;
-      }
+    if (loop_id == input_.size - 1) {
+      UpdateBestSolution(best_val, max_l2_use);
     } else {
-      HandleClash(loop_id+1, ori_val, best_val, max_l2_use);
+      HandleClash(loop_id + 1, ori_val, best_val, max_l2_use);
     }
   }
 }
@@ -251,6 +264,46 @@ void L2TileSolver::HandleClash(uint32_t loop_id, uint32_t *ori_val, uint32_t *be
  *
  * @Return 如果成功则返回 true，否则返回 false
  */
+void L2TileSolver::ReduceToFitL2(uint32_t l2_size) {
+  while (GetL2Use() > l2_size) {
+    for (uint32_t i = 0; i < input_.size; i++) {
+      auto &var = input_.l2_vars[i];
+      var.value = (var.align < var.value) ? (var.value - var.align) : var.align;
+    }
+  }
+}
+
+void L2TileSolver::InitTileArrays(uint32_t *best_val, uint32_t *ori_val) {
+  for (uint32_t i = 0; i < input_.size; i++) {
+    auto &var = input_.l2_vars[i];
+    blocknum_per_tile_[i] = CeilDivision(var.value, var.base_val);
+    size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
+    tilenum_[i] = CeilDivision(var.max_value, size_per_tile_[i]);
+    total_blocknum_[i] = CeilDivision(var.max_value, var.base_val);
+    best_val[i] = blocknum_per_tile_[i];
+    ori_val[i] = blocknum_per_tile_[i];
+  }
+}
+
+void L2TileSolver::ApplyBestResult(uint32_t *best_val) {
+  for (uint32_t i = 0; i < input_.size; i++) {
+    auto &var = input_.l2_vars[i];
+    blocknum_per_tile_[i] = best_val[i];
+    size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
+  }
+}
+
+void L2TileSolver::AdjustSingleTile() {
+  for (uint32_t i = 0; i < input_.size; i++) {
+    auto &var = input_.l2_vars[i];
+    if (var.max_value <= size_per_tile_[i]) {
+      tilenum_[i] = 1;
+      blocknum_per_tile_[i] = CeilDivision(var.max_value, var.base_val);
+      size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
+    }
+  }
+}
+
 bool L2TileSolver::Run() {
   if (!CheckInput()) {
     OP_LOG("Check input failed");
@@ -261,53 +314,26 @@ bool L2TileSolver::Run() {
     return false;
   }
   InitInput();
-  uint32_t core_num = input_.core_num;
   uint32_t l2_size = input_.l2_size;
   blocknum_per_tile_ = new(std::nothrow) uint32_t[input_.size];
   size_per_tile_ = new(std::nothrow) uint32_t[input_.size];
   tilenum_ = new(std::nothrow) uint32_t[input_.size];
   total_blocknum_ = new(std::nothrow) uint32_t[input_.size];
-  
-  // 遍历直到满足L2占用停止
-  while (GetL2Use() > l2_size) {
-    for (uint32_t i = 0; i < input_.size; i++) {
-      auto &var = input_.l2_vars[i];
-      var.value = (var.align < var.value) ? (var.value - var.align) : var.align;
-    }
-  }
+
+  ReduceToFitL2(l2_size);
 
   uint32_t *best_val = new uint32_t[input_.size];
   uint32_t *ori_val = new uint32_t[input_.size];
-  for (uint32_t i = 0; i < input_.size; i++) {
-    auto &var = input_.l2_vars[i];
-    blocknum_per_tile_[i] = CeilDivision(var.value, var.base_val);
-    size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
-    tilenum_[i] = CeilDivision(var.max_value, size_per_tile_[i]);
-    total_blocknum_[i] = CeilDivision(var.max_value, var.base_val);
-    best_val[i] = blocknum_per_tile_[i];
-    ori_val[i] = blocknum_per_tile_[i];
-  }
+  InitTileArrays(best_val, ori_val);
 
   uint64_t max_l2_use = 0u;
   HandleClash(0, ori_val, best_val, max_l2_use);
 
-  for (uint32_t i = 0; i < input_.size; i++) {
-    auto &var = input_.l2_vars[i];
-    blocknum_per_tile_[i] = best_val[i];
-    size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
-  }
-
+  ApplyBestResult(best_val);
   delete[] best_val;
   delete[] ori_val;
 
-  for (uint32_t i = 0; i < input_.size; i++) {
-    auto &var = input_.l2_vars[i];
-    if (var.max_value <= size_per_tile_[i]) {
-      tilenum_[i] = 1;
-      blocknum_per_tile_[i] = CeilDivision(var.max_value, var.base_val);
-      size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
-    }
-  }
+  AdjustSingleTile();
   return true;
 }
 }  // namespace att

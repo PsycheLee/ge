@@ -166,7 +166,6 @@ class STestGenConcatV2 : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
-    //     dlog_setlevel(GE, 0, 1);
     ge::RuntimeStub::Install(&stub_v_2);
     AutoFuseConfig::MutableAttStrategyConfig().Reset();
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
@@ -357,52 +356,65 @@ Status BuildTwoGroupTestAscGraph_Z0_1(ge::AscGraph &graph) {
 const std::string kFirstGraphName = "case0";
 const std::string kSecondGraphName = "case1";
 
-ge::Status GenTilingImplForGraphS0WithVectorFunc(bool tile_key = false) {
-  ascir::FusedScheduledResult fused_scheduled_result;
-  const std::string kFirstGraphName = "graph_nd";
-  {
-    ascir::ScheduleGroup schedule_group2;
-    ascir::ScheduledResult schedule_result2;
-    std::vector<ascir::ScheduledResult> schedule_results;
-    ge::AscGraph graph_s0(kFirstGraphName.c_str());
-    if (tile_key) {
-      GE_ASSERT_SUCCESS(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFuncV1(graph_s0));
-    } else {
-      GE_ASSERT_SUCCESS(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph_s0));
-    }
-    graph_s0.SetTilingKey(1U);
-    GraphConstructUtils::UpdateGraphVectorizedStride(graph_s0);
-    schedule_group2.impl_graphs.emplace_back(graph_s0);
-    schedule_result2.schedule_groups.emplace_back(schedule_group2);
-    schedule_results.emplace_back(schedule_result2);
-    fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+ge::Status BuildVectorFuncFusedResult(bool tile_key, ascir::FusedScheduledResult &fused_scheduled_result,
+                                      const std::string &graph_name) {
+  ascir::ScheduleGroup schedule_group;
+  ascir::ScheduledResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ge::AscGraph graph_s0(graph_name.c_str());
+  if (tile_key) {
+    GE_ASSERT_SUCCESS(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFuncV1(graph_s0));
+  } else {
+    GE_ASSERT_SUCCESS(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph_s0));
   }
-  std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
-  options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  GE_ASSERT_EQ(res, true);
+  graph_s0.SetTilingKey(1U);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph_s0);
+  schedule_group.impl_graphs.emplace_back(graph_s0);
+  schedule_result.schedule_groups.emplace_back(schedule_group);
+  schedule_results.emplace_back(schedule_result);
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  return ge::SUCCESS;
+}
+
+ge::Status GenTilingCodeFromResult(const ascir::FusedScheduledResult &fused_scheduled_result,
+                                   const std::string &graph_name) {
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
+  std::map<std::string, std::string> options;
+  options.emplace(kGenConfigType, "AxesReorder");
   FusedParsedScheduleResult all_model_infos;
   GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  GE_ASSERT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  GE_ASSERT_EQ(generator.GenTilingCode("Concat", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  std::ofstream oss;
   oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
+  oss << tiling_res[graph_name + "TilingData"];
   oss.close();
+  return ge::SUCCESS;
+}
+
+ge::Status GenTilingImplForGraphS0WithVectorFunc(bool tile_key = false) {
+  const std::string graph_name = "graph_nd";
+  ascir::FusedScheduledResult fused_scheduled_result;
+  GE_ASSERT_SUCCESS(BuildVectorFuncFusedResult(tile_key, fused_scheduled_result, graph_name));
+
+  std::map<std::string, std::string> options;
+  std::map<std::string, std::string> tiling_funcs;
+  options.emplace(kGenConfigType, "AxesReorder");
+  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
+  std::ofstream oss;
+  oss.open("Concat_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Concat_tiling_data.h\"\n" << tiling_func;
+  oss.close();
+  GE_ASSERT_EQ(res, true);
+
+  GE_ASSERT_SUCCESS(GenTilingCodeFromResult(fused_scheduled_result, graph_name));
   auto ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");

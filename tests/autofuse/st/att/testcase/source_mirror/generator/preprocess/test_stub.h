@@ -11,9 +11,6 @@
 #ifndef ATT_TEST_TEST_STUB_H_
 #define ATT_TEST_TEST_STUB_H_
 #include <iostream>
-// #define TEST_F(test_part, test_case) \
-//   void Test_##test_part_##test_case()
-
 #define IS_TRUE(condi) \
   do {                 \
     if (condi) {       \

@@ -93,6 +93,33 @@ Node *VisitedNode::GetVarVal(uint64_t *vars)
   obj:该可行解所对应的目标函数值
   cons:可行解距约束边界的距离
 */
+bool Result::InsertSorted(VarVal **temp, uint64_t rec_num, VarVal *new_vars, double obj, double cons)
+{
+    uint32_t cnt_num = 0;
+    uint32_t temp_idx = 0;
+    bool has_add = false;
+    while ((cnt_num < solution_num_) && (temp_idx < rec_num)) {
+        double cur_obj, cur_cons;
+        temp[temp_idx]->GetVarInfo(cur_obj, cur_cons);
+        if (!has_add && (obj < cur_obj || (IsEqual(obj, cur_obj) && cons < cur_cons))) {
+            has_add = true;
+            solution_[cnt_num++] = new_vars;
+        } else {
+            solution_[cnt_num++] = temp[temp_idx++];
+        }
+    }
+    if ((!has_add) && (cnt_num < solution_num_)) {
+        solution_[cnt_num++] = new_vars;
+        has_add = true;
+    }
+    if (!has_add) {
+        delete new_vars;
+    } else if (rec_num == solution_num_) {
+        delete temp[temp_idx];
+    }
+    return has_add;
+}
+
 bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
 {
     uint64_t rec_num = solution_num_;
@@ -100,67 +127,30 @@ bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
         OP_LOG("Too much solutions!");
         return false;
     }
-    uint32_t cnt_num = 0;
-    uint32_t temp_idx = 0;
-    double cur_obj;
-    double cur_cons;
-    bool has_add = false;
     solution_num_ = SMIN(solution_num_ + 1, top_n_);
     VarVal *new_vars = new(std::nothrow) VarVal(var_num_, obj, cons, vars);
-    if (new_vars == nullptr)
-    {
+    if (new_vars == nullptr) {
         OP_LOG("Create new_vars failed!");
         return false;
     }
-    if (rec_num == 0)
-    {
+    if (rec_num == 0) {
         solution_[0] = new_vars;
         return true;
     }
     VarVal **temp = new(std::nothrow) VarVal *[rec_num];
-    if (temp == nullptr)
-    {
+    if (temp == nullptr) {
         OP_LOG("Create temp failed!");
         return false;
     }
-
-    for (uint64_t i = 0; i < rec_num; i++)
-    {
+    for (uint64_t i = 0; i < rec_num; i++) {
         temp[i] = solution_[i];
     }
-
-    while ((cnt_num < solution_num_) && (temp_idx < rec_num))
-    {
-        temp[temp_idx]->GetVarInfo(cur_obj, cur_cons);
-        if (!has_add && (obj < cur_obj || (IsEqual(obj, cur_obj) && cons < cur_cons)))
-        {
-            has_add = true;
-            solution_[cnt_num++] = new_vars;
-        }
-        else
-        {
-            solution_[cnt_num++] = temp[temp_idx++];
-        }
-    }
-
-    if ((!has_add) && (cnt_num < solution_num_))
-    {
-        solution_[cnt_num++] = new_vars;
-        has_add = true;
-    }
-
-    if (!has_add) {
-        delete new_vars;
-    } else if (rec_num == solution_num_) {
-        delete temp[temp_idx];
-    }
-    for (uint32_t i = 0; i < rec_num; i++)
-    {
+    InsertSorted(temp, rec_num, new_vars, obj, cons);
+    for (uint32_t i = 0; i < rec_num; i++) {
         temp[i] = nullptr;
     }
     delete[] temp;
-
-    return cnt_num == solution_num_;
+    return solution_num_ > 0;
 }
 
 bool Result::GetResult(int32_t &solution_num, uint64_t *solution)
