@@ -19,7 +19,7 @@
 namespace ge {
 namespace {
 
-class UtestModelHelper : public testing::Test {
+class UtestModelHelperAttrCompression : public testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
@@ -36,7 +36,7 @@ class TestableModelHelper : public ModelHelper {
   }
 };
 
-TEST_F(UtestModelHelper, AttrCompression_EnabledWithOffline_ShouldCompress) {
+TEST_F(UtestModelHelperAttrCompression, AttrCompression_EnabledWithOffline_ShouldCompress) {
   TestableModelHelper helper;
   helper.SetSaveMode(true);
   helper.SetAttrCompressionEnabled(true);
@@ -44,7 +44,7 @@ TEST_F(UtestModelHelper, AttrCompression_EnabledWithOffline_ShouldCompress) {
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");
 }
 
-TEST_F(UtestModelHelper, AttrCompression_EnabledWithOnline_ShouldNotCompress) {
+TEST_F(UtestModelHelperAttrCompression, AttrCompression_EnabledWithOnline_ShouldNotCompress) {
   TestableModelHelper helper;
   helper.SetSaveMode(false);
   helper.SetAttrCompressionEnabled(true);
@@ -52,7 +52,7 @@ TEST_F(UtestModelHelper, AttrCompression_EnabledWithOnline_ShouldNotCompress) {
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");
 }
 
-TEST_F(UtestModelHelper, AttrCompression_DisabledWithOffline_ShouldNotCompress) {
+TEST_F(UtestModelHelperAttrCompression, AttrCompression_DisabledWithOffline_ShouldNotCompress) {
   TestableModelHelper helper;
   helper.SetSaveMode(true);
   helper.SetAttrCompressionEnabled(false);
@@ -60,7 +60,7 @@ TEST_F(UtestModelHelper, AttrCompression_DisabledWithOffline_ShouldNotCompress) 
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "disable");
 }
 
-TEST_F(UtestModelHelper, AttrCompression_DisabledWithOnline_ShouldNotCompress) {
+TEST_F(UtestModelHelperAttrCompression, AttrCompression_DisabledWithOnline_ShouldNotCompress) {
   TestableModelHelper helper;
   helper.SetSaveMode(false);
   helper.SetAttrCompressionEnabled(false);
@@ -68,7 +68,7 @@ TEST_F(UtestModelHelper, AttrCompression_DisabledWithOnline_ShouldNotCompress) {
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "disable");
 }
 
-TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_ValidValues) {
+TEST_F(UtestModelHelperAttrCompression, AttrCompression_ConfigureFromOptions_ValidValues) {
   TestableModelHelper helper;
   EXPECT_EQ(helper.ConfigureAttrCompressionMode("true"), SUCCESS);
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");
@@ -76,7 +76,7 @@ TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_ValidValues) {
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "disable");
 }
 
-TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_OtherInvalidValues) {
+TEST_F(UtestModelHelperAttrCompression, AttrCompression_ConfigureFromOptions_OtherInvalidValues) {
   TestableModelHelper helper;
   EXPECT_EQ(helper.ConfigureAttrCompressionMode("enable"), PARAM_INVALID);
   EXPECT_EQ(helper.ConfigureAttrCompressionMode("disable"), PARAM_INVALID);
@@ -84,7 +84,7 @@ TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_OtherInvalidValues
   EXPECT_EQ(helper.ConfigureAttrCompressionMode("0"), PARAM_INVALID);
 }
 
-TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_EmptyOptions) {
+TEST_F(UtestModelHelperAttrCompression, AttrCompression_ConfigureFromOptions_EmptyOptions) {
   TestableModelHelper helper;
   std::map<std::string, std::string> options;
   EXPECT_EQ(helper.ConfigureAttrCompressionMode(""), PARAM_INVALID);
