@@ -14,18 +14,27 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <elf.h>
+#include <fstream>
 #include <memory>
 #include <set>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "common/model/ge_model.h"
+#define private public
+#include "common/helper/custom_op_so_loader.h"
 #include "common/model/ge_root_model.h"
+#undef private
+#include "common/plugin/plugin_manager.h"
 #include "framework/common/helper/model_helper.h"
 #include "framework/common/helper/om_file_helper.h"
 #include "framework/common/types.h"
+#include "graph/ge_local_context.h"
 #include "graph/custom_op.h"
 #include "graph/custom_op_factory.h"
+#include "mmpa/mmpa_api.h"
 
 namespace ge {
 namespace {
@@ -196,6 +205,168 @@ static std::vector<uint8_t> BuildCustomKernelPartitionPayload(const std::string 
   return payload;
 }
 
+class ScopedEnvVarForSt {
+ public:
+  explicit ScopedEnvVarForSt(std::string env_name) : env_name_(std::move(env_name)) {
+    const char *env_value = std::getenv(env_name_.c_str());
+    if (env_value != nullptr) {
+      has_old_value_ = true;
+      old_value_ = env_value;
+    }
+  }
+
+  ~ScopedEnvVarForSt() {
+    if (has_old_value_) {
+      (void)mmSetEnv(env_name_.c_str(), old_value_.c_str(), 1);
+      return;
+    }
+    (void)mmSetEnv(env_name_.c_str(), "", 1);
+  }
+
+ private:
+  std::string env_name_;
+  std::string old_value_;
+  bool has_old_value_ = false;
+};
+
+class ScopedTmpDirCleanerForSt {
+ public:
+  explicit ScopedTmpDirCleanerForSt(std::string dir_path) : dir_path_(std::move(dir_path)) {
+    Cleanup();
+  }
+
+  ~ScopedTmpDirCleanerForSt() {
+    Cleanup();
+  }
+
+ private:
+  void Cleanup() const {
+    if (!dir_path_.empty()) {
+      (void)system(("rm -rf " + dir_path_).c_str());
+    }
+  }
+
+  std::string dir_path_;
+};
+
+class ScopedHostEnvOptionForSt {
+ public:
+  ScopedHostEnvOptionForSt(const std::string &host_env_os, const std::string &host_env_cpu) {
+    (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_OS, old_host_env_os_);
+    (void)GetThreadLocalContext().GetOption(OPTION_HOST_ENV_CPU, old_host_env_cpu_);
+    std::map<std::string, std::string> options;
+    options[OPTION_HOST_ENV_OS] = host_env_os;
+    options[OPTION_HOST_ENV_CPU] = host_env_cpu;
+    (void)GetThreadLocalContext().SetGlobalOption(options);
+  }
+
+  ~ScopedHostEnvOptionForSt() {
+    std::map<std::string, std::string> options;
+    options[OPTION_HOST_ENV_OS] = old_host_env_os_;
+    options[OPTION_HOST_ENV_CPU] = old_host_env_cpu_;
+    (void)GetThreadLocalContext().SetGlobalOption(options);
+  }
+
+ private:
+  std::string old_host_env_os_;
+  std::string old_host_env_cpu_;
+};
+
+static std::string BuildTmpDirForSt(const std::string &dir_suffix) {
+  return "/tmp/st_custom_op_so_loader_ge_root_model_" + std::to_string(static_cast<unsigned int>(getpid())) + "_" +
+         dir_suffix;
+}
+
+static bool FindReadableSystemSoPathForSt(std::string &so_path) {
+  const std::vector<std::string> so_dirs = {
+      "/lib/aarch64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/lib/x86_64-linux-gnu",
+      "/usr/lib/x86_64-linux-gnu", "/lib64", "/usr/lib64"};
+  const std::vector<std::string> so_names = {"libz.so.1", "liblzma.so.5", "libbz2.so.1.0",
+                                             "libuuid.so.1", "libffi.so.8", "libcrypt.so.1"};
+  for (const auto &so_dir : so_dirs) {
+    for (const auto &so_name : so_names) {
+      const std::string candidate = so_dir + "/" + so_name;
+      if (mmAccess2(candidate.c_str(), M_R_OK) == EN_OK) {
+        so_path = candidate;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+static bool ReadSoDataForSt(const std::string &so_path, std::vector<char_t> &so_data) {
+  std::ifstream file(so_path, std::ios::binary | std::ios::ate);
+  if (!file.good()) {
+    return false;
+  }
+  const std::streamsize file_size = file.tellg();
+  if (file_size <= 0) {
+    return false;
+  }
+  file.seekg(0, std::ios::beg);
+  so_data.resize(static_cast<size_t>(file_size));
+  return file.read(so_data.data(), file_size).good();
+}
+
+static OpSoBinPtr BuildCustomOpSoBinForSt(const std::string &so_name, const std::string &vendor_name,
+                                          const std::vector<char_t> &so_data) {
+  if (so_data.empty() || so_data.size() > static_cast<size_t>(UINT32_MAX)) {
+    return nullptr;
+  }
+  auto data = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[so_data.size()]);
+  if (data == nullptr) {
+    return nullptr;
+  }
+  std::copy_n(so_data.data(), so_data.size(), data.get());
+  return std::make_shared<OpSoBin>(so_name, vendor_name, std::move(data), static_cast<uint32_t>(so_data.size()),
+                                   SoBinType::kCustomOp);
+}
+
+static bool WriteElfHeaderForSt(const std::string &so_path, const uint16_t e_machine) {
+  std::vector<uint8_t> elf_header(64U, 0U);
+  elf_header[0] = 0x7FU;
+  elf_header[1] = static_cast<uint8_t>('E');
+  elf_header[2] = static_cast<uint8_t>('L');
+  elf_header[3] = static_cast<uint8_t>('F');
+  elf_header[4] = 2U;
+  elf_header[5] = 1U;
+  elf_header[6] = 1U;
+  elf_header[16] = 3U;
+  elf_header[18] = static_cast<uint8_t>(e_machine & 0xFFU);
+  elf_header[19] = static_cast<uint8_t>((e_machine >> 8U) & 0xFFU);
+
+  std::ofstream file(so_path, std::ios::binary | std::ios::trunc);
+  if (!file.good()) {
+    return false;
+  }
+  file.write(reinterpret_cast<const char *>(elf_header.data()), static_cast<std::streamsize>(elf_header.size()));
+  return file.good();
+}
+
+static bool WriteTextFileForSt(const std::string &path, const std::string &content) {
+  std::ofstream file(path, std::ios::binary | std::ios::trunc);
+  if (!file.good()) {
+    return false;
+  }
+  file << content;
+  return file.good();
+}
+
+static void GetCurrentEnvWithFallbackForSt(std::string &current_env_os, std::string &current_env_cpu) {
+  PluginManager::GetCurEnvPackageOsAndCpuType(current_env_os, current_env_cpu);
+  if (current_env_os.empty()) {
+    current_env_os = "linux";
+  }
+  if (current_env_cpu.empty()) {
+#if defined(__aarch64__) || defined(__arm64__)
+    current_env_cpu = "aarch64";
+#elif defined(__x86_64__) || defined(__amd64__)
+    current_env_cpu = "x86_64";
+#endif
+  }
+}
+
 }  // namespace
 
 class TestModelCustomKernelsHelper : public testing::Test {
@@ -323,5 +494,134 @@ TEST_F(TestModelCustomKernelsHelper, load_custom_kernels_loads_non_empty_partiti
   EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
   EXPECT_EQ(g_deserialize_called_count, 1U);
   EXPECT_EQ(g_last_deserialize_bin_size, serialized_bin.size());
+}
+
+TEST_F(TestModelCustomKernelsHelper, custom_op_so_loader_load_success_repeat_and_conflict_are_stable) {
+  std::string source_so_path;
+  ASSERT_TRUE(FindReadableSystemSoPathForSt(source_so_path));
+  std::vector<char_t> so_data;
+  ASSERT_TRUE(ReadSoDataForSt(source_so_path, so_data));
+  ASSERT_FALSE(so_data.empty());
+
+  CustomOpSoLoader loader;
+  const auto so_bin = BuildCustomOpSoBinForSt("libst_custom_loader_conflict.so", "st_vendor", so_data);
+  ASSERT_NE(so_bin, nullptr);
+  ASSERT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+  ASSERT_EQ(loader.loaded_states_.size(), 1U);
+
+  EXPECT_EQ(loader.LoadCustomOpSoBins({so_bin}), SUCCESS);
+  EXPECT_EQ(loader.loaded_states_.size(), 1U);
+
+  std::vector<char_t> modified_so_data = so_data;
+  modified_so_data[0U] = static_cast<char_t>(modified_so_data[0U] ^ 0x1);
+  const auto modified_so_bin = BuildCustomOpSoBinForSt("libst_custom_loader_conflict.so", "st_vendor",
+                                                        modified_so_data);
+  ASSERT_NE(modified_so_bin, nullptr);
+  EXPECT_NE(loader.LoadCustomOpSoBins({modified_so_bin}), SUCCESS);
+  EXPECT_EQ(loader.loaded_states_.size(), 1U);
+
+  loader.Cleanup();
+  EXPECT_TRUE(loader.loaded_states_.empty());
+}
+
+TEST_F(TestModelCustomKernelsHelper, custom_op_so_loader_get_instance_and_empty_input_success) {
+  auto &loader = CustomOpSoLoader::GetInstance();
+  EXPECT_EQ(loader.LoadCustomOpSoBins({}), SUCCESS);
+  loader.Cleanup();
+}
+
+TEST_F(TestModelCustomKernelsHelper, ge_root_model_check_so_arch_matches_target_covers_core_paths) {
+  GeRootModel ge_root_model;
+  const std::string tmp_dir = BuildTmpDirForSt("arch_check");
+  ScopedTmpDirCleanerForSt tmp_guard(tmp_dir);
+  ASSERT_EQ(system(("mkdir -p " + tmp_dir).c_str()), 0);
+
+  EXPECT_EQ(ge_root_model.CheckSoArchMatchesTarget(tmp_dir + "/not_exist.so", "x86_64"), SUCCESS);
+
+  const std::string not_elf_so_path = tmp_dir + "/not_elf.so";
+  ASSERT_TRUE(WriteTextFileForSt(not_elf_so_path, "not an elf"));
+  EXPECT_EQ(ge_root_model.CheckSoArchMatchesTarget(not_elf_so_path, "x86_64"), SUCCESS);
+
+  const std::string good_elf_so_path = tmp_dir + "/good_x86_64.so";
+  ASSERT_TRUE(WriteElfHeaderForSt(good_elf_so_path, EM_X86_64));
+  EXPECT_EQ(ge_root_model.CheckSoArchMatchesTarget(good_elf_so_path, "x86_64"), SUCCESS);
+
+  const std::string mismatch_elf_so_path = tmp_dir + "/mismatch_aarch64.so";
+  ASSERT_TRUE(WriteElfHeaderForSt(mismatch_elf_so_path, EM_AARCH64));
+  EXPECT_NE(ge_root_model.CheckSoArchMatchesTarget(mismatch_elf_so_path, "x86_64"), SUCCESS);
+
+  EXPECT_EQ(ge_root_model.CheckSoArchMatchesTarget(not_elf_so_path, "unsupported_cpu"), SUCCESS);
+}
+
+TEST_F(TestModelCustomKernelsHelper, ge_root_model_collect_custom_op_so_from_custom_opp_path_success) {
+  ScopedEnvVarForSt custom_opp_env_guard("ASCEND_CUSTOM_OPP_PATH");
+  GeRootModel ge_root_model;
+
+  const std::string tmp_dir = BuildTmpDirForSt("collect_so_success");
+  ScopedTmpDirCleanerForSt tmp_guard(tmp_dir);
+  const std::string root1 = tmp_dir + "/root1";
+  const std::string root2 = tmp_dir + "/root2";
+  const std::string op_proto_dir = root1 + "/op_proto/lib/linux/x86_64";
+  const std::string op_tiling_dir = root1 + "/op_tiling/lib/linux/x86_64";
+  const std::string tbe_tiling_dir = root1 + "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64";
+  const std::string ignored_dir = root1 + "/op_proto/lib/linux/aarch64";
+  ASSERT_EQ(system(("mkdir -p " + op_proto_dir).c_str()), 0);
+  ASSERT_EQ(system(("mkdir -p " + op_tiling_dir).c_str()), 0);
+  ASSERT_EQ(system(("mkdir -p " + tbe_tiling_dir).c_str()), 0);
+  ASSERT_EQ(system(("mkdir -p " + ignored_dir).c_str()), 0);
+  ASSERT_EQ(system(("mkdir -p " + root2).c_str()), 0);
+
+  const std::string so0 = op_proto_dir + "/libst_collect_0.so";
+  const std::string so1 = op_tiling_dir + "/libst_collect_1.so";
+  const std::string so2 = tbe_tiling_dir + "/libst_collect_2.so";
+  const std::string ignored_so = ignored_dir + "/libst_ignore.so";
+  ASSERT_TRUE(WriteElfHeaderForSt(so0, EM_X86_64));
+  ASSERT_TRUE(WriteElfHeaderForSt(so1, EM_X86_64));
+  ASSERT_TRUE(WriteElfHeaderForSt(so2, EM_X86_64));
+  ASSERT_TRUE(WriteElfHeaderForSt(ignored_so, EM_X86_64));
+
+  const std::string custom_opp_path = ":" + root1 + "::" + root2 + ":";
+  ASSERT_EQ(mmSetEnv("ASCEND_CUSTOM_OPP_PATH", custom_opp_path.c_str(), 1), EN_OK);
+  ASSERT_EQ(ge_root_model.CollectCustomOpSoFromCustomOppPath("linux", "x86_64"), SUCCESS);
+  const auto &custom_op_so_set = ge_root_model.GetCustomOpSoSet();
+  ASSERT_EQ(custom_op_so_set.size(), 3U);
+  EXPECT_EQ(custom_op_so_set.count(so0), 1U);
+  EXPECT_EQ(custom_op_so_set.count(so1), 1U);
+  EXPECT_EQ(custom_op_so_set.count(so2), 1U);
+  EXPECT_EQ(custom_op_so_set.count(ignored_so), 0U);
+}
+
+TEST_F(TestModelCustomKernelsHelper, ge_root_model_collect_custom_op_so_from_custom_opp_path_arch_mismatch_fail) {
+  ScopedEnvVarForSt custom_opp_env_guard("ASCEND_CUSTOM_OPP_PATH");
+  GeRootModel ge_root_model;
+
+  const std::string tmp_dir = BuildTmpDirForSt("collect_so_arch_mismatch");
+  ScopedTmpDirCleanerForSt tmp_guard(tmp_dir);
+  const std::string target_dir = tmp_dir + "/root/op_proto/lib/linux/x86_64";
+  ASSERT_EQ(system(("mkdir -p " + target_dir).c_str()), 0);
+  const std::string mismatch_so_path = target_dir + "/libst_arch_mismatch.so";
+  ASSERT_TRUE(WriteElfHeaderForSt(mismatch_so_path, EM_AARCH64));
+  ASSERT_EQ(mmSetEnv("ASCEND_CUSTOM_OPP_PATH", (tmp_dir + "/root").c_str(), 1), EN_OK);
+  EXPECT_NE(ge_root_model.CollectCustomOpSoFromCustomOppPath("linux", "x86_64"), SUCCESS);
+}
+
+TEST_F(TestModelCustomKernelsHelper, ge_root_model_target_host_env_and_cross_compile_decision) {
+  std::string current_env_os;
+  std::string current_env_cpu;
+  GetCurrentEnvWithFallbackForSt(current_env_os, current_env_cpu);
+  ASSERT_FALSE(current_env_os.empty());
+  ASSERT_FALSE(current_env_cpu.empty());
+
+  ScopedHostEnvOptionForSt host_env_guard("linux", "x86_64");
+  GeRootModel ge_root_model;
+  std::string target_os;
+  std::string target_cpu;
+  ASSERT_EQ(ge_root_model.GetTargetHostEnv(target_os, target_cpu), SUCCESS);
+  EXPECT_EQ(target_os, "linux");
+  EXPECT_EQ(target_cpu, "x86_64");
+
+  EXPECT_FALSE(ge_root_model.IsCrossCompileTarget(current_env_os, current_env_cpu));
+  const std::string mismatch_cpu = (current_env_cpu == "x86_64") ? "aarch64" : "x86_64";
+  EXPECT_TRUE(ge_root_model.IsCrossCompileTarget(current_env_os, mismatch_cpu));
 }
 }  // namespace ge
