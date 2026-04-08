@@ -23,6 +23,7 @@ struct CodegenResult {
   std::string tiling = "";
   std::string kernel = "";
   std::string infer_shape = "";
+  std::map<std::string, std::string> stable_solver_files;
 };
 
 struct CodegenOptions {
@@ -52,6 +53,10 @@ class Codegen {
                                    std::map<std::string, std::string> &tiling_file_name_to_content) const;
   std::map<std::string, std::string> GenerateTilingForInductor(
       const ::ascir::FusedScheduledResult &fused_schedule_result) const;
+  StableSplitTilingResult GenerateStableSplit(
+      const ::ascir::FusedScheduledResult &fused_schedule_result,
+      const std::map<std::string, std::string> &shape_info, const std::string &pgo_dir,
+      const std::string &core_num, bool is_inductor_scene) const;
 
   Status GenerateKernel(const ::ascir::FusedScheduledResult& fused_schedule_result, std::string &result,
                         bool is_inductor = false) const;
