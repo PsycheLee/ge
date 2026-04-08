@@ -85,7 +85,8 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
     }
 
     // 3. 检查剩余空间是否足够读取 name + bin
-    const size_t entry_size = sizeof(CustomKernelItemHeader) + header->name_len + header->bin_len;
+    const size_t entry_size = sizeof(CustomKernelItemHeader) + static_cast<size_t>(header->name_len) +
+                              static_cast<size_t>(header->bin_len);
     if (offset + entry_size > len) {
       GELOGE(GRAPH_FAILED, "[Check][Data] Insufficient data for kernel entry at offset %zu, need %zu bytes",
              offset, entry_size);
