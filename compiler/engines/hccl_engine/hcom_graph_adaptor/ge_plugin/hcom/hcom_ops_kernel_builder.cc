@@ -988,13 +988,20 @@ HcclResult HcomOpsKernelBuilder::SetOpWorkerSpaceForKnowShape(ge::Node &node, u6
 
 HcclResult HcomOpsKernelBuilder::GetCrackParamsInfo([[maybe_unused]] const ge::Node &node, u32 tensorNum, int64_t *tensorOffset,
                                                     int64_t *tensorSize, int64_t *crackOffset, int64_t *crackSize) {
+  const u32 MEMORY_PADDING_SIZE = 0;
+  OpDescPtr opDesc = node.GetOpDesc();
+  CHK_PTR_NULL(opDesc);
   // 获取缝隙的offset和size
   for (u32 i = 0; i < tensorNum; i++) {
+    // 获取padding_size
+    GeTensorDesc outputTensor = opDesc->GetOutputDesc(i);
+    CHK_PRT_RET((ge::TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(outputTensor, MEMORY_PADDING_SIZE) != ge::GRAPH_SUCCESS),
+      HCCL_ERROR("[HcomOpsKernelBuilder][GetCrackParamsInfo]Get padding_size failed"), HCCL_E_PARA);
     // crackOffset基于LoadTask的inputaddr偏移，而不是基于基地址偏移
     crackOffset[i] = tensorOffset[i] + tensorSize[i] - tensorOffset[0];
     int64_t tensorSizeTemp = 0;
     tensorSizeTemp =
-        (tensorSize[i] + TENSOR_ALIGNMENT_32 - 1) / TENSOR_ALIGNMENT_32 * TENSOR_ALIGNMENT_32 + TENSOR_ALIGNMENT_32;
+        (tensorSize[i] + TENSOR_ALIGNMENT_32 - 1) / TENSOR_ALIGNMENT_32 * TENSOR_ALIGNMENT_32 + MEMORY_PADDING_SIZE;
     tensorSizeTemp = (tensorSizeTemp + TENSOR_ALIGNMENT_512 - 1) / TENSOR_ALIGNMENT_512 * TENSOR_ALIGNMENT_512;
     tensorSizeTemp = tensorSizeTemp - tensorSize[i];
     crackSize[i] = tensorSizeTemp;

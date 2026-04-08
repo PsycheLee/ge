@@ -167,8 +167,11 @@ HcclResult HcomOpUtils::GetAllOutputsTensorMemSize(const ge::OpDescPtr &opDescPt
 }
 
 HcclResult HcomOpUtils::GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uint64_t &memSize) {
-  const u32 memoryAlignRatio = 2;  // GE要求内存需要32B对齐后，再外加32B. out = (in + 2 * 32 - 1) / 32 * 32
-  const u32 memoryAlignSize = 32;  // GE要求内存需要32B对齐后，再外加32B. out = (in + 2 * 32 - 1) / 32 * 32
+  // GE要求内存需要32B对齐后，再外加padding_size. out = (in + 32 - 1) / 32 * 32 + padding_size
+  const u32 memoryAlignSize = 32;
+  const u32 memoryPaddingSize = 0;
+  CHK_PRT_RET((ge::TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(tensorDesc, memoryPaddingSize) != ge::GRAPH_SUCCESS),
+    HCCL_ERROR("[Get][TensorMemSize]In GetTensorMemSize, get padding_size failed"), HCCL_E_PARA);
   auto shape = tensorDesc.GetShape();
   auto format = tensorDesc.GetFormat();
   auto dataType = tensorDesc.GetDataType();
@@ -179,7 +182,7 @@ HcclResult HcomOpUtils::GetTensorMemSize(const ge::GeTensorDesc &tensorDesc, uin
                          "failed, Format[%d], dataType[%d], size[%lld]",
                          format, dataType, size),
               HCCL_E_PARA);
-  memSize = ((size + memoryAlignRatio * memoryAlignSize - 1) / memoryAlignSize) * memoryAlignSize;
+  memSize = ((size + memoryAlignSize - 1) / memoryAlignSize) * memoryAlignSize + memoryPaddingSize;
   return HCCL_SUCCESS;
 }
 
@@ -820,9 +823,14 @@ HcclResult HcomOpUtils::GetTaskNumFromCrackSize(const ge::Node &node, u32 tensor
       memcpy_s(tensorSize, tensorNum * sizeof(s64), tensorSizeTemp.data(), tensorSizeTemp.size() * sizeof(s64)));
   // 获取缝隙的大小
   for (u32 i = 0; i < tensorNum; i++) {
+    // 获取padding_size
+    GeTensorDesc outputTensor = op->GetOutputDesc(i);
+    const u32 MEMORY_PADDING_SIZE = 0;
+    CHK_PRT_RET((ge::TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(outputTensor, MEMORY_PADDING_SIZE) != ge::GRAPH_SUCCESS),
+      HCCL_ERROR("[GetTaskNumFromCrackSize]Get padding_size failed"), HCCL_E_PARA);
     s64 crackSizeTemp = 0;
     crackSizeTemp =
-        (tensorSize[i] + TENSOR_ALIGNMENT_32 - 1) / TENSOR_ALIGNMENT_32 * TENSOR_ALIGNMENT_32 + TENSOR_ALIGNMENT_32;
+        (tensorSize[i] + TENSOR_ALIGNMENT_32 - 1) / TENSOR_ALIGNMENT_32 * TENSOR_ALIGNMENT_32 + MEMORY_PADDING_SIZE;
     crackSizeTemp = (crackSizeTemp + TENSOR_ALIGNMENT_512 - 1) / TENSOR_ALIGNMENT_512 * TENSOR_ALIGNMENT_512;
     crackSizeTemp = crackSizeTemp - tensorSize[i];
     crackSize[i] = crackSizeTemp;
