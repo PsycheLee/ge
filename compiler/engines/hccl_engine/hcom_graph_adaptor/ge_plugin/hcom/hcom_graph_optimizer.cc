@@ -1513,7 +1513,7 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, HcomOpParam 
     // reducescatterv复用HcomOpParam的All2AllDataDes字段
     CHK_RET(
         HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCounts, sendDispls, recvCounts));
-    count = *std::max_element(&sendCounts[0], &sendCounts[0] + rankSize);
+    count = *std::max_element(sendCounts.begin(), sendCounts.end());
     ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
     HCCL_INFO("REDUCESCATTERV Count[%llu]", count);
     CHK_PRT_RET(
@@ -1525,7 +1525,7 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, HcomOpParam 
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHERV) {
     // allgatherv复用HcomOpParam的All2AllDataDes字段
     CHK_RET(HcomOpUtils::GetAllGatherVCountsDispl(const_cast<ge::Node &>(node), sendCounts, recvCounts, recvDispls));
-    count = *std::max_element(&recvCounts[0], &recvCounts[0] + rankSize);
+    count = *std::max_element(recvCounts.begin(), recvCounts.end());
     ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
     HCCL_INFO("ALLGATHERV Count[%llu]", count);
     CHK_PRT_RET(
@@ -1552,7 +1552,7 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, HcomOpParam 
       return HCCL_E_PARA;
     }
 
-    count = *std::max_element(&sendCounts[0], &sendCounts[0] + rankSize);
+    count = *std::max_element(sendCounts.begin(), sendCounts.end());
     ret = HcceSetOpParamGraphModeDataCount(opParamPtr, &count);
     HCCL_INFO("ALLTOALLV Count[%llu]", count);
     CHK_PRT_RET(
