@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <gtest/gtest.h>
 #include <dlfcn.h>
+#include <algorithm>
 #include <cstring>
 #include <cstdlib>
 #include <fstream>
@@ -519,7 +520,7 @@ static std::vector<uint8_t> BuildExpectedCustomKernelsDataForModelHelperUt(const
   header.bin_len = static_cast<uint32_t>(kernel_bin.size());
 
   std::vector<uint8_t> expected(sizeof(CustomKernelItemHeader));
-  (void)std::memcpy(expected.data(), &header, sizeof(CustomKernelItemHeader));
+  std::copy_n(reinterpret_cast<const uint8_t *>(&header), sizeof(CustomKernelItemHeader), expected.data());
   expected.insert(expected.end(), op_type.begin(), op_type.end());
   expected.insert(expected.end(), kernel_bin.begin(), kernel_bin.end());
   return expected;
@@ -1257,7 +1258,8 @@ TEST_F(UtestModelHelper, SerializeCustomOpKernelPortableOpSerializeSuccessAppend
   ASSERT_EQ(merged_kernels.size(), expected_size);
 
   CustomKernelItemHeader header{};
-  (void)std::memcpy(&header, merged_kernels.data() + old_size, sizeof(CustomKernelItemHeader));
+  std::copy_n(merged_kernels.data() + old_size, sizeof(CustomKernelItemHeader),
+              reinterpret_cast<uint8_t *>(&header));
   EXPECT_EQ(header.magic, kCustomKernelItemMagic);
   EXPECT_EQ(header.name_len, strlen(kPortableOpTypeForModelHelper));
   EXPECT_EQ(header.bin_len, kPortableKernelBinForModelHelper.size());

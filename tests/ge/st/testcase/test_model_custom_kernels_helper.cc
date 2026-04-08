@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -186,10 +187,11 @@ static std::vector<uint8_t> BuildCustomKernelPartitionPayload(const std::string 
   CustomKernelItemHeader header{kCustomKernelItemMagic, static_cast<uint32_t>(op_type.size()),
                                 static_cast<uint32_t>(bin.size())};
   std::vector<uint8_t> payload(sizeof(CustomKernelItemHeader) + op_type.size() + bin.size(), 0U);
-  (void)std::memcpy(payload.data(), &header, sizeof(CustomKernelItemHeader));
-  (void)std::memcpy(payload.data() + sizeof(CustomKernelItemHeader), op_type.data(), op_type.size());
+  std::copy_n(reinterpret_cast<const uint8_t *>(&header), sizeof(CustomKernelItemHeader), payload.data());
+  std::copy_n(reinterpret_cast<const uint8_t *>(op_type.data()), op_type.size(),
+              payload.data() + sizeof(CustomKernelItemHeader));
   if (!bin.empty()) {
-    (void)std::memcpy(payload.data() + sizeof(CustomKernelItemHeader) + op_type.size(), bin.data(), bin.size());
+    std::copy_n(bin.data(), bin.size(), payload.data() + sizeof(CustomKernelItemHeader) + op_type.size());
   }
   return payload;
 }
@@ -250,7 +252,8 @@ TEST_F(TestModelCustomKernelsHelper, serialize_custom_op_kernel_covers_all_targe
   ASSERT_EQ(success_merged_kernels.size(), expected_size);
 
   CustomKernelItemHeader header{};
-  (void)std::memcpy(&header, success_merged_kernels.data() + old_size, sizeof(CustomKernelItemHeader));
+  std::copy_n(success_merged_kernels.data() + old_size, sizeof(CustomKernelItemHeader),
+              reinterpret_cast<uint8_t *>(&header));
   EXPECT_EQ(header.magic, kCustomKernelItemMagic);
   EXPECT_EQ(header.name_len, strlen(kSerializeSuccessType));
   EXPECT_EQ(header.bin_len, kPortableKernelBin.size());
