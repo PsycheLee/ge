@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 #include "common/om2/codegen/program_generator.h"
-#include "common/om2/codegen/emitter/cpp_emitter.h"
+#include "common/om2/codegen/om2_document_builder.h"
 #include "framework/common/taskdown_common.h"
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_runtime_stub/include/faker/ge_model_builder.h"
@@ -19,6 +19,7 @@
 #include "graph/debug/ge_attr_define.h"
 
 #include <cinttypes>
+#include <map>
 #include <securec.h>
 #include "faker/task_def_faker.h"
 #include "aicpu_engine_struct.h"
@@ -334,21 +335,59 @@ GeRootModelPtr CreateGeRootModelWithAicoreOpOfDynamicIo() {
   return ge_root_model;
 }
 
-void EmitCodeFromNodes(const std::vector<AstNode *> &nodes, std::stringstream &output) {
-  CppEmitter emitter;
-  for (const auto *node : nodes) {
-    if (node != nullptr) {
-      std::string code_content;
-      ASSERT_EQ(node->Accept(emitter, code_content), SUCCESS);
-      output << code_content << '\n';
-    }
+ProgramGenerator CreateProgramGenerator(GeRootModelPtr &ge_root_model) {
+  const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
+  if (name_to_ge_model.empty()) {
+    ADD_FAILURE() << "[OM2] No subgraphs found in ge_root_model";
+    return ProgramGenerator({}, Om2Document());
   }
+  const auto &ge_model = name_to_ge_model.begin()->second;
+  std::vector<TaskCodeHandlerPtr> task_code_handlers;
+  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, task_code_handlers) != SUCCESS) {
+    ADD_FAILURE() << "[OM2] Failed to create task code handlers";
+    return ProgramGenerator({}, Om2Document());
+  }
+  Om2Document om2_doc;
+  Om2DocumentBuilder builder;
+  if (builder.Build(ge_model, task_code_handlers, om2_doc) != SUCCESS) {
+    ADD_FAILURE() << "[OM2] Failed to build om2 document";
+    return ProgramGenerator({}, Om2Document());
+  }
+  return ProgramGenerator(task_code_handlers, om2_doc);
 }
 
-Status BuildProgram(ProgramGenerator &generator, Program &program, GeRootModelPtr &ge_root_model) {
-  const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
-  GE_ASSERT_TRUE(!name_to_ge_model.empty(), "[OM2] No subgraphs found in ge_root_model");
-  GE_ASSERT_SUCCESS(generator.Init(name_to_ge_model.begin()->second));
+Status BuildFullProgram(ProgramGenerator &generator) {
+  GE_ASSERT_SUCCESS(generator.GenerateProgram());
+  GE_ASSERT_SUCCESS(generator.EmitProgram());
+  return SUCCESS;
+}
+
+Status EmitProgramFile(const ProgramGenerator &generator, const GeneratedFileIndex file_index, std::string &output) {
+  const auto &file = generator.GetProgramFile(file_index);
+  if (file_index == GeneratedFileIndex::kCMakeListsFile) {
+    GE_ASSERT_TRUE(file.unit == nullptr,
+                   "[OM2] CMakeLists should not use TranslationUnit, index = %zu", static_cast<size_t>(file_index));
+  } else {
+    GE_ASSERT_TRUE(file.unit != nullptr,
+                   "[OM2] program file should use TranslationUnit, index = %zu", static_cast<size_t>(file_index));
+  }
+  GE_ASSERT_TRUE(!file.content.empty(), "[OM2] program file content is empty, index = %zu", static_cast<size_t>(file_index));
+  output = file.content;
+  return SUCCESS;
+}
+
+Status EmitAllProgramFiles(const ProgramGenerator &generator, std::map<GeneratedFileIndex, std::string> &outputs) {
+  outputs.clear();
+  for (const auto file_index : {GeneratedFileIndex::kKernelRegistryFile,
+                                GeneratedFileIndex::kResourcesFile,
+                                GeneratedFileIndex::kArgsManagerFile,
+                                GeneratedFileIndex::kLoadingAndRunningFile,
+                                GeneratedFileIndex::kInterfaceHeaderFile,
+                                GeneratedFileIndex::kCMakeListsFile}) {
+    std::string output;
+    GE_ASSERT_SUCCESS(EmitProgramFile(generator, file_index, output));
+    outputs.emplace(file_index, std::move(output));
+  }
   return SUCCESS;
 }
 }  // namespace
@@ -360,17 +399,11 @@ class ProgramGeneratorUt : public testing::Test {
 };
 
 TEST_F(ProgramGeneratorUt, GenerateMakefile_Ok) {
-  ProgramGenerator generator;
-  Program program;
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
-  ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
-  ASSERT_EQ(generator.GenerateMakeFile(program), SUCCESS);
-
-  auto &makefile_nodes = program[static_cast<size_t>(GeneratedFileIndex::kCMakeListsFile)];
-  ASSERT_FALSE(makefile_nodes.empty());
-
-  std::stringstream output;
-  EmitCodeFromNodes(makefile_nodes, output);
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(BuildFullProgram(generator), SUCCESS);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(EmitAllProgramFiles(generator, outputs), SUCCESS);
 
   const std::string expected = R"(CANN_ROOT ?= $(ASCEND_HOME_PATH)
 USE_STUB_LIB ?= 0
@@ -402,48 +435,47 @@ all: $(TARGET)
 $(TARGET): $(SRC_FILES)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
-clean:
+  clean:
 	rm -f $(TARGET)
 )";
-  ASSERT_EQ(output.str(), expected + "\n");
+  ASSERT_EQ(outputs[GeneratedFileIndex::kCMakeListsFile], expected + "\n");
 }
 
 TEST_F(ProgramGeneratorUt, GenerateResourcesSource_Ok) {
-  ProgramGenerator generator;
-  Program program;
-    GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
-    ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
-  ASSERT_EQ(generator.GenerateResourcesSource(program), SUCCESS);
-
-  auto &resources_nodes = program[static_cast<size_t>(GeneratedFileIndex::kResourcesFile)];
-  ASSERT_FALSE(resources_nodes.empty());
-
-  std::stringstream output;
-  EmitCodeFromNodes(resources_nodes, output);
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(BuildFullProgram(generator), SUCCESS);
+  const auto &resources_file = generator.GetProgramFile(GeneratedFileIndex::kResourcesFile);
+  ASSERT_NE(resources_file.unit, nullptr);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(EmitAllProgramFiles(generator, outputs), SUCCESS);
   const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id)
   : host_weight_mem_ptr_(host_weight_mem_ptr), session_id_(session_id), kernel_id_(0) {
-  for (size_t i = 0; i < bin_num; ++i) {
-    bin_info_map_[std::string(bin_files[i])] = BinDataInfo{bin_data[i], bin_size[i]};
+  for (size_t i = 0; (i < bin_num); ++i) {
+    bin_info_map_[std::string(bin_files[i])] = {bin_data[i], bin_size[i]};
   }
+  bin_handles_.resize(1);
+  func_handles_.resize(1);
   stream_list_.resize(1);
 }
 
 Om2Model::~Om2Model() {
   (void)ReleaseResources();
 }
+
 aclError Om2Model::InitResources() {
   // 1. 创建 model
   OM2_CHK_STATUS(aclmdlRIBuildBegin(&model_handle_, 0));
 
   // 2. 申请内存
-  OM2_CHK_STATUS(aclrtMallocAlign32(&total_dev_mem_ptr_, 0, ACL_MEM_MALLOC_HUGE_FIRST));
-  OM2_CHK_STATUS(aclrtMallocAlign32(&total_weight_mem_ptr_, 0, ACL_MEM_MALLOC_HUGE_FIRST));
+  OM2_CHK_STATUS(aclrtMallocAlign32(&total_dev_mem_ptr_, 2048, ACL_MEM_MALLOC_HUGE_FIRST));
+  OM2_CHK_STATUS(aclrtMallocAlign32(&total_weight_mem_ptr_, 512, ACL_MEM_MALLOC_HUGE_FIRST));
 
   // 3. 下沉权重
-  OM2_CHK_STATUS(aclrtMemcpy(total_weight_mem_ptr_, 0, host_weight_mem_ptr_, 0, ACL_MEMCPY_HOST_TO_DEVICE));
+  OM2_CHK_STATUS(aclrtMemcpy(total_weight_mem_ptr_, 512, host_weight_mem_ptr_, 512, ACL_MEMCPY_HOST_TO_DEVICE));
 
   // 4. 创建其他资源
   // 创建下沉Stream并绑定模型
@@ -456,7 +488,6 @@ aclError Om2Model::InitResources() {
 }
 
 aclError Om2Model::ReleaseResources() {
-
   if (is_stream_list_bind_) {
     for (auto stream : stream_list_) {
       OM2_CHK_STATUS(aclmdlRIUnbindStream(model_handle_, stream));
@@ -465,34 +496,31 @@ aclError Om2Model::ReleaseResources() {
   for (auto stream : stream_list_) {
     OM2_CHK_STATUS(aclrtDestroyStream(stream));
   }
-
+  for (auto bin_handle : bin_handles_) {
+    OM2_CHK_STATUS(aclrtBinaryUnLoad(bin_handle));
+  }
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
   OM2_CHK_STATUS(aclrtFree(total_dev_mem_ptr_));
   OM2_CHK_STATUS(aclrtFree(total_weight_mem_ptr_));
-  for (int i = 0; i < dev_ext_info_mem_ptrs_.size(); i++) {
-    if (dev_ext_info_mem_ptrs_[i] != nullptr) {
+  for (int i = 0; (i < dev_ext_info_mem_ptrs_.size()); i++) {
+    if ((dev_ext_info_mem_ptrs_[i] != nullptr)) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
     }
   }
   return ACL_SUCCESS;
 }
-
 } // namespace om2)";
-  ASSERT_EQ(output.str(), expected + "\n");
+  ASSERT_EQ(outputs[GeneratedFileIndex::kResourcesFile], expected + "\n");
 }
 
 TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
-  ProgramGenerator generator;
-  Program program;
-    GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
-    ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
-  ASSERT_EQ(generator.GenerateInterfaceHeader(program), SUCCESS);
-
-  auto &header_nodes = program[static_cast<size_t>(GeneratedFileIndex::kInterfaceHeaderFile)];
-  ASSERT_FALSE(header_nodes.empty());
-
-  std::stringstream output;
-  EmitCodeFromNodes(header_nodes, output);
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(BuildFullProgram(generator), SUCCESS);
+  const auto &interface_header_file = generator.GetProgramFile(GeneratedFileIndex::kInterfaceHeaderFile);
+  ASSERT_NE(interface_header_file.unit, nullptr);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(EmitAllProgramFiles(generator, outputs), SUCCESS);
   const std::string expected = R"(#include <iostream>
 #include <cstddef>
 #include <ctime>
@@ -505,7 +533,6 @@ TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
 #include <functional>
 #include <cstdint>
 #include <type_traits>
-
 #include "securec.h"
 #include "acl/acl.h"
 #include "acl/acl_base.h"
@@ -581,23 +608,25 @@ namespace om2 {
 constexpr int32_t INPUT_NUM = 2;
 constexpr int32_t OUTPUT_NUM = 1;
 typedef void *Om2ModelHandle;
-typedef void *GeTensorHandle;
 
 struct BinDataInfo {
   const void *data;
   size_t size;
 };
+
 struct AicpuParamHead {
   uint32_t length;
   uint32_t ioAddrNum;
   uint32_t extInfoLength;
   uint64_t extInfoAddr;
 };
+
 struct AicpuSessionInfo {
   uint64_t sessionId;
   uint64_t kernelId;
   bool sessFlag;
 };
+
 struct ArgsInfo {
   void *host_addr;
   void *dev_addr;
@@ -605,101 +634,99 @@ struct ArgsInfo {
 };
 
 class ScopeGuard {
- public:
-  // Noncopyable
-  ScopeGuard(const ScopeGuard &) = delete;
-  ScopeGuard &operator=(const ScopeGuard &) = delete;
+  public:
+    ScopeGuard(const ScopeGuard &) = delete;
+    ScopeGuard &operator=(const ScopeGuard &) = delete;
 
-  explicit ScopeGuard(const std::function<void()> &on_exit_scope)
-      : on_exit_scope_(on_exit_scope) {}
+    explicit ScopeGuard(const std::function<void()> &on_exit_scope)
+        : on_exit_scope_(on_exit_scope) {}
 
-  ~ScopeGuard() {
-    if (on_exit_scope_) {
-      try {
-        on_exit_scope_();
-      } catch (std::bad_function_call &) {
-      } catch (...) {
+    ~ScopeGuard() {
+      if (on_exit_scope_) {
+        try {
+          on_exit_scope_();
+        } catch (std::bad_function_call &) {
+        } catch (...) {
+        }
       }
     }
-  }
 
- private:
-  std::function<void()> on_exit_scope_;
+  private:
+    std::function<void()> on_exit_scope_;
 };
+
 class Om2ArgsTable {
- public:
-  Om2ArgsTable() = default;
-  ~Om2ArgsTable();
-  aclError Init();
-  ArgsInfo *GetArgsInfo(size_t index);
-  void *GetDevArgAddr(size_t offset);
-  void *GetHostArgAddr(size_t offset);
-  aclError UpdateHostArgs(size_t index, const uintptr_t addr);
-  aclError CopyArgsToDevice();
- private:
-  int64_t args_size_;
-  std::vector<ArgsInfo> args_info_;
-  std::vector<uint8_t> host_args_;
-  void *dev_args_;
-  std::vector<std::vector<void *>> iow_args_addrs_;
+  public:
+    Om2ArgsTable() = default;
+    ~Om2ArgsTable();
+    aclError Init();
+    ArgsInfo * GetArgsInfo(size_t index);
+    void * GetDevArgAddr(size_t offset);
+    void * GetHostArgAddr(size_t offset);
+    aclError UpdateHostArgs(size_t index, const uintptr_t addr);
+    aclError CopyArgsToDevice();
+  private:
+    int64_t args_size_;
+    std::vector<ArgsInfo> args_info_;
+    std::vector<uint8_t> host_args_;
+    void *dev_args_;
+    std::vector<std::vector<void *>> iow_args_addrs_;
 };
 
 class Om2Model {
- public:
-  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
-  ~Om2Model();
-  aclError InitResources();
-  aclError RegisterKernels();
-  aclError Load();
-  aclError Run(size_t input_count, void **input_data, size_t output_count, void **output_data);
-  aclError RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data);
-  aclError ReleaseResources();
- private:
-  void *host_weight_mem_ptr_;
-  aclmdlRI model_handle_;
-  std::vector<aclrtStream> stream_list_;
-  void *total_dev_mem_ptr_;
-  void *total_weight_mem_ptr_;
-  bool is_stream_list_bind_;
-  std::unordered_map<std::string, BinDataInfo> bin_info_map_;
-  Om2ArgsTable args_table_;
-  uint64_t *session_id_;
-  uint64_t kernel_id_;
-  std::vector<void *> dev_ext_info_mem_ptrs_;
+  public:
+    Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+    ~Om2Model();
+    aclError InitResources();
+    aclError RegisterKernels();
+    aclError Load();
+    aclError Run(size_t input_count, void **input_data, size_t output_count, void **output_data);
+    aclError RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data);
+    aclError ReleaseResources();
+  private:
+    void *host_weight_mem_ptr_;
+    aclmdlRI model_handle_;
+    std::vector<aclrtBinHandle> bin_handles_;
+    std::vector<aclrtFuncHandle> func_handles_;
+    std::vector<aclrtStream> stream_list_;
+    void *total_dev_mem_ptr_;
+    void *total_weight_mem_ptr_;
+    bool is_stream_list_bind_;
+    std::unordered_map<std::string, BinDataInfo> bin_info_map_;
+    Om2ArgsTable args_table_;
+    uint64_t *session_id_;
+    uint64_t kernel_id_;
+    std::vector<void *> dev_ext_info_mem_ptrs_;
 };
-
 } // namespace om2
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
-aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data);
-aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, void **input_data, int output_count, void **output_data);
-aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
+aclError Om2ModelCreate(om2::Om2ModelHandle*model_handle, const char**bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+
+aclError Om2ModelRunAsync(om2::Om2ModelHandle*model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data);
+
+aclError Om2ModelRun(om2::Om2ModelHandle*model_handle, int input_count, void **input_data, int output_count, void **output_data);
+
+aclError Om2ModelDestroy(om2::Om2ModelHandle*model_handle);
 
 #ifdef __cplusplus
 }
 #endif
 )";
-  ASSERT_EQ(output.str(), expected + "\n");
+  ASSERT_EQ(outputs[GeneratedFileIndex::kInterfaceHeaderFile], expected);
 }
 
-TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok) {
-  ProgramGenerator generator;
-  Program program;
+TEST_F(ProgramGeneratorUt, GenerateKernelRegSource_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
-  ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
-  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
-  ASSERT_EQ(generator.GenerateLoadAndRunSource(program), SUCCESS);
-  ASSERT_EQ(generator.GenerateArgsManagerSource(program), SUCCESS);
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
+  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
-  auto &kernel_reg_nodes = program[static_cast<size_t>(GeneratedFileIndex::kKernelRegistryFile)];
-  ASSERT_FALSE(kernel_reg_nodes.empty());
-  std::stringstream kernel_reg_output;
-  EmitCodeFromNodes(kernel_reg_nodes, kernel_reg_output);
+  const auto &kernel_reg_file = generator.GetProgramFile(GeneratedFileIndex::kKernelRegistryFile);
+  ASSERT_NE(kernel_reg_file.unit, nullptr);
   const std::string kernel_reg_expected = R"OM2(#include "g1_interface.h"
-
 namespace om2 {
 namespace {
 constexpr uint32_t kMaxJsonFileLen = 512U;
@@ -707,22 +734,26 @@ struct BinaryBuffer {
   std::unique_ptr<uint8_t[]> data;
   size_t size = 0;
 };
+
 struct AicoreRegisterInfo {
   uint32_t magic;
   const char *kernel_name;
   std::string file;
 };
+
 struct AicpuRegisterInfo {
   const char *op_type;
   const char *so_name;
   const char *kernel_name;
   const char *op_kernel_lib;
 };
+
 struct CustAicpuRegisterInfo {
   const char *kernel_name;
   const char *func_name;
   const char *kernel_file;
 };
+
 BinaryBuffer ReadBinaryFileToBuffer(const std::string &file_path) {
   BinaryBuffer result;
   std::ifstream file(file_path, std::ios::binary | std::ios::ate);
@@ -761,12 +792,9 @@ aclError GenerateJsonFile(const AicpuRegisterInfo &register_info, std::string &j
 }
 )";
   char json_data[kMaxJsonFileLen];
-  std::string op_kernel_lib = register_info.op_kernel_lib;
-  std::string so_name = register_info.so_name;
-  std::string kernel_name = register_info.kernel_name;
-  std::string op_type = register_info.op_type;
   auto ret = snprintf_s(json_data, kMaxJsonFileLen, kMaxJsonFileLen - 1U, json_data_format.c_str(),
-                        register_info.op_type, register_info.op_kernel_lib, register_info.so_name, register_info.kernel_name);
+                        register_info.op_type, register_info.op_kernel_lib, register_info.so_name,
+                        register_info.kernel_name);
   OM2_CHK_TRUE(ret >= 0);
   std::ofstream ofs(json_path.c_str(), std::ios::trunc);
   OM2_CHK_TRUE(ofs);
@@ -815,7 +843,7 @@ aclError RegisterAicpuKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &func_h
 
 aclError RegisterCustAicpuKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &func_handle, const CustAicpuRegisterInfo &register_info) {
   const auto &kernel_buf = ReadBinaryFileToBuffer(register_info.kernel_file);
-  OM2_CHK_TRUE((kernel_buf.size > 0) && (kernel_buf.data != nullptr));
+  OM2_CHK_TRUE(((kernel_buf.size > 0) && (kernel_buf.data != nullptr)));
   aclrtBinaryLoadOptions load_options;
   AssembleAicpuLoadOptions(load_options, 2);
   OM2_CHK_STATUS(aclrtBinaryLoadFromData(kernel_buf.data.get(), kernel_buf.size, &load_options, &bin_handle));
@@ -829,12 +857,39 @@ aclError Om2Model::RegisterKernels() {
 }
 } // namespace om2
 )OM2";
-  ASSERT_EQ(kernel_reg_output.str(), kernel_reg_expected);
+  ASSERT_EQ(kernel_reg_file.content, kernel_reg_expected);
+}
 
-  auto &args_manager_nodes = program[static_cast<size_t>(GeneratedFileIndex::kArgsManagerFile)];
-  ASSERT_FALSE(args_manager_nodes.empty());
-  std::stringstream args_manager_output;
-  EmitCodeFromNodes(args_manager_nodes, args_manager_output);
+TEST_F(ProgramGeneratorUt, GenerateProgram_FileStorageShape_Ok) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(BuildFullProgram(generator), SUCCESS);
+
+  for (const auto file_index : {GeneratedFileIndex::kKernelRegistryFile,
+                                GeneratedFileIndex::kResourcesFile,
+                                GeneratedFileIndex::kArgsManagerFile,
+                                GeneratedFileIndex::kLoadingAndRunningFile,
+                                GeneratedFileIndex::kInterfaceHeaderFile}) {
+    const auto &file = generator.GetProgramFile(file_index);
+    ASSERT_NE(file.unit, nullptr);
+    ASSERT_FALSE(file.content.empty());
+  }
+
+  const auto &cmake_file = generator.GetProgramFile(GeneratedFileIndex::kCMakeListsFile);
+  ASSERT_EQ(cmake_file.unit, nullptr);
+  ASSERT_FALSE(cmake_file.content.empty());
+}
+
+TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateLoadAndRunSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateArgsManagerSource(), SUCCESS);
+  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
+
+  const auto &args_manager_file = generator.GetProgramFile(GeneratedFileIndex::kArgsManagerFile);
+  ASSERT_NE(args_manager_file.unit, nullptr);
   const std::string args_manager_expected = R"(#include "g1_interface.h"
 
 namespace om2 {
@@ -843,65 +898,55 @@ aclError Om2ArgsTable::Init() {
   host_args_.clear();
   host_args_.resize(args_size_);
   OM2_CHK_STATUS(aclrtMalloc(&dev_args_, args_size_, ACL_MEM_MALLOC_HUGE_FIRST));
-  args_info_ = {
-    {GetHostArgAddr(0), GetDevArgAddr(0), 168},
-  };
-  iow_args_addrs_ = {
-    {GetHostArgAddr(0), GetHostArgAddr(8), GetHostArgAddr(16)},
-    {GetHostArgAddr(0), GetHostArgAddr(8), GetHostArgAddr(16)},
-    {GetHostArgAddr(0), GetHostArgAddr(8), GetHostArgAddr(16)},
-  };
+  args_info_ = {{GetHostArgAddr(0), GetDevArgAddr(0), 168}};
+  iow_args_addrs_ = {{GetHostArgAddr(0), GetHostArgAddr(8), GetHostArgAddr(16)}, {GetHostArgAddr(0), GetHostArgAddr(8), GetHostArgAddr(16)}, {GetHostArgAddr(0), GetHostArgAddr(8), GetHostArgAddr(16)}};
   return ACL_SUCCESS;
 }
 
 Om2ArgsTable::~Om2ArgsTable() {
 }
 
-ArgsInfo *Om2ArgsTable::GetArgsInfo(size_t index) {
-  if (index >= args_info_.size()) {
+ArgsInfo * Om2ArgsTable::GetArgsInfo(size_t index) {
+  if ((index >= args_info_.size())) {
     return nullptr;
   }
   return &args_info_[index];
 }
 
-void *Om2ArgsTable::GetDevArgAddr(size_t offset) {
-  if (offset >= args_size_) {
+void * Om2ArgsTable::GetDevArgAddr(size_t offset) {
+  if ((offset >= args_size_)) {
     return nullptr;
   }
   return GET_ADDR(dev_args_, offset);
 }
 
-void *Om2ArgsTable::GetHostArgAddr(size_t offset) {
-  if (offset >= args_size_) {
+void * Om2ArgsTable::GetHostArgAddr(size_t offset) {
+  if ((offset >= args_size_)) {
     return nullptr;
   }
   return GET_ADDR(host_args_.data(), offset);
 }
 
 aclError Om2ArgsTable::UpdateHostArgs(size_t index, const uintptr_t addr) {
- 	if (index >= iow_args_addrs_.size()) {
- 	   return ACL_ERROR_FAILURE;
- 	}
-  for (void* host_addr : iow_args_addrs_.at(index)) {
-     std::memcpy(host_addr, &addr, sizeof(addr));
+  if ((index >= iow_args_addrs_.size())) {
+    return ACL_ERROR_FAILURE;
   }
- 	return ACL_SUCCESS;
+  for (void *host_addr : iow_args_addrs_.at(index)) {
+    std::memcpy(host_addr, &addr, sizeof(addr));
+  }
+  return ACL_SUCCESS;
 }
 
 aclError Om2ArgsTable::CopyArgsToDevice() {
   OM2_CHK_STATUS(aclrtMemcpy(dev_args_, args_size_, host_args_.data(), args_size_, ACL_MEMCPY_HOST_TO_DEVICE));
   return ACL_SUCCESS;
 }
-
 } // namespace om2
 )";
-  ASSERT_EQ(args_manager_output.str(), args_manager_expected);
+  ASSERT_EQ(args_manager_file.content, args_manager_expected);
 
-  auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
-  ASSERT_FALSE(load_and_run_nodes.empty());
-
-  std::stringstream output;
-  EmitCodeFromNodes(load_and_run_nodes, output);
+  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
+  ASSERT_NE(load_and_run_file.unit, nullptr);
   const std::string expected = R"(#include "rt_external_kernel.h"
 #include "g1_interface.h"
 
@@ -936,8 +981,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.attrs[actual_cfg_num].value.blockDimOffset = launch_config.block_dim_offset;
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_BLOCK_TASK_PREFETCH;
-  holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch =
-     static_cast<uint8_t>(launch_config.is_block_task_prefetch);
+  holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch = static_cast<uint8_t>(launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
   holder.attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_config.is_data_dump);
@@ -949,23 +993,12 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.numAttrs = actual_cfg_num;
 }
 
-aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle,
-                              uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
+aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
-  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), io_addrs.size() * sizeof(uint64_t)));
-  OM2_CHK_STATUS(
-    aclrtLaunchKernelV2(
-      func_handle,
-      block_dim,
-      args_info->dev_addr,
-      args_info->size,
-      config,
-      stream
-    )
-  );
+  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
+  OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
   return ACL_SUCCESS;
 }
-
 } // namespace
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(0);
@@ -982,13 +1015,8 @@ aclError Om2Model::Load() {
   return ACL_SUCCESS;
 }
 
-aclError Om2Model::RunAsync(
-  aclrtStream &exe_stream,
-  size_t input_count,
-  void **input_data,
-  size_t output_count,
-  void **output_data) {
-  if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
+aclError Om2Model::RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data) {
+  if (((input_count != om2::INPUT_NUM) || (output_count != om2::OUTPUT_NUM))) {
     return ACL_ERROR_FAILURE;
   }
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
@@ -1004,12 +1032,8 @@ aclError Om2Model::RunAsync(
   return ACL_SUCCESS;
 }
 
-aclError Om2Model::Run(
-  size_t input_count,
-  void **input_data,
-  size_t output_count,
-  void **output_data) {
-  if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
+aclError Om2Model::Run(size_t input_count, void **input_data, size_t output_count, void **output_data) {
+  if (((input_count != om2::INPUT_NUM) || (output_count != om2::OUTPUT_NUM))) {
     return ACL_ERROR_FAILURE;
   }
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
@@ -1024,7 +1048,6 @@ aclError Om2Model::Run(
 
   return ACL_SUCCESS;
 }
-
 } // namespace om2
 aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
@@ -1065,22 +1088,18 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  ASSERT_EQ(output.str(), expected + "\n");
+  ASSERT_EQ(load_and_run_file.content, expected + "\n");
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
-  ProgramGenerator generator;
-  Program program;
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp2();
-  ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
-  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
-  ASSERT_EQ(generator.GenerateLoadAndRunSource(program), SUCCESS);
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateLoadAndRunSource(), SUCCESS);
+  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
-  auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
-  ASSERT_FALSE(load_and_run_nodes.empty());
-
-  std::stringstream output;
-  EmitCodeFromNodes(load_and_run_nodes, output);
+  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
+  ASSERT_NE(load_and_run_file.unit, nullptr);
   const std::string expected = R"(#include "rt_external_kernel.h"
 #include "g1_interface.h"
 
@@ -1115,8 +1134,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.attrs[actual_cfg_num].value.blockDimOffset = launch_config.block_dim_offset;
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_BLOCK_TASK_PREFETCH;
-  holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch =
-     static_cast<uint8_t>(launch_config.is_block_task_prefetch);
+  holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch = static_cast<uint8_t>(launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
   holder.attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_config.is_data_dump);
@@ -1128,23 +1146,12 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.numAttrs = actual_cfg_num;
 }
 
-aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle,
-                              uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
+aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
-  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), io_addrs.size() * sizeof(uint64_t)));
-  OM2_CHK_STATUS(
-    aclrtLaunchKernelV2(
-      func_handle,
-      block_dim,
-      args_info->dev_addr,
-      args_info->size,
-      config,
-      stream
-    )
-  );
+  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
+  OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
   return ACL_SUCCESS;
 }
-
 } // namespace
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(0);
@@ -1161,13 +1168,8 @@ aclError Om2Model::Load() {
   return ACL_SUCCESS;
 }
 
-aclError Om2Model::RunAsync(
-  aclrtStream &exe_stream,
-  size_t input_count,
-  void **input_data,
-  size_t output_count,
-  void **output_data) {
-  if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
+aclError Om2Model::RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data) {
+  if (((input_count != om2::INPUT_NUM) || (output_count != om2::OUTPUT_NUM))) {
     return ACL_ERROR_FAILURE;
   }
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
@@ -1183,12 +1185,8 @@ aclError Om2Model::RunAsync(
   return ACL_SUCCESS;
 }
 
-aclError Om2Model::Run(
-  size_t input_count,
-  void **input_data,
-  size_t output_count,
-  void **output_data) {
-  if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
+aclError Om2Model::Run(size_t input_count, void **input_data, size_t output_count, void **output_data) {
+  if (((input_count != om2::INPUT_NUM) || (output_count != om2::OUTPUT_NUM))) {
     return ACL_ERROR_FAILURE;
   }
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
@@ -1203,7 +1201,6 @@ aclError Om2Model::Run(
 
   return ACL_SUCCESS;
 }
-
 } // namespace om2
 aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
@@ -1244,22 +1241,18 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  ASSERT_EQ(output.str(), expected + "\n");
+  ASSERT_EQ(load_and_run_file.content, expected + "\n");
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicpu_Ok) {
-  ProgramGenerator generator;
-  Program program;
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicpuOp();
-  ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
-  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
-  ASSERT_EQ(generator.GenerateLoadAndRunSource(program), SUCCESS);
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateLoadAndRunSource(), SUCCESS);
+  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
-  auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
-  ASSERT_FALSE(load_and_run_nodes.empty());
-
-  std::stringstream output;
-  EmitCodeFromNodes(load_and_run_nodes, output);
+  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
+  ASSERT_NE(load_and_run_file.unit, nullptr);
   const std::string expected = R"(#include "rt_external_kernel.h"
 #include "g1_interface.h"
 
@@ -1294,8 +1287,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.attrs[actual_cfg_num].value.blockDimOffset = launch_config.block_dim_offset;
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_BLOCK_TASK_PREFETCH;
-  holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch =
-     static_cast<uint8_t>(launch_config.is_block_task_prefetch);
+  holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch = static_cast<uint8_t>(launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
   holder.attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_config.is_data_dump);
@@ -1307,75 +1299,55 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.numAttrs = actual_cfg_num;
 }
 
-aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle,
-                              uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
+aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
-  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), io_addrs.size() * sizeof(uint64_t)));
-  OM2_CHK_STATUS(
-    aclrtLaunchKernelV2(
-      func_handle,
-      block_dim,
-      args_info->dev_addr,
-      args_info->size,
-      config,
-      stream
-    )
-  );
+  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
+  OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
   return ACL_SUCCESS;
 }
-
 constexpr uint32_t kAicpuArgsExtInfoAddrOffset = 12U;
 constexpr uint32_t kAicpuArgsio_addr_offset = 20U;
-
 aclError UpdateExtInfoSession(uint8_t *extInfo, size_t session_info_offset, uint64_t *session_id, uint64_t *kernel_id) {
-  AicpuSessionInfo *session_info = reinterpret_cast<AicpuSessionInfo *>(&(extInfo[session_info_offset]));
+  AicpuSessionInfo *session_info = reinterpret_cast<AicpuSessionInfo *>(&extInfo[session_info_offset]);
   session_info->sessionId = *session_id;
   session_info->kernelId = *kernel_id;
   session_info->sessFlag = true;
-  (*kernel_id)++;
+  *kernel_id++;
   return ACL_SUCCESS;
 }
+
 aclError AssembleAicpuExtInfo(uint8_t *ext_info, size_t ext_info_len, int32_t session_info_offset, uint64_t *session_id, uint64_t *kernel_id, std::vector<void *> &dev_ext_info_mem_ptrs, size_t index) {
   std::unique_ptr<uint8_t[]> tmp_ext_info = std::make_unique<uint8_t[]>(ext_info_len);
   memcpy_s(tmp_ext_info.get(), ext_info_len, ext_info, ext_info_len);
-  if (session_info_offset != -1) {
+  if ((session_info_offset != -1)) {
     OM2_CHK_STATUS(UpdateExtInfoSession(tmp_ext_info.get(), session_info_offset, session_id, kernel_id));
   }
   void *dev_ptr = nullptr;
-  OM2_CHK_STATUS(aclrtMallocAlign32(&(dev_ptr), ext_info_len, ACL_MEM_MALLOC_HUGE_FIRST));
+  OM2_CHK_STATUS(aclrtMallocAlign32(&dev_ptr, ext_info_len, ACL_MEM_MALLOC_HUGE_FIRST));
   OM2_CHK_STATUS(aclrtMemcpy(dev_ptr, ext_info_len, tmp_ext_info.get(), ext_info_len, ACL_MEMCPY_HOST_TO_DEVICE));
   dev_ext_info_mem_ptrs[index] = dev_ptr;
   return ACL_SUCCESS;
 }
+
 aclError AssembleAicpuArgs(uint8_t *args, size_t args_len, void *ext_info_addr, size_t ext_info_len, std::vector<uint64_t> &io_addr, void *target_args_ptr) {
   std::unique_ptr<uint8_t[]> tmp_args = std::make_unique<uint8_t[]>(args_len);
   memcpy_s(tmp_args.get(), args_len, args, args_len);
-  const auto aicpu_param_head = reinterpret_cast<AicpuParamHead*>(tmp_args.get());
+  const auto aicpu_param_head = reinterpret_cast<AicpuParamHead *>(tmp_args.get());
   aicpu_param_head->extInfoLength = static_cast<uint32_t>(ext_info_len);
   uint64_t ext_info_addr_value = reinterpret_cast<uint64_t>(ext_info_addr);
-  memcpy_s(tmp_args.get() + kAicpuArgsExtInfoAddrOffset, sizeof(uint64_t), &(ext_info_addr_value), sizeof(uint64_t));
-  size_t addrs_size = sizeof(uint64_t) * io_addr.size();
-  memcpy_s(tmp_args.get() + kAicpuArgsio_addr_offset, addrs_size, io_addr.data(), addrs_size);
+  memcpy_s((tmp_args.get() + kAicpuArgsExtInfoAddrOffset), sizeof(uint64_t), &ext_info_addr_value, sizeof(uint64_t));
+  size_t addrs_size = (sizeof(uint64_t) * io_addr.size());
+  memcpy_s((tmp_args.get() + kAicpuArgsio_addr_offset), addrs_size, io_addr.data(), addrs_size);
   memcpy_s(target_args_ptr, args_len, tmp_args.get(), args_len);
   return ACL_SUCCESS;
 }
-aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *args_info, aclrtFuncHandle func_handle,
-                              uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
+
+aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
-  OM2_CHK_STATUS(
-    aclrtLaunchKernelV2(
-      func_handle,
-      block_dim,
-      args_info->dev_addr,
-      args_info->size,
-      config,
-      stream
-    )
-  );
+  OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
   return ACL_SUCCESS;
-}  
-
+}
 } // namespace
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(2);
@@ -1409,13 +1381,8 @@ aclError Om2Model::Load() {
   return ACL_SUCCESS;
 }
 
-aclError Om2Model::RunAsync(
-  aclrtStream &exe_stream,
-  size_t input_count,
-  void **input_data,
-  size_t output_count,
-  void **output_data) {
-  if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
+aclError Om2Model::RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data) {
+  if (((input_count != om2::INPUT_NUM) || (output_count != om2::OUTPUT_NUM))) {
     return ACL_ERROR_FAILURE;
   }
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
@@ -1431,12 +1398,8 @@ aclError Om2Model::RunAsync(
   return ACL_SUCCESS;
 }
 
-aclError Om2Model::Run(
-  size_t input_count,
-  void **input_data,
-  size_t output_count,
-  void **output_data) {
-  if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
+aclError Om2Model::Run(size_t input_count, void **input_data, size_t output_count, void **output_data) {
+  if (((input_count != om2::INPUT_NUM) || (output_count != om2::OUTPUT_NUM))) {
     return ACL_ERROR_FAILURE;
   }
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
@@ -1451,7 +1414,6 @@ aclError Om2Model::Run(
 
   return ACL_SUCCESS;
 }
-
 } // namespace om2
 aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
@@ -1492,23 +1454,19 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  ASSERT_EQ(output.str(), expected + "\n");
+  ASSERT_EQ(load_and_run_file.content, expected + "\n");
 }
 
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
-  ProgramGenerator generator;
-  Program program;
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOpOfDynamicIo();
-  ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
-  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
-  ASSERT_EQ(generator.GenerateLoadAndRunSource(program), SUCCESS);
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateLoadAndRunSource(), SUCCESS);
+  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
-  auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
-  ASSERT_FALSE(load_and_run_nodes.empty());
-
-  std::stringstream output;
-  EmitCodeFromNodes(load_and_run_nodes, output);
+  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
+  ASSERT_NE(load_and_run_file.unit, nullptr);
   const std::string expected = R"(#include "rt_external_kernel.h"
 #include "g1_interface.h"
 
@@ -1543,8 +1501,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.attrs[actual_cfg_num].value.blockDimOffset = launch_config.block_dim_offset;
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_BLOCK_TASK_PREFETCH;
-  holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch =
-     static_cast<uint8_t>(launch_config.is_block_task_prefetch);
+  holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch = static_cast<uint8_t>(launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
   holder.attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_config.is_data_dump);
@@ -1556,23 +1513,12 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.numAttrs = actual_cfg_num;
 }
 
-aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle,
-                              uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
+aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
-  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), io_addrs.size() * sizeof(uint64_t)));
-  OM2_CHK_STATUS(
-    aclrtLaunchKernelV2(
-      func_handle,
-      block_dim,
-      args_info->dev_addr,
-      args_info->size,
-      config,
-      stream
-    )
-  );
+  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
+  OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
   return ACL_SUCCESS;
 }
-
 } // namespace
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(0);
@@ -1597,13 +1543,8 @@ aclError Om2Model::Load() {
   return ACL_SUCCESS;
 }
 
-aclError Om2Model::RunAsync(
-  aclrtStream &exe_stream,
-  size_t input_count,
-  void **input_data,
-  size_t output_count,
-  void **output_data) {
-  if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
+aclError Om2Model::RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data) {
+  if (((input_count != om2::INPUT_NUM) || (output_count != om2::OUTPUT_NUM))) {
     return ACL_ERROR_FAILURE;
   }
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
@@ -1619,12 +1560,8 @@ aclError Om2Model::RunAsync(
   return ACL_SUCCESS;
 }
 
-aclError Om2Model::Run(
-  size_t input_count,
-  void **input_data,
-  size_t output_count,
-  void **output_data) {
-  if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
+aclError Om2Model::Run(size_t input_count, void **input_data, size_t output_count, void **output_data) {
+  if (((input_count != om2::INPUT_NUM) || (output_count != om2::OUTPUT_NUM))) {
     return ACL_ERROR_FAILURE;
   }
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
@@ -1639,7 +1576,6 @@ aclError Om2Model::Run(
 
   return ACL_SUCCESS;
 }
-
 } // namespace om2
 aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
@@ -1680,6 +1616,13 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  ASSERT_EQ(output.str(), expected + "\n");
+  ASSERT_EQ(load_and_run_file.content, expected + "\n");
+}
+
+TEST_F(ProgramGeneratorUt, DoesNotDependOnGeModel_Ok) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
+  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 }
 } // namespace ge
