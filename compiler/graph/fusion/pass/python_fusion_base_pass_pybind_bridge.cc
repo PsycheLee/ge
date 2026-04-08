@@ -96,9 +96,7 @@ class PythonFusionBasePassPybindBridge {
     py::gil_scoped_acquire gil;
     py::object descriptors_obj;
     try {
-      const py::object py_pass_path = config.pass_paths.empty() ? py::none() : py::cast(config.pass_paths);
-      const py::object py_pass_module = config.pass_modules.empty() ? py::none() : py::cast(config.pass_modules);
-      descriptors_obj = bridge_module_.attr("load_and_get_pass_descriptors")(py_pass_path, py_pass_module);
+      descriptors_obj = bridge_module_.attr("load_and_get_pass_descriptors")();
     } catch (const py::error_already_set &err) {
       GELOGE(FAILED, "Load python pass descriptors failed: %s", err.what());
       return FAILED;

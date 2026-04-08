@@ -2,10 +2,10 @@
 
 ## 1. 目标范围
 
-- 不强制用户先把 pass 打成 whl，也不把 `entry_points` 作为唯一路径。
-- V1 采用双轨模式：
-  - 开发态支持路径和模块直传
-  - 发布态支持 pip 包和 `entry_points`
+- 不强制用户先把 pass 打成 whl。
+- 当前阶段先以环境变量方式作为主发现路径：
+  - `ASCEND_GE_PY_PASS_PATH`
+- `entry_points` 放到后续阶段补齐。
 - Python pass 复用现有 GE pass 执行框架与 `ge.es` 构图能力，不新增第二套执行机制。
 - 当前仓直接产出 `ge_py` 主 wheel 和多版本 native 子 wheel；未命中版本时由 `prepare` 或运行时 fallback 兜底。
 - 当前实现优先打通 `FusionBasePass` 的最小端到端链路；`PatternFusionPass` 和 `DecomposePass` 在后续阶段补齐。
@@ -18,7 +18,7 @@
 
 - Python `FusionBasePass` 的最小注册链路
 - Python `FusionBasePass` 的最小创建/执行/销毁链路
-- Python 侧路径加载、模块加载、`entry_points`、环境变量兜底
+- Python 侧发现骨架已经存在；当前需求已调整，后续要收敛为先支持环境变量主路径，再补 `entry_points`
 - C++ 侧 `PassRegistry -> FusionPassExecutor -> Python adapter -> pybind bridge -> Python pass` 的端到端 UT
 - 上层统一 pass 插件加载入口，统一收口 legacy custom pass 装载和 Python pass 注册
 
@@ -27,11 +27,34 @@
 - `PatternFusionPass` 的 Python 化执行链路
 - `DecomposePass` 的 Python 化执行链路
 - `Graph/Node/Tensor/TensorDesc/Shape/MatchResult` 的正式 Python wrapper
-- `--py_pass_path` / `--py_pass_module` 的 ATC/GE 产品化入口
+- 环境变量主路径的产品化入口与 `entry_points` 后续补齐
 - 多版本 native 子 wheel、`prepare`、fallback codegen
 - `examples/fusion_pass` 的 Python 对照 sample
 
-## 2.1 当前代码量口径
+## 2.1 当前第一优先级目标
+
+当前第一优先级的明确目标是：
+
+- 让 `FusionBasePass` 能以一个正式 sample 的形式，通过环境变量 `ASCEND_GE_PY_PASS_PATH` 发现并注册，并在当前 GE 主链中端到端跑通。
+
+为了达到这个目标，以下内容属于“必须正式完成”的范围：
+
+- 发现机制先收敛到环境变量主路径
+- `Graph` 的 borrowed / non-owning 语义补齐
+- `BuildPythonGraph()` 从轻量 `dict` 收敛到正式 `ge.graph.Graph`
+- sample 真正会用到的 `context` 能力补齐
+- 一个可运行的 `FusionBasePass` 正式 sample
+- 与之对应的 Python/C++ 测试和文档同步
+
+以下内容不属于当前第一优先级的必须完成范围：
+
+- `PatternFusionPass`
+- `DecomposePass`
+- `REGISTER_CUSTOM_PASS`
+- `entry_points`
+- 多版本 native 子 wheel / `prepare` / fallback
+
+## 2.2 当前代码量口径
 
 截至当前工作区，Python pass 主链相关代码量建议按 `cloc` 的“有效代码量”口径看，也就是默认扣掉空行和注释后的代码行数。
 
@@ -57,7 +80,7 @@
 - 当前测试相关有效代码量：约 `1080+` 行
   - `reg_pass_unittest.cc`
   - `fusion_pass_executor_unittest.cc`
-  - `test_pass_bootstrap.py`
+  - `python_pass_bootstrap_test.py`
   - 上述 `3` 个测试文件，`cloc` 统计结果为 `1085` 行有效代码
 - 当前“实现 + 验证”主链有效代码量：约 `2400+` 行
   - 这是更适合评审和排期参考的口径
@@ -86,17 +109,17 @@
 | A | 阶段 2 | 端到端 UT 构建链打通 | 已完成 | `tests/ge/ut/ge/CMakeLists.txt` | `ut_fusion_pass_executor_utest` 已显式依赖 `es_ge_test`，并补齐 ES 生成头 include |
 | A | 阶段 2 | `FusionBasePass` 端到端 UT | 已完成 | `tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc` | 已通过 native mock 和真实 Python bridge 两组用例 |
 | B | 阶段 1 | Python pass 基类与装饰器 | 已完成 | `api/python/ge/ge/pass/base.py` `api/python/ge/ge/pass/registry.py` | 已提供 `FusionBasePass`、`PatternFusionPass`、`DecomposePass`、`PassStage`、注册装饰器 |
-| B | 阶段 1 | Python 发现入口 | 已完成 | `api/python/ge/ge/pass/bootstrap.py` | 已支持路径、模块、`entry_points`、环境变量四种发现来源 |
+| B | 阶段 1 | Python 发现入口 | 已完成 | `api/python/ge/ge/pass/bootstrap.py` | 当前代码已收敛到环境变量 `ASCEND_GE_PY_PASS_PATH` 主路径；`entry_points` 放到后续阶段补齐 |
 | B | 阶段 1 | Python bridge 辅助层 | 已完成 | `api/python/ge/ge/pass/_bridge.py` | 已提供 descriptor 导出、holder 创建、运行、销毁 |
 | B | 阶段 1 | 用户 import 别名 | 已完成 | `api/python/ge/ge/pass/__init__.py` `api/python/ge/ge/passes/__init__.py` `api/python/ge/ge/__init__.py` | 内部用 `ge.pass`，用户侧用 `ge.passes` |
 | B | 阶段 1 | 打包入口骨架 | 已完成 | `api/python/ge/setup.py` | 已补 `ge.pass.plugins` 入口组 |
-| B | 阶段 2 | Python 侧 UT | 已完成 | `api/python/ge/tests/test_pass_bootstrap.py` | 已覆盖路径、模块、环境变量、`entry_points`、以及 `descriptor_key + instance_id` holder 生命周期 |
+| B | 阶段 2 | Python 侧 UT | 已完成 | `tests/ge/ut/ge/graph/pyge_tests/python_pass_bootstrap_test.py` | 已迁移到 pyge pytest 目录，并按前端脚本约定覆盖 env-driven discovery 与 bridge smoke case |
 
 ### 3.2 未完成
 
 | 工作流 | 阶段 | 任务 | 当前状态 | 计划代码位置 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| A | 阶段 2 | 独立 `bridge so` 产品化制品 | 待定 | `api/python/ge/ge_api_c_wrapper/` 或 `compiler/graph/fusion/pass/` | 当前主方案改为在 GE 初始化链路直接调用统一 loader；独立 `so + dlopen` 降级为后续可选产品化形态 |
+| A | 阶段 2 | 独立 `bridge so` 产品化制品 | 已舍弃为当前主方案 | `api/python/ge/ge_api_c_wrapper/` 或 `compiler/graph/fusion/pass/` | 当前主方案明确为“GE 初始化链路 + 统一 loader + compiler 内部 pybind bridge”，不再以独立 `so + dlopen` 为实施目标 |
 | A | 阶段 2 | `PatternFusionPass` Python bridge | 未开始 | `compiler/graph/fusion/pass/` | 当前只支持 `FusionBasePass` |
 | A | 阶段 2 | `DecomposePass` Python bridge | 未开始 | `compiler/graph/fusion/pass/` | 当前只支持 `FusionBasePass` |
 | A | 阶段 3 | 解释器生命周期、卸载顺序、长期 session 收敛 | 部分完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` | 当前只覆盖 UT 级生命周期，产品化卸载和 `dlclose` 收敛还没做 |
@@ -106,7 +129,7 @@
 | B | 阶段 2 | `MatchResult` 正式绑定 | 未开始 | `api/python/ge/ge/pass/base.py` `api/python/ge/ge/graph/` | 当前 `MatchResult` 只是 placeholder |
 | B | 阶段 3 | `Graph/Node/Tensor/TensorDesc/Shape` Python wrapper | 未开始 | `api/python/ge/ge/graph/` | 当前还没有给 Python pass 暴露正式图编辑接口 |
 | B | 阶段 3 | `examples/fusion_pass` Python 对照 sample | 未开始 | `examples/fusion_pass/` | 当前只有 UT 里的临时 Python pass 文件 |
-| A+B | 阶段 3 | `--py_pass_path` / `--py_pass_module` 产品化入口 | 未开始 | `api/atc/` 或 CLI option 注册点 | 当前 UT 通过 `PythonPassPluginConfig` 直接传配置 |
+| A+B | 阶段 3 | 环境变量主路径与 `entry_points` 产品化入口 | 未开始 | `api/atc/` 或 CLI option 注册点 | 当前先收敛 `ASCEND_GE_PY_PASS_PATH`，后续再补 `entry_points` |
 | A+B | 阶段 4 | 多版本 native 子 wheel、`prepare`、fallback codegen | 未开始 | `api/python/ge/setup.py` 与后续打包脚本 | 当前只有最小 `setup.py` 骨架 |
 | A+B | 阶段 4 | ST 与安装态验证 | 未开始 | `tests/ge/st/` | 当前只完成 UT 和 Python unittest |
 | A+B | 扩展阶段 | `REGISTER_CUSTOM_PASS` Python 化支持 | 未开始 | `compiler/`、`api/python/ge/ge/pass/` | 复用现有 `bootstrap / registry / _bridge / pybind bridge / session`，只新增 legacy custom 适配层 |
@@ -123,7 +146,7 @@
 | `holder` | 真正的 Python pass instance、GIL、异常、引用计数都不适合直接挂在 executor 持有的 `FusionBasePass` 对象上；holder 负责托管 Python runtime 资源，把 C++ pass 生命周期和 Python 实例生命周期隔开 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` `api/python/ge/ge/pass/_bridge.py` |
 | runtime registry | 需要一个运行时中心统一管理 descriptor、callback、活跃 adapter 计数与卸载保护；holder/instance 生命周期已经从共享 registry 里剥离，收敛到“静态 `descriptor_key` + 动态 `instance_id`”模型，避免把共享实例语义固化成产品约束 | `compiler/graph/fusion/pass/python_fusion_base_pass_adapter.cc` |
 | pybind bridge | C++ 侧需要真正跨到 Python：初始化解释器、拿 GIL、导入 Python 模块、把 descriptor 和 run 参数传过去、再把 Python 异常翻译回 GE `Status`；这层职责既不是 executor，也不该放到纯 Python 包里 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` |
-| `bootstrap.py` | Python 发现机制必须统一，否则 C++ GE 入口、未来 Python ATC 入口、UT 和用户手工加载会分裂成多套协议；`bootstrap.py` 用来固定 path/module/entry_points/env 的优先级 | `api/python/ge/ge/pass/bootstrap.py` |
+| `bootstrap.py` | Python 发现机制必须统一，否则 C++ GE 入口、未来 Python ATC 入口、UT 和用户手工加载会分裂成多套协议；当前阶段应先收敛到环境变量主路径，后续再补 `entry_points` | `api/python/ge/ge/pass/bootstrap.py` |
 | `registry.py` 装饰器注册 | 用户侧需要 Pythonic 的写法，不能要求每个 Python 用户手写 descriptor；装饰器把“类定义”自动转换成 bridge 可消费的 `PassDescriptor` | `api/python/ge/ge/pass/registry.py` |
 | `_bridge.py` | C++ bridge 直接操控用户 pass 包细节会太重，也不利于后续 Python ATC 复用；`_bridge.py` 负责提供稳定的 Python 侧协议面：导 descriptor、建 holder、run、destroy | `api/python/ge/ge/pass/_bridge.py` |
 | `ge.passes` 别名 | `pass` 是 Python 关键字，用户没法自然写 `from ge.pass import ...`；保留内部 `ge.pass` 给 bridge 用，再通过 `ge.passes` 暴露给用户，能兼顾实现和 Python 语法体验 | `api/python/ge/ge/pass/__init__.py` `api/python/ge/ge/passes/__init__.py` |
@@ -208,7 +231,7 @@
 
 #### 如果删掉 `bootstrap.py`
 
-- 路径加载、模块加载、`entry_points`、环境变量四套发现逻辑会分散到多个入口里。
+- 多套发现逻辑如果不收敛，会分散到多个入口里。
 - GE C++ 入口、未来 Python ATC 入口、单测入口可能各自实现一套加载顺序，最终行为不一致。
 - 用户今天在 UT 里能加载，明天在产品入口里不一定还能加载。
 
@@ -269,8 +292,8 @@
 ### 5.1 已完成验证
 
 - Python 单测通过：
-  - 命令：`PYTHONPATH=api/python/ge python3 -m unittest discover -s api/python/ge/tests -p "test_*.py"`
-  - 结果：`5/5` 通过
+  - 命令：`PYTHONPATH=api/python/ge python3 -m pytest tests/ge/ut/ge/graph/pyge_tests/python_pass_bootstrap_test.py -vv -s`
+  - 结果：env-driven discovery 与 bridge smoke 用例通过
 - `FusionBasePass` 端到端 UT 通过：
   - 目标：`cmake-build-gcov-mypkg6/tests/ge/ut/ge/ut_fusion_pass_executor_utest`
   - 命令：`PYTHONPATH=api/python/ge ASAN_OPTIONS=detect_leaks=0 LSAN_OPTIONS=detect_leaks=0 ./cmake-build-gcov-mypkg6/tests/ge/ut/ge/ut_fusion_pass_executor_utest --gtest_filter=UtestFusionPassExecutor.PythonFusionBasePass_* --gtest_color=no`
@@ -296,7 +319,7 @@ flowchart TD
     Z[GE 初始化入口<br/>LoadPassPlugins options] --> Z1[legacy CustomPassHelper::Load]
     Z --> Z2[Python RegisterPythonFusionBasePassesFromPlugin]
     A[用户 Python pass 文件<br/>@register_fusion_pass] --> B[Python registry.py<br/>生成 PassDescriptor]
-    B --> C[bootstrap.py<br/>按 path/module/entry_points/env 加载模块]
+    B --> C[bootstrap.py<br/>当前先按环境变量加载模块<br/>后续再补 entry_points]
     C --> D[_bridge.py<br/>load_and_get_pass_descriptors]
     Z2 --> E[C++ pybind bridge<br/>RegisterPythonFusionBasePassesFromPlugin]
     D --> E

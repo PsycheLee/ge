@@ -27,10 +27,6 @@ namespace fusion {
 namespace {
 constexpr const char *kOptionPythonPath = "ge.py_path";
 constexpr const char *kOptionPythonPathCompat = "py_path";
-constexpr const char *kOptionPythonPassPath = "ge.py_pass_path";
-constexpr const char *kOptionPythonPassPathCompat = "py_pass_path";
-constexpr const char *kOptionPythonPassModule = "ge.py_pass_module";
-constexpr const char *kOptionPythonPassModuleCompat = "py_pass_module";
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
 
 std::vector<std::string> SplitAndTrim(const std::string &raw_value, const char_t delimiter) {
@@ -70,30 +66,27 @@ PythonPassPluginConfig BuildPythonPassPluginConfig(const std::map<std::string, s
   if (GetOptionValue(options, {kOptionPythonPath, kOptionPythonPathCompat}, raw_value)) {
     config.python_paths = SplitAndTrim(raw_value, ':');
   }
-  if (GetOptionValue(options, {kOptionPythonPassPath, kOptionPythonPassPathCompat}, raw_value)) {
-    config.pass_paths = SplitAndTrim(raw_value, ':');
-  }
-  if (GetOptionValue(options, {kOptionPythonPassModule, kOptionPythonPassModuleCompat}, raw_value)) {
-    config.pass_modules = SplitAndTrim(raw_value, ',');
-  }
   return config;
 }
 
-bool NeedLoadPythonPasses(const PythonPassPluginConfig &config) {
-  if ((!config.python_paths.empty()) || (!config.pass_paths.empty()) || (!config.pass_modules.empty())) {
-    return true;
-  }
+bool NeedLoadPythonPasses() {
   const auto *env_value = std::getenv(kEnvPythonPassPath);
   return (env_value != nullptr) && (*env_value != '\0');
 }
 
-std::string BuildPythonPassPluginSignature(const PythonPassPluginConfig &config) {
-  if (!NeedLoadPythonPasses(config)) {
+std::string GetNormalizedPythonPassEnvValue() {
+  const auto *env_value = std::getenv(kEnvPythonPassPath);
+  if ((env_value == nullptr) || (*env_value == '\0')) {
     return "";
   }
-  return JoinStrings(config.python_paths, ":") + "|" +
-         JoinStrings(config.pass_paths, ":") + "|" +
-         JoinStrings(config.pass_modules, ",");
+  return JoinStrings(SplitAndTrim(env_value, ':'), ":");
+}
+
+std::string BuildPythonPassPluginSignature(const PythonPassPluginConfig &config) {
+  if (!NeedLoadPythonPasses()) {
+    return "";
+  }
+  return JoinStrings(config.python_paths, ":") + "|" + GetNormalizedPythonPassEnvValue();
 }
 
 class PassPluginLoader {

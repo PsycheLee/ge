@@ -18,61 +18,21 @@ import os
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Iterable, List, Optional, Sequence
+from typing import Any, Iterable, List, Optional
 
 from .registry import get_registered_pass_dicts
 
-try:
-    from importlib.metadata import entry_points
-except ImportError:
-    from importlib_metadata import entry_points  # type: ignore
-
-
-ENTRY_POINT_GROUP = "ge.pass.plugins"
 ENV_PY_PASS_PATH = "ASCEND_GE_PY_PASS_PATH"
 
 
-def _iter_plugin_entry_points() -> List[Any]:
-    try:
-        candidates = entry_points(group=ENTRY_POINT_GROUP)
-        if isinstance(candidates, dict):
-            return list(candidates.get(ENTRY_POINT_GROUP, []))
-        return list(candidates)
-    except TypeError:
-        candidates = entry_points()
-        if hasattr(candidates, "select"):
-            return list(candidates.select(group=ENTRY_POINT_GROUP))
-        return list(candidates.get(ENTRY_POINT_GROUP, []))
-
-
-def _coerce_to_module(obj: Any, plugin_name: str) -> ModuleType:
-    if isinstance(obj, ModuleType):
-        return obj
-    if isinstance(obj, str):
-        return importlib.import_module(obj)
-    if callable(obj):
-        return _coerce_to_module(obj(), plugin_name)
-    raise TypeError(f"Plugin '{plugin_name}' returned unexpected type: {type(obj).__name__}")
-
-
-def _normalize_csv_or_list(values: Optional[Any]) -> List[str]:
-    if values is None:
+def _normalize_path_list(path_value: Optional[Any]) -> List[str]:
+    if path_value is None:
         return []
-    if isinstance(values, str):
-        return [item.strip() for item in values.split(",") if item.strip()]
-    if isinstance(values, (list, tuple, set)):
-        return [str(item).strip() for item in values if str(item).strip()]
-    raise TypeError(f"unsupported plugin source value: {type(values).__name__}")
-
-
-def _normalize_path_list(py_pass_path: Optional[Any]) -> List[str]:
-    if py_pass_path is None:
-        return []
-    if isinstance(py_pass_path, str):
-        return [item.strip() for item in py_pass_path.split(os.pathsep) if item.strip()]
-    if isinstance(py_pass_path, (list, tuple, set)):
-        return [str(item).strip() for item in py_pass_path if str(item).strip()]
-    raise TypeError(f"unsupported py_pass_path value: {type(py_pass_path).__name__}")
+    if isinstance(path_value, str):
+        return [item.strip() for item in path_value.split(os.pathsep) if item.strip()]
+    if isinstance(path_value, (list, tuple, set)):
+        return [str(item).strip() for item in path_value if str(item).strip()]
+    raise TypeError(f"unsupported python pass path value: {type(path_value).__name__}")
 
 
 def _load_module_from_file(file_path: Path) -> ModuleType:
@@ -111,19 +71,8 @@ def _scan_modules_from_path(path_item: str) -> List[ModuleType]:
     return modules
 
 
-def _load_modules_by_name(module_names: Sequence[str]) -> List[ModuleType]:
-    return [importlib.import_module(module_name) for module_name in module_names]
-
-
-def _load_modules_from_entry_points() -> List[ModuleType]:
-    modules: List[ModuleType] = []
-    for entry_point in _iter_plugin_entry_points():
-        modules.append(_coerce_to_module(entry_point.load(), getattr(entry_point, "name", "unknown")))
-    return modules
-
-
-def load_pass_plugins(py_pass_path: Optional[Any] = None, py_pass_module: Optional[Any] = None) -> List[ModuleType]:
-    """Load pass plugins in the agreed priority order."""
+def load_pass_plugins() -> List[ModuleType]:
+    """Load pass plugins from the env-configured path list."""
 
     loaded_modules: List[ModuleType] = []
     seen_module_names = set()
@@ -136,17 +85,7 @@ def load_pass_plugins(py_pass_path: Optional[Any] = None, py_pass_module: Option
             seen_module_names.add(module_name)
             loaded_modules.append(module)
 
-    normalized_paths = _normalize_path_list(py_pass_path)
-    normalized_modules = _normalize_csv_or_list(py_pass_module)
-
-    for path_item in normalized_paths:
-        append_modules(_scan_modules_from_path(path_item))
-    append_modules(_load_modules_by_name(normalized_modules))
-    append_modules(_load_modules_from_entry_points())
-
-    env_paths = []
-    if not normalized_paths and not normalized_modules:
-        env_paths = _normalize_path_list(os.getenv(ENV_PY_PASS_PATH))
+    env_paths = _normalize_path_list(os.getenv(ENV_PY_PASS_PATH))
     for path_item in env_paths:
         append_modules(_scan_modules_from_path(path_item))
     return loaded_modules
