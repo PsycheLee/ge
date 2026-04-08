@@ -14,6 +14,14 @@ if (ENABLE_LLT_COV)
 endif()
 
 if (NOT DEFINED ASCEND_INSTALL_PATH)
+    message("Find graph_base in fix path /usr/local/Ascend/cann/lib64")
+    find_module(graph_base_pkg libgraph_base.so /usr/local/Ascend/cann/lib64)
+else()
+    message("Find graph_base in ascend install path ${ASCEND_INSTALL_PATH}/lib64")
+    find_module(graph_base_pkg libgraph_base.so ${ASCEND_INSTALL_PATH}/lib64)
+endif()
+
+if (NOT DEFINED ASCEND_INSTALL_PATH)
     message("Find ge_compiler in fix path /usr/local/Ascend/cann/lib64")
     find_module(ge_compiler_pkg libge_compiler.so /usr/local/Ascend/cann/lib64)
 else()
@@ -28,6 +36,13 @@ else()
     message("Find ge_common in ascend install path ${ASCEND_INSTALL_PATH}/lib64")
     find_module(ge_common_pkg libge_common.so ${ASCEND_INSTALL_PATH}/lib64)
 endif()
+
+set_target_properties(ge_compiler_pkg PROPERTIES
+    IMPORTED_LINK_DEPENDENT_LIBRARIES graph_base_pkg
+)
+set_target_properties(ge_common_pkg PROPERTIES
+    IMPORTED_LINK_DEPENDENT_LIBRARIES graph_base_pkg
+)
 
 set(FE_ROOT_PATH ${AIR_CODE_DIR}/compiler/engines/nn_engine)
 set(FFTS_ROOT_PATH ${AIR_CODE_DIR}/compiler/engines/ffts_engine)
