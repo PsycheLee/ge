@@ -699,6 +699,9 @@ HcclResult HcomOpUtils::CalcCountForAlignedOp(const ge::OpDescPtr &op, const std
 // 除了allreduce算子以外的通用算子count计算
 HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                         u32 dataTypeSize, u32 rankSize, u64 &count) {
+  // 参数检查rankSize，需要不为0
+  CHK_PRT_RET(rankSize == 0, 
+      HCCL_ERROR("[%s][Get][CountFromOpDesc]rankSize is zero.", __func__), HCCL_E_PARA);
   // 内存连续类型的算子后续需要做对齐
   bool is_continuous_input = false;
   (void)ge::AttrUtils::GetBool(op, ge::ATTR_NAME_CONTINUOUS_INPUT, is_continuous_input);
