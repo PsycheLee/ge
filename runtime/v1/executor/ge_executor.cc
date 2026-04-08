@@ -289,7 +289,6 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   }
 
   GE_CHK_STATUS_RET_NOLOG(OpsKernelExecutorManager::GetInstance().Initialize(options));
-  InitOpsProtoManager();
   gert::OppPackageUtils::LoadAllOppPackage();
 
   GE_CHK_STATUS_RET(HostMemManager::Instance().Initialize());
@@ -301,6 +300,8 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
     REPORT_INNER_ERR_MSG("E19999", "MemManager initialize failed.");
     return status;
   }
+
+  InitOpsProtoManager();
 
   //注册dump回调
   GELOGI("Register dump callbacks.");
