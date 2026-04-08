@@ -80,14 +80,6 @@ is_bundle_target() {
     esac
 }
 
-if [[ -n "${CLI_MODEL_PATH}" ]]; then
-    MODEL_PATH="${CLI_MODEL_PATH}"
-elif is_bundle_target; then
-    MODEL_PATH="${OFFLINE_BUNDLE_MODEL_PATH:-${PWD}/${BUILD_DIR}/offline_bundle_add_mul.om}"
-else
-    MODEL_PATH="${OFFLINE_MODEL_PATH:-${PWD}/${BUILD_DIR}/offline_add.om}"
-fi
-
 echo "[Info] 目标设置为: ${TARGET}"
 
 set +u

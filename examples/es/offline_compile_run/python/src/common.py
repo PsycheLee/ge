@@ -45,13 +45,3 @@ def create_sample_inputs():
 def create_mul_expected_output():
     input_x, input_y = create_sample_inputs()
     return input_x * input_y
-
-
-def default_model_file() -> str:
-    """单模型样例默认 om 文件。"""
-    return str(Path(__file__).resolve().parents[1] / "offline_add")
-
-
-def default_bundle_model_file() -> str:
-    """Bundle 模型样例默认 om 文件。"""
-    return str(Path(__file__).resolve().parents[1] / "offline_bundle_add_mul")

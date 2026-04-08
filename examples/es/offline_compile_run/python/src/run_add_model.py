@@ -12,7 +12,7 @@
 import acl
 import numpy as np
 
-from common import create_sample_inputs, default_model_file
+from common import create_sample_inputs
 
 ACL_SUCCESS = 0
 ACL_MEM_MALLOC_NORMAL_ONLY = 2
@@ -28,7 +28,7 @@ def check_ret(name: str, ret: int) -> None:
 
 class AclModelRunner:
     def __init__(self) -> None:
-        self.model_path = default_model_file() + ".om"
+        self.model_path = "add_sample.om"
         self.device_id = DEVICE_ID
         self.model_id = None
         self.model_desc = None
@@ -85,7 +85,7 @@ class AclModelRunner:
         for index, input_array in enumerate(inputs):
             bytes_data = input_array.tobytes()
             bytes_ptr = acl.util.bytes_to_ptr(bytes_data)
-            # 将数据从Host传输到Device。
+            # 将数据从Host传输到Device
             check_ret(
                 f"acl.rt.memcpy(input_{index})",
                 acl.rt.memcpy(
@@ -96,7 +96,7 @@ class AclModelRunner:
                     ACL_MEMCPY_HOST_TO_DEVICE,
                 ),
             )
-        # 执行模型推理。
+        # 执行模型推理
         check_ret("acl.mdl.execute", acl.mdl.execute(self.model_id, self.input_dataset, self.output_dataset))
 
         # 处理模型推理的输出数据
@@ -128,7 +128,7 @@ class AclModelRunner:
 
     def release(self) -> None:
         print("[Info] 释放所有资源")
-        # 释放模型推理的输入、输出资源。
+        # 释放模型推理的输入、输出资源
         for dataset in [self.input_dataset, self.output_dataset]:
             if not dataset:
                 continue
@@ -156,9 +156,9 @@ def main():
     try:
         runner.init()
         outputs = runner.forward(create_sample_inputs())
-        print("[Info] Output:")
+        print("[Success] 执行结果:")
         for i, output in enumerate(outputs):
-            print(f"Output[{i}]: {output}")
+            print(f"Output[{i}]: \n{output}")
     finally:
         runner.release()
 

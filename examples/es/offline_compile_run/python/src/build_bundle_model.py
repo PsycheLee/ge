@@ -13,7 +13,6 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 
 from ge.aclgrph import (
     GraphWithOptions,
@@ -23,17 +22,11 @@ from ge.aclgrph import (
     aclgrph_bundle_save_model,
 )
 
-from common import build_add_graph, build_mul_graph, default_bundle_model_file
+from common import build_add_graph, build_mul_graph
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Build an offline bundle OM model from GE Python Graphs.")
-    parser.add_argument(
-        "--model-path",
-        type=str,
-        default=default_bundle_model_file(),
-        help="Output bundle om file path.",
-    )
     parser.add_argument("--soc-version", type=str, default=None,
                         help="Target soc version, for example Ascend910B1.")
     return parser.parse_args()
@@ -41,13 +34,10 @@ def parse_args():
 
 def main():
     args = parse_args()
-    model_path = Path(args.model_path)
-    model_path.parent.mkdir(parents=True, exist_ok=True)
     global_options = {}
     if args.soc_version:
         global_options["ge.socVersion"] = args.soc_version
 
-    initialized = False
     graph_with_options = [
         GraphWithOptions(build_add_graph(), {"input_format": "ND"}),
         GraphWithOptions(build_mul_graph(), {"input_format": "ND"}),
@@ -55,14 +45,13 @@ def main():
 
     try:
         aclgrph_build_initialize(global_options)
-        initialized = True
         model = aclgrph_bundle_build_model(graph_with_options)
         print(f"[Info] Offline bundle model buffer length: {model.length} bytes")
-        aclgrph_bundle_save_model(str(model_path), model)
-        print(f"[Success] Offline bundle model generated: {model_path}")
+        model_file = "bundle_sample"
+        aclgrph_bundle_save_model(model_file, model)
+        print(f"[Success] Offline bundle model generated: {model_file}.om")
     finally:
-        if initialized:
-            aclgrph_build_finalize()
+        aclgrph_build_finalize()
 
 
 if __name__ == "__main__":

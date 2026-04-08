@@ -9,14 +9,11 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------
-
-from __future__ import annotations
-
 import argparse
 
 from ge.aclgrph import aclgrph_build_finalize, aclgrph_build_initialize, aclgrph_build_model, aclgrph_save_model
 
-from common import build_add_graph, default_model_file
+from common import build_add_graph
 
 
 def parse_args():
@@ -31,22 +28,20 @@ def main():
     global_options = {}
     if args.soc_version:
         global_options["ge.socVersion"] = args.soc_version
+    aclgrph_build_initialize(global_options)
+    print("[Info] 系统初始化成功")
+
     build_options = {"input_format": "ND"}
     graph = build_add_graph()
-    initialized = False
-
     try:
-        aclgrph_build_initialize(global_options)
-        initialized = True
         model = aclgrph_build_model(graph, build_options)
-        print(f"[Info] Offline model buffer length: {model.length} bytes")
+        print(f"[Info] 模型构建成功，模型大小: {model.length} bytes")
 
-        model_path = default_model_file()
-        aclgrph_save_model(model_path, model)
-        print(f"[Success] Offline model generated: {model_path}")
+        file_name = "add_sample"
+        aclgrph_save_model(file_name, model)
+        print(f"[Success] 模型保存成功，{file_name}.om 模型文件已生成在当前目录。")
     finally:
-        if initialized:
-            aclgrph_build_finalize()
+        aclgrph_build_finalize()
 
 
 if __name__ == "__main__":
