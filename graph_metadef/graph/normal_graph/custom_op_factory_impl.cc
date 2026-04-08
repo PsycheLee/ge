@@ -63,8 +63,7 @@ bool CustomOpFactoryImpl::IsExistOp(const AscendString &op_type) {
 
 graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data, size_t len) {
   if ((data == nullptr) || (len == 0U)) {
-    GELOGE(GRAPH_PARAM_INVALID, "[Check][Data] custom kernels partition data is invalid, data %p, len %zu.", data,
-           len);
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][Data]custom kernels partition data is invalid, data %p, len %zu.", data, len);
     return GRAPH_PARAM_INVALID;
   }
 
@@ -88,8 +87,7 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
     const size_t entry_size = sizeof(CustomKernelItemHeader) + static_cast<size_t>(header->name_len) +
                               static_cast<size_t>(header->bin_len);
     if (offset + entry_size > len) {
-      GELOGE(GRAPH_FAILED, "[Check][Data] Insufficient data for kernel entry at offset %zu, need %zu bytes",
-             offset, entry_size);
+      GELOGE(GRAPH_FAILED, "[Check][Data] Insufficient data for kernel entry at offset %zu, need %zu bytes", offset, entry_size);
       return GRAPH_FAILED;
     }
 
