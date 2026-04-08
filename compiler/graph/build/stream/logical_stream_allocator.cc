@@ -998,7 +998,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   for (int i = 0; i < (int)streams.size(); i++) {
     std::string str = "";
     for (int j = 0; j < (int)streams[i].size(); j++) {
-      str += (std::to_string(streams[i][j]) + " ");
+      str += (std::to_string(node_map[streams[i][j]]->GetOpDesc()->GetId()) + " ");
     }
     GELOGI("stream %d : %s", i, str.c_str());
   }
