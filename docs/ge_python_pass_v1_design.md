@@ -1305,214 +1305,78 @@ A 在本地拆分 bridge `.so` 与 loader 时，可先不依赖 `_ge_pass_native
 - 给出用户使用文档
 - 完成单测与集成验证
 
-## 13. 分阶段实施建议
+## 13. 协作与推进方式
 
 说明：
 
-- 本设计文档负责阶段定义、接口边界、A/B 协作约束与验收口径
-- `PLAN.md` 只负责维护按阶段拆开的 checklist 与当前完成状态
+- 本设计文档负责维护长期稳定的架构边界、A/B 协作约束、接口冻结点和验收原则
+- `PLAN.md` 是唯一的阶段进展、checklist 与完成状态来源
+- 阶段目标、A/B 子目标、已完成/未完成状态后续只在 `PLAN.md` 更新；本设计文档不再重复维护同类进度信息
 
-### 13.1 并发拆分原则
+### 13.1 协作总原则
 
-建议按两条并行工作流推进，尽量做到“文件写集分离、接口先冻结、每两周形成一次可验收增量”。
+建议持续按两条并行工作流推进，但以“接口先冻结、写集尽量分离、阶段状态统一回写 `PLAN.md`”为基本原则。
 
-并行拆分遵循以下原则：
+并行协作遵循以下约束：
 
-- 先冻结两类公共接口，再并发开发：
+- 先冻结公共接口，再并发开发：
   - `ge.pass._bridge` 与 native bridge 之间的 descriptor / callback 协议
-  - `ge.graph` / `ge.es` 需要补齐的最小 Python API 清单
-- Python 层与 native 层尽量使用不同写集，减少联调前的代码冲突。
-- 每个阶段都可以做阶段内验收，但正式里程碑验收以“双周节点”为主，分别落在阶段二和阶段四结束时。
-- 阶段一到阶段四按“先接口、再单链路、再全类型、再交付”的顺序推进，避免同时铺太多高风险改动。
+  - `ge.graph` / `ge.es` / `_ge_pass_native.so` 对 Python 可见的最小接口
+- 进度跟踪统一维护在 `PLAN.md`
+- 设计文档只保留长期有效的边界，不保留“谁完成了哪一项”的过程性记录
+- 阶段验收可以按阶段逐步执行，但是否“阶段完成”以 `PLAN.md` 的 checklist 为准
 
-### 13.2 并行工作流 A：native bridge 与注册核心
+### 13.2 A/B 工作流边界
 
-该工作流聚焦 C++/pybind/运行时接入，负责打通真正的执行链路。
+两条工作流的长期边界如下：
 
-建议承接内容如下：
+- A 聚焦 compiler / native bridge / loader / adapter / fallback / 现有 `ge.graph.Graph` 接入
+- B 聚焦 `_ge_pass_native.so`、`base.py`、`PassContext` / `MatchResult`、Python sample 与 Python API 补齐
 
-- `FusionBasePass` / `PatternFusionPass` / `DecomposePass` 的 C++ bridge
-- `CreateFusionPassFn + TLS 创建上下文 + 进程级注册表`
-- pybind native 模块
-- session、内存管理、GIL 与锁、异常隔离
-- `MatchResult`、pattern / replacement 的 native 适配
-- `--py_pass_path`、`--py_pass_module` 的 GE / ATC 参数接入
-- native 构建、wheel 中 native 子包装配、fallback 编译入口
+与当前实现直接相关的固定边界如下：
 
-建议主要修改以下文件：
+- A 负责 `libge_python_pass_bridge.so`、`pass_plugin_loader`、`ge_compiler.so` 稳定 ABI，以及现有 `ge.graph.Graph` 的 borrowed view 接入
+- B 负责 `_ge_pass_native.so`、`base.py`、`PassContext` / `MatchResult` 的 native-backed 形态，以及 sample / Python API 的后续补齐
+- `Graph` 优先复用当前已经存在的 `ge.graph.Graph`
+- `_ge_pass_native.so` 不再引入第二套用户可见的 `Graph` 类型
+- A 不拥有 `base.py`
+- B 不拥有 `libge_python_pass_bridge.so`
 
-- `inc/external/ge/fusion/pass/fusion_pass_reg.h`
-- `compiler/graph/fusion/pass/fusion_pass_reg.cc`
-- `compiler/graph/fusion/pass/pass_registry.cc`
-- `api/python/ge/ge_api_c_wrapper/py_pass_bridge.{h,cc}`
-- `api/python/ge/ge_api_c_wrapper/*.cc`
-- `api/python/ge/CMakeLists.txt`
-- `api/python/ge/ge_api_c_wrapper/CMakeLists.txt`
-- `api/atc/main_impl.cc`
+### 13.3 阶段推进与交付方式
 
-### 13.3 并行工作流 B：Python API、样例与验证
+后续阶段按下面的推进顺序协作：
 
-该工作流聚焦 Python 用户接口、开发体验和验证资产，负责把“可写、可测、可交付”这条链补齐。
+1. 先冻结阶段边界与完成定义，并写入 `PLAN.md`
+2. 再冻结 A/B 之间的最小接口
+3. 各自按写集并行开发
+4. 合流时优先完成测试内 sample 和定向验证
+5. 通过后把 checklist 状态更新回 `PLAN.md`
 
-建议承接内容如下：
+对阶段定义本身，建议保持以下长期顺序：
 
-- `ge.pass` Python 包
-- bootstrap / registry / decorator / descriptor
-- `ge.graph` Python wrapper 补齐
-- `TensorDesc` / `Shape` / `Node` 的 Python 侧接口整理
-- 9 个 Python sample 对照版
-- Python UT、样例验证脚本、用户文档
-- `setup.py` 中 Python 包组织、entry_points、开发态加载逻辑
+- `FusionBasePass` 正式打通
+- `PatternFusionPass` 打通
+- `DecomposePass` 打通
+- fallback 与预制版本打通
+- sample 的 Python 等价实现
+- 配套文档、验证与交付资料完成
 
-建议主要修改以下文件：
+这些阶段的详细子项、状态和阻塞项统一引用 `PLAN.md`，不在设计文档中再次展开。
 
-- `api/python/ge/setup.py`
-- `api/python/ge/ge/__init__.py`
-- `api/python/ge/ge/pass/*`
-- `api/python/ge/ge/graph/graph.py`
-- `api/python/ge/ge/graph/node.py`
-- `api/python/ge/ge/graph/tensor.py`
-- `api/python/ge/ge/_capi/pygraph_wrapper.py`
-- `examples/fusion_pass/*/python/*`
-- `api/python/ge/tests/*`
-- `tests/ge/python_pass/*`
-- `docs/ge_python_pass_v1_design.md`
+### 13.4 阶段验收与文档同步
 
-### 13.4 阶段一
+每个阶段收口时，建议同步完成以下动作：
 
-目标是先把 Python API 形态稳定下来，并冻结两条并发工作流之间的接口。
+- 更新 `PLAN.md` 中对应 checklist 的完成状态
+- 若接口边界发生变化，再更新本设计文档
+- 若只是状态变化，不再修改本设计文档中的阶段说明
+- 为阶段验收沉淀最小验证命令、结果摘要和已知阻塞项
 
-本阶段建议完成：
+这样可以保证：
 
-工作流 A：
-
-- 定义 native bridge 与 `ge.pass._bridge` 之间的 descriptor / callback 协议
-- 明确 `CreateFusionPassFn + TLS 创建上下文 + 进程级注册表` 的最小实现边界
-- 梳理 `FusionBasePass` 首条链路所需的 C++ 注册与创建路径
-- 输出 pybind native 模块的最小边界，明确哪些对象由 pybind 承载，哪些继续走 C wrapper
-
-工作流 B：
-
-- 落 `ge.pass` Python 包骨架
-- 落 bootstrap、registry、decorator、descriptor 的 Python 侧实现
-- 落 graph wrapper 最小补齐方案
-- 冻结 `ge.graph` / `ge.es` 最小能力清单
-- 给出至少 2 个 Python sample 的原型写法，验证接口风格是否顺手
-
-本阶段结束时，应能做到：
-
-- Python sample 能在纯 Python mock 环境完成导入与注册
-- 环境变量主路径发现机制完成 Python 侧单测，`entry_points` 留到后续阶段
-- 不依赖 native bridge，也能验证 Python API 设计没有明显阻塞点
-
-### 13.5 阶段二
-
-目标是打通第一条端到端链路，并形成第一次正式验收版本。
-
-本阶段建议完成：
-
-工作流 A：
-
-- 落 `FusionBasePass` 所需的 C wrapper
-- 落 pybind bridge
-- 落上层统一 pass 插件加载入口
-- 打通 descriptor 到 C++ 注册链路
-- 接入最小 session、内存管理、锁/GIL 策略
-- 打通 `FusionBasePass` 的 create / execute / destroy 全链路
-
-工作流 B：
-
-- 完成 `ge.pass` 首版可用实现，并与 native bridge 协议对齐
-- 完成环境变量主路径的真实加载逻辑
-- 提供至少 1 个 `FusionBasePass` Python sample
-- 补齐 `FusionBasePass` 所需的 Python 侧最小 graph API
-- 落首批 Python 单测和样例验证脚本
-
-本阶段结束时，应能做到：
-
-- 至少 1 个 `FusionBasePass` Python sample 端到端跑通
-- Python 异常传播、导入失败隔离、重复初始化幂等具备可测结果
-- 形成第一批可联调的 native + Python 组合产物
-
-### 13.6 阶段三
-
-目标是覆盖三类 pass，并把核心 wrapper 缺口补齐。
-
-本阶段建议完成：
-
-工作流 A：
-
-- 打通 `PatternFusionPass` 的 native bridge
-- 打通 `DecomposePass` 的 native bridge
-- 接入 `MatchResult`
-- 补齐 pattern / match / replacement 三段所需的 native 适配
-- 补齐 `GeUtils.InferShape` 与 `GeUtils.CheckNodeSupportOnAicore` 的 native 暴露
-
-工作流 B：
-
-- 补齐 `Node` / `TensorDesc` / `Shape` / `GeUtils` 相关 Python 接口
-- 完成 `PatternFusionPass` 与 `DecomposePass` 的 Python 基类与回调协定
-- 开始迁移全部 9 个 sample，并优先迁移能覆盖核心语义的样例
-- 补齐 `MatchResult` 的 Python 侧可读包装
-- 增补集成测试和异常路径测试
-
-本阶段结束时，应能做到：
-
-- 三类 pass 都具备可执行的 Python 示例
-- `PatternFusionPass` 的 pattern / match / replacement 三段语义可测
-- `DecomposePass` 的 `meet_requirements` / `replacement` 可测
-
-### 13.7 阶段四
-
-目标是形成可交付版本，并完成第二次正式验收。
-
-本阶段建议完成：
-
-工作流 A：
-
-- 接入 `--py_pass_path`、`--py_pass_module` 的 GE / ATC 参数
-- 完成 native 子 wheel 组装
-- 打通版本选择与 fallback 编译主流程
-- 收口 bridge 卸载、重复加载、异常隔离等稳定性问题
-
-工作流 B：
-
-- 完成 9 个 sample 的 Python 对照版
-- 完成 Python 单测、集成测试、打包与安装测试
-- 完成 `entry_points` 自动发现与环境变量主路径验证
-- 完成用户文档、样例文档和开发说明
-
-本阶段结束时，应能做到：
-
-- 9 个 sample 全部提供 Python 对照版
-- 开发态与发布态两条使用路径都可验证
-- 形成可用于评审和试用的交付件
-
-### 13.8 扩展阶段：`REGISTER_CUSTOM_PASS`
-
-目标是在不新增第二套 Python bridge 的前提下，把 legacy custom pass 也纳入同一套 Python 化基础设施。
-
-本阶段建议完成：
-
-工作流 A：
-
-- 接入 `REGISTER_CUSTOM_PASS` 所在执行链路
-- 新增 `PythonLegacyCustomPassAdapter`
-- 复用现有 descriptor / TLS / bridge / session / `instance_id` 机制
-- 补齐 legacy custom pass 所需的 C++ 适配层
-
-工作流 B：
-
-- 扩展 Python 注册元数据以覆盖 legacy custom pass 所需字段
-- 提供至少 1 个 `REGISTER_CUSTOM_PASS` 的 Python 示例
-- 补齐 legacy custom pass 对应的 Python 单测与集成测试
-- 更新用户文档，说明三类 pass 与 legacy custom pass 的使用差异
-
-本阶段结束时，应能做到：
-
-- `REGISTER_CUSTOM_PASS` 具备 Python 化能力
-- 不新增第二套 Python bridge / registry / bootstrap
-- 与三类 pass 共享同一套生命周期和实例隔离语义
+- `PLAN.md` 反映实时进度
+- 设计文档保持稳定，不被过程性状态污染
+- A/B 在联调时始终有唯一的进展来源
 
 ## 14. 验证与验收要求
 
@@ -1544,63 +1408,48 @@ V1 的测试建议分四层组织：
   - 无匹配版本时 fallback 编译
   - 开发态路径 / 模块直传
 
-### 14.2 阶段验收口径
+### 14.2 阶段验收原则
 
-每个阶段都可以做阶段内验收，建议采用“必过项 + 可选项”方式。
+每个阶段的完成定义、A/B 子目标、状态和阻塞项统一以 `PLAN.md` 为准，本设计文档不再重复维护“阶段一/阶段二/阶段三”的硬编码验收节点。
 
-阶段一验收必过项：
+阶段验收建议统一采用以下结构：
 
-- `ge.pass` 包可导入
-- 装饰器注册链路可用
-- 四种发现机制具备 Python 单测
-- 至少 2 个 Python sample 能在 mock runner 中完成注册
+- 完成定义：
+  - 直接引用 `PLAN.md` 中对应阶段的“阶段完成定义”
+- 必过验证：
+  - 至少覆盖一条正向主链路
+  - 至少覆盖该阶段新增接口的异常路径或失败隔离
+  - 至少覆盖生命周期、重复加载或资源释放中与该阶段直接相关的部分
+- 收口要求：
+  - `PLAN.md` 对应 checklist 状态完成更新
+  - 设计文档中受影响的接口边界、装载关系或职责分工完成同步
+  - 阶段验收记录中保留验证命令、结果摘要和已知阻塞项
 
-阶段二验收必过项：
+另外需要遵循一个约束：
 
-- `FusionBasePass` 端到端打通
-- 路径模式与模块模式可真实驱动 native bridge
-- Python pass 导入失败可隔离
-- Python pass 执行异常可隔离
-- 重复初始化不崩溃
+- 某项能力属于哪个阶段，就在哪个阶段验收，不提前并入其他阶段
+- 例如 `entry_points`、预制版本、多版本 native 产物、fallback 等产品化能力，应以 `PLAN.md` 中对应阶段为准，而不是提前写入前置阶段的完成标准
 
-阶段三验收必过项：
+### 14.3 里程碑组织建议
 
-- `PatternFusionPass` 可执行
-- `DecomposePass` 可执行
-- `MatchResult` 可读命中节点与 captured tensor
-- `GeUtils.InferShape` 与 `GeUtils.CheckNodeSupportOnAicore` Python wrapper 可用
+考虑到项目以“两周”为节奏推进，正式里程碑建议按 `PLAN.md` 当前优先级动态组织，而不是在本设计文档中写死“某两个阶段必须绑在一起验收”。
 
-阶段四验收必过项：
+建议每个里程碑遵循以下原则：
 
-- 9 个 sample 的 Python 对照版全部可执行
-- `entry_points` 自动发现可用
-- 环境变量兜底可用
-- wheel 打包和安装链路可验证
-- 无匹配版本时 fallback 可用或至少具备可复现实验结果
+- 一个里程碑尽量只收口 `1~2` 个可以形成闭环的主题
+- 优先围绕当前主目标组织，例如：
+  - `FusionBasePass` 闭环
+  - `PatternFusionPass` 闭环
+  - `DecomposePass` 闭环
+  - fallback / 预制版本闭环
+  - sample 与交付资料闭环
+- 每个里程碑都应输出：
+  - 本轮完成的 checklist delta
+  - 定向验证命令与结果摘要
+  - 仍然存在的阻塞项
+  - 下一里程碑的交接前提
 
-### 14.3 双周里程碑验收
-
-考虑到项目以“两周”为节奏推进，建议把正式验收节点落在阶段二和阶段四结束时。
-
-第一个双周验收点对应阶段一 + 阶段二：
-
-- 目标：形成第一条完整链路
-- 通过标准：
-  - `FusionBasePass` 端到端跑通
-  - Python API 和 native bridge 的接口已冻结
-  - 环境变量主路径具备真实可用性
-  - Python 单测与 native 核心单测形成首批稳定用例
-
-第二个双周验收点对应阶段三 + 阶段四：
-
-- 目标：形成可交付版本
-- 通过标准：
-  - 三类 pass 全覆盖
-  - 9 个 sample 完整跑通
-  - 开发态与发布态都具备验证结果
-  - 打包、安装、fallback、异常隔离有完整测试记录
-
-扩展阶段验收建议单独进行，不与阶段四的首批交付验收绑死。原因是 `REGISTER_CUSTOM_PASS` 复用度高，但执行路径与首批三类 pass 不同，单独验收更有利于控制风险和排查边界问题。
+扩展项建议单独组织里程碑，不与 V1 主链路验收强绑定。例如 `REGISTER_CUSTOM_PASS` 更适合在主链稳定后单独验收。
 
 ### 14.4 建议验收输出物
 
@@ -1624,70 +1473,30 @@ V1 的测试建议分四层组织：
 
 V1 最终建议按以下维度做总体验收：
 
-- 开发态环境变量主路径可用
-- `entry_points` 自动发现可用
-- 环境变量主路径可用
-- `FusionBasePass` 可执行
-- `PatternFusionPass` 可执行
-- `DecomposePass` 可执行
-- `GeUtils.InferShape` Python wrapper 可用
-- `GeUtils.CheckNodeSupportOnAicore` Python wrapper 可用
-- Python pass 导入失败可隔离
-- Python pass 执行异常可隔离
-- 无匹配版本时 fallback 可用
+- 发现与装载：
+  - 当前纳入范围的发现机制与 `PLAN.md` 一致，并且与用户文档口径一致
+  - 若本轮纳入 `entry_points`、预制版本或 fallback，则对应链路具备独立验收记录
+- 三类 pass 主链：
+  - `FusionBasePass`、`PatternFusionPass`、`DecomposePass` 在各自纳入范围内可发现、注册、创建和执行
+- Python / native wrapper：
+  - `Graph`、`PassContext`、`MatchResult` 以及阶段所需 helper 具备对应能力
+- 稳定性：
+  - Python pass 导入失败可隔离
+  - Python pass 执行异常可隔离
+  - 生命周期、重复加载、资源释放语义具备验证记录
+- 交付与资料：
+  - `PLAN.md`、设计文档、sample、验证记录和限制说明保持一致
 
-### 14.6 当前实现与待完成差异
+### 14.6 阶段进展引用
 
-截至当前阶段，已经打通并完成验证的主链是：
+当前阶段完成状态、A/B 子目标、未完成项和阻塞项不在本设计文档中重复维护，统一以 `PLAN.md` 为准。
 
-- `FusionBasePass` 的最小端到端链路
-- Python 侧环境变量主路径发现
-- C++ 侧 `PassRegistry -> FusionPassExecutor -> adapter -> pybind bridge -> Python pass` 的端到端 UT
+本设计文档只保留以下长期验收要求：
 
-当前已具备的实现特征：
-
-- `PassRegistry` 已支持 Python descriptor 注册与创建期 TLS 上下文
-- 已有 `PythonFusionBasePassAdapter`
-- 已有独立 `libge_python_pass_bridge.so` 及其 loader / C ABI
-- Python 侧已有 `bootstrap / registry / _bridge`
-- `FusionBasePass` 相关 Python 单测与 C++ 端到端 UT 已可通过
-- `FusionBasePass` 已收敛到“静态 `descriptor_key` + 动态 `instance_id`”模型，adapter 默认独占自己的 Python pass 实例，不再复用共享 holder
-- Python bridge 的公开接口已收口到正式生命周期方法，不再暴露 `Reset...ForUt` 这类测试专用 API；UT 通过复用 `UnloadPythonFusionBasePasses()` 做清理
-- `ge_compiler.so` 已不再直接链接 `Python3::Python`；Python 版本敏感依赖已收敛到 `libge_python_pass_bridge.so`
-- 当前第一批本地验证仍先不依赖 `_ge_pass_native.so`，`PatternFusionPass` 的最终验收仍需等 B 的 native helper 合流
-
-当前仍待完成的关键项包括：
-
-- `PatternFusionPass` 的 native bridge 与 Python 执行链路
-- `DecomposePass` 的 native bridge 与 Python 执行链路
-- `MatchResult`、`Graph/Node/Tensor/TensorDesc/Shape` 的正式 wrapper
-- 环境变量主路径与后续 `entry_points` 的产品化入口
-- 让 `libge_python_pass_bridge.so` 与 `_ge_pass_native.so` 形成正式的 bridge artifact set，并补齐同目录装载 / fallback / manifest 协议
-- 多版本 native 子 wheel 与 fallback codegen
-- `PatternFusionPass`、`DecomposePass`、`REGISTER_CUSTOM_PASS` 继续沿用“静态 `descriptor_key` + 动态 `instance_id`”模型完成收敛
-- 更完整的 session / 生命周期 / 卸载语义产品化落地
-- `REGISTER_CUSTOM_PASS` 的后续扩展支持
-
-结合当前方案选择，后续实现任务还需要特别补齐：
-
-- 新增 `PythonPatternFusionPassAdapter`，并明确其只覆盖 `Patterns()` / `MeetRequirements()` / `Replacement()`
-- 新增 `PythonDecomposePassAdapter`，并明确其只覆盖 `MeetRequirements()` / `Replacement()`
-- 为 `MatchResult`、`Pattern`、`replacement graph` 补专用的 Python/C++ 转换层
-- 在 bridge 中为三类 pass 分别提供更细粒度的回调入口，而不是继续复用 `FusionBasePass` 当前的单一 `run()` 调用路径
-- 明确 `libge_python_pass_bridge.so`、`_ge_pass_native.so`、`ge_compiler.so` 稳定核心三者之间的职责边界，避免后续在 `ge_compiler.so` 中继续堆积 Python 版本敏感逻辑
-
-当前联调分工也需要明确：
-
-- A 先完成独立 `libge_python_pass_bridge.so`、loader、fallback 装载与 `FusionBasePass` 回归验证
-- B 并行完成 `_ge_pass_native.so`、`Graph` / `PassContext` / `MatchResult` wrapper 与 `base.py` 的 native-backed 接入
-- `PatternFusionPass` 的正式端到端验收以两边合流后的 bridge artifact set 为准
-
-另外需要特别说明的是：
-
-- `FusionBasePass` 这条链已经不再使用“一个静态 key 对应一份共享 Python 实例”的旧语义
-- 本文档定义的“静态 `descriptor_key` + 动态 `instance_id`”模型已在 `FusionBasePass` 上落地
-- 后续阶段需要让 `PatternFusionPass`、`DecomposePass` 与 `REGISTER_CUSTOM_PASS` 对齐这套模型，避免把“Python pass 必须无状态”固化成产品约束
-- `REGISTER_CUSTOM_PASS` 的设计也以这一目标为前提，不应再引入“一个静态 key 对应一份共享 Python 实例”的旧语义
+- 每个阶段收口时必须同步更新 `PLAN.md`
+- 若接口、职责边界或装载关系发生变化，必须同步更新本设计文档
+- 若只是任务状态变化，只更新 `PLAN.md`
+- 阶段验收需要沉淀验证命令、结果摘要和已知阻塞项
 
 ## 15. 风险与关注点
 
