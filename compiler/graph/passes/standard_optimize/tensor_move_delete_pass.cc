@@ -221,7 +221,12 @@ Status TraceRealSourceNode(const NodePtr &start_node, int32_t index, std::vector
       GE_ASSERT_SUCCESS(JumpInPartitionedCallToTraceSource(cur_node, cur_out_idx, source_path, cur_in_anchor));
       continue;
     }
-    // 4. RefOp透传逻辑
+    // 4. 遇到上游 TensorMove 直接停止，避免被通用 reuse/ref 规则继续穿透
+    if (IsTensorMove(cur_node)) {
+      LogTraceRealSourcePath(start_node, index, source_path);
+      return SUCCESS;
+    }
+    // 5. RefOp透传逻辑
     if (peer_out_anchor != nullptr) {
       int32_t reuse_in_idx = -1;
       if (GraphUtils::IsRefFromInput(peer_out_anchor, reuse_in_idx)) {
