@@ -39,6 +39,15 @@ enum UpdatePairedInputIndex {
   UPDATE_PRD_IT_IDX_NUM = 7
 };
 
+struct HcclOpExecResParams {
+  std::string tag;
+  std::vector<rtStream_t> streams;
+  void** streamArray;
+  size_t streamCount;
+  void* scratchMemAddr;
+  uint64_t scratchMemSize;
+};
+
 // Ge适配的类
 class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
  public:
@@ -142,14 +151,17 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
                                         u32 &propValue);
   HcclResult GetJsonProperty(const nlohmann::json &obj, const char *propName, nlohmann::json &propValue);
   HcclResult CheckOfflineDevTypeIsSame(const ge::GETaskInfo &task);
+  HcclResult PrepareOpExecutionParams(const std::vector<std::string> &tagVec,
+                                       const ge::GETaskKernelHcclInfo &hcclInfo,
+                                       HcclOpExecResParams &resParams);
 
   HcclResult HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, void *&outputDataPtr, u64 count,
-                               HcclDataType dataType, rtStream_t streamMain, std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
+                               HcclDataType dataType, rtStream_t streamMain, HcclOpExecResParams &resParams);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
                                u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain,
-                               std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
+                               HcclOpExecResParams &resParams);
   HcclResult RefreshAllgatherOutputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                         const std::string &sGroup, void *&outputAddr, u64 outputOffset, u64 curSize,
                                         u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,
@@ -167,7 +179,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomReduceScatterLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                    const int64_t &comm, const std::string &group, void *&inputDataPtr,
                                    void *&outputDataPtr, u64 count, HcclDataType dataType, HcclReduceOp reduceType,
-                                   rtStream_t streamMain);
+                                   rtStream_t streamMain, HcclOpExecResParams &resParams);
   HcclResult RefreshReduceScatterInputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                            const std::string &sGroup, void *&inputAddr, u64 inputOffset, u64 curSize,
                                            u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,
@@ -179,17 +191,14 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomSendLoop(
     const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm, const std::string &group,
     void *&inputDataPtr, u64 count, HcclDataType dataType, u32 &destRank,
-    const std::string &groupName, rtStream_t streamMain, const char* tag,
-    void** streamArray, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize);
+    const std::string &groupName, rtStream_t streamMain, HcclOpExecResParams &resParams);
   HcclResult HcomReceiveLoop(
     const std::vector<std::string> &tagVec, u32 &srTag, u32 shapeType, const int64_t &comm, const std::string &group,
     void *&outputDataPtr, u64 count, HcclDataType dataType, u32 &srcRank,
-    const std::string &groupName, rtStream_t streamMain, const char *tag,
-    void** streamArray, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize);
+    const std::string &groupName, rtStream_t streamMain, HcclOpExecResParams &resParams);
   HcclResult HcomBroadcastLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, u64 count, HcclDataType dataType,
-                               u32 root, rtStream_t streamMain, std::vector<rtStream_t> &streams,
-                               void* scratchMemAddr, uint64_t scratchMemSize);
+                               u32 root, rtStream_t streamMain, HcclOpExecResParams &resParams);
   HcclResult CheckHcomOpMemSize(DevType deviceType, u64 countLeft, u32 unitSize, u64 cclBufferSize);
   HcclResult CheckTensorNumAndTensorSize(const ge::GETaskInfo &task, u64 count, u32 unitSize, u64 commInputSize);
   HcclResult CreateIndirectCCLbuf();

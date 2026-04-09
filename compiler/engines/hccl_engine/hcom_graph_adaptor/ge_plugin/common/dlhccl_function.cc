@@ -163,6 +163,9 @@ HcclResult DlHcclFunction::init() {
 
   dlHcclReduceGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, HcclReduceOp, uint32_t, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclReduceGraphMode");
   CHK_PTR_NULL(dlHcclReduceGraphModeFunc);
+  
+  dlHcclReduceScatterGraphModeFunc = (HcclResult (*)(void *, void *, uint64_t, HcclDataType, HcclReduceOp, const char *, void *, const char *, void **, size_t, void *, uint64_t))dlsym(dl_hccl_handle, "HcclReduceScatterGraphMode");
+  CHK_PTR_NULL(dlHcclReduceScatterGraphModeFunc);
 
   return HCCL_SUCCESS;
 }
@@ -338,4 +341,8 @@ HcclResult DlHcclFunction::dlHcclReduceGraphMode(void *sendBuf, void *recvBuf, u
                                                  const char *group, void *stream, const char *optag, void **streams, size_t streamCount,
                                                  void *scratchMemAddr, uint64_t scratchMemSize) {
   return dlHcclReduceGraphModeFunc(sendBuf, recvBuf, count, dataType, op, root, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
+}
+
+HcclResult DlHcclFunction::dlHcclReduceScatterGraphMode(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize) {
+    return dlHcclReduceScatterGraphModeFunc(sendBuf, recvBuf, recvCount, dataType, op, group, stream, optag, streams, streamCount, scratchMemAddr, scratchMemSize);
 }

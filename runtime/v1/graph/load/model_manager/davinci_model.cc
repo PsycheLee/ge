@@ -458,7 +458,7 @@ void DavinciModel::ClearTaskAddrs() {
 
 void DavinciModel::UnbindHcomStream() {
   for (size_t i = 0U; i < all_hccl_stream_list_.size(); ++i) {
-    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, all_hccl_stream_list_[i]) != ACL_SUCCESS,
+    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, all_hccl_stream_list_[i]) != RT_ERROR_NONE,
                "Unbind hccl stream from model failed, Index: %zu", i);
   }
 }
@@ -719,10 +719,10 @@ Status DavinciModel::BindModelStream() {
     auto stream_id = pair.second;
     const auto bind_flag =
         (active_stream_indication_.count(stream_id) == 0U) ?
-        ACL_MODEL_STREAM_FLAG_HEAD : ACL_MODEL_STREAM_FLAG_DEFAULT;
-    GELOGI("aclmdlRIBindStream[%zu] stream: %p, flag: %#x",
+        RT_HEAD_STREAM : RT_INVALID_FLAG;
+    GELOGI("rtModelBindStream[%zu] stream: %p, flag: %#x",
         stream_id, stream_list_[stream_id], static_cast<uint32_t>(bind_flag));
-    GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_,
+    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_,
         stream_list_[stream_id], static_cast<uint32_t>(bind_flag)));
   }
   is_stream_list_bind_ = true;
@@ -934,10 +934,12 @@ Status DavinciModel::SetTSDevice() {
 Status DavinciModel::OpDebugRegister() {
   if (GetDumpProperties().IsOpDebugOpen() && (!is_op_debug_reg_)) {
     const uint32_t op_debug_mode = GetDumpProperties().GetOpDebugMode();
-    const auto ret = opdebug_register_.RegisterDebugForModel(rt_model_handle_, op_debug_mode, data_dumper_);
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Call][RegisterDebugForModel] Register known shape op debug failed, ret: 0x%X", ret);
-      return ret;
+    if (!IsDumpOpWithAdump()) {
+      const auto ret = opdebug_register_.RegisterDebugForModel(rt_model_handle_, op_debug_mode, data_dumper_);
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Call][RegisterDebugForModel] Register known shape op debug failed, ret: 0x%X", ret);
+        return ret;
+      }
     }
     is_op_debug_reg_ = true;
   }
@@ -946,7 +948,9 @@ Status DavinciModel::OpDebugRegister() {
 
 void DavinciModel::OpDebugUnRegister() {
   if (is_op_debug_reg_) {
-    opdebug_register_.UnregisterDebugForModel(rt_model_handle_);
+    if (!IsDumpOpWithAdump()) {
+      opdebug_register_.UnregisterDebugForModel(rt_model_handle_);
+    }
     is_op_debug_reg_ = false;
   }
   return;
@@ -5705,23 +5709,23 @@ void DavinciModel::UnbindTaskSinkStream() {
       // unbind rt_model_handle and streams
       auto stream_id = iter.first;
       GE_LOGE_IF(static_cast<size_t>(stream_id) >= stream_list_.size(), "stream id %zu is invalid", stream_id);
-      GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, stream_list_[stream_id]) != ACL_SUCCESS,
+      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, stream_list_[stream_id]) != RT_ERROR_NONE,
                  "Unbind stream from model failed! Index: %zu", stream_id);
     }
   }
 
   if (is_inner_model_stream_) {
     if ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty()) || is_stream_sync_timeout_) {
-      GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_model_stream_) != ACL_SUCCESS, "Unbind stream failed!");
+      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_model_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
     }
   }
 
   if (is_pure_head_stream_ && (rt_head_stream_ != nullptr)) {
-    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_head_stream_) != ACL_SUCCESS, "Unbind stream failed!");
+    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_head_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
   }
 
   if (rt_entry_stream_ != nullptr) {
-    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_entry_stream_) != ACL_SUCCESS, "Unbind stream failed!");
+    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_entry_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
   }
   GELOGD("Npu model: %u success to unbind streams.", model_id_);
 }
@@ -6278,7 +6282,7 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
       GELOGI("Start to SaveDumpTask for op[%s], task_type[%u]", op_desc->GetName().c_str(),
              static_cast<uint32_t>(task_type));
       SaveDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(),
-                   {}, task_info.GetCustToRelevantOffset(), task_type);
+                   {}, task_info.GetCustToRelevantOffset(), task_type, reinterpret_cast<rtStream_t>(const_cast<TaskInfo&>(task_info).GetTaskStream()));
     }
   }
 
@@ -6296,7 +6300,7 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
     GELOGI("Start to SavePrintDumpTask for op[%s], task_type[%u]", op_desc->GetName().c_str(),
            static_cast<uint32_t>(task_type));
     SavePrintDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(), {},
-                      task_type);
+                      task_type, reinterpret_cast<rtStream_t>(const_cast<TaskInfo&>(task_info).GetTaskStream()));
     SavePrintWorkInfo(op_desc);
   }
 
@@ -7833,8 +7837,8 @@ Status DavinciModel::AddHeadStream() {
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_head_stream_, runtime_model_id_, priority_,
                                                                       RT_STREAM_PERSISTENT));
-    GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_head_stream_,
-        static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_DEFAULT)));
+    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_head_stream_,
+        static_cast<uint32_t>(RT_INVALID_FLAG)));
     is_pure_head_stream_ = true;
 
     for (const auto &s : active_stream_list_) {
@@ -7853,8 +7857,8 @@ Status DavinciModel::AddHeadStream() {
   // Create entry stream active head stream. AICPU stream.
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
                                                                     RT_STREAM_AICPU));
-  GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_entry_stream_,
-      static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_HEAD)));
+  GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_entry_stream_,
+      static_cast<uint32_t>(RT_HEAD_STREAM)));
   return SUCCESS;
 }
 
@@ -8119,7 +8123,7 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
   data_dumper_.SetOmName(om_name_);
   data_dumper_.SetComputeGraph(graph);
   data_dumper_.SetRefInfo(saved_task_addrs_);
-
+  
   int32_t tmp_device_id = -1;
   GE_CHK_RT_RET(aclrtGetDevice(&tmp_device_id));
   data_dumper_.SetDeviceId(static_cast<uint32_t>(tmp_device_id));
@@ -9055,9 +9059,9 @@ Status DavinciModel::LaunchFromPlatformSo(const std::string &platform_so_path) {
 
 Status DavinciModel::LaunchFromOpMasterSo() {
   GELOGI("Launch cust platform infos from op master so.");
-  rtBinHandle platform_bin_handle = ModelManager::GetInstance().GetPlatformBinHandle();
+  aclrtBinHandle platform_bin_handle = ModelManager::GetInstance().GetPlatformBinHandle();
   GE_ASSERT_NOTNULL(platform_bin_handle, "Failed to get platform infos bin handle");
-  rtFuncHandle platform_func_handle = KernelHandleUtils::GetCustAicpuFuncHandle(platform_bin_handle,
+  aclrtFuncHandle platform_func_handle = KernelHandleUtils::GetCustAicpuFuncHandle(platform_bin_handle,
       "CustPlatformInfo", kAicpuCustLoadPlatformInfo);
   GE_ASSERT_NOTNULL(platform_func_handle);
   for (const auto &it : cust_platform_infos_addr_to_launch_) {
