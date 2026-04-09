@@ -64,11 +64,6 @@ def run_fusion_base_pass(instance_id: str, graph: Any, context: Optional[Any] = 
         raise KeyError(f"python pass holder is not created: {instance_id}")
     if isinstance(context, PassContext):
         pass_context = context
-    elif isinstance(context, dict):
-        pass_context = PassContext(
-            pass_name=str(context.get("pass_name", "")),
-            options=dict(context.get("options", {})),
-        )
     else:
         pass_context = PassContext()
     return holder.instance.run(graph, pass_context)
