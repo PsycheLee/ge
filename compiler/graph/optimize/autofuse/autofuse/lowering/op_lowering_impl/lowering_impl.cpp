@@ -562,10 +562,24 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
   return GRAPH_SUCCESS;
 }
 
+bool SplitNodePeerinNodeIsBrachNode(const NodePtr &node) {
+  bool node_peerin_node_is_branch = false;
+  for (auto in_node : node->GetInNodesPtr()) {  
+    GE_ASSERT_NOTNULL(in_node);
+    if (find(branch_types.begin(), branch_types.end(), in_node->GetType()) != branch_types.end()) {
+      node_peerin_node_is_branch = true;
+      GELOGI("peerin nodes is branch type: %s", node->GetName().c_str());
+      break;
+    }
+  }
+  return node_peerin_node_is_branch;
+}
+
 graphStatus LowerSplitToNormalSplit(const NodePtr &node, std::vector<ge::Expression> &x_dims, int64_t split_dim, const InDataAnchorPtr &x_anchor) {
   GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
   // TODO: LOWERING_WARN_RECORD_REASON
-  if ((node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
+  if ((SplitNodePeerinNodeIsBrachNode(node))
+      || (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
       || ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
           && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput))) {
     GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
