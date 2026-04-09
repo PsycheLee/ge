@@ -17,6 +17,7 @@
 #include "ge_runtime_stub/include/faker/aicore_taskdef_faker.h"
 #include "ge_runtime_stub/include/faker/aicpu_taskdef_faker.h"
 #include "graph/debug/ge_attr_define.h"
+#include "graph/utils/tensor_utils.h"
 
 #include <cinttypes>
 #include <securec.h>
@@ -203,6 +204,58 @@ GeRootModelPtr CreateGeRootModelWithAicoreOp2() {
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
   std::cout << ge_model->GetModelTaskDefPtr()->DebugString() << std::endl;
 
+  return ge_root_model;
+}
+
+GeRootModelPtr CreateGeRootModelWithInternalConstInputs() {
+  auto graph = gert::ShareGraph::AicoreStaticGraph();
+  graph->TopologicalSorting();
+  gert::GeModelBuilder builder(graph);
+  auto ge_root_model =
+      builder
+          .AddTaskDef("Add",
+                      gert::AiCoreTaskDefFaker("add_stub").ArgsFormat("{i_instance0*}{i_instance1*}{o_instance0*}{ws0*}"))
+          .FakeTbeBin({"Add"})
+          .BuildGeRootModel();
+  auto &compute_graph = ge_root_model->GetRootGraph();
+
+  compute_graph->SetGraphUnknownFlag(false);
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      return nullptr;
+    }
+    if ((op_desc->GetType() == DATA)) {
+      op_desc->SetOutputOffset({1024});
+    } else if (op_desc->GetType() == NETOUTPUT) {
+      op_desc->SetInputOffset({1024});
+    } else {
+      op_desc->AppendIrInput("x1", kIrInputRequired);
+      op_desc->AppendIrInput("x2", kIrInputRequired);
+      op_desc->AppendIrOutput("y", kIrOutputRequired);
+      op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
+      op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 1024));
+      op_desc->SetWorkspaceBytes(std::vector<int64_t>(1, 64));
+      op_desc->SetWorkspace(std::vector<int64_t>(1, 0));
+      if (op_desc->GetType() == "Add") {
+        op_desc->SetIsInputConst({true, true});
+        auto input_desc0 = op_desc->MutableInputDesc(0);
+        auto input_desc1 = op_desc->MutableInputDesc(1);
+        if ((input_desc0 == nullptr) || (input_desc1 == nullptr)) {
+          return nullptr;
+        }
+        TensorUtils::SetDataOffset(*input_desc0, 0);
+        TensorUtils::SetDataOffset(*input_desc1, 200704);
+      }
+    }
+  }
+
+  const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  std::vector<uint8_t> weights_value(401408, 1U);
+  ge_model->SetWeight(Buffer::CopyFrom(weights_value.data(), weights_value.size()));
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2048);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weights_value.size());
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
   return ge_root_model;
 }
 
@@ -423,8 +476,8 @@ TEST_F(ProgramGeneratorUt, GenerateResourcesSource_Ok) {
   const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
-Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id)
-  : host_weight_mem_ptr_(host_weight_mem_ptr), session_id_(session_id), kernel_id_(0) {
+Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id)
+  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0) {
   for (size_t i = 0; i < bin_num; ++i) {
     bin_info_map_[std::string(bin_files[i])] = BinDataInfo{bin_data[i], bin_size[i]};
   }
@@ -438,14 +491,7 @@ aclError Om2Model::InitResources() {
   // 1. 创建 model
   OM2_CHK_STATUS(aclmdlRIBuildBegin(&model_handle_, 0));
 
-  // 2. 申请内存
-  OM2_CHK_STATUS(aclrtMallocAlign32(&total_dev_mem_ptr_, 0, ACL_MEM_MALLOC_HUGE_FIRST));
-  OM2_CHK_STATUS(aclrtMallocAlign32(&total_weight_mem_ptr_, 0, ACL_MEM_MALLOC_HUGE_FIRST));
-
-  // 3. 下沉权重
-  OM2_CHK_STATUS(aclrtMemcpy(total_weight_mem_ptr_, 0, host_weight_mem_ptr_, 0, ACL_MEMCPY_HOST_TO_DEVICE));
-
-  // 4. 创建其他资源
+  // 2. 创建其他资源
   // 创建下沉Stream并绑定模型
   uint32_t stream0_flag = ACL_STREAM_PERSISTENT;
   OM2_CHK_STATUS(aclrtCreateStreamWithConfig(&stream_list_[0], 0, stream0_flag));
@@ -467,8 +513,6 @@ aclError Om2Model::ReleaseResources() {
   }
 
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
-  OM2_CHK_STATUS(aclrtFree(total_dev_mem_ptr_));
-  OM2_CHK_STATUS(aclrtFree(total_weight_mem_ptr_));
   for (int i = 0; i < dev_ext_info_mem_ptrs_.size(); i++) {
     if (dev_ext_info_mem_ptrs_[i] != nullptr) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
@@ -646,7 +690,7 @@ class Om2ArgsTable {
 
 class Om2Model {
  public:
-  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id);
   ~Om2Model();
   aclError InitResources();
   aclError RegisterKernels();
@@ -655,11 +699,10 @@ class Om2Model {
   aclError RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data);
   aclError ReleaseResources();
  private:
-  void *host_weight_mem_ptr_;
+  void **constants_;
   aclmdlRI model_handle_;
   std::vector<aclrtStream> stream_list_;
   void *total_dev_mem_ptr_;
-  void *total_weight_mem_ptr_;
   bool is_stream_list_bind_;
   std::unordered_map<std::string, BinDataInfo> bin_info_map_;
   Om2ArgsTable args_table_;
@@ -673,7 +716,7 @@ class Om2Model {
 extern "C" {
 #endif
 
-aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id);
 aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
@@ -1026,11 +1069,11 @@ aclError Om2Model::Run(
 }
 
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
@@ -1066,6 +1109,35 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
   return ACL_SUCCESS;
 })";
   ASSERT_EQ(output.str(), expected + "\n");
+}
+
+TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok_CollectConstMetas) {
+  ProgramGenerator generator;
+  Program program;
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithInternalConstInputs();
+  ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
+  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
+  ASSERT_EQ(generator.GenerateLoadAndRunSource(program), SUCCESS);
+
+  const auto &const_metas = generator.GetConstMetas();
+  ASSERT_EQ(const_metas.size(), 2U);
+  EXPECT_EQ(const_metas[0].index, 0U);
+  EXPECT_EQ(const_metas[0].external, "INTERNAL");
+  EXPECT_EQ(const_metas[0].file_name, "constant_0");
+  EXPECT_EQ(const_metas[0].offset, 0);
+  EXPECT_EQ(const_metas[0].size, 200704);
+  EXPECT_EQ(const_metas[1].index, 1U);
+  EXPECT_EQ(const_metas[1].external, "INTERNAL");
+  EXPECT_EQ(const_metas[1].file_name, "constant_1");
+  EXPECT_EQ(const_metas[1].offset, 200704);
+  EXPECT_EQ(const_metas[1].size, 200704);
+
+  auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
+  ASSERT_FALSE(load_and_run_nodes.empty());
+  std::stringstream output;
+  EmitCodeFromNodes(load_and_run_nodes, output);
+  EXPECT_NE(output.str().find("auto const_0 = constants_[0];"), std::string::npos);
+  EXPECT_NE(output.str().find("auto const_1 = constants_[1];"), std::string::npos);
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
@@ -1205,11 +1277,11 @@ aclError Om2Model::Run(
 }
 
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
@@ -1453,11 +1525,11 @@ aclError Om2Model::Run(
 }
 
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
@@ -1641,11 +1713,11 @@ aclError Om2Model::Run(
 }
 
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
