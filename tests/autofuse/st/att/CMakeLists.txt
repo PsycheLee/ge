@@ -75,6 +75,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/tests/autofuse/st/att/testcase
         ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror
         ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/generator/solver_pass/general_solver
         ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/gen_model_info_content
         ${TOP_DIR}/tests/autofuse/st/att/testcase/source_mirror/util
         ${TOP_DIR}/tests/autofuse/st/att/testcase/scenario

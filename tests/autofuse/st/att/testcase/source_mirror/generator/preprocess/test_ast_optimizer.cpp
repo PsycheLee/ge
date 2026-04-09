@@ -46,18 +46,12 @@ class TestAstOptimizer : public ::testing::Test {
     std::cout << optimized_expr << std::endl;
     EXPECT_NE(optimized_expr, "");
   }
+
+  static const std::string kExpr2;
+  static const std::string kExpr3;
 };
 
-TEST_F(TestAstOptimizer, test_expr0) {
-  ParseAndOptimize("1+s2*8");
-}
-
-TEST_F(TestAstOptimizer, test_expr1) {
-  ParseAndOptimize("32*Ceiling((Min(32,s8)-Min(0,s8))/16)");
-}
-
-TEST_F(TestAstOptimizer, test_expr2) {
-  ParseAndOptimize(
+const std::string TestAstOptimizer::kExpr2 =
       "((32 * Ceiling((((((16 * Ceiling((Ceiling((Min(32, s8) - Min(0, s8))) * Rational(1 , 16))) * z0t_size) + "
       "Ceiling((Min(32, s8) - Min(0, s8))) - (16 * Ceiling((Ceiling((Min(32, s8) - Min(0, s8))) * Rational(1 , 16))))) "
       "* 2) + (((16 * Ceiling((Rational(1 , 16) * s1)) * z0t_size) + s1 - (16 * Ceiling((Rational(1 , 16) * s1)))) * "
@@ -78,12 +72,10 @@ TEST_F(TestAstOptimizer, test_expr2) {
       "Ceiling((Rational(1 , 8) * s5))) + (64 * Ceiling((((8 * Ceiling((Rational(1 , 8) * s5)) * z0t_size) + s5 - (8 * "
       "Ceiling((Rational(1 , 8) * s5)))) * Rational(1 , 4)))) + 32 + Max(8192, Min(65536, Max(16384, (((16 * "
       "Ceiling((Max(Max(Max(Max(Max(Max(Max(Max(0, Ceiling((Min(32, s8) - Min(0, s8)))), s5), s3), s23), s11), s14), "
-      "s17), s20) * Rational(1 , 16)))) + 30) * 64)))))");
-}
+      "s17), s20) * Rational(1 , 16)))) + 30) * 64)))))";
 
-TEST_F(TestAstOptimizer, test_expr3) {
-  ParseAndOptimize(
-      "((32 * Ceiling((((104 * z0t_size) + -1) * Rational(1 , 4)))) + (32 * Ceiling((((104 * z0t_size) + -3) * "
+const std::string TestAstOptimizer::kExpr3 =
+    "((32 * Ceiling((((104 * z0t_size) + -1) * Rational(1 , 4)))) + (32 * Ceiling((((104 * z0t_size) + -3) * "
       "Rational(1 , 4)))) + (32 * Ceiling((((104 * z0t_size) + -7) * Rational(1 , 4)))) + (32 * Ceiling((((112 * "
       "z0t_size) + -3) * Rational(1 , 4)))) + (32 * Ceiling((((112 * z0t_size) + -5) * Rational(1 , 4)))) + (32 * "
       "Ceiling((((120 * z0t_size) + -7) * Rational(1 , 4)))) + (32 * Ceiling((((128 * z0t_size) + -1) * Rational(1 , "
@@ -139,7 +131,22 @@ TEST_F(TestAstOptimizer, test_expr3) {
       "z0t_size) + -7) * 8)), (((64 * z0t_size) + -5) * 8)), (((240 * z0t_size) + -7) * 8)), (((248 * z0t_size) + -7) "
       "* 8)), (((232 * z0t_size) + -3) * 8)), (((280 * z0t_size) + -3) * 8)), (((272 * z0t_size) + -3) * 8)), (((264 * "
       "z0t_size) + -7) * 8)), (((184 * z0t_size) + -3) * 8)), (((168 * z0t_size) + -1) * 8)) * Rational(1 , 16)))) + "
-      "39712)");
+      "39712)";
+
+TEST_F(TestAstOptimizer, test_expr0) {
+  ParseAndOptimize("1+s2*8");
+}
+
+TEST_F(TestAstOptimizer, test_expr1) {
+  ParseAndOptimize("32*Ceiling((Min(32,s8)-Min(0,s8))/16)");
+}
+
+TEST_F(TestAstOptimizer, test_expr2) {
+  ParseAndOptimize(kExpr2);
+}
+
+TEST_F(TestAstOptimizer, test_expr3) {
+  ParseAndOptimize(kExpr3);
 }
 
 TEST_F(TestAstOptimizer, test_expr4) {
