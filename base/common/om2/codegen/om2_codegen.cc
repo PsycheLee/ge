@@ -73,7 +73,6 @@ void Om2Codegen::CleanOm2WorkDir() const {
 
 Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths,
                                         Om2ConstMetas &const_metas) {
-  is_code_compiled_ = false;
   ProgramGenerator generator;
   GE_ASSERT_SUCCESS(generator.Init(ge_model));
   GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
