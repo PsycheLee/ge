@@ -923,6 +923,13 @@ V1 不做安装时 codegen，也不规划单独的 `prepare` 预编译命令。�
 
 也就是说，安装阶段只负责把主 wheel 和可用的 native 子 wheel 安装到位；若当前 Python 版本没有命中预编译产物，再由运行时按需触发 fallback。
 
+对于 run 包中的 packaged default 路径，还需要满足一个固定约束：
+
+- `libge_python_pass_bridge.so` 随 `ge-compiler` 组件一起安装
+- 安装目录与 `ge_compiler.so` 保持一致，落到 `ge-compiler/lib64`
+- GE 内部 loader 优先按 `ge_compiler.so` 同目录解析该 bridge `.so`
+- 后续 `_ge_pass_native.so` 进入 run 包时，也应遵循同一套 artifact set 装配约束
+
 ### 10.4 fallback
 
 当当前 Python 版本没有命中预编译子 wheel 时：

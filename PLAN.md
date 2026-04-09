@@ -126,6 +126,7 @@
 - [x] 独立 `libge_python_pass_bridge.so`
 - [x] bridge loader + C ABI v1
 - [x] discovery 已先收敛到环境变量主路径
+- [x] packaged default 路径已将 `libge_python_pass_bridge.so` 纳入 `ge-compiler/lib64` 安装/打包
 
 ### 7.2 A 子目标
 
