@@ -165,7 +165,7 @@ class GE_FUNC_VISIBILITY GeSession {
   ///
   Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options, void *stream) const;
 
-  Status DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, std::string *json_result) const;
+  Status DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString *json_result) const;
 
   ///
   /// @ingroup ge_graph

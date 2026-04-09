@@ -2147,7 +2147,7 @@ TEST_F(UtestGeApi, DumpDebugJSONPrint_not_initialized) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
   std::map<std::string, std::string> options;
   Session session(options);
-  std::string json_result;
+  AscendString json_result;
   EXPECT_EQ(session.DumpDebugJSONPrint(1U, 0U, &json_result), FAILED);
 }
 
@@ -2163,7 +2163,7 @@ TEST_F(UtestGeApi, DumpDebugJSONPrint_graph_not_exist_after_initialize) {
   std::map<std::string, std::string> options;
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   Session session(options);
-  std::string json_result;
+  AscendString json_result;
   EXPECT_EQ(session.DumpDebugJSONPrint(1U, 0U, &json_result), FAILED);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
@@ -2172,7 +2172,7 @@ TEST_F(UtestGeApi, GeSessionDumpDebugJSONPrint_not_initialized) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
   std::map<std::string, std::string> options;
   Session session(options);
-  std::string json_result;
+  AscendString json_result;
   EXPECT_EQ(GeSessionDumpDebugJSONPrint(session, 1U, 0U, &json_result), FAILED);
 }
 
@@ -2188,7 +2188,7 @@ TEST_F(UtestGeApi, GeSessionDumpDebugJSONPrint_graph_not_exist_after_initialize)
   std::map<std::string, std::string> options;
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   Session session(options);
-  std::string json_result;
+  AscendString json_result;
   EXPECT_EQ(GeSessionDumpDebugJSONPrint(session, 1U, 0U, &json_result), FAILED);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }

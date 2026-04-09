@@ -438,7 +438,7 @@ class StubExecutor : public Executor {
   }
 
   Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
-                            std::string *json_result) override {
+                            AscendString *json_result) override {
     return SUCCESS;
   }
 
@@ -489,7 +489,7 @@ class StubExecutorFail : public Executor {
   }
 
   Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
-                            std::string *json_result) override {
+                            AscendString *json_result) override {
     return FAILED;
   }
 

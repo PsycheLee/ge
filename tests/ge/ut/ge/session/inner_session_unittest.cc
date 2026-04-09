@@ -98,7 +98,7 @@ class StubExecutor : public Executor {
   }
 
   Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
-                            std::string *json_result) override {
+                            AscendString *json_result) override {
     return SUCCESS;
   }
 
@@ -801,7 +801,7 @@ TEST_F(UtestInnerSession, DumpDebugJSONPrint_graph_not_exist) {
   std::map<std::string, std::string> options;
   InnerSession inner_session(1U, options);
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  std::string json_result;
+  AscendString json_result;
   EXPECT_EQ(inner_session.DumpDebugJSONPrint(1U, 0U, &json_result), GE_GRAPH_GRAPH_NOT_EXIST);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }

@@ -337,7 +337,7 @@ Status ModelExecutor::ExecuteGraphWithStream(const GraphNodePtr &graph_node, con
 }
 
 Status ModelExecutor::DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
-                                         std::string *json_result) {
+                                         AscendString *json_result) {
   GE_CHECK_NOTNULL(json_result);
   return ModelManager::GetInstance().DumpDebugJSONPrint(model_id, graph_id, flags, json_result);
 }

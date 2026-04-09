@@ -320,7 +320,7 @@ class StubExecutor : public Executor {
   }
 
   Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
-                            std::string *json_result) override {
+                            AscendString *json_result) override {
     (void)model_id;
     (void)graph_id;
     (void)flags;
@@ -2380,7 +2380,7 @@ TEST_F(UtestModelManagerModelManager, InitOpMasterDeviceSo_FromPackage_Success) 
 }
 
 TEST_F(UtestModelManagerModelManager, DumpDebugJSONPrint) {
-  std::string json_result;
+  AscendString json_result;
   EXPECT_EQ(ModelManager::GetInstance().DumpDebugJSONPrint(1U, 0U, 0U, nullptr), PARAM_INVALID);
   EXPECT_EQ(ModelManager::GetInstance().DumpDebugJSONPrint(1U, 0U, 0U, &json_result),
             ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
@@ -2403,7 +2403,9 @@ TEST_F(UtestModelManagerModelManager, DumpDebugJSONPrint) {
   EXPECT_EQ(ModelManager::GetInstance().DumpDebugJSONPrint(model_id, 0U, 0U, &json_result), SUCCESS);
   EXPECT_FALSE(g_acl_stub_debug_json_last_file_path.empty());
   EXPECT_NE(mmAccess(g_acl_stub_debug_json_last_file_path.c_str()), EN_OK);
-  EXPECT_NE(json_result.find("\"debug\":\"ok\""), std::string::npos);
+  ASSERT_NE(json_result.GetString(), nullptr);
+  EXPECT_NE(std::string(json_result.GetString()), "");
+  EXPECT_NE(std::string(json_result.GetString()).find("\"debug\":\"ok\""), std::string::npos);
 
   ModelManager::GetInstance().model_map_.clear();
 }

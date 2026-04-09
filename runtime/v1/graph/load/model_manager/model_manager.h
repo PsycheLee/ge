@@ -327,7 +327,7 @@ class ModelManager {
 
   Status GetRuntimeModelId(const uint32_t model_id, uint32_t &model_runtime_id);
 
-  Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags, std::string *json_result);
+  Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags, AscendString *json_result);
 
   Status SetCallBackFuncForDumpManager();
   Status LoadTaskForDavinciModel(const DumpProperties &dump_properties);
