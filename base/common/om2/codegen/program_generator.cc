@@ -1276,7 +1276,8 @@ void ProgramGenerator::GenReleaseResourcesImpl(Program &program) {
 }
 
 Status ProgramGenerator::GenFileConstantInputs(const ComputeGraphPtr &compute_graph,
-                              std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname) {
+                              std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname,
+                              std::vector<AstNode *> &const_input_ast_nodes) {
   GE_ASSERT_NOTNULL(compute_graph);
   for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
@@ -1293,7 +1294,11 @@ Status ProgramGenerator::GenFileConstantInputs(const ComputeGraphPtr &compute_gr
         GELOGE(FAILED, "[OM2] Failed to get file constant node attr offset, node=%s", node->GetName().c_str());
         return FAILED;
       }
-      fileconst_output_offset_to_varname[output_offsets[0]] = "op" + std::to_string(op_desc->GetId()) + "_output0";
+      const size_t const_index = const_metas_.size();
+      std::string input_ptr_name = "const_" + std::to_string(const_index);
+      const_input_ast_nodes.push_back(
+          RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name + " = constants_[" + std::to_string(const_index) + "];"));
+      fileconst_output_offset_to_varname[output_offsets[0]] = input_ptr_name;
     }
   }
   return SUCCESS;
@@ -1313,8 +1318,8 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
   GE_ASSERT_SUCCESS(BuildOpInputEdges(compute_graph, op_id_to_input_edges));
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
   std::unordered_map<int64_t, std::string> fileconst_output_offset_to_varname;
-  GE_ASSERT_SUCCESS(GenFileConstantInputs(compute_graph, fileconst_output_offset_to_varname));
   std::vector<AstNode *> const_input_ast_nodes;
+  GE_ASSERT_SUCCESS(GenFileConstantInputs(compute_graph, fileconst_output_offset_to_varname, const_input_ast_nodes));
   LoadTaskParams load_task_params{&distribution_code, &dist_impl_code, &model_task_types, &op_id_to_input_edges,
                                   &weight_offset_to_varname, &fileconst_output_offset_to_varname,
                                   &const_input_ast_nodes};

@@ -62,8 +62,9 @@ class ProgramGenerator {
   Status GenConstInputs(std::vector<AstNode *> &const_input_ast_nodes, const OpDescPtr &op_desc,
                         std::unordered_map<int64_t, std::string> &weight_offset_to_varname);
   Status CollectFileConstMetas();
-  static Status GenFileConstantInputs(const ComputeGraphPtr &compute_graph,
-                           std::unordered_map<int64_t, std::string> &file_constant_offset_to_varname);
+  Status GenFileConstantInputs(const ComputeGraphPtr &compute_graph,
+                           std::unordered_map<int64_t, std::string> &file_constant_offset_to_varname,
+                           std::vector<AstNode *> &const_input_ast_nodes);
   Status GenArgsTableImpl(std::vector<AstNode *> &ast_nodes);
   void GenInterfaceHeaderMacros(Program &program);
   void GenInterfaceHeaderCommonFunc(Program &program);
