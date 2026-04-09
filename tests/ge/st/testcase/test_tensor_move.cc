@@ -325,6 +325,67 @@ TEST_F(TensorMoveTest, TensorMove_MultipleBasicMultiRefBranches_DeletedAndAddCon
 }
 
 /**
+ *        Data
+ *         |
+ *  TensorMove0(保留)
+ *         |
+ *  ScatterNDUpdate0
+ *      /         \
+ * MlpLightningIndexer0 TensorMove1
+ *         |             |
+ * SparseFlashAttention0 ScatterNDUpdate1
+ *         |             |
+ *         +------ NetOutput ---- MlpLightningIndexer1
+ *
+ * 说明：
+ * - 待删节点是 TensorMove1
+ * - 分叉点位于 TensorMove1 的直接源节点 ScatterNDUpdate0，不是根 Data
+ * - 上游 TensorMove0 通过保留属性固定不删除
+ *
+ * 预期：
+ * - 删除 TensorMove1
+ * - ScatterNDUpdate0 直连 ScatterNDUpdate1
+ * - MlpLightningIndexer0 到 ScatterNDUpdate1 新增控制边
+ * - TensorMove0 保留
+ */
+TEST_F(TensorMoveTest, TensorMove_FromIntermediateSource_WithScatterBranch_DeletedAndAddControlEdge) {
+  auto builder = ut::GraphBuilder("g1");
+  auto data_node = builder.AddNode("Data", DATA, 1, 1);
+  auto tensor_move0_node = builder.AddNode("TensorMove0", TENSORMOVE, 1, 1);
+  auto scatter0_node = builder.AddNode("ScatterNDUpdate0", "ScatterNDUpdate", 1, 1);
+  auto mlp_indexer0_node = builder.AddNode("MlpLightningIndexer0", "MlpLightningIndexer", 1, 1);
+  auto sfa0_node = builder.AddNode("SparseFlashAttention0", "SparseFlashAttention", 1, 1);
+  auto tensor_move1_node = builder.AddNode("TensorMove1", TENSORMOVE, 1, 1);
+  auto scatter1_node = builder.AddNode("ScatterNDUpdate1", "ScatterNDUpdate", 1, 1);
+  auto mlp_indexer1_node = builder.AddNode("MlpLightningIndexer1", "MlpLightningIndexer", 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 3, 1);
+
+  AttrUtils::SetBool(tensor_move0_node->GetOpDesc(), ATTR_NAME_CANNOT_BE_DELETED, true);
+
+  GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), tensor_move0_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move0_node->GetOutDataAnchor(0), scatter0_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(scatter0_node->GetOutDataAnchor(0), mlp_indexer0_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(mlp_indexer0_node->GetOutDataAnchor(0), sfa0_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(scatter0_node->GetOutDataAnchor(0), tensor_move1_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move1_node->GetOutDataAnchor(0), scatter1_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(scatter1_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(sfa0_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(scatter1_node->GetOutDataAnchor(0), mlp_indexer1_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(mlp_indexer1_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(2));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove0"), nullptr);
+  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove1"), nullptr);
+  EXPECT_TRUE(scatter0_node->GetOutDataAnchor(0)->IsLinkedWith(scatter1_node->GetInDataAnchor(0)));
+  EXPECT_TRUE(mlp_indexer0_node->GetOutControlAnchor()->IsLinkedWith(scatter1_node->GetInControlAnchor()));
+}
+
+/**
  *         Relu
  *        /    \
  *   Add(inplace) TensorMove
