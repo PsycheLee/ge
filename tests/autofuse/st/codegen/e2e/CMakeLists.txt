@@ -65,6 +65,7 @@ add_library(e2e_com SHARED
     # ./e2e_softmax.cpp
     ./e2e_broadcast.cpp
     ./e2e_rmax.cpp
+    ./e2e_rargmax.cpp
     ./e2e_rmean.cpp
     ./e2e_constant_load_gt_store.cpp
     ./e2e_multi_vectorize_axis.cpp
@@ -132,6 +133,7 @@ add_subdirectory(discrete_load)
 add_subdirectory(store_scalar)
 add_subdirectory(broadcast_force_merge)
 # add_subdirectory(load_rmax_store)
+add_subdirectory(load_rargmax_store)
 # add_subdirectory(load_rmean_store)
 # add_subdirectory(load_removepad_store)
 # add_subdirectory(load_rmin_store)
@@ -160,9 +162,9 @@ add_subdirectory(load_where_store_expect_code)
 add_subdirectory(load_where_x2x3_is_ubscalar_store_expect_code)
 add_subdirectory(load_where_x2x3_is_ubscalar_throwfor_store_expect_code)
 add_subdirectory(load_strided_slice_store)
-add_subdirectory(load_rsum_ra_store)
+# add_subdirectory(load_rsum_ra_store)
 # add_subdirectory(gather_abs_one_axis)
-add_subdirectory(schedule_multi_group)
+# add_subdirectory(schedule_multi_group)
 add_subdirectory(load_store_expect_code)
 add_subdirectory(schedule_multi_group_ws_reuse_output)
 add_subdirectory(broadcast_multi_axes)

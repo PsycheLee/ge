@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -45,7 +45,7 @@
 #include "graph/passes/memory_conflict/atomic_addr_clean_pass.h"
 #include "graph/passes/control_flow_and_stream/attach_stream_label_pass.h"
 #include "graph/passes/feature/attached_resource_pass.h"
-#include "graph/passes/feature/inner_tensor_move_delete_pass.h"
+#include "graph/passes/feature/inner_identity_delete_pass.h"
 #include "graph/passes/format_optimize/cast_remove_pass.h"
 #include "graph/passes/standard_optimize/common_subexpression_elimination_pass.h"
 #include "graph/passes/feature/compile_nodes_pass.h"
@@ -1096,7 +1096,7 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
   GM_RUN_AND_DUMP_PERF("PrepareRunningFormatRefiner", stages.preparer.PrepareRunningFormatRefiner);
   GM_RUN_AND_DUMP_PERF("RefineRunningPrecision",
       stages.optimizer.OptimizeOriginalGraphJudgePrecisionInsert, compute_graph);
-  GM_RUN_AND_DUMP_PERF("AutofuseWithExtOptimize", AutofuseWithExtOptimize, compute_graph, inputs); 
+  GM_RUN_AND_DUMP_PERF("AfterPrecisionRefine", AfterPrecisionRefine, compute_graph, inputs); 
   GM_RUN_AND_DUMP_PERF("RefineRunningFormat",
       stages.optimizer.OptimizeOriginalGraphJudgeFormatInsert, compute_graph);
   GM_RUN_AND_DUMP_PERF("SubexpressionMigration", SubexpressionMigration, compute_graph);
@@ -1118,11 +1118,69 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
   return SUCCESS;
 }
 
+Status GraphManager::ProcessNullableOutput(ComputeGraphPtr &compute_graph) const {
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    if (node == nullptr || node->GetOpDesc() == nullptr) {
+      continue;
+    }
+
+    auto op_desc = node->GetOpDesc();
+    const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+    if (space_registry == nullptr) {
+      continue;
+    }
+    const auto op_impl = space_registry->GetOpImpl(op_desc->GetType().c_str());
+    if (op_impl == nullptr) {
+      continue;
+    }
+
+    size_t out_data_anchors_size = node->GetAllOutDataAnchors().size();
+    for (size_t i = 0; i < out_data_anchors_size; i++) {
+      auto out_anchor = node->GetOutDataAnchor(i);
+      GE_ASSERT_NOTNULL(out_anchor);
+      if (out_anchor->GetPeerInDataNodesSize() != 0) {
+        continue;
+      }
+
+      size_t ir_index;
+      GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetOutputIrIndexByInstanceIndex(op_desc, i, ir_index));
+      if (ir_index == std::numeric_limits<size_t>::max()) {
+        continue;
+      }
+
+      if (!op_impl->IsNullableOutput(ir_index)) {
+        continue;
+      }
+
+      // 不支持dynamic output
+      const auto &ir_outputs = op_desc->GetIrOutputs();
+      const auto ir_type = ir_outputs[ir_index].second;
+      const auto ir_name = ir_outputs[ir_index].first;
+      if (ir_type == kIrOutputDynamic) {
+        GELOGW("Node [%s]'s [%zu]th output is dynamic output, no support nullable output, ir index[%zu], ir name[%s].",
+          op_desc->GetName().c_str(), i, ir_index, ir_name.c_str());
+        continue;
+      }
+
+      auto output_desc = node->GetOpDesc()->MutableOutputDesc(i);
+      if (output_desc == nullptr) {
+        continue;
+      }
+
+      GELOGI("Node [%s]'s [%zu]th output is null, ir index[%zu].", op_desc->GetName().c_str(), i, ir_index);
+      (void)ge::AttrUtils::SetBool(output_desc, ge::ATTR_NAME_IS_NULL_OUTPUT, true);
+    }
+  }
+  return SUCCESS;
+}
+
 Status GraphManager::PreRunOptimizeSubGraph(const GraphNodePtr &graph_node,
                                             ge::ComputeGraphPtr &compute_graph,
                                             uint64_t session_id) {
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(compute_graph);
+  GM_RUN_AND_DUMP_PERF("ProcessNullableOutput", ProcessNullableOutput, compute_graph);
   GM_RUN_AND_DUMP_PERF("OptimizeSubgraph", OptimizeSubgraph, graph_node, compute_graph, session_id);
 
   // Dump graph to tuning path
@@ -1476,7 +1534,7 @@ Status GraphManager::UpdateMultiBatchContext(const std::vector<NodePtr> &data_no
 }
 
 Status GraphManager::InnerRunGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
-                                             rtStream_t stream, const std::vector<GeTensor> &inputs,
+                                             aclrtStream stream, const std::vector<GeTensor> &inputs,
                                              std::vector<GeTensor> &outputs) {
   GE_CHECK_NOTNULL(executor_);
   return executor_->RunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
@@ -1499,7 +1557,7 @@ Status GraphManager::SubexpressionMigration(ComputeGraphPtr &compute_graph) cons
 }
 
 Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
-                                      GeRootModelPtr &ge_root_model, uint64_t session_id, const rtStream_t stream) {
+                                      GeRootModelPtr &ge_root_model, uint64_t session_id, const aclrtStream stream) {
   // it will not execute graph prreprocess, optimize, parition, build if the graph has built successful.
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(graph_node->GetGraph());
@@ -1632,7 +1690,7 @@ Status GraphManager::SetFrozenInputAttrs(const GeRootModelPtr &ge_root_model, co
 }
 
 Status GraphManager::LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
-    const rtStream_t stream) {
+    const aclrtStream stream) {
   GraphNodePtr graph_node = nullptr;
   GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node));
   GE_ASSERT_NOTNULL(graph_node);
@@ -1680,7 +1738,7 @@ Status GraphManager::LoadGraph(const uint32_t graph_id, const std::map<AscendStr
 }
 
 Status GraphManager::InnerLoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
-                                    const rtStream_t stream) const {
+                                    const aclrtStream stream) const {
   GE_CHECK_NOTNULL(graph_node);
   GELOGI("[LoadGraph] run_graph_flag[%d], graph_id[%u]", options_.run_graph_flag, graph_node->GetGraphId());
   if (!options_.run_graph_flag) {
@@ -1785,7 +1843,7 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
   return SUCCESS;
 }
 
-Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
+Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const aclrtStream stream,
                                                  const std::vector<gert::Tensor> &inputs,
                                                  std::vector<gert::Tensor> &outputs) {
   if (inputs.empty()) {
@@ -1793,7 +1851,7 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
       GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
     }
   }
-  
+
   // find graph
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
@@ -1825,7 +1883,7 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
   return executor_->ExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 
-Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id,
+Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const aclrtStream stream, uint64_t session_id,
                                              const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
 
@@ -1875,7 +1933,7 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
     if (logLevel_ <= DLOG_DEBUG) {
       GELOGD("RunGraphWithStreamAsync with external allocator = %p", external_allocator.get());
     }
-    
+
     CompiledGraphSummaryPtr summary = graph_node->GetCompiledGraphSummary();
     if (summary == nullptr) {
       GE_ASSERT_SUCCESS(CompileGraph(graph_id, session_id, {}));
@@ -3113,19 +3171,16 @@ Status GraphManager::RemoveIsolatedConst(ge::ComputeGraphPtr &compute_graph) {
   return SUCCESS;
 }
 
-Status GraphManager::AutofuseWithExtOptimize(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
+Status GraphManager::AfterPrecisionRefine(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
   PassManager after_merge_passes;
-  GE_CHK_STATUS_RET(after_merge_passes.AddPass("AutofuseWithExtOptimize::TransOpWithoutReshapeFusionPass",
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("AfterPrecisionRefine::TransOpWithoutReshapeFusionPass",
                                                new (std::nothrow) TransOpWithoutReshapeFusionPass));
   GE_TRACE_START(after_merge_passes);
   auto ret = after_merge_passes.Run(compute_graph);
-  GE_COMPILE_TRACE_TIMESTAMP_END(after_merge_passes, "GraphManager::AutofuseWithExtOptimize");
-  if (ret != SUCCESS && ret != NOT_CHANGED) {
-    GELOGE(ret, "[Run][Passes] when AutofuseWithExtOptimize failed, ret:%u.", ret);
-    return ret;
-  }
-
-  GE_DUMP(compute_graph, "AutofuseWithExtOptimize");
+  GE_COMPILE_TRACE_TIMESTAMP_END(after_merge_passes, "GraphManager::AfterPrecisionRefine");
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS || ret == NOT_CHANGED, ret,
+                    "[Run][Passes] when AfterPrecisionRefine failed, ret:%u.", ret);
+  GE_DUMP(compute_graph, "AfterPrecisionRefine");
 
   AutofuseOptimize autofuser;
   GE_CHK_STATUS_RET(autofuser.Run(compute_graph, inputs), "Failed to auto fuse optimize for graph:%s",
@@ -3347,8 +3402,8 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   GELOGD("Start optimize after merge sub graph.");
 
   PassManager after_merge_passes;
-  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::InnerTensorMoveDeletePass",
-                                               new (std::nothrow) InnerTensorMoveDeletePass));
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::InnerIdentityDeletePass",
+                                               new (std::nothrow) InnerIdentityDeletePass));
   GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::AfterMergePasses::LinkGenMaskNodesPass",
                                                new (std::nothrow)
                                                    LinkGenMaskNodesPass(options_.stream_max_parallel_num)));
@@ -5033,7 +5088,7 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   GE_ASSERT(!ge_root_model->GetSubgraphInstanceNameToModel().empty());
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
   GE_ASSERT_NOTNULL(ge_model);
-  
+
   summary = CompiledGraphSummary::Builder::Build(ge_model, ge_root_model);
   GE_ASSERT_NOTNULL(summary, "Get compiled graph summary failed, graph_id:%u.", graph_id);
   graph_node->SaveCompiledGraphSummary(summary);

@@ -49,6 +49,7 @@ usage() {
   echo "            =dflow        Build ge dflow ut"
   echo "        =engines          Build all engines ut"
   echo "            =fe           Build fusion engine ut"
+  echo "            =tefusion      Build tefusion engine ut"
   echo "            =dvpp         Build dvpp engine ut"
   echo "            =aicpu        Build aicpu engine ut"
   echo "            =ffts         Build ffts engine ut"
@@ -67,6 +68,7 @@ usage() {
   echo "            =dflow        Build ge dflow st"
   echo "        =engines          Build all engines st"
   echo "            =fe           Build fusion engine st"
+  echo "            =tefusion      Build tefusion engine st"
   echo "            =dvpp         Build dvpp engine st"
   echo "            =aicpu        Build aicpu engine st"
   echo "            =ffts         Build ffts engine st"
@@ -74,6 +76,7 @@ usage() {
   echo "        =executor_c       Build executor_c st"
   echo "        =autofuse_framework         Build autofuse_framework st"
   echo "        =autofuse_ascendc_api       Build autofuse_ascendc_api st"
+  echo "        =autofuse_e2e       Build autofuse_e2e st"
   echo "    -h, --help     Print usage"
   echo "    -c, --cov      Build ut/st with coverage tag"
   echo "                   Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
@@ -122,6 +125,7 @@ checkopts() {
   ENABLE_DFLOW="off"
   ENABLE_ENGINES="off"
   ENABLE_FE="off"
+  ENABLE_TEFUSION="off"
   ENABLE_FFTS="off"
   ENABLE_RTS="off"
   ENABLE_HCCE="off"
@@ -132,6 +136,7 @@ checkopts() {
   ENABLE_GE_AUTOFUSE="off"
   ENABLE_GE_AUTOFUSE_FRAMEWORK="off"
   ENABLE_GE_AUTOFUSE_ASCENDC_API="off"
+  ENABLE_GE_AUTOFUSE_E2E="off"
   ENABLE_ACL_UT="off"
 
   ENABLE_GE_BENCHMARK="off"
@@ -154,6 +159,80 @@ checkopts() {
         case "$2" in
           "acl")
             ENABLE_ACL_UT="on"
+            shift 2
+            ;;
+          "")
+            ENABLE_GE="on"
+            ENABLE_GE_COMMON="on"
+            ENABLE_RT="on"
+            ENABLE_PYTHON="on"
+            ENABLE_PARSER="on"
+            ENABLE_DFLOW="on"
+            ENABLE_ENGINES="on"
+            ENABLE_FE="on"
+            ENABLE_TEFUSION="on"
+            ENABLE_DVPP="on"
+            ENABLE_AICPU="on"
+            ENABLE_FFTS="on"
+            ENABLE_RTS="on"
+            ENABLE_HCCE="on"
+            shift 2
+            ;;
+          "ge")
+            ENABLE_GE_COMMON="on"
+            ENABLE_RT="on"
+            ENABLE_PYTHON="on"
+            ENABLE_GE="on"
+            ENABLE_PARSER="on"
+            ENABLE_DFLOW="on"
+            shift 2
+            ;;
+          "ge_common")
+            ENABLE_GE_COMMON="on"
+            ENABLE_GE="on"
+            shift 2
+            ;;
+          "rt")
+            ENABLE_RT="on"
+            ENABLE_GE="on"
+            shift 2
+            ;;
+          "python")
+            ENABLE_PYTHON="on"
+            ENABLE_GE="on"
+            shift 2
+            ;;
+          "parser")
+            ENABLE_PARSER="on"
+            ENABLE_GE="on"
+            shift 2
+            ;;
+          "dflow")
+            ENABLE_DFLOW="on"
+            ENABLE_GE="on"
+            shift 2
+            ;;
+          "engines")
+            ENABLE_ENGINES="on"
+            ENABLE_FE="on"
+            ENABLE_TEFUSION="on"
+            ENABLE_DVPP="on"
+            ENABLE_AICPU="on"
+            ENABLE_FFTS="on"
+            ENABLE_RTS="on"
+            ENABLE_HCCE="on"
+            shift 2
+            ;;
+          "fe")
+            ENABLE_ENGINES="on"
+            ENABLE_FE="on"
+            BUILD_METADEF="on"
+            shift 2
+            ;;
+          "tefusion")
+            ENABLE_ENGINES="on"
+            ENABLE_TEFUSION="on"
+            BUILD_METADEF="on"
             shift 2
             ;;
           "")
@@ -284,6 +363,7 @@ checkopts() {
             ENABLE_DFLOW="on"
             ENABLE_ENGINES="on"
             ENABLE_FE="on"
+            ENABLE_TEFUSION="on"
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
@@ -334,6 +414,7 @@ checkopts() {
           "engines")
             ENABLE_ENGINES="on"
             ENABLE_FE="on"
+            ENABLE_TEFUSION="on"
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
@@ -344,6 +425,12 @@ checkopts() {
           "fe")
             ENABLE_ENGINES="on"
             ENABLE_FE="on"
+            BUILD_METADEF="on"
+            shift 2
+            ;;
+          "tefusion")
+            ENABLE_ENGINES="on"
+            ENABLE_TEFUSION="on"
             BUILD_METADEF="on"
             shift 2
             ;;
@@ -386,6 +473,10 @@ checkopts() {
             ;;
           "autofuse_ascendc_api")
             ENABLE_GE_AUTOFUSE_ASCENDC_API="on"
+            shift 2
+            ;;
+          "autofuse_e2e")
+            ENABLE_GE_AUTOFUSE_E2E="on"
             shift 2
             ;;
           *)
@@ -647,6 +738,7 @@ main() {
     ENABLE_DFLOW="on"
     ENABLE_ENGINES="on"
     ENABLE_FE="on"
+    ENABLE_TEFUSION="on"
     ENABLE_DVPP="on"
     ENABLE_AICPU="on"
     ENABLE_FFTS="on"
@@ -714,6 +806,10 @@ main() {
         export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -u -n -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
+      if [ "X$ENABLE_TEFUSION" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
+        bash scripts/build.sh -u -t -j $THREAD_NUM $VERBOSE $COVERAGE
+      fi
       if [ "X$ENABLE_DVPP" = "Xon" ]; then
         export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -k -u -j $THREAD_NUM $VERBOSE $COVERAGE
@@ -751,6 +847,10 @@ main() {
       fi
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
         bash scripts/build.sh -f -s -j $THREAD_NUM $VERBOSE $COVERAGE
+      fi
+      if [ "X$ENABLE_TEFUSION" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
+        bash scripts/build.sh -s -t -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_HCCE" = "Xon" ]; then
         export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
@@ -811,6 +911,14 @@ main() {
     # autofuse_ascendc_api st
     if [ "X$ENABLE_ST" = "Xon" ]; then
       bash scripts/test/run_autofuse_test.sh -s -m ascendc_api -j $THREAD_NUM $VERBOSE $COVERAGE
+    fi
+  fi
+
+  # module autofuse_e2e
+  if [ "X$ENABLE_GE_AUTOFUSE_E2E" == "Xon" ]; then
+    # autofuse_e2e st
+    if [ "X$ENABLE_ST" = "Xon" ]; then
+      bash scripts/test/run_autofuse_test.sh -s -m e2e -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
 

@@ -64,7 +64,6 @@ Status RequireContiguousInputBufs(const ge::AscNodePtr &node, ApiCall &api_call,
     GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsShareInputs(node)), ge::SUCCESS,
                                    "%s(%s) can not require contiguous inputs, not sharing single input TQue",
                                    node->GetNamePtr(), api_call.api_name_.c_str());
-    GELOGD("%s(%s) can require contiguous inputs, all inputs are from single shared TQue");
     for (size_t i = 0; i < api_call.inputs.size(); ++i) {
       auto &in_tensor = api_call.inputs[i];
       in_tensor->share_order = static_cast<int32_t>(i);
@@ -1736,28 +1735,6 @@ Status ApiCall::ParseAttr(const ascir::NodeView &node) {
   return ge::SUCCESS;
 }
 
-Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                        std::string &result) {
-  (void)binaryname;
-  (void)api_attr;
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-  stringstream ss;
-  std::string dtype_name;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
-                    static_cast<int32_t>(y.dtype));
-  std::string int64_tmp_buf = "";
-  if (y.dtype == ge::DT_INT64) {
-    int64_tmp_buf = ", " + tpipe.tmp_buf.name;
-  }
-  ss << "Duplicate(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], (" << dtype_name
-     << ")0, " << x.actual_size << int64_tmp_buf << ");" << std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 Status ApiCall::PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                            const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                            std::string &result) const {
@@ -2438,11 +2415,11 @@ static bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::s
     GE_ASSERT_NOTNULL(in_node, "Input of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
     GE_ASSERT_NOTNULL(std::dynamic_pointer_cast<ge::AscNode>(in_node));
     const auto &prev_node = std::dynamic_pointer_cast<ge::AscNode>(in_node);
-    if (!IsNodeSplitB(prev_node, tiler, enable_cache_with_condition, is_ar, true)) {
+    if (!IsOps<Scalar>(prev_node) && !IsNodeSplitB(prev_node, tiler, enable_cache_with_condition, is_ar, true)) {
       return false;
     }
   }
-  return true;
+  return !enable_cache_with_condition.empty();
 }
 
 static bool IsValidCacheCondition(const ge::ExecuteCondition &exec_condition) {
@@ -2783,12 +2760,6 @@ std::string Loop::GetReduceType() const {
   }
   GELOGI("No Reduce type found");
   return "";
-}
-
-bool Loop::IsReduceAxisNeedDivideSum(const TPipe &tpipe) const {
-  (void)tpipe;
-  auto reduce_type = GetReduceType();
-  return false;
 }
 
 /* 获取reduce api的输入/输出tensor */
@@ -4817,6 +4788,14 @@ class AutoFusionVector {
             "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
   result << std::endl;
   result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
+  result << "int64_t load_block_len = curAlignN;" << std::endl;
+  result << "int64_t load_src_stride = shapeN - curAlignN;" << std::endl;
+  result << "int64_t load_dst_stride = 0;" << std::endl;
+  result << "if (shapeN < curAlignN) {" << std::endl;
+  result << "load_block_len = curAivN;" << std::endl;
+  result << "load_src_stride = 0;" << std::endl;
+  result << "load_dst_stride = curAlignN - shapeN;" << std::endl;
+  result << "}" << std::endl;
   GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage1),
                     "Codegen root loop Generate failed");
   result << tmp;
@@ -4826,6 +4805,14 @@ class AutoFusionVector {
             "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
   result << std::endl;
   result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
+  result << "int64_t load_block_len = curAlignN;" << std::endl;
+  result << "int64_t load_src_stride = shapeN - curAlignN;" << std::endl;
+  result << "int64_t load_dst_stride = 0;" << std::endl;
+  result << "if (shapeN < curAlignN) {" << std::endl;
+  result << "load_block_len = curAivN;" << std::endl;
+  result << "load_src_stride = 0;" << std::endl;
+  result << "load_dst_stride = curAlignN - shapeN;" << std::endl;
+  result << "}" << std::endl;
   GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage2),
                     "Codegen root loop Generate failed");
   result << tmp;

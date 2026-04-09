@@ -8,8 +8,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${AIR_CODE_DIR}/cmake/build_type.cmake)
-
 ######### for base #############
 set(GRAPH_BASE_SOURCE_LIST
     "type/types.cc"
@@ -126,6 +124,7 @@ SET(GRAPH_SOURCE_LIST
     "utils/multi_thread_graph_builder.cc"
     "utils/type_utils_ex.cc"
     "utils/screen_printer.cc"
+    "utils/tensor_size_utils.cc"
     "${GE_METADEF_DIR}/third_party/transformer/src/axis_util.cc"
     "${GE_METADEF_DIR}/third_party/transformer/src/transfer_shape_according_to_format.cc"
     "${GE_METADEF_DIR}/third_party/transformer/src/expand_dimension.cc"
@@ -155,7 +154,6 @@ target_compile_options(graph_base PRIVATE
 
 target_compile_definitions(graph_base PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:FMK_SUPPORT_DUMP>
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     google=ascend_private
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
@@ -171,6 +169,7 @@ target_include_directories(graph_base PRIVATE
 
 target_link_options(graph_base PRIVATE
     -Wl,-Bsymbolic
+    -Wl,--no-undefined
 )
 
 target_link_libraries(graph_base
@@ -190,7 +189,7 @@ target_link_libraries(graph_base
 )
 
 target_link_libraries(graph_base PRIVATE ascend_protobuf error_manager)
-target_compile_options(graph_base PRIVATE -O2 -Werror -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph_base PRIVATE ${OPTIMIZE_OPTION} -DNO_METADEF_ABI_COMPATIABLE)
 
 ######### libgraph_base.a #############
 if (NOT ENABLE_OPEN_SRC)
@@ -224,7 +223,6 @@ target_compile_options(graph PRIVATE
 
 target_compile_definitions(graph PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:FMK_SUPPORT_DUMP>
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     google=ascend_private
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
@@ -262,7 +260,7 @@ target_link_libraries(graph
 )
 
 target_link_libraries(graph PRIVATE graph_base error_manager)
-target_compile_options(graph PRIVATE -O2 -Werror)
+target_compile_options(graph PRIVATE ${OPTIMIZE_OPTION})
 
 if (${ENABLE_OPEN_SRC} STREQUAL "True")
 else()
@@ -283,7 +281,6 @@ else()
 
     target_compile_definitions(graph_share PRIVATE
             $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:FMK_SUPPORT_DUMP>
-            $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
             google=ascend_private
             $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
             $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
@@ -322,9 +319,8 @@ else()
 
     target_link_libraries(graph_share PRIVATE ascend_protobuf error_manager)
     target_link_libraries(graph_static PRIVATE ascend_protobuf_static)
-
-    target_compile_options(graph_share PRIVATE -O2)
-    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-O2 -fPIC -Wextra -Wfloat-equal>)
+    target_compile_options(graph_share PRIVATE ${OPTIMIZE_OPTION})
+    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:${OPTIMIZE_OPTION} -fPIC>)
 
     set_target_properties(graph_static PROPERTIES
             WINDOWS_EXPORT_ALL_SYMBOLS TRUE
@@ -334,13 +330,11 @@ endif()
 
 ##############################################################
 set(STUB_HEADER_LIST
-    ${GE_METADEF_INC_DIR}/external/graph/ascend_string.h
     ${GE_METADEF_INC_DIR}/external/graph/attr_value.h
     ${GE_METADEF_INC_DIR}/external/graph/gnode.h
     ${GE_METADEF_INC_DIR}/external/graph/graph.h
     ${GE_METADEF_INC_DIR}/external/graph/inference_context.h
     ${GE_METADEF_INC_DIR}/external/graph/operator_factory.h
-    ${GE_METADEF_INC_DIR}/external/graph/types.h
     ${GE_METADEF_INC_DIR}/external/hcom/hcom_topo_info.h
     ${GE_METADEF_INC_DIR}/graph/custom_op_factory.h
     ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils.h
@@ -357,15 +351,35 @@ set(STUB_HEADER_LIST
     ${GE_METADEF_INC_DIR}/common/screen_printer.h
 )
 
+if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    list(APPEND STUB_HEADER_LIST
+        ${ASCEND_INSTALL_PATH}/include/graph/ascend_string.h
+        ${ASCEND_INSTALL_PATH}/include/graph/types.h
+    )
+else ()
+    list(APPEND STUB_HEADER_LIST
+        ${METADEF_DIR}/inc/external/graph/ascend_string.h
+        ${METADEF_DIR}/inc/external/graph/types.h
+    )
+endif ()
+
 # 当前开放的sample样例中仅链接libgraph桩包，考虑兼容性，将libgraph_base里的内容也打到libgraph桩包内。
 # ascend031下会同时使用libgraph桩包和libgraph_base编译和执行样例，而这些符号会影响对libgraph_base的链接，
 # 故目前先做隔离，在ascend031下不将这些打到libgraph桩包内。
 if (NOT "${PRODUCT}" STREQUAL "ascend031")
     list(APPEND STUB_HEADER_LIST
         ${GE_METADEF_INC_DIR}/external/graph/operator.h
-        ${GE_METADEF_INC_DIR}/external/graph/tensor.h
         ${GE_METADEF_INC_DIR}/graph/ge_tensor.h
     )
+    if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+        list(APPEND STUB_HEADER_LIST
+            ${ASCEND_INSTALL_PATH}/include/graph/tensor.h
+        )
+    else ()
+        list(APPEND STUB_HEADER_LIST
+            ${METADEF_DIR}/inc/external/graph/tensor.h
+        )
+    endif ()
 endif ()
 
 list(TRANSFORM STUB_HEADER_LIST

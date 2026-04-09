@@ -32,6 +32,7 @@ target_include_directories(acl_cblas PRIVATE
     ${ASCEND_INSTALL_PATH}/include/prof
 
     ${ASCEND_INSTALL_PATH}/include/acl
+    ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
 
     ${TOP_DIR}/air/inc/external
@@ -50,7 +51,6 @@ target_compile_options(acl_cblas PRIVATE
 target_compile_definitions(acl_cblas PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
     _FORTIFY_SOURCE=2
 )
