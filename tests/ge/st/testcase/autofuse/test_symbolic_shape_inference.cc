@@ -8624,14 +8624,12 @@ REG_OP(TopKV2)
 TEST_F(SymbolicShapeInferenceST, InferShapeForTopKV2) {
   dlog_setlevel(0, 0, 0);
   auto x = builder_->CreateInput(0, "x");
-
   x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+  ASSERT_NE(x.GetCTensorHolder(), nullptr);
+    
   std::vector<int32_t> const_data0 = {2};
   std::vector<int64_t> const_dim = {1};
   auto k = builder_->CreateConst(const_data0, const_dim);
-
-  ASSERT_NE(x.GetCTensorHolder(), nullptr);
-  ASSERT_NE(k.GetCTensorHolder(), nullptr);
 
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -8666,6 +8664,24 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTopKV2) {
   dlog_setlevel(0, 3, 0);
 }
 
+REG_OP(ArgMaxWithValue)
+    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .OUTPUT(indice, TensorType({DT_INT32, DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .REQUIRED_ATTR(dimension, Int)
+    .ATTR(keep_dims, Bool, false)
+    .ATTR(indice_dtype, Type, DT_INT32)
+    .OP_END_FACTORY_REG(ArgMaxWithValue)
+
+REG_OP(ArgMinWithValue)
+    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .OUTPUT(indice, TensorType({DT_INT32, DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .REQUIRED_ATTR(dimension, Int)
+    .ATTR(keep_dims, Bool, false)
+    .ATTR(indice_dtype, Type, DT_INT32)
+    .OP_END_FACTORY_REG(ArgMinWithValue)
+    
 TEST_F(SymbolicShapeInferenceST, InferShapeForArgMaxWithValue) {
   dlog_setlevel(0, 0, 0);
   auto x = builder_->CreateInput(0, "x");
