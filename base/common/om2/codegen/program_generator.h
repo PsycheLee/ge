@@ -35,6 +35,7 @@ class ProgramGenerator {
   Status GenerateArgsManagerSource(Program &program);
   Status GenerateLoadAndRunSource(Program &program);
   Status GenerateMakeFile(Program &program);
+  const std::vector<Om2ConstMeta> &GetConstMetas() const;
 
  private:
   struct LoadTaskParams {
@@ -43,6 +44,7 @@ class ProgramGenerator {
     std::unordered_set<ModelTaskType> *model_task_types = nullptr;
     std::unordered_map<int64_t, OpInputEdges> *op_id_to_input_edges = nullptr;
     std::unordered_map<int64_t, std::string> *weight_offset_to_varname = nullptr;
+    std::unordered_map<int64_t, std::string> *fileconst_output_offset_to_varname = nullptr;
     std::vector<AstNode *> *const_input_ast_nodes = nullptr;
   };
 
@@ -59,6 +61,7 @@ class ProgramGenerator {
   Status GenAicpuArgsCommon(Program &program);
   Status GenConstInputs(std::vector<AstNode *> &const_input_ast_nodes, const OpDescPtr &op_desc,
                         std::unordered_map<int64_t, std::string> &weight_offset_to_varname);
+  Status CollectFileConstMetas();
   Status GenArgsTableImpl(std::vector<AstNode *> &ast_nodes);
   void GenInterfaceHeaderMacros(Program &program);
   void GenInterfaceHeaderCommonFunc(Program &program);
@@ -86,6 +89,7 @@ class ProgramGenerator {
   std::set<int64_t> model_io_offsets_;
   std::vector<ge::NodePtr> data_nodes_;
   std::vector<ge::NodePtr> netoutput_nodes_;
+  std::vector<Om2ConstMeta> const_metas_;
 };
 }  // namespace ge
 
