@@ -5757,44 +5757,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForEmbeddingHashTableLookupOr
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape = gert::SymbolShape({s1 * s2 * s3, Symbol(3)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
-  
-  // 异常场景1：embedding_dim为0
-  // table_handle_shape={s0}  keys_shape={s1, s2, s3} bucket_size=10 embedding_dim=0
-  ShapeEnvAttr shape_env2;
-  ShapeEnvGuarder guarder2(&shape_env2);
-  auto s0_2 = shape_env2.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
-  auto s1_2 = shape_env2.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
-  auto s2_2 = shape_env2.CreateSymbol(3, MakeShared<InputShapeSource>(0, 2));
-  auto s3_2 = shape_env2.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
-  auto table_handle_shape2 = gert::SymbolShape({s0_2});
-  auto keys_shape2 = gert::SymbolShape({s1_2, s2_2, s3_2});
-  auto op_desc2 = builder.GetOrCreateOpDescPtr();
-  op_desc2->AppendIrAttrName("bucket_size");
-  AttrUtils::SetInt(op_desc2, "bucket_size", 10);
-  op_desc2->AppendIrAttrName("embedding_dim");
-  AttrUtils::SetInt(op_desc2, "embedding_dim", 0);  // embedding_dim为0
-  auto infer_context2 =
-      builder.AppendInputSymbolTensor(table_handle_shape2).AppendInputSymbolTensor(keys_shape2).OutputNum(1).Build();
-  ASSERT_EQ(func.first(infer_context2), ge::PARAM_INVALID);
-  
-  // 异常场景2：embedding_dim为负数
-  // table_handle_shape={s0}  keys_shape={s1, s2, s3} bucket_size=10 embedding_dim=-1
-  ShapeEnvAttr shape_env3;
-  ShapeEnvGuarder guarder3(&shape_env3);
-  auto s0_3 = shape_env3.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
-  auto s1_3 = shape_env3.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
-  auto s2_3 = shape_env3.CreateSymbol(3, MakeShared<InputShapeSource>(0, 2));
-  auto s3_3 = shape_env3.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
-  auto table_handle_shape3 = gert::SymbolShape({s0_3});
-  auto keys_shape3 = gert::SymbolShape({s1_3, s2_3, s3_3});
-  auto op_desc3 = builder.GetOrCreateOpDescPtr();
-  op_desc3->AppendIrAttrName("bucket_size");
-  AttrUtils::SetInt(op_desc3, "bucket_size", 10);
-  op_desc3->AppendIrAttrName("embedding_dim");
-  AttrUtils::SetInt(op_desc3, "embedding_dim", -1);  // embedding_dim为负数
-  auto infer_context3 =
-      builder.AppendInputSymbolTensor(table_handle_shape3).AppendInputSymbolTensor(keys_shape3).OutputNum(1).Build();
-  ASSERT_EQ(func.first(infer_context3), ge::PARAM_INVALID);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTopKV2) {

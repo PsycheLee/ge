@@ -8668,7 +8668,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForArgMaxWithValue) {
   int64_t dimension = 2;
   bool keep_dims = false;
   auto argmaxwithvalue = es::ArgMaxWithValue(x, dimension, keep_dims);
-  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.indices, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.indice, 0), 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.values, 1), 0);
   auto graph = builder_->BuildAndReset();
 
@@ -8707,7 +8707,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForArgMinWithValue) {
   int64_t dimension = 2;
   bool keep_dims = false;
   auto argminwithvalue = es::ArgMinWithValue(x, dimension, keep_dims);
-  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue.indices, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue.indice, 0), 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue.values, 1), 0);
   auto graph = builder_->BuildAndReset();
 
