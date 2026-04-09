@@ -119,6 +119,25 @@ void SetInplaceOutput(const NodePtr &node, const uint32_t output_idx = 0U, const
   AttrUtils::SetInt(out_desc, INPLACE_SUPPORT_INPUT_INDEX, input_idx);
 }
 
+NodePtr AddTestNode(const ComputeGraphPtr &graph, const std::string &name, const std::string &type, int in_cnt, int out_cnt,
+                    Format format = FORMAT_NCHW, DataType data_type = DT_FLOAT,
+                    const std::vector<int64_t> &shape = {1, 1, 224, 224}) {
+  auto tensor_desc = std::make_shared<GeTensorDesc>();
+  tensor_desc->SetShape(GeShape(shape));
+  tensor_desc->SetFormat(format);
+  tensor_desc->SetDataType(data_type);
+
+  auto op_desc = std::make_shared<OpDesc>(name, type);
+  for (int i = 0; i < in_cnt; ++i) {
+    op_desc->AddInputDesc(tensor_desc->Clone());
+  }
+  for (int i = 0; i < out_cnt; ++i) {
+    op_desc->AddOutputDesc(tensor_desc->Clone());
+  }
+  op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+  return graph->AddNode(op_desc);
+}
+
 void SetWeightForConstNode(NodePtr &const_node) {
   // new a tensor
   ge::GeTensorPtr tensor = std::make_shared<GeTensor>();
@@ -261,24 +280,25 @@ TEST_F(TensorMoveTest, TensorMoveInSubgraph_FromParentData_Deleted) {
  * - Add 到 NetOutput 新增控制边
  */
 TEST_F(TensorMoveTest, TensorMove_BasicMultiRefBranch_DeletedAndAddControlEdge) {
-  auto builder = ut::GraphBuilder("g1");
-  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
-  auto add_node = builder.AddNode("Add", ADD, 1, 1);
-  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
-  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 2, 1);
+  auto graph = std::make_shared<ComputeGraph>("g1");
+  auto relu_node = AddTestNode(graph, "Relu", RELU, 1, 1);
+  auto add_node = AddTestNode(graph, "Add", ADD, 1, 1);
+  auto tensor_move_node = AddTestNode(graph, "TensorMove", TENSORMOVE, 1, 1);
+  auto netoutput_node = AddTestNode(graph, "NetOutput", NETOUTPUT, 2, 1);
 
   GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), add_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(add_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(1));
   GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
 
-  ge::GEPass pass(builder.GetGraph());
+  graph->TopologicalSorting();
+  ge::GEPass pass(graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
   names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
-  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+  EXPECT_EQ(graph->FindNode("TensorMove"), nullptr);
   EXPECT_TRUE(relu_node->GetOutDataAnchor(0)->IsLinkedWith(netoutput_node->GetInDataAnchor(0)));
   EXPECT_TRUE(add_node->GetOutControlAnchor()->IsLinkedWith(netoutput_node->GetInControlAnchor()));
 }
@@ -298,12 +318,12 @@ TEST_F(TensorMoveTest, TensorMove_BasicMultiRefBranch_DeletedAndAddControlEdge) 
  * - 两个普通读分支都向 NetOutput 补控制边
  */
 TEST_F(TensorMoveTest, TensorMove_MultipleBasicMultiRefBranches_DeletedAndAddControlEdges) {
-  auto builder = ut::GraphBuilder("g1");
-  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
-  auto add0_node = builder.AddNode("Add0", ADD, 1, 1);
-  auto add1_node = builder.AddNode("Add1", ADD, 1, 1);
-  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
-  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 3, 1);
+  auto graph = std::make_shared<ComputeGraph>("g1");
+  auto relu_node = AddTestNode(graph, "Relu", RELU, 1, 1);
+  auto add0_node = AddTestNode(graph, "Add0", ADD, 1, 1);
+  auto add1_node = AddTestNode(graph, "Add1", ADD, 1, 1);
+  auto tensor_move_node = AddTestNode(graph, "TensorMove", TENSORMOVE, 1, 1);
+  auto netoutput_node = AddTestNode(graph, "NetOutput", NETOUTPUT, 3, 1);
 
   GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), add0_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(add0_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(1));
@@ -312,13 +332,14 @@ TEST_F(TensorMoveTest, TensorMove_MultipleBasicMultiRefBranches_DeletedAndAddCon
   GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
 
-  ge::GEPass pass(builder.GetGraph());
+  graph->TopologicalSorting();
+  ge::GEPass pass(graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
   names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
-  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+  EXPECT_EQ(graph->FindNode("TensorMove"), nullptr);
   EXPECT_TRUE(relu_node->GetOutDataAnchor(0)->IsLinkedWith(netoutput_node->GetInDataAnchor(0)));
   EXPECT_TRUE(add0_node->GetOutControlAnchor()->IsLinkedWith(netoutput_node->GetInControlAnchor()));
   EXPECT_TRUE(add1_node->GetOutControlAnchor()->IsLinkedWith(netoutput_node->GetInControlAnchor()));
@@ -349,16 +370,16 @@ TEST_F(TensorMoveTest, TensorMove_MultipleBasicMultiRefBranches_DeletedAndAddCon
  * - TensorMove0 保留
  */
 TEST_F(TensorMoveTest, TensorMove_FromIntermediateSource_WithScatterBranch_DeletedAndAddControlEdge) {
-  auto builder = ut::GraphBuilder("g1");
-  auto data_node = builder.AddNode("Data", DATA, 1, 1);
-  auto tensor_move0_node = builder.AddNode("TensorMove0", TENSORMOVE, 1, 1);
-  auto scatter0_node = builder.AddNode("ScatterNDUpdate0", "ScatterNDUpdate", 1, 1);
-  auto mlp_indexer0_node = builder.AddNode("MlpLightningIndexer0", "MlpLightningIndexer", 1, 1);
-  auto sfa0_node = builder.AddNode("SparseFlashAttention0", "SparseFlashAttention", 1, 1);
-  auto tensor_move1_node = builder.AddNode("TensorMove1", TENSORMOVE, 1, 1);
-  auto scatter1_node = builder.AddNode("ScatterNDUpdate1", "ScatterNDUpdate", 1, 1);
-  auto mlp_indexer1_node = builder.AddNode("MlpLightningIndexer1", "MlpLightningIndexer", 1, 1);
-  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 3, 1);
+  auto graph = std::make_shared<ComputeGraph>("g1");
+  auto data_node = AddTestNode(graph, "Data", DATA, 1, 1);
+  auto tensor_move0_node = AddTestNode(graph, "TensorMove0", TENSORMOVE, 1, 1);
+  auto scatter0_node = AddTestNode(graph, "ScatterNDUpdate0", RELU, 1, 1);
+  auto mlp_indexer0_node = AddTestNode(graph, "MlpLightningIndexer0", RELU, 1, 1);
+  auto sfa0_node = AddTestNode(graph, "SparseFlashAttention0", RELU, 1, 1);
+  auto tensor_move1_node = AddTestNode(graph, "TensorMove1", TENSORMOVE, 1, 1);
+  auto scatter1_node = AddTestNode(graph, "ScatterNDUpdate1", RELU, 1, 1);
+  auto mlp_indexer1_node = AddTestNode(graph, "MlpLightningIndexer1", RELU, 1, 1);
+  auto netoutput_node = AddTestNode(graph, "NetOutput", NETOUTPUT, 3, 1);
 
   AttrUtils::SetBool(tensor_move0_node->GetOpDesc(), ATTR_NAME_CANNOT_BE_DELETED, true);
 
@@ -373,14 +394,15 @@ TEST_F(TensorMoveTest, TensorMove_FromIntermediateSource_WithScatterBranch_Delet
   GraphUtils::AddEdge(scatter1_node->GetOutDataAnchor(0), mlp_indexer1_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(mlp_indexer1_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(2));
 
-  ge::GEPass pass(builder.GetGraph());
+  graph->TopologicalSorting();
+  ge::GEPass pass(graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
   names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
-  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove0"), nullptr);
-  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove1"), nullptr);
+  EXPECT_NE(graph->FindNode("TensorMove0"), nullptr);
+  EXPECT_EQ(graph->FindNode("TensorMove1"), nullptr);
   EXPECT_TRUE(scatter0_node->GetOutDataAnchor(0)->IsLinkedWith(scatter1_node->GetInDataAnchor(0)));
   EXPECT_TRUE(mlp_indexer0_node->GetOutControlAnchor()->IsLinkedWith(scatter1_node->GetInControlAnchor()));
 }
@@ -399,11 +421,11 @@ TEST_F(TensorMoveTest, TensorMove_FromIntermediateSource_WithScatterBranch_Delet
  * - 保留 TensorMove
  */
 TEST_F(TensorMoveTest, TensorMove_BasicMultiRefWithInplaceBranch_Kept) {
-  auto builder = ut::GraphBuilder("g1");
-  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
-  auto add_node = builder.AddNode("Add", ADD, 1, 1);
-  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
-  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 2, 1);
+  auto graph = std::make_shared<ComputeGraph>("g1");
+  auto relu_node = AddTestNode(graph, "Relu", RELU, 1, 1);
+  auto add_node = AddTestNode(graph, "Add", ADD, 1, 1);
+  auto tensor_move_node = AddTestNode(graph, "TensorMove", TENSORMOVE, 1, 1);
+  auto netoutput_node = AddTestNode(graph, "NetOutput", NETOUTPUT, 2, 1);
 
   SetInplaceOutput(add_node, 0, 0);
 
@@ -412,13 +434,14 @@ TEST_F(TensorMoveTest, TensorMove_BasicMultiRefWithInplaceBranch_Kept) {
   GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
 
-  ge::GEPass pass(builder.GetGraph());
+  graph->TopologicalSorting();
+  ge::GEPass pass(graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
   names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
-  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+  EXPECT_NE(graph->FindNode("TensorMove"), nullptr);
   EXPECT_FALSE(add_node->GetOutControlAnchor()->IsLinkedWith(netoutput_node->GetInControlAnchor()));
 }
 

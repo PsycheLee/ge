@@ -269,12 +269,12 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromIntermediateSource_WithScatterBr
   auto builder = ut::GraphBuilder("g1");
   auto data_node = builder.AddNode("Data", DATA, 1, 1);
   auto tensor_move0_node = builder.AddNode("TensorMove0", TENSORMOVE, 1, 1);
-  auto scatter0_node = builder.AddNode("ScatterNDUpdate0", "ScatterNDUpdate", 1, 1);
-  auto mlp_indexer0_node = builder.AddNode("MlpLightningIndexer0", "MlpLightningIndexer", 1, 1);
-  auto sfa0_node = builder.AddNode("SparseFlashAttention0", "SparseFlashAttention", 1, 1);
+  auto scatter0_node = builder.AddNode("ScatterNDUpdate0", RELU, 1, 1);
+  auto mlp_indexer0_node = builder.AddNode("MlpLightningIndexer0", RELU, 1, 1);
+  auto sfa0_node = builder.AddNode("SparseFlashAttention0", RELU, 1, 1);
   auto tensor_move1_node = builder.AddNode("TensorMove1", TENSORMOVE, 1, 1);
-  auto scatter1_node = builder.AddNode("ScatterNDUpdate1", "ScatterNDUpdate", 1, 1);
-  auto mlp_indexer1_node = builder.AddNode("MlpLightningIndexer1", "MlpLightningIndexer", 1, 1);
+  auto scatter1_node = builder.AddNode("ScatterNDUpdate1", RELU, 1, 1);
+  auto mlp_indexer1_node = builder.AddNode("MlpLightningIndexer1", RELU, 1, 1);
   auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 3, 1);
 
   AttrUtils::SetBool(tensor_move0_node->GetOpDesc(), ATTR_NAME_CANNOT_BE_DELETED, true);
