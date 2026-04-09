@@ -203,10 +203,10 @@ class DataDumper {
   void FillWorkspaceTensorInfos(const InnerDumpInfo &dump_info, std::vector<Adx::TensorInfo>& tensors) const;
   void FillInputTensorInfos(const OpDescPtr &op_desc, uintptr_t args_base,
                             const std::map<uint64_t, uint64_t>& cust_offset,
-                            std::vector<Adx::TensorInfo>& tensors);
+                            std::vector<Adx::TensorInfo>& tensors) const;
   void FillOutputTensorInfos(const OpDescPtr &op_desc, uintptr_t args_base, size_t input_count,
                             const std::map<uint64_t, uint64_t>& cust_offset,
-                            std::vector<Adx::TensorInfo>& tensors);
+                            std::vector<Adx::TensorInfo>& tensors) const;
   Status FillRawTensorInfos(const InnerDumpInfo &dump_info, std::vector<Adx::TensorInfo> &tensors,
                           bool dump_input = true, bool dump_output = true) const;
   std::vector<Adx::DumpAttr> BuildDumpAttrs() const;
