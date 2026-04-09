@@ -878,10 +878,6 @@ Status ProgramGenerator::GenFileConstantInputs(const ComputeGraphPtr &compute_gr
       if (file_constant_offset_to_varname.find(data_offset) != file_constant_offset_to_varname.end()) {
         continue;
       }
-
-      REPORT_INNER_ERR_MSG("E19999", "[OM2] *************data_offset: %zu, op: %s, *************",
-                           data_offset, op_desc->GetName().c_str());
-
       std::string input_ptr_name = "file_constant_" + std::to_string(file_constant_offset_to_varname.size());
       file_constant_input_ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name
                              + " = GET_ADDR(total_weight_mem_ptr_, " + std::to_string(data_offset) + ");"));
