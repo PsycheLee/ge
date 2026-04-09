@@ -258,7 +258,7 @@ HcclResult DlHcclFunction::dlHcclSetOpParamGraphModeOpType(OpParamGraphModePtr o
   return dlHcclSetOpParamGraphModeOpTypeFunc(opParam, opType);
 }
 
-HcclResult DlHcclFunction::dlHcclSetAivSelectOpParamGraphMode(OpParamGraphModePtr opParam, const char *group, u64 count, void *counts, HcclDataType dataType, HcclReduceOp op, HcclCMDType opType, u32 aivCoreLimit, bool ifAiv) {
+HcclResult DlHcclFunction::dlHcclSetAivSelectOpParamGraphMode(OpParamGraphModePtr opParam, const char *group, u64 count, void *counts, HcclDataType dataType, HcclReduceOp op, HcclCMDType opTypeAiv, u32 aivCoreLimit, bool ifAiv) {
   return dlHcclSetAivSelectOpParamGraphModeFunc(opParam, group, count, counts, dataType, op, opType, aivCoreLimit, ifAiv);
 }
 
