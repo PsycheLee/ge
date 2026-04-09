@@ -1865,14 +1865,14 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   void* counts = nullptr;
   HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
   HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
-  HcclCMDType opType = HcclCMDType::HCCL_CMD_INVALID;
+  HcclCMDType opTypeAiv = HcclCMDType::HCCL_CMD_INVALID;
   u32 aivCoreLimit = 0;
   bool ifAiv = false;
   
   // 计算Aiv参数
- 	CHK_RET(GetAivParam(node, sCollectiveType, group, count, dataType, reduction, opType, aivCoreLimit, ifAiv));
+ 	CHK_RET(GetAivParam(node, sCollectiveType, group, count, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv));
   // 设置aiv参数
-  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, group, count, counts, dataType, reduction, opType, aivCoreLimit, ifAiv);
+  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, group, count, counts, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", ret),
@@ -2025,12 +2025,6 @@ HcclResult HcomOpsKernelBuilder::GetAivParam(const ge::Node &node, std::string &
                                           u64 &count, HcclDataType &dataType, HcclReduceOp &reduction, HcclCMDType &opType,
                                           u32 &aivCoreLimit, bool ifAiv) {
   CHK_RET(HcomOpUtils::GetAivCoreLimit(node.GetOpDesc(), sCollectiveType, aivCoreLimit));
-
-  // ret = GetCommFromOpDesc(node.GetOpDesc(), comm, sGroup);
-  // CHK_PRT_RET(
-  //   ret != HCCL_SUCCESS,
-  //   HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: GetCommFromOpDesc failed. ret[%d]", sCollectiveType.c_str(), ret),
-  //   ret);
   (void)ifAiv;
   HcclResult ret;
   u32 rankSize = 0;
