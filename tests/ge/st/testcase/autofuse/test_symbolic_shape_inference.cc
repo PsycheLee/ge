@@ -8629,8 +8629,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTopKV2) {
   bool sorted = true;
   bool largest = true;
   auto topkv2 = es::TopKV2(x, k, sorted, dim, largest);
-  ASSERT_EQ(es::EsGraphBuilder::SetOutput(topkv2, 0), 0);
-  ASSERT_EQ(es::EsGraphBuilder::SetOutput(topkv2, 1), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(topkv2.values, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(topkv2.indices, 1), 0);
   auto graph = builder_->BuildAndReset();
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
@@ -8668,8 +8668,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForArgMaxWithValue) {
   int64_t dimension = 2;
   bool keep_dims = false;
   auto argmaxwithvalue = es::ArgMaxWithValue(x, dimension, keep_dims);
-  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue, 0), 0);
-  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue, 1), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.indices, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.values, 1), 0);
   auto graph = builder_->BuildAndReset();
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
@@ -8707,8 +8707,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForArgMinWithValue) {
   int64_t dimension = 2;
   bool keep_dims = false;
   auto argminwithvalue = es::ArgMinWithValue(x, dimension, keep_dims);
-  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue, 0), 0);
-  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue, 1), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue.indices, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue.values, 1), 0);
   auto graph = builder_->BuildAndReset();
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
@@ -8857,8 +8857,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForScatterElements) {
   auto s2 = ge::Symbol("s2");
 
   int64_t axis = 2;
-  std::string reduction = "none";
-  auto scatter_elements = es::ScatterElements(data, indices, updates, axis, reduction);
+  auto scatter_elements = es::ScatterElements(data, indices, updates, axis);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(scatter_elements, 0), 0);
   auto graph = builder_->BuildAndReset();
 
