@@ -334,3 +334,70 @@ def test_replace_host_files_does_not_touch_infershape_cpp(tmpdir, asc_codegen_co
 
     assert host_build_dir.join("demo_graph_tiling_func_0.cpp").read() == "new0"
     assert host_build_dir.join("demo_graph_infershape.cpp").read() == "old infershape"
+
+
+@pytest.fixture(scope="module")
+def compile_adapter_module():
+    _stub_module("asc_op_compile_base")
+    _stub_module("asc_op_compile_base.common")
+    _stub_module("asc_op_compile_base.common.platform")
+    _stub_module("asc_op_compile_base.common.platform.platform_info", get_soc_spec=lambda *args, **kwargs: None)
+
+    package = sys.modules.get("autofuse") or _stub_module("autofuse")
+    ascendc_compile_module = types.ModuleType("autofuse.ascendc_compile")
+    ascendc_compile_module.str2bool = lambda value: str(value).lower() in ("true", "1", "yes", "y")
+    ascendc_compile_module.main = lambda *args, **kwargs: None
+    package.ascendc_compile = ascendc_compile_module
+    sys.modules["autofuse.ascendc_compile"] = ascendc_compile_module
+
+    module_name = "autofuse.compile_adapter"
+    module_path = os.path.join(PYTHON_DIR, "compile_adapter.py")
+    spec = importlib.util.spec_from_file_location(module_name, module_path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec is not None and spec.loader is not None
+    spec.loader.exec_module(module)
+    sys.modules[module_name] = module
+    return module
+
+
+def test_prepare_stable_solver_artifact_builds_archive_and_ready(monkeypatch, tmpdir, compile_adapter_module):
+    commands = []
+
+    class _Completed(object):
+        returncode = 0
+
+    def fake_run(command, check=True):
+        commands.append(command)
+        if command[0].endswith("bisheng"):
+            output = command[command.index("-o") + 1]
+            with open(output, "w") as file:
+                file.write("obj")
+        elif command[0] == "ar":
+            output = command[2]
+            with open(output, "w") as file:
+                file.write("archive")
+        return _Completed()
+
+    monkeypatch.setattr(compile_adapter_module.subprocess, "run", fake_run)
+
+    cache_dir = str(tmpdir)
+    stable_version = "stable_verify_v1"
+    stable_solver_files = {
+        "tiling_solver_types.h": "struct StableSolverInput { int x; };\n",
+        "tiling_solver_class.h": "#include \"tiling_solver_types.h\"\nclass StableSolver {};\n",
+        "tiling_solver_func.cpp": "#include \"tiling_solver_class.h\"\nint StableSolve() { return 0; }\n",
+    }
+
+    compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files)
+
+    assert os.path.exists(compile_adapter_module.get_stable_solver_lib(cache_dir, stable_version))
+    assert os.path.exists(compile_adapter_module.get_stable_solver_ready_flag(cache_dir, stable_version))
+    assert not os.path.exists(compile_adapter_module.get_stable_solver_failed_flag(cache_dir, stable_version))
+    assert os.path.exists(os.path.join(compile_adapter_module.get_stable_solver_object_dir(cache_dir, stable_version),
+                                       "tiling_solver_func.o"))
+    assert any(command[0].endswith("bisheng") for command in commands)
+    assert any(command[0] == "ar" for command in commands)
+
+    first_command_count = len(commands)
+    compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files)
+    assert len(commands) == first_command_count
