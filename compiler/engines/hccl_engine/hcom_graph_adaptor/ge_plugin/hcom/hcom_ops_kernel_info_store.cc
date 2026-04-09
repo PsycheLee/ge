@@ -1891,6 +1891,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceOpKernel(const ge::GETaskInfo &task
   void *inputDataPtr = reinterpret_cast<void *>(inputAddr);
   void *outputDataPtr = reinterpret_cast<void *>(outputAddr);
 
+  CHK_RET(SetGlobalWorkSpace(comm, group, globalWorkSpaceAddr));
   HcclOpExecResParams resParams;
   CHK_RET(PrepareOpExecutionParams(tagVec, hcclInfo, resParams));
 
