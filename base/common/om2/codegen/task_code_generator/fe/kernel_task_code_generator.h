@@ -97,6 +97,7 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
   Status GenKernelTaskDistributeCode(TaskDistributionImplContext &context) const;
   Status GenTaskDistributionCodeForAicpu(TaskDistributionContext &context, const std::string &args_var_names,
     std::stringstream &code_stream, const std::string &kernel_name);
+  void AppendIoAddrNodesForAicpu(TaskDistributionContext &context);
  private:
   uint64_t host_args_offset_;
   std::vector<AddrGenInfo> input_addr_nodes_;
