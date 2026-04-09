@@ -15,7 +15,7 @@ echo "Set ATT_PROJECT_PATH to $ATT_PROJECT_PATH"
 usage() {
   echo "Usage:"
   echo "  sh build.sh [-h | help] [--build_type=<gen|clean>] [--test=<flash_attention>] [--target=<code|data>]"
-  echo "              [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>]"
+  echo "              [--ascend_install_path=<PATH>] [--cann_3rd_lib_path=<PATH>]"
   echo ""
   echo "Options:"
   echo "    -h, help       Print usage"
@@ -29,16 +29,16 @@ usage() {
   echo "                   data:build st project and generator tiling data result, for example: --target=data"
   echo "    --ascend_install_path=<PATH>"
   echo "      Set ascend package install path, default /home/jenkins/Ascend/ascend-toolkit/latest"
-  echo "    --ascend_3rd_lib_path=<PATH>"
+  echo "    --cann_3rd_lib_path=<PATH>"
   echo "      Set ascend third_party package install path, default ./output/third_party"
   echo ""
 }
 
 init_var() {
   # if used in yellow zone, should modify this path
-  if [ -z "$ASCEND_3RD_LIB_PATH" ]; then
-      ASCEND_3RD_LIB_PATH="$ATT_PROJECT_PATH/../output/third_party"
-      echo "ASCEND_3RD_LIB_PATH is not set, set to $ASCEND_3RD_LIB_PATH"
+  if [ -z "$CANN_3RD_LIB_PATH" ]; then
+      CANN_3RD_LIB_PATH="$ATT_PROJECT_PATH/../output/third_party"
+      echo "CANN_3RD_LIB_PATH is not set, set to $CANN_3RD_LIB_PATH"
   fi
   # sample的目录
   SAMPLE_PATH=$(dirname "$(realpath $0)")
@@ -54,7 +54,7 @@ init_var() {
 }
 
 cmake_command() {
-  CMAKE_ARGS="-D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
+  CMAKE_ARGS="-D CANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH} \
               -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
               -D GEN_TARGET=$GEN_TARGET \
               -D CMAKE_CXX_FLAGS="-I${ATT_PROJECT_PATH}/../tests/autofuse/ut/att/testcase/" \
@@ -242,7 +242,7 @@ checkopts() {
     ASCEND_INSTALL_PATH="/home/jenkins/Ascend/ascend-toolkit/latest"
   fi
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,ascend_3rd_lib_path:,build_type:,target:,example:,scence:,log: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,cann_3rd_lib_path:,build_type:,target:,example:,scence:,log: -- "$@") || {
     usage
     exit 1
   }
@@ -264,9 +264,9 @@ checkopts() {
         ASCEND_INSTALL_PATH="$(realpath $2)"
         shift 2
         ;;
-      --ascend_3rd_lib_path)
-        ASCEND_3RD_LIB_PATH="$(realpath $2)"
-        echo "ASCEND_3RD_LIB_PATH="$(realpath $2)""
+      --cann_3rd_lib_path)
+        CANN_3RD_LIB_PATH="$(realpath $2)"
+        echo "CANN_3RD_LIB_PATH="$(realpath $2)""
         shift 2
         ;;
       --log)
