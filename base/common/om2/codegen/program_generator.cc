@@ -30,20 +30,6 @@
 namespace ge {
 Status GetStreamFlags(const GeModelPtr &ge_model, std::vector<std::string> &stream_flags_list);
 namespace {
-Status RegisterFileConstOutputVarNames(const OpDescPtr &op_desc, const int64_t op_index,
-                                       std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname) {
-  if ((op_desc == nullptr) || (op_desc->GetType() != FILECONSTANT)) {
-    return SUCCESS;
-  }
-  const auto &output_offsets = op_desc->GetOutputOffset();
-  if (output_offsets.size() != 1U) {
-    GELOGE(PARAM_INVALID, "[OM2] FILECONSTANT %s output offsets invalid, expect single output.", op_desc->GetNamePtr());
-    return PARAM_INVALID;
-  }
-  fileconst_output_offset_to_varname[output_offsets[0]] = "op" + std::to_string(op_index) + "_output0";
-  return SUCCESS;
-}
-
 struct RunMemcpyCode {
   std::stringstream input_memcpy_sync;
   std::stringstream output_memcpy_sync;
@@ -1289,6 +1275,30 @@ void ProgramGenerator::GenReleaseResourcesImpl(Program &program) {
   GELOGD("[OM2] Om2Model::ReleaseResources() implementation is generated.");
 }
 
+Status ProgramGenerator::GenFileConstantInputs(const ComputeGraphPtr &compute_graph,
+                              std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname) {
+  GE_ASSERT_NOTNULL(compute_graph);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (op_desc->GetType() == FILECONSTANT) {
+      const auto output_offsets = op_desc->GetOutputOffset();
+      GE_ASSERT_TRUE(!output_offsets.empty());
+      const auto data_offset = output_offsets[0];
+      if (fileconst_output_offset_to_varname.find(data_offset) != fileconst_output_offset_to_varname.end()) {
+        continue;
+      }
+      uint32_t attr_offset_value;
+      if (!AttrUtils::GetInt(op_desc, ATTR_NAME_OFFSET, attr_offset_value)) {
+        GELOGE(FAILED, "[OM2] Failed to get file constant node attr offset, node=%s", node->GetName().c_str());
+        return FAILED;
+      }
+      fileconst_output_offset_to_varname[output_offsets[0]] = "op" + std::to_string(op_desc->GetId()) + "_output0";
+    }
+  }
+  return SUCCESS;
+}
+
 Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
                                      std::vector<AstNode *> &dist_impl_code) {
   args_table_index_ = 0U;
@@ -1303,6 +1313,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
   GE_ASSERT_SUCCESS(BuildOpInputEdges(compute_graph, op_id_to_input_edges));
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
   std::unordered_map<int64_t, std::string> fileconst_output_offset_to_varname;
+  GE_ASSERT_SUCCESS(GenFileConstantInputs(compute_graph, fileconst_output_offset_to_varname));
   std::vector<AstNode *> const_input_ast_nodes;
   LoadTaskParams load_task_params{&distribution_code, &dist_impl_code, &model_task_types, &op_id_to_input_edges,
                                   &weight_offset_to_varname, &fileconst_output_offset_to_varname,
@@ -1342,11 +1353,6 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
   if (op_index != kInvalidOpIndex) {
     op_desc = FindOpDescByIndex(op_index);
     GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
-    // TODO
-    auto &kernel_name = task_def.kernel().kernel_name();
-    REPORT_INNER_ERR_MSG("E19999", "[OM2] *************FindOpDescByIndex: %zu, op: %s, kernel_name: %s, *************", op_index, op_desc->GetName().c_str(), kernel_name.c_str());
-
-    GE_ASSERT_SUCCESS(RegisterFileConstOutputVarNames(op_desc, op_index, *params.fileconst_output_offset_to_varname));
     GE_ASSERT_SUCCESS(GenConstInputs(*params.const_input_ast_nodes, op_desc, *params.weight_offset_to_varname));
     auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? task_def.kernel_with_handle().context().kernel_type()
                                                                 : task_def.kernel().context().kernel_type();
