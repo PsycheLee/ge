@@ -32,8 +32,8 @@ _HOLDER_LOCK = threading.RLock()
 _PASS_HOLDERS: Dict[str, _PassHolder] = {}
 
 
-def load_and_get_pass_descriptors() -> list:
-    load_pass_plugins()
+def load_and_get_pass_descriptors(py_pass_path: Optional[Any] = None) -> list:
+    load_pass_plugins(py_pass_path)
     return get_registered_passes()
 
 

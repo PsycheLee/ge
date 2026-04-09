@@ -166,7 +166,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 因此当前 bridge 文件不会出现 `PYBIND11_MODULE` 宏，这不是缺失，而是有意选择的模式差异。
 
-但从长期设计看，当前“把 embed bridge 直接编入 `ge_compiler.so`”并不是推荐边界。更合理的形态是：
+但从长期设计看，embed bridge 不应继续直接编入 `ge_compiler.so`。当前工作区已经把它拆到独立 `libge_python_pass_bridge.so`，这也是后续应持续保持的正式边界。更合理的形态是：
 
 - `ge_compiler.so`
 - 只持有稳定的 loader、descriptor / adapter 协议和最小 C/C++ 交互面
@@ -207,13 +207,16 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 1. GE 启动并触发统一入口 `LoadPassPlugins(options)`
 2. loader 内部先调用 legacy `CustomPassHelper::Load()`
 3. loader 解析环境变量 `ASCEND_GE_PY_PASS_PATH`
-4. loader 调用 `RegisterPythonFusionBasePassesFromPlugin(config)`
-5. pybind bridge 初始化 Python 运行时
-6. pybind bridge 导入 `ge.pass._bridge`
-7. Python bridge 调用 `load_pass_plugins()`
-8. bootstrap 发现并导入用户 pass 模块
-9. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
-10. pybind bridge 读取注册表并在 C++ 侧动态注册到 `PassRegistry`
+4. `ge_compiler.so` 内部的 bridge loader 调用 `RegisterPythonFusionBasePassesFromPlugin(config)`
+5. bridge loader 通过 `dladdr + dlopen` 定位并装载同目录下的 `libge_python_pass_bridge.so`
+6. bridge loader 通过 `GeGetPythonFusionBasePassBridgeApi()` 获取 bridge 导出的稳定入口，并把 registrar 回调传给 bridge
+7. `libge_python_pass_bridge.so` 初始化 Python 运行时并导入 `ge.pass._bridge`
+8. bridge 调用 `load_and_get_pass_descriptors(py_pass_path_override)`，显式透传本次解析到的 pass 路径
+9. bootstrap 发现并导入用户 pass 模块
+10. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
+11. bridge 读取注册表并通过 registrar 回调把 descriptor 动态注册回 `PassRegistry`
+
+当前第一批拆分里，`libge_python_pass_bridge.so` 先只依赖纯 Python `bootstrap / _bridge` 协议；未来 `_ge_pass_native.so` 落地后，再由 bridge 从同目录按同一 artifact set 继续加载 native helper。
 
 ### 5.2 执行阶段
 
@@ -1029,7 +1032,7 @@ fallback codegen 建议直接生成整套 bridge artifact set，而不是只生�
 
 ### 10.9 当前工程与后续 codegen 的兼容策略
 
-当前工程里若仍把 `python_fusion_base_pass_pybind_bridge.cc` 直接编入 `ge_compiler.so`，只能视为第一阶段临时验证实现。正式设计为了兼容后续 codegen 演进，应从一开始就遵守以下边界：
+当前工程已经把 `python_fusion_base_pass_pybind_bridge.cc` 从 `ge_compiler.so` 中拆出，第一批改为由 `python_fusion_base_pass_bridge_loader.cc` 负责运行时装载 `libge_python_pass_bridge.so`。为了兼容后续 codegen 演进，后续实现仍需持续遵守以下边界：
 
 - 不把 Python 版本敏感逻辑固化进 run 包自带的 `ge_compiler.so`
 - `ge_compiler.so` 只保留稳定 loader、注册表、adapter 协议和最小交互面
@@ -1121,7 +1124,10 @@ fallback codegen 建议直接生成整套 bridge artifact set，而不是只生�
 - `api/python/ge/ge_api_c_wrapper/ge_api_c_wrapper_utils.h`
 - `compiler/graph/fusion/pass/pass_plugin_loader.cc`
 - `compiler/graph/fusion/pass/pass_plugin_loader.h`
-- 新增 `libge_python_pass_bridge.so` 的源码、导出头和构建脚本
+- `compiler/graph/fusion/pass/python_fusion_base_pass_bridge_c_api.h`
+- `compiler/graph/fusion/pass/python_fusion_base_pass_bridge_loader.cc`
+- `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc`
+- `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h`
 - 新增 `_ge_pass_native.so` 的源码、导出头和构建脚本
 - `api/python/ge/ge_api_c_wrapper/CMakeLists.txt`
 - `api/python/ge/CMakeLists.txt`
@@ -1151,11 +1157,27 @@ fallback codegen 建议直接生成整套 bridge artifact set，而不是只生�
 - 负责定位并 `dlopen` bridge `.so`
 - 负责和 bridge `.so` 的稳定 ABI 对接
 
+- `python_fusion_base_pass_bridge_c_api.h`
+- 定义 bridge loader 与 `libge_python_pass_bridge.so` 之间的稳定 C ABI
+- 当前入口为 `GeGetPythonFusionBasePassBridgeApi()`
+
+- `python_fusion_base_pass_bridge_loader.cc`
+- 位于 `ge_compiler.so` 一侧
+- 负责 `dladdr` 定位、`dlopen/dlsym`、缓存 bridge API、以及把 registrar 回调传入 bridge
+- 当前显式使用 `RTLD_GLOBAL` 装载 bridge，以便 embedded CPython 后续导入标准库/native extension 时能解析到 `libpython` 符号
+
+- `python_fusion_base_pass_pybind_bridge.cc/.h`
+- 位于 `libge_python_pass_bridge.so` 一侧
+- 负责 Python 运行时初始化、descriptor 同步、holder 生命周期和 `create/run/destroy` 回调实现
+- 对 `pass_plugin_loader` 暴露稳定 ABI，对 Python 侧复用 `bootstrap / _bridge` 协议
+
 正式架构边界应是“bridge artifact set 可替换，`ge_compiler.so` 稳定”。其中：
 
 - `libge_python_pass_bridge.so` 是 GE 内部 loader 视角的主入口
 - `_ge_pass_native.so` 是 Python 视角的 helper extension
 - 二者必须作为同一版本、同一构建 key 的配套产物管理
+- 当前第一批已把 `python_fusion_base_pass_pybind_bridge.cc` 从 `ge_compiler` target 中迁出，并新增 `ge_python_pass_bridge` target 产出 `libge_python_pass_bridge.so`
+- `ge_compiler.so` 当前只保留 loader、adapter、registry/runtime entry 等稳定语义；bridge so 才直接依赖 `Python3::Python` 与 `pybind_options`
 
 ### 12.4 Pass 注册核心改造
 
@@ -1582,12 +1604,13 @@ V1 最终建议按以下维度做总体验收：
 
 - `PassRegistry` 已支持 Python descriptor 注册与创建期 TLS 上下文
 - 已有 `PythonFusionBasePassAdapter`
-- 已有 `PythonFusionBasePassPybindBridge`
+- 已有独立 `libge_python_pass_bridge.so` 及其 loader / C ABI
 - Python 侧已有 `bootstrap / registry / _bridge`
 - `FusionBasePass` 相关 Python 单测与 C++ 端到端 UT 已可通过
 - `FusionBasePass` 已收敛到“静态 `descriptor_key` + 动态 `instance_id`”模型，adapter 默认独占自己的 Python pass 实例，不再复用共享 holder
 - Python bridge 的公开接口已收口到正式生命周期方法，不再暴露 `Reset...ForUt` 这类测试专用 API；UT 通过复用 `UnloadPythonFusionBasePasses()` 做清理
-- 当前 bridge 实现仍直接编入 `ge_compiler.so`，这适合作为第一阶段 bring-up 形态，但还不是后续多版本 native / fallback 的最终边界
+- `ge_compiler.so` 已不再直接链接 `Python3::Python`；Python 版本敏感依赖已收敛到 `libge_python_pass_bridge.so`
+- 当前第一批本地验证仍先不依赖 `_ge_pass_native.so`，`PatternFusionPass` 的最终验收仍需等 B 的 native helper 合流
 
 当前仍待完成的关键项包括：
 
@@ -1595,7 +1618,7 @@ V1 最终建议按以下维度做总体验收：
 - `DecomposePass` 的 native bridge 与 Python 执行链路
 - `MatchResult`、`Graph/Node/Tensor/TensorDesc/Shape` 的正式 wrapper
 - 环境变量主路径与后续 `entry_points` 的产品化入口
-- 把当前临时编入 `ge_compiler.so` 的 bridge 逻辑迁移为正式的 bridge artifact set 边界
+- 让 `libge_python_pass_bridge.so` 与 `_ge_pass_native.so` 形成正式的 bridge artifact set，并补齐同目录装载 / fallback / manifest 协议
 - 多版本 native 子 wheel 与 fallback codegen
 - `PatternFusionPass`、`DecomposePass`、`REGISTER_CUSTOM_PASS` 继续沿用“静态 `descriptor_key` + 动态 `instance_id`”模型完成收敛
 - 更完整的 session / 生命周期 / 卸载语义产品化落地
