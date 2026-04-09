@@ -58,14 +58,12 @@ file(GLOB SOURCES
 
 # 排除依赖不可用头文件的测试（旧版本就不在编译列表中）
 list(FILTER SOURCES EXCLUDE REGEX "test_add_layer_norm_e2e\\.cpp$")
-# tiling_func/src/*.cpp 依赖 sample/depends/fake/ 头文件，旧版本不编译
+# tiling_func/src/*.cpp not compiled in old version
 list(FILTER SOURCES EXCLUDE REGEX "tiling_func/src/.+\\.cpp$")
 # solver_pass/src/*.cpp 是源码镜像，旧版本从 ATT_DIR 编译
 list(FILTER SOURCES EXCLUDE REGEX "solver_pass/src/.+\\.cpp$")
 
-file(GLOB DEPENDS
-        ${ATT_PATH}/sample/depends/fake/*.cpp
-        )
+file(GLOB DEPENDS)
 
 add_executable(att_st
         ${DEPENDS}
@@ -97,7 +95,7 @@ target_include_directories(att_st PRIVATE
         ${ATT_DIR}/generator/solver_pass_gen
         ${ATT_DIR}/generator/cache
         ${ATT_DIR}/gen_model_info
-        ${ATT_DIR}/sample/depends/fake
+        ${ATT_DIR}/gen_model_info
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${CMAKE_BINARY_DIR}/ascir_builtin_ops/ascir_ops.h

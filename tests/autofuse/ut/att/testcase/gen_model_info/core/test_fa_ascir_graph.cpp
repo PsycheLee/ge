@@ -213,32 +213,14 @@ void ApplyVec2NodesSched(ge::AscGraph &graph, const SchedAxis &a) {
 }
 }  // namespace
 
-void FaBeforeAutoFuse(ge::AscGraph &graph) {
-  auto ONE = ge::sym::kSymbolOne;
-  auto ZERO = ge::sym::kSymbolZero;
-  auto B = ge::Symbol("B");
-  auto N = ge::Symbol("N");
-  auto G = ge::Symbol("G");
-  auto S1 = ge::Symbol("S1");
-  auto S2 = ge::Symbol("S2");
-  auto D = ge::Symbol("D");
-  auto BL = ge::Symbol(8, "BL");
-  auto b = graph.CreateAxis("b", B);
-  auto n = graph.CreateAxis("n", N);
-  auto g = graph.CreateAxis("g", G);
-  auto s1 = graph.CreateAxis("s1", S1);
-  auto s2 = graph.CreateAxis("s2", S2);
-  auto d = graph.CreateAxis("d", D);
-  auto bl = graph.CreateAxis("l", BL);
-  auto bmmAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
-  auto vec1R = std::initializer_list<Expr>{B, N, G, S1, S2, ONE, ONE};
-  auto vec1S = std::initializer_list<Expr>{N * G * S1 * S2, G * S1 * S2, S1 * S2, S2, ONE, ZERO, ZERO};
-  auto vec2R = std::initializer_list<Expr>{B, N, G, S1, ONE, D, ONE};
-  auto vec2S = std::initializer_list<Expr>{N * G * S1 * D, G * S1 * D, S1 * D, D, ZERO, ONE, ZERO};
-  auto reduceR = std::initializer_list<Expr>{ONE, ONE, ONE, S1, ONE, ONE, BL};
-  auto reduceS = std::initializer_list<Expr>{ZERO, ZERO, ZERO, BL, ZERO, ZERO, ONE};
-  int32_t exec_order = 0;
-  // BMM1 stage
+void FaBeforeAutoFuseBmm1(ge::AscGraph &graph, int32_t &exec_order,
+                           const std::initializer_list<int64_t> &bmmAxis,
+                           const std::initializer_list<Expr> &vec1R,
+                           const std::initializer_list<Expr> &vec1S,
+                           const Expr &B, const Expr &N, const Expr &G,
+                           const Expr &S1, const Expr &S2, const Expr &D,
+                           const Expr &ONE, const Expr &ZERO,
+                           Add &out_mul1) {
   Data query("query", graph);
   InitDataNode(query, exec_order, bmmAxis, ge::DT_FLOAT16, {B, N, G, S1, ONE, D, ONE},
                {N * G * S1 * D, G * S1 * D, S1 * D, D, ZERO, ONE, ZERO});
@@ -267,11 +249,22 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   Data scaleValue("scaleValue", graph);
   scaleValue.attr.sched.exec_order = exec_order++;
   scaleValue.y.dtype = ge::DT_FLOAT;
-  Add mul1("mul1");
-  mul1.x1 = add1.y;
-  mul1.x2 = scaleValue.y;
-  InitUnaryNode(mul1, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
-  // Vec1 stage
+  out_mul1.x1 = add1.y;
+  out_mul1.x2 = scaleValue.y;
+  InitUnaryNode(out_mul1, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
+}
+
+void FaBeforeAutoFuseVec1(ge::AscGraph &graph, int32_t &exec_order,
+                           const std::initializer_list<int64_t> &bmmAxis,
+                           const std::initializer_list<Expr> &vec1R,
+                           const std::initializer_list<Expr> &vec1S,
+                           const std::initializer_list<Expr> &reduceR,
+                           const std::initializer_list<Expr> &reduceS,
+                           const Expr &B, const Expr &N, const Expr &G,
+                           const Expr &S1, const Expr &S2, const Expr &BL,
+                           const Expr &ONE, const Expr &ZERO,
+                           Add &mul1, Data &out_softmaxExp, Concat &out_flashSoftmax,
+                           Store &out_storeVec1Res) {
   auto maskR = std::initializer_list<Expr>{B, ONE, ONE, S1, S2, ONE, ONE};
   auto maskS = std::initializer_list<Expr>{S1 * S2, S1 * S2, S1 * S2, S2, ONE, ZERO, ZERO};
   Data attenMask("attenMask", graph);
@@ -283,16 +276,14 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   select.x1 = mul1.y;
   select.x2 = loadAttenMask.y;
   InitUnaryNode(select, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
-  Data softmaxExp("softmaxExp", graph);
-  InitDataNode(softmaxExp, exec_order, bmmAxis, ge::DT_FLOAT, reduceR, reduceS);
+  InitDataNode(out_softmaxExp, exec_order, bmmAxis, ge::DT_FLOAT, reduceR, reduceS);
   Data softmaxApiTmpBuf("softmaxApiTmpBuf", graph);
   InitDataNode(softmaxApiTmpBuf, exec_order, bmmAxis, ge::DT_FLOAT,
                {ONE, ONE, ONE, S1, S2, ONE, ONE}, {ZERO, ZERO, ZERO, S2, ONE, ZERO, ZERO});
-  Concat flashSoftmax("flashSoftmax");
-  flashSoftmax.x = {select.y, softmaxExp.y, softmaxApiTmpBuf.y};
-  InitUnaryNode(flashSoftmax, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
+  out_flashSoftmax.x = {select.y, out_softmaxExp.y, softmaxApiTmpBuf.y};
+  InitUnaryNode(out_flashSoftmax, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Store storeSoftmaxMax("storeSoftmaxMax");
-  storeSoftmaxMax.x = flashSoftmax.y;
+  storeSoftmaxMax.x = out_flashSoftmax.y;
   InitStoreNode(storeSoftmaxMax, exec_order, bmmAxis, ge::DT_FLOAT, {B, N, G, S1, S2, ONE, BL},
                {N * G * S1 * BL, G * S1 * BL, S1 * BL, BL, ZERO, ZERO, ONE});
   Output softmaxMax("softmaxMax");
@@ -304,16 +295,24 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   loadDropMask.x = dropMask.y;
   InitLoadNode(loadDropMask, exec_order, bmmAxis, ge::DT_UINT8, vec1R, vec1S);
   Add dropout("dropout");
-  dropout.x1 = flashSoftmax.y;
+  dropout.x1 = out_flashSoftmax.y;
   dropout.x2 = loadDropMask.y;
   InitUnaryNode(dropout, exec_order, bmmAxis, ge::DT_FLOAT, vec1R, vec1S);
   Cast castVec1Res("castVec1Res");
   castVec1Res.x = dropout.y;
   InitUnaryNode(castVec1Res, exec_order, bmmAxis, ge::DT_FLOAT16, vec1R, vec1S);
-  Store storeVec1Res("storeVec1Res");
-  storeVec1Res.x = castVec1Res.y;
-  InitStoreNode(storeVec1Res, exec_order, bmmAxis, ge::DT_FLOAT16, vec1R, vec1R);
-  // BMM2 stage
+  out_storeVec1Res.x = castVec1Res.y;
+  InitStoreNode(out_storeVec1Res, exec_order, bmmAxis, ge::DT_FLOAT16, vec1R, vec1R);
+}
+
+void FaBeforeAutoFuseBmm2(ge::AscGraph &graph, int32_t &exec_order,
+                           const std::initializer_list<int64_t> &bmmAxis,
+                           const std::initializer_list<Expr> &vec2R,
+                           const std::initializer_list<Expr> &vec2S,
+                           const Expr &B, const Expr &N, const Expr &G,
+                           const Expr &S2, const Expr &D,
+                           const Expr &ONE, const Expr &ZERO,
+                           Store &storeVec1Res, Data &softmaxExp, Concat &flashSoftmax) {
   Data value("value", graph);
   InitDataNode(value, exec_order, bmmAxis, ge::DT_FLOAT16, {B, N, G, ONE, S2, D, ONE},
                {N * S2 * D, S2 * D, S2 * D, ZERO, D, ONE, ZERO});
@@ -356,6 +355,42 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   Output buf("buf");
   buf.x = store.y;
   InitOutputNode(buf, exec_order, bmmAxis, ge::DT_FLOAT16, vec2R, vec2S);
+}
+
+void FaBeforeAutoFuse(ge::AscGraph &graph) {
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
+  auto B = ge::Symbol("B");
+  auto N = ge::Symbol("N");
+  auto G = ge::Symbol("G");
+  auto S1 = ge::Symbol("S1");
+  auto S2 = ge::Symbol("S2");
+  auto D = ge::Symbol("D");
+  auto BL = ge::Symbol(8, "BL");
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+  auto s1 = graph.CreateAxis("s1", S1);
+  auto s2 = graph.CreateAxis("s2", S2);
+  auto d = graph.CreateAxis("d", D);
+  auto bl = graph.CreateAxis("l", BL);
+  auto bmmAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
+  auto vec1R = std::initializer_list<Expr>{B, N, G, S1, S2, ONE, ONE};
+  auto vec1S = std::initializer_list<Expr>{N * G * S1 * S2, G * S1 * S2, S1 * S2, S2, ONE, ZERO, ZERO};
+  auto vec2R = std::initializer_list<Expr>{B, N, G, S1, ONE, D, ONE};
+  auto vec2S = std::initializer_list<Expr>{N * G * S1 * D, G * S1 * D, S1 * D, D, ZERO, ONE, ZERO};
+  auto reduceR = std::initializer_list<Expr>{ONE, ONE, ONE, S1, ONE, ONE, BL};
+  auto reduceS = std::initializer_list<Expr>{ZERO, ZERO, ZERO, BL, ZERO, ZERO, ONE};
+  int32_t exec_order = 0;
+  Add mul1("mul1");
+  FaBeforeAutoFuseBmm1(graph, exec_order, bmmAxis, vec1R, vec1S, B, N, G, S1, S2, D, ONE, ZERO, mul1);
+  Data softmaxExp("softmaxExp", graph);
+  Concat flashSoftmax("flashSoftmax");
+  Store storeVec1Res("storeVec1Res");
+  FaBeforeAutoFuseVec1(graph, exec_order, bmmAxis, vec1R, vec1S, reduceR, reduceS,
+                       B, N, G, S1, S2, BL, ONE, ZERO, mul1, softmaxExp, flashSoftmax, storeVec1Res);
+  FaBeforeAutoFuseBmm2(graph, exec_order, bmmAxis, vec2R, vec2S, B, N, G, S2, D, ONE, ZERO,
+                       storeVec1Res, softmaxExp, flashSoftmax);
 }
 
 void FaAfterApiInfo(ge::AscGraph &graph) {

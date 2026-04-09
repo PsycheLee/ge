@@ -9,8 +9,10 @@
  */
 
 #include "gtest/gtest.h"
-#include "general_solver.h"
+#include <string>
 #include "generator/solver_pass/general_solver_code.h"
+
+extern std::string expect_codes;
 
 class ATT_TEST_GENERAL_SOLVER_GENERATOR_01 : public ::testing::Test
 {
