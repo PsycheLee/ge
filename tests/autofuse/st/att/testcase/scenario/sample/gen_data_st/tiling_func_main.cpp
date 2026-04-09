@@ -20,13 +20,12 @@ namespace optiling {
 extern ge::graphStatus GetCtxTiling(gert::TilingContext *context);
 }
 int main(int32_t argc, char *argv[]) {
-  using namespace att;
   // TODO 用户可以根据实际情况，修改输入的shape
-  KernelContextHolderBuilder builder;
+  att::KernelContextHolderBuilder builder;
   auto holder = builder
-         .AddInput(InOutput(ge::GeShape({1, 2, 3, 4, 5, 6, 7, 8}), ge::Format::FORMAT_ND, ge::DataType::DT_FLOAT16))
-         .AddInput(InOutput(ge::GeShape({1, 2, 3, 4, 5, 6, 7, 8}), ge::Format::FORMAT_ND, ge::DataType::DT_FLOAT16))
-         .AddOutput(InOutput(ge::GeShape({1, 2, 3, 4, 5, 6, 7, 8}), ge::Format::FORMAT_ND, ge::DataType::DT_FLOAT16))
+         .AddInput(att::InOutput(ge::GeShape({1, 2, 3, 4, 5, 6, 7, 8}), ge::Format::FORMAT_ND, ge::DataType::DT_FLOAT16))
+         .AddInput(att::InOutput(ge::GeShape({1, 2, 3, 4, 5, 6, 7, 8}), ge::Format::FORMAT_ND, ge::DataType::DT_FLOAT16))
+         .AddOutput(att::InOutput(ge::GeShape({1, 2, 3, 4, 5, 6, 7, 8}), ge::Format::FORMAT_ND, ge::DataType::DT_FLOAT16))
          .SetTilingData(10240)
          .SetWorkSpace(1600)
          .SetCompileInfo(2)

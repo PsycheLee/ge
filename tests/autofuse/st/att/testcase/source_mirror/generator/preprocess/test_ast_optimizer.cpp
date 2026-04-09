@@ -33,38 +33,31 @@ class TestAstOptimizer : public ::testing::Test {
   void SetUp() override {}
 
   void TearDown() override {}
+
+  void ParseAndOptimize(const std::string &expr) {
+    Parser parser(expr);
+    ASTPtr ast = parser.Parse();
+    ASTVisualizer visualizer;
+    visualizer.Visualize(ast, "original_ast_diagram");
+    Optimizer optimizer;
+    optimizer.Optimize(ast);
+    visualizer.Visualize(ast, "optimized_ast_diagram");
+    std::string optimized_expr = optimizer.GenerateCode();
+    std::cout << optimized_expr << std::endl;
+    EXPECT_NE(optimized_expr, "");
+  }
 };
 
 TEST_F(TestAstOptimizer, test_expr0) {
-  std::string expr = "1+s2*8";
-  Parser parser(expr);
-  ASTPtr ast = parser.Parse();
-  ASTVisualizer visualizer;
-  visualizer.Visualize(ast, "original_ast_diagram");
-  Optimizer optimizer;
-  optimizer.Optimize(ast);
-  visualizer.Visualize(ast, "optimized_ast_diagram");
-  std::string optimized_expr = optimizer.GenerateCode();
-  std::cout << optimized_expr << std::endl;
-  EXPECT_NE(optimized_expr, "");
+  ParseAndOptimize("1+s2*8");
 }
 
 TEST_F(TestAstOptimizer, test_expr1) {
-  std::string expr = "32*Ceiling((Min(32,s8)-Min(0,s8))/16)";
-  Parser parser(expr);
-  ASTPtr ast = parser.Parse();
-  ASTVisualizer visualizer;
-  visualizer.Visualize(ast, "original_ast_diagram");
-  Optimizer optimizer;
-  optimizer.Optimize(ast);
-  visualizer.Visualize(ast, "optimized_ast_diagram");
-  std::string optimized_expr = optimizer.GenerateCode();
-  std::cout << optimized_expr << std::endl;
-  EXPECT_NE(optimized_expr, "");
+  ParseAndOptimize("32*Ceiling((Min(32,s8)-Min(0,s8))/16)");
 }
 
 TEST_F(TestAstOptimizer, test_expr2) {
-  std::string expr =
+  ParseAndOptimize(
       "((32 * Ceiling((((((16 * Ceiling((Ceiling((Min(32, s8) - Min(0, s8))) * Rational(1 , 16))) * z0t_size) + "
       "Ceiling((Min(32, s8) - Min(0, s8))) - (16 * Ceiling((Ceiling((Min(32, s8) - Min(0, s8))) * Rational(1 , 16))))) "
       "* 2) + (((16 * Ceiling((Rational(1 , 16) * s1)) * z0t_size) + s1 - (16 * Ceiling((Rational(1 , 16) * s1)))) * "
@@ -85,21 +78,11 @@ TEST_F(TestAstOptimizer, test_expr2) {
       "Ceiling((Rational(1 , 8) * s5))) + (64 * Ceiling((((8 * Ceiling((Rational(1 , 8) * s5)) * z0t_size) + s5 - (8 * "
       "Ceiling((Rational(1 , 8) * s5)))) * Rational(1 , 4)))) + 32 + Max(8192, Min(65536, Max(16384, (((16 * "
       "Ceiling((Max(Max(Max(Max(Max(Max(Max(Max(0, Ceiling((Min(32, s8) - Min(0, s8)))), s5), s3), s23), s11), s14), "
-      "s17), s20) * Rational(1 , 16)))) + 30) * 64)))))";
-  Parser parser(expr);
-  ASTPtr ast = parser.Parse();
-  ASTVisualizer visualizer;
-  visualizer.Visualize(ast, "original_ast_diagram");
-  Optimizer optimizer;
-  optimizer.Optimize(ast);
-  visualizer.Visualize(ast, "optimized_ast_diagram");
-  std::string optimized_expr = optimizer.GenerateCode();
-  std::cout << optimized_expr << std::endl;
-  EXPECT_NE(optimized_expr, "");
+      "s17), s20) * Rational(1 , 16)))) + 30) * 64)))))");
 }
 
 TEST_F(TestAstOptimizer, test_expr3) {
-  std::string expr =
+  ParseAndOptimize(
       "((32 * Ceiling((((104 * z0t_size) + -1) * Rational(1 , 4)))) + (32 * Ceiling((((104 * z0t_size) + -3) * "
       "Rational(1 , 4)))) + (32 * Ceiling((((104 * z0t_size) + -7) * Rational(1 , 4)))) + (32 * Ceiling((((112 * "
       "z0t_size) + -3) * Rational(1 , 4)))) + (32 * Ceiling((((112 * z0t_size) + -5) * Rational(1 , 4)))) + (32 * "
@@ -156,29 +139,9 @@ TEST_F(TestAstOptimizer, test_expr3) {
       "z0t_size) + -7) * 8)), (((64 * z0t_size) + -5) * 8)), (((240 * z0t_size) + -7) * 8)), (((248 * z0t_size) + -7) "
       "* 8)), (((232 * z0t_size) + -3) * 8)), (((280 * z0t_size) + -3) * 8)), (((272 * z0t_size) + -3) * 8)), (((264 * "
       "z0t_size) + -7) * 8)), (((184 * z0t_size) + -3) * 8)), (((168 * z0t_size) + -1) * 8)) * Rational(1 , 16)))) + "
-      "39712)";
-  Parser parser(expr);
-  ASTPtr ast = parser.Parse();
-  ASTVisualizer visualizer;
-  visualizer.Visualize(ast, "original_ast_diagram");
-  Optimizer optimizer;
-  optimizer.Optimize(ast);
-  visualizer.Visualize(ast, "optimized_ast_diagram");
-  std::string optimized_expr = optimizer.GenerateCode();
-  std::cout << optimized_expr << std::endl;
-  EXPECT_NE(optimized_expr, "");
+      "39712)");
 }
 
 TEST_F(TestAstOptimizer, test_expr4) {
-  std::string expr = "2 * R * S";
-  Parser parser(expr);
-  ASTPtr ast = parser.Parse();
-  ASTVisualizer visualizer;
-  visualizer.Visualize(ast, "original_ast_diagram");
-  Optimizer optimizer;
-  optimizer.Optimize(ast);
-  visualizer.Visualize(ast, "optimized_ast_diagram");
-  std::string optimized_expr = optimizer.GenerateCode();
-  std::cout << optimized_expr << std::endl;
-  EXPECT_NE(optimized_expr, "");
+  ParseAndOptimize("2 * R * S");
 }

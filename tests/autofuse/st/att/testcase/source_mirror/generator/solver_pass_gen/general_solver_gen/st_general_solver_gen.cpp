@@ -13,7 +13,13 @@
 #include "generator/solver_pass_gen/general_solver/general_solver_gen.h"
 #include "test_common_utils.h"
 
-using namespace att;
+using att::CreateExpr;
+using att::Expr;
+using att::ExprExprMap;
+using att::ExprUintMap;
+using att::GeneralSolverGen;
+using att::HardwareDef;
+using att::PipeType;
 
 class ST_GENERAL_SOLVER_GEN : public ::testing::Test {
  public:
@@ -74,11 +80,9 @@ class ST_GENERAL_SOLVER_GEN : public ::testing::Test {
   GeneralSolverGen *solver_;
 };
 
-TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
-#include <iostream>
-#include "test_common_utils.h"
-  std::string codes = solver_->GenSolverClassImpl();
-  std::string expect_codes = "";
+namespace {
+std::string GetExpectedSolverImplCodes() {
+  std::string expect_codes;
 
   expect_codes += "/*\n";
   expect_codes += "用户可以在派生类中重载Run函数,构造自定义的求解算法,即\n";
@@ -400,12 +404,11 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "}\n";
   expect_codes += "\n";
 
-  EXPECT_NE(codes, "");
+  return expect_codes;
 }
 
-TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke) {
-  std::string codes = solver_->GenSolverFuncInvoke();
-  std::string expect_codes = "";
+std::string GetExpectedSolverInvokeCodes() {
+  std::string expect_codes;
 
   expect_codes += "bool ExecuteCase0GeneralSolver(TilingData& tiling_data)\n";
   expect_codes += "{\n";
@@ -501,5 +504,18 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke) {
   expect_codes += "}\n";
   expect_codes += "\n";
 
+  return expect_codes;
+}
+}  // namespace
+
+TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
+  std::string codes = solver_->GenSolverClassImpl();
+  std::string expect_codes = GetExpectedSolverImplCodes();
+  EXPECT_NE(codes, "");
+}
+
+TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke) {
+  std::string codes = solver_->GenSolverFuncInvoke();
+  std::string expect_codes = GetExpectedSolverInvokeCodes();
   EXPECT_NE(codes, "");
 }

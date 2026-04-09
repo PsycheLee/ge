@@ -577,32 +577,7 @@ void CompileAndRunConcat() {
   EXPECT_EQ(ret, 0);
 }
 
-void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
-  ascir::ScheduleGroup schedule_group1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-
-  const std::string kFirstGraphName = "tque_tbuf_case0";
-  ascir::AscGraph tque_tbuf_case0(kFirstGraphName.c_str());
-  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(tque_tbuf_case0, reuse_temp_buffer), ge::SUCCESS);
-  tque_tbuf_case0.SetTilingKey(0U);
-  schedule_group1.impl_graphs.emplace_back(tque_tbuf_case0);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  ascir::ScheduledResult schedule_result1;
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
-
-  std::map<std::string, std::string> options;
-  options.emplace(kGenConfigType, "AxesReorder");
-  ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_EQ(res, true);
-  WriteConcatTilingFunc(tiling_func);
-  GenerateConcatTilingData(fused_scheduled_result, options, kFirstGraphName);
-  PrepareStubAndCompile();
+void WriteTqueTbufTestMain(bool reuse_temp_buffer) {
   std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   std::string kRunTilingFuncMainLocal = R"(
@@ -635,6 +610,35 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
+}
+
+void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
+  ascir::ScheduleGroup schedule_group1;
+  std::vector<ascir::ScheduledResult> schedule_results;
+
+  const std::string kFirstGraphName = "tque_tbuf_case0";
+  ascir::AscGraph tque_tbuf_case0(kFirstGraphName.c_str());
+  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(tque_tbuf_case0, reuse_temp_buffer), ge::SUCCESS);
+  tque_tbuf_case0.SetTilingKey(0U);
+  schedule_group1.impl_graphs.emplace_back(tque_tbuf_case0);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  ascir::ScheduledResult schedule_result1;
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_results.emplace_back(schedule_result1);
+
+  std::map<std::string, std::string> options;
+  options.emplace(kGenConfigType, "AxesReorder");
+  ascir::FusedScheduledResult fused_scheduled_result;
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  std::map<std::string, std::string> tiling_funcs;
+  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
+  EXPECT_EQ(res, true);
+  WriteConcatTilingFunc(tiling_func);
+  GenerateConcatTilingData(fused_scheduled_result, options, kFirstGraphName);
+  PrepareStubAndCompile();
+  WriteTqueTbufTestMain(reuse_temp_buffer);
   CompileAndRunConcat();
 }
 
@@ -646,46 +650,7 @@ TEST_F(TestGenConcat, tque_tbuf_reuse_temp_buffer) {
   TestGenConcat_tque_tbuf_test(true);
 }
 
-TEST_F(TestGenConcat, tque_tbuf_case1) {
-  const std::string kFirstGraphName = "case0";
-  ascir::AscGraph graph_0(kFirstGraphName.c_str());
-  ascir::AscGraph graph_1("case1");
-  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g0(graph_0), ge::SUCCESS);
-  graph_0.SetTilingKey(0U);
-  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g1(graph_1), ge::SUCCESS);
-  graph_1.SetTilingKey(1U);
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  schedule_group1.impl_graphs.emplace_back(graph_0);
-  schedule_group2.impl_graphs.emplace_back(graph_1);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result1.score_func =
-      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
-  schedule_result2.schedule_groups.emplace_back(schedule_group2);
-  schedule_result2.score_func =
-      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
-
-  std::map<std::string, std::string> options;
-  options.emplace(kGenConfigType, "AxesReorder");
-  options.emplace("enable_score_func", "1");
-  ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_EQ(res, true);
-  WriteConcatTilingFunc(tiling_func);
-  GenerateConcatTilingData(fused_scheduled_result, options, kFirstGraphName);
-  PrepareStubAndCompile();
+void WriteMultiCaseTestMain() {
   std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
@@ -728,5 +693,48 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
+}
+
+TEST_F(TestGenConcat, tque_tbuf_case1) {
+  const std::string kFirstGraphName = "case0";
+  ascir::AscGraph graph_0(kFirstGraphName.c_str());
+  ascir::AscGraph graph_1("case1");
+  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g0(graph_0), ge::SUCCESS);
+  graph_0.SetTilingKey(0U);
+  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g1(graph_1), ge::SUCCESS);
+  graph_1.SetTilingKey(1U);
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  schedule_group1.impl_graphs.emplace_back(graph_0);
+  schedule_group2.impl_graphs.emplace_back(graph_1);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result1.score_func =
+      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
+  schedule_result2.schedule_groups.emplace_back(schedule_group2);
+  schedule_result2.score_func =
+      ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_results.emplace_back(schedule_result1);
+  schedule_results.emplace_back(schedule_result2);
+
+  std::map<std::string, std::string> options;
+  options.emplace(kGenConfigType, "AxesReorder");
+  options.emplace("enable_score_func", "1");
+  ascir::FusedScheduledResult fused_scheduled_result;
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  std::map<std::string, std::string> tiling_funcs;
+  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
+  EXPECT_EQ(res, true);
+  WriteConcatTilingFunc(tiling_func);
+  GenerateConcatTilingData(fused_scheduled_result, options, kFirstGraphName);
+  PrepareStubAndCompile();
+  WriteMultiCaseTestMain();
   CompileAndRunConcat();
 }
