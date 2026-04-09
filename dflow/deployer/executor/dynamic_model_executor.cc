@@ -1133,7 +1133,8 @@ Status DynamicModelExecutor::InitExternalWeightMem(const ComputeGraphPtr &root_g
     auto host_buffer = ge::MakeUnique<char_t[]>(attr_length);
     GE_CHK_STATUS_RET(FileConstantUtils::ReadExternalWeightFromFile(file_name , 0, attr_length, host_buffer.get()));
 
-    auto alloc_size = (attr_length + 32 - 1) / 32 * 32;
+    const size_t padding_size = static_cast<size_t>(ge::TensorUtils::GetPaddingSize());
+    auto alloc_size = (attr_length + padding_size - 1) / 32 * 32;
     void *data_addr = nullptr;
     aclError ret = aclrtMalloc(&data_addr, alloc_size, ACL_MEM_MALLOC_HUGE_FIRST);
     GE_ASSERT_TRUE(ret == ACL_SUCCESS, "Failed to malloc device mem.");
