@@ -7,8 +7,13 @@
   - `ASCEND_GE_PY_PASS_PATH`
 - `entry_points` 放到后续阶段补齐。
 - Python pass 复用现有 GE pass 执行框架与 `ge.es` 构图能力，不新增第二套执行机制。
-- 当前仓直接产出 `ge_py` 主 wheel 和多版本 native 子 wheel；未命中版本时由 `prepare` 或运行时 fallback 兜底。
-- 当前实现优先打通 `FusionBasePass` 的最小端到端链路；`PatternFusionPass` 和 `DecomposePass` 在后续阶段补齐。
+- 当前仓直接产出 `ge_py` 主 wheel 和多版本 native 子 wheel；未命中版本时由运行时 fallback 兜底。
+- 正式产品化边界按 bridge artifact set 设计：
+  - `libge_python_pass_bridge.so`
+  - `_ge_pass_native.so`
+- 当前最高优先级已切换为：
+  - 把 Python 版本敏感逻辑从 `ge_compiler.so` 拆到独立 bridge artifact set
+  - 为 `PatternFusionPass` 端到端打通准备 `Graph` / `PassContext` / `MatchResult` 的 native-backed wrapper
 - `REGISTER_CUSTOM_PASS` 需要支持，但放在后续扩展阶段实施，并复用同一套 Python bridge / registry / session 机制。
 - 后续主链路只围绕 `FusionPassExecutor` 演进，不再扩展到 `graph_fusion.cc`。
 
@@ -28,31 +33,39 @@
 - `DecomposePass` 的 Python 化执行链路
 - `Graph/Node/Tensor/TensorDesc/Shape/MatchResult` 的正式 Python wrapper
 - 环境变量主路径的产品化入口与 `entry_points` 后续补齐
-- 多版本 native 子 wheel、`prepare`、fallback codegen
+- 独立 bridge artifact set
+- 多版本 native 子 wheel与 fallback codegen
 - `examples/fusion_pass` 的 Python 对照 sample
 
 ## 2.1 当前第一优先级目标
 
 当前第一优先级的明确目标是：
 
-- 让 `FusionBasePass` 能以一个正式 sample 的形式，通过环境变量 `ASCEND_GE_PY_PASS_PATH` 发现并注册，并在当前 GE 主链中端到端跑通。
+- 先把 Python pass bridge 从 `ge_compiler.so` 中拆出，收敛为独立 bridge artifact set
+- 在此基础上为 `PatternFusionPass` 端到端打通准备 native-backed `Graph` / `PassContext` / `MatchResult`
+- 最终以 `PatternFusionPass` 端到端作为后续正式验收目标
 
 为了达到这个目标，以下内容属于“必须正式完成”的范围：
 
 - 发现机制先收敛到环境变量主路径
+- 独立 `libge_python_pass_bridge.so` 的 loader / ABI / fallback 装载
+- `_ge_pass_native.so` 的 `Graph` / `PassContext` / `MatchResult` 首批 wrapper
 - `Graph` 的 borrowed / non-owning 语义补齐
-- `BuildPythonGraph()` 从轻量 `dict` 收敛到正式 `ge.graph.Graph`
-- sample 真正会用到的 `context` 能力补齐
-- 一个可运行的 `FusionBasePass` 正式 sample
+- `base.py` 向 native-backed wrapper 收敛，但用户 pass 基类保持纯 Python
 - 与之对应的 Python/C++ 测试和文档同步
 
 以下内容不属于当前第一优先级的必须完成范围：
 
-- `PatternFusionPass`
 - `DecomposePass`
 - `REGISTER_CUSTOM_PASS`
 - `entry_points`
-- 多版本 native 子 wheel / `prepare` / fallback
+- 全量多版本 native 子 wheel 发布链
+
+补充说明：
+
+- 我本地拆分独立 bridge `.so` 和 loader 时，可以先不依赖 `_ge_pass_native.so`
+- 这条本地验证路径只用于 `FusionBasePass` 回归和 bridge artifact set 装载验证
+- `PatternFusionPass` 的最终验收仍依赖 B 交付 `_ge_pass_native.so`
 
 ## 2.2 当前代码量口径
 
@@ -112,25 +125,27 @@
 | B | 阶段 1 | Python 发现入口 | 已完成 | `api/python/ge/ge/pass/bootstrap.py` | 当前代码已收敛到环境变量 `ASCEND_GE_PY_PASS_PATH` 主路径；`entry_points` 放到后续阶段补齐 |
 | B | 阶段 1 | Python bridge 辅助层 | 已完成 | `api/python/ge/ge/pass/_bridge.py` | 已提供 descriptor 导出、holder 创建、运行、销毁 |
 | B | 阶段 1 | 用户 import 别名 | 已完成 | `api/python/ge/ge/pass/__init__.py` `api/python/ge/ge/passes/__init__.py` `api/python/ge/ge/__init__.py` | 内部用 `ge.pass`，用户侧用 `ge.passes` |
-| B | 阶段 1 | 打包入口骨架 | 已完成 | `api/python/ge/setup.py` | 已补 `ge.pass.plugins` 入口组 |
+| B | 阶段 1 | 打包入口骨架 | 已完成 | `api/python/ge/setup.py` | 当前仍只有主包骨架，bridge artifact set 的正式装配待后续补齐 |
 | B | 阶段 2 | Python 侧 UT | 已完成 | `tests/ge/ut/ge/graph/pyge_tests/python_pass_bootstrap_test.py` | 已迁移到 pyge pytest 目录，并按前端脚本约定覆盖 env-driven discovery 与 bridge smoke case |
 
 ### 3.2 未完成
 
 | 工作流 | 阶段 | 任务 | 当前状态 | 计划代码位置 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| A | 阶段 2 | 独立 `bridge so` 产品化制品 | 已舍弃为当前主方案 | `api/python/ge/ge_api_c_wrapper/` 或 `compiler/graph/fusion/pass/` | 当前主方案明确为“GE 初始化链路 + 统一 loader + compiler 内部 pybind bridge”，不再以独立 `so + dlopen` 为实施目标 |
-| A | 阶段 2 | `PatternFusionPass` Python bridge | 未开始 | `compiler/graph/fusion/pass/` | 当前只支持 `FusionBasePass` |
+| A | 阶段 2 | 独立 `libge_python_pass_bridge.so` 拆分 | 最高优先级 | `compiler/graph/fusion/pass/` `compiler/CMakeLists.txt` | 目标是把 embed bridge 从 `ge_compiler.so` 中迁出，并由 loader + `dlopen` 接入 |
+| A | 阶段 2 | `PatternFusionPass` Python adapter / bridge | 未开始 | `compiler/graph/fusion/pass/` | 复用 C++ `PatternFusionPass::Run()`，只覆盖 `Patterns()` / `MeetRequirements()` / `Replacement()` |
 | A | 阶段 2 | `DecomposePass` Python bridge | 未开始 | `compiler/graph/fusion/pass/` | 当前只支持 `FusionBasePass` |
-| A | 阶段 3 | 解释器生命周期、卸载顺序、长期 session 收敛 | 部分完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` | 当前只覆盖 UT 级生命周期，产品化卸载和 `dlclose` 收敛还没做 |
-| A | 阶段 3 | C wrapper 与真实图对象桥接 | 未开始 | `api/python/ge/ge_api_c_wrapper/` | 当前 Python `graph/context` 还是轻量 dict，不是正式 Graph wrapper |
-| B | 阶段 2 | `PatternFusionPass` Python 接口补齐 | 未开始 | `api/python/ge/ge/pass/` | 基类已在，但未进入可执行态 |
+| A | 阶段 3 | 解释器生命周期、卸载顺序、长期 session 收敛 | 部分完成 | `compiler/graph/fusion/pass/` | 迁出独立 bridge `.so` 后仍需继续收敛 unload / `dlclose` / session 边界 |
+| A | 阶段 3 | bridge artifact set fallback 装载与缓存 | 未开始 | `compiler/graph/fusion/pass/` `api/python/ge/ge/pass/runtime.py` | `libge_python_pass_bridge.so` 与 `_ge_pass_native.so` 需要成套选择与缓存 |
+| B | 阶段 2 | `_ge_pass_native.so` 首批落地 | 未开始 | `api/python/ge/` `api/python/ge/ge/pass/` | 负责 `Graph` / `PassContext` / `MatchResult` 的 native-backed wrapper 与 helper |
+| B | 阶段 2 | `PatternFusionPass` Python 接口补齐 | 未开始 | `api/python/ge/ge/pass/` | 用户基类保持纯 Python，不直接继承 native C++ pass 基类 |
 | B | 阶段 2 | `DecomposePass` Python 接口补齐 | 未开始 | `api/python/ge/ge/pass/` | 基类已在，但未进入可执行态 |
-| B | 阶段 2 | `MatchResult` 正式绑定 | 未开始 | `api/python/ge/ge/pass/base.py` `api/python/ge/ge/graph/` | 当前 `MatchResult` 只是 placeholder |
+| B | 阶段 2 | `base.py` 向 native-backed wrapper 收敛 | 未开始 | `api/python/ge/ge/pass/base.py` | `FusionBasePass` / `PatternFusionPass` / `DecomposePass` 保持纯 Python，`PassContext` / `MatchResult` 优先接 `_ge_pass_native` |
+| B | 阶段 2 | `MatchResult` 正式绑定 | 未开始 | `api/python/ge/ge/pass/base.py` `api/python/ge/ge/graph/` | 当前 `MatchResult` 还是 placeholder，需要与 `_ge_pass_native` 对齐 |
 | B | 阶段 3 | `Graph/Node/Tensor/TensorDesc/Shape` Python wrapper | 未开始 | `api/python/ge/ge/graph/` | 当前还没有给 Python pass 暴露正式图编辑接口 |
 | B | 阶段 3 | `examples/fusion_pass` Python 对照 sample | 未开始 | `examples/fusion_pass/` | 当前只有 UT 里的临时 Python pass 文件 |
 | A+B | 阶段 3 | 环境变量主路径与 `entry_points` 产品化入口 | 未开始 | `api/atc/` 或 CLI option 注册点 | 当前先收敛 `ASCEND_GE_PY_PASS_PATH`，后续再补 `entry_points` |
-| A+B | 阶段 4 | 多版本 native 子 wheel、`prepare`、fallback codegen | 未开始 | `api/python/ge/setup.py` 与后续打包脚本 | 当前只有最小 `setup.py` 骨架 |
+| A+B | 阶段 4 | 多版本 native 子 wheel与 fallback codegen | 未开始 | `api/python/ge/setup.py` 与后续打包脚本 | 需要同时覆盖 `libge_python_pass_bridge.so` 与 `_ge_pass_native.so` |
 | A+B | 阶段 4 | ST 与安装态验证 | 未开始 | `tests/ge/st/` | 当前只完成 UT 和 Python unittest |
 | A+B | 扩展阶段 | `REGISTER_CUSTOM_PASS` Python 化支持 | 未开始 | `compiler/`、`api/python/ge/ge/pass/` | 复用现有 `bootstrap / registry / _bridge / pybind bridge / session`，只新增 legacy custom 适配层 |
 
@@ -284,8 +299,8 @@
 
 - 当前已实现的 Python pass 执行范围仅限 `FusionBasePass`。
 - 当前 pybind bridge 只把 `graph` 以轻量 dict 形式传给 Python，暂未暴露真实 Graph/Node/Tensor 对象。
-- 当前产品化装载入口还没接到 `custom_fusion_passes` 的正式 `.so` 装载路径；现在主要通过 UT 验证这条链路。
-- 当前 `setup.py` 只提供最小包骨架，还没有多 Python 版本子 wheel、`prepare` 和 fallback 编译流程。
+- 当前 bridge 逻辑仍编在 `ge_compiler.so` 中，这只是 bring-up 形态；正式产品化边界应迁移到 bridge artifact set。
+- 当前 `setup.py` 只提供最小包骨架，还没有 bridge artifact set 的正式装配、多 Python 版本子 wheel 和 fallback 编译流程。
 
 ## 5. 验收与当前结果
 
@@ -405,8 +420,9 @@ flowchart TD
 
 ## 7. 下一阶段建议
 
-- 先沿用当前 `FusionBasePass` 打通方式，复制到 `PatternFusionPass`。
-- 再补 `DecomposePass` 和 `MatchResult` 的真实桥接。
-- 然后补 `Graph` wrapper、sample、ATC 参数、多版本子 wheel 与 fallback。
-- 独立 `bridge so + dlopen` 保留为后续可选产品化形态，不作为当前主链收敛目标。
-- `REGISTER_CUSTOM_PASS` 放在上述主链稳定之后接入，并明确继续复用同一套 `bootstrap / registry / _bridge / pybind bridge / session`。
+- 第一优先级先把当前 embed bridge 从 `ge_compiler.so` 中拆出，落成独立 `libge_python_pass_bridge.so`。
+- 这一步先以 `FusionBasePass` 回归为本地验证目标，验证 loader、`dlopen`、descriptor、holder、create/run/destroy 与 fallback 产物选择链路。
+- B 并行补 `_ge_pass_native.so`，优先交付 `Graph` / `PassContext` / `MatchResult` 的 native-backed wrapper。
+- B 完成后，再把 `base.py` 收敛到“纯 Python pass 基类 + native-backed wrapper 来源”的正式形态。
+- `PatternFusionPass` 的正式端到端验收放在两边合流之后完成，确保继续复用 C++ `PatternFusionPass::Run()`，而不是把 C++ pass 基类直接暴露给 Python 继承。
+- `DecomposePass`、`REGISTER_CUSTOM_PASS`、`entry_points` 与全量多版本发布链，在上述主链稳定后再推进。
