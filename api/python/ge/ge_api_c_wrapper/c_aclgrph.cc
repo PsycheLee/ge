@@ -18,6 +18,10 @@
 
 using namespace ge;
 using namespace ge::c_wrapper;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 namespace {
 graphStatus BuildOptionMapFromArrays(char **keys, char **values, const int size,
                                      std::map<AscendString, AscendString> &options) {
@@ -34,10 +38,6 @@ graphStatus BuildOptionMapFromArrays(char **keys, char **values, const int size,
   return GRAPH_SUCCESS;
 }
 }  // namespace
-
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 graphStatus GeApiWrapper_aclgrphBuildInitialize(char **keys, char **values, int size) {
   std::map<AscendString, AscendString> options;
