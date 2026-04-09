@@ -6,9 +6,16 @@
 
 **Architecture:** ATT 第一阶段显式返回 `stable_solver_files` 与 `nonstable_files` 两份源码 map；Codegen/Compile 上层将 stable solver 文件落盘到 `cache_dir/common_src/<stable_version>/solver/`，通过文件锁和 ready/failed 状态管理跨进程复用，再把 stable include/lib 注入普通、inductor、tf 三类 compile 输入。inductor 仅对 `nonstable_files` 执行 `CombineTilings`，stable 路径与 tf/普通场景统一。
 
-**Tech Stack:** C++17、ATT generator、autofuse codegen、autofuse compiler/python 脚本、现有 compile 工具链、文件锁（flock/fcntl）、git worktree
 
----
+当前执行状态快照（2026-04-09）
+Task 1: 已完成（stable 生成器骨架已接入，提交：6d76526d）
+Task 2: 已完成（ATT 显式双 map 已接入，提交：864e1ca6）
+Task 3: 已完成（stable solver 文件生成骨架已接入，提交：6d76526d, 864e1ca6）
+Task 4: 已完成（nonstable 侧引用 stable 路径与 split 逻辑已接入，提交：864e1ca6, 70111af1）
+Task 5: 已完成（Codegen 层显式双 map 与 inductor nonstable-only 合并已接入，提交：70111af1）
+Task 6: 已完成（compile_adapter 生命周期与 .a 构建入口已接入，提交：59573ef5）
+Task 7: 已完成（tf/inductor/普通场景 stable include/lib/version 注入链路已接入，提交：59059505, 0c5111d8, 59573ef5）
+Task 8: 进行中（已完成可执行最小验证：host_code_generator 相关 UT 通过；待补完整 E2E 回归）
 
 ## 时序图（任务映射）
 
