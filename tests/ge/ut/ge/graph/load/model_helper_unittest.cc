@@ -192,6 +192,21 @@ static bool WriteElfHeaderForModelHelperUt(const std::string &so_path, const uin
   return file.good();
 }
 
+static bool GetExpectedElfMachineForCpuModelHelperUt(const std::string &target_cpu, uint16_t &expected_machine) {
+  std::string normalized_target_cpu = target_cpu;
+  std::transform(normalized_target_cpu.begin(), normalized_target_cpu.end(), normalized_target_cpu.begin(),
+                 [](char ch) { return static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); });
+  if ((normalized_target_cpu == "x86_64") || (normalized_target_cpu == "amd64")) {
+    expected_machine = 62U;  // EM_X86_64
+    return true;
+  }
+  if ((normalized_target_cpu == "aarch64") || (normalized_target_cpu == "arm64")) {
+    expected_machine = 183U;  // EM_AARCH64
+    return true;
+  }
+  return false;
+}
+
 static OpSoBinPtr BuildCustomOpSoBinForModelHelperUt(const std::string &so_name, const std::string &vendor_name,
                                                       const std::vector<char_t> &so_data) {
   if ((so_data.empty()) || (so_data.size() > static_cast<size_t>(UINT32_MAX))) {
@@ -381,13 +396,17 @@ static bool PrepareCrossModeCustomOppForModelHelperUt(const std::string &custom_
   if (system(("mkdir -p " + non_target_proto_so_dir).c_str()) != 0) {
     return false;
   }
-  if (system(("touch " + so_paths.target_proto_so_path).c_str()) != 0) {
+  uint16_t expected_machine = 0U;
+  if (!GetExpectedElfMachineForCpuModelHelperUt(target_env_cpu, expected_machine)) {
     return false;
   }
-  if (system(("touch " + so_paths.target_tiling_so_path).c_str()) != 0) {
+  if (!WriteElfHeaderForModelHelperUt(so_paths.target_proto_so_path, expected_machine)) {
     return false;
   }
-  if (system(("touch " + so_paths.target_tbe_tiling_so_path).c_str()) != 0) {
+  if (!WriteElfHeaderForModelHelperUt(so_paths.target_tiling_so_path, expected_machine)) {
+    return false;
+  }
+  if (!WriteElfHeaderForModelHelperUt(so_paths.target_tbe_tiling_so_path, expected_machine)) {
     return false;
   }
   return system(("touch " + so_paths.non_target_proto_so_path).c_str()) == 0;
@@ -1523,9 +1542,11 @@ TEST_F(UtestModelHelper, CollectCustomOpSoFromCustomOppPathShouldCollectAllSoWit
   system(("mkdir -p " + target_proto_so_dir).c_str());
   system(("mkdir -p " + target_tiling_so_dir).c_str());
   system(("mkdir -p " + target_tbe_tiling_so_dir).c_str());
-  system(("touch " + so_path_0).c_str());
-  system(("touch " + so_path_1).c_str());
-  system(("touch " + so_path_2).c_str());
+  uint16_t expected_machine = 0U;
+  ASSERT_TRUE(GetExpectedElfMachineForCpuModelHelperUt("aarch64", expected_machine));
+  ASSERT_TRUE(WriteElfHeaderForModelHelperUt(so_path_0, expected_machine));
+  ASSERT_TRUE(WriteElfHeaderForModelHelperUt(so_path_1, expected_machine));
+  ASSERT_TRUE(WriteElfHeaderForModelHelperUt(so_path_2, expected_machine));
   mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
 
   GeRootModel ge_root_model;

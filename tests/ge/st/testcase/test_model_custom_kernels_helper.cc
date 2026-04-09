@@ -536,11 +536,11 @@ TEST_F(TestModelCustomKernelsHelper, ge_root_model_check_so_arch_matches_target_
   ScopedTmpDirCleanerForSt tmp_guard(tmp_dir);
   ASSERT_EQ(system(("mkdir -p " + tmp_dir).c_str()), 0);
 
-  EXPECT_EQ(ge_root_model.CheckSoArchMatchesTarget(tmp_dir + "/not_exist.so", "x86_64"), SUCCESS);
+  EXPECT_NE(ge_root_model.CheckSoArchMatchesTarget(tmp_dir + "/not_exist.so", "x86_64"), SUCCESS);
 
   const std::string not_elf_so_path = tmp_dir + "/not_elf.so";
   ASSERT_TRUE(WriteTextFileForSt(not_elf_so_path, "not an elf"));
-  EXPECT_EQ(ge_root_model.CheckSoArchMatchesTarget(not_elf_so_path, "x86_64"), SUCCESS);
+  EXPECT_NE(ge_root_model.CheckSoArchMatchesTarget(not_elf_so_path, "x86_64"), SUCCESS);
 
   const std::string good_elf_so_path = tmp_dir + "/good_x86_64.so";
   ASSERT_TRUE(WriteElfHeaderForSt(good_elf_so_path, EM_X86_64));
