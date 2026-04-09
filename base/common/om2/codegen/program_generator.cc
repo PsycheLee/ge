@@ -1342,6 +1342,10 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
   if (op_index != kInvalidOpIndex) {
     op_desc = FindOpDescByIndex(op_index);
     GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
+    // TODO
+    auto &kernel_name = task_def.kernel().kernel_name();
+    REPORT_INNER_ERR_MSG("E19999", "[OM2] *************FindOpDescByIndex: %zu, op: %s, kernel_name: %s, *************", op_index, op_desc->GetName().c_str(), kernel_name.c_str());
+
     GE_ASSERT_SUCCESS(RegisterFileConstOutputVarNames(op_desc, op_index, *params.fileconst_output_offset_to_varname));
     GE_ASSERT_SUCCESS(GenConstInputs(*params.const_input_ast_nodes, op_desc, *params.weight_offset_to_varname));
     auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? task_def.kernel_with_handle().context().kernel_type()
