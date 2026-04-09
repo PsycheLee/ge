@@ -1670,4 +1670,64 @@ TEST_F(VfPartition, CompareWhereForceMerge) {
   EXPECT_EQ(cast_node->GetInDataNodes().at(0)->GetType(), "Abs");
   EXPECT_FALSE(found_gt_where_in_same_graph);
 }
+
+// 测试当节点尾轴stride!=1时禁用VF支持（覆盖vector_func_partitioner.cpp:470-472）
+TEST_F(VfPartition, tail_axis_stride_not_one_disable_vf) {
+  ge::AscGraph graph("tail_stride_test");
+  auto s0 = ge::Symbol(10);
+  auto s1 = ge::Symbol(10);
+  auto s2 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(1);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {s0, s1, s2};
+  *load.y.strides = {s1 * s2, s2, One};
+  *load.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  // 设置尾轴stride不为1（这里设置为2），应该禁用VF
+  *load.y.vectorized_strides = {s1 * s2, s2, ge::Symbol(2)};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id, z1.id, z2.id};
+  *abs.y.repeats = {s0, s1, s2};
+  *abs.y.strides = {s1 * s2, s2, One};
+  *abs.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *abs.y.vectorized_strides = {s1 * s2, s2, ge::Symbol(2)};
+
+  ge::ascir_op::Store store("store");
+  store.x = abs.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s2, One};
+  *store.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *store.y.vectorized_strides = {s1 * s2, s2, ge::Symbol(2)};
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner( partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  // 由于尾轴stride!=1，不应该生成VectorFunction子图
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  EXPECT_EQ(sub_graphs.size(), 0UL);
+}
 } // namespace optimize
