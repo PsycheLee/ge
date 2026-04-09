@@ -216,6 +216,27 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 10. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
 11. bridge 读取注册表并通过 registrar 回调把 descriptor 动态注册回 `PassRegistry`
 
+对应的调用关系可以简化为下面这条时序：
+
+```text
+PassPluginLoader / ge_compiler.so
+  -> python_fusion_base_pass_bridge_loader.cc
+  -> dlopen(libge_python_pass_bridge.so)
+  -> GeGetPythonFusionBasePassBridgeApi()
+  -> register_fusion_base_passes(config, registrar)
+  -> ge.pass._bridge.load_and_get_pass_descriptors(py_pass_path_override)
+  -> ge.pass.bootstrap.load_pass_plugins(...)
+  -> registrar.register_pass(pass_desc, callbacks)
+  -> RegisterPythonFusionBasePass(...)
+  -> PassRegistry / runtime registry
+```
+
+其中：
+
+- `registrar` 由 loader 构造，代表“如何把 descriptor 注册回 compiler”
+- `bridge` 负责发现 Python pass，并在拿到 descriptor 后回调 `registrar`
+- `RegisterPythonFusionBasePass(...)` 是真正把 descriptor、callbacks 和 creator 挂回 compiler 侧注册中心的落点
+
 当前第一批拆分里，`libge_python_pass_bridge.so` 先只依赖纯 Python `bootstrap / _bridge` 协议；未来 `_ge_pass_native.so` 落地后，再由 bridge 从同目录按同一 artifact set 继续加载 native helper。
 
 ### 5.2 执行阶段
@@ -1215,17 +1236,30 @@ fallback codegen 建议直接生成整套 bridge artifact set，而不是只生�
 
 当前建议按以下边界并行推进：
 
-- A 负责 `libge_python_pass_bridge.so`、`pass_plugin_loader`、`ge_compiler.so` 稳定 ABI、adapter 路由与 fallback 装载
-- B 负责 `_ge_pass_native.so`、native-backed `Graph` / `PassContext` / `MatchResult` wrapper、以及 `base.py` 对 native wrapper 的接入
+- A 负责 `libge_python_pass_bridge.so`、`pass_plugin_loader`、`ge_compiler.so` 稳定 ABI、adapter 路由、fallback 装载，以及现有 `ge.graph.Graph` 的 borrowed view 接入
+- B 负责 `_ge_pass_native.so`、`base.py`、`PassContext` / `MatchResult` 的 native-backed wrapper，以及 Python sample / Python API 的补齐
 
 B 需要明确交付：
 
 - `_ge_pass_native.so` 的构建脚本与模块导出
-- `Graph` borrowed view wrapper
 - `PassContext` borrowed view wrapper
 - `MatchResult` 最小可用 wrapper
 - 必要的 helper / 工厂接口，供 `libge_python_pass_bridge.so` 构造 Python 对象
 - `base.py` 中 `PassContext` / `MatchResult` 的 native-backed 接入与兼容导出
+- Python sample 和 Python API 补齐所需的最小能力清单
+
+A 需要明确交付：
+
+- `graph.py` 中 `Graph._create_from(handle, owns_handle, owner)` 的 borrowed / non-owning 语义
+- `python_fusion_base_pass_pybind_bridge.cc` 中 `BuildPythonGraph()` 对现有 `ge.graph.Graph` 的正式接入
+- `libge_python_pass_bridge.so` 与 `_ge_pass_native.so` 的桥接集成点
+
+关于 `Graph` 这条边界，需要特别固定如下原则：
+
+- `Graph` 优先复用当前已经存在的 `ge.graph.Graph`
+- `_ge_pass_native.so` 不再引入第二套用户可见的 `Graph` 类型
+- A 负责把 runtime `GraphPtr` 以 borrowed view 方式接到现有 `ge.graph.Graph`
+- B 不直接拥有 `Graph` 类型本身，而是围绕 `PassContext` / `MatchResult` / helper 提供配套能力
 
 B 完成后，`base.py` 应收敛为：
 
@@ -1238,6 +1272,11 @@ A 在本地拆分 bridge `.so` 与 loader 时，可先不依赖 `_ge_pass_native
 - 先继续使用 `FusionBasePass` 现有纯 Python 合同类
 - `_bridge.py` 与 bridge `.so` 先验证 descriptor、holder、create/run/destroy、`dlopen`、fallback 产物选择
 - 涉及 `PatternFusionPass` 的正式端到端验收，等 B 的 `_ge_pass_native` 落地后再合流完成
+
+补充约束：
+
+- A 不拥有 `base.py`，只消费 B 暴露出来的稳定 Python 接口
+- B 不直接拥有 `libge_python_pass_bridge.so`，只提供 bridge 需要使用的稳定 Python / native helper 能力
 
 ### 12.6 ATC 参数接入
 
@@ -1267,6 +1306,11 @@ A 在本地拆分 bridge `.so` 与 loader 时，可先不依赖 `_ge_pass_native
 - 完成单测与集成验证
 
 ## 13. 分阶段实施建议
+
+说明：
+
+- 本设计文档负责阶段定义、接口边界、A/B 协作约束与验收口径
+- `PLAN.md` 只负责维护按阶段拆开的 checklist 与当前完成状态
 
 ### 13.1 并发拆分原则
 
