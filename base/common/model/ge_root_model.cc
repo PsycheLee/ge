@@ -303,12 +303,12 @@ Status GeRootModel::CheckSoArchMatchesTarget(const std::string &so_path, const s
   uint16_t actual_machine = 0U;
   bool is_elf = false;
   if (!ReadElfMachine(so_path, actual_machine, is_elf)) {
-    GELOGW("[CustomOp] Failed to parse elf header for so[%s], skip arch check.", so_path.c_str());
-    return SUCCESS;
+    GELOGE(FAILED, "[CustomOp] Failed to parse elf header for so[%s].", so_path.c_str());
+    return FAILED;
   }
   if (!is_elf) {
-    GELOGW("[CustomOp] so[%s] is not an ELF file, skip arch check.", so_path.c_str());
-    return SUCCESS;
+    GELOGE(FAILED, "[CustomOp] so[%s] is not an ELF file.", so_path.c_str());
+    return FAILED;
   }
   if (actual_machine != expected_machine) {
     GELOGE(FAILED, "[CustomOp] so[%s] arch mismatch, target cpu[%s] expects e_machine[%u], actual[%u].",
