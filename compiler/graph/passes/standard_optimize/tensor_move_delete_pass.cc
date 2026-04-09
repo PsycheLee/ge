@@ -558,7 +558,7 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
     return SUCCESS;
   }
 
-  TensorMoveDeleteContext ctx{node, {}};
+  TensorMoveDeleteContext ctx{node, {}, {}};
 
   GE_ASSERT_SUCCESS(TraceRealSourceNode(ctx.tensor_move, 0, ctx.path_to_source_node));
   GE_ASSERT(!ctx.path_to_source_node.empty());
