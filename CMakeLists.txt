@@ -20,8 +20,6 @@ if(CCACHE_PROGRAM)
     set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
 endif(CCACHE_PROGRAM)
 
-set(OPEN_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../open_source")
-
 if(DEFINED BUILD_COMPONENT)
     message(STATUS "Build pkgs in divided mode")
     option(BUILD_PKG_COMPONENT "Build pkgs in divided mode" TRUE)
@@ -588,7 +586,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                     -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
                     -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
                     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
-                    -DOPEN_SOURCE_DIR=${CANN_3RD_LIB_PATH}
+                    -DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}
                     -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
                     -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
                     -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
