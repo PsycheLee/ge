@@ -22,7 +22,7 @@ from ge.aclgrph import (
 from common import build_add_graph, build_mul_graph
 
 
-def parse_args():
+def parse_bundle_args():
     parser = argparse.ArgumentParser(description="Build an offline bundle OM model from GE Python Graphs.")
     parser.add_argument("--soc-version", type=str, default=None,
                         help="Target soc version, for example Ascend910B1.")
@@ -30,7 +30,7 @@ def parse_args():
 
 
 def main():
-    args = parse_args()
+    args = parse_bundle_args()
     global_options = {}
     if args.soc_version:
         global_options["ge.socVersion"] = args.soc_version

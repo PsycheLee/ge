@@ -12,15 +12,14 @@
 import acl
 
 from common import (
-    DEVICE_ID,
     check_ret,
     collect_acl_model_outputs,
     copy_inputs_to_acl_dataset,
     create_sample_inputs,
     prepare_acl_mdl_dataset,
     release_acl_mdl_dataset,
+    DEVICE_ID
 )
-
 
 
 class AclBundleModelRunner:
@@ -49,7 +48,8 @@ class AclBundleModelRunner:
             self.model_ids.append(model_id)
         print(f"[Info] Bundle 模型加载成功，子模型个数: {len(self.model_ids)}")
 
-    def run_model(self, model_id: int, inputs):
+    @staticmethod
+    def run_model(model_id: int, inputs):
         print(f"[Info] 执行子模型推理，model_id: {model_id}")
         model_desc = acl.mdl.create_desc()
         input_dataset = None

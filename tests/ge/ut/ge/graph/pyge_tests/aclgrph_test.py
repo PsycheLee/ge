@@ -41,10 +41,12 @@ except ImportError as e:
 class TestAclgrphLib:
     """测试 aclgrph 库加载工具函数"""
 
-    def test_lib_is_loaded(self):
+    @staticmethod
+    def test_lib_is_loaded():
         assert is_aclgrph_lib_loaded() is True
 
-    def test_get_lib_not_none(self):
+    @staticmethod
+    def test_get_lib_not_none():
         lib = get_aclgrph_lib()
         assert lib is not None
 
@@ -52,37 +54,45 @@ class TestAclgrphLib:
 class TestGraphWithOptions:
     """测试 GraphWithOptions 数据类"""
 
-    def test_valid_construction(self):
+    @staticmethod
+    def test_valid_construction():
         g = Graph("test_graph")
         gwo = GraphWithOptions(g, {"key": "val"})
         assert gwo.graph is g
         assert gwo.build_options == {"key": "val"}
 
-    def test_default_options(self):
+    @staticmethod
+    def test_default_options():
         gwo = GraphWithOptions(Graph("test_graph"))
         assert gwo.build_options == {}
 
-    def test_none_options_normalized_to_empty(self):
+    @staticmethod
+    def test_none_options_normalized_to_empty():
         gwo = GraphWithOptions(Graph("test_graph"), None)
         assert gwo.build_options == {}
 
-    def test_invalid_graph_type(self):
+    @staticmethod
+    def test_invalid_graph_type():
         with pytest.raises(TypeError, match="graph must be a Graph"):
             GraphWithOptions("not_a_graph", {})
 
-    def test_invalid_options_type(self):
+    @staticmethod
+    def test_invalid_options_type():
         with pytest.raises(TypeError, match="build_options must be a dictionary"):
             GraphWithOptions(Graph("test_graph"), "invalid")
 
-    def test_non_string_option_key(self):
+    @staticmethod
+    def test_non_string_option_key():
         with pytest.raises(TypeError, match="build_options keys and values must be strings"):
             GraphWithOptions(Graph("test_graph"), {1: "val"})
 
-    def test_non_string_option_value(self):
+    @staticmethod
+    def test_non_string_option_value():
         with pytest.raises(TypeError, match="build_options keys and values must be strings"):
             GraphWithOptions(Graph("test_graph"), {"key": 1})
 
-    def test_multiple_options(self):
+    @staticmethod
+    def test_multiple_options():
         opts = {"input_format": "ND", "precision_mode_v2": "fp16"}
         gwo = GraphWithOptions(Graph("test_graph"), opts)
         assert gwo.build_options == opts
@@ -91,31 +101,36 @@ class TestGraphWithOptions:
 class TestModelBuffer:
     """测试 ModelBuffer 类"""
 
-    def test_direct_init_raises(self):
+    @staticmethod
+    def test_direct_init_raises():
         """ModelBuffer 不能直接实例化"""
         with pytest.raises(RuntimeError, match="ModelBuffer objects should not be created directly"):
             ModelBuffer()
 
-    def test_create_from_none_raises(self):
+    @staticmethod
+    def test_create_from_none_raises():
         """None handle 不能创建 ModelBuffer"""
         with pytest.raises(ValueError, match="Failed to create ModelBuffer"):
             ModelBuffer._create_from(None)
 
-    def test_copy_raises(self):
+    @staticmethod
+    def test_copy_raises():
         """ModelBuffer 不支持 copy"""
         model = ModelBuffer._create_from(ctypes.c_void_p(0x1))
         model._owns_handle = False
         with pytest.raises(RuntimeError, match="ModelBuffer does not support copy"):
             copy.copy(model)
 
-    def test_deepcopy_raises(self):
+    @staticmethod
+    def test_deepcopy_raises():
         """ModelBuffer 不支持 deepcopy"""
         model = ModelBuffer._create_from(ctypes.c_void_p(0x1))
         model._owns_handle = False
         with pytest.raises(RuntimeError, match="ModelBuffer does not support deepcopy"):
             copy.deepcopy(model)
 
-    def test_create_from_valid_handle(self):
+    @staticmethod
+    def test_create_from_valid_handle():
         """从有效 handle 创建 ModelBuffer"""
         model = ModelBuffer._create_from(ctypes.c_void_p(0x1))
         assert model._owns_handle is True
@@ -125,19 +140,23 @@ class TestModelBuffer:
 class TestBuildInitialize:
     """测试 aclgrph_build_initialize 参数校验"""
 
-    def test_invalid_options_type_string(self):
+    @staticmethod
+    def test_invalid_options_type_string():
         with pytest.raises(TypeError, match="global_options must be a dictionary"):
             aclgrph_build_initialize("bad")
 
-    def test_invalid_options_type_list(self):
+    @staticmethod
+    def test_invalid_options_type_list():
         with pytest.raises(TypeError, match="global_options must be a dictionary"):
             aclgrph_build_initialize([1, 2])
 
-    def test_invalid_option_key_type(self):
+    @staticmethod
+    def test_invalid_option_key_type():
         with pytest.raises(TypeError, match="global_options keys and values must be strings"):
             aclgrph_build_initialize({1: "v"})
 
-    def test_invalid_option_value_type(self):
+    @staticmethod
+    def test_invalid_option_value_type():
         with pytest.raises(TypeError, match="global_options keys and values must be strings"):
             aclgrph_build_initialize({"k": 2})
 
@@ -145,23 +164,28 @@ class TestBuildInitialize:
 class TestBuildModel:
     """测试 aclgrph_build_model 参数校验"""
 
-    def test_invalid_graph_type_string(self):
+    @staticmethod
+    def test_invalid_graph_type_string():
         with pytest.raises(TypeError, match="graph must be a Graph"):
             aclgrph_build_model("not_a_graph")
 
-    def test_invalid_graph_type_int(self):
+    @staticmethod
+    def test_invalid_graph_type_int():
         with pytest.raises(TypeError, match="graph must be a Graph"):
             aclgrph_build_model(123)
 
-    def test_invalid_options_type(self):
+    @staticmethod
+    def test_invalid_options_type():
         with pytest.raises(TypeError, match="build_options must be a dictionary"):
             aclgrph_build_model(Graph("test_graph"), "bad")
 
-    def test_invalid_option_key_type(self):
+    @staticmethod
+    def test_invalid_option_key_type():
         with pytest.raises(TypeError, match="build_options keys and values must be strings"):
             aclgrph_build_model(Graph("test_graph"), {1: "v"})
 
-    def test_invalid_option_value_type(self):
+    @staticmethod
+    def test_invalid_option_value_type():
         with pytest.raises(TypeError, match="build_options keys and values must be strings"):
             aclgrph_build_model(Graph("test_graph"), {"k": 1})
 
@@ -169,23 +193,27 @@ class TestBuildModel:
 class TestSaveModel:
     """测试 aclgrph_save_model 参数校验"""
 
-    def test_invalid_output_file_type_int(self):
+    @staticmethod
+    def test_invalid_output_file_type_int():
         model = ModelBuffer._create_from(ctypes.c_void_p(0x1))
         model._owns_handle = False
         with pytest.raises(TypeError, match="output_file must be a string"):
             aclgrph_save_model(123, model)
 
-    def test_invalid_output_file_type_list(self):
+    @staticmethod
+    def test_invalid_output_file_type_list():
         model = ModelBuffer._create_from(ctypes.c_void_p(0x1))
         model._owns_handle = False
         with pytest.raises(TypeError, match="output_file must be a string"):
             aclgrph_save_model(["out.om"], model)
 
-    def test_invalid_model_type_string(self):
+    @staticmethod
+    def test_invalid_model_type_string():
         with pytest.raises(TypeError, match="model must be a ModelBuffer"):
             aclgrph_save_model("test.om", "not_model")
 
-    def test_invalid_model_type_none(self):
+    @staticmethod
+    def test_invalid_model_type_none():
         with pytest.raises(TypeError, match="model must be a ModelBuffer"):
             aclgrph_save_model("test.om", None)
 
@@ -193,27 +221,33 @@ class TestSaveModel:
 class TestBundleBuildModel:
     """测试 aclgrph_bundle_build_model 参数校验"""
 
-    def test_invalid_container_type_string(self):
+    @staticmethod
+    def test_invalid_container_type_string():
         with pytest.raises(TypeError, match="graph_with_options must be a list"):
             aclgrph_bundle_build_model("bad")
 
-    def test_invalid_container_type_dict(self):
+    @staticmethod
+    def test_invalid_container_type_dict():
         with pytest.raises(TypeError, match="graph_with_options must be a list"):
             aclgrph_bundle_build_model({})
 
-    def test_empty_list(self):
+    @staticmethod
+    def test_empty_list():
         with pytest.raises(ValueError, match="graph_with_options size must be larger than 1"):
             aclgrph_bundle_build_model([])
 
-    def test_invalid_item_type_graph(self):
+    @staticmethod
+    def test_invalid_item_type_graph():
         with pytest.raises(TypeError, match="Each item in graph_with_options must be a GraphWithOptions"):
             aclgrph_bundle_build_model([Graph("test_graph"), {}])
 
-    def test_invalid_item_type_string(self):
+    @staticmethod
+    def test_invalid_item_type_string():
         with pytest.raises(TypeError, match="Each item in graph_with_options must be a GraphWithOptions"):
             aclgrph_bundle_build_model(["bad", {}])
 
-    def test_invalid_options_size(self):
+    @staticmethod
+    def test_invalid_options_size():
         with pytest.raises(ValueError, match="graph_with_options size must be larger than 1"):
             aclgrph_bundle_build_model([
                 GraphWithOptions(Graph("g1"), {"input_format": "ND", }),
@@ -223,22 +257,26 @@ class TestBundleBuildModel:
 class TestBundleSaveModel:
     """测试 aclgrph_bundle_save_model 参数校验"""
 
-    def test_invalid_output_file_type_int(self):
+    @staticmethod
+    def test_invalid_output_file_type_int():
         model = ModelBuffer._create_from(ctypes.c_void_p(0x1))
         model._owns_handle = False
         with pytest.raises(TypeError, match="output_file must be a string"):
             aclgrph_bundle_save_model(999, model)
 
-    def test_invalid_output_file_type_none(self):
+    @staticmethod
+    def test_invalid_output_file_type_none():
         model = ModelBuffer._create_from(ctypes.c_void_p(0x1))
         model._owns_handle = False
         with pytest.raises(TypeError, match="output_file must be a string"):
             aclgrph_bundle_save_model(None, model)
 
-    def test_invalid_model_type_string(self):
+    @staticmethod
+    def test_invalid_model_type_string():
         with pytest.raises(TypeError, match="model must be a ModelBuffer"):
             aclgrph_bundle_save_model("bundle.om", "not_model")
 
-    def test_invalid_model_type_int(self):
+    @staticmethod
+    def test_invalid_model_type_int():
         with pytest.raises(TypeError, match="model must be a ModelBuffer"):
             aclgrph_bundle_save_model("bundle.om", 42)

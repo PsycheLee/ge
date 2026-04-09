@@ -18,10 +18,8 @@ from common import (
     copy_inputs_to_acl_dataset,
     create_sample_inputs,
     prepare_acl_mdl_dataset,
-    release_acl_mdl_dataset,
+    release_acl_mdl_dataset
 )
-
-DEVICE_ID = 0
 
 
 class AclModelRunner:

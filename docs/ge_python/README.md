@@ -45,7 +45,7 @@ GE-PY 模块包含以下核心组件：
 
 ### 离线图编译执行示例
 
-参考 [使用aclgrph的python api离线图编译sample](../../examples/offline_compile_run/python/README.md) 的方式执行用例， 特别需要说明的是:
+参考 [使用aclgrph的python api离线图编译执行sample](../../examples/offline_compile_run/python/README.md) 的方式执行用例，特别需要说明的是：
 [需要先安装包并设置对应的环境变量](../../examples/offline_compile_run/python/README.md#31准备cann包)
 
 ### 更多示例
@@ -67,7 +67,7 @@ GE-PY 模块包含以下核心组件：
 - [x] [***December 2025***]基础接口已经完成设计和落地。
 - [x] [***February 2026***] es 的 python 算子 api 支持，详见[es api集成路标](../es/README.md#api-集成)。
 - [ ] [***March 2026***] 图异步执行的python接口提供
-- [x] [***March 2026***] 离线图编译执行的 Python 接口提供
+- [x] [***April 2026***] 离线图编译执行的python接口提供
 
 ### sample和相关文档
 
@@ -79,5 +79,3 @@ GE-PY 模块包含以下核心组件：
 - [x] [***December 2025***]Python api 后向兼容完成设计并落地。
 
 ### others
-
-- [ ] [***TBD***] 离线图编译执行的python接口暂无提供计划。

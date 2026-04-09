@@ -1,17 +1,17 @@
 # 样例使用指导
 
 ## 1、功能描述
-本样例演示将图编译为离线模型并执行的流程，关于编译图为离线模型更多信息，请参考 [生成离线模型](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta1/graph/graphdevg/atlasag_25_0030.html)。
+本样例演示离线图编译执行的流程，关于编译图为离线模型更多信息，请参考 [生成离线模型](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta1/graph/graphdevg/atlasag_25_0030.html)。
 
 ## 2、目录结构
 ```angular2html
 python/
 ├── src/
-|   ├── build_add_model.py      // 编译单模型并生成 add_sample.om
-|   ├── run_add_model.py        // 执行 add_sample.om
-|   ├── build_bundle_model.py   // 编译 bundle 模型并生成 bundle_sample.om
-|   ├── run_bundle_model.py     // 执行 bundle_sample.om 中的子模型
-|   └── common.py               // 构图与样例输入公共逻辑
+|   ├── build_add_model.py      // 【单模型】离线编译 Add 图，生成 add_sample.om
+|   ├── run_add_model.py        // 【单模型】pyACL 加载 add_sample.om 并推理
+|   ├── build_bundle_model.py   // 【Bundle】将 Add/Mul 多图打成一包，生成 bundle_sample.om
+|   ├── run_bundle_model.py     // 【Bundle】加载 bundle_sample.om，依次执行各子模型
+|   └── common.py               // 公共逻辑
 ├── CMakeLists.txt              // 编译脚本
 ├── README.md                   // README 文件
 ├── run_sample.sh               // 执行脚本

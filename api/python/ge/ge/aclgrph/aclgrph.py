@@ -49,6 +49,8 @@ class ModelBuffer:
 
     def __init__(self) -> None:
         """Prevent direct instantiation of ModelBuffer objects."""
+        self._owns_handle = False
+        self._handle = None
         raise RuntimeError("ModelBuffer objects should not be created directly")
 
     def __del__(self) -> None:
@@ -64,27 +66,6 @@ class ModelBuffer:
     def __deepcopy__(self, memodict) -> None:
         """Deep copy is not supported."""
         raise RuntimeError("ModelBuffer does not support deepcopy")
-
-    @classmethod
-    def _create_from(cls, handle: ModelBufferDataPtr) -> "ModelBuffer":
-        """Create ModelBuffer object from C++ handle. (internal use only by e.g aclgrph_build_model(graph, build_options),
-         do not use this method directly)
-
-        Args:
-            handle: C++ ModelBufferData object handle.
-
-        Returns:
-            ModelBuffer object.
-
-        Raises:
-            ValueError: If handle is None.
-        """
-        if not handle:
-            raise ValueError("Failed to create ModelBuffer")
-        instance = cls.__new__(cls)
-        instance._handle = handle
-        instance._owns_handle = True
-        return instance
 
     def get_length(self) -> int:
         """Get model buffer length.
@@ -102,6 +83,27 @@ class ModelBuffer:
             Model buffer length in bytes.
         """
         return self.get_length()
+
+    @classmethod
+    def _create_from(cls, handle: ModelBufferDataPtr) -> "ModelBuffer":
+        """Create ModelBuffer object from C++ handle. (internal use only by e.g
+         aclgrph_build_model(graph, build_options), do not use this method directly)
+
+        Args:
+            handle: C++ ModelBufferData object handle.
+
+        Returns:
+            ModelBuffer object.
+
+        Raises:
+            ValueError: If handle is None.
+        """
+        if not handle:
+            raise ValueError("Failed to create ModelBuffer")
+        instance = cls.__new__(cls)
+        instance._handle = handle
+        instance._owns_handle = True
+        return instance
 
 
 def _normalize_bundle_options(graph_with_options: List[GraphWithOptions]) -> List[GraphWithOptions]:
