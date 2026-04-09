@@ -29,6 +29,28 @@ class TestAscendcApiPerf : public ::testing::Test {
 };
 
 namespace {
+void CheckComparePerfContains(const std::string &op_type,
+                              const std::vector<att::TensorShapeInfo> &input_shapes,
+                              const std::vector<att::TensorShapeInfo> &output_shapes, NodeInfo &node) {
+  PerfOutputInfo perf_res;
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
+              std::string::npos);
+}
+
+void CheckComparePerfValue(const std::string &op_type,
+                           const std::vector<att::TensorShapeInfo> &input_shapes,
+                           const std::vector<att::TensorShapeInfo> &output_shapes, NodeInfo &node,
+                           const std::string &expected) {
+  PerfOutputInfo perf_res;
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), expected);
+}
+
 ge::AscNodePtr ConstructLoadOp() {
   GraphBuilder graph_builder("test");
   auto data = graph_builder.AddNode("data", "Data", 1, 1);
@@ -397,56 +419,40 @@ TEST_F(TestAscendcApiPerf, Broadcast) {
   output.data_type_size = 2U;
   output.loc = att::HardwareDef::UB;
   output.data_type = "float16";
-  att::Expr dim0 = ge::Symbol(30, "a");
-  att::Expr dim1 = ge::Symbol(100, "b");
-  output.dims.push_back(dim0);
-  output.dims.push_back(dim1);
+  att::Expr dim0 = ge::Symbol(30, "a"), dim1 = ge::Symbol(100, "b");
+  output.dims = {dim0, dim1};
   output_shapes.emplace_back(output);
 
   att::TensorShapeInfo input;
   input.data_type_size = 2U;
   input.data_type = "float16";
-  input.dims.push_back(CreateExpr(1));
-  input.dims.push_back(dim1);
+  input.dims = {CreateExpr(1), dim1};
   input_shapes.emplace_back(input);
 
-  std::vector<att::TensorShapeInfo> input_shapes2;
   att::TensorShapeInfo input2;
   input2.data_type_size = 2U;
   input2.data_type = "float16";
-  input2.dims.push_back(dim0);
-  input2.dims.push_back(CreateExpr(1));
-  input_shapes2.emplace_back(input2);
+  input2.dims = {dim0, CreateExpr(1)};
+  std::vector<att::TensorShapeInfo> input_shapes2 = {input2};
 
-  std::vector<att::TensorShapeInfo> input_shapes3;
   att::TensorShapeInfo input3;
   input3.data_type_size = 2U;
   input3.data_type = "float16";
-  input3.dims.push_back(CreateExpr(1));
-  input3.dims.push_back(CreateExpr(1));
-  input_shapes3.emplace_back(input3);
+  input3.dims = {CreateExpr(1), CreateExpr(1)};
+  std::vector<att::TensorShapeInfo> input_shapes3 = {input3};
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = "Broadcast";
-  node_ptr = GraphConstructUtils::ConstructSingleOp(op_type, 1, 1);
-  auto perf = GetPerfFunc(op_type);
   NodeInfo node;
-  node.node_ptr = node_ptr;
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Broadcast", 1, 1);
+  auto perf = GetPerfFunc("Broadcast");
   EXPECT_EQ(perf(input_shapes, output_shapes, node, perf_res), ge::SUCCESS);
-  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
-  std::cout << Str(res) << std::endl;
-  EXPECT_EQ(Str(res), "31.4819874202504");
+  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "31.4819874202504");
 
   EXPECT_EQ(perf(input_shapes2, output_shapes, node, perf_res), ge::SUCCESS);
-  res = perf_res.pipe_res[PipeType::AIV_VEC];
-  std::cout << Str(res) << std::endl;
-  EXPECT_EQ(Str(res), "36.576176448704");
+  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "36.576176448704");
 
   EXPECT_EQ(perf(input_shapes3, output_shapes, node, perf_res), ge::SUCCESS);
-  res = perf_res.pipe_res[PipeType::AIV_VEC];
-  std::cout << Str(res) << std::endl;
-  EXPECT_EQ(Str(res), "40.3992993682623");
+  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "40.3992993682623");
 }
 
 TEST_F(TestAscendcApiPerf, BroadcastFourDim) {
@@ -1029,53 +1035,15 @@ TEST_F(TestAscendcApiPerf, TestCompareAscir) {
   output.repeats = {CreateExpr(256), CreateExpr(512)};
   output.strides = {CreateExpr(512), CreateExpr(1)};
   output_shapes.push_back(output);
-  PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = kGe;
-  node_ptr = GraphConstructUtils::ConstructSingleOp(op_type, 1, 1);
-  auto perf = GetPerfFunc(op_type);
+
   NodeInfo node;
-  node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
-              std::string::npos);
-  op_type = kEq;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
-              std::string::npos);
-  op_type = kNe;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
-              std::string::npos);
-  op_type = kGt;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
-              std::string::npos);
-  op_type = kLe;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
-              std::string::npos);
-  op_type = kLt;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
-              std::string::npos);
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp(kGe, 1, 1);
+  CheckComparePerfContains(kGe, input_shapes, output_shapes, node);
+  CheckComparePerfContains(kEq, input_shapes, output_shapes, node);
+  CheckComparePerfContains(kNe, input_shapes, output_shapes, node);
+  CheckComparePerfContains(kGt, input_shapes, output_shapes, node);
+  CheckComparePerfContains(kLe, input_shapes, output_shapes, node);
+  CheckComparePerfContains(kLt, input_shapes, output_shapes, node);
 }
 
 TEST_F(TestAscendcApiPerf, TestCompareInt64Ascir) {
@@ -1094,43 +1062,14 @@ TEST_F(TestAscendcApiPerf, TestCompareInt64Ascir) {
   output.repeats = {CreateExpr(256), CreateExpr(512)};
   output.strides = {CreateExpr(512), CreateExpr(1)};
   output_shapes.push_back(output);
-  PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = kGe;
-  node_ptr = GraphConstructUtils::ConstructSingleOp(op_type, 1, 1);
-  auto perf = GetPerfFunc(op_type);
+
   NodeInfo node;
-  node.node_ptr = node_ptr;
-  auto result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
-  op_type = kEq;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
-              std::string::npos);
-  op_type = kNe;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") !=
-              std::string::npos);
-  op_type = kGt;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
-  op_type = kLe;
-  perf = GetPerfFunc(op_type);
-  result = perf(input_shapes, output_shapes, node, perf_res);
-  ;
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp(kGe, 1, 1);
+  CheckComparePerfValue(kGe, input_shapes, output_shapes, node, "1336224.05372559");
+  CheckComparePerfContains(kEq, input_shapes, output_shapes, node);
+  CheckComparePerfContains(kNe, input_shapes, output_shapes, node);
+  CheckComparePerfValue(kGt, input_shapes, output_shapes, node, "1336224.05372559");
+  CheckComparePerfValue(kLe, input_shapes, output_shapes, node, "1336224.05372559");
 }
 
 // 测试边界情况 - 空输入
