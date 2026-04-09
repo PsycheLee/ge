@@ -564,14 +564,52 @@ bool IsFileContainsString(const std::string &filename, const std::string &search
   return false;
 }
 
+void WriteConcatTilingFunc(const std::string &tiling_func) {
+  std::ofstream oss;
+  oss.open("Concat_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Concat_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+}
+
+void GenerateConcatTilingData(const ascir::FusedScheduledResult &fused_result,
+                               const std::map<std::string, std::string> &options,
+                               const std::string &graph_name) {
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_result, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options.at(ge::sym::kTilingDataTypeName);
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = false;
+  EXPECT_EQ(generator.GenTilingCode("Concat", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  std::ofstream oss;
+  oss.open("Concat_tiling_data.h", std::ios::out);
+  oss << tiling_res.at(graph_name + "TilingData");
+  oss.close();
+}
+
+void PrepareStubAndCompile() {
+  auto ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
+  EXPECT_EQ(ret, 0);
+}
+
+void CompileAndRunConcat() {
+  auto ret = std::system(
+      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat");
+  EXPECT_EQ(ret, 0);
+}
+
 void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
   std::vector<ascir::ScheduledResult> schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
 
   const std::string kFirstGraphName = "tque_tbuf_case0";
   ascir::AscGraph tque_tbuf_case0(kFirstGraphName.c_str());
@@ -579,43 +617,23 @@ void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   tque_tbuf_case0.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(tque_tbuf_case0);
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  ascir::ScheduledResult schedule_result1;
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  std::map<std::string, std::string> tiling_funcs;
+  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
   EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[ge::sym::kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = false;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
+  WriteConcatTilingFunc(tiling_func);
+  GenerateConcatTilingData(fused_scheduled_result, options, kFirstGraphName);
+  PrepareStubAndCompile();
+  std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   std::string kRunTilingFuncMainLocal = R"(
 #include <iostream>
@@ -647,11 +665,7 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
-  ret = std::system(
-      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat");
-  EXPECT_EQ(ret, 0);
+  CompileAndRunConcat();
 }
 
 TEST_F(TestGenConcat, tque_tbuf_case0) {
@@ -663,72 +677,46 @@ TEST_F(TestGenConcat, tque_tbuf_reuse_temp_buffer) {
 }
 
 TEST_F(TestGenConcat, tque_tbuf_case1) {
-  int32_t ret = 0;
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-
   const std::string kFirstGraphName = "case0";
-  const std::string kSecondGraphName = "case1";
   ascir::AscGraph graph_0(kFirstGraphName.c_str());
-  ascir::AscGraph graph_1(kSecondGraphName.c_str());
+  ascir::AscGraph graph_1("case1");
   ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g0(graph_0), ge::SUCCESS);
   graph_0.SetTilingKey(0U);
   ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g1(graph_1), ge::SUCCESS);
   graph_1.SetTilingKey(1U);
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
   schedule_group1.impl_graphs.emplace_back(graph_0);
   schedule_group2.impl_graphs.emplace_back(graph_1);
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
 
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
       ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
   schedule_result2.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.score_func =
       ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 2;}").c_str();
+  std::vector<ascir::ScheduledResult> schedule_results;
   schedule_results.emplace_back(schedule_result1);
   schedule_results.emplace_back(schedule_result2);
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  std::map<std::string, std::string> tiling_funcs;
+  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("Concat_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Concat_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
   EXPECT_EQ(res, true);
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[ge::sym::kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = false;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
-  oss.close();
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
-  EXPECT_EQ(ret, 0);
+  WriteConcatTilingFunc(tiling_func);
+  GenerateConcatTilingData(fused_scheduled_result, options, kFirstGraphName);
+  PrepareStubAndCompile();
+  std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
 #include <iostream>
@@ -770,9 +758,5 @@ int main() {
 )";
   oss << kRunTilingFuncMainLocal;
   oss.close();
-  ret = std::system(
-      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat");
-  EXPECT_EQ(ret, 0);
+  CompileAndRunConcat();
 }

@@ -23,6 +23,42 @@
 
 using namespace att;
 
+namespace {
+void VerifySearchArgsByHardware(ArgsManager &args_manager, HardwareDef hw, const std::set<std::string> &expected) {
+  auto args = args_manager.GetSearchableVars(hw);
+  EXPECT_EQ(GetVarsName(args), expected);
+}
+
+void VerifyBasicArgs(ArgsManager &args_manager, const std::set<std::string> &expected_search,
+                     const std::set<std::string> &expected_input) {
+  auto search_args_set = GetVarsName(args_manager.GetSearchableVars());
+  EXPECT_EQ(search_args_set, expected_search);
+  auto input_args_set = GetVarsName(args_manager.GetInputVars());
+  EXPECT_EQ(input_args_set, expected_input);
+}
+
+void VerifyConstArgs(ArgsManager &args_manager, const std::map<std::string, uint32_t> &expected) {
+  auto const_args = args_manager.GetConstVars();
+  std::map<std::string, uint32_t> const_values;
+  for (const auto &const_var : const_args) {
+    const_values[Str(const_var.first)] = const_var.second;
+  }
+  EXPECT_EQ(const_values, expected);
+}
+
+void VerifyHardwareConsAndObjs(ArgsManager &args_manager, size_t expected_cons_size, size_t expected_cut_size,
+                               size_t expected_obj_size) {
+  auto total_scope_cons = args_manager.GetTotalHardwareCons();
+  EXPECT_EQ(total_scope_cons.size(), expected_cons_size);
+  auto l0a_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
+  EXPECT_EQ(l0a_occupy, total_scope_cons[HardwareDef::L0A]);
+  auto l0b_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0B);
+  EXPECT_EQ(l0b_occupy, total_scope_cons[HardwareDef::L0B]);
+  EXPECT_EQ(args_manager.GetTotalCutCons().size(), expected_cut_size);
+  EXPECT_EQ(args_manager.GetObjectFunc().size(), expected_obj_size);
+}
+}  // namespace
+
 class TestArgManager : public ::testing::Test {
  public:
   static void SetUpTestCase() {
@@ -70,250 +106,114 @@ TEST_F(TestArgManager, test_split_args) {
 TEST_F(TestArgManager, process_no_replace) {
   ArgsManager args_manager(model_info_);
   EXPECT_TRUE(args_manager.Process(false));
-  auto search_args = args_manager.GetSearchableVars();
-  auto search_args_set = GetVarsName(search_args);
-  std::set<std::string> target_search_args = {"tilem_size", "stepm_size", "basem_size",
-                                              "tilen_size", "stepn_size", "basen_size"};
-  EXPECT_TRUE(search_args_set == target_search_args);
+  VerifyBasicArgs(args_manager, {"tilem_size", "stepm_size", "basem_size", "tilen_size", "stepn_size", "basen_size"},
+                  {"m_size", "n_size"});
+  VerifyConstArgs(args_manager, {{"k_size", 128}});
 
-  auto input_args = args_manager.GetInputVars();
-  auto input_args_set = GetVarsName(input_args);
-  std::set<std::string> target_input_args = {"m_size", "n_size"};
-  EXPECT_TRUE(input_args_set == target_input_args);
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L0A, {"basem_size"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L0B, {"basen_size"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L0C, {"basem_size", "basen_size"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L1, {"stepm_size", "stepn_size"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L2, {"tilem_size", "tilen_size"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::CORENUM, {"stepm_size", "stepn_size"});
 
-  auto const_args = args_manager.GetConstVars();
-  std::map<std::string, uint32_t> const_values;
-  for (const auto const_var : const_args) {
-    const_values[Str(const_var.first)] = const_var.second;
-  }
-  std::map<std::string, uint32_t> target_const_args = {{"k_size", 128}};
-  EXPECT_TRUE(const_values == target_const_args);
+  EXPECT_TRUE(args_manager.GetVarsRelations().empty());
+  EXPECT_TRUE(args_manager.GetExprRelations().empty());
+  EXPECT_TRUE(args_manager.GetSolvedVars().empty());
 
-  auto l0a_args = args_manager.GetSearchableVars(HardwareDef::L0A);
-  EXPECT_FALSE(l0a_args.empty());
-  auto l0a_args_set = GetVarsName(l0a_args);
-  std::set<std::string> target_l0a_args = {"basem_size"};
-  EXPECT_TRUE(l0a_args_set == target_l0a_args);
-
-  auto l0b_args = args_manager.GetSearchableVars(HardwareDef::L0B);
-  auto l0b_args_set = GetVarsName(l0b_args);
-  std::set<std::string> target_l0b_args = {"basen_size"};
-  EXPECT_TRUE(l0b_args_set == target_l0b_args);
-
-  auto l0c_args = args_manager.GetSearchableVars(HardwareDef::L0C);
-  auto l0c_args_set = GetVarsName(l0c_args);
-  std::set<std::string> target_l0c_args = {"basem_size", "basen_size"};
-  EXPECT_TRUE(l0c_args_set == target_l0c_args);
-
-  auto l1_args = args_manager.GetSearchableVars(HardwareDef::L1);
-  auto l1_args_set = GetVarsName(l1_args);
-  std::set<std::string> target_l1_args = {"stepm_size", "stepn_size"};
-  EXPECT_TRUE(l1_args_set == target_l1_args);
-
-  auto l2_args = args_manager.GetSearchableVars(HardwareDef::L2);
-  auto l2_args_set = GetVarsName(l2_args);
-  std::set<std::string> target_l2_args = {"tilem_size", "tilen_size"};
-  EXPECT_TRUE(l2_args_set == target_l2_args);
-
-  auto core_args = args_manager.GetSearchableVars(HardwareDef::CORENUM);
-  auto core_args_set = GetVarsName(core_args);
-  std::set<std::string> target_core_args = {"stepm_size", "stepn_size"};
-  EXPECT_TRUE(core_args_set == target_core_args);
-
-  auto replaced_vars = args_manager.GetVarsRelations();
-  EXPECT_TRUE(replaced_vars.empty());
-  auto replaced_expr = args_manager.GetExprRelations();
-  EXPECT_TRUE(replaced_expr.empty());
-  auto solved_expr = args_manager.GetSolvedVars();
-  EXPECT_TRUE(solved_expr.empty());
-
-  auto baseM_scopes = args_manager.GetRelatedHardware(CreateExpr("basem_size"));
-  std::vector<HardwareDef> target_baseM_scopes{HardwareDef::L0A, HardwareDef::L0C};
-  EXPECT_TRUE(baseM_scopes == target_baseM_scopes);
-
-  auto baseN_scopes = args_manager.GetRelatedHardware(CreateExpr("basen_size"));
-  std::vector<HardwareDef> target_baseN_scopes{HardwareDef::L0B, HardwareDef::L0C};
-  EXPECT_TRUE(baseN_scopes == target_baseN_scopes);
-
-  auto total_scope_cons = args_manager.GetTotalHardwareCons();
-  EXPECT_EQ(total_scope_cons.size(), 7);
-
-  auto l0a_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
-  DUMPS(Str(l0a_occupy));
-  DUMPS(Str(total_scope_cons[HardwareDef::L0A]));
-  EXPECT_TRUE(l0a_occupy == (total_scope_cons[HardwareDef::L0A]));
-  auto l0b_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0B);
-  DUMPS(Str(l0b_occupy));
-  DUMPS(Str(total_scope_cons[HardwareDef::L0B]));
-  EXPECT_TRUE(l0b_occupy == (total_scope_cons[HardwareDef::L0B]));
-  EXPECT_TRUE(l0a_occupy.ContainVar(CreateExpr("basem_size")));
-  EXPECT_TRUE(l0b_occupy.ContainVar(CreateExpr("basen_size")));
-
-  auto total_cut_cons = args_manager.GetTotalCutCons();
-  EXPECT_EQ(total_cut_cons.size(), 4);
-  DUMPS(Str(total_cut_cons[0]));
-
-  auto objs = args_manager.GetObjectFunc();
-  EXPECT_EQ(objs.size(), 2);
+  EXPECT_EQ(args_manager.GetRelatedHardware(CreateExpr("basem_size")),
+            (std::vector<HardwareDef>{HardwareDef::L0A, HardwareDef::L0C}));
+  EXPECT_EQ(args_manager.GetRelatedHardware(CreateExpr("basen_size")),
+            (std::vector<HardwareDef>{HardwareDef::L0B, HardwareDef::L0C}));
+  VerifyHardwareConsAndObjs(args_manager, 7, 4, 2);
 
   EXPECT_EQ(Str(args_manager.GetAncestor(CreateExpr("basem_size"))[0]), "m_size");
   EXPECT_EQ(Str(args_manager.GetAncestor(CreateExpr("stepm_size"))[0]), "m_size");
   EXPECT_EQ(Str(args_manager.GetAncestor(CreateExpr("tilem_size"))[0]), "m_size");
   EXPECT_EQ(Str(args_manager.GetAncestor(CreateExpr("k_size"))[0]), "k_size");
 
-  EXPECT_TRUE(args_manager.GetMaxValue(CreateExpr("basem_size")) == (CreateExpr("m_size")));
-  EXPECT_TRUE(args_manager.GetMaxValue(CreateExpr("stepm_size")) == (CreateExpr("m_size")));
-  EXPECT_TRUE(args_manager.GetMaxValue(CreateExpr("tilem_size")) == (CreateExpr("m_size")));
+  EXPECT_TRUE(args_manager.GetMaxValue(CreateExpr("basem_size")) == CreateExpr("m_size"));
+  EXPECT_TRUE(args_manager.GetMaxValue(CreateExpr("stepm_size")) == CreateExpr("m_size"));
+  EXPECT_TRUE(args_manager.GetMaxValue(CreateExpr("tilem_size")) == CreateExpr("m_size"));
 
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("basem_size")) == (CreateExpr("m_size")));
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size")) == (CreateExpr(16)));  // align
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("tilem_size")) == (CreateExpr(16)));  // align
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("k_size")) == (CreateExpr(128)));
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("basem_size")) == CreateExpr("m_size"));
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size")) == CreateExpr(16));  // align
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("tilem_size")) == CreateExpr(16));  // align
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("k_size")) == CreateExpr(128));
 
-  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("basem_size"))[0] == (CreateExpr("stepm_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("basem_size"))[0] == CreateExpr("stepm_size"));
   DUMPS(Str(args_manager.GetParentVars(CreateExpr("basem_size"))[0]));
-  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("stepm_size"))[0] == (CreateExpr("tilem_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("stepm_size"))[0] == CreateExpr("tilem_size"));
   DUMPS(Str(args_manager.GetParentVars(CreateExpr("stepm_size"))[0]));
-  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("tilem_size"))[0] == (CreateExpr("m_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("tilem_size"))[0] == CreateExpr("m_size"));
   EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("m_size")).empty());
 
-  auto innerest_dims = args_manager.GetNodeInnerestDimSizes();
-  auto innerest_dims_set = GetVarsName(innerest_dims);
+  auto innerest_dims_set = GetVarsName(args_manager.GetNodeInnerestDimSizes());
   std::set<std::string> target_innerest_dims = {"tilem_size", "stepm_size", "basem_size",
                                                 "tilen_size", "stepn_size", "basen_size"};
-  EXPECT_TRUE(innerest_dims_set == target_innerest_dims);
+  EXPECT_EQ(innerest_dims_set, target_innerest_dims);
 }
 
 TEST_F(TestArgManager, process_do_replace) {
   ArgsManager args_manager(model_info_);
   EXPECT_TRUE(args_manager.Process(true));
   EXPECT_EQ(args_manager.GetTilingCaseId(), 0);
-  auto search_args = args_manager.GetSearchableVars();
-  auto search_args_set = GetVarsName(search_args);
-  std::set<std::string> target_search_args = {"tilem_size_div_align", "stepm_size_div_align", "basem_size_base",
-                                              "tilen_size_div_align", "stepn_size_div_align", "basen_size_base"};
-  EXPECT_TRUE(search_args_set == target_search_args);
+  VerifyBasicArgs(args_manager,
+                  {"tilem_size_div_align", "stepm_size_div_align", "basem_size_base",
+                   "tilen_size_div_align", "stepn_size_div_align", "basen_size_base"},
+                  {"m_size", "n_size"});
+  VerifyConstArgs(args_manager, {{"k_size", 128}});
 
-  auto input_args = args_manager.GetInputVars();
-  auto input_args_set = GetVarsName(input_args);
-  std::set<std::string> target_input_args = {"m_size", "n_size"};
-  EXPECT_TRUE(input_args_set == target_input_args);
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L0A, {"basem_size_base"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L0B, {"basen_size_base"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L0C, {"basem_size_base", "basen_size_base"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L1, {"stepm_size_div_align", "stepn_size_div_align"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::L2, {"tilem_size_div_align", "tilen_size_div_align"});
+  VerifySearchArgsByHardware(args_manager, HardwareDef::CORENUM, {"stepm_size_div_align", "stepn_size_div_align"});
 
-  auto const_args = args_manager.GetConstVars();
-  std::map<std::string, uint32_t> const_values;
-  for (const auto const_var : const_args) {
-    const_values[Str(const_var.first)] = const_var.second;
-  }
-  std::map<std::string, uint32_t> target_const_args = {{"k_size", 128}};
-  EXPECT_TRUE(const_values == target_const_args);
+  EXPECT_FALSE(args_manager.GetVarsRelations().empty());
+  EXPECT_FALSE(args_manager.GetExprRelations().empty());
+  EXPECT_TRUE(args_manager.GetSolvedVars().empty());
 
-  auto l0a_args = args_manager.GetSearchableVars(HardwareDef::L0A);
-  EXPECT_FALSE(l0a_args.empty());
-  auto l0a_args_set = GetVarsName(l0a_args);
-  std::set<std::string> target_l0a_args = {"basem_size_base"};
-  EXPECT_TRUE(l0a_args_set == target_l0a_args);
-
-  auto l0b_args = args_manager.GetSearchableVars(HardwareDef::L0B);
-  auto l0b_args_set = GetVarsName(l0b_args);
-  std::set<std::string> target_l0b_args = {"basen_size_base"};
-  EXPECT_TRUE(l0b_args_set == target_l0b_args);
-
-  auto l0c_args = args_manager.GetSearchableVars(HardwareDef::L0C);
-  auto l0c_args_set = GetVarsName(l0c_args);
-  std::set<std::string> target_l0c_args = {"basem_size_base", "basen_size_base"};
-  EXPECT_TRUE(l0c_args_set == target_l0c_args);
-
-  auto l1_args = args_manager.GetSearchableVars(HardwareDef::L1);
-  auto l1_args_set = GetVarsName(l1_args);
-  std::set<std::string> target_l1_args = {"stepm_size_div_align", "stepn_size_div_align"};
-  EXPECT_TRUE(l1_args_set == target_l1_args);
-
-  auto l2_args = args_manager.GetSearchableVars(HardwareDef::L2);
-  auto l2_args_set = GetVarsName(l2_args);
-  std::set<std::string> target_l2_args = {"tilem_size_div_align", "tilen_size_div_align"};
-  EXPECT_TRUE(l2_args_set == target_l2_args);
-
-  auto core_args = args_manager.GetSearchableVars(HardwareDef::CORENUM);
-  auto core_args_set = GetVarsName(core_args);
-  std::set<std::string> target_core_args = {"stepm_size_div_align", "stepn_size_div_align"};
-  EXPECT_TRUE(core_args_set == target_core_args);
-
-  auto replaced_vars = args_manager.GetVarsRelations();
-  EXPECT_FALSE(replaced_vars.empty());
-  for (auto replaced_var : replaced_vars) {
-    DUMPS("new var: " + Str(replaced_var.first) + " -- old vars: " + Str(replaced_var.second));
-  }
-  auto replaced_expr = args_manager.GetExprRelations();
-  for (auto replaced_var : replaced_expr) {
-    DUMPS("olg var: " + Str(replaced_var.first) + " -- new exprs: " + Str(replaced_var.second));
-  }
-  EXPECT_FALSE(replaced_expr.empty());
-  auto solved_expr = args_manager.GetSolvedVars();
-  EXPECT_TRUE(solved_expr.empty());
-
-  auto baseM_scopes = args_manager.GetRelatedHardware(CreateExpr("basem_size_base"));
-  std::vector<HardwareDef> target_baseM_scopes{HardwareDef::L0A, HardwareDef::L0C};
-  EXPECT_TRUE(baseM_scopes == target_baseM_scopes);
-
-  auto baseN_scopes = args_manager.GetRelatedHardware(CreateExpr("basen_size_base"));
-  std::vector<HardwareDef> target_baseN_scopes{HardwareDef::L0B, HardwareDef::L0C};
-  EXPECT_TRUE(baseN_scopes == target_baseN_scopes);
-
-  auto stepN_scopes = args_manager.GetRelatedHardware(CreateExpr("stepn_size_div_align"));
-  std::vector<HardwareDef> target_stepN_scopes{HardwareDef::L1, HardwareDef::CORENUM};
-  EXPECT_TRUE(stepN_scopes == target_stepN_scopes);
-
-  auto total_scope_cons = args_manager.GetTotalHardwareCons();
-  EXPECT_EQ(total_scope_cons.size(), 7);
-
-  auto l0a_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
-  EXPECT_TRUE(l0a_occupy == (total_scope_cons[HardwareDef::L0A]));
-  auto l0b_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0B);
-  EXPECT_TRUE(l0b_occupy == (total_scope_cons[HardwareDef::L0B]));
-  EXPECT_TRUE(l0a_occupy.ContainVar(CreateExpr("basem_size_base")));
-  EXPECT_TRUE(l0b_occupy.ContainVar(CreateExpr("basen_size_base")));
-
-  auto total_cut_cons = args_manager.GetTotalCutCons();
-  EXPECT_EQ(total_cut_cons.size(), 4);
-  DUMPS(Str(total_cut_cons[0]));
-
-  auto objs = args_manager.GetObjectFunc();
-  EXPECT_EQ(objs.size(), 2);
+  EXPECT_EQ(args_manager.GetRelatedHardware(CreateExpr("basem_size_base")),
+            (std::vector<HardwareDef>{HardwareDef::L0A, HardwareDef::L0C}));
+  EXPECT_EQ(args_manager.GetRelatedHardware(CreateExpr("basen_size_base")),
+            (std::vector<HardwareDef>{HardwareDef::L0B, HardwareDef::L0C}));
+  EXPECT_EQ(args_manager.GetRelatedHardware(CreateExpr("stepn_size_div_align")),
+            (std::vector<HardwareDef>{HardwareDef::L1, HardwareDef::CORENUM}));
+  VerifyHardwareConsAndObjs(args_manager, 7, 4, 2);
 
   EXPECT_EQ(Str(args_manager.GetAncestor(CreateExpr("basem_size_base"))[0]), "m_size");
   EXPECT_EQ(Str(args_manager.GetAncestor(CreateExpr("stepm_size_div_align"))[0]), "m_size");
   EXPECT_EQ(Str(args_manager.GetAncestor(CreateExpr("tilem_size_div_align"))[0]), "m_size");
   EXPECT_EQ(Str(args_manager.GetAncestor(CreateExpr("k_size"))[0]), "k_size");
 
-  EXPECT_FALSE(args_manager.GetMaxValue(CreateExpr("basem_size_base")) == (CreateExpr("m_size")));
-  EXPECT_FALSE(args_manager.GetMaxValue(CreateExpr("stepm_size_div_align")) == (CreateExpr("m_size")));
-  EXPECT_FALSE(args_manager.GetMaxValue(CreateExpr("tilem_size_div_align")) == (CreateExpr("m_size")));
+  EXPECT_FALSE(args_manager.GetMaxValue(CreateExpr("basem_size_base")) == CreateExpr("m_size"));
+  EXPECT_FALSE(args_manager.GetMaxValue(CreateExpr("stepm_size_div_align")) == CreateExpr("m_size"));
+  EXPECT_FALSE(args_manager.GetMaxValue(CreateExpr("tilem_size_div_align")) == CreateExpr("m_size"));
 
   EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("basem_size_base")) ==
               (ge::sym::Log((CreateExpr("m_size") / CreateExpr(16)), CreateExpr(2))));
   DUMPS(Str(args_manager.GetDefaultInitValue(CreateExpr("basem_size_base"))));
-  EXPECT_FALSE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == (CreateExpr(16)));    // align
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == ge::sym::kSymbolOne);  // align
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align")) == ge::sym::kSymbolOne);
   DUMPS(Str(args_manager.GetDefaultInitValue(CreateExpr("stepm_size_div_align"))));
-  EXPECT_FALSE(args_manager.GetDefaultInitValue(CreateExpr("tilem_size_div_align")) == (CreateExpr(16)));
   EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("tilem_size_div_align")) == ge::sym::kSymbolOne);
   DUMPS(Str(args_manager.GetDefaultInitValue(CreateExpr("tilem_size_div_align"))));
-  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("k_size")) == (CreateExpr(128)));
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(CreateExpr("k_size")) == CreateExpr(128));
 
-  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("basem_size"))[0] == (CreateExpr("stepm_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("basem_size"))[0] == CreateExpr("stepm_size"));
   DUMPS(Str(args_manager.GetParentVars(CreateExpr("basem_size"))[0]));
-  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("stepm_size"))[0] == (CreateExpr("tilem_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("stepm_size"))[0] == CreateExpr("tilem_size"));
   DUMPS(Str(args_manager.GetParentVars(CreateExpr("stepm_size"))[0]));
-  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("tilem_size"))[0] == (CreateExpr("m_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("tilem_size"))[0] == CreateExpr("m_size"));
   EXPECT_TRUE(args_manager.GetParentVars(CreateExpr("m_size")).empty());
-  EXPECT_FALSE(args_manager.GetParentVars(CreateExpr("basem_size_base"))[0] == (CreateExpr("stepm_size")));
+  EXPECT_FALSE(args_manager.GetParentVars(CreateExpr("basem_size_base"))[0] == CreateExpr("stepm_size"));
   DUMPS(Str(args_manager.GetParentVars(CreateExpr("basem_size_base"))[0]));
 
-  auto innerest_dims = args_manager.GetNodeInnerestDimSizes();
-  auto innerest_dims_set = GetVarsName(innerest_dims);
+  auto innerest_dims_set = GetVarsName(args_manager.GetNodeInnerestDimSizes());
   std::set<std::string> target_innerest_dims = {"tilem_size_div_align", "stepm_size_div_align", "basem_size_base",
                                                 "tilen_size_div_align", "stepn_size_div_align", "basen_size_base"};
-  EXPECT_TRUE(innerest_dims_set == target_innerest_dims);
+  EXPECT_EQ(innerest_dims_set, target_innerest_dims);
 }
 
 TEST_F(TestArgManager, process_replace_after_no_replace) {

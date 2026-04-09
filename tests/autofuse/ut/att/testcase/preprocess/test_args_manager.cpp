@@ -26,6 +26,31 @@
 using namespace att;
 using namespace testing;
 
+namespace {
+SymVarInfoPtr MakeSymVar(const Expr &expr) { return std::make_shared<SymVarInfo>(expr); }
+
+AttAxisPtr MakeAxis(const std::string &name, AxisPosition pos, bool bind_mc, bool is_last, bool is_innerest,
+                    const SymVarInfoPtr &size, const std::vector<AttAxis *> &from = {}) {
+  auto axis = std::make_shared<AttAxis>();
+  axis->name = name;
+  axis->axis_pos = pos;
+  axis->bind_multicore = bind_mc;
+  axis->is_last = is_last;
+  axis->is_node_innerest_dim = is_innerest;
+  axis->size = size;
+  for (auto parent : from) {
+    axis->orig_axis.push_back(parent);
+  }
+  axis->from_axis = from;
+  return axis;
+}
+
+void SetSymVarScope(const SymVarInfoPtr &sym, const std::initializer_list<HardwareDef> &scopes) {
+  sym->align = ge::Symbol(16);
+  sym->related_scope = scopes;
+}
+}  // namespace
+
 class ArgsManagerUtest : public ::testing::Test {
  public:
   static void TearDownTestCase() {
@@ -90,78 +115,32 @@ TEST_F(ArgsManagerUtest, test_set_init_info) {
 
 ModelInfo StubModelInfo() {
   ModelInfo model_info;
-  // set m
   Expr expr_m = CreateExpr("m_size");
   Expr expr_tilem = CreateExpr("tilem_size");
   Expr expr_stepm = CreateExpr("stepm_size");
   Expr expr_basem = CreateExpr("basem_size");
-  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
-  SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
-  sym_tilem->align = ge::Symbol(16);
-  sym_tilem->related_scope = {HardwareDef::L2};
-  SymVarInfoPtr sym_stepm = std::make_shared<SymVarInfo>(expr_stepm);
-  sym_stepm->align = ge::Symbol(16);
-  sym_stepm->related_scope = {HardwareDef::L1, HardwareDef::CORENUM};
-  SymVarInfoPtr sym_basem = std::make_shared<SymVarInfo>(expr_basem);
-  sym_basem->align = ge::Symbol(16);
-  sym_basem->related_scope = {HardwareDef::L0A, HardwareDef::L0C};
-  AttAxisPtr m = std::make_shared<AttAxis>();
-  AttAxisPtr tilem = std::make_shared<AttAxis>();
-  AttAxisPtr stepm = std::make_shared<AttAxis>();
-  AttAxisPtr basem = std::make_shared<AttAxis>();
-  m->name = "m";
-  m->axis_pos = AxisPosition::ORIGIN;
-  m->bind_multicore = false;
-  m->is_last = false;
-  m->is_node_innerest_dim = false;
-  m->size = sym_m;
 
-  tilem->name = "tilem";
-  tilem->axis_pos = AxisPosition::INNER;
-  tilem->bind_multicore = false;
-  tilem->is_last = false;
-  tilem->is_node_innerest_dim = true;
-  tilem->size = sym_tilem;
-  tilem->orig_axis.push_back(m.get());
-  tilem->from_axis = {m.get()};
+  auto sym_m = MakeSymVar(expr_m);
+  auto sym_tilem = MakeSymVar(expr_tilem);
+  SetSymVarScope(sym_tilem, {HardwareDef::L2});
+  auto sym_stepm = MakeSymVar(expr_stepm);
+  SetSymVarScope(sym_stepm, {HardwareDef::L1, HardwareDef::CORENUM});
+  auto sym_basem = MakeSymVar(expr_basem);
+  SetSymVarScope(sym_basem, {HardwareDef::L0A, HardwareDef::L0C});
 
-  stepm->name = "stepm";
-  stepm->axis_pos = AxisPosition::INNER;
-  stepm->bind_multicore = true;
-  stepm->is_last = false;
-  stepm->is_node_innerest_dim = true;
-  stepm->size = sym_stepm;
-  stepm->orig_axis.push_back(m.get());
-  stepm->from_axis = {tilem.get()};
+  auto m = MakeAxis("m", AxisPosition::ORIGIN, false, false, false, sym_m);
+  auto tilem = MakeAxis("tilem", AxisPosition::INNER, false, false, true, sym_tilem, {m.get()});
+  auto stepm = MakeAxis("stepm", AxisPosition::INNER, true, false, true, sym_stepm, {tilem.get()});
+  auto basem = MakeAxis("basem", AxisPosition::INNER, false, true, true, sym_basem, {stepm.get()});
+  model_info.arg_list = {m, tilem, stepm, basem};
 
-  basem->name = "basem";
-  basem->axis_pos = AxisPosition::INNER;
-  basem->bind_multicore = false;
-  basem->is_last = true;
-  basem->is_node_innerest_dim = true;
-  basem->size = sym_basem;
-  basem->orig_axis.push_back(m.get());
-  basem->from_axis = {stepm.get()};
-  model_info.arg_list.emplace_back(m);
-  model_info.arg_list.emplace_back(tilem);
-  model_info.arg_list.emplace_back(stepm);
-  model_info.arg_list.emplace_back(basem);
-
-  Expr l0a_occupy = (expr_basem * CreateExpr(4));
-  Expr l0c_occupy = (expr_basem * CreateExpr(4));
-  Expr l1_occupy = (expr_stepm * CreateExpr(4));
-  Expr l2_occupy = (expr_tilem * CreateExpr(2));
-  Expr core_num = (expr_tilem / expr_stepm);
-  std::map<HardwareDef, Expr> hardware_cons;
-  model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
-  model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
-  model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
-  model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
-  model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
+  model_info.hardware_cons[HardwareDef::L0A] = expr_basem * CreateExpr(4);
+  model_info.hardware_cons[HardwareDef::L0C] = expr_basem * CreateExpr(4);
+  model_info.hardware_cons[HardwareDef::L1] = expr_stepm * CreateExpr(4);
+  model_info.hardware_cons[HardwareDef::L2] = expr_tilem * CreateExpr(2);
+  model_info.hardware_cons[HardwareDef::CORENUM] = expr_tilem / expr_stepm;
   model_info.hardware_cons[HardwareDef::UB] = CreateExpr(0L);
-
-  Expr mac = (expr_basem / CreateExpr(256));
-  model_info.objects[PipeType::AIC_MAC] = mac;
+  model_info.objects[PipeType::AIC_MAC] = expr_basem / CreateExpr(256);
   model_info.tiling_case_id = 0;
   model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_stepm, expr_basem));
   model_info.leq_exprs[kFatherToChildLarger].push_back((expr_tilem - expr_stepm));
