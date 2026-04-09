@@ -12,9 +12,16 @@
 
 """Base definitions for Python GE passes."""
 
-from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, List, Optional
+from dataclasses import dataclass
+
+try:
+    from .pass_api_wrapper.pass_context import PassContext
+except ImportError:
+    class PassContext:
+        def __init__(self):
+            raise RuntimeError("C++ PassContext module not available. Please ensure GE is properly installed.")
 
 
 class PassStage(str, Enum):
@@ -25,14 +32,6 @@ class PassStage(str, Enum):
     AFTER_ASSIGN_LOGIC_STREAM = "AfterAssignLogicStream"
     AFTER_BUILTIN_FUSION_PASS = "AfterBuiltinFusionPass"
     AFTER_ORIGIN_GRAPH_OPTIMIZE = "AfterOriginGraphOptimize"
-
-
-@dataclass(frozen=True)
-class PassContext:
-    """Lightweight Python-side pass context view."""
-
-    pass_name: str = ""
-    options: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
