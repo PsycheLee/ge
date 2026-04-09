@@ -10,12 +10,16 @@
 
 #include "program_generator.h"
 #include <cinttypes>
+#include <map>
 #include <sstream>
 #include <set>
 #include <unordered_set>
 #include "common/om2/codegen/ast/ast_nodes.h"
+#include "common/file_constant_utils/file_constant_utils.h"
 #include "common/helper/om2/om2_utils.h"
 #include "common/om2/codegen/om2_codegen_utils.h"
+#include "common/ge_common/string_util.h"
+#include "framework/common/types.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
@@ -26,6 +30,20 @@
 namespace ge {
 Status GetStreamFlags(const GeModelPtr &ge_model, std::vector<std::string> &stream_flags_list);
 namespace {
+Status RegisterFileConstOutputVarNames(const OpDescPtr &op_desc, const int64_t op_index,
+                                       std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname) {
+  if ((op_desc == nullptr) || (op_desc->GetType() != FILECONSTANT)) {
+    return SUCCESS;
+  }
+  const auto &output_offsets = op_desc->GetOutputOffset();
+  if (output_offsets.size() != 1U) {
+    GELOGE(PARAM_INVALID, "[OM2] FILECONSTANT %s output offsets invalid, expect single output.", op_desc->GetNamePtr());
+    return PARAM_INVALID;
+  }
+  fileconst_output_offset_to_varname[output_offsets[0]] = "op" + std::to_string(op_index) + "_output0";
+  return SUCCESS;
+}
+
 struct RunMemcpyCode {
   std::stringstream input_memcpy_sync;
   std::stringstream output_memcpy_sync;
@@ -440,23 +458,12 @@ class ScopeGuard {
 };)";
 }
 
-void EmitInitResourcesBaseCode(std::stringstream &code, const domi::ModelTaskDef &model_task_def) {
+void EmitInitResourcesBaseCode(std::stringstream &code, const domi::ModelTaskDef &) {
   EMIT_CODE(code, R"(aclError Om2Model::InitResources() {
   // 1. 创建 model
   OM2_CHK_STATUS(aclmdlRIBuildBegin(&model_handle_, 0));
-
-  // 2. 申请内存
-  OM2_CHK_STATUS(aclrtMallocAlign32(&total_dev_mem_ptr_, )" +
-                      std::to_string(model_task_def.memory_size()) + R"(, ACL_MEM_MALLOC_HUGE_FIRST));
-  OM2_CHK_STATUS(aclrtMallocAlign32(&total_weight_mem_ptr_, )" +
-                      std::to_string(model_task_def.weight_size()) + R"(, ACL_MEM_MALLOC_HUGE_FIRST));
-
-  // 3. 下沉权重
-  OM2_CHK_STATUS(aclrtMemcpy(total_weight_mem_ptr_, )" +
-                      std::to_string(model_task_def.weight_size()) + R"(, host_weight_mem_ptr_, )" +
-                      std::to_string(model_task_def.weight_size()) + R"(, ACL_MEMCPY_HOST_TO_DEVICE));
 )");
-  EMIT_CODE(code, "  // 4. 创建其他资源");
+  EMIT_CODE(code, "  // 2. 创建其他资源");
 }
 
 Status EmitInitStreamCode(const GeModelPtr &ge_model, const Om2RuntimeParam &runtime_param, std::stringstream &code) {
@@ -807,11 +814,69 @@ Status ProgramGenerator::GenConstInputs(std::vector<AstNode *> &const_input_ast_
       if (weight_offset_to_varname.find(data_offset) != weight_offset_to_varname.end()) {
         continue;
       }
-      std::string input_ptr_name = "const_" + std::to_string(weight_offset_to_varname.size());
-      const_input_ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name + " = GET_ADDR(total_weight_mem_ptr_, " +
-        std::to_string(data_offset) + ");"));
+      int64_t tensor_size = 0;
+      GE_CHK_STATUS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size));
+      const size_t const_index = const_metas_.size();
+      std::string input_ptr_name = "const_" + std::to_string(const_index);
+      const_input_ast_nodes.push_back(
+          RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name + " = constants_[" + std::to_string(const_index) + "];"));
       weight_offset_to_varname[data_offset] = input_ptr_name;
+      Om2ConstMeta const_meta;
+      const_meta.index = const_index;
+      const_meta.external = "INTERNAL";
+      const_meta.file_name = std::string("constant_") + std::to_string(const_index);
+      const_meta.offset = data_offset;
+      const_meta.size = tensor_size;
+      const_metas_.emplace_back(std::move(const_meta));
     }
+  }
+  return SUCCESS;
+}
+
+Status ProgramGenerator::CollectFileConstMetas() {
+  const auto compute_graph = ge_model_->GetGraph();
+  GE_ASSERT_NOTNULL(compute_graph);
+
+  std::map<std::string, std::string> file_id_to_path_map;
+  GE_ASSERT_SUCCESS(FileConstantUtils::GetFileIdToPathMapFromOption(file_id_to_path_map));
+
+  std::vector<std::tuple<OpDescPtr, std::string, size_t>> fileconst_infos;
+  std::string combined_file_path;
+  bool is_combined = true;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    if (op_desc->GetType() != FILECONSTANT) {
+      continue;
+    }
+
+    std::string file_path;
+    size_t offset = 0U;
+    size_t length = 0U;
+    GE_ASSERT_SUCCESS(FileConstantUtils::GetFilePath(op_desc, file_id_to_path_map, file_path, offset, length));
+    if (combined_file_path.empty()) {
+      combined_file_path = file_path;
+    } else if (combined_file_path != file_path) {
+      is_combined = false;
+    }
+    fileconst_infos.emplace_back(op_desc, file_path, offset);
+  }
+
+  for (const auto &[op_desc, file_path, offset] : fileconst_infos) {
+    const auto output_desc = op_desc->GetOutputDescPtr(0U);
+    GE_ASSERT_NOTNULL(output_desc);
+    int64_t tensor_size = 0;
+    GE_ASSERT_SUCCESS(TensorUtils::GetTensorSizeInBytes(*output_desc, tensor_size));
+
+    Om2ConstMeta const_meta;
+    const_meta.index = const_metas_.size();
+    const_meta.external = is_combined ? "COMBINED" : "INDIVIDUAL";
+    const_meta.file_name = StringUtils::GetFileName(file_path);
+    const_meta.offset = static_cast<int64_t>(offset);
+    const_meta.size = tensor_size;
+    const_meta.op_name = op_desc->GetName();
+    const_metas_.emplace_back(std::move(const_meta));
   }
   return SUCCESS;
 }
@@ -895,12 +960,17 @@ Status ProgramGenerator::Init(const GeModelPtr &model) {
   model_io_offsets_.clear();
   data_nodes_.clear();
   netoutput_nodes_.clear();
+  const_metas_.clear();
 
   GE_ASSERT_NOTNULL(ge_model_);
   GE_ASSERT_SUCCESS(PrepareGraphData());
   GE_ASSERT_SUCCESS(InitRuntimeParams());
   GE_ASSERT_SUCCESS(CreateTaskCodeGenerators());
   return SUCCESS;
+}
+
+const std::vector<Om2ConstMeta> &ProgramGenerator::GetConstMetas() const {
+  return const_metas_;
 }
 
 Status ProgramGenerator::PrepareGraphData() {
@@ -1088,7 +1158,7 @@ void ProgramGenerator::GenInterfaceHeaderOm2ModelClass(Program &program) {
   EMIT_CODE(code, R"(
 class Om2Model {
  public:
-  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id);
   ~Om2Model();
   aclError InitResources();
   aclError RegisterKernels();
@@ -1097,7 +1167,7 @@ class Om2Model {
   aclError RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data);
   aclError ReleaseResources();
  private:
-  void *host_weight_mem_ptr_;
+  void **constants_;
   aclmdlRI model_handle_;)");
   if (runtime_param_.kernel_bin_num > 0U) {
     EMIT_CODE(code, "  std::vector<aclrtBinHandle> bin_handles_;");
@@ -1117,7 +1187,6 @@ class Om2Model {
     EMIT_CODE(code, "  aclrtLabelList aclrt_label_list_;");
   }
   EMIT_CODE(code, R"(  void *total_dev_mem_ptr_;
-  void *total_weight_mem_ptr_;
   bool is_stream_list_bind_;
   std::unordered_map<std::string, BinDataInfo> bin_info_map_;
   Om2ArgsTable args_table_;
@@ -1134,7 +1203,7 @@ void ProgramGenerator::GenInterfaceHeaderExternalApi(Program &program) {
 extern "C" {
 #endif
 
-aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
+aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id);
 aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
@@ -1150,8 +1219,8 @@ void ProgramGenerator::GenOm2ModelConstructor(Program &program) {
   std::stringstream code;
   EMIT_CODE(
       code,
-      R"(Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id)
-  : host_weight_mem_ptr_(host_weight_mem_ptr), session_id_(session_id), kernel_id_(0) {
+      R"(Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id)
+  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0) {
   for (size_t i = 0; i < bin_num; ++i) {
     bin_info_map_[std::string(bin_files[i])] = BinDataInfo{bin_data[i], bin_size[i]};
   })");
@@ -1209,8 +1278,6 @@ void ProgramGenerator::GenReleaseResourcesImpl(Program &program) {
   EmitReleaseResourcesCode(runtime_param_, code);
   EMIT_CODE(code, R"(
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
-  OM2_CHK_STATUS(aclrtFree(total_dev_mem_ptr_));
-  OM2_CHK_STATUS(aclrtFree(total_weight_mem_ptr_));
   for (int i = 0; i < dev_ext_info_mem_ptrs_.size(); i++) {
     if (dev_ext_info_mem_ptrs_[i] != nullptr) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
@@ -1235,9 +1302,11 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
   std::unordered_map<int64_t, OpInputEdges> op_id_to_input_edges;
   GE_ASSERT_SUCCESS(BuildOpInputEdges(compute_graph, op_id_to_input_edges));
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
+  std::unordered_map<int64_t, std::string> fileconst_output_offset_to_varname;
   std::vector<AstNode *> const_input_ast_nodes;
   LoadTaskParams load_task_params{&distribution_code, &dist_impl_code, &model_task_types, &op_id_to_input_edges,
-                                  &weight_offset_to_varname, &const_input_ast_nodes};
+                                  &weight_offset_to_varname, &fileconst_output_offset_to_varname,
+                                  &const_input_ast_nodes};
 
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
@@ -1273,6 +1342,7 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
   if (op_index != kInvalidOpIndex) {
     op_desc = FindOpDescByIndex(op_index);
     GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
+    GE_ASSERT_SUCCESS(RegisterFileConstOutputVarNames(op_desc, op_index, *params.fileconst_output_offset_to_varname));
     GE_ASSERT_SUCCESS(GenConstInputs(*params.const_input_ast_nodes, op_desc, *params.weight_offset_to_varname));
     auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? task_def.kernel_with_handle().context().kernel_type()
                                                                 : task_def.kernel().context().kernel_type();
@@ -1281,8 +1351,8 @@ Status ProgramGenerator::ProcessLoadTask(const size_t task_index, domi::TaskDef 
 
   TaskDistributionContext task_dist_ctx = {
       ast_ctx_, *params.distribution_code, op_desc, task_def, op_index, func_handle_indices_,
-      *params.op_id_to_input_edges, *params.weight_offset_to_varname, runtime_param_, current_aicpu_task_index, args_info_,
-      args_table_index_, model_io_offsets_};
+      *params.op_id_to_input_edges, *params.weight_offset_to_varname, *params.fileconst_output_offset_to_varname,
+      runtime_param_, current_aicpu_task_index, args_info_, args_table_index_, model_io_offsets_};
   GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
   if (is_aicpu_task) {
     ++aicpu_task_num_;
@@ -1304,11 +1374,11 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
 
 void ProgramGenerator::GenExternalApiImpl(Program &program) {
   std::string content =
-      R"(aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
+      R"(aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
@@ -1428,6 +1498,7 @@ Status ProgramGenerator::GenerateLoadAndRunSource(Program &program) {
   std::vector<AstNode *> dist_impl_code;
   GE_ASSERT_SUCCESS(GenRunImpl(run_impl_code));
   GE_ASSERT_SUCCESS(GenLoadImpl(load_impl_code, dist_impl_code));
+  GE_ASSERT_SUCCESS(CollectFileConstMetas());
   program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].insert(
       program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].end(), dist_impl_code.begin(),
       dist_impl_code.end());

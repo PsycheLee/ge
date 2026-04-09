@@ -27,6 +27,10 @@ class Om2ModelUtils {
                                       std::vector<AddrGenInfo> &workspace_addr_nodes);
 
  private:
+  static bool GetFileConstInputVarName(int64_t input_offset,
+                                       const std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname,
+                                       std::string &input_ptr_name);
+
   struct InputAddrBuildParams {
     const vector_bit_t &v_is_input_const;
     const std::vector<int64_t> &input_offsets;
@@ -65,6 +69,9 @@ class Om2ModelUtils {
   static Status GetOrCreateInputVarName(TaskDistributionContext &context, size_t input_idx,
                                         size_t non_const_idx, const std::vector<int64_t> &input_offsets,
                                         std::string &input_ptr_name, std::vector<AstNode *> &input_nodes);
+  static bool GetFileConstInputVarName(const OpDescPtr &src_op_desc, int32_t src_anchor_idx,
+                                       const std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname,
+                                       std::string &input_ptr_name);
 
   static Status ValidateInputMemTypeList(const TaskDistributionContext &context, const bool has_mem_type_attr,
                                          const std::vector<int64_t> &v_memory_type, const size_t inputs_size);
