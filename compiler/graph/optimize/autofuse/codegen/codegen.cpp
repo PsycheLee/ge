@@ -138,10 +138,9 @@ Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_sch
   GE_CHK_BOOL_RET_STATUS(!split_result.nonstable_files.empty(), ge::FAILED,
                          "Codegen gen tiling failed: nonstable files empty.");
   result.stable_solver_files = split_result.stable_solver_files;
-  for (const auto &[key, value] : split_result.nonstable_files) {
-    (void)key;
-    GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
-                           value.c_str());
+  for (const auto &file_iter : split_result.nonstable_files) {
+    GE_CHK_BOOL_RET_STATUS(file_iter.second != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
+                           file_iter.second.c_str());
   }
   GE_CHK_STATUS_RET(CombineTilings(split_result.nonstable_files, result.tiling));
   return ge::SUCCESS;
@@ -155,10 +154,9 @@ Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
   GE_CHK_BOOL_RET_STATUS(!split_result.nonstable_files.empty(), ge::FAILED,
                          "Codegen gen tiling failed: nonstable files empty.");
   result.stable_solver_files = split_result.stable_solver_files;
-  for (const auto &[key, value] : split_result.nonstable_files) {
-    (void)key;
-    GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
-                           value.c_str());
+  for (const auto &file_iter : split_result.nonstable_files) {
+    GE_CHK_BOOL_RET_STATUS(file_iter.second != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
+                           file_iter.second.c_str());
   }
   GE_CHK_STATUS_RET(CombineTilings(split_result.nonstable_files, result.tiling));
 

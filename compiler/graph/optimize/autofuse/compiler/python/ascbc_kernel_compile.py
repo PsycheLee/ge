@@ -202,7 +202,8 @@ def ascbc_kernel_compile(
         enable_parallel_compile,
         tiling_key=-1,
         kernel_type="KERNEL_TYPE_AIV_ONLY",
-        is_cube=False
+        is_cube=False,
+        stable_version=""
 ):
     graph_name = camel_to_snake(graph_name)
     args_list = args[0]
