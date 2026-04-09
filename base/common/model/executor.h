@@ -93,7 +93,7 @@ class Executor {
                                          std::vector<gert::Tensor> &outputs) = 0;
 
   virtual Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
-                                    std::string *json_result) = 0;
+                                    AscendString *json_result) = 0;
 
   /**
    * @ingroup ge

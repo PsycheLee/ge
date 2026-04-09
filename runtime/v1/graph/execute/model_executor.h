@@ -77,7 +77,7 @@ class ModelExecutor : public Executor {
                                          std::vector<gert::Tensor> &outputs) override;
 
   Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
-                            std::string *json_result) override;
+                            AscendString *json_result) override;
 
   /**
    * @ingroup ge

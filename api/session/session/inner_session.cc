@@ -871,7 +871,7 @@ Status InnerSession::GetCompiledFlag(uint32_t graph_id, bool &flag) const {
   return user_hybrid_graph_manager_->GetCompiledFlag(graph_id, flag);
 }
 
-Status InnerSession::DumpDebugJSONPrint(uint32_t graph_id, uint32_t flags, std::string *json_result) const {
+Status InnerSession::DumpDebugJSONPrint(uint32_t graph_id, uint32_t flags, AscendString *json_result) const {
   UpdateGlobalSessionContext();
   GE_ASSERT_NOTNULL(user_graphs_manager_);
   const auto ret = user_graphs_manager_->DumpDebugJSONPrint(graph_id, flags, json_result);

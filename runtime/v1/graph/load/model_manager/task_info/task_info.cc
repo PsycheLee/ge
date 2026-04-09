@@ -10,13 +10,13 @@
 
 #include "graph/load/model_manager/task_info/task_info.h"
 
+#include <acl_rt.h>
 #include <cstring>
 
 #include "graph/manager/util/hcom_ome_util.h"
 
 namespace ge {
 namespace {
-extern "C" aclError aclrtCacheLastTaskExtendInfo(char *const pExtendInfo, const size_t num);
 constexpr std::array<const char *, static_cast<size_t>(ArgsPlacement::kEnd) + 1U> g_placement_str = {
     "hbm",  // kArgsPlacementHbm
     "ts",   // kArgsPlacementTs
