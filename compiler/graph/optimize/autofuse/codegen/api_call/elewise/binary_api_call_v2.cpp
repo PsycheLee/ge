@@ -38,8 +38,7 @@ Status BinaryApiCallV2::Generate(const TPipe &tpipe, const std::vector<ascir::Ax
      << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
      << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
      << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-     << blk_align << "("
-     << x1.actual_size << "));" << std::endl;
+     << x1.actual_size << ");" << std::endl;
   result = ss.str();
   return ge::SUCCESS;
 }
