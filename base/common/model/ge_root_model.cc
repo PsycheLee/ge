@@ -10,6 +10,7 @@
 
 #include "common/model/ge_root_model.h"
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdlib>
 #include <dlfcn.h>
@@ -55,40 +56,45 @@ bool GetExpectedElfMachine(const std::string &target_cpu, uint16_t &expected_mac
   return false;
 }
 
+// 从 so 文件头读取 ELF 的 e_machine（CPU 架构标识），供后续架构匹配校验使用。
+// 返回语义：true+is_elf=true 表示已解析到 machine；true+is_elf=false 表示可读但非 ELF；false 表示读取或头校验失败。
 bool ReadElfMachine(const std::string &so_path, uint16_t &machine, bool &is_elf) {
   std::ifstream file(so_path, std::ios::binary);
   if (!file.good()) {
     return false;
   }
 
-  uint8_t ident[EI_NIDENT] = {0};
-  file.read(reinterpret_cast<char *>(ident), EI_NIDENT);
-  if (file.gcount() != EI_NIDENT) {
+  std::array<char, EI_NIDENT> ident{};
+  file.read(ident.data(), static_cast<std::streamsize>(ident.size()));
+  if (file.gcount() != static_cast<std::streamsize>(ident.size())) {
     return false;
   }
-  if ((ident[EI_MAG0] != ELFMAG0) || (ident[EI_MAG1] != ELFMAG1) || (ident[EI_MAG2] != ELFMAG2) ||
-      (ident[EI_MAG3] != ELFMAG3)) {
+  const auto to_u8 = [](const char ch) { return static_cast<uint8_t>(static_cast<unsigned char>(ch)); };
+  if ((to_u8(ident[EI_MAG0]) != ELFMAG0) || (to_u8(ident[EI_MAG1]) != ELFMAG1) ||
+      (to_u8(ident[EI_MAG2]) != ELFMAG2) || (to_u8(ident[EI_MAG3]) != ELFMAG3)) {
     is_elf = false;
     return true;
   }
   is_elf = true;
-  if ((ident[EI_DATA] != ELFDATA2LSB) && (ident[EI_DATA] != ELFDATA2MSB)) {
+  if ((to_u8(ident[EI_DATA]) != ELFDATA2LSB) && (to_u8(ident[EI_DATA]) != ELFDATA2MSB)) {
     return false;
   }
 
-  uint8_t machine_bytes[2] = {0};
+  std::array<char, 2> machine_bytes{};
   file.seekg(kElfMachineOffset, std::ios::beg);
   if (!file.good()) {
     return false;
   }
-  file.read(reinterpret_cast<char *>(machine_bytes), sizeof(machine_bytes));
-  if (file.gcount() != static_cast<std::streamsize>(sizeof(machine_bytes))) {
+  file.read(machine_bytes.data(), static_cast<std::streamsize>(machine_bytes.size()));
+  if (file.gcount() != static_cast<std::streamsize>(machine_bytes.size())) {
     return false;
   }
-  if (ident[EI_DATA] == ELFDATA2MSB) {
-    machine = static_cast<uint16_t>((machine_bytes[0] << 8U) | machine_bytes[1]);
+  const auto machine_byte0 = to_u8(machine_bytes[0]);
+  const auto machine_byte1 = to_u8(machine_bytes[1]);
+  if (to_u8(ident[EI_DATA]) == ELFDATA2MSB) {
+    machine = static_cast<uint16_t>((machine_byte0 << 8U) | machine_byte1);
   } else {
-    machine = static_cast<uint16_t>((machine_bytes[1] << 8U) | machine_bytes[0]);
+    machine = static_cast<uint16_t>((machine_byte1 << 8U) | machine_byte0);
   }
   return true;
 }

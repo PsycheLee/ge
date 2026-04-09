@@ -339,11 +339,7 @@ Status OmFileSaveHelper::AddOwnedPartition(const ModelPartitionType type, std::v
     model_contexts_.emplace_back(OmFileContext{});
   }
 
-  auto owned_payload = std::shared_ptr<std::vector<uint8_t>>(new (std::nothrow) std::vector<uint8_t>(std::move(payload)));
-  if (owned_payload == nullptr) {
-    GELOGE(MEMALLOC_FAILED, "new payload failed");
-    return MEMALLOC_FAILED;
-  }
+  auto owned_payload = std::make_shared<std::vector<uint8_t>>(std::move(payload));
 
   ModelPartition partition{type, owned_payload->data(), static_cast<uint64_t>(owned_payload->size())};
   GE_CHK_STATUS_RET(AddPartition(partition, cur_index), "[Add][OwnedPartition] failed, type:%d",
