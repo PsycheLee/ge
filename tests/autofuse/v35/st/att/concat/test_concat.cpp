@@ -383,6 +383,7 @@ ge::Status GenTilingCodeFromResult(const ascir::FusedScheduledResult &fused_sche
   std::map<std::string, std::string> tiling_res;
   std::map<std::string, std::string> options;
   options.emplace(kGenConfigType, "AxesReorder");
+  options.emplace(kTilingDataTypeName, graph_name + "TilingData");
   FusedParsedScheduleResult all_model_infos;
   GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
