@@ -26,7 +26,7 @@
 - `PatternFusionPass`
 - `DecomposePass`
 
-- 首个端到端可交付链路以 `FusionBasePass` 为先，`PatternFusionPass` 与 `DecomposePass` 在后续阶段补齐，但整体仍属于本设计文档的 V1 范围。
+- bring-up 与独立 bridge 拆分阶段仍以 `FusionBasePass` 回归作为最小验证链路；正式 wrapper 化后的首个完整验收目标转为 `PatternFusionPass`，`DecomposePass` 在其后补齐，但整体仍属于本设计文档的 V1 范围。
 
 - 当前阶段发现机制先收敛为：
 - 环境变量 `ASCEND_GE_PY_PASS_PATH`
@@ -111,6 +111,11 @@ GE 在运行时自动发现已安装的 pass 插件包。
 - Python 与 C++ bridge 的协议层
 - 负责把 Python 注册表对象规范化为 C++ 可消费的数据结构
 
+- `_ge_pass_native`
+- 由 `PYBIND11_MODULE` 导出的 Python helper 模块
+- 只承载 `Graph` / `PassContext` / `MatchResult` 等 native-backed wrapper 与 helper
+- 不承载 `FusionBasePass` / `PatternFusionPass` / `DecomposePass` 这些用户可继承的 pass 基类
+
 - C++ pass adapter
 - 为三类 Python pass 提供对应 C++ 适配类
 - 在适配类中回调 Python 对象方法
@@ -122,6 +127,7 @@ GE 在运行时自动发现已安装的 pass 插件包。
 - 私有内部 bridge `.so`
 - 这是本设计推荐的正式方向，而不是可选优化项
 - 它不是 pass 插件，不参与 `custom_fusion_passes` 发现；它承载完整的 Python 版本敏感 bridge 逻辑，包括解释器初始化、GIL、对象转换、异常翻译和 Python 回调
+- 正式交付时它与 `_ge_pass_native.so` 组成同一套 bridge artifact set，二者都需要纳入预编译与 fallback 管理
 
 ### 4.3 Native 绑定策略
 
@@ -133,7 +139,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 - Python pass bridge / adapter 层
 - 使用 `pybind11` 作为核心实现策略
-- 原因是这部分需要更自然地处理 C++ 类继承、`MatchResult` 包装、Python 对象生命周期、异常翻译和 GIL 管理
+- 原因是这部分需要更自然地处理 `MatchResult` 包装、Python 对象生命周期、异常翻译和 GIL 管理
 
 - 版本发布策略
 - 主 wheel 负责 Python 代码、发现逻辑和运行时选择逻辑
@@ -168,6 +174,21 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 - 独立内部 bridge `.so`
 - 采用 embed 或 extension 中更合适的具体实现
 - 承担所有 Python 版本敏感的 native 逻辑
+
+- `_ge_pass_native.so`
+- 作为 Python 可直接 `import` 的 helper extension
+- 为 Python 层提供 native-backed wrapper 与 helper，但不定义用户可继承的 pass 基类
+
+需要进一步强调的是，当前方案有两条明确边界，不能混用：
+
+- 用户 pass 定义层
+- 继续保持纯 Python 形式，用户继承 `ge.pass.base.FusionBasePass` / `PatternFusionPass` / `DecomposePass`
+
+- native helper / wrapper 层
+- 由 `_ge_pass_native.so` 提供 `Graph` / `PassContext` / `MatchResult` 等 wrapper
+- 由 `libge_python_pass_bridge.so` 提供 embed 路径的运行时桥接
+
+也就是说，本方案不要求也不推荐把 C++ `FusionBasePass` / `PatternFusionPass` 基类通过 `PYBIND11_MODULE` 暴露给 Python 继承。
 
 需要特别说明的是，Python 版本敏感并不是只有 `PYBIND11_MODULE` 才会存在。只要 native 代码直接依赖：
 
@@ -829,8 +850,19 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 当前仓负责构建：
 
 - `ge_py` 主 wheel
-- 多版本 `pybind11` native 子 wheel
-- 独立内部 bridge `.so` 与其装载逻辑
+- 多版本 native 子 wheel
+- bridge artifact set 与其装载逻辑
+
+这里的 bridge artifact set 指：
+
+- `libge_python_pass_bridge.so`
+- 由 GE 内部 loader `dlopen` 的私有 bridge so
+- 负责 embed 路径、解释器管理、GIL、Python 回调、异常翻译
+
+- `_ge_pass_native.so`
+- 由 Python import 的 helper extension
+- 负责 `Graph` / `PassContext` / `MatchResult` 等 native-backed wrapper 与 helper
+- 不承载用户可继承的 pass 基类
 
 ### 10.2 版本策略
 
@@ -872,7 +904,7 @@ V1 不做安装时 codegen，也不规划单独的 `prepare` 预编译命令。�
 当当前 Python 版本没有命中预编译子 wheel 时：
 
 - 主 wheel 直接进入 runtime fallback 流程
-- 在本地缓存目录生成并编译对应版本的独立内部 bridge `.so`
+- 在本地缓存目录生成并编译对应版本的 bridge artifact set
 - 成功则启用 Python pass
 - 失败则禁用 Python pass，但不影响原有 C++ pass 流程
 
@@ -880,7 +912,8 @@ V1 不做安装时 codegen，也不规划单独的 `prepare` 预编译命令。�
 
 - fallback codegen 不生成用户 pass 代码
 - fallback codegen 不改写 `ge_compiler.so`
-- fallback codegen 的目标就是生成可替换的独立内部 bridge `.so`
+- fallback codegen 的目标是生成可替换的 bridge artifact set，而不是局部 patch
+- fallback 产物需要同时覆盖 `libge_python_pass_bridge.so` 与 `_ge_pass_native.so`
 - fallback 产物承载完整的 Python 版本敏感 bridge 逻辑，并复用与 `ge_compiler.so` 约定好的稳定协议
 
 ### 10.5 本地验证约束
@@ -908,10 +941,18 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 - 预编译 / fallback 生成的独立内部 bridge `.so`
 - Python 版本敏感的 `Python.h` / `pybind11` 绑定代码
 - Python 解释器初始化、GIL 管理、模块导入、异常转译
-- `Graph` / `PassContext` / `MatchResult` / `NodeOutput` 等正式 Python wrapper 的构造与转换
-- 对 `ge.pass._bridge` 或其他 Python runtime helper 暴露统一调用路径，使上层不区分“预编译 / fallback”来源
+- 调用 `ge.pass._bridge` 的统一运行路径
 
-换句话说，独立 bridge `.so` 的职责是“支撑 Python pass 接入 GE”，而不是“重写现有 Python 图 API”。
+- 预编译 / fallback 生成的 `_ge_pass_native.so`
+- `Graph` / `PassContext` / `MatchResult` / `NodeOutput` 等正式 Python wrapper 的构造与转换
+- Python 侧直接 import 的 helper 与工厂接口
+- 对 `ge.pass.base` 提供可选的 native-backed 对象来源
+
+换句话说：
+
+- `libge_python_pass_bridge.so` 的职责是“支撑 Python pass 接入 GE”
+- `_ge_pass_native.so` 的职责是“为 Python pass 暴露 native-backed 对象和 helper”
+- 二者都不是“重写现有 Python 图 API”
 
 不同 Python 版本之间的差异，原则上不体现在维护多份不同语义的 `.cc` 文件，而主要体现在：
 
@@ -938,7 +979,8 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 2. 解析并装载匹配的 bridge 产物元数据
 3. 若未命中预编译模块，则进入 fallback codegen
 4. 将最终 bridge 产物路径与入口信息提供给 GE 内部 loader
-5. GE 内部 loader `dlopen` 对应 bridge `.so` 并建立回调入口
+5. GE 内部 loader `dlopen` `libge_python_pass_bridge.so` 并建立回调入口
+6. `libge_python_pass_bridge.so` 再从同目录加载 `_ge_pass_native.so`
 
 这样主 wheel 逻辑固定，native wheel 只负责不同 Python 版本下的 bridge 实现。
 
@@ -953,17 +995,19 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 
 ### 10.8 fallback codegen 边界
 
-fallback codegen 建议直接生成目标 bridge `.so`，而不是只生成某个局部 wrapper helper。输入固定为：
+fallback codegen 建议直接生成整套 bridge artifact set，而不是只生成某个局部 wrapper helper。输入固定为：
 
 - 当前 Python 版本
-- bridge `.so` 模板或统一源码
+- `libge_python_pass_bridge.so` / `_ge_pass_native.so` 的统一源码或模板
 - 当前仓导出的稳定头文件
 - 当前 Python 环境对应的 include / libpython / extension suffix 等构建参数
 - 当前 run 包暴露的稳定链接依赖
 
 输出固定为：
 
-- 本地缓存目录中的 bridge `.so` 或其等价 bridge 扩展产物
+- 本地缓存目录中的 `libge_python_pass_bridge.so`
+- 本地缓存目录中的 `_ge_pass_native.so`
+- 对应 manifest / 元数据文件
 
 缓存 key 建议至少包含：
 
@@ -1038,6 +1082,16 @@ fallback codegen 建议直接生成目标 bridge `.so`，而不是只生成某�
 - 统一 bridge 对外接口
 - 承载 wheel 选择与 fallback 管理
 
+其中 `base.py` 的正式方向需要明确分两层：
+
+- 用户继承层
+- 继续暴露纯 Python 的 `FusionBasePass` / `PatternFusionPass` / `DecomposePass`
+- 这里不要求用户继承 native C++ 基类
+
+- wrapper 来源层
+- `PassContext` / `MatchResult` 等对象优先从 `_ge_pass_native` 取得 native-backed 实现
+- 当 `_ge_pass_native` 尚未交付或本地 bring-up 验证时，允许 `base.py` 保留兼容 shim 或 placeholder，以便 bridge 拆分可先行联调
+
 ### 12.2 Python graph wrapper 补齐
 
 修改和新增如下文件：
@@ -1067,7 +1121,8 @@ fallback codegen 建议直接生成目标 bridge `.so`，而不是只生成某�
 - `api/python/ge/ge_api_c_wrapper/ge_api_c_wrapper_utils.h`
 - `compiler/graph/fusion/pass/pass_plugin_loader.cc`
 - `compiler/graph/fusion/pass/pass_plugin_loader.h`
-- 新增独立 bridge `.so` 的源码、导出头和构建脚本
+- 新增 `libge_python_pass_bridge.so` 的源码、导出头和构建脚本
+- 新增 `_ge_pass_native.so` 的源码、导出头和构建脚本
 - `api/python/ge/ge_api_c_wrapper/CMakeLists.txt`
 - `api/python/ge/CMakeLists.txt`
 - `compiler/CMakeLists.txt`
@@ -1075,7 +1130,7 @@ fallback codegen 建议直接生成目标 bridge `.so`，而不是只生成某�
 职责如下：
 
 - 为 Python graph wrapper 提供 C 接口
-- 提供基于 `pybind11` 的 Python pass bridge / adapter so
+- 提供基于 `pybind11` 的 Python pass bridge / helper so
 - 接入 wheel 打包与安装
 
 其中建议进一步拆分责任：
@@ -1087,11 +1142,20 @@ fallback codegen 建议直接生成目标 bridge `.so`，而不是只生成某�
 - 负责 Python 运行时初始化、descriptor 同步、holder 管理、adapter 原生逻辑以及 Python/C++ 对象转换
 - 负责承接预编译 / fallback 产物
 
+- `_ge_pass_native.so`
+- 负责 `Graph` / `PassContext` / `MatchResult` 等 native-backed wrapper 与 helper
+- 负责与 `base.py` 的对象来源对接
+- 不承载用户 pass 基类，也不要求用户直接 import C++ pass 基类继承
+
 - `pass_plugin_loader.cc/.h`
 - 负责定位并 `dlopen` bridge `.so`
 - 负责和 bridge `.so` 的稳定 ABI 对接
 
-bridge `.so` 内部可以采用 embed 模式，也可以在局部场景下导出 extension 形式的 helper 模块；但无论实现细节如何，正式架构边界都应是“独立 bridge `.so` 可替换，`ge_compiler.so` 稳定”。
+正式架构边界应是“bridge artifact set 可替换，`ge_compiler.so` 稳定”。其中：
+
+- `libge_python_pass_bridge.so` 是 GE 内部 loader 视角的主入口
+- `_ge_pass_native.so` 是 Python 视角的 helper extension
+- 二者必须作为同一版本、同一构建 key 的配套产物管理
 
 ### 12.4 Pass 注册核心改造
 
@@ -1125,7 +1189,35 @@ bridge `.so` 内部可以采用 embed 模式，也可以在局部场景下导出
 - `graph_fusion.cc` 属于 legacy 兼容链路，不纳入本方案后续支持范围
 - `REGISTER_CUSTOM_PASS` 的后续支持走独立扩展阶段，但仍复用同一套 descriptor / bridge / session 机制
 
-### 12.5 ATC 参数接入
+### 12.5 A/B 分工与联调边界
+
+当前建议按以下边界并行推进：
+
+- A 负责 `libge_python_pass_bridge.so`、`pass_plugin_loader`、`ge_compiler.so` 稳定 ABI、adapter 路由与 fallback 装载
+- B 负责 `_ge_pass_native.so`、native-backed `Graph` / `PassContext` / `MatchResult` wrapper、以及 `base.py` 对 native wrapper 的接入
+
+B 需要明确交付：
+
+- `_ge_pass_native.so` 的构建脚本与模块导出
+- `Graph` borrowed view wrapper
+- `PassContext` borrowed view wrapper
+- `MatchResult` 最小可用 wrapper
+- 必要的 helper / 工厂接口，供 `libge_python_pass_bridge.so` 构造 Python 对象
+- `base.py` 中 `PassContext` / `MatchResult` 的 native-backed 接入与兼容导出
+
+B 完成后，`base.py` 应收敛为：
+
+- `FusionBasePass` / `PatternFusionPass` / `DecomposePass` 仍然保持纯 Python 基类
+- `PassContext` / `MatchResult` 优先 re-export 或包装 `_ge_pass_native` 提供的类型
+- 仅在 `_ge_pass_native` 缺失的开发联调场景下保留兼容 shim
+
+A 在本地拆分 bridge `.so` 与 loader 时，可先不依赖 `_ge_pass_native`，采用以下临时验证策略：
+
+- 先继续使用 `FusionBasePass` 现有纯 Python 合同类
+- `_bridge.py` 与 bridge `.so` 先验证 descriptor、holder、create/run/destroy、`dlopen`、fallback 产物选择
+- 涉及 `PatternFusionPass` 的正式端到端验收，等 B 的 `_ge_pass_native` 落地后再合流完成
+
+### 12.6 ATC 参数接入
 
 修改如下文件：
 
@@ -1133,11 +1225,10 @@ bridge `.so` 内部可以采用 embed 模式，也可以在局部场景下导出
 
 职责如下：
 
-- 新增 `--py_pass_path`
-- 新增 `--py_pass_module`
-- 将参数透传到 bridge 可读取位置
+- 当前不新增新的用户 pass 路由参数
+- 后续若补 CLI / option，也应最终归一到 `ASCEND_GE_PY_PASS_PATH` 或 `ge.pass.bootstrap` 的统一发现协议
 
-### 12.6 文档、样例、测试
+### 12.7 文档、样例、测试
 
 新增和修改如下文件：
 
@@ -1504,7 +1595,7 @@ V1 最终建议按以下维度做总体验收：
 - `DecomposePass` 的 native bridge 与 Python 执行链路
 - `MatchResult`、`Graph/Node/Tensor/TensorDesc/Shape` 的正式 wrapper
 - 环境变量主路径与后续 `entry_points` 的产品化入口
-- 把当前临时编入 `ge_compiler.so` 的 bridge 逻辑迁移为正式的独立内部 bridge `.so` 边界
+- 把当前临时编入 `ge_compiler.so` 的 bridge 逻辑迁移为正式的 bridge artifact set 边界
 - 多版本 native 子 wheel 与 fallback codegen
 - `PatternFusionPass`、`DecomposePass`、`REGISTER_CUSTOM_PASS` 继续沿用“静态 `descriptor_key` + 动态 `instance_id`”模型完成收敛
 - 更完整的 session / 生命周期 / 卸载语义产品化落地
@@ -1516,7 +1607,13 @@ V1 最终建议按以下维度做总体验收：
 - 新增 `PythonDecomposePassAdapter`，并明确其只覆盖 `MeetRequirements()` / `Replacement()`
 - 为 `MatchResult`、`Pattern`、`replacement graph` 补专用的 Python/C++ 转换层
 - 在 bridge 中为三类 pass 分别提供更细粒度的回调入口，而不是继续复用 `FusionBasePass` 当前的单一 `run()` 调用路径
-- 明确独立 bridge `.so`、`ge_compiler.so` 稳定核心以及局部 extension helper 之间的职责边界，避免后续在 `ge_compiler.so` 中继续堆积 Python 版本敏感逻辑
+- 明确 `libge_python_pass_bridge.so`、`_ge_pass_native.so`、`ge_compiler.so` 稳定核心三者之间的职责边界，避免后续在 `ge_compiler.so` 中继续堆积 Python 版本敏感逻辑
+
+当前联调分工也需要明确：
+
+- A 先完成独立 `libge_python_pass_bridge.so`、loader、fallback 装载与 `FusionBasePass` 回归验证
+- B 并行完成 `_ge_pass_native.so`、`Graph` / `PassContext` / `MatchResult` wrapper 与 `base.py` 的 native-backed 接入
+- `PatternFusionPass` 的正式端到端验收以两边合流后的 bridge artifact set 为准
 
 另外需要特别说明的是：
 
@@ -1531,8 +1628,9 @@ V1 最终建议按以下维度做总体验收：
 - 当前 `Graph._create_from()` 默认拥有句柄，必须先修 borrowed 语义，否则运行时会有双释放风险。
 - 本地开发环境是 Python 3.13，而正式 wheel 规划是 `cp39-cp312`，本地验证必须依赖 fallback 或开发态编译。
 - V1 需要在文档和实现中明确区分两类 native 策略：`ge.graph` 继续沿用 ctypes/C wrapper，Python pass bridge 采用 `pybind11`。
-- 如果继续把更多 Python 版本敏感逻辑直接编进 `ge_compiler.so`，后续独立 bridge `.so` 与 fallback 的演进空间会被压缩；因此后续实现必须把版本差异收敛到可替换的独立 bridge `.so` 中。
+- 如果继续把更多 Python 版本敏感逻辑直接编进 `ge_compiler.so`，后续 bridge artifact set 与 fallback 的演进空间会被压缩；因此后续实现必须把版本差异收敛到可替换的 `libge_python_pass_bridge.so` / `_ge_pass_native.so` 中。
 - `PatternFusionPass` 的 Python 化不是简单函数回调，必须保证 pattern/match/replacement 三段语义与现有 C++ 框架一致。
+- 在 B 的 `_ge_pass_native` 落地前，本地验证可以先不依赖它，但这只能用于独立 bridge `.so` 拆分与 `FusionBasePass` 回归；不能替代 `PatternFusionPass` 的最终验收。
 - 9 个 sample 全部提供 Python 对照版会扩大 wrapper 覆盖面，需要优先保证主链路可用，再逐步补齐边角接口。
 
 ## 16. 与后续自定义算子 Python 化的复用边界
