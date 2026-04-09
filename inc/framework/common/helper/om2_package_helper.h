@@ -13,6 +13,7 @@
 
 #include "framework/common/helper/model_save_helper.h"
 #include "common/helper/om2/zip_archive.h"
+#include "common/om2/codegen/om2_codegen_types.h"
 #include <memory>
 
 namespace ge {
@@ -32,13 +33,13 @@ class GE_FUNC_VISIBILITY Om2PackageHelper : public ModelSaveHelper {
 
  private:
   static Status SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model,
-                              const size_t model_index);
+                              const size_t model_index, const std::vector<Om2ConstMeta> &const_metas);
   static Status SaveTbeKernels(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model);
   static Status SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model,
                               const size_t model_index);
   static Status SaveManifest(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeRootModelPtr &ge_root_model);
   static Status SaveCodegenArtifacts(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model,
-                                     const size_t model_indx);
+                                     const size_t model_indx, const std::vector<Om2ConstMeta> &const_metas);
 
  private:
   bool is_offline_{true};

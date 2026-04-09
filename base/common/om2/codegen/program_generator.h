@@ -35,6 +35,7 @@ class ProgramGenerator {
   Status GenerateArgsManagerSource(Program &program);
   Status GenerateLoadAndRunSource(Program &program);
   Status GenerateMakeFile(Program &program);
+  const std::vector<Om2ConstMeta> &GetConstMetas() const;
 
  private:
   struct LoadTaskParams {
