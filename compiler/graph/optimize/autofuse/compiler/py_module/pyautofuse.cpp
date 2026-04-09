@@ -48,6 +48,27 @@ class DumpGraphGuard {
     ascir::AscGraphDumperContext::GetThreadLocalCtx().ClearAllWatchGraphs();
   }
 };
+
+constexpr char kStableSolverFilesKey[] = "__stable_solver_files__";
+
+ge::Status AppendStableSolverFiles(PyObject *py_tilings,
+                                   const std::map<std::string, std::string> &stable_solver_files) {
+  if (stable_solver_files.empty()) {
+    return ge::SUCCESS;
+  }
+  PyObject *stable_dict = PyDict_New();
+  GE_CHK_BOOL_RET_STATUS(stable_dict != nullptr, ge::FAILED, "create stable solver dict failed");
+  GE_DISMISSABLE_GUARD(stable_dict_guard, [stable_dict]() { Py_DECREF(stable_dict); });
+  for (const auto &[key, value] : stable_solver_files) {
+    GE_CHK_BOOL_RET_STATUS(PyDict_SetItemString(stable_dict, key.c_str(), PyUnicode_FromString(value.c_str())) == 0,
+                           ge::FAILED, "set stable solver dict failed");
+  }
+  GE_CHK_BOOL_RET_STATUS(PyDict_SetItemString(py_tilings, kStableSolverFilesKey, stable_dict) == 0,
+                         ge::FAILED, "set stable solver files failed");
+  GE_DISMISS_GUARD(stable_dict_guard);
+  return ge::SUCCESS;
+}
+
 }  // namespace
 class AutofuserOptions {
 public:
@@ -591,26 +612,20 @@ ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
   GE_ASSERT_SUCCESS(ascgen_utils::FilterCVFusionUBResult(ub_schedule_result));
   GE_ASSERT_SUCCESS(ascgen_utils::FilterCVFusionCommonResult(common_schedule_result));
 
-  // 生成UB模板的代码,存在没有UB模板的场景
   std::map<std::string, std::string> ub_tiling_file_name_to_content;
   if (ascgen_utils::HasCubeUBFusedScheduled(ub_schedule_result)) {
-    GE_CHK_STATUS_RET(
-        self->codegen->GenerateTiling(ub_schedule_result, symbol_source_info, pgo_dir, vector_core_num,
-                                      ub_tiling_file_name_to_content),
-        "generate ub tiling failed");
+    codegen::StableSplitTilingResult ub_split_result =
+        self->codegen->GenerateStableSplit(ub_schedule_result, symbol_source_info, pgo_dir, vector_core_num, false);
+    ub_tiling_file_name_to_content = std::move(ub_split_result.nonstable_files);
   } else {
     GELOGI("Has no cube ub fused shcedule result, no need to generate ub tiling");
   }
 
-  // 生成兜底模板的代码，必须有兜底模板
   GE_ASSERT_TRUE(ascgen_utils::HasCubeCommonFusedScheduled(common_schedule_result));
-  std::map<std::string, std::string> common_tiling_file_name_to_content;
-  GE_CHK_STATUS_RET(
-      self->codegen->GenerateTiling(common_schedule_result, symbol_source_info, pgo_dir, vector_core_num,
-                                    common_tiling_file_name_to_content),
-      "generate common tiling failed");
+  codegen::StableSplitTilingResult common_split_result =
+      self->codegen->GenerateStableSplit(common_schedule_result, symbol_source_info, pgo_dir, vector_core_num, false);
+  std::map<std::string, std::string> common_tiling_file_name_to_content = std::move(common_split_result.nonstable_files);
 
-  // 创建UB模板、兜底模板的内层字典
   PyObject *ub_dict = PyDict_New();
   if (ub_dict == nullptr) {
     return ge::FAILED;
@@ -623,21 +638,19 @@ ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
   }
   GE_DISMISSABLE_GUARD(common_dict_guard, [common_dict]() { Py_DECREF(common_dict); });
 
-  // 将UB模板的结果添加到内层字典中
   for (const auto &[key, value] : ub_tiling_file_name_to_content) {
     PyDict_SetItemString(ub_dict, key.c_str(), PyUnicode_FromString(value.c_str()));
   }
 
-  // 将兜底模板的结果添加到内层字典中
   for (const auto &[key, value] : common_tiling_file_name_to_content) {
     PyDict_SetItemString(common_dict, key.c_str(), PyUnicode_FromString(value.c_str()));
   }
 
-  // 将内层字典添加到外层字典中
   PyDict_SetItemString(py_tilings, "ub", ub_dict);
   PyDict_SetItemString(py_tilings, "common", common_dict);
+  GE_CHK_STATUS_RET(AppendStableSolverFiles(py_tilings, common_split_result.stable_solver_files),
+                    "append stable solver files failed");
 
-  // 释放内层字典的所有权，因为外层字典已经持有引用
   GE_DISMISS_GUARD(ub_dict_guard);
   GE_DISMISS_GUARD(common_dict_guard);
 
@@ -649,12 +662,9 @@ ge::Status CodeGen::HandleHostCodeGenForNonCVFusion(CodeGen::Object *self,
                                                     const std::map<std::string, std::string> &symbol_source_info,
                                                     const char *pgo_dir, const char *vector_core_num,
                                                     PyObject *py_tilings) {
-  // 非CV融合场景，生成一种结果
-  std::map<std::string, std::string> tiling_file_name_to_content;
-  GE_CHK_STATUS_RET(
-      self->codegen->GenerateTiling(fused_schedule_result, symbol_source_info, pgo_dir, vector_core_num,
-                                    tiling_file_name_to_content),
-      "generate tiling failed");
+  codegen::StableSplitTilingResult split_result =
+      self->codegen->GenerateStableSplit(fused_schedule_result, symbol_source_info, pgo_dir, vector_core_num, false);
+  std::map<std::string, std::string> tiling_file_name_to_content = std::move(split_result.nonstable_files);
 
   PyObject *default_dict = PyDict_New();
   if (default_dict == nullptr) {
@@ -667,8 +677,9 @@ ge::Status CodeGen::HandleHostCodeGenForNonCVFusion(CodeGen::Object *self,
   }
 
   PyDict_SetItemString(py_tilings, "default", default_dict);
+  GE_CHK_STATUS_RET(AppendStableSolverFiles(py_tilings, split_result.stable_solver_files),
+                    "append stable solver files failed");
 
-  // 释放内层字典的所有权，因为外层字典已经持有引用
   GE_DISMISS_GUARD(default_dict_guard);
 
   return ge::SUCCESS;
