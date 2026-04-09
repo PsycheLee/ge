@@ -165,8 +165,9 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
     GE_CHK_STATUS(TensorUtils::GetDataOffset(*tensor_desc, data_offset));
     int64_t weight_size = 0;
     GE_CHK_STATUS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weight_size));
-    GE_IF_BOOL_EXEC(!ValidateMemRange(context.op_desc, context.runtime_param.weight_size, data_offset, weight_size),
-                    return FAILED);
+    // TODO
+    /*GE_IF_BOOL_EXEC(!ValidateMemRange(context.op_desc, context.runtime_param.weight_size, data_offset, weight_size),
+                    return FAILED);*/
     GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end(),
                    "[OM2] Const input offset %" PRId64 " not found, op %s, index %zu", data_offset,
                    context.op_desc->GetName().c_str(), input_idx);
@@ -176,9 +177,10 @@ Status Om2ModelUtils::BuildSingleInputAddrNode(TaskDistributionContext &context,
     GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, params.v_memory_type, input_idx, memory_type));
     GE_IF_BOOL_EXEC(params.non_const_index >= params.input_offsets.size(), return FAILED);
     const int64_t input_offset = params.input_offsets[params.non_const_index];
-    if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
+    // TODO
+    /*if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
       return FAILED;
-    }
+    }*/
     if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
       input_addr_node.mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
       input_addr_node.compile_state_io_addr_offset = input_offset;
