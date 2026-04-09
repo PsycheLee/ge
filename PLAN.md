@@ -26,6 +26,8 @@
 - Python 侧发现骨架已经存在；当前需求已调整，后续要收敛为先支持环境变量主路径，再补 `entry_points`
 - C++ 侧 `PassRegistry -> FusionPassExecutor -> Python adapter -> pybind bridge -> Python pass` 的端到端 UT
 - 上层统一 pass 插件加载入口，统一收口 legacy custom pass 装载和 Python pass 注册
+- `ge_compiler.so -> python_fusion_base_pass_bridge_loader.cc -> libge_python_pass_bridge.so -> ge.pass._bridge` 的拆分链路已在工作区打通并完成本地验证
+- `ge_compiler.so` 已不再直接链接 `Python3::Python`；Python 版本敏感依赖已收敛到 `libge_python_pass_bridge.so`
 
 当前还没有完成的范围是：
 
@@ -33,7 +35,7 @@
 - `DecomposePass` 的 Python 化执行链路
 - `Graph/Node/Tensor/TensorDesc/Shape/MatchResult` 的正式 Python wrapper
 - 环境变量主路径的产品化入口与 `entry_points` 后续补齐
-- 独立 bridge artifact set
+- `_ge_pass_native.so` 合流后的完整 bridge artifact set
 - 多版本 native 子 wheel与 fallback codegen
 - `examples/fusion_pass` 的 Python 对照 sample
 
@@ -117,7 +119,7 @@
 | A | 阶段 2 | `FusionBasePass` pybind bridge | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` | 已可初始化解释器、导入 `ge.pass._bridge`、按 `descriptor_key + instance_id` 创建 holder、执行 Python `run` |
 | A | 阶段 2 | Python bridge 清理接口收口 | 已完成 | `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h` `compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.cc` `tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc` | 已移除对外 `Reset...ForUt` 测试专用接口，UT 改为复用正式 `UnloadPythonFusionBasePasses()` 生命周期入口 |
 | A | 阶段 2 | 上层统一 pass 插件加载入口 | 已完成 | `compiler/graph/fusion/pass/pass_plugin_loader.h` `compiler/graph/fusion/pass/pass_plugin_loader.cc` | 保持“一个调用入口闭环”，同时避免把 Python 逻辑反向塞进 `graph_metadef/register` |
-| A | 阶段 2 | 编译目标接入 | 已完成 | `compiler/CMakeLists.txt` | `ge_compiler` 已编入 `python_fusion_base_pass_adapter.cc` 与 `python_fusion_base_pass_pybind_bridge.cc` |
+| A | 阶段 2 | 编译目标接入 | 已完成（待提交） | `compiler/CMakeLists.txt` | `ge_compiler` 已收敛为 `python_fusion_base_pass_adapter.cc + python_fusion_base_pass_bridge_loader.cc`，并新增 `ge_python_pass_bridge` target 产出 `libge_python_pass_bridge.so` |
 | A | 阶段 2 | 产品初始化调用点统一接入 | 已完成 | `api/session/client/ge_api_v2.cc` `compiler/api/generator/ge_generator.cc` `compiler/api/aclgrph/ge_ir_build.cc` | 三个初始化入口已统一改为 `fusion::LoadPassPlugins(options)` / `fusion::UnloadPassPlugins()` |
 | A | 阶段 2 | 端到端 UT 构建链打通 | 已完成 | `tests/ge/ut/ge/CMakeLists.txt` | `ut_fusion_pass_executor_utest` 已显式依赖 `es_ge_test`，并补齐 ES 生成头 include |
 | A | 阶段 2 | `FusionBasePass` 端到端 UT | 已完成 | `tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc` | 已通过 native mock 和真实 Python bridge 两组用例 |
@@ -127,16 +129,16 @@
 | B | 阶段 1 | 用户 import 别名 | 已完成 | `api/python/ge/ge/pass/__init__.py` `api/python/ge/ge/passes/__init__.py` `api/python/ge/ge/__init__.py` | 内部用 `ge.pass`，用户侧用 `ge.passes` |
 | B | 阶段 1 | 打包入口骨架 | 已完成 | `api/python/ge/setup.py` | 当前仍只有主包骨架，bridge artifact set 的正式装配待后续补齐 |
 | B | 阶段 2 | Python 侧 UT | 已完成 | `tests/ge/ut/ge/graph/pyge_tests/python_pass_bootstrap_test.py` | 已迁移到 pyge pytest 目录，并按前端脚本约定覆盖 env-driven discovery 与 bridge smoke case |
+| A | 阶段 2 | 独立 `libge_python_pass_bridge.so` 拆分 | 已完成（待提交） | `compiler/graph/fusion/pass/` `compiler/CMakeLists.txt` `tests/ge/ut/ge/CMakeLists.txt` | 已新增 bridge C ABI、loader、独立 so target，并通过 `FusionBasePass` gtest + pytest 本地验证；全量 `ge_compiler` target 仍受无关 runtime 编译问题阻塞 |
 
 ### 3.2 未完成
 
 | 工作流 | 阶段 | 任务 | 当前状态 | 计划代码位置 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| A | 阶段 2 | 独立 `libge_python_pass_bridge.so` 拆分 | 最高优先级 | `compiler/graph/fusion/pass/` `compiler/CMakeLists.txt` | 目标是把 embed bridge 从 `ge_compiler.so` 中迁出，并由 loader + `dlopen` 接入 |
 | A | 阶段 2 | `PatternFusionPass` Python adapter / bridge | 未开始 | `compiler/graph/fusion/pass/` | 复用 C++ `PatternFusionPass::Run()`，只覆盖 `Patterns()` / `MeetRequirements()` / `Replacement()` |
 | A | 阶段 2 | `DecomposePass` Python bridge | 未开始 | `compiler/graph/fusion/pass/` | 当前只支持 `FusionBasePass` |
 | A | 阶段 3 | 解释器生命周期、卸载顺序、长期 session 收敛 | 部分完成 | `compiler/graph/fusion/pass/` | 迁出独立 bridge `.so` 后仍需继续收敛 unload / `dlclose` / session 边界 |
-| A | 阶段 3 | bridge artifact set fallback 装载与缓存 | 未开始 | `compiler/graph/fusion/pass/` `api/python/ge/ge/pass/runtime.py` | `libge_python_pass_bridge.so` 与 `_ge_pass_native.so` 需要成套选择与缓存 |
+| A | 阶段 3 | bridge artifact set fallback 装载与缓存 | 未开始 | `compiler/graph/fusion/pass/` `api/python/ge/ge/pass/runtime.py` | `libge_python_pass_bridge.so` 与 `_ge_pass_native.so` 需要成套选择与缓存；当前第一批只先把 `libge_python_pass_bridge.so` 独立出来 |
 | B | 阶段 2 | `_ge_pass_native.so` 首批落地 | 未开始 | `api/python/ge/` `api/python/ge/ge/pass/` | 负责 `Graph` / `PassContext` / `MatchResult` 的 native-backed wrapper 与 helper |
 | B | 阶段 2 | `PatternFusionPass` Python 接口补齐 | 未开始 | `api/python/ge/ge/pass/` | 用户基类保持纯 Python，不直接继承 native C++ pass 基类 |
 | B | 阶段 2 | `DecomposePass` Python 接口补齐 | 未开始 | `api/python/ge/ge/pass/` | 基类已在，但未进入可执行态 |

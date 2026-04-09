@@ -71,7 +71,7 @@ def _scan_modules_from_path(path_item: str) -> List[ModuleType]:
     return modules
 
 
-def load_pass_plugins() -> List[ModuleType]:
+def load_pass_plugins(path_value: Optional[Any] = None) -> List[ModuleType]:
     """Load pass plugins from the env-configured path list."""
 
     loaded_modules: List[ModuleType] = []
@@ -85,7 +85,7 @@ def load_pass_plugins() -> List[ModuleType]:
             seen_module_names.add(module_name)
             loaded_modules.append(module)
 
-    env_paths = _normalize_path_list(os.getenv(ENV_PY_PASS_PATH))
+    env_paths = _normalize_path_list(path_value if path_value is not None else os.getenv(ENV_PY_PASS_PATH))
     for path_item in env_paths:
         append_modules(_scan_modules_from_path(path_item))
     return loaded_modules

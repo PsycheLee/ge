@@ -26,6 +26,11 @@ struct PythonFusionBasePassRuntimeEntry {
 
   PythonPassDescriptor pass_desc;
   PythonFusionBasePassCallbacks callbacks;
+  // 同一个 descriptor_key 只对应一条共享的 runtime_entry，其映射关系为：
+  //   descriptor_key/runtime_entry : adapter = 1 : N
+  //   adapter : holder/Python pass instance = 1 : 1
+  // active_adapter_count 记录当前还有多少个存活的 adapter 正在引用这条
+  // runtime_entry，避免在回调仍被使用时提前执行 unregister。
   size_t active_adapter_count{0U};
   std::mutex mutex;
 };

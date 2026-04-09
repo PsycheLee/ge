@@ -9,6 +9,7 @@
  */
 
 #include "python_fusion_base_pass_pybind_bridge.h"
+#include "python_fusion_base_pass_bridge_c_api.h"
 
 #include "Python.h"
 #ifdef ASCEND_CI_LIMITED_PY37
@@ -16,6 +17,7 @@
 #endif
 
 #include <atomic>
+#include <cstdlib>
 #include <map>
 #include <mutex>
 #include <new>
@@ -31,7 +33,6 @@
 #include "graph/node.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph_metadef/register/custom_pass_context_impl.h"
-#include "pass_registry.h"
 #include "python_fusion_base_pass_adapter.h"
 
 #undef PYBIND11_CHECK_PYTHON_VERSION
@@ -44,6 +45,7 @@ namespace {
 constexpr const char *kBridgeModuleName = "ge.pass._bridge";
 constexpr const char *kPassModuleName = "ge.pass";
 constexpr const char *kPassKindFusionBase = "fusion_base";
+constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
 
 struct PythonBridgeHolder {
   std::string descriptor_key;
@@ -86,7 +88,8 @@ class PythonFusionBasePassPybindBridge {
     return instance;
   }
 
-  Status RegisterFusionBasePasses(const PythonPassPluginConfig &config) {
+  Status RegisterFusionBasePasses(const PythonPassPluginConfig &config,
+                                  const PythonFusionBasePassRegistrar &registrar) {
     GELOGI("Begin to register python fusion base passes through pybind bridge.");
     const auto prepare_ret = EnsureBridgeReady(config);
     if (prepare_ret != SUCCESS) {
@@ -96,7 +99,7 @@ class PythonFusionBasePassPybindBridge {
     py::gil_scoped_acquire gil;
     py::object descriptors_obj;
     try {
-      descriptors_obj = bridge_module_.attr("load_and_get_pass_descriptors")();
+      descriptors_obj = bridge_module_.attr("load_and_get_pass_descriptors")(BuildPythonPassPathOverride());
     } catch (const py::error_already_set &err) {
       GELOGE(FAILED, "Load python pass descriptors failed: %s", err.what());
       return FAILED;
@@ -113,7 +116,8 @@ class PythonFusionBasePassPybindBridge {
       if (pass_desc.kind != PythonPassKind::kFusionBase) {
         continue;
       }
-      if (!RegisterPythonFusionBasePass(pass_desc, GetCallbacks())) {
+      const auto callbacks = GetCallbacks();
+      if ((registrar.register_pass == nullptr) || (!registrar.register_pass(&pass_desc, &callbacks))) {
         GELOGE(FAILED, "Register python fusion base pass[%s] failed.", pass_desc.pass_name.c_str());
         return FAILED;
       }
@@ -213,6 +217,7 @@ class PythonFusionBasePassPybindBridge {
     }
     py::gil_scoped_acquire gil;
     try {
+      SyncProcessEnvToPythonUnlocked();
       AppendSysPathUnlocked(config.python_paths);
       EnsureBridgeModuleUnlocked();
     } catch (const py::error_already_set &err) {
@@ -247,6 +252,27 @@ class PythonFusionBasePassPybindBridge {
         sys_path.attr("insert")(0, path_item);
       }
     }
+  }
+
+  py::object BuildPythonPassPathOverride() const {
+    const char *env_value = std::getenv(kEnvPythonPassPath);
+    if (env_value == nullptr) {
+      return py::none();
+    }
+    return py::str(env_value);
+  }
+
+  void SyncProcessEnvToPythonUnlocked() {
+    py::module_ os = py::module_::import("os");
+    py::dict environ = os.attr("environ");
+    const char *env_value = std::getenv(kEnvPythonPassPath);
+    if (env_value == nullptr) {
+      (void)environ.attr("pop")(py::str(kEnvPythonPassPath), py::none());
+      os.attr("unsetenv")(py::str(kEnvPythonPassPath));
+      return;
+    }
+    environ[py::str(kEnvPythonPassPath)] = py::str(env_value);
+    os.attr("putenv")(py::str(kEnvPythonPassPath), py::str(env_value));
   }
 
   std::string BuildInstanceId(const std::string &descriptor_key) {
@@ -342,14 +368,25 @@ class PythonFusionBasePassPybindBridge {
 };
 }  // namespace
 
-Status RegisterPythonFusionBasePassesFromPlugin(const PythonPassPluginConfig &config) {
-  return PythonFusionBasePassPybindBridge::GetInstance().RegisterFusionBasePasses(config);
+Status RegisterFusionBasePassesFromBridge(const PythonPassPluginConfig *config,
+                                          const PythonFusionBasePassRegistrar *registrar) {
+  if ((config == nullptr) || (registrar == nullptr)) {
+    return FAILED;
+  }
+  return PythonFusionBasePassPybindBridge::GetInstance().RegisterFusionBasePasses(*config, *registrar);
 }
 
-void UnloadPythonFusionBasePasses() {
+void ResetPythonFusionBasePassBridgeState() {
   PythonFusionBasePassPybindBridge::GetInstance().ResetBridgeState();
-  PythonFusionBasePassRuntimeRegistry::GetInstance().Clear();
-  PassRegistry::GetInstance().ClearPythonPasses();
 }
 }  // namespace fusion
 }  // namespace ge
+
+extern "C" const ge::fusion::PythonFusionBasePassBridgeApi *GeGetPythonFusionBasePassBridgeApi() {
+  static const ge::fusion::PythonFusionBasePassBridgeApi kBridgeApi = {
+      ge::fusion::kPythonFusionBasePassBridgeAbiVersion,
+      &ge::fusion::RegisterFusionBasePassesFromBridge,
+      &ge::fusion::ResetPythonFusionBasePassBridgeState,
+  };
+  return &kBridgeApi;
+}

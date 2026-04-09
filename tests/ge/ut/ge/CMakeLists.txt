@@ -914,6 +914,7 @@ add_executable(ut_fusion_pass_executor_utest
 add_dependencies(ut_fusion_pass_executor_utest
     mdat
     es_ge_test
+    ge_python_pass_bridge
 )
 
 target_compile_options(ut_fusion_pass_executor_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION}
