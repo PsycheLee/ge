@@ -1878,6 +1878,9 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceOpKernel(const ge::GETaskInfo &task
   uintptr_t outputAddr = 0;
   CHK_RET(GetOutputAddrFromTaskInfo(hcclInfo, outputAddr));
 
+  HcclReduceOp reduceType;
+  CHK_RET(GetReduceTypeFromTaskInfo(hcclInfo, reduceType));
+
   u32 shapeType = 0;
   // 动态shap地址刷新
   CHK_RET(GetOriginalGraphShapeTypeFromTaskInfo(task, shapeType));
