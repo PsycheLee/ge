@@ -15,7 +15,7 @@ Task 4: 已完成（nonstable 侧引用 stable 路径与 split 逻辑已接入�
 Task 5: 已完成（Codegen 层显式双 map 与 inductor nonstable-only 合并已接入，提交：70111af1）
 Task 6: 已完成（compile_adapter 生命周期与 .a 构建入口已接入，提交：59573ef5）
 Task 7: 已完成（tf/inductor/普通场景 stable include/lib/version 注入链路已接入，提交：59059505, 0c5111d8, 59573ef5）
-Task 8: 进行中（已完成可执行最小验证：host_code_generator 相关 UT 通过；待补完整 E2E 回归）
+Task 8: 已完成（host_code_generator 相关 UT 通过；stable artifact 生命周期回归用例通过；真实 `.a` 落盘验证通过）
 
 ## 时序图（任务映射）
 
