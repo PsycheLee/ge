@@ -104,14 +104,14 @@ std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
 
   return oss.str();
 }
-void InitDataAndLoad(ascir::HintGraph &graph, const std::string &data_name, const std::string &load_name,
-                     int &exec_order, const std::vector<int64_t> &axis, ge::DataType dtype,
-                     const std::vector<ge::Expression> &rep, const std::vector<ge::Expression> &strides) {
-  Data data(data_name, graph);
-  InitDataNode(data, exec_order, axis, dtype, rep, strides);
-  Load load(load_name);
-  load.x = data.y;
-  InitLoadNode(load, exec_order, axis, dtype, rep, strides);
+void InitConcatAxes(Concat &node, int &exec_order, const std::vector<int64_t> &axis, ge::DataType dtype,
+                    const std::vector<ge::Expression> &repeats, const std::vector<ge::Expression> &strides) {
+  node.attr.sched.exec_order = exec_order++;
+  node.attr.sched.axis = axis;
+  node.y.dtype = dtype;
+  *node.y.axis = axis;
+  *node.y.repeats = repeats;
+  *node.y.strides = strides;
 }
 
 void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
@@ -121,85 +121,55 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   auto axis = std::vector<int64_t>{a.id, r.id, bl.id};
   auto rep_ar = std::vector<ge::Expression>{A, R, ONE};
   auto str_ar = std::vector<ge::Expression>{R, ONE, ZERO};
-  int exec_order = 0;
-
-  InitDataAndLoad(graph, "x1", "x1Local", exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
-  InitDataAndLoad(graph, "x2", "x2Local", exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
-  InitDataAndLoad(graph, "bias", "biasLocal", exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
-
-  Concat mean("mean");
-  mean.x = {Load("x1Local").y, Load("x2Local").y, Load("biasLocal").y};
-  mean.attr.sched.exec_order = exec_order++;
-  mean.attr.sched.axis = axis;
-  mean.y.dtype = ge::DT_FLOAT;
-  *mean.y.axis = axis, *mean.y.repeats = rep_ar, *mean.y.strides = str_ar;
-
-  Store x_out("x_out");
-  x_out.x = mean.y;
-  InitStoreNode(x_out, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
   auto rep_a = std::vector<ge::Expression>{A, ONE, ONE};
   auto str_a = std::vector<ge::Expression>{ONE, ZERO, ZERO};
-  Store mean_out("mean_out");
-  mean_out.x = mean.y;
-  InitStoreNode(mean_out, exec_order, axis, ge::DT_FLOAT, rep_a, str_a);
+  int exec_order = 0;
+
+  Data x1("x1", graph); InitDataNode(x1, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Load x1L("x1Local"); x1L.x = x1.y; InitLoadNode(x1L, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Data x2("x2", graph); InitDataNode(x2, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Load x2L("x2Local"); x2L.x = x2.y; InitLoadNode(x2L, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Data bias("bias", graph); InitDataNode(bias, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Load biasL("biasLocal"); biasL.x = bias.y; InitLoadNode(biasL, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+
+  Concat mean("mean");
+  mean.x = {x1L.y, x2L.y, biasL.y};
+  InitConcatAxes(mean, exec_order, axis, ge::DT_FLOAT, rep_ar, str_ar);
+  Store x_out("x_out"); x_out.x = mean.y; InitStoreNode(x_out, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Store mean_out("mean_out"); mean_out.x = mean.y; InitStoreNode(mean_out, exec_order, axis, ge::DT_FLOAT, rep_a, str_a);
 
   Data one("one", graph);
   InitDataNode(one, exec_order, axis, ge::DT_FLOAT, {ONE, ONE, BL}, {ZERO, ZERO, ONE});
   Concat rstd("rstd");
   rstd.x = {mean.y, mean.y, one.y};
-  rstd.attr.sched.exec_order = exec_order++;
-  rstd.attr.sched.axis = axis;
-  rstd.y.dtype = ge::DT_FLOAT;
-  *rstd.y.axis = axis, *rstd.y.repeats = rep_ar, *rstd.y.strides = str_ar;
+  InitConcatAxes(rstd, exec_order, axis, ge::DT_FLOAT, rep_ar, str_ar);
+  Store rstd_out("rstd_out"); rstd_out.x = rstd.y; InitStoreNode(rstd_out, exec_order, axis, ge::DT_FLOAT, rep_a, str_a);
 
-  Store rstd_out("rstd_out");
-  rstd_out.x = rstd.y;
-  InitStoreNode(rstd_out, exec_order, axis, ge::DT_FLOAT, rep_a, str_a);
   auto rep_r = std::vector<ge::Expression>{ONE, R, ONE};
   auto str_r = std::vector<ge::Expression>{ZERO, ONE, ZERO};
-  InitDataAndLoad(graph, "beta", "betaLocal", exec_order, axis, ge::DT_FLOAT16, rep_r, str_r);
-  InitDataAndLoad(graph, "gamma", "gammaLocal", exec_order, axis, ge::DT_FLOAT16, rep_r, str_r);
+  Data beta("beta", graph); InitDataNode(beta, exec_order, axis, ge::DT_FLOAT16, rep_r, str_r);
+  Load betaL("betaLocal"); betaL.x = beta.y; InitLoadNode(betaL, exec_order, axis, ge::DT_FLOAT16, rep_r, str_r);
+  Data gamma("gamma", graph); InitDataNode(gamma, exec_order, axis, ge::DT_FLOAT16, rep_r, str_r);
+  Load gammaL("gammaLocal"); gammaL.x = gamma.y; InitLoadNode(gammaL, exec_order, axis, ge::DT_FLOAT16, rep_r, str_r);
 
   Concat y("y");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = axis;
-  y.x = {rstd.y, Load("betaLocal").y, Load("gammaLocal").y, rstd.y};
+  y.x = {rstd.y, betaL.y, gammaL.y, rstd.y};
   y.y.dtype = ge::DT_FLOAT16;
   *y.y.axis = axis, *y.y.repeats = rep_ar, *y.y.strides = str_ar;
 
-  Concat concat("concat");
-  concat.x = {Load("x1Local").y, Load("x2Local").y};
-  concat.attr.sched.axis = axis;
+  Concat concat("concat"); concat.x = {x1L.y, x2L.y}; concat.attr.sched.axis = axis;
   *concat.y.axis = axis, *concat.y.repeats = rep_ar, *concat.y.strides = str_ar;
+  Store cat_out("cat_out"); cat_out.x = y.y; InitStoreNode(cat_out, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Store y_out("y_out"); y_out.x = y.y; InitStoreNode(y_out, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
 
-  Store concat_out("cat_out");
-  concat_out.x = y.y;
-  InitStoreNode(concat_out, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
-
-  Store y_out("y_out");
-  y_out.x = y.y;
-  InitStoreNode(y_out, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
-
-  Output buf1("buf1");
-  buf1.x = x_out.y;
-  InitOutputNode(buf1, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
-
-  Output buf2("buf2");
-  buf2.x = mean_out.y;
-  InitOutputNode(buf2, exec_order, axis, ge::DT_FLOAT, rep_a, str_a);
-
-  Output buf3("buf3");
-  buf3.x = rstd_out.y;
-  InitOutputNode(buf3, exec_order, axis, ge::DT_FLOAT, rep_a, str_a);
-
-  Output buf("buf");
-  buf.x = y_out.y;
-  InitOutputNode(buf, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
-
-  Output buf4("buf4");
-  buf4.x = concat_out.y;
-  InitOutputNode(buf4, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Output buf1("buf1"); buf1.x = x_out.y; InitOutputNode(buf1, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Output buf2("buf2"); buf2.x = mean_out.y; InitOutputNode(buf2, exec_order, axis, ge::DT_FLOAT, rep_a, str_a);
+  Output buf3("buf3"); buf3.x = rstd_out.y; InitOutputNode(buf3, exec_order, axis, ge::DT_FLOAT, rep_a, str_a);
+  Output buf("buf"); buf.x = y_out.y; InitOutputNode(buf, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
+  Output buf4("buf4"); buf4.x = cat_out.y; InitOutputNode(buf4, exec_order, axis, ge::DT_FLOAT16, rep_ar, str_ar);
 }
 
 /*

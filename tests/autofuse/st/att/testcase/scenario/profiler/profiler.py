@@ -353,6 +353,13 @@ def _parse_csv_header(row):
     return header
 
 
+def _append_row_to_dataframe(data_frame, row, header):
+    op_name = row[header["op_name"]]
+    if op_name not in data_frame:
+        data_frame[op_name] = []
+    data_frame[op_name].append(_parse_csv_row(row, header))
+
+
 def _parse_csv_to_dataframe(profiler_path):
     data_frame = dict()
     header = dict()
@@ -362,10 +369,7 @@ def _parse_csv_to_dataframe(profiler_path):
             if i == 0:
                 header = _parse_csv_header(row)
             else:
-                op_name = row[header["op_name"]]
-                if op_name not in data_frame:
-                    data_frame[op_name] = []
-                data_frame[op_name].append(_parse_csv_row(row, header))
+                _append_row_to_dataframe(data_frame, row, header)
     return data_frame
 
 
