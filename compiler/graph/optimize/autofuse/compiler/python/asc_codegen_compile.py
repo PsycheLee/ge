@@ -111,93 +111,10 @@ def generate_file(dst_dir, file_name, text):
         file.write(text)
 
 
-def _generate_pch_header(host_build_dir):
-    """
-    生成 PCH 头文件 tiling_func_pch.h
-
-    策略（v0 固定列表）：
-    - 必须包含：autofuse_tiling_data.h（覆盖最重的 include 链）
-    - 可选补充：<functional>, <tuple>（高耗时头文件）
-    """
-    pch_content = """#pragma once
-
-// PCH v0: 固定列表，覆盖主要高耗时头文件
-// 必须包含：autofuse_tiling_data.h（覆盖最重的 include 链）
-#include \"autofuse_tiling_data.h\"
-
-// 可选补充：高耗时 STL 头文件（基于 -ftime-report 统计）
-#include <functional>
-#include <tuple>
-"""
-    generate_file(host_build_dir, "tiling_func_pch.h", pch_content)
-    logger.info(f"PCH header generated: {host_build_dir}/tiling_func_pch.h")
-
-
-def _generate_extern_template_instantiations(host_build_dir):
-    """
-    生成显式模板实例化文件（Extern Template 优化）
-
-    基于 Phase 1 模板组合统计分析，针对高频模板进行显式实例化：
-    - std::array 常见大小（4, 8, 16, 32）
-    - std::unordered_map 高频组合
-    - std::vector 常见类型
-
-    目标：减少跨 TU 的模板重复实例化，目标收益 10%
-    """
-    content = """#include \"autofuse_tiling_func_common.h\"
-
-// Explicit template instantiations for high-frequency templates
-// Based on compile_perf analysis (Phase 1)
-// Target: Reduce template instantiation overhead by ~30%
-
-// std::array instantiations (common sizes based on analysis)
-template class std::array<uint32_t, 4>;
-template class std::array<uint32_t, 8>;
-template class std::array<uint32_t, 16>;
-template class std::array<uint32_t, 32>;
-template class std::array<uint32_t, 64>;
-
-// std::unordered_map instantiations (high-frequency combinations)
-template class std::unordered_map<int64_t, uint64_t>;
-template class std::unordered_map<uint64_t, int64_t>;
-template class std::unordered_map<std::string, uint64_t>;
-template class std::unordered_map<std::string, int64_t>;
-
-// std::vector instantiations (common types)
-template class std::vector<int32_t>;
-template class std::vector<uint32_t>;
-template class std::vector<int64_t>;
-template class std::vector<bool>;
-"""
-    generate_file(host_build_dir, "autofuse_template_instantiations.cpp", content)
-    logger.info(f"Extern template instantiations generated: {host_build_dir}/autofuse_template_instantiations.cpp")
-
-
 def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape,
                        is_cube=False, stable_solver_include_dir="", stable_solver_lib=""):
     generate_cmake_lists(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape, is_cube,
                          stable_solver_include_dir, stable_solver_lib)
-
-    cpp_files = [f for f in os.listdir(host_build_dir) if f.endswith('.cpp')]
-    num_files = len(cpp_files)
-    pch_gen_cost = 1.85
-    saving_per_file = 0.19
-    breakeven_files = int(pch_gen_cost / saving_per_file) + 1
-    pch_enabled_by_env = os.getenv("AUTOFUSE_HOST_ENABLE_PCH", "").lower() in ("1", "true", "on", "yes")
-    pch_enabled = pch_enabled_by_env and (num_files >= breakeven_files)
-
-    if pch_enabled:
-        _generate_pch_header(host_build_dir)
-        logger.info(f"PCH enabled: {num_files} files >= {breakeven_files} (breakeven point)")
-    elif pch_enabled_by_env:
-        logger.info(f"PCH disabled: {num_files} files < {breakeven_files} (breakeven point), avoiding overhead")
-    else:
-        logger.info("PCH disabled: environment variable not set")
-
-    extern_template_enabled = os.getenv("AUTOFUSE_HOST_ENABLE_EXTERN_TEMPLATE", "").lower() in ("1", "true", "on", "yes")
-    if extern_template_enabled:
-        _generate_extern_template_instantiations(host_build_dir)
-        logger.info("Extern template enabled: AUTOFUSE_HOST_ENABLE_EXTERN_TEMPLATE detected")
 
     ori_directory = os.getcwd()
     # 切换到临时工作目录
