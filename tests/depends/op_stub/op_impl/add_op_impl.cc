@@ -274,4 +274,5 @@ IMPL_OP(UnsortedSegmentMin).InputsDataDependency({2});
 IMPL_OP(UnsortedSegmentMax).InputsDataDependency({2});
 IMPL_OP(FlattenV2).InputsDataDependency({});
 IMPL_OP(MatrixDiagV2).InputsDataDependency({1, 2, 3});
+IMPL_OP(TopKV2).InputsDataDependency({1});
 }  // namespace ops
