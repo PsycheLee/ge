@@ -51,6 +51,8 @@ CV_COMMON_BMM_MIX_WHITE_LIST = [
     2097409, 2097425, 2097473, 2097489
 ]
 
+kStableSolverFilesKey = "__stable_solver_files__"
+
 
 def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape,
                          is_cube=False, stable_solver_include_dir="", stable_solver_lib=""):
@@ -538,13 +540,15 @@ def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
             pgo_dir,
             vector_core_num)
 
+    stable_solver_files = tiling_func_srcs.pop(kStableSolverFilesKey, {})
+
     # 处理tiling函数和infershape文件
     ret_tiling_func_srcs = _process_tiling_funcs_and_infershape(tiling_func_srcs, graph_name, host_build_dir,
                                                                 infershape_src)
 
     timestamp_set(False, graph_name, "GenHost")
 
-    return ret_op_kernel_src, ret_tiling_func_srcs
+    return ret_op_kernel_src, ret_tiling_func_srcs, stable_solver_files
 
 
 def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
@@ -1229,16 +1233,17 @@ def ascbc_cube_kernel_tiling_pro(
     create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
 
 
-def get_stable_solver_compile_args(kwargs):
+def get_stable_solver_compile_args(kwargs, stable_solver_files=None):
     stable_version = kwargs.get("stable_version", "")
     cache_dir = kwargs.get("cache_dir", "") or get_current_build_config("kernel_meta_parent_dir")
+    stable_solver_files = stable_solver_files if stable_solver_files is not None else kwargs.get("stable_solver_files")
     compile_args = {
         "stable_solver_include_dir": kwargs.get("stable_solver_include_dir", ""),
         "stable_solver_lib": kwargs.get("stable_solver_lib", ""),
     }
     if stable_version and cache_dir:
         temp_argv = []
-        append_stable_solver_args(temp_argv, cache_dir, stable_version)
+        append_stable_solver_args(temp_argv, cache_dir, stable_version, stable_solver_files)
         if len(temp_argv) >= 4:
             compile_args["stable_solver_include_dir"] = compile_args["stable_solver_include_dir"] or temp_argv[1]
             compile_args["stable_solver_lib"] = compile_args["stable_solver_lib"] or temp_argv[3]
@@ -1311,20 +1316,23 @@ def copy_so_and_modify_json(host_build_dir, kernel_name, json_file):
     modify_json_file(json_file, host_so)
 
 
-def asc_graph_compile(*args, temp_dir, params, stable_solver_include_dir="", stable_solver_lib=""):
+def asc_graph_compile(*args, temp_dir, params, stable_solver_include_dir="", stable_solver_lib="",
+                      stable_version="", cache_dir=""):
     """入口为asc graph场景"""
     graph_name, input_num, output_num, is_cube, cube_attrs = get_graph_basic_info(params, args)
-    stable_args = {
-        "stable_solver_include_dir": stable_solver_include_dir,
-        "stable_solver_lib": stable_solver_lib,
-    }
     tiling_key_list, kernel_type_list = [-1], ["KERNEL_TYPE_AIV_ONLY"]
     _, host_build_dir = create_compile_dirs(temp_dir)
     kernel_name = args[-1]
     code_gen = CodeGen()
 
-    op_kernel_src, tiling_func_srcs = generate_device_and_host_code(
+    op_kernel_src, tiling_func_srcs, stable_solver_files = generate_device_and_host_code(
         graph_name=graph_name, temp_dir=temp_dir, params=params, code_gen=code_gen)
+    stable_args = get_stable_solver_compile_args({
+        "stable_solver_include_dir": stable_solver_include_dir,
+        "stable_solver_lib": stable_solver_lib,
+        "stable_version": stable_version,
+        "cache_dir": cache_dir,
+    }, stable_solver_files)
     static_compile_flag = is_static_compile(params, tiling_func_srcs)
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
@@ -1373,7 +1381,8 @@ def asc_graph_compile(*args, temp_dir, params, stable_solver_include_dir="", sta
 
 
 def compute_graph_compile(*args, temp_dir, params, vector_core_num, device_id,
-                          stable_solver_include_dir="", stable_solver_lib=""):
+                          stable_solver_include_dir="", stable_solver_lib="",
+                          stable_version="", cache_dir=""):
     """入口为compute graph场景"""
     timestamp_set(True, "start", "Schedule")
     compute_graph = ascir.utils.deserialize("compute_graph", params['compute_graph'])
@@ -1401,7 +1410,9 @@ def compute_graph_compile(*args, temp_dir, params, vector_core_num, device_id,
     asc_param['device_id'] = device_id
     asc_graph_compile(*args, temp_dir=temp_dir, params=asc_param,
                       stable_solver_include_dir=stable_solver_include_dir,
-                      stable_solver_lib=stable_solver_lib)
+                      stable_solver_lib=stable_solver_lib,
+                      stable_version=stable_version,
+                      cache_dir=cache_dir)
 
 
 def asc_codegen_compile(*args, **kwargs):
@@ -1447,7 +1458,9 @@ def asc_codegen_compile(*args, **kwargs):
                               vector_core_num=vector_core_num,
                               device_id=device_id,
                               stable_solver_include_dir=stable_args["stable_solver_include_dir"],
-                              stable_solver_lib=stable_args["stable_solver_lib"])
+                              stable_solver_lib=stable_args["stable_solver_lib"],
+                              stable_version=kwargs.get("stable_version", ""),
+                              cache_dir=kwargs.get("cache_dir", ""))
 
 
     kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
