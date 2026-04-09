@@ -616,4 +616,236 @@ TEST_F(PackNotaskPassTest, pack_axis1_dim0_not1_nd_reject) {
   (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, notask);
   EXPECT_FALSE(notask);
 }
+
+/*
+ * 负轴场景端到端：axis=-2, rank=2, 转换后 pack_dim=1, dim0=1, 应标记 NoTask
+ *
+ *   data0[1x256] -> Identity(pre0) --\
+ *   data1[1x256] -> Identity(pre1) ----> Pack(pack_neg_axis, axis=-2)
+ *   Pack -> Identity(post) -> out
+ */
+TEST_F(PackNotaskPassTest, pack_negative_axis_nd_success) {
+  MockPackNotaskPassEnv mock_env;
+  constexpr int64_t kInputNum = 2;
+
+  DEF_GRAPH(g1) {
+    auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data0");
+    auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data1");
+
+    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre1");
+
+    auto pack_neg = OP_CFG("Pack")
+        .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2, 256})
+        .Attr("axis", static_cast<int64_t>(-2)).Attr("N", kInputNum)
+        .Build("pack_neg_axis");
+    auto post = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2, 256}).InCnt(1).OutCnt(1).Build("post");
+
+    CHAIN(NODE(data0)->NODE(pre0)->EDGE(0, 0)->NODE(pack_neg));
+    CHAIN(NODE(data1)->NODE(pre1)->EDGE(0, 1)->NODE(pack_neg));
+    CHAIN(NODE(pack_neg)->NODE(post));
+    ADD_OUTPUT(post, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  ASSERT_NE(compute_graph, nullptr);
+  SetAiCoreEngine(compute_graph, {"pack_neg_axis", "pre0", "pre1", "post"});
+
+  std::map<AscendString, AscendString> options = {
+      {ge::OO_LEVEL, "O3"},
+      {ge::OO_CONSTANT_FOLDING, "false"}
+  };
+  Session session(options);
+  ASSERT_EQ(session.AddGraph(6, graph, options), SUCCESS);
+
+  std::vector<InputTensorInfo> inputs;
+  ASSERT_EQ(session.BuildGraph(6, inputs), SUCCESS);
+
+  const auto pack_node = compute_graph->FindNode("pack_neg_axis");
+  ASSERT_NE(pack_node, nullptr);
+  bool notask = false;
+  (void)AttrUtils::GetBool(pack_node->GetOpDesc(), ATTR_NAME_NOTASK, notask);
+  EXPECT_TRUE(notask);
+}
+
+/*
+ * 单输入 Pack, axis=0, 端到端验证: 不需要tensor对齐检查
+ *
+ *   data0[100x192] -> Identity(pre0) -> Pack(pack_single, axis=0)
+ *   Pack -> Identity(post) -> out
+ */
+TEST_F(PackNotaskPassTest, pack_single_input_success) {
+  MockPackNotaskPassEnv mock_env;
+  constexpr int64_t kInputNum = 1;
+
+  DEF_GRAPH(g1) {
+    auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).Build("data0");
+    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).InCnt(1).OutCnt(1).Build("pre0");
+
+    auto pack_single = OP_CFG("Pack")
+        .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 100, 192})
+        .Attr("axis", 0).Attr("N", kInputNum)
+        .Build("pack_single");
+    auto post = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 100, 192}).InCnt(1).OutCnt(1).Build("post");
+
+    CHAIN(NODE(data0)->NODE(pre0)->EDGE(0, 0)->NODE(pack_single));
+    CHAIN(NODE(pack_single)->NODE(post));
+    ADD_OUTPUT(post, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  ASSERT_NE(compute_graph, nullptr);
+  SetAiCoreEngine(compute_graph, {"pack_single", "pre0", "post"});
+
+  std::map<AscendString, AscendString> options = {
+      {ge::OO_LEVEL, "O3"},
+      {ge::OO_CONSTANT_FOLDING, "false"}
+  };
+  Session session(options);
+  ASSERT_EQ(session.AddGraph(7, graph, options), SUCCESS);
+
+  std::vector<InputTensorInfo> inputs;
+  ASSERT_EQ(session.BuildGraph(7, inputs), SUCCESS);
+
+  const auto pack_node = compute_graph->FindNode("pack_single");
+  ASSERT_NE(pack_node, nullptr);
+  bool notask = false;
+  (void)AttrUtils::GetBool(pack_node->GetOpDesc(), ATTR_NAME_NOTASK, notask);
+  EXPECT_TRUE(notask);
+}
+
+/*
+ * FRACTAL_Z 私有格式（非FRACTAL_NZ）Pack, 端到端验证不应标记 NoTask
+ *
+ *   data0 -> Identity(pre0) --\
+ *   data1 -> Identity(pre1) ----> Pack(pack_fz, axis=0)
+ *   Pack -> Identity(post) -> out
+ */
+TEST_F(PackNotaskPassTest, pack_fractal_z_format_reject) {
+  MockPackNotaskPassEnv mock_env;
+  constexpr int64_t kInputNum = 2;
+
+  DEF_GRAPH(g1) {
+    auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).Build("data0");
+    auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).Build("data1");
+
+    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre1");
+
+    auto pack_fz = OP_CFG("Pack")
+        .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {2, 1, 32, 16, 16})
+        .Attr("axis", 0).Attr("N", kInputNum)
+        .Build("pack_fz");
+    auto post = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {2, 1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("post");
+
+    CHAIN(NODE(data0)->NODE(pre0)->EDGE(0, 0)->NODE(pack_fz));
+    CHAIN(NODE(data1)->NODE(pre1)->EDGE(0, 1)->NODE(pack_fz));
+    CHAIN(NODE(pack_fz)->NODE(post));
+    ADD_OUTPUT(post, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  ASSERT_NE(compute_graph, nullptr);
+
+  auto pack_node = compute_graph->FindNode("pack_fz");
+  ASSERT_NE(pack_node, nullptr);
+  for (size_t i = 0; i < static_cast<size_t>(kInputNum); ++i) {
+    auto input_desc = pack_node->GetOpDesc()->MutableInputDesc(i);
+    input_desc->SetFormat(FORMAT_FRACTAL_Z);
+    input_desc->SetOriginFormat(FORMAT_NCHW);
+    input_desc->SetOriginShape(GeShape({1, 32, 16, 16}));
+    input_desc->SetShape(GeShape({2, 16, 16, 16}));
+  }
+
+  SetAiCoreEngine(compute_graph, {"pack_fz", "pre0", "pre1", "post"});
+
+  std::map<AscendString, AscendString> options = {
+      {ge::OO_LEVEL, "O3"},
+      {ge::OO_CONSTANT_FOLDING, "false"}
+  };
+  Session session(options);
+  ASSERT_EQ(session.AddGraph(8, graph, options), SUCCESS);
+
+  std::vector<InputTensorInfo> inputs;
+  ASSERT_EQ(session.BuildGraph(8, inputs), SUCCESS);
+
+  const auto op_desc = pack_node->GetOpDesc();
+  bool notask = false;
+  (void)AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, notask);
+  EXPECT_FALSE(notask);
+}
+
+/*
+ * Pack 后直接接 Pack（级联场景），第二个 Pack 不应标记 NoTask
+ * 因为前驱 Pack 在第一轮被标记 notask，OutputCheck 会拦截第二个
+ *
+ *   data0 -> Identity(pre0) --\
+ *   data1 -> Identity(pre1) ----> Pack1(pack1, axis=0)
+ *   data2 -> Identity(pre2) --\
+ *   Pack1 --------->              Pack2(pack2, axis=0)
+ *   Pack2 -> Identity(post) -> out
+ */
+TEST_F(PackNotaskPassTest, pack_cascaded_second_pack_reject) {
+  MockPackNotaskPassEnv mock_env;
+  constexpr int64_t kInputNum = 2;
+
+  DEF_GRAPH(g1) {
+    auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data0");
+    auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data1");
+    auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data2");
+
+    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre2 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre2");
+
+    auto pack1 = OP_CFG("Pack")
+        .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {2, 100, 256})
+        .Attr("axis", 0).Attr("N", kInputNum)
+        .Build("pack1");
+    auto pack2 = OP_CFG("Pack")
+        .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {2, 100, 256})
+        .Attr("axis", 0).Attr("N", kInputNum)
+        .Build("pack2");
+    auto post = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {2, 100, 256}).InCnt(1).OutCnt(1).Build("post");
+
+    CHAIN(NODE(data0)->NODE(pre0)->EDGE(0, 0)->NODE(pack1));
+    CHAIN(NODE(data1)->NODE(pre1)->EDGE(0, 1)->NODE(pack1));
+    CHAIN(NODE(pack1)->EDGE(0, 0)->NODE(pack2));
+    CHAIN(NODE(data2)->NODE(pre2)->EDGE(0, 1)->NODE(pack2));
+    CHAIN(NODE(pack2)->NODE(post));
+    ADD_OUTPUT(post, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  ASSERT_NE(compute_graph, nullptr);
+  SetAiCoreEngine(compute_graph, {"pack1", "pack2", "pre0", "pre1", "pre2", "post"});
+
+  std::map<AscendString, AscendString> options = {
+      {ge::OO_LEVEL, "O3"},
+      {ge::OO_CONSTANT_FOLDING, "false"}
+  };
+  Session session(options);
+  ASSERT_EQ(session.AddGraph(9, graph, options), SUCCESS);
+
+  std::vector<InputTensorInfo> inputs;
+  ASSERT_EQ(session.BuildGraph(9, inputs), SUCCESS);
+
+  // pack1 应被标记 NoTask
+  const auto pack1_node = compute_graph->FindNode("pack1");
+  ASSERT_NE(pack1_node, nullptr);
+  bool notask1 = false;
+  (void)AttrUtils::GetBool(pack1_node->GetOpDesc(), ATTR_NAME_NOTASK, notask1);
+  EXPECT_TRUE(notask1);
+
+  // pack2 不应被标记 NoTask（前驱 pack1 已是 notask）
+  const auto pack2_node = compute_graph->FindNode("pack2");
+  ASSERT_NE(pack2_node, nullptr);
+  bool notask2 = false;
+  (void)AttrUtils::GetBool(pack2_node->GetOpDesc(), ATTR_NAME_NOTASK, notask2);
+  EXPECT_FALSE(notask2);
+}
 }  // namespace ge
