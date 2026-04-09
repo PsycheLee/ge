@@ -1263,6 +1263,7 @@ TEST_F(HcomGraphOptimizerTest, ut_SetHcclOpParam)
     std::vector<int64_t> sendDispls;
     std::vector<int64_t> recvCounts;
     std::vector<int64_t> recvDispls;
+    const char* group = "aiv";
 
     // 模拟IsUsingOpenSource返回true，使用开源版本
     MOCKER(IsUsingOpenSource)
