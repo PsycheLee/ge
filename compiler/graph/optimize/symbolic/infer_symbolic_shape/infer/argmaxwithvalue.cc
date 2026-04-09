@@ -11,7 +11,7 @@
 #include "common/checker.h"
 #include "common/types.h"
 #include "graph/compute_graph.h"
-#include "graph/optimize/symbolic/infer_symbol_shape/symbolic_infer_util.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 
 namespace ge {
