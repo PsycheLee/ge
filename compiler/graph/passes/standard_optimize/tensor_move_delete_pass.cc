@@ -9,6 +9,7 @@
 
 #include "tensor_move_delete_pass.h"
 
+#include <algorithm>
 #include <stack>
 #include <unordered_set>
 #include <queue>
@@ -27,6 +28,7 @@ namespace {
 struct TensorMoveDeleteContext {
   NodePtr tensor_move;
   std::vector<std::pair<NodePtr, OutDataAnchorPtr>> path_to_source_node;
+  std::vector<std::pair<NodePtr, NodePtr>> pending_control_edges;
 };
 using DeleteRule = std::function<bool(TensorMoveDeleteContext &)>;
 
@@ -272,6 +274,123 @@ bool HasMultipleOutputsSharingSameInput(const NodePtr &node, const OutDataAnchor
   return false;
 }
 
+bool HasRefOutputFromInput(const NodePtr &node, const int32_t input_idx) {
+  GE_WARN_ASSERT((node) != nullptr);
+  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+    int32_t reuse_in_idx = -1;
+    if (GraphUtils::IsRefFromInput(out_anchor, reuse_in_idx) && (reuse_in_idx == input_idx)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasInplaceWriteFromInput(const NodePtr &node, const int32_t input_idx) {
+  GE_WARN_ASSERT((node) != nullptr);
+  GE_WARN_ASSERT((node->GetOpDesc()) != nullptr);
+  for (const auto &output_desc : node->GetOpDesc()->GetAllOutputsDescPtr()) {
+    int32_t inplace_input_idx = -1;
+    if (AttrUtils::GetInt(output_desc, INPLACE_SUPPORT_INPUT_INDEX, inplace_input_idx) &&
+        (inplace_input_idx == input_idx)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsBasicMultiRefBranchSafe(const NodePtr &tensor_move_node, const InDataAnchorPtr &branch_in_anchor) {
+  GE_WARN_ASSERT((tensor_move_node) != nullptr);
+  GE_WARN_ASSERT((branch_in_anchor) != nullptr);
+  const auto branch_entry = branch_in_anchor->GetOwnerNode();
+  GE_WARN_ASSERT((branch_entry) != nullptr);
+  GE_WARN_ASSERT((branch_entry->GetOpDesc()) != nullptr);
+
+  if (branch_entry->GetOwnerComputeGraph() != tensor_move_node->GetOwnerComputeGraph()) {
+    GELOGI("Branch node %s and tensor move %s are not in the same compute graph, keep tensor move.",
+           branch_entry->GetName().c_str(), tensor_move_node->GetName().c_str());
+    return false;
+  }
+  if (IsTensorMove(branch_entry) || (branch_entry->GetType() == NETOUTPUT) || NodeUtils::IsMultiBranchControlFlowOp(branch_entry)) {
+    GELOGI("Branch node %s(type %s) is not supported by basic multi-ref delete rule of tensor move %s.",
+           branch_entry->GetName().c_str(), branch_entry->GetType().c_str(), tensor_move_node->GetName().c_str());
+    return false;
+  }
+
+  const auto branch_input_idx = branch_in_anchor->GetIdx();
+  if (HasRefOutputFromInput(branch_entry, branch_input_idx)) {
+    GELOGI("Branch node %s(type %s) has ref output from input %d, keep tensor move %s.",
+           branch_entry->GetName().c_str(), branch_entry->GetType().c_str(), branch_input_idx,
+           tensor_move_node->GetName().c_str());
+    return false;
+  }
+  if (HasInplaceWriteFromInput(branch_entry, branch_input_idx)) {
+    GELOGI("Branch node %s(type %s) has inplace write from input %d, keep tensor move %s.",
+           branch_entry->GetName().c_str(), branch_entry->GetType().c_str(), branch_input_idx,
+           tensor_move_node->GetName().c_str());
+    return false;
+  }
+  if (branch_entry->GetOpDesc()->HasAttr(ATOMIC_ATTR_OUTPUT_INDEX)) {
+    GELOGI("Branch node %s(type %s) has atomic output, keep tensor move %s.",
+           branch_entry->GetName().c_str(), branch_entry->GetType().c_str(), tensor_move_node->GetName().c_str());
+    return false;
+  }
+  return true;
+}
+
+void AddPendingControlEdge(const NodePtr &from_node, const NodePtr &to_node, TensorMoveDeleteContext &ctx) {
+  if ((from_node == nullptr) || (to_node == nullptr)) {
+    GELOGW("Pending control edge has null endpoint, skip.");
+    return;
+  }
+  const auto exists = std::find_if(ctx.pending_control_edges.begin(), ctx.pending_control_edges.end(),
+                                   [&from_node, &to_node](const std::pair<NodePtr, NodePtr> &edge) {
+                                     return (edge.first == from_node) && (edge.second == to_node);
+                                   });
+  if (exists == ctx.pending_control_edges.end()) {
+    ctx.pending_control_edges.emplace_back(from_node, to_node);
+  }
+}
+
+bool TryHandleBasicMultiRefBranch(const NodePtr &tensor_move_node, const OutDataAnchorPtr &out_data_anchor,
+                                  TensorMoveDeleteContext &ctx) {
+  GE_WARN_ASSERT((tensor_move_node) != nullptr);
+  GE_WARN_ASSERT((out_data_anchor) != nullptr);
+  const auto &peer_in_anchors = out_data_anchor->GetPeerInDataAnchors();
+  std::vector<InDataAnchorPtr> branch_in_anchors;
+  bool tensor_move_is_direct_consumer = false;
+  for (const auto &peer_in_anchor : peer_in_anchors) {
+    const auto owner_node = (peer_in_anchor == nullptr) ? nullptr : peer_in_anchor->GetOwnerNode();
+    if (owner_node == tensor_move_node) {
+      tensor_move_is_direct_consumer = true;
+      continue;
+    }
+    branch_in_anchors.emplace_back(peer_in_anchor);
+  }
+  if ((!tensor_move_is_direct_consumer) || branch_in_anchors.empty()) {
+    GELOGI("Cannot find direct branch consumer for tensor move %s on source node %s out:%d.",
+           tensor_move_node->GetName().c_str(), out_data_anchor->GetOwnerNode()->GetName().c_str(), out_data_anchor->GetIdx());
+    return false;
+  }
+
+  const auto tensor_move_out_anchor = tensor_move_node->GetOutDataAnchor(0);
+  GE_WARN_ASSERT((tensor_move_out_anchor) != nullptr);
+  for (const auto &branch_in_anchor : branch_in_anchors) {
+    if (!IsBasicMultiRefBranchSafe(tensor_move_node, branch_in_anchor)) {
+      return false;
+    }
+    const auto branch_entry = branch_in_anchor->GetOwnerNode();
+    for (const auto &tensor_move_succ_in_anchor : tensor_move_out_anchor->GetPeerInDataAnchors()) {
+      GE_WARN_ASSERT((tensor_move_succ_in_anchor) != nullptr);
+      const auto tensor_move_succ = tensor_move_succ_in_anchor->GetOwnerNode();
+      GE_WARN_ASSERT((tensor_move_succ) != nullptr);
+      AddPendingControlEdge(branch_entry, tensor_move_succ, ctx);
+    }
+  }
+  GELOGI("Basic multi-ref branch of tensor move %s is safe, %zu branch consumer(s) will be serialized before tensor move successors.",
+         tensor_move_node->GetName().c_str(), branch_in_anchors.size());
+  return true;
+}
+
 /**
  * @brief 检查从TensorMove节点回溯到源节点的路径上，是否所有节点都仅有单一输出
  * @param tensor_move_node 当前的 TensorMove (数据拷贝) 节点
@@ -279,7 +398,9 @@ bool HasMultipleOutputsSharingSameInput(const NodePtr &node, const OutDataAnchor
  * @return true 路径上所有节点都只有单一输出
  * @return false 路径上存在被多处引用的节点
  */
-bool IsSourceNodeWithSinglePath(const NodePtr &tensor_move_node, const std::vector<std::pair<NodePtr, OutDataAnchorPtr>> &path_to_source_node) {
+bool IsSourceNodeWithSinglePath(const NodePtr &tensor_move_node,
+                                const std::vector<std::pair<NodePtr, OutDataAnchorPtr>> &path_to_source_node,
+                                TensorMoveDeleteContext &ctx) {
   GE_WARN_ASSERT(!path_to_source_node.empty());
 
   for (const auto &pairs : path_to_source_node) {
@@ -308,12 +429,14 @@ bool IsSourceNodeWithSinglePath(const NodePtr &tensor_move_node, const std::vect
 
     // 单输出多引用
     if (out_data_anchor->GetPeerInDataAnchors().size() > 1U) {
-      GELOGI("Out data anchor %d of node %s(type %s) has multiple peer intput data anchors, cannot delete tensor move %s.",
-             out_data_anchor->GetIdx(), node->GetName().c_str(), node->GetType().c_str(), tensor_move_node->GetName().c_str());
-      return false;
+      if (!TryHandleBasicMultiRefBranch(tensor_move_node, out_data_anchor, ctx)) {
+        GELOGI("Out data anchor %d of node %s(type %s) has multiple peer intput data anchors, cannot delete tensor move %s.",
+               out_data_anchor->GetIdx(), node->GetName().c_str(), node->GetType().c_str(), tensor_move_node->GetName().c_str());
+        return false;
+      }
     }
   }
-  GELOGI("All nodes in the path from node %s to source node %s have single output.",
+  GELOGI("All nodes in the path from node %s to source node %s pass single-path validation.",
          tensor_move_node->GetName().c_str(), path_to_source_node.back().first->GetName().c_str());
   return true;
 }
@@ -422,8 +545,8 @@ DeleteRule CheckSourceNodeReuse = [](const TensorMoveDeleteContext &ctx) {
   return true;
 };
 
-DeleteRule CheckSinglePath = [](const TensorMoveDeleteContext &ctx) {
-  return IsSourceNodeWithSinglePath(ctx.tensor_move, ctx.path_to_source_node);
+DeleteRule CheckSinglePath = [](TensorMoveDeleteContext &ctx) {
+  return IsSourceNodeWithSinglePath(ctx.tensor_move, ctx.path_to_source_node, ctx);
 };
 }
 
@@ -463,8 +586,48 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
     }
   }
 
-  GE_CHK_STATUS_RET(IsolateAndDeleteNode(node, {0}),
-                    "[Delete][Node] IsolateAndDeleteNode failed for node %s.", node->GetName().c_str());
+  std::vector<std::pair<OutControlAnchorPtr, InControlAnchorPtr>> added_control_edges;
+  added_control_edges.reserve(ctx.pending_control_edges.size());
+  for (const auto &pending_edge : ctx.pending_control_edges) {
+    const auto &from_node = pending_edge.first;
+    const auto &to_node = pending_edge.second;
+    GE_WARN_ASSERT((from_node) != nullptr);
+    GE_WARN_ASSERT((to_node) != nullptr);
+
+    const auto out_ctrl_anchor = from_node->GetOutControlAnchor();
+    const auto in_ctrl_anchor = to_node->GetInControlAnchor();
+    if ((out_ctrl_anchor == nullptr) || (in_ctrl_anchor == nullptr)) {
+      GELOGW("Control anchor is null when deleting tensor move %s: %s -> %s.",
+             node->GetName().c_str(), from_node->GetName().c_str(), to_node->GetName().c_str());
+      return SUCCESS;
+    }
+    if (out_ctrl_anchor->IsLinkedWith(in_ctrl_anchor)) {
+      continue;
+    }
+    if (GraphUtils::AddEdge(out_ctrl_anchor, in_ctrl_anchor) != GRAPH_SUCCESS) {
+      GELOGW("Add control edge failed when deleting tensor move %s: %s -> %s, rollback added edges.",
+             node->GetName().c_str(), from_node->GetName().c_str(), to_node->GetName().c_str());
+      for (const auto &added_edge : added_control_edges) {
+        (void)GraphUtils::RemoveEdge(added_edge.first, added_edge.second);
+      }
+      return SUCCESS;
+    }
+    added_control_edges.emplace_back(out_ctrl_anchor, in_ctrl_anchor);
+  }
+
+  const auto delete_ret = IsolateAndDeleteNode(node, {0});
+  if (delete_ret != SUCCESS) {
+    for (const auto &added_edge : added_control_edges) {
+      (void)GraphUtils::RemoveEdge(added_edge.first, added_edge.second);
+    }
+    GELOGE(delete_ret, "[Delete][Node] IsolateAndDeleteNode failed for node %s.", node->GetName().c_str());
+    return delete_ret;
+  }
+  if (!added_control_edges.empty()) {
+    GELOGI("Node %s(type %s) deleted with %zu control edge(s) added.", node->GetName().c_str(),
+           node->GetType().c_str(), added_control_edges.size());
+    return SUCCESS;
+  }
   GELOGI("Node %s(type %s) deleted due to redundant copy.", node->GetName().c_str(), node->GetType().c_str());
   return SUCCESS;
 }
