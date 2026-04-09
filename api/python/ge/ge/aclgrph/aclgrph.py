@@ -43,7 +43,6 @@ class ModelBuffer:
     Example:
         >>> model = aclgrph_build_model(graph, {"input_format": "ND"})
         >>> size = model.length
-        >>> data = model.to_bytes()
         >>> aclgrph_save_model("sample.om", model)
     """
 
@@ -66,14 +65,6 @@ class ModelBuffer:
     def __deepcopy__(self, memodict) -> None:
         """Deep copy is not supported."""
         raise RuntimeError("ModelBuffer does not support deepcopy")
-
-    def get_length(self) -> int:
-        """Get model buffer length.
-
-        Returns:
-            Model buffer length in bytes.
-        """
-        return int(aclgrph_lib.GeApiWrapper_ModelBuffer_GetLength(self._handle))
 
     @property
     def length(self) -> int:
@@ -104,6 +95,14 @@ class ModelBuffer:
         instance._handle = handle
         instance._owns_handle = True
         return instance
+
+    def get_length(self) -> int:
+        """Get model buffer length.
+
+        Returns:
+            Model buffer length in bytes.
+        """
+        return int(aclgrph_lib.GeApiWrapper_ModelBuffer_GetLength(self._handle))
 
 
 def _normalize_bundle_options(graph_with_options: List[GraphWithOptions]) -> List[GraphWithOptions]:

@@ -15,17 +15,6 @@
 aclgrph模块
 """
 
-from .aclgrph import (
-    GraphWithOptions,
-    ModelBuffer,
-    aclgrph_build_initialize,
-    aclgrph_build_finalize,
-    aclgrph_build_model,
-    aclgrph_save_model,
-    aclgrph_bundle_build_model,
-    aclgrph_bundle_save_model,
-)
-
 __all__ = [
     "GraphWithOptions",
     "ModelBuffer",
@@ -36,3 +25,14 @@ __all__ = [
     "aclgrph_bundle_build_model",
     "aclgrph_bundle_save_model",
 ]
+
+from .aclgrph import (
+    GraphWithOptions,
+    ModelBuffer,
+    aclgrph_build_initialize,
+    aclgrph_build_finalize,
+    aclgrph_build_model,
+    aclgrph_save_model,
+    aclgrph_bundle_build_model,
+    aclgrph_bundle_save_model,
+)

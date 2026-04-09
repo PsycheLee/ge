@@ -29,24 +29,6 @@ class AclBundleModelRunner:
         self.bundle_id = None
         self.model_ids = []
 
-    def init(self) -> None:
-        print("[Info] 初始化运行环境及数据")
-        # 初始化 acl
-        check_ret("acl.init", acl.init())
-        # 指定运行的 Device
-        check_ret("acl.rt.set_device", acl.rt.set_device(self.device_id))
-        # 从文件加载离线模型数据
-        self.bundle_id, ret = acl.mdl.bundle_load_from_file(self.model_path)
-        check_ret("acl.mdl.bundle_load_from_file", ret)
-        # 获取实际可执行的模型数
-        model_num, ret = acl.mdl.bundle_get_model_num(self.bundle_id)
-        check_ret("acl.mdl.bundle_get_model_num", ret)
-        # 获取实际可执行的模型ID
-        for index in range(model_num):
-            model_id, ret = acl.mdl.bundle_get_model_id(self.bundle_id, index)
-            check_ret("acl.mdl.bundle_get_model_id", ret)
-            self.model_ids.append(model_id)
-        print(f"[Info] Bundle 模型加载成功，子模型个数: {len(self.model_ids)}")
 
     @staticmethod
     def run_model(model_id: int, inputs):
@@ -67,6 +49,25 @@ class AclBundleModelRunner:
             release_acl_mdl_dataset(input_dataset)
             release_acl_mdl_dataset(output_dataset)
             check_ret("acl.mdl.destroy_desc", acl.mdl.destroy_desc(model_desc))
+
+    def init(self) -> None:
+        print("[Info] 初始化运行环境及数据")
+        # 初始化 acl
+        check_ret("acl.init", acl.init())
+        # 指定运行的 Device
+        check_ret("acl.rt.set_device", acl.rt.set_device(self.device_id))
+        # 从文件加载离线模型数据
+        self.bundle_id, ret = acl.mdl.bundle_load_from_file(self.model_path)
+        check_ret("acl.mdl.bundle_load_from_file", ret)
+        # 获取实际可执行的模型数
+        model_num, ret = acl.mdl.bundle_get_model_num(self.bundle_id)
+        check_ret("acl.mdl.bundle_get_model_num", ret)
+        # 获取实际可执行的模型ID
+        for index in range(model_num):
+            model_id, ret = acl.mdl.bundle_get_model_id(self.bundle_id, index)
+            check_ret("acl.mdl.bundle_get_model_id", ret)
+            self.model_ids.append(model_id)
+        print(f"[Info] Bundle 模型加载成功，子模型个数: {len(self.model_ids)}")
 
     def release(self) -> None:
         print("[Info] 释放所有资源")
