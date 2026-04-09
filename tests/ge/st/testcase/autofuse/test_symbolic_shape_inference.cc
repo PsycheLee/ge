@@ -8610,6 +8610,17 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
   EXPECT_EQ(std::string(output0.GetDim(1).Serialize().get()), "3");
 }
 
+REG_OP(TopKV2)
+    .INPUT(x, TensorType::RealNumberType())
+    .INPUT(k, TensorType::IndexNumberType())
+    .OUTPUT(values, TensorType::RealNumberType())
+    .OUTPUT(indices, TensorType::IndexNumberType())
+    .ATTR(sorted, Bool, true)
+    .ATTR(dim, Int, -1)
+    .ATTR(largest, Bool, true)
+    .ATTR(indices_dtype, Int, DT_INT32)
+    .OP_END_FACTORY_REG(TopKV2)
+
 TEST_F(SymbolicShapeInferenceST, InferShapeForTopKV2) {
   dlog_setlevel(0, 0, 0);
   auto x = builder_->CreateInput(0, "x");
@@ -8669,7 +8680,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForArgMaxWithValue) {
 
   int64_t dimension = 2;
   bool keep_dims = false;
-  auto argmaxwithvalue = es::ArgMaxWithValue(x, 2, false);
+  auto argmaxwithvalue = es::ArgMaxWithValue(x, dimension, keep_dims);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.indice, 0), 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.values, 1), 0);
   auto graph = builder_->BuildAndReset();
