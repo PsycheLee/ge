@@ -784,23 +784,23 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedMulAddN) {
   TestForElementWise("fusedMulAddN", "FusedMulAddN");
 }
 
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedMulAddN) {
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForInplaceIndexAdd) {
   TestForElementWise("inplaceIndexAdd", "InplaceIndexAdd");
 }
 
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedMulAddN) {
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForViewCopy) {
   TestForElementWise("viewCopy", "ViewCopy");
 }
 
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedMulAddN) {
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForCos) {
   TestForElementWise("cos", "Cos");
 }
 
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedMulAddN) {
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForScatterElements) {
   TestForElementWise("scatterElements", "ScatterElements");
 }
 
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedMulAddN) {
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSwish) {
   TestForElementWise("swish", "Swish");
 }
 
@@ -5769,7 +5769,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForEmbeddingHashTableLookupOr
   auto table_handle_shape2 = gert::SymbolShape({s0_2});
   auto keys_shape2 = gert::SymbolShape({s1_2, s2_2, s3_2});
   auto op_desc2 = builder.GetOrCreateOpDescPtr();
-  op_desc2->ClearIrAttrs();
   op_desc2->AppendIrAttrName("bucket_size");
   AttrUtils::SetInt(op_desc2, "bucket_size", 10);
   op_desc2->AppendIrAttrName("embedding_dim");
@@ -5789,7 +5788,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForEmbeddingHashTableLookupOr
   auto table_handle_shape3 = gert::SymbolShape({s0_3});
   auto keys_shape3 = gert::SymbolShape({s1_3, s2_3, s3_3});
   auto op_desc3 = builder.GetOrCreateOpDescPtr();
-  op_desc3->ClearIrAttrs();
   op_desc3->AppendIrAttrName("bucket_size");
   AttrUtils::SetInt(op_desc3, "bucket_size", 10);
   op_desc3->AppendIrAttrName("embedding_dim");
