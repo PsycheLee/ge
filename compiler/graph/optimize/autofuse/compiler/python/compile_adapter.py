@@ -22,9 +22,7 @@ from autofuse.ascendc_compile import str2bool
 import re
 
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
-ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
-if not os.path.exists(ASCEND_PATH):
-    ASCEND_PATH = os.getenv("ASCEND_HOME_PATH", ASCEND_PATH)
+ASCEND_PATH = os.getenv("ASCEND_HOME_PATH", "/home/zhangshengjie/Ascend/cann")
 
 def camel_to_snake(camel_str):
     # 使用正则表达式匹配大写字母
