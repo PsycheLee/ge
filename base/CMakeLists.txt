@@ -192,7 +192,6 @@ target_compile_definitions(ge_common PRIVATE
     OS_CENTOS
     google=ascend_private
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
 )
 
@@ -218,6 +217,10 @@ target_include_directories(ge_common PRIVATE
 
 target_link_options(ge_common PRIVATE
     -Wl,-Bsymbolic
+)
+
+target_link_directories(ge_common PRIVATE
+ 	${ASCEND_INSTALL_PATH}/lib64
 )
 
 target_link_libraries(ge_common
@@ -265,7 +268,6 @@ target_compile_definitions(ge_common_base PRIVATE
     OS_CENTOS
     google=ascend_private
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
@@ -292,6 +294,10 @@ target_link_options(ge_common_base PRIVATE
     -Wl,-Bsymbolic
 )
 
+target_link_directories(ge_common_base PRIVATE
+ 	${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(ge_common_base
     PRIVATE
         intf_pub
@@ -303,6 +309,7 @@ target_link_libraries(ge_common_base
         static_mmpa
         -Wl,--no-as-needed
         runtime
+        acl_rt
         graph_base
         ascend_protobuf
         c_sec
@@ -344,7 +351,6 @@ target_compile_definitions(ge_common_static PRIVATE
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
     LOG_CPP
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(ge_common_static PRIVATE
@@ -399,7 +405,6 @@ target_compile_definitions(ge_common PRIVATE
     google=ascend_private
     LOG_CPP
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(ge_common PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
@@ -464,7 +469,6 @@ target_compile_definitions(ge_common_base PRIVATE
     google=ascend_private
     LOG_CPP
     FUNC_VISIBILITY
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
@@ -501,6 +505,7 @@ target_link_libraries(ge_common_base
         ascend_protobuf_static
         -Wl,--no-as-needed
         runtime
+        acl_rt
         graph_base
         c_sec
         error_manager

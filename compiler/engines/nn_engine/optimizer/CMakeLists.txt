@@ -86,6 +86,7 @@ target_include_directories(fe PRIVATE
         ${NN_ENG_DIR}/inc/
         ${NN_ENG_DIR}/utils/
         ${NN_ENG_DIR}/fusion/
+        ${AIR_CODE_DIR}/
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc/external
@@ -111,6 +112,10 @@ target_compile_options(fe PRIVATE
 target_compile_definitions(fe PRIVATE
         $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_BLUE>
         )
+
+target_link_directories(fe PRIVATE
+        ${ASCEND_INSTALL_PATH}/lib64
+)
 
 target_link_libraries(fe PRIVATE
         intf_pub

@@ -133,7 +133,8 @@ REG_ASC_IR(RemovePad)
     .ComputeType(ge::ComputeType::kComputeElewise)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::RemovePadAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::RemovePadAscIrCodegenImpl>(),
-                            {{"T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT,
+                                              DT_BF16}}}});
 
 REG_ASC_IR(Pad)
     .Input("x", "T")
@@ -198,11 +199,12 @@ REG_ASC_IR(Cast)
 REG_ASC_IR(Abs)
     .Input("x", "T")
     .Output("y", "T")
+    .CalcTmpBufSize("CalcAbsTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT})
     .ComputeType(ge::ComputeType::kComputeElewise)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::AbsAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::AbsAscIrCodegenImpl>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32}}}});
 
 REG_ASC_IR(Exp)
     .Input("x", "T")
@@ -221,6 +223,43 @@ REG_ASC_IR(Ln)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::LnAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::LnAscIrCodegenImpl>(),
                             {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
+
+REG_ASC_IR(ArgMax)
+    .Input("x", "T")
+    .Output("y", "U")
+    .CalcTmpBufSize("CalcReduceTmpSize")
+    .DataType("T", TensorType{DT_FLOAT, DT_INT32})
+    .DataType("U", TensorType{DT_INT64})
+    .ComputeType(ge::ComputeType::kComputeReduce)
+    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::ReduceArgMaxAscIrAttImpl>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::ArgMaxAscIrCodegenImpl>(),
+                            {{"T", TensorType{DT_FLOAT, DT_INT32}}, {"U", TensorType{DT_INT64}}}});
+
+// ArgMax R轴分核 Phase1: 输入x，输出value和index
+REG_ASC_IR(ArgMaxMultiRPhase1)
+    .Input("x", "T")
+    .Output("value", "T")
+    .Output("index", "U")
+    .CalcTmpBufSize("CalcReduceTmpSize")
+    .DataType("T", TensorType{DT_FLOAT, DT_INT32})
+    .DataType("U", TensorType{DT_INT64})
+    .ComputeType(ge::ComputeType::kComputeReduce)
+    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::ReduceArgMaxMultiRPhase1AscIrAttImpl>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::ArgMaxMultiRPhase1AscIrCodegenImpl>(),
+                            {{"T", TensorType{DT_FLOAT, DT_INT32}}, {"U", TensorType{DT_INT64}}}});
+
+// ArgMax R轴分核 Phase2: 输入value和index，输出最终index
+REG_ASC_IR(ArgMaxMultiRPhase2)
+    .Input("value", "T")
+    .Input("index", "U")
+    .Output("y", "U")
+    .CalcTmpBufSize("CalcReduceTmpSize")
+    .DataType("T", TensorType{DT_FLOAT, DT_INT32})
+    .DataType("U", TensorType{DT_INT64})
+    .ComputeType(ge::ComputeType::kComputeReduce)
+    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::ReduceArgMaxMultiRPhase2AscIrAttImpl>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::ArgMaxMultiRPhase2AscIrCodegenImpl>(),
+                            {{"T", TensorType{DT_FLOAT, DT_INT32}}, {"U", TensorType{DT_INT64}}}});
 
 REG_ASC_IR(Sqrt)
     .Input("x", "T")
@@ -342,7 +381,7 @@ REG_ASC_IR(Max)
     .ComputeType(ge::ComputeType::kComputeReduce)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MaxAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MaxAscIrCodegenImpl>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32}}}});
 
 REG_ASC_IR(Sum)
     .Input("x", "T")
@@ -402,7 +441,7 @@ REG_ASC_IR(Any)
     .ComputeType(ge::ComputeType::kComputeReduce)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::AnyAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::AnyAscIrCodegenImpl>(),
-                            {{"T", TensorType{DT_FLOAT}}}});
+                            {{"T", TensorType{DT_FLOAT, DT_INT32}}}});
 
 REG_ASC_IR(All)
     .Input("x", "T")
@@ -477,16 +516,27 @@ REG_ASC_IR(Maximum)
                             {{"T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT}}}});
 
 REG_ASC_IR(TrueDiv)
+    .Input("x1", "T1")
+    .Input("x2", "T1")
+    .Output("y", "T2")
+    .CalcTmpBufSize("CalcTrueDivTmpSize")
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32})
+    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::TrueDivAscIrAttImpl>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::TrueDivAscIrCodegenImpl>(),
+                            {{"T1", OrderedTensorTypeList{DT_FLOAT16, DT_FLOAT, DT_INT32}},
+                             {"T2", OrderedTensorTypeList{DT_FLOAT16, DT_FLOAT, DT_FLOAT}}}});
+
+REG_ASC_IR(Remainder)
     .Input("x1", "T")
     .Input("x2", "T")
     .Output("y", "T")
-    .CalcTmpBufSize("CalcTrueDivTmpSize")
+    .CalcTmpBufSize("CalcRemainderTmpSize")
     .ComputeType(ge::ComputeType::kComputeElewise)
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT})
-    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::TrueDivAscIrAttImpl>(),
-                            ge::ascir::AscIrImplCreator<ge::ascir::TrueDivAscIrCodegenImpl>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
-
+    .DataType("T", TensorType{DT_FLOAT, DT_INT32})
+    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::RemainderAscIrAttImpl>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::RemainderAscIrCodegenImpl>(),
+                            {{"T", TensorType{DT_FLOAT, DT_INT32}}}});
 // todo:LogicalOr DT_INT64 后面根据需要放开
 REG_ASC_IR(LogicalOr)
     .Input("x1", "T1")
