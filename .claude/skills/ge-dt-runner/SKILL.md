@@ -1,5 +1,5 @@
 ---
-name: ge-ut-st
+name: ge-dt-runner
 description: 编译和运行 GE (Graph Engine) 项目的单元测试(UT)和系统测试(ST)。当用户需要编译或运行 GE 项目的 UT/ST 用例时使用此 skill。适用场景包括编译特定的测试目标、运行特定的测试用例、处理测试相关的依赖和环境配置，用户的指令可能是编译并运行测试，运行用例，执行用例，测试用例等，优先使用该skill
 ---
 
@@ -14,11 +14,11 @@ description: 编译和运行 GE (Graph Engine) 项目的单元测试(UT)和系�
 
 #### 2.1 检查已保存的路径配置
 
-配置文件路径：`~/.config/ge-ut-st/config.json`
+配置文件路径：`~/.config/ge-dt-runner/config.json`
 
 首先检查配置文件是否存在并读取已保存的路径：
 ```bash
-cat ~/.config/ge-ut-st/config.json 2>/dev/null
+cat ~/.config/ge-dt-runner/config.json 2>/dev/null
 ```
 
 **如果存在已保存的路径**，直接使用该路径，跳过路径选择流程。
@@ -52,8 +52,8 @@ ls ${ASCEND_INSTALL_PATH}
 
 如果用户选择"记住我的选择"，保存配置：
 ```bash
-mkdir -p ~/.config/ge-ut-st
-cat > ~/.config/ge-ut-st/config.json << 'EOF'
+mkdir -p ~/.config/ge-dt-runner
+cat > ~/.config/ge-dt-runner/config.json << 'EOF'
 {
   "cann_toolkit_base_path": "<用户输入的基础路径，例如 /home/ge/Ascend>",
   "cann_toolkit_path": "<完整路径，例如 /home/ge/Ascend/ascend-toolkit/latest/>"
