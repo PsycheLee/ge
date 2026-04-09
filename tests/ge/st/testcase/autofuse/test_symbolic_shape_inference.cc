@@ -8484,7 +8484,7 @@ TEST_F(SymbolicShapeInferenceST, test_batchmatmulv3_infershape) {
   auto data1 = builder_->CreateInput(1, "data_1");
   data1.SetOriginSymbolShape(std::vector<const char *>({ "s2", "s4", "s3"}));
 
-  auto bmmv3 = es::BatchMatMulV3(data0, data1, nullptr, nullptr, false, false, 0);
+  auto bmmv3 = es::BatchMatMulV3(data0, data1, nullptr, nullptr, false, false, 0, false);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(bmmv3, 0), 0);
 
   auto graph = builder_->BuildAndReset();
@@ -8613,9 +8613,11 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTopKV2) {
   dlog_setlevel(0, 0, 0);
   auto x = builder_->CreateInput(0, "x");
-  auto k = builder_->CreateInput(1, "k");
+
   x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
-  k.SetOriginSymbolShape(std::vector<const char *>({}));
+  std::vector<int32_t> const_data0 = {2};
+  std::vector<int64_t> const_dim = {1};
+  auto k = builder_->CreateConst(const_data0, const_dim);
 
   ASSERT_NE(x.GetCTensorHolder(), nullptr);
   ASSERT_NE(k.GetCTensorHolder(), nullptr);
@@ -8667,7 +8669,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForArgMaxWithValue) {
 
   int64_t dimension = 2;
   bool keep_dims = false;
-  auto argmaxwithvalue = es::ArgMaxWithValue(x, dimension, keep_dims);
+  auto argmaxwithvalue = es::ArgMaxWithValue(x, 2, false);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.indice, 0), 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.values, 1), 0);
   auto graph = builder_->BuildAndReset();
