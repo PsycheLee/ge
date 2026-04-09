@@ -107,6 +107,23 @@ Codegen 层当前负责：
 
 这意味着第一阶段不应将 `EnsureStableArtifactsReady()` 这类职责直接下沉到 ATT 内部执行，而应由上层调用者基于 ATT 输出结果来完成。
 
+### 3.5 Python 分层约束（本轮新增）
+为保证后续可拆文件解耦，stable artifact 生命周期按如下分层：
+
+- `compile_adapter.py`：stable artifact 领域层（目录、状态、落盘、bisheng 编译、ar 打包）
+  - 目录/状态：`get_*root/get_*flag/lock`
+  - 生命周期入口：`prepare_stable_solver_artifact(...)`
+  - 构建执行：`build_stable_solver_library(...)`
+  - 子步骤：`write_stable_solver_files / compile_stable_solver_objects / archive_stable_solver_library`
+- `asc_codegen_compile.py`：TF 场景编排层，不实现构建细节，仅复用 `compile_adapter.py` API
+  - `pyautofuse/host_code_generator` 通过保留字段把 `stable_solver_files` 透传到 Python
+  - TF 编排层只负责提取该字段并调用 `prepare_stable_solver_artifact(...)`
+- `ascendc_compile.py`：inductor 路径编译层，保持 bisheng 直编，不引入 cmake 依赖
+
+该分层要求：
+- 任何 stable `.a` 构建细节不在 TF 编排层重复实现
+- 未来若拆分独立脚本，仅迁移 `compile_adapter.py` 领域层函数，不影响 TF/inductor 调用层
+
 ---
 
 ## 4. 设计原则
