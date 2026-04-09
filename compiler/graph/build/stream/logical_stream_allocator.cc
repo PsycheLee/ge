@@ -1069,6 +1069,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
       auto op_desc = node->GetOpDesc();
       GE_CHECK_NOTNULL(op_desc);
       op_desc->SetStreamId(next_stream_id);
+      str += (std::to_string(op_desc->GetId()) + " ");
     }
     GELOGI("stream %d, set as: %d, nodes: %s", si++, next_stream_id, str.c_str());
     next_stream_id++;
