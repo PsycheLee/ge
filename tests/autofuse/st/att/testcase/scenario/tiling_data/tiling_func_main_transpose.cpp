@@ -23,11 +23,11 @@ void PrintResult(graph_normalTilingData &tilingData) {
 int main() {
   graph_normalTilingData tilingData;
   tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
+  tilingData.set_ub_size(34078720);
   tilingData.set_s0(16);
-  tilingData.set_s1(16);
-  tilingData.set_s2(16);
-  tilingData.set_s3(16);
+  tilingData.set_s1(32);
+  tilingData.set_s2(128);
+  tilingData.set_s3(128);
 
   if (GetTiling(tilingData)) {
     PrintResult(tilingData);

@@ -63,6 +63,8 @@ inline void GenerateOpMainFile(const std::string &op_name, const std::string &ti
   oss << "\n";
   oss << "int main() {\n";
   oss << "    graph_normalTilingData tilingData;\n";
+  oss << "    tilingData.set_block_dim(64);\n";
+  oss << "    tilingData.set_ub_size(34078720);\n";
   oss << "    if (GetTiling(tilingData)) {\n";
   oss << "        PrintResult(tilingData);\n";
   oss << "    } else {\n";
@@ -541,7 +543,7 @@ void GenerateAndWriteTilingData(const ascir::FusedScheduledResult &fused_result,
   FusedParsedScheduleResult all_model_infos;
   GetModelInfoMap(fused_result, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
   EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
@@ -599,7 +601,7 @@ void WriteTransposeTilingFiles(const ascir::FusedScheduledResult &fused_result,
   FusedParsedScheduleResult all_model_infos;
   GetModelInfoMap(fused_result, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
   EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
@@ -679,7 +681,7 @@ ge::Status WriteSoftmaxTilingFiles(const ascir::FusedScheduledResult &fused_sche
   FusedParsedScheduleResult all_model_infos;
   GE_ASSERT_SUCCESS(GetModelInfoMap(fused_schedule_result, options, all_model_infos));
   generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
   GE_ASSERT_SUCCESS(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res));
@@ -964,7 +966,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   WriteTilingFuncFile(tiling_func, "FlashSoftmax");
   GenerateAndWriteTilingData(fused_scheduled_results, options, "FlashSoftmax", "graph_normal");
   GenerateOpMainFile("softmax", "FlashSoftmax_tiling_data");
-  CopyStubsAndCompile("tiling_func_main_softmax.cpp", "flash_softmax_tiling_func.cpp", "tiling_func_main_softmax");
+  CopyStubsAndCompile("tiling_func_main_softmax.cpp", "FlashSoftmax_tiling_func.cpp", "tiling_func_main_softmax");
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -1071,7 +1073,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   WriteTilingFuncFile(tiling_func, "FlashSoftmax");
   GenerateAndWriteTilingData(fused_scheduled_results, options, "FlashSoftmax", "graph_normal");
   GenerateOpMainFile("softmax_var", "FlashSoftmax_tiling_data");
-  CopyStubsAndCompile("tiling_func_main_softmax_var.cpp", "flash_softmax_tiling_func.cpp", "tiling_func_main_softmax");
+  CopyStubsAndCompile("tiling_func_main_softmax_var.cpp", "FlashSoftmax_tiling_func.cpp", "tiling_func_main_softmax");
   unsetenv("AUTOFUSE_DFX_FLAGS");
   unsetenv("AUTOFUSE_FLAGS");
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
@@ -1125,7 +1127,7 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   WriteTilingFuncFile(tiling_func, "MatMul");
   GenerateAndWriteTilingData(fused_scheduled_results, options, "MatMul", "graph_normal");
   GenerateOpMainFile("mat_mul", "MatMul_tiling_data");
-  CopyStubsAndCompile("tiling_func_main_mat_mul.cpp", "mat_mul_tiling_func.cpp", "tiling_func_main_mat_mul");
+  CopyStubsAndCompile("tiling_func_main_mat_mul.cpp", "MatMul_tiling_func.cpp", "tiling_func_main_mat_mul");
 }
 
 // ============================================================================
