@@ -784,6 +784,26 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedMulAddN) {
   TestForElementWise("fusedMulAddN", "FusedMulAddN");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForInplaceIndexAdd) {
+  TestForElementWise("inplaceIndexAdd", "InplaceIndexAdd");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForViewCopy) {
+  TestForElementWise("viewCopy", "ViewCopy");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForCos) {
+  TestForElementWise("cos", "Cos");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForScatterElements) {
+  TestForElementWise("scatterElements", "ScatterElements");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSwish) {
+  TestForElementWise("swish", "Swish");
+}
+
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   {
     ShapeEnvAttr shape_env;
@@ -5631,4 +5651,462 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlattenV2) {
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
 }
+
+void EXPECT_BatchMatMulV3TestCommon(const gert::SymbolShape &x1, const gert::SymbolShape &x2, bool adj_x1, bool adj_x2,
+                                    const gert::SymbolShape &expect_out, graphStatus expect_status) {
+  auto func = GetInferFunc("BatchMatMulV3");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("BatchMatMulV3", "batchmatmulv3");
+
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("adj_x1");
+  op_desc->AppendIrAttrName("adj_x2");
+  AttrUtils::SetBool(op_desc, "adj_x1", adj_x1);
+  AttrUtils::SetBool(op_desc, "adj_x2", adj_x2);
+
+  auto infer_context = builder.AppendInputSymbolTensor(x1).AppendInputSymbolTensor(x2).OutputNum(1).Build();
+  ASSERT_TRUE(func.first(infer_context) == expect_status);
+  if (expect_status != GRAPH_SUCCESS) {
+    return;
+  }
+  auto out_shape = infer_context->GetOutputSymbolShape(0);
+  ASSERT_TRUE(*out_shape == expect_out);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBatchMatMulV3) {
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
+
+    auto c1 = Symbol(1);
+    // x1, x2仅有1维
+    EXPECT_BatchMatMulV3TestCommon(gert::SymbolShape({s0}), gert::SymbolShape({s0}), false, false,
+                                   gert::SymbolShape({c1, c1}), GRAPH_SUCCESS);
+
+    // 两个张量维度不同
+    EXPECT_BatchMatMulV3TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), false,
+                                   false, gert::SymbolShape({s0, s1, s2, s3, s3}), GRAPH_SUCCESS);
+
+    EXPECT_BatchMatMulV3TestCommon(gert::SymbolShape({s2, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false,
+                                   false, gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+    // x1可广播
+    EXPECT_BatchMatMulV3TestCommon(gert::SymbolShape({c1, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false,
+                                   false, gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+
+    // adj为true
+    EXPECT_BatchMatMulV3TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), true, true,
+                                   gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+  }
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
+    auto kThree = ge::Symbol(3);
+
+    EXPECT_BatchMatMulV3TestCommon(gert::SymbolShape({s0, kThree, s1}), gert::SymbolShape({s2, s3, s4}), false, false,
+                                   gert::SymbolShape({s2, kThree, s4}), GRAPH_SUCCESS);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 3);
+    const std::set<std::string> expect_guard = {"ExpectEq(1, s0)", "ExpectNe(1, s2)", "ExpectNe(s0, s2)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_infos.size(), 1);
+    const std::set<std::string> assert_guard = {"ExpectEq(s1, s3)"};
+    for (auto &iter : assert_infos) {
+      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+    }
+  }
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForEmbeddingHashTableLookupOrInsert) {
+  const auto func = GetInferFunc("EmbeddingHashTableLookupOrInsert");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("EmbeddingHashTableLookupOrInsert", "embeddinghashtablelookuporinsert");
+
+  // 正常场景1：
+  // table_handle_shape={s0}  keys_shape={s1, s2, s3} bucket_size=10 embedding_dim=3
+  // 期望out_shape={s1 * s2 * s3, 3}
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+  auto table_handle_shape = gert::SymbolShape({s0});
+  auto keys_shape = gert::SymbolShape({s1, s2, s3});
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("bucket_size");
+  AttrUtils::SetInt(op_desc, "bucket_size", 10);
+  op_desc->AppendIrAttrName("embedding_dim");
+  AttrUtils::SetInt(op_desc, "embedding_dim", 3);
+  auto infer_context =
+      builder.AppendInputSymbolTensor(table_handle_shape).AppendInputSymbolTensor(keys_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s1 * s2 * s3, Symbol(3)});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTopKV2) {
+  const auto func = GetInferFunc("TopKV2");
+  ASSERT_TRUE(func.first != nullptr);
+
+  // 正常场景1：
+  // x_shape={s0, s1, s2, s3} k=2 dim=2
+  // 期望out_shape={s0, s1, 2, s3}
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape = gert::SymbolShape({s0, s1, s2, s3});
+  auto k_value = std::vector<ge::Expression>{Symbol(2)};
+  
+  InferSymbolShapeContextTestBuilder builder("TopKV2", "topkv2");
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("sorted");
+  AttrUtils::SetBool(op_desc, "sorted", true);
+  op_desc->AppendIrAttrName("dim");
+  AttrUtils::SetInt(op_desc, "dim", 2);
+  op_desc->AppendIrAttrName("largest");
+  AttrUtils::SetBool(op_desc, "largest", true);
+  op_desc->AppendIrAttrName("indices_dtype");
+  AttrUtils::SetInt(op_desc, "indices_dtype", 3);
+  
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                             .AppendInputSymbolTensor(gert::SymbolShape(), true, &k_value)
+                             .OutputNum(2)
+                             .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1, Symbol(2), s3});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
+  
+  // 正常场景2：使用负维度
+  // x_shape={s0, s1, s2, s3} k=3 dim=-1
+  // 期望out_shape={s0, s1, s2, 3}
+  ShapeEnvAttr shape_env2;
+  ShapeEnvGuarder guarder2(&shape_env2);
+  auto s0_2 = shape_env2.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_2 = shape_env2.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2_2 = shape_env2.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3_2 = shape_env2.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_2 = gert::SymbolShape({s0_2, s1_2, s2_2, s3_2});
+  auto k_value_2 = std::vector<ge::Expression>{Symbol(3)};
+  
+  InferSymbolShapeContextTestBuilder builder2("TopKV2", "topkv2_2");
+  auto op_desc2 = builder2.GetOrCreateOpDescPtr();
+  op_desc2->AppendIrAttrName("sorted");
+  AttrUtils::SetBool(op_desc2, "sorted", true);
+  op_desc2->AppendIrAttrName("dim");
+  AttrUtils::SetInt(op_desc2, "dim", -1);
+  op_desc2->AppendIrAttrName("largest");
+  AttrUtils::SetBool(op_desc2, "largest", true);
+  op_desc2->AppendIrAttrName("indices_dtype");
+  AttrUtils::SetInt(op_desc2, "indices_dtype", 3);
+  
+  auto infer_context2 = builder2.AppendInputSymbolTensor(x_shape_2)
+                              .AppendInputSymbolTensor(gert::SymbolShape(), true, &k_value_2)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context2), ge::GRAPH_SUCCESS);
+  auto expect_shape2 = gert::SymbolShape({s0_2, s1_2, s2_2, Symbol(3)});
+  ASSERT_EQ(infer_context2->GetOutputSymbolShape(0)->GetDims(), expect_shape2.GetDims());
+  ASSERT_EQ(infer_context2->GetOutputSymbolShape(1)->GetDims(), expect_shape2.GetDims());
+  
+  // 异常场景1：维度越界
+  // x_shape={s0, s1, s2, s3} k=2 dim=4 (超出维度范围)
+  ShapeEnvAttr shape_env3;
+  ShapeEnvGuarder guarder3(&shape_env3);
+  auto s0_3 = shape_env3.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_3 = shape_env3.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2_3 = shape_env3.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3_3 = shape_env3.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_3 = gert::SymbolShape({s0_3, s1_3, s2_3, s3_3});
+  auto k_value_3 = std::vector<ge::Expression>{Symbol(2)};
+  
+  InferSymbolShapeContextTestBuilder builder3("TopKV2", "topkv2_3");
+  auto op_desc3 = builder3.GetOrCreateOpDescPtr();
+  op_desc3->AppendIrAttrName("sorted");
+  AttrUtils::SetBool(op_desc3, "sorted", true);
+  op_desc3->AppendIrAttrName("dim");
+  AttrUtils::SetInt(op_desc3, "dim", 4);  // 超出维度范围
+  op_desc3->AppendIrAttrName("largest");
+  AttrUtils::SetBool(op_desc3, "largest", true);
+  op_desc3->AppendIrAttrName("indices_dtype");
+  AttrUtils::SetInt(op_desc3, "indices_dtype", 3);
+  
+  auto infer_context3 = builder3.AppendInputSymbolTensor(x_shape_3)
+                              .AppendInputSymbolTensor(gert::SymbolShape(), true, &k_value_3)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context3), ge::PARAM_INVALID);
+  
+  // 异常场景2：k值大于维度大小
+  // x_shape={s0, s1, 3, s3} k=4 dim=2 (k > 维度大小)
+  ShapeEnvAttr shape_env4;
+  ShapeEnvGuarder guarder4(&shape_env4);
+  auto s0_4 = shape_env4.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_4 = shape_env4.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s3_4 = shape_env4.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_4 = gert::SymbolShape({s0_4, s1_4, Symbol(3), s3_4});
+  auto k_value_4 = std::vector<ge::Expression>{Symbol(4)};  // k=4 > 维度大小3
+  
+  InferSymbolShapeContextTestBuilder builder4("TopKV2", "topkv2_4");
+  auto op_desc4 = builder4.GetOrCreateOpDescPtr();
+  op_desc4->AppendIrAttrName("sorted");
+  AttrUtils::SetBool(op_desc4, "sorted", true);
+  op_desc4->AppendIrAttrName("dim");
+  AttrUtils::SetInt(op_desc4, "dim", 2);
+  op_desc4->AppendIrAttrName("largest");
+  AttrUtils::SetBool(op_desc4, "largest", true);
+  op_desc4->AppendIrAttrName("indices_dtype");
+  AttrUtils::SetInt(op_desc4, "indices_dtype", 3);
+  
+  auto infer_context4 = builder4.AppendInputSymbolTensor(x_shape_4)
+                              .AppendInputSymbolTensor(gert::SymbolShape(), true, &k_value_4)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context4), ge::PARAM_INVALID);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMaxWithValue) {
+  const auto func = GetInferFunc("ArgMaxWithValue");
+  ASSERT_TRUE(func.first != nullptr);
+
+  // 正常场景1：keep_dims=false
+  // x_shape={s0, s1, s2, s3} dimension=2 keep_dims=false
+  // 期望out_shape={s0, s1, s3}
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape = gert::SymbolShape({s0, s1, s2, s3});
+  
+  InferSymbolShapeContextTestBuilder builder("ArgMaxWithValue", "argmaxwithvalue");
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("dimension");
+  AttrUtils::SetInt(op_desc, "dimension", 2);
+  op_desc->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc, "keep_dims", false);
+  op_desc->AppendIrAttrName("indice_dtype");
+  AttrUtils::SetInt(op_desc, "indice_dtype", 3);
+  
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                             .OutputNum(2)
+                             .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1, s3});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
+  
+  // 正常场景2：keep_dims=true
+  // x_shape={s0, s1, s2, s3} dimension=2 keep_dims=true
+  // 期望out_shape={s0, s1, 1, s3}
+  ShapeEnvAttr shape_env2;
+  ShapeEnvGuarder guarder2(&shape_env2);
+  auto s0_2 = shape_env2.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_2 = shape_env2.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2_2 = shape_env2.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3_2 = shape_env2.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_2 = gert::SymbolShape({s0_2, s1_2, s2_2, s3_2});
+  
+  InferSymbolShapeContextTestBuilder builder2("ArgMaxWithValue", "argmaxwithvalue_2");
+  auto op_desc2 = builder2.GetOrCreateOpDescPtr();
+  op_desc2->AppendIrAttrName("dimension");
+  AttrUtils::SetInt(op_desc2, "dimension", 2);
+  op_desc2->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc2, "keep_dims", true);
+  op_desc2->AppendIrAttrName("indice_dtype");
+  AttrUtils::SetInt(op_desc2, "indice_dtype", 3);
+  
+  auto infer_context2 = builder2.AppendInputSymbolTensor(x_shape_2)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context2), ge::GRAPH_SUCCESS);
+  auto expect_shape2 = gert::SymbolShape({s0_2, s1_2, kSymbolOne, s3_2});
+  ASSERT_EQ(infer_context2->GetOutputSymbolShape(0)->GetDims(), expect_shape2.GetDims());
+  ASSERT_EQ(infer_context2->GetOutputSymbolShape(1)->GetDims(), expect_shape2.GetDims());
+  
+  // 正常场景3：使用负维度
+  // x_shape={s0, s1, s2, s3} dimension=-1 keep_dims=false
+  // 期望out_shape={s0, s1, s2}
+  ShapeEnvAttr shape_env3;
+  ShapeEnvGuarder guarder3(&shape_env3);
+  auto s0_3 = shape_env3.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_3 = shape_env3.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2_3 = shape_env3.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3_3 = shape_env3.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_3 = gert::SymbolShape({s0_3, s1_3, s2_3, s3_3});
+  
+  InferSymbolShapeContextTestBuilder builder3("ArgMaxWithValue", "argmaxwithvalue_3");
+  auto op_desc3 = builder3.GetOrCreateOpDescPtr();
+  op_desc3->AppendIrAttrName("dimension");
+  AttrUtils::SetInt(op_desc3, "dimension", -1);
+  op_desc3->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc3, "keep_dims", false);
+  op_desc3->AppendIrAttrName("indice_dtype");
+  AttrUtils::SetInt(op_desc3, "indice_dtype", 3);
+  
+  auto infer_context3 = builder3.AppendInputSymbolTensor(x_shape_3)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context3), ge::GRAPH_SUCCESS);
+  auto expect_shape3 = gert::SymbolShape({s0_3, s1_3, s2_3});
+  ASSERT_EQ(infer_context3->GetOutputSymbolShape(0)->GetDims(), expect_shape3.GetDims());
+  ASSERT_EQ(infer_context3->GetOutputSymbolShape(1)->GetDims(), expect_shape3.GetDims());
+  
+  // 异常场景：维度越界
+  // x_shape={s0, s1, s2, s3} dimension=4 (超出维度范围)
+  ShapeEnvAttr shape_env4;
+  ShapeEnvGuarder guarder4(&shape_env4);
+  auto s0_4 = shape_env4.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_4 = shape_env4.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2_4 = shape_env4.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3_4 = shape_env4.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_4 = gert::SymbolShape({s0_4, s1_4, s2_4, s3_4});
+  
+  InferSymbolShapeContextTestBuilder builder4("ArgMaxWithValue", "argmaxwithvalue_4");
+  auto op_desc4 = builder4.GetOrCreateOpDescPtr();
+  op_desc4->AppendIrAttrName("dimension");
+  AttrUtils::SetInt(op_desc4, "dimension", 4);  // 超出维度范围
+  op_desc4->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc4, "keep_dims", false);
+  op_desc4->AppendIrAttrName("indice_dtype");
+  AttrUtils::SetInt(op_desc4, "indice_dtype", 3);
+  
+  auto infer_context4 = builder4.AppendInputSymbolTensor(x_shape_4)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context4), ge::PARAM_INVALID);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMinWithValue) {
+  const auto func = GetInferFunc("ArgMinWithValue");
+  ASSERT_TRUE(func.first != nullptr);
+
+  // 正常场景1：keep_dims=false
+  // x_shape={s0, s1, s2, s3} dimension=2 keep_dims=false
+  // 期望out_shape={s0, s1, s3}
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape = gert::SymbolShape({s0, s1, s2, s3});
+  
+  InferSymbolShapeContextTestBuilder builder("ArgMinWithValue", "argminwithvalue");
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("dimension");
+  AttrUtils::SetInt(op_desc, "dimension", 2);
+  op_desc->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc, "keep_dims", false);
+  op_desc->AppendIrAttrName("indice_dtype");
+  AttrUtils::SetInt(op_desc, "indice_dtype", 3);
+  
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                             .OutputNum(2)
+                             .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1, s3});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
+  
+  // 正常场景2：keep_dims=true
+  // x_shape={s0, s1, s2, s3} dimension=2 keep_dims=true
+  // 期望out_shape={s0, s1, 1, s3}
+  ShapeEnvAttr shape_env2;
+  ShapeEnvGuarder guarder2(&shape_env2);
+  auto s0_2 = shape_env2.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_2 = shape_env2.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2_2 = shape_env2.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3_2 = shape_env2.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_2 = gert::SymbolShape({s0_2, s1_2, s2_2, s3_2});
+  
+  InferSymbolShapeContextTestBuilder builder2("ArgMinWithValue", "argminwithvalue_2");
+  auto op_desc2 = builder2.GetOrCreateOpDescPtr();
+  op_desc2->AppendIrAttrName("dimension");
+  AttrUtils::SetInt(op_desc2, "dimension", 2);
+  op_desc2->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc2, "keep_dims", true);
+  op_desc2->AppendIrAttrName("indice_dtype");
+  AttrUtils::SetInt(op_desc2, "indice_dtype", 3);
+  
+  auto infer_context2 = builder2.AppendInputSymbolTensor(x_shape_2)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context2), ge::GRAPH_SUCCESS);
+  auto expect_shape2 = gert::SymbolShape({s0_2, s1_2, kSymbolOne, s3_2});
+  ASSERT_EQ(infer_context2->GetOutputSymbolShape(0)->GetDims(), expect_shape2.GetDims());
+  ASSERT_EQ(infer_context2->GetOutputSymbolShape(1)->GetDims(), expect_shape2.GetDims());
+  
+  // 正常场景3：使用负维度
+  // x_shape={s0, s1, s2, s3} dimension=-1 keep_dims=false
+  // 期望out_shape={s0, s1, s2}
+  ShapeEnvAttr shape_env3;
+  ShapeEnvGuarder guarder3(&shape_env3);
+  auto s0_3 = shape_env3.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_3 = shape_env3.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2_3 = shape_env3.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3_3 = shape_env3.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_3 = gert::SymbolShape({s0_3, s1_3, s2_3, s3_3});
+  
+  InferSymbolShapeContextTestBuilder builder3("ArgMinWithValue", "argminwithvalue_3");
+  auto op_desc3 = builder3.GetOrCreateOpDescPtr();
+  op_desc3->AppendIrAttrName("dimension");
+  AttrUtils::SetInt(op_desc3, "dimension", -1);
+  op_desc3->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc3, "keep_dims", false);
+  op_desc3->AppendIrAttrName("indice_dtype");
+  AttrUtils::SetInt(op_desc3, "indice_dtype", 3);
+  
+  auto infer_context3 = builder3.AppendInputSymbolTensor(x_shape_3)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context3), ge::GRAPH_SUCCESS);
+  auto expect_shape3 = gert::SymbolShape({s0_3, s1_3, s2_3});
+  ASSERT_EQ(infer_context3->GetOutputSymbolShape(0)->GetDims(), expect_shape3.GetDims());
+  ASSERT_EQ(infer_context3->GetOutputSymbolShape(1)->GetDims(), expect_shape3.GetDims());
+  
+  // 异常场景：维度越界
+  // x_shape={s0, s1, s2, s3} dimension=4 (超出维度范围)
+  ShapeEnvAttr shape_env4;
+  ShapeEnvGuarder guarder4(&shape_env4);
+  auto s0_4 = shape_env4.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1_4 = shape_env4.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2_4 = shape_env4.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3_4 = shape_env4.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto x_shape_4 = gert::SymbolShape({s0_4, s1_4, s2_4, s3_4});
+  
+  InferSymbolShapeContextTestBuilder builder4("ArgMinWithValue", "argminwithvalue_4");
+  auto op_desc4 = builder4.GetOrCreateOpDescPtr();
+  op_desc4->AppendIrAttrName("dimension");
+  AttrUtils::SetInt(op_desc4, "dimension", 4);  // 超出维度范围
+  op_desc4->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc4, "keep_dims", false);
+  op_desc4->AppendIrAttrName("indice_dtype");
+  AttrUtils::SetInt(op_desc4, "indice_dtype", 3);
+  
+  auto infer_context4 = builder4.AppendInputSymbolTensor(x_shape_4)
+                              .OutputNum(2)
+                              .Build();
+  ASSERT_EQ(func.first(infer_context4), ge::PARAM_INVALID);
+}
+
 } // namespace ge

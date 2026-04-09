@@ -66,5 +66,10 @@ IMPL_OP_INFER_SYMBOL_SHAPE_INNER(FusedMulAddN).InferSymbolShape(InferShape4Eleme
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Softplus).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNInferenceD).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Adds).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(InplaceIndexAdd).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ViewCopy).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Cos).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ScatterElements).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Swish).InferSymbolShape(InferShape4ElementWise);
 } // namespace
 } // namespace ge
