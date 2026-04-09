@@ -18,7 +18,7 @@ from ._lib_loader import load_lib_from_path
 
 LIB_NAME = "libgraph_wrapper.so"
 _dir = os.path.dirname(os.path.abspath(__file__))
-aclgrph_wrapper_lib = load_lib_from_path(LIB_NAME, _dir)
+aclgrph_lib = load_lib_from_path(LIB_NAME, _dir)
 
 # 常用C类型别名
 c_void_p = ctypes.c_void_p
@@ -40,51 +40,48 @@ ModelBufferDataPtr = ctypes.POINTER(ModelBufferData)
 
 # ============ Aclgrph C API ============
 
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildInitialize.argtypes = [c_p_to_char_p, c_p_to_char_p, c_int]
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildInitialize.restype = c_int
+aclgrph_lib.GeApiWrapper_aclgrphBuildInitialize.argtypes = [c_p_to_char_p, c_p_to_char_p, c_int]
+aclgrph_lib.GeApiWrapper_aclgrphBuildInitialize.restype = c_int
 
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildFinalize.argtypes = []
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildFinalize.restype = None
+aclgrph_lib.GeApiWrapper_aclgrphBuildFinalize.argtypes = []
+aclgrph_lib.GeApiWrapper_aclgrphBuildFinalize.restype = None
 
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildModel.argtypes = [
+aclgrph_lib.GeApiWrapper_aclgrphBuildModel.argtypes = [
     c_void_p, c_p_to_char_p, c_p_to_char_p, c_int, ctypes.POINTER(ModelBufferDataPtr),
 ]
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildModel.restype = c_int
+aclgrph_lib.GeApiWrapper_aclgrphBuildModel.restype = c_int
 
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphSaveModel.argtypes = [c_char_p, ModelBufferDataPtr]
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphSaveModel.restype = c_int
+aclgrph_lib.GeApiWrapper_aclgrphSaveModel.argtypes = [c_char_p, ModelBufferDataPtr]
+aclgrph_lib.GeApiWrapper_aclgrphSaveModel.restype = c_int
 
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleBuildModel.argtypes = [
+aclgrph_lib.GeApiWrapper_aclgrphBundleBuildModel.argtypes = [
     c_p_to_void_p, c_pp_to_char_p, c_pp_to_char_p, c_p_to_int, c_int, ctypes.POINTER(ModelBufferDataPtr),
 ]
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleBuildModel.restype = c_int
+aclgrph_lib.GeApiWrapper_aclgrphBundleBuildModel.restype = c_int
 
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleSaveModel.argtypes = [c_char_p, ModelBufferDataPtr]
-aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleSaveModel.restype = c_int
+aclgrph_lib.GeApiWrapper_aclgrphBundleSaveModel.argtypes = [c_char_p, ModelBufferDataPtr]
+aclgrph_lib.GeApiWrapper_aclgrphBundleSaveModel.restype = c_int
 
-aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_Destroy.argtypes = [ModelBufferDataPtr]
-aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_Destroy.restype = None
+aclgrph_lib.GeApiWrapper_ModelBuffer_Destroy.argtypes = [ModelBufferDataPtr]
+aclgrph_lib.GeApiWrapper_ModelBuffer_Destroy.restype = None
 
-aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_GetLength.argtypes = [ModelBufferDataPtr]
-aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_GetLength.restype = c_uint64
-
-aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_GetDataPtr.argtypes = [ModelBufferDataPtr]
-aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_GetDataPtr.restype = c_void_p
+aclgrph_lib.GeApiWrapper_ModelBuffer_GetLength.argtypes = [ModelBufferDataPtr]
+aclgrph_lib.GeApiWrapper_ModelBuffer_GetLength.restype = c_uint64
 
 
-def get_aclgrph_wrapper_lib():
-    """Get the Aclgrph API wrapper library handle.
+def get_aclgrph_lib():
+    """Get the Aclgrph wrapper library handle.
 
     Returns:
         ctypes.CDLL: The loaded libgraph_wrapper.so library handle.
     """
-    return aclgrph_wrapper_lib
+    return aclgrph_lib
 
 
-def is_aclgrph_wrapper_lib_loaded():
-    """Check if Aclgrph API library is loaded.
+def is_aclgrph_lib_loaded():
+    """Check if Aclgrph library is loaded.
 
     Returns:
         bool: True if library is loaded successfully.
     """
-    return aclgrph_wrapper_lib is not None
+    return aclgrph_lib is not None

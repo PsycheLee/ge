@@ -225,4 +225,4 @@ case "${TARGET}" in
         ;;
 esac
 
-echo "[Success] 目标 ${TARGET} 执行成功"
+echo "[Success] sample 执行成功"

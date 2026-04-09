@@ -220,7 +220,6 @@ ge::graphStatus GeApiWrapper_aclgrphBundleBuildModel(ge::Graph **graphs, char **
 ge::graphStatus GeApiWrapper_aclgrphBundleSaveModel(const char_t *output_file, const ge::ModelBufferData *model);
 void GeApiWrapper_ModelBuffer_Destroy(const ge::ModelBufferData *model);
 uint64_t GeApiWrapper_ModelBuffer_GetLength(const ge::ModelBufferData *model);
-uintptr_t GeApiWrapper_ModelBuffer_GetDataPtr(const ge::ModelBufferData *model);
 ge::graphStatus GeApiWrapper_Graph_LoadFromAir(ge::Graph *graph, const char_t *file_name);
 ge::graphStatus GeApiWrapper_Graph_AddControlEdge(ge::Graph *graph, ge::GNode &src_node, ge::GNode &dst_node);
 ge::graphStatus GeApiWrapper_Graph_SetAttr(ge::Graph *graph, const char *key, const void *attr_value);

@@ -131,12 +131,6 @@ uint64_t GeApiWrapper_ModelBuffer_GetLength(const ModelBufferData *model) {
   return model->length;
 }
 
-uintptr_t GeApiWrapper_ModelBuffer_GetDataPtr(const ModelBufferData *model) {
-  GE_ASSERT_NOTNULL(model);
-  GE_ASSERT_NOTNULL(model->data.get());
-  return reinterpret_cast<uintptr_t>(model->data.get());
-}
-
 #ifdef __cplusplus
 }
 #endif

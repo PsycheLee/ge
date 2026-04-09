@@ -1,9 +1,7 @@
 # 样例使用指导
 
 ## 1、功能描述
-本样例演示 GE Python 离线图编译执行流程，包含两类场景：
-- 单模型场景：构建 `Add` 图，编译生成 `add_sample.om`，再通过 pyACL 执行
-- Bundle 场景：将 `Add` 图和 `Mul` 图一起编译生成 `bundle_sample.om`，再分别执行 Bundle 中的两个子模型
+本样例演示将图编译为离线模型并执行的流程，关于编译图为离线模型更多信息，请参考 [生成离线模型](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta1/graph/graphdevg/atlasag_25_0030.html)。
 
 ## 2、目录结构
 ```angular2html
@@ -21,7 +19,7 @@ python/
 
 ## 3、使用方法
 ### 3.1、准备cann包
-- 由于最新开发版本的 CANN 包没有提供 `pyACL`，`pyACL` 随官网正式发布的 CANN `toolkit` 和 `ops` 包提供，而官网正式发布包尚未提供编译离线模型的 Python 能力，因此当前执行本样例需要同时准备（待该能力正式发布，或后续 `pyACL` 直接集成到最新开发包后，本样例只需准备一套 CANN 安装包）：
+- 由于最新开发版本的 CANN 包没有提供 `pyACL`，`pyACL` 随官网正式发布的 CANN `toolkit` 和 `ops` 包提供，而官网正式发布包尚未提供编译离线模型的 Python 能力，因此当前执行本样例需要同时准备以下环境（待该能力正式发布，或后续 `pyACL` 直接集成到最新开发包后，本样例只需准备一套 CANN 安装包）：
   - 最新开发包，用于获取本样例依赖的最新 GE/Python 能力。请参考安装指导 [方式二：手动安装软件包](../../../docs/build.md#方式二手动安装软件包) 中“场景1：体验master版本能力或基于master版本进行开发”，正确安装最新版本 `toolkit` 和 `ops` 包
   - 官网正式发布的 CANN `toolkit` 和 `ops` 包，用于提供 `pyACL`。请参考安装指导 [方式二：手动安装软件包](../../../docs/build.md#方式二手动安装软件包) 中“场景2：体验已发布版本能力或基于已发布版本进行开发”，选择最新版本 CANN 软件包进行安装
 - 设置环境变量 (假设最新开发包安装在/usr/local/Ascend/，官网正式发布包安装在/usr/local/Ascend-release/)
@@ -31,17 +29,25 @@ export PYTHONPATH="$PYTHONPATH:/usr/local/Ascend-release/cann/python/site-packag
 ```
 
 ### 3.2、编译和执行
-- 注：和 C/C++ 构图对比，Python 构图需要额外添加 `LD_LIBRARY_PATH` 和 `PYTHONPATH`，`run_sample.sh` 会自动完成 ES Python 包构建、安装和环境设置
+- 注：和 C/C++ 构图对比，Python 构图需要额外添加 `LD_LIBRARY_PATH` 和 `PYTHONPATH`(参考sample中的配置方式)
 
 执行单模型样例：
 ```bash
 bash run_sample.sh -t sample_and_run_python
 ```
+该命令会：
+1. 准备 Python 构图环境
+2. 构建 `Add` 图，离线编译并生成 `add_sample.om`
+3. 通过 pyACL 加载并执行该离线模型
 
 执行 bundle 样例：
 ```bash
 bash run_sample.sh -t sample_and_run_bundle_python
 ```
+该命令会：
+1. 准备 Python 构图环境
+2. 将 `Add` 图与 `Mul` 图打成 Bundle，离线编译并生成 `bundle_sample.om`
+3. 通过 pyACL 加载 Bundle，并分别执行两个子模型
 
 离线编译在无卡场景下如需指定目标芯片版本，可增加 `--soc-version`：
 ```bash
@@ -58,26 +64,9 @@ bash run_sample.sh -t build_bundle_model
 bash run_sample.sh -t run_bundle_infer
 ```
 
-单模型执行成功后会看到：
+执行成功后会看到：
 ```text
-[Success] 模型保存成功，add_sample.om 模型文件已生成在当前目录。
-[Success] 执行结果:
-Output[0]:
-[[11. 22. 33.]
- [44. 55. 66.]]
-```
-
-Bundle 执行成功后会看到：
-```text
-[Success] 模型保存成功，bundle_sample.om 模型文件已生成在当前目录。
-[Success] Add 子模型执行结果:
-Output[0]:
-[[11. 22. 33.]
- [44. 55. 66.]]
-[Success] Mul 子模型执行结果:
-Output[0]:
-[[ 10.  40.  90.]
- [160. 250. 360.]]
+[Success] sample 执行成功
 ```
 
 #### 输出文件说明

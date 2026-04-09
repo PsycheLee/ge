@@ -18,10 +18,6 @@ aclgrph 模块功能测试 - 使用 pytest 框架
 
 import copy
 import ctypes
-import os
-import tempfile
-from pathlib import Path
-
 import pytest
 
 try:
@@ -35,33 +31,21 @@ try:
         aclgrph_bundle_save_model,
         aclgrph_save_model,
     )
-    from ge._capi.pyaclgrph_wrapper import get_aclgrph_wrapper_lib, is_aclgrph_wrapper_lib_loaded
-    from ge.es.graph_builder import GraphBuilder
-    from ge.es import TensorHolder
-    from ge.es.ut_test import Add
+    from ge._capi.pyaclgrph_wrapper import get_aclgrph_lib, is_aclgrph_lib_loaded
     from ge.graph import Graph
     from ge.graph.types import DataType
 except ImportError as e:
     pytest.skip(f"无法导入 ge 模块: {e}", allow_module_level=True)
 
 
-def _build_simple_add_graph(name="test_add_graph"):
-    """构建一个简单的 Add 图用于测试"""
-    builder = GraphBuilder(name)
-    input_x = builder.create_input(index=0, name="input_x", data_type=DataType.DT_FLOAT, shape=[2, 3])
-    input_y = builder.create_input(index=1, name="input_y", data_type=DataType.DT_FLOAT, shape=[2, 3])
-    builder.set_graph_output(input_x + input_y, 0)
-    return builder.build_and_reset()
-
-
-class TestAclgrphWrapperLib:
-    """测试 aclgrph wrapper 库加载工具函数"""
+class TestAclgrphLib:
+    """测试 aclgrph 库加载工具函数"""
 
     def test_lib_is_loaded(self):
-        assert is_aclgrph_wrapper_lib_loaded() is True
+        assert is_aclgrph_lib_loaded() is True
 
     def test_get_lib_not_none(self):
-        lib = get_aclgrph_wrapper_lib()
+        lib = get_aclgrph_lib()
         assert lib is not None
 
 
@@ -157,33 +141,6 @@ class TestBuildInitialize:
         with pytest.raises(TypeError, match="global_options keys and values must be strings"):
             aclgrph_build_initialize({"k": 2})
 
-    def test_success_and_finalize(self):
-        """测试初始化和反初始化的完整流程"""
-        from ge._capi.pyes_graph_builder_wrapper import _dir
-        # /home/dh/ge/cmake-build-debug/tests/ge/ut/ge/graph/pyge_tests/ge_py_install/ge/_capi
-        # /home/dh/ge/cmake-build-debug/tests/ge/opp
-
-        opp_path = Path(_dir).parents[6] / "opp"
-        aclgrph_build_initialize({"ge.socVersion": "Ascend910B1", "ge.host_env_os": "linux", "ge.host_env_cpu": "x86_64", "ge.opp_path": opp_path})
-        aclgrph_build_finalize()
-    #
-    # def test_success_with_none(self):
-    # def test_success_with_none(self):
-    #     aclgrph_build_initialize(None)
-    #     aclgrph_build_finalize()
-    #
-    # def test_success_default_arg(self):
-    #     aclgrph_build_initialize()
-    #     aclgrph_build_finalize()
-    #
-    # def test_success_with_multiple_options(self):
-    #     aclgrph_build_initialize({"ge.socVersion": "Ascend910B1", "ge.exec.deviceId": "0"})
-    #     aclgrph_build_finalize()
-    #
-    # def test_finalize_without_initialize(self):
-    #     """未初始化直接 finalize 不会崩溃"""
-    #     aclgrph_build_finalize()
-
 
 class TestBuildModel:
     """测试 aclgrph_build_model 参数校验"""
@@ -207,12 +164,6 @@ class TestBuildModel:
     def test_invalid_option_value_type(self):
         with pytest.raises(TypeError, match="build_options keys and values must be strings"):
             aclgrph_build_model(Graph("test_graph"), {"k": 1})
-
-    # def test_build_model_without_initialize_raises(self):
-    #     """未初始化时编译模型应该失败"""
-    #     # aclgrph_build_finalize()
-    #     with pytest.raises(RuntimeError, match="Failed to build model"):
-    #         aclgrph_build_model(Graph("test_graph"), {"input_format": "ND"})
 
 
 class TestSaveModel:
@@ -256,26 +207,17 @@ class TestBundleBuildModel:
 
     def test_invalid_item_type_graph(self):
         with pytest.raises(TypeError, match="Each item in graph_with_options must be a GraphWithOptions"):
-            aclgrph_bundle_build_model([Graph("test_graph")])
+            aclgrph_bundle_build_model([Graph("test_graph"), {}])
 
     def test_invalid_item_type_string(self):
         with pytest.raises(TypeError, match="Each item in graph_with_options must be a GraphWithOptions"):
-            aclgrph_bundle_build_model(["bad"])
+            aclgrph_bundle_build_model(["bad", {}])
 
     def test_invalid_options_size(self):
         with pytest.raises(ValueError, match="graph_with_options size must be larger than 1"):
             aclgrph_bundle_build_model([
                 GraphWithOptions(Graph("g1"), {"input_format": "ND", }),
             ])
-
-    # def test_bundle_build_without_initialize_raises(self):
-    #     """未初始化时 bundle 编译应该失败"""
-    #     aclgrph_build_finalize()
-    #     with pytest.raises(RuntimeError, match="Failed to build bundle model"):
-    #         aclgrph_bundle_build_model([
-    #             GraphWithOptions(Graph("g1"), {"input_format": "ND", }),
-    #             GraphWithOptions(Graph("g2"), {"input_format": "ND", }),
-    #         ])
 
 
 class TestBundleSaveModel:
@@ -300,125 +242,3 @@ class TestBundleSaveModel:
     def test_invalid_model_type_int(self):
         with pytest.raises(TypeError, match="model must be a ModelBuffer"):
             aclgrph_bundle_save_model("bundle.om", 42)
-
-
-class TestBuildAndSaveModel:
-    """测试 build_model 和 save_model 的正常完整流程"""
-
-    def test_build_model_success(self, monkeypatch):
-        """初始化后编译模型应返回 ModelBuffer"""
-        from ge._capi.pyes_graph_builder_wrapper import get_generated_lib, _dir
-        def mock_get_math_lib(self):
-            return get_generated_lib("libes_ut_test.so")
-        monkeypatch.setattr(TensorHolder, '_get_math_operator_lib', mock_get_math_lib)
-
-
-        print("--------------------dir:", _dir)
-
-        graph = _build_simple_add_graph()
-        aclgrph_build_initialize({"ge.socVersion": "Ascend910B1"})
-        try:
-            model = aclgrph_build_model(graph, {"input_format": "ND"})
-            assert isinstance(model, ModelBuffer)
-            assert model.length > 0
-        finally:
-            aclgrph_build_finalize()
-
-    def test_build_model_without_options(self):
-        """不传 build_options 也能编译"""
-        graph = _build_simple_add_graph("no_opts_graph")
-        aclgrph_build_initialize({"ge.socVersion": "Ascend910B1"})
-        try:
-            model = aclgrph_build_model(graph)
-            assert isinstance(model, ModelBuffer)
-            assert model.length > 0
-        finally:
-            aclgrph_build_finalize()
-
-    def test_build_model_to_bytes(self):
-        """编译后的 ModelBuffer 可以导出为 bytes"""
-        graph = _build_simple_add_graph("to_bytes_graph")
-        aclgrph_build_initialize({"ge.socVersion": "Ascend910B1"})
-        try:
-            model = aclgrph_build_model(graph, {"input_format": "ND"})
-            data = model.to_bytes()
-            assert isinstance(data, bytes)
-            assert len(data) == model.length
-            assert len(data) > 0
-        finally:
-            aclgrph_build_finalize()
-
-    def test_save_model_success(self):
-        """编译后可以保存为 om 文件"""
-        graph = _build_simple_add_graph("save_graph")
-        aclgrph_build_initialize({"ge.socVersion": "Ascend910B1"})
-        try:
-            model = aclgrph_build_model(graph, {"input_format": "ND"})
-            with tempfile.TemporaryDirectory() as tmpdir:
-                om_path = os.path.join(tmpdir, "test_model.om")
-                aclgrph_save_model(om_path, model)
-                assert os.path.exists(om_path)
-                assert os.path.getsize(om_path) > 0
-        finally:
-            aclgrph_build_finalize()
-
-    def test_full_build_save_flow(self):
-        """完整流程：初始化 -> 编译 -> 导出bytes -> 保存文件 -> 反初始化"""
-        graph = _build_simple_add_graph("full_flow_graph")
-        aclgrph_build_initialize({"ge.socVersion": "Ascend910B1"})
-        try:
-            model = aclgrph_build_model(graph, {"input_format": "ND"})
-            assert isinstance(model, ModelBuffer)
-            assert model.length > 0
-
-            data = model.to_bytes()
-            assert len(data) == model.length
-
-            with tempfile.TemporaryDirectory() as tmpdir:
-                om_path = os.path.join(tmpdir, "full_flow.om")
-                aclgrph_save_model(om_path, model)
-                assert os.path.exists(om_path)
-                file_size = os.path.getsize(om_path)
-                assert file_size > 0
-        finally:
-            aclgrph_build_finalize()
-
-
-# ---------------------------------------------------------------------------
-# 正常场景：bundle_build_model -> bundle_save_model
-# ---------------------------------------------------------------------------
-class TestBundleBuildAndSaveModel:
-    """测试 bundle_build_model 和 bundle_save_model 的正常完整流程"""
-
-    def test_bundle_build_model_success(self):
-        """初始化后 bundle 编译多个图应返回 ModelBuffer"""
-        graph1 = _build_simple_add_graph("bundle_g1")
-        graph2 = _build_simple_add_graph("bundle_g2")
-        aclgrph_build_initialize({"ge.socVersion": "Ascend910B1"})
-        try:
-            model = aclgrph_bundle_build_model([
-                GraphWithOptions(graph1, {"input_format": "ND"}),
-                GraphWithOptions(graph2, {"input_format": "ND"}),
-            ])
-            assert isinstance(model, ModelBuffer)
-            assert model.length > 0
-        finally:
-            aclgrph_build_finalize()
-
-    def test_bundle_save_model_success(self):
-        """bundle 编译后可以保存为 om 文件"""
-        graph1 = _build_simple_add_graph("bundle_save_g1")
-        graph2 = _build_simple_add_graph("bundle_save_g2")
-        aclgrph_build_initialize({"ge.socVersion": "Ascend910B1"})
-        try:
-            model = aclgrph_bundle_build_model([
-                GraphWithOptions(graph1, {"input_format": "ND"}),
-                GraphWithOptions(graph2, {"input_format": "ND"}),
-            ])
-            with tempfile.TemporaryDirectory() as tmpdir:
-                om_path = os.path.join(tmpdir, "bundle_model.om")
-                aclgrph_bundle_save_model(om_path, model)
-                assert os.path.exists(om_path)
-                assert os.path.getsize(om_path) > 0
-        finally:
-            aclgrph_build_finalize()

@@ -17,7 +17,7 @@ import ctypes
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from ge._capi.pyaclgrph_wrapper import ModelBufferDataPtr, aclgrph_wrapper_lib
+from ge._capi.pyaclgrph_wrapper import ModelBufferDataPtr, aclgrph_lib
 from ge.graph.graph import Graph
 
 
@@ -35,29 +35,50 @@ class GraphWithOptions:
 
 
 class ModelBuffer:
-    """Model buffer wrapper returned by aclgrph build APIs.
+    """ModelBuffer class for offline build operations.
 
-    This object owns the native ``ge::ModelBufferData`` handle returned by the
-    C wrapper and provides safe access to the model size and byte export.
-    It is intentionally not created directly by users.
+    This class provides a Pythonic interface for offline build operations
+    using the GraphEngine C API.
+
+    Example:
+        >>> model = aclgrph_build_model(graph, {"input_format": "ND"})
+        >>> size = model.length
+        >>> data = model.to_bytes()
+        >>> aclgrph_save_model("sample.om", model)
     """
 
     def __init__(self) -> None:
+        """Prevent direct instantiation of ModelBuffer objects."""
         raise RuntimeError("ModelBuffer objects should not be created directly")
 
     def __del__(self) -> None:
+        """Clean up resources."""
         if self._owns_handle:
-            aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_Destroy(self._handle)
+            aclgrph_lib.GeApiWrapper_ModelBuffer_Destroy(self._handle)
             self._handle = None
 
     def __copy__(self) -> None:
+        """Copy is not supported."""
         raise RuntimeError("ModelBuffer does not support copy")
 
     def __deepcopy__(self, memodict) -> None:
+        """Deep copy is not supported."""
         raise RuntimeError("ModelBuffer does not support deepcopy")
 
     @classmethod
     def _create_from(cls, handle: ModelBufferDataPtr) -> "ModelBuffer":
+        """Create ModelBuffer object from C++ handle. (internal use only by e.g aclgrph_build_model(graph, build_options),
+         do not use this method directly)
+
+        Args:
+            handle: C++ ModelBufferData object handle.
+
+        Returns:
+            ModelBuffer object.
+
+        Raises:
+            ValueError: If handle is None.
+        """
         if not handle:
             raise ValueError("Failed to create ModelBuffer")
         instance = cls.__new__(cls)
@@ -66,22 +87,21 @@ class ModelBuffer:
         return instance
 
     def get_length(self) -> int:
-        return int(aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_GetLength(self._handle))
+        """Get model buffer length.
+
+        Returns:
+            Model buffer length in bytes.
+        """
+        return int(aclgrph_lib.GeApiWrapper_ModelBuffer_GetLength(self._handle))
 
     @property
     def length(self) -> int:
+        """Get model buffer length.
+
+        Returns:
+            Model buffer length in bytes.
+        """
         return self.get_length()
-
-    def _get_data_ptr(self) -> int:
-        ptr = aclgrph_wrapper_lib.GeApiWrapper_ModelBuffer_GetDataPtr(self._handle)
-        return 0 if ptr is None else int(ptr)
-
-    def to_bytes(self) -> bytes:
-        length = self.length
-        data_ptr = self._get_data_ptr()
-        if length == 0 or data_ptr == 0:
-            return b""
-        return ctypes.string_at(data_ptr, length)
 
 
 def _normalize_bundle_options(graph_with_options: List[GraphWithOptions]) -> List[GraphWithOptions]:
@@ -133,7 +153,7 @@ def _cast_char_array(array: Optional[ctypes.Array]):
 def aclgrph_build_initialize(global_options: Optional[dict] = None) -> None:
     options = _normalize_options(global_options, "global_options")
     key_array, value_array, size = _dict_to_c_arrays(options)
-    ret = aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildInitialize(
+    ret = aclgrph_lib.GeApiWrapper_aclgrphBuildInitialize(
         _cast_char_array(key_array),
         _cast_char_array(value_array),
         size,
@@ -143,7 +163,7 @@ def aclgrph_build_initialize(global_options: Optional[dict] = None) -> None:
 
 
 def aclgrph_build_finalize() -> None:
-    aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildFinalize()
+    aclgrph_lib.GeApiWrapper_aclgrphBuildFinalize()
 
 
 def aclgrph_build_model(graph: Graph, build_options: Optional[dict] = None) -> ModelBuffer:
@@ -151,17 +171,17 @@ def aclgrph_build_model(graph: Graph, build_options: Optional[dict] = None) -> M
         raise TypeError("graph must be a Graph")
     options = _normalize_options(build_options, "build_options")
     key_array, value_array, size = _dict_to_c_arrays(options)
-    model_handle = ModelBufferDataPtr()
-    ret = aclgrph_wrapper_lib.GeApiWrapper_aclgrphBuildModel(
+    model_buffer_handle = ModelBufferDataPtr()
+    ret = aclgrph_lib.GeApiWrapper_aclgrphBuildModel(
         graph._handle,
         _cast_char_array(key_array),
         _cast_char_array(value_array),
         size,
-        ctypes.byref(model_handle),
+        ctypes.byref(model_buffer_handle),
     )
     if ret != 0:
         raise RuntimeError("Failed to build model")
-    return ModelBuffer._create_from(model_handle)
+    return ModelBuffer._create_from(model_buffer_handle)
 
 
 def aclgrph_save_model(output_file: str, model: ModelBuffer) -> None:
@@ -169,7 +189,7 @@ def aclgrph_save_model(output_file: str, model: ModelBuffer) -> None:
         raise TypeError("output_file must be a string")
     if not isinstance(model, ModelBuffer):
         raise TypeError("model must be a ModelBuffer")
-    ret = aclgrph_wrapper_lib.GeApiWrapper_aclgrphSaveModel(output_file.encode("utf-8"), model._handle)
+    ret = aclgrph_lib.GeApiWrapper_aclgrphSaveModel(output_file.encode("utf-8"), model._handle)
     if ret != 0:
         raise RuntimeError("Failed to save model")
 
@@ -190,18 +210,18 @@ def aclgrph_bundle_build_model(graph_with_options: List[GraphWithOptions]) -> Mo
         values[index] = _cast_char_array(value_array)
         size_array[index] = size
 
-    model_handle = ModelBufferDataPtr()
-    ret = aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleBuildModel(
+    model_buffer_handle = ModelBufferDataPtr()
+    ret = aclgrph_lib.GeApiWrapper_aclgrphBundleBuildModel(
         graph_handles,
         keys,
         values,
         size_array,
         graph_count,
-        ctypes.byref(model_handle),
+        ctypes.byref(model_buffer_handle),
     )
     if ret != 0:
         raise RuntimeError("Failed to build bundle model")
-    return ModelBuffer._create_from(model_handle)
+    return ModelBuffer._create_from(model_buffer_handle)
 
 
 def aclgrph_bundle_save_model(output_file: str, model: ModelBuffer) -> None:
@@ -209,6 +229,6 @@ def aclgrph_bundle_save_model(output_file: str, model: ModelBuffer) -> None:
         raise TypeError("output_file must be a string")
     if not isinstance(model, ModelBuffer):
         raise TypeError("model must be a ModelBuffer")
-    ret = aclgrph_wrapper_lib.GeApiWrapper_aclgrphBundleSaveModel(output_file.encode("utf-8"), model._handle)
+    ret = aclgrph_lib.GeApiWrapper_aclgrphBundleSaveModel(output_file.encode("utf-8"), model._handle)
     if ret != 0:
         raise RuntimeError("Failed to save bundle model")
