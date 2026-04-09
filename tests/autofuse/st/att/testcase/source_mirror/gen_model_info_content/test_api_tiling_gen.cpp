@@ -511,6 +511,64 @@ bool IsFileContainsString(const std::string &filename, const std::string &search
   file.close();
   return false;
 }
+
+void PrepareDualScheduleResult(const ascir::AscGraph &graph, ascir::FusedScheduledResult &fused_result) {
+  ascir::ScheduleGroup sg1, sg2;
+  ascir::ScheduledResult sr1, sr2;
+  sg1.impl_graphs.emplace_back(graph);
+  sg2.impl_graphs.emplace_back(graph);
+  sr1.schedule_groups.emplace_back(sg1);
+  sr2.schedule_groups.emplace_back(sg2);
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_results.emplace_back(sr1);
+  schedule_results.emplace_back(sr2);
+  fused_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+}
+
+void WriteTilingFuncFile(const std::string &tiling_func, const std::string &header_name) {
+  std::ofstream oss(header_name + "_tiling_func.cpp", std::ios::out);
+  oss << "#include \"" << header_name << "_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+}
+
+void GenerateAndWriteTilingData(const ascir::FusedScheduledResult &fused_result,
+                                const std::map<std::string, std::string> &options,
+                                const std::string &op_name, const std::string &graph_name) {
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_result, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  std::ofstream oss(op_name + "_tiling_data.h", std::ios::out);
+  oss << tiling_res[graph_name + "TilingData"];
+  oss.close();
+}
+
+int32_t CopyStubsAndCompile(const std::string &main_cpp, const std::string &tiling_cpp,
+                            const std::string &output_bin) {
+  auto ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
+  EXPECT_EQ(ret, 0);
+  ret = std::system(
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
+  EXPECT_EQ(ret, 0);
+  std::string cmd = "g++ " + main_cpp + " " + tiling_cpp + " -o " + output_bin + " -I ./ -DSTUB_LOG";
+  ret = std::system(cmd.c_str());
+  EXPECT_EQ(ret, 0);
+  return std::system(("./" + output_bin).c_str());
+}
+
 void PrepareSingleSchedule(const ascir::AscGraph &graph, ascir::FusedScheduledResult &fused_result,
                            std::map<std::string, std::string> &options, const std::string &op_name,
                            std::map<std::string, std::string> &tiling_funcs) {
@@ -887,7 +945,6 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
-  int32_t ret = 0;
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
@@ -898,63 +955,16 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
   options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_group2.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result2.schedule_groups.emplace_back(schedule_group2);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
-  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
-  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  PrepareDualScheduleResult(graph_normal, fused_scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
-  oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-  // 生成正确的主程序文件
+  WriteTilingFuncFile(tiling_func, "FlashSoftmax");
+  GenerateAndWriteTilingData(fused_scheduled_results, options, "FlashSoftmax", "graph_normal");
   GenerateOpMainFile("softmax", "FlashSoftmax_tiling_data");
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system(
-      "g++ tiling_func_main_softmax.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_softmax");
+  CopyStubsAndCompile("tiling_func_main_softmax.cpp", "flash_softmax_tiling_func.cpp", "tiling_func_main_softmax");
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -1026,15 +1036,13 @@ TEST_F(TestApiTilingGen, gen_schedule_pgo_env) {
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
-  int32_t ret = 0;
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
@@ -1051,48 +1059,19 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
     scheduled_result.schedule_groups.emplace_back(schedule_group);
     schedule_results.emplace_back(scheduled_result);
   }
-  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  std::map<std::string, std::string> tiling_funcs;
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find(
                 "graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"),
             std::string::npos);
-  std::ofstream oss;
-  oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
-  oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-  // 生成正确的主程序文件
+  WriteTilingFuncFile(tiling_func, "FlashSoftmax");
+  GenerateAndWriteTilingData(fused_scheduled_results, options, "FlashSoftmax", "graph_normal");
   GenerateOpMainFile("softmax_var", "FlashSoftmax_tiling_data");
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  ret = std::system(
-      "g++ tiling_func_main_softmax_var.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_softmax");
+  CopyStubsAndCompile("tiling_func_main_softmax_var.cpp", "flash_softmax_tiling_func.cpp", "tiling_func_main_softmax");
   unsetenv("AUTOFUSE_DFX_FLAGS");
   unsetenv("AUTOFUSE_FLAGS");
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
@@ -1128,74 +1107,25 @@ TEST_F(TestApiTilingGen, gen_workspace_with_tensor_id) {
 }
 
 TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
-  int32_t ret = 0;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildMatMulDemoAscendGraph(graph_normal), ge::SUCCESS);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
   options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_group2.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result2.schedule_groups.emplace_back(schedule_group2);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
-  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
-  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  PrepareDualScheduleResult(graph_normal, fused_scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
   EXPECT_EQ(GenTilingImplAutoFuseV3("MatMul", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("mat_mul_tiling_func.cpp", std::ios::out);
-  oss << "#include \"MatMul_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("MatMul", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("MatMul_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-  // 生成正确的主程序文件
+  WriteTilingFuncFile(tiling_func, "MatMul");
+  GenerateAndWriteTilingData(fused_scheduled_results, options, "MatMul", "graph_normal");
   GenerateOpMainFile("mat_mul", "MatMul_tiling_data");
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system(
-      "g++ tiling_func_main_mat_mul.cpp mat_mul_tiling_func.cpp -o tiling_func_main_mat_mul -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_mat_mul");
+  CopyStubsAndCompile("tiling_func_main_mat_mul.cpp", "mat_mul_tiling_func.cpp", "tiling_func_main_mat_mul");
 }
 
 // ============================================================================
