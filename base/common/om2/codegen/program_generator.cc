@@ -1279,6 +1279,7 @@ Status ProgramGenerator::GenFileConstantInputs(const ComputeGraphPtr &compute_gr
                               std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname,
                               std::vector<AstNode *> &const_input_ast_nodes) {
   GE_ASSERT_NOTNULL(compute_graph);
+  size_t const_index = 0UL;
   for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
@@ -1294,7 +1295,6 @@ Status ProgramGenerator::GenFileConstantInputs(const ComputeGraphPtr &compute_gr
         GELOGE(FAILED, "[OM2] Failed to get file constant node attr offset, node=%s", node->GetName().c_str());
         return FAILED;
       }
-      size_t const_index = 0UL;
       std::string input_ptr_name = "const_" + std::to_string(const_index);
       const_input_ast_nodes.push_back(
           RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name + " = constants_[" + std::to_string(const_index) + "];"));
