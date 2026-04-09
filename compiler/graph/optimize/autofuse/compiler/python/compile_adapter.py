@@ -12,6 +12,7 @@
 
 import os
 import sys
+import json
 import tempfile
 import argparse
 import subprocess
@@ -19,6 +20,11 @@ from typing import List
 from autofuse import ascendc_compile
 from autofuse.ascendc_compile import str2bool
 import re
+
+PYF_PATH = os.path.dirname(os.path.realpath(__file__))
+ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
+if not os.path.exists(ASCEND_PATH):
+    ASCEND_PATH = os.getenv("ASCEND_HOME_PATH", ASCEND_PATH)
 
 def camel_to_snake(camel_str):
     # 使用正则表达式匹配大写字母
@@ -80,8 +86,96 @@ def get_stable_solver_include_dir(cache_dir: str, stable_version: str) -> str:
     return os.path.join(get_stable_solver_root(cache_dir, stable_version), "include")
 
 
+def get_stable_solver_source_dir(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "src")
+
+
+def get_stable_solver_object_dir(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "obj")
+
+
 def get_stable_solver_lib(cache_dir: str, stable_version: str) -> str:
     return os.path.join(get_stable_solver_root(cache_dir, stable_version), "lib", "libatt_tiling_solver_stable.a")
+
+
+def get_stable_solver_soc_type(soc_version: str) -> str:
+    if soc_version.startswith("Ascend910B") or soc_version.startswith("Ascend910_93"):
+        return "dav-2201"
+    if soc_version.startswith("Ascend950"):
+        return "dav-3510"
+    raise ValueError(f"Unsupported soc_version: {soc_version}")
+
+
+def split_stable_solver_files(stable_solver_files):
+    if stable_solver_files is None:
+        return {}, {}
+    include_files = {}
+    source_files = {}
+    for file_name, content in stable_solver_files.items():
+        if file_name.endswith(".h") or file_name.endswith(".hpp"):
+            include_files[file_name] = content
+        elif file_name.endswith(".cpp") or file_name.endswith(".cc"):
+            source_files[file_name] = content
+    return include_files, source_files
+
+
+def write_stable_solver_files(cache_dir: str, stable_version: str, stable_solver_files):
+    include_files, source_files = split_stable_solver_files(stable_solver_files)
+    include_dir = get_stable_solver_include_dir(cache_dir, stable_version)
+    source_dir = get_stable_solver_source_dir(cache_dir, stable_version)
+    os.makedirs(include_dir, exist_ok=True)
+    os.makedirs(source_dir, exist_ok=True)
+    for file_name, content in include_files.items():
+        generate_file(include_dir, file_name, content)
+    for file_name, content in source_files.items():
+        generate_file(source_dir, file_name, content)
+    return include_files, source_files
+
+
+def compile_stable_solver_objects(cache_dir: str, stable_version: str, source_files,
+                                 soc_version: str, compile_options: str = ""):
+    if not source_files:
+        return
+    source_dir = get_stable_solver_source_dir(cache_dir, stable_version)
+    include_dir = get_stable_solver_include_dir(cache_dir, stable_version)
+    object_dir = get_stable_solver_object_dir(cache_dir, stable_version)
+    os.makedirs(object_dir, exist_ok=True)
+    soc_type = get_stable_solver_soc_type(soc_version)
+    bisheng = f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng"
+    for file_name in source_files.keys():
+        source_path = os.path.join(source_dir, file_name)
+        obj_name = os.path.splitext(file_name)[0] + ".o"
+        object_path = os.path.join(object_dir, obj_name)
+        compile_cmd = [
+            bisheng,
+            "-I", include_dir,
+            "-fPIC", f"--npu-arch={soc_type}", "-O2", "-fno-common", "-Wextra", "-Wfloat-equal", "-fvisibility=default",
+            "-D", "LOG_CPP",
+        ]
+        if compile_options:
+            compile_cmd.extend(compile_options.split())
+        compile_cmd.extend(["-o", object_path, "-c", "-x", "asc", source_path])
+        subprocess.run(compile_cmd, check=True)
+
+
+def archive_stable_solver_library(cache_dir: str, stable_version: str):
+    object_dir = get_stable_solver_object_dir(cache_dir, stable_version)
+    object_files = [os.path.join(object_dir, name) for name in os.listdir(object_dir) if name.endswith(".o")]
+    if not object_files:
+        raise RuntimeError("No object files generated for stable solver")
+    lib_path = get_stable_solver_lib(cache_dir, stable_version)
+    os.makedirs(os.path.dirname(lib_path), exist_ok=True)
+    archive_cmd = ["ar", "rcs", lib_path] + object_files
+    subprocess.run(archive_cmd, check=True)
+
+
+def build_stable_solver_library(cache_dir: str, stable_version: str, stable_solver_files,
+                                soc_version: str, compile_options: str = ""):
+    include_files, source_files = write_stable_solver_files(cache_dir, stable_version, stable_solver_files)
+    if not include_files or not source_files:
+        raise RuntimeError("stable_solver_files missing headers or sources")
+    compile_stable_solver_objects(cache_dir, stable_version, source_files, soc_version, compile_options)
+    archive_stable_solver_library(cache_dir, stable_version)
 
 
 def get_stable_solver_ready_flag(cache_dir: str, stable_version: str) -> str:
@@ -142,14 +236,18 @@ def release_stable_solver_lock(lock_file: str):
         os.remove(lock_file)
 
 
-def prepare_stable_solver_artifact(cache_dir: str, stable_version: str):
+def prepare_stable_solver_artifact(cache_dir: str, stable_version: str, stable_solver_files=None,
+                                   soc_version: str = "Ascend910B", compile_options: str = ""):
     if not cache_dir or not stable_version:
         return
     ensure_stable_solver_layout(cache_dir, stable_version)
     if is_stable_solver_ready(cache_dir, stable_version):
         return
+    if not stable_solver_files:
+        return
     lock_file = acquire_stable_solver_lock(cache_dir, stable_version)
     try:
+        build_stable_solver_library(cache_dir, stable_version, stable_solver_files, soc_version, compile_options)
         mark_stable_solver_ready(cache_dir, stable_version)
     except Exception as err:
         mark_stable_solver_failed(cache_dir, stable_version, str(err))
@@ -158,13 +256,17 @@ def prepare_stable_solver_artifact(cache_dir: str, stable_version: str):
         release_stable_solver_lock(lock_file)
 
 
-def append_stable_solver_args(argv: List[str], cache_dir: str, stable_version: str):
+def append_stable_solver_args(argv: List[str], cache_dir: str, stable_version: str,
+                              stable_solver_files=None, soc_version: str = "Ascend910B",
+                              compile_options: str = ""):
     if not cache_dir or not stable_version:
         return
-    prepare_stable_solver_artifact(cache_dir, stable_version)
+    prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files, soc_version, compile_options)
     argv.extend(["--stable_solver_include_dir", get_stable_solver_include_dir(cache_dir, stable_version)])
     argv.extend(["--stable_solver_lib", get_stable_solver_lib(cache_dir, stable_version)])
     argv.extend(["--stable_version", stable_version])
+
+
 def generate_file(dst_dir, file_name, text):
     os.makedirs(dst_dir, exist_ok=True)
     file_path = os.path.join(dst_dir, file_name)
@@ -239,11 +341,14 @@ def get_pgo_env_flag():
         return False
 
 
-def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str]):
+def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str], stable_solver_files=None):
     print("创建临时目录路径：", temp_dir)
     args = parse_compile_args(argv)
 
     args.graph_name = camel_to_snake(gen_valid_name(args.graph_name))
+    if args.stable_version:
+        append_stable_solver_args(argv, temp_dir, args.stable_version, stable_solver_files,
+                                  args.soc_version, args.compile_options)
 
     generate_file(os.path.join(temp_dir, "host"), "autofuse_tiling_data.h", tiling_def)
     generate_file(os.path.join(temp_dir, "host"), args.graph_name + "_tiling_func.cpp", host_tiling)
@@ -256,20 +361,19 @@ def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str])
     ascendc_compile.main(argv, temp_dir)
 
 
-def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
+def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str], stable_solver_files=None):
     args = parse_compile_args(argv)
     if args.output_path != '':
-        compile_inner(tiling_def, host_tiling, op_kernel, args.output_path, argv)
+        compile_inner(tiling_def, host_tiling, op_kernel, args.output_path, argv, stable_solver_files)
         return
 
-    # 使用上下文管理器确保临时目录在结束时被删除
     compile_debug = get_debug_flag()
     if not compile_debug:
         with tempfile.TemporaryDirectory() as temp_dir:
-            compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
+            compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv, stable_solver_files)
     else:
         temp_dir = tempfile.mkdtemp()
-        compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
+        compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv, stable_solver_files)
 
 
 def extract_time(line):
