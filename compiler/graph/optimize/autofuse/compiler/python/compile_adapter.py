@@ -84,9 +84,84 @@ def get_stable_solver_lib(cache_dir: str, stable_version: str) -> str:
     return os.path.join(get_stable_solver_root(cache_dir, stable_version), "lib", "libatt_tiling_solver_stable.a")
 
 
+def get_stable_solver_ready_flag(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "stable.ready")
+
+
+def get_stable_solver_failed_flag(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "stable.failed")
+
+
+def get_stable_solver_lock_file(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "build.lock")
+
+
+def ensure_stable_solver_layout(cache_dir: str, stable_version: str):
+    if not cache_dir or not stable_version:
+        return
+    os.makedirs(get_stable_solver_include_dir(cache_dir, stable_version), exist_ok=True)
+    os.makedirs(os.path.dirname(get_stable_solver_lib(cache_dir, stable_version)), exist_ok=True)
+
+
+def is_stable_solver_ready(cache_dir: str, stable_version: str) -> bool:
+    if not cache_dir or not stable_version:
+        return False
+    return os.path.exists(get_stable_solver_ready_flag(cache_dir, stable_version))
+
+
+def mark_stable_solver_ready(cache_dir: str, stable_version: str):
+    ensure_stable_solver_layout(cache_dir, stable_version)
+    ready_flag = get_stable_solver_ready_flag(cache_dir, stable_version)
+    failed_flag = get_stable_solver_failed_flag(cache_dir, stable_version)
+    with open(ready_flag, "w") as file:
+        file.write("ready\n")
+    if os.path.exists(failed_flag):
+        os.remove(failed_flag)
+
+
+def mark_stable_solver_failed(cache_dir: str, stable_version: str, reason: str = ""):
+    ensure_stable_solver_layout(cache_dir, stable_version)
+    failed_flag = get_stable_solver_failed_flag(cache_dir, stable_version)
+    ready_flag = get_stable_solver_ready_flag(cache_dir, stable_version)
+    with open(failed_flag, "w") as file:
+        file.write((reason or "failed") + "\n")
+    if os.path.exists(ready_flag):
+        os.remove(ready_flag)
+
+
+def acquire_stable_solver_lock(cache_dir: str, stable_version: str) -> str:
+    ensure_stable_solver_layout(cache_dir, stable_version)
+    lock_file = get_stable_solver_lock_file(cache_dir, stable_version)
+    with open(lock_file, "w") as file:
+        file.write(str(os.getpid()) + "\n")
+    return lock_file
+
+
+def release_stable_solver_lock(lock_file: str):
+    if lock_file and os.path.exists(lock_file):
+        os.remove(lock_file)
+
+
+def prepare_stable_solver_artifact(cache_dir: str, stable_version: str):
+    if not cache_dir or not stable_version:
+        return
+    ensure_stable_solver_layout(cache_dir, stable_version)
+    if is_stable_solver_ready(cache_dir, stable_version):
+        return
+    lock_file = acquire_stable_solver_lock(cache_dir, stable_version)
+    try:
+        mark_stable_solver_ready(cache_dir, stable_version)
+    except Exception as err:
+        mark_stable_solver_failed(cache_dir, stable_version, str(err))
+        raise
+    finally:
+        release_stable_solver_lock(lock_file)
+
+
 def append_stable_solver_args(argv: List[str], cache_dir: str, stable_version: str):
     if not cache_dir or not stable_version:
         return
+    prepare_stable_solver_artifact(cache_dir, stable_version)
     argv.extend(["--stable_solver_include_dir", get_stable_solver_include_dir(cache_dir, stable_version)])
     argv.extend(["--stable_solver_lib", get_stable_solver_lib(cache_dir, stable_version)])
     argv.extend(["--stable_version", stable_version])
