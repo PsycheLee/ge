@@ -1294,11 +1294,12 @@ Status ProgramGenerator::GenFileConstantInputs(const ComputeGraphPtr &compute_gr
         GELOGE(FAILED, "[OM2] Failed to get file constant node attr offset, node=%s", node->GetName().c_str());
         return FAILED;
       }
-      const size_t const_index = const_metas_.size();
+      size_t const_index = 0UL;
       std::string input_ptr_name = "const_" + std::to_string(const_index);
       const_input_ast_nodes.push_back(
           RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name + " = constants_[" + std::to_string(const_index) + "];"));
       fileconst_output_offset_to_varname[output_offsets[0]] = input_ptr_name;
+      const_index++;
     }
   }
   return SUCCESS;
