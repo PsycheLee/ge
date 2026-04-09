@@ -511,19 +511,89 @@ bool IsFileContainsString(const std::string &filename, const std::string &search
   file.close();
   return false;
 }
-ge::Status ConstructTilingRCase() {
-  std::vector<ascir::AscGraph> graphs;
+void PrepareSingleSchedule(const ascir::AscGraph &graph, ascir::FusedScheduledResult &fused_result,
+                           std::map<std::string, std::string> &options, const std::string &op_name,
+                           std::map<std::string, std::string> &tiling_funcs) {
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::ScheduleGroup schedule_group;
+  ascir::ScheduledResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_group.impl_graphs.emplace_back(graph);
+  schedule_result.schedule_groups.emplace_back(schedule_group);
+  schedule_results.emplace_back(schedule_result);
+  fused_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  GenTilingImplAutoFuseV3(op_name, fused_result, options, tiling_funcs, true);
+}
+
+void WriteTransposeTilingFiles(const ascir::FusedScheduledResult &fused_result,
+                               const std::map<std::string, std::string> &options,
+                               const std::string &tiling_func) {
+  std::ofstream oss;
+  oss.open("transpose_autofuse_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Transpose_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_result, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+}
+
+int32_t CopyAndRunTransposeTest() {
+  int32_t ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  (void)std::system("mkdir ./graph/");
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
+                        .c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system(std::string("cp -r ")
+                        .append(TOP_DIR)
+                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
+                        .c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system(
+      std::string("cp -r ")
+          .append(TOP_DIR)
+          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
+          .c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = std::system(
+      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
+  EXPECT_EQ(ret, 0);
+  ret = std::system(
+      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
+      "-DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_transpose");
+  return ret;
+}
+
+ge::Status PrepareFlashSoftmaxSchedule(ascir::FusedScheduledResult &fused_schedule_result,
+                                       std::map<std::string, std::string> &options,
+                                       std::map<std::string, std::string> &tiling_funcs) {
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
   GE_ASSERT_SUCCESS(ge::ascir::cg::BuildTilingReduceAscendGraph(graph_normal));
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
-  std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
   options["solver_type"] = "AxesReorder";
-  ascir::FusedScheduledResult fused_schedule_result;
-  std::vector<ascir::ScheduledResult> scheduled_results;
   fused_schedule_result.fused_graph_name = "FlashSoftmax";
+  std::vector<ascir::ScheduledResult> scheduled_results;
   for (int i = 0; i < 2; ++i) {
     ascir::ScheduleGroup schedule_group;
     schedule_group.impl_graphs.emplace_back(graph_normal);
@@ -532,11 +602,13 @@ ge::Status ConstructTilingRCase() {
     scheduled_results.emplace_back(scheduled_result);
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
-  std::map<std::string, std::string> tiling_funcs;
   GE_ASSERT_TRUE(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true));
-  std::string tiling_func;
-  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
-  GE_ASSERT_TRUE(tiling_func.find("tilingCaseImplPtr = &caseR1101") != std::string::npos);
+  return ge::SUCCESS;
+}
+
+ge::Status WriteSoftmaxTilingFiles(const ascir::FusedScheduledResult &fused_schedule_result,
+                                   const std::map<std::string, std::string> &options,
+                                   const std::string &tiling_func) {
   std::ofstream oss;
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
   oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
@@ -549,15 +621,20 @@ ge::Status ConstructTilingRCase() {
   FusedParsedScheduleResult all_model_infos;
   GE_ASSERT_SUCCESS(GetModelInfoMap(fused_schedule_result, options, all_model_infos));
   generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
   GE_ASSERT_SUCCESS(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res));
   oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_normalTilingData"];
   oss.close();
+  return ge::SUCCESS;
+}
+
+ge::Status BuildSoftmaxMainAndCompile() {
+  std::ofstream oss;
   oss.open("tiling_func_main.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
+  oss << R"(
 #include <iostream>
 #include "FlashSoftmax_tiling_data.h"
 using namespace optiling;
@@ -588,7 +665,6 @@ int main() {
   return 0;
 }
 )";
-  oss << kRunTilingFuncMainLocal;
   oss.close();
   auto ret = std::system(
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
@@ -598,120 +674,44 @@ int main() {
   ret = std::system(
       "g++ tiling_func_main.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
       "-DSTUB_LOG");
-  // 校验编译是否通过
   GE_ASSERT_TRUE(ret == 0);
-  // 校验生成的TilingApi是否可以正常执行
   ret = std::system("./tiling_func_main_softmax > softmax_tiling.log");
   GE_ASSERT_TRUE(ret == 0);
   (void)system("cat softmax_tiling.log");
   return ge::SUCCESS;
 }
+
+ge::Status ConstructTilingRCase() {
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::map<std::string, std::string> options;
+  std::map<std::string, std::string> tiling_funcs;
+  GE_ASSERT_SUCCESS(PrepareFlashSoftmaxSchedule(fused_schedule_result, options, tiling_funcs));
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
+  GE_ASSERT_TRUE(tiling_func.find("tilingCaseImplPtr = &caseR1101") != std::string::npos);
+  GE_ASSERT_SUCCESS(WriteSoftmaxTilingFiles(fused_schedule_result, options, tiling_func));
+  GE_ASSERT_SUCCESS(BuildSoftmaxMainAndCompile());
+  return ge::SUCCESS;
+}
 }  // namespace
 TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
-  int32_t ret = 0;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph_normal), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
-  options["output_file_path"] = "./";
-  options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduledResult schedule_result1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs, true), true);
+  PrepareSingleSchedule(graph_normal, fused_scheduled_result, options, "Transpose", tiling_funcs);
+  EXPECT_TRUE(!tiling_funcs.empty());
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
-  /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
-   */
-  uint32_t attTilingDataGenFlag = 0;
-  std::ofstream oss;
-  oss.open("transpose_autofuse_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Transpose_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-
-  if (attTilingDataGenFlag == 1) {
-    oss.open("Transpose_tiling_data.h", std::ios::out);
-    oss << tiling_res["graph_normalTilingData"];
-    oss.close();
-  }
-
-  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("mkdir ./graph/");
-  /* 拷贝Tensor.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝tiling_api.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
-  if (attTilingDataGenFlag == 1) {
-    ret = std::system(std::string("cp ")
-                          .append(TOP_DIR)
-                          .append("/build/Transpose_tiling_data.h ")
-                          .append(TILING_DATA_DIR)
-                          .append("/ -f")
-                          .c_str());
-    EXPECT_EQ(ret, 0);
-  } else {
-    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
-    EXPECT_EQ(ret, 0);
-  }
-
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_transpose");
+  WriteTransposeTilingFiles(fused_scheduled_result, options, tiling_func);
+  EXPECT_EQ(CopyAndRunTransposeTest(), 0);
 }
 
 TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
@@ -743,641 +743,123 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
-  int32_t ret = 0;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {1, 0, 2}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
-  options["output_file_path"] = "./";
-  options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduledResult schedule_result1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
-  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
+  PrepareSingleSchedule(graph_normal, fused_scheduled_results, options, "Transpose", tiling_funcs);
+  EXPECT_TRUE(!tiling_funcs.empty());
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
-  /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
-   */
-  uint32_t attTilingDataGenFlag = 0;
-  std::ofstream oss;
-  oss.open("transpose_autofuse_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Transpose_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-
-  if (attTilingDataGenFlag == 1) {
-    oss.open("Transpose_tiling_data.h", std::ios::out);
-    oss << tiling_res["graph_normalTilingData"];
-    oss.close();
-  }
-
-  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("mkdir ./graph/");
-  /* 拷贝Tensor.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph// -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝tiling_api.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
-  if (attTilingDataGenFlag == 1) {
-    ret = std::system(std::string("cp ")
-                          .append(TOP_DIR)
-                          .append("/build/Transpose_tiling_data.h ")
-                          .append(TILING_DATA_DIR)
-                          .append("/ -f")
-                          .c_str());
-    EXPECT_EQ(ret, 0);
-  } else {
-    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
-    EXPECT_EQ(ret, 0);
-  }
-
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_transpose");
+  WriteTransposeTilingFiles(fused_scheduled_results, options, tiling_func);
+  EXPECT_EQ(CopyAndRunTransposeTest(), 0);
 }
 
 TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
-  int32_t ret = 0;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {0, 2, 1}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
-  options["output_file_path"] = "./";
-  options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduledResult schedule_result1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
-  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
+  PrepareSingleSchedule(graph_normal, fused_scheduled_results, options, "Transpose", tiling_funcs);
+  EXPECT_TRUE(!tiling_funcs.empty());
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
-  /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
-   */
-  uint32_t attTilingDataGenFlag = 0;
-  std::ofstream oss;
-  oss.open("transpose_autofuse_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Transpose_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-
-  if (attTilingDataGenFlag == 1) {
-    oss.open("Transpose_tiling_data.h", std::ios::out);
-    oss << tiling_res["graph_normalTilingData"];
-    oss.close();
-  }
-
-  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("mkdir ./graph/");
-  /* 拷贝Tensor.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝tiling_api.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
-  if (1 == attTilingDataGenFlag) {
-    ret = std::system(std::string("cp ")
-                          .append(TOP_DIR)
-                          .append("./Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f")
-                          .c_str());
-    EXPECT_EQ(ret, 0);
-  } else {
-    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
-    EXPECT_EQ(ret, 0);
-  }
-
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_transpose");
+  WriteTransposeTilingFiles(fused_scheduled_results, options, tiling_func);
+  EXPECT_EQ(CopyAndRunTransposeTest(), 0);
 }
 
 TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
-  int32_t ret = 0;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {2, 1, 0}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
-  options["output_file_path"] = "./";
-  options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduledResult schedule_result1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
-  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
+  PrepareSingleSchedule(graph_normal, fused_scheduled_results, options, "Transpose", tiling_funcs);
+  EXPECT_TRUE(!tiling_funcs.empty());
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
-  /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
-   */
-  uint32_t attTilingDataGenFlag = 0;
-  std::ofstream oss;
-  oss.open("transpose_autofuse_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Transpose_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-
-  if (attTilingDataGenFlag == 1) {
-    oss.open("Transpose_tiling_data.h", std::ios::out);
-    oss << tiling_res["graph_normalTilingData"];
-    oss.close();
-  }
-
-  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("mkdir ./graph/");
-  /* 拷贝Tensor.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝tiling_api.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
-  if (1 == attTilingDataGenFlag) {
-    ret = std::system(std::string("cp ")
-                          .append(TOP_DIR)
-                          .append("./Transpose_tiling_data.h /tests/autofuse/st/att/testcase/ -f")
-                          .c_str());
-    EXPECT_EQ(ret, 0);
-  } else {
-    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
-    EXPECT_EQ(ret, 0);
-  }
-
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_transpose");
+  WriteTransposeTilingFiles(fused_scheduled_results, options, tiling_func);
+  EXPECT_EQ(CopyAndRunTransposeTest(), 0);
 }
 
 TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
-  int32_t ret = 0;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 2, 1, 3}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
-  options["output_file_path"] = "./";
-  options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduledResult schedule_result1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
-  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
+  PrepareSingleSchedule(graph_normal, fused_scheduled_results, options, "Transpose", tiling_funcs);
+  EXPECT_TRUE(!tiling_funcs.empty());
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
-  /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
-   */
-  uint32_t attTilingDataGenFlag = 0;
-  std::ofstream oss;
-  oss.open("transpose_autofuse_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Transpose_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-
-  if (attTilingDataGenFlag == 1) {
-    oss.open("Transpose_tiling_data.h", std::ios::out);
-    oss << tiling_res["graph_normalTilingData"];
-    oss.close();
-  }
-
-  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("mkdir ./graph/");
-  /* 拷贝Tensor.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝tiling_api.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
-  if (1 == attTilingDataGenFlag) {
-    ret = std::system(std::string("cp ")
-                          .append(TOP_DIR)
-                          .append("/build/Transpose_tiling_data.h ")
-                          .append(TILING_DATA_DIR)
-                          .append("/ -f")
-                          .c_str());
-    EXPECT_EQ(ret, 0);
-  } else {
-    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
-    EXPECT_EQ(ret, 0);
-  }
-
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_transpose");
+  WriteTransposeTilingFiles(fused_scheduled_results, options, tiling_func);
+  EXPECT_EQ(CopyAndRunTransposeTest(), 0);
 }
 
 TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
-  int32_t ret = 0;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {2, 1, 0, 3}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
-  options["output_file_path"] = "./";
-  options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduledResult schedule_result1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
-  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
+  PrepareSingleSchedule(graph_normal, fused_scheduled_results, options, "Transpose", tiling_funcs);
+  EXPECT_TRUE(!tiling_funcs.empty());
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
-  /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
-   */
-  uint32_t attTilingDataGenFlag = 0;
-  std::ofstream oss;
-  oss.open("transpose_autofuse_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Transpose_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-
-  if (attTilingDataGenFlag == 1) {
-    oss.open("Transpose_tiling_data.h", std::ios::out);
-    oss << tiling_res["graph_normalTilingData"];
-    oss.close();
-  }
-
-  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("mkdir ./graph/");
-  /* 拷贝Tensor.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝tiling_api.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
-  if (1 == attTilingDataGenFlag) {
-    ret = std::system(std::string("cp ")
-                          .append(TOP_DIR)
-                          .append("/build/Transpose_tiling_data.h ")
-                          .append(TILING_DATA_DIR)
-                          .append("/ -f")
-                          .c_str());
-    EXPECT_EQ(ret, 0);
-  } else {
-    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
-    EXPECT_EQ(ret, 0);
-  }
-
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_transpose");
+  WriteTransposeTilingFiles(fused_scheduled_results, options, tiling_func);
+  EXPECT_EQ(CopyAndRunTransposeTest(), 0);
 }
 
 TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
-  int32_t ret = 0;
-  std::vector<ascir::AscGraph> graphs;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(0u);
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 3, 2, 1}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
-  graphs.emplace_back(graph_normal);
+  std::vector<ascir::AscGraph> graphs = {graph_normal};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
-  options["output_file_path"] = "./";
-  options["solver_type"] = "AxesReorder";
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduledResult schedule_result1;
-  std::vector<ascir::ScheduledResult> schedule_results;
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
-  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
+  PrepareSingleSchedule(graph_normal, fused_scheduled_results, options, "Transpose", tiling_funcs);
+  EXPECT_TRUE(!tiling_funcs.empty());
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
-  /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
-   */
-  uint32_t attTilingDataGenFlag = 0;
-  std::ofstream oss;
-  oss.open("transpose_autofuse_tiling_func.cpp", std::ios::out);
-  oss << "#include \"Transpose_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("Transpose", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-
-  if (attTilingDataGenFlag == 1) {
-    oss.open("Transpose_tiling_data.h", std::ios::out);
-    oss << tiling_res["graph_normalTilingData"];
-    oss.close();
-  }
-
-  ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_transpose.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("mkdir ./graph/");
-  /* 拷贝Tensor.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/stub/tensor.h ./graph/ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝tiling_api.h */
-  ret = std::system(std::string("cp -r ")
-                        .append(TOP_DIR)
-                        .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/lib/ ./ -f")
-                        .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 拷贝kernel_tiling.h */
-  ret = std::system(
-      std::string("cp -r ")
-          .append(TOP_DIR)
-          .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
-          .c_str());
-  EXPECT_EQ(ret, 0);
-
-  /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
-  if (1 == attTilingDataGenFlag) {
-    ret = std::system(std::string("cp ")
-                          .append(TOP_DIR)
-                          .append("/build/Transpose_tiling_data.h ")
-                          .append(TILING_DATA_DIR)
-                          .append("/ -f")
-                          .c_str());
-    EXPECT_EQ(ret, 0);
-  } else {
-    ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/Transpose_tiling_data.h ./ -f").c_str());
-    EXPECT_EQ(ret, 0);
-  }
-
-  ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_transpose");
+  WriteTransposeTilingFiles(fused_scheduled_results, options, tiling_func);
+  EXPECT_EQ(CopyAndRunTransposeTest(), 0);
 }
 
 TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {

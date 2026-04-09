@@ -346,6 +346,13 @@ def _parse_csv_row(row, header):
     return col_info
 
 
+def _parse_csv_header(row):
+    header = dict()
+    for j, col_name in enumerate(row):
+        header[col_name] = j
+    return header
+
+
 def _parse_csv_to_dataframe(profiler_path):
     data_frame = dict()
     header = dict()
@@ -353,8 +360,7 @@ def _parse_csv_to_dataframe(profiler_path):
         reader = csv.reader(file)
         for i, row in enumerate(reader):
             if i == 0:
-                for j, col_name in enumerate(row):
-                    header[col_name] = j
+                header = _parse_csv_header(row)
             else:
                 op_name = row[header["op_name"]]
                 if op_name not in data_frame:
@@ -428,22 +434,28 @@ def _build_no_summary_row(col_info, tiling_res):
     return col_info
 
 
+def _collect_sched_rows(op_name, cur_sched, sched_ret, has_summary):
+    rows = []
+    if not sched_ret[0]:
+        return rows
+    for _, tiling_res in sched_ret[1].items():
+        if (not tiling_res["best_case"]) or (len(tiling_res["sim_cost"]) == 0):
+            continue
+        col_info = _build_row_base(op_name, cur_sched, tiling_res)
+        if has_summary:
+            rows.extend(_build_summary_rows(col_info, tiling_res))
+        else:
+            rows.append(_build_no_summary_row(col_info, tiling_res))
+        break
+    return rows
+
+
 def _collect_output_rows(op_ret, has_summary):
     rows = []
     for op_name, input_ret in op_ret.items():
         for _, case_ret in input_ret.items():
             for cur_sched, sched_ret in case_ret.items():
-                if not sched_ret[0]:
-                    continue
-                for _, tiling_res in sched_ret[1].items():
-                    if (not tiling_res["best_case"]) or (len(tiling_res["sim_cost"]) == 0):
-                        continue
-                    col_info = _build_row_base(op_name, cur_sched, tiling_res)
-                    if has_summary:
-                        rows.extend(_build_summary_rows(col_info, tiling_res))
-                    else:
-                        rows.append(_build_no_summary_row(col_info, tiling_res))
-                    break
+                rows.extend(_collect_sched_rows(op_name, cur_sched, sched_ret, has_summary))
     return rows
 
 
