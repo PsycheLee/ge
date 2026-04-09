@@ -101,7 +101,7 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
     const std::string op_type(op_type_ptr, header->name_len);
 
     // 5. 创建算子实例
-    auto op = CreateCustomOp(AscendString(op_type.c_str()));
+    auto op = CreateOrGetCustomOp(AscendString(op_type.c_str()));
     if (op == nullptr) {
       GELOGE(GRAPH_FAILED, "[CUSTOM OP] Custom op '%s' not found in registry, "
              "environment mismatch detected", op_type.c_str());
