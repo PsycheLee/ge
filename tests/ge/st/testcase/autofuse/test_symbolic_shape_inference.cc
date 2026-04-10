@@ -8506,7 +8506,7 @@ TEST_F(SymbolicShapeInferenceST, test_batchmatmulv3_infershape) {
   ASSERT_EQ(out_shape.GetDim(4), Symbol("s3"));
 }
 
-TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) {
+::EG_NS::Graph GetEmbeddingHashTableLookupOrInsertGraph() {
   auto data0 = OP_CFG("Data")
                    .TensorDesc(FORMAT_ND, DT_INT64, {5})
                    .InCnt(0)
@@ -8521,7 +8521,6 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
                    .InNames({"x"})
                    .OutNames({"y"})
                    .Build("data1");
-
   auto embedding = OP_CFG("EmbeddingHashTableLookupOrInsert")
                        .TensorDesc(FORMAT_ND, DT_INT64, {6, 3})
                        .InCnt(2)
@@ -8536,6 +8535,11 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) 
     CHAIN(NODE(embedding)->EDGE(0, 0)->NODE("Netoutput", NETOUTPUT));
   };
 
+  return graph;
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) {
+  auto graph = GetEmbeddingHashTableLookupOrInsertGraph();
   auto cg = ToComputeGraph(graph);
   cg->TopologicalSorting();
   ASSERT_NE(cg, nullptr);

@@ -5779,62 +5779,59 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTopKV2) {
 
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("sorted");
+  AttrUtils::SetBool(op_desc, "sorted", true);
   op_desc->AppendIrAttrName("dim");
   AttrUtils::SetInt(op_desc, "dim", 2);
   auto infer_context = builder.AppendInputSymbolTensor(x_shape)
                            .AppendInputSymbolTensor(gert::SymbolShape(), true, &k_value)
-                           .OutputNum(2)
-                           .Build();
+                           .OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape = gert::SymbolShape({s0, s1, Symbol(2), s3});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
 
   // 正常场景2：使用负维度
-  // x_shape={s0, s1, s2, s3} k=3 dim=-1
-  // 期望out_shape={s0, s1, s2, 3}
+  // x_shape={s0, s1, s2, s3} k=2 dim=-1
+  // 期望out_shape={s0, s1, s2, 2}
   builder.Destroy();
-  k_value = std::vector<ge::Expression>{Symbol(3)};
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("sorted");
+  AttrUtils::SetBool(op_desc, "sorted", true);
   op_desc->AppendIrAttrName("dim");
   AttrUtils::SetInt(op_desc, "dim", -1);
   auto infer_context2 = builder.AppendInputSymbolTensor(x_shape)
                             .AppendInputSymbolTensor(gert::SymbolShape(), true, &k_value)
-                            .OutputNum(2)
-                            .Build();
+                            .OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context2), ge::GRAPH_SUCCESS);
-  auto expect_shape2 = gert::SymbolShape({s0, s1, s2, Symbol(3)});
+  auto expect_shape2 = gert::SymbolShape({s0, s1, s2, Symbol(2)});
   ASSERT_EQ(infer_context2->GetOutputSymbolShape(0)->GetDims(), expect_shape2.GetDims());
   ASSERT_EQ(infer_context2->GetOutputSymbolShape(1)->GetDims(), expect_shape2.GetDims());
 
   // 异常场景1：维度越界
   // x_shape={s0, s1, s2, s3} k=2 dim=4 (超出维度范围)
   builder.Destroy();
-  k_value = std::vector<ge::Expression>{Symbol(2)};
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("sorted");
+  AttrUtils::SetBool(op_desc, "sorted", true);
   op_desc->AppendIrAttrName("dim");
   AttrUtils::SetInt(op_desc, "dim", 4);  // 超出维度范围
   auto infer_context3 = builder.AppendInputSymbolTensor(x_shape)
                             .AppendInputSymbolTensor(gert::SymbolShape(), true, &k_value)
-                            .OutputNum(2)
-                            .Build();
+                            .OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context3), ge::PARAM_INVALID);
 
   // 异常场景2：k值大于维度大小
-  // x_shape={s0, s1, 3, s3} k=4 dim=2 (k > 维度大小)
+  // x_shape={s0, s1, 1, s3} k=2 dim=2 (k > 维度大小)
   builder.Destroy();
-  x_shape = gert::SymbolShape({s0, s1, Symbol(3), s3});
-  k_value = std::vector<ge::Expression>{Symbol(4)};  // k=4 > 维度大小3
+  x_shape = gert::SymbolShape({s0, s1, Symbol(1), s3}); // k=2 > 维度大小1
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("sorted");
+  AttrUtils::SetBool(op_desc2, "sorted", true);
   op_desc->AppendIrAttrName("dim");
   AttrUtils::SetInt(op_desc, "dim", 2);
   auto infer_context4 = builder.AppendInputSymbolTensor(x_shape)
                             .AppendInputSymbolTensor(gert::SymbolShape(), true, &k_value)
-                            .OutputNum(2)
-                            .Build();
+                            .OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context4), ge::PARAM_INVALID);
 }
 
@@ -5860,9 +5857,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMaxWithValue) {
   AttrUtils::SetInt(op_desc, "dimension", 2);
   op_desc->AppendIrAttrName("keep_dims");
   AttrUtils::SetBool(op_desc, "keep_dims", false);
-  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
-                             .OutputNum(2)
-                             .Build();
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape).OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape = gert::SymbolShape({s0, s1, s3});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
@@ -5877,9 +5872,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMaxWithValue) {
   AttrUtils::SetInt(op_desc, "dimension", 2);
   op_desc->AppendIrAttrName("keep_dims");
   AttrUtils::SetBool(op_desc, "keep_dims", true);
-  auto infer_context2 = builder.AppendInputSymbolTensor(x_shape)
-                              .OutputNum(2)
-                              .Build();
+  auto infer_context2 = builder.AppendInputSymbolTensor(x_shape).OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context2), ge::GRAPH_SUCCESS);
   auto expect_shape2 = gert::SymbolShape({s0, s1, kSymbolOne, s3});
   ASSERT_EQ(infer_context2->GetOutputSymbolShape(0)->GetDims(), expect_shape2.GetDims());
@@ -5894,13 +5887,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMaxWithValue) {
   AttrUtils::SetInt(op_desc, "dimension", -1);
   op_desc->AppendIrAttrName("keep_dims");
   AttrUtils::SetBool(op_desc, "keep_dims", false);
-  auto infer_context3 = builder.AppendInputSymbolTensor(x_shape)
-                              .OutputNum(2)
-                              .Build();
+  auto infer_context3 = builder.AppendInputSymbolTensor(x_shape).OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context3), ge::GRAPH_SUCCESS);
-  auto expect_shape3 = gert::SymbolShape({s0, s1, s2});
-  ASSERT_EQ(infer_context3->GetOutputSymbolShape(0)->GetDims(), expect_shape3.GetDims());
-  ASSERT_EQ(infer_context3->GetOutputSymbolShape(1)->GetDims(), expect_shape3.GetDims());
+  ASSERT_EQ(infer_context3->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0, s1, s2}).GetDims());
+  ASSERT_EQ(infer_context3->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({s0, s1, s2}).GetDims());
   
   // 异常场景：维度越界
   // x_shape={s0, s1, s2, s3} dimension=4 (超出维度范围)
@@ -5910,9 +5900,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMaxWithValue) {
   AttrUtils::SetInt(op_desc, "dimension", 4);  // 超出维度范围
   op_desc->AppendIrAttrName("keep_dims");
   AttrUtils::SetBool(op_desc, "keep_dims", false);
-  auto infer_context4 = builder.AppendInputSymbolTensor(x_shape)
-                              .OutputNum(2)
-                              .Build();
+  auto infer_context4 = builder.AppendInputSymbolTensor(x_shape).OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context4), ge::PARAM_INVALID);
 }
 
@@ -5938,9 +5926,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMinWithValue) {
   AttrUtils::SetInt(op_desc, "dimension", 2);
   op_desc->AppendIrAttrName("keep_dims");
   AttrUtils::SetBool(op_desc, "keep_dims", false);
-  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
-                             .OutputNum(2)
-                             .Build();
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape).OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape = gert::SymbolShape({s0, s1, s3});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
@@ -5955,9 +5941,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMinWithValue) {
   AttrUtils::SetInt(op_desc, "dimension", 2);
   op_desc->AppendIrAttrName("keep_dims");
   AttrUtils::SetBool(op_desc, "keep_dims", true);
-  auto infer_context2 = builder.AppendInputSymbolTensor(x_shape)
-                              .OutputNum(2)
-                              .Build();
+  auto infer_context2 = builder.AppendInputSymbolTensor(x_shape).OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context2), ge::GRAPH_SUCCESS);
   auto expect_shape2 = gert::SymbolShape({s0, s1, kSymbolOne, s3});
   ASSERT_EQ(infer_context2->GetOutputSymbolShape(0)->GetDims(), expect_shape2.GetDims());
@@ -5972,13 +5956,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMinWithValue) {
   AttrUtils::SetInt(op_desc, "dimension", -1);
   op_desc->AppendIrAttrName("keep_dims");
   AttrUtils::SetBool(op_desc, "keep_dims", false);
-  auto infer_context3 = builder.AppendInputSymbolTensor(x_shape)
-                              .OutputNum(2)
-                              .Build();
+  auto infer_context3 = builder.AppendInputSymbolTensor(x_shape).OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context3), ge::GRAPH_SUCCESS);
-  auto expect_shape3 = gert::SymbolShape({s0, s1, s2});
-  ASSERT_EQ(infer_context3->GetOutputSymbolShape(0)->GetDims(), expect_shape3.GetDims());
-  ASSERT_EQ(infer_context3->GetOutputSymbolShape(1)->GetDims(), expect_shape3.GetDims());
+  ASSERT_EQ(infer_context3->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0, s1, s2}).GetDims());
+  ASSERT_EQ(infer_context3->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({s0, s1, s2}).GetDims());
   
   // 异常场景：维度越界
   // x_shape={s0, s1, s2, s3} dimension=4 (超出维度范围)
@@ -5988,9 +5969,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForArgMinWithValue) {
   AttrUtils::SetInt(op_desc, "dimension", 4);  // 超出维度范围
   op_desc->AppendIrAttrName("keep_dims");
   AttrUtils::SetBool(op_desc, "keep_dims", false);
-  auto infer_context4 = builder.AppendInputSymbolTensor(x_shape)
-                              .OutputNum(2)
-                              .Build();
+  auto infer_context4 = builder.AppendInputSymbolTensor(x_shape).OutputNum(2).Build();
   ASSERT_EQ(func.first(infer_context4), ge::PARAM_INVALID);
 }
 
