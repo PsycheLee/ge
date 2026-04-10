@@ -181,9 +181,59 @@ inductor/tf 不直接理解 stable/非stable 语义。
 libatt_tiling_solver_stable.a
 ```
 
-### 5.2 stable 目录
-当前已有一个公共输出根语义：
-- `cache_dir`
+### 5.2.1 完整目录模型（stable 目录 + 易变编译目录）
+第一阶段需要明确区分两类目录：
+
+1. **公共 stable 目录**：跨算子、跨场景共享，仅承载 stable solver 公共产物
+2. **易变编译目录**：单次算子编译工作目录，承载当前算子的 nonstable host/device 文件
+
+公共 stable 目录统一为：
+
+```cpp
+cache_dir/
+  pgo_dir/
+  common_src/
+    <stable_version>/
+      solver/
+        include/
+          tiling_solver_types.h
+          tiling_solver_class.h
+        src/
+          tiling_solver_func.cpp
+        obj/
+          tiling_solver_func.o
+        lib/
+          libatt_tiling_solver_stable.a
+        stable.ready
+        stable.failed
+        stable.meta.json
+        build.lock
+```
+
+易变编译目录不放在 `common_src/` 下，而是保留各场景现有单次编译临时目录语义：
+
+```cpp
+<temp_dir>/
+  host/
+    autofuse_tiling_data.h
+    autofuse_tiling_func_common.h
+    <graph_name>_tiling_func_*.cpp
+    <graph_name>_infershape.cpp
+    <graph_name>_get_kernel.cpp
+  device/
+    autofuse_tiling_data.h
+    <graph_name>_op_kernel.cpp
+```
+
+场景约束：
+- **tf 场景**继续使用现有 host/device 目录组织 nonstable 文件，再额外注入 stable include/lib
+- **inductor 场景**虽然编译方式是 bisheng 直编，但 nonstable 输入目录仍可使用轻量的 host/device 临时目录；不会把 `common_src/` 拆成 host/device 子目录
+- `common_src/<stable_version>/solver/` 始终只表达共享 stable artifact，不复制 tf/inductor 场景侧目录语义
+
+因此完整模型是：
+- `cache_dir/common_src/<stable_version>/solver/`：稳定、共享、跨算子复用
+- `<temp_dir>/host|device`：易变、单次编译、算子专属
+
 
 用户确认：
 - `pgo_dir` 仅用于 PGO 相关 so/txt 文件
@@ -227,7 +277,7 @@ cache_dir/
 - 编译选项摘要
 - 平台 / ABI 信息
 
-第一阶段实现中，`stable generator 相关源码` 采用**固定白名单文件集合**，至少包括：
+第一阶段目标实现中，`stable generator 相关源码` 采用**固定白名单文件集合**，至少包括：
 - `generator/stable/stable_solver_codegen.*`
 - `generator/stable/stable_manifest.*`
 - `generator/stable/stable_artifact_manager.*`
@@ -235,6 +285,44 @@ cache_dir/
 
 即：
 只要 stable 模板或编译环境变化，就重建 stable solver 产物。
+
+#### 5.3.1 当前实现状态
+当前代码已经支持在 Python artifact 生命周期层**自动生成 stable_version**：
+- 若调用方显式传入 `stable_version`，则优先使用传入值
+- 若未传入，但存在 `stable_solver_files`，则自动基于以下输入生成 version：
+  - `stable_solver_files` 内容摘要
+  - `soc_version`
+  - `compile_options`
+
+当前自动生成输出格式为：
+
+```cpp
+stable_solver_v_<hash_prefix>
+```
+
+例如：
+
+```cpp
+stable_solver_v_a13f92c1
+```
+
+#### 5.3.2 当前仍存在的差距
+当前自动 version 已能保证：
+- stable solver 文件内容变化 => version 变化
+- `compile_options` 变化 => version 变化
+- `soc_version` 变化 => version 变化
+
+但与目标设计相比，仍有两点增强空间：
+- 还未纳入 compiler/ABI 标识
+- 当前使用的是 `stable_solver_files` 摘要，而不是 stable generator 白名单源码摘要
+
+#### 5.3.3 后续增强方向
+后续如果需要把 version 进一步收敛到“源码级唯一性”，可继续扩展输入：
+- stable generator 白名单源码内容
+- compiler id / abi tag
+- 其他平台差异摘要
+
+在当前第一阶段范围内，基于 `stable_solver_files + soc_version + compile_options` 的自动 version 已足以满足安全复用要求。
 
 ### 5.4 多进程等待策略
 - 首个进程负责生成并编译 stable solver

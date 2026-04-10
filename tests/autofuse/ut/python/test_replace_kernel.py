@@ -421,3 +421,19 @@ def test_prepare_stable_solver_artifact_waits_existing_lock(monkeypatch, tmpdir,
     monkeypatch.setattr(compile_adapter_module, "wait_stable_solver_artifact", fake_wait)
     compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, None)
     assert waited == [(cache_dir, stable_version)]
+
+
+def test_compute_stable_solver_version_changes_with_sources_and_options(compile_adapter_module):
+    stable_solver_files = {
+        "tiling_solver_types.h": "struct StableSolverInput { int x; };\n",
+        "tiling_solver_func.cpp": "int StableSolve() { return 0; }\n",
+    }
+    version1 = compile_adapter_module.compute_stable_solver_version(stable_solver_files, "Ascend910B", "")
+    version2 = compile_adapter_module.compute_stable_solver_version(stable_solver_files, "Ascend910B", "")
+    changed_files = dict(stable_solver_files)
+    changed_files["tiling_solver_func.cpp"] = "int StableSolve() { return 1; }\n"
+    version3 = compile_adapter_module.compute_stable_solver_version(changed_files, "Ascend910B", "")
+    version4 = compile_adapter_module.compute_stable_solver_version(stable_solver_files, "Ascend910B", "-O3")
+    assert version1 == version2
+    assert version1 != version3
+    assert version1 != version4
