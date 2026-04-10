@@ -5826,7 +5826,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTopKV2) {
   x_shape = gert::SymbolShape({s0, s1, Symbol(1), s3}); // k=2 > 维度大小1
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("sorted");
-  AttrUtils::SetBool(op_desc2, "sorted", true);
+  AttrUtils::SetBool(op_desc, "sorted", true);
   op_desc->AppendIrAttrName("dim");
   AttrUtils::SetInt(op_desc, "dim", 2);
   auto infer_context4 = builder.AppendInputSymbolTensor(x_shape)
