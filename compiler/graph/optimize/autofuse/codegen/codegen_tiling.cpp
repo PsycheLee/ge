@@ -31,6 +31,7 @@
 #include "graph/utils/type_utils.h"
 #include "backend/backend_spec.h"
 #include "common/ascgraph_info_complete.h"
+#include "codegen_tiling_cube_wrapper.h"
 
 namespace codegen {
 using optimize::AscGraphInfoComplete;
@@ -1397,6 +1398,268 @@ extern "C" int GenTilingDataValueBlockDimAndWss(char* config_file, uint32_t aiv_
   return get_block_dim_and_wss;
 }
 
+Status TilingLib::ExtractMatMulCubeInfoFromImplGraph(const ge::AscGraph &impl_graph, MatMulCubeInfo &cube_info) const {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    std::cout << node->GetName() << std::endl;
+    if (node->attr.api.compute_type != ge::ComputeType::kComputeCube) {
+      continue;
+    }
+    ascgen_utils::MatMulAttr mm_attr_data;
+    GE_CHK_STATUS_RET(ascgen_utils::ParseMatmulAttr(node, mm_attr_data), "ParseMatmulAttr failed for node[%s]",
+                      node->GetName().c_str());
+
+    cube_info.transpose_x1 = (mm_attr_data.transpose_x1 != 0) || (mm_attr_data.adj_x1 != 0);
+    cube_info.transpose_x2 = (mm_attr_data.transpose_x2 != 0) || (mm_attr_data.adj_x2 != 0);
+    cube_info.offset_x = mm_attr_data.offset_x;
+    cube_info.is_batch = mm_attr_data.is_batch;
+    cube_info.has_relu = (mm_attr_data.has_relu != 0);
+    cube_info.enable_hf32 = (mm_attr_data.enable_hf32 != 0);
+    cube_info.matmul_node = node;
+
+    GE_CHK_STATUS_RET(ascgen_utils::GetCubeOutputTypeSize(node, cube_info.type_size),
+                      "GetMutmulOutputTypeSize failed for node[%s]", node->GetName().c_str());
+
+    GE_CHK_STATUS_RET(ascgen_utils::GetCubeInputNum(node, cube_info.input_num),
+                      "GetMutmulInputNum failed for node[%s]", node->GetName().c_str());
+
+    return ge::SUCCESS;
+  }
+
+  return ge::FAILED;
+}
+
+Status TilingLib::ExtractMatMulCubeInfoFromFusedResult(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                           MatMulCubeInfo &cube_info) const {
+  for (auto &scheduled_results : fused_schedule_result.node_idx_to_scheduled_results) {
+    for (auto &scheduled_result : scheduled_results) {
+      if (scheduled_result.cube_type == ascir::CubeTemplateType::kDefault) {
+        continue;
+      }
+
+      for (auto &schedule_group : scheduled_result.schedule_groups) {
+        for (auto &impl_graph : schedule_group.impl_graphs) {
+          std::cout << impl_graph.GetName() << std::endl;
+          auto ret = ExtractMatMulCubeInfoFromImplGraph(impl_graph, cube_info);
+          if (ret == ge::SUCCESS) {
+            return ret;
+          }
+        }
+      }
+    }
+  }
+
+  return ge::FAILED;
+}
+
+Status TilingLib::GetInputTensorInfoFromLoadNode(const ge::NodePtr &load_node, TensorInfo &tensor_info) const {
+  GE_ASSERT_NOTNULL(load_node);
+  const auto load_node_desc = load_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(load_node_desc);
+  const auto load_tensor_desc = load_node_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(load_tensor_desc);
+
+  tensor_info.name = load_node->GetName();
+  tensor_info.dtype = ge::TypeUtils::DataTypeToSerialString(load_tensor_desc->GetDataType());
+  tensor_info.format = ge::TypeUtils::FormatToSerialString(load_tensor_desc->GetFormat());
+
+  auto tensor_attr = load_tensor_desc->GetAttrsGroup<ge::AscTensorAttr>();
+  GE_ASSERT_NOTNULL(tensor_attr);
+
+  for (const auto &repeat : tensor_attr->repeats) {
+    tensor_info.shape.push_back(repeat);
+  }
+
+  tensor_info.ori_shape = tensor_info.shape;
+  tensor_info.param_name = tensor_info.name;
+
+  return ge::SUCCESS;
+}
+
+Status TilingLib::ExtractInputsFromMatMulNode(const ge::AscNodePtr &matmul_node, std::vector<TensorInfo> &inputs) const {
+  GE_ASSERT_NOTNULL(matmul_node);
+  GE_ASSERT_NOTNULL(matmul_node->GetOpDesc());
+  uint32_t input_num = matmul_node->GetOpDesc()->GetInputsSize();
+
+  for (uint32_t i = 0U; i < input_num; ++i) {
+    auto in_input_anchor = matmul_node->GetInDataAnchor(i);
+    GE_ASSERT_NOTNULL(in_input_anchor);
+
+    auto peer_out_anchor = in_input_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(peer_out_anchor);
+    auto load_node = peer_out_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(load_node);
+
+    TensorInfo tensor_info;
+    GE_CHK_STATUS(GetInputTensorInfoFromLoadNode(load_node, tensor_info), "Get mutmul input info failed.");
+    inputs.push_back(tensor_info);
+  }
+
+  return inputs.empty() ? ge::FAILED : ge::SUCCESS;
+}
+
+Status TilingLib::ExtractOutputsFromMatMulNode(const ge::AscNodePtr &matmul_node,
+                                                   std::vector<TensorInfo> &outputs) const {
+  const auto mm_node_desc = matmul_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(mm_node_desc);
+  const auto mm_tensor_desc = mm_node_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(mm_tensor_desc);
+
+  TensorInfo output_info;
+  output_info.name = mm_tensor_desc->GetName() + "_output";
+  output_info.dtype = ge::TypeUtils::DataTypeToSerialString(mm_tensor_desc->GetDataType());
+  output_info.format = ge::TypeUtils::FormatToSerialString(mm_tensor_desc->GetFormat());
+
+  auto tensor_attr = mm_tensor_desc->GetAttrsGroup<ge::AscTensorAttr>();
+  GE_ASSERT_NOTNULL(tensor_attr);
+  for (const auto &repeat : tensor_attr->repeats) {
+    output_info.shape.push_back(repeat);
+  }
+
+  output_info.ori_shape = output_info.shape;
+  output_info.param_name = output_info.name;
+  outputs.push_back(output_info);
+
+  return ge::SUCCESS;
+}
+
+std::string TilingLib::GenerateTensorInfoCode(const TensorInfo &tensor, const std::string &var_name) const {
+  std::stringstream ss;
+  ss << "TensorInfo " << var_name << ";\n";
+  ss << "  " << var_name << ".name = \"" << tensor.name << "\";\n";
+  ss << "  " << var_name << ".dtype = \"" << tensor.dtype << "\";\n";
+  ss << "  " << var_name << ".format = \"" << tensor.format << "\";\n";
+  ss << "  " << var_name << ".shape = " << VectorToStr(tensor.shape, '{', '}') << ";\n";
+  ss << "  " << var_name << ".ori_shape = " << VectorToStr(tensor.ori_shape, '{', '}') << ";\n";
+  ss << "  " << var_name << ".param_name = \"" << tensor.param_name << "\";\n";
+  return ss.str();
+}
+
+std::string TilingLib::GenerateAttrInfoCode(const AttrInfo &attr, const std::string &var_name) const {
+  std::stringstream ss;
+  ss << "AttrInfo " << var_name << ";\n";
+  ss << "  " << var_name << ".name = \"" << attr.name << "\";\n";
+  ss << "  " << var_name << ".dtype = \"" << attr.dtype << "\";\n";
+
+  if (attr.dtype == "bool") {
+    ss << "  " << var_name << ".value_bool = " << (attr.value_bool ? "true" : "false") << ";\n";
+  } else if (attr.dtype == "int") {
+    ss << "  " << var_name << ".value_int = " << attr.value_int << ";\n";
+  } else if (attr.dtype == "string") {
+    ss << "  " << var_name << ".value_str = \"" << attr.value_str << "\";\n";
+  } else if (attr.dtype == "float") {
+    ss << "  " << var_name << ".value_float = " << attr.value_float << ";\n";
+  }
+
+  return ss.str();
+}
+
+std::string TilingLib::ProcessCubeKernelTilingFromFusedResult(
+    const ascir::FusedScheduledResult &fused_schedule_result) const {
+  std::stringstream code_ss;
+
+  MatMulCubeInfo cube_info;
+  GE_ASSERT_SUCCESS(ExtractMatMulCubeInfoFromFusedResult(fused_schedule_result, cube_info),
+                    "[Extract][MatMulCubeInfo]Failed to extract MatMul cube info from FusedScheduledResult");
+
+  std::vector<TensorInfo> inputs;
+  GE_ASSERT_SUCCESS(ExtractInputsFromMatMulNode(cube_info.matmul_node, inputs),
+                    "[Extract][Inputs]Failed to extract inputs from MatMul node[%s]",
+                    cube_info.matmul_node->GetName().c_str());
+
+  std::vector<TensorInfo> outputs;
+  GE_ASSERT_SUCCESS(ExtractOutputsFromMatMulNode(cube_info.matmul_node, outputs),
+                    "[Extract][Outputs]Failed to extract outputs from MatMul node[%s]",
+                    cube_info.matmul_node->GetName().c_str());
+
+  CompileInfo compile_info;
+  compile_info.soc_version = "Ascend910B";
+  compile_info.core_type = "AiCore";
+  compile_info.aicore_num = 32;
+  compile_info.aiv_num = 64;
+  compile_info.op_kernel_lib = "op_kernel_lib.so";
+  compile_info.op_impl_mode = "high_performance";
+
+  std::vector<AttrInfo> attrs;
+  AttrInfo attr1;
+  attr1.name = "transpose_x1";
+  attr1.dtype = "bool";
+  attr1.value_bool = cube_info.transpose_x1;
+  attrs.push_back(attr1);
+
+  AttrInfo attr2;
+  attr2.name = "transpose_x2";
+  attr2.dtype = "bool";
+  attr2.value_bool = cube_info.transpose_x2;
+  attrs.push_back(attr2);
+
+  AttrInfo attr3;
+  attr3.name = "offset_x";
+  attr3.dtype = "int";
+  attr3.value_int = cube_info.offset_x;
+  attrs.push_back(attr3);
+
+  AttrInfo attr4;
+  if (cube_info.is_batch) {
+    attr4.name = "enable_hf32";
+    attr4.dtype = "bool";
+    attr4.value_bool = cube_info.enable_hf32;
+  } else {
+    attr4.name = "opImplMode";
+    attr4.dtype = "int";
+    attr4.value_int = cube_info.enable_hf32 ? 1 : 0;
+  }
+  attrs.push_back(attr4);
+
+  code_ss << "// CompileInfo\n";
+  code_ss << "CompileInfo compile_info;\n";
+  code_ss << "compile_info.soc_version = \"" << compile_info.soc_version << "\";\n";
+  code_ss << "compile_info.core_type = \"" << compile_info.core_type << "\";\n";
+  code_ss << "compile_info.aicore_num = " << compile_info.aicore_num << ";\n";
+  code_ss << "compile_info.aiv_num = " << compile_info.aiv_num << ";\n";
+  code_ss << "compile_info.op_kernel_lib = \"" << compile_info.op_kernel_lib << "\";\n";
+  code_ss << "compile_info.op_impl_mode = \"" << compile_info.op_impl_mode << "\";\n\n";
+
+  code_ss << "// Inputs\n";
+  code_ss << "std::vector<TensorInfo> inputs;\n";
+  for (size_t i = 0U; i < inputs.size(); ++i) {
+    std::string var_name = "input_" + std::to_string(i);
+    code_ss << GenerateTensorInfoCode(inputs[i], var_name);
+    code_ss << "  inputs.push_back(" << var_name << ");\n";
+  }
+  code_ss << "\n";
+
+  code_ss << "// Outputs\n";
+  code_ss << "std::vector<TensorInfo> outputs;\n";
+  for (size_t i = 0U; i < outputs.size(); ++i) {
+    std::string var_name = "output_" + std::to_string(i);
+    code_ss << GenerateTensorInfoCode(outputs[i], var_name);
+    code_ss << "  outputs.push_back(" << var_name << ");\n";
+  }
+  code_ss << "\n";
+
+  code_ss << "// Attributes\n";
+  code_ss << "std::vector<AttrInfo> attrs;\n";
+  for (size_t i = 0U; i < attrs.size(); ++i) {
+    std::string var_name = "attr_" + std::to_string(i);
+    code_ss << GenerateAttrInfoCode(attrs[i], var_name);
+    code_ss << "  attrs.push_back(" << var_name << ");\n";
+  }
+  code_ss << "\n";
+
+  code_ss << "// Call DoMatMulTiling\n";
+  code_ss << "CubeKernelTilingWrapper wrapper;\n";
+  code_ss << "TilingResult result = wrapper.DoMatMulTiling(compile_info, inputs, outputs, attrs, "
+          << (cube_info.is_batch ? "true" : "false") << ");\n";
+  code_ss << "ws_size = result.workspace_size;\n";
+  code_ss << "cube_block_dim = result.matmul_tiling_data.usedCoreNum;\n";
+  code_ss << "basem = result.matmul_tiling_data.baseM;\n";
+  code_ss << "basen = result.matmul_tiling_data.baseN;\n";
+
+  code_ss << "std::cout << \"ws_size=\" << ws_size << \"cube_block_dim=\" << cube_block_dim << \"basem=\" << basem << "
+             "\"basen=\" << basen << std::endl;\n";
+  return code_ss.str();
+}
+
 std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
                                                                const std::map<std::string, std::string> &shape_info,
                                                                const std::string &pgo_dir,
@@ -1413,17 +1676,17 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   for (const auto &iter : tiling_file_name_to_content) {
     GE_CHK_BOOL_RET_STATUS_NOLOG(iter.first != INVALID_TILING, tiling_file_name_to_content);
   }
+  bool is_static = IsStaticSchedResult(elemwise_schedule_result);
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
+  if (!is_static) {
+    ss << kCubeKernelTilingWrapperInclude << std::endl;
+  }
   ss << kCubeTilingHeadInclude << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << kTilingHeadTilingContext << std::endl;
   ss << kTilingHeadEndGuard << std::endl;
-  ss << TilingFuncDef(elemwise_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
-  // 生成GenConstTilingData方法
-  ss << TilingData("Autofuse").GenerateConst(elemwise_schedule_result, false) << std::endl;
 
-  bool is_static = IsStaticSchedResult(elemwise_schedule_result);
   if (is_static) {
     ss << GenCVTilingFunc();
     // 还得增加判断是ub复用模板
@@ -1447,7 +1710,30 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
       }
     }
     ss << GenTilingDataBlockDimAndWss();
+  } else {
+    std::stringstream call_cube_tiling;
+    std::stringstream shape_symbol;
+    for (auto vars : fused_schedule_result.origin_vars) {
+      if (!(vars.IsConstExpr())) {
+        std::string var_define = std::string(vars.Str().get());
+        auto it = shape_info.find(var_define);
+        if (it != shape_info.end()) {
+          // shape dim参数和tiling set shape dim匹配
+          shape_symbol << "uint32_t " << var_define << ", ";
+        }
+      }
+    }
+    shape_symbol << "int64_t &ws_size, uint32_t &cube_block_dim, uint32_t &basem, uint32_t &basen";
+    call_cube_tiling << "extern \"C\" const void CallCubeTiling(" << shape_symbol.str() << ") {" << std::endl;
+    call_cube_tiling << ProcessCubeKernelTilingFromFusedResult(fused_schedule_result) << std::endl;
+    call_cube_tiling << "}" << std::endl;
+    ss << call_cube_tiling.str();
+    tiling_file_name_to_content[kCubeKernelTilingWrapperHpp] = kCubeKernelTilingWrapperHppValue;
+    tiling_file_name_to_content[kCubeKernelTilingWrapperCpp] = kCubeKernelTilingWrapperCppValue;
   }
+  ss << TilingFuncDef(elemwise_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
+  // 生成GenConstTilingData方法
+  ss << TilingData("Autofuse").GenerateConst(elemwise_schedule_result, false) << std::endl;
 
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
 
@@ -2455,6 +2741,13 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
     ss << "  static const char* config_file = \"" << pgo_dir << "/" << graph_name << "_config.txt\";" << std::endl;
   } else {
     ss << "  static const char* config_file = nullptr;" << std::endl;
+  }
+  if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result) && !IsStaticSchedResult(fused_schedule_result)) {
+    ss << "  int64_t ws_size = 0;" << std::endl;
+    ss << "  uint32_t cube_block_dim = 0;" << std::endl;
+    ss << "  uint32_t basem = 0;" << std::endl;
+    ss << "  uint32_t basen = 0;" << std::endl;
+    ss << "  CallCubeTiling(" << shape_dim_param.str() << "ws_size, cube_block_dim, basem, basen);" << std::endl;
   }
   ss << "  ResLimit limit;" << std::endl << "  limit.aiv_num = parse->aiv_num;" << std::endl;
   ss << "  limit.ub_size = (uint32_t)parse->ub_size;" << std::endl;

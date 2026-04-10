@@ -92,6 +92,8 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
     if is_cube:
         source += f"    {ASCEND_PATH}/opp/built-in/op_impl/ai_core/tbe/impl/ascendc/mat_mul_v3\n"
         source += f"    {ASCEND_PATH}/opp/built-in/op_impl/ai_core/tbe/impl/ops_nn/ascendc/mat_mul_v3\n"
+        source += f"    {ASCEND_PATH}/opp/built-in/op_impl/ai_core/tbe/impl/ascendc/conv2d_v2\n"
+        source += f"    {ASCEND_PATH}/opp/built-in/op_impl/ai_core/tbe/impl/ops_nn/ascendc/conv2d_v2\n"
     source += "    )\n\n"
 
     with open(host_build_dir + "/CMakeLists.txt", "w") as cmake_file:
@@ -482,7 +484,13 @@ def _process_tiling_funcs_and_infershape(tiling_func_srcs, graph_name, host_buil
 
         for key, value in template_dict.items():
             if key == "TilingHead":
-                generate_file(template_dir, "autofuse_tiling_func_common.h", value)
+                generate_file(
+                    template_dir, "autofuse_tiling_func_common.h", value)
+            elif key == "CubeKernelTilingWrapperHpp":
+               generate_file(
+                   template_dir, "cube_kernel_tiling_wrapper.h", value)
+            elif key == "CubeKernelTilingWrapperCpp":
+                generate_file(template_dir, "cube_kernel_tiling_wrapper.cpp", value)
             elif "TilingData" not in key:
                 generate_file(template_dir, graph_name + "_tiling_func_" + key + ".cpp", value)
 
@@ -962,7 +970,7 @@ def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
     pgo_cleanup_kernel_and_json(pgo_temp_files)
 
 
-def _build_args(args_list, input_num, mm_attr1, mm_attr2):
+def _build_mm_args(args_list, input_num, mm_attr1, mm_attr2):
     _inputs_ = []
     _origin_inputs_ = []
     _origin_outputs_ = []
@@ -1013,6 +1021,43 @@ def _build_args(args_list, input_num, mm_attr1, mm_attr2):
     logger.info("CV fusion op, m=%s, n=%s new matmul output info: %s", _m, _n, str(_origin_outputs_[-1]))
     return _origin_inputs_, _origin_outputs_, _inputs_
 
+def _build_conv_args(args_list, input_num):
+    _inputs_ = []
+    _origin_inputs_ = []
+    _origin_outputs_ = []
+    _m = 0
+    _n = 0
+    logger.info("CV fusion op, conv input(%s)", input_num)
+    # 遍历args中的每个元素
+    for i, arg in enumerate(args_list[:input_num]):
+        if i >= input_num:
+            continue
+        msg = "Processing input " + str(i) + ":" + str(arg)
+        logger.info("CV fusion op, conv input info: %s", msg)
+        CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
+        _origin_inputs_.append(arg)
+        if arg is not None:
+            if isinstance(arg, (list, tuple)) and len(arg) != 0:
+                _inputs_.append(arg[0])
+            else:
+                _inputs_.append(arg)
+        else:
+            _inputs_.append(arg)
+        _inputs_[-1]["param_name"] = "input" + str(i)
+        shape = _inputs_[-1]["shape"]
+        _inputs_[-1]["shape"] = shape
+        _inputs_[-1]["ori_shape"] = shape
+
+    msg = "Processing output " + ":" + str(args_list[-2])
+    logger.info("CV fusion op, conv output info: %s", msg)
+    CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
+    _origin_outputs_.append(args_list[-2])
+    _origin_outputs_[-1]["param_name"] = "output0"
+    _origin_outputs_[-1]["shape"] = args_list[-2]["shape"]
+    _origin_outputs_[-1]["dtype"] = _inputs_[-1]["dtype"]
+    _origin_outputs_[-1]["ori_shape"] = args_list[-2]["shape"]
+    logger.info("CV fusion op, new conv output info: %s", str(_origin_outputs_[-1]))
+    return _origin_inputs_, _origin_outputs_, _inputs_
 
 def _process_tiling_info(is_batch, compile_info, origin_inputs, origin_outputs, attrs, tiling_key_list):
     tiling_info = TilingInfo()
@@ -1085,7 +1130,7 @@ def map_dtype_to_string(dtype):
     return dtype_map.get(dtype.lower(), dtype)
 
 
-def create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
+def create_matmul_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
     cube_output_type_size, is_batch, _, _, has_relu, origin_inputs, origin_outputs = cube_info[:7]
 
     # 根据is_batch设置结构体名称和数据访问路径
@@ -1125,9 +1170,65 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
 #define DTYPE_BIAS {map_dtype_to_string(origin_outputs[-1]["dtype"])}
 """
 
-    tiling_data_undef = f"""
+    tiling_info_undef = f"""
 #ifndef __UNDEF_MATMULV3_HEADER__
 #define __UNDEF_MATMULV3_HEADER__
+#undef GET_TILING_DATA_PTR_WITH_STRUCT
+#undef COPY_TILING_WITH_STRUCT
+#undef COPY_TILING_WITH_ARRAY
+#undef GET_TILING_DATA
+#undef GET_TILING_DATA_MEMBER
+#undef GET_TILING_DATA_WITH_STRUCT
+#undef __tiling_data_ptr__
+#endif
+"""
+
+    tiling_info.file_content += device_tiling_data
+    device_tiling_content = tiling_info_undef
+    device_tiling_content += tiling_info.file_content
+    generate_file(os.path.join(temp_dir, "device"), "autofuse_cube_tiling_data.h", device_tiling_content)
+    generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
+                  device_tiling_content)
+
+def create_conv_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info, cube_attributes):
+    cube_output_type_size, cube_block_dim, use_cv_common, is_bias, is_offset_w, origin_inputs, origin_outputs = cube_info[:7]
+    struct_name = "TConv2DTiling"
+    data_prefix = "(*tmpTilingData)"
+
+    host_tiling_data = f"""
+// conv2d
+#include "arch35/conv2d_v2_api_tilingdata.h"
+const int32_t cube_output_type_size = {cube_output_type_size};
+GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
+"""
+
+    class_body = f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
+    class_body += f"const int32_t basen_align = ({data_prefix}.hoL0 * {data_prefix}.woL0  + ub_align_value - 1) " \
+                  f"/ ub_align_value * ub_align_value;\n"
+    npu_arch = cube_attributes.get("npu_arch", "5102")
+    vec_num = 1
+    if npu_arch != "5102":
+        vec_num = 2
+    class_body += f"const int32_t basen_basem_align = ({data_prefix}.orgCo * basen_align / {vec_num}) + basen_align;\n"
+
+    host_tiling_content = tiling_info.file_content + host_tiling_data + class_body
+    generate_file(os.path.join(temp_dir, "host"), "autofuse_cube_tiling_data.h", host_tiling_content)
+    generate_file(os.path.join(temp_dir, "host", "cv_common"), "autofuse_cube_tiling_data.h", host_tiling_content)
+
+    # 生成决定走哪一个vector模板的宏
+    template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
+
+    device_tiling_data = f"""\n#include "arch35/conv2d_v2_api_tilingdata.h"
+#define IS_ENABLE_BIAS {str(is_bias).lower()}
+#define IS_ENABLE_OFFSET_W {str(is_offset_w).lower()}
+#define DTYPE_X {map_dtype_to_string(origin_inputs[0]["dtype"])}
+#define DTYPE_Y {map_dtype_to_string(origin_outputs[0]["dtype"])}
+#define DTYPE_BIAS {map_dtype_to_string(origin_outputs[0]["dtype"])}
+"""
+
+    tiling_data_undef = f"""
+#ifndef __UNDEF_CONV2D_HEADER__
+#define __UNDEF_CONV2D_HEADER__
 #undef GET_TILING_DATA_PTR_WITH_STRUCT
 #undef COPY_TILING_WITH_STRUCT
 #undef COPY_TILING_WITH_ARRAY
@@ -1145,7 +1246,89 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
     generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
                   device_tiling_content)
 
-def ascbc_cube_kernel_tiling_pro(
+def ascbc_conv_kernel_tiling_pro(
+    *args,
+    temp_dir,
+    graph_name,
+    kernel_name,
+    input_num,
+    output_num,
+    use_list_tensor_desc,
+    cube_attrs,
+    tiling_key_list,
+    use_cv_common=None
+):
+    graph_name = camel_to_snake(graph_name)
+    args_list = args[0]
+    if use_list_tensor_desc:
+        inputs = args_list[:input_num]
+        outputs = args_list[input_num: input_num + output_num]
+        args_list = [inputs, outputs]
+        input_num = 1
+        output_num = 1
+
+    if cube_attrs is None:
+        logger.error("kernel_name=[%s] can't find cube attrs", kernel_name)
+        return
+    cube_attributes = cube_attrs.get("cube_attributes", {})
+    if not cube_attributes:
+        logger.error("kernel_name=[%s] can't find cube attributes", kernel_name)
+        return None
+
+    is_bias = cube_attributes.get("is_bias", False)
+    is_offset_w = cube_attributes.get("is_offset_w", False)
+    enable_hf32 = cube_attributes.get("enable_hf32", False)
+    offset_x = cube_attributes.get("offset_x", 0)
+    groups = cube_attributes.get("groups", 1)
+    pad_mode = cube_attributes.get("pad_mode", "SPECIFIC")
+    data_format = cube_attributes.get("data_format", "NCHW")
+    strides = cube_attributes.get("strides", [1, 1])
+    pads = cube_attributes.get("pads", [0, 0, 0, 0])
+    dilations = cube_attributes.get("dilations", [1, 1])
+
+    conv_attr1 = {"name": "strides", "dtype": "list", "value": strides}
+    conv_attr2 = {"name": "pads", "dtype": "list", "value": pads}
+    conv_attr3 = {"name": "dilations", "dtype": "list", "value": dilations}
+    conv_attr4 = {"name": "groups", "dtype": "int", "value": groups}
+    conv_attr5 = {"name": "pad_mode", "dtype": "str", "value": pad_mode}
+    conv_attr6 = {"name": "data_format", "dtype": "str", "value": data_format}
+    conv_attr7 = {"name": "offset_x", "dtype": "int", "value": offset_x}
+    conv_attr8 = {"name": "enable_hf32", "dtype": "bool", "value": enable_hf32}
+    conv_attr9 = {"name": "is_bias", "dtype": "bool", "value": is_bias}
+    conv_attr10 = {"name": "is_offset_w", "dtype": "bool", "value": is_offset_w}
+
+    conv_input_num = cube_attributes.get("input_num", 0)
+    _origin_inputs_, _origin_outputs_, _inputs_ = \
+        _build_conv_args(args_list, input_num=conv_input_num)
+
+    attrs = [conv_attr1, conv_attr2, conv_attr3, conv_attr4, conv_attr5, conv_attr6,
+             conv_attr7, conv_attr8, conv_attr9, conv_attr10]
+    tiling_info = TilingInfo()
+    context = get_context()
+    _change_param_name_to_name(_inputs_)
+    _change_param_name_to_name(_origin_inputs_)
+    compile_info = context.get_compile_info()
+    tiling_config = {"name": "ascendc_op_para_size", "dtype": "int", "value": 2 * 1024 * 1024}
+    attrs.append(tiling_config)
+
+    op_type = "Conv2D"
+    tiling_data_type = f"{op_type}TilingData"
+
+    run_info = do_op_tiling(op_type, compile_info, _origin_inputs_, _origin_outputs_, None, None, attrs)
+    tiling_info.tiling_data = run_info["tiling_data"]
+    tiling_info.tiling_key = run_info['tiling_key']
+    tiling_key_list[0] = tiling_info.tiling_key
+    cube_block_dim = run_info['block_dim']
+    tiling_info.file_content = gen_static_shape_v2(op_type, tiling_data_type, run_info["tiling_data"])
+
+    logger.info("kernel_name=[%s], cube tiling_key[%s], tiling_data=[%s], tiling_file_context=[%s]", kernel_name, str(
+        tiling_info.tiling_key), str(tiling_info.tiling_data), str(tiling_info.file_content))
+    cube_output_type_size = cube_attributes.get("type_size", 4)
+    cube_info = [cube_output_type_size, cube_block_dim, use_cv_common, is_bias, is_offset_w,
+                 _origin_inputs_, _origin_outputs_]
+    create_conv_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info, cube_attributes)
+
+def ascbc_matmul_kernel_tiling_pro(
     *args,
     temp_dir,
     graph_name,
@@ -1187,7 +1370,7 @@ def ascbc_cube_kernel_tiling_pro(
 
     mm_input_num = cube_attributes.get("input_num", 0)
     _origin_inputs_, _origin_outputs_, _inputs_ = \
-        _build_args(args_list, input_num=mm_input_num, mm_attr1=mm_attr1, mm_attr2=mm_attr2)
+        _build_mm_args(args_list, input_num=mm_input_num, mm_attr1=mm_attr1, mm_attr2=mm_attr2)
 
     attrs = [mm_attr1, mm_attr2, mm_attr3, mm_attr4]
     tiling_info = TilingInfo()
@@ -1206,7 +1389,7 @@ def ascbc_cube_kernel_tiling_pro(
     cube_output_type_size = cube_attributes.get("type_size", 4)
     cube_info = [cube_output_type_size, is_batch, cube_block_dim, use_cv_common, has_relu, _origin_inputs_,
                  _origin_outputs_]
-    create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
+    create_matmul_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
 
 
 def asc_graph_compile_post(
@@ -1246,6 +1429,7 @@ def get_graph_basic_info(params, args) -> tuple:
     output_num = schedule_results.get_output_num()
     is_cube = schedule_results.is_cube_type()
     cube_attrs = schedule_results.get_cube_attributes()
+    is_conv = schedule_results.is_conv_type()
     kernel_name = args[-1]
     vector_core_num = params['vector_core_num']
     msg = (
@@ -1253,7 +1437,7 @@ def get_graph_basic_info(params, args) -> tuple:
         f"kernel_name:{kernel_name}, vector_core_num:{vector_core_num}, is_cube:{is_cube}"
     )
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
-    return graph_name, input_num, output_num, is_cube, cube_attrs
+    return graph_name, input_num, output_num, is_cube, is_conv, cube_attrs
 
 
 def create_compile_dirs(temp_dir) -> tuple:
@@ -1274,7 +1458,7 @@ def copy_so_and_modify_json(host_build_dir, kernel_name, json_file):
 
 def asc_graph_compile(*args, temp_dir, params):
     """入口为asc graph场景"""
-    graph_name, input_num, output_num, is_cube, cube_attrs = get_graph_basic_info(params, args)
+    graph_name, input_num, output_num, is_cube, is_conv, cube_attrs = get_graph_basic_info(params, args)
     tiling_key_list, kernel_type_list = [-1], ["KERNEL_TYPE_AIV_ONLY"]
     _, host_build_dir = create_compile_dirs(temp_dir)
     kernel_name = args[-1]
@@ -1289,11 +1473,18 @@ def asc_graph_compile(*args, temp_dir, params):
     replace_root = get_replace_kernel_root()
 
     if is_cube and static_compile_flag:
-        ascbc_cube_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
-                                     input_num=input_num, output_num=output_num,
-                                     use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
-                                     tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
-        replace_host_files_if_needed(replace_root, temp_dir, use_cv_common, graph_name)
+        if (is_conv):
+            ascbc_conv_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
+                                         input_num=input_num, output_num=output_num,
+                                         use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
+                                         tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
+        else:
+            ascbc_matmul_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
+                                           input_num=input_num, output_num=output_num,
+                                           use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
+                                           tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
+        replace_host_files_if_needed(
+            replace_root, temp_dir, use_cv_common, graph_name)
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
                              tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list,
                              use_cv_common=use_cv_common, is_cube=is_cube)
@@ -1316,7 +1507,7 @@ def asc_graph_compile(*args, temp_dir, params):
                                                   use_list_tensor_desc=use_list_tensor_desc,
                                                   enable_parallel_compile=enable_parallel_compile,
                                                   tiling_key=tiling_key_list[0], kernel_type=kernel_type_list[0],
-                                                  is_cube=is_cube)
+                                                  is_cube=is_cube, is_conv=is_conv)
     timestamp_set(False, graph_name, "CompileDevice")
     host_build_dir = get_host_build_dir(temp_dir, use_cv_common)
     asc_graph_compile_post(host_build_dir, code_gen, graph_name, kernel_file,

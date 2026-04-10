@@ -6,6 +6,10 @@ set(ascendc_api_cube_src
         matmul/mat_mul_pingpong_basic_cmct.h
         matmul/batch_matmul_include_headers.h
         batch_matmul.h
+        conv2d.h
+        conv2d/conv2d_include_headers.h
+        conv2d/conv2d_v2_tilingkey.h
+        conv2d/conv_pingpong_basic_atcos.h
 )
 
 set(generated_cube_files)
