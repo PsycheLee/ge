@@ -18,21 +18,17 @@ import os
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Iterable, List, Optional
+from typing import Iterable, List
 
 from .registry import get_registered_pass_dicts
 
 ENV_PY_PASS_PATH = "ASCEND_GE_PY_PASS_PATH"
 
 
-def _normalize_path_list(path_value: Optional[Any]) -> List[str]:
-    if path_value is None:
+def _normalize_path_list(path_value: str) -> List[str]:
+    if not path_value:
         return []
-    if isinstance(path_value, str):
-        return [item.strip() for item in path_value.split(os.pathsep) if item.strip()]
-    if isinstance(path_value, (list, tuple, set)):
-        return [str(item).strip() for item in path_value if str(item).strip()]
-    raise TypeError(f"unsupported python pass path value: {type(path_value).__name__}")
+    return [item.strip() for item in path_value.split(os.pathsep) if item.strip()]
 
 
 def _load_module_from_file(file_path: Path) -> ModuleType:
@@ -71,7 +67,7 @@ def _scan_modules_from_path(path_item: str) -> List[ModuleType]:
     return modules
 
 
-def load_pass_plugins(path_value: Optional[Any] = None) -> List[ModuleType]:
+def load_pass_plugins() -> List[ModuleType]:
     """Load pass plugins from the env-configured path list."""
 
     loaded_modules: List[ModuleType] = []
@@ -85,7 +81,7 @@ def load_pass_plugins(path_value: Optional[Any] = None) -> List[ModuleType]:
             seen_module_names.add(module_name)
             loaded_modules.append(module)
 
-    env_paths = _normalize_path_list(path_value if path_value is not None else os.getenv(ENV_PY_PASS_PATH))
+    env_paths = _normalize_path_list(os.getenv(ENV_PY_PASS_PATH, ""))
     for path_item in env_paths:
         append_modules(_scan_modules_from_path(path_item))
     return loaded_modules

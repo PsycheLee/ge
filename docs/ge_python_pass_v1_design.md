@@ -204,14 +204,14 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 ### 5.1 初始化阶段
 
-1. GE 启动并触发统一入口 `LoadPassPlugins(options)`
+1. GE 启动并触发统一入口 `LoadPassPlugins()`
 2. loader 内部先调用 legacy `CustomPassHelper::Load()`
-3. loader 解析环境变量 `ASCEND_GE_PY_PASS_PATH`
+3. loader 仅通过环境变量 `ASCEND_GE_PY_PASS_PATH` 判断是否需要拉起 Python pass 发现链路；`options` 不再承载 `ge.py_path / py_path` 这类用户 pass 路由参数
 4. `ge_compiler.so` 内部的 bridge loader 调用 `RegisterPythonFusionBasePassesFromPlugin(config)`
 5. bridge loader 通过 `dladdr + dlopen` 定位并装载同目录下的 `libge_python_pass_bridge.so`
 6. bridge loader 通过 `GeGetPythonFusionBasePassBridgeApi()` 获取 bridge 导出的稳定入口，并把 registrar 回调传给 bridge
 7. `libge_python_pass_bridge.so` 初始化 Python 运行时并导入 `ge.pass._bridge`
-8. bridge 调用 `load_and_get_pass_descriptors(py_pass_path_override)`，显式透传本次解析到的 pass 路径
+8. bridge 调用 `load_and_get_pass_descriptors()`；Python 侧 bootstrap 直接读取进程环境中的 `ASCEND_GE_PY_PASS_PATH`
 9. bootstrap 发现并导入用户 pass 模块
 10. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
 11. bridge 读取注册表并通过 registrar 回调把 descriptor 动态注册回 `PassRegistry`
@@ -224,8 +224,8 @@ PassPluginLoader / ge_compiler.so
   -> dlopen(libge_python_pass_bridge.so)
   -> GeGetPythonFusionBasePassBridgeApi()
   -> register_fusion_base_passes(config, registrar)
-  -> ge.pass._bridge.load_and_get_pass_descriptors(py_pass_path_override)
-  -> ge.pass.bootstrap.load_pass_plugins(...)
+  -> ge.pass._bridge.load_and_get_pass_descriptors()
+  -> ge.pass.bootstrap.load_pass_plugins()
   -> registrar.register_pass(pass_desc, callbacks)
   -> RegisterPythonFusionBasePass(...)
   -> PassRegistry / runtime registry

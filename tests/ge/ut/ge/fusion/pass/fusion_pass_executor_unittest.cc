@@ -809,12 +809,14 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
 
   std::ostringstream pass_code;
   pass_code << "from pathlib import Path\n"
+            << "from ge.graph import Graph\n"
             << "from ge.passes import FusionBasePass, PassStage, register_fusion_pass\n\n"
             << "MARKER_FILE = r'" << marker_file << "'\n\n"
             << "@register_fusion_pass(name='PythonPybindBridgePass', stage=PassStage.AFTER_INFER_SHAPE)\n"
             << "class PythonPybindBridgePass(FusionBasePass):\n"
             << "    def run(self, graph, context):\n"
-            << "        Path(MARKER_FILE).write_text(f\"{graph['name']}|{context.pass_name}\", encoding='utf-8')\n"
+            << "        assert isinstance(graph, Graph)\n"
+            << "        Path(MARKER_FILE).write_text(f\"{graph.name}|{context.pass_name}\", encoding='utf-8')\n"
             << "        return 0\n";
   WriteFile(pass_file, pass_code.str());
 
@@ -826,6 +828,7 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
   const auto expected_graph_name = target_compute_graph->GetName();
   FusionPassExecutor pass_executor;
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
   EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
   EXPECT_EQ(ReadFile(marker_file), expected_graph_name + "|PythonPybindBridgePass");
 }
