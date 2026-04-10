@@ -274,4 +274,14 @@ IMPL_OP(UnsortedSegmentMin).InputsDataDependency({2});
 IMPL_OP(UnsortedSegmentMax).InputsDataDependency({2});
 IMPL_OP(FlattenV2).InputsDataDependency({});
 IMPL_OP(MatrixDiagV2).InputsDataDependency({1, 2, 3});
+IMPL_OP(BatchMatMulV3).InputsDataDependency({});
+IMPL_OP(EmbeddingHashTableLookupOrInsert).InputsDataDependency({});
+IMPL_OP(TopKV2).InputsDataDependency({1});
+IMPL_OP(ArgMaxWithValue).InputsDataDependency({});
+IMPL_OP(ArgMinWithValue).InputsDataDependency({});
+IMPL_OP(ScatterElements).InputsDataDependency({});
+IMPL_OP(Cos).InputsDataDependency({});
+IMPL_OP(ViewCopy).InputsDataDependency({});
+IMPL_OP(InplaceIndexAdd).InputsDataDependency({});
+IMPL_OP(Swish).InputsDataDependency({});
 }  // namespace ops
