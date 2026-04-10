@@ -38,7 +38,7 @@ const string kFrameworkOp = "FrameworkOp";
 const string kOriginalType = "original_type";
 const string kOpNoTiling = "_op_no_tiling";
 const uint64_t kAlignmentValue = 64;
-
+constexpr char kPathSeparator = '/';
 // data type map
 const map<string, DataType> DataTypeMap = {
     {"DT_BOOL", DataType::DT_BOOL},
@@ -869,5 +869,21 @@ bool ReadConfigFile(const string &file_path, std::vector<string> &result) {
   ifs.close();
   AICPUE_LOGI("End to load opp custom config.");
   return true;
+}
+
+std::string GetRealPath(const std::string &path) {
+  char resolved_path[PATH_MAX] = {0};
+  if (realpath(path.c_str(), resolved_path) != nullptr) {
+    return std::string(resolved_path);
+  }
+  AICPUE_LOGW("path %s does not exist", path.c_str());
+  return "";
+}
+
+std::string EnsureTrailingSlash(const std::string &path) {
+  if (path.empty() || path.back() == kPathSeparator) {
+    return path;
+  }
+  return path + kPathSeparator;
 }
 }
