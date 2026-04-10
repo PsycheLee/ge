@@ -50,6 +50,8 @@ class ModelInference {
   std::string rank_table_;
   // 用户需要自己管理通信域的生命周期
   HcclComm hccl_comm_;
+  void *tilelang_so_handle_ = nullptr;
+  void *codegen_so_handle_ = nullptr;
   std::shared_ptr<ge::Session> session_;
 };
 } // namespace gerec
