@@ -592,6 +592,25 @@ REG_OP(Square)
     .ATTR(alpha, Float, 1.0)
     .ATTR(beta, Float, 0.0)
     .OP_END_FACTORY_REG(Square)
+
+REG_OP(ArgMaxWithValue)
+    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .OUTPUT(indice, TensorType({DT_INT32, DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .REQUIRED_ATTR(dimension, Int)
+    .ATTR(keep_dims, Bool, false)
+    .ATTR(indice_dtype, Type, DT_INT32)
+    .OP_END_FACTORY_REG(ArgMaxWithValue)
+
+REG_OP(ArgMinWithValue)
+    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .OUTPUT(indice, TensorType({DT_INT32, DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .REQUIRED_ATTR(dimension, Int)
+    .ATTR(keep_dims, Bool, false)
+    .ATTR(indice_dtype, Type, DT_INT32)
+    .OP_END_FACTORY_REG(ArgMinWithValue)
+    
 FAKE_NS_END
 
 namespace domi {

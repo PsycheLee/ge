@@ -118,6 +118,11 @@ graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus InferShape4BatchMatMulV3(gert::InferSymbolShapeContext *context) {
+  return InferShape4BatchMatMulV2(context);
+}
+
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BatchMatMulV2).InferSymbolShape(InferShape4BatchMatMulV2);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BatchMatMulV3).InferSymbolShape(InferShape4BatchMatMulV3);
 }  // namespace
 }  // namespace ge

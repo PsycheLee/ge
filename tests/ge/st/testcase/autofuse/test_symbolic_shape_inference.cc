@@ -8468,5 +8468,494 @@ TEST_F(SymbolicShapeInferenceST, test_matrixdiagv2_row_less_than_min) {
   
   SymbolicShapeInference ssi;
   ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
-} 
+}
+
+REG_OP(BatchMatMulV3)
+    .INPUT(x1, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT}))
+    .INPUT(x2, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT}))
+    .OPTIONAL_INPUT(bias, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16}))
+    .OUTPUT(y, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT}))
+    .OPTIONAL_INPUT(offset_w, TensorType({DT_INT8, DT_INT4}))
+    .ATTR(adj_x1, Bool, false)
+    .ATTR(adj_x2, Bool, false)
+    .ATTR(offset_x, Int, 0)
+    .ATTR(enable_hf32, Bool, false)
+    .OP_END_FACTORY_REG(BatchMatMulV3)
+
+//         ┌────────┐  (0,0)
+//         │ data_0 │ ────────
+//         └────────┘         |
+//                            |
+// ┌────────┐  (0,1)   ┌─────────────┐ (0,0)    ┌─────────────┐
+// │ data_1 │ ───────> │BatchMatMulV3│ ───────> │ Node_Output │
+// └────────┘          └─────────────┘          └─────────────┘
+TEST_F(SymbolicShapeInferenceST, test_batchmatmulv3_infershape) {
+  auto data0 = builder_->CreateInput(0, "data_0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3", "s4"}));
+
+  auto data1 = builder_->CreateInput(1, "data_1");
+  data1.SetOriginSymbolShape(std::vector<const char *>({ "s2", "s4", "s3"}));
+
+  auto bmmv3 = es::BatchMatMulV3(data0, data1, nullptr, nullptr, false, false, 0, false);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(bmmv3, 0), 0);
+
+  auto graph = builder_->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto bmmv3_node = cg->FindFirstNodeMatchType("BatchMatMulV3");
+  ASSERT_NE(bmmv3_node, nullptr);
+  auto op_desc = bmmv3_node->GetOpDesc();
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(out_shape.GetDimNum(), 5);
+  ASSERT_EQ(out_shape.GetDim(0), Symbol("s0"));
+  ASSERT_EQ(out_shape.GetDim(1), Symbol("s1"));
+  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
+  ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
+  ASSERT_EQ(out_shape.GetDim(4), Symbol("s3"));
+}
+
+REG_OP(EmbeddingHashTableLookupOrInsert)
+    .INPUT(table_handle, TensorType({DT_INT64}))
+    .INPUT(keys, TensorType({DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT32}))
+    .REQUIRED_ATTR(bucket_size, Int)
+    .REQUIRED_ATTR(embedding_dim, Int)
+    .ATTR(filter_mode, String, "no_filter")
+    .ATTR(filter_freq, Int, 0)
+    .ATTR(default_key_or_value, Bool, false)
+    .ATTR(default_key, Int, 0)
+    .ATTR(default_value, Float, 0)
+    .ATTR(filter_key_flag, Bool, false)
+    .ATTR(filter_key, Int, -1)
+    .OP_END_FACTORY_REG(EmbeddingHashTableLookupOrInsert)
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForEmbeddingHashTableLookupOrInsert) {
+  auto data0 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_INT64, {5})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data0");
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_INT64, {2, 3})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data1");
+
+  auto embedding = OP_CFG("EmbeddingHashTableLookupOrInsert")
+                       .TensorDesc(FORMAT_ND, DT_INT64, {6, 3})
+                       .InCnt(2)
+                       .OutCnt(1)
+                       .Attr("bucket_size", 10)
+                       .Attr("embedding_dim", 3)
+                       .Build("embedding");
+
+  DEF_GRAPH(graph) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(embedding));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(embedding));
+    CHAIN(NODE(embedding)->EDGE(0, 0)->NODE("Netoutput", NETOUTPUT));
+  };
+
+  auto cg = ToComputeGraph(graph);
+  cg->TopologicalSorting();
+  ASSERT_NE(cg, nullptr);
+
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDescBarePtr();
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({5}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({5}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({5}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({5}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDescBarePtr();
+  gert::SymbolShape data_symbol_shape1({Symbol(2), Symbol(3)});
+
+  data_op_desc1->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      data_symbol_shape1);
+
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {5};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {2, 3};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT64};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto embedding_node = cg->FindFirstNodeMatchType("EmbeddingHashTableLookupOrInsert");
+  ASSERT_NE(embedding_node, nullptr);
+  auto embedding_op_desc = embedding_node->GetOpDescBarePtr();
+  ASSERT_NE(embedding_op_desc, nullptr);
+
+  auto attr0 = embedding_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  auto output0 = attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(output0.GetDimNum(), 2);
+  EXPECT_EQ(std::string(output0.GetDim(0).Serialize().get()), "6");
+  EXPECT_EQ(std::string(output0.GetDim(1).Serialize().get()), "3");
+}
+
+REG_OP(TopKV2)
+    .INPUT(x, TensorType::RealNumberType())
+    .INPUT(k, TensorType::IndexNumberType())
+    .OUTPUT(values, TensorType::RealNumberType())
+    .OUTPUT(indices, TensorType::IndexNumberType())
+    .ATTR(sorted, Bool, true)
+    .ATTR(dim, Int, -1)
+    .ATTR(largest, Bool, true)
+    .ATTR(indices_dtype, Int, DT_INT32)
+    .OP_END_FACTORY_REG(TopKV2)
+
+IMPL_OP(TopKV2).InputsDataDependency({1});
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForTopKV2) {
+  dlog_setlevel(0, 0, 0);
+  auto x = builder_->CreateInput(0, "x");
+  x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+  ASSERT_NE(x.GetCTensorHolder(), nullptr);
+    
+  std::vector<int32_t> const_data0 = {2};
+  std::vector<int64_t> const_dim = {1};
+  auto k = builder_->CreateConst(const_data0, const_dim);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  int64_t dim = 2;
+  bool sorted = true;
+  bool largest = true;
+  auto topkv2 = es::TopKV2(x, k, sorted, dim, largest);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(topkv2.values, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(topkv2.indices, 1), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("TopKV2");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, ge::Symbol(2), s3}));
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, ge::Symbol(2), s3}));
+  dlog_setlevel(0, 3, 0);
+}
+    
+TEST_F(SymbolicShapeInferenceST, InferShapeForArgMaxWithValue) {
+  dlog_setlevel(0, 0, 0);
+  auto x = builder_->CreateInput(0, "x");
+  x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+
+  ASSERT_NE(x.GetCTensorHolder(), nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  int64_t dimension = 2;
+  bool keep_dims = false;
+  auto argmaxwithvalue = es::ArgMaxWithValue(x, dimension, keep_dims);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.indice, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argmaxwithvalue.values, 1), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("ArgMaxWithValue");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s3}));
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s3}));
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForArgMinWithValue) {
+  dlog_setlevel(0, 0, 0);
+  auto x = builder_->CreateInput(0, "x");
+  x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+
+  ASSERT_NE(x.GetCTensorHolder(), nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  int64_t dimension = 2;
+  bool keep_dims = false;
+  auto argminwithvalue = es::ArgMinWithValue(x, dimension, keep_dims);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue.indice, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(argminwithvalue.values, 1), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("ArgMinWithValue");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s3}));
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s3}));
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForInplaceIndexAdd) {
+  dlog_setlevel(0, 0, 0);
+  auto data0 = builder_->CreateInput(0, "data0");
+  auto data1 = builder_->CreateInput(1, "data1");
+  auto data2 = builder_->CreateInput(2, "data2");
+  auto data3 = builder_->CreateInput(3, "data3");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s2", "s1", "s0", "s0"}));
+  data1.SetOriginSymbolShape(std::vector<const char *>({"1"}));
+  data2.SetOriginSymbolShape(std::vector<const char *>({"s2", "s1", "s0", "s0"}));
+  data3.SetOriginSymbolShape(std::vector<const char *>({"s1", "1", "s0", "s0"}));
+
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  ASSERT_NE(data1.GetCTensorHolder(), nullptr);
+  ASSERT_NE(data2.GetCTensorHolder(), nullptr);
+  ASSERT_NE(data3.GetCTensorHolder(), nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  int64_t axis = 1;
+  auto inplace_index_add = es::InplaceIndexAdd(data0, data1, data2, data3, axis);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(inplace_index_add, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("InplaceIndexAdd");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, s0, s0}));
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForCos) {
+  dlog_setlevel(0, 0, 0);
+  auto x = builder_->CreateInput(0, "x");
+  x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+
+  ASSERT_NE(x.GetCTensorHolder(), nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  auto cos = es::Cos(x);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(cos, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("Cos");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2, s3}));
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForSwish) {
+  dlog_setlevel(0, 0, 0);
+  auto x = builder_->CreateInput(0, "x");
+  x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+
+  ASSERT_NE(x.GetCTensorHolder(), nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  auto swish = es::Swish(x);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(swish, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("Swish");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2, s3}));
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForScatterElements) {
+  dlog_setlevel(0, 0, 0);
+  auto data = builder_->CreateInput(0, "data");
+  auto indices = builder_->CreateInput(1, "indices");
+  auto updates = builder_->CreateInput(2, "updates");
+  data.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  indices.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1"}));
+  updates.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1"}));
+
+  ASSERT_NE(data.GetCTensorHolder(), nullptr);
+  ASSERT_NE(indices.GetCTensorHolder(), nullptr);
+  ASSERT_NE(updates.GetCTensorHolder(), nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  int64_t axis = 2;
+  auto scatter_elements = es::ScatterElements(data, indices, updates, axis);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(scatter_elements, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("ScatterElements");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2}));
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForViewCopy) {
+  dlog_setlevel(0, 0, 0);
+  auto dst = builder_->CreateInput(0, "dst");
+  auto dst_size = builder_->CreateInput(1, "dst_size");
+  auto dst_stride = builder_->CreateInput(2, "dst_stride");
+  auto dst_storage_offset = builder_->CreateInput(3, "dst_storage_offset");
+  auto src = builder_->CreateInput(4, "src");
+  auto src_size = builder_->CreateInput(5, "src_size");
+  auto src_stride = builder_->CreateInput(6, "src_stride");
+  auto src_storage_offset = builder_->CreateInput(7, "src_storage_offset");
+  
+  dst.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  dst_size.SetOriginSymbolShape(std::vector<const char *>({"3"}));
+  dst_stride.SetOriginSymbolShape(std::vector<const char *>({"3"}));
+  dst_storage_offset.SetOriginSymbolShape(std::vector<const char *>({}));
+  src.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  src_size.SetOriginSymbolShape(std::vector<const char *>({"3"}));
+  src_stride.SetOriginSymbolShape(std::vector<const char *>({"3"}));
+  src_storage_offset.SetOriginSymbolShape(std::vector<const char *>({}));
+
+  ASSERT_NE(dst.GetCTensorHolder(), nullptr);
+  ASSERT_NE(dst_size.GetCTensorHolder(), nullptr);
+  ASSERT_NE(dst_stride.GetCTensorHolder(), nullptr);
+  ASSERT_NE(dst_storage_offset.GetCTensorHolder(), nullptr);
+  ASSERT_NE(src.GetCTensorHolder(), nullptr);
+  ASSERT_NE(src_size.GetCTensorHolder(), nullptr);
+  ASSERT_NE(src_stride.GetCTensorHolder(), nullptr);
+  ASSERT_NE(src_storage_offset.GetCTensorHolder(), nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto view_copy = es::ViewCopy(dst, dst_size, dst_stride, dst_storage_offset, src, src_size, src_stride, src_storage_offset);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(view_copy, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("ViewCopy");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2}));
+  dlog_setlevel(0, 3, 0);
+}
+
+
 }  // namespace ge

@@ -1011,7 +1011,112 @@ REG_OP(Expand)
     .INPUT(padding_value, TensorType::BasicType())
     .OUTPUT(output, TensorType::BasicType())
     .OP_END_FACTORY_REG(MatrixDiagV2)
+
+REG_OP(BatchMatMulV3)
+    .INPUT(x1, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT}))
+    .INPUT(x2, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT}))
+    .OPTIONAL_INPUT(bias, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16}))
+    .OUTPUT(y, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT}))
+    .OPTIONAL_INPUT(offset_w, TensorType({DT_INT8, DT_INT4}))
+    .ATTR(adj_x1, Bool, false)
+    .ATTR(adj_x2, Bool, false)
+    .ATTR(offset_x, Int, 0)
+    .ATTR(enable_hf32, Bool, false)
+    .OP_END_FACTORY_REG(BatchMatMulV3)
     
+REG_OP(EmbeddingHashTableLookupOrInsert)
+    .INPUT(table_handle, TensorType({DT_INT64}))
+    .INPUT(keys, TensorType({DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT32}))
+    .REQUIRED_ATTR(bucket_size, Int)
+    .REQUIRED_ATTR(embedding_dim, Int)
+    .ATTR(filter_mode, String, "no_filter")
+    .ATTR(filter_freq, Int, 0)
+    .ATTR(default_key_or_value, Bool, false)
+    .ATTR(default_key, Int, 0)
+    .ATTR(default_value, Float, 0)
+    .ATTR(filter_key_flag, Bool, false)
+    .ATTR(filter_key, Int, -1)
+    .OP_END_FACTORY_REG(EmbeddingHashTableLookupOrInsert)
+
+REG_OP(TopKV2)
+    .INPUT(x, TensorType::RealNumberType())
+    .INPUT(k, TensorType::IndexNumberType())
+    .OUTPUT(values, TensorType::RealNumberType())
+    .OUTPUT(indices, TensorType::IndexNumberType())
+    .ATTR(sorted, Bool, true)
+    .ATTR(dim, Int, -1)
+    .ATTR(largest, Bool, true)
+    .ATTR(indices_dtype, Int, DT_INT32)
+    .OP_END_FACTORY_REG(TopKV2)
+
+REG_OP(ArgMaxWithValue)
+    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .OUTPUT(indice, TensorType({DT_INT32, DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .REQUIRED_ATTR(dimension, Int)
+    .ATTR(keep_dims, Bool, false)
+    .ATTR(indice_dtype, Type, DT_INT32)
+    .OP_END_FACTORY_REG(ArgMaxWithValue)
+
+REG_OP(ArgMinWithValue)
+    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .OUTPUT(indice, TensorType({DT_INT32, DT_INT64}))
+    .OUTPUT(values, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16, DT_INT64, DT_INT32}))
+    .REQUIRED_ATTR(dimension, Int)
+    .ATTR(keep_dims, Bool, false)
+    .ATTR(indice_dtype, Type, DT_INT32)
+    .OP_END_FACTORY_REG(ArgMinWithValue)
+
+REG_OP(ScatterElements)
+    .INPUT(data, TensorType::NumberType())
+    .INPUT(indices, TensorType::IndexNumberType())
+    .INPUT(updates, TensorType::NumberType())
+    .OUTPUT(y, TensorType::NumberType())
+    .ATTR(axis, Int, 0)
+    .ATTR(reduction, String, "none")
+    .OP_END_FACTORY_REG(ScatterElements)
+
+REG_OP(Cos)
+    .INPUT(x, TensorType::UnaryDataType())
+    .OUTPUT(y, TensorType::UnaryDataType())
+    .OP_END_FACTORY_REG(Cos)
+
+REG_OP(ViewCopy)
+    .INPUT(dst, TensorType({BasicType(), DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN}))
+    .INPUT(dst_size, TensorType::IndexNumberType())
+    .INPUT(dst_stride, TensorType::IndexNumberType())
+    .INPUT(dst_storage_offset, TensorType::IndexNumberType())
+    .INPUT(src, TensorType({BasicType(), DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN}))
+    .INPUT(src_size, TensorType::IndexNumberType())
+    .INPUT(src_stride, TensorType::IndexNumberType())
+    .INPUT(src_storage_offset, TensorType::IndexNumberType())
+    .OUTPUT(dst, TensorType({BasicType(), DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN}))
+    .OP_END_FACTORY_REG(ViewCopy)
+
+REG_OP(InplaceIndexAdd)
+    .INPUT(var, TensorType({DT_INT16, DT_INT32, DT_INT8,
+                            DT_UINT8, DT_FLOAT32, DT_FLOAT16, DT_DOUBLE,
+                            DT_INT64, DT_BOOL, DT_BF16}))
+    .INPUT(indices, TensorType({DT_INT32, DT_INT64}))
+    .INPUT(updates, TensorType({DT_INT16, DT_INT32, DT_INT8,
+                                DT_UINT8, DT_FLOAT32, DT_FLOAT16, DT_DOUBLE,
+                                DT_INT64, DT_BOOL, DT_BF16}))
+    .OPTIONAL_INPUT(alpha, TensorType({DT_INT16, DT_INT32, DT_INT8,
+                                       DT_UINT8, DT_FLOAT32, DT_FLOAT16, DT_DOUBLE,
+                                       DT_INT64, DT_BOOL, DT_BF16}))
+    .OUTPUT(var, TensorType({DT_INT16, DT_INT32, DT_INT8,
+                             DT_UINT8, DT_FLOAT32, DT_FLOAT16, DT_DOUBLE,
+                             DT_INT64, DT_BOOL, DT_BF16}))
+    .REQUIRED_ATTR(axis, Int)
+    .OP_END_FACTORY_REG(InplaceIndexAdd)
+
+REG_OP(Swish)
+    .INPUT(x, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16}))
+    .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16}))
+    .ATTR(scale, Float, 1.0)
+    .OP_END_FACTORY_REG(Swish)
+
 }  // namespace ge 
 
 #endif  // GE_TESTS_FRAMEWORK_ESB_TEST_OPS_H_
