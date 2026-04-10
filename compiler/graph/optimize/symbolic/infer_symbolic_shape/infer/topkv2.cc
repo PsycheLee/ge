@@ -48,7 +48,7 @@ graphStatus InferShape4TopKV2(gert::InferSymbolShapeContext *context) {
   
   // 校验k的值不能大于输入x在指定dim维度上的大小
   auto dim_size = shape_x->GetDim(static_cast<size_t>(actual_dim));
-  GE_ASSERT_TRUE(k <= dim_size, "k must be less than or equal to dim_size");
+  GE_ASSERT_TRUE(k < dim_size || k == dim_size, "k must be less than or equal to dim_size");
   
   // 计算输出形状
   auto shape_values = context->GetOutputSymbolShape(0);
