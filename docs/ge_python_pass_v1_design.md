@@ -458,11 +458,15 @@ V1 不建议把它直接改成 `std::function<FusionBasePass *()>`。原因有�
 
 ### 8.5 TLS 创建上下文细化
 
-建议新增一个轻量线程本地上下文，例如：
+当前实现需要保留一个轻量的创建期 TLS 上下文。它的必要性不是“为了传更多信息”，而是因为当前 `FusionPassRegistrationData::CreatePassFn` 仍是无参 creator，而 Python pass 侧多个 descriptor 会共用同一个 adapter factory；如果没有这份 TLS，上层 `PassRegistry::CreatePass()` 虽然知道“正在创建哪个 pass”，共享 factory 却不知道应该绑定哪个 Python descriptor。
+
+当前代码形态可以表示为：
 
 ```cpp
 struct PythonPassCreateContext {
   std::string descriptor_key;
+  std::string pass_name;
+  PythonPassKind kind;
 };
 ```
 
@@ -481,7 +485,12 @@ struct PythonPassCreateContext {
 4. 构造对应 adapter
 5. `create_fn()` 返回后自动清理 TLS
 
-如果某些现有调用点短期内更容易拿到 `pass_name`，最小实现阶段也可以先用 `pass_name` 过渡；但最终建议统一收敛为 `descriptor_key`，避免同名 pass 的歧义并与运行时实例模型对齐。
+其中：
+
+- `descriptor_key` 是真正的路由主键
+- `pass_name` / `kind` 当前主要承担一致性校验，避免共享 factory 误绑定到错误 descriptor
+
+后续如果调用链进一步统一，仍建议把 `PythonPassCreateContext` 收敛到“只保留 `descriptor_key` 这一最小必要字段”，避免状态重复，并与运行时 descriptor / runtime entry 的主键模型保持一致。
 
 V1 建议在以下调用点接入该 scope：
 
@@ -1377,6 +1386,7 @@ A 在本地拆分 bridge `.so` 与 loader 时，可先不依赖 `_ge_pass_native
 - 更新 `PLAN.md` 中对应 checklist 的完成状态
 - 若接口边界发生变化，再更新本设计文档
 - 若只是状态变化，不再修改本设计文档中的阶段说明
+- 不再新增独立的阶段进展/验收 markdown；过程性进展统一回写 `PLAN.md`
 - 为阶段验收沉淀最小验证命令、结果摘要和已知阻塞项
 
 这样可以保证：

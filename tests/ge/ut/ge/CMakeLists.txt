@@ -913,7 +913,6 @@ add_executable(ut_fusion_pass_executor_utest
 
 add_dependencies(ut_fusion_pass_executor_utest
     mdat
-    es_ge_test
     ge_python_pass_bridge
 )
 
@@ -926,11 +925,6 @@ target_compile_options(ut_fusion_pass_executor_utest PRIVATE ${AIR_COMMON_COMPIL
 
 target_include_directories(ut_fusion_pass_executor_utest PRIVATE
     ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
-    ${AIR_CODE_DIR}/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code
-    ${AIR_CODE_DIR}/tests/framework/eager_style_graph_builder/build/es_output/include/es_ge_test
-    ${AIR_CODE_DIR}/inc/external/ge/eager_style_graph_builder/c
-    ${AIR_CODE_DIR}/inc/external/ge/eager_style_graph_builder/cpp
-    ${AIR_CODE_DIR}/inc/framework/graph/eager_style_graph_builder
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
 )
@@ -970,6 +964,7 @@ target_link_libraries(ut_fusion_pass_executor_utest
     -lrt
     -ldl
     -Wl,--no-as-needed
+    es_ge_test
     GTest::gmock
     -Wl,--as-needed
 )
