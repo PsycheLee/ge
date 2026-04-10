@@ -44,6 +44,7 @@
 - [x] 上层统一 pass 插件加载入口
 - [x] 独立 `libge_python_pass_bridge.so`、bridge C ABI、loader `dlopen` 链路
 - [x] `FusionBasePass` gtest / 定向端到端验证
+- [x] `ut_fusion_pass_executor_utest` 工程依赖已收敛，`es_ge_test` 仅保留链接依赖，不再手工维护额外 include 路径
 - [ ] `Graph._create_from(handle, owns_handle, owner)` borrowed / non-owning 语义
 - [ ] `BuildPythonGraph()` 改为正式构造 `ge.graph.Graph`
 - [ ] 相关 gtest / Python sample 从 `graph['name']` 切换到 `graph.name`
@@ -191,6 +192,7 @@
 - [x] 主设计文档已建立
 - [x] 阶段 checklist 已建立
 - [x] `FusionBasePass` 当前最小链路的 UT / pytest 基础验证已建立
+- [x] 阶段 1A 的临时验收说明已回收，阶段进展统一收敛到 `PLAN.md`
 
 ### 9.2 仍需完成
 

@@ -23,6 +23,10 @@ enum class PythonPassKind : uint32_t {
 };
 
 struct PythonPassCreateContext {
+  // Python pass 目前仍复用 FusionPassRegistrationData 的无参 CreatePassFn。
+  // 因此在 PassRegistry::CreatePass() 选中某个 Python pass 后，需要用一份
+  // 创建期上下文把“当前正在创建哪个 descriptor”临时传给共享的 adapter factory。
+  // 其中 descriptor_key 是核心路由信息，pass_name/kind 主要用于一致性校验。
   std::string descriptor_key;
   std::string pass_name;
   PythonPassKind kind{PythonPassKind::kFusionBase};
