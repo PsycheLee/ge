@@ -30,8 +30,6 @@ EOF
 
 TARGET="sample_and_run_python"
 SOC_VERSION=""
-SHOWCASE_SINGLE_DIR="src/single_model"
-SHOWCASE_BUNDLE_DIR="src/bundle_model"
 
 # ---------- 解析命令行参数 ----------
 while [[ $# -gt 0 ]]; do
@@ -105,7 +103,7 @@ warn_soc_ignored_for_infer_targets() {
 }
 
 run_build_model() {
-    local cmd=(python3 "${SHOWCASE_SINGLE_DIR}/build_add_model.py")
+    local cmd=(python3 -m src.single_model.build_add_model)
     if [[ -n "${SOC_VERSION}" ]]; then
         cmd+=(--soc-version "${SOC_VERSION}")
     fi
@@ -119,7 +117,7 @@ run_build_model() {
 }
 
 run_build_bundle_model() {
-    local cmd=(python3 "${SHOWCASE_BUNDLE_DIR}/build_bundle_model.py")
+    local cmd=(python3 -m src.bundle_model.build_bundle_model)
     if [[ -n "${SOC_VERSION}" ]]; then
         cmd+=(--soc-version "${SOC_VERSION}")
     fi
@@ -134,7 +132,7 @@ run_build_bundle_model() {
 
 run_infer() {
     echo "[Info] 开始执行单模型推理"
-    if python3 "${SHOWCASE_SINGLE_DIR}/run_add_model.py"; then
+    if python3 -m src.single_model.run_add_model; then
         echo "[Success] 单模型推理执行成功"
     else
         echo "[Error] 单模型推理执行失败，请检查上述错误信息" >&2
@@ -144,7 +142,7 @@ run_infer() {
 
 run_bundle_infer() {
     echo "[Info] 开始执行 bundle 推理"
-    if python3 "${SHOWCASE_BUNDLE_DIR}/run_bundle_model.py"; then
+    if python3 -m src.bundle_model.run_bundle_model; then
         echo "[Success] bundle 推理执行成功"
     else
         echo "[Error] bundle 推理执行失败，请检查上述错误信息" >&2
