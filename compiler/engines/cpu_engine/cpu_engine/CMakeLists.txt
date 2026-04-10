@@ -41,6 +41,7 @@ set(local_hostcpu_builder_src_files
 
 set(local_aicpu_const_folding_src_files
     ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_const_folding/folding.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_const_folding/host_cpu_kernel_wrapper.cpp
 )
 
 set(local_lib_inc_path
