@@ -13,6 +13,7 @@
 import os
 import sys
 import json
+import hashlib
 import shutil
 import tempfile
 import argparse
@@ -144,6 +145,30 @@ def split_stable_solver_files(stable_solver_files):
         elif file_name.endswith(".cpp") or file_name.endswith(".cc"):
             source_files[file_name] = content
     return include_files, source_files
+
+
+def normalize_compile_options(compile_options: str) -> str:
+    return " ".join(str(compile_options).split())
+
+
+def compute_stable_solver_version(stable_solver_files, soc_version: str,
+                                  compile_options: str = "") -> str:
+    stable_payload = {
+        "soc_version": soc_version,
+        "compile_options": normalize_compile_options(compile_options),
+        "stable_solver_files": {key: stable_solver_files[key] for key in sorted(stable_solver_files.keys())},
+    }
+    digest = hashlib.sha256(json.dumps(stable_payload, sort_keys=True).encode("utf-8")).hexdigest()[:8]
+    return f"stable_solver_v_{digest}"
+
+
+def resolve_stable_solver_version(stable_version: str, stable_solver_files,
+                                  soc_version: str, compile_options: str = "") -> str:
+    if stable_version:
+        return stable_version
+    if not stable_solver_files:
+        return ""
+    return compute_stable_solver_version(stable_solver_files, soc_version, compile_options)
 
 
 def write_stable_solver_files(solver_root: str, stable_solver_files):
@@ -301,17 +326,18 @@ def release_stable_solver_lock(lock_file: str):
 
 def prepare_stable_solver_artifact(cache_dir: str, stable_version: str, stable_solver_files=None,
                                    soc_version: str = "Ascend910B", compile_options: str = ""):
+    stable_version = resolve_stable_solver_version(stable_version, stable_solver_files, soc_version, compile_options)
     if not cache_dir or not stable_version:
-        return
+        return stable_version
     ensure_stable_solver_layout(cache_dir, stable_version)
     if is_stable_solver_ready(cache_dir, stable_version):
-        return
+        return stable_version
     lock_file = get_stable_solver_lock_file(cache_dir, stable_version)
     if os.path.exists(lock_file):
         wait_stable_solver_artifact(cache_dir, stable_version)
-        return
+        return stable_version
     if not stable_solver_files:
-        return
+        return stable_version
     lock_file = acquire_stable_solver_lock(cache_dir, stable_version)
     try:
         build_stable_solver_library(cache_dir, stable_version, stable_solver_files, soc_version, compile_options)
@@ -321,14 +347,16 @@ def prepare_stable_solver_artifact(cache_dir: str, stable_version: str, stable_s
         raise
     finally:
         release_stable_solver_lock(lock_file)
+    return stable_version
 
 
 def append_stable_solver_args(argv: List[str], cache_dir: str, stable_version: str,
                               stable_solver_files=None, soc_version: str = "Ascend910B",
                               compile_options: str = ""):
+    stable_version = prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files,
+                                                    soc_version, compile_options)
     if not cache_dir or not stable_version:
         return
-    prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files, soc_version, compile_options)
     argv.extend(["--stable_solver_include_dir", get_stable_solver_include_dir(cache_dir, stable_version)])
     argv.extend(["--stable_solver_lib", get_stable_solver_lib(cache_dir, stable_version)])
     argv.extend(["--stable_version", stable_version])
@@ -413,8 +441,10 @@ def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str],
     args = parse_compile_args(argv)
 
     args.graph_name = camel_to_snake(gen_valid_name(args.graph_name))
-    if args.stable_version:
-        append_stable_solver_args(argv, temp_dir, args.stable_version, stable_solver_files,
+    resolved_stable_version = resolve_stable_solver_version(args.stable_version, stable_solver_files,
+                                                            args.soc_version, args.compile_options)
+    if resolved_stable_version:
+        append_stable_solver_args(argv, temp_dir, resolved_stable_version, stable_solver_files,
                                   args.soc_version, args.compile_options)
 
     generate_file(os.path.join(temp_dir, "host"), "autofuse_tiling_data.h", tiling_def)
