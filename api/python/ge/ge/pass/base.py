@@ -12,12 +12,14 @@
 
 """Base definitions for Python GE passes."""
 
+import importlib
 from enum import Enum
 from typing import Any, List, Optional
 from dataclasses import dataclass, field
 
 try:
-    from .ge_pass_native import PassContext
+    _ge_pass_native = importlib.import_module('ge.pass.ge_pass_native')
+    PassContext = _ge_pass_native.PassContext
 except ImportError:
     class PassContext:
         def __init__(self):
