@@ -427,9 +427,9 @@ if (NOT BUILD_OPEN_PROJECT)
                 ge_runner_v2 dflow_runner data_flow_base
                 ge_compiler slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
-                LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
-                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
-                RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} OPTIONAL COMPONENT opensdk
+                LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT opensdk
+                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT opensdk
+                RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} COMPONENT opensdk
                 )
     # yellow zone for ge/fe/others
     else ()
@@ -440,33 +440,33 @@ if (NOT BUILD_OPEN_PROJECT)
                 # 开发环境某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
-                LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
-                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
-                RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} OPTIONAL COMPONENT opensdk
+                LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT opensdk
+                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT opensdk
+                RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} COMPONENT opensdk
                 )
 
         if ("${PRODUCT}" STREQUAL "ascend031")
             install(TARGETS ge_executor ge_common_base_static davinci_executor_static
-                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
+                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}
             )
 
             install(TARGETS ge_common_static_stub hybrid_executor_static_stub gert_static_stub
-                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub OPTIONAL
+                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub
             )
         endif ()
     endif ()
 
     install(TARGETS fwk_stub_ge_runner
         EXPORT air-targets
-        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
-        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
-        RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR}/stub OPTIONAL COMPONENT opensdk
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub COMPONENT opensdk
+        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/stub COMPONENT opensdk
+        RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR}/stub COMPONENT opensdk
     )
     install(TARGETS fwk_stub_ge_runner_v2
         EXPORT air-targets
-        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
-        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
-        RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR}/stub OPTIONAL COMPONENT opensdk
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub COMPONENT opensdk
+        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/stub COMPONENT opensdk
+        RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR}/stub COMPONENT opensdk
     )
     install(FILES   ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/aicore_util_attr_define.h
             ${AIR_CODE_DIR}/compiler/engines/nn_engine/inc/common/aicore_util_types.h
@@ -518,7 +518,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
     )
 
     install(DIRECTORY ${install_script_dir}
-        DESTINATION . OPTIONAL
+        DESTINATION .
         FILE_PERMISSIONS OWNER_EXECUTE OWNER_READ GROUP_READ
         COMPONENT . EXCLUDE_FROM_ALL
     )

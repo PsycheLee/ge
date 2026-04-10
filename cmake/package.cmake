@@ -122,19 +122,19 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         install(TARGETS cpu_compiler udf_compiler
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/plugin/pnecompiler
         )
-        install(TARGETS gen_esb OPTIONAL
+        install(TARGETS gen_esb
                 RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
         )
         install(TARGETS pyautofuse
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/python/site-packages/autofuse
         )
-        install(TARGETS atc_atc.bin OPTIONAL
+        install(TARGETS atc_atc.bin
             RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/atclib
         )
-        install(TARGETS fwk_atc.bin OPTIONAL
+        install(TARGETS fwk_atc.bin
             RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/fwkacl
         )
-        install(TARGETS fwk_atc.bin OPTIONAL
+        install(TARGETS fwk_atc.bin
             RUNTIME DESTINATION ${BUILD_COMPONENT}/bin
         )
         install(FILES ${CMAKE_SOURCE_DIR}/api/atc/atc
@@ -386,11 +386,11 @@ elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
     install(FILES ${CMAKE_SOURCE_DIR}/dflow/deployer/monitor_cpu.sh
             DESTINATION ${BUILD_COMPONENT}/bin
             RENAME "monitor.sh")
-    install(FILES ${CMAKE_BINARY_DIR}/device_install/cann-udf-compat.tar.gz OPTIONAL
+    install(FILES ${CMAKE_BINARY_DIR}/device_install/cann-udf-compat.tar.gz
             DESTINATION ${BUILD_COMPONENT}/lib64)
-    install(FILES ${CMAKE_BINARY_DIR}/device_install/Ascend-runtime_device-minios.tar.gz OPTIONAL
+    install(FILES ${CMAKE_BINARY_DIR}/device_install/Ascend-runtime_device-minios.tar.gz
             DESTINATION ${BUILD_COMPONENT}/lib64)
-    install(FILES ${CMAKE_BINARY_DIR}/device_install/device/lib64/libflow_func.so OPTIONAL
+    install(FILES ${CMAKE_BINARY_DIR}/device_install/device/lib64/libflow_func.so
             DESTINATION ${BUILD_COMPONENT}/devlib/device)
 endif()
 
