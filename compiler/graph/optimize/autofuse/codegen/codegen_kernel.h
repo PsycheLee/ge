@@ -582,12 +582,12 @@ class Kernel {
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenCubeTilingFuncCall(const ascir::ImplGraph &impl_graph) const;
   std::string GenCubeTilingSingleFuncCall(const bool is_batch, const bool is_cv_fuse, bool is_bias,
-                                          bool is_offset_w) const;
-  ge::Status GenCubeCommonTiling(std::stringstream &ss, const bool is_batch) const;
+                                          bool is_offset_w, bool is_conv2d) const;
+  ge::Status GenCubeCommonTiling(std::stringstream &ss, const bool is_batch, bool is_conv2d = false) const;
   std::string GenCubeCommonTilingSingleFuncCall(const ascir::ImplGraph &impl_graph) const;
   static std::string KernelFuncDeclare(const std::string &graph_name,
                                        const ascir::FusedScheduledResult &fused_schedule_result,
-                                       bool use_list_tensor = false, bool is_inductor = false);
+                                       bool use_list_tensor = false, bool is_inductor = false, bool is_conv2d = false);
   Status GlobalTensorInit(std::string &result) const;
   Status GlobalTensorAssign(std::string &result) const;
   Status GlobalTensorDefine(std::string &result) const;
@@ -607,7 +607,7 @@ class Kernel {
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
   void SetEnableParallelCompile(bool enable_parallel_compile);
   bool GetEnableParallelCompile() const;
-  Status GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_no_db_flag);
+  Status GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_no_db_flag, bool is_conv2d);
   Status InitCVFusionAddr(std::stringstream &result, bool vector_no_db_flag);
   static std::string GenKernelFuncCallForInductor(const ascir::FusedScheduledResult &fused_schedule_result);
   Status ParseUbScalarOptimizationInfo(const ascir::NodeView& node, Tensor& t, ascir::TensorId id, bool is_all_link_vf);

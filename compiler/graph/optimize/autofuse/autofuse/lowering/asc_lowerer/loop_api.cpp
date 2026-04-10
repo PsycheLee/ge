@@ -493,10 +493,10 @@ KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
     return StoreExtern(dst);
   }
 
-  if (!IsStaticShape(dims)) {
-    GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
-    return StoreExtern(dst);
-  }
+  //if (!IsStaticShape(dims)) {
+  //  GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
+  //  return StoreExtern(dst);
+  //}
 
   auto loop_var = LoopVar(std::make_shared<StoreMatMulOp>(dst.get(), input_buffers, matmul_attr, dims, input_dims));
   return SetLoopKernel(dst, loop_var).Realize();
