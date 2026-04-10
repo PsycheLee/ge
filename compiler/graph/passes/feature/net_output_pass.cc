@@ -64,7 +64,9 @@ Status NetOutputPass::Run(ge::ComputeGraphPtr graph) {
   (void) AttrUtils::GetBool(op_desc, "_inner_net_output", is_inner_net_output);
   if (is_inner_net_output) {
     GE_ASSERT_SUCCESS(SetNetOutputFormat(output_node));
-    GE_ASSERT_SUCCESS(AddCtrlEdgesBetweenLeafAndNetOutput(graph, output_node));
+    if (output_node->GetInDataNodesSize() > 0U) {
+      GE_ASSERT_SUCCESS(AddCtrlEdgesBetweenLeafAndNetOutput(graph, output_node));
+    }
   }
 
   (void)TryToSetOutputNodeName(output_node);
