@@ -1,7 +1,11 @@
 # 样例使用指导
 
 ## 1、功能描述
-本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义，因为python接口暂时**未支持异步执行**，所以本样例**仅展示同步执行**的构图过程。
+本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义。
+与 `operator_overload` 不同，本目录在执行阶段使用 `Session.run_graph_with_stream_async` 接口。
+本样例通过 [pyACL](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta1/appdevg/acldevg/aclpythondevg_0096.html) 完成设备设置和流管理。
+关于异步执行更多信息，请参考 [异步执行](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/850/graph/graphdevg/atlasag_25_0035.html)。
+
 ## 2、目录结构
 ```angular2html
 python/
@@ -14,10 +18,13 @@ python/
 
 ## 3、使用方法
 ### 3.1、准备cann包
-- 通过安装指导 [环境准备](../../../../docs/build.md#2-安装软件包)正确安装`toolkit`和`ops`包
-- 设置环境变量 (假设包安装在/usr/local/Ascend/)
+- 由于最新开发版本的 CANN 包没有提供 `pyACL`，`pyACL` 随官网正式发布的 CANN `toolkit` 和 `ops` 包提供，而官网正式发布包尚未提供 `Session.run_graph_with_stream_async` 的 Python 异步运行能力，因此当前执行本样例需要同时准备（待该能力正式发布，或后续 `pyACL` 直接集成到最新开发包后，本样例只需准备一套 CANN 安装包）：
+  - 最新开发包，用于获取本样例依赖的最新 GE/Python 能力。通过安装指导 [环境准备](../../../../docs/build.md#2-安装软件包)正确安装最新版本 `toolkit` 和 `ops` 包
+  - 官网正式发布的 CANN `toolkit` 和 `ops` 包，用于提供 `pyACL`。正式发布包可从 [CANN官网下载中心](https://www.hiascend.com/cann/download) 获取，选择最新版本CANN软件包进行安装
+- 设置环境变量 (假设最新开发包安装在/usr/local/Ascend/，官网正式发布包安装在/usr/local/Ascend-release/)
 ```
-source /usr/local/Ascend/cann/set_env.sh 
+source /usr/local/Ascend/cann/set_env.sh
+export PYTHONPATH="$PYTHONPATH:/usr/local/Ascend-release/cann/python/site-packages"
 ```
 ### 3.2、编译和执行
 - 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式)

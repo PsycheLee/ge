@@ -29,6 +29,7 @@ graph TB
         Tensor[Tensor<br/>张量类]
         DataType[DataType<br/>数据类型枚举]
         Format[Format<br/>格式枚举]
+        Placement[Format<br/>数据地址枚举]
         AttrValue[_AttrValue<br/>属性值类]
     end
     
@@ -53,6 +54,7 @@ graph TB
     Graph -->|"使用"| AttrValue
     Tensor -->|"包含"| DataType
     Tensor -->|"包含"| Format
+    Tensor -->|"包含"| Placement
     Node -->|"使用"| AttrValue
     
     %% Python到C API
@@ -154,6 +156,15 @@ graph TB
 - 与 C++ 中的 `ge::Format` 对应
 - 用于张量形状和格式描述
 
+##### 5. Placement 枚举
+
+**文件位置**: `types.py`
+
+**功能**: 定义 Tensor 数据的放置位置
+
+**关系**:
+- 与 C++ 中的 `ge::Placement` 对应
+- 用于外部内存绑定场景下描述 Host/Device 放置位置
 
 #### 依赖关系
 
@@ -164,7 +175,7 @@ graph TB
 - **外部依赖**:
   - ctypes库
 
-##### 5. Tensor 类
+##### 6. Tensor 类
 
 **文件位置**: `tensor.py`
 
@@ -175,6 +186,7 @@ graph TB
 - `get_format()` - 获取格式
 - `set_data_type(data_type)` - 设置数据类型
 - `get_data_type()` - 获取数据类型
+- `to_host()` - 将 Device Tensor 拷贝为新的 Host Tensor，不修改当前 Tensor；异步执行场景下调用前需先完成对应 stream 同步
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄
@@ -234,7 +246,10 @@ ge_api.ge_finalize()
 **主要方法**:
 - `__init__()` - 初始化session
 - `add_graph(graph_id, add_graph, options)` - 添加图
+- `compile_graph(graph_id)` - 编译图
 - `run_graph(graph_id, inputs)` - 运行图
+- `run_graph_with_stream_async(graph_id, stream, inputs)` - 基于指定流异步运行图，输入、输出数据为Device上的内存空间
+- `remove_graph(graph_id)` - 移除图
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄
@@ -254,11 +269,11 @@ from ge.graph.types import DataType, Format
 config = {"ge.exec.deviceId":"2", "ge.graphRunMode":"0"}
 GeApi.ge_initialize(config)
 # 创建session
-session = Session();
+session = Session()
 # 创建Graph
 graph = Graph("test_graph")
 # 设置Graph_id
-graph_id = 0;
+graph_id = 0
 # 添加Graph
 session.add_graph(graph_id,graph)
 # 创建input_tensor_list
@@ -281,4 +296,3 @@ ES (Eager-Style) 模块提供了函数式风格的图构建接口，详细文档
 参考 [使用es的python api构图sample](../../../../examples/es/transformer/python/src/make_transformer_graph.py)
 
 更多示例请参考 [examples/es](../../../../examples/es) 目录下的 Python 用例。
-

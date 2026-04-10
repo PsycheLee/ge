@@ -10,3 +10,10 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
+from ge.allocator import Allocator, MemBlock
+
+__all__ = [
+    'Allocator',
+    'MemBlock',
+]
+
