@@ -8,8 +8,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <algorithm>
+
 #include "logical_stream_allocator.h"
 #include "assign_attached_stream_pass.h"
+#include "cv_stream_merger.cc"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
@@ -1030,17 +1033,19 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   tmp.clear();
   for (auto node : graph->GetDirectNode()) {
     if (IsAicNode(node) || IsAivNode(node)) { // 遇到cv节点，将前面的非cv节点插入相应位置
-      if (!last_cv_node) { // 尚未有cv节点，则单独划分一条流
-        routes.insert(routes.begin(), tmp);
-      } else { // 已有cv节点，插入最后一个cv节点后
-        int32_t stream_idx = stream_map[last_cv_node];
-        auto it = std::find(routes[stream_idx].begin(), routes[stream_idx].end(), last_cv_node);
-        if (it != routes[stream_idx].end()) {
-          routes[stream_idx].insert(it + 1, tmp.begin(), tmp.end());
+      if (!tmp.empty()) {
+        if (!last_cv_node) { // 尚未有cv节点，则单独划分一条流
+          routes.insert(routes.begin(), tmp);
+        } else { // 已有cv节点，插入最后一个cv节点后
+          int32_t stream_idx = stream_map[last_cv_node];
+          auto it = std::find(routes[stream_idx].begin(), routes[stream_idx].end(), last_cv_node);
+          if (it != routes[stream_idx].end()) {
+            routes[stream_idx].insert(it + 1, tmp.begin(), tmp.end());
+          }
         }
+        // 插入结束后清空
+        tmp.clear();
       }
-      // 插入结束后清空
-      tmp.clear();
       last_cv_node = node;
     } else {
       // 否则将其加入到vector等待插入
@@ -1059,22 +1064,46 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
     if (it != routes[stream_idx].end()) {
       routes[stream_idx].insert(it + 1, tmp.begin(), tmp.end());
     }
-  }    
-  GELOGI("set stream id");
-  int64_t next_stream_id = context.next_stream;
-  int si = 0;
-  for (auto route : routes) {
+  }
+  routes.erase(std::remove_if(routes.begin(), routes.end(),
+                              [](const std::vector<NodePtr> &route) { return route.empty(); }),
+               routes.end());
+  if (routes.empty()) {
+    GELOGI("no route need to assign for cv stream divide pass.");
+    return NOT_CHANGED;
+  }
+
+  GELOGI("merge logical streams to physical streams.");
+  CvStreamMerger stream_merger;
+  std::vector<int32_t> logical_to_physical_stream;
+  GE_ASSERT_SUCCESS(stream_merger.Merge(graph, routes, logical_to_physical_stream));
+  GE_ASSERT_TRUE(logical_to_physical_stream.size() == routes.size(),
+                 "cv logical stream num %zu and physical assignment num %zu mismatch.",
+                 routes.size(), logical_to_physical_stream.size());
+
+  int32_t used_physical_stream_num = 0;
+  for (const auto physical_stream : logical_to_physical_stream) {
+    used_physical_stream_num = std::max(used_physical_stream_num, physical_stream + 1);
+  }
+  GELOGI("cv logical stream num:%zu, merged physical stream num:%d", routes.size(), used_physical_stream_num);
+
+  GELOGI("set merged stream id");
+  const int64_t base_stream_id = context.next_stream;
+  for (size_t logical_stream_idx = 0UL; logical_stream_idx < routes.size(); ++logical_stream_idx) {
+    const auto physical_stream_idx = logical_to_physical_stream[logical_stream_idx];
+    const int64_t new_stream_id = base_stream_id + physical_stream_idx;
     std::string str = "";
-    for (auto node : route) {
+    for (const auto &node : routes[logical_stream_idx]) {
       auto op_desc = node->GetOpDesc();
       GE_CHECK_NOTNULL(op_desc);
-      op_desc->SetStreamId(next_stream_id);
+      op_desc->SetStreamId(new_stream_id);
       str += (std::to_string(op_desc->GetId()) + " ");
     }
-    GELOGI("stream %d, set as: %d, nodes: %s", si++, next_stream_id++, str.c_str());
+    GELOGI("logical stream %zu merged to physical stream %d, set as %ld, nodes: %s", logical_stream_idx,
+           physical_stream_idx, new_stream_id, str.c_str());
   }
   GELOGI("update context");
-  context.next_stream = next_stream_id;
+  context.next_stream = base_stream_id + used_physical_stream_num;
   return SUCCESS;
 }
 
