@@ -19,8 +19,6 @@
 #include "graph/custom_op_factory.h"
 #include "ge/ge_api_error_codes.h"
 #include "macro_utils/dt_public_scope.h"
-#include "macro_utils/dt_public_unscope.h"
-#include "securec.h"
 
 using namespace ge;
 class UtestCustomOpFactory : public testing::Test {
