@@ -1151,7 +1151,7 @@ public:
     return ge::GRAPH_SUCCESS;
   }
 
-  graphStatus InferShapeType(gert::InferDataTypeContext *ctx) override {
+  graphStatus InferDataType(gert::InferDataTypeContext *ctx) override {
     auto input_dtype = ctx->GetInputDataType(0);
     ctx->SetOutputDataType(0, input_dtype);
     return ge::GRAPH_SUCCESS;
