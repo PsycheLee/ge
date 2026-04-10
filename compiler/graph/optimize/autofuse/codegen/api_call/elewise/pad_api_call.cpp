@@ -51,8 +51,6 @@ Status PadApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
     }
   }
 
-  string blk_align;
-  GE_CHK_STATUS_RET(KernelUtils::BlkAlign(x.dtype, blk_align), "Codegen blk align failed in Pad api");
   uint32_t tiling_case_id = tpipe.tiler.GetTilingCaseId();
   std::string apiTilingDataString = "t->" + this->api_tiling_data_field + "_" + std::to_string(tiling_case_id);
   auto axis_pos = y.vectorized_axis_pos[axis_num - 1];
@@ -72,13 +70,13 @@ Status PadApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
     ss << "} else {"
       << std::endl;
     ss << "AscendC::DataCopy(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-      << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << blk_align << "(" << axis_size_product.str()
-      << "));"
+      << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << axis_size_product.str()
+      << ");"
       << std::endl;
     ss << "}"
       << std::endl;
   } else {
-    ss << "AscendC::DataCopy(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << blk_align << "(" << axis_size_product.str() << "));" << std::endl;
+    ss << "AscendC::DataCopy(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << axis_size_product.str() << ");" << std::endl;
   }
   result = ss.str();
   return ge::SUCCESS;
