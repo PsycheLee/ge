@@ -41,7 +41,7 @@ class HostCpuEngine {
 
   Status LoadLib(const std::string &lib_path);
 
-  ge::Status LoadOpsHostCpuNew();
+  ge::Status LoadAicpuConstFoldingSo();
 
   static Status GetEngineRealPath(std::string &path);
 
