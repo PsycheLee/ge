@@ -9,33 +9,6 @@
 # -----------------------------------------------------------------------------------------------------------
 
 
-add_library(ge_pass_native MODULE
-        pass_context_wrapper.cc)
+pybind11_add_module(ge_pass_native SHARED pass_context_wrapper.cc)
 
-target_include_directories(ge_pass_native PRIVATE
-        ${HI_PYTHON_INC}
-        ${pybind11_INCLUDE_DIR}
-        ${AIR_CODE_DIR}/inc/external
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external
-)
-
-target_link_libraries(ge_pass_native PRIVATE
-        $<BUILD_INTERFACE:intf_pub>
-        $<BUILD_INTERFACE:slog_headers>
-        $<BUILD_INTERFACE:mmpa_headers>
-        $<BUILD_INTERFACE:pybind_options>
-)
-
-set_target_properties(ge_pass_native
-        PROPERTIES
-        PREFIX ""
-)
-
-target_compile_definitions(ge_pass_native PRIVATE
-        PYBIND11_NO_ASSERT_GIL_HELD_INCREF_DECREF
-)
-
-target_compile_options(ge_pass_native PRIVATE
-        -O2
-)
 
