@@ -476,7 +476,7 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
   option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
   (void)manager->Initialize(option_tmp);
   gert::OppPackageUtils::LoadAllOppPackage();
-  GE_ASSERT_SUCCESS(fusion::LoadPassPlugins(options));
+  GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
 
   ret = impl_->graph_manager_.Initialize(options);
   if (ret != SUCCESS) {
