@@ -17,7 +17,8 @@ from typing import Any, List, Optional
 from dataclasses import dataclass, field
 
 try:
-    from .ge_pass_native import PassContext
+    import ge.pass.ge_pass_native as _ge_pass_native
+    PassContext = _ge_pass_native.PassContext
 except ImportError:
     class PassContext:
         def __init__(self):
