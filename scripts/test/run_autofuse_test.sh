@@ -646,7 +646,6 @@ build_backend() {
   MAKE_TARGET_LIST="add_abs_test_e2e \
                     axpy_abs_test_e2e \
                     sub_abs_test_e2e \
-                    truediv_test_e2e \
                     scalar_float_inf_test_e2e \
                     scalar_div_inf_test_e2e \
                     add_gelu_test_e2e \
@@ -661,6 +660,8 @@ build_backend() {
                     concat_to_stores_test_e2e \
                     load_unalign_pad_test_e2e \
                     brc_inline_test_e2e \
+                    truediv_bf16_test_e2e \
+                    truediv_test_e2e \
                     add_neg_test_e2e \
                     load_where_store_test_e2e \
                     load_where_x2_x3_is_ubscalar_store_test_e2e \
