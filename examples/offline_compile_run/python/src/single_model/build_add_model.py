@@ -13,7 +13,7 @@ import argparse
 
 from ge.offline_compile import aclgrph_build_finalize, aclgrph_build_initialize, aclgrph_build_model, aclgrph_save_model
 
-from ..common import build_add_graph
+from common import build_add_graph
 
 
 def parse_args():

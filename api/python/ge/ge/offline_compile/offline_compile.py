@@ -302,6 +302,9 @@ def aclgrph_bundle_save_model(output_file: str, model: ModelBuffer) -> None:
         raise TypeError("output_file must be a string")
     if not isinstance(model, ModelBuffer):
         raise TypeError("model must be a ModelBuffer")
-    ret = offline_compile_lib.GeApiWrapper_OfflineCompile_AclgrphBundleSaveModel(output_file.encode("utf-8"), model._handle)
+    ret = offline_compile_lib.GeApiWrapper_OfflineCompile_AclgrphBundleSaveModel(
+        output_file.encode("utf-8"),
+        model._handle
+    )
     if ret != 0:
         raise RuntimeError("Failed to save bundle model")

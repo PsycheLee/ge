@@ -19,7 +19,7 @@ from ge.offline_compile import (
     aclgrph_bundle_save_model,
 )
 
-from ..common import build_add_graph, build_mul_graph
+from common import build_add_graph, build_mul_graph
 
 
 def parse_bundle_args():

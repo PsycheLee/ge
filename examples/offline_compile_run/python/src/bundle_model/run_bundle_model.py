@@ -11,7 +11,7 @@
 # ----------------------------------------------------------------------------
 import acl
 
-from ..common import (
+from common import (
     check_ret,
     collect_acl_model_outputs,
     copy_inputs_to_acl_dataset,

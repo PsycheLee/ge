@@ -11,7 +11,7 @@
 # ----------------------------------------------------------------------------
 import acl
 
-from ..common import (
+from common import (
     DEVICE_ID,
     check_ret,
     collect_acl_model_outputs,
