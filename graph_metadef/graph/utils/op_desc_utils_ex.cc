@@ -180,8 +180,6 @@ std::vector<void *> GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &ou
 graphStatus CallShapeInferOp(ShapeInferOp *shape_infer_op, const OpDescPtr &op_desc, Operator &op) {
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
-  std::vector<std::unique_ptr<Tensor>> ge_tensors_holder;
-  ge_tensors_holder.resize(op_desc->GetAllInputsSize());
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
     auto tensor_holder = ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
     if (tensor_holder == nullptr) {
