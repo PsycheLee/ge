@@ -40,6 +40,9 @@ const char* const kVtDataType = "VT_DATA_TYPE";
 const char* const kVtListDataType = "VT_LIST_DATA_TYPE";
 const char* const kVtTensor = "VT_TENSOR";
 const char* const kVtListTensor = "VT_LIST_TENSOR";
+const char* const kPathSeparator = '/';
+const std::vector<std::string> kConstantFoldingSoLists = {"libcvconstant_folding_ops.so",
+  "libnnconstant_folding_ops.so", "libmathconstant_folding_ops.so", "libtransformerconstant_folding_ops.so"};
 using AttrValueMap = google::protobuf::Map<string, aicpuops::AttrValue>;
 
 void ConvertGeToAicpuTensor(const ge::GeTensorDesc &tensor_desc,
@@ -396,12 +399,58 @@ int32_t AddAttrToNodeDef(const ge::Operator &op, const char *name,
   }
   return ret;
 }
+
+std::string GetRealPath(const std::string &path) {
+  char resoved_path[PATH_MAX] = {0};
+  if(realpath(path.c_str(), resoved_path) != nullptr) {
+    return std::string(resoved_path);
+  }
+  AICPUE_LOGW("path %s does not exist", path.c_str());
+  return "";
+}
+
+std::string EnsureTrailingSlash(const std::string &path) {
+  if (path.empty() || path.back() == kPathSeparator) {
+    return path;
+  }
+  return path + kPathSeparator;
+}
+
+void LoadConstantFoldingSo(const std::string &base_path) {
+  void *handle = nullptr;
+  for (const auto &constant_folding_so : kConstantFoldingSoLists) {
+    std::string constant_folding_so_path = base_path + "opp/built-in/op_impl/host_cpu/" + constant_folding_so;
+    std::string lib_path = GetRealPath(constant_folding_so_path);
+    if (!lib_path.empty()) {
+      AICPUE_LOGI("Found constant folding so path: %s", lib_path.c_str());
+      handle = dlopen(lib_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+      if (handle == nullptr) {
+        AICPUE_LOGW("Failed to open library %s, reason: %s", lib_path.c_str(), dlerror());
+      } else {
+        AICPUE_LOGI("Successfully open library: %s", lib_path.c_str());
+      }
+    }
+  }
+}
 }  // namespace
 
 extern "C" {
 __attribute__((visibility("default"))) int32_t InitCpuConstantFoldingNew(
     ge::HostCpuOp *(*create_fn)()) {
   AICPUE_LOGI("Init cpu constant folding begin.");
+
+  const char *path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, path_env);
+  if (path_env == nullptr) {
+    AICPUE_LOGE("ASCEND_HOME_PATH environment variable not found");
+    return ge::FAILED;
+  }
+
+  std::string base_path = EnsureTrailingSlash(path_env);
+  AICPUE_LOGI("ASCEND_HOME_PATH is %s", base_path.c_str());
+
+  LoadConstantFoldingSo(base_path);
+
   std::set<std::string> black_list = {"Assign", "NoOp", "TruncatedNormal"};
   std::vector<std::string> ops =
       aicpu::CpuKernelRegister::Instance().GetAllRegisteredOpTypes();
@@ -509,7 +558,13 @@ __attribute__((visibility("default"))) int32_t CpuConstantFoldingComputeNew(
     return -1;
   }
 
-  ret = aicpu::CpuKernelRegister::Instance().RunCpuKernel(ctx);
+  if (&aicpu::CpuKernelRegister::Instance().RunCpuKernelV2 != nullptr) {
+    AICPUE_LOGI("RunCpuKernelV2 op[%s].", op_type.GetString());
+    ret = aicpu::CpuKernelRegister::Instance().RunCpuKernelV2(ctx);
+  } else {
+    AICPUE_LOGI("RunCpuKernel op[%s].", op_type.GetString());
+    ret = aicpu::CpuKernelRegister::Instance().RunCpuKernel(ctx);
+  }
   if (ret != 0) {
     return -1;
   }
