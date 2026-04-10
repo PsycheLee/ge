@@ -41,6 +41,7 @@ set(local_hostcpu_builder_src_files
 
 set(local_aicpu_const_folding_src_files
     ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_const_folding/folding.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_const_folding/host_cpu_kernel_wrapper.cpp
 )
 
 set(local_lib_inc_path
@@ -82,6 +83,7 @@ target_include_directories(host_cpu_opskernel_builder PRIVATE
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     target_include_directories(aicpu_const_folding PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_const_folding
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
         ${CMAKE_BINARY_DIR}/proto/aicpu
@@ -92,6 +94,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
 else ()
     target_include_directories(aicpu_const_folding PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_const_folding
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
         ${CMAKE_BINARY_DIR}/proto/aicpu

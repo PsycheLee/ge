@@ -319,6 +319,10 @@ void SplitLine(const string &str, const string &pattern, std::vector<string> &re
 
 bool ReadConfigFile(const string &file_path, std::vector<string> &result);
 
+std::string GetRealPath(const std::string &path);
+
+std::string EnsureTrailingSlash(const std::string &path);
+
 template <typename _Tp, typename... _Args>
 static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
   using TpNc = typename std::remove_const<_Tp>::type;
