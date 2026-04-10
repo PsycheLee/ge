@@ -391,6 +391,7 @@ def test_prepare_stable_solver_artifact_builds_archive_and_ready(monkeypatch, tm
     compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files)
 
     assert os.path.exists(compile_adapter_module.get_stable_solver_lib(cache_dir, stable_version))
+    assert os.path.exists(compile_adapter_module.get_stable_solver_meta_file(cache_dir, stable_version))
     assert os.path.exists(compile_adapter_module.get_stable_solver_ready_flag(cache_dir, stable_version))
     assert not os.path.exists(compile_adapter_module.get_stable_solver_failed_flag(cache_dir, stable_version))
     assert os.path.exists(os.path.join(compile_adapter_module.get_stable_solver_object_dir(cache_dir, stable_version),

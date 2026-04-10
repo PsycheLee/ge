@@ -13,6 +13,7 @@
 import os
 import sys
 import json
+import shutil
 import tempfile
 import argparse
 import subprocess
@@ -76,25 +77,52 @@ def get_common_src_root(cache_dir: str) -> str:
     return os.path.join(cache_dir, "common_src")
 
 
+def get_stable_solver_version_root(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_common_src_root(cache_dir), stable_version)
+
+
 def get_stable_solver_root(cache_dir: str, stable_version: str) -> str:
-    return os.path.join(get_common_src_root(cache_dir), stable_version, "solver")
+    return os.path.join(get_stable_solver_version_root(cache_dir, stable_version), "solver")
+
+
+def get_stable_solver_tmp_root(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_version_root(cache_dir, stable_version), f"solver.tmp.{os.getpid()}")
+
+
+def get_stable_solver_include_dir_by_root(solver_root: str) -> str:
+    return os.path.join(solver_root, "include")
+
+
+def get_stable_solver_source_dir_by_root(solver_root: str) -> str:
+    return os.path.join(solver_root, "src")
+
+
+def get_stable_solver_object_dir_by_root(solver_root: str) -> str:
+    return os.path.join(solver_root, "obj")
+
+
+def get_stable_solver_lib_by_root(solver_root: str) -> str:
+    return os.path.join(solver_root, "lib", "libatt_tiling_solver_stable.a")
+
+
+def get_stable_solver_meta_file(cache_dir: str, stable_version: str) -> str:
+    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "stable.meta.json")
 
 
 def get_stable_solver_include_dir(cache_dir: str, stable_version: str) -> str:
-    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "include")
+    return get_stable_solver_include_dir_by_root(get_stable_solver_root(cache_dir, stable_version))
 
 
 def get_stable_solver_source_dir(cache_dir: str, stable_version: str) -> str:
-    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "src")
+    return get_stable_solver_source_dir_by_root(get_stable_solver_root(cache_dir, stable_version))
 
 
 def get_stable_solver_object_dir(cache_dir: str, stable_version: str) -> str:
-    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "obj")
+    return get_stable_solver_object_dir_by_root(get_stable_solver_root(cache_dir, stable_version))
 
 
 def get_stable_solver_lib(cache_dir: str, stable_version: str) -> str:
-    return os.path.join(get_stable_solver_root(cache_dir, stable_version), "lib", "libatt_tiling_solver_stable.a")
-
+    return get_stable_solver_lib_by_root(get_stable_solver_root(cache_dir, stable_version))
 
 def get_stable_solver_soc_type(soc_version: str) -> str:
     if soc_version.startswith("Ascend910B") or soc_version.startswith("Ascend910_93"):
@@ -117,10 +145,10 @@ def split_stable_solver_files(stable_solver_files):
     return include_files, source_files
 
 
-def write_stable_solver_files(cache_dir: str, stable_version: str, stable_solver_files):
+def write_stable_solver_files(solver_root: str, stable_solver_files):
     include_files, source_files = split_stable_solver_files(stable_solver_files)
-    include_dir = get_stable_solver_include_dir(cache_dir, stable_version)
-    source_dir = get_stable_solver_source_dir(cache_dir, stable_version)
+    include_dir = get_stable_solver_include_dir_by_root(solver_root)
+    source_dir = get_stable_solver_source_dir_by_root(solver_root)
     os.makedirs(include_dir, exist_ok=True)
     os.makedirs(source_dir, exist_ok=True)
     for file_name, content in include_files.items():
@@ -130,13 +158,13 @@ def write_stable_solver_files(cache_dir: str, stable_version: str, stable_solver
     return include_files, source_files
 
 
-def compile_stable_solver_objects(cache_dir: str, stable_version: str, source_files,
+def compile_stable_solver_objects(solver_root: str, source_files,
                                  soc_version: str, compile_options: str = ""):
     if not source_files:
         return
-    source_dir = get_stable_solver_source_dir(cache_dir, stable_version)
-    include_dir = get_stable_solver_include_dir(cache_dir, stable_version)
-    object_dir = get_stable_solver_object_dir(cache_dir, stable_version)
+    source_dir = get_stable_solver_source_dir_by_root(solver_root)
+    include_dir = get_stable_solver_include_dir_by_root(solver_root)
+    object_dir = get_stable_solver_object_dir_by_root(solver_root)
     os.makedirs(object_dir, exist_ok=True)
     soc_type = get_stable_solver_soc_type(soc_version)
     bisheng = f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng"
@@ -156,24 +184,45 @@ def compile_stable_solver_objects(cache_dir: str, stable_version: str, source_fi
         subprocess.run(compile_cmd, check=True)
 
 
-def archive_stable_solver_library(cache_dir: str, stable_version: str):
-    object_dir = get_stable_solver_object_dir(cache_dir, stable_version)
+def archive_stable_solver_library(solver_root: str):
+    object_dir = get_stable_solver_object_dir_by_root(solver_root)
     object_files = [os.path.join(object_dir, name) for name in os.listdir(object_dir) if name.endswith(".o")]
     if not object_files:
         raise RuntimeError("No object files generated for stable solver")
-    lib_path = get_stable_solver_lib(cache_dir, stable_version)
+    lib_path = get_stable_solver_lib_by_root(solver_root)
     os.makedirs(os.path.dirname(lib_path), exist_ok=True)
     archive_cmd = ["ar", "rcs", lib_path] + object_files
     subprocess.run(archive_cmd, check=True)
 
 
+def write_stable_solver_meta(cache_dir: str, stable_version: str, stable_solver_files,
+                             soc_version: str, compile_options: str = ""):
+    meta = {
+        "stable_version": stable_version,
+        "soc_version": soc_version,
+        "compile_options": compile_options,
+        "generated_files": sorted(stable_solver_files.keys()) if stable_solver_files else [],
+        "library_path": get_stable_solver_lib(cache_dir, stable_version),
+    }
+    with open(get_stable_solver_meta_file(cache_dir, stable_version), "w") as file:
+        json.dump(meta, file, indent=2, sort_keys=True)
+
+
 def build_stable_solver_library(cache_dir: str, stable_version: str, stable_solver_files,
                                 soc_version: str, compile_options: str = ""):
-    include_files, source_files = write_stable_solver_files(cache_dir, stable_version, stable_solver_files)
+    solver_tmp_root = get_stable_solver_tmp_root(cache_dir, stable_version)
+    if os.path.exists(solver_tmp_root):
+        shutil.rmtree(solver_tmp_root)
+    include_files, source_files = write_stable_solver_files(solver_tmp_root, stable_solver_files)
     if not include_files or not source_files:
         raise RuntimeError("stable_solver_files missing headers or sources")
-    compile_stable_solver_objects(cache_dir, stable_version, source_files, soc_version, compile_options)
-    archive_stable_solver_library(cache_dir, stable_version)
+    compile_stable_solver_objects(solver_tmp_root, source_files, soc_version, compile_options)
+    archive_stable_solver_library(solver_tmp_root)
+    solver_root = get_stable_solver_root(cache_dir, stable_version)
+    if os.path.exists(solver_root):
+        shutil.rmtree(solver_root)
+    os.replace(solver_tmp_root, solver_root)
+    write_stable_solver_meta(cache_dir, stable_version, stable_solver_files, soc_version, compile_options)
 
 
 def get_stable_solver_ready_flag(cache_dir: str, stable_version: str) -> str:
