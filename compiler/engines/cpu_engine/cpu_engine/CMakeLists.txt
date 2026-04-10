@@ -41,6 +41,7 @@ set(local_hostcpu_builder_src_files
 
 set(local_aicpu_const_folding_src_files
     ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_const_folding/folding.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_const_folding/host_cpu_kernel_wrapper.cpp
 )
 
 set(local_lib_inc_path
@@ -84,6 +85,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/aicpu_const_folding
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
         ${ASCEND_INSTALL_PATH}/include/aicpu_common/context/common
@@ -94,6 +96,7 @@ else ()
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/aicpu_const_folding
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
         ${TOP_DIR}/inc/aicpu/cpu_kernels
