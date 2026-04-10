@@ -11,6 +11,7 @@
 #include "cv_stream_merger.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <queue>
 #include <set>
@@ -44,7 +45,7 @@ struct CvConcurrentScore {
 };
 
 bool operator<(const CvConcurrentScore &lhs, const CvConcurrentScore &rhs) {
-  if (lhs.total != rhs.total) {
+  if (std::abs(lhs.total - rhs.total) > 1e-6) {
     return lhs.total < rhs.total;
   }
   if (lhs.event_local != rhs.event_local) {
