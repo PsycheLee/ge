@@ -334,7 +334,7 @@ class PythonFusionBasePassPybindBridge {
       return static_cast<Status>(result.cast<uint32_t>());
     }
     std::ostringstream oss;
-    oss << "python fusion base pass returned unsupported type: " << std::string(py::str(result.get_type()));
+    oss << "python fusion base pass returned unsupported type: " << std::string(py::str(py::type::of(result)));
     pass_context.SetErrorMessage(AscendString(oss.str().c_str()));
     GELOGE(FAILED, "%s", oss.str().c_str());
     return FAILED;
