@@ -109,6 +109,8 @@ ModelInference::~ModelInference() {
   }
   ge::GEFinalize();
   aclFinalize();
+  dlclose(tilelang_so_handle_);
+  dlclose(codegen_so_handle_);
 }
 
 ge::Status ModelInference::Init() {
@@ -122,6 +124,19 @@ ge::Status ModelInference::Init() {
       // 设置deviceid就可以
       {ge::AscendString("ge.exec.deviceId"), ge::AscendString(std::to_string(device_id_).c_str())}
   };
+  // 在GE初始化前，dlopen tilelang的so
+  tilelang_so_handle_ = dlopen("/home/aotg_model/rope_bin/libtilelange_kernels_torch.so", RTLD_NOW | RTLD_GLOBAL);
+  if (tilelang_so_handle_ == nullptr) {
+    std::cout << "dlopen tilelang so failed, msg: " << dlerror() << std::endl;
+    return ge::FAILED;
+  }
+  codegen_so_handle_ = dlopen("/home/aotg_model/rope_tilelang_custom/libtilelang_rope_ge_codegen.so",
+      RTLD_NOW | RTLD_GLOBAL);
+  if (codegen_so_handle_ == nullptr) {
+    std::cout << "dlopen codegen so failed, msg: " << dlerror() << std::endl;
+    return ge::FAILED;
+  }
+
   // 初始化GE资源
   ge::Status ret = ge::GEInitialize(global_options);
   if (ret != ge::SUCCESS) {
@@ -131,7 +146,7 @@ ge::Status ModelInference::Init() {
   aclError acl_ret = aclInit(nullptr);
   if (acl_ret != ACL_ERROR_NONE) {
     std::cout << "Failed to init ACL, error=" << acl_ret << std::endl;
-    return EXIT_FAILURE;
+    return ge::FAILED;
   }
   std::cout << "GE Initialize success!" << std::endl;
   // 创建session资源，此资源可以共享
