@@ -11,14 +11,11 @@
 #ifndef CANN_GRAPH_ENGINE_PASS_PLUGIN_LOADER_H
 #define CANN_GRAPH_ENGINE_PASS_PLUGIN_LOADER_H
 
-#include <map>
-#include <string>
-
 #include "ge/ge_api_types.h"
 
 namespace ge {
 namespace fusion {
-Status LoadPassPlugins(const std::map<std::string, std::string> &options);
+Status LoadPassPlugins();
 Status UnloadPassPlugins();
 }  // namespace fusion
 }  // namespace ge

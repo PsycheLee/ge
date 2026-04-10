@@ -17,6 +17,7 @@
 #endif
 
 #include <atomic>
+#include <cstdint>
 #include <cstdlib>
 #include <map>
 #include <mutex>
@@ -99,7 +100,7 @@ class PythonFusionBasePassPybindBridge {
     py::gil_scoped_acquire gil;
     py::object descriptors_obj;
     try {
-      descriptors_obj = bridge_module_.attr("load_and_get_pass_descriptors")(BuildPythonPassPathOverride());
+      descriptors_obj = bridge_module_.attr("load_and_get_pass_descriptors")();
     } catch (const py::error_already_set &err) {
       GELOGE(FAILED, "Load python pass descriptors failed: %s", err.what());
       return FAILED;
@@ -254,14 +255,6 @@ class PythonFusionBasePassPybindBridge {
     }
   }
 
-  py::object BuildPythonPassPathOverride() const {
-    const char *env_value = std::getenv(kEnvPythonPassPath);
-    if (env_value == nullptr) {
-      return py::none();
-    }
-    return py::str(env_value);
-  }
-
   void SyncProcessEnvToPythonUnlocked() {
     py::module_ os = py::module_::import("os");
     py::dict environ = os.attr("environ");
@@ -313,9 +306,14 @@ class PythonFusionBasePassPybindBridge {
     if (graph == nullptr) {
       return py::none();
     }
-    py::dict py_graph;
-    py_graph["name"] = graph->GetName();
-    return std::move(py_graph);
+    py::module_ ctypes_module = py::module_::import("ctypes");
+    py::module_ graph_module = py::module_::import("ge.graph");
+    py::object graph_type = graph_module.attr("Graph");
+    py::object graph_handle = ctypes_module.attr("c_void_p")(py::int_(reinterpret_cast<uintptr_t>(graph.get())));
+    py::capsule graph_owner(new GraphPtr(graph), [](void *ptr) {
+      delete static_cast<GraphPtr *>(ptr);
+    });
+    return graph_type.attr("_create_from")(graph_handle, py::bool_(false), graph_owner);
   }
 
   py::dict BuildPythonPassContext(CustomPassContext &pass_context) const {

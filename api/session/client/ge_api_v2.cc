@@ -241,7 +241,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     return FAILED;
   }
   gert::OppPackageUtils::LoadAllOppPackage();
-  GE_ASSERT_SUCCESS(fusion::LoadPassPlugins(options));
+  GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
 
   ge::GetContext().Init();
 
