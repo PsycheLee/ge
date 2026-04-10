@@ -22,7 +22,7 @@ add_custom_command(
          && cp -r ${CMAKE_CURRENT_SOURCE_DIR}/MANIFEST.in ${CMAKE_CURRENT_BINARY_DIR}/wheel/
          && cp -r ${CMAKE_CURRENT_SOURCE_DIR}/ge ${CMAKE_CURRENT_BINARY_DIR}/wheel/
          && cp $<TARGET_FILE:graph_wrapper> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/_capi/
-         && cp $<TARGET_FILE:ge_pass_native> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/pass/
+         && cp $<TARGET_FILE:ge_pass_native> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/passes/
          && cd ${CMAKE_CURRENT_BINARY_DIR}/wheel
          && ${HI_PYTHON} setup.py bdist_wheel >/dev/null
          && cp -f dist/ge_py-0.0.1-py3-none-any.whl ${CMAKE_CURRENT_BINARY_DIR}/
