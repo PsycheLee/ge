@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# -------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# -----------------------------------------------------------------------------------------------------------
+
+"""
+aclgrph模块
+"""
+
+__all__ = [
+    "GraphWithOptions",
+    "ModelBuffer",
+    "aclgrph_build_initialize",
+    "aclgrph_build_finalize",
+    "aclgrph_build_model",
+    "aclgrph_save_model",
+    "aclgrph_bundle_build_model",
+    "aclgrph_bundle_save_model",
+]
+
+from .aclgrph import (
+    GraphWithOptions,
+    ModelBuffer,
+    aclgrph_build_initialize,
+    aclgrph_build_finalize,
+    aclgrph_build_model,
+    aclgrph_save_model,
+    aclgrph_bundle_build_model,
+    aclgrph_bundle_save_model,
+)
