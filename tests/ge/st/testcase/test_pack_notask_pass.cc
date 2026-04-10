@@ -175,6 +175,7 @@ class MockPackNotaskPassEnv {
         .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder(kGeLocalOpStore).InferShape(ForwardInfer))
         .Install(FakeOp("PhonySplit").InfoStoreAndBuilder(kGeLocalOpStore).InferShape(ForwardInfer))
         .Install(FakeOp("Identity").InfoStoreAndBuilder(kAiCoreLib).InferShape(ForwardInfer))
+        .Install(FakeOp(RELU).InfoStoreAndBuilder(kAiCoreLib).InferShape(ForwardInfer))
         .Install(FakeOp("Pack").InfoStoreAndBuilder(kAiCoreLib).InferShape(PackInfer))
         .Install(FakeOp(BATCHMATMUL).InfoStoreAndBuilder(kAiCoreLib).InferShape(BatchMatMulInfer))
         .Install(FakeOp("SplitD").InfoStoreAndBuilder(kAiCoreLib).InferShape(SplitInfer))
@@ -220,15 +221,15 @@ class PackNotaskPassTest : public testing::Test {
 /*
  * Graph topology under test:
  *
- *   data0[100x256] -> Identity(data_pre0) --\
- *   data1[100x256] -> Identity(data_pre1) ---\
- *   data2[100x256] -> Identity(data_pre2) ----> Pack(pack_data, axis=0) ----\
- *   data3[100x256] -> Identity(data_pre3) ---/   output:[4x100x256]         \
+ *   data0[100x256] -> ReLU(data_pre0) --\
+ *   data1[100x256] -> ReLU(data_pre1) ---\
+ *   data2[100x256] -> ReLU(data_pre2) ----> Pack(pack_data, axis=0) ----\
+ *   data3[100x256] -> ReLU(data_pre3) ---/   output:[4x100x256]         \
  *                                                                                BatchMatMul
- *   const0[256x192] -> Identity(const_pre0) --\                               /  output:[4x100x192]
- *   const1[256x192] -> Identity(const_pre1) ---\                             /
- *   const2[256x192] -> Identity(const_pre2) ----> Pack(pack_const, axis=0) -/
- *   const3[256x192] -> Identity(const_pre3) ---/   output:[4x256x192]
+ *   const0[256x192] -> ReLU(const_pre0) --\                               /  output:[4x100x192]
+ *   const1[256x192] -> ReLU(const_pre1) ---\                             /
+ *   const2[256x192] -> ReLU(const_pre2) ----> Pack(pack_const, axis=0) -/
+ *   const3[256x192] -> ReLU(const_pre3) ---/   output:[4x256x192]
  *
  *   BatchMatMul -> SplitD(axis=0, num_split=4)
  *                |- y0[1x100x192] -> Reshape0(shape=[100,192]) -> out0[100x192]
@@ -236,12 +237,14 @@ class PackNotaskPassTest : public testing::Test {
  *                |- y2[1x100x192] -> Reshape2(shape=[100,192]) -> out2[100x192]
  *                `- y3[1x100x192] -> Reshape3(shape=[100,192]) -> out3[100x192]
  *
- * Identity is inserted before Pack because PackNotaskPass does not optimize Pack fed directly by Data/Const.
+ * ReLU is inserted before Pack because PackNotaskPass does not optimize Pack fed directly by Data/Const,
+ * and Identity would be removed by earlier cleanup passes.
  */
 TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
   MockPackNotaskPassEnv mock_env;
   auto const_weight = GenerateTensor(DT_FLOAT16, {256, 192});
   auto reshape_shape = MakeShapeTensor({100, 192});
+  dlog_setlevel(0, 0, 0);
 
   DEF_GRAPH(g1) {
     auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data0");
@@ -258,15 +261,15 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
     auto const3 = OP_CFG(CONSTANT).Weight(const_weight)
         .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(0).OutCnt(1).Build("const3");
 
-    auto data_pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre0");
-    auto data_pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre1");
-    auto data_pre2 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre2");
-    auto data_pre3 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre3");
+    auto data_pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre0");
+    auto data_pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre1");
+    auto data_pre2 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre2");
+    auto data_pre3 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("data_pre3");
 
-    auto const_pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre0");
-    auto const_pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre1");
-    auto const_pre2 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre2");
-    auto const_pre3 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre3");
+    auto const_pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre0");
+    auto const_pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre1");
+    auto const_pre2 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre2");
+    auto const_pre3 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 192}).InCnt(1).OutCnt(1).Build("const_pre3");
 
     auto pack_data = OP_CFG("Pack")
         .InCnt(kPackInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {4, 100, 256}).Attr("axis", 0).Attr("N", kPackInputNum)
@@ -380,9 +383,9 @@ TEST_F(PackNotaskPassTest, pack_connect_batch_matmul_split_reshape_success) {
 /*
  * FRACTAL_NZ 格式 Pack, axis=0, 应标记 NoTask
  *
- *   data0[1x2048] -> Identity(pre0) --\
- *   data1[1x2048] -> Identity(pre1) ----> Pack(pack_nz, axis=0)
- *   data2[1x2048] -> Identity(pre2) ---/    output:[3x1x2048]
+ *   data0[1x2048] -> ReLU(pre0) --\
+ *   data1[1x2048] -> ReLU(pre1) ----> Pack(pack_nz, axis=0)
+ *   data2[1x2048] -> ReLU(pre2) ---/    output:[3x1x2048]
  *   Pack -> Identity(post) -> out
  *
  *   format: ND -> FRACTAL_NZ (origin NCHW -> storage FRACTAL_NZ)
@@ -396,9 +399,9 @@ TEST_F(PackNotaskPassTest, pack_fractal_nz_format_success) {
     auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2048}).Build("data1");
     auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2048}).Build("data2");
 
-    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2048}).InCnt(1).OutCnt(1).Build("pre0");
-    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2048}).InCnt(1).OutCnt(1).Build("pre1");
-    auto pre2 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2048}).InCnt(1).OutCnt(1).Build("pre2");
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2048}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2048}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre2 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2048}).InCnt(1).OutCnt(1).Build("pre2");
 
     auto pack_nz = OP_CFG("Pack")
         .InCnt(kNzInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {3, 1, 2048})
@@ -449,8 +452,8 @@ TEST_F(PackNotaskPassTest, pack_fractal_nz_format_success) {
 /*
  * NC1HWC0 私有格式（非FRACTAL_NZ）Pack, 不应标记 NoTask
  *
- *   data0 -> Identity(pre0) --\
- *   data1 -> Identity(pre1) ----> Pack(pack_5hd, axis=0)
+ *   data0 -> ReLU(pre0) --\
+ *   data1 -> ReLU(pre1) ----> Pack(pack_5hd, axis=0)
  *   Pack -> Identity(post) -> out
  *
  *   format: NCHW -> NC1HWC0
@@ -463,8 +466,8 @@ TEST_F(PackNotaskPassTest, pack_nc1hwc0_format_reject) {
     auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).Build("data0");
     auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).Build("data1");
 
-    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre0");
-    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre1");
 
     auto pack_5hd = OP_CFG("Pack")
         .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {2, 1, 32, 16, 16})
@@ -514,8 +517,8 @@ TEST_F(PackNotaskPassTest, pack_nc1hwc0_format_reject) {
 /*
  * axis=1, dim0=1 场景, ND 格式, 应标记 NoTask
  *
- *   data0[1x256] -> Identity(pre0) --\
- *   data1[1x256] -> Identity(pre1) ----> Pack(pack_axis1, axis=1)
+ *   data0[1x256] -> ReLU(pre0) --\
+ *   data1[1x256] -> ReLU(pre1) ----> Pack(pack_axis1, axis=1)
  *   Pack -> Identity(post) -> out
  */
 TEST_F(PackNotaskPassTest, pack_axis1_dim0_is1_nd_success) {
@@ -526,8 +529,8 @@ TEST_F(PackNotaskPassTest, pack_axis1_dim0_is1_nd_success) {
     auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data0");
     auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data1");
 
-    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre0");
-    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre1");
 
     auto pack_axis1 = OP_CFG("Pack")
         .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2, 256})
@@ -567,8 +570,8 @@ TEST_F(PackNotaskPassTest, pack_axis1_dim0_is1_nd_success) {
 /*
  * axis=1, dim0!=1 场景, ND 格式, 不应标记 NoTask
  *
- *   data0[8x256] -> Identity(pre0) --\
- *   data1[8x256] -> Identity(pre1) ----> Pack(pack_axis1_fail, axis=1)
+ *   data0[8x256] -> ReLU(pre0) --\
+ *   data1[8x256] -> ReLU(pre1) ----> Pack(pack_axis1_fail, axis=1)
  *   Pack -> Identity(post) -> out
  */
 TEST_F(PackNotaskPassTest, pack_axis1_dim0_not1_nd_reject) {
@@ -579,8 +582,8 @@ TEST_F(PackNotaskPassTest, pack_axis1_dim0_not1_nd_reject) {
     auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {8, 256}).Build("data0");
     auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {8, 256}).Build("data1");
 
-    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {8, 256}).InCnt(1).OutCnt(1).Build("pre0");
-    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {8, 256}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {8, 256}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {8, 256}).InCnt(1).OutCnt(1).Build("pre1");
 
     auto pack_axis1_fail = OP_CFG("Pack")
         .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {8, 2, 256})
@@ -620,8 +623,8 @@ TEST_F(PackNotaskPassTest, pack_axis1_dim0_not1_nd_reject) {
 /*
  * 负轴场景端到端：axis=-2, rank=2, 转换后 pack_dim=1, dim0=1, 应标记 NoTask
  *
- *   data0[1x256] -> Identity(pre0) --\
- *   data1[1x256] -> Identity(pre1) ----> Pack(pack_neg_axis, axis=-2)
+ *   data0[1x256] -> ReLU(pre0) --\
+ *   data1[1x256] -> ReLU(pre1) ----> Pack(pack_neg_axis, axis=-2)
  *   Pack -> Identity(post) -> out
  */
 TEST_F(PackNotaskPassTest, pack_negative_axis_nd_success) {
@@ -632,8 +635,8 @@ TEST_F(PackNotaskPassTest, pack_negative_axis_nd_success) {
     auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data0");
     auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data1");
 
-    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre0");
-    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre1");
 
     auto pack_neg = OP_CFG("Pack")
         .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2, 256})
@@ -672,7 +675,7 @@ TEST_F(PackNotaskPassTest, pack_negative_axis_nd_success) {
 /*
  * 单输入 Pack, axis=0, 端到端验证: 不需要tensor对齐检查
  *
- *   data0[100x192] -> Identity(pre0) -> Pack(pack_single, axis=0)
+ *   data0[100x192] -> ReLU(pre0) -> Pack(pack_single, axis=0)
  *   Pack -> Identity(post) -> out
  */
 TEST_F(PackNotaskPassTest, pack_single_input_success) {
@@ -681,7 +684,7 @@ TEST_F(PackNotaskPassTest, pack_single_input_success) {
 
   DEF_GRAPH(g1) {
     auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).Build("data0");
-    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 192}).InCnt(1).OutCnt(1).Build("pre0");
 
     auto pack_single = OP_CFG("Pack")
         .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 100, 192})
@@ -719,8 +722,8 @@ TEST_F(PackNotaskPassTest, pack_single_input_success) {
 /*
  * FRACTAL_Z 私有格式（非FRACTAL_NZ）Pack, 端到端验证不应标记 NoTask
  *
- *   data0 -> Identity(pre0) --\
- *   data1 -> Identity(pre1) ----> Pack(pack_fz, axis=0)
+ *   data0 -> ReLU(pre0) --\
+ *   data1 -> ReLU(pre1) ----> Pack(pack_fz, axis=0)
  *   Pack -> Identity(post) -> out
  */
 TEST_F(PackNotaskPassTest, pack_fractal_z_format_reject) {
@@ -731,8 +734,8 @@ TEST_F(PackNotaskPassTest, pack_fractal_z_format_reject) {
     auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).Build("data0");
     auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).Build("data1");
 
-    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre0");
-    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 32, 16, 16}).InCnt(1).OutCnt(1).Build("pre1");
 
     auto pack_fz = OP_CFG("Pack")
         .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {2, 1, 32, 16, 16})
@@ -782,9 +785,9 @@ TEST_F(PackNotaskPassTest, pack_fractal_z_format_reject) {
  * Pack 后直接接 Pack（级联场景），第二个 Pack 不应标记 NoTask
  * 因为前驱 Pack 在第一轮被标记 notask，OutputCheck 会拦截第二个
  *
- *   data0 -> Identity(pre0) --\
- *   data1 -> Identity(pre1) ----> Pack1(pack1, axis=0)
- *   data2 -> Identity(pre2) --\
+ *   data0 -> ReLU(pre0) --\
+ *   data1 -> ReLU(pre1) ----> Pack1(pack1, axis=0)
+ *   data2 -> ReLU(pre2) --\
  *   Pack1 --------->              Pack2(pack2, axis=0)
  *   Pack2 -> Identity(post) -> out
  */
@@ -797,9 +800,9 @@ TEST_F(PackNotaskPassTest, pack_cascaded_second_pack_reject) {
     auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data1");
     auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).Build("data2");
 
-    auto pre0 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre0");
-    auto pre1 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre1");
-    auto pre2 = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre2");
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre2 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {100, 256}).InCnt(1).OutCnt(1).Build("pre2");
 
     auto pack1 = OP_CFG("Pack")
         .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {2, 100, 256})

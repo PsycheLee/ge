@@ -729,24 +729,24 @@ TEST_F(UtestPackNotaskPass, pack_scalar_input_fail) {
         .InCnt(1).OutCnt(1).Build("relu_1");
     relu1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
     relu1->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
-    relu1->MutableOutputDesc(0)->SetOriginShape(GeShape({}));
-    relu1->MutableOutputDesc(0)->SetShape(GeShape({}));
+    relu1->MutableOutputDesc(0)->SetOriginShape(GeShape(std::vector<int64_t>{}));
+    relu1->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>{}));
     auto relu2 = OP_CFG(RELU)
         .InCnt(1).OutCnt(1).Build("relu_2");
     relu2->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
     relu2->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
-    relu2->MutableOutputDesc(0)->SetOriginShape(GeShape({}));
-    relu2->MutableOutputDesc(0)->SetShape(GeShape({}));
+    relu2->MutableOutputDesc(0)->SetOriginShape(GeShape(std::vector<int64_t>{}));
+    relu2->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>{}));
     auto pack = OP_CFG("Pack")
         .InCnt(2).OutCnt(1).Build("pack");
     pack->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
     pack->MutableInputDesc(0)->SetFormat(FORMAT_ND);
-    pack->MutableInputDesc(0)->SetOriginShape(GeShape({}));
-    pack->MutableInputDesc(0)->SetShape(GeShape({}));
+    pack->MutableInputDesc(0)->SetOriginShape(GeShape(std::vector<int64_t>{}));
+    pack->MutableInputDesc(0)->SetShape(GeShape(std::vector<int64_t>{}));
     pack->MutableInputDesc(1)->SetOriginFormat(FORMAT_ND);
     pack->MutableInputDesc(1)->SetFormat(FORMAT_ND);
-    pack->MutableInputDesc(1)->SetOriginShape(GeShape({}));
-    pack->MutableInputDesc(1)->SetShape(GeShape({}));
+    pack->MutableInputDesc(1)->SetOriginShape(GeShape(std::vector<int64_t>{}));
+    pack->MutableInputDesc(1)->SetShape(GeShape(std::vector<int64_t>{}));
     CHAIN(NODE(data1)->NODE(relu1)->EDGE(0, 0)->NODE(pack));
     CHAIN(NODE(data2)->NODE(relu2)->EDGE(0, 1)->NODE(pack));
     ADD_OUTPUT(pack, 0);
