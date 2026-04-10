@@ -17,6 +17,7 @@ import shutil
 import tempfile
 import argparse
 import subprocess
+import time
 from typing import List
 from autofuse import ascendc_compile
 from autofuse.ascendc_compile import str2bool
@@ -270,6 +271,21 @@ def mark_stable_solver_failed(cache_dir: str, stable_version: str, reason: str =
         os.remove(ready_flag)
 
 
+def wait_stable_solver_artifact(cache_dir: str, stable_version: str,
+                                timeout_sec: float = 30.0, interval_sec: float = 0.1):
+    deadline = time.time() + timeout_sec
+    failed_flag = get_stable_solver_failed_flag(cache_dir, stable_version)
+    while time.time() < deadline:
+        if is_stable_solver_ready(cache_dir, stable_version):
+            return
+        if os.path.exists(failed_flag):
+            with open(failed_flag, "r") as file:
+                reason = file.read().strip()
+            raise RuntimeError(reason or "stable solver build failed")
+        time.sleep(interval_sec)
+    raise TimeoutError(f"wait stable solver artifact timeout: {stable_version}")
+
+
 def acquire_stable_solver_lock(cache_dir: str, stable_version: str) -> str:
     ensure_stable_solver_layout(cache_dir, stable_version)
     lock_file = get_stable_solver_lock_file(cache_dir, stable_version)
@@ -289,6 +305,10 @@ def prepare_stable_solver_artifact(cache_dir: str, stable_version: str, stable_s
         return
     ensure_stable_solver_layout(cache_dir, stable_version)
     if is_stable_solver_ready(cache_dir, stable_version):
+        return
+    lock_file = get_stable_solver_lock_file(cache_dir, stable_version)
+    if os.path.exists(lock_file):
+        wait_stable_solver_artifact(cache_dir, stable_version)
         return
     if not stable_solver_files:
         return

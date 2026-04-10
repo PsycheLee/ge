@@ -402,3 +402,22 @@ def test_prepare_stable_solver_artifact_builds_archive_and_ready(monkeypatch, tm
     first_command_count = len(commands)
     compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files)
     assert len(commands) == first_command_count
+
+
+def test_prepare_stable_solver_artifact_waits_existing_lock(monkeypatch, tmpdir, compile_adapter_module):
+    waited = []
+    cache_dir = str(tmpdir)
+    stable_version = "stable_wait_v1"
+    lock_file = compile_adapter_module.get_stable_solver_lock_file(cache_dir, stable_version)
+    os.makedirs(os.path.dirname(lock_file), exist_ok=True)
+    with open(lock_file, "w") as file:
+        file.write("123\n")
+
+    def fake_wait(cache_dir_arg, stable_version_arg, timeout_sec=30.0, interval_sec=0.1):
+        waited.append((cache_dir_arg, stable_version_arg))
+        os.remove(lock_file)
+        compile_adapter_module.mark_stable_solver_ready(cache_dir_arg, stable_version_arg)
+
+    monkeypatch.setattr(compile_adapter_module, "wait_stable_solver_artifact", fake_wait)
+    compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, None)
+    assert waited == [(cache_dir, stable_version)]
