@@ -393,6 +393,24 @@ void FilterComplexTilingDataScoreFuncs(std::vector<::ascir::ScheduledResult> &sc
     }
   }
 }
+
+Status CheckGraphValidity(const ge::AscGraph &graph) {
+  for (const auto &node: graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (size_t i = 0UL; i < node->outputs().size(); ++i) {
+      const auto &tensor = node->outputs[i];
+      const auto &axis = tensor.attr.axis;
+      const auto &repeats = tensor.attr.repeats;
+      const auto &strides = tensor.attr.strides;
+      GE_ASSERT_TRUE(axis.size() == repeats.size() && repeats.size() == strides.size(),
+                     "Output tensor[%zu] of node [%s] has mismatched sizes: axis=%zu, repeat=%zu, stride=%zu.", i,
+                     node->GetNamePtr(), axis.size(), repeats.size(), strides.size());
+    }
+  }
+  return ge::SUCCESS;
+}
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
@@ -724,6 +742,8 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph, ascir::CubeT
 Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
                                        std::vector<ascir::ScheduledResult> &scheduled_results) const {
   ScheduleUtils::NormalizeAxisIds(hint_graph);
+  GE_ASSERT_SUCCESS(CheckGraphValidity(hint_graph),
+                "Check graph validity failed, graph:[%s].", hint_graph.GetName().c_str());
   hint_graph.SetGraphType(ge::AscGraphType::kImplGraph);
   ascir::utils::DumpPyCode(hint_graph);
   // 对dtype和stride的推导要放在原图上
