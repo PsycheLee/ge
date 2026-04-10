@@ -24,7 +24,11 @@
 #include "common/sgt_slice_type.h"
 
 namespace aicpu {
-
+#if defined(_MSC_VER)
+#define AICPU_FUNC_VISIBILITY _declspec(dllexport)
+#else
+#define AICPU_FUNC_VISIBILITY __attribute__((visibility("default")))
+#endif
 ge::Status BuildAicpuNodeDef(const ge::OpDescPtr &op_desc_ptr,
                              aicpuops::NodeDef &node_def);
 ge::Status GetAttrValueFromGe(const ge::OpDescPtr &op_desc_ptr,
