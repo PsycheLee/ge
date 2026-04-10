@@ -19,65 +19,57 @@
 namespace ge {
 Status NotaskPassBase::Run(ComputeGraphPtr graph) {
   GE_CHECK_NOTNULL(graph);
-  if (ge::GraphUtils::IsSingleOpScene(graph)) {
-    GELOGI("Single op scene has no need to do %s optimize.", GetOpLabel().c_str());
+  if (ShouldSkipGraph(graph)) {
     return SUCCESS;
   }
+
+  for (const auto &node : graph->GetDirectNode()) {
+    const auto op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (IsTargetOp(op_desc)) {
+      RunOnTargetNode(node);
+    }
+  }
+  return SUCCESS;
+}
+
+bool NotaskPassBase::ShouldSkipGraph(const ComputeGraphPtr &graph) const {
+  if (ge::GraphUtils::IsSingleOpScene(graph)) {
+    GELOGI("Single op scene has no need to do %s optimize.", GetOpLabel().c_str());
+    return true;
+  }
+
   bool is_memory_discontinuous = false;
   (void)ge::AttrUtils::GetBool(graph, ge::ATTR_NAME_MEMORY_DISCONTIGUOUS_ALLOCATION, is_memory_discontinuous);
   if (is_memory_discontinuous) {
     GELOGI("memory discontinuous scene has no need to do %s optimize.", GetOpLabel().c_str());
-    return SUCCESS;
+    return true;
   }
-  for (const auto &node : graph->GetDirectNode()) {
-    const auto op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+  return false;
+}
 
-    if (!IsTargetOp(op_desc)) {
-      continue;
-    }
-    GELOGI("%s node [%s] start notask check.", GetOpLabel().c_str(), node->GetName().c_str());
-    cur_pro_node_name_ = node->GetName();
+void NotaskPassBase::RunOnTargetNode(const ge::NodePtr &node) {
+  const auto op_desc = node->GetOpDesc();
+  GELOGI("%s node [%s] start notask check.", GetOpLabel().c_str(), node->GetName().c_str());
+  cur_pro_node_name_ = node->GetName();
 
-    if (IsUnknownShapeOp(op_desc)) {
-      GELOGI("%s node [%s] is unknown shape op.", GetOpLabel().c_str(), node->GetName().c_str());
-      continue;
-    }
-
-    if (IsOwnerGraphUnknown(node)) {
-      GELOGI("%s node [%s] is belong to unknown graph.", GetOpLabel().c_str(), node->GetName().c_str());
-      continue;
-    }
-
-    if (!InputCheck(node)) {
-      GELOGI("%s node [%s] input does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
-      continue;
-    }
-
-    if (!CheckFormat(op_desc)) {
-      GELOGI("%s node [%s] format does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
-      continue;
-    }
-
-    if (!CheckDim(op_desc)) {
-      GELOGI("%s node [%s] dim does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
-      continue;
-    }
-
-    if (!OutputCheck(node)) {
-      GELOGI("%s node [%s] output does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
-      continue;
-    }
-
-    if (!LxFusionCheck(node)) {
-      GELOGI("%s node [%s] lxFusion does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
-      continue;
-    }
-
+  if (IsUnknownShapeOp(op_desc)) {
+    GELOGI("%s node [%s] is unknown shape op.", GetOpLabel().c_str(), node->GetName().c_str());
+  } else if (IsOwnerGraphUnknown(node)) {
+    GELOGI("%s node [%s] is belong to unknown graph.", GetOpLabel().c_str(), node->GetName().c_str());
+  } else if (!InputCheck(node)) {
+    GELOGI("%s node [%s] input does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+  } else if (!CheckFormat(op_desc)) {
+    GELOGI("%s node [%s] format does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+  } else if (!CheckDim(op_desc)) {
+    GELOGI("%s node [%s] dim does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+  } else if (!OutputCheck(node)) {
+    GELOGI("%s node [%s] output does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+  } else if (!LxFusionCheck(node)) {
+    GELOGI("%s node [%s] lxFusion does not meet the conditions.", GetOpLabel().c_str(), node->GetName().c_str());
+  } else {
     SetNotaskAttr(node);
   }
-
-  return SUCCESS;
 }
 
 constexpr int32_t NOTASK_TENSOR_ALIGN_SIZE = 32;

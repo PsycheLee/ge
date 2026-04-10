@@ -93,6 +93,8 @@ protected:
 
   // 设置notask属性
   void SetNotaskAttr(const ge::NodePtr &node) const;
+  bool ShouldSkipGraph(const ComputeGraphPtr &graph) const;
+  void RunOnTargetNode(const ge::NodePtr &node);
 
   std::string lock_attr_name_;
   std::string cur_pro_node_name_;
