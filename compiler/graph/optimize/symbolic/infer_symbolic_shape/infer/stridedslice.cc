@@ -465,7 +465,7 @@ Status ConstructStrideList(const gert::InferSymbolShapeContext *context, const s
 
 Status GetStridedSliceV2IndexInput(const gert::InferSymbolShapeContext *context, StrdedSliceIndexInputs &index_input) {
   const auto x_shape = context->GetInputSymbolShape(kXInputIndex);
-  GE_ASSERT_NOTNULL(x_shape);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
   const std::vector<ge::Expression> x_dims = x_shape->GetDims();
   std::vector<int64_t> axes{};
   Status ret = ConstructAxis(context, x_dims.size(), axes);
