@@ -12,15 +12,13 @@
 # -----------------------------------------------------------------------------------------------------------
 
 import pytest
-import sys
-import os
 import ctypes
 
 # 添加 ge 到 Python 路径
 try:
     from ge.graph import Tensor
     from ge.graph.tensor import _parse_str_list, unflatten_tensor_data
-    from ge.graph.types import DataType, Format
+    from ge.graph.types import DataType, Format, Placement
 except ImportError as e:
     pytest.skip(f"无法导入 ge 模块: {e}", allow_module_level=True)
 
@@ -47,6 +45,10 @@ class TestTensor:
         """测试shape传入错误"""
         with pytest.raises(TypeError, match="Shape must be a list of integers"):  
             tensor = Tensor([1.0, 2.1, 3.2, 4.3, 5.2, 6.0], shape=1)
+
+    def test_tensor_placement_invalid(self):
+        with pytest.raises(TypeError, match="Placement must be a Placement"):
+            Tensor([1.0], shape=[1], placement=1)
 
     def test_tensor_all_args_invalid(self):
         """测试所有data和file_path同时传入时错误"""
@@ -176,7 +178,19 @@ class TestTensor:
                 tensor.set_data_type(DataType.DT_INT64)
         finally:
             tensor._handle = handle
-            
+
+    @staticmethod
+    def test_placement_property(tensor):
+        """测试 placement 属性"""
+        assert tensor.placement == Placement.PLACEMENT_HOST
+        assert tensor.get_placement() == Placement.PLACEMENT_HOST
+
+    @staticmethod
+    def test_to_host_on_host_tensor(tensor):
+        """测试对 HOST tensor 调用 to_host 触发 ValueError"""
+        with pytest.raises(ValueError, match="to_host() only supports device tensors"):
+            tensor.to_host()
+
     def test_transfer_ownership(self):
         """测试Tensor作为Attr时的所有权转移"""
         from ge.es.graph_builder import GraphBuilder
