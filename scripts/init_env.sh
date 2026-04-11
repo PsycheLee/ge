@@ -84,7 +84,7 @@ install_cann() {
 
     log_info "Installing CANN toolkit..."
     chmod +x "$toolkit_pkg"
-    ./$toolkit_pkg --full --install-path="$INSTALL_PATH" || {
+    ./$toolkit_pkg --full --quiet --install-path="$INSTALL_PATH" || {
         log_error "Failed to install toolkit"
         return 1
     }
@@ -92,7 +92,7 @@ install_cann() {
     if [ "$INSTALL_OPS" = true ]; then
         log_info "Installing CANN ops..."
         chmod +x "$ops_pkg"
-        ./$ops_pkg --install --install-path="$INSTALL_PATH" || {
+        ./$ops_pkg --install --quiet --install-path="$INSTALL_PATH" || {
             log_warn "Ops installation may have issues (this can be normal on non-NPU systems)"
         }
     fi
@@ -121,7 +121,8 @@ install_system_deps() {
         check_command automake || pkgs="$pkgs automake"
         check_command libtoolize || pkgs="$pkgs libtool"
         check_command gperf || pkgs="$pkgs gperf"
-        
+        check_command sshd || check_command ssh || pkgs="$pkgs openssh-server"
+
         if [ -n "$pkgs" ]; then
             log_info "Installing:$pkgs"
             apt-get install -y -qq $pkgs 2>/dev/null || log_warn "Some packages may have failed"
@@ -138,7 +139,8 @@ install_system_deps() {
         check_command automake || pkgs="$pkgs automake"
         check_command libtoolize || pkgs="$pkgs libtool"
         check_command gperf || pkgs="$pkgs gperf"
-        
+        check_command sshd || check_command ssh || pkgs="$pkgs openssh-server"
+
         if [ -n "$pkgs" ]; then
             log_info "Installing:$pkgs"
             yum install -y -q $pkgs 2>/dev/null || log_warn "Some packages may have failed"
@@ -152,6 +154,7 @@ install_system_deps() {
     check_command automake && log_info "automake: $(automake --version 2>&1 | head -1)" || log_warn "automake: not installed"
     check_command libtoolize && log_info "libtool: $(libtoolize --version 2>&1 | head -1)" || log_warn "libtool: not installed"
     check_command gperf && log_info "gperf: $(gperf --version 2>&1 | head -1)" || log_warn "gperf: not installed"
+    check_command sshd && log_info "sshd: available" || log_warn "sshd: not installed"
 
     # Fix libz.so.1 issue
     log_info "Checking and fixing libz.so.1."
@@ -159,6 +162,29 @@ install_system_deps() {
         apt-get install --reinstall zlib1g -y -qq >/dev/null 2>&1 || log_warn "Failed to reinstall zlib1g"
     elif check_command yum; then
         yum reinstall zlib -y -q >/dev/null 2>&1 || log_warn "Failed to reinstall zlib"
+    fi
+
+    # Start SSH service if available
+    log_info "Checking SSH service status..."
+    if check_command sshd; then
+        # Check if SSH is already running
+        if ! pgrep -x "sshd" > /dev/null; then
+            log_info "Starting SSH service..."
+            if check_command service; then
+                service ssh start 2>/dev/null || service sshd start 2>/dev/null || log_warn "Failed to start SSH service"
+            elif check_command systemctl; then
+                systemctl start ssh 2>/dev/null || systemctl start sshd 2>/dev/null || log_warn "Failed to start SSH service"
+            elif [ -f /etc/init.d/ssh ]; then
+                /etc/init.d/ssh start 2>/dev/null || log_warn "Failed to start SSH service"
+            elif [ -f /etc/init.d/sshd ]; then
+                /etc/init.d/sshd start 2>/dev/null || log_warn "Failed to start SSH service"
+            else
+                # Direct start sshd
+                sshd 2>/dev/null || log_warn "Failed to start SSH service"
+            fi
+        else
+            log_info "SSH service is already running"
+        fi
     fi
 }
 
