@@ -195,10 +195,13 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_concat_notask_pass.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_kernel_manager.cc"
         )
-
+add_dependencies(graph_engine_compile_test
+        ge_python_pass_bridge
+)
 target_compile_definitions(graph_engine_compile_test PRIVATE
         google=ascend_private
         CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
+        AIR_CODE_DIR=\"${AIR_CODE_DIR}\"
         )
 
 target_compile_options(graph_engine_compile_test PRIVATE
@@ -219,7 +222,10 @@ target_include_directories(graph_engine_compile_test PRIVATE
         ${AIR_CODE_DIR}/inc
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
         )
-
+target_link_options(graph_engine_compile_test PRIVATE
+        -Wl,--disable-new-dtags
+        -Wl,-rpath,${CMAKE_BINARY_DIR}/compiler
+)
 target_link_libraries(graph_engine_compile_test
         intf_llt_pub
         -Wl,-z,muldefs

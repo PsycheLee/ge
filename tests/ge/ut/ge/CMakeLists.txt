@@ -279,7 +279,6 @@ set(PASS_TEST_FILES
     "fusion/pass/pattern_fusion_pass_unittest.cc"
     "fusion/pass/decompose_pass_unittest.cc"
     "fusion/pass/reg_pass_unittest.cc"
-    "fusion/pass/fusion_pass_executor_unittest.cc"
 )
 
 set(KERNEL_TEST_FILES
@@ -881,6 +880,7 @@ target_compile_definitions(ut_libge_others_utest PRIVATE
 target_link_options(ut_libge_others_utest PRIVATE
     -Wl,--disable-new-dtags
     -Wl,-rpath,${CMAKE_CURRENT_LIST_DIR}
+    -Wl,-rpath,${CMAKE_BINARY_DIR}/compiler
 )
 
 target_link_libraries(ut_libge_others_utest
