@@ -183,7 +183,9 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   GELOGD("Max load num in one Ascbackend is %u.", config.max_loop_loads);
   config.max_buffer_readers = AutoFuseConfig::LoweringConfig().max_buffer_readers;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
+  std::cout << "[DEBUG AscIrLowerer] Calling FusedLoopToAscBackendOp" << std::endl;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph, kAscBackendFuseConfig, counter_));
+  std::cout << "[DEBUG AscIrLowerer] FusedLoopToAscBackendOp done" << std::endl;
   auto graphs = graph->GetAllSubgraphs();
   if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
     graphs.insert(graphs.begin(), graph);

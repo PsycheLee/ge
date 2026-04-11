@@ -29,6 +29,10 @@
 #include "runtime/rts/rts_stream.h"
 #include "acl/acl_rt.h"
 
+#ifndef FEATURE_TYPE_AICPU_OVERFLOW_DUMP
+#define FEATURE_TYPE_AICPU_OVERFLOW_DUMP 3
+#endif
+
 namespace {
 constexpr uint32_t kAicpuLoadFlag = 1U;
 constexpr uint32_t kAicpuUnloadFlag = 0U;
@@ -102,11 +106,15 @@ DataDumper::~DataDumper() noexcept {
 void DataDumper::InitAdumpCapability() {
   adump_interface_available_ = (Adx::AdumpDumpTensorWithCfg != nullptr);
   int64_t support = 0;
-  if (rtGetRtCapability(FEATURE_TYPE_AICPU_OVERFLOW_DUMP, 0, &support) == SUCCESS) {
+#ifndef FEATURE_TYPE_AICPU_OVERFLOW_DUMP_STUB
+  if (rtGetRtCapability(static_cast<rtFeatureType_t>(FEATURE_TYPE_AICPU_OVERFLOW_DUMP), 0, &support) == SUCCESS) {
     overflow_enabled_ = (support == 1);
   } else {
     overflow_enabled_ = false;
   }
+#else
+  overflow_enabled_ = false;
+#endif
   if (rtGetRtCapability(FEATURE_TYPE_PERSISTENT_STREAM_UNLIMITED_DEPTH, 0, &support) == SUCCESS) {
     persistent_unlimited_enabled_ = (support == 1);
   } else {
