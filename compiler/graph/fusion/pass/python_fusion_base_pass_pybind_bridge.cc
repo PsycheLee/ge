@@ -43,8 +43,8 @@ namespace ge {
 namespace fusion {
 namespace py = pybind11;
 namespace {
-constexpr const char *kBridgeModuleName = "ge.pass._bridge";
-constexpr const char *kPassModuleName = "ge.pass";
+constexpr const char *kBridgeModuleName = "ge.passes._bridge";
+constexpr const char *kPassModuleName = "ge.passes";
 constexpr const char *kPassKindFusionBase = "fusion_base";
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
 
@@ -136,6 +136,12 @@ class PythonFusionBasePassPybindBridge {
       EnsureBridgeModuleUnlocked();
       (void)bridge_module_.attr("clear_pass_holders")();
       (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
+      // 清理 Python 侧的环境变量，避免测试间状态污染
+      // 注意：必须先清理 os.environ，再调用 unsetenv，否则 os.environ 仍保留旧值
+      py::module_ os = py::module_::import("os");
+      py::dict environ = os.attr("environ");
+      (void)environ.attr("pop")(py::str(kEnvPythonPassPath), py::none());
+      os.attr("unsetenv")(py::str(kEnvPythonPassPath));
     } catch (const py::error_already_set &err) {
       GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
     }
