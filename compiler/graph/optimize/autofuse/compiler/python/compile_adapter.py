@@ -24,6 +24,12 @@ from autofuse import ascendc_compile
 from autofuse.ascendc_compile import str2bool
 import re
 
+try:
+    from tbe.common.buildcfg import get_current_build_config
+except ImportError:
+    def get_current_build_config(key):
+        return ""
+
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.getenv("ASCEND_HOME_PATH", "/home/zhangshengjie/Ascend/cann")
 
@@ -436,6 +442,14 @@ def get_pgo_env_flag():
         return False
 
 
+def get_stable_solver_cache_dir(args, temp_dir):
+    cache_dir = os.getenv("AUTOFUSE_STABLE_CACHE_DIR", "")
+    if cache_dir:
+        return cache_dir
+    cache_dir = get_current_build_config("kernel_meta_parent_dir")
+    return cache_dir or temp_dir
+
+
 def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str], stable_solver_files=None):
     print("创建临时目录路径：", temp_dir)
     args = parse_compile_args(argv)
@@ -444,7 +458,8 @@ def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str],
     resolved_stable_version = resolve_stable_solver_version(args.stable_version, stable_solver_files,
                                                             args.soc_version, args.compile_options)
     if resolved_stable_version:
-        append_stable_solver_args(argv, temp_dir, resolved_stable_version, stable_solver_files,
+        cache_dir = get_stable_solver_cache_dir(args, temp_dir)
+        append_stable_solver_args(argv, cache_dir, resolved_stable_version, stable_solver_files,
                                   args.soc_version, args.compile_options)
 
     generate_file(os.path.join(temp_dir, "host"), "autofuse_tiling_data.h", tiling_def)

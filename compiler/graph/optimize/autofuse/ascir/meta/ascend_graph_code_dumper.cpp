@@ -67,7 +67,7 @@ void GeneratePythonHeader(std::ofstream &output_file, const std::string &graph_t
 void GeneratePythonFooter(std::ofstream &output_file) {
   output_file << "fuser = Autofuser(AutofuserOptions())\n";
   output_file << "schedule_results = fuser.schedule(graph)\n";
-  output_file << "tiling_def, host_impl, device_impl = fuser.codegen(schedule_results)\n";
+  output_file << "tiling_def, host_impl, device_impl, stable_version = fuser.codegen(schedule_results)\n";
 }
 
 void FloatHandle(const AscNodeAttr *asc_node_attr, const std::string &name, std::string &value_string) {
