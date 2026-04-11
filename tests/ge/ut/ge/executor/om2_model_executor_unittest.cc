@@ -363,6 +363,12 @@ std::string PtrToHexString(const void *ptr) {
   oss << std::hex << reinterpret_cast<uintptr_t>(ptr);
   return oss.str();
 }
+
+gert::Om2ModelLoadArg MakeOm2LoadArg() {
+  gert::Om2ModelLoadArg load_arg;
+  load_arg.device_id = 0;
+  return load_arg;
+}
 }  // namespace
 
 class Om2ModelExecutorUt : public testing::Test {
@@ -700,13 +706,22 @@ TEST_F(Om2ModelExecutorUt, load_invalid_model_data) {
 TEST_F(Om2ModelExecutorUt, load_ok) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  EXPECT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  auto load_arg = MakeOm2LoadArg();
+  EXPECT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
+}
+
+TEST_F(Om2ModelExecutorUt, load_failed_when_device_id_is_not_set) {
+  auto model_data_holder = LoadValidModelData();
+  gert::Om2ModelExecutor executor;
+  auto load_arg = MakeOm2LoadArg();
+  load_arg.device_id = -1;
+  EXPECT_NE(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 }
 
 TEST_F(Om2ModelExecutorUt, load_ok_with_external_work_ptr_and_internal_weight_from_archive) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  gert::Om2ModelLoadArg load_arg;
+  auto load_arg = MakeOm2LoadArg();
   load_arg.work_ptr = reinterpret_cast<void *>(0x12345);
   load_arg.work_size = 2048U;
   ASSERT_EQ(setenv("OM2_EXPECT_WORK_PTR_MODE", "EQUAL", 1), 0);
@@ -720,7 +735,7 @@ TEST_F(Om2ModelExecutorUt, load_ok_with_internal_work_ptr_and_external_device_we
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
   std::vector<uint8_t> device_weight(16U, 0U);
-  gert::Om2ModelLoadArg load_arg;
+  auto load_arg = MakeOm2LoadArg();
   load_arg.weight_ptr = device_weight.data();
   load_arg.weight_size = device_weight.size();
   ASSERT_EQ(setenv("OM2_EXPECT_WORK_PTR_MODE", "NON_NULL", 1), 0);
@@ -732,7 +747,7 @@ TEST_F(Om2ModelExecutorUt, load_ok_with_internal_work_ptr_and_external_device_we
 TEST_F(Om2ModelExecutorUt, load_failed_when_external_work_ptr_size_too_small) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  gert::Om2ModelLoadArg load_arg;
+  auto load_arg = MakeOm2LoadArg();
   load_arg.work_ptr = reinterpret_cast<void *>(0x12345);
   load_arg.work_size = 1024U;
   EXPECT_NE(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
@@ -742,7 +757,7 @@ TEST_F(Om2ModelExecutorUt, load_failed_when_external_device_weight_size_too_smal
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
   std::vector<uint8_t> device_weight(8U, 0U);
-  gert::Om2ModelLoadArg load_arg;
+  auto load_arg = MakeOm2LoadArg();
   load_arg.weight_ptr = device_weight.data();
   load_arg.weight_size = device_weight.size();
   EXPECT_NE(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
@@ -751,16 +766,17 @@ TEST_F(Om2ModelExecutorUt, load_failed_when_external_device_weight_size_too_smal
 TEST_F(Om2ModelExecutorUt, load_ok_with_individual_fileconst_from_file) {
   auto model_data_holder = LoadValidFileConstModelData();
   gert::Om2ModelExecutor executor;
+  auto load_arg = MakeOm2LoadArg();
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "22", 1), 0);
-  EXPECT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  EXPECT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 }
 
 TEST_F(Om2ModelExecutorUt, load_ok_with_individual_fileconst_from_user_mem) {
   auto model_data_holder = LoadValidFileConstModelData();
   gert::Om2ModelExecutor executor;
   std::vector<uint8_t> user_mem{31U, 32U, 33U, 34U};
-  gert::Om2ModelLoadArg load_arg;
+  auto load_arg = MakeOm2LoadArg();
   load_arg.file_constant_mems.push_back({"fc.bin", user_mem.data(), user_mem.size()});
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "32", 1), 0);
@@ -770,16 +786,17 @@ TEST_F(Om2ModelExecutorUt, load_ok_with_individual_fileconst_from_user_mem) {
 TEST_F(Om2ModelExecutorUt, load_ok_with_combined_fileconst_from_file) {
   auto model_data_holder = LoadValidCombinedModelData();
   gert::Om2ModelExecutor executor;
+  auto load_arg = MakeOm2LoadArg();
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "42", 1), 0);
-  EXPECT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  EXPECT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 }
 
 TEST_F(Om2ModelExecutorUt, load_ok_with_combined_fileconst_from_user_mem) {
   auto model_data_holder = LoadValidCombinedModelData();
   gert::Om2ModelExecutor executor;
   std::vector<uint8_t> user_mem{51U, 52U, 53U, 54U};
-  gert::Om2ModelLoadArg load_arg;
+  auto load_arg = MakeOm2LoadArg();
   load_arg.file_constant_mems.push_back({"combined.bin", user_mem.data(), user_mem.size()});
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "52", 1), 0);
@@ -789,13 +806,14 @@ TEST_F(Om2ModelExecutorUt, load_ok_with_combined_fileconst_from_user_mem) {
 TEST_F(Om2ModelExecutorUt, load_ok_with_mixed_consts_from_file) {
   auto model_data_holder = LoadValidMixedModelData();
   gert::Om2ModelExecutor executor;
+  auto load_arg = MakeOm2LoadArg();
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "1", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST1_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST1_FIRST_BYTE", "62", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST2_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST2_FIRST_BYTE", "72", 1), 0);
-  EXPECT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  EXPECT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 }
 
 TEST_F(Om2ModelExecutorUt, load_ok_with_mixed_consts_and_external_resources) {
@@ -804,7 +822,7 @@ TEST_F(Om2ModelExecutorUt, load_ok_with_mixed_consts_and_external_resources) {
   std::vector<uint8_t> device_weight(16U, 0U);
   std::vector<uint8_t> individual_mem{80U, 81U, 82U, 83U};
   std::vector<uint8_t> combined_mem{90U, 91U, 92U, 93U};
-  gert::Om2ModelLoadArg load_arg;
+  auto load_arg = MakeOm2LoadArg();
   load_arg.work_ptr = reinterpret_cast<void *>(0x34567);
   load_arg.work_size = 2048U;
   load_arg.weight_ptr = device_weight.data();
@@ -835,7 +853,8 @@ TEST_F(Om2ModelExecutorUt, run_before_load_failed) {
 TEST_F(Om2ModelExecutorUt, run_ok_after_load) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  ASSERT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  auto load_arg = MakeOm2LoadArg();
+  ASSERT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 
   std::vector<gert::Tensor> input_tensors;
   std::vector<gert::Tensor> output_tensors;
@@ -858,7 +877,8 @@ TEST_F(Om2ModelExecutorUt, run_async_before_load_failed) {
 TEST_F(Om2ModelExecutorUt, run_async_ok_after_load) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  ASSERT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  auto load_arg = MakeOm2LoadArg();
+  ASSERT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 
   std::vector<gert::Tensor> input_tensors;
   std::vector<gert::Tensor> output_tensors;
@@ -871,7 +891,8 @@ TEST_F(Om2ModelExecutorUt, run_async_ok_after_load) {
 TEST_F(Om2ModelExecutorUt, get_model_desc_info_ok) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  ASSERT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  auto load_arg = MakeOm2LoadArg();
+  ASSERT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 
   std::vector<ge::TensorDesc> input_desc;
   std::vector<ge::TensorDesc> output_desc;
@@ -892,7 +913,8 @@ TEST_F(Om2ModelExecutorUt, get_model_desc_info_ok) {
 TEST_F(Om2ModelExecutorUt, get_model_attrs_ok) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  ASSERT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  auto load_arg = MakeOm2LoadArg();
+  ASSERT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 
   std::vector<std::string> dynamic_output_shape;
   EXPECT_EQ(executor.GetModelAttrs(dynamic_output_shape), SUCCESS);
@@ -902,7 +924,8 @@ TEST_F(Om2ModelExecutorUt, get_model_attrs_ok) {
 TEST_F(Om2ModelExecutorUt, get_dynamic_batch_info_ok) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  ASSERT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  auto load_arg = MakeOm2LoadArg();
+  ASSERT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 
   std::vector<std::vector<int64_t>> dynamic_batch_info;
   int32_t dynamic_type = -1;
@@ -914,7 +937,8 @@ TEST_F(Om2ModelExecutorUt, get_dynamic_batch_info_ok) {
 TEST_F(Om2ModelExecutorUt, get_user_designate_shape_order_ok) {
   auto model_data_holder = LoadValidModelData();
   gert::Om2ModelExecutor executor;
-  ASSERT_EQ(executor.Load(model_data_holder.model_data), SUCCESS);
+  auto load_arg = MakeOm2LoadArg();
+  ASSERT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 
   std::vector<std::string> user_designate_shape_order;
   EXPECT_EQ(executor.GetUserDesignateShapeOrder(user_designate_shape_order), SUCCESS);

@@ -29,9 +29,6 @@ struct Om2ConstItem {
 struct FileConstContext {
   std::string weight_dir;
   const std::map<std::string, ge::FileConstantMem> *user_file_const_mems = nullptr;
-  std::map<std::string, void *> *combined_file_bases = nullptr;
-  std::map<std::string, size_t> *combined_file_sizes = nullptr;
-  std::mutex *combined_mutex = nullptr;
   std::vector<void *> *owned_buffers = nullptr;
   std::mutex *owned_buffers_mutex = nullptr;
 };
@@ -40,7 +37,8 @@ ge::Status BuildUserFileConstMemMap(const std::vector<ge::FileConstantMem> &file
                                     std::map<std::string, ge::FileConstantMem> &file_name_to_mem);
 ge::Status ResolveFileConstWeightDir(const ge::ModelData &model_data, std::string &weight_dir);
 ge::Status ResolveFileConstFilePath(const std::string &weight_dir, const std::string &file_name, std::string &file_path);
-ge::Status PrepareCombinedConst(const Om2ConstItem &const_item, const FileConstContext &ctx, void *&const_addr);
+ge::Status PrepareCombinedConsts(const std::vector<Om2ConstItem> &const_items, const FileConstContext &ctx,
+                                 std::vector<void *> &constants);
 ge::Status PrepareIndividualConst(const Om2ConstItem &const_item, const FileConstContext &ctx, void *&const_addr);
 }  // namespace gert
 

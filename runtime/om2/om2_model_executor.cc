@@ -12,6 +12,7 @@
 #include <fstream>
 #include <regex>
 #include <future>
+#include "acl/acl_rt.h"
 #include "registry/op_impl_space_registry_v2.h"
 #include "runtime/om2_model_executor.h"
 #include "common/checker.h"
@@ -147,7 +148,7 @@ ge::Status GetOm2MemAndWeightSizeFromArchive(ge::RAIIZipArchive &archive, size_t
       const ge::JsonFile constants_json(buff_data.get(), buff_size);
       GE_ASSERT_TRUE(constants_json.IsValid());
       GE_ASSERT_SUCCESS(GetModelJsonValue("weight_size", weight_size, constants_json));
-      return ge::SUCCESS;
+      continue;
     }
   }
   return ge::SUCCESS;
@@ -333,6 +334,8 @@ class Om2ModelExecutor::Impl {
   ge::Status CreateModel(ge::ModelData &model_data, ge::UniqueByteBuffer &weight_buf,
                          std::vector<KernelBinInfo> &kernel_bin_info, const Om2ModelLoadArg &load_arg) {
     GE_ASSERT_TRUE(has_model_);
+    GE_ASSERT_TRUE(load_arg.device_id >= 0, "[OM2][Check] Invalid device id.");
+    device_id_ = load_arg.device_id;
     std::vector<const char *> bin_files(kernel_bin_info.size());
     std::vector<const void *> bin_data(kernel_bin_info.size());
     std::vector<size_t> bin_sizes(kernel_bin_info.size());
@@ -498,20 +501,11 @@ class Om2ModelExecutor::Impl {
     }
     std::string weight_dir;
     GE_ASSERT_SUCCESS(ResolveFileConstWeightDir(model_data, weight_dir));
-    std::map<std::string, void *> combined_file_bases;
-    std::map<std::string, size_t> combined_file_sizes;
-    std::mutex combined_mutex;
     FileConstContext file_const_ctx;
     file_const_ctx.weight_dir = weight_dir;
     file_const_ctx.user_file_const_mems = &user_file_const_mems;
-    file_const_ctx.combined_file_bases = &combined_file_bases;
-    file_const_ctx.combined_file_sizes = &combined_file_sizes;
-    file_const_ctx.combined_mutex = &combined_mutex;
     file_const_ctx.owned_buffers = &owned_buffers_;
-    for (const auto &const_item : const_items) {
-      GE_ASSERT_SUCCESS(PrepareCombinedConst(const_item, file_const_ctx, constants[const_item.index]));
-    }
-    return ge::SUCCESS;
+    return gert::PrepareCombinedConsts(const_items, file_const_ctx, constants);
   }
 
   ge::Status PrepareIndividualConsts(const ge::ModelData &model_data,
@@ -551,9 +545,20 @@ class Om2ModelExecutor::Impl {
     std::vector<std::future<IndividualConstResult>> futures;
     futures.reserve(inner_individual_consts.size());
     for (const auto *const_item : inner_individual_consts) {
-      futures.emplace_back(thread_pool.commit([const_item, &file_const_ctx]() {
+      const auto device_id = device_id_;
+      futures.emplace_back(thread_pool.commit([const_item, &file_const_ctx, device_id]() {
         IndividualConstResult result;
         result.index = const_item->index;
+        const auto set_device_ret = aclrtSetDevice(device_id);
+        if (set_device_ret != ACL_ERROR_NONE) {
+          GELOGE(ge::FAILED, "[OM2][SetDevice] aclrtSetDevice failed, device_id=%d, ret=%u",
+                 device_id, set_device_ret);
+          result.status = ge::FAILED;
+          return result;
+        }
+        GE_MAKE_GUARD(reset_device, [device_id]() {
+          GE_CHK_RT(aclrtResetDevice(device_id));
+        });
         result.status = PrepareIndividualConst(*const_item, file_const_ctx, result.const_addr);
         return result;
       }));
@@ -579,6 +584,7 @@ class Om2ModelExecutor::Impl {
   std::string ws_dir_;
   RunModelInfo run_model_info_;
   std::vector<void *> owned_buffers_;
+  int32_t device_id_ = -1;
   bool has_model_ = false;
 };
 
