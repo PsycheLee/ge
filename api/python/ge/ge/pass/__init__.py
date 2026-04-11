@@ -16,20 +16,6 @@ This package is intentionally kept for bridge/internal loading through
 ``importlib.import_module("ge.pass")`` because ``pass`` is a Python keyword.
 User-facing imports should prefer ``ge.passes``.
 """
-
-from .base import DecomposePass
-from .base import FusionBasePass
-from .base import MatchResult
-from .base import PassContext
-from .base import PassStage
-from .base import PatternFusionPass
-from .registry import clear_registered_passes
-from .registry import get_registered_pass_by_descriptor_key
-from .registry import get_registered_pass_dicts
-from .registry import get_registered_passes
-from .registry import register_decompose_pass
-from .registry import register_fusion_pass
-
 __all__ = [
     "DecomposePass",
     "FusionBasePass",
@@ -44,3 +30,18 @@ __all__ = [
     "register_decompose_pass",
     "register_fusion_pass",
 ]
+
+
+from .base import DecomposePass
+from .base import FusionBasePass
+from .base import MatchResult
+from .base import PassContext
+from .base import PassStage
+from .base import PatternFusionPass
+from .registry import clear_registered_passes
+from .registry import get_registered_pass_by_descriptor_key
+from .registry import get_registered_pass_dicts
+from .registry import get_registered_passes
+from .registry import register_decompose_pass
+from .registry import register_fusion_pass
+

@@ -12,6 +12,21 @@
 
 """User-facing import alias for Python GE passes."""
 
+__all__ = [
+    "DecomposePass",
+    "FusionBasePass",
+    "MatchResult",
+    "PassContext",
+    "PassStage",
+    "PatternFusionPass",
+    "clear_registered_passes",
+    "get_registered_pass_by_descriptor_key",
+    "get_registered_pass_dicts",
+    "get_registered_passes",
+    "register_decompose_pass",
+    "register_fusion_pass",
+]
+
 import importlib
 
 _pass_module = importlib.import_module("ge.pass")
@@ -29,17 +44,3 @@ get_registered_passes = _pass_module.get_registered_passes
 register_decompose_pass = _pass_module.register_decompose_pass
 register_fusion_pass = _pass_module.register_fusion_pass
 
-__all__ = [
-    "DecomposePass",
-    "FusionBasePass",
-    "MatchResult",
-    "PassContext",
-    "PassStage",
-    "PatternFusionPass",
-    "clear_registered_passes",
-    "get_registered_pass_by_descriptor_key",
-    "get_registered_pass_dicts",
-    "get_registered_passes",
-    "register_decompose_pass",
-    "register_fusion_pass",
-]
