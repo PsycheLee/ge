@@ -56,6 +56,9 @@
   } while (false)
 
 namespace ge {
+
+void print_stacktrace_simple(const std::string& stage_name);
+
 enum class DumpLevel { NO_DUMP = 0, DUMP_ALL = 1, DUMP_WITH_OUT_DATA = 2, DUMP_WITH_OUT_DESC = 3, DUMP_LEVEL_END = 4 };
 enum class DumpFormat { GE_PROTO = 0, ONNX = 1, READABLE = 2 };
 enum class MemType { OUTPUT_MEM, WORKSPACE_MEM };
