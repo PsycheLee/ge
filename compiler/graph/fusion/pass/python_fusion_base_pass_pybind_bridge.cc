@@ -191,7 +191,8 @@ class PythonFusionBasePassPybindBridge {
     }
     py::gil_scoped_acquire gil;
     try {
-      py::object py_context = BuildPythonPassContext(pass_context);
+      // py::object py_context = BuildPythonPassContext(pass_context);
+      py::object py_context = py::cast(pass_context, py::return_value_policy::reference);
       py::object result = bridge_module_.attr("run_fusion_base_pass")(holder->instance_id,
                                                                       BuildPythonGraph(graph),
                                                                       py_context);
@@ -321,11 +322,11 @@ class PythonFusionBasePassPybindBridge {
     return std::move(py_graph);
   }
 
-  py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
-    py::module_ pass_context_module = py::module_::import("ge.pass.ge_pass_native");
-    py::object PassContextClass = pass_context_module.attr("PassContext");
-    return PassContextClass(std::ref(pass_context));
-  }
+  // py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
+  //   py::module_ pass_context_module = py::module_::import("ge.pass.ge_pass_native");
+  //   py::object PassContextClass = pass_context_module.attr("PassContext");
+  //   return PassContextClass(std::ref(pass_context));
+  // }
 
   Status TranslateRunResult(const py::object &result, CustomPassContext &pass_context) const {
     if (result.is_none()) {
