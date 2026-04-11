@@ -43,8 +43,8 @@ namespace ge {
 namespace fusion {
 namespace py = pybind11;
 namespace {
-constexpr const char *kBridgeModuleName = "ge.pass._bridge";
-constexpr const char *kPassModuleName = "ge.pass";
+constexpr const char *kBridgeModuleName = "ge.passes._bridge";
+constexpr const char *kPassModuleName = "ge.passes";
 constexpr const char *kPassKindFusionBase = "fusion_base";
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
 
@@ -135,6 +135,7 @@ class PythonFusionBasePassPybindBridge {
     try {
       EnsureBridgeModuleUnlocked();
       (void)bridge_module_.attr("clear_pass_holders")();
+      (void)bridge_module_.attr("clear_loaded_pass_modules")();
       (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
     } catch (const py::error_already_set &err) {
       GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
@@ -255,15 +256,23 @@ class PythonFusionBasePassPybindBridge {
     }
   }
 
-  void SyncProcessEnvToPythonUnlocked() {
+  void ClearPythonEnvVarUnlocked() {
+    // 清理 Python 侧的环境变量（原子操作）
+    // 注意：必须先清理 os.environ，再调用 unsetenv，否则 os.environ 仍保留旧值
     py::module_ os = py::module_::import("os");
     py::dict environ = os.attr("environ");
+    (void)environ.attr("pop")(py::str(kEnvPythonPassPath), py::none());
+    os.attr("unsetenv")(py::str(kEnvPythonPassPath));
+  }
+
+  void SyncProcessEnvToPythonUnlocked() {
     const char *env_value = std::getenv(kEnvPythonPassPath);
     if (env_value == nullptr) {
-      (void)environ.attr("pop")(py::str(kEnvPythonPassPath), py::none());
-      os.attr("unsetenv")(py::str(kEnvPythonPassPath));
+      ClearPythonEnvVarUnlocked();
       return;
     }
+    py::module_ os = py::module_::import("os");
+    py::dict environ = os.attr("environ");
     environ[py::str(kEnvPythonPassPath)] = py::str(env_value);
     os.attr("putenv")(py::str(kEnvPythonPassPath), py::str(env_value));
   }

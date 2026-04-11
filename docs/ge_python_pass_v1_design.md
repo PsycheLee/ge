@@ -32,7 +32,7 @@
 - 环境变量 `ASCEND_GE_PY_PASS_PATH`
 
 - 后续阶段再补：
-- `entry_points(group="ge.pass.plugins")`
+- `entry_points(group="ge.passes.plugins")`
 
 - 当前代码已先收敛到环境变量主路径，`entry_points` 作为后续阶段能力补齐。
 
@@ -67,7 +67,7 @@
 
 当用户需要团队共享、版本固化、自动发现时，可以把 pass 做成独立 Python 包，并声明：
 
-- `entry_points = {"ge.pass.plugins": [...]}`
+- `entry_points = {"ge.passes.plugins": [...]}`
 
 GE 在运行时自动发现已安装的 pass 插件包。
 
@@ -89,7 +89,7 @@ GE 在运行时自动发现已安装的 pass 插件包。
 - 这里仍然不采用“作为 pass 插件被 `custom_fusion_passes` 发现和装载的 bridge `.so`”方案；推荐的是一个由 GE 内部 loader 显式装载的私有 bridge `.so`。
 - 设计目标是让 `ge_compiler.so` 尽量保持 Python ABI 中立，只保留稳定的 pass runtime、注册表和 adapter 协议；所有直接依赖 `Python.h` / `pybind11` / `libpython` 的逻辑都应收敛到可替换的独立 bridge `.so` 中。
 - 这样后续无论走预编译还是 fallback codegen，替换目标都是独立 bridge `.so`，而不是 run 包中的 `ge_compiler.so`。
-- Python 侧统一通过 `ge.pass.bootstrap` 管理插件发现、模块导入和注册表。
+- Python 侧统一通过 `ge.passes.bootstrap` 管理插件发现、模块导入和注册表。
 - C++ 侧只关心“得到可执行 pass descriptor 并注册到 PassRegistry”，不关心用户 Python 文件具体在哪里。
 
 ### 4.2 核心组件
@@ -99,15 +99,15 @@ GE 在运行时自动发现已安装的 pass 插件包。
 - 内部统一调 legacy `CustomPassHelper::Load()` 和 Python pass 注册逻辑
 - 保持“一个调用入口闭环”，同时不把 Python 逻辑反向塞进 `graph_metadef/register`
 
-- `ge.pass.bootstrap`
+- `ge.passes.bootstrap`
 - Python 侧统一发现入口
 - 当前以环境变量发现为主，后续再补 `entry_points`
 
-- `ge.pass.registry`
+- `ge.passes.registry`
 - Python 侧注册表
 - 负责存放 pass 元数据、类对象、阶段、类型、附加参数
 
-- `ge.pass._bridge`
+- `ge.passes._bridge`
 - Python 与 C++ bridge 的协议层
 - 负责把 Python 注册表对象规范化为 C++ 可消费的数据结构
 
@@ -162,7 +162,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 - 当前主链的方向是“GE compiler 调 Python pass”，不是“Python 主动 import 一个 C++ pass 运行时再反向驱动 compiler”
 - `FusionBasePass` 第一阶段只需要让 C++ 安全地创建 Python 对象并调用其 `run()`，不需要先把 C++ 基类暴露给 Python 继承
-- embed 模式可以先复用现有 `ge.pass.bootstrap / registry / _bridge` 的纯 Python 组织方式，降低首批落地成本
+- embed 模式可以先复用现有 `ge.passes.bootstrap / registry / _bridge` 的纯 Python 组织方式，降低首批落地成本
 
 因此当前 bridge 文件不会出现 `PYBIND11_MODULE` 宏，这不是缺失，而是有意选择的模式差异。
 
@@ -182,7 +182,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 需要进一步强调的是，当前方案有两条明确边界，不能混用：
 
 - 用户 pass 定义层
-- 继续保持纯 Python 形式，用户继承 `ge.pass.base.FusionBasePass` / `PatternFusionPass` / `DecomposePass`
+- 继续保持纯 Python 形式，用户继承 `ge.passes.base.FusionBasePass` / `PatternFusionPass` / `DecomposePass`
 
 - native helper / wrapper 层
 - 由 `_ge_pass_native.so` 提供 `Graph` / `PassContext` / `MatchResult` 等 wrapper
@@ -210,10 +210,10 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 4. `ge_compiler.so` 内部的 bridge loader 调用 `RegisterPythonFusionBasePassesFromPlugin(config)`
 5. bridge loader 通过 `dladdr + dlopen` 定位并装载同目录下的 `libge_python_pass_bridge.so`
 6. bridge loader 通过 `GeGetPythonFusionBasePassBridgeApi()` 获取 bridge 导出的稳定入口，并把 registrar 回调传给 bridge
-7. `libge_python_pass_bridge.so` 初始化 Python 运行时并导入 `ge.pass._bridge`
+7. `libge_python_pass_bridge.so` 初始化 Python 运行时并导入 `ge.passes._bridge`
 8. bridge 调用 `load_and_get_pass_descriptors()`；Python 侧 bootstrap 直接读取进程环境中的 `ASCEND_GE_PY_PASS_PATH`
 9. bootstrap 发现并导入用户 pass 模块
-10. 用户 pass 模块通过装饰器把 pass 注册到 `ge.pass.registry`
+10. 用户 pass 模块通过装饰器把 pass 注册到 `ge.passes.registry`
 11. bridge 读取注册表并通过 registrar 回调把 descriptor 动态注册回 `PassRegistry`
 
 对应的调用关系可以简化为下面这条时序：
@@ -224,8 +224,8 @@ PassPluginLoader / ge_compiler.so
   -> dlopen(libge_python_pass_bridge.so)
   -> GeGetPythonFusionBasePassBridgeApi()
   -> register_fusion_base_passes(config, registrar)
-  -> ge.pass._bridge.load_and_get_pass_descriptors()
-  -> ge.pass.bootstrap.load_pass_plugins()
+  -> ge.passes._bridge.load_and_get_pass_descriptors()
+  -> ge.passes.bootstrap.load_pass_plugins()
   -> registrar.register_pass(pass_desc, callbacks)
   -> RegisterPythonFusionBasePass(...)
   -> PassRegistry / runtime registry
@@ -251,7 +251,7 @@ PassPluginLoader / ge_compiler.so
 
 ### 6.1 包结构
 
-新增 `ge.pass` 包，提供以下公共接口：
+新增 `ge.passes` 包，提供以下公共接口：
 
 - `FusionBasePass`
 - `PatternFusionPass`
@@ -275,7 +275,7 @@ PassPluginLoader / ge_compiler.so
 建议形态如下：
 
 ```python
-from ge.pass import FusionBasePass, PassStage, register_fusion_pass
+from ge.passes import FusionBasePass, PassStage, register_fusion_pass
 
 @register_fusion_pass(name="ConvFormatPass", stage=PassStage.BEFORE_INFER_SHAPE)
 class ConvFormatPass(FusionBasePass):
@@ -284,7 +284,7 @@ class ConvFormatPass(FusionBasePass):
 ```
 
 ```python
-from ge.pass import DecomposePass, PassStage, register_decompose_pass
+from ge.passes import DecomposePass, PassStage, register_decompose_pass
 
 @register_decompose_pass(
     name="DecomposeGroupedConv",
@@ -314,8 +314,8 @@ class DecomposeGroupedConv(DecomposePass):
 
 Python 侧统一提供：
 
-- `ge.pass.bootstrap.load_pass_plugins()`
-- `ge.pass.bootstrap.get_registered_passes()`
+- `ge.passes.bootstrap.load_pass_plugins()`
+- `ge.passes.bootstrap.get_registered_passes()`
 
 ### 7.2 发现优先级
 
@@ -325,7 +325,7 @@ Python 侧统一提供：
 
 后续阶段再补：
 
-2. `entry_points(group="ge.pass.plugins")`
+2. `entry_points(group="ge.passes.plugins")`
 
 ### 7.3 环境变量模式
 
@@ -335,7 +335,7 @@ Python 侧统一提供：
 
 ### 7.4 entry_points 模式（后续阶段）
 
-- group 固定为 `ge.pass.plugins`
+- group 固定为 `ge.passes.plugins`
 - value 可指向模块路径，或返回模块的 callable
 - 模块 import 后通过装饰器完成注册
 
@@ -366,7 +366,7 @@ Python 侧统一提供：
 这里有一个明确的方案约束：
 
 - 不要求 Python 用户类直接继承一个通过 `PYBIND11_MODULE` 暴露出来的 C++ `PatternFusionPass`
-- 用户继续继承纯 Python 的 `ge.pass.base.PatternFusionPass`
+- 用户继续继承纯 Python 的 `ge.passes.base.PatternFusionPass`
 - 复用 C++ 基类公共 `Run()` 流程的职责放在 `PythonPatternFusionPassAdapter` 上，而不是放在 Python 用户类上
 
 推荐形态是：
@@ -379,7 +379,7 @@ Python 侧统一提供：
 选择这个方案的原因是：
 
 - 能最大化复用现有 C++ `PatternMatcher`、rewrite、统计和错误处理逻辑
-- 不强迫 Python 用户环境必须先成功 import 一个 native C++ 基类模块，保持 `ge.pass` 纯 Python API 的可用性
+- 不强迫 Python 用户环境必须先成功 import 一个 native C++ 基类模块，保持 `ge.passes` 纯 Python API 的可用性
 - 能让 `FusionBasePass`、`PatternFusionPass`、`DecomposePass` 三类 pass 在用户侧保持统一风格
 - 能把 Python 版本敏感问题尽量收敛在 adapter / wrapper / native bridge 层，而不是扩散到用户 pass 基类定义层
 
@@ -807,7 +807,7 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 推荐复用方式如下：
 
 - 继续复用同一套 Python 发现机制
-  - `ge.pass.bootstrap`
+  - `ge.passes.bootstrap`
   - 当前阶段以环境变量为主路径，后续再补 `entry_points`
 
 - 继续复用同一套 Python 注册表与 descriptor 机制
@@ -838,7 +838,7 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 建议把 legacy custom pass 的接入拆成两层：
 
 - 发现与注册层
-  - 继续复用 `ge.pass.bootstrap`、`ge.pass.registry`、`ge.pass._bridge`
+  - 继续复用 `ge.passes.bootstrap`、`ge.passes.registry`、`ge.passes._bridge`
   - Python 侧只需新增 `legacy_custom` descriptor 字段与装饰器/注册入口
 
 - 执行适配层
@@ -965,11 +965,11 @@ V1 不做安装时 codegen，也不规划单独的 `prepare` 预编译命令。�
 V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不扩大到整个 `ge.graph`。建议拆成以下边界：
 
 - 主 wheel 中的纯 Python 代码
-- `ge.pass.base`
-- `ge.pass.registry`
-- `ge.pass.bootstrap`
-- `ge.pass.runtime`
-- `ge.pass._bridge`
+- `ge.passes.base`
+- `ge.passes.registry`
+- `ge.passes.bootstrap`
+- `ge.passes.runtime`
+- `ge.passes._bridge`
 
 - `ge_compiler.so` 内部稳定核心
 - `PassPluginLoader`
@@ -981,12 +981,12 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 - 预编译 / fallback 生成的独立内部 bridge `.so`
 - Python 版本敏感的 `Python.h` / `pybind11` 绑定代码
 - Python 解释器初始化、GIL 管理、模块导入、异常转译
-- 调用 `ge.pass._bridge` 的统一运行路径
+- 调用 `ge.passes._bridge` 的统一运行路径
 
 - 预编译 / fallback 生成的 `_ge_pass_native.so`
 - `Graph` / `PassContext` / `MatchResult` / `NodeOutput` 等正式 Python wrapper 的构造与转换
 - Python 侧直接 import 的 helper 与工厂接口
-- 对 `ge.pass.base` 提供可选的 native-backed 对象来源
+- 对 `ge.passes.base` 提供可选的 native-backed 对象来源
 
 换句话说：
 
@@ -1013,7 +1013,7 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 - 以单独包名承载，例如逻辑上可命名为 `ge_py_pass_bridge`
 - wheel tag 对应 `cp39-cp312`
 
-主 wheel 中的 `ge.pass.runtime` 负责：
+主 wheel 中的 `ge.passes.runtime` 负责：
 
 1. 识别当前 Python 版本
 2. 解析并装载匹配的 bridge 产物元数据
@@ -1086,16 +1086,16 @@ fallback codegen 建议直接生成整套 bridge artifact set，而不是只生�
 - `ASCEND_GE_PY_PASS_PATH`
 
 - 后续产品化入口
-- CLI / 内部 option 可以再补显式参数，但最终都应归一到 `ge.pass.bootstrap.load_pass_plugins()` 的统一发现协议
+- CLI / 内部 option 可以再补显式参数，但最终都应归一到 `ge.passes.bootstrap.load_pass_plugins()` 的统一发现协议
 
 - 与 native companion 模块相关的选择逻辑
 - 不建议让用户直接指定某个 pybind bridge 源码或生成脚本
-- 更适合由 `ge.pass.runtime` 统一决定“预编译 / fallback”产物选择
+- 更适合由 `ge.passes.runtime` 统一决定“预编译 / fallback”产物选择
 
 后续 Python ATC 入口不应再设计第二套发现机制，而是直接复用：
 
-- `ge.pass.bootstrap.load_pass_plugins()`
-- `ge.pass.bootstrap.get_registered_passes()`
+- `ge.passes.bootstrap.load_pass_plugins()`
+- `ge.passes.bootstrap.get_registered_passes()`
 
 ## 12. 文件级开发计划
 
@@ -1105,14 +1105,14 @@ fallback codegen 建议直接生成整套 bridge artifact set，而不是只生�
 
 - `api/python/ge/setup.py`
 - `api/python/ge/ge/__init__.py`
-- `api/python/ge/ge/pass/__init__.py`
-- `api/python/ge/ge/pass/base.py`
-- `api/python/ge/ge/pass/registry.py`
-- `api/python/ge/ge/pass/pattern.py`
-- `api/python/ge/ge/pass/match_result.py`
-- `api/python/ge/ge/pass/bootstrap.py`
-- `api/python/ge/ge/pass/runtime.py`
-- `api/python/ge/ge/pass/_bridge.py`
+- `api/python/ge/ge/passes/__init__.py`
+- `api/python/ge/ge/passes/base.py`
+- `api/python/ge/ge/passes/registry.py`
+- `api/python/ge/ge/passes/pattern.py`
+- `api/python/ge/ge/passes/match_result.py`
+- `api/python/ge/ge/passes/bootstrap.py`
+- `api/python/ge/ge/passes/runtime.py`
+- `api/python/ge/ge/passes/_bridge.py`
 
 职责如下：
 
@@ -1303,7 +1303,7 @@ A 在本地拆分 bridge `.so` 与 loader 时，可先不依赖 `_ge_pass_native
 职责如下：
 
 - 当前不新增新的用户 pass 路由参数
-- 后续若补 CLI / option，也应最终归一到 `ASCEND_GE_PY_PASS_PATH` 或 `ge.pass.bootstrap` 的统一发现协议
+- 后续若补 CLI / option，也应最终归一到 `ASCEND_GE_PY_PASS_PATH` 或 `ge.passes.bootstrap` 的统一发现协议
 
 ### 12.7 文档、样例、测试
 
@@ -1336,7 +1336,7 @@ A 在本地拆分 bridge `.so` 与 loader 时，可先不依赖 `_ge_pass_native
 并行协作遵循以下约束：
 
 - 先冻结公共接口，再并发开发：
-  - `ge.pass._bridge` 与 native bridge 之间的 descriptor / callback 协议
+  - `ge.passes._bridge` 与 native bridge 之间的 descriptor / callback 协议
   - `ge.graph` / `ge.es` / `_ge_pass_native.so` 对 Python 可见的最小接口
 - 进度跟踪统一维护在 `PLAN.md`
 - 设计文档只保留长期有效的边界，不保留“谁完成了哪一项”的过程性记录
