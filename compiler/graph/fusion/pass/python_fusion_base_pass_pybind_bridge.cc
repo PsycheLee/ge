@@ -315,12 +315,14 @@ class PythonFusionBasePassPybindBridge {
       return py::none();
     }
     py::dict py_graph;
-    py_graph["name"] = graph->GetName();
+    AscendString graph_name;
+    if (graph->GetName(graph_name) != GRAPH_SUCCESS) {return py::none();}
+    py_graph["name"] = graph_name.GetString();
     return std::move(py_graph);
   }
 
   py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
-    py::module_ pass_context_module = py::module_::import("ge.pass.pass_api_wrapper.pass_context");
+    py::module_ pass_context_module = py::module_::import("ge.pass.ge_pass_native");
     py::object PassContextClass = pass_context_module.attr("PassContext");
     return PassContextClass(std::ref(pass_context));
   }

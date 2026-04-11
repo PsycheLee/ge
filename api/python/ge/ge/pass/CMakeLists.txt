@@ -7,9 +7,10 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
-find_package(pybind11 REQUIRED)
-pybind11_add_module(ge_pass_native SHARED pass_wrapper/pass_context_wrapper.cc)
 
+#find_package(pybind11 REQUIRED)
+#pybind11_add_module(ge_pass_native SHARED pass_wrapper/pass_context_wrapper.cc)
+add_library(ge_pass_native MODULE pass_wrapper/pass_context_wrapper.cc)
 target_include_directories(ge_pass_native PRIVATE
         ${HI_PYTHON_INC}
         ${pybind11_INCLUDE_DIR}
