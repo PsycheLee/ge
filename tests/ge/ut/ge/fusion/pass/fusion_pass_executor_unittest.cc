@@ -49,6 +49,16 @@ std::string GetCodeDir() {
 }
 
 std::string GetPythonPassPackageRoot() {
+  // 优先从环境变量读取 Python 包安装路径（用于 CTest 测试）
+  const char *env_root = std::getenv("ASCEND_GE_PYTHON_PACKAGE_ROOT");
+  if (env_root != nullptr) {
+    return std::string(env_root);
+  }
+  // 其次尝试编译定义的路径（用于 ST 测试 graph_engine_compile_test）
+  #ifdef ST_FUSION_PASS_PY_INSTALL_DIR
+    return std::string(ST_FUSION_PASS_PY_INSTALL_DIR);
+  #endif
+  // 回退到源码目录（用于开发环境）
   return std::string(AIR_CODE_DIR) + "/api/python/ge";
 }
 
