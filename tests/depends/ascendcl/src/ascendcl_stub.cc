@@ -332,9 +332,9 @@ aclError AclRuntimeStub::aclrtResetDevice(int32_t deviceId) {
   return ACL_SUCCESS;
 }
 
-aclError AclRuntimeStub::aclrtCacheLastTaskExtendInfo(const char *const pExtendInfo, const size_t num) {
-  (void)pExtendInfo;
-  (void)num;
+aclError AclRuntimeStub::aclrtCacheLastTaskExtendInfo(const char * const extendInfoPtr, const size_t infoSize) {
+  (void)extendInfoPtr;
+  (void)infoSize;
   return ACL_SUCCESS;
 }
 
@@ -1407,8 +1407,8 @@ aclError aclrtResetDevice(int32_t deviceId) {
   return ge::AclRuntimeStub::GetInstance()->aclrtResetDevice(deviceId);
 }
 
-aclError aclrtCacheLastTaskExtendInfo(const char *const pExtendInfo, const size_t num) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtCacheLastTaskExtendInfo(pExtendInfo, num);
+aclError aclrtCacheLastTaskExtendInfo(const char * const extendInfoPtr, const size_t infoSize) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtCacheLastTaskExtendInfo(extendInfoPtr, infoSize);
 }
 
 aclError aclrtGetDevice(int32_t *deviceId) {
