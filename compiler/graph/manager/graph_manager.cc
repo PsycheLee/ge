@@ -3881,9 +3881,7 @@ Status GraphManager::GetCompiledFlag(uint32_t graph_id, bool &flag) const {
   return SUCCESS;
 }
 
-Status GraphManager::DumpDebugJSONPrint(uint32_t graph_id, uint32_t flags, AscendString *json_result) {
-  GE_CHK_BOOL_RET_STATUS(json_result != nullptr, PARAM_INVALID,
-                         "DumpDebugJSONPrint failed, json_result is nullptr, graph_id:%u.", graph_id);
+Status GraphManager::DumpDebugJSONPrint(uint32_t graph_id, uint32_t flags, AscendString &json_result) {
   GraphNodePtr graph_node = nullptr;
   GE_CHK_STATUS_RET(GetGraphNode(graph_id, graph_node), "Get graph node failed, graph_id:%u", graph_id);
   GE_CHK_BOOL_RET_STATUS(graph_node != nullptr, GE_GRAPH_GRAPH_NODE_NULL,
