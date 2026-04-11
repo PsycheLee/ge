@@ -242,7 +242,7 @@ StableSplitTilingResult TilingLib::GenerateStableSplit(const ascir::FusedSchedul
   GE_CHK_BOOL_EXEC(this->codegen_split_func_(fused_schedule_result.fused_graph_name.GetString(),
                                              fused_schedule_result, options, split_result, is_inductor_scene),
                    return StableSplitTilingResult(), "Codegen Gen stable split tiling func failed, graph:%s",
-                   fused_schedule_result.fused_graph_name.GetString().c_str());
+                   fused_schedule_result.fused_graph_name.GetString());
   return split_result;
 }
 
