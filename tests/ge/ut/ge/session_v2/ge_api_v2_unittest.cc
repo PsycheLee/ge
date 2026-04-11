@@ -369,7 +369,7 @@ TEST_F(UtestGeApiV2, ge_not_initialized) {
   EXPECT_EQ(session.RegisterCallBackFunc("1", session_callback), FAILED);
 
   AscendString json_result;
-  EXPECT_EQ(session.DumpDebugJSONPrint(graph_id, 0U, &json_result), FAILED);
+  EXPECT_EQ(session.DumpDebugJSONPrint(graph_id, 0U, json_result), FAILED);
 
   EXPECT_FALSE(session.IsGraphNeedRebuild(graph_id));
 
@@ -1067,12 +1067,11 @@ TEST_F(UtestGeApiV2, DumpDebugJSONPrint_with_graph_id) {
   std::map<AscendString, AscendString> options;
   GeSession session(options);
   AscendString json_result;
-  EXPECT_EQ(session.DumpDebugJSONPrint(graph_id, 0U, &json_result), FAILED);
+  EXPECT_EQ(session.DumpDebugJSONPrint(graph_id, 0U, json_result), FAILED);
 
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
   GeSession session1(options);
-  EXPECT_EQ(session1.DumpDebugJSONPrint(graph_id, 0U, &json_result), FAILED);
-  EXPECT_EQ(session1.DumpDebugJSONPrint(graph_id, 0U, nullptr), FAILED);
+  EXPECT_EQ(session1.DumpDebugJSONPrint(graph_id, 0U, json_result), FAILED);
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
 }
 
