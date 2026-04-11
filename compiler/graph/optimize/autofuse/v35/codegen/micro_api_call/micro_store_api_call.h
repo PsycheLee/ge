@@ -22,6 +22,10 @@ class MicroStoreApiCall final : public MicroApiCall {
 
  private:
   std::string dist_ = "";
+  // 记录前序节点是否是 compare
+  bool from_compare_ = false;
+  // 记录 compare 输入的数据类型大小
+  int compare_dtype_size_ = 2;
 };
 }  // namespace codegen
 
