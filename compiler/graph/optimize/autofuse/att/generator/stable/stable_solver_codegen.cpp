@@ -10,15 +10,61 @@
 
 #include "generator/stable/stable_solver_codegen.h"
 
+#include <sstream>
+
+#include "generator/solver_pass/axes_reorder_solver_code.h"
+
 namespace ge {
 namespace autofuse {
 namespace att {
+namespace {
+std::string GenStableSolverTypesHeader() {
+  std::stringstream ss;
+  ss << "#ifndef ATT_TILING_SOLVER_TYPES_H_\n";
+  ss << "#define ATT_TILING_SOLVER_TYPES_H_\n\n";
+  ss << "#include <cstdint>\n#include <cstddef>\n#include <string>\n#include <sstream>\n\n";
+  ss << "namespace att {\n\n";
+  ss << ::att::GenConstraintType();
+  ss << ::att::GenStructDef();
+  ss << ::att::GenVariable();
+  ss << ::att::GenConstraint();
+  ss << ::att::GenTilingVariable();
+  ss << ::att::GenAxesReorderSolverInput();
+  ss << "}  // namespace att\n\n";
+  ss << "#endif  // ATT_TILING_SOLVER_TYPES_H_\n";
+  return ss.str();
+}
 
-Status StableSolverCodegen::Generate(const StableCodegenContext &ctx,
-                                     std::map<std::string, std::string> &stable_solver_files) const {
+std::string GenStableSolverClassHeader() {
+  std::stringstream ss;
+  ss << "#ifndef ATT_TILING_SOLVER_CLASS_H_\n";
+  ss << "#define ATT_TILING_SOLVER_CLASS_H_\n\n";
+  ss << "#include \"tiling_solver_types.h\"\n\n";
+  ss << "namespace att {\n\n";
+  ss << ::att::GenAxesReorderSolver(true);
+  ss << "}  // namespace att\n\n";
+  ss << "#endif  // ATT_TILING_SOLVER_CLASS_H_\n";
+  return ss.str();
+}
+
+std::string GenStableSolverFuncSource() {
+  std::stringstream ss;
+  ss << "#include \"tiling_solver_class.h\"\n\n";
+  ss << "namespace att {\n\n";
+  ss << ::att::GetAxesSolverSolverFunc(true);
+  ss << "}  // namespace att\n";
+  return ss.str();
+}
+}  // namespace
+
+uint32_t StableSolverCodegen::Generate(const StableCodegenContext &ctx,
+                                       std::map<std::string, std::string> &stable_solver_files) const {
   (void)ctx;
   stable_solver_files.clear();
-  return SUCCESS;
+  stable_solver_files["tiling_solver_types.h"] = GenStableSolverTypesHeader();
+  stable_solver_files["tiling_solver_class.h"] = GenStableSolverClassHeader();
+  stable_solver_files["tiling_solver_func.cpp"] = GenStableSolverFuncSource();
+  return 0U;
 }
 
 }  // namespace att

@@ -383,6 +383,12 @@ class TestAutofuseLoadAbsStore():
         # 验证py_tilings中包含预期的键（可能是"ub"、"common"或"default"）
         assert any(key in py_tilings for key in ["ub", "common", "default"]), \
             "py_tilings should contain at least one of the expected keys"
+        assert "__stable_solver_files__" in py_tilings
+        stable_solver_files = py_tilings["__stable_solver_files__"]
+        assert isinstance(stable_solver_files, dict)
+        assert "tiling_solver_types.h" in stable_solver_files
+        assert "tiling_solver_class.h" in stable_solver_files
+        assert "tiling_solver_func.cpp" in stable_solver_files
 
 
     def test_autofuse_backend(self):
@@ -532,6 +538,12 @@ class TestAutofuseLoadMatMulStore():
         # 验证py_tilings中包含预期的键（可能是"ub"、"common"或"default"）
         assert any(key in py_tilings for key in ["ub", "common", "default"]), \
             "py_tilings should contain at least one of the expected keys"
+        assert "__stable_solver_files__" in py_tilings
+        stable_solver_files = py_tilings["__stable_solver_files__"]
+        assert isinstance(stable_solver_files, dict)
+        assert "tiling_solver_types.h" in stable_solver_files
+        assert "tiling_solver_class.h" in stable_solver_files
+        assert "tiling_solver_func.cpp" in stable_solver_files
 
         # 验证每个值也是字典
         for key, value in py_tilings.items():
@@ -797,11 +809,18 @@ class TestAutofuseLoadMatMulStoreNew():
         assert isinstance(py_tilings, dict), "py_tilings should be a dictionary"
         assert isinstance(infer_shape, str), "infer_shape should be a string"
 
-        # 验证py_tilings中只包含"ub"或"common"键
+        # 验证py_tilings中包含预期键，允许附带 stable solver 保留字段
         assert any(key in py_tilings for key in ["ub", "common", "default"]), \
             "py_tilings should contain either 'ub', 'common' or 'default' key"
-        assert all(key in ["ub", "common", "default"] for key in py_tilings.keys()), \
-            "py_tilings should only contain 'ub', 'common' or 'default' keys"
+        assert all(key in ["ub", "common", "default", "__stable_solver_files__"] for key in py_tilings.keys()), \
+            "py_tilings should only contain expected template keys and stable solver files"
+
+        if "__stable_solver_files__" in py_tilings:
+            stable_solver_files = py_tilings["__stable_solver_files__"]
+            assert isinstance(stable_solver_files, dict)
+            assert "tiling_solver_types.h" in stable_solver_files
+            assert "tiling_solver_class.h" in stable_solver_files
+            assert "tiling_solver_func.cpp" in stable_solver_files
 
         # 验证每个值也是字典
         for key, value in py_tilings.items():

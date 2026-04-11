@@ -21,7 +21,6 @@ struct StableSplitTilingResult {
   std::map<std::string, std::string> nonstable_files;
 };
 
-extern "C" {
 /**
  * @brief 生成Tiling函数
  * @param graphs 待生成Tiling的算子图
@@ -47,15 +46,14 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
  * 默认空;(debug信息包括tuningspace,modelinfo, tilingfunc等信息, 该功能暂时不支持设置)
  * @return 是否成功
  */
-bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
+bool GenTilingImplAutoFuseV3(const std::string &op_name, const ::ascir::FusedScheduledResult &fused_schedule_result,
                              std::map<std::string, std::string> &options,
                              std::map<std::string, std::string> &tiling_func, bool is_inductor_scene);
 
 bool GenTilingImplAutoFuseV3StableSplit(const std::string &op_name,
-                                        const ascir::FusedScheduledResult &fused_schedule_result,
+                                        const ::ascir::FusedScheduledResult &fused_schedule_result,
                                         std::map<std::string, std::string> &options,
                                         StableSplitTilingResult &tiling_result,
                                         bool is_inductor_scene);
-}  // extern C
 }  // namespace att
 #endif
