@@ -64,7 +64,7 @@ class PythonFusionBasePassBridgeLoader {
     return loader;
   }
 
-  Status Register(const PythonPassPluginConfig &config) {
+  Status Register() {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto ret = EnsureLoaded();
     if (ret != SUCCESS) {
@@ -74,13 +74,17 @@ class PythonFusionBasePassBridgeLoader {
     static const PythonFusionBasePassRegistrar kRegistrar = {
         &RegisterPythonFusionBasePassFromBridge,
     };
-    return api_->register_fusion_base_passes(&config, &kRegistrar);
+    return api_->register_fusion_base_passes(&kRegistrar);
   }
 
   void Unload() {
     std::lock_guard<std::mutex> lock(mutex_);
     if ((api_ != nullptr) && (api_->reset_bridge_state != nullptr)) {
       api_->reset_bridge_state();
+    }
+    // 在 dlclose 之前终结 Python 解释器，否则会导致未定义行为
+    if ((api_ != nullptr) && (api_->finalize_interpreter != nullptr)) {
+      api_->finalize_interpreter();
     }
     api_ = nullptr;
     if (handle_ != nullptr) {
@@ -142,8 +146,8 @@ class PythonFusionBasePassBridgeLoader {
 };
 }  // namespace
 
-Status RegisterPythonFusionBasePassesFromPlugin(const PythonPassPluginConfig &config) {
-  return PythonFusionBasePassBridgeLoader::GetInstance().Register(config);
+Status RegisterPythonFusionBasePassesFromPlugin() {
+  return PythonFusionBasePassBridgeLoader::GetInstance().Register();
 }
 
 void UnloadPythonFusionBasePasses() {

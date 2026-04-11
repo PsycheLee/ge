@@ -207,7 +207,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 1. GE 启动并触发统一入口 `LoadPassPlugins()`
 2. loader 内部先调用 legacy `CustomPassHelper::Load()`
 3. loader 仅通过环境变量 `ASCEND_GE_PY_PASS_PATH` 判断是否需要拉起 Python pass 发现链路；`options` 不再承载 `ge.py_path / py_path` 这类用户 pass 路由参数
-4. `ge_compiler.so` 内部的 bridge loader 调用 `RegisterPythonFusionBasePassesFromPlugin(config)`
+4. `ge_compiler.so` 内部的 bridge loader 调用 `RegisterPythonFusionBasePassesFromPlugin()`
 5. bridge loader 通过 `dladdr + dlopen` 定位并装载同目录下的 `libge_python_pass_bridge.so`
 6. bridge loader 通过 `GeGetPythonFusionBasePassBridgeApi()` 获取 bridge 导出的稳定入口，并把 registrar 回调传给 bridge
 7. `libge_python_pass_bridge.so` 初始化 Python 运行时并导入 `ge.passes._bridge`
@@ -223,7 +223,7 @@ PassPluginLoader / ge_compiler.so
   -> python_fusion_base_pass_bridge_loader.cc
   -> dlopen(libge_python_pass_bridge.so)
   -> GeGetPythonFusionBasePassBridgeApi()
-  -> register_fusion_base_passes(config, registrar)
+  -> register_fusion_base_passes(registrar)
   -> ge.passes._bridge.load_and_get_pass_descriptors()
   -> ge.passes.bootstrap.load_pass_plugins()
   -> registrar.register_pass(pass_desc, callbacks)

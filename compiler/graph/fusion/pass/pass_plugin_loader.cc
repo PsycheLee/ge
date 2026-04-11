@@ -84,10 +84,9 @@ class PassPluginLoader {
       custom_pass_loaded_ = true;
     }
 
-    const PythonPassPluginConfig config;
     const auto signature = BuildPythonPassPluginSignature();
     if ((!signature.empty()) && (loaded_python_plugin_signatures_.find(signature) == loaded_python_plugin_signatures_.cend())) {
-      const auto ret = RegisterPythonFusionBasePassesFromPlugin(config);
+      const auto ret = RegisterPythonFusionBasePassesFromPlugin();
       if (ret != SUCCESS) {
         GELOGE(ret, "Load python fusion base pass plugins failed.");
         return ret;

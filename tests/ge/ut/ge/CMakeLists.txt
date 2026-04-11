@@ -997,7 +997,7 @@ add_dependencies(ut_fusion_pass_executor_utest install_ge_py_for_fusion_pass_ut)
 add_test(NAME ut_fusion_pass_executor_utest COMMAND ut_fusion_pass_executor_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_fusion_pass_executor_utest.xml)
 set_tests_properties(ut_fusion_pass_executor_utest PROPERTIES
     LABELS "ut;ge_common;ut_fusion_pass_executor_utest"
-    ENVIRONMENT "PYTHONPATH=${FUSION_PASS_PY_INSTALL_DIR};ASCEND_GE_PYTHON_PACKAGE_ROOT=${FUSION_PASS_PY_INSTALL_DIR}"
+    ENVIRONMENT "PYTHONPATH=${FUSION_PASS_PY_INSTALL_DIR}"
 )
 
 # libge_label_maker_utest

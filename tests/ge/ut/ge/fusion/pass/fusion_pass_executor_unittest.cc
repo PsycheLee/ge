@@ -48,20 +48,6 @@ std::string GetCodeDir() {
   return current_path;
 }
 
-std::string GetPythonPassPackageRoot() {
-  // 优先从环境变量读取 Python 包安装路径（用于 CTest 测试）
-  const char *env_root = std::getenv("ASCEND_GE_PYTHON_PACKAGE_ROOT");
-  if (env_root != nullptr) {
-    return std::string(env_root);
-  }
-  // 其次尝试编译定义的路径（用于 ST 测试 graph_engine_compile_test）
-  #ifdef ST_FUSION_PASS_PY_INSTALL_DIR
-    return std::string(ST_FUSION_PASS_PY_INSTALL_DIR);
-  #endif
-  // 回退到源码目录（用于开发环境）
-  return std::string(AIR_CODE_DIR) + "/api/python/ge";
-}
-
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
 
 class ScopedTempDir {
@@ -833,9 +819,7 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
   WriteFile(pass_file, pass_code.str());
 
   ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, pass_file);
-  PythonPassPluginConfig config;
-  config.python_paths.emplace_back(GetPythonPassPackageRoot());
-  ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(config), SUCCESS);
+  ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(), SUCCESS);
 
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
   const auto expected_graph_name = target_compute_graph->GetName();
@@ -859,9 +843,7 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunFailedOnPyt
   WriteFile(pass_file, pass_code.str());
 
   ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, pass_file);
-  PythonPassPluginConfig config;
-  config.python_paths.emplace_back(GetPythonPassPackageRoot());
-  ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(config), SUCCESS);
+  ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(), SUCCESS);
 
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
   FusionPassExecutor pass_executor;
