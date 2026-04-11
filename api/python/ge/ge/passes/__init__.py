@@ -19,7 +19,7 @@ _pass_module = importlib.import_module("ge.pass")
 DecomposePass = _pass_module.DecomposePass
 FusionBasePass = _pass_module.FusionBasePass
 MatchResult = _pass_module.MatchResult
-PassContext = _pass_module.PassContext
+# PassContext = _pass_module.PassContext
 PassStage = _pass_module.PassStage
 PatternFusionPass = _pass_module.PatternFusionPass
 clear_registered_passes = _pass_module.clear_registered_passes
@@ -33,7 +33,7 @@ __all__ = [
     "DecomposePass",
     "FusionBasePass",
     "MatchResult",
-    "PassContext",
+    # "PassContext",
     "PassStage",
     "PatternFusionPass",
     "clear_registered_passes",
