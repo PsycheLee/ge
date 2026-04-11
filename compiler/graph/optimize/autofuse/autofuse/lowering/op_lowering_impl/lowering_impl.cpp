@@ -1181,6 +1181,135 @@ graphStatus BatchLowerMatMul(const NodePtr &node) {
   return InnerLowerMatMul(node, true);
 }
 
+graphStatus LowerConv2D(const NodePtr &node) {
+  std::cout << "[DEBUG LowerConv2D] START for node: " << node->GetName() << std::endl;
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto w_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(w_anchor);
+
+  std::vector<Expression> x_dims;
+  auto ret = loop::GetBufferShape(x_anchor, x_dims);
+  std::cout << "[DEBUG] GetBufferShape for x_anchor: " << ret << ", dims.size(): " << x_dims.size() << std::endl;
+  LOWERING_WARN_RECORD_REASON((ret == GRAPH_SUCCESS),
+    node, "Failed to get input x shape");
+  LOWERING_WARN_RECORD_REASON((x_dims.size() == 4U), node, "Conv2D input x must be 4D (NHWC)");
+
+  std::vector<Expression> w_dims;
+  ret = loop::GetBufferShape(w_anchor, w_dims);
+  std::cout << "[DEBUG] GetBufferShape for w_anchor: " << ret << ", dims.size(): " << w_dims.size() << std::endl;
+  LOWERING_WARN_RECORD_REASON((ret == GRAPH_SUCCESS),
+    node, "Failed to get filter shape");
+  LOWERING_WARN_RECORD_REASON((w_dims.size() == 4U), node, "Conv2D filter must be 4D (HWCN)");
+
+  Conv2DAttr conv2d_attr;
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+
+  std::vector<int64_t> strides;
+  if (AttrUtils::GetListInt(op_desc, "strides", strides)) {
+    conv2d_attr.strides = strides;
+  } else {
+    conv2d_attr.strides = {1, 1};
+    if (strides.size() >= 4) {
+      conv2d_attr.strides[0] = strides[1];
+      conv2d_attr.strides[1] = strides[2];
+    }
+  }
+
+  std::vector<int64_t> pads;
+  if (AttrUtils::GetListInt(op_desc, "pads", pads)) {
+    if (pads.size() == 4) {
+      conv2d_attr.pads = {pads[0], pads[1], pads[2], pads[3]};
+    } else if (pads.size() == 8) {
+      conv2d_attr.pads = {pads[0], pads[1], pads[2], pads[3]};
+    }
+  } else {
+    conv2d_attr.pads = {0, 0, 0, 0};
+  }
+
+  std::vector<int64_t> dilations;
+  if (AttrUtils::GetListInt(op_desc, "dilations", dilations)) {
+    if (dilations.size() >= 4) {
+      conv2d_attr.dilations = {dilations[0], dilations[1], dilations[2], dilations[3]};
+    }
+  } else {
+    conv2d_attr.dilations = {1, 1, 1, 1};
+  }
+
+  int64_t groups = 1;
+  (void)AttrUtils::GetInt(op_desc, "groups", groups);
+  conv2d_attr.groups = groups;
+
+  std::string padding;
+  if (AttrUtils::GetStr(op_desc, "padding", padding)) {
+    conv2d_attr.padding = padding;
+  } else {
+    conv2d_attr.padding = "EXPLICIT";
+  }
+
+  int64_t activation = 0;
+  (void)AttrUtils::GetInt(op_desc, "activation", activation);
+  conv2d_attr.activation = activation;
+
+  std::string data_format;
+  if (AttrUtils::GetStr(op_desc, "data_format", data_format)) {
+    conv2d_attr.data_format = data_format;
+  }
+
+  int64_t offset_x = 0;
+  (void)AttrUtils::GetInt(op_desc, "offset_x", offset_x);
+  conv2d_attr.offset_x = offset_x;
+
+  bool enable_hf32 = false;
+  (void)AttrUtils::GetBool(op_desc, "enable_hf32", enable_hf32);
+  conv2d_attr.enable_hf32 = enable_hf32;
+
+  auto bias_index = op_desc->GetInputIndexByName("bias");
+  if (bias_index >= 0) {
+    const auto bias_anchor = node->GetInDataAnchor(bias_index);
+    if (bias_anchor != nullptr && bias_anchor->GetPeerOutAnchor() != nullptr) {
+      conv2d_attr.has_bias = true;
+    }
+  }
+
+  auto offset_w_index = op_desc->GetInputIndexByName("offset_w");
+  if (offset_w_index >= 0) {
+    const auto offset_w_anchor = node->GetInDataAnchor(offset_w_index);
+    if (offset_w_anchor != nullptr && offset_w_anchor->GetPeerOutAnchor() != nullptr) {
+      conv2d_attr.has_offset_w = true;
+    }
+  }
+
+  auto output_desc = op_desc->GetOutputDescPtr(0);
+  if (output_desc != nullptr) {
+    conv2d_attr.output_dtype = output_desc->GetDataType();
+  }
+
+  std::vector<ge::InDataAnchorPtr> inputs;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    if (in_anchor->GetPeerOutAnchor() == nullptr) {
+      continue;
+    }
+    inputs.emplace_back(in_anchor);
+  }
+  std::cout << "[DEBUG] LowerConv2D inputs.size(): " << inputs.size() << std::endl;
+
+  GELOGI("Conv2D lowering: strides=[%s], pads=[%s], dilations=[%s], groups=%ld, padding=%s, has_bias=%d, activation=%ld",
+         loop::StrJoin(conv2d_attr.strides).c_str(),
+         loop::StrJoin(conv2d_attr.pads).c_str(),
+         loop::StrJoin(conv2d_attr.dilations).c_str(),
+         conv2d_attr.groups,
+         conv2d_attr.padding.c_str(),
+         conv2d_attr.has_bias,
+         conv2d_attr.activation);
+
+  auto kernel_box = loop::StoreConv2D(node->GetOutDataAnchor(0), inputs, conv2d_attr);
+  std::cout << "[DEBUG] StoreConv2D returned, IsExternKernel: " << kernel_box.IsExternKernel() << ", IsCube: " << kernel_box.IsCube() << std::endl;
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
 REGISTER_POINTWISE_LOWER(AddV2, loop::Add);
@@ -1256,6 +1385,8 @@ REGISTER_LOWERING_WITH_EXISTED(MatMulV3, LowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMul, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV2, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV3, BatchLowerMatMul);
+
+REGISTER_LOWERING_WITH_EXISTED(Conv2D, LowerConv2D);
 
 REGISTER_LOWERING(ClipByValue) {
   loop::Index broadcasted;
