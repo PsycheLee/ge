@@ -17,7 +17,6 @@
 #endif
 
 #include <atomic>
-#include <cstdint>
 #include <cstdlib>
 #include <map>
 #include <mutex>
@@ -43,8 +42,8 @@ namespace ge {
 namespace fusion {
 namespace py = pybind11;
 namespace {
-constexpr const char *kBridgeModuleName = "ge.passes._bridge";
-constexpr const char *kPassModuleName = "ge.passes";
+constexpr const char *kBridgeModuleName = "ge.pass._bridge";
+constexpr const char *kPassModuleName = "ge.pass";
 constexpr const char *kPassKindFusionBase = "fusion_base";
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
 
@@ -100,7 +99,7 @@ class PythonFusionBasePassPybindBridge {
     py::gil_scoped_acquire gil;
     py::object descriptors_obj;
     try {
-      descriptors_obj = bridge_module_.attr("load_and_get_pass_descriptors")();
+      descriptors_obj = bridge_module_.attr("load_and_get_pass_descriptors")(BuildPythonPassPathOverride());
     } catch (const py::error_already_set &err) {
       GELOGE(FAILED, "Load python pass descriptors failed: %s", err.what());
       return FAILED;
@@ -136,8 +135,6 @@ class PythonFusionBasePassPybindBridge {
       EnsureBridgeModuleUnlocked();
       (void)bridge_module_.attr("clear_pass_holders")();
       (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
-      // 清理 Python 侧的环境变量，避免测试间状态污染
-      ClearPythonEnvVarUnlocked();
     } catch (const py::error_already_set &err) {
       GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
     }
@@ -194,9 +191,10 @@ class PythonFusionBasePassPybindBridge {
     }
     py::gil_scoped_acquire gil;
     try {
+      py::object py_context = BuildPythonPassContext(pass_context);
       py::object result = bridge_module_.attr("run_fusion_base_pass")(holder->instance_id,
                                                                       BuildPythonGraph(graph),
-                                                                      BuildPythonPassContext(pass_context));
+                                                                      py_context);
       return TranslateRunResult(result, pass_context);
     } catch (const py::error_already_set &err) {
       pass_context.SetErrorMessage(AscendString(err.what()));
@@ -257,23 +255,23 @@ class PythonFusionBasePassPybindBridge {
     }
   }
 
-  void ClearPythonEnvVarUnlocked() {
-    // 清理 Python 侧的环境变量（原子操作）
-    // 注意：必须先清理 os.environ，再调用 unsetenv，否则 os.environ 仍保留旧值
-    py::module_ os = py::module_::import("os");
-    py::dict environ = os.attr("environ");
-    (void)environ.attr("pop")(py::str(kEnvPythonPassPath), py::none());
-    os.attr("unsetenv")(py::str(kEnvPythonPassPath));
+  py::object BuildPythonPassPathOverride() const {
+    const char *env_value = std::getenv(kEnvPythonPassPath);
+    if (env_value == nullptr) {
+      return py::none();
+    }
+    return py::str(env_value);
   }
 
   void SyncProcessEnvToPythonUnlocked() {
-    const char *env_value = std::getenv(kEnvPythonPassPath);
-    if (env_value == nullptr) {
-      ClearPythonEnvVarUnlocked();
-      return;
-    }
     py::module_ os = py::module_::import("os");
     py::dict environ = os.attr("environ");
+    const char *env_value = std::getenv(kEnvPythonPassPath);
+    if (env_value == nullptr) {
+      (void)environ.attr("pop")(py::str(kEnvPythonPassPath), py::none());
+      os.attr("unsetenv")(py::str(kEnvPythonPassPath));
+      return;
+    }
     environ[py::str(kEnvPythonPassPath)] = py::str(env_value);
     os.attr("putenv")(py::str(kEnvPythonPassPath), py::str(env_value));
   }
@@ -316,21 +314,15 @@ class PythonFusionBasePassPybindBridge {
     if (graph == nullptr) {
       return py::none();
     }
-    py::module_ ctypes_module = py::module_::import("ctypes");
-    py::module_ graph_module = py::module_::import("ge.graph");
-    py::object graph_type = graph_module.attr("Graph");
-    py::object graph_handle = ctypes_module.attr("c_void_p")(py::int_(reinterpret_cast<uintptr_t>(graph.get())));
-    py::capsule graph_owner(new GraphPtr(graph), [](void *ptr) {
-      delete static_cast<GraphPtr *>(ptr);
-    });
-    return graph_type.attr("_create_from")(graph_handle, py::bool_(false), graph_owner);
+    py::dict py_graph;
+    py_graph["name"] = graph->GetName();
+    return std::move(py_graph);
   }
 
-  py::dict BuildPythonPassContext(CustomPassContext &pass_context) const {
-    py::dict py_context;
-    py_context["pass_name"] = pass_context.GetPassName().GetString();
-    py_context["options"] = py::dict();
-    return py_context;
+  py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
+    py::module_ pass_context_module = py::module_::import("ge.pass.pass_api_wrapper.pass_context");
+    py::object PassContextClass = pass_context_module.attr("PassContext");
+    return PassContextClass(std::ref(pass_context));
   }
 
   Status TranslateRunResult(const py::object &result, CustomPassContext &pass_context) const {
@@ -344,7 +336,7 @@ class PythonFusionBasePassPybindBridge {
       return static_cast<Status>(result.cast<uint32_t>());
     }
     std::ostringstream oss;
-    oss << "python fusion base pass returned unsupported type: " << std::string(py::str(py::type::of(result)));
+    oss << "python fusion base pass returned unsupported type: " << std::string(py::str(result.get_type()));
     pass_context.SetErrorMessage(AscendString(oss.str().c_str()));
     GELOGE(FAILED, "%s", oss.str().c_str());
     return FAILED;
