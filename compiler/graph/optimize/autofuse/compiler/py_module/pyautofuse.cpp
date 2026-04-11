@@ -69,6 +69,43 @@ ge::Status AppendStableSolverFiles(PyObject *py_tilings,
   return ge::SUCCESS;
 }
 
+ge::Status PrepareInductorStableArtifact(const std::map<std::string, std::string> &stable_solver_files,
+                                         std::string &stable_version) {
+  stable_version.clear();
+  if (stable_solver_files.empty()) {
+    return ge::SUCCESS;
+  }
+  PyObject *module = PyImport_ImportModule("autofuse.compile_adapter");
+  GE_CHK_BOOL_RET_STATUS(module != nullptr, ge::FAILED, "import autofuse.compile_adapter failed");
+  GE_DISMISSABLE_GUARD(module_guard, [module]() { Py_DECREF(module); });
+  PyObject *func = PyObject_GetAttrString(module, "prepare_inductor_stable_solver_artifact");
+  GE_CHK_BOOL_RET_STATUS(func != nullptr && PyCallable_Check(func), ge::FAILED,
+                         "get prepare_inductor_stable_solver_artifact failed");
+  GE_DISMISSABLE_GUARD(func_guard, [func]() { Py_DECREF(func); });
+  PyObject *stable_dict = PyDict_New();
+  GE_CHK_BOOL_RET_STATUS(stable_dict != nullptr, ge::FAILED, "create stable solver dict failed");
+  GE_DISMISSABLE_GUARD(stable_dict_guard, [stable_dict]() { Py_DECREF(stable_dict); });
+  for (const auto &[key, value] : stable_solver_files) {
+    GE_CHK_BOOL_RET_STATUS(PyDict_SetItemString(stable_dict, key.c_str(), PyUnicode_FromString(value.c_str())) == 0,
+                           ge::FAILED, "set stable solver dict failed");
+  }
+  PyObject *args = PyTuple_Pack(1, stable_dict);
+  GE_CHK_BOOL_RET_STATUS(args != nullptr, ge::FAILED, "build args for stable solver failed");
+  GE_DISMISSABLE_GUARD(args_guard, [args]() { Py_DECREF(args); });
+  PyObject *ret = PyObject_CallObject(func, args);
+  GE_CHK_BOOL_RET_STATUS(ret != nullptr, ge::FAILED, "call prepare_inductor_stable_solver_artifact failed");
+  GE_DISMISSABLE_GUARD(ret_guard, [ret]() { Py_DECREF(ret); });
+  const char *version = PyUnicode_AsUTF8(ret);
+  GE_CHK_BOOL_RET_STATUS(version != nullptr, ge::FAILED, "convert stable version failed");
+  stable_version = version;
+  GE_DISMISS_GUARD(ret_guard);
+  GE_DISMISS_GUARD(args_guard);
+  GE_DISMISS_GUARD(stable_dict_guard);
+  GE_DISMISS_GUARD(func_guard);
+  GE_DISMISS_GUARD(module_guard);
+  return ge::SUCCESS;
+}
+
 }  // namespace
 class AutofuserOptions {
 public:
@@ -287,6 +324,8 @@ PyObject *Autofuser::Codegen(PyObject *self, PyObject *args, PyObject *kwds) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
   PY_ASSERT_SUCCESS(ret, "Codegen generate kernel failed or abort");
+  PY_ASSERT_SUCCESS(PrepareInductorStableArtifact(result.stable_solver_files, result.stable_version),
+                    "Prepare inductor stable solver artifact failed");
   DumpGraphGuard::ReInit();
   return Py_BuildValue("ssss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str(),
                        result.stable_version.c_str());
@@ -337,6 +376,8 @@ PyObject *Autofuser::AutofuseBackend(PyObject *self, PyObject *args, PyObject *k
   } catch (const std::runtime_error &e) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
+  PY_ASSERT_SUCCESS(PrepareInductorStableArtifact(result.stable_solver_files, result.stable_version),
+                    "Prepare inductor stable solver artifact failed");
 
   return Py_BuildValue("ssss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str(),
                        result.stable_version.c_str());
