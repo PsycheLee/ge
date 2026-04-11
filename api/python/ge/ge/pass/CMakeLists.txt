@@ -7,13 +7,16 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
-find_package(pybind11 REQUIRED)
-pybind11_add_module(ge_pass_native SHARED pass_wrapper/pass_context_wrapper.cc)
 
+#find_package(pybind11 REQUIRED)
+#pybind11_add_module(ge_pass_native SHARED pass_wrapper/pass_context_wrapper.cc)
+add_library(ge_pass_native MODULE pass_wrapper/pass_context_wrapper.cc)
 target_include_directories(ge_pass_native PRIVATE
         ${HI_PYTHON_INC}
         ${pybind11_INCLUDE_DIR}
         ${AIR_CODE_DIR}/inc/external
+        ${METADEF_DIR}/inc/external
+        ${METADEF_DIR}/pkg_inc
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external
 )
 
@@ -30,13 +33,17 @@ set_target_properties(ge_pass_native
         PREFIX ""
 )
 
+target_compile_definitions(ge_pass_native PRIVATE
+        PYBIND11_NO_ASSERT_GIL_HELD_INCREF_DECREF
+)
 
+target_compile_options(ge_pass_native PRIVATE
+        -O2
+        -Xlinker -export-dynamic
+)
 
-#target_compile_definitions(ge_pass_native PRIVATE
-#        PYBIND11_NO_ASSERT_GIL_HELD_INCREF_DECREF
-#)
-#
-#target_compile_options(ge_pass_native PRIVATE
-#        -O2
-#)
+target_link_options(ge_pass_native PRIVATE
+        -s
+)
+
 
