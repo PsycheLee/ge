@@ -12,11 +12,87 @@
 
 #include "micro_where_api_call.h"
 
+namespace {
+// 数据类型大小常量定义
+constexpr int DTYPE_SIZE_1BYTE = 1;
+constexpr int DTYPE_SIZE_2BYTE = 2;
+constexpr int DTYPE_SIZE_4BYTE = 4;
+constexpr int DTYPE_SIZE_8BYTE = 8;
+}  // namespace
+
 namespace codegen {
+Status MicroWhereApiCall::Init(const ascir::NodeView &node) {
+  this->from_load_ = false;
+  this->from_compare_ = false;
+  this->t2_dtype_size_ = DTYPE_SIZE_2BYTE;
+  this->compare_t1_dtype_size_ = DTYPE_SIZE_2BYTE;
+
+  // 判断第一个输入的来源
+  auto in_node = std::dynamic_pointer_cast<ge::AscNode>(node->inputs[0].anchor.GetOwnerNode());
+  const std::string &in_type = in_node->GetType();
+  if (in_type == "Load") {
+    from_load_ = true;
+  } else if (in_type == "Ge" || in_type == "Eq" || in_type == "Le" ||
+             in_type == "Ne" || in_type == "Gt" || in_type == "Lt") {
+    from_compare_ = true;
+    // 获取compare输入的T1类型的数据大小
+    if (in_node->inputs.Size() >= 1) {
+      compare_t1_dtype_size_ = ge::GetSizeByDataType(in_node->inputs[0].attr.dtype);
+    }
+  }
+
+  // 获取T2类型的数据大小（第二个输入的类型）
+  if (node->inputs.Size() >= 2) {
+    t2_dtype_size_ = ge::GetSizeByDataType(node->inputs[1].attr.dtype);
+  }
+
+  return ge::SUCCESS;
+}
+
+namespace {
+// 生成指定次数的MaskPack或MaskUnPack代码
+void GenerateMaskOperations(std::stringstream &ss, const std::string &mask_reg, const std::string &op, int times) {
+  for (int i = 0; i < times; ++i) {
+    ss << "  AscendC::MicroAPI::" << op << "(" << mask_reg << ", " << mask_reg << ");\n";
+  }
+}
+}  // namespace
+
 Status MicroWhereApiCall::Generate(const codegen::TensorManager &tensor_mng, [[maybe_unused]] const TPipe &tpipe,
                                    CallParam &param, string &result) {
   (void)param;
   std::stringstream ss;
+
+  // 处理MaskReg的Pack/UnPack
+  for (auto in_arg : this->inputs_) {
+    GE_ASSERT_NOTNULL(tensor_mng.GetTensor(in_arg.second));
+    if (tensor_mng.GetTensor(in_arg.second)->init_as_mask_reg_ == true) {
+      const std::string &mask_reg = tensor_mng.GetTensor(in_arg.second)->name_;
+
+      if (from_load_) {
+        // 来自load的场景：根据T2类型的位宽确定MaskUnPack次数
+        int unpack_times = (t2_dtype_size_ == DTYPE_SIZE_1BYTE) ? 3 :
+                           (t2_dtype_size_ == DTYPE_SIZE_2BYTE) ? 2 : 1;
+        GenerateMaskOperations(ss, mask_reg, "MaskUnPack", unpack_times);
+      } else if (from_compare_) {
+        // 来自compare的场景：根据T1和T2的位宽比例确定操作和次数
+        if (compare_t1_dtype_size_ > t2_dtype_size_) {
+          // T1位宽 > T2位宽：MaskPack
+          int ratio = compare_t1_dtype_size_ / t2_dtype_size_;
+          int pack_times = (ratio == 8) ? 3 : (ratio >= 4) ? 2 : 1;
+          GenerateMaskOperations(ss, mask_reg, "MaskPack", pack_times);
+        } else if (compare_t1_dtype_size_ < t2_dtype_size_) {
+          // T1位宽 < T2位宽：MaskUnPack
+          int ratio = t2_dtype_size_ / compare_t1_dtype_size_;
+          int unpack_times = (ratio == 8) ? 3 : (ratio >= 4) ? 2 : 1;
+          GenerateMaskOperations(ss, mask_reg, "MaskUnPack", unpack_times);
+        }
+        // T1位宽 == T2位宽：不需要Pack/UnPack
+      }
+      break;  // 只处理第一个MaskReg输入
+    }
+  }
+
   ss << "AscendC::MicroAPI::" << this->api_name_ << "(";
   for (auto out_arg : this->outputs_) {
     GE_ASSERT_NOTNULL(tensor_mng.GetTensor(out_arg.second));
