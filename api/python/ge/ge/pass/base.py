@@ -17,13 +17,13 @@ from enum import Enum
 from typing import Any, List, Optional
 from dataclasses import dataclass, field
 
-try:
-    _ge_pass_native = importlib.import_module('.ge_pass_native')
-    PassContext = _ge_pass_native.PassContext
-except ImportError:
-    class PassContext:
-        def __init__(self):
-            raise RuntimeError("C++ PassContext module not available. Please ensure GE is properly installed.")
+# try:
+#     _ge_pass_native = importlib.import_module('.ge_pass_native')
+#     PassContext = _ge_pass_native.PassContext
+# except ImportError:
+#     class PassContext:
+#         def __init__(self):
+#             raise RuntimeError("C++ PassContext module not available. Please ensure GE is properly installed.")
 
 
 class PassStage(str, Enum):
@@ -47,11 +47,11 @@ class MatchResult:
 class FusionBasePass:
     """Python FusionBasePass contract."""
 
-    def run(self, graph: Any, context: PassContext) -> Any:
+    def run(self, graph: Any, context: Any) -> Any:
         raise NotImplementedError("FusionBasePass.run must be implemented")
 
     # Keep a C++-style alias for migration convenience.
-    def Run(self, graph: Any, context: PassContext) -> Any:  # noqa: N802
+    def Run(self, graph: Any, context: Any) -> Any:  # noqa: N802
         return self.run(graph, context)
 
 

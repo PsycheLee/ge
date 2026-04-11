@@ -31,10 +31,6 @@ set_target_properties(ge_pass_native
 )
 
 
-install(TARGETS ge_pass_native
-        LIBRARY DESTINATION "${CMAKE_SOURCE_DIR}/api/python/ge/ge/pass"
-        RUNTIME DESTINATION "${CMAKE_SOURCE_DIR}/api/python/ge/ge/pass")
-
 
 #target_compile_definitions(ge_pass_native PRIVATE
 #        PYBIND11_NO_ASSERT_GIL_HELD_INCREF_DECREF
