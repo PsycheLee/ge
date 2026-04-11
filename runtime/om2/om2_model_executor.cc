@@ -11,6 +11,8 @@
 #include <string>
 #include <fstream>
 #include <regex>
+#include <future>
+#include "acl/acl_rt.h"
 #include "registry/op_impl_space_registry_v2.h"
 #include "runtime/om2_model_executor.h"
 #include "common/checker.h"
@@ -23,6 +25,8 @@
 #include "common/helper/om2/zip_archive.h"
 #include "common/helper/om2/json_file.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
+#include "common/thread_pool/thread_pool.h"
+#include "file_const_loader.h"
 
 namespace gert {
 namespace {
@@ -31,8 +35,8 @@ constexpr size_t FILE_MAGIC_HEADER_SIZE = 4U;
 constexpr uint8_t OM2_MAGIC[] = {0x50, 0x4B, 0x03, 0x04};
 
 using Om2ModelHandle = void *;
-using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *,
-                                       uint64_t *);
+using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void **,
+                                       void *, uint64_t *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
 using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **);
 using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, void **, int, void **);
@@ -40,6 +44,7 @@ using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, void
 struct RunModelInfo {
   std::string so_file;
   ge::JsonFile model_meta_json;
+  ge::JsonFile constants_json;
   void *so_handle = nullptr;
   std::string model_name;
   Om2ModelHandle model_handle = nullptr;
@@ -53,6 +58,13 @@ struct KernelBinInfo {
   std::string file;
   ge::UniqueByteBuffer data;
   size_t data_size;
+};
+
+struct ClassifiedConstItems {
+  std::vector<Om2ConstItem> internal_consts;
+  std::vector<Om2ConstItem> combined_consts;
+  std::vector<Om2ConstItem> individual_consts;
+  size_t max_index = 0U;
 };
 
 std::pair<std::string, std::string> ExtractParentDirAndFileName(const std::string &abs_path) {
@@ -114,6 +126,104 @@ uint64_t GetNextSessionId() {
   static std::atomic<uint64_t> atomic_session_id(0);
   return atomic_session_id.fetch_add(1);
 }
+
+ge::Status GetOm2MemAndWeightSizeFromArchive(ge::RAIIZipArchive &archive, size_t &work_size, size_t &weight_size) {
+  work_size = 0U;
+  weight_size = 0U;
+  const auto file_names = archive.ListFiles();
+  for (const auto &file_name : file_names) {
+    if (IsFileNameEndsWith(file_name, "model_meta.json")) {
+      size_t buff_size = 0UL;
+      auto buff_data = archive.ExtractToMem(file_name, buff_size);
+      GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
+      const ge::JsonFile model_meta_json(buff_data.get(), buff_size);
+      GE_ASSERT_TRUE(model_meta_json.IsValid());
+      GE_ASSERT_SUCCESS(GetModelJsonValue("work_size", work_size, model_meta_json));
+      continue;
+    }
+    if (IsFileNameEndsWith(file_name, "_constants_config.json")) {
+      size_t buff_size = 0UL;
+      auto buff_data = archive.ExtractToMem(file_name, buff_size);
+      GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
+      const ge::JsonFile constants_json(buff_data.get(), buff_size);
+      GE_ASSERT_TRUE(constants_json.IsValid());
+      (void)constants_json.Get("weight_size", weight_size);
+      continue;
+    }
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status RtMallocBuffer(size_t size, void *&ptr) {
+  ptr = nullptr;
+  if (size == 0U) {
+    return ge::SUCCESS;
+  }
+  const auto rt_ret = rtMalloc(&ptr, size, RT_MEMORY_HBM, 0);
+  if (rt_ret != RT_ERROR_NONE) {
+    GELOGE(ge::FAILED, "[OM2][Alloc] rtMalloc failed, size=%zu, rt_ret=%u", size, rt_ret);
+    return ge::FAILED;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status RtMemcpyH2D(void *dst, size_t dst_size, const void *src, size_t size) {
+  if (size == 0U) {
+    return ge::SUCCESS;
+  }
+  const auto rt_ret = rtMemcpy(dst, dst_size, src, size, RT_MEMCPY_HOST_TO_DEVICE);
+  if (rt_ret != RT_ERROR_NONE) {
+    GELOGE(ge::FAILED, "[OM2][Memcpy] rtMemcpy H2D failed, size=%zu, rt_ret=%u", size, rt_ret);
+    return ge::FAILED;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status ParseConstItems(const ge::JsonFile &constants_json, std::vector<Om2ConstItem> &const_items, size_t &weight_size) {
+  const_items.clear();
+  weight_size = 0U;
+  if (!constants_json.IsValid()) {
+    return ge::SUCCESS;
+  }
+  (void)constants_json.Get("weight_size", weight_size);
+  ge::JsonFile::json consts_json;
+  if (!constants_json.Get("consts", consts_json) || !consts_json.is_object()) {
+    return ge::SUCCESS;
+  }
+  for (auto iter = consts_json.begin(); iter != consts_json.end(); ++iter) {
+    ge::JsonFile const_item_json(iter.value());
+    Om2ConstItem const_item;
+    GE_ASSERT_TRUE(const_item_json.Get("index", const_item.index));
+    GE_ASSERT_TRUE(const_item_json.Get("external", const_item.external));
+    GE_ASSERT_TRUE(const_item_json.Get("file_name", const_item.file_name));
+    GE_ASSERT_TRUE(const_item_json.Get("offset", const_item.offset));
+    GE_ASSERT_TRUE(const_item_json.Get("size", const_item.size));
+    const_items.emplace_back(const_item);
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status ClassifyConstItems(const std::vector<Om2ConstItem> &const_items, ClassifiedConstItems &classified_items) {
+  classified_items = ClassifiedConstItems();
+  for (const auto &const_item : const_items) {
+    classified_items.max_index = std::max(classified_items.max_index, const_item.index);
+    if (const_item.external == "INTERNAL") {
+      classified_items.internal_consts.emplace_back(const_item);
+      continue;
+    }
+    if (const_item.external == "COMBINED") {
+      classified_items.combined_consts.emplace_back(const_item);
+      continue;
+    }
+    if (const_item.external == "INDIVIDUAL") {
+      classified_items.individual_consts.emplace_back(const_item);
+      continue;
+    }
+    GELOGE(ge::FAILED, "[OM2][Check] Unsupported external const type, external=%s", const_item.external.c_str());
+    return ge::FAILED;
+  }
+  return ge::SUCCESS;
+}
 }  // namespace
 
 class Om2ModelExecutor::Impl {
@@ -168,6 +278,13 @@ class Om2ModelExecutor::Impl {
         weight_buf = std::move(buff_data);
         continue;
       }
+      if (IsFileNameEndsWith(file_name, "_constants_config.json")) {
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
+        run_model_info_.constants_json = ge::JsonFile(buff_data.get(), buff_size);
+        GE_ASSERT_TRUE(run_model_info_.constants_json.IsValid());
+        continue;
+      }
       if (IsFileNameEndsWith(file_name, ".o")) {
         auto buff_data = archive.ExtractToMem(file_name, buff_size);
         GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
@@ -214,19 +331,27 @@ class Om2ModelExecutor::Impl {
     return ge::SUCCESS;
   }
 
-  ge::Status CreateModel(ge::UniqueByteBuffer &weight_buf, std::vector<KernelBinInfo> &kernel_bin_info) {
+  ge::Status CreateModel(ge::ModelData &model_data, ge::UniqueByteBuffer &weight_buf,
+                         std::vector<KernelBinInfo> &kernel_bin_info, const Om2ModelLoadArg &load_arg) {
     GE_ASSERT_TRUE(has_model_);
+    GE_ASSERT_TRUE(load_arg.device_id >= 0, "[OM2][Check] Invalid device id.");
+    device_id_ = load_arg.device_id;
     std::vector<const char *> bin_files(kernel_bin_info.size());
     std::vector<const void *> bin_data(kernel_bin_info.size());
     std::vector<size_t> bin_sizes(kernel_bin_info.size());
+    std::vector<void *> constants;
+    void *work_ptr = nullptr;
     for (auto i = 0U; i < kernel_bin_info.size(); ++i) {
       bin_files[i] = kernel_bin_info[i].file.c_str();
       bin_data[i] = kernel_bin_info[i].data.get();
       bin_sizes[i] = kernel_bin_info[i].data_size;
     }
+    GE_ASSERT_SUCCESS(PrepareWorkPtr(load_arg, work_ptr));
+    GE_ASSERT_SUCCESS(PrepareConstants(model_data, weight_buf, load_arg, constants));
     uint64_t new_session_id = GetNextSessionId();
     GE_ASSERT_SUCCESS(run_model_info_.create_func(&run_model_info_.model_handle, bin_files.data(), bin_data.data(),
-                                                  bin_sizes.data(), bin_data.size(), weight_buf.get(),
+                                                  bin_sizes.data(), static_cast<int>(bin_data.size()),
+                                                  constants.empty() ? nullptr : constants.data(), work_ptr,
                                                   &new_session_id));
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
@@ -299,14 +424,167 @@ class Om2ModelExecutor::Impl {
       }
       run_model_info_.so_handle = nullptr;
     }
+    ReleaseOwnedMemory();
     if (mmAccess2(ws_dir_.c_str(), M_F_OK) == EN_OK) {
       ge::Om2Utils::RmOm2WorkspaceDir(ws_dir_);
     }
   }
 
  private:
+  ge::Status PrepareWorkPtr(const Om2ModelLoadArg &load_arg, void *&work_ptr) {
+    size_t required_work_size = 0U;
+    GE_ASSERT_SUCCESS(GetModelJsonValue("work_size", required_work_size, run_model_info_.model_meta_json));
+    if (load_arg.work_ptr != nullptr) {
+      GE_ASSERT_TRUE(load_arg.work_size >= required_work_size, "[OM2][Check] Invalid external work_ptr size.");
+      work_ptr = load_arg.work_ptr;
+      return ge::SUCCESS;
+    }
+    void *inner_work_ptr = nullptr;
+    GE_ASSERT_SUCCESS(RtMallocBuffer(required_work_size, inner_work_ptr));
+    if (inner_work_ptr != nullptr) {
+      owned_buffers_.push_back(inner_work_ptr);
+    }
+    work_ptr = inner_work_ptr;
+    return ge::SUCCESS;
+  }
+
+  ge::Status PrepareConstants(const ge::ModelData &model_data, const ge::UniqueByteBuffer &weight_buf,
+                              const Om2ModelLoadArg &load_arg, std::vector<void *> &constants) {
+    std::vector<Om2ConstItem> const_items;
+    size_t weight_size = 0U;
+    GE_ASSERT_SUCCESS(ParseConstItems(run_model_info_.constants_json, const_items, weight_size));
+    if (const_items.empty()) {
+      return ge::SUCCESS;
+    }
+    ClassifiedConstItems classified_items;
+    GE_ASSERT_SUCCESS(ClassifyConstItems(const_items, classified_items));
+    constants.resize(classified_items.max_index + 1U, nullptr);
+    std::map<std::string, ge::FileConstantMem> user_file_const_mems;
+    GE_ASSERT_SUCCESS(BuildUserFileConstMemMap(load_arg.file_constant_mems, user_file_const_mems));
+    GE_ASSERT_SUCCESS(PrepareInternalConsts(weight_buf, load_arg, classified_items.internal_consts, weight_size, constants));
+    GE_ASSERT_SUCCESS(PrepareCombinedConsts(model_data, user_file_const_mems, classified_items.combined_consts, constants));
+    return PrepareIndividualConsts(model_data, user_file_const_mems, classified_items.individual_consts, constants);
+  }
+
+  ge::Status PrepareInternalConsts(const ge::UniqueByteBuffer &weight_buf, const Om2ModelLoadArg &load_arg,
+                                   const std::vector<Om2ConstItem> &const_items, size_t weight_size,
+                                   std::vector<void *> &constants) {
+    if (const_items.empty()) {
+      return ge::SUCCESS;
+    }
+    GE_ASSERT_TRUE(weight_buf != nullptr, "[OM2][Check] Missing internal host weight buffer.");
+    const void *host_weight_base = weight_buf.get();
+    void *device_weight_base = load_arg.weight_ptr;
+    if (device_weight_base != nullptr) {
+      GE_ASSERT_TRUE(load_arg.weight_size >= weight_size, "[OM2][Check] Invalid external device weight size.");
+    } else {
+      GE_ASSERT_SUCCESS(RtMallocBuffer(weight_size, device_weight_base));
+      if (device_weight_base != nullptr) {
+        owned_buffers_.push_back(device_weight_base);
+      }
+    }
+    GE_ASSERT_SUCCESS(RtMemcpyH2D(device_weight_base, weight_size, host_weight_base, weight_size));
+    auto *device_weight_bytes = static_cast<uint8_t *>(device_weight_base);
+    for (const auto &const_item : const_items) {
+      GE_ASSERT_TRUE((const_item.offset + const_item.size) <= weight_size,
+                     "[OM2][Check] Invalid INTERNAL const offset or size.");
+      constants[const_item.index] = device_weight_bytes + const_item.offset;
+    }
+    return ge::SUCCESS;
+  }
+
+  ge::Status PrepareCombinedConsts(const ge::ModelData &model_data,
+                                   const std::map<std::string, ge::FileConstantMem> &user_file_const_mems,
+                                   const std::vector<Om2ConstItem> &const_items, std::vector<void *> &constants) {
+    if (const_items.empty()) {
+      return ge::SUCCESS;
+    }
+    std::string weight_dir;
+    GE_ASSERT_SUCCESS(ResolveFileConstWeightDir(model_data, weight_dir));
+    FileConstContext file_const_ctx;
+    file_const_ctx.weight_dir = weight_dir;
+    file_const_ctx.user_file_const_mems = &user_file_const_mems;
+    file_const_ctx.owned_buffers = &owned_buffers_;
+    return gert::PrepareCombinedConsts(const_items, file_const_ctx, constants);
+  }
+
+  ge::Status PrepareIndividualConsts(const ge::ModelData &model_data,
+                                     const std::map<std::string, ge::FileConstantMem> &user_file_const_mems,
+                                     const std::vector<Om2ConstItem> &const_items, std::vector<void *> &constants) {
+    if (const_items.empty()) {
+      return ge::SUCCESS;
+    }
+    std::string weight_dir;
+    GE_ASSERT_SUCCESS(ResolveFileConstWeightDir(model_data, weight_dir));
+    std::mutex owned_buffers_mutex;
+    FileConstContext file_const_ctx;
+    file_const_ctx.weight_dir = weight_dir;
+    file_const_ctx.user_file_const_mems = &user_file_const_mems;
+    file_const_ctx.owned_buffers = &owned_buffers_;
+    file_const_ctx.owned_buffers_mutex = &owned_buffers_mutex;
+
+    std::vector<const Om2ConstItem *> inner_individual_consts;
+    for (const auto &const_item : const_items) {
+      if (user_file_const_mems.find(const_item.file_name) != user_file_const_mems.end()) {
+        GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, file_const_ctx, constants[const_item.index]));
+      } else {
+        inner_individual_consts.push_back(&const_item);
+      }
+    }
+    if (inner_individual_consts.empty()) {
+      return ge::SUCCESS;
+    }
+
+    const uint32_t pool_size = static_cast<uint32_t>(std::min<size_t>(4U, inner_individual_consts.size()));
+    ge::ThreadPool thread_pool("om2fc", pool_size == 0U ? 1U : pool_size, false);
+    struct IndividualConstResult {
+      ge::Status status = ge::SUCCESS;
+      size_t index = 0U;
+      void *const_addr = nullptr;
+    };
+    std::vector<std::future<IndividualConstResult>> futures;
+    futures.reserve(inner_individual_consts.size());
+    for (const auto *const_item : inner_individual_consts) {
+      const auto device_id = device_id_;
+      futures.emplace_back(thread_pool.commit([const_item, &file_const_ctx, device_id]() {
+        IndividualConstResult result;
+        result.index = const_item->index;
+        const auto set_device_ret = aclrtSetDevice(device_id);
+        if (set_device_ret != ACL_ERROR_NONE) {
+          GELOGE(ge::FAILED, "[OM2][SetDevice] aclrtSetDevice failed, device_id=%d, ret=%u",
+                 device_id, set_device_ret);
+          result.status = ge::FAILED;
+          return result;
+        }
+        GE_MAKE_GUARD(reset_device, [device_id]() {
+          GE_CHK_RT(aclrtResetDevice(device_id));
+        });
+        result.status = PrepareIndividualConst(*const_item, file_const_ctx, result.const_addr);
+        return result;
+      }));
+    }
+    for (auto &future : futures) {
+      GE_ASSERT_TRUE(future.valid(), "[OM2][Check] Invalid individual const future.");
+      auto result = future.get();
+      GE_ASSERT_SUCCESS(result.status);
+      constants[result.index] = result.const_addr;
+    }
+    return ge::SUCCESS;
+  }
+
+  void ReleaseOwnedMemory() {
+    for (auto iter = owned_buffers_.rbegin(); iter != owned_buffers_.rend(); ++iter) {
+      if (*iter != nullptr) {
+        (void)rtFree(*iter);
+      }
+    }
+    owned_buffers_.clear();
+  }
+
   std::string ws_dir_;
   RunModelInfo run_model_info_;
+  std::vector<void *> owned_buffers_;
+  int32_t device_id_ = -1;
   bool has_model_ = false;
 };
 
@@ -319,13 +597,18 @@ Om2ModelExecutor::~Om2ModelExecutor() {
 }
 
 ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data) const {
+  const Om2ModelLoadArg load_arg;
+  return Load(model_data, load_arg);
+}
+
+ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadArg &load_arg) const {
   ge::UniqueByteBuffer weight_buf;
   std::vector<KernelBinInfo> kernel_bin_info;
   GE_CHK_STATUS_RET(impl_->ParseModel(model_data, weight_buf, kernel_bin_info),
                     "[OM2][Load] Parse model failed.");
   GE_ASSERT_SUCCESS(impl_->LoadSharedObject());
   GE_ASSERT_SUCCESS(impl_->ResolveSymbols());
-  GE_ASSERT_SUCCESS(impl_->CreateModel(weight_buf, kernel_bin_info));
+  GE_ASSERT_SUCCESS(impl_->CreateModel(model_data, weight_buf, kernel_bin_info, load_arg));
   return ge::SUCCESS;
 }
 
@@ -392,21 +675,42 @@ ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &mod
 
   model_data.model_data = buffer;
   model_data.model_len = len;
+  model_data.om_path = file_path;
   GELOGI("Load om2 model data success, path: %s, size: %zu", model_path.c_str(), static_cast<size_t>(len));
 
   return ge::SUCCESS;
 }
 
-std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data, ge::Status &error_code) {
+std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data, const Om2ModelLoadArg &load_arg,
+                                                          ge::Status &error_code) {
   auto executor = std::unique_ptr<Om2ModelExecutor>(new (std::nothrow) Om2ModelExecutor());
   if (executor == nullptr) {
     error_code = ge::FAILED;
     GELOGE(ge::FAILED, "Constructing Om2ModelExecutor failed.");
     return executor;
   }
-  error_code = executor->Load(model_data);
+  error_code = executor->Load(model_data, load_arg);
   GE_ASSERT_SUCCESS(error_code);
   return executor;
+}
+
+ge::Status GetOm2MemAndWeightSize(const std::string &model_path, size_t &work_size, size_t &weight_size) {
+  ge::ModelData model_data;
+  GE_CHK_STATUS_RET(LoadOm2DataFromFile(model_path, model_data), "[OM2][Query] Load model data from file failed.");
+  std::shared_ptr<void> data_guarder(model_data.model_data, [](const void *const p) {
+    if (p != nullptr) {
+      delete[] static_cast<const uint8_t *>(p);
+    }
+  });
+  ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
+  GE_ASSERT_TRUE(archive.IsGood());
+  return GetOm2MemAndWeightSizeFromArchive(archive, work_size, weight_size);
+}
+
+ge::Status GetOm2MemAndWeightSize(const void *model_data, size_t model_size, size_t &work_size, size_t &weight_size) {
+  ge::RAIIZipArchive archive(static_cast<uint8_t *>(const_cast<void *>(model_data)), model_size);
+  GE_ASSERT_TRUE(archive.IsGood());
+  return GetOm2MemAndWeightSizeFromArchive(archive, work_size, weight_size);
 }
 
 ge::Status IsOm2Model(const void *data, size_t size, bool &is_support) {

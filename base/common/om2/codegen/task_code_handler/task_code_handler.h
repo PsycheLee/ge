@@ -33,6 +33,7 @@ struct TaskSemanticContributeContext {
   const ModelIoSemantic *model_io{nullptr};
   const std::unordered_map<std::string, uint32_t> *func_handle_indices{nullptr};
   const std::unordered_map<int64_t, std::string> *weight_offset_to_varname{nullptr};
+  const std::unordered_map<int64_t, std::string> *fileconst_output_offset_to_varname{nullptr};
   std::unordered_map<int64_t, OpInputEdges> *op_id_to_input_edges{nullptr};
   uint64_t *next_args_table_index{nullptr};
   uint64_t *next_host_args_offset{nullptr};
