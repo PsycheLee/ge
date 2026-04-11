@@ -9,6 +9,9 @@
  */
 
 #include "graph/graph.h"
+
+#include "graph_dump_utils.h"
+
 #include <cstring>
 #include "graph/graph_buffer.h"
 #include "graph_metadef/graph/debug/ge_util.h"
@@ -143,6 +146,7 @@ class GraphImpl {
   }
 
   graphStatus SetOutputs(const std::vector<std::pair<Operator, std::string>> &outputs) {
+    ge::DumpGraph(GetComputeGraph(), "UserGraphDump");
     GE_CHK_BOOL_RET_STATUS(compute_graph_ != nullptr, GRAPH_FAILED, "[Check][Param] set ComputeGraph faild.");
     if (outputs.empty()) {
       GELOGI("set outputs size is 0.");
@@ -198,6 +202,8 @@ class GraphImpl {
     GE_ASSERT_SUCCESS(compute_graph_->SetGraphOutNodesInfo(output_nodes));
     GELOGI("********************SetOutputs Success***********************");
     GE_IF_BOOL_EXEC(!output_name_.empty(), GELOGI(" NetOutputs: (%s)", output_name_.c_str()));
+
+    ge::DumpGraph(GetComputeGraph(), "UserGraphDumpAfterAddNetOutput");
 
     return GRAPH_SUCCESS;
   }
@@ -639,6 +645,9 @@ graphStatus Graph::RemoveNode(GNode &node, bool contain_subgraph) {
 
   ComputeGraphPtr compute_graph_ptr = impl_->GetComputeGraph();
   GE_CHECK_NOTNULL(compute_graph_ptr);
+
+  GELOGE(2233, "[HAHA] Remove node[%s] from graph[%s]", node_ptr->GetName().c_str(),
+         compute_graph_ptr->GetName().c_str());
 
   if (contain_subgraph) {
     if (!GraphUtils::IsNodeInGraphRecursively(compute_graph_ptr, *node_ptr)) {

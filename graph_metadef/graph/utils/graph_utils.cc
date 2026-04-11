@@ -195,6 +195,12 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::AddEdge(c
   if ((src != nullptr) && (src->LinkTo(dst) == GRAPH_SUCCESS)) {
     return GRAPH_SUCCESS;
   }
+  auto src_node = src->GetOwnerNodeBarePtr();
+  GE_ASSERT_NOTNULL(src_node);
+  auto dst_node = dst->GetOwnerNodeBarePtr();
+  GE_ASSERT_NOTNULL(dst_node);
+  GELOGE(2233, "[HAHA] add data edge from[%s] to[%s]", src_node->GetNamePtr(), dst_node->GetNamePtr());
+
   REPORT_INNER_ERR_MSG("E18888", "addedge failed because param src is nullptr or run LinkTo failed.");
   GELOGE(GRAPH_FAILED, "[Add][Edge] Failed.");
   return GRAPH_FAILED;
