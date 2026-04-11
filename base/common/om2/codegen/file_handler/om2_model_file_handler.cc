@@ -14,7 +14,7 @@ namespace ge {
 Om2ModelFileHandler::Om2ModelFileHandler(AstBuildContext &ast, const Om2Document &om2_doc,
                                          const std::vector<TaskCodeHandlerPtr> &task_code_handlers)
     : FileHandler(ast, om2_doc, task_code_handlers),
-      host_weight_mem_ptr_(ast_.Var("void *", "host_weight_mem_ptr_")),
+      constants_(ast_.Var("void **", "constants_")),
       model_handle_(ast_.Var("aclmdlRI", "model_handle_")),
       bin_handles_(ast_.Var("std::vector<aclrtBinHandle>", "bin_handles_")),
       func_handles_(ast_.Var("std::vector<aclrtFuncHandle>", "func_handles_")),
@@ -24,7 +24,6 @@ Om2ModelFileHandler::Om2ModelFileHandler(AstBuildContext &ast, const Om2Document
       label_list_(ast_.Var("std::vector<aclrtLabel>", "label_list_")),
       aclrt_label_list_(ast_.Var("aclrtLabelList", "aclrt_label_list_")),
       total_dev_mem_ptr_(ast_.Var("void *", "total_dev_mem_ptr_")),
-      total_weight_mem_ptr_(ast_.Var("void *", "total_weight_mem_ptr_")),
       is_stream_list_bind_(ast_.Var("bool", "is_stream_list_bind_")),
       bin_info_map_(ast_.Var("std::unordered_map<std::string, BinDataInfo>", "bin_info_map_")),
       args_table_(ast_.Var("Om2ArgsTable", "args_table_")),

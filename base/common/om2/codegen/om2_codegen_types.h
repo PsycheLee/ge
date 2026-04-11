@@ -70,9 +70,20 @@ struct ModelIoSemantic {
 };
 
 struct ConstInputEntry {
-  int64_t weight_offset{0};
+  size_t const_index{0U};
   std::string var_name;
 };
+
+struct Om2ConstMeta {
+  size_t index = 0U;
+  std::string external;
+  std::string file_name;
+  int64_t offset = 0;
+  int64_t size = 0;
+  std::string op_name;
+};
+
+using Om2ConstMetas = std::vector<Om2ConstMeta>;
 
 enum class KernelBinaryKind : int32_t {
   kAicore,
