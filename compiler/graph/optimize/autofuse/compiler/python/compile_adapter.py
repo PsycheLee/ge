@@ -368,6 +368,12 @@ def append_stable_solver_args(argv: List[str], cache_dir: str, stable_version: s
     argv.extend(["--stable_version", stable_version])
 
 
+def prepare_inductor_stable_solver_artifact(stable_solver_files=None, soc_version: str = "Ascend910B",
+                                            compile_options: str = ""):
+    cache_dir = os.getenv("AUTOFUSE_STABLE_CACHE_DIR", "") or get_current_build_config("kernel_meta_parent_dir")
+    return prepare_stable_solver_artifact(cache_dir, "", stable_solver_files, soc_version, compile_options)
+
+
 def generate_file(dst_dir, file_name, text):
     os.makedirs(dst_dir, exist_ok=True)
     file_path = os.path.join(dst_dir, file_name)
