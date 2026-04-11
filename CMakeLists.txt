@@ -42,7 +42,7 @@ if (NOT DEFINED CMAKE_MODULE_PATH)
         ${CMAKE_CURRENT_LIST_DIR}/cmake/third_party/scripts/modules
         ${CANN_3RD_LIB_PATH}/cmake/modules
     )
-endif()
+endif() 
 
 if (NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH
