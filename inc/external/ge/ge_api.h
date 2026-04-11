@@ -138,7 +138,15 @@ class GE_FUNC_VISIBILITY Session {
   Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
                    void *stream) const;
 
-  Status DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString *json_result) const;
+  ///
+  /// @ingroup ge_graph
+  /// @brief dump graph debug information in JSON format
+  /// @param [in] graph_id graph id
+  /// @param [in] flags dump option flags
+  /// @param [out] json_result JSON string result
+  /// @return Status result of function
+  ///
+  Status DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString &json_result) const;
 
   ///
   /// @ingroup ge_graph
@@ -419,7 +427,7 @@ ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t g
                                                 std::vector<gert::Tensor> &outputs);
 
 ge::Status GeSessionDumpDebugJSONPrint(ge::Session &session, uint32_t graph_id, uint32_t flags,
-                                       ge::AscendString *json_result);
+                                       ge::AscendString &json_result);
 
 ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::AscendString, ge::AscendString>> &inputs,
                               std::vector<std::pair<ge::AscendString, ge::AscendString>> &outputs,

@@ -165,7 +165,15 @@ class GE_FUNC_VISIBILITY GeSession {
   ///
   Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options, void *stream) const;
 
-  Status DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString *json_result) const;
+  ///
+  /// @ingroup ge_graph
+  /// @brief dump graph debug information in JSON format
+  /// @param [in] graph_id graph id
+  /// @param [in] flags dump option flags
+  /// @param [out] json_result JSON string result
+  /// @return Status result of function
+  ///
+  Status DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString &json_result) const;
 
   ///
   /// @ingroup ge_graph
