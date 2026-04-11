@@ -98,7 +98,11 @@ class StubExecutor : public Executor {
   }
 
   Status DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id, uint32_t flags,
-                            AscendString *json_result) override {
+                            AscendString &json_result) override {
+    (void)model_id;
+    (void)graph_id;
+    (void)flags;
+    (void)json_result;
     return SUCCESS;
   }
 
@@ -802,15 +806,7 @@ TEST_F(UtestInnerSession, DumpDebugJSONPrint_graph_not_exist) {
   InnerSession inner_session(1U, options);
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   AscendString json_result;
-  EXPECT_EQ(inner_session.DumpDebugJSONPrint(1U, 0U, &json_result), GE_GRAPH_GRAPH_NOT_EXIST);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
-
-TEST_F(UtestInnerSession, DumpDebugJSONPrint_null_json_ptr) {
-  std::map<std::string, std::string> options;
-  InnerSession inner_session(1U, options);
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  EXPECT_EQ(inner_session.DumpDebugJSONPrint(1U, 0U, nullptr), PARAM_INVALID);
+  EXPECT_EQ(inner_session.DumpDebugJSONPrint(1U, 0U, json_result), GE_GRAPH_GRAPH_NOT_EXIST);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 }  // namespace ge

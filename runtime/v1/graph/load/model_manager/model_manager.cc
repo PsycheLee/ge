@@ -2854,10 +2854,8 @@ void ModelManager::TryCleanupDumpDebugJsonFile(const std::string &file_path) con
 }
 
 Status ModelManager::DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id,
-                                        uint32_t flags, AscendString *json_result) {
-  GE_CHK_BOOL_RET_STATUS(json_result != nullptr, PARAM_INVALID,
-                         "[Check][Param] json_result is null");
-  *json_result = AscendString("");
+                                        uint32_t flags, AscendString &json_result) {
+  json_result = AscendString("");
 
   const auto &davinci_model = GetModel(model_id);
   GE_CHK_BOOL_RET_STATUS(davinci_model != nullptr, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID,
@@ -2881,7 +2879,7 @@ Status ModelManager::DumpDebugJSONPrint(uint32_t model_id, uint32_t graph_id,
   GE_CHK_BOOL_RET_STATUS(read_status == SUCCESS, read_status,
                          "[Read][DumpDebugJsonFile] failed, model_id:%u, graph_id:%u, file_path:%s.",
                          model_id, graph_id, file_path.c_str());
-  *json_result = AscendString(tmp_json.c_str(), tmp_json.length());
+  json_result = AscendString(tmp_json.c_str(), tmp_json.length());
 
   return SUCCESS;
 }

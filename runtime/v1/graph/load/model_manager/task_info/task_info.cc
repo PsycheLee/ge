@@ -9,10 +9,9 @@
  */
 
 #include "graph/load/model_manager/task_info/task_info.h"
-
+#include "common/checker.h"
 #include <acl_rt.h>
 #include <cstring>
-
 #include "graph/manager/util/hcom_ome_util.h"
 
 namespace ge {
@@ -47,7 +46,9 @@ void TaskInfo::CacheLastTaskExtendInfoIfCollective(const std::string &op_name,
     return;
   }
 
-  static char_t kCommunicationTaskType[] = "taskType:communication";
+  GELOGW("[Call][aclrtCacheLastTaskExtendInfo],op:%s(%s)", op_name.c_str(), op_type.c_str());
+  static char_t kCommunicationTaskType[] = "{\"taskType\":\"communication\"}";
+
   const auto rt_ret = aclrtCacheLastTaskExtendInfo(kCommunicationTaskType, strlen(kCommunicationTaskType));
   if (rt_ret != RT_ERROR_NONE) {
     GELOGW("[Call][aclrtCacheLastTaskExtendInfo] failed, op:%s(%s), extend info:%s, ret:%d",
