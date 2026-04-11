@@ -107,22 +107,73 @@ Codegen 层当前负责：
 
 这意味着第一阶段不应将 `EnsureStableArtifactsReady()` 这类职责直接下沉到 ATT 内部执行，而应由上层调用者基于 ATT 输出结果来完成。
 
-### 3.5 Python 分层约束（本轮新增）
-为保证后续可拆文件解耦，stable artifact 生命周期按如下分层：
+### 3.6 当前实际接口调用链（按现代码）
 
-- `compile_adapter.py`：stable artifact 领域层（目录、状态、落盘、bisheng 编译、ar 打包）
-  - 目录/状态：`get_*root/get_*flag/lock`
-  - 生命周期入口：`prepare_stable_solver_artifact(...)`
-  - 构建执行：`build_stable_solver_library(...)`
-  - 子步骤：`write_stable_solver_files / compile_stable_solver_objects / archive_stable_solver_library`
-- `asc_codegen_compile.py`：TF 场景编排层，不实现构建细节，仅复用 `compile_adapter.py` API
-  - `pyautofuse/host_code_generator` 通过保留字段把 `stable_solver_files` 透传到 Python
-  - TF 编排层只负责提取该字段并调用 `prepare_stable_solver_artifact(...)`
-- `ascendc_compile.py`：inductor 路径编译层，保持 bisheng 直编，不引入 cmake 依赖
+当前 Python -> Codegen -> ATT 的主调用链已经落地为：
 
-该分层要求：
-- 任何 stable `.a` 构建细节不在 TF 编排层重复实现
-- 未来若拆分独立脚本，仅迁移 `compile_adapter.py` 领域层函数，不影响 TF/inductor 调用层
+```mermaid
+flowchart TD
+    A[compute_graph_compile<br/>asc_codegen_compile.py:1383] --> B[Schedule.scheduleV2]
+    B --> C[asc_graph_compile<br/>asc_codegen_compile.py:1319]
+    C --> D[generate_device_and_host_code<br/>asc_codegen_compile.py:465]
+    D --> E[CodeGen.host_code_generator<br/>asc_codegen_compile.py:536]
+    E --> F[codegen::Codegen::Generate / GenerateForInductor]
+    F --> G[Codegen::GenerateStableSplit<br/>codegen.cpp:212]
+    G --> H[TilingLib::GenerateStableSplit<br/>codegen_tiling.cpp:226]
+    H --> I[att::GenTilingImplAutoFuseV3StableSplit<br/>gen_tiling_impl.cpp:167]
+    I --> J[TilingCodeGenerator::GenTilingCode<br/>生成 nonstable_files]
+    I --> K[StableSolverCodegen::Generate<br/>生成 stable_solver_files]
+    K --> L[tiling_solver_types.h]
+    K --> M[tiling_solver_class.h]
+    K --> N[tiling_solver_func.cpp]
+    J --> O[nonstable_files<br/>TilingHead/schedule_result/tail/solver_func]
+    L --> P[pyautofuse host_code_generator 返回 py_tilings]
+    M --> P
+    N --> P
+    O --> P
+    P --> Q[pyautofuse.codegen/autofuse_backend<br/>返回 4 元组:<br/>tiling_def, host_tiling, op_kernel, stable_version]
+    Q --> R[inductor 调用方仅落盘 nonstable 三件套<br/>并把 stable_version 传给 jit_compile argv]
+    R --> S[jit_compile / compile_inner]
+    S --> T[append_stable_solver_args<br/>按 stable_version + cache_dir/common_src 复用 stable 目录]
+    T --> U[prepare_stable_solver_artifact<br/>若目录缺失且有源码则补构建]
+    U --> V[write_stable_solver_files]
+    U --> W[compile_stable_solver_objects]
+    U --> X[archive_stable_solver_library]
+    X --> Y[libatt_tiling_solver_stable.a]
+    Y --> Z[generate_cmake_lists / ascbc_host_compile 注入 include/lib]
+    O --> Z
+    Z --> AA[最终 host tiling_func 与 stable solver .a 完成链接]
+```
+
+补充说明：
+- `Codegen::Generate(...)` / `GenerateForInductor(...)` 只会对 `nonstable_files` 做 `CombineTilings(...)`，`stable_solver_files` 原样保留给上层复用。
+- `TilingLib` 默认会走 `att::GenTilingImplAutoFuseV3StableSplit`；只有 split 接口缺失或 empty-tensor 场景才退回旧路径。
+- 当前 nonstable `TilingHead` 已改为 `#include "tiling_solver_class.h"`，不再内嵌 `AxesReorderSolver` 主实现；真正的 solver 主实现只保留在 stable `.a` 对应源码中。
+
+### 3.7 当前第一阶段落地状态（相对本设计）
+
+当前分支相对第一阶段设计的完成度如下：
+
+- 已完成
+  - ATT 显式返回 `stable_solver_files` + `nonstable_files`
+  - Codegen split 接线完成，inductor 只合并 `nonstable_files`
+  - inductor/codegen Python 边界已返回 4 元组：`tiling_def, host_tiling, op_kernel, stable_version`
+  - Python 层 stable artifact 生命周期完成：`stable_version`、`ready/failed`、`lock`、落盘、bisheng 编译、`ar` 打包
+  - `stable_solver_types.h / tiling_solver_class.h / tiling_solver_func.cpp` 可由真实生成结果编译成 `libatt_tiling_solver_stable.a`
+  - nonstable `tiling_func` 已改为引用 stable solver 头，不再内嵌 solver 主实现
+  - host 编译链已注入 stable include/lib，并已有 Python UT 覆盖
+
+- 当前已验证通过的关键闭环
+  - `host_code_generator` 可返回 `__stable_solver_files__`
+  - 真实 `stable_solver_files -> libatt_tiling_solver_stable.a` smoke check 通过
+  - `TilingHead` 已 include stable solver header
+  - `solver_func` 不再携带 `AxesReorderSolver::Run` 等主实现
+  - `generate_cmake_lists(...)` 已验证会注入 stable include/lib
+
+- 尚未在本设计稿内展开的增强项
+  - 更严格的锁机制（当前为 lock 文件 + wait）
+  - 更强的 `stable_version` 输入白名单治理
+  - 更完整的 TF / inductor / 普通 JIT 端到端矩阵回归
 
 ---
 

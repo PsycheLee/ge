@@ -10,8 +10,10 @@
 
 #include "codegen.h"
 
-#include <sstream>
+#include <algorithm>
 #include <fstream>
+#include <iomanip>
+#include <sstream>
 
 #include "codegen_kernel.h"
 #include "codegen_tiling_data.h"
@@ -26,6 +28,8 @@ namespace {
 constexpr uint32_t ELEMENTS_PER_LINE = 20;
 constexpr size_t kMaxUnfoldedIoNum = 64U;
 constexpr size_t kKernelMaxIoNum = 190U;
+constexpr uint32_t kStableVersionOffset = 2166136261U;
+constexpr uint32_t kStableVersionPrime = 16777619U;
 
 const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
 const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
@@ -119,6 +123,28 @@ std::string RemoveSubDirInclude(const std::string& kernel_str) {
   return result;
 }
 
+uint32_t UpdateStableVersionDigest(uint32_t digest, const std::string &text) {
+  for (const char ch : text) {
+    digest ^= static_cast<uint8_t>(ch);
+    digest *= kStableVersionPrime;
+  }
+  return digest;
+}
+
+std::string ComputeStableVersion(const std::map<std::string, std::string> &stable_solver_files) {
+  if (stable_solver_files.empty()) {
+    return "";
+  }
+  uint32_t digest = kStableVersionOffset;
+  for (const auto &[file_name, content] : stable_solver_files) {
+    digest = UpdateStableVersionDigest(digest, file_name);
+    digest = UpdateStableVersionDigest(digest, content);
+  }
+  std::ostringstream oss;
+  oss << "stable_solver_v_" << std::hex << std::setw(8) << std::setfill('0') << digest;
+  return oss.str();
+}
+
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol),
       using_att_calc_qbt_size_(options.using_att_calc_qbt_size) {}
@@ -138,6 +164,7 @@ Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_sch
   GE_CHK_BOOL_RET_STATUS(!split_result.nonstable_files.empty(), ge::FAILED,
                          "Codegen gen tiling failed: nonstable files empty.");
   result.stable_solver_files = split_result.stable_solver_files;
+  result.stable_version = ComputeStableVersion(result.stable_solver_files);
   for (const auto &file_iter : split_result.nonstable_files) {
     GE_CHK_BOOL_RET_STATUS(file_iter.second != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
                            file_iter.second.c_str());
@@ -154,6 +181,7 @@ Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
   GE_CHK_BOOL_RET_STATUS(!split_result.nonstable_files.empty(), ge::FAILED,
                          "Codegen gen tiling failed: nonstable files empty.");
   result.stable_solver_files = split_result.stable_solver_files;
+  result.stable_version = ComputeStableVersion(result.stable_solver_files);
   for (const auto &file_iter : split_result.nonstable_files) {
     GE_CHK_BOOL_RET_STATUS(file_iter.second != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
                            file_iter.second.c_str());

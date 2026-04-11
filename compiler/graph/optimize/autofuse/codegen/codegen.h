@@ -23,6 +23,7 @@ struct CodegenResult {
   std::string tiling = "";
   std::string kernel = "";
   std::string infer_shape = "";
+  std::string stable_version = "";
   std::map<std::string, std::string> stable_solver_files;
 };
 
