@@ -18,6 +18,7 @@ target_link_libraries(graph_wrapper PRIVATE
         ${AIR_COMMON_LINK_OPTION}
         air_headers
         runtime_headers
+        msprof_headers
         ge_runner
         $<$<CONFIG:Release>:-s>
 )
