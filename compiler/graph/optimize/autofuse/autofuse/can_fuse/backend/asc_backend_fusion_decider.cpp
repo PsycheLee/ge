@@ -918,7 +918,6 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   // 真正的轴映射，刷新两个子图的轴为一套轴
   AscGraphAxisMapping graph_axis_map(false);
   GE_ASSERT_SUCCESS(UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map));
-  // AscBackend类型应该尝试做循环合并
   if ((node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType)) {
     GELOGI("node %s(%s) and node %s(%s) are AscBackendType, try to loop merge.", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
@@ -929,7 +928,6 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   }
   const auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info, counter);
   GE_ASSERT_NOTNULL(new_node);
-  // 如果不能循环合并，创建一个FusedAscBackend node子图
   if (merged_graph == nullptr) {
     merged_graph = MergeGraphToFusedAscBackendNode(graph1, graph2, node1, node2, new_node, node_fuse_info);
     GE_ASSERT_NOTNULL(merged_graph, "Failed to merge graph for node %s and node %s.", node1->GetNamePtr(),

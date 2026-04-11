@@ -33,8 +33,47 @@ constexpr size_t kMinOneNodeInData = 64U;
 constexpr size_t kMatmulMinInputNum = 2U;
 constexpr size_t kNumOne = 1U;
 const char *const kMatmulSubgraph = "matmul_subgraph";
+const char *const kConvSubgraph = "conv_subgraph";
 const char *const kMMV3Type = "MatMulV3";
 const char *const kBMMV3Type = "BatchMatMulV3";
+const char *const kConv2DType = "Conv2D";
+
+graphStatus CreateConvSubgraphAttr(const NodePtr &node, vector<const Node *> &compute_ops,
+                                   size_t &cube_real_inputs) {
+  const auto &sub_graph = ComGraphMakeShared<ComputeGraph>(kConvSubgraph + node->GetName());
+  GE_ASSERT_NOTNULL(sub_graph);
+  for (auto *org_node : compute_ops) {
+    if (org_node->GetType() == kConv2DType) {
+      const auto &op_desc = GraphUtils::CopyOpDesc(org_node->GetOpDesc(), nullptr);
+      GE_ASSERT_NOTNULL(op_desc);
+      op_desc->SetName(org_node->GetName());
+      auto conv_node = sub_graph->AddNode(op_desc);
+      GE_ASSERT_NOTNULL(conv_node);
+      for (auto i = 0U; i < cube_real_inputs; i++) {
+        const auto &src_anchor = node->GetInDataAnchor(i);
+        GE_ASSERT_NOTNULL(src_anchor);
+        auto peer_anchor = src_anchor->GetPeerOutAnchor();
+        GE_ASSERT_NOTNULL(peer_anchor);
+        auto peer_node = peer_anchor->GetOwnerNode();
+        GE_ASSERT_NOTNULL(peer_node);
+        const auto &peer_op_desc = GraphUtils::CopyOpDesc(peer_node->GetOpDesc(), nullptr);
+        GE_ASSERT_NOTNULL(peer_op_desc);
+        peer_op_desc->SetName(peer_node->GetName());
+        auto conv_peer_node = sub_graph->AddNode(peer_op_desc);
+        GE_ASSERT_NOTNULL(conv_peer_node);
+        const auto &peer_node_out_anchor = conv_peer_node->GetOutDataAnchor(peer_anchor->GetIdx());
+        GE_ASSERT_NOTNULL(peer_node_out_anchor);
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(peer_node_out_anchor, conv_node->GetInDataAnchor(i)));
+      }
+      break;
+    }
+  }
+
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  GE_ASSERT_TRUE(op_desc->SetExtAttr(kConvSubgraph, sub_graph));
+  return GRAPH_SUCCESS;
+}
 
 graphStatus CreateMMSubgraphAttr(const NodePtr &node, vector<const Node *> &compute_ops,
                                  size_t &cube_real_inputs) {
@@ -79,23 +118,35 @@ graphStatus CreateMMSubgraphAttr(const NodePtr &node, vector<const Node *> &comp
 bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes,
                        const AutoFuseAttrs *fuse_attrs, bool is_fuse_from_lowering) {
   auto origin_nodes = fuse_attrs->GetOriginNodes();
-  vector<const Node *> compute_ops = AutofuseUtils::GetComputeOps(origin_nodes); // GetComputeOps里面融合reshape等节点不会统计成compute节点
-  if ((compute_ops.size() < min_compute_nodes) && is_fuse_from_lowering) { // 需要is_fuse_from_lowering标记判断是否经过canfuse融合
+  vector<const Node *> compute_ops = AutofuseUtils::GetComputeOps(origin_nodes);
+  if ((compute_ops.size() < min_compute_nodes) && is_fuse_from_lowering) {
     return false;
   }
 
   size_t cube_real_inputs = kMatmulMinInputNum;
   const auto asc_graph = fuse_attrs->GetAscGraph();
   GE_ASSERT_NOTNULL(asc_graph);
+
+  bool has_conv = false;
   for (const auto &asc_node : asc_graph->GetAllNodes()) {
     if (!AutofuseUtils::IsCubeNodeType(asc_node)) {
       continue;
     }
-    cube_real_inputs = asc_node->GetInNodes().size(); // ascgraph里面的matmul节点，即使输入是某个节点输出的多引用，也有至少两个输入
+    if (asc_node->GetType() == kConv2DType || asc_node->GetType() == kConv2DBias) {
+      has_conv = true;
+      cube_real_inputs = asc_node->GetInNodes().size();
+      break;
+    }
+    cube_real_inputs = asc_node->GetInNodes().size();
   }
-  GE_ASSERT_SUCCESS(CreateMMSubgraphAttr(node, compute_ops, cube_real_inputs));
 
-  GELOGI("Skip lifting node: %s, cube_real_inputs %zu", node->GetName().c_str(), cube_real_inputs);
+  if (has_conv) {
+    GE_ASSERT_SUCCESS(CreateConvSubgraphAttr(node, compute_ops, cube_real_inputs));
+  } else {
+    GE_ASSERT_SUCCESS(CreateMMSubgraphAttr(node, compute_ops, cube_real_inputs));
+  }
+
+  GELOGI("Skip lifting node: %s, cube_real_inputs %zu, has_conv %d", node->GetName().c_str(), cube_real_inputs, has_conv);
   return true;
 }
 
