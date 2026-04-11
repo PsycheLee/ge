@@ -159,9 +159,11 @@ flowchart TD
   - Codegen split 接线完成，inductor 只合并 `nonstable_files`
   - inductor/codegen Python 边界已返回 4 元组：`tiling_def, host_tiling, op_kernel, stable_version`
   - Python 层 stable artifact 生命周期完成：`stable_version`、`ready/failed`、`lock`、落盘、bisheng 编译、`ar` 打包
+  - 后端在返回给 inductor 前已自动准备 stable artifact
   - `stable_solver_types.h / tiling_solver_class.h / tiling_solver_func.cpp` 可由真实生成结果编译成 `libatt_tiling_solver_stable.a`
   - nonstable `tiling_func` 已改为引用 stable solver 头，不再内嵌 solver 主实现
   - host 编译链已注入 stable include/lib，并已有 Python UT 覆盖
+  - `jit_compile(...)` 保持原接口兼容：未显式传 `stable_version` 时会自动搜索默认 ready 版本，若存在多个 ready 版本则报错
 
 - 当前已验证通过的关键闭环
   - `host_code_generator` 可返回 `__stable_solver_files__`
@@ -169,11 +171,19 @@ flowchart TD
   - `TilingHead` 已 include stable solver header
   - `solver_func` 不再携带 `AxesReorderSolver::Run` 等主实现
   - `generate_cmake_lists(...)` 已验证会注入 stable include/lib
+  - `fuser.codegen(...) / fuser.autofuse_backend(...)` 已返回 `stable_version`
+  - `jit_compile(...)` 已验证在 `stable_version=None` 时能自动命中唯一 ready 版本，并在多版本冲突时报错
 
-- 尚未在本设计稿内展开的增强项
-  - 更严格的锁机制（当前为 lock 文件 + wait）
-  - 更强的 `stable_version` 输入白名单治理
-  - 更完整的 TF / inductor / 普通 JIT 端到端矩阵回归
+- 还需要做的（待办）
+  - [ ] 对外部 inductor 调用方做最终接线：把 `stable_version` 显式追加到 `jit_compile(..., argv)`
+  - [ ] 补充外部 inductor 接入文档中的最终样例代码，覆盖显式传 `stable_version` 与不传时的兼容行为
+  - [ ] 增加端到端 ST：从 inductor 入口验证 `stable_version -> common_src/<stable_version>/solver/ -> jit_compile` 的真实复用链
+
+- 还需要增强的（待办）
+  - [ ] 更严格的锁机制（当前为 lock 文件 + wait）
+  - [ ] 更强的 `stable_version` 输入白名单治理（如 compiler id / abi tag / stable generator 白名单源码摘要）
+  - [ ] 更完整的 TF / inductor / 普通 JIT 端到端矩阵回归
+  - [ ] 增加真实多进程并发复用验证，确认只有一个进程构建 stable solver，其余进程等待 ready/failed
 
 ---
 
@@ -313,13 +323,14 @@ cache_dir/
           tiling_solver_class.h
         src/
           tiling_solver_func.cpp
+        obj/
+          tiling_solver_func.o
         lib/
           libatt_tiling_solver_stable.a
-        state/
-          build.lock
-          stable.ready
-          stable.failed
-          stable.meta.json
+        stable.ready
+        stable.failed
+        stable.meta.json
+        build.lock
 ```
 
 ### 5.3 stable version 策略
@@ -524,18 +535,20 @@ Status GenerateStableSplitTilingFiles(..., StableSplitTilingResult &result);
 - `stable_solver_files`：只包含第一阶段 solver stable 文件
 - `nonstable_files`：包含当前算子实例专属的 tiling 文件
 
-第一阶段建议 `stable_solver_files` 的 key 统一使用相对 solver 根目录的相对路径，例如：
+第一阶段建议 `stable_solver_files` 的 key 采用当前实现形式的文件名：
 
 ```cpp
-include/tiling_solver_types.h
-include/tiling_solver_class.h
-src/tiling_solver_func.cpp
+tiling_solver_types.h
+tiling_solver_class.h
+tiling_solver_func.cpp
 ```
 
-这样上层落盘逻辑可以直接映射到：
+上层落盘时再映射到：
 
 ```cpp
 cache_dir/common_src/<stable_version>/solver/
+  include/
+  src/
 ```
 
 ### 8.2 设计收益
@@ -561,38 +574,15 @@ BuildCompileInputsForScene(...)
 
 ---
 
-## 9. 需要新增的文件
+## 9. 当前实现中的关键文件
 
-### 9.1 `att/generator/stable/stable_codegen_context.h`
+### 9.1 已实际落地的实现文件
+
+#### `att/generator/stable/stable_codegen_context.h`
 职责：
-- 定义 stable 构建上下文与产物信息
+- 定义 stable 构建上下文与产物信息的基础结构
 
-建议结构：
-
-```cpp
-struct StableCodegenContext {
-  std::string cache_dir;
-  std::string common_src_dir;
-  std::string stable_version;
-  std::string compiler_id;
-  std::string abi_tag;
-  std::string compile_flags_digest;
-};
-
-struct StableArtifactInfo {
-  bool ready = false;
-  std::string version;
-  std::string root_dir;
-  std::string include_dir;
-  std::string lib_path;
-};
-```
-
-### 9.2 `att/generator/stable/stable_manifest.h/.cpp`
-职责：
-- 负责写/读 `stable.meta.json`
-
-### 9.3 `att/generator/stable/stable_solver_codegen.h/.cpp`
+#### `att/generator/stable/stable_solver_codegen.h/.cpp`
 职责：
 - 负责生成 solver stable 文件内容
 - 输出：
@@ -600,12 +590,29 @@ struct StableArtifactInfo {
   - `tiling_solver_class.h`
   - `tiling_solver_func.cpp`
 
-### 9.4 `att/generator/stable/stable_artifact_manager.h/.cpp`
+#### `compiler/python/compile_adapter.py`
 职责：
-- 管理 stable solver 目录
-- 文件锁
-- ready/failed 状态文件
-- 触发 stable solver 文件落盘与编译（由上层调用）
+- 当前 stable artifact 生命周期主实现
+- 包含：
+  - `stable_version` 解析
+  - `common_src` 目录布局
+  - ready/failed/lock
+  - stable solver 文件落盘
+  - bisheng 编译
+  - `ar` 打包
+  - inductor 默认 stable_version 搜索兼容逻辑
+
+#### `compiler/py_module/pyautofuse.cpp`
+职责：
+- inductor Python/C++ 边界返回 4 元组
+- 在返回给 inductor 前触发 stable artifact 准备
+
+### 9.2 原始设计中提到但当前未按该路径落地的文件
+以下文件仍属于原设计草案概念，当前实现未以它们作为主路径落地：
+- `stable_manifest.h/.cpp`
+- `stable_artifact_manager.h/.cpp`
+
+如后续需要把 Python 侧 artifact 生命周期再上移/下沉，可再评估是否补回这组 C++ 管理文件。
 
 ---
 
@@ -827,36 +834,32 @@ sequenceDiagram
 
 ---
 
-## 14. 第一阶段实施步骤
+## 14. 第一阶段实施状态与待办
 
-### Step 1
-新增 stable 相关 4 组文件：
-- context
-- manifest
-- solver_codegen
-- artifact_manager
+### 14.1 已完成
+- [x] ATT 输出 `StableSplitTilingResult`
+- [x] stable solver 三件套生成：
+  - `tiling_solver_types.h`
+  - `tiling_solver_class.h`
+  - `tiling_solver_func.cpp`
+- [x] stable solver `.a` 构建与 `ready/failed/lock` 生命周期
+- [x] nonstable 代码改为引用 stable solver 头，不再重复生成 solver 主实现
+- [x] compile 输入注入 stable include/lib/version
+- [x] inductor 边界升级为 4 元组：
+  - `tiling_def, host_tiling, op_kernel, stable_version`
+- [x] 后端在返回给 inductor 前自动准备 stable artifact
+- [x] `jit_compile(...)` 保持接口兼容：未显式传 `stable_version` 时自动搜索唯一 ready 版本，多版本时报错
 
-### Step 2
-实现 stable version、目录布局和 manifest
+### 14.2 还需要做的（待办）
+- [ ] 外部 inductor 调用方最终接线：把 `stable_version` 追加到 `jit_compile(..., argv)`
+- [ ] 补一条正式 ST，覆盖 inductor 入口到 `common_src/<stable_version>/solver/` 的真实复用链
+- [ ] 将外部 inductor 调用链文档中的样例代码完全更新为当前 4 元组协议
 
-### Step 3
-实现 stable solver 文件生成（先不接编译）
-
-### Step 4
-在上层调用链中实现 stable solver 文件落盘、`.a` 编译与 ready/failed 状态管理
-
-### Step 5
-让 ATT 当前 nonstable 生成结果改为引用 stable solver 头，不再重复生成 solver 实现
-
-### Step 6
-在 compile inputs 中注入 stable include/lib/version
-
-### Step 7
-验证：
-- 单进程首次编译
-- 单进程复用
-- 多进程并发
-- 普通 JIT / inductor / tf 场景兼容
+### 14.3 还需要增强的（待办）
+- [ ] 更严格的锁机制（当前为 lock 文件 + wait）
+- [ ] 更强的 `stable_version` 输入白名单治理
+- [ ] 更完整的 TF / inductor / 普通 JIT 回归矩阵
+- [ ] 增加真实多进程并发复用验证
 
 ---
 
