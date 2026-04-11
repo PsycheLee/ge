@@ -55,12 +55,12 @@ struct PyCallbackAllocator : public ge::Allocator, public std::enable_shared_fro
 
 class PyCallbackMemBlock : public ge::MemBlock {
  public:
-  PyCallbackMemBlock(const std::shared_ptr<PyCallbackAllocator> &owner, void *addr, size_t size, void *block)
-      : ge::MemBlock(*owner, addr, size), owner_(owner), block_(block) {}
+  PyCallbackMemBlock(const std::shared_ptr<PyCallbackAllocator> &owner, void *addr, size_t size, void *py_handle)
+      : ge::MemBlock(*owner, addr, size), owner_(owner), py_handle_(py_handle) {}
  private:
   std::shared_ptr<PyCallbackAllocator> owner_;
  public:
-  void *block_;
+  void *py_handle_;
 };
 
 ge::MemBlock *PyCallbackAllocator::Malloc(size_t size) {
@@ -78,8 +78,10 @@ void PyCallbackAllocator::Free(ge::MemBlock *mb) {
   if (pcmb == nullptr) {
     return;
   }
-  const std::lock_guard<std::mutex> lk(mutex);
-  free_func(nullptr, pcmb->block_);
+  {
+    const std::lock_guard<std::mutex> lk(mutex);
+    free_func(nullptr, pcmb->py_handle_);
+  }
   delete pcmb;
 }
 
@@ -107,6 +109,10 @@ void *DefaultMalloc(void * /*obj*/, size_t size) {
     return nullptr;
   }
   auto *block = new (std::nothrow) DefaultMemBlock{ptr, size};
+  if (block == nullptr) {
+    (void)aclrtFree(ptr);
+    return nullptr;
+  }
   return block;
 }
 
@@ -120,7 +126,7 @@ void DefaultFree(void * /*obj*/, void *block) {
 
 void *DefaultGetAddr(void *block) {
   auto *mb = static_cast<DefaultMemBlock *>(block);
-  return (mb != nullptr) ? mb->addr : nullptr;
+  return mb != nullptr ? mb->addr : nullptr;
 }
 }  // namespace
 extern "C" {
@@ -224,7 +230,7 @@ Status GeApiWrapper_Session_RegisterDefaultAllocator(Session *session, void *str
   return session->RegisterExternalAllocator(stream, allocator);
 }
 
-Status GeApiWrapper_Session_RegisterCustomAllocator(
+Status GeApiWrapper_Session_RegisterExternalAllocator(
     Session *session, void *stream,
     PyMallocFunc malloc_fn, PyFreeFunc free_fn,
     PyMallocAdviseFunc malloc_advise_fn,

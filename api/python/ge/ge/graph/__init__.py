@@ -20,7 +20,7 @@ graph模块 - 图操作接口
 - Tensor: 张量对象
 - DataType: 数据类型
 - Format: 数据格式
-- Placement: 数据地址格式
+- Placement: 数据存储位置格式
 - DumpFormat:  dump格式
 """
 

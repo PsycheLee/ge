@@ -61,7 +61,10 @@ class Tensor:
             self._handle = graph_lib.GeApiWrapper_Tensor_CreateTensor()
         if not self._handle:
             raise RuntimeError("Failed to create Tensor")
-        self._set_placement(placement)
+        if not isinstance(placement, Placement):
+            raise TypeError("Placement must be a Placement")
+        if placement == Placement.PLACEMENT_DEVICE:
+            self.to_device()
         self._owns_handle = True
         self._owner = None
 
@@ -122,18 +125,6 @@ class Tensor:
         c_dims_array = (ctypes.c_int64 * dim_num)(*shape) if shape is not None else None
         file_path_bytes = file_path.encode("utf-8")
         self._handle = esb_lib.EsCreateEsCTensorFromFile(file_path_bytes, c_dims_array, dim_num, data_type, format)
-
-    def _set_placement(self, placement: Placement) -> None:
-        if not isinstance(placement, Placement):
-            raise TypeError("Placement must be a Placement")
-
-        ret = graph_lib.GeApiWrapper_Tensor_SetPlacement(self._handle, placement.value)
-        if ret != 0:
-            raise RuntimeError(f"Failed to set tensor placement, ret={ret}")
-        if placement == Placement.PLACEMENT_DEVICE:
-            ret = graph_lib.GeApiWrapper_Tensor_InitDeviceStorage(self._handle)
-            if ret != 0:
-                raise RuntimeError("Failed to initialize device storage for tensor")
 
     def __del__(self) -> None:
         """Clean up resources."""
@@ -323,11 +314,7 @@ class Tensor:
         return Placement(res)
 
     def to_host(self) -> 'Tensor':
-        """Move this tensor from device to host in place.
-
-        Note:
-            For async execution results, the caller must synchronize the stream first.
-        """
+        """Move this tensor from device to host in place."""
         if self.get_placement() != Placement.PLACEMENT_DEVICE:
             raise ValueError("to_host() only supports device tensors")
 

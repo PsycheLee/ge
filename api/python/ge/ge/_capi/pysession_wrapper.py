@@ -32,6 +32,12 @@ c_size_t = ctypes.c_size_t
 c_p_to_char_p = ctypes.POINTER(ctypes.c_char_p)
 c_p_to_void_p = ctypes.POINTER(ctypes.c_void_p)
 
+c_malloc_func_t = ctypes.CFUNCTYPE(c_void_p, c_void_p, c_size_t)
+c_free_func_t = ctypes.CFUNCTYPE(None, c_void_p, c_void_p)
+c_malloc_advise_func_t = ctypes.CFUNCTYPE(c_void_p, c_void_p, c_size_t, c_void_p)
+c_get_addr_func_t = ctypes.CFUNCTYPE(c_void_p, c_void_p)
+c_on_destroy_func_t = ctypes.CFUNCTYPE(None, c_void_p)
+
 # ============ Session C API ============
 
 session_lib.GeApiWrapper_Session_CreateSession.argtypes = []
@@ -67,23 +73,15 @@ session_lib.GeApiWrapper_Session_RunGraphWithStreamAsync.restype = ctypes.POINTE
 session_lib.GeApiWrapper_Session_DestroySession.argtypes = [c_void_p]
 session_lib.GeApiWrapper_Session_DestroySession.restype = None
 
-# ============ Allocator C API ============
-
-MALLOC_FUNC = ctypes.CFUNCTYPE(c_void_p, c_void_p, c_size_t)
-FREE_FUNC = ctypes.CFUNCTYPE(None, c_void_p, c_void_p)
-MALLOC_ADVISE_FUNC = ctypes.CFUNCTYPE(c_void_p, c_void_p, c_size_t, c_void_p)
-GET_ADDR_FUNC = ctypes.CFUNCTYPE(c_void_p, c_void_p)
-ON_DESTROY_FUNC = ctypes.CFUNCTYPE(None, c_void_p)
-
 session_lib.GeApiWrapper_Session_RegisterDefaultAllocator.argtypes = [c_void_p, c_void_p]
 session_lib.GeApiWrapper_Session_RegisterDefaultAllocator.restype = c_uint32
 
-session_lib.GeApiWrapper_Session_RegisterCustomAllocator.argtypes = [
+session_lib.GeApiWrapper_Session_RegisterExternalAllocator.argtypes = [
     c_void_p, c_void_p,
-    MALLOC_FUNC, FREE_FUNC, MALLOC_ADVISE_FUNC, GET_ADDR_FUNC,
-    ON_DESTROY_FUNC, c_void_p
+    c_malloc_func_t, c_free_func_t, c_malloc_advise_func_t, c_get_addr_func_t,
+    c_on_destroy_func_t, c_void_p
 ]
-session_lib.GeApiWrapper_Session_RegisterCustomAllocator.restype = c_uint32
+session_lib.GeApiWrapper_Session_RegisterExternalAllocator.restype = c_uint32
 
 session_lib.GeApiWrapper_Session_UnregisterExternalAllocator.argtypes = [c_void_p, c_void_p]
 session_lib.GeApiWrapper_Session_UnregisterExternalAllocator.restype = c_uint32

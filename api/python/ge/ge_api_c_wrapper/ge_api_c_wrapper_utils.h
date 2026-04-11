@@ -242,7 +242,7 @@ ge::Status GeApiWrapper_Session_CompileGraph(ge::Session *session, uint32_t grap
 ge::Status GeApiWrapper_Session_RemoveGraph(ge::Session *session, uint32_t graph_id);
 void GeApiWrapper_Session_DestroySession(const ge::Session *session);
 ge::Status GeApiWrapper_Session_RegisterDefaultAllocator(ge::Session *session, void *stream);
-ge::Status GeApiWrapper_Session_RegisterCustomAllocator(
+ge::Status GeApiWrapper_Session_RegisterExternalAllocator(
     ge::Session *session, void *stream,
     void *(*malloc_fn)(void *, size_t),
     void (*free_fn)(void *, void *),
@@ -257,7 +257,6 @@ void GeApiWrapper_Tensor_DestroyEsCTensor(EsCTensor *tensor);
 ge::graphStatus GeApiWrapper_Tensor_SetFormat(EsCTensor *tensor, const ge::Format &format);
 ge::DataType GeApiWrapper_Tensor_GetDataType(EsCTensor *tensor);
 ge::graphStatus GeApiWrapper_Tensor_SetDataType(EsCTensor *tensor, const ge::DataType &dtype);
-ge::graphStatus GeApiWrapper_Tensor_InitDeviceStorage(EsCTensor *tensor);
 ge::graphStatus GeApiWrapper_Tensor_SetPlacement(EsCTensor *tensor, int32_t placement);
 int32_t GeApiWrapper_Tensor_GetPlacement(EsCTensor *tensor);
 ge::graphStatus GeApiWrapper_Tensor_ToHost(EsCTensor *tensor);

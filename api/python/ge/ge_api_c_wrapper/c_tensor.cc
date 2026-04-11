@@ -72,42 +72,6 @@ ge::DataType GeApiWrapper_Tensor_GetDataType(EsCTensor *tensor) {
   return ts->GetDataType();
 }
 
-graphStatus GeApiWrapper_Tensor_InitDeviceStorage(EsCTensor *tensor) {
-  GE_ASSERT_NOTNULL(tensor);
-  auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
-  const auto size = GetTensorStorageSize(*ts);
-  if (size == 0U) {
-    return GRAPH_SUCCESS;
-  }
-
-  void *device_ptr = nullptr;
-  const auto malloc_ret = aclrtMalloc(&device_ptr, size, ACL_MEM_MALLOC_NORMAL_ONLY);
-  if (malloc_ret != ACL_SUCCESS) {
-    return GRAPH_FAILED;
-  }
-
-  const auto *host_ptr = ts->GetData();
-  if (host_ptr != nullptr) {
-    const auto memcpy_ret = aclrtMemcpy(device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE);
-    if (memcpy_ret != ACL_SUCCESS) {
-      (void)aclrtFree(device_ptr);
-      return GRAPH_FAILED;
-    }
-  }
-
-  const auto ret = ts->SetData(static_cast<uint8_t *>(device_ptr), size, [](uint8_t *ptr) {
-    if (ptr == nullptr) {
-      return;
-    }
-    (void)aclrtFree(static_cast<void *>(ptr));
-  });
-  if (ret != GRAPH_SUCCESS) {
-    (void)aclrtFree(device_ptr);
-    return ret;
-  }
-  return GRAPH_SUCCESS;
-}
-
 graphStatus GeApiWrapper_Tensor_SetPlacement(EsCTensor *tensor, int32_t placement) {
   GE_ASSERT_NOTNULL(tensor);
   if ((placement != static_cast<int32_t>(ge::Placement::kPlacementHost)) &&
