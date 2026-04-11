@@ -1057,12 +1057,83 @@ class StoreMatMulOp : public LoopOp {
     return true;
   }
 
- private:
+  private:
   [[nodiscard]] std::string Buffer() const {
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
   }
 
   MatMulAttr attrs_;
+  std::vector<Expression> dims_;
+  const ge::OutDataAnchor *dst_;
+  std::vector<std::vector<Expression>> input_dims_;
+};
+
+class StoreConv2DOp : public LoopOp {
+ public:
+  explicit StoreConv2DOp(const ge::OutDataAnchor *dst, std::vector<LoopOpPtr> inputs, Conv2DAttr conv2d_attr,
+                         std::vector<Expression> dims, std::vector<std::vector<Expression>> input_dims)
+      : LoopOp(std::move(inputs)),
+        attrs_(std::move(conv2d_attr)),
+        dims_(std::move(dims)),
+        dst_(dst),
+        input_dims_(input_dims) {}
+
+  [[nodiscard]] graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex = index;
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    std::vector<CseVar> conv_inputs;
+    conv_inputs.reserve(inputs_.size());
+    for (const auto &input : inputs_) {
+      conv_inputs.push_back(ctx.Get(input));
+    }
+    const std::string target = BufferName(dst_);
+    Ops()->SetBufferSrc(target, dst_);
+    auto result = Ops()->StoreConv2D(target, conv_inputs, TensorLoopDesc(dims_, ContiguousStrides(dims_)), attrs_,
+                              {attrs_.output_dtype});
+    return result;
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.StoreConv2D";
+    return kType;
+  }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<StoreConv2DOp>(*this);
+  };
+
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
+    return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(\"";
+    ss << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
+    ss << loop::StrJoin(var_names) << ", strides=[" << loop::StrJoin(attrs_.strides) << "], "
+       << "pads=[" << loop::StrJoin(attrs_.pads) << "], dilations=[" << loop::StrJoin(attrs_.dilations) << "], "
+       << "groups=" << attrs_.groups << ", padding=" << attrs_.padding << ")";
+    return ss.str();
+  }
+
+  graphStatus RealizeImpl() override;
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                   std::vector<DataType> &expect_output_dtypes) const override {
+    (void)input_dtypes;
+    expect_output_dtypes.emplace_back(attrs_.output_dtype);
+    return true;
+  }
+
+ private:
+  [[nodiscard]] std::string Buffer() const {
+    return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
+  }
+
+  Conv2DAttr attrs_;
   std::vector<Expression> dims_;
   const ge::OutDataAnchor *dst_;
   std::vector<std::vector<Expression>> input_dims_;

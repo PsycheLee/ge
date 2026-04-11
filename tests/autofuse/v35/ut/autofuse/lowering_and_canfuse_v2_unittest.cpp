@@ -16,6 +16,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
 
 #include "pattern_fusion/pattern_fusion.h"
 #include "lowering/asc_lowerer/loop_api.h"
@@ -69,6 +70,7 @@ es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<i
   result.GetEsbTensor()->GetProducer()->GetOpDesc()->SetType(ge::CONSTANT);
   return result;
 }
+
 }  // namespace
 
 class UTestLoweringAndCanfuseV2 : public testing::Test {
@@ -79,6 +81,7 @@ class UTestLoweringAndCanfuseV2 : public testing::Test {
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_split = true;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_matmul = true;
+    AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_conv = true;
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
@@ -2666,4 +2669,5 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherGatherConcatFuse) {
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
+
 }  // namespace ge
