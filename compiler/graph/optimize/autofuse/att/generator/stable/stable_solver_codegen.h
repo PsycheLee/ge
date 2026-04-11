@@ -11,10 +11,11 @@
 #ifndef COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_ATT_GENERATOR_STABLE_STABLE_SOLVER_CODEGEN_H_
 #define COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_ATT_GENERATOR_STABLE_STABLE_SOLVER_CODEGEN_H_
 
+#include <cstdint>
 #include <map>
 #include <string>
 
-#include "graph/status.h"
+#include "graph/ge_error_codes.h"
 #include "generator/stable/stable_codegen_context.h"
 
 namespace ge {
@@ -23,7 +24,8 @@ namespace att {
 
 class StableSolverCodegen {
  public:
-  Status Generate(const StableCodegenContext &ctx, std::map<std::string, std::string> &stable_solver_files) const;
+  uint32_t Generate(const StableCodegenContext &ctx,
+                    std::map<std::string, std::string> &stable_solver_files) const;
 };
 
 }  // namespace att

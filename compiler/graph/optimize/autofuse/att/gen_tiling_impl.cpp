@@ -153,7 +153,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
   }
 }
 
-bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
+bool GenTilingImplAutoFuseV3(const std::string &op_name, const ::ascir::FusedScheduledResult &fused_schedule_result,
                              std::map<std::string, std::string> &options,
                              std::map<std::string, std::string> &tiling_func, bool is_inductor_scene) {
   StableSplitTilingResult tiling_result;
@@ -165,7 +165,7 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
 }
 
 bool GenTilingImplAutoFuseV3StableSplit(const std::string &op_name,
-                                        const ascir::FusedScheduledResult &fused_schedule_result,
+                                        const ::ascir::FusedScheduledResult &fused_schedule_result,
                                         std::map<std::string, std::string> &options,
                                         StableSplitTilingResult &tiling_result,
                                         bool is_inductor_scene) {
@@ -208,8 +208,8 @@ bool GenTilingImplAutoFuseV3StableSplit(const std::string &op_name,
   GE_ASSERT_TRUE(tiling_result.nonstable_files.find(kTilingHeadIdentify) != tiling_result.nonstable_files.cend(),
                  "Get tiling func failed.");
 
-  StableCodegenContext stable_ctx;
-  StableSolverCodegen stable_codegen;
+  ge::autofuse::att::StableCodegenContext stable_ctx;
+  ge::autofuse::att::StableSolverCodegen stable_codegen;
   GE_ASSERT_SUCCESS(stable_codegen.Generate(stable_ctx, tiling_result.stable_solver_files),
                     "Generate stable solver files failed.");
   return true;
