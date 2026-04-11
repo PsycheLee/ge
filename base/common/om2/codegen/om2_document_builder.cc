@@ -13,11 +13,14 @@
 #include <map>
 #include <unordered_map>
 
+#include "common/file_constant_utils/file_constant_utils.h"
+#include "common/ge_common/string_util.h"
 #include "common/om2/codegen/om2_codegen_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/om2/codegen/task_code_handler/task_code_handler.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "framework/common/types.h"
 
 namespace ge {
 namespace {
@@ -58,7 +61,8 @@ Status Om2DocumentBuilder::BuildHostArgsOffsets(const std::multimap<uint64_t, ui
   return SUCCESS;
 }
 
-Status Om2DocumentBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc, Om2Document &doc) {
+Status Om2DocumentBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc, Om2Document &doc,
+                                                    Om2ConstMetas &const_metas) {
   GE_ASSERT_NOTNULL(op_desc);
   const vector_bit_t &v_is_input_const = op_desc->GetIsInputConst();
   for (size_t input_idx = 0U; input_idx < op_desc->GetAllInputsSize(); ++input_idx) {
@@ -74,9 +78,18 @@ Status Om2DocumentBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc, Om
     if (weight_offset_to_varname_.find(data_offset) != weight_offset_to_varname_.end()) {
       continue;
     }
-    const std::string var_name = "const_" + std::to_string(weight_offset_to_varname_.size());
-    doc.const_inputs.push_back(ConstInputEntry{data_offset, var_name});
+    int64_t tensor_size = 0;
+    GE_CHK_STATUS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size));
+    const size_t const_index = const_metas.size();
+    const std::string var_name = "const_" + std::to_string(const_index);
+    doc.const_inputs.push_back(ConstInputEntry{const_index, var_name});
     weight_offset_to_varname_.emplace(data_offset, var_name);
+    const_metas.push_back(Om2ConstMeta{const_index,
+                                       "INTERNAL",
+                                       std::string("constant_") + std::to_string(const_index),
+                                       data_offset,
+                                       tensor_size,
+                                       ""});
   }
   return SUCCESS;
 }
@@ -136,16 +149,19 @@ Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model,
 }
 
 Status Om2DocumentBuilder::Build(const GeModelPtr &model, const std::vector<TaskCodeHandlerPtr> &task_generators,
-                                 Om2Document &doc) {
+                                 Om2Document &doc, Om2ConstMetas &const_metas) {
   op_desc_by_index_.clear();
   op_id_to_input_edges_.clear();
   weight_offset_to_varname_.clear();
+  fileconst_output_offset_to_varname_.clear();
+  const_metas.clear();
   GE_ASSERT_SUCCESS(BuildOpDescLookup(model));
   GE_ASSERT_SUCCESS(BuildOpInputEdges(model));
   GE_ASSERT_SUCCESS(BuildModelInfo(model, doc));
   GE_ASSERT_SUCCESS(BuildRuntimeResource(model, doc));
   GE_ASSERT_SUCCESS(BuildModelIo(model, doc));
-  GE_ASSERT_SUCCESS(BuildConstInputs(model, task_generators, doc));
+  GE_ASSERT_SUCCESS(BuildFileConstInputs(model, doc, const_metas));
+  GE_ASSERT_SUCCESS(BuildConstInputs(model, task_generators, doc, const_metas));
   GE_ASSERT_SUCCESS(BuildKernelRegistry(model, task_generators, doc));
   GE_ASSERT_SUCCESS(BuildTaskSemantics(model, task_generators, doc));
   GE_ASSERT_SUCCESS(AggregateArgsTable(task_generators, doc));
@@ -289,7 +305,7 @@ Status Om2DocumentBuilder::BuildModelIo(const GeModelPtr &model, Om2Document &do
 
 Status Om2DocumentBuilder::BuildConstInputs(const GeModelPtr &model,
                                             const std::vector<TaskCodeHandlerPtr> &task_generators,
-                                            Om2Document &doc) {
+                                            Om2Document &doc, Om2ConstMetas &const_metas) {
   GE_ASSERT_NOTNULL(model);
   const auto &model_task_def = model->GetModelTaskDefPtr();
   GE_ASSERT_NOTNULL(model_task_def);
@@ -308,7 +324,63 @@ Status Om2DocumentBuilder::BuildConstInputs(const GeModelPtr &model,
     const auto op_desc_it = op_desc_by_index_.find(op_index);
     GE_ASSERT_TRUE(op_desc_it != op_desc_by_index_.end(), "[OM2] Failed to find op_desc by op_index %" PRId64 ".",
                    op_index);
-    GE_ASSERT_SUCCESS(CollectConstInputsFromOp(op_desc_it->second, doc));
+    GE_ASSERT_SUCCESS(CollectConstInputsFromOp(op_desc_it->second, doc, const_metas));
+  }
+  return SUCCESS;
+}
+
+Status Om2DocumentBuilder::BuildFileConstInputs(const GeModelPtr &model, Om2Document &doc,
+                                                Om2ConstMetas &const_metas) {
+  GE_ASSERT_NOTNULL(model);
+  const auto compute_graph = model->GetGraph();
+  GE_ASSERT_NOTNULL(compute_graph);
+
+  std::map<std::string, std::string> file_id_to_path_map;
+  GE_ASSERT_SUCCESS(FileConstantUtils::GetFileIdToPathMapFromOption(file_id_to_path_map));
+
+  std::string combined_file_path;
+  bool has_file_const = false;
+  bool is_combined = true;
+  std::vector<size_t> file_const_meta_indices;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    if (op_desc->GetType() != FILECONSTANT) {
+      continue;
+    }
+    std::string file_path;
+    size_t offset = 0U;
+    size_t length = 0U;
+    GE_ASSERT_SUCCESS(FileConstantUtils::GetFilePath(op_desc, file_id_to_path_map, file_path, offset, length));
+    if (!has_file_const) {
+      combined_file_path = file_path;
+      has_file_const = true;
+    } else if (is_combined && (combined_file_path != file_path)) {
+      is_combined = false;
+      for (const auto meta_index : file_const_meta_indices) {
+        const_metas[meta_index].external = "INDIVIDUAL";
+      }
+    }
+
+    const auto output_desc = op_desc->GetOutputDescPtr(0U);
+    GE_ASSERT_NOTNULL(output_desc);
+    int64_t tensor_size = 0;
+    GE_ASSERT_SUCCESS(TensorUtils::GetTensorSizeInBytes(*output_desc, tensor_size));
+    const auto output_offsets = op_desc->GetOutputOffset();
+    GE_ASSERT_TRUE(!output_offsets.empty(), "[OM2] FileConstant output offset is empty, op=%s",
+                   op_desc->GetName().c_str());
+    const size_t const_index = const_metas.size();
+    const std::string var_name = "const_" + std::to_string(const_index);
+    doc.const_inputs.push_back(ConstInputEntry{const_index, var_name});
+    fileconst_output_offset_to_varname_.emplace(output_offsets[0U], var_name);
+    const_metas.push_back(Om2ConstMeta{const_index,
+                                       is_combined ? "COMBINED" : "INDIVIDUAL",
+                                       StringUtils::GetFileName(file_path),
+                                       static_cast<int64_t>(offset),
+                                       tensor_size,
+                                       op_desc->GetName()});
+    file_const_meta_indices.push_back(const_index);
   }
   return SUCCESS;
 }
@@ -427,7 +499,8 @@ Status Om2DocumentBuilder::BuildTaskSemantics(const GeModelPtr &model,
     TaskSemanticContributeContext context{
         task_type,                  task_def,                       op_index,
         op_desc,                    &doc.runtime,                   &doc.model_io,
-        &doc.kernel_registry.func_handle_indices, &weight_offset_to_varname_, &op_id_to_input_edges_,
+        &doc.kernel_registry.func_handle_indices, &weight_offset_to_varname_,
+        &fileconst_output_offset_to_varname_, &op_id_to_input_edges_,
         &next_args_table_index,     &next_host_args_offset,         &doc.aicpu_task_count};
     GE_ASSERT_SUCCESS(task_generator->Contribute(context));
   }

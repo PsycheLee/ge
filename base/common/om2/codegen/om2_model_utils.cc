@@ -115,12 +115,25 @@ Status Om2ModelUtils::ResolveInputVarName(std::unordered_map<int64_t, OpInputEdg
   return SUCCESS;
 }
 
+bool Om2ModelUtils::GetFileConstInputVarName(
+    const int64_t input_offset,
+    const std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname,
+    std::string &input_ptr_name) {
+  const auto iter = fileconst_output_offset_to_varname.find(input_offset);
+  if (iter == fileconst_output_offset_to_varname.end()) {
+    return false;
+  }
+  input_ptr_name = iter->second;
+  return true;
+}
+
 Status Om2ModelUtils::ResolveInputAddrs(const TaskSemanticContributeContext &context,
                                         std::vector<AddrSemantic> &input_addrs) {
   GE_ASSERT_NOTNULL(context.op_desc);
   GE_ASSERT_NOTNULL(context.runtime);
   GE_ASSERT_NOTNULL(context.model_io);
   GE_ASSERT_NOTNULL(context.weight_offset_to_varname);
+  GE_ASSERT_NOTNULL(context.fileconst_output_offset_to_varname);
   GE_ASSERT_NOTNULL(context.op_id_to_input_edges);
   size_t input_offset_index = 0U;
   for (size_t i = 0U; i < context.op_desc->GetAllInputsSize(); ++i) {
@@ -156,6 +169,19 @@ Status Om2ModelUtils::ResolveInputAddrs(const TaskSemanticContributeContext &con
       input_addrs.push_back(std::move(input_addr));
       ++input_offset_index;
       continue;
+    }
+
+    if (input_offset_index < input_offsets.size()) {
+      const int64_t input_offset = input_offsets[input_offset_index];
+      if (GetFileConstInputVarName(input_offset, *context.fileconst_output_offset_to_varname,
+                                   input_addr.symbol_hint)) {
+        input_addr.kind = AddrValueKind::kConstTensor;
+        input_addr.mem_offset = input_offset;
+        input_addr.is_reused_from_upstream = true;
+        input_addrs.push_back(std::move(input_addr));
+        ++input_offset_index;
+        continue;
+      }
     }
 
     uint64_t memory_type = RT_MEMORY_DEFAULT;

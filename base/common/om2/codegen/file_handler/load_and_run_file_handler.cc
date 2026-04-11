@@ -230,7 +230,7 @@ MethodDef *LoadAndRunFileHandler::BuildLoadMethod() {
 Status LoadAndRunFileHandler::BuildLoadBody(std::vector<BodyItem> &body) {
   body.push_back(dev_ext_info_mem_ptrs_.Attr("resize")(static_cast<int>(om2_doc_.aicpu_task_count)));
   for (const auto &entry : om2_doc_.const_inputs) {
-    body.push_back(ast_.VarDecl("auto", entry.var_name, GetAddr(total_weight_mem_ptr_, static_cast<int>(entry.weight_offset))));
+    body.push_back(ast_.VarDecl("auto", entry.var_name, constants_[static_cast<int>(entry.const_index)]));
   }
   for (const auto &task_code_handler : task_code_handlers_) {
     GE_ASSERT_NOTNULL(task_code_handler);
