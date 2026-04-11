@@ -870,11 +870,11 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 
 ### 9.2 borrowed handle
 
-运行时从 C++ 回传给 Python 的 `Graph`、`Node`、`Tensor` 很多都不应由 Python 析构。现有 `Graph._create_from()` 默认拥有句柄，这会导致双释放风险。V1 需要支持：
+运行时从 C++ 回传给 Python 的 `Graph`、`Node`、`Tensor` 很多都不应由 Python 析构。当前 `Graph._create_from(handle, owns_handle, owner)` 已支持 borrowed / non-owning 形态，bridge 在执行期通过：
 
-- `_create_from(handle, owns_handle=False)`
+- `_create_from(handle, owns_handle=False, owner=...)`
 
-或等价 borrowed 模式。
+把 runtime `GraphPtr` 映射为正式 `ge.graph.Graph` 视图，并用 `owner` 持有创建期 token，避免 Python wrapper 提前析构后把底层 runtime graph 误释放。
 
 ## 10. 打包与发布设计
 
@@ -1518,7 +1518,7 @@ V1 最终建议按以下维度做总体验收：
 ## 15. 风险与关注点
 
 - `CreateFusionPassFn` 如果直接改成 `std::function`，可能引入 `dlclose` 与全局析构顺序耦合风险，优先采用“函数指针 + TLS 创建上下文 + 进程级注册表”的方案。
-- 当前 `Graph._create_from()` 默认拥有句柄，必须先修 borrowed 语义，否则运行时会有双释放风险。
+- `Graph` borrowed wrapper 已经落地，但后续新增运行时 wrapper 仍必须遵守“默认不接管 runtime 句柄所有权”的约束，避免再次引入双释放风险。
 - 本地开发环境是 Python 3.13，而正式 wheel 规划是 `cp39-cp312`，本地验证必须依赖 fallback 或开发态编译。
 - V1 需要在文档和实现中明确区分两类 native 策略：`ge.graph` 继续沿用 ctypes/C wrapper，Python pass bridge 采用 `pybind11`。
 - 如果继续把更多 Python 版本敏感逻辑直接编进 `ge_compiler.so`，后续 bridge artifact set 与 fallback 的演进空间会被压缩；因此后续实现必须把版本差异收敛到可替换的 `libge_python_pass_bridge.so` / `_ge_pass_native.so` 中。

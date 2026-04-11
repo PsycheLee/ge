@@ -98,8 +98,11 @@ class Graph:
             handle: ctypes.c_void_p,
             owns_handle: bool = True,
             owner: Optional[Any] = None) -> 'Graph':
-        """Create Graph object from C++ pointer.(internal use only by e.g GraphBuilder.build_and_reset(),
-         do not use this method directly)
+        """Create Graph object from C++ pointer.
+
+        Internal helper used by GraphBuilder and Python pass bridge borrowed views.
+        Do not call this method directly unless you also understand the underlying
+        handle ownership model.
 
         Args:
             handle: C++ Graph object pointer.

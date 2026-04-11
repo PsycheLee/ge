@@ -21,7 +21,7 @@
 
 ## 3. 当前三件最高优先级
 
-- [ ] A 完成 `Graph` borrowed 语义与 `BuildPythonGraph()` 正式化
+- [x] A 完成 `Graph` borrowed 语义与 `BuildPythonGraph()` 正式化
 - [ ] B 完成 `PassContext` 的稳定 Python 接口与 `_ge_pass_native.so` 首版接入
 - [ ] A+B 用统一 sample 完成 `FusionBasePass` 阶段验收
 
@@ -32,7 +32,7 @@
 - [x] Python `FusionBasePass` 的最小注册 / 创建 / 执行 / 销毁闭环已打通
 - [x] 发现机制已先收敛到 `ASCEND_GE_PY_PASS_PATH`
 - [x] 独立 `libge_python_pass_bridge.so` 已拆出并接入主链
-- [ ] Python pass 收到的 `graph` 为正式 `ge.graph.Graph`
+- [x] Python pass 收到的 `graph` 为正式 `ge.graph.Graph`
 - [ ] Python pass 收到的 `context` 为正式 `PassContext`
 - [ ] 测试内正式 sample 已统一到可复用路径
 - [ ] 阶段验收文档、用例和清单全部收口
@@ -45,9 +45,9 @@
 - [x] 独立 `libge_python_pass_bridge.so`、bridge C ABI、loader `dlopen` 链路
 - [x] `FusionBasePass` gtest / 定向端到端验证
 - [x] `ut_fusion_pass_executor_utest` 工程依赖已收敛，`es_ge_test` 仅保留链接依赖，不再手工维护额外 include 路径
-- [ ] `Graph._create_from(handle, owns_handle, owner)` borrowed / non-owning 语义
-- [ ] `BuildPythonGraph()` 改为正式构造 `ge.graph.Graph`
-- [ ] 相关 gtest / Python sample 从 `graph['name']` 切换到 `graph.name`
+- [x] `Graph._create_from(handle, owns_handle, owner)` borrowed / non-owning 语义
+- [x] `BuildPythonGraph()` 改为正式构造 `ge.graph.Graph`
+- [x] 相关 gtest / pytest 已从 dict graph 切换到正式 `Graph` / `graph.name`
 - [ ] `FusionBasePass` 阶段的最终验收收口
 
 ### 4.3 B 子目标

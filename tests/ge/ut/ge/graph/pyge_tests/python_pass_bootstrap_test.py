@@ -22,14 +22,18 @@ try:
     bridge = importlib.import_module("ge.pass._bridge")
     bootstrap = importlib.import_module("ge.pass.bootstrap")
     passes = importlib.import_module("ge.passes")
+    graph_module = importlib.import_module("ge.graph")
 except ImportError as exc:
     pytest.skip(f"无法导入 ge pass 模块: {exc}", allow_module_level=True)
+
+Graph = graph_module.Graph
 
 
 def _write_python_pass_module(dir_path: Path, module_name: str, pass_name: str) -> Path:
     file_path = dir_path / f"{module_name}.py"
     file_path.write_text(textwrap.dedent(f"""
         from ge.passes import FusionBasePass, PassStage, register_fusion_pass
+        from ge.graph import Graph
 
         @register_fusion_pass(name="{pass_name}", stage=PassStage.AFTER_INFER_SHAPE)
         class {pass_name}(FusionBasePass):
@@ -37,9 +41,10 @@ def _write_python_pass_module(dir_path: Path, module_name: str, pass_name: str) 
                 self.counter = 0
 
             def run(self, graph, context):
+                assert isinstance(graph, Graph)
                 self.counter += 1
                 return {{
-                    "graph": graph,
+                    "graph_name": graph.name,
                     "context_pass_name": context.pass_name,
                     "counter": self.counter,
                 }}
@@ -92,15 +97,20 @@ def test_bridge_create_run_destroy_holder_from_env(tmp_path, monkeypatch):
     assert bridge.create_pass_holder(first_instance_id, descriptor_key)
     assert bridge.create_pass_holder(second_instance_id, descriptor_key)
 
-    first = bridge.run_fusion_base_pass(first_instance_id, graph={"name": "g1"}, context={"pass_name": "BridgePass"})
+    first_graph = Graph("g1")
+    second_graph = Graph("g2")
+    first = bridge.run_fusion_base_pass(first_instance_id, graph=first_graph, context={"pass_name": "BridgePass"})
     first_again = bridge.run_fusion_base_pass(first_instance_id,
-                                              graph={"name": "g1"},
+                                              graph=first_graph,
                                               context={"pass_name": "BridgePass"})
-    second = bridge.run_fusion_base_pass(second_instance_id, graph={"name": "g2"}, context={"pass_name": "BridgePass"})
+    second = bridge.run_fusion_base_pass(second_instance_id, graph=second_graph, context={"pass_name": "BridgePass"})
 
     assert first["counter"] == 1
+    assert first["graph_name"] == "g1"
     assert first_again["counter"] == 2
+    assert first_again["graph_name"] == "g1"
     assert second["counter"] == 1
+    assert second["graph_name"] == "g2"
     assert second["context_pass_name"] == "BridgePass"
     assert bridge.destroy_pass_holder(first_instance_id)
     assert bridge.destroy_pass_holder(second_instance_id)
