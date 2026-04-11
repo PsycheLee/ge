@@ -383,6 +383,52 @@ def test_compile_inner_uses_common_src_cache_root_for_stable_version(monkeypatch
     assert captured == [(expected_cache_dir, "stable_v_test", None, "Ascend910B", "")]
 
 
+def test_compile_inner_uses_single_ready_stable_version_when_argv_omits_it(monkeypatch, tmpdir, compile_adapter_module):
+    captured = []
+    cache_dir = str(tmpdir.mkdir("kernel_meta_parent"))
+    stable_version = "stable_solver_v_ready"
+    stable_root = compile_adapter_module.get_stable_solver_root(cache_dir, stable_version)
+    os.makedirs(stable_root, exist_ok=True)
+    compile_adapter_module.mark_stable_solver_ready(cache_dir, stable_version)
+
+    def fake_append(argv, cache_dir_arg, stable_version_arg, stable_solver_files=None, soc_version="Ascend910B", compile_options=""):
+        captured.append((cache_dir_arg, stable_version_arg, stable_solver_files, soc_version, compile_options))
+
+    monkeypatch.setattr(compile_adapter_module, "append_stable_solver_args", fake_append)
+    monkeypatch.setattr(compile_adapter_module, "get_current_build_config", lambda key: cache_dir, raising=False)
+
+    argv = [
+        "--graph_name=demo_graph",
+        "--output_file=demo_kernel.so",
+        "--soc_version=Ascend910B",
+    ]
+    temp_dir = str(tmpdir.mkdir("jit_tmp"))
+
+    compile_adapter_module.compile_inner("tiling_def", "host_tiling", "op_kernel", temp_dir, argv, None)
+
+    assert captured == [(cache_dir, stable_version, None, "Ascend910B", "")]
+
+
+def test_compile_inner_raises_when_multiple_ready_stable_versions_exist(monkeypatch, tmpdir, compile_adapter_module):
+    cache_dir = str(tmpdir.mkdir("kernel_meta_parent"))
+    for stable_version in ["stable_solver_v_a", "stable_solver_v_b"]:
+        stable_root = compile_adapter_module.get_stable_solver_root(cache_dir, stable_version)
+        os.makedirs(stable_root, exist_ok=True)
+        compile_adapter_module.mark_stable_solver_ready(cache_dir, stable_version)
+
+    monkeypatch.setattr(compile_adapter_module, "get_current_build_config", lambda key: cache_dir, raising=False)
+
+    argv = [
+        "--graph_name=demo_graph",
+        "--output_file=demo_kernel.so",
+        "--soc_version=Ascend910B",
+    ]
+    temp_dir = str(tmpdir.mkdir("jit_tmp"))
+
+    with pytest.raises(RuntimeError):
+        compile_adapter_module.compile_inner("tiling_def", "host_tiling", "op_kernel", temp_dir, argv, None)
+
+
 @pytest.fixture(scope="module")
 def compile_adapter_module():
     _stub_module("asc_op_compile_base")

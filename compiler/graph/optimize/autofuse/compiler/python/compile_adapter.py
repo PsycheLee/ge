@@ -456,15 +456,34 @@ def get_stable_solver_cache_dir(args, temp_dir):
     return cache_dir or temp_dir
 
 
+def resolve_default_stable_solver_version(cache_dir: str) -> str:
+    if not cache_dir:
+        return ""
+    common_src_root = get_common_src_root(cache_dir)
+    if not os.path.isdir(common_src_root):
+        return ""
+    stable_versions = []
+    for entry in os.listdir(common_src_root):
+        if not entry.startswith("stable_solver_v_"):
+            continue
+        if is_stable_solver_ready(cache_dir, entry):
+            stable_versions.append(entry)
+    if len(stable_versions) > 1:
+        raise RuntimeError("Multiple ready stable solver versions found in common_src")
+    return stable_versions[0] if stable_versions else ""
+
+
 def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str], stable_solver_files=None):
     print("创建临时目录路径：", temp_dir)
     args = parse_compile_args(argv)
 
     args.graph_name = camel_to_snake(gen_valid_name(args.graph_name))
+    cache_dir = get_stable_solver_cache_dir(args, temp_dir)
     resolved_stable_version = resolve_stable_solver_version(args.stable_version, stable_solver_files,
                                                             args.soc_version, args.compile_options)
+    if not resolved_stable_version and stable_solver_files is None:
+        resolved_stable_version = resolve_default_stable_solver_version(cache_dir)
     if resolved_stable_version:
-        cache_dir = get_stable_solver_cache_dir(args, temp_dir)
         append_stable_solver_args(argv, cache_dir, resolved_stable_version, stable_solver_files,
                                   args.soc_version, args.compile_options)
 
