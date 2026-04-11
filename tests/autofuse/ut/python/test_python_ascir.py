@@ -336,6 +336,58 @@ class TestAutofuseLoadAbsStore():
         assert isinstance(stable_version, str)
         assert stable_version.startswith("stable_solver_v_")
 
+    def test_codegen_prepares_stable_artifact_before_return(self, monkeypatch):
+        import importlib.util
+        import sys
+        import types
+
+        tbe_module = sys.modules.get("tbe") or types.ModuleType("tbe")
+        common_module = sys.modules.get("tbe.common") or types.ModuleType("tbe.common")
+        buildcfg_module = types.ModuleType("tbe.common.buildcfg")
+        buildcfg_module.get_current_build_config = lambda key: ""
+        tbe_module.common = common_module
+        common_module.buildcfg = buildcfg_module
+        sys.modules["tbe"] = tbe_module
+        sys.modules["tbe.common"] = common_module
+        sys.modules["tbe.common.buildcfg"] = buildcfg_module
+
+        package = sys.modules.get("autofuse")
+        if package is not None and not hasattr(package, "ascendc_compile"):
+            ascendc_compile_module = types.ModuleType("autofuse.ascendc_compile")
+            ascendc_compile_module.str2bool = lambda value: str(value).lower() in ("true", "1", "yes", "y")
+            ascendc_compile_module.main = lambda *args, **kwargs: None
+            package.ascendc_compile = ascendc_compile_module
+            sys.modules["autofuse.ascendc_compile"] = ascendc_compile_module
+
+        module_name = "autofuse.compile_adapter"
+        module_path = os.path.join(PYF_PATH, "..", "..", "..", "..", "compiler", "graph", "optimize",
+                                   "autofuse", "compiler", "python", "compile_adapter.py")
+        spec = importlib.util.spec_from_file_location(module_name, module_path)
+        compile_adapter = importlib.util.module_from_spec(spec)
+        assert spec is not None and spec.loader is not None
+        spec.loader.exec_module(compile_adapter)
+        sys.modules[module_name] = compile_adapter
+
+        captured = {}
+
+        def fake_prepare(stable_solver_files, soc_version="Ascend910B", compile_options=""):
+            captured["stable_solver_files"] = stable_solver_files
+            return "stable_solver_v_mocked"
+
+        monkeypatch.setattr(compile_adapter, "prepare_inductor_stable_solver_artifact", fake_prepare, raising=False)
+
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        hint_graph = self.construct_graph()
+        impl_graphs = fuser.schedule(hint_graph)
+
+        _, _, _, stable_version = fuser.codegen(impl_graphs)
+
+        assert stable_version == "stable_solver_v_mocked"
+        assert "tiling_solver_types.h" in captured["stable_solver_files"]
+        assert "tiling_solver_class.h" in captured["stable_solver_files"]
+        assert "tiling_solver_func.cpp" in captured["stable_solver_files"]
+
     def test_device_code_generator(self):
         # 测试device_code_generator方法
         options = AutofuserOptions()
