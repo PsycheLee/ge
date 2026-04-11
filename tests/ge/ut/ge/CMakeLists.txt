@@ -938,6 +938,7 @@ target_compile_definitions(ut_fusion_pass_executor_utest PRIVATE
 target_link_options(ut_fusion_pass_executor_utest PRIVATE
     -Wl,--disable-new-dtags
     -Wl,-rpath,${CMAKE_CURRENT_LIST_DIR}
+    -Wl,-rpath,${CMAKE_BINARY_DIR}/compiler
 )
 
 target_link_libraries(ut_fusion_pass_executor_utest

@@ -60,8 +60,6 @@ class PatternFusionPass(FusionBasePass):
     def patterns(self) -> List[Any]:
         raise NotImplementedError("PatternFusionPass.patterns must be implemented")
 
-    def Patterns(self) -> List[Any]:  # noqa: N802
-        return self.patterns()
 
     def meet_requirements(self, match_result: MatchResult) -> bool:
         return True
@@ -72,9 +70,6 @@ class PatternFusionPass(FusionBasePass):
     def replacement(self, match_result: MatchResult) -> Any:
         raise NotImplementedError("PatternFusionPass.replacement must be implemented")
 
-    def Replacement(self, match_result: MatchResult) -> Any:  # noqa: N802
-        return self.replacement(match_result)
-
 
 class DecomposePass(FusionBasePass):
     """Python DecomposePass contract."""
@@ -84,11 +79,5 @@ class DecomposePass(FusionBasePass):
     def meet_requirements(self, node: Any) -> bool:
         return True
 
-    def MeetRequirements(self, node: Any) -> bool:  # noqa: N802
-        return self.meet_requirements(node)
-
     def replacement(self, node: Any) -> Any:
         raise NotImplementedError("DecomposePass.replacement must be implemented")
-
-    def Replacement(self, node: Any) -> Any:  # noqa: N802
-        return self.replacement(node)
