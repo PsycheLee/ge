@@ -11,18 +11,11 @@
 #ifndef CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_PYBIND_BRIDGE_H
 #define CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_PYBIND_BRIDGE_H
 
-#include <string>
-#include <vector>
-
 #include "ge/ge_api_types.h"
 
 namespace ge {
 namespace fusion {
-struct PythonPassPluginConfig {
-  std::vector<std::string> python_paths;
-};
-
-Status RegisterPythonFusionBasePassesFromPlugin(const PythonPassPluginConfig &config);
+Status RegisterPythonFusionBasePassesFromPlugin();
 void UnloadPythonFusionBasePasses();
 }  // namespace fusion
 }  // namespace ge
