@@ -781,3 +781,286 @@ TEST_F(UtestPackNotaskPass, pack_format_nhwc_public_success) {
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
   EXPECT_EQ(notask, true);
 }
+
+// 上游为 Variable 节点，InputCheck::IsPreNodeTypeValid 拒绝
+TEST_F(UtestPackNotaskPass, pack_pre_node_is_variable_fail) {
+  DEF_GRAPH(g1) {
+    auto var1 = OP_CFG(VARIABLE)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288})
+        .InCnt(0).OutCnt(1).Build("var_1");
+    auto var2 = OP_CFG(VARIABLE)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288})
+        .InCnt(0).OutCnt(1).Build("var_2");
+    auto pack = OP_CFG("Pack")
+        .InCnt(2).OutCnt(1).Build("pack");
+    pack->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
+    pack->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+    pack->MutableInputDesc(0)->SetOriginShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(0)->SetShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(1)->SetOriginFormat(FORMAT_ND);
+    pack->MutableInputDesc(1)->SetFormat(FORMAT_ND);
+    pack->MutableInputDesc(1)->SetOriginShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(1)->SetShape(GeShape({2048, 12288}));
+    CHAIN(NODE(var1)->EDGE(0, 0)->NODE(pack));
+    CHAIN(NODE(var2)->EDGE(0, 1)->NODE(pack));
+    ADD_OUTPUT(pack, 0);
+  };
+  auto train_graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 上游为 Constant 节点，InputCheck::IsPreNodeTypeValid 拒绝
+TEST_F(UtestPackNotaskPass, pack_pre_node_is_const_fail) {
+  DEF_GRAPH(g1) {
+    auto const1 = OP_CFG(CONSTANT)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288})
+        .InCnt(0).OutCnt(1).Build("const_1");
+    auto const2 = OP_CFG(CONSTANT)
+        .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288})
+        .InCnt(0).OutCnt(1).Build("const_2");
+    auto pack = OP_CFG("Pack")
+        .InCnt(2).OutCnt(1).Build("pack");
+    pack->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
+    pack->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+    pack->MutableInputDesc(0)->SetOriginShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(0)->SetShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(1)->SetOriginFormat(FORMAT_ND);
+    pack->MutableInputDesc(1)->SetFormat(FORMAT_ND);
+    pack->MutableInputDesc(1)->SetOriginShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(1)->SetShape(GeShape({2048, 12288}));
+    CHAIN(NODE(const1)->EDGE(0, 0)->NODE(pack));
+    CHAIN(NODE(const2)->EDGE(0, 1)->NODE(pack));
+    ADD_OUTPUT(pack, 0);
+  };
+  auto train_graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 上游节点含子图（IsPreNodeWithSubgraph），不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_pre_node_has_subgraph_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2048, 12288}, {2048, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+
+  auto relu_node = compute_graph->FindNode("relu_1");
+  auto relu_desc = relu_node->GetOpDesc();
+  (void)relu_desc->AddSubgraphName("branch");
+  (void)relu_desc->SetSubgraphInstanceName(0, "body");
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 上游 tensor 已被 lock（can_reused_for_pack_optimize=false），不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_pre_tensor_locked_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2048, 12288}, {2048, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+
+  auto relu_node = compute_graph->FindNode("relu_1");
+  auto output_tensor_desc = relu_node->GetOpDesc()->MutableOutputDesc(0);
+  (void)ge::AttrUtils::SetBool(output_tensor_desc, "can_reused_for_pack_optimize", false);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 上游输出同时连接 Pack 和 NetOutput（IsPreOutAnchorValidMultiRef），不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_pre_output_connect_netoutput_fail) {
+  DEF_GRAPH(g1) {
+    auto data1 = OP_DATA(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288}).Build("data_1");
+    auto data2 = OP_DATA(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288}).Build("data_2");
+    auto relu1 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu_1");
+    relu1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
+    relu1->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
+    relu1->MutableOutputDesc(0)->SetOriginShape(GeShape({2048, 12288}));
+    relu1->MutableOutputDesc(0)->SetShape(GeShape({2048, 12288}));
+    auto relu2 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu_2");
+    relu2->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
+    relu2->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
+    relu2->MutableOutputDesc(0)->SetOriginShape(GeShape({2048, 12288}));
+    relu2->MutableOutputDesc(0)->SetShape(GeShape({2048, 12288}));
+    auto pack = OP_CFG("Pack").InCnt(2).OutCnt(1).Build("pack");
+    pack->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
+    pack->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+    pack->MutableInputDesc(0)->SetOriginShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(0)->SetShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(1)->SetOriginFormat(FORMAT_ND);
+    pack->MutableInputDesc(1)->SetFormat(FORMAT_ND);
+    pack->MutableInputDesc(1)->SetOriginShape(GeShape({2048, 12288}));
+    pack->MutableInputDesc(1)->SetShape(GeShape({2048, 12288}));
+    auto netoutput = OP_CFG(NETOUTPUT).InCnt(2).OutCnt(1).Build("output");
+    // relu1 的 output 0 同时连到 pack.in0 和 netoutput.in0
+    CHAIN(NODE(data1)->NODE(relu1)->EDGE(0, 0)->NODE(pack));
+    CHAIN(NODE(relu1)->EDGE(0, 0)->NODE(netoutput));
+    CHAIN(NODE(data2)->NODE(relu2)->EDGE(0, 1)->NODE(pack));
+    CHAIN(NODE(pack)->EDGE(0, 1)->NODE(netoutput));
+  };
+  auto train_graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 上游节点有 continuous_output 属性，不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_pre_node_continuous_output_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2048, 12288}, {2048, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+  auto relu_node = compute_graph->FindNode("relu_1");
+  (void)ge::AttrUtils::SetBool(relu_node->GetOpDesc(), ge::ATTR_NAME_CONTINUOUS_OUTPUT, true);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 上游节点有 reference 属性，不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_pre_node_reference_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2048, 12288}, {2048, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+  auto relu_node = compute_graph->FindNode("relu_1");
+  (void)ge::AttrUtils::SetBool(relu_node->GetOpDesc(), ge::ATTR_NAME_REFERENCE, true);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 上游节点已有 output_reuse_input 属性（虚拟算子标识），不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_pre_node_output_reuse_input_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2048, 12288}, {2048, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+  auto relu_node = compute_graph->FindNode("relu_1");
+  (void)ge::AttrUtils::SetBool(relu_node->GetOpDesc(), ge::ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 上游节点已有 nopadding_continuous_input 属性（虚拟算子标识），不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_pre_node_nopadding_continuous_input_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2048, 12288}, {2048, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+  auto relu_node = compute_graph->FindNode("relu_1");
+  (void)ge::AttrUtils::SetBool(relu_node->GetOpDesc(), ge::ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// FRACTAL_NZ 下 ori_shape[axis] 非 align_shape[axis] 倍数（D4 padding 不对齐），不应标记NoTask
+// ori={1, 30} FP16 FRACTAL_NZ 会将 N=30 对齐到 32、M=1 对齐到 16；
+// axis=1 走 CheckDimForInput，最终在 CheckDimAlignment 触发 30 % 32 != 0 失败。
+TEST_F(UtestPackNotaskPass, pack_fractal_nz_padding_mismatch_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_FRACTAL_NZ, FORMAT_ND, {1, 30}, {1, 2, 16, 16});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 1);
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+// 两个上游输出的 mem_type 不一致（一个带 special 类型，一个默认 HBM），不应标记NoTask
+TEST_F(UtestPackNotaskPass, pack_input_mem_type_mismatch_fail) {
+  auto train_graph =
+      BuildPackGraph(FORMAT_ND, FORMAT_ND, {2048, 12288}, {2048, 12288});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto pack_node = compute_graph->FindNode("pack");
+  auto op_desc = pack_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "axis", 0);
+
+  // 仅 relu_1 的 output_mem_type_list 设成 special 类型(L2)，
+  // relu_2 未设置即默认 HBM；IsSameInputMemType 的集合大小变为 2 → 拒绝。
+  // LxFusionCheck 仅检查 Pack 自身的 input/output mem_type_list，不会被此设置触发。
+  auto relu_node = compute_graph->FindNode("relu_1");
+  (void)ge::AttrUtils::SetListInt(relu_node->GetOpDesc(), ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST,
+      std::vector<int64_t>{static_cast<int64_t>(RT_MEMORY_L2)});
+
+  PackNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
