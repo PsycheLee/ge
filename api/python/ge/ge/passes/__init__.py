@@ -15,7 +15,7 @@ __all__ = [
     "DecomposePass",
     "FusionBasePass",
     "MatchResult",
-    "PassContext",
+    # "PassContext",
     "PassStage",
     "PatternFusionPass",
     "clear_registered_passes",
