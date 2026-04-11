@@ -28,6 +28,7 @@ struct PythonFusionBasePassBridgeApi {
   Status (*register_fusion_base_passes)(const PythonPassPluginConfig *config,
                                         const PythonFusionBasePassRegistrar *registrar);
   void (*reset_bridge_state)();
+  void (*finalize_interpreter)();
 };
 
 constexpr uint32_t kPythonFusionBasePassBridgeAbiVersion = 1U;
