@@ -94,7 +94,7 @@ bool Om2CodegenUtils::IsAICoreKernel(const ge::ccKernelType kernel_type) {
 
 bool Om2CodegenUtils::IsUnsupportedNodeType(const std::string &type) {
   return ((type == VARIABLE) || (type == CONSTANTOP) || (type == CONSTPLACEHOLDER) || (type == QUEUE_DATA)
-          || (type == FILECONSTANT) || (type == REFDATA) || (type == QUEUE_DATA) || (type == "SuperKernel"));
+          || (type == REFDATA) || (type == QUEUE_DATA) || (type == "SuperKernel"));
 }
 
 bool Om2CodegenUtils::IsNeedAtomicCleanTask(const OpDescPtr &op_desc) {

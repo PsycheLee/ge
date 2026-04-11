@@ -21,7 +21,8 @@ MethodDef *ResourcesFileHandler::BuildOm2ModelConstructor() {
   auto bin_data = ast_.Var("const void **", "bin_data");
   auto bin_size = ast_.Var("size_t *", "bin_size");
   auto bin_num = ast_.Var("size_t", "bin_num");
-  auto host_weight_mem_ptr = ast_.Var("void *", "host_weight_mem_ptr");
+  auto constants = ast_.Var("void **", "constants");
+  auto work_ptr = ast_.Var("void *", "work_ptr");
   auto session_id = ast_.Var("uint64_t *", "session_id");
   auto i = ast_.Var("size_t", "i");
   std::vector<BodyItem> body = {
@@ -47,9 +48,9 @@ MethodDef *ResourcesFileHandler::BuildOm2ModelConstructor() {
     body.emplace_back(label_list_.Attr("resize")(static_cast<int>(runtime.label_num)));
   }
   return ast_.DefineMethod(
-      "Om2Model", "Om2Model", {bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id}, "",
-      {ast_.MemberInit("host_weight_mem_ptr_", host_weight_mem_ptr), ast_.MemberInit("session_id_", session_id),
-       ast_.MemberInit("kernel_id_", 0)},
+      "Om2Model", "Om2Model", {bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id}, "",
+      {ast_.MemberInit("constants_", constants), ast_.MemberInit("total_dev_mem_ptr_", work_ptr),
+       ast_.MemberInit("session_id_", session_id), ast_.MemberInit("kernel_id_", 0)},
       body);
 }
 
@@ -64,18 +65,7 @@ MethodDef *ResourcesFileHandler::BuildInitResourcesMethod() {
       ast_.Comment("1. 创建 model"),
       ChkStatus(AclmdlRIBuildBegin(model_handle_.Addr(), 0)),
       ast_.BlankLine(),
-      ast_.Comment("2. 申请内存"),
-      ChkStatus(AclrtMallocAlign32(total_dev_mem_ptr_.Addr(), static_cast<int>(om2_doc_.runtime.total_mem_size),
-                                   "ACL_MEM_MALLOC_HUGE_FIRST")),
-      ChkStatus(AclrtMallocAlign32(total_weight_mem_ptr_.Addr(), static_cast<int>(om2_doc_.runtime.total_weight_size),
-                                   "ACL_MEM_MALLOC_HUGE_FIRST")),
-      ast_.BlankLine(),
-      ast_.Comment("3. 下沉权重"),
-      ChkStatus(AclrtMemcpy(total_weight_mem_ptr_, static_cast<int>(om2_doc_.runtime.total_weight_size),
-                            host_weight_mem_ptr_, static_cast<int>(om2_doc_.runtime.total_weight_size),
-                            "ACL_MEMCPY_HOST_TO_DEVICE")),
-      ast_.BlankLine(),
-      ast_.Comment("4. 创建其他资源"),
+      ast_.Comment("2. 创建其他资源"),
   };
   const auto &runtime = om2_doc_.runtime;
   if (runtime.stream_num > 0U) {
@@ -157,8 +147,6 @@ MethodDef *ResourcesFileHandler::BuildReleaseResourcesMethod() {
   }
   auto i = ast_.Var("int", "i");
   body.emplace_back(ChkStatus(AclmdlRIDestroy(model_handle_)));
-  body.emplace_back(ChkStatus(AclrtFree(total_dev_mem_ptr_)));
-  body.emplace_back(ChkStatus(AclrtFree(total_weight_mem_ptr_)));
   body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < dev_ext_info_mem_ptrs_.Attr("size")(), ast_.PostInc(i), {
       ast_.If(dev_ext_info_mem_ptrs_[i] != nullptr, {ChkStatus(AclrtFree(dev_ext_info_mem_ptrs_[i]))}),
   }));

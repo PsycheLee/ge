@@ -76,7 +76,8 @@ ClassDecl *InterfaceFileHandler::BuildOm2ModelClass() {
       ast_.DeclareMethod("Om2Model",
                          {ast_.Var("const char **", "bin_files"), ast_.Var("const void **", "bin_data"),
                           ast_.Var("size_t *", "bin_size"), ast_.Var("size_t", "bin_num"),
-                          ast_.Var("void *", "host_weight_mem_ptr"), ast_.Var("uint64_t *", "session_id")},
+                          ast_.Var("void **", "constants"), ast_.Var("void *", "work_ptr"),
+                          ast_.Var("uint64_t *", "session_id")},
                          ""),
       ast_.DeclareMethod("~Om2Model", {}, ""),
       ast_.DeclareMethod("InitResources", {}, "aclError"),
@@ -92,7 +93,7 @@ ClassDecl *InterfaceFileHandler::BuildOm2ModelClass() {
                          "aclError"),
       ast_.DeclareMethod("ReleaseResources", {}, "aclError"),
       ast_.Private(),
-      ast_.Field("void *", "host_weight_mem_ptr_"),
+      ast_.Field("void **", "constants_"),
       ast_.Field("aclmdlRI", "model_handle_"),
   };
   if (runtime.kernel_bin_num > 0U) {
@@ -113,7 +114,6 @@ ClassDecl *InterfaceFileHandler::BuildOm2ModelClass() {
     items.push_back(ast_.Field("aclrtLabelList", "aclrt_label_list_"));
   }
   items.push_back(ast_.Field("void *", "total_dev_mem_ptr_"));
-  items.push_back(ast_.Field("void *", "total_weight_mem_ptr_"));
   items.push_back(ast_.Field("bool", "is_stream_list_bind_"));
   items.push_back(ast_.Field("std::unordered_map<std::string, BinDataInfo>", "bin_info_map_"));
   items.push_back(ast_.Field("Om2ArgsTable", "args_table_"));
@@ -131,7 +131,8 @@ std::vector<DeclNode *> InterfaceFileHandler::BuildExternalApiDecls() {
                             ast_.Var("const void **", "bin_data"),
                             ast_.Var("size_t *", "bin_size"),
                             ast_.Var("int", "bin_num"),
-                            ast_.Var("void *", "host_weight_mem_ptr"),
+                            ast_.Var("void **", "constants"),
+                            ast_.Var("void *", "work_ptr"),
                             ast_.Var("uint64_t *", "session_id")},
                            "aclError"),
       ast_.DeclareFunction("Om2ModelRunAsync",

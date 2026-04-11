@@ -40,6 +40,9 @@ class Om2ModelUtils {
   static Status ResolveInputVarName(std::unordered_map<int64_t, OpInputEdges> &op_id_to_input_edges,
                                     const ConstOpDescPtr &op_desc, int64_t op_index, size_t input_idx,
                                     size_t non_const_idx, std::string &input_ptr_name, bool &is_reused_from_upstream);
+  static bool GetFileConstInputVarName(int64_t input_offset,
+                                       const std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname,
+                                       std::string &input_ptr_name);
 };
 }  // namespace ge
 

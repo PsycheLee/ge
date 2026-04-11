@@ -636,7 +636,8 @@ Status BuildDocument(const GeRootModelPtr &ge_root_model, Om2Document &doc,
   }
 
   Om2DocumentBuilder builder;
-  GE_CHK_STATUS_RET(builder.Build(ge_model, task_generators, doc));
+  Om2ConstMetas const_metas;
+  GE_CHK_STATUS_RET(builder.Build(ge_model, task_generators, doc, const_metas));
   if (task_generators_out != nullptr) {
     *task_generators_out = task_generators;
   }
@@ -652,10 +653,16 @@ Status BuildDocumentWithTaskGenerators(const GeRootModelPtr &ge_root_model,
   const auto &ge_model = name_to_ge_model.begin()->second;
   GE_ASSERT_NOTNULL(ge_model);
   Om2DocumentBuilder builder;
-  return builder.Build(ge_model, task_generators, doc);
+  Om2ConstMetas const_metas;
+  return builder.Build(ge_model, task_generators, doc, const_metas);
 }
 
-Status BuildLegacyConstInputs(const GeRootModelPtr &ge_root_model, std::vector<ConstInputEntry> &const_inputs) {
+struct LegacyConstInputEntry {
+  int64_t weight_offset{0};
+  std::string var_name;
+};
+
+Status BuildLegacyConstInputs(const GeRootModelPtr &ge_root_model, std::vector<LegacyConstInputEntry> &const_inputs) {
   GE_ASSERT_NOTNULL(ge_root_model);
   const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   GE_ASSERT_TRUE(!name_to_ge_model.empty());
@@ -727,7 +734,7 @@ Status BuildLegacyConstInputs(const GeRootModelPtr &ge_root_model, std::vector<C
         continue;
       }
       const std::string var_name = "const_" + std::to_string(weight_offset_to_varname.size());
-      const_inputs.push_back(ConstInputEntry{data_offset, var_name});
+      const_inputs.push_back(LegacyConstInputEntry{data_offset, var_name});
       weight_offset_to_varname.emplace(data_offset, var_name);
     }
   }
@@ -937,7 +944,7 @@ Status BuildLegacyKernelLaunchAndArgsInfo(const GeRootModelPtr &ge_root_model,
   GE_ASSERT_SUCCESS(BuildLegacyOpInputEdges(compute_graph, op_id_to_input_edges));
 
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
-  std::vector<ConstInputEntry> const_inputs;
+  std::vector<LegacyConstInputEntry> const_inputs;
   GE_ASSERT_SUCCESS(BuildLegacyConstInputs(ge_root_model, const_inputs));
   for (const auto &entry : const_inputs) {
     weight_offset_to_varname.emplace(entry.weight_offset, entry.var_name);
@@ -1003,6 +1010,7 @@ Status BuildLegacyKernelLaunchAndArgsInfo(const GeRootModelPtr &ge_root_model,
     uint64_t semantic_args_table_index = args_table_index;
     uint64_t semantic_host_args_offset = next_host_args_offset;
     uint32_t semantic_aicpu_task_count = static_cast<uint32_t>(aicpu_task_index);
+    std::unordered_map<int64_t, std::string> fileconst_output_offset_to_varname;
     TaskSemanticContributeContext semantic_context{task_type,
                                                    task_def,
                                                    op_index,
@@ -1011,6 +1019,7 @@ Status BuildLegacyKernelLaunchAndArgsInfo(const GeRootModelPtr &ge_root_model,
                                                    &model_io_semantic,
                                                    &legacy_kernel_registry.func_handle_indices,
                                                    &weight_offset_to_varname,
+                                                   &fileconst_output_offset_to_varname,
                                                    &op_id_to_input_edges,
                                                    &semantic_args_table_index,
                                                    &semantic_host_args_offset,
@@ -1210,7 +1219,7 @@ TEST_F(Om2DocumentBuilderUt, BuildConstInputs_Ok) {
   ASSERT_EQ(BuildDocument(ge_root_model, doc), SUCCESS);
 
   ASSERT_EQ(doc.const_inputs.size(), 1U);
-  EXPECT_EQ(doc.const_inputs[0].weight_offset, 128);
+  EXPECT_EQ(doc.const_inputs[0].const_index, 0U);
   EXPECT_EQ(doc.const_inputs[0].var_name, "const_0");
 }
 
@@ -1219,12 +1228,12 @@ TEST_F(Om2DocumentBuilderUt, BuildConstInputs_FollowsTaskOrder_Ok) {
   ASSERT_NE(ge_root_model, nullptr);
   Om2Document doc;
   ASSERT_EQ(BuildDocument(ge_root_model, doc), SUCCESS);
-  std::vector<ConstInputEntry> legacy_const_inputs;
+  std::vector<LegacyConstInputEntry> legacy_const_inputs;
   ASSERT_EQ(BuildLegacyConstInputs(ge_root_model, legacy_const_inputs), SUCCESS);
 
   ASSERT_EQ(doc.const_inputs.size(), legacy_const_inputs.size());
   for (size_t i = 0U; i < doc.const_inputs.size(); ++i) {
-    EXPECT_EQ(doc.const_inputs[i].weight_offset, legacy_const_inputs[i].weight_offset);
+    EXPECT_EQ(doc.const_inputs[i].const_index, i);
     EXPECT_EQ(doc.const_inputs[i].var_name, legacy_const_inputs[i].var_name);
   }
 }

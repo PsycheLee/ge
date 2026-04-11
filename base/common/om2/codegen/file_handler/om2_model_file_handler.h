@@ -21,7 +21,7 @@ class Om2ModelFileHandler : public FileHandler {
   ~Om2ModelFileHandler() override = default;
 
  protected:
-  VarRef host_weight_mem_ptr_;
+  VarRef constants_;
   VarRef model_handle_;
   VarRef bin_handles_;
   VarRef func_handles_;
@@ -31,7 +31,6 @@ class Om2ModelFileHandler : public FileHandler {
   VarRef label_list_;
   VarRef aclrt_label_list_;
   VarRef total_dev_mem_ptr_;
-  VarRef total_weight_mem_ptr_;
   VarRef is_stream_list_bind_;
   VarRef bin_info_map_;
   VarRef args_table_;
