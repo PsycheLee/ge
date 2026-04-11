@@ -13,6 +13,8 @@
 
 """Private bridge for wiring Python Allocator objects to session C callbacks."""
 
+from typing import Dict
+
 from ge.allocator import Allocator, MemBlock
 
 from .pysession_wrapper import (
@@ -24,7 +26,7 @@ from .pysession_wrapper import (
 )
 
 # 防止 Python 回调对象被 GC 回收，C++ 析构时回调清理
-_prevent_gc: dict[int, "_AllocatorCCallbacks"] = {}
+_prevent_gc: Dict[int, "_AllocatorCCallbacks"] = {}
 
 
 class _AllocatorCCallbacks:
@@ -34,7 +36,7 @@ class _AllocatorCCallbacks:
         self._allocator = allocator
         # 存活期管理表：key 为传给 C++ 的整数 handle（id(blk)），value 为对应 MemBlock。
         # 持有引用防止 GC 回收；C++ 回调 free 时通过 handle 反查 blk 并释放。
-        self._blocks: dict[int, MemBlock] = {}
+        self._blocks: Dict[int, MemBlock] = {}
 
         def _malloc(_py_obj, size):
             blk = self._allocator.malloc(size)
