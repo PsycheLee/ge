@@ -20,7 +20,8 @@ from common import (
     create_input_tensors, run_graph,
 )
 
-def run_with_default_allocator(graph: Graph, session: Session) -> int:
+
+def run_with_default_allocator(ge_graph: Graph, session: Session) -> int:
     stream = None
     graph_added = False
     try:
@@ -32,7 +33,7 @@ def run_with_default_allocator(graph: Graph, session: Session) -> int:
         inputs = create_input_tensors()
 
         # 3. 添加并异步执行 Graph
-        session.add_graph(GRAPH_ID, graph)
+        session.add_graph(GRAPH_ID, ge_graph)
         graph_added = True
         device_outputs = session.run_graph_with_stream_async(GRAPH_ID, stream, list(inputs))
 

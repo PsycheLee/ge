@@ -93,16 +93,6 @@ class Session:
         """Deep copy is not supported."""
         raise RuntimeError("Session does not support deepcopy")
 
-    def _ensure_default_allocator(self, stream: int) -> None:
-        """Register a default allocator if none exists."""
-        if stream in self._default_allocator_streams or session_lib.GeApiWrapper_HasExternalAllocator(ctypes.c_void_p(stream)):
-            return
-        ret = session_lib.GeApiWrapper_Session_RegisterDefaultAllocator(
-            self._handle, ctypes.c_void_p(stream))
-        if ret != 0:
-            raise RuntimeError(f"Failed to register default allocator for stream {stream}")
-        self._default_allocator_streams.add(stream)
-
     def register_external_allocator(self, stream: int, allocator: Allocator) -> None:
         """Register a custom external allocator for the given stream.
 
@@ -214,3 +204,14 @@ class Session:
         if not output_tensors:
             raise RuntimeError(f"Failed to run graph with stream async, graph_id is {graph_id}")
         return [Tensor._create_from(output_tensors[i]) for i in range(tensor_num.value)]
+
+    def _ensure_default_allocator(self, stream: int) -> None:
+        """Register a default allocator if none exists."""
+        has_external = session_lib.GeApiWrapper_HasExternalAllocator(ctypes.c_void_p(stream))
+        if stream in self._default_allocator_streams or has_external:
+            return
+        ret = session_lib.GeApiWrapper_Session_RegisterDefaultAllocator(
+            self._handle, ctypes.c_void_p(stream))
+        if ret != 0:
+            raise RuntimeError(f"Failed to register default allocator for stream {stream}")
+        self._default_allocator_streams.add(stream)

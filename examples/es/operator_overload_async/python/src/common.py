@@ -45,9 +45,9 @@ def check_ret(name: str, ret: int) -> None:
 
 def build_overload_graph() -> Graph:
     builder = GraphBuilder("MakeAddGraph")
-    h1 = builder.create_input(index=0, name="input1", data_type=DataType.DT_FLOAT,  shape=[-1, 3])
-    h2 = builder.create_input(index=1, name="input2", data_type=DataType.DT_INT64,  shape=[-1, 3])
-    h3 = builder.create_input(index=2, name="input3", data_type=DataType.DT_INT64,  shape=[-1, 3])
+    h1 = builder.create_input(index=0, name="input1", data_type=DataType.DT_FLOAT, shape=[-1, 3])
+    h2 = builder.create_input(index=1, name="input2", data_type=DataType.DT_INT64, shape=[-1, 3])
+    h3 = builder.create_input(index=2, name="input3", data_type=DataType.DT_INT64, shape=[-1, 3])
     builder.set_graph_output(h1 + h2 + h3, 0)
     return builder.build_and_reset()
 

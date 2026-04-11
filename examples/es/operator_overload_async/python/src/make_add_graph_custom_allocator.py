@@ -37,7 +37,7 @@ class SampleAllocator(Allocator):
             raise RuntimeError(f"[SampleAllocator] free address failed, ret={ret}")
 
 
-def run_with_sample_allocator(graph: Graph, session: Session) -> int:
+def run_with_sample_allocator(sample_graph: Graph, session: Session) -> int:
     stream = None
     graph_added = False
     allocator_registered = False
@@ -56,7 +56,7 @@ def run_with_sample_allocator(graph: Graph, session: Session) -> int:
         inputs = create_input_tensors()
 
         # 4. 添加并异步执行 Graph
-        session.add_graph(GRAPH_ID, graph)
+        session.add_graph(GRAPH_ID, sample_graph)
         graph_added = True
         device_outputs = session.run_graph_with_stream_async(GRAPH_ID, stream, list(inputs))
 
