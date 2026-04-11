@@ -76,7 +76,14 @@ KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst) {
 namespace {
 void DropLowerResultIfNeeded(const std::shared_ptr<KernelBoxMeta> &meta, const ge::OutDataAnchorPtr &dst,
                              const LoopVar &result) {
-  // 暂时添加环境变量控制是否允许lowering成matmul
+  if (result.Op()->Type() == "ops.StoreConv2D" && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_conv) {
+    GELOGI(
+        "Drop lower result %s of %s as conv lowering disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=conv\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=conv\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
   if ((meta->type == FuseType::kCube) && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_matmul) {
     GELOGI(
         "Drop lower result %s of %s as disabled, you can enable it by setting "
@@ -499,6 +506,96 @@ KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
   }
 
   auto loop_var = LoopVar(std::make_shared<StoreMatMulOp>(dst.get(), input_buffers, matmul_attr, dims, input_dims));
+  return SetLoopKernel(dst, loop_var).Realize();
+}
+
+static bool IsValidConv2DInputs(const std::vector<ge::InDataAnchorPtr> &inputs) {
+  return inputs.size() >= 2 && inputs.size() <= 4;
+}
+
+KernelBox StoreConv2D(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                      const Conv2DAttr &conv2d_attr) {
+  std::cout << "[StoreConv2D] called for dst: " << BufferName(dst) << ", inputs.size(): " << inputs.size() << std::endl;
+  if (!IsValidConv2DInputs(inputs)) {
+    GELOGI("Drop lower result of %s as it has err inputs num=%zu", BufferName(dst).c_str(), inputs.size());
+    return StoreExtern(dst);
+  }
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  std::cout << "[StoreConv2D] dims.size(): " << dims.size() << std::endl;
+  for (size_t i = 0; i < dims.size(); i++) {
+    std::cout << "[StoreConv2D] dims[" << i << "]: " << SymbolicUtils::ToString(dims[i]) << std::endl;
+  }
+  if (dims.size() != 4) {
+    GELOGI("Drop lower result of %s as output shape dim=%zu not support", BufferName(dst).c_str(), dims.size());
+    return StoreExtern(dst);
+  }
+  std::vector<LoopOpPtr> input_buffers;
+  std::vector<std::vector<Expression>> input_dims;
+  input_dims.resize(inputs.size());
+  for (size_t i = 0; i < inputs.size(); i++) {
+    if ((inputs[i] == nullptr) || (inputs[i]->GetPeerOutAnchor() == nullptr)) {
+      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+      return StoreExtern(dst);
+    }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
+    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
+    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
+      GELOGI("Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+             BufferName(buffer).c_str());
+      return StoreExtern(dst);
+    }
+    // 1D inputs (like bias) or 0D inputs (like offset_w) are allowed
+    if (input_dims[i].size() != 4 && input_dims[i].size() != 1 && input_dims[i].size() != 0) {
+      GELOGI("Drop lower result of %s as input %zu dim=%zu not support", BufferName(dst).c_str(), i, input_dims[i].size());
+      return StoreExtern(dst);
+    }
+    std::cout << "[StoreConv2D] input_dims[" << i << "].size(): " << input_dims[i].size() << std::endl;
+    for (size_t j = 0; j < input_dims[i].size(); j++) {
+      std::cout << "[StoreConv2D] input_dims[" << i << "][" << j << "]: " << SymbolicUtils::ToString(input_dims[i][j]) << std::endl;
+    }
+  }
+  
+  // 计算最大维度并对齐所有输入（与 StoreMatMul 保持一致）
+  size_t max_dim = 0U;
+  for (size_t i = 0; i < inputs.size(); i++) {
+    if (input_dims[i].size() > max_dim) {
+      max_dim = input_dims[i].size();
+    }
+  }
+  for (size_t i = 0; i < inputs.size(); i++) {
+    if (input_dims[i].size() < max_dim) {
+      size_t diff = max_dim - input_dims[i].size();
+      for (size_t j = 0; j < diff; j++) {
+        input_dims[i].insert(input_dims[i].begin(), ge::Symbol(1));
+      }
+    }
+  }
+  std::cout << "[StoreConv2D] After alignment:" << std::endl;
+  std::cout << "[StoreConv2D] dims (output): ";
+  for (size_t i = 0; i < dims.size(); i++) {
+    std::cout << SymbolicUtils::ToString(dims[i]) << " ";
+  }
+  std::cout << std::endl;
+  for (size_t i = 0; i < input_dims.size(); i++) {
+    std::cout << "[StoreConv2D] input_dims[" << i << "] (aligned): ";
+    for (size_t j = 0; j < input_dims[i].size(); j++) {
+      std::cout << SymbolicUtils::ToString(input_dims[i][j]) << " ";
+    }
+    std::cout << std::endl;
+  }
+  
+  if (!IsStaticShape(dims)) {
+    GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+
+  auto loop_var = LoopVar(std::make_shared<StoreConv2DOp>(dst.get(), input_buffers, conv2d_attr, dims, input_dims));
+  std::cout << "[StoreConv2D] SUCCESS for dst: " << BufferName(dst) << std::endl;
   return SetLoopKernel(dst, loop_var).Realize();
 }
 
