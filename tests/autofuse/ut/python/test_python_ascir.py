@@ -332,7 +332,9 @@ class TestAutofuseLoadAbsStore():
 
         hint_graph = self.construct_graph()
         impl_graphs = fuser.schedule(hint_graph)
-        tiling_def, host_tiling, op_kernel = fuser.codegen(impl_graphs)
+        tiling_def, host_tiling, op_kernel, stable_version = fuser.codegen(impl_graphs)
+        assert isinstance(stable_version, str)
+        assert stable_version.startswith("stable_solver_v_")
 
     def test_device_code_generator(self):
         # 测试device_code_generator方法
@@ -401,7 +403,9 @@ class TestAutofuseLoadAbsStore():
         fuser = Autofuser(options)
 
         hint_graph = self.construct_graph()
-        tiling_def, host_tiling, op_kernel = fuser.autofuse_backend(hint_graph)
+        tiling_def, host_tiling, op_kernel, stable_version = fuser.autofuse_backend(hint_graph)
+        assert isinstance(stable_version, str)
+        assert stable_version.startswith("stable_solver_v_")
 
 
 class TestAutofuseLoadMatMulStore():
@@ -1042,7 +1046,9 @@ class TestAutofuseGatherAbsStore():
 
         hint_graph = self.construct_graph()
         impl_graphs = fuser.schedule(hint_graph)
-        tiling_def, host_tiling, op_kernel = fuser.codegen(impl_graphs)
+        tiling_def, host_tiling, op_kernel, stable_version = fuser.codegen(impl_graphs)
+        assert isinstance(stable_version, str)
+        assert stable_version.startswith("stable_solver_v_")
 
 
 class TestAutofuseLoadConcatStore():
@@ -1752,7 +1758,9 @@ class TestFusedGraph():
         fuser = Autofuser(options)
         try:
             schedule_results = fuser.schedule(FusedGraph)
-            tiling_def, host_tiling, op_kernel = fuser.autofuse_backend(FusedGraph)
+            tiling_def, host_tiling, op_kernel, stable_version = fuser.autofuse_backend(FusedGraph)
+            assert isinstance(stable_version, str)
+            assert stable_version.startswith("stable_solver_v_")
         except RuntimeError as e:
             pass
 
@@ -1931,7 +1939,9 @@ class TestAutofuseLoadTransposeStore():
          try:
             hint_graph = self.construct_graph()
             sched_result = fuser.schedule(hint_graph)
-            tiling_def, host_tiling, op_kernel = fuser.codegen(sched_result)
+            tiling_def, host_tiling, op_kernel, stable_version = fuser.codegen(sched_result)
+            assert isinstance(stable_version, str)
+            assert stable_version.startswith("stable_solver_v_")
             assert len(tiling_def) > 0
             assert len(host_tiling) > 0
             assert len(op_kernel) > 0

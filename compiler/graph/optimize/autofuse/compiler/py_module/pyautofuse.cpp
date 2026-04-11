@@ -288,7 +288,8 @@ PyObject *Autofuser::Codegen(PyObject *self, PyObject *args, PyObject *kwds) {
   }
   PY_ASSERT_SUCCESS(ret, "Codegen generate kernel failed or abort");
   DumpGraphGuard::ReInit();
-  return Py_BuildValue("sss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str());
+  return Py_BuildValue("ssss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str(),
+                       result.stable_version.c_str());
 }
 
 PyObject *Autofuser::AutofuseBackend(PyObject *self, PyObject *args, PyObject *kwds) {
@@ -337,7 +338,8 @@ PyObject *Autofuser::AutofuseBackend(PyObject *self, PyObject *args, PyObject *k
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
 
-  return Py_BuildValue("sss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str());
+  return Py_BuildValue("ssss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str(),
+                       result.stable_version.c_str());
 }
 
 class Schedule {
