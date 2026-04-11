@@ -320,7 +320,7 @@ class PythonFusionBasePassPybindBridge {
   }
 
   py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
-    py::module_ pass_context_module = py::module_::import("ge.pass.pass_api_wrapper.pass_context");
+    py::module_ pass_context_module = py::module_::import("ge.pass.ge_pass_native");
     py::object PassContextClass = pass_context_module.attr("PassContext");
     return PassContextClass(std::ref(pass_context));
   }
