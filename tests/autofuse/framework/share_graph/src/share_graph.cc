@@ -10883,6 +10883,7 @@ static void CreateVfScalarFusionComprehensiveGraph(ge::AscGraph &graph) {
   // ========== Scalar节点 ==========
   ge::ascir_op::Scalar scalar0("scalar0", graph);
   scalar0.ir_attr.SetValue("1.0");
+  scalar0.y.dtype = ge::DT_FLOAT16;
 
   // ========== 数据源（tensor输入） ==========
   ge::ascir_op::Data data0("data0", graph);
