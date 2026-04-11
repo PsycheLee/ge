@@ -12,6 +12,7 @@
 
 """Bridge-facing Python runtime helpers for GE passes."""
 
+import sys
 import threading
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
@@ -77,3 +78,10 @@ def run_fusion_base_pass(instance_id: str, graph: Any, context: Optional[Any] = 
 def clear_pass_holders() -> None:
     with _HOLDER_LOCK:
         _PASS_HOLDERS.clear()
+
+
+def clear_loaded_pass_modules() -> None:
+    """Clear all dynamically loaded pass modules from sys.modules to avoid test pollution."""
+    keys_to_remove = [key for key in sys.modules if key.startswith("_ge_py_pass_")]
+    for key in keys_to_remove:
+        del sys.modules[key]

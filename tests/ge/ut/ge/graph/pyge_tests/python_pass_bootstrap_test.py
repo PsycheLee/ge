@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 
 try:
-    bridge = importlib.import_module("ge.pass._bridge")
-    bootstrap = importlib.import_module("ge.pass.bootstrap")
+    bridge = importlib.import_module("ge.passes._bridge")
+    bootstrap = importlib.import_module("ge.passes.bootstrap")
     passes = importlib.import_module("ge.passes")
     graph_module = importlib.import_module("ge.graph")
 except ImportError as exc:

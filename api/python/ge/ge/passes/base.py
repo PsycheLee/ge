@@ -49,7 +49,6 @@ class FusionBasePass:
     def run(self, graph: Any, context: PassContext) -> Any:
         raise NotImplementedError("FusionBasePass.run must be implemented")
 
-    # Keep a C++-style alias for migration convenience.
     def Run(self, graph: Any, context: PassContext) -> Any:  # noqa: N802
         return self.run(graph, context)
 
@@ -60,12 +59,8 @@ class PatternFusionPass(FusionBasePass):
     def patterns(self) -> List[Any]:
         raise NotImplementedError("PatternFusionPass.patterns must be implemented")
 
-
     def meet_requirements(self, match_result: MatchResult) -> bool:
         return True
-
-    def MeetRequirements(self, match_result: MatchResult) -> bool:  # noqa: N802
-        return self.meet_requirements(match_result)
 
     def replacement(self, match_result: MatchResult) -> Any:
         raise NotImplementedError("PatternFusionPass.replacement must be implemented")
