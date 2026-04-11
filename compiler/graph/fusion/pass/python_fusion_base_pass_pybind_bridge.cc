@@ -137,11 +137,24 @@ class PythonFusionBasePassPybindBridge {
       (void)bridge_module_.attr("clear_pass_holders")();
       (void)bridge_module_.attr("clear_loaded_pass_modules")();
       (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
-      // 清理 Python 侧的环境变量，避免测试间状态污染
-      ClearPythonEnvVarUnlocked();
     } catch (const py::error_already_set &err) {
       GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
     }
+  }
+
+  void FinalizeInterpreter() {
+    if (Py_IsInitialized() == 0) {
+      return;
+    }
+    py::gil_scoped_acquire gil;
+    try {
+      // 清理 bridge_module_ 引用，避免在 finalize_interpreter 后访问 Python 对象
+      bridge_module_ = py::object();
+    } catch (const py::error_already_set &err) {
+      GELOGW("Clear bridge module failed: %s", err.what());
+    }
+    // 注意：必须在 dlclose 之前终结 Python 解释器，否则会导致未定义行为
+    py::finalize_interpreter();
   }
 
   void *CreateHolder(const PythonPassDescriptor &pass_desc) {
@@ -388,6 +401,10 @@ Status RegisterFusionBasePassesFromBridge(const PythonPassPluginConfig *config,
 void ResetPythonFusionBasePassBridgeState() {
   PythonFusionBasePassPybindBridge::GetInstance().ResetBridgeState();
 }
+
+void FinalizePythonInterpreter() {
+  PythonFusionBasePassPybindBridge::GetInstance().FinalizeInterpreter();
+}
 }  // namespace fusion
 }  // namespace ge
 
@@ -396,6 +413,7 @@ extern "C" const ge::fusion::PythonFusionBasePassBridgeApi *GeGetPythonFusionBas
       ge::fusion::kPythonFusionBasePassBridgeAbiVersion,
       &ge::fusion::RegisterFusionBasePassesFromBridge,
       &ge::fusion::ResetPythonFusionBasePassBridgeState,
+      &ge::fusion::FinalizePythonInterpreter,
   };
   return &kBridgeApi;
 }
