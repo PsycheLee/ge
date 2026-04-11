@@ -208,6 +208,7 @@ file(GLOB SOURCES
     ${ATT_DIR}/generator/preprocess/*.cpp
     ${ATT_DIR}/generator/solver_pass/*.cpp
     ${ATT_DIR}/generator/solver_pass/axes_reorder_solver_code/*.cpp
+    ${ATT_DIR}/generator/stable/*.cpp
     ${ATT_DIR}/generator/solver_pass_gen/*.cpp
     ${ATT_DIR}/generator/solver_pass_gen/axes_reorder_solver/*.cpp
     ${ATT_DIR}/generator/solver_pass_gen/general_solver/*.cpp
