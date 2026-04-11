@@ -9,6 +9,7 @@
  */
 
 #include "acl/acl_mdl.h"
+#include "acl/acl_rt.h"
 #include <vector>
 #include <mutex>
 #include <string>
@@ -103,6 +104,17 @@ gert::Om2ModelLoadArg ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, v
     loadArgs.rt_session = rtSession;
     loadArgs.file_constant_mems = fileConstantMems;
     return loadArgs;
+}
+
+aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
+    int32_t deviceId = -1;
+    const auto ret = aclrtGetDevice(&deviceId);
+    if ((ret != ACL_SUCCESS) || (deviceId < 0)) {
+        ACL_LOG_ERROR("[OM2][GetDevice] aclrtGetDevice failed, ret[%u], deviceId[%d]", ret, deviceId);
+        return ret == ACL_SUCCESS ? ACL_ERROR_INVALID_PARAM : ret;
+    }
+    loadArgs.device_id = deviceId;
+    return ACL_SUCCESS;
 }
 }
 
@@ -435,6 +447,8 @@ static aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t
 static aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
                                             const gert::Om2ModelLoadArg &loadArgs = {},
                                             const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr) {
+    auto modelLoadArgs = loadArgs;
+    ACL_REQUIRES_OK(SetOm2ModelLoadArgDevice(modelLoadArgs));
     auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
                                                     acl::AclResourceManager::GetInstance().CreateRtSession();
     ACL_REQUIRES_NOT_NULL(rtSession);
@@ -451,7 +465,7 @@ static aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint3
       return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
     }
 
-    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, loadArgs, ret);
+    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, modelLoadArgs, ret);
     if (ret != ge::SUCCESS) {
       ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", ret);
       return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
@@ -468,11 +482,13 @@ static aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t
 
 static aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t modelSize, uint32_t *const modelId,
                                            const gert::Om2ModelLoadArg &loadArgs) {
+    auto modelLoadArgs = loadArgs;
+    ACL_REQUIRES_OK(SetOm2ModelLoadArgDevice(modelLoadArgs));
     ge::ModelData modelData = {};
     modelData.model_data = const_cast<void *>(model);
     modelData.model_len = static_cast<uint64_t>(modelSize);
     ge::Status errorStatus = ge::SUCCESS;
-    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, loadArgs, errorStatus);
+    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, modelLoadArgs, errorStatus);
     if (errorStatus != ge::SUCCESS) {
         ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", errorStatus);
         return ACL_GET_ERRCODE_GE(static_cast<int32_t>(errorStatus));
