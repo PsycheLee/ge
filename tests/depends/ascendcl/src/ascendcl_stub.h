@@ -74,7 +74,7 @@ public:
   virtual aclError aclrtWaitAndResetNotify(aclrtNotify notify, aclrtStream stream, uint32_t timeout);
   virtual aclError aclrtSetDevice(int32_t deviceId);
   virtual aclError aclrtResetDevice(int32_t deviceId);
-  virtual aclError aclrtCacheLastTaskExtendInfo(const char *const pExtendInfo, const size_t num);
+  virtual aclError aclrtCacheLastTaskExtendInfo(const char * const extendInfoPtr, const size_t infoSize);
   virtual aclError aclrtGetDevice(int32_t *deviceId);
   virtual aclError aclrtGetThreadLastTaskId(uint32_t *taskId);
   virtual aclError aclrtCreateContext(aclrtContext *context, int32_t deviceId);
@@ -266,7 +266,7 @@ extern "C" {
 #endif
 
 extern std::string g_acl_stub_mock;
-extern std::string g_acl_stub_debug_json_last_file_path;
+extern std::string g_acl_stub_mock_v2;
 
 #ifdef __cplusplus
 }
