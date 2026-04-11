@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-pybind11_add_module(ge_pass_native SHARED pass_context_wrapper.cc)
+pybind11_add_module(ge_pass_native SHARED pass_wrapper/pass_context_wrapper.cc)
 
 target_include_directories(ge_pass_native PRIVATE
         ${HI_PYTHON_INC}
@@ -30,10 +30,6 @@ set_target_properties(ge_pass_native
         PREFIX ""
 )
 
-
-install(TARGETS ge_pass_native
-        LIBRARY DESTINATION "${CMAKE_SOURCE_DIR}/api/python/ge/ge/pass"
-        RUNTIME DESTINATION "${CMAKE_SOURCE_DIR}/api/python/ge/ge/pass")
 
 
 #target_compile_definitions(ge_pass_native PRIVATE

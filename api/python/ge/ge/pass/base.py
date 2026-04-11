@@ -12,13 +12,16 @@
 
 """Base definitions for Python GE passes."""
 
+import os
+import sys
 import importlib
 from enum import Enum
 from typing import Any, List, Optional
 from dataclasses import dataclass, field
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build'))
 try:
-    _ge_pass_native = importlib.import_module('.ge_pass_native')
+    _ge_pass_native = importlib.import_module('ge_pass_native')
     PassContext = _ge_pass_native.PassContext
 except ImportError:
     class PassContext:

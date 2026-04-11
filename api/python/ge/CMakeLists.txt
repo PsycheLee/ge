@@ -9,7 +9,7 @@
 # -----------------------------------------------------------------------------------------------------------
 
 add_subdirectory(ge_api_c_wrapper)
-add_subdirectory(ge/pass/pass_api_wrapper)
+add_subdirectory(ge/pass)
 file(GLOB_RECURSE GE_API_C_WRAPPER CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.py")
 
 add_custom_target(ge_python ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl)
