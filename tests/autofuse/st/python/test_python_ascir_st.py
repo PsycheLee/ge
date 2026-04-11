@@ -12,9 +12,123 @@ import math
 import pytest
 import json
 import os
-from autofuse.pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
-from ascir import Max, Min, Mod
+import tempfile
+try:
+    from autofuse.pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
+    from autofuse import compile_adapter
+    from ascir import Max, Min, Mod
+except ImportError:
+    ascir = Autofuser = AutofuserOptions = Schedule = CodeGen = None
+    compile_adapter = None
+    Max = Min = Mod = None
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
+pytestmark = pytest.mark.skipif(ascir is None, reason="autofuse module not available")
+
+
+class TestInductorStableSolverST:
+    @staticmethod
+    def construct_graph():
+        graph = ascir.HintGraph("LoadAbsStore_ST")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        z0 = graph.create_axis("z0", s0)
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+
+        x = ascir.ops.Data("x", graph)
+        x.attr.ir_attr.index = 0
+        x.attr.sched.axis = [z0, z1, z2]
+        x.y.dtype = ascir.dtypes.float16
+        x.y.axis = [z0, z1, z2]
+        x.y.size = [s0, s1, s2]
+        x.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        load = ascir.ops.Load("load")
+        load.x = x
+        load.attr.sched.axis = [z0, z1, z2]
+        load.y.dtype = ascir.dtypes.float16
+        load.y.axis = [z0, z1, z2]
+        load.y.size = [s0, s1, s2]
+        load.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        abs_node = ascir.ops.Abs("abs")
+        abs_node.x = load
+        abs_node.attr.sched.axis = [z0, z1, z2]
+        abs_node.y.dtype = ascir.dtypes.float16
+        abs_node.y.axis = [z0, z1, z2]
+        abs_node.y.size = [s0, s1, s2]
+        abs_node.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        store = ascir.ops.Store("store")
+        store.x = abs_node
+        store.attr.sched.axis = [z0, z1, z2]
+        store.y.dtype = ascir.dtypes.float16
+        store.y.axis = [z0, z1, z2]
+        store.y.size = [s0, s1, s2]
+        store.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        out = ascir.ops.Output("out", graph)
+        out.attr.ir_attr.index = 0
+        out.x = store
+        out.attr.sched.axis = [z0, z1, z2]
+        out.y.dtype = ascir.dtypes.float16
+        out.y.axis = [z0, z1, z2]
+        out.y.size = [s0, s1, s2]
+        out.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        graph.set_axis_map({z0: [z0], z1: [z1], z2: [z2]})
+        return graph
+
+    @pytest.mark.skipif(os.getenv("ASCEND_HOME_PATH") is None, reason="ASCEND_HOME_PATH is required")
+    def test_inductor_codegen_and_jit_compile_with_stable_solver(self):
+        cache_dir = tempfile.mkdtemp(prefix="inductor-stable-cache-")
+        output_dir_explicit = tempfile.mkdtemp(prefix="inductor-st-explicit-")
+        output_dir_fallback = tempfile.mkdtemp(prefix="inductor-st-fallback-")
+        old_cache_dir = os.environ.get("AUTOFUSE_STABLE_CACHE_DIR")
+        os.environ["AUTOFUSE_STABLE_CACHE_DIR"] = cache_dir
+        try:
+            options = AutofuserOptions()
+            fuser = Autofuser(options)
+            schedule_result = fuser.schedule(self.construct_graph())
+            tiling_def, host_tiling, op_kernel, stable_version = fuser.codegen(schedule_result)
+
+            assert isinstance(stable_version, str)
+            assert stable_version.startswith("stable_solver_v_")
+            assert '#include "tiling_solver_class.h"' in host_tiling
+            assert 'class AxesReorderSolver {' not in host_tiling
+            assert 'bool AxesReorderSolver::Run' not in host_tiling
+
+            stable_root = os.path.join(cache_dir, "common_src", stable_version, "solver")
+            assert os.path.exists(os.path.join(stable_root, "include"))
+            assert os.path.exists(os.path.join(stable_root, "lib", "libatt_tiling_solver_stable.a"))
+            assert os.path.exists(os.path.join(stable_root, "stable.ready"))
+
+            argv_explicit = [
+                "--graph_name=load_abs_store_st",
+                "--output_file=libload_abs_store_explicit.so",
+                f"--output_path={output_dir_explicit}",
+                "--soc_version=Ascend910B",
+                f"--stable_version={stable_version}",
+            ]
+            compile_adapter.jit_compile(tiling_def, host_tiling, op_kernel, argv_explicit)
+            assert os.path.exists(os.path.join(output_dir_explicit, "libload_abs_store_explicit.so"))
+
+            argv_fallback = [
+                "--graph_name=load_abs_store_st",
+                "--output_file=libload_abs_store_fallback.so",
+                f"--output_path={output_dir_fallback}",
+                "--soc_version=Ascend910B",
+            ]
+            compile_adapter.jit_compile(tiling_def, host_tiling, op_kernel, argv_fallback)
+            assert os.path.exists(os.path.join(output_dir_fallback, "libload_abs_store_fallback.so"))
+        finally:
+            if old_cache_dir is None:
+                os.environ.pop("AUTOFUSE_STABLE_CACHE_DIR", None)
+            else:
+                os.environ["AUTOFUSE_STABLE_CACHE_DIR"] = old_cache_dir
+
 
 class TestComputeGraphInput():
     @staticmethod
