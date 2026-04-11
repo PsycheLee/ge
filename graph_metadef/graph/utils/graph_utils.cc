@@ -46,6 +46,13 @@
 #include "graph/utils/readable_dump.h"
 #include "base/err_msg.h"
 
+#include <execinfo.h>
+#include <cstdlib>
+#include <cstring>
+#include <unistd.h>
+#include <dlfcn.h>
+#include <cstdio>
+
 namespace ge {
 enum class DumpGraphLevel {
   kDumpLevel1 = 1,
@@ -54,6 +61,37 @@ enum class DumpGraphLevel {
   kDumpLevel4,
   kDumpLevelOther,
 };
+
+void print_stacktrace_simple(const std::string& stage_name) {
+  const int max_frames = 64;
+  void* addrlist[max_frames];
+
+  int addrlen = backtrace(addrlist, sizeof(addrlist) / sizeof(void*));
+
+  if (addrlen == 0) {
+    printf("  <empty, possibly corrupt>\n");
+    return;
+  }
+
+  printf("调用栈(%s):\n", stage_name.c_str());
+  for (int i = 0; i < addrlen; i++) {
+    Dl_info info;
+    if (dladdr(addrlist[i], &info)) {
+      // 提取简短的库名
+      const char* libname = info.dli_fname;
+      const char* short_name = strrchr(libname, '/');
+      short_name = short_name ? short_name + 1 : libname;
+
+      printf("[%2d] %-30s @ %-20s (+0x%lx)\n",
+             i,
+             info.dli_sname ? info.dli_sname : "??",
+             short_name,
+             (uintptr_t)addrlist[i] - (uintptr_t)info.dli_fbase);
+    } else {
+      printf("[%2d] ?? @ ?? (%p)\n", i, addrlist[i]);
+    }
+  }
+}
 
 namespace {
 const int32_t kBaseOfIntegerValue = 10;
@@ -193,8 +231,15 @@ graphStatus GraphUtils::GetIndependentCompileGraphs(const ComputeGraphPtr &compu
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::AddEdge(const OutDataAnchorPtr &src,
                                                                                const InDataAnchorPtr &dst) {
   if ((src != nullptr) && (src->LinkTo(dst) == GRAPH_SUCCESS)) {
+    auto src_node = src->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(src_node);
+    auto dst_node = dst->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(dst_node);
+    GELOGE(2233, "[HAHA] add data edge from[%s] to[%s]", src_node->GetNamePtr(), dst_node->GetNamePtr());
+    print_stacktrace_simple("AddEdge");
     return GRAPH_SUCCESS;
   }
+
   REPORT_INNER_ERR_MSG("E18888", "addedge failed because param src is nullptr or run LinkTo failed.");
   GELOGE(GRAPH_FAILED, "[Add][Edge] Failed.");
   return GRAPH_FAILED;
