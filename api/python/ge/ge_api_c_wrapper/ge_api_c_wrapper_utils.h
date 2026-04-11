@@ -251,6 +251,7 @@ ge::Status GeApiWrapper_Session_RegisterExternalAllocator(
     void (*on_destroy_fn)(void *), void *prevent_gc_handle);
 ge::Status GeApiWrapper_Session_UnregisterExternalAllocator(ge::Session *session, void *stream);
 bool GeApiWrapper_HasExternalAllocator(void *stream);
+bool GeApiWrapper_IsGEInitialized();
 ge::Format GeApiWrapper_Tensor_GetFormat(EsCTensor *tensor);
 EsCTensor *GeApiWrapper_Tensor_CreateTensor();
 void GeApiWrapper_Tensor_DestroyEsCTensor(EsCTensor *tensor);

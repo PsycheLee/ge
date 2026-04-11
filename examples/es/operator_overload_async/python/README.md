@@ -10,7 +10,8 @@
 ```angular2html
 python/
 ├── src/
-|   └── make_add_graph.py   // sample文件
+|   ├── make_add_graph.py                    // 默认 allocator 样例入口
+|   └── make_add_graph_custom_allocator.py   // 自定义 allocator 样例入口
 ├── CMakeLists.txt          // 编译脚本
 ├── README.md               // README文件
 ├── run_sample.sh           // 执行脚本
@@ -28,18 +29,39 @@ export PYTHONPATH="$PYTHONPATH:/usr/local/Ascend-release/cann/python/site-packag
 ```
 ### 3.2、编译和执行
 - 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式)
+
+本目录提供两个可选 target：
+
+#### 3.2.1、默认 allocator 样例
 ```bash
 bash run_sample.sh -t sample_and_run_python
 ```
 该命令会：
 1. 自动生成ES接口
 2. 编译sample程序
-3. 生成dump图并运行该图
+3. 生成 dump 图并使用 GE 内置 allocator 异步执行该图
 
 执行成功后会看到：
 ```
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
+
+#### 3.2.2、自定义 allocator 样例
+```bash
+bash run_sample.sh -t sample_and_run_python_custom_allocator
+```
+该命令在默认样例基础上，通过 `Session.register_external_allocator` 向 GE 注册一个自定义 allocator（`PrintingAllocator`）。该 allocator 继承 `ge.allocator.Allocator` 基类，在每次 `malloc`/`free` 时打印内存操作信息。
+
+执行成功后，终端会出现以下格式的打印（每次图执行输出 Tensor 数量决定 malloc/free 的调用次数）：
+```
+[Info] 自定义 allocator 已注册到 stream
+[PrintingAllocator] malloc: size=<字节数> bytes, addr=0x<设备内存地址>
+[Info] 异步执行 Graph 成功！
+[PrintingAllocator] free:  addr=0x<设备内存地址>, size=<字节数> bytes
+[Info] 自定义 allocator 已注销
+[Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
+```
+> **验证要点**：若终端中出现 `[PrintingAllocator] malloc` 和 `[PrintingAllocator] free` 的打印，说明 GE 正确调用了自定义 allocator 完成输出内存的申请和释放。
 #### 输出文件说明
 
 执行成功后会在当前目录生成以下文件：

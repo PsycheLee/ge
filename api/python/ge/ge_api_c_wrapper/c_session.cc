@@ -21,6 +21,10 @@
 #include <memory>
 #include <mutex>
 
+namespace ge {
+bool IsGEInitialize();
+}  // namespace ge
+
 #ifdef __cplusplus
 using namespace ge;
 using namespace ge::c_wrapper;
@@ -259,6 +263,10 @@ Status GeApiWrapper_Session_UnregisterExternalAllocator(Session *session, void *
 
 bool GeApiWrapper_HasExternalAllocator(void *stream) {
   return ge::ExternalAllocatorManager::GetExternalAllocator(stream) != nullptr;
+}
+
+bool GeApiWrapper_IsGEInitialized() {
+  return ge::IsGEInitialize();
 }
 
 #ifdef __cplusplus

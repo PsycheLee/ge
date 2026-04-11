@@ -77,8 +77,9 @@ class Session:
 
     def __del__(self) -> None:
         """Clean up resources."""
-        for stream in list(self._default_allocator_streams):
-            session_lib.GeApiWrapper_Session_UnregisterExternalAllocator(self._handle, ctypes.c_void_p(stream))
+        if self._default_allocator_streams and session_lib.GeApiWrapper_IsGEInitialized():
+            for stream in list(self._default_allocator_streams):
+                session_lib.GeApiWrapper_Session_UnregisterExternalAllocator(self._handle, ctypes.c_void_p(stream))
         self._default_allocator_streams.clear()
         if self._owns_handle:
             session_lib.GeApiWrapper_Session_DestroySession(self._handle)
