@@ -22,6 +22,7 @@ try:
     bridge = importlib.import_module("ge.pass._bridge")
     bootstrap = importlib.import_module("ge.pass.bootstrap")
     passes = importlib.import_module("ge.passes")
+    PassContext = importlib.import_module("ge.pass.ge_pass_native").PassContext
 except ImportError as exc:
     pytest.skip(f"无法导入 ge pass 模块: {exc}", allow_module_level=True)
 
@@ -40,7 +41,7 @@ def _write_python_pass_module(dir_path: Path, module_name: str, pass_name: str) 
                 self.counter += 1
                 return {{
                     "graph": graph,
-                    "context_pass_name": context.pass_name,
+                    "context_pass_name": context.get_pass_name(),
                     "counter": self.counter,
                 }}
     """).strip() + "\n", encoding="utf-8")
@@ -92,15 +93,15 @@ def test_bridge_create_run_destroy_holder_from_env(tmp_path, monkeypatch):
     assert bridge.create_pass_holder(first_instance_id, descriptor_key)
     assert bridge.create_pass_holder(second_instance_id, descriptor_key)
 
-    first = bridge.run_fusion_base_pass(first_instance_id, graph={"name": "g1"}, context={"pass_name": "BridgePass"})
+    first = bridge.run_fusion_base_pass(first_instance_id, graph={"name": "g1"}, context=PassContext())
     first_again = bridge.run_fusion_base_pass(first_instance_id,
                                               graph={"name": "g1"},
-                                              context={"pass_name": "BridgePass"})
-    second = bridge.run_fusion_base_pass(second_instance_id, graph={"name": "g2"}, context={"pass_name": "BridgePass"})
+                                              context=PassContext())
+    second = bridge.run_fusion_base_pass(second_instance_id, graph={"name": "g2"}, context=PassContext())
 
     assert first["counter"] == 1
     assert first_again["counter"] == 2
     assert second["counter"] == 1
-    assert second["context_pass_name"] == "BridgePass"
+    assert second["context_pass_name"] == ""
     assert bridge.destroy_pass_holder(first_instance_id)
     assert bridge.destroy_pass_holder(second_instance_id)
