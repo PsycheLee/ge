@@ -88,7 +88,10 @@ def asc_codegen_compile_module():
     _stub_module(package_prefix + ".ascbc_kernel_compile",
                  ascbc_kernel_compile=lambda *args, **kwargs: ("kernel.o", "kernel.json"),
                  camel_to_snake=lambda value: value)
-    _stub_module(package_prefix + ".compile_adapter", get_pgo_env_flag=lambda: False, get_pgo_topn=lambda: 5)
+    _stub_module(package_prefix + ".compile_adapter",
+                 get_pgo_env_flag=lambda: False,
+                 get_pgo_topn=lambda: 5,
+                 append_stable_solver_args=lambda *args, **kwargs: None)
 
     spec = importlib.util.spec_from_file_location(MODULE_NAME, MODULE_PATH)
     module = importlib.util.module_from_spec(spec)
@@ -334,6 +337,27 @@ def test_replace_host_files_does_not_touch_infershape_cpp(tmpdir, asc_codegen_co
 
     assert host_build_dir.join("demo_graph_tiling_func_0.cpp").read() == "new0"
     assert host_build_dir.join("demo_graph_infershape.cpp").read() == "old infershape"
+
+
+def test_generate_cmake_lists_contains_stable_solver_link_and_include(tmpdir, asc_codegen_compile_module):
+    host_build_dir = tmpdir.ensure("build", "host", dir=True)
+    stable_include_dir = "/tmp/stable/include"
+    stable_lib = "/tmp/stable/libatt_tiling_solver_stable.a"
+
+    asc_codegen_compile_module.generate_cmake_lists(
+        "demo_graph",
+        "demo_kernel",
+        str(host_build_dir),
+        is_last_compile=False,
+        is_static_shape=False,
+        is_cube=False,
+        stable_solver_include_dir=stable_include_dir,
+        stable_solver_lib=stable_lib,
+    )
+
+    cmake_text = host_build_dir.join("CMakeLists.txt").read()
+    assert stable_include_dir in cmake_text
+    assert stable_lib in cmake_text
 
 
 @pytest.fixture(scope="module")

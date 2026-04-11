@@ -82,11 +82,7 @@ void AxesReorderTilingCodeGenImpl::ConfigureSolverPassManagerCommon(SolverPassMa
 }
 
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
-  const bool is_enable_equal_order_tiling = IsAnyModelEnableEqualOrderTiling(tiling_model_info_);
-  std::string basic_solvers_head = SolverPassManager::GenAxesReorderBaseClassesHead(is_enable_equal_order_tiling);
-  tiling_head_.AddLine(basic_solvers_head);
-  std::string basic_solvers_func = SolverPassManager::GenAxesReorderBaseClassesFunc(is_enable_equal_order_tiling);
-  tiling_func_.AddLine(basic_solvers_func);
+  tiling_head_.AddLine("#include \"tiling_solver_class.h\"");
   if (config_.enable_autofuse_pgo) {
     std::string pgo_solver_head = SolverPassManager::GenAxesReorderPgoClassesHead(config_.pgo_step_max);
     tiling_head_.AddLine(pgo_solver_head);

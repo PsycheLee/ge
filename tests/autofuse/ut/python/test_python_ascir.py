@@ -390,6 +390,11 @@ class TestAutofuseLoadAbsStore():
         assert "tiling_solver_class.h" in stable_solver_files
         assert "tiling_solver_func.cpp" in stable_solver_files
 
+        default_tiling = py_tilings["default"]
+        assert "#include \"tiling_solver_class.h\"" in default_tiling["TilingHead"]
+        assert "class AxesReorderSolver {" not in default_tiling["TilingHead"]
+        assert "bool AxesReorderSolver::Run" not in default_tiling.get("solver_func", "")
+
 
     def test_autofuse_backend(self):
         options = AutofuserOptions()
@@ -544,6 +549,11 @@ class TestAutofuseLoadMatMulStore():
         assert "tiling_solver_types.h" in stable_solver_files
         assert "tiling_solver_class.h" in stable_solver_files
         assert "tiling_solver_func.cpp" in stable_solver_files
+
+        default_tiling = py_tilings["default"]
+        assert "#include \"tiling_solver_class.h\"" in default_tiling["TilingHead"]
+        assert "class AxesReorderSolver {" not in default_tiling["TilingHead"]
+        assert "bool AxesReorderSolver::Run" not in default_tiling.get("solver_func", "")
 
         # 验证每个值也是字典
         for key, value in py_tilings.items():
