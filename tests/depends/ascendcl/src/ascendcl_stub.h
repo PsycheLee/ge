@@ -74,7 +74,7 @@ public:
   virtual aclError aclrtWaitAndResetNotify(aclrtNotify notify, aclrtStream stream, uint32_t timeout);
   virtual aclError aclrtSetDevice(int32_t deviceId);
   virtual aclError aclrtResetDevice(int32_t deviceId);
-  virtual aclError aclrtCacheLastTaskExtendInfo(const char *const pExtendInfo, const size_t num);
+  virtual aclError aclrtCacheLastTaskExtendInfo(const char * const extendInfoPtr, const size_t infoSize);
   virtual aclError aclrtGetDevice(int32_t *deviceId);
   virtual aclError aclrtGetThreadLastTaskId(uint32_t *taskId);
   virtual aclError aclrtCreateContext(aclrtContext *context, int32_t deviceId);
