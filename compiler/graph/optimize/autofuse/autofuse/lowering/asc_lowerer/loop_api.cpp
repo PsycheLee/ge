@@ -76,7 +76,14 @@ KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst) {
 namespace {
 void DropLowerResultIfNeeded(const std::shared_ptr<KernelBoxMeta> &meta, const ge::OutDataAnchorPtr &dst,
                              const LoopVar &result) {
-  // 暂时添加环境变量控制是否允许lowering成matmul
+  if (result.Op()->Type() == "ops.StoreConv2D" && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_conv) {
+    GELOGI(
+        "Drop lower result %s of %s as conv lowering disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=conv\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=conv\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
   if ((meta->type == FuseType::kCube) && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_matmul) {
     GELOGI(
         "Drop lower result %s of %s as disabled, you can enable it by setting "

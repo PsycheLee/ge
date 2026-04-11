@@ -92,6 +92,7 @@ class UTestLoweringAndCanfuseV2 : public testing::Test {
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_split = true;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_matmul = true;
+    AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_conv = true;
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
