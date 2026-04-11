@@ -75,7 +75,7 @@ class PassPluginLoader {
   Status Load() {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    if (load_ref_count_ == 0U) {
+    if (!custom_pass_loaded_) {
       const auto ret = CustomPassHelper::Instance().Load();
       if (ret != SUCCESS) {
         GELOGE(ret, "Load legacy custom pass plugins failed.");
@@ -90,31 +90,16 @@ class PassPluginLoader {
       const auto ret = RegisterPythonFusionBasePassesFromPlugin(config);
       if (ret != SUCCESS) {
         GELOGE(ret, "Load python fusion base pass plugins failed.");
-        if (load_ref_count_ == 0U) {
-          (void)CustomPassHelper::Instance().Unload();
-          custom_pass_loaded_ = false;
-        }
         return ret;
       }
       (void)loaded_python_plugin_signatures_.emplace(signature);
       python_pass_loaded_ = true;
     }
-
-    ++load_ref_count_;
     return SUCCESS;
   }
 
   Status Unload() {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (load_ref_count_ == 0U) {
-      return SUCCESS;
-    }
-
-    --load_ref_count_;
-    if (load_ref_count_ != 0U) {
-      return SUCCESS;
-    }
-
     if (python_pass_loaded_) {
       UnloadPythonFusionBasePasses();
       loaded_python_plugin_signatures_.clear();
@@ -131,7 +116,6 @@ class PassPluginLoader {
 
  private:
   std::mutex mutex_;
-  size_t load_ref_count_{0U};
   bool custom_pass_loaded_{false};
   bool python_pass_loaded_{false};
   std::set<std::string> loaded_python_plugin_signatures_;
