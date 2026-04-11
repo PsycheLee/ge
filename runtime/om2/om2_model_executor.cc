@@ -147,7 +147,7 @@ ge::Status GetOm2MemAndWeightSizeFromArchive(ge::RAIIZipArchive &archive, size_t
       GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
       const ge::JsonFile constants_json(buff_data.get(), buff_size);
       GE_ASSERT_TRUE(constants_json.IsValid());
-      GE_ASSERT_SUCCESS(GetModelJsonValue("weight_size", weight_size, constants_json));
+      (void)constants_json.Get("weight_size", weight_size);
       continue;
     }
   }
@@ -185,7 +185,7 @@ ge::Status ParseConstItems(const ge::JsonFile &constants_json, std::vector<Om2Co
   if (!constants_json.IsValid()) {
     return ge::SUCCESS;
   }
-  GE_ASSERT_SUCCESS(GetModelJsonValue("weight_size", weight_size, constants_json));
+  (void)constants_json.Get("weight_size", weight_size);
   ge::JsonFile::json consts_json;
   if (!constants_json.Get("consts", consts_json) || !consts_json.is_object()) {
     return ge::SUCCESS;
