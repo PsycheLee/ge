@@ -40,6 +40,8 @@ ge::Status ResolveFileConstFilePath(const std::string &weight_dir, const std::st
 ge::Status PrepareCombinedConsts(const std::vector<Om2ConstItem> &const_items, const FileConstContext &ctx,
                                  std::vector<void *> &constants);
 ge::Status PrepareIndividualConst(const Om2ConstItem &const_item, const FileConstContext &ctx, void *&const_addr);
+ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items, const FileConstContext &ctx,
+                                   int32_t device_id, std::vector<void *> &constants);
 }  // namespace gert
 
 #endif  // AIR_RUNTIME_OM2_FILE_CONST_LOADER_H_

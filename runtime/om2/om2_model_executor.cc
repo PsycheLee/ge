@@ -11,14 +11,12 @@
 #include <string>
 #include <fstream>
 #include <regex>
-#include <future>
 #include "acl/acl_rt.h"
 #include "registry/op_impl_space_registry_v2.h"
 #include "runtime/om2_model_executor.h"
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
 #include "ge/ge_error_codes.h"
-#include "graph_metadef/graph/utils/file_utils.h"
 #include "common/helper/om2/om2_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph_metadef/common/ge_common/util.h"
@@ -26,8 +24,8 @@
 #include "common/helper/om2/zip_archive.h"
 #include "common/helper/om2/json_file.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
-#include "common/thread_pool/thread_pool.h"
 #include "file_const_loader.h"
+#include "om2_file_utils.h"
 
 namespace gert {
 namespace {
@@ -524,53 +522,7 @@ class Om2ModelExecutor::Impl {
     file_const_ctx.owned_buffers = &owned_buffers_;
     file_const_ctx.owned_buffers_mutex = &owned_buffers_mutex;
 
-    std::vector<const Om2ConstItem *> inner_individual_consts;
-    for (const auto &const_item : const_items) {
-      if (user_file_const_mems.find(const_item.file_name) != user_file_const_mems.end()) {
-        GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, file_const_ctx, constants[const_item.index]));
-      } else {
-        inner_individual_consts.push_back(&const_item);
-      }
-    }
-    if (inner_individual_consts.empty()) {
-      return ge::SUCCESS;
-    }
-
-    const uint32_t pool_size = static_cast<uint32_t>(std::min<size_t>(4U, inner_individual_consts.size()));
-    ge::ThreadPool thread_pool("om2fc", pool_size == 0U ? 1U : pool_size, false);
-    struct IndividualConstResult {
-      ge::Status status = ge::SUCCESS;
-      size_t index = 0U;
-      void *const_addr = nullptr;
-    };
-    std::vector<std::future<IndividualConstResult>> futures;
-    futures.reserve(inner_individual_consts.size());
-    for (const auto *const_item : inner_individual_consts) {
-      const auto device_id = device_id_;
-      futures.emplace_back(thread_pool.commit([const_item, &file_const_ctx, device_id]() {
-        IndividualConstResult result;
-        result.index = const_item->index;
-        const auto set_device_ret = aclrtSetDevice(device_id);
-        if (set_device_ret != ACL_ERROR_NONE) {
-          GELOGE(ge::FAILED, "[OM2][SetDevice] aclrtSetDevice failed, device_id=%d, ret=%u",
-                 device_id, set_device_ret);
-          result.status = ge::FAILED;
-          return result;
-        }
-        GE_MAKE_GUARD(reset_device, [device_id]() {
-          GE_CHK_RT(aclrtResetDevice(device_id));
-        });
-        result.status = PrepareIndividualConst(*const_item, file_const_ctx, result.const_addr);
-        return result;
-      }));
-    }
-    for (auto &future : futures) {
-      GE_ASSERT_TRUE(future.valid(), "[OM2][Check] Invalid individual const future.");
-      auto result = future.get();
-      GE_ASSERT_SUCCESS(result.status);
-      constants[result.index] = result.const_addr;
-    }
-    return ge::SUCCESS;
+    return gert::PrepareIndividualConsts(const_items, file_const_ctx, device_id_, constants);
   }
 
   void ReleaseOwnedMemory() {
@@ -642,7 +594,7 @@ ge::Status Om2ModelExecutor::GetUserDesignateShapeOrder(std::vector<std::string>
 
 ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &model_data) {
   GELOGI("Begin to load om2 model data from file, path: [%s]", model_path.c_str());
-  const std::string file_path = ge::RealPath(model_path.c_str());
+  const std::string file_path = ge::om2::RealPath(model_path.c_str());
   if (file_path.empty()) {
     REPORT_PREDEFINED_ERR_MSG(
         "E13026", std::vector<const char_t *>({"pathname", "reason"}),
@@ -739,7 +691,7 @@ ge::Status IsOm2Model(const void *data, size_t size, bool &is_support) {
 }
 
 ge::Status IsOm2Model(const char *file_path, bool &is_support) {
-  const std::string real_path = ge::RealPath(file_path);
+  const std::string real_path = ge::om2::RealPath(file_path);
   if (real_path.empty()) {
     std::array<char_t, kMaxErrorStringLen + 1U> err_buf = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), err_buf.data(), kMaxErrorStringLen);
