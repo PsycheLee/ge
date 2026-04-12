@@ -177,13 +177,13 @@ flowchart TD
 - 还需要做的（待办）
   - [ ] 对外部 inductor 调用方做最终接线：把 `stable_version` 显式追加到 `jit_compile(..., argv)`
   - [ ] 补充外部 inductor 接入文档中的最终样例代码，覆盖显式传 `stable_version` 与不传时的兼容行为
-  - [ ] 增加端到端 ST：从 inductor 入口验证 `stable_version -> common_src/<stable_version>/solver/ -> jit_compile` 的真实复用链
+  - [x] 增加端到端 ST：从 inductor 入口验证 `stable_version -> common_src/<stable_version>/solver/ -> jit_compile` 的真实复用链
 
 - 还需要增强的（待办）
   - [ ] 更严格的锁机制（当前为 lock 文件 + wait）
   - [ ] 更强的 `stable_version` 输入白名单治理（如 compiler id / abi tag / stable generator 白名单源码摘要）
   - [ ] 更完整的 TF / inductor / 普通 JIT 端到端矩阵回归
-  - [ ] 增加真实多进程并发复用验证，确认只有一个进程构建 stable solver，其余进程等待 ready/failed
+  - [x] 增加真实多进程并发复用验证，确认只有一个进程构建 stable solver，其余进程等待 ready/failed
 
 ---
 
