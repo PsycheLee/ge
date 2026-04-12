@@ -889,9 +889,21 @@ sequenceDiagram
 2. inductor 可编
 3. tf 可编
 
-### 14.4 性能验证
-1. 执行性能不回退
-2. 第二个算子开始，编译开销下降
+### 14.4 回归矩阵（当前建议执行集）
+
+| 场景 | 输入方式 | stable 传递方式 | 期望验证点 | 当前验证入口 |
+|------|----------|-----------------|------------|--------------|
+| 普通 JIT | `compile_adapter.jit_compile(...)` | 显式 `stable_version` | 能解析 `common_src/<stable_version>/solver/`，host/link 使用 stable include/lib | `tests/autofuse/ut/python/test_replace_kernel.py` |
+| 普通 JIT | `compile_adapter.jit_compile(...)` | 不传 `stable_version` | 仅 1 个 ready 版本时自动命中；多个 ready 版本时报错 | `tests/autofuse/ut/python/test_replace_kernel.py` |
+| inductor 分步式 | `fuser.schedule(...)` + `fuser.codegen(...)` | 返回 4 元组中的 `stable_version` | `fuser.codegen(...)` 返回 `stable_version`；后端已提前准备 stable artifact | `tests/autofuse/ut/python/test_python_ascir.py` |
+| inductor 一体式 | `fuser.autofuse_backend(...)` | 返回 4 元组中的 `stable_version` | `fuser.autofuse_backend(...)` 返回 `stable_version`；后端已提前准备 stable artifact | `tests/autofuse/ut/python/test_python_ascir.py` |
+| inductor ST | `fuser.codegen(...)` + `jit_compile(...)` | 显式 / fallback | `stable_version -> common_src/<stable_version>/solver/ -> jit_compile` 真实复用链 | `tests/autofuse/st/python/test_python_ascir_st.py` |
+| stable artifact 并发 | `prepare_stable_solver_artifact(...)` | 同一 `stable_version` | 多进程并发下仅 1 个进程真正构建，其余进程复用 ready 结果 | `tests/autofuse/st/python/test_stable_solver_artifact_st.py` |
+| TF / graph compile | `asc_codegen_compile.py` | `host_code_generator` 返回 `stable_solver_files`，再转 `stable_version/include/lib` | `generate_device_and_host_code -> get_stable_solver_compile_args -> generate_cmake_lists` 链路保持可用 | 现有 UT + 后续外部联调 |
+
+说明：
+- 当前仓内对 TF 路径已有 host/device/stable 注入逻辑和相关 UT 覆盖，但真正依赖外部框架编排的端到端联调仍建议在框架侧做补充验证。
+- 对 inductor，建议外部调用方最终统一使用显式 `--stable_version=<stable_version>`，fallback 仅作为兼容策略。
 
 ---
 
