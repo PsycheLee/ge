@@ -68,8 +68,12 @@ TEST_F(IsVectorFunctionSupportedTest, CompareGeToWhere_ShouldReturnTrue) {
     *where_op.y.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto ge_node = graph.FindNode("ge");
+    ge_node->inputs[0].attr.axis = {z0.id, z1.id};
+    ge_node->inputs[0].attr.repeats = {s0, s1};
     ge_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     ge_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    ge_node->inputs[1].attr.axis = {z0.id, z1.id};
+    ge_node->inputs[1].attr.repeats = {s0, s1};
     ge_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     ge_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
     ge_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -116,8 +120,12 @@ TEST_F(IsVectorFunctionSupportedTest, CompareEqToSelect_ShouldReturnTrue) {
     *select_op.y.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto eq_node = graph.FindNode("eq");
+    eq_node->inputs[0].attr.axis = {z0.id, z1.id};
+    eq_node->inputs[0].attr.repeats = {s0, s1};
     eq_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     eq_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    eq_node->inputs[1].attr.axis = {z0.id, z1.id};
+    eq_node->inputs[1].attr.repeats = {s0, s1};
     eq_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     eq_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
     eq_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -160,8 +168,12 @@ TEST_F(IsVectorFunctionSupportedTest, CompareGtToStore_ShouldReturnTrue) {
     *store_op.y.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto gt_node = graph.FindNode("gt");
+    gt_node->inputs[0].attr.axis = {z0.id, z1.id};
+    gt_node->inputs[0].attr.repeats = {s0, s1};
     gt_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     gt_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    gt_node->inputs[1].attr.axis = {z0.id, z1.id};
+    gt_node->inputs[1].attr.repeats = {s0, s1};
     gt_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     gt_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
     gt_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -206,8 +218,12 @@ TEST_F(IsVectorFunctionSupportedTest, CompareToOtherOp_ShouldReturnFalse) {
     *add_op.y.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto lt_node = graph.FindNode("lt");
+    lt_node->inputs[0].attr.axis = {z0.id, z1.id};
+    lt_node->inputs[0].attr.repeats = {s0, s1};
     lt_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     lt_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    lt_node->inputs[1].attr.axis = {z0.id, z1.id};
+    lt_node->inputs[1].attr.repeats = {s0, s1};
     lt_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     lt_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
     lt_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -256,18 +272,28 @@ TEST_F(IsVectorFunctionSupportedTest, WhereFromCompare_ShouldReturnTrue) {
     *where_op.y.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto ge_node = graph.FindNode("ge");
+    ge_node->inputs[0].attr.axis = {z0.id, z1.id};
+    ge_node->inputs[0].attr.repeats = {s0, s1};
     ge_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     ge_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    ge_node->inputs[1].attr.axis = {z0.id, z1.id};
+    ge_node->inputs[1].attr.repeats = {s0, s1};
     ge_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     ge_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
     ge_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
     ge_node->outputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto where_node = graph.FindNode("where");
+    where_node->inputs[0].attr.axis = {z0.id, z1.id};
+    where_node->inputs[0].attr.repeats = {s0, s1};
     where_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    where_node->inputs[1].attr.axis = {z0.id, z1.id};
+    where_node->inputs[1].attr.repeats = {s0, s1};
     where_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    where_node->inputs[2].attr.axis = {z0.id, z1.id};
+    where_node->inputs[2].attr.repeats = {s0, s1};
     where_node->inputs[2].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[2].attr.vectorized_strides = {s1, ge::Symbol(1)};
     where_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -316,10 +342,16 @@ TEST_F(IsVectorFunctionSupportedTest, WhereFromLoad_ShouldReturnTrue) {
     load_node->outputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto where_node = graph.FindNode("where");
+    where_node->inputs[0].attr.axis = {z0.id, z1.id};
+    where_node->inputs[0].attr.repeats = {s0, s1};
     where_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    where_node->inputs[1].attr.axis = {z0.id, z1.id};
+    where_node->inputs[1].attr.repeats = {s0, s1};
     where_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    where_node->inputs[2].attr.axis = {z0.id, z1.id};
+    where_node->inputs[2].attr.repeats = {s0, s1};
     where_node->inputs[2].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[2].attr.vectorized_strides = {s1, ge::Symbol(1)};
     where_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -368,10 +400,16 @@ TEST_F(IsVectorFunctionSupportedTest, WhereFromOtherOp_ShouldReturnFalse) {
     abs_node->outputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto where_node = graph.FindNode("where");
+    where_node->inputs[0].attr.axis = {z0.id, z1.id};
+    where_node->inputs[0].attr.repeats = {s0, s1};
     where_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    where_node->inputs[1].attr.axis = {z0.id, z1.id};
+    where_node->inputs[1].attr.repeats = {s0, s1};
     where_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    where_node->inputs[2].attr.axis = {z0.id, z1.id};
+    where_node->inputs[2].attr.repeats = {s0, s1};
     where_node->inputs[2].attr.vectorized_axis = {z0.id, z1.id};
     where_node->inputs[2].attr.vectorized_strides = {s1, ge::Symbol(1)};
     where_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -420,18 +458,28 @@ TEST_F(IsVectorFunctionSupportedTest, SelectFromCompare_ShouldReturnTrue) {
     *select_op.y.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto le_node = graph.FindNode("le");
+    le_node->inputs[0].attr.axis = {z0.id, z1.id};
+    le_node->inputs[0].attr.repeats = {s0, s1};
     le_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     le_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    le_node->inputs[1].attr.axis = {z0.id, z1.id};
+    le_node->inputs[1].attr.repeats = {s0, s1};
     le_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     le_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
     le_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
     le_node->outputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto select_node = graph.FindNode("select");
+    select_node->inputs[0].attr.axis = {z0.id, z1.id};
+    select_node->inputs[0].attr.repeats = {s0, s1};
     select_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    select_node->inputs[1].attr.axis = {z0.id, z1.id};
+    select_node->inputs[1].attr.repeats = {s0, s1};
     select_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    select_node->inputs[2].attr.axis = {z0.id, z1.id};
+    select_node->inputs[2].attr.repeats = {s0, s1};
     select_node->inputs[2].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[2].attr.vectorized_strides = {s1, ge::Symbol(1)};
     select_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -480,10 +528,16 @@ TEST_F(IsVectorFunctionSupportedTest, SelectFromLoad_ShouldReturnTrue) {
     load_node->outputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto select_node = graph.FindNode("select");
+    select_node->inputs[0].attr.axis = {z0.id, z1.id};
+    select_node->inputs[0].attr.repeats = {s0, s1};
     select_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    select_node->inputs[1].attr.axis = {z0.id, z1.id};
+    select_node->inputs[1].attr.repeats = {s0, s1};
     select_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    select_node->inputs[2].attr.axis = {z0.id, z1.id};
+    select_node->inputs[2].attr.repeats = {s0, s1};
     select_node->inputs[2].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[2].attr.vectorized_strides = {s1, ge::Symbol(1)};
     select_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
@@ -532,10 +586,16 @@ TEST_F(IsVectorFunctionSupportedTest, SelectFromOtherOp_ShouldReturnFalse) {
     neg_node->outputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
 
     auto select_node = graph.FindNode("select");
+    select_node->inputs[0].attr.axis = {z0.id, z1.id};
+    select_node->inputs[0].attr.repeats = {s0, s1};
     select_node->inputs[0].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[0].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    select_node->inputs[1].attr.axis = {z0.id, z1.id};
+    select_node->inputs[1].attr.repeats = {s0, s1};
     select_node->inputs[1].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[1].attr.vectorized_strides = {s1, ge::Symbol(1)};
+    select_node->inputs[2].attr.axis = {z0.id, z1.id};
+    select_node->inputs[2].attr.repeats = {s0, s1};
     select_node->inputs[2].attr.vectorized_axis = {z0.id, z1.id};
     select_node->inputs[2].attr.vectorized_strides = {s1, ge::Symbol(1)};
     select_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};

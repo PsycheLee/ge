@@ -47,6 +47,7 @@ GetConversionFromDtypeMap(const ge::AscNode &node, const std::map<ge::DataType, 
 bool IsAllVecAxisContinuous(const ge::AscNode &node) {
   AscNodeInputs node_inputs = node.inputs;
   AscNodeOutputs node_outputs = node.outputs;
+
   for (size_t i = 0; i < node_inputs().size(); i++) {
     if (node_inputs[i].attr.vectorized_axis.size() == 1) {
       continue;
@@ -57,6 +58,9 @@ bool IsAllVecAxisContinuous(const ge::AscNode &node) {
       GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s input %zu vectorized_axis: %zu",
                      node.GetName(), i, j);
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      if (attr.repeats.size() <= axis_id) {
+        return false;
+      }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
         return false;
@@ -73,6 +77,9 @@ bool IsAllVecAxisContinuous(const ge::AscNode &node) {
       GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s output %zu vectorized_axis: %zu",
                      node.GetName(), i, j);
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      if (attr.repeats.size() <= axis_id) {
+        return false;
+      }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
         return false;
