@@ -52,11 +52,19 @@ bool IsAllVecAxisContinuous(const ge::AscNode &node) {
       continue;
     }
     auto &attr = node_inputs[i].attr;
+    // 如果 axis 或 repeats 为空，跳过连续性检查
+    if (attr.axis.empty() || attr.repeats.empty()) {
+      continue;
+    }
     for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
       auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
-      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s input %zu vectorized_axis: %zu",
-                     node.GetName(), i, j);
+      if (it == attr.axis.end()) {
+        return false;
+      }
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      if (axis_id >= attr.repeats.size()) {
+        return false;
+      }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
         return false;
@@ -68,11 +76,19 @@ bool IsAllVecAxisContinuous(const ge::AscNode &node) {
       continue;
     }
     auto &attr = node_outputs[i].attr;
+    // 如果 axis 或 repeats 为空，跳过连续性检查
+    if (attr.axis.empty() || attr.repeats.empty()) {
+      continue;
+    }
     for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
       auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
-      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s output %zu vectorized_axis: %zu",
-                     node.GetName(), i, j);
+      if (it == attr.axis.end()) {
+        return false;
+      }
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      if (axis_id >= attr.repeats.size()) {
+        return false;
+      }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
         return false;

@@ -151,7 +151,7 @@ TEST(CodegenKernel, WhereMicroApiCall_LoadToWhere_T2Int8_MaskReg) {
     "  AscendC::MicroAPI::MaskUnPack(mask_reg_0, mask_reg_0);\n"
     "  AscendC::MicroAPI::MaskUnPack(mask_reg_0, mask_reg_0);\n"
     "  AscendC::MicroAPI::MaskUnPack(mask_reg_0, mask_reg_0);\n"
-    "AscendC::MicroAPI::Where(vreg_1, vreg_0, mask_reg_0);\n"
+    "AscendC::MicroAPI::Where(vreg_1, vreg_2, mask_reg_0);\n"
   });
 }
 
@@ -278,7 +278,7 @@ TEST(CodegenKernel, WhereMicroApiCall_LoadToWhere_T2Int16_MaskReg) {
   EXPECT_EQ(result, std::string{
     "  AscendC::MicroAPI::MaskUnPack(mask_reg_0, mask_reg_0);\n"
     "  AscendC::MicroAPI::MaskUnPack(mask_reg_0, mask_reg_0);\n"
-    "AscendC::MicroAPI::Where(vreg_1, vreg_0, mask_reg_0);\n"
+    "AscendC::MicroAPI::Where(vreg_1, vreg_2, mask_reg_0);\n"
   });
 }
 
@@ -404,7 +404,7 @@ TEST(CodegenKernel, WhereMicroApiCall_LoadToWhere_T2Int32_MaskReg) {
   call_0.Generate(tensor_mng, tpipe, cp, result);
   EXPECT_EQ(result, std::string{
     "  AscendC::MicroAPI::MaskUnPack(mask_reg_0, mask_reg_0);\n"
-    "AscendC::MicroAPI::Where(vreg_1, vreg_0, mask_reg_0);\n"
+    "AscendC::MicroAPI::Where(vreg_1, vreg_2, mask_reg_0);\n"
   });
 }
 
@@ -534,7 +534,7 @@ TEST(CodegenKernel, WhereMicroApiCall_CompareInt32ToWhere_T2Int16_MaskReg) {
   call_0.Generate(tensor_mng, tpipe, cp, result);
   EXPECT_EQ(result, std::string{
     "  AscendC::MicroAPI::MaskPack(mask_reg_0, mask_reg_0);\n"
-    "AscendC::MicroAPI::Where(vreg_1, vreg_0, mask_reg_0);\n"
+    "AscendC::MicroAPI::Where(vreg_1, vreg_2, mask_reg_0);\n"
   });
 }
 
@@ -664,7 +664,7 @@ TEST(CodegenKernel, WhereMicroApiCall_CompareInt16ToWhere_T2Int32_MaskReg) {
   call_0.Generate(tensor_mng, tpipe, cp, result);
   EXPECT_EQ(result, std::string{
     "  AscendC::MicroAPI::MaskUnPack(mask_reg_0, mask_reg_0);\n"
-    "AscendC::MicroAPI::Where(vreg_1, vreg_0, mask_reg_0);\n"
+    "AscendC::MicroAPI::Where(vreg_1, vreg_2, mask_reg_0);\n"
   });
 }
 
@@ -794,6 +794,6 @@ TEST(CodegenKernel, WhereMicroApiCall_CompareSameDtype_NoPackUnpack) {
   call_0.Generate(tensor_mng, tpipe, cp, result);
   // T1和T2位宽相同，不需要Pack/UnPack
   EXPECT_EQ(result, std::string{
-    "AscendC::MicroAPI::Where(vreg_1, vreg_0, mask_reg_0);\n"
+    "AscendC::MicroAPI::Where(vreg_1, vreg_2, mask_reg_0);\n"
   });
 }
