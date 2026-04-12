@@ -453,6 +453,18 @@ def compile_adapter_module():
     return module
 
 
+def test_acquire_stable_solver_lock_fails_when_lock_exists(tmpdir, compile_adapter_module):
+    cache_dir = str(tmpdir)
+    stable_version = "stable_lock_exists_v1"
+    first_lock = compile_adapter_module.acquire_stable_solver_lock(cache_dir, stable_version)
+    try:
+        with pytest.raises(FileExistsError):
+            compile_adapter_module.acquire_stable_solver_lock(cache_dir, stable_version)
+    finally:
+        compile_adapter_module.release_stable_solver_lock(first_lock)
+
+
+
 def test_prepare_stable_solver_artifact_builds_archive_and_ready(monkeypatch, tmpdir, compile_adapter_module):
     commands = []
 
@@ -516,17 +528,40 @@ def test_prepare_stable_solver_artifact_waits_existing_lock(monkeypatch, tmpdir,
     assert waited == [(cache_dir, stable_version)]
 
 
-def test_compute_stable_solver_version_changes_with_sources_and_options(compile_adapter_module):
+def test_compute_stable_solver_version_changes_with_sources_options_and_inputs(compile_adapter_module):
     stable_solver_files = {
         "tiling_solver_types.h": "struct StableSolverInput { int x; };\n",
         "tiling_solver_func.cpp": "int StableSolve() { return 0; }\n",
     }
-    version1 = compile_adapter_module.compute_stable_solver_version(stable_solver_files, "Ascend910B", "")
-    version2 = compile_adapter_module.compute_stable_solver_version(stable_solver_files, "Ascend910B", "")
+    generator_sources = {
+        "stable_solver_codegen.cpp": "gen stable solver",
+    }
+    version1 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    version2 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources=generator_sources)
     changed_files = dict(stable_solver_files)
     changed_files["tiling_solver_func.cpp"] = "int StableSolve() { return 1; }\n"
-    version3 = compile_adapter_module.compute_stable_solver_version(changed_files, "Ascend910B", "")
-    version4 = compile_adapter_module.compute_stable_solver_version(stable_solver_files, "Ascend910B", "-O3")
+    version3 = compile_adapter_module.compute_stable_solver_version(
+        changed_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    version4 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "-O3", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    version5 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-2", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    version6 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v2",
+        generator_sources=generator_sources)
+    version7 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources={"stable_solver_codegen.cpp": "changed"})
     assert version1 == version2
     assert version1 != version3
     assert version1 != version4
+    assert version1 != version5
+    assert version1 != version6
+    assert version1 != version7

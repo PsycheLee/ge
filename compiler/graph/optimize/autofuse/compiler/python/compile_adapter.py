@@ -157,24 +157,48 @@ def normalize_compile_options(compile_options: str) -> str:
     return " ".join(str(compile_options).split())
 
 
+def get_stable_generator_sources():
+    repo_root = os.path.abspath(os.path.join(PYF_PATH, "..", "..", "..", "..", "..", ".."))
+    whitelist = [
+        "compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.h",
+        "compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.cpp",
+        "compiler/graph/optimize/autofuse/att/generator/solver_pass/axes_reorder_solver_code.h",
+    ]
+    sources = {}
+    for rel_path in whitelist:
+        abs_path = os.path.join(repo_root, rel_path)
+        if not os.path.exists(abs_path):
+            continue
+        with open(abs_path, "r") as file:
+            sources[rel_path] = file.read()
+    return sources
+
+
 def compute_stable_solver_version(stable_solver_files, soc_version: str,
-                                  compile_options: str = "") -> str:
+                                  compile_options: str = "", compiler_id: str = "",
+                                  abi_tag: str = "", generator_sources=None) -> str:
     stable_payload = {
         "soc_version": soc_version,
         "compile_options": normalize_compile_options(compile_options),
+        "compiler_id": compiler_id,
+        "abi_tag": abi_tag,
         "stable_solver_files": {key: stable_solver_files[key] for key in sorted(stable_solver_files.keys())},
+        "generator_sources": generator_sources if generator_sources is not None else get_stable_generator_sources(),
     }
     digest = hashlib.sha256(json.dumps(stable_payload, sort_keys=True).encode("utf-8")).hexdigest()[:8]
     return f"stable_solver_v_{digest}"
 
 
 def resolve_stable_solver_version(stable_version: str, stable_solver_files,
-                                  soc_version: str, compile_options: str = "") -> str:
+                                  soc_version: str, compile_options: str = "",
+                                  compiler_id: str = "", abi_tag: str = "",
+                                  generator_sources=None) -> str:
     if stable_version:
         return stable_version
     if not stable_solver_files:
         return ""
-    return compute_stable_solver_version(stable_solver_files, soc_version, compile_options)
+    return compute_stable_solver_version(stable_solver_files, soc_version, compile_options,
+                                         compiler_id, abi_tag, generator_sources)
 
 
 def write_stable_solver_files(solver_root: str, stable_solver_files):
@@ -320,8 +344,13 @@ def wait_stable_solver_artifact(cache_dir: str, stable_version: str,
 def acquire_stable_solver_lock(cache_dir: str, stable_version: str) -> str:
     ensure_stable_solver_layout(cache_dir, stable_version)
     lock_file = get_stable_solver_lock_file(cache_dir, stable_version)
-    with open(lock_file, "w") as file:
-        file.write(str(os.getpid()) + "\n")
+    fd = os.open(lock_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    try:
+        with os.fdopen(fd, "w") as file:
+            file.write(str(os.getpid()) + "\n")
+    except Exception:
+        os.close(fd)
+        raise
     return lock_file
 
 
