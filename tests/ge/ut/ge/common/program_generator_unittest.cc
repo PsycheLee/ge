@@ -528,10 +528,12 @@ TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
 #include <functional>
 #include <cstdint>
 #include <type_traits>
+#include <array>
 #include "securec.h"
 #include "acl/acl.h"
 #include "acl/acl_base.h"
 #include "exe_graph/runtime/tensor.h"
+#include "rt.h"
 
 #define OM2_CHK_STATUS(expr, ...)            \
 do {                                       \
@@ -551,6 +553,14 @@ do {                                       \
 #define OM2_CHK_TRUE(expr, ...)              \
 do {                                       \
   if (!(expr)) {                           \
+    return ACL_ERROR_FAILURE;              \
+  }                                        \
+} while (false)
+
+#define OM2_CHK_RT(expr, ...)               \
+do {                                       \
+  const rtError_t _rt_err = (expr);        \
+  if (_rt_err != RT_ERROR_NONE) {          \
     return ACL_ERROR_FAILURE;              \
   }                                        \
 } while (false)
