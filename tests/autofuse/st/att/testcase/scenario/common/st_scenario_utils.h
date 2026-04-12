@@ -93,7 +93,7 @@ inline ge::Status ConstructSingleCaseForReduceSplitPenalty(std::vector<ascir::Sc
 // 生成tiling实现
 inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_results) {
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
+  StableSplitTilingResult split_result;
   std::string op_name = "ReduceSplitPenalty";
 
   // 设置tiling选项
@@ -105,11 +105,11 @@ inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_re
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
 
   // 生成tiling实现
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenTilingImplAutoFuseV3StableSplit(op_name, fused_scheduled_result, options, split_result, true);
 
   // 拼接tiling函数
   std::string tiling_func;
-  att::test::CombineTilings(tiling_funcs, tiling_func);
+  att::test::CombineTilings(split_result.nonstable_files, tiling_func);
 
   // 写入tiling函数到文件
   std::ofstream oss;
@@ -252,11 +252,11 @@ inline void RunBasicTilingTest(const std::string &op_name, const std::vector<asc
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
       const_cast<std::vector<ascir::ScheduledResult> &>(schedule_results));
 
-  std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  StableSplitTilingResult split_result;
+  auto res = GenTilingImplAutoFuseV3StableSplit(op_name, fused_scheduled_result, options, split_result, true);
   EXPECT_EQ(res, true);
-  EXPECT_EQ(ValidateTilingResult(tiling_funcs), true);
-  PrintTilingDebugInfo(tiling_funcs);
+  EXPECT_EQ(ValidateTilingResult(split_result.nonstable_files), true);
+  PrintTilingDebugInfo(split_result.nonstable_files);
 }
 
 // 清理测试用例生成的临时文件和stub拷贝
