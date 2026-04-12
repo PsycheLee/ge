@@ -45,57 +45,74 @@ GetConversionFromDtypeMap(const ge::AscNode &node, const std::map<ge::DataType, 
 }
 
 bool IsAllVecAxisContinuous(const ge::AscNode &node) {
+  std::cout << "[DEBUG] IsAllVecAxisContinuous: node=" << node.GetName() << ", type=" << node.GetType() << std::endl;
   AscNodeInputs node_inputs = node.inputs;
   AscNodeOutputs node_outputs = node.outputs;
+  std::cout << "[DEBUG]  inputs.size=" << node_inputs().size() << ", outputs.size=" << node_outputs().size() << std::endl;
 
   for (size_t i = 0; i < node_inputs().size(); i++) {
+    std::cout << "[DEBUG]  Check input[" << i << "]: vectorized_axis.size=" << node_inputs[i].attr.vectorized_axis.size()
+              << ", axis.size=" << node_inputs[i].attr.axis.size()
+              << ", repeats.size=" << node_inputs[i].attr.repeats.size() << std::endl;
     if (node_inputs[i].attr.vectorized_axis.size() == 1) {
       continue;
     }
     // If axis or repeats is empty, we can't check continuity - assume it's OK
     if (node_inputs[i].attr.axis.empty() || node_inputs[i].attr.repeats.empty()) {
+      std::cout << "[DEBUG]  input[" << i << "] axis or repeats empty, skip check" << std::endl;
       continue;
     }
     auto &attr = node_inputs[i].attr;
     for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
       auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
       if (it == attr.axis.end()) {
+        std::cout << "[DEBUG]  FAILED: input[" << i << "] axis not found" << std::endl;
         return false;
       }
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
       if (attr.repeats.size() <= axis_id) {
+        std::cout << "[DEBUG]  FAILED: input[" << i << "] repeats.size <= axis_id" << std::endl;
         return false;
       }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
+        std::cout << "[DEBUG]  FAILED: input[" << i << "] continuity check failed" << std::endl;
         return false;
       }
     }
   }
   for (size_t i = 0; i < node_outputs().size(); i++) {
+    std::cout << "[DEBUG]  Check output[" << i << "]: vectorized_axis.size=" << node_outputs[i].attr.vectorized_axis.size()
+              << ", axis.size=" << node_outputs[i].attr.axis.size()
+              << ", repeats.size=" << node_outputs[i].attr.repeats.size() << std::endl;
     if (node_outputs[i].attr.vectorized_axis.size() == 1) {
       continue;
     }
     // If axis or repeats is empty, we can't check continuity - assume it's OK
     if (node_outputs[i].attr.axis.empty() || node_outputs[i].attr.repeats.empty()) {
+      std::cout << "[DEBUG]  output[" << i << "] axis or repeats empty, skip check" << std::endl;
       continue;
     }
     auto &attr = node_outputs[i].attr;
     for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
       auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
       if (it == attr.axis.end()) {
+        std::cout << "[DEBUG]  FAILED: output[" << i << "] axis not found" << std::endl;
         return false;
       }
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
       if (attr.repeats.size() <= axis_id) {
+        std::cout << "[DEBUG]  FAILED: output[" << i << "] repeats.size <= axis_id" << std::endl;
         return false;
       }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
+        std::cout << "[DEBUG]  FAILED: output[" << i << "] continuity check failed" << std::endl;
         return false;
       }
     }
   }
+  std::cout << "[DEBUG] IsAllVecAxisContinuous: PASSED!" << std::endl;
   return true;
 }
 

@@ -1322,18 +1322,26 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "GE";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    std::cout << "[DEBUG] Ge::IsVectorFunctionSupported: node=" << node.GetName() << std::endl;
     if (!IsAllVecAxisContinuous(node)) {
+      std::cout << "[DEBUG]  FAILED: IsAllVecAxisContinuous" << std::endl;
       return false;
     }
+    std::cout << "[DEBUG]  PASSED: IsAllVecAxisContinuous" << std::endl;
+    std::cout << "[DEBUG]  out_nodes.size=" << node.GetOutNodes().size() << std::endl;
     for (const auto &out_node : node.GetOutNodes()) {
+      std::cout << "[DEBUG]    out_node type=" << out_node->GetType() << std::endl;
       if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
         continue;
       }
+      std::cout << "[DEBUG]  FAILED: out_node " << out_node->GetType() << " not allowed" << std::endl;
       return false;
     }
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      std::cout << "[DEBUG]  FAILED: first input is Scalar" << std::endl;
       return false;
     }
+    std::cout << "[DEBUG]  PASSED!" << std::endl;
     return true;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
@@ -2089,26 +2097,35 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return !is_scalar_list[0]; // 除第1个外都支持Scalar
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    std::cout << "[DEBUG] Where::IsVectorFunctionSupported: node=" << node.GetName() << std::endl;
     if (!IsAllVecAxisContinuous(node)) {
+      std::cout << "[DEBUG]  FAILED: IsAllVecAxisContinuous" << std::endl;
       return false;
     }
+    std::cout << "[DEBUG]  PASSED: IsAllVecAxisContinuous" << std::endl;
     auto in_node = std::dynamic_pointer_cast<ge::AscNode>(node.GetInDataNodes().at(0));
+    std::cout << "[DEBUG]  in_node type=" << in_node->GetType() << std::endl;
     // 当前节点的第一个输入节点可以是比较算子或Load算子
     if (in_node->GetType() != "Ge" && in_node->GetType() != "Eq" && in_node->GetType() != "Ne" &&
         in_node->GetType() != "Le" && in_node->GetType() != "Lt" && in_node->GetType() != "Gt" &&
         in_node->GetType() != "Load") {
+      std::cout << "[DEBUG]  FAILED: in_node type not allowed" << std::endl;
       return false;
     }
     // 如果是compare算子，继续检查原有条件（去掉dtype匹配限制）
     if (in_node->GetType() != "Load") {
+      std::cout << "[DEBUG]  Check in_node out_nodes.size=" << in_node->GetOutNodes().size() << std::endl;
       // 当前节点的第一个输入节点的所有输出节点必须全部是Where算子或Select算子或Store算子
       for (const auto &out_node : in_node->GetOutNodes()) {
+        std::cout << "[DEBUG]    in_node out_node type=" << out_node->GetType() << std::endl;
         if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
           continue;
         }
+        std::cout << "[DEBUG]  FAILED: in_node out_node type not allowed" << std::endl;
         return false;
       }
     }
+    std::cout << "[DEBUG]  PASSED!" << std::endl;
     return true;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
