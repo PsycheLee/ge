@@ -60,6 +60,17 @@ ge::Status BuildMultiCaseG4(ge::AscGraph &graph);
 
 namespace {
 
+bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                            std::map<std::string, std::string> &options,
+                            std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  StableSplitTilingResult split_result;
+  if (!GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  return true;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 辅助：构建一个 Concat ND 图（复用 test_concat.cpp 中已有的图构建工具）
 // ─────────────────────────────────────────────────────────────────────────────
@@ -284,7 +295,7 @@ size_t GenAndWriteSeparateFiles(const std::string &op_name, const ascir::FusedSc
   std::map<std::string, std::string> tiling_funcs;
 
   auto t0 = std::chrono::steady_clock::now();
-  bool ok = att::GenTilingImplAutoFuseV3(op_name, fused_result, options, tiling_funcs, true);
+  bool ok = att::GenNonstableTilingImpl(op_name, fused_result, options, tiling_funcs, true);
   auto t1 = std::chrono::steady_clock::now();
   elapsed_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
 

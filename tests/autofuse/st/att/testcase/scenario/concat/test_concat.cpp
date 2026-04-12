@@ -29,6 +29,18 @@ constexpr int64_t ID_NONE = -1;
 using namespace ge;
 using HintGraph=AscGraph;
 }
+
+bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                            std::map<std::string, std::string> &options,
+                            std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  att::StableSplitTilingResult split_result;
+  if (!att::GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  return true;
+}
+
 // 公共函数声明：生成tiling代码并写入文件
 std::map<std::string, std::string> GenerateTilingCodeCommon(
     const std::string &op_name,
@@ -1271,7 +1283,7 @@ TEST_F(STestGenConcat, tque_tbuf_case0)
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
       std::vector<ascir::ScheduledResult>{schedule_result});
-  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl("Concat", fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(res, true);
@@ -1329,7 +1341,7 @@ void GenConcatTilingFullPipeline(const std::string &op_name,
                                   std::map<std::string, std::string> &options,
                                   const std::string &graph_name) {
   std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1761,7 +1773,7 @@ void GenerateTilingCodeForEmptyTensor(const std::string &op_name,
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(res, true);
@@ -1892,7 +1904,7 @@ ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_results) 
   options.emplace("enable_score_func", "1");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_result, options, tiling_funcs, true);
   GE_ASSERT_EQ(res, true);
   GE_ASSERT_EQ(att::test_common::GenTilingCodeToFile(
       op_name, tiling_funcs, fused_scheduled_result, options,
@@ -2168,7 +2180,7 @@ ge::Status ConstructConcatTwoTilingCaseS0S1() {
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
       std::vector<ascir::ScheduledResult>{schedule_result});
-  GE_ASSERT_EQ(GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true), true);
+  GE_ASSERT_EQ(GenNonstableTilingImpl("Concat", fused_scheduled_result, options, tiling_funcs, true), true);
   GE_ASSERT_EQ(att::test_common::GenTilingCodeToFile(
       "Concat", tiling_funcs, fused_scheduled_result, options, kFirstName + "TilingData"), ge::SUCCESS);
   auto ret = autofuse::test::CopyOpLog(TOP_DIR);
@@ -2238,7 +2250,7 @@ ge::Status ConstructTwoScheduleResultS0S1() {
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  GE_ASSERT_TRUE(GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true));
+  GE_ASSERT_TRUE(GenNonstableTilingImpl("Concat", fused_scheduled_result, options, tiling_funcs, true));
   GE_ASSERT_EQ(att::test_common::GenTilingCodeToFile(
       "Concat", tiling_funcs, fused_scheduled_result, options, graph_name + "TilingData"), ge::SUCCESS);
   auto ret = autofuse::test::CopyOpLog(TOP_DIR);
@@ -2412,7 +2424,7 @@ void STestGenConcat::GenerateTilingFunctionAndWriteToFile(
     const ascir::FusedScheduledResult& fused_scheduled_result,
     std::map<std::string, std::string>& options) {
   std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_result, options, tiling_funcs, true);
   EXPECT_EQ(res, true);
 
   std::string tiling_func;

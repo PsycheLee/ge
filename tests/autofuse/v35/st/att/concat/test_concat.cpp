@@ -32,6 +32,17 @@ namespace ascir {
 using namespace ge;
 }
 
+bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                            std::map<std::string, std::string> &options,
+                            std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  att::StableSplitTilingResult split_result;
+  if (!att::GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  return true;
+}
+
 std::string kRunTilingFuncMainTwoGroup = R"RAW(
 #include <iostream>
 #include "Concat_tiling_data.h"
@@ -406,7 +417,7 @@ ge::Status GenTilingImplForGraphS0WithVectorFunc(bool tile_key = false) {
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl("Concat", fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -541,7 +552,7 @@ void GenerateTwoGroupTilingFuncAndData(const ascir::FusedScheduledResult &fused_
   options.emplace(kGenConfigType, "AxesReorder");
 
   // 生成tiling函数
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;

@@ -182,8 +182,7 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   }
   GELOGI("TilingLib lib_path:%s, symbol_name:%s", lib_path.c_str(), codegen_symbol_name.c_str());
   if (lib_path.empty() || codegen_symbol_name.empty()) {
-    GELOGI("TilingLib using default att api: GenTilingImplAutoFuseV3 / GenTilingImplAutoFuseV3StableSplit");
-    this->codegen_func_ = att::GenTilingImplAutoFuseV3;
+    GELOGI("TilingLib using default att api: GenTilingImplAutoFuseV3StableSplit");
     this->codegen_split_func_ = att::GenTilingImplAutoFuseV3StableSplit;
     return;
   }
