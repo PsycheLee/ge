@@ -13,7 +13,7 @@
 
 #include "common/om2/codegen/ast/ast_build_context.h"
 #include "common/om2/codegen/ast/ast_nodes.h"
-#include "common/om2/codegen/handler/code_handler.h"
+#include "common/om2/codegen/handler/om2_model_class_code_handler.h"
 #include "common/om2/codegen/om2_codegen_types.h"
 #include "graph/op_desc.h"
 #include "proto/task.pb.h"
@@ -40,9 +40,9 @@ struct TaskSemanticContributeContext {
   uint32_t *aicpu_task_count{nullptr};
 };
 
-class TaskCodeHandler : public CodeHandler {
+class TaskCodeHandler : public Om2ModelClassCodeHandler {
  public:
-  explicit TaskCodeHandler(AstBuildContext &ast) : CodeHandler(ast) {}
+  explicit TaskCodeHandler(AstBuildContext &ast) : Om2ModelClassCodeHandler(ast) {}
   ~TaskCodeHandler() override = default;
 
   virtual int64_t ParseOpIndex(const domi::TaskDef &task_def) {

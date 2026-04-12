@@ -27,17 +27,6 @@ class LoadAndRunFileCodeHandler : public Om2ModelClassCodeHandler {
   MethodDef *BuildRunMethod(const Om2Document &om2_doc);
 
  private:
-  StructDecl *BuildLaunchKernelCfgHolder();
-  StructDecl *BuildLaunchKernelConfig();
-  FunctionDef *BuildAssembleLaunchConfig();
-  FunctionDef *BuildKernelTaskDistribute();
-  FunctionDef *BuildUpdateExtInfoSession();
-  FunctionDef *BuildAssembleAicpuExtInfo();
-  FunctionDef *BuildAssembleAicpuArgs();
-  FunctionDef *BuildAicpuKernelTaskDistribute();
-
-  Status AppendTaskHelperDecls(std::vector<DeclNode *> &items,
-                               const std::vector<TaskCodeHandlerPtr> &task_code_handlers);
   Status BuildLoadBody(std::vector<BodyItem> &body, const Om2Document &om2_doc,
                        const std::vector<TaskCodeHandlerPtr> &task_code_handlers);
   Status BuildRunAsyncBody(std::vector<BodyItem> &body, const Om2Document &om2_doc);
