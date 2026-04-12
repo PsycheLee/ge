@@ -89,7 +89,8 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document 
     auto i = ast_.Var("size_t", "i");
     body.emplace_back(ast_.Comment("创建Event"));
     body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < static_cast<int>(runtime.event_num), ast_.PreInc(i), {
-        ChkStatus(AclrtCreateEventWithFlag(event_list_[i].Addr(), "ACL_EVENT_SYNC")),
+        ChkStatus(AclrtCreateEventWithFlag(event_list_[i].Addr(),
+                                           "ACL_EVENT_SYNC | ACL_EVENT_CAPTURE_STREAM_PROGRESS | ACL_EVENT_TIME_LINE")),
     }));
   }
   if (runtime.label_num > 0U) {

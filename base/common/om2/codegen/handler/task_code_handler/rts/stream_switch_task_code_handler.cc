@@ -9,6 +9,7 @@
  */
 
 #include "stream_switch_task_code_handler.h"
+
 #include "common/om2/codegen/handler/task_code_handler_factory.h"
 
 namespace ge {
@@ -18,7 +19,19 @@ Status StreamSwitchTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &it
 }
 
 Status StreamSwitchTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &items) {
-  (void)items;
+  auto op_name = ast_.Var("const char_t *const", "op_name");
+  auto input_ptr = ast_.Var("void *", "input_ptr");
+  auto cond = ast_.Var("rtCondition_t", "cond");
+  auto value_ptr = ast_.Var("void *", "value_ptr");
+  auto true_stream = ast_.Var("aclrtStream", "true_stream");
+  auto stream = ast_.Var("aclrtStream", "stream");
+  auto data_type = ast_.Var("rtSwitchDataType_t", "data_type");
+  items.push_back(ast_.DefineFunction("KernelStreamSwitchDistribute",
+      {op_name, input_ptr, cond, value_ptr, true_stream, stream, data_type}, "aclError", {
+          ChkRt(RtSetTaskTag(op_name)),
+          ChkRt(RtStreamSwitchEx(input_ptr, cond, value_ptr, true_stream, stream, data_type)),
+          ast_.Return("ACL_SUCCESS"),
+      }));
   return SUCCESS;
 }
 
