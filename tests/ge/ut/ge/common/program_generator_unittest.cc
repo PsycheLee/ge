@@ -9,6 +9,7 @@
  */
 
 #include <gtest/gtest.h>
+#include "common/om2/codegen/ast/ast_context.h"
 #include "common/om2/codegen/program_generator.h"
 #include "common/om2/codegen/om2_document_builder.h"
 #include "framework/common/taskdown_common.h"
@@ -336,25 +337,27 @@ GeRootModelPtr CreateGeRootModelWithAicoreOpOfDynamicIo() {
 }
 
 ProgramGenerator CreateProgramGenerator(GeRootModelPtr &ge_root_model) {
+  static AstContext ast_ctx;
+  static AstBuildContext ast(ast_ctx);
   const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   if (name_to_ge_model.empty()) {
     ADD_FAILURE() << "[OM2] No subgraphs found in ge_root_model";
-    return ProgramGenerator({}, Om2Document());
+    return ProgramGenerator(ast, {}, Om2Document());
   }
   const auto &ge_model = name_to_ge_model.begin()->second;
   std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, task_code_handlers) != SUCCESS) {
+  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers) != SUCCESS) {
     ADD_FAILURE() << "[OM2] Failed to create task code handlers";
-    return ProgramGenerator({}, Om2Document());
+    return ProgramGenerator(ast, {}, Om2Document());
   }
   Om2Document om2_doc;
   Om2DocumentBuilder builder;
   Om2ConstMetas const_metas;
   if (builder.Build(ge_model, task_code_handlers, om2_doc, const_metas) != SUCCESS) {
     ADD_FAILURE() << "[OM2] Failed to build om2 document";
-    return ProgramGenerator({}, Om2Document());
+    return ProgramGenerator(ast, {}, Om2Document());
   }
-  return ProgramGenerator(task_code_handlers, om2_doc);
+  return ProgramGenerator(ast, task_code_handlers, om2_doc);
 }
 
 Status BuildFullProgram(ProgramGenerator &generator) {
@@ -712,7 +715,7 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle*model_handle);
 TEST_F(ProgramGeneratorUt, GenerateKernelRegSource_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
   ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
   const auto &kernel_reg_file = generator.GetProgramFile(GeneratedFileIndex::kKernelRegistryFile);
@@ -874,9 +877,7 @@ TEST_F(ProgramGeneratorUt, GenerateProgram_FileStorageShape_Ok) {
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
-  ASSERT_EQ(generator.GenerateLoadAndRunSource(), SUCCESS);
-  ASSERT_EQ(generator.GenerateArgsManagerSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
   ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
   const auto &args_manager_file = generator.GetProgramFile(GeneratedFileIndex::kArgsManagerFile);
@@ -1085,8 +1086,7 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp2();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
-  ASSERT_EQ(generator.GenerateLoadAndRunSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
   ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
@@ -1238,8 +1238,7 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicpu_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicpuOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
-  ASSERT_EQ(generator.GenerateLoadAndRunSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
   ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
@@ -1452,8 +1451,7 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOpOfDynamicIo();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateKernelRegSource(), SUCCESS);
-  ASSERT_EQ(generator.GenerateLoadAndRunSource(), SUCCESS);
+  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
   ASSERT_EQ(generator.EmitProgram(), SUCCESS);
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);

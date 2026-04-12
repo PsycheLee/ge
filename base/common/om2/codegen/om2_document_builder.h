@@ -15,13 +15,14 @@
 #include <unordered_map>
 
 #include "common/model/ge_model.h"
-#include "common/om2/codegen/code_handler_factory.h"
+#include "common/om2/codegen/handler/task_code_handler_factory.h"
 #include "common/om2/codegen/om2_codegen_types.h"
 
 namespace ge {
 class Om2DocumentBuilder {
  public:
-  static Status CreateTaskCodeHandlers(const GeModelPtr &model, std::vector<TaskCodeHandlerPtr> &task_generators);
+  static Status CreateTaskCodeHandlers(const GeModelPtr &model, AstBuildContext &ast,
+                                       std::vector<TaskCodeHandlerPtr> &task_generators);
   Status Build(const GeModelPtr &model, const std::vector<TaskCodeHandlerPtr> &task_generators, Om2Document &doc,
                Om2ConstMetas &const_metas);
 

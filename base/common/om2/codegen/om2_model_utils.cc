@@ -12,7 +12,7 @@
 #include <cinttypes>
 #include "common/checker.h"
 #include "common/om2/codegen/ast/ast_nodes.h"
-#include "common/om2/codegen/task_code_handler/task_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler/task_code_handler.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/math/math_util.h"
 #include "graph/utils/tensor_utils.h"
