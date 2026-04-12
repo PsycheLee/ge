@@ -58,7 +58,6 @@ class BlockStmt;
 class IfStmt;
 class ForStmt;
 class RangeForStmt;
-class RawCodeStmt;
 
 class CodeEmitter {
  public:
@@ -106,7 +105,6 @@ class CodeEmitter {
   virtual Status Emit(const IfStmt &node, std::string &output) = 0;
   virtual Status Emit(const ForStmt &node, std::string &output) = 0;
   virtual Status Emit(const RangeForStmt &node, std::string &output) = 0;
-  virtual Status Emit(const RawCodeStmt &node, std::string &output) = 0;
 };
 
 }  // namespace ge

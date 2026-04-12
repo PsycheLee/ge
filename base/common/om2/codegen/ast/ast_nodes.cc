@@ -365,25 +365,4 @@ RangeForStmt *RangeForStmt::Create(AstContext &ctx, const std::string &type_spec
 }
 
 Status RangeForStmt::Accept(CodeEmitter &emitter, std::string &output) const { return emitter.Emit(*this, output); }
-
-RawCodeStmt *RawCodeStmt::Create(AstContext &ctx, const std::map<RawCodeLangType, std::string> &codes) {
-  const auto code_array = ctx.AllocateMutableArray<StringRef>(LANG_COUNT);
-  GE_ASSERT_TRUE((code_array.Data() != nullptr) && (!code_array.Empty()));
-  for (size_t lang = LANG_CPP; lang < LANG_COUNT; ++lang) {
-    const auto it = codes.find(static_cast<RawCodeLangType>(lang));
-    if (it != codes.end()) {
-      code_array[lang] = ctx.CopyString(it->second.c_str());
-    }
-  }
-  void *mem = ctx.Allocate(sizeof(RawCodeStmt));
-  GE_ASSERT_NOTNULL(mem);
-  return new (mem) RawCodeStmt(code_array);
-}
-
-StringRef RawCodeStmt::GetCode(const RawCodeLangType lang) const {
-  if (lang >= LANG_COUNT) {
-    return {};
-  }
-  return codes_[static_cast<size_t>(lang)];
-}
 }  // namespace ge

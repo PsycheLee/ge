@@ -126,8 +126,8 @@ ClassDecl *InterfaceFileCodeHandler::BuildOm2ModelClass(const Om2Document &om2_d
 std::vector<DeclNode *> InterfaceFileCodeHandler::BuildExternalApiDecls() {
   return {
       ast_.DeclareFunction("Om2ModelCreate",
-                           {ast_.Var("om2::Om2ModelHandle*", "model_handle"),
-                            ast_.Var("const char**", "bin_files"),
+                           {ast_.Var("om2::Om2ModelHandle *", "model_handle"),
+                            ast_.Var("const char **", "bin_files"),
                             ast_.Var("const void **", "bin_data"),
                             ast_.Var("size_t *", "bin_size"),
                             ast_.Var("int", "bin_num"),
@@ -136,16 +136,16 @@ std::vector<DeclNode *> InterfaceFileCodeHandler::BuildExternalApiDecls() {
                             ast_.Var("uint64_t *", "session_id")},
                            "aclError"),
       ast_.DeclareFunction("Om2ModelRunAsync",
-                           {ast_.Var("om2::Om2ModelHandle*", "model_handle"), ast_.Var("aclrtStream", "stream"),
+                           {ast_.Var("om2::Om2ModelHandle *", "model_handle"), ast_.Var("aclrtStream", "stream"),
                             ast_.Var("int", "input_count"), ast_.Var("void **", "input_data"),
                             ast_.Var("int", "output_count"), ast_.Var("void **", "output_data")},
                            "aclError"),
       ast_.DeclareFunction("Om2ModelRun",
-                           {ast_.Var("om2::Om2ModelHandle*", "model_handle"), ast_.Var("int", "input_count"),
+                           {ast_.Var("om2::Om2ModelHandle *", "model_handle"), ast_.Var("int", "input_count"),
                             ast_.Var("void **", "input_data"), ast_.Var("int", "output_count"),
                             ast_.Var("void **", "output_data")},
                            "aclError"),
-      ast_.DeclareFunction("Om2ModelDestroy", {ast_.Var("om2::Om2ModelHandle*", "model_handle")}, "aclError"),
+      ast_.DeclareFunction("Om2ModelDestroy", {ast_.Var("om2::Om2ModelHandle *", "model_handle")}, "aclError"),
   };
 }
 }  // namespace ge

@@ -67,7 +67,6 @@ class CppEmitter final : public CodeEmitter {
   Status Emit(const IfStmt &node, std::string &output) override;
   Status Emit(const ForStmt &node, std::string &output) override;
   Status Emit(const RangeForStmt &node, std::string &output) override;
-  Status Emit(const RawCodeStmt &node, std::string &output) override;
 
  private:
   void AppendIndent(std::string &output) const;

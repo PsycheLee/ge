@@ -23,7 +23,6 @@
 namespace ge {
 using AicpuShapeAndType = aicpu::FWKAdapter::ShapeAndType;
 using AicpuExtInfo = aicpu::FWKAdapter::ExtInfo;
-#define EMIT_CODE(ss, code) (ss << code << '\n')
 constexpr int64_t kDimEndFlag = std::numeric_limits<int64_t>::min();
 constexpr uint32_t kAddressLen = static_cast<uint32_t>(sizeof(uint64_t));
 
@@ -56,8 +55,15 @@ class KernelTaskCodeHandler : public TaskCodeHandler {
     std::vector<std::vector<int64_t>> shape_infos;
     size_t level1_addr_cnt{0UL};
   };
-  Status AssembleAicpuArgsCode(const std::string iow_addr_var_name, const std::string args_var_name,
-                               std::string &aicpu_args_code);
+  StructDecl *BuildLaunchKernelCfgHolder();
+  StructDecl *BuildLaunchKernelConfig();
+  FunctionDef *BuildAssembleLaunchConfig();
+  FunctionDef *BuildKernelTaskDistribute();
+  FunctionDef *BuildUpdateExtInfoSession();
+  FunctionDef *BuildAssembleAicpuExtInfo();
+  FunctionDef *BuildAssembleAicpuArgs();
+  FunctionDef *BuildAicpuKernelTaskDistribute();
+  Status AppendAicpuArgsCode(Arg iow_addr, const VarRef &args_var, std::vector<BodyItem> &items);
   Status GenArgsCode();
   Status InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc,
                               int32_t &session_info_offset);
@@ -93,7 +99,8 @@ class KernelTaskCodeHandler : public TaskCodeHandler {
   Status CheckTaskSupport() const;
   Status GetKernelTaskMeta(const domi::TaskDef &task_def, domi::KernelContext &kernel_context,
                            uint32_t &args_size, uint32_t &kernel_type) const;
-  std::string EmitLaunchConfigSetupCode(size_t op_index, const LaunchConfigSemantic &launch_config) const;
+  Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const;
+  VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
   std::string SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const;
   Status ParseExtShape(AicpuExtInfo &aicpu_ext_info, const uint32_t num_tensor,
     const std::string &node_name, const bool all_shape, const OpDescPtr &op_desc);
@@ -103,7 +110,7 @@ class KernelTaskCodeHandler : public TaskCodeHandler {
   Status ParseExtInfo(uint8_t *ext_info, const size_t ext_info_len, const OpDescPtr &op_desc,
     int32_t &session_info_offset, const uint32_t num_inputs, const uint32_t num_outputs, const std::string &node_name,
     const bool all_shape);
-  Status RenderDistributionForAicpu(const std::string &args_var_names, std::stringstream &code_stream);
+  Status AppendDistributionForAicpu(const std::vector<Arg> &args_vars, std::vector<BodyItem> &items);
  private:
   std::vector<RenderedAddrInfo> args_addr_nodes_;
   int32_t cust_value_var_index_;

@@ -40,21 +40,6 @@ class Om2CodegenUt : public testing::Test {
   void TearDown() override {}
 };
 
-TEST_F(Om2CodegenUt, RawCodeStmt_Ok) {
-  AstContext ctx;
-  const char *cpp_code = R"(
-int func(int a, int b) {
-  return a + b;
-}
-)";
-
-  const auto stmt = RawCodeStmt::Create(ctx, {{RawCodeStmt::LANG_CPP, cpp_code}});
-  ASSERT_NE(stmt, nullptr);
-  std::string output = EmitNode(*stmt);
-  EXPECT_NE(output.find("int func(int a, int b)"), std::string::npos);
-  EXPECT_GT(ctx.GetMemoryUsage(), 0U);
-}
-
 TEST_F(Om2CodegenUt, AstNodes_AllPublicInterfaces_Ok) {
   AstContext ctx;
 
@@ -167,7 +152,6 @@ TEST_F(Om2CodegenUt, AstNodes_AllPublicInterfaces_Ok) {
                                              StablePartPlacement::kTranslationUnit);
   auto *include_decl = IncludeDecl::Create(ctx, "vector", IncludeDecl::Kind::kAngle);
   auto *space_decl = SpaceDecl::Create(ctx);
-  auto *raw_stmt = RawCodeStmt::Create(ctx, {{RawCodeStmt::LANG_CPP, "int raw_value = 0;"}});
   auto *tu = TranslationUnit::Create(ctx, {include_decl, space_decl, stable_part, type_alias, namespace_decl});
   ASSERT_NE(field_decl, nullptr);
   ASSERT_NE(type_alias, nullptr);
@@ -188,8 +172,6 @@ TEST_F(Om2CodegenUt, AstNodes_AllPublicInterfaces_Ok) {
   ASSERT_EQ(include_decl->GetKind(), IncludeDecl::Kind::kAngle);
   ASSERT_NE(space_decl, nullptr);
   ASSERT_EQ(tu->GetItems().Size(), 5U);
-  EXPECT_EQ(std::string(raw_stmt->GetCode(RawCodeStmt::LANG_CPP).Data(), raw_stmt->GetCode(RawCodeStmt::LANG_CPP).Length()),
-            "int raw_value = 0;");
 
   const auto output = EmitNode(*tu);
   ExpectContainsAll(output, {
@@ -218,9 +200,6 @@ TEST_F(Om2CodegenUt, AstNodes_AllPublicInterfaces_Ok) {
       "extern \"C\" {\n",
       "int Add(int x, int y);\n",
   });
-
-  const auto raw_output = EmitNode(*raw_stmt);
-  EXPECT_EQ(raw_output, "int raw_value = 0;");
 }
 
 TEST_F(Om2CodegenUt, AstDsl_AllPublicInterfaces_Ok) {

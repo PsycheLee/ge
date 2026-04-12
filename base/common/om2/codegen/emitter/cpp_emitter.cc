@@ -782,11 +782,4 @@ Status CppEmitter::Emit(const RangeForStmt &node, std::string &output) {
   output.append(") ");
   return node.GetBody()->Accept(*this, output);
 }
-
-Status CppEmitter::Emit(const RawCodeStmt &node, std::string &output) {
-  const auto &raw_code = node.GetCode(RawCodeStmt::LANG_CPP);
-  GE_ASSERT_TRUE(!raw_code.Empty(), "The code of RawCodeStmt is empty.");
-  output.append(raw_code.Data(), raw_code.Length());
-  return SUCCESS;
-}
 }  // namespace ge

@@ -16,13 +16,17 @@ Expr *ResolveArg(const Arg &arg, AstContext &ctx) { return arg.Resolve(ctx); }
 
 Stmt *ResolveBodyItem(const BodyItem &item, AstContext &ctx) { return item.Resolve(ctx); }
 
-ExprRef BuildCallExpr(AstContext &ctx, Expr *callee, std::initializer_list<Arg> args) {
+ExprRef BuildCallExpr(AstContext &ctx, Expr *callee, const std::vector<Arg> &args) {
   std::vector<Expr *> resolved;
   resolved.reserve(args.size());
   for (const auto &arg : args) {
     resolved.push_back(ResolveArg(arg, ctx));
   }
   return ExprRef(ctx, CallExpr::Create(ctx, callee, resolved));
+}
+
+ExprRef BuildCallExpr(AstContext &ctx, Expr *callee, std::initializer_list<Arg> args) {
+  return BuildCallExpr(ctx, callee, std::vector<Arg>(args.begin(), args.end()));
 }
 
 ExprRef BuildBinaryExpr(AstContext &ctx, BinaryExpr::Op op, Expr *lhs, Expr *rhs) {
@@ -422,6 +426,10 @@ ExprRef AstBuildContext::Lambda(std::initializer_list<LambdaCaptureSpec> capture
 }
 
 ExprRef AstBuildContext::Call(const std::string &callee_name, std::initializer_list<Arg> args) {
+  return BuildCallExpr(ctx_, IdentifierExpr::Create(ctx_, callee_name), args);
+}
+
+ExprRef AstBuildContext::Call(const std::string &callee_name, const std::vector<Arg> &args) {
   return BuildCallExpr(ctx_, IdentifierExpr::Create(ctx_, callee_name), args);
 }
 

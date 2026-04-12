@@ -239,6 +239,7 @@ class AstBuildContext {
   LambdaCaptureSpec CaptureRef(const VarRef &symbol);
   ExprRef Lambda(std::initializer_list<LambdaCaptureSpec> captures, std::initializer_list<BodyItem> items);
   ExprRef Call(const std::string &callee_name, std::initializer_list<Arg> args);
+  ExprRef Call(const std::string &callee_name, const std::vector<Arg> &args);
   ReturnStmt *Return(Arg value = {});
   VarDeclStmt *VarDecl(const std::string &type_spec, const std::string &name, Arg init = {});
   VarDeclStmt *VarDecl(const VarRef &symbol, Arg init = {});

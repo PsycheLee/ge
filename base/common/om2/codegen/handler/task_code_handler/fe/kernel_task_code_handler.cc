@@ -35,15 +35,8 @@ constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
 constexpr uint32_t kUBAlignedLen = 32U;
 constexpr int32_t kSessionInfoOffset = 8;
 constexpr int32_t kWidthPerChar = 3;
-
-std::string GetConfigString(const LaunchConfigSemantic &cfg) {
-  std::ostringstream oss;
-  oss << "{" << static_cast<uint32_t>(cfg.schedule_mode) << "U, " << cfg.engine_type << ", " << cfg.block_dim_offset
-      << "U, " << (cfg.is_block_task_prefetch ? "true" : "false") << ", " << (cfg.is_data_dump ? "true" : "false")
-      << ", " << cfg.time_out << "U"
-      << "}";
-  return oss.str();
-}
+constexpr uint32_t kAicpuArgsExtInfoAddrOffset = 12U;
+constexpr uint32_t kAicpuArgsioAddrOffset = 20U;
 
 std::vector<Arg> ConvertToArgs(const std::vector<int64_t> &values) {
   std::vector<Arg> args;
@@ -98,10 +91,6 @@ uint64_t GetOrderedArgByteSize(const AddrSemantic &semantic) {
     return semantic.shape_info->size() * kAddressLen;
   }
   return kAddressLen;
-}
-
-AstContext &GetRawStmtContext(AstBuildContext &ast) {
-  return *ast.Var("int", "__om2_ctx_probe").Ref().Ctx();
 }
 
 }  // namespace
@@ -255,53 +244,50 @@ Status KernelTaskCodeHandler::CheckTaskSupport() const {
   return SUCCESS;
 }
 
-Status KernelTaskCodeHandler::RenderDistributionForAicpu(const std::string &args_var_names,
-                                                         std::stringstream &code_stream) {
+Status KernelTaskCodeHandler::AppendDistributionForAicpu(const std::vector<Arg> &args_vars,
+                                                         std::vector<BodyItem> &items) {
   const auto op_index = header_.op_index;
   GE_ASSERT_TRUE(semantic_.args_table_entry.has_value());
 
   const std::string ioaddr_var_name = "op" + std::to_string(op_index) + "_iow_addr";
-  code_stream << "  std::vector<uint64_t> " << ioaddr_var_name << " = FlattenHostArgs(" + args_var_names + ");\n";
+  auto ioaddr_var = ast_.Var("std::vector<uint64_t>", ioaddr_var_name);
+  items.emplace_back(ast_.VarDecl(ioaddr_var, FlattenHostArgs(args_vars)));
   const std::string args_var_name = "op" + std::to_string(op_index) + "_args";
-  std::string aicpu_args_code;
-  GE_ASSERT_SUCCESS(AssembleAicpuArgsCode(ioaddr_var_name, args_var_name, aicpu_args_code));
-  code_stream << aicpu_args_code;
-  const std::string cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
-  code_stream << EmitLaunchConfigSetupCode(op_index, semantic_.launch.config);
-  code_stream << "  OM2_CHK_STATUS((AicpuKernelTaskDistribute("+ args_var_name +", args_table_.GetArgsInfo("
-              << semantic_.args_table_entry->table_index << "), func_handles_["
-              << semantic_.launch.func_handle_index << "], " << semantic_.launch.block_dim
-              << ", stream_list_[" << semantic_.launch.stream_id << "], &" << cfg_holder_var_name
-              << ".cfg)));\n";
+  auto args_var = ast_.Var("std::vector<uint8_t>", args_var_name);
+  GE_ASSERT_SUCCESS(AppendAicpuArgsCode(ioaddr_var, args_var, items));
+  auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
+  items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
+      args_var,
+      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),
+      func_handles_[static_cast<int64_t>(semantic_.launch.func_handle_index)],
+      static_cast<int64_t>(semantic_.launch.block_dim),
+      stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
+      cfg_holder.Attr("cfg").Addr()})));
   return SUCCESS;
 }
 
 Status KernelTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items) {
   GELOGD("[OM2] start to generate task distribute code.");
-  AstContext &ast_ctx = GetRawStmtContext(ast_);
-  std::stringstream code_stream;
   const auto op_index = header_.op_index;
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
   GE_ASSERT_SUCCESS(GenArgsCode());
-  std::stringstream args_var_names;
+  std::vector<Arg> args_vars;
   for (const auto &args_addr_node : args_addr_nodes_) {
     (void)items.insert(items.cend(), args_addr_node.nodes.cbegin(), args_addr_node.nodes.cend());
-    if (!args_var_names.str().empty()) {
-      args_var_names << ", ";
-    }
-    args_var_names << args_addr_node.var_name;
+    args_vars.emplace_back(ast_.Var("auto", args_addr_node.var_name));
   }
   GE_ASSERT_TRUE(semantic_.args_table_entry.has_value());
   if (IsAicoreTask(semantic_)) {
-    const std::string cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
-    code_stream << EmitLaunchConfigSetupCode(op_index, semantic_.launch.config);
-    code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(" + args_var_names.str() +
-        "), args_table_.GetArgsInfo(" << semantic_.args_table_entry->table_index
-        << "), func_handles_[" << semantic_.launch.func_handle_index << "], "
-        << semantic_.launch.block_dim << ", stream_list_[" << semantic_.launch.stream_id
-        << "], &" << cfg_holder_var_name << ".cfg)));\n";
+    auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
+    items.emplace_back(ChkStatus(ast_.Call("KernelTaskDistribute", {
+        FlattenHostArgs(args_vars),
+        args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),
+        func_handles_[static_cast<int64_t>(semantic_.launch.func_handle_index)],
+        static_cast<int64_t>(semantic_.launch.block_dim),
+        stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
+        cfg_holder.Attr("cfg").Addr()})));
   } else if (IsAicpuTask(semantic_)) {
-    GE_ASSERT_SUCCESS(RenderDistributionForAicpu(args_var_names.str(), code_stream));
+    GE_ASSERT_SUCCESS(AppendDistributionForAicpu(args_vars, items));
   } else {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(header_.task_type));
     GELOGE(FAILED, "[OM2] Unsupported task type %d, op_name=%s", static_cast<int32_t>(header_.task_type),
@@ -309,14 +295,197 @@ Status KernelTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items) {
     return FAILED;
   }
 
-  items.emplace_back(RAW_CODE_STMT(ast_ctx, code_stream.str()));
   items.emplace_back(ast_.BlankLine());
   return SUCCESS;
 }
 
 Status KernelTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &items) {
-  (void)items;
+  items.push_back(ast_.Field("constexpr const size_t", "max_launch_cfg_num = 8UL"));
+  items.push_back(ast_.Field("constexpr int64_t", "kDImEndFlag = std::numeric_limits<int64_t>::min()"));
+  items.push_back(BuildLaunchKernelCfgHolder());
+  items.push_back(BuildLaunchKernelConfig());
+  items.push_back(BuildAssembleLaunchConfig());
+  items.push_back(BuildKernelTaskDistribute());
+  items.push_back(ast_.Field("constexpr uint32_t", "kAicpuArgsExtInfoAddrOffset",
+                             ast_.UInt(kAicpuArgsExtInfoAddrOffset)));
+  items.push_back(ast_.Field("constexpr uint32_t", "kAicpuArgsio_addr_offset",
+                             ast_.UInt(kAicpuArgsioAddrOffset)));
+  items.push_back(BuildUpdateExtInfoSession());
+  items.push_back(BuildAssembleAicpuExtInfo());
+  items.push_back(BuildAssembleAicpuArgs());
+  items.push_back(BuildAicpuKernelTaskDistribute());
   return SUCCESS;
+}
+
+StructDecl *KernelTaskCodeHandler::BuildLaunchKernelCfgHolder() {
+  return ast_.Struct("LaunchKernelCfgHolder", {
+      ast_.Field("aclrtLaunchKernelCfg", "cfg{}"),
+      ast_.Field("aclrtLaunchKernelAttr", "attrs[max_launch_cfg_num]"),
+  });
+}
+
+StructDecl *KernelTaskCodeHandler::BuildLaunchKernelConfig() {
+  return ast_.Struct("LaunchKernelConfig", {
+      ast_.Field("uint8_t", "schedule_mode{0U}"),
+      ast_.Field("aclrtEngineType", "engine_type{ACL_RT_ENGINE_TYPE_AIC}"),
+      ast_.Field("uint32_t", "block_dim_offset{0U}"),
+      ast_.Field("bool", "is_block_task_prefetch{false}"),
+      ast_.Field("bool", "is_data_dump{false}"),
+      ast_.Field("uint16_t", "time_out{0U}"),
+      ast_.Field("uint32_t", "local_memory_size{0U}"),
+  });
+}
+
+FunctionDef *KernelTaskCodeHandler::BuildAssembleLaunchConfig() {
+  auto holder = ast_.Var("LaunchKernelCfgHolder &", "holder");
+  auto launch_config = ast_.Var("const LaunchKernelConfig &", "launch_config");
+  auto actual_cfg_num = ast_.Var("size_t", "actual_cfg_num");
+  auto attrs = holder.Attr("attrs").Get();
+  std::vector<BodyItem> body = {
+      ast_.VarDecl(actual_cfg_num, "0UL"),
+      ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_SCHEM_MODE"),
+      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("schemMode"), launch_config.Attr("schedule_mode")),
+      ast_.PostInc(actual_cfg_num),
+      ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_ENGINE_TYPE"),
+      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("engineType"), launch_config.Attr("engine_type")),
+      ast_.PostInc(actual_cfg_num),
+      ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_BLOCKDIM_OFFSET"),
+      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("blockDimOffset"), launch_config.Attr("block_dim_offset")),
+      ast_.PostInc(actual_cfg_num),
+      ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_BLOCK_TASK_PREFETCH"),
+      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("isBlockTaskPrefetch"),
+                  ast_.StaticCast("uint8_t", launch_config.Attr("is_block_task_prefetch"))),
+      ast_.PostInc(actual_cfg_num),
+      ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP"),
+      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("isDataDump"),
+                  ast_.StaticCast("uint8_t", launch_config.Attr("is_data_dump"))),
+      ast_.PostInc(actual_cfg_num),
+      ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_TIMEOUT"),
+      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("timeout"), launch_config.Attr("time_out")),
+      ast_.PostInc(actual_cfg_num),
+      ast_.Assign(holder.Attr("cfg").Attr("attrs"), attrs[0].Addr()),
+      ast_.Assign(holder.Attr("cfg").Attr("numAttrs"), actual_cfg_num),
+  };
+  return ast_.DefineFunction("AssembleLaunchConfig", {holder, launch_config}, "void", ast_.Body(body));
+}
+
+FunctionDef *KernelTaskCodeHandler::BuildKernelTaskDistribute() {
+  auto io_addrs = ast_.Var("const std::vector<uint64_t> &", "io_addrs");
+  auto args_info = ast_.Var("ArgsInfo *", "args_info");
+  auto func_handle = ast_.Var("aclrtFuncHandle", "func_handle");
+  auto block_dim = ast_.Var("uint32_t", "block_dim");
+  auto stream = ast_.Var("aclrtStream", "stream");
+  auto config = ast_.Var("aclrtLaunchKernelCfg *", "config");
+  return ast_.DefineFunction("KernelTaskDistribute", {io_addrs, args_info, func_handle, block_dim, stream, config},
+                             "aclError", {
+                                 ChkNotNull(args_info),
+                                 ChkStatus(MemcpyS(args_info.Arrow("host_addr"), args_info.Arrow("size"),
+                                                   io_addrs.Attr("data")(),
+                                                   io_addrs.Attr("size")() * ast_.Sizeof("uint64_t"))),
+                                 ChkStatus(AclrtLaunchKernelV2(func_handle, block_dim, args_info.Arrow("dev_addr"),
+                                                              args_info.Arrow("size"), config, stream)),
+                                 ast_.Return("ACL_SUCCESS"),
+                             });
+}
+
+FunctionDef *KernelTaskCodeHandler::BuildUpdateExtInfoSession() {
+  auto ext_info = ast_.Var("uint8_t *", "extInfo");
+  auto session_info_offset = ast_.Var("size_t", "session_info_offset");
+  auto session_id = ast_.Var("uint64_t *", "session_id");
+  auto kernel_id = ast_.Var("uint64_t *", "kernel_id");
+  auto session_info = ast_.Var("AicpuSessionInfo *", "session_info");
+  return ast_.DefineFunction("UpdateExtInfoSession", {ext_info, session_info_offset, session_id, kernel_id},
+                             "aclError", {
+                                 ast_.VarDecl(session_info,
+                                              ast_.ReinterpretCast("AicpuSessionInfo *",
+                                                                   ext_info[session_info_offset].Addr())),
+                                 ast_.Assign(session_info.Arrow("sessionId"), ast_.Deref(session_id)),
+                                 ast_.Assign(session_info.Arrow("kernelId"), ast_.Deref(kernel_id)),
+                                 ast_.Assign(session_info.Arrow("sessFlag"), true),
+                                 ast_.PostInc(ast_.Deref(kernel_id)),
+                                 ast_.Return("ACL_SUCCESS"),
+                             });
+}
+
+FunctionDef *KernelTaskCodeHandler::BuildAssembleAicpuExtInfo() {
+  auto ext_info = ast_.Var("uint8_t *", "ext_info");
+  auto ext_info_len = ast_.Var("size_t", "ext_info_len");
+  auto session_info_offset = ast_.Var("int32_t", "session_info_offset");
+  auto session_id = ast_.Var("uint64_t *", "session_id");
+  auto kernel_id = ast_.Var("uint64_t *", "kernel_id");
+  auto dev_ext_info_mem_ptrs = ast_.Var("std::vector<void *> &", "dev_ext_info_mem_ptrs");
+  auto index = ast_.Var("size_t", "index");
+  auto tmp_ext_info = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_ext_info");
+  auto dev_ptr = ast_.Var("void *", "dev_ptr");
+  return ast_.DefineFunction("AssembleAicpuExtInfo",
+                             {ext_info, ext_info_len, session_info_offset, session_id, kernel_id,
+                              dev_ext_info_mem_ptrs, index},
+                             "aclError", {
+                                 ast_.VarDecl(tmp_ext_info, ast_.Call("std::make_unique<uint8_t[]>", {ext_info_len})),
+                                 MemcpyS(tmp_ext_info.Attr("get")(), ext_info_len, ext_info, ext_info_len),
+                                 ast_.If(session_info_offset != -1, {
+                                     ChkStatus(ast_.Call("UpdateExtInfoSession",
+                                                         {tmp_ext_info.Attr("get")(), session_info_offset,
+                                                          session_id, kernel_id})),
+                                 }),
+                                 ast_.VarDecl(dev_ptr, nullptr),
+                                 ChkStatus(AclrtMallocAlign32(dev_ptr.Addr(), ext_info_len,
+                                                              "ACL_MEM_MALLOC_HUGE_FIRST")),
+                                 ChkStatus(AclrtMemcpy(dev_ptr, ext_info_len, tmp_ext_info.Attr("get")(),
+                                                       ext_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
+                                 ast_.Assign(dev_ext_info_mem_ptrs[index], dev_ptr),
+                                 ast_.Return("ACL_SUCCESS"),
+                             });
+}
+
+FunctionDef *KernelTaskCodeHandler::BuildAssembleAicpuArgs() {
+  auto args = ast_.Var("uint8_t *", "args");
+  auto args_len = ast_.Var("size_t", "args_len");
+  auto ext_info_addr = ast_.Var("void *", "ext_info_addr");
+  auto ext_info_len = ast_.Var("size_t", "ext_info_len");
+  auto io_addr = ast_.Var("std::vector<uint64_t> &", "io_addr");
+  auto target_args_ptr = ast_.Var("void *", "target_args_ptr");
+  auto tmp_args = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_args");
+  auto aicpu_param_head = ast_.Var("const auto", "aicpu_param_head");
+  auto ext_info_addr_value = ast_.Var("uint64_t", "ext_info_addr_value");
+  auto addrs_size = ast_.Var("size_t", "addrs_size");
+  return ast_.DefineFunction("AssembleAicpuArgs", {args, args_len, ext_info_addr, ext_info_len, io_addr,
+                                                   target_args_ptr},
+                             "aclError", {
+                                 ast_.VarDecl(tmp_args, ast_.Call("std::make_unique<uint8_t[]>", {args_len})),
+                                 MemcpyS(tmp_args.Attr("get")(), args_len, args, args_len),
+                                 ast_.VarDecl(aicpu_param_head,
+                                              ast_.ReinterpretCast("AicpuParamHead *", tmp_args.Attr("get")())),
+                                 ast_.Assign(aicpu_param_head.Arrow("extInfoLength"),
+                                             ast_.StaticCast("uint32_t", ext_info_len)),
+                                 ast_.VarDecl(ext_info_addr_value, ast_.ReinterpretCast("uint64_t", ext_info_addr)),
+                                 MemcpyS(tmp_args.Attr("get")() + "kAicpuArgsExtInfoAddrOffset",
+                                         ast_.Sizeof("uint64_t"), ext_info_addr_value.Addr(),
+                                         ast_.Sizeof("uint64_t")),
+                                 ast_.VarDecl(addrs_size, ast_.Sizeof("uint64_t") * io_addr.Attr("size")()),
+                                 MemcpyS(tmp_args.Attr("get")() + "kAicpuArgsio_addr_offset", addrs_size,
+                                         io_addr.Attr("data")(), addrs_size),
+                                 MemcpyS(target_args_ptr, args_len, tmp_args.Attr("get")(), args_len),
+                                 ast_.Return("ACL_SUCCESS"),
+                             });
+}
+
+FunctionDef *KernelTaskCodeHandler::BuildAicpuKernelTaskDistribute() {
+  auto args = ast_.Var("const std::vector<uint8_t> &", "args");
+  auto args_info = ast_.Var("ArgsInfo *", "args_info");
+  auto func_handle = ast_.Var("aclrtFuncHandle", "func_handle");
+  auto block_dim = ast_.Var("uint32_t", "block_dim");
+  auto stream = ast_.Var("aclrtStream", "stream");
+  auto config = ast_.Var("aclrtLaunchKernelCfg *", "config");
+  return ast_.DefineFunction("AicpuKernelTaskDistribute", {args, args_info, func_handle, block_dim, stream, config},
+                             "aclError", {
+                                 ChkNotNull(args_info),
+                                 ChkStatus(MemcpyS(args_info.Arrow("host_addr"), args_info.Arrow("size"),
+                                                   args.Attr("data")(), args.Attr("size")())),
+                                 ChkStatus(AclrtLaunchKernelV2(func_handle, block_dim, args_info.Arrow("dev_addr"),
+                                                              args_info.Arrow("size"), config, stream)),
+                                 ast_.Return("ACL_SUCCESS"),
+                             });
 }
 
 Status KernelTaskCodeHandler::GenArgsCode() {
@@ -351,7 +520,7 @@ Status KernelTaskCodeHandler::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
         return SUCCESS;
       }
       addr_gen_info.nodes.emplace_back(
-          ast_.VarDecl("auto", semantic.symbol_hint, ast_.Call("GET_ADDR", {"total_dev_mem_ptr_", semantic.mem_offset})));
+          ast_.VarDecl("auto", semantic.symbol_hint, GetAddr(total_dev_mem_ptr_, semantic.mem_offset)));
       return SUCCESS;
     case AddrValueKind::kOptionalEmpty:
       GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Optional addr symbol hint is empty.");
@@ -372,11 +541,10 @@ Status KernelTaskCodeHandler::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       GE_ASSERT_TRUE(semantic.level1_target_offset.has_value(),
                      "[OM2] Level1 desc target offset is required for render.");
       const auto host_args_offset = semantic_.args_table_entry->host_offset + *semantic.level1_target_offset;
-      auto args_table = ast_.Var("Om2ArgsTable", "args_table_");
       auto symbol = ast_.Var("auto", semantic.symbol_hint);
       addr_gen_info.nodes.emplace_back(
-          ast_.VarDecl(symbol, args_table.Attr("GetDevArgAddr")(static_cast<int64_t>(host_args_offset))));
-      addr_gen_info.nodes.emplace_back(ast_.Call("OM2_CHK_NOTNULL", {symbol}));
+          ast_.VarDecl(symbol, args_table_.Attr("GetDevArgAddr")(static_cast<int64_t>(host_args_offset))));
+      addr_gen_info.nodes.emplace_back(ChkNotNull(symbol));
       return SUCCESS;
     }
     case AddrValueKind::kShapeInfoBuffer:
@@ -394,11 +562,9 @@ Status KernelTaskCodeHandler::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
   }
 }
 
-Status KernelTaskCodeHandler::AssembleAicpuArgsCode(const std::string iow_addr_var_name,
-                                                    const std::string args_var_name,
-                                                    std::string &aicpu_args_code) {
+Status KernelTaskCodeHandler::AppendAicpuArgsCode(Arg iow_addr, const VarRef &args_var,
+                                                  std::vector<BodyItem> &items) {
   GELOGD("[OM2] start to assemble aicpu args code.");
-  std::stringstream aicpu_args_code_stream;
   GE_ASSERT_TRUE(semantic_.aicpu_args.has_value());
   GE_ASSERT_TRUE(semantic_.aicpu_ext_info.has_value());
   const auto &aicpu_args = *semantic_.aicpu_args;
@@ -409,24 +575,28 @@ Status KernelTaskCodeHandler::AssembleAicpuArgsCode(const std::string iow_addr_v
   const std::string ext_info_str = SerializeBytesToOctalString(aicpu_ext_info.serialized_bytes);
   const std::string &args_str_var_name = "op" + std::to_string(header_.op_index) + "_args_str";
   const std::string &ext_info_str_var_name = "op" + std::to_string(header_.op_index) + "_ext_info_str";
-  EMIT_CODE(aicpu_args_code_stream, "  const char* " + args_str_var_name + " = \"" + args_str + "\";");
-  EMIT_CODE(aicpu_args_code_stream, "  const char* " + ext_info_str_var_name + " = \"" + ext_info_str + "\";");
-  EMIT_CODE(aicpu_args_code_stream, "  std::vector<uint8_t> " + args_var_name + "(" +
-                                        std::to_string(aicpu_args.args_size) + ");");
-  EMIT_CODE(aicpu_args_code_stream,
-            "  AssembleAicpuExtInfo(reinterpret_cast<uint8_t*>(const_cast<char*>(" + ext_info_str_var_name +
-                ")), " + std::to_string(aicpu_ext_info.total_len) + ", " +
-                std::to_string(aicpu_ext_info.session_info_offset) +
-                ", session_id_, &kernel_id_, dev_ext_info_mem_ptrs_, " +
-                std::to_string(semantic_.aicpu_task_index) + ");");
-  EMIT_CODE(aicpu_args_code_stream,
-            "  AssembleAicpuArgs(reinterpret_cast<uint8_t*>(const_cast<char*>(" + args_str_var_name + ")), " +
-                std::to_string(aicpu_args.args_size) + ", dev_ext_info_mem_ptrs_[" +
-                std::to_string(semantic_.aicpu_task_index) + "], " +
-                std::to_string(aicpu_ext_info.total_len) + ", " + iow_addr_var_name + ", " + args_var_name +
-                ".data());");
-  aicpu_args_code = aicpu_args_code_stream.str();
-  GELOGD("[OM2] AssembleAicpuArgsCode end.");
+  auto args_str_var = ast_.Var("const char *", args_str_var_name);
+  auto ext_info_str_var = ast_.Var("const char *", ext_info_str_var_name);
+  items.emplace_back(ast_.VarDecl(args_str_var, Arg::StringLiteral(args_str)));
+  items.emplace_back(ast_.VarDecl(ext_info_str_var, Arg::StringLiteral(ext_info_str)));
+  items.emplace_back(ast_.VarDecl(args_var));
+  items.emplace_back(args_var.Attr("resize")(static_cast<int64_t>(aicpu_args.args_size)));
+  items.emplace_back(ast_.Call("AssembleAicpuExtInfo", {
+      ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", ext_info_str_var)),
+      static_cast<int64_t>(aicpu_ext_info.total_len),
+      static_cast<int64_t>(aicpu_ext_info.session_info_offset),
+      session_id_,
+      kernel_id_.Addr(),
+      dev_ext_info_mem_ptrs_,
+      static_cast<int64_t>(semantic_.aicpu_task_index)}));
+  items.emplace_back(ast_.Call("AssembleAicpuArgs", {
+      ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", args_str_var)),
+      static_cast<int64_t>(aicpu_args.args_size),
+      dev_ext_info_mem_ptrs_[static_cast<int64_t>(semantic_.aicpu_task_index)],
+      static_cast<int64_t>(aicpu_ext_info.total_len),
+      iow_addr,
+      args_var.Attr("data")()}));
+  GELOGD("[OM2] AppendAicpuArgsCode end.");
   return SUCCESS;
 }
 
@@ -454,14 +624,22 @@ std::string KernelTaskCodeHandler::SerializeBytesToOctalString(const std::vector
   return code_stream.str();
 }
 
-std::string KernelTaskCodeHandler::EmitLaunchConfigSetupCode(size_t op_index,
-                                                             const LaunchConfigSemantic &launch_config) const {
-  std::stringstream code_stream;
+Expr *KernelTaskCodeHandler::BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const {
+  return ast_.InitList({
+      ast_.UInt(launch_config.schedule_mode),
+      launch_config.engine_type,
+      ast_.UInt(launch_config.block_dim_offset),
+      launch_config.is_block_task_prefetch,
+      launch_config.is_data_dump,
+      ast_.UInt(launch_config.time_out)});
+}
+
+VarRef KernelTaskCodeHandler::AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const {
   const std::string cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
-  code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
-  code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(launch_config)
-              << ");\n";
-  return code_stream.str();
+  auto cfg_holder = ast_.Var("LaunchKernelCfgHolder", cfg_holder_var_name);
+  items.emplace_back(ast_.VarDecl(cfg_holder));
+  items.emplace_back(ast_.Call("AssembleLaunchConfig", {cfg_holder, BuildLaunchConfigExpr(semantic_.launch.config)}));
+  return cfg_holder;
 }
 
 int64_t KernelTaskCodeHandler::ParseOpIndex(const domi::TaskDef &task_def) {
