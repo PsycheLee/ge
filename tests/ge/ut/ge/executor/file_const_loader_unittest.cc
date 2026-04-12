@@ -10,6 +10,8 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <cstdlib>
 #include <fstream>
 #include <vector>
 
@@ -19,6 +21,8 @@
 #include "mmpa/mmpa_api.h"
 #include "runtime/mem.h"
 #include "file_const_loader.h"
+#include "om2_file_utils.h"
+#include "om2_thread_pool.h"
 
 namespace ge {
 namespace {
@@ -55,6 +59,46 @@ class FileConstLoaderUt : public testing::Test {
 
   std::string test_dir_;
 };
+
+TEST_F(FileConstLoaderUt, om2_file_utils_real_path_matches_public_impl) {
+  const auto weight_dir = PathUtils::Join({test_dir_, "weights_private"});
+  ASSERT_EQ(CreateDir(weight_dir), 0);
+  EXPECT_EQ(ge::om2::RealPath(weight_dir.c_str()), ge::RealPath(weight_dir.c_str()));
+}
+
+TEST_F(FileConstLoaderUt, om2_file_utils_split_file_path_matches_public_impl) {
+  const auto file_path = PathUtils::Join({test_dir_, "weight", "fc.bin"});
+  std::string public_dir;
+  std::string public_name;
+  std::string om2_dir;
+  std::string om2_name;
+  ge::SplitFilePath(file_path, public_dir, public_name);
+  ge::om2::SplitFilePath(file_path, om2_dir, om2_name);
+  EXPECT_EQ(om2_dir, public_dir);
+  EXPECT_EQ(om2_name, public_name);
+}
+
+TEST_F(FileConstLoaderUt, om2_thread_pool_executes_all_tasks) {
+  ge::om2::ThreadPool pool("om2ut", 2U);
+  std::atomic<int32_t> counter = 0;
+  auto future0 = pool.commit([&counter]() {
+    ++counter;
+    return 1;
+  });
+  auto future1 = pool.commit([&counter]() {
+    ++counter;
+    return 2;
+  });
+  EXPECT_EQ(future0.get(), 1);
+  EXPECT_EQ(future1.get(), 2);
+  EXPECT_EQ(counter.load(), 2);
+}
+
+TEST_F(FileConstLoaderUt, om2_thread_pool_zero_size_falls_back_to_one_thread) {
+  ge::om2::ThreadPool pool("om2ut", 0U);
+  auto future = pool.commit([]() { return 7; });
+  EXPECT_EQ(future.get(), 7);
+}
 
 TEST_F(FileConstLoaderUt, resolve_weight_dir_prefers_weight_path) {
   const auto weight_dir = PathUtils::Join({test_dir_, "weights"});
@@ -93,6 +137,25 @@ TEST_F(FileConstLoaderUt, build_user_map_and_prepare_individual_from_user_mem_ok
   ASSERT_EQ(gert::PrepareIndividualConst(const_item, ctx, const_addr), SUCCESS);
   ASSERT_NE(const_addr, nullptr);
   EXPECT_EQ(*(static_cast<uint8_t *>(const_addr)), 8U);
+}
+
+TEST_F(FileConstLoaderUt, prepare_individual_consts_from_user_mem_ok) {
+  std::vector<uint8_t> user_mem{7U, 8U, 9U, 10U};
+  std::vector<ge::FileConstantMem> mems{{"fc.bin", user_mem.data(), user_mem.size()}};
+  std::map<std::string, ge::FileConstantMem> file_name_to_mem;
+  ASSERT_EQ(gert::BuildUserFileConstMemMap(mems, file_name_to_mem), SUCCESS);
+  gert::Om2ConstItem const_item;
+  const_item.index = 0U;
+  const_item.external = "INDIVIDUAL";
+  const_item.file_name = "fc.bin";
+  const_item.offset = 1U;
+  const_item.size = 2U;
+  gert::FileConstContext ctx;
+  ctx.user_file_const_mems = &file_name_to_mem;
+  std::vector<void *> constants(1U, nullptr);
+  ASSERT_EQ(gert::PrepareIndividualConsts({const_item}, ctx, 0, constants), SUCCESS);
+  ASSERT_NE(constants[0], nullptr);
+  EXPECT_EQ(*(static_cast<uint8_t *>(constants[0])), 8U);
 }
 
 TEST_F(FileConstLoaderUt, prepare_individual_from_file_ok) {

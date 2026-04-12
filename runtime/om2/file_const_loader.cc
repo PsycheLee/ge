@@ -10,12 +10,18 @@
 
 #include "file_const_loader.h"
 
+#include <algorithm>
 #include <fstream>
+#include <future>
 #include <vector>
 
+#include "acl/acl_rt.h"
 #include "common/checker.h"
+#include "common/ge_common/scope_guard.h"
+#include "common/ge_inner_error_codes.h"
 #include "ge/ge_error_codes.h"
-#include "graph/utils/file_utils.h"
+#include "om2_file_utils.h"
+#include "om2_thread_pool.h"
 #include "runtime/mem.h"
 
 namespace gert {
@@ -131,7 +137,7 @@ ge::Status BuildUserFileConstMemMap(const std::vector<ge::FileConstantMem> &file
 ge::Status ResolveFileConstWeightDir(const ge::ModelData &model_data, std::string &weight_dir) {
   weight_dir.clear();
   if (!model_data.weight_path.empty()) {
-    const auto real_weight_path = ge::RealPath(model_data.weight_path.c_str());
+    const auto real_weight_path = ge::om2::RealPath(model_data.weight_path.c_str());
     GE_ASSERT_TRUE(!real_weight_path.empty(), "[OM2][Check] Invalid weight_path.");
     weight_dir = real_weight_path + "/";
     return ge::SUCCESS;
@@ -139,11 +145,11 @@ ge::Status ResolveFileConstWeightDir(const ge::ModelData &model_data, std::strin
   if (model_data.om_path.empty()) {
     return ge::SUCCESS;
   }
-  const auto real_om_path = ge::RealPath(model_data.om_path.c_str());
+  const auto real_om_path = ge::om2::RealPath(model_data.om_path.c_str());
   GE_ASSERT_TRUE(!real_om_path.empty(), "[OM2][Check] Invalid om_path.");
   std::string om_dir;
   std::string om_name;
-  ge::SplitFilePath(real_om_path, om_dir, om_name);
+  ge::om2::SplitFilePath(real_om_path, om_dir, om_name);
   GE_ASSERT_TRUE(!om_name.empty(), "[OM2][Check] Invalid om_path.");
   weight_dir = om_dir + "/weight/";
   return ge::SUCCESS;
@@ -157,7 +163,7 @@ ge::Status ResolveFileConstFilePath(const std::string &weight_dir, const std::st
     file_path.push_back('/');
   }
   file_path += file_name;
-  const auto real_file_path = ge::RealPath(file_path.c_str());
+  const auto real_file_path = ge::om2::RealPath(file_path.c_str());
   GE_ASSERT_TRUE(!real_file_path.empty(), "[OM2][Check] Invalid file const file path.");
   file_path = real_file_path;
   return ge::SUCCESS;
@@ -203,5 +209,60 @@ ge::Status PrepareIndividualConst(const Om2ConstItem &const_item, const FileCons
   std::vector<uint8_t> host_buffer;
   GE_ASSERT_SUCCESS(ReadFileSlice(file_path, const_item.offset, const_item.size, host_buffer));
   return RtMallocAndCopyToDevice(host_buffer.data(), host_buffer.size(), ctx, const_addr);
+}
+
+ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items, const FileConstContext &ctx,
+                                   int32_t device_id, std::vector<void *> &constants) {
+  if (const_items.empty()) {
+    return ge::SUCCESS;
+  }
+
+  std::vector<const Om2ConstItem *> inner_individual_consts;
+  for (const auto &const_item : const_items) {
+    GE_ASSERT_TRUE(const_item.index < constants.size(), "[OM2][Check] Invalid individual const index.");
+    if ((ctx.user_file_const_mems != nullptr) &&
+        (ctx.user_file_const_mems->find(const_item.file_name) != ctx.user_file_const_mems->end())) {
+      GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, ctx, constants[const_item.index]));
+    } else {
+      inner_individual_consts.push_back(&const_item);
+    }
+  }
+  if (inner_individual_consts.empty()) {
+    return ge::SUCCESS;
+  }
+
+  const uint32_t pool_size = static_cast<uint32_t>(std::min<size_t>(4U, inner_individual_consts.size()));
+  ge::om2::ThreadPool thread_pool("om2fc", pool_size == 0U ? 1U : pool_size);
+  struct IndividualConstResult {
+    ge::Status status = ge::SUCCESS;
+    size_t index = 0U;
+    void *const_addr = nullptr;
+  };
+  std::vector<std::future<IndividualConstResult>> futures;
+  futures.reserve(inner_individual_consts.size());
+  for (const auto *const_item : inner_individual_consts) {
+    futures.emplace_back(thread_pool.commit([const_item, &ctx, device_id]() {
+      IndividualConstResult result;
+      result.index = const_item->index;
+      const auto set_device_ret = aclrtSetDevice(device_id);
+      if (set_device_ret != ACL_ERROR_NONE) {
+        GELOGE(ge::FAILED, "[OM2][SetDevice] aclrtSetDevice failed, device_id=%d, ret=%u", device_id, set_device_ret);
+        result.status = ge::FAILED;
+        return result;
+      }
+      GE_MAKE_GUARD(reset_device, [device_id]() {
+        GE_CHK_RT(aclrtResetDevice(device_id));
+      });
+      result.status = PrepareIndividualConst(*const_item, ctx, result.const_addr);
+      return result;
+    }));
+  }
+  for (auto &future : futures) {
+    GE_ASSERT_TRUE(future.valid(), "[OM2][Check] Invalid individual const future.");
+    auto result = future.get();
+    GE_ASSERT_SUCCESS(result.status);
+    constants[result.index] = result.const_addr;
+  }
+  return ge::SUCCESS;
 }
 }  // namespace gert

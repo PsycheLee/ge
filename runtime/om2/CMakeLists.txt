@@ -16,7 +16,6 @@ add_library(om2_executor SHARED
         ${AIR_CODE_DIR}/base/common/helper/om2/zip_archive.cc
         ${AIR_CODE_DIR}/base/common/helper/om2/zip_mem_ioapi.cc
         ${AIR_CODE_DIR}/base/common/helper/om2/om2_utils.cc
-        ${AIR_CODE_DIR}/base/common/thread_pool/thread_pool.cc
         ${AIR_CODE_DIR}/graph_metadef/base/utils/file_utils.cc
 )
 
