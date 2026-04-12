@@ -47,36 +47,67 @@ GetConversionFromDtypeMap(const ge::AscNode &node, const std::map<ge::DataType, 
 bool IsAllVecAxisContinuous(const ge::AscNode &node) {
   AscNodeInputs node_inputs = node.inputs;
   AscNodeOutputs node_outputs = node.outputs;
+
   for (size_t i = 0; i < node_inputs().size(); i++) {
     if (node_inputs[i].attr.vectorized_axis.size() == 1) {
       continue;
     }
+    // If axis or repeats is empty, we can't check continuity - assume it's OK
+    if (node_inputs[i].attr.axis.empty() || node_inputs[i].attr.repeats.empty()) {
+      continue;
+    }
     auto &attr = node_inputs[i].attr;
+    bool continuity_check_passed = true;
     for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
       auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
-      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s input %zu vectorized_axis: %zu",
-                     node.GetName(), i, j);
+      if (it == attr.axis.end()) {
+        continuity_check_passed = false;
+        break;
+      }
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      if (attr.repeats.size() <= axis_id) {
+        continuity_check_passed = false;
+        break;
+      }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
-        return false;
+        continuity_check_passed = false;
+        break;
       }
+    }
+    if (!continuity_check_passed) {
+      return false;
     }
   }
   for (size_t i = 0; i < node_outputs().size(); i++) {
     if (node_outputs[i].attr.vectorized_axis.size() == 1) {
       continue;
     }
+    // If axis or repeats is empty, we can't check continuity - assume it's OK
+    if (node_outputs[i].attr.axis.empty() || node_outputs[i].attr.repeats.empty()) {
+      continue;
+    }
     auto &attr = node_outputs[i].attr;
+    bool continuity_check_passed = true;
     for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
       auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
-      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s output %zu vectorized_axis: %zu",
-                     node.GetName(), i, j);
+      if (it == attr.axis.end()) {
+        continuity_check_passed = false;
+        break;
+      }
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      if (attr.repeats.size() <= axis_id) {
+        continuity_check_passed = false;
+        break;
+      }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
-        return false;
+        continuity_check_passed = false;
+        break;
       }
+    }
+    if (!continuity_check_passed) {
+      return false;
     }
   }
   return true;

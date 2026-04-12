@@ -98,10 +98,13 @@ Status MicroWhereApiCall::Generate(const codegen::TensorManager &tensor_mng, [[m
     GE_ASSERT_NOTNULL(tensor_mng.GetTensor(out_arg.second));
     ss << *(tensor_mng.GetTensor(out_arg.second)) << ", ";
   }
+  // Only add the first non-mask input (x2), skip x3
+  bool added_first_non_mask = false;
   for (auto in_arg : this->inputs_) {
     GE_ASSERT_NOTNULL(tensor_mng.GetTensor(in_arg.second));
-    if (tensor_mng.GetTensor(in_arg.second)->init_as_mask_reg_ == false) {
+    if (tensor_mng.GetTensor(in_arg.second)->init_as_mask_reg_ == false && !added_first_non_mask) {
       ss << *(tensor_mng.GetTensor(in_arg.second)) << ", ";
+      added_first_non_mask = true;
     }
   }
   bool first = true;
