@@ -17,10 +17,10 @@
 #include <unordered_set>
 #include <vector>
 #include "om2_codegen.h"
-#include "common/om2/codegen/code_handler_factory.h"
+#include "common/om2/codegen/handler/task_code_handler_factory.h"
 #include "common/om2/codegen/om2_codegen_types.h"
-#include "common/om2/codegen/task_code_handler/task_code_handler.h"
-#include "common/om2/codegen/ast/ast_context.h"
+#include "common/om2/codegen/handler/task_code_handler/task_code_handler.h"
+#include "common/om2/codegen/ast/ast_build_context.h"
 #include "framework/common/ge_inner_error_codes.h"
 
 namespace ge {
@@ -28,21 +28,23 @@ namespace ge {
 
 class ProgramGenerator {
  public:
-  ProgramGenerator(const std::vector<TaskCodeHandlerPtr> &task_code_handlers, const Om2Document &om2_doc)
-      : task_code_handler_list_(task_code_handlers), om2_doc_(om2_doc) {}
+  ProgramGenerator(AstBuildContext &ast, const std::vector<TaskCodeHandlerPtr> &task_code_handlers,
+                   const Om2Document &om2_doc)
+      : ast_(ast), task_code_handler_list_(task_code_handlers), om2_doc_(om2_doc) {}
   Status GenerateProgram();
   Status EmitProgram();
-  Status GenerateInterfaceHeader();
-  Status GenerateResourcesSource();
-  Status GenerateKernelRegSource();
-  Status GenerateArgsManagerSource();
-  Status GenerateLoadAndRunSource();
   Status GenerateMakeFile();
   const ProgramFile &GetProgramFile(const GeneratedFileIndex file_index) const {
     return program_files_[static_cast<size_t>(file_index)];
   }
 
  private:
+  Status GenerateInterfaceHeader();
+  Status GenerateResourcesSource();
+  Status GenerateKernelRegSource();
+  Status GenerateArgsManagerSource();
+  Status GenerateLoadAndRunSource();
+
   ProgramFile &MutableProgramFile(const GeneratedFileIndex file_index) {
     return program_files_[static_cast<size_t>(file_index)];
   }
@@ -52,9 +54,9 @@ class ProgramGenerator {
     file.content.clear();
   }
 
+  AstBuildContext &ast_;
   std::vector<TaskCodeHandlerPtr> task_code_handler_list_;
   std::array<ProgramFile, static_cast<size_t>(GeneratedFileIndex::kEnd)> program_files_{};
-  AstContext ast_ctx_;
   uint64_t args_table_index_ = 0U;
   Om2Document om2_doc_;
 };

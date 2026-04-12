@@ -13,6 +13,8 @@
 #include <sstream>
 #include "common/helper/om2/om2_utils.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
+#include "common/om2/codegen/ast/ast_build_context.h"
+#include "common/om2/codegen/ast/ast_context.h"
 #include "common/om2/codegen/om2_document_builder.h"
 #include "common/om2/codegen/om2_codegen_utils.h"
 #include "program_generator.h"
@@ -69,12 +71,14 @@ void Om2Codegen::CleanOm2WorkDir() const {
 Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths,
                                         Om2ConstMetas &const_metas) {
   const_metas.clear();
+  AstContext ast_ctx;
+  AstBuildContext ast(ast_ctx);
   std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  GE_ASSERT_SUCCESS(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, task_code_handlers));
+  GE_ASSERT_SUCCESS(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers));
   Om2Document om2_doc;
   Om2DocumentBuilder builder;
   GE_ASSERT_SUCCESS(builder.Build(ge_model, task_code_handlers, om2_doc, const_metas));
-  ProgramGenerator generator(task_code_handlers, om2_doc);
+  ProgramGenerator generator(ast, task_code_handlers, om2_doc);
   GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
   const std::string runtime_ws_dir = ws_dir_ + "runtime/";
   GE_ASSERT_SUCCESS(ge::CreateDir(runtime_ws_dir), "Failed to create om2 work dir: [%s]", runtime_ws_dir.c_str());

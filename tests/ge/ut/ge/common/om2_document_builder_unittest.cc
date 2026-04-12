@@ -17,13 +17,14 @@
 #include "common/om2/codegen/om2_document_builder.h"
 #include "common/om2/codegen/emitter/cpp_emitter.h"
 #include "common/om2/codegen/om2_model_utils.h"
+#include "common/om2/codegen/ast/ast_build_context.h"
 #include "common/om2/codegen/ast/ast_context.h"
-#include "common/om2/codegen/task_code_handler/aicpu/kernel_ex_task_code_handler.h"
-#include "common/om2/codegen/task_code_handler/fe/fusion_end_task_code_handler.h"
-#include "common/om2/codegen/task_code_handler/fe/fusion_start_task_code_handler.h"
-#include "common/om2/codegen/task_code_handler/fe/kernel_task_code_handler.h"
-#include "common/om2/codegen/task_code_handler/rts/end_graph_task_code_handler.h"
-#include "common/om2/codegen/task_code_handler/rts/memcpy_async_task_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler/aicpu/kernel_ex_task_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler/fe/fusion_end_task_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler/fe/fusion_start_task_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler/fe/kernel_task_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler/rts/end_graph_task_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler/rts/memcpy_async_task_code_handler.h"
 #include "framework/common/taskdown_common.h"
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_runtime_stub/include/faker/aicore_taskdef_faker.h"
@@ -34,6 +35,12 @@
 
 namespace ge {
 namespace {
+AstBuildContext &GetOm2DocumentBuilderUtAst() {
+  static AstContext ast_ctx;
+  static AstBuildContext ast(ast_ctx);
+  return ast;
+}
+
 template <typename T, typename = void>
 struct HasIsAllKernelMember : std::false_type {};
 
@@ -558,6 +565,8 @@ GeRootModelPtr CreateGeRootModelWithReorderedDataAttrIndex() {
 
 class CustomFusionStartTaskCodeHandler : public FusionStartTaskCodeHandler {
  public:
+  using FusionStartTaskCodeHandler::FusionStartTaskCodeHandler;
+
   Status Contribute(const TaskSemanticContributeContext &context) override {
     contribute_called_ = true;
     return FusionStartTaskCodeHandler::Contribute(context);
@@ -577,6 +586,8 @@ class CustomFusionStartTaskCodeHandler : public FusionStartTaskCodeHandler {
 
 class CustomFusionEndTaskCodeHandler : public FusionEndTaskCodeHandler {
  public:
+  using FusionEndTaskCodeHandler::FusionEndTaskCodeHandler;
+
   void SetSemanticStreamIdForTest(const uint32_t stream_id) {
     header_.stream_id = stream_id;
   }
@@ -584,6 +595,8 @@ class CustomFusionEndTaskCodeHandler : public FusionEndTaskCodeHandler {
 
 class CustomEndGraphTaskCodeHandler : public EndGraphTaskCodeHandler {
  public:
+  using EndGraphTaskCodeHandler::EndGraphTaskCodeHandler;
+
   void SetSemanticStreamIdForTest(const uint32_t stream_id) {
     header_.stream_id = stream_id;
   }
@@ -609,22 +622,22 @@ Status BuildDocument(const GeRootModelPtr &ge_root_model, Om2Document &doc,
       case ModelTaskType::MODEL_TASK_VECTOR_KERNEL:
       case ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL:
       case ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL:
-        task_generators[i] = MakeShared<KernelTaskCodeHandler>();
+        task_generators[i] = MakeShared<KernelTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_KERNEL_EX:
-        task_generators[i] = MakeShared<KernelExTaskCodeHandler>();
+        task_generators[i] = MakeShared<KernelExTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_FUSION_START:
-        task_generators[i] = MakeShared<FusionStartTaskCodeHandler>();
+        task_generators[i] = MakeShared<FusionStartTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_FUSION_END:
-        task_generators[i] = MakeShared<FusionEndTaskCodeHandler>();
+        task_generators[i] = MakeShared<FusionEndTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_END_GRAPH:
-        task_generators[i] = MakeShared<EndGraphTaskCodeHandler>();
+        task_generators[i] = MakeShared<EndGraphTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_MEMCPY_ASYNC:
-        task_generators[i] = MakeShared<MemcpyAsyncTaskCodeHandler>();
+        task_generators[i] = MakeShared<MemcpyAsyncTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       default:
         break;
@@ -690,19 +703,19 @@ Status BuildLegacyConstInputs(const GeRootModelPtr &ge_root_model, std::vector<L
       case ModelTaskType::MODEL_TASK_VECTOR_KERNEL:
       case ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL:
       case ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL:
-        task_generator = MakeShared<KernelTaskCodeHandler>();
+        task_generator = MakeShared<KernelTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_KERNEL_EX:
-        task_generator = MakeShared<KernelExTaskCodeHandler>();
+        task_generator = MakeShared<KernelExTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_FUSION_START:
-        task_generator = MakeShared<FusionStartTaskCodeHandler>();
+        task_generator = MakeShared<FusionStartTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_FUSION_END:
-        task_generator = MakeShared<FusionEndTaskCodeHandler>();
+        task_generator = MakeShared<FusionEndTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_END_GRAPH:
-        task_generator = MakeShared<EndGraphTaskCodeHandler>();
+        task_generator = MakeShared<EndGraphTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       default:
         break;
@@ -769,10 +782,10 @@ Status BuildLegacyKernelRegistry(const GeRootModelPtr &ge_root_model, KernelRegi
       case ModelTaskType::MODEL_TASK_VECTOR_KERNEL:
       case ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL:
       case ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL:
-        task_generator = MakeShared<KernelTaskCodeHandler>();
+        task_generator = MakeShared<KernelTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       case ModelTaskType::MODEL_TASK_KERNEL_EX:
-        task_generator = MakeShared<KernelExTaskCodeHandler>();
+        task_generator = MakeShared<KernelExTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       default:
         break;
@@ -990,7 +1003,7 @@ Status BuildLegacyKernelLaunchAndArgsInfo(const GeRootModelPtr &ge_root_model,
       case ModelTaskType::MODEL_TASK_VECTOR_KERNEL:
       case ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL:
       case ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL:
-        task_generator = MakeShared<KernelTaskCodeHandler>();
+        task_generator = MakeShared<KernelTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
         break;
       default:
         break;
@@ -1349,11 +1362,11 @@ TEST_F(Om2DocumentBuilderUt, BuildTaskSemantics_UsesGeneratorContribute_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithSimpleTasksAndStub();
   ASSERT_NE(ge_root_model, nullptr);
   std::vector<TaskCodeHandlerPtr> task_generators(5U);
-  task_generators[0] = MakeShared<KernelTaskCodeHandler>();
-  task_generators[1] = MakeShared<CustomFusionStartTaskCodeHandler>();
-  task_generators[2] = MakeShared<FusionEndTaskCodeHandler>();
-  task_generators[3] = MakeShared<EndGraphTaskCodeHandler>();
-  task_generators[4] = MakeShared<MemcpyAsyncTaskCodeHandler>();
+  task_generators[0] = MakeShared<KernelTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
+  task_generators[1] = MakeShared<CustomFusionStartTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
+  task_generators[2] = MakeShared<FusionEndTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
+  task_generators[3] = MakeShared<EndGraphTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
+  task_generators[4] = MakeShared<MemcpyAsyncTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   Om2Document doc;
   ASSERT_EQ(BuildDocumentWithTaskGenerators(ge_root_model, task_generators, doc), SUCCESS);
 
@@ -1513,7 +1526,7 @@ TEST_F(Om2DocumentBuilderUt, RenderDistribution_UsesSemanticLaunchAndArgs_Aicore
   std::unordered_map<std::string, uint32_t> legacy_func_handle_indices{
       {task_def.kernel().kernel_name(), kernel_task.launch.func_handle_index + 7U}};
   uint64_t legacy_args_table_index = kernel_task.args_table_entry->table_index + 5U;
-  ASSERT_EQ(kernel_generator->RenderDistribution(ast, items), SUCCESS);
+  ASSERT_EQ(kernel_generator->RenderDistribution(items), SUCCESS);
   const auto nodes = ast.Body(items);
   std::stringstream output;
   EmitCodeFromNodes(nodes, output);
@@ -1559,7 +1572,7 @@ TEST_F(Om2DocumentBuilderUt, RenderDistribution_UsesSemanticLaunchAndArgs_Aicpu_
       {legacy_func_handle_key, kernel_task.launch.func_handle_index + 9U}};
   uint64_t legacy_args_table_index = kernel_task.args_table_entry->table_index + 6U;
   uint64_t legacy_aicpu_task_index = kernel_task.aicpu_task_index + 8U;
-  ASSERT_EQ(kernel_generator->RenderDistribution(ast, items), SUCCESS);
+  ASSERT_EQ(kernel_generator->RenderDistribution(items), SUCCESS);
   const auto nodes = ast.Body(items);
   std::stringstream output;
   EmitCodeFromNodes(nodes, output);
@@ -1610,11 +1623,11 @@ TEST_F(Om2DocumentBuilderUt, RenderDistribution_UsesSemanticSimpleTaskContribs_O
   ASSERT_NE(ge_root_model, nullptr);
   Om2Document doc;
   std::vector<TaskCodeHandlerPtr> task_generators(5U);
-  task_generators[0] = MakeShared<KernelTaskCodeHandler>();
-  task_generators[1] = MakeShared<CustomFusionStartTaskCodeHandler>();
-  task_generators[2] = MakeShared<CustomFusionEndTaskCodeHandler>();
-  task_generators[3] = MakeShared<CustomEndGraphTaskCodeHandler>();
-  task_generators[4] = MakeShared<MemcpyAsyncTaskCodeHandler>();
+  task_generators[0] = MakeShared<KernelTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
+  task_generators[1] = MakeShared<CustomFusionStartTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
+  task_generators[2] = MakeShared<CustomFusionEndTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
+  task_generators[3] = MakeShared<CustomEndGraphTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
+  task_generators[4] = MakeShared<MemcpyAsyncTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   ASSERT_EQ(BuildDocumentWithTaskGenerators(ge_root_model, task_generators, doc), SUCCESS);
   ASSERT_EQ(task_generators.size(), 5U);
 
@@ -1637,9 +1650,9 @@ TEST_F(Om2DocumentBuilderUt, RenderDistribution_UsesSemanticSimpleTaskContribs_O
   AstContext ast_ctx;
   AstBuildContext ast(ast_ctx);
   std::vector<BodyItem> items;
-  ASSERT_EQ(fusion_start_generator->RenderDistribution(ast, items), SUCCESS);
-  ASSERT_EQ(fusion_end_generator->RenderDistribution(ast, items), SUCCESS);
-  ASSERT_EQ(end_graph_generator->RenderDistribution(ast, items), SUCCESS);
+  ASSERT_EQ(fusion_start_generator->RenderDistribution(items), SUCCESS);
+  ASSERT_EQ(fusion_end_generator->RenderDistribution(items), SUCCESS);
+  ASSERT_EQ(end_graph_generator->RenderDistribution(items), SUCCESS);
   const auto nodes = ast.Body(items);
 
   std::stringstream output;

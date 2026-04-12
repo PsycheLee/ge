@@ -11,11 +11,11 @@
 #include "program_generator.h"
 #include "common/om2/codegen/ast/ast_nodes.h"
 #include "common/om2/codegen/emitter/cpp_emitter.h"
-#include "common/om2/codegen/file_handler/args_manager_file_handler.h"
-#include "common/om2/codegen/file_handler/interface_file_handler.h"
-#include "common/om2/codegen/file_handler/kernel_reg_file_handler.h"
-#include "common/om2/codegen/file_handler/load_and_run_file_handler.h"
-#include "common/om2/codegen/file_handler/resources_file_handler.h"
+#include "common/om2/codegen/handler/file_code_handler/args_manager_file_code_handler.h"
+#include "common/om2/codegen/handler/file_code_handler/interface_file_code_handler.h"
+#include "common/om2/codegen/handler/file_code_handler/kernel_reg_file_code_handler.h"
+#include "common/om2/codegen/handler/file_code_handler/load_and_run_file_code_handler.h"
+#include "common/om2/codegen/handler/file_code_handler/resources_file_code_handler.h"
 #include "common/om2/codegen/om2_codegen_utils.h"
 #include "framework/common/debug/ge_log.h"
 
@@ -49,41 +49,40 @@ Status ProgramGenerator::EmitProgram() {
 
 Status ProgramGenerator::GenerateInterfaceHeader() {
   ResetProgramFile(GeneratedFileIndex::kInterfaceHeaderFile);
-  AstBuildContext ast(ast_ctx_);
-  InterfaceFileHandler interface_handler(ast, om2_doc_, task_code_handler_list_);
-  auto *translation_unit = ast.File({
-      ast.Include("iostream", IncludeDecl::Kind::kAngle),
-      ast.Include("cstddef", IncludeDecl::Kind::kAngle),
-      ast.Include("ctime", IncludeDecl::Kind::kAngle),
-      ast.Include("chrono", IncludeDecl::Kind::kAngle),
-      ast.Include("fstream", IncludeDecl::Kind::kAngle),
-      ast.Include("iomanip", IncludeDecl::Kind::kAngle),
-      ast.Include("sstream", IncludeDecl::Kind::kAngle),
-      ast.Include("vector", IncludeDecl::Kind::kAngle),
-      ast.Include("unordered_map", IncludeDecl::Kind::kAngle),
-      ast.Include("functional", IncludeDecl::Kind::kAngle),
-      ast.Include("cstdint", IncludeDecl::Kind::kAngle),
-      ast.Include("type_traits", IncludeDecl::Kind::kAngle),
-      ast.Include("securec.h"),
-      ast.Include("acl/acl.h"),
-      ast.Include("acl/acl_base.h"),
-      ast.Include("exe_graph/runtime/tensor.h"),
-      ast.Space(),
-      ast.StablePart(StablePartId::kInterfaceMacros),
-      ast.StablePart(StablePartId::kInterfacePointerHelpers),
-      ast.Namespace("om2", {
-          ast.Field("constexpr int32_t", "INPUT_NUM", static_cast<int>(om2_doc_.model_io.input_count)),
-          ast.Field("constexpr int32_t", "OUTPUT_NUM", static_cast<int>(om2_doc_.model_io.output_count)),
+  InterfaceFileCodeHandler interface_handler(ast_);
+  auto *translation_unit = ast_.File({
+      ast_.Include("iostream", IncludeDecl::Kind::kAngle),
+      ast_.Include("cstddef", IncludeDecl::Kind::kAngle),
+      ast_.Include("ctime", IncludeDecl::Kind::kAngle),
+      ast_.Include("chrono", IncludeDecl::Kind::kAngle),
+      ast_.Include("fstream", IncludeDecl::Kind::kAngle),
+      ast_.Include("iomanip", IncludeDecl::Kind::kAngle),
+      ast_.Include("sstream", IncludeDecl::Kind::kAngle),
+      ast_.Include("vector", IncludeDecl::Kind::kAngle),
+      ast_.Include("unordered_map", IncludeDecl::Kind::kAngle),
+      ast_.Include("functional", IncludeDecl::Kind::kAngle),
+      ast_.Include("cstdint", IncludeDecl::Kind::kAngle),
+      ast_.Include("type_traits", IncludeDecl::Kind::kAngle),
+      ast_.Include("securec.h"),
+      ast_.Include("acl/acl.h"),
+      ast_.Include("acl/acl_base.h"),
+      ast_.Include("exe_graph/runtime/tensor.h"),
+      ast_.Space(),
+      ast_.StablePart(StablePartId::kInterfaceMacros),
+      ast_.StablePart(StablePartId::kInterfacePointerHelpers),
+      ast_.Namespace("om2", {
+          ast_.Field("constexpr int32_t", "INPUT_NUM", static_cast<int>(om2_doc_.model_io.input_count)),
+          ast_.Field("constexpr int32_t", "OUTPUT_NUM", static_cast<int>(om2_doc_.model_io.output_count)),
           interface_handler.BuildOm2ModelHandleAlias(),
           interface_handler.BuildBinDataInfoStruct(),
           interface_handler.BuildAicpuParamHeadStruct(),
           interface_handler.BuildAicpuSessionInfoStruct(),
           interface_handler.BuildArgsInfoStruct(),
-          ast.StablePart(StablePartId::kScopeGuard, StablePartPlacement::kNamespace),
+          ast_.StablePart(StablePartId::kScopeGuard, StablePartPlacement::kNamespace),
           interface_handler.BuildOm2ArgsTableClass(),
-          interface_handler.BuildOm2ModelClass(),
+          interface_handler.BuildOm2ModelClass(om2_doc_),
       }),
-      ast.ExternBlock("C", interface_handler.BuildExternalApiDecls()),
+      ast_.ExternBlock("C", interface_handler.BuildExternalApiDecls()),
   });
   auto &file = MutableProgramFile(GeneratedFileIndex::kInterfaceHeaderFile);
   file.unit = translation_unit;
@@ -92,16 +91,15 @@ Status ProgramGenerator::GenerateInterfaceHeader() {
 
 Status ProgramGenerator::GenerateResourcesSource() {
   ResetProgramFile(GeneratedFileIndex::kResourcesFile);
-  AstBuildContext ast(ast_ctx_);
-  ResourcesFileHandler resources_handler(ast, om2_doc_, task_code_handler_list_);
-  auto *translation_unit = ast.File({
-      ast.Include(om2_doc_.model_name + "_interface.h"),
-      ast.Space(),
-      ast.Namespace("om2", {
-          resources_handler.BuildOm2ModelConstructor(),
+  ResourcesFileCodeHandler resources_handler(ast_);
+  auto *translation_unit = ast_.File({
+      ast_.Include(om2_doc_.model_name + "_interface.h"),
+      ast_.Space(),
+      ast_.Namespace("om2", {
+          resources_handler.BuildOm2ModelConstructor(om2_doc_),
           resources_handler.BuildOm2ModelDestructor(),
-          resources_handler.BuildInitResourcesMethod(),
-          resources_handler.BuildReleaseResourcesMethod(),
+          resources_handler.BuildInitResourcesMethod(om2_doc_),
+          resources_handler.BuildReleaseResourcesMethod(om2_doc_),
       }),
   });
   auto &file = MutableProgramFile(GeneratedFileIndex::kResourcesFile);
@@ -112,13 +110,12 @@ Status ProgramGenerator::GenerateResourcesSource() {
 
 Status ProgramGenerator::GenerateArgsManagerSource() {
   ResetProgramFile(GeneratedFileIndex::kArgsManagerFile);
-  AstBuildContext ast(ast_ctx_);
-  ArgsManagerFileHandler args_manager_handler(ast, om2_doc_, task_code_handler_list_);
-  auto *translation_unit = ast.File({
-      ast.Include(om2_doc_.model_name + "_interface.h"),
-      ast.Space(),
-      ast.Namespace("om2", {
-          args_manager_handler.BuildInitMethod(),
+  ArgsManagerFileCodeHandler args_manager_handler(ast_);
+  auto *translation_unit = ast_.File({
+      ast_.Include(om2_doc_.model_name + "_interface.h"),
+      ast_.Space(),
+      ast_.Namespace("om2", {
+          args_manager_handler.BuildInitMethod(om2_doc_),
           args_manager_handler.BuildDestructor(),
           args_manager_handler.BuildGetArgsInfoMethod(),
           args_manager_handler.BuildGetDevArgAddrMethod(),
@@ -135,26 +132,25 @@ Status ProgramGenerator::GenerateArgsManagerSource() {
 
 Status ProgramGenerator::GenerateKernelRegSource() {
   ResetProgramFile(GeneratedFileIndex::kKernelRegistryFile);
-  AstBuildContext ast(ast_ctx_);
-  KernelRegFileHandler kernel_reg_handler(ast, om2_doc_, task_code_handler_list_);
+  KernelRegFileCodeHandler kernel_reg_handler(ast_);
   std::vector<DeclNode *> anonymous_items = {
-      ast.Field("constexpr uint32_t", "kMaxJsonFileLen", ast.UInt(512)),
+      ast_.Field("constexpr uint32_t", "kMaxJsonFileLen", ast_.UInt(512)),
       kernel_reg_handler.BuildBinaryBufferStruct(),
       kernel_reg_handler.BuildAicoreRegisterInfoStruct(),
       kernel_reg_handler.BuildAicpuRegisterInfoStruct(),
       kernel_reg_handler.BuildCustAicpuRegisterInfoStruct(),
-      ast.StablePart(StablePartId::kReadBinaryFileToBuffer, StablePartPlacement::kNamespace),
-      ast.StablePart(StablePartId::kGenerateJsonFile, StablePartPlacement::kNamespace),
+      ast_.StablePart(StablePartId::kReadBinaryFileToBuffer, StablePartPlacement::kNamespace),
+      ast_.StablePart(StablePartId::kGenerateJsonFile, StablePartPlacement::kNamespace),
       kernel_reg_handler.BuildAssembleAicpuLoadOptions(),
       kernel_reg_handler.BuildRegisterAicoreKernel(),
       kernel_reg_handler.BuildRegisterAicpuKernel(),
       kernel_reg_handler.BuildRegisterCustAicpuKernel(),
   };
-  auto *translation_unit = ast.File({
-      ast.Include(om2_doc_.model_name + "_interface.h"),
-      ast.Namespace("om2", {
-          ast.Namespace("", anonymous_items),
-          kernel_reg_handler.BuildRegisterKernels(),
+  auto *translation_unit = ast_.File({
+      ast_.Include(om2_doc_.model_name + "_interface.h"),
+      ast_.Namespace("om2", {
+          ast_.Namespace("", anonymous_items),
+          kernel_reg_handler.BuildRegisterKernels(om2_doc_),
       }),
   });
   auto &file = MutableProgramFile(GeneratedFileIndex::kKernelRegistryFile);
@@ -165,19 +161,18 @@ Status ProgramGenerator::GenerateKernelRegSource() {
 
 Status ProgramGenerator::GenerateLoadAndRunSource() {
   ResetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  AstBuildContext ast(ast_ctx_);
-  LoadAndRunFileHandler load_and_run_handler(ast, om2_doc_, task_code_handler_list_);
-  auto *translation_unit = ast.File({
-      ast.Include("rt_external_kernel.h"),
-      ast.Include(om2_doc_.model_name + "_interface.h"),
-      ast.Space(),
-      ast.Namespace("om2", {
-          ast.Namespace("", load_and_run_handler.BuildAnonymousNamespaceItems()),
-          load_and_run_handler.BuildLoadMethod(),
-          load_and_run_handler.BuildRunAsyncMethod(),
-          load_and_run_handler.BuildRunMethod(),
+  LoadAndRunFileCodeHandler load_and_run_handler(ast_);
+  auto *translation_unit = ast_.File({
+      ast_.Include("rt_external_kernel.h"),
+      ast_.Include(om2_doc_.model_name + "_interface.h"),
+      ast_.Space(),
+      ast_.Namespace("om2", {
+          ast_.Namespace("", load_and_run_handler.BuildAnonymousNamespaceItems(om2_doc_, task_code_handler_list_)),
+          load_and_run_handler.BuildLoadMethod(om2_doc_, task_code_handler_list_),
+          load_and_run_handler.BuildRunAsyncMethod(om2_doc_),
+          load_and_run_handler.BuildRunMethod(om2_doc_),
       }),
-      ast.StablePart(StablePartId::kLoadAndRunExternalApis),
+      ast_.StablePart(StablePartId::kLoadAndRunExternalApis),
   });
   auto &file = MutableProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   file.unit = translation_unit;

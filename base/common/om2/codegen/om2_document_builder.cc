@@ -17,7 +17,7 @@
 #include "common/ge_common/string_util.h"
 #include "common/om2/codegen/om2_codegen_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/om2/codegen/task_code_handler/task_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler/task_code_handler.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "framework/common/types.h"
@@ -94,7 +94,7 @@ Status Om2DocumentBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc, Om
   return SUCCESS;
 }
 
-Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model,
+Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model, AstBuildContext &ast,
                                                   std::vector<TaskCodeHandlerPtr> &task_generators) {
   GE_ASSERT_NOTNULL(model);
   const auto &model_task_def = model->GetModelTaskDefPtr();
@@ -116,7 +116,7 @@ Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model,
     GE_ASSERT_NOTNULL(task_def);
     const auto task_type = static_cast<ModelTaskType>(task_def->type());
     auto &task_generator = task_generators.at(i);
-    task_generator = TaskCodeHandlerFactory::Instance().Create(task_type);
+    task_generator = TaskCodeHandlerFactory::Instance().Create(task_type, ast);
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
       const auto op_index =
           (task_generator == nullptr) ? kInvalidOpIndex : task_generator->ParseOpIndex(*task_def);
