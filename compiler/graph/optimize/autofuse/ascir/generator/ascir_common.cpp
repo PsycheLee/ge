@@ -57,26 +57,19 @@ bool IsAllVecAxisContinuous(const ge::AscNode &node) {
       continue;
     }
     auto &attr = node_inputs[i].attr;
-    bool continuity_check_passed = true;
     for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
       auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
       if (it == attr.axis.end()) {
-        continuity_check_passed = false;
-        break;
+        return false;
       }
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
       if (attr.repeats.size() <= axis_id) {
-        continuity_check_passed = false;
-        break;
+        return false;
       }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
-        continuity_check_passed = false;
-        break;
+        return false;
       }
-    }
-    if (!continuity_check_passed) {
-      return false;
     }
   }
   for (size_t i = 0; i < node_outputs().size(); i++) {
@@ -88,26 +81,19 @@ bool IsAllVecAxisContinuous(const ge::AscNode &node) {
       continue;
     }
     auto &attr = node_outputs[i].attr;
-    bool continuity_check_passed = true;
     for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
       auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
       if (it == attr.axis.end()) {
-        continuity_check_passed = false;
-        break;
+        return false;
       }
       auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
       if (attr.repeats.size() <= axis_id) {
-        continuity_check_passed = false;
-        break;
+        return false;
       }
       ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
-        continuity_check_passed = false;
-        break;
+        return false;
       }
-    }
-    if (!continuity_check_passed) {
-      return false;
     }
   }
   return true;
