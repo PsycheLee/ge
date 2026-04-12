@@ -905,6 +905,44 @@ sequenceDiagram
 - 当前仓内对 TF 路径已有 host/device/stable 注入逻辑和相关 UT 覆盖，但真正依赖外部框架编排的端到端联调仍建议在框架侧做补充验证。
 - 对 inductor，建议外部调用方最终统一使用显式 `--stable_version=<stable_version>`，fallback 仅作为兼容策略。
 
+### 14.5 可执行回归清单（当前建议顺序）
+
+#### A. 普通 JIT（仓内已覆盖）
+- [x] `jit_compile(..., --stable_version=<stable_version>)` 成功复用 stable solver
+- [x] `jit_compile(...)` 不传 `stable_version` 时自动命中唯一 ready 版本
+- [x] `jit_compile(...)` 不传 `stable_version` 且存在多个 ready 版本时报错
+
+对应入口：
+- `tests/autofuse/ut/python/test_replace_kernel.py`
+
+#### B. inductor（仓内已覆盖）
+- [x] `fuser.codegen(...)` 返回 4 元组
+- [x] `fuser.autofuse_backend(...)` 返回 4 元组
+- [x] 后端返回前已准备 stable artifact
+- [x] inductor ST 验证 `stable_version -> common_src/<stable_version>/solver/ -> jit_compile`
+
+对应入口：
+- `tests/autofuse/ut/python/test_python_ascir.py`
+- `tests/autofuse/st/python/test_python_ascir_st.py`
+
+#### C. stable artifact 并发（仓内已覆盖）
+- [x] 两进程并发调用 `prepare_stable_solver_artifact(...)` 最终都成功
+- [x] 最终只生成一份 ready artifact，无 failed 标记
+
+对应入口：
+- `tests/autofuse/st/python/test_stable_solver_artifact_st.py`
+
+#### D. TF / graph compile（仓内部分覆盖，仍建议外部联调）
+- [x] `host_code_generator` 返回 `__stable_solver_files__`
+- [x] `get_stable_solver_compile_args(...)` 能把 stable version/include/lib 解析给 graph compile
+- [x] `generate_cmake_lists(...)` 已验证注入 stable include/lib
+- [ ] 在真实 TF/graph compile 外部编排下跑一次端到端联调，确认 `asc_graph_compile` 侧完整闭环
+
+对应入口：
+- `tests/autofuse/ut/python/test_python_ascir.py`
+- `tests/autofuse/ut/python/test_replace_kernel.py`
+- 外部框架联调
+
 ---
 
 ## 15. 非目标
