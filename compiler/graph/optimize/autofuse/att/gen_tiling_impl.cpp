@@ -153,17 +153,6 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
   }
 }
 
-bool GenTilingImplAutoFuseV3(const std::string &op_name, const ::ascir::FusedScheduledResult &fused_schedule_result,
-                             std::map<std::string, std::string> &options,
-                             std::map<std::string, std::string> &tiling_func, bool is_inductor_scene) {
-  StableSplitTilingResult tiling_result;
-  GE_CHK_BOOL_EXEC(GenTilingImplAutoFuseV3StableSplit(op_name, fused_schedule_result, options, tiling_result,
-                                                      is_inductor_scene),
-                   return false, "Codegen Gen stable split tiling func failed, graph:%s", op_name.c_str());
-  tiling_func = std::move(tiling_result.nonstable_files);
-  return true;
-}
-
 bool GenTilingImplAutoFuseV3StableSplit(const std::string &op_name,
                                         const ::ascir::FusedScheduledResult &fused_schedule_result,
                                         std::map<std::string, std::string> &options,

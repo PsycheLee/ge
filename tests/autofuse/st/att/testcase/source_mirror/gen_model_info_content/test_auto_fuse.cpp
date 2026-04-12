@@ -35,6 +35,17 @@ void InitNode(NodeT &node, int32_t &exec_order, std::initializer_list<int64_t> a
   *node.y.strides = strides;
 }
 
+bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                            std::map<std::string, std::string> &options,
+                            std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  StableSplitTilingResult split_result;
+  if (!GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  return true;
+}
+
 template <typename NodeT, typename InputT>
 void InitInputNode(NodeT &node, const InputT &input, int32_t &exec_order, std::initializer_list<int64_t> axis,
                    ge::DataType dtype, std::initializer_list<ge::Expression> repeats,
@@ -220,7 +231,7 @@ TEST_F(TestAutoFuse, casev2) {
   std::string op_name = "OpTest4";
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_results, options, tiling_funcs, true);
   for (auto &[key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;
@@ -276,7 +287,7 @@ TEST_F(TestAutoFuse, casev3) {
   std::string op_name = "OpTest";
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_results, options, tiling_funcs, true);
   for (auto &[key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;
