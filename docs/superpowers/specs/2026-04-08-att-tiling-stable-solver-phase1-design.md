@@ -180,8 +180,8 @@ flowchart TD
   - [x] 增加端到端 ST：从 inductor 入口验证 `stable_version -> common_src/<stable_version>/solver/ -> jit_compile` 的真实复用链
 
 - 还需要增强的（待办）
-  - [ ] 更严格的锁机制（当前为 lock 文件 + wait）
-  - [ ] 更强的 `stable_version` 输入白名单治理（如 compiler id / abi tag / stable generator 白名单源码摘要）
+  - [x] 更严格的锁机制（当前已改为原子创建 build.lock，避免并发覆盖）
+  - [x] 更强的 `stable_version` 输入白名单治理（如 compiler id / abi tag / stable generator 白名单源码摘要）
   - [ ] 更完整的 TF / inductor / 普通 JIT 端到端矩阵回归
   - [x] 增加真实多进程并发复用验证，确认只有一个进程构建 stable solver，其余进程等待 ready/failed
 
@@ -355,6 +355,9 @@ cache_dir/
   - `stable_solver_files` 内容摘要
   - `soc_version`
   - `compile_options`
+  - `compiler_id`
+  - `abi_tag`
+  - stable generator 白名单源码摘要
 
 当前自动生成输出格式为：
 
@@ -373,10 +376,13 @@ stable_solver_v_a13f92c1
 - stable solver 文件内容变化 => version 变化
 - `compile_options` 变化 => version 变化
 - `soc_version` 变化 => version 变化
+- `compiler_id` 变化 => version 变化
+- `abi_tag` 变化 => version 变化
+- stable generator 白名单源码变化 => version 变化
 
-但与目标设计相比，仍有两点增强空间：
-- 还未纳入 compiler/ABI 标识
-- 当前使用的是 `stable_solver_files` 摘要，而不是 stable generator 白名单源码摘要
+与最初设计相比，当前剩余增强空间主要是：
+- 如后续需要，可继续扩展更多平台/工具链环境摘要
+- 进一步收敛白名单范围和治理策略
 
 #### 5.3.3 后续增强方向
 后续如果需要把 version 进一步收敛到“源码级唯一性”，可继续扩展输入：
@@ -705,8 +711,12 @@ stable_version
 
 ### 12.1 锁文件
 ```cpp
-state/build.lock
+build.lock
 ```
+
+当前实现已改为：
+- 使用原子方式创建 `build.lock`
+- 若锁已存在，则后续进程不会覆盖，而是进入等待 `ready/failed` 分支
 
 ### 12.2 成功标记
 ```cpp
