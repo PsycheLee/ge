@@ -129,19 +129,19 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         install(TARGETS cpu_compiler udf_compiler
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/plugin/pnecompiler COMPONENT ${BUILD_COMPONENT}
         )
-        install(TARGETS gen_esb OPTIONAL
+        install(TARGETS gen_esb ${INSTALL_OPTIONAL}
                 RUNTIME DESTINATION ${BUILD_COMPONENT}/bin COMPONENT ${BUILD_COMPONENT}
         )
         install(TARGETS pyautofuse
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/python/site-packages/autofuse COMPONENT ${BUILD_COMPONENT}
         )
-        install(TARGETS atc_atc.bin OPTIONAL
+        install(TARGETS atc_atc.bin ${INSTALL_OPTIONAL}
             RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/atclib COMPONENT ${BUILD_COMPONENT}
         )
-        install(TARGETS fwk_atc.bin OPTIONAL
+        install(TARGETS fwk_atc.bin ${INSTALL_OPTIONAL}
             RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/fwkacl COMPONENT ${BUILD_COMPONENT}
         )
-        install(TARGETS fwk_atc.bin OPTIONAL
+        install(TARGETS fwk_atc.bin ${INSTALL_OPTIONAL}
             RUNTIME DESTINATION ${BUILD_COMPONENT}/bin COMPONENT ${BUILD_COMPONENT}
         )
         install(FILES ${CMAKE_SOURCE_DIR}/api/atc/atc
@@ -393,11 +393,11 @@ elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
     install(FILES ${CMAKE_SOURCE_DIR}/dflow/deployer/monitor_cpu.sh
             DESTINATION ${BUILD_COMPONENT}/bin COMPONENT ${BUILD_COMPONENT}
             RENAME "monitor.sh")
-    install(FILES ${CMAKE_BINARY_DIR}/device_install/cann-udf-compat.tar.gz OPTIONAL
+    install(FILES ${CMAKE_BINARY_DIR}/device_install/cann-udf-compat.tar.gz ${INSTALL_OPTIONAL}
             DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT})
-    install(FILES ${CMAKE_BINARY_DIR}/device_install/Ascend-runtime_device-minios.tar.gz OPTIONAL
+    install(FILES ${CMAKE_BINARY_DIR}/device_install/Ascend-runtime_device-minios.tar.gz ${INSTALL_OPTIONAL}
             DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT})
-    install(FILES ${CMAKE_BINARY_DIR}/device_install/device/lib64/libflow_func.so OPTIONAL
+    install(FILES ${CMAKE_BINARY_DIR}/device_install/device/lib64/libflow_func.so ${INSTALL_OPTIONAL}
             DESTINATION ${BUILD_COMPONENT}/devlib/device COMPONENT ${BUILD_COMPONENT})
 endif()
 
