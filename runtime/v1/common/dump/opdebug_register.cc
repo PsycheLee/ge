@@ -114,7 +114,7 @@ Status OpdebugRegister::RegisterDebugForStream(aclrtStream const stream, const u
 }
 
 void OpdebugRegister::UnregisterDebugForStream(aclrtStream const stream) {
-  rtError_t rt_ret = RT_ERROR_NONE;
+  aclError rt_ret = ACL_SUCCESS;
   if (stream != nullptr) {
     const std::lock_guard<std::mutex> lk(mu_);
     stream_ref_count_[stream] -= 1U;
@@ -130,7 +130,7 @@ void OpdebugRegister::UnregisterDebugForStream(aclrtStream const stream) {
 
   if (p2p_debug_addr_ != nullptr) {
     rt_ret = aclrtFree(p2p_debug_addr_);
-    if (rt_ret != RT_ERROR_NONE) {
+    if (rt_ret != ACL_SUCCESS) {
       GELOGW("aclrtFree failed, ret: 0x%X", rt_ret);
     }
     p2p_debug_addr_ = nullptr;
