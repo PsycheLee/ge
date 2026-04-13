@@ -91,6 +91,8 @@ enum class StablePartId : uint8_t {
   kReadBinaryFileToBuffer,
   kGenerateJsonFile,
   kLoadAndRunExternalApis,
+  kCreateLabelListForLabelSwitch,
+  kCreateLabelListForLabelGotoEx
 };
 
 enum class StablePartPlacement : uint8_t {
