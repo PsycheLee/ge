@@ -39,7 +39,9 @@ Status MemcpyAsyncTaskCodeHandler::Contribute(TaskSemanticContributeContext &con
                                                 logical_src_mem_type, input_addr_node_, true, internal_index));
   GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.dst()),
                                                 logical_dst_mem_type, output_addr_node_, false, internal_index));
+  GELOGI("input offset %ld, output offset %ld", input_addr_node_.mem_offset, output_addr_node_.mem_offset);
   for (auto &item : context.model_io->entries) {
+    GELOGI("item.memory_offset %ld.", item.memory_offset);
     if (item.memory_offset == input_addr_node_.mem_offset || item.memory_offset == output_addr_node_.mem_offset) {
       item.is_addr_refreshable = false;
     }
