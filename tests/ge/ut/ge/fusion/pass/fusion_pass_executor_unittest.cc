@@ -215,6 +215,12 @@ Status RunPythonFusionBasePassHolderForUt(void *holder, GraphPtr &graph, CustomP
 using namespace ge::es;
 class UtestFusionPassExecutor : public testing::Test {
  public:
+  static void TearDownTestSuite() {
+    // Python bridge 的显式 dlclose 放到 suite 结束时做一次，
+    // 避免每个用例都把进程级 bridge 热卸载掉。
+    ShutdownPythonFusionBasePassesForProcess();
+  }
+
   void SetUp() override {
     PreparePythonPathForSt();
     (void)unsetenv(kEnvPythonPassPath);

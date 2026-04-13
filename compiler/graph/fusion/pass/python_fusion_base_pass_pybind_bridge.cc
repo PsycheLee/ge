@@ -135,6 +135,26 @@ class PythonFusionBasePassPybindBridge {
     ResetBridgeStateUnlocked();
   }
 
+  void Shutdown() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (Py_IsInitialized() != 0) {
+      py::gil_scoped_acquire gil;
+      ResetBridgeStateUnlocked();
+      // 先释放 bridge 持有的 Python 对象引用，再决定是否回收解释器。
+      bridge_module_ = py::object();
+    }
+    if (owns_interpreter_ && (Py_IsInitialized() != 0)) {
+      try {
+        // 只有 bridge 自己拉起了解释器，才在进程级 shutdown 时回收它；
+        // 如果解释器来自进程中的其他 Python 用户，这里只清理 bridge 自己的状态。
+        py::finalize_interpreter();
+      } catch (const std::exception &err) {
+        GELOGW("Finalize python fusion base pybind bridge interpreter failed: %s", err.what());
+      }
+    }
+    owns_interpreter_ = false;
+  }
+
   void *CreateHolder(const PythonPassDescriptor &pass_desc) {
     if (EnsureBridgeReady() != SUCCESS) {
       GELOGW("Prepare python bridge failed when creating holder.");
@@ -204,6 +224,7 @@ class PythonFusionBasePassPybindBridge {
     if (Py_IsInitialized() == 0) {
       try {
         py::initialize_interpreter();
+        owns_interpreter_ = true;
       } catch (const std::exception &err) {
         GELOGW("Python interpreter initialization failed: %s", err.what());
         return FAILED;
@@ -350,6 +371,7 @@ class PythonFusionBasePassPybindBridge {
   std::mutex mutex_;
   std::atomic<uint64_t> instance_seq_{0U};
   py::object bridge_module_;
+  bool owns_interpreter_{false};
 };
 }  // namespace
 
@@ -363,6 +385,10 @@ Status RegisterFusionBasePassesFromBridge(const PythonFusionBasePassRegistrar *r
 void ResetPythonFusionBasePassBridgeState() {
   PythonFusionBasePassPybindBridge::GetInstance().ResetBridgeState();
 }
+
+void ShutdownPythonFusionBasePassBridge() {
+  PythonFusionBasePassPybindBridge::GetInstance().Shutdown();
+}
 }  // namespace fusion
 }  // namespace ge
 
@@ -371,6 +397,7 @@ extern "C" const ge::fusion::PythonFusionBasePassBridgeApi *GeGetPythonFusionBas
       ge::fusion::kPythonFusionBasePassBridgeAbiVersion,
       &ge::fusion::RegisterFusionBasePassesFromBridge,
       &ge::fusion::ResetPythonFusionBasePassBridgeState,
+      &ge::fusion::ShutdownPythonFusionBasePassBridge,
   };
   return &kBridgeApi;
 }

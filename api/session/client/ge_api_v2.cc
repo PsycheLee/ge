@@ -347,7 +347,8 @@ Status GEFinalizeV2() {
 
   ShutDownProfiling();
 
-  (void)fusion::UnloadPassPlugins();
+  // 这里是 GE 的进程级 finalization，额外负责显式关闭 Python bridge so。
+  (void)fusion::ShutdownPassPluginsForProcess();
   // call Finalize
   (void)GeExecutor::FinalizeEx();
   Status ret = SUCCESS;
