@@ -3343,11 +3343,9 @@ void SetupTwoInputNoTilingNodes(const ComputeGraph::Vistor<NodePtr> &all_nodes) 
     }
   }
 }
-}  // namespace
 
-// 覆盖 LoadWithHardwareQueue 中 input_queue_attrs_.size() > 1 的帧对齐分支
-// 两路输入队列触发 RT_DQS_TASK_FRAME_ALIGN 任务发射
-TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
+// 封装两输入图的构建与序列化，避免 TEST_F 函数体过长
+ModelData CreateTwoInputNoTilingModelData() {
   auto add = OP_CFG(ADD).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
   auto data0 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(ATTR_NAME_INDEX, 0);
   auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(ATTR_NAME_INDEX, 1);
@@ -3357,7 +3355,6 @@ TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
     CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("add", add));
     CHAIN(NODE("add", add)->EDGE(0, 0)->NODE("output", output));
   };
-
   auto graph = ToComputeGraph(g1);
   SetupTwoInputNoTilingNodes(graph->GetDirectNode());
   EXPECT_NE(graph, nullptr);
@@ -3381,8 +3378,14 @@ TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
   EXPECT_TRUE(tbe_kernel_store.Build());
   ge_model->SetTBEKernelStore(tbe_kernel_store);
   EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "file_name_prefix", model_buffer), SUCCESS);
-  const ModelData model_data{model_buffer.data.get(), static_cast<uint32_t>(model_buffer.length), 0, "", ""};
+  return ModelData{model_buffer.data.get(), static_cast<uint32_t>(model_buffer.length), 0, "", ""};
+}
+}  // namespace
 
+// 覆盖 LoadWithHardwareQueue 中 input_queue_attrs_.size() > 1 的帧对齐分支
+// 两路输入队列触发 RT_DQS_TASK_FRAME_ALIGN 任务发射
+TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
+  const ModelData model_data = CreateTwoInputNoTilingModelData();
   // 两路输入队列：size() > 1 → LoadWithHardwareQueue 发射 RT_DQS_TASK_FRAME_ALIGN
   // SetMemQueueEntityType(1) 使 rtMemQueueQuery 返回非零 entity_type，
   // 令 SetQueueType() 设置 is_hw_q_ = true，
