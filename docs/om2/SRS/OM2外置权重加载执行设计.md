@@ -18,14 +18,17 @@
 
 ```json
 {
-  "fc1_weight": {
-    "op_name": "fc1_weight",
-    "file_name": "constant_0",
-    "index": 0,
-    "external": "INTERNAL",
-    "offset": 0,
-    "size": 1024
-  }
+  "weight_size": 16,
+  "consts": {
+      "const_0": {
+          "op_name": "fc1_weight",
+          "file_name": "constant_0",
+          "index": 0,
+          "external": "INTERNAL",
+          "offset": 0,
+          "size": 1024
+       }
+   }
 }
 ```
 
