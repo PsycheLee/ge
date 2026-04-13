@@ -59,6 +59,7 @@ Tensor *EagerOpExecutionContext::MallocOutputTensor(size_t index, const StorageS
   GE_ASSERT_NOTNULL(gert_allocator);
 
   auto op_desc = GetOpDescPtr(*this);
+  GE_ASSERT_NOTNULL(op_desc);
   auto output_name = op_desc->GetOutputNameByIndex(index);
   GE_ASSERT_TRUE(op_desc->GetInputIndexByName(output_name) == -1, "[MallocOutputTensor] output name exists in input");
 
