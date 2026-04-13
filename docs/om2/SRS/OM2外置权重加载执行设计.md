@@ -18,7 +18,6 @@
 
 ```json
 {
-  "weight_size": 16,
   "consts": {
       "const_0": {
           "op_name": "fc1_weight",
@@ -36,7 +35,6 @@
 
 | 字段 | 含义 |
 |------|------|
-| weight_size | 权重大小，在INTERNAL权重下该字段有效 |
 | file_name | 当前 const 对应的统一文件名；外置场景下 executor 用它查用户传入内存并恢复真实文件路径，内嵌场景下对应打包出的逻辑文件名 |
 | index | 当前 codegen const index，用于和 `constants[index]` 对齐 |
 | external | 权重组织方式，取值为 `INTERNAL` / `INDIVIDUAL` / `COMBINED` |
