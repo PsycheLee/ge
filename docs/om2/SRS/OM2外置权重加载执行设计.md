@@ -80,7 +80,7 @@ OM2 支持外置权重后，用户可以在模型加载前预先分配和初始�
 | `aclmdlQuerySizeFromMem` | 根据内存中的模型数据获取模型执行时所需的权值内存大小、工作内存大小 |
 | `aclmdlSetConfigOpt` |设置模型加载的配置对象中的各属性的取值 |
 | `aclmdlCreateConfigHandle` | 创建aclmdlConfigHandle模型加载配置对象 |
-| `aclmdlDestroyConfigHandle测试` | 销毁aclmdlConfigHandle模型加载配置对象, |
+| `aclmdlDestroyConfigHandle` | 销毁aclmdlConfigHandle模型加载配置对象 |
 
 ### 3.2 详细设计
 
