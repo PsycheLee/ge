@@ -34,9 +34,9 @@ using HintGraph = AscGraph;
 }  // namespace ascir
 using namespace att;
 
-bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
-                            std::map<std::string, std::string> &options,
-                            std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                                   std::map<std::string, std::string> &options,
+                                   std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
   StableSplitTilingResult split_result;
   if (!GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
     return false;

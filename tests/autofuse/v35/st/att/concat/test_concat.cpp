@@ -32,9 +32,9 @@ namespace ascir {
 using namespace ge;
 }
 
-bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
-                            std::map<std::string, std::string> &options,
-                            std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                                   std::map<std::string, std::string> &options,
+                                   std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
   att::StableSplitTilingResult split_result;
   if (!att::GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
     return false;
