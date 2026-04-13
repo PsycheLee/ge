@@ -27,6 +27,7 @@ struct PythonFusionBasePassBridgeApi {
   uint32_t abi_version;
   Status (*register_fusion_base_passes)(const PythonFusionBasePassRegistrar *registrar);
   void (*reset_bridge_state)();
+  void (*finalize_interpreter)();  // 如果 Python 解释器由 bridge 创建，则负责清理
 };
 
 constexpr uint32_t kPythonFusionBasePassBridgeAbiVersion = 1U;

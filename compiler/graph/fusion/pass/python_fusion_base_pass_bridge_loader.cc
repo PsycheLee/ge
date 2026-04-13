@@ -86,11 +86,14 @@ class PythonFusionBasePassBridgeLoader {
     // 步骤2: 清理关联的 C++ 侧资源
     ClearPythonFusionBasePassRuntimeRegistry();
     PassRegistry::GetInstance().ClearPythonPasses();
-    // 步骤3: 清空 API 指针（防止后续误用）
+    // 步骤3: 如果 Python 解释器由 bridge 创建，则负责清理它
+    // 这必须在 dlclose 之前执行，因为 finalize 需要调用 bridge 中的代码
+    if ((api_ != nullptr) && (api_->finalize_interpreter != nullptr)) {
+      api_->finalize_interpreter();
+    }
+    // 步骤4: 清空 API 指针（防止后续误用）
     api_ = nullptr;
-    // 步骤4: dlclose bridge so（必须在 Python 对象清理完成后执行）
-    // 注意：Python 解释器不在中间 finalize（避免 CAPI 问题），
-    // 由进程退出时统一回收
+    // 步骤5: dlclose bridge so（必须在 Python 对象清理和 finalize 之后执行）
     if (handle_ != nullptr) {
       (void)dlclose(handle_);
       handle_ = nullptr;

@@ -131,22 +131,76 @@ class PythonFusionBasePassPybindBridge {
       return;
     }
     py::gil_scoped_acquire gil;
+    // 使用 lambda 确保即使异常发生，GC 清理也会执行
+    auto cleanup_and_gc = [&]() {
+      try {
+        EnsureBridgeModuleUnlocked();
+        // 清理所有 pass holders，释放对 C++ 对象的引用
+        (void)bridge_module_.attr("clear_pass_holders")();
+      } catch (const py::error_already_set &err) {
+        GELOGW("Clear pass holders failed: %s", err.what());
+      }
+      try {
+        // 清理已加载的 pass 模块
+        (void)bridge_module_.attr("clear_loaded_pass_modules")();
+      } catch (const py::error_already_set &err) {
+        GELOGW("Clear loaded pass modules failed: %s", err.what());
+      }
+      try {
+        // 清理注册的 passes
+        (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
+      } catch (const py::error_already_set &err) {
+        GELOGW("Clear registered passes failed: %s", err.what());
+      }
+      // 清空 bridge_module_ 引用，释放对 Python 模块的持有
+      try {
+        bridge_module_ = py::none();
+      } catch (const py::error_already_set &err) {
+        GELOGW("Clear bridge module reference failed: %s", err.what());
+      }
+      // 无论前面是否成功，都尝试执行 GC 清理
+      try {
+        py::module_ gc = py::module_::import("gc");
+        // 多次触发 GC 以清理循环引用（Python 的 GC 采用分代回收）
+        gc.attr("collect")();
+        gc.attr("collect")();
+        // 获取 GC 统计信息，验证清理效果
+        py::object gc_stats = gc.attr("get_stats")();
+        GELOGI("Python fusion base pybind bridge state reset completed with GC collection. "
+               "GC stats: objects collected=%s",
+               py::str(gc_stats).cast<std::string>().c_str());
+      } catch (const py::error_already_set &err) {
+        GELOGW("Python GC collection failed: %s", err.what());
+      }
+    };
+    cleanup_and_gc();
+  }
+
+  // 如果 Python 解释器由 bridge 创建，则负责清理它
+  void FinalizeInterpreterIfNeeded() {
+    if (!python_interpreter_owned_) {
+      GELOGI("Python interpreter was not created by this bridge, skipping finalization.");
+      return;
+    }
+    if (Py_IsInitialized() == 0) {
+      return;
+    }
+    // 先重置 bridge 状态，清理所有 Python 对象
+    ResetBridgeState();
+    // 释放 GIL，准备 finalize
+    {
+      py::gil_scoped_release release;
+      GELOGI("Preparing to finalize Python interpreter owned by bridge.");
+    }
+    // 在没有 GIL 的情况下 finalize（pybind11 会处理）
     try {
-      EnsureBridgeModuleUnlocked();
-      // 清理所有 pass holders，释放对 C++ 对象的引用
-      (void)bridge_module_.attr("clear_pass_holders")();
-      // 清理已加载的 pass 模块
-      (void)bridge_module_.attr("clear_loaded_pass_modules")();
-      // 清理注册的 passes
-      (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
-      // 强制 Python GC 回收，确保 capsule deleter 被执行
-      py::module_ gc = py::module_::import("gc");
-      gc.attr("collect")();
-      // 多次触发 GC 以清理循环引用（Python 的 GC 采用分代回收）
-      gc.attr("collect")();
-      GELOGI("Python fusion base pybind bridge state reset completed with GC collection.");
-    } catch (const py::error_already_set &err) {
-      GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
+      if (Py_IsInitialized() != 0) {
+        py::finalize_interpreter();
+        python_interpreter_owned_ = false;
+        GELOGI("Python interpreter owned by bridge has been finalized.");
+      }
+    } catch (const std::exception &err) {
+      GELOGW("Python interpreter finalization failed: %s", err.what());
     }
   }
 
@@ -219,6 +273,8 @@ class PythonFusionBasePassPybindBridge {
     if (Py_IsInitialized() == 0) {
       try {
         py::initialize_interpreter();
+        python_interpreter_owned_ = true;
+        GELOGI("Python interpreter initialized by bridge (will be finalized on unload).");
       } catch (const std::exception &err) {
         GELOGW("Python interpreter initialization failed: %s", err.what());
         return FAILED;
@@ -354,6 +410,7 @@ class PythonFusionBasePassPybindBridge {
   std::mutex mutex_;
   std::atomic<uint64_t> instance_seq_{0U};
   py::object bridge_module_;
+  bool python_interpreter_owned_{false};  // 标记 Python 解释器是否由 bridge 创建
 };
 }  // namespace
 
@@ -367,6 +424,10 @@ Status RegisterFusionBasePassesFromBridge(const PythonFusionBasePassRegistrar *r
 void ResetPythonFusionBasePassBridgeState() {
   PythonFusionBasePassPybindBridge::GetInstance().ResetBridgeState();
 }
+
+void FinalizePythonInterpreterIfNeeded() {
+  PythonFusionBasePassPybindBridge::GetInstance().FinalizeInterpreterIfNeeded();
+}
 }  // namespace fusion
 }  // namespace ge
 
@@ -375,6 +436,7 @@ extern "C" const ge::fusion::PythonFusionBasePassBridgeApi *GeGetPythonFusionBas
       ge::fusion::kPythonFusionBasePassBridgeAbiVersion,
       &ge::fusion::RegisterFusionBasePassesFromBridge,
       &ge::fusion::ResetPythonFusionBasePassBridgeState,
+      &ge::fusion::FinalizePythonInterpreterIfNeeded,
   };
   return &kBridgeApi;
 }
