@@ -81,6 +81,29 @@ class ScopedTempDir {
   std::vector<std::string> created_files_;
 };
 
+// 共享的 Python pass 测试目录，所有 Python pass 测试用例使用同一个目录和文件名
+// 模拟真实业务场景：进程启动时加载一次，不支持重新加载
+class SharedPythonPassTestDir {
+ public:
+  static SharedPythonPassTestDir &GetInstance() {
+    static SharedPythonPassTestDir instance;
+    return instance;
+  }
+
+  std::string GetPassFilePath() const {
+    return dir_.FilePath("test_pass.py");
+  }
+
+  std::string GetDirPath() const {
+    return dir_.dir_path_;
+  }
+
+ private:
+  SharedPythonPassTestDir() = default;
+
+  ScopedTempDir dir_;
+};
+
 class ScopedEnvVar {
  public:
   ScopedEnvVar(const std::string &name, const std::string &value) : name_(name) {
@@ -830,12 +853,10 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_Failed) {
   EXPECT_EQ(g_python_fusion_base_runtime_snapshot.destroy_count, 1);
 }
 
-TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
-  ScopedTempDir temp_dir;
-  const auto marker_file = temp_dir.FilePath("bridge_success_marker.txt");
-  const auto pass_file = temp_dir.FilePath("bridge_success_pass.py");
-  temp_dir.TrackFile("bridge_success_marker.txt");
-  temp_dir.TrackFile("bridge_success_pass.py");
+  TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
+  auto &test_dir = SharedPythonPassTestDir::GetInstance();
+  const auto marker_file = test_dir.GetDirPath() + "/bridge_success_marker.txt";
+  const auto pass_file = test_dir.GetPassFilePath();
 
   std::ostringstream pass_code;
   pass_code << "from pathlib import Path\n"
@@ -859,12 +880,14 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
   EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
   EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
   EXPECT_EQ(ReadFile(marker_file), expected_graph_name + "|PythonPybindBridgePass");
+
+  // 清理标记文件
+  (void)remove(marker_file.c_str());
 }
 
 TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunFailedOnPythonException) {
-  ScopedTempDir temp_dir;
-  const auto pass_file = temp_dir.FilePath("bridge_failed_pass.py");
-  temp_dir.TrackFile("bridge_failed_pass.py");
+  auto &test_dir = SharedPythonPassTestDir::GetInstance();
+  const auto pass_file = test_dir.GetPassFilePath();
 
   std::ostringstream pass_code;
   pass_code << "from ge.passes import FusionBasePass, PassStage, register_fusion_pass\n\n"
