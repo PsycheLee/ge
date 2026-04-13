@@ -395,8 +395,6 @@ elseif("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
             RENAME "monitor.sh")
     install(FILES ${CMAKE_BINARY_DIR}/device_install/cann-udf-compat.tar.gz ${INSTALL_OPTIONAL}
             DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT})
-    install(FILES ${CMAKE_BINARY_DIR}/device_install/Ascend-runtime_device-minios.tar.gz ${INSTALL_OPTIONAL}
-            DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT})
     install(FILES ${CMAKE_BINARY_DIR}/device_install/device/lib64/libflow_func.so ${INSTALL_OPTIONAL}
             DESTINATION ${BUILD_COMPONENT}/devlib/device COMPONENT ${BUILD_COMPONENT})
 endif()

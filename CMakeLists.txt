@@ -503,26 +503,6 @@ endif()
 if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     message(STATUS "In test mode, skip installing")
 else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
-    set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
-    set(version_info "${ASCEND_INSTALL_PATH}/runtime/version.info")
-    set(install_script_dir "${CMAKE_CURRENT_BINARY_DIR}/install_scripts/")
-
-    add_custom_target(generate_install_script_air ALL
-        COMMAND rm -rf ${install_script_dir}
-        COMMAND cp -rf ${ASCEND_INSTALL_PATH}/toolkit/tools/ascend_project/open_install_scripts ${install_script_dir}
-        COMMAND chmod -R u+w ${install_script_dir}
-        COMMAND cp -rf ${CMAKE_CURRENT_LIST_DIR}/scripts/install.sh ${install_script_dir}
-        COMMAND echo "base_package=runtime\;compiler" > ${install_script_dir}/version.info
-        COMMAND echo "backup_dir=air" >> ${install_script_dir}/version.info
-        COMMAND grep -iE "'^(version|version_dir)='" ${version_info} >> ${install_script_dir}/version.info
-    )
-
-    install(DIRECTORY ${install_script_dir}
-        DESTINATION . ${INSTALL_OPTIONAL}
-        FILE_PERMISSIONS OWNER_EXECUTE OWNER_READ GROUP_READ
-        COMPONENT . EXCLUDE_FROM_ALL
-    )
-
     if(BUILD_PKG_COMPONENT)
         if (NOT MDC_COMPILE_RUNTIME)
             add_custom_target(ge-compiler)
