@@ -13,10 +13,14 @@
 #include <sstream>
 #include "e2e_common.h"
 
-extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
+extern "C" bool CodegenTiling(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
                               std::map<std::string, std::string> &options,
-                              std::map<std::string, std::string> &tiling_func) {
+                              att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
   std::stringstream ss;
+  (void)op_name;
+  (void)fused_schedule_result;
+  (void)options;
+  (void)is_inductor_scene;
 
   ss << OptilingStub() << std::endl;
   ss << "extern \"C\" void GetTiling(AutofuseTilingData& tiling_data) {" << std::endl;
@@ -25,6 +29,6 @@ extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::
   ss << "  tiling_data.set_z1t_size(tiling_data.get_s1());" << std::endl;
   ss << "}" << std::endl;
 
-  tiling_func["TilingHead"] += ss.str();
+  tiling_result.nonstable_files["TilingHead"] += ss.str();
   return true;
 }

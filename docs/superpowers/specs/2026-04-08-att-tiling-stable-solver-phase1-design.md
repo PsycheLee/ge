@@ -149,6 +149,7 @@ flowchart TD
 - `Codegen::Generate(...)` / `GenerateForInductor(...)` 只会对 `nonstable_files` 做 `CombineTilings(...)`，`stable_solver_files` 原样保留给上层复用。
 - `TilingLib` 默认会走 `att::GenTilingImplAutoFuseV3StableSplit`；只有 split 接口缺失或 empty-tensor 场景才退回旧路径。
 - 当前 nonstable `TilingHead` 已改为 `#include "tiling_solver_class.h"`，不再内嵌 `AxesReorderSolver` 主实现；真正的 solver 主实现只保留在 stable `.a` 对应源码中。
+- 当前仓内已删除 `att::GenTilingImplAutoFuseV3(...)` 旧接口调用链；但为保持外部动态库 `CodegenTiling` 旧 ABI 兼容，`codegen_func_` fallback 分支仍保留给外部 so 路径使用。
 
 ### 3.7 当前第一阶段落地状态（相对本设计）
 
@@ -157,6 +158,8 @@ flowchart TD
 - 已完成
   - ATT 显式返回 `stable_solver_files` + `nonstable_files`
   - Codegen split 接线完成，inductor 只合并 `nonstable_files`
+  - 默认 ATT 内建 codegen 路径已优先走 `GenTilingImplAutoFuseV3StableSplit(...)`
+  - 仓内 `GenTilingImplAutoFuseV3(...)` 调用者已清零，旧 ATT 接口已删除
   - inductor/codegen Python 边界已返回 4 元组：`tiling_def, host_tiling, op_kernel, stable_version`
   - Python 层 stable artifact 生命周期完成：`stable_version`、`ready/failed`、`lock`、落盘、bisheng 编译、`ar` 打包
   - 后端在返回给 inductor 前已自动准备 stable artifact

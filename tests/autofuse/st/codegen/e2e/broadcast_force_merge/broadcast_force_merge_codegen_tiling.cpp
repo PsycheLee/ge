@@ -14,8 +14,12 @@
 #include "e2e_common.h"
 
 extern "C" bool CodegenTiling(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
-                              std::map<std::string, std::string> &options, std::map<std::string, std::string> &tiling_func) {
+                              std::map<std::string, std::string> &options,
+                              att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
   std::stringstream ss;
+  (void)op_name;
+  (void)options;
+  (void)is_inductor_scene;
 
   ss << OptilingStub(fused_schedule_result) << std::endl;
   ss << "extern \"C\" void GetTiling(AutofuseTilingData& tiling_data) {" << std::endl;
@@ -23,6 +27,6 @@ extern "C" bool CodegenTiling(const std::string &op_name, const ascir::FusedSche
   ss << "  tiling_data.set_z1t_size(2);" << std::endl;
   ss << "}" << std::endl;
 
-  tiling_func["TilingHead"] += ss.str();
+  tiling_result.nonstable_files["TilingHead"] += ss.str();
   return true;
 }
