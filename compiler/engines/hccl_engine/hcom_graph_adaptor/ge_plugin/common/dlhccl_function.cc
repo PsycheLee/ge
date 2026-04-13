@@ -103,6 +103,25 @@ HcclResult DlHcclFunction::init() {
                                                        s32 *len))dlsym(dl_hcomm_handle, "HcomGetandClearOverFlowTasks");
   CHK_PTR_NULL(dlHcomGetandClearOverFlowTasksFunc);
 
+  return HCCL_SUCCESS;
+}
+
+HcclResult DlHcclFunction::initHcclGraphModeFunctions() {
+  if (dl_hccl_handle != nullptr && dl_hcomm_handle != nullptr) {
+    return HCCL_SUCCESS;
+  }
+
+  std::lock_guard<std::mutex> lock(handleMutex_);
+
+  if (dl_hccl_handle == nullptr) {
+    dl_hccl_handle = dlopen("libhccl.so", RTLD_LAZY);
+    CHK_PRT_RET(dl_hccl_handle == nullptr, HCCL_ERROR("load fail: libhccl.so no found"), HCCL_E_PTR);
+  }
+
+  if (dl_hcomm_handle == nullptr) {
+    dl_hcomm_handle = dlopen("libhcomm.so", RTLD_LAZY);
+    CHK_PRT_RET(dl_hcomm_handle == nullptr, HCCL_ERROR("load fail: libhcomm.so no found"), HCCL_E_PTR);
+  }
   // 图模式相关函数
   dlHcclCreateOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr *))dlsym(dl_hccl_handle, "HcclCreateOpParamGraphMode");
   CHK_PTR_NULL(dlHcclCreateOpParamGraphModeFunc);
@@ -172,9 +191,9 @@ HcclResult DlHcclFunction::init() {
 
   dlHcclSetAivCoreLimitGraphModeFunc = (HcclResult (*)(const char *, u32))dlsym(dl_hccl_handle, "HcclSetAivCoreLimitGraphMode");
   CHK_PTR_NULL(dlHcclSetAivCoreLimitGraphModeFunc);
-
   return HCCL_SUCCESS;
 }
+
 
 void DlHcclFunction::deinit() {
   if (dl_hccl_handle != nullptr) {

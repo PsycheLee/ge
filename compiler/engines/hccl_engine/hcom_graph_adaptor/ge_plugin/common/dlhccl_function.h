@@ -101,7 +101,8 @@ class DlHcclFunction {
                                    void *scratchMemAddr, uint64_t scratchMemSize);
   HcclResult dlHcclReduceScatterGraphMode(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType, HcclReduceOp op, const char *group, void *stream, const char *optag, void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
   HcclResult dlHcclSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit);
-  
+  HcclResult DlHcclFunction::initHcclGraphModeFunctions();
+
  private:
   DlHcclFunction();
   ~DlHcclFunction();
@@ -111,7 +112,8 @@ class DlHcclFunction {
   void *dl_hccl_handle;
   void *dl_hcomm_handle;
   std::mutex handleMutex_;
-
+  bool isHcclGraphModeFunctionsLoaded_;
+  
   std::function<HcclResult(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType, HcclComm comm,
                            aclrtStream stream)>
       dlHcclAllGatherFunc;
