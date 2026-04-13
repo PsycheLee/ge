@@ -73,6 +73,8 @@ bool Om2CodegenUtils::IsSupportedTask(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_FUSION_END ||
          model_task_type == ModelTaskType::MODEL_TASK_LABEL_SET ||
          model_task_type == ModelTaskType::MODEL_TASK_STREAM_ACTIVE ||
+         model_task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX ||
+         model_task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO ||
          model_task_type == ModelTaskType::MODEL_TASK_EVENT_RECORD ||
          model_task_type == ModelTaskType::MODEL_TASK_EVENT_WAIT ||
          model_task_type == ModelTaskType::MODEL_TASK_NOTIFY_RECORD ||

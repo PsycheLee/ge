@@ -74,14 +74,18 @@ GeModelPtr CreateGeModelWithControlTasks() {
     task_def->set_stream_id(op_desc->GetStreamId());
     task_def->mutable_stream_active()->set_op_index(op_desc->GetId());
   }
-#if 0
-  // TODO: Re-enable after label switch/goto control task codegen migration lands.
   {
     const auto op_desc = cond_graph->FindNode("SwitchByIndex")->GetOpDesc();
+    const auto input_op_desc = cond_graph->FindNode("LessThan_5")->GetOpDesc();
     GeTensorDesc tensor(GeShape({1, 4, 4, 8}), FORMAT_NCHW, DT_FLOAT);
     TensorUtils::SetSize(tensor, 512);
-    op_desc->AddOutputDesc(tensor);
-    op_desc->SetOutputOffset({1024});
+    if (input_op_desc->GetOutputsSize() == 0U) {
+      (void)input_op_desc->AddOutputDesc(tensor);
+    }
+    if (op_desc->GetInputsSize() == 0U) {
+      (void)op_desc->AddInputDesc(tensor);
+    }
+    op_desc->SetInputOffset({1024});
 
     domi::TaskDef *task_def = model_def->add_task();
     task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX));
@@ -90,7 +94,6 @@ GeModelPtr CreateGeModelWithControlTasks() {
     switch_task_def->set_op_index(op_desc->GetId());
     switch_task_def->set_label_max(2);
   }
-#endif
   {
     const auto op_desc = body_graph->FindNode("LabelSet_1")->GetOpDesc();
     domi::TaskDef *task_def = model_def->add_task();
@@ -105,21 +108,14 @@ GeModelPtr CreateGeModelWithControlTasks() {
     task_def->set_stream_id(op_desc->GetStreamId());
     task_def->mutable_stream_active()->set_op_index(op_desc->GetId());
   }
-#if 0
-  // TODO: Re-enable after label switch/goto control task codegen migration lands.
   {
     const auto op_desc = body_graph->FindNode("LabelGoto")->GetOpDesc();
-    GeTensorDesc tensor(GeShape({1, 4, 4, 8}), FORMAT_NCHW, DT_FLOAT);
-    TensorUtils::SetSize(tensor, 512);
-    op_desc->AddOutputDesc(tensor);
-    op_desc->SetOutputOffset({1024});
 
     domi::TaskDef *task_def = model_def->add_task();
     task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO));
     task_def->set_stream_id(op_desc->GetStreamId());
     task_def->mutable_label_goto_ex()->set_op_index(op_desc->GetId());
   }
-#endif
   {
     const auto op_desc = body_graph->FindNode("LabelSet_2")->GetOpDesc();
     domi::TaskDef *task_def = model_def->add_task();
@@ -386,6 +382,27 @@ TEST_F(ControlTaskCodeGeneratorUt, GenerateControlTaskFiles_Ok) {
   ASSERT_FALSE(resources_file.content.empty());
   std::cout << "=== CONTROL_RESOURCES_BEGIN ===\n" << resources_file.content
             << "=== CONTROL_RESOURCES_END ===\n";
+
+  std::cout << "=== CONTROL_STAGE: emit_load_and_run ===" << std::endl;
+  const auto &load_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
+  ASSERT_NE(load_file.unit, nullptr);
+  ASSERT_FALSE(load_file.content.empty());
+  std::cout << "=== CONTROL_LOAD_AND_RUN_BEGIN ===\n" << load_file.content
+            << "=== CONTROL_LOAD_AND_RUN_END ===\n";
+
+  EXPECT_NE(load_file.content.find("KernelLabelSwitchByIndexDistribute"), std::string::npos);
+  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(KernelLabelSwitchByIndexDistribute("),
+            std::string::npos);
+  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(aclrtSwitchLabelByIndex(ptr, max_value, label_list, stream))"),
+            std::string::npos);
+  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(aclrtSwitchLabelByIndex(ptr, maxValue, labelList, stream))"),
+            std::string::npos);
+  EXPECT_NE(load_file.content.find("KernelLabelGotoExDistribute"), std::string::npos);
+  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(KernelLabelGotoExDistribute("), std::string::npos);
+  EXPECT_NE(load_file.content.find("MallocDynamicMemory"), std::string::npos);
+  EXPECT_NE(load_file.content.find("constexpr uint32_t RT_MEMORY_TS = 0x40U"), std::string::npos);
+  EXPECT_NE(load_file.content.find("label_goto_ex_index_values_.push_back"), std::string::npos);
+  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(aclrtMemcpy"), std::string::npos);
 
   const std::string expected_header = R"(#include <iostream>
 #include <cstddef>

@@ -18,6 +18,16 @@
 
 namespace ge {
 struct TaskSemanticContributeContext;
+enum IowMemoryType : uint64_t {
+ 	   kFmMemType = 0x1000000000UL,
+ 	   kFixMemType,
+ 	   kWeightMemType,
+ 	   kVarMemType,
+ 	   kVarAutoMemType,
+ 	   kConstantMemType,
+ 	   kAicpuMemMallMemType,
+ 	   kAbsoluteMemType
+ 	 };
 
 class Om2ModelUtils {
  public:
@@ -29,6 +39,9 @@ class Om2ModelUtils {
 
   static Status ResolveWorkspaceAddrs(const TaskSemanticContributeContext &context,
                                       std::vector<AddrSemantic> &workspace_addrs);
+
+//   static Status GetRtAddress(const TaskSemanticContributeContext &context, const uintptr_t logic_addr,
+//                                     uint64_t &mem_type, AddrSemantic &addr_node, bool isInput, uint32_t index);
 
  private:
   static uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,

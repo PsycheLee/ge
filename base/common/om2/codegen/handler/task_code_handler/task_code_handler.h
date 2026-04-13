@@ -55,6 +55,11 @@ class TaskCodeHandler : public Om2ModelClassCodeHandler {
     return SUCCESS;
   }
 
+  virtual Status RenderInitResource(std::vector<BodyItem> &items) {
+    (void)items;
+    return SUCCESS;
+  }
+
   virtual Status RenderDistribution(std::vector<BodyItem> &items) = 0;
 
   virtual Status RenderDistHelper(std::vector<DeclNode *> &items) = 0;
