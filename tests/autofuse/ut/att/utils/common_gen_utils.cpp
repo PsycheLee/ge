@@ -87,12 +87,34 @@ void AddHeaderGuardToFile(const std::string &file_name, const std::string &macro
   out_file.close();
 }
 
+void EnsureStableSolverIncludeBeforeNamespace(const std::string &file_name) {
+  std::ifstream in_file(file_name);
+  if (!in_file.is_open()) {
+    return;
+  }
+  std::string content((std::istreambuf_iterator<char>(in_file)), std::istreambuf_iterator<char>());
+  in_file.close();
+  const std::string stable_include = "#include \"tiling_solver_class.h\"\n";
+  if (content.find(stable_include) != std::string::npos) {
+    return;
+  }
+  const std::string namespace_marker = "namespace optiling{};";
+  auto insert_pos = content.find(namespace_marker);
+  if (insert_pos == std::string::npos) {
+    return;
+  }
+  content.insert(insert_pos, stable_include);
+  std::ofstream out_file(file_name, std::ios::out);
+  out_file << content;
+}
+
 void WriteStableSolverFiles(const std::map<std::string, std::string> &stable_solver_files) {
   for (const auto &[filename, content] : stable_solver_files) {
     std::ofstream ofs(filename, std::ios::out);
     ofs << content;
     ofs.close();
   }
+  EnsureStableSolverIncludeBeforeNamespace("autofuse_tiling_func_common.h");
 }
 
 void GenerateAndWriteStableSolverFiles() {
