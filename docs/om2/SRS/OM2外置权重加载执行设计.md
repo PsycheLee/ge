@@ -188,6 +188,9 @@ OM2 支持外置权重后，用户可以在模型加载前预先分配和初始�
 | `aclmdlSetExternalWeightAddress` | 能正确配置外置权重地址 |
 | `aclmdlQuerySize` | 能正确查询 OM2 模型的内存需求 |
 | `aclmdlQuerySizeFromMem` | 能正确从内存查询 OM2 模型的内存需求 |
+| `aclmdlSetConfigOpt` |能正确设置模型加载的配置对象范围内的各属性 |
+| `aclmdlCreateConfigHandle` | 能正确创建aclmdlConfigHandle模型加载配置对象 |
+| `aclmdlDestroyConfigHandle` | 能正确销毁aclmdlConfigHandle模型加载配置对象 |
 
 ## 4. 老 OM FileConst 相关流程现状
 
