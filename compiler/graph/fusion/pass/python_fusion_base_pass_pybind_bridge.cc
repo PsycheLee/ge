@@ -145,14 +145,17 @@ class PythonFusionBasePassPybindBridge {
     if (Py_IsInitialized() == 0) {
       return;
     }
-    py::gil_scoped_acquire gil;
-    try {
-      // 清理 bridge_module_ 引用，避免在 finalize_interpreter 后访问 Python 对象
-      bridge_module_ = py::object();
-    } catch (const py::error_already_set &err) {
-      GELOGW("Clear bridge module failed: %s", err.what());
+    {
+      py::gil_scoped_acquire gil;
+      try {
+        // 在解释器终结前释放 bridge_module_ 的 Python 引用，避免 finalize 后再触发对象析构。
+        bridge_module_ = py::object();
+      } catch (const py::error_already_set &err) {
+        GELOGW("Clear bridge module failed: %s", err.what());
+      }
     }
-    // 注意：必须在 dlclose 之前终结 Python 解释器，否则会导致未定义行为
+    // 注意：gil_scoped_acquire 必须先析构，再调用 finalize_interpreter，
+    // 否则 pybind11 在释放 GIL 状态时可能访问已释放的 Python 线程状态。
     py::finalize_interpreter();
   }
 
@@ -249,12 +252,9 @@ class PythonFusionBasePassPybindBridge {
   }
 
   void ClearPythonEnvVarUnlocked() {
-    // 清理 Python 侧的环境变量（原子操作）
-    // 注意：必须先清理 os.environ，再调用 unsetenv，否则 os.environ 仍保留旧值
     py::module_ os = py::module_::import("os");
     py::dict environ = os.attr("environ");
     (void)environ.attr("pop")(py::str(kEnvPythonPassPath), py::none());
-    os.attr("unsetenv")(py::str(kEnvPythonPassPath));
   }
 
   void SyncProcessEnvToPythonUnlocked() {

@@ -30,7 +30,7 @@ struct PythonFusionBasePassBridgeApi {
   void (*finalize_interpreter)();
 };
 
-constexpr uint32_t kPythonFusionBasePassBridgeAbiVersion = 2U;
+constexpr uint32_t kPythonFusionBasePassBridgeAbiVersion = 1U;
 constexpr const char *kPythonFusionBasePassBridgeGetApiSymbol = "GeGetPythonFusionBasePassBridgeApi";
 }  // namespace fusion
 }  // namespace ge

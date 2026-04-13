@@ -172,6 +172,7 @@ using namespace ge::es;
 class UtestFusionPassExecutor : public testing::Test {
  public:
   void SetUp() override {
+    PreparePythonPathForSt();
     (void)unsetenv(kEnvPythonPassPath);
     UnloadPythonFusionBasePasses();
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
@@ -198,11 +199,42 @@ class UtestFusionPassExecutor : public testing::Test {
     GetThreadLocalContext().SetSessionOption(session_options_bak_);
     GetThreadLocalContext().SetGraphOption(graph_options_bak_);
     GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+    RestorePythonPathForSt();
   }
  private:
+  void PreparePythonPathForSt() {
+#ifdef ST_FUSION_PASS_PY_INSTALL_DIR
+    const char *old_python_path = getenv("PYTHONPATH");
+    if (old_python_path != nullptr) {
+      has_python_path_bak_ = true;
+      python_path_bak_ = old_python_path;
+      if (python_path_bak_.find(ST_FUSION_PASS_PY_INSTALL_DIR) == std::string::npos) {
+        const std::string new_python_path = std::string(ST_FUSION_PASS_PY_INSTALL_DIR) + ":" + python_path_bak_;
+        (void)setenv("PYTHONPATH", new_python_path.c_str(), 1);
+      }
+      return;
+    }
+    (void)setenv("PYTHONPATH", ST_FUSION_PASS_PY_INSTALL_DIR, 1);
+#endif
+  }
+
+  void RestorePythonPathForSt() {
+#ifdef ST_FUSION_PASS_PY_INSTALL_DIR
+    if (has_python_path_bak_) {
+      (void)setenv("PYTHONPATH", python_path_bak_.c_str(), 1);
+    } else {
+      (void)unsetenv("PYTHONPATH");
+    }
+    python_path_bak_.clear();
+    has_python_path_bak_ = false;
+#endif
+  }
+
   std::map<std::string, std::string> global_options_bak_;
   std::map<std::string, std::string> graph_options_bak_;
   std::map<std::string, std::string> session_options_bak_;
+  std::string python_path_bak_;
+  bool has_python_path_bak_{false};
 };
 /**
  * single node match
