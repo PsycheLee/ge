@@ -823,7 +823,7 @@ HcclResult HcomOpsKernelBuilder::CalcOpRunningResources(const ge::Node &node, st
     
     // 设置Op参数
     CHK_RET(SetHcclOpParam(node, &hcomOpParam, opParamPtr, sCollectiveType, sendCounts,
-                         sendDispls, recvCounts, recvDispls));
+                         sendDispls, recvCounts, recvDispls, sGroup.c_str()));
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));
@@ -1851,7 +1851,7 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
 
 HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpParam *hcomOpParam, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType,
                                                 std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
-                                                std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls) {
+                                                std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls, const char* group) {
   HCCL_INFO("[Calc][SetHcclOpParam] with [%s].", sCollectiveType.c_str());
   HcclResult ret;
   sCollectiveType = node.GetOpDesc()->GetType();
@@ -1860,6 +1860,23 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] op type[%s] is not supported.", ret, sCollectiveType.c_str()),
       HCCL_E_NOT_SUPPORT);
+  // 补充参数
+  u64 count = 0;
+  void* counts = nullptr;
+  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
+  HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+  HcclCMDType opTypeAiv = HcclCMDType::HCCL_CMD_INVALID;
+  u32 aivCoreLimit = 0;
+  bool ifAiv = false;
+  
+  // 计算Aiv参数
+ 	CHK_RET(GetAivParam(node, sCollectiveType, group, count, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv));
+  // 设置aiv参数
+  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, group, count, counts, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", ret),
+      ret);
   // 设置 opType
   ret = HcceSetOpParamGraphModeOpType(opParamPtr, sCollectiveType.c_str());
   CHK_PRT_RET(
@@ -1868,8 +1885,6 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret);
   
   // 补充参数
-  // 设置 dataType
-  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
   ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
@@ -1924,8 +1939,6 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set rank_size[%d] failed.", ret, rankSize),
       ret);
 
-  // 设置 DataCount
-  u64 count = 0;
   ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
   HCCL_INFO("GetCountFromOpDesc count[%d]", count);
   
@@ -2001,6 +2014,39 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
       ret);
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::GetAivParam(const ge::Node &node, std::string &sCollectiveType, const char* group,
+                                          u64 &count, HcclDataType &dataType, HcclReduceOp &reduction, HcclCMDType &opType,
+                                          u32 &aivCoreLimit, bool ifAiv) {
+  CHK_RET(HcomOpUtils::GetAivCoreLimit(node.GetOpDesc(), sCollectiveType, aivCoreLimit));
+  (void)ifAiv;
+  HcclResult ret;
+  u32 rankSize = 0;
+  CHK_RET(HcomGetRankSize(group, &rankSize));
+
+  ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+
+  ret = HcomOpUtils::GetCountFromOpDescSuperkernel(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+
+  auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
+  if (iter != HCCL_OPTYPE_NAME_MAP.end()) {
+    opType = iter->second;
+  }
+
+  if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
+    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
+  }
+
   return HCCL_SUCCESS;
 }
 

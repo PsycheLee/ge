@@ -74,6 +74,9 @@ struct OpParamGraphModeDeleter {
 };
 // 用于管理 OpParamGraphModePtr 资源的智能指针类型
 using OpParamGraphModeGuard = std::unique_ptr<void, OpParamGraphModeDeleter>;
+HcclResult HcceSetAivSelectOpParamGraphMode(OpParamGraphModePtr opParam, const char *group, u64 count, void *counts, 
+ 	                                          HcclDataType dataType, HcclReduceOp op, HcclCMDType opTypeAiv, u32 aivCoreLimit, bool ifAiv);
+
 // 资源计算函数
 HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
 HcclResult HcceCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum);
@@ -110,6 +113,7 @@ HcclResult HcceReduceGraphMode(void *sendBuf, void *recvBuf, uint64_t count, Hcc
 HcclResult HcceReduceScatterGraphMode(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDataType dataType,
  	                                    HcclReduceOp op, const char *group, void *stream, const char *tag, void **streams,
  	                                    size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize);
+HcclResult HcceSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit);
 #ifdef __cplusplus
 }
 #endif  // __cplusplus
