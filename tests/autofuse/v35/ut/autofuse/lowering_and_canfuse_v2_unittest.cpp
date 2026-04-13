@@ -3020,7 +3020,7 @@ TEST_F(UTestLoweringAndCanfuseV2, Conv2DAttrOffsetXNegativeTest) {
                   if (conv2d_attr != nullptr) {
                     int64_t offset_x_attr;
                     (void)conv2d_attr->GetOffset_x(offset_x_attr);
-                    std::cout << "[Test] offset_x = " << offset_x_attr << std::endl;
+
                     EXPECT_EQ(offset_x_attr, -128);
                   }
                 } else {
@@ -3028,7 +3028,7 @@ TEST_F(UTestLoweringAndCanfuseV2, Conv2DAttrOffsetXNegativeTest) {
                   if (conv2d_attr != nullptr) {
                     int64_t offset_x_attr;
                     (void)conv2d_attr->GetOffset_x(offset_x_attr);
-                    std::cout << "[Test] offset_x = " << offset_x_attr << std::endl;
+
                     EXPECT_EQ(offset_x_attr, -128);
                   }
                 }

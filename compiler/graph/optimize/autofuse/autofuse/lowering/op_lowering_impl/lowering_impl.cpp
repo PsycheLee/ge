@@ -1182,7 +1182,6 @@ graphStatus BatchLowerMatMul(const NodePtr &node) {
 }
 
 graphStatus LowerConv2D(const NodePtr &node) {
-  std::cout << "[DEBUG LowerConv2D] START for node: " << node->GetName() << std::endl;
   const auto x_anchor = node->GetInDataAnchor(0);
   const auto w_anchor = node->GetInDataAnchor(1);
   GE_ASSERT_NOTNULL(x_anchor);
@@ -1190,14 +1189,12 @@ graphStatus LowerConv2D(const NodePtr &node) {
 
   std::vector<Expression> x_dims;
   auto ret = loop::GetBufferShape(x_anchor, x_dims);
-  std::cout << "[DEBUG] GetBufferShape for x_anchor: " << ret << ", dims.size(): " << x_dims.size() << std::endl;
   LOWERING_WARN_RECORD_REASON((ret == GRAPH_SUCCESS),
     node, "Failed to get input x shape");
   LOWERING_WARN_RECORD_REASON((x_dims.size() == 4U), node, "Conv2D input x must be 4D (NHWC)");
 
   std::vector<Expression> w_dims;
   ret = loop::GetBufferShape(w_anchor, w_dims);
-  std::cout << "[DEBUG] GetBufferShape for w_anchor: " << ret << ", dims.size(): " << w_dims.size() << std::endl;
   LOWERING_WARN_RECORD_REASON((ret == GRAPH_SUCCESS),
     node, "Failed to get filter shape");
   LOWERING_WARN_RECORD_REASON((w_dims.size() == 4U), node, "Conv2D filter must be 4D (HWCN)");
@@ -1294,7 +1291,6 @@ graphStatus LowerConv2D(const NodePtr &node) {
     }
     inputs.emplace_back(in_anchor);
   }
-  std::cout << "[DEBUG] LowerConv2D inputs.size(): " << inputs.size() << std::endl;
 
   GELOGI("Conv2D lowering: strides=[%s], pads=[%s], dilations=[%s], groups=%ld, padding=%s, has_bias=%d, activation=%ld",
          loop::StrJoin(conv2d_attr.strides).c_str(),
@@ -1306,7 +1302,6 @@ graphStatus LowerConv2D(const NodePtr &node) {
          conv2d_attr.activation);
 
   auto kernel_box = loop::StoreConv2D(node->GetOutDataAnchor(0), inputs, conv2d_attr);
-  std::cout << "[DEBUG] StoreConv2D returned, IsExternKernel: " << kernel_box.IsExternKernel() << ", IsCube: " << kernel_box.IsCube() << std::endl;
   return GRAPH_SUCCESS;
 }
 

@@ -399,64 +399,41 @@ class AscOverrides final : public OpOverrides {
     GE_WARN_ASSERT(loop_desc.repeats.size() == asc_axis_.size());
     GE_WARN_ASSERT(loop_desc.strides.size() == asc_axis_.size());
     GE_WARN_ASSERT(inputs.size() >= 2 && inputs.size() <= 4);
-    std::cout << "[DEBUG StoreConv2D] inputs.size(): " << inputs.size() 
-              << ", has_bias: " << conv2d_attr.has_bias 
-              << ", has_offset_w: " << conv2d_attr.has_offset_w << std::endl;
 
     AscVar conv;
     if (inputs.size() == 2) {
-      std::cout << "[DEBUG StoreConv2D] Creating Conv2D with 2 inputs" << std::endl;
       conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1]);
-      std::cout << "[DEBUG StoreConv2D] After MakeAscVar, conv.IsValid(): " << conv.IsValid() << std::endl;
       SET_CONV2D_ATTRS(Conv2D, conv, conv2d_attr);
     } else if (inputs.size() == 3) {
       if (conv2d_attr.has_bias) {
-        std::cout << "[DEBUG StoreConv2D] Creating Conv2DBias with 3 inputs (bias)" << std::endl;
-        std::cout << "[DEBUG StoreConv2D]   input[0] valid: " << inputs[0].IsValid() << std::endl;
-        std::cout << "[DEBUG StoreConv2D]   input[1] valid: " << inputs[1].IsValid() << std::endl;
-        std::cout << "[DEBUG StoreConv2D]   input[2] valid: " << inputs[2].IsValid() << std::endl;
-        std::cout << "[DEBUG StoreConv2D]   explicit_output_dtypes size: " << explicit_output_dtypes.size() << std::endl;
         conv = MakeAscVar<ascir_op::Conv2DBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
-        std::cout << "[DEBUG StoreConv2D] After MakeAscVar, conv.IsValid(): " << conv.IsValid() << std::endl;
         SET_CONV2D_ATTRS(Conv2DBias, conv, conv2d_attr);
       } else if (conv2d_attr.has_offset_w) {
-        std::cout << "[DEBUG StoreConv2D] Creating Conv2DOffset with 3 inputs (offset_w)" << std::endl;
         conv = MakeAscVar<ascir_op::Conv2DOffset>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
-        std::cout << "[DEBUG StoreConv2D] After MakeAscVar, conv.IsValid(): " << conv.IsValid() << std::endl;
         SET_CONV2D_ATTRS(Conv2DOffset, conv, conv2d_attr);
       } else {
-        std::cout << "[DEBUG StoreConv2D] Creating Conv2D with 3 inputs" << std::endl;
         conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1]);
-        std::cout << "[DEBUG StoreConv2D] After MakeAscVar, conv.IsValid(): " << conv.IsValid() << std::endl;
         SET_CONV2D_ATTRS(Conv2D, conv, conv2d_attr);
       }
     } else {
       if (conv2d_attr.has_bias && conv2d_attr.has_offset_w) {
-        std::cout << "[DEBUG StoreConv2D] 4 inputs (bias+offset_w): using Conv2DOffsetBias" << std::endl;
         conv = MakeAscVar<ascir_op::Conv2DOffsetBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2], inputs[3]);
-        std::cout << "[DEBUG StoreConv2D] After MakeAscVar, conv.IsValid(): " << conv.IsValid() << std::endl;
         SET_CONV2D_ATTRS(Conv2DOffsetBias, conv, conv2d_attr);
       } else if (conv2d_attr.has_bias) {
-        std::cout << "[DEBUG StoreConv2D] Creating Conv2DBias with 3 inputs" << std::endl;
         conv = MakeAscVar<ascir_op::Conv2DBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
-        std::cout << "[DEBUG StoreConv2D] After MakeAscVar, conv.IsValid(): " << conv.IsValid() << std::endl;
         SET_CONV2D_ATTRS(Conv2DBias, conv, conv2d_attr);
       } else if (conv2d_attr.has_offset_w) {
-        std::cout << "[DEBUG StoreConv2D] 4 inputs with offset_w but no bias: ERROR - not supported!" << std::endl;
+        GELOGE(FAILED, "Conv2D with offset_w but no bias requires bias as 3rd input");
         GE_WARN_ASSERT(false, "Conv2D with offset_w but no bias requires bias as 3rd input");
       } else {
-        std::cout << "[DEBUG StoreConv2D] Creating Conv2D with 4 inputs" << std::endl;
         conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1]);
-        std::cout << "[DEBUG StoreConv2D] After MakeAscVar, conv.IsValid(): " << conv.IsValid() << std::endl;
         SET_CONV2D_ATTRS(Conv2D, conv, conv2d_attr);
       }
     }
-    std::cout << "[DEBUG StoreConv2D] conv.IsValid(): " << conv.IsValid() << std::endl;
 
     if (!conv.IsValid()) {
-      std::cout << "[DEBUG StoreConv2D] FAILED: conv is invalid!" << std::endl;
+      GELOGE(FAILED, "conv is invalid for buffer %s", buffer.c_str());
     }
-    std::cout << "[DEBUG StoreConv2D] conv.IsValid(): " << conv.IsValid() << std::endl;
 
     conv.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
     return CseVar(AddOutput(buffer, conv, loop_desc.repeats, loop_desc.strides).Shared());

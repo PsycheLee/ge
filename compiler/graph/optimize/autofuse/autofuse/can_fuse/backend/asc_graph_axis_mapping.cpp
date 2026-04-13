@@ -507,24 +507,16 @@ bool AscGraphAxisMapping::CanAxisMap(std::vector<int64_t> &node1_axis, std::vect
                                      AxisPairSet &temp_node2_map) const {
   temp_node1_map.clear();
   temp_node2_map.clear();
-  
-  std::cout << "[DEBUG CanAxisMap] node1_axis: " << AutofuseUtils::VectorToStr(node1_axis) << std::endl;
-  std::cout << "[DEBUG CanAxisMap] node1_repeats: " << AutofuseUtils::VectorToStr(node1_repeats) << std::endl;
-  std::cout << "[DEBUG CanAxisMap] node2_axis: " << AutofuseUtils::VectorToStr(node2_axis) << std::endl;
-  std::cout << "[DEBUG CanAxisMap] node2_repeats: " << AutofuseUtils::VectorToStr(node2_repeats) << std::endl;
-  
+
   if (node1_repeats.size() >= node2_repeats.size()) {
-    std::cout << "[DEBUG CanAxisMap] Case: node1_repeats.size() >= node2_repeats.size()" << std::endl;
     std::vector<uint32_t> axis_index;
     if (FindAxisIndex(node2_repeats, node1_repeats, axis_index) != SUCCESS) {
-      std::cout << "[DEBUG CanAxisMap] FAILED: FindAxisIndex(node2_repeats, node1_repeats) failed" << std::endl;
+      GELOGE(FAILED, "FindAxisIndex(node2_repeats, node1_repeats) failed");
       return false;
     }
-    std::cout << "[DEBUG CanAxisMap] FindAxisIndex result axis_index: " << AutofuseUtils::VectorToStr(axis_index) << std::endl;
-    // 如果已经做了轴对齐，替换轴
     if (!node1_map.empty()) {
       if (BackendUtils::ConvertAxis(node1_map, node1_axis) != SUCCESS) {
-        std::cout << "[DEBUG CanAxisMap] FAILED: ConvertAxis for node1_axis failed" << std::endl;
+        GELOGE(FAILED, "ConvertAxis for node1_axis failed");
         return false;
       }
     }
@@ -536,17 +528,14 @@ bool AscGraphAxisMapping::CanAxisMap(std::vector<int64_t> &node1_axis, std::vect
       temp_node1_map.insert(std::pair<int64_t, int64_t>(node1_axi, node1_axi));
     }
   } else {
-    std::cout << "[DEBUG CanAxisMap] Case: node1_repeats.size() < node2_repeats.size()" << std::endl;
     std::vector<uint32_t> axis_index;
     if (FindAxisIndex(node1_repeats, node2_repeats, axis_index) != SUCCESS) {
-      std::cout << "[DEBUG CanAxisMap] FAILED: FindAxisIndex(node1_repeats, node2_repeats) failed" << std::endl;
+      GELOGE(FAILED, "FindAxisIndex(node1_repeats, node2_repeats) failed");
       return false;
     }
-    std::cout << "[DEBUG CanAxisMap] FindAxisIndex result axis_index: " << AutofuseUtils::VectorToStr(axis_index) << std::endl;
-    // 如果已经做了轴对齐，替换轴
     if (!node2_map.empty()) {
       if (BackendUtils::ConvertAxis(node2_map, node2_axis) != SUCCESS) {
-        std::cout << "[DEBUG CanAxisMap] FAILED: ConvertAxis for node2_axis failed" << std::endl;
+        GELOGE(FAILED, "ConvertAxis for node2_axis failed");
         return false;
       }
     }
@@ -558,7 +547,6 @@ bool AscGraphAxisMapping::CanAxisMap(std::vector<int64_t> &node1_axis, std::vect
       temp_node2_map.insert(std::pair<int64_t, int64_t>(node2_axi, node2_axi));
     }
   }
-  std::cout << "[DEBUG CanAxisMap] SUCCESS" << std::endl;
   GELOGD_IF(open_log_,
             "find axis map info: left axis(%s), repeats(%s), right axis(%s), repeats(%s), axis map1(%s), axis map2(%s).",
             AutofuseUtils::VectorToStr(node1_axis).c_str(), AutofuseUtils::VectorToStr(node1_repeats).c_str(),
@@ -635,57 +623,32 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
   AxisPairSet temp_node1_map;
   AxisPairSet temp_node2_map;
 
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] Checking axis mapping for node: " << node->GetName() << std::endl;
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] pre_axis_info.node_axis: " << AutofuseUtils::VectorToStr(pre_axis_info.node_axis) << std::endl;
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] pre_axis_info.node_repeats: " << AutofuseUtils::VectorToStr(pre_axis_info.node_repeats) << std::endl;
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] pre_axis_info.graph_axis: " << AutofuseUtils::VectorToStr(pre_axis_info.graph_axis) << std::endl;
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] pre_axis_info.graph_size: " << AutofuseUtils::VectorToStr(pre_axis_info.graph_size) << std::endl;
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] cur_axis_info.node_axis: " << AutofuseUtils::VectorToStr(cur_axis_info.node_axis) << std::endl;
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] cur_axis_info.node_repeats: " << AutofuseUtils::VectorToStr(cur_axis_info.node_repeats) << std::endl;
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] cur_axis_info.graph_axis: " << AutofuseUtils::VectorToStr(cur_axis_info.graph_axis) << std::endl;
-  std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] cur_axis_info.graph_size: " << AutofuseUtils::VectorToStr(cur_axis_info.graph_size) << std::endl;
-
   if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.node_axis,
                    cur_axis_info.node_repeats, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
-    // 1.graph1 store和 graph2 data轴是否能映射
-    std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] Method 1: pre store and cur data axis CAN map" << std::endl;
     GELOGD_IF(open_log_, "node %s(%s) pre store and cur data axis can axis map.", node->GetNamePtr(),
               node->GetType().c_str());
     if (pre_node_is_reduction_ &&
       !CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.graph_axis,
                   cur_axis_info.graph_size, node1_map_, node2_map_, temp_node1_map, temp_node2_map)) {
-        std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] FAILED: pre node is reduction, graph sched axis can't map" << std::endl;
-        GELOGI_IF(open_log_, "pre node is reduction, graph sched axis can't map, can't fuse.");
+        GELOGE(FAILED, "pre node is reduction, graph sched axis can't map for node %s", node->GetName().c_str());
         return FAILED;
     }
-    std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] Method 1 PASSED" << std::endl;
   } else {
-    std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] Method 1 failed, trying Method 2" << std::endl;
-    // 2. graph1 store节点和graph2轴能直接映射
     if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.graph_axis,
                  cur_axis_info.graph_size, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
-      std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] Method 2: pre store and ascgraph sched axis CAN map" << std::endl;
       GELOGD_IF(open_log_, "node %s(%s) pre store and ascgraph sched axis can axis map.", node->GetNamePtr(),
                 node->GetType().c_str());
     } else {
-      std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] Method 2 failed, trying Method 3" << std::endl;
-      // 3.graph1 和 graph2调度轴是否能映射
       if (!CanAxisMap(pre_axis_info.graph_axis, pre_axis_info.graph_size, cur_axis_info.graph_axis,
                       cur_axis_info.graph_size, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
-        std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] FAILED: Method 3 - graph sched axis can't map, can't fuse." << std::endl;
-        GELOGI_IF(open_log_,
-                  "store and graph can't map, store and data can map, graph sched axis can't map, can't fuse.");
+        GELOGE(FAILED, "Method 3 - graph sched axis can't map, can't fuse for node %s", node->GetName().c_str());
         return FAILED;
       } else {
-        std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] Method 3: pre subgraph sched axis and cur subgraph sched axis CAN map" << std::endl;
         GELOGD_IF(open_log_, "node %s(%s) pre subgraph sched axis and cur subgraph sched axis can axis map.",
                   node->GetNamePtr(), node->GetType().c_str());
         if ((pre_axis_info.node_axis == pre_axis_info.graph_axis) &&
             (cur_axis_info.node_axis != cur_axis_info.graph_axis)) {
-          std::cout << "[DEBUG CheckSubGraphtVerticalAxisMapping] FAILED: cur graph axis not same cur graph data axis" << std::endl;
-          GELOGI(
-              "store and graph can't map, store and data can map, graph sched axis can map, but cur graph axis not "
-              "same cur graph data axis, can't fuse.");
+          GELOGE(FAILED, "cur graph axis not same cur graph data axis for node %s", node->GetName().c_str());
           return FAILED;
         }
       }
@@ -744,21 +707,8 @@ Status AscGraphAxisMapping::GetVerticalAxisMapInfo(const NodePtr &node, const in
             node->GetType().c_str(), index, AutofuseUtils::VectorToStr(cur_node_axis_info.graph_size).c_str(),
             AutofuseUtils::VectorToStr(cur_node_axis_info.graph_axis).c_str());
 
-  // 添加详细日志打印轴映射过程
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] node: " << node->GetName() << "(" << node->GetType() << ")" << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] pre_node_axis: " << AutofuseUtils::VectorToStr(pre_node_axis_info.node_axis) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] pre_node_repeats: " << AutofuseUtils::VectorToStr(pre_node_axis_info.node_repeats) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] pre_graph_axis: " << AutofuseUtils::VectorToStr(pre_node_axis_info.graph_axis) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] pre_graph_size: " << AutofuseUtils::VectorToStr(pre_node_axis_info.graph_size) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] cur_node_axis: " << AutofuseUtils::VectorToStr(cur_node_axis_info.node_axis) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] cur_node_repeats: " << AutofuseUtils::VectorToStr(cur_node_axis_info.node_repeats) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] cur_graph_axis: " << AutofuseUtils::VectorToStr(cur_node_axis_info.graph_axis) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] cur_graph_size: " << AutofuseUtils::VectorToStr(cur_node_axis_info.graph_size) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] node1_map (before): " << AutofuseUtils::VectorPairToStr(node1_map) << std::endl;
-  std::cout << "[DEBUG GetVerticalAxisMapInfo] node2_map (before): " << AutofuseUtils::VectorPairToStr(node2_map) << std::endl;
-
   if (CheckSubGraphtVerticalAxisMapping(node, pre_node_axis_info, cur_node_axis_info, node1_map, node2_map) != SUCCESS) {
-    std::cout << "[DEBUG GetVerticalAxisMapInfo] FAILED: CheckSubGraphtVerticalAxisMapping failed for node: " << node->GetName() << std::endl;
+    GELOGE(FAILED, "CheckSubGraphtVerticalAxisMapping failed for node %s", node->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;

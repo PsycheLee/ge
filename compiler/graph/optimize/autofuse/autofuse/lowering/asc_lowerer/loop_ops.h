@@ -1084,7 +1084,6 @@ class StoreConv2DOp : public LoopOp {
   }
 
   [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
-    std::cout << "[DEBUG StoreConv2DOp::Compute] START for dst: " << BufferName(dst_) << std::endl;
     std::vector<CseVar> conv_inputs;
     conv_inputs.reserve(inputs_.size());
     for (const auto &input : inputs_) {
@@ -1094,7 +1093,6 @@ class StoreConv2DOp : public LoopOp {
     Ops()->SetBufferSrc(target, dst_);
     auto result = Ops()->StoreConv2D(target, conv_inputs, TensorLoopDesc(dims_, ContiguousStrides(dims_)), attrs_,
                               {attrs_.output_dtype});
-    std::cout << "[DEBUG StoreConv2DOp::Compute] result.IsValid(): " << result.IsValid() << std::endl;
     return result;
   }
 
