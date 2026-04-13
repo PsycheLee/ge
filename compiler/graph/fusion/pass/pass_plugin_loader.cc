@@ -10,6 +10,7 @@
 
 #include "pass_plugin_loader.h"
 
+#include <cstdlib>
 #include <mutex>
 
 #include "framework/common/debug/ge_log.h"
@@ -19,6 +20,13 @@
 namespace ge {
 namespace fusion {
 namespace {
+constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
+
+bool NeedLoadPythonPasses() {
+  const char *env_value = std::getenv(kEnvPythonPassPath);
+  return (env_value != nullptr) && (env_value[0] != '\0');
+}
+
 class PassPluginLoader {
 public:
   static PassPluginLoader &GetInstance() {
@@ -38,7 +46,7 @@ public:
       cpp_pass_loaded_ = true;
     }
 
-    if (!python_pass_loaded_) {
+    if ((!python_pass_loaded_) && NeedLoadPythonPasses()) {
       const auto ret = RegisterPythonFusionBasePassesFromPlugin();
       if (ret != SUCCESS) {
         GELOGE(ret, "Load Python fusion base pass plugins failed.");

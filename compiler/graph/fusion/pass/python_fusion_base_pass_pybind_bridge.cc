@@ -93,8 +93,8 @@ class PythonFusionBasePassPybindBridge {
     GELOGI("Begin to register python fusion base passes through pybind bridge.");
     const auto prepare_ret = EnsureBridgeReady();
     if (prepare_ret != SUCCESS) {
-      GELOGW("Prepare python pybind bridge failed.");
-      return SUCCESS;
+      GELOGE(prepare_ret, "Prepare python pybind bridge failed.");
+      return prepare_ret;
     }
     py::gil_scoped_acquire gil;
     py::object descriptors_obj;
@@ -211,8 +211,7 @@ class PythonFusionBasePassPybindBridge {
       try {
         py::initialize_interpreter();
       } catch (const std::exception &err) {
-        // Python 解释器初始化失败，说明没有 Python 环境
-        GELOGW("Python interpreter not available, skip loading Python passes: %s", err.what());
+        GELOGW("Python interpreter initialization failed: %s", err.what());
         return FAILED;
       }
     }
@@ -221,8 +220,7 @@ class PythonFusionBasePassPybindBridge {
       SyncProcessEnvToPythonUnlocked();
       EnsureBridgeModuleUnlocked();
     } catch (const py::error_already_set &err) {
-      // Python 模块导入失败，说明没有 GE Python 环境
-      GELOGW("GE Python module not available, skip loading Python passes: %s", err.what());
+      GELOGW("Prepare GE python pass module failed: %s", err.what());
       return FAILED;
     }
     return SUCCESS;
