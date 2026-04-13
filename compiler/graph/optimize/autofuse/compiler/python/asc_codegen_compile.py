@@ -551,7 +551,8 @@ def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
     return ret_op_kernel_src, ret_tiling_func_srcs, stable_solver_files
 
 
-def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
+def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen,
+                       stable_solver_include_dir="", stable_solver_lib=""):
     """PGO依赖的动态so编译"""
     schedule_results = params['schedule_results']
     kernel_name = args[-1]
@@ -584,7 +585,8 @@ def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
         return False, []
     get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
-    ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, False)
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, False,
+                       stable_solver_include_dir, stable_solver_lib)
     source_lib_path = os.path.join(host_build_dir, f"lib{kernel_name}.so")
     target_lib_path = os.path.join(pgo_dir, f"lib{graph_name}.so")
     shutil.copy(source_lib_path, target_lib_path)
@@ -924,7 +926,8 @@ def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, mspti_so_lis
     return True
 
 
-def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
+def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen,
+                 stable_solver_include_dir="", stable_solver_lib=""):
     """执行PGO"""
     schedule_results = params['schedule_results']
     graph_name = camel_to_snake(gen_valid_name(schedule_results.get_name()))
@@ -948,7 +951,9 @@ def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
 
     timestamp_set(True, graph_name, "CompileKernelForPGO")
     result, pgo_temp_files = pgo_kernel_compile(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src,
-                                                code_gen=code_gen)
+                                                code_gen=code_gen,
+                                                stable_solver_include_dir=stable_solver_include_dir,
+                                                stable_solver_lib=stable_solver_lib)
     timestamp_set(False, graph_name, "CompileKernelForPGO")
     if result is False:
         pgo_cleanup_kernel_and_json(pgo_temp_files)
@@ -1353,7 +1358,9 @@ def asc_graph_compile(*args, temp_dir, params, stable_solver_include_dir="", sta
     elif static_compile_flag:
         pgo_env = get_pgo_env_flag()
         if pgo_env and not enable_parallel_compile and not use_list_tensor_desc:
-            asc_pgo_exec(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=CodeGen())
+            asc_pgo_exec(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=CodeGen(),
+                         stable_solver_include_dir=stable_args["stable_solver_include_dir"],
+                         stable_solver_lib=stable_args["stable_solver_lib"])
         replace_host_files_if_needed(replace_root, temp_dir, use_cv_common, graph_name)
         timestamp_set(True, graph_name, "CompileHost")
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
