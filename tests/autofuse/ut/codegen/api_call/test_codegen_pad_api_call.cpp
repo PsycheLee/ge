@@ -135,7 +135,7 @@ TEST(PadApiCallTest, PadApiCall_0) {
     call.Generate(tpipe, vector<ge::AxisId>{}, result);
 
     EXPECT_EQ(result, std::string{
-            "AscendC::DataCopy(local_1[0], local_0[0], KernelUtils::BlkAlign<float>(z1_actual_size * z0_actual_size * z2_actual_size));\n"
+            "AscendC::DataCopy(local_1[0], local_0[0], z1_actual_size * z0_actual_size * z2_actual_size);\n"
     });
 }
 
@@ -240,7 +240,7 @@ TEST(PadApiCallTest, PadApiCall_1) {
     call.Generate(tpipe, vector<ge::AxisId>{}, result);
 
     EXPECT_EQ(result, std::string{
-            "if ((2 * t->s2) != t->s2) {\nAscendC::PadParams padParams = {0, static_cast<uint16_t>((2 * t->s2) - t->s2), 0};\nPadTiling apiTilingData = t->Pad_tilingData_0;\nAscendC::Pad(local_1[0], local_0[0], padParams, tmp_buf_0, apiTilingData);\n} else {\nAscendC::DataCopy(local_1[0], local_0[0], KernelUtils::BlkAlign<float>(z1_actual_size * z0_actual_size * z2_actual_size));\n}\n"
+            "if ((2 * t->s2) != t->s2) {\nAscendC::PadParams padParams = {0, static_cast<uint16_t>((2 * t->s2) - t->s2), 0};\nPadTiling apiTilingData = t->Pad_tilingData_0;\nAscendC::Pad(local_1[0], local_0[0], padParams, tmp_buf_0, apiTilingData);\n} else {\nAscendC::DataCopy(local_1[0], local_0[0], z1_actual_size * z0_actual_size * z2_actual_size);\n}\n"
     });
 }
 } // namespace ascir
