@@ -158,12 +158,36 @@ class PythonFusionBasePassPybindBridge {
       } catch (const py::error_already_set &err) {
         GELOGW("Clear bridge module reference failed: %s", err.what());
       }
+      // 额外清理：清理 sys.modules 中与 ge.passes 相关的所有模块
+      try {
+        py::module_ sys = py::module_::import("sys");
+        py::dict modules = sys.attr("modules");
+        // 收集需要删除的模块键（只删除我们自己的模块）
+        std::vector<std::string> keys_to_remove;
+        for (auto item : modules) {
+          std::string key = item.first.cast<std::string>();
+          // 只删除 ge.passes、ge.graph 和 _ge_py_pass_ 开头的模块
+          // 不删除 ctypes、gc 等标准库模块
+          if (key.find("ge.passes") == 0 || key.find("ge.graph") == 0 ||
+              key.find("_ge_py_pass_") == 0) {
+            keys_to_remove.push_back(key);
+          }
+        }
+        // 删除这些模块
+        for (const auto &key : keys_to_remove) {
+          modules.attr("pop")(py::str(key), py::none());
+        }
+        GELOGI("Cleaned %zu modules from sys.modules", keys_to_remove.size());
+      } catch (const py::error_already_set &err) {
+        GELOGW("Clean sys.modules failed: %s", err.what());
+      }
       // 无论前面是否成功，都尝试执行 GC 清理
       try {
         py::module_ gc = py::module_::import("gc");
         // 多次触发 GC 以清理循环引用（Python 的 GC 采用分代回收）
         gc.attr("collect")();
         gc.attr("collect")();
+        gc.attr("collect")();  // 第三次，确保彻底清理
         // 获取 GC 统计信息，验证清理效果
         py::object gc_stats = gc.attr("get_stats")();
         GELOGI("Python fusion base pybind bridge state reset completed with GC collection. "
@@ -254,17 +278,26 @@ class PythonFusionBasePassPybindBridge {
       return prepare_ret;
     }
     py::gil_scoped_acquire gil;
+    Status status = FAILED;
     try {
       py::object result = bridge_module_.attr("run_fusion_base_pass")(holder->instance_id,
                                                                       BuildPythonGraph(graph),
                                                                       BuildPythonPassContext(pass_context));
-      return TranslateRunResult(result, pass_context);
+      status = TranslateRunResult(result, pass_context);
     } catch (const py::error_already_set &err) {
       pass_context.SetErrorMessage(AscendString(err.what()));
       GELOGE(FAILED, "Run python fusion base pass failed, descriptor key[%s], instance id[%s]: %s",
              holder->descriptor_key.c_str(), holder->instance_id.c_str(), err.what());
       return FAILED;
     }
+    // 在每次 Run 后清理临时对象，防止累积泄漏
+    try {
+      py::module_ gc = py::module_::import("gc");
+      gc.attr("collect")();
+    } catch (...) {
+      // 忽略 GC 错误，不影响主流程
+    }
+    return status;
   }
 
  private:
