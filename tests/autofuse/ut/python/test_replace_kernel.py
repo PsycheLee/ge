@@ -481,6 +481,63 @@ def test_pgo_kernel_compile_passes_stable_solver_args_to_host_compile(monkeypatc
                          "/tmp/stable/libatt_tiling_solver_stable.a")]
 
 
+def test_asc_graph_compile_passes_stable_solver_args_to_pgo_exec(monkeypatch, tmpdir, asc_codegen_compile_module):
+    captured = []
+
+    class _ScheduleResult(object):
+        @staticmethod
+        def get_input_num():
+            return 1
+
+        @staticmethod
+        def get_output_num():
+            return 1
+
+        @staticmethod
+        def is_cube_type():
+            return False
+
+        @staticmethod
+        def get_cube_attributes():
+            return {}
+
+        @staticmethod
+        def get_name():
+            return "DemoGraph"
+
+    monkeypatch.setattr(asc_codegen_compile_module, "generate_device_and_host_code",
+                        lambda **kwargs: ("kernel_src", {"default": "tiling"}, {"tiling_solver_class.h": "x"}))
+    monkeypatch.setattr(asc_codegen_compile_module, "get_stable_solver_compile_args",
+                        lambda *args, **kwargs: {
+                            "stable_solver_include_dir": "/tmp/stable/include",
+                            "stable_solver_lib": "/tmp/stable/libatt_tiling_solver_stable.a",
+                        })
+    monkeypatch.setattr(asc_codegen_compile_module, "is_static_compile", lambda *args, **kwargs: True)
+    monkeypatch.setattr(asc_codegen_compile_module, "get_pgo_env_flag", lambda: True)
+    monkeypatch.setattr(asc_codegen_compile_module, "get_replace_kernel_root", lambda: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "replace_host_files_if_needed", lambda *args, **kwargs: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "timestamp_set", lambda *args, **kwargs: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "static_shape_compile", lambda *args, **kwargs: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "replace_kernel", lambda *args, **kwargs: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "ascbc_kernel_compile",
+                        lambda *args, **kwargs: (str(tmpdir.join("kernel.o")), str(tmpdir.join("kernel.json"))))
+    monkeypatch.setattr(asc_codegen_compile_module, "asc_graph_compile_post", lambda *args, **kwargs: None)
+    device_dir = str(tmpdir.ensure("device", dir=True))
+    host_dir = str(tmpdir.ensure("host", dir=True))
+    monkeypatch.setattr(asc_codegen_compile_module, "get_device_build_dir", lambda *args, **kwargs: device_dir)
+    monkeypatch.setattr(asc_codegen_compile_module, "get_host_build_dir", lambda *args, **kwargs: host_dir)
+
+    def fake_pgo_exec(*args, **kwargs):
+        captured.append((kwargs["stable_solver_include_dir"], kwargs["stable_solver_lib"]))
+
+    monkeypatch.setattr(asc_codegen_compile_module, "asc_pgo_exec", fake_pgo_exec)
+
+    params = {"schedule_results": _ScheduleResult(), "vector_core_num": "0", "impl_mode": None}
+    asc_codegen_compile_module.asc_graph_compile("arg0", "demo_kernel", temp_dir=str(tmpdir), params=params)
+
+    assert captured == [("/tmp/stable/include", "/tmp/stable/libatt_tiling_solver_stable.a")]
+
+
 @pytest.fixture(scope="module")
 def compile_adapter_module():
     _stub_module("asc_op_compile_base")
