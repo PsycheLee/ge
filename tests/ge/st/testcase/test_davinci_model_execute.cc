@@ -3322,7 +3322,8 @@ void SetupTwoInputNoTilingNodes(const ComputeGraph::Vistor<NodePtr> &all_nodes) 
     } else if (op_desc->GetType() == DATA && op_desc->GetName() == "data1") {
       op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
       op_desc->UpdateOutputDesc(0, tensor1);
-      op_desc->SetOutputOffset({2048});
+      // offset 与 data0(2048) 不同，避免虚拟地址去重跳过 SetInputOutsideAddrs → outside_addrs_ 为空
+      op_desc->SetOutputOffset({3072});
       op_desc->SetWorkspace({});
       op_desc->SetWorkspaceBytes({});
     } else if (op_desc->GetType() == ADD) {
@@ -3330,14 +3331,14 @@ void SetupTwoInputNoTilingNodes(const ComputeGraph::Vistor<NodePtr> &all_nodes) 
       op_desc->UpdateInputDesc(0, tensor0);
       op_desc->UpdateInputDesc(1, tensor1);
       op_desc->UpdateOutputDesc(0, tensor_out);
-      op_desc->SetInputOffset({0, 2048});
-      op_desc->SetOutputOffset({2112});
+      op_desc->SetInputOffset({2048, 3072});  // 与 data0/data1 的 output offset 对应
+      op_desc->SetOutputOffset({4096});
       op_desc->SetWorkspace({});
       op_desc->SetWorkspaceBytes({});
     } else {
       op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
       op_desc->UpdateInputDesc(0, tensor_out);
-      op_desc->SetInputOffset({2112});
+      op_desc->SetInputOffset({4096});
       op_desc->SetSrcName({"add"});
       op_desc->SetSrcIndex({0});
     }
