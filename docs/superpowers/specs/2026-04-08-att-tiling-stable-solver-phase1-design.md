@@ -147,9 +147,9 @@ flowchart TD
 
 补充说明：
 - `Codegen::Generate(...)` / `GenerateForInductor(...)` 只会对 `nonstable_files` 做 `CombineTilings(...)`，`stable_solver_files` 原样保留给上层复用。
-- `TilingLib` 默认会走 `att::GenTilingImplAutoFuseV3StableSplit`；只有 split 接口缺失或 empty-tensor 场景才退回旧路径。
+- `TilingLib` 默认会走 `att::GenTilingImplAutoFuseV3StableSplit`；empty-tensor 场景仍按非 stable fallback 处理。
 - 当前 nonstable `TilingHead` 已改为 `#include "tiling_solver_class.h"`，不再内嵌 `AxesReorderSolver` 主实现；真正的 solver 主实现只保留在 stable `.a` 对应源码中。
-- 当前仓内已删除 `att::GenTilingImplAutoFuseV3(...)` 旧接口调用链；但为保持外部动态库 `CodegenTiling` 旧 ABI 兼容，`codegen_func_` fallback 分支仍保留给外部 so 路径使用。
+- 当前仓内已删除 `att::GenTilingImplAutoFuseV3(...)` 旧接口调用链；`codegen_func_` 仍保留，但其语义已统一为 split ABI，外部动态库仍只使用单一符号名 `CodegenTiling`。
 
 ### 3.7 当前第一阶段落地状态（相对本设计）
 
@@ -160,6 +160,7 @@ flowchart TD
   - Codegen split 接线完成，inductor 只合并 `nonstable_files`
   - 默认 ATT 内建 codegen 路径已优先走 `GenTilingImplAutoFuseV3StableSplit(...)`
   - 仓内 `GenTilingImplAutoFuseV3(...)` 调用者已清零，旧 ATT 接口已删除
+  - 外部动态库 `CodegenTiling` 已统一到 split ABI，仍保持单一符号名
   - inductor/codegen Python 边界已返回 4 元组：`tiling_def, host_tiling, op_kernel, stable_version`
   - Python 层 stable artifact 生命周期完成：`stable_version`、`ready/failed`、`lock`、落盘、bisheng 编译、`ar` 打包
   - 后端在返回给 inductor 前已自动准备 stable artifact
@@ -167,6 +168,7 @@ flowchart TD
   - nonstable `tiling_func` 已改为引用 stable solver 头，不再内嵌 solver 主实现
   - host 编译链已注入 stable include/lib，并已有 Python UT 覆盖
   - `jit_compile(...)` 保持原接口兼容：未显式传 `stable_version` 时会自动搜索默认 ready 版本，若存在多个 ready 版本则报错
+  - tf / graph compile 主链和 PGO host so 编译链都已补齐 stable include/lib 透传
 
 - 当前已验证通过的关键闭环
   - `host_code_generator` 可返回 `__stable_solver_files__`
@@ -935,11 +937,13 @@ sequenceDiagram
 对应入口：
 - `tests/autofuse/st/python/test_stable_solver_artifact_st.py`
 
-#### D. TF / graph compile（仓内部分覆盖，仍建议外部联调）
+#### D. TF / graph compile（仓内主链已覆盖，外部框架仍建议联调）
 - [x] `host_code_generator` 返回 `__stable_solver_files__`
 - [x] `get_stable_solver_compile_args(...)` 能把 stable version/include/lib 解析给 graph compile
 - [x] `generate_cmake_lists(...)` 已验证注入 stable include/lib
-- [ ] 在真实 TF/graph compile 外部编排下跑一次端到端联调，确认 `asc_graph_compile` 侧完整闭环
+- [x] `pgo_kernel_compile(...)` 已验证透传 stable include/lib 到 PGO host so 编译链
+- [x] `asc_graph_compile(...)` 已验证向 `asc_pgo_exec(...)` 透传 stable include/lib
+- [ ] 在真实 TF/graph compile 外部编排下跑一次端到端联调，确认框架侧完整闭环
 
 对应入口：
 - `tests/autofuse/ut/python/test_python_ascir.py`
