@@ -1095,6 +1095,7 @@ domi::ParseParamByOpFunc OpRegistry::GetParseParamByOperatorFunc(const std::stri
     om_type = iter->second;
   }
   const std::string type = GetParserKey(om_type, ori_type);
+  GELOGI("[HAHA] ori_type[%s], om_type[%s], parser_key[%s]", ori_type.c_str(), om_type.c_str(), type.c_str());
   const auto it_find = parse_params_by_op_func_map_.find(type);
   if (it_find == parse_params_by_op_func_map_.end()) {
     return nullptr;
