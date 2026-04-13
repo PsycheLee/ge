@@ -73,9 +73,9 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   const_metas.clear();
   AstContext ast_ctx;
   AstBuildContext ast(ast_ctx);
-  std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  GE_ASSERT_SUCCESS(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers));
   Om2Document om2_doc;
+  std::vector<TaskCodeHandlerPtr> task_code_handlers;
+  GE_ASSERT_SUCCESS(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers, om2_doc));
   Om2DocumentBuilder builder;
   GE_ASSERT_SUCCESS(builder.Build(ge_model, task_code_handlers, om2_doc, const_metas));
   ProgramGenerator generator(ast, task_code_handlers, om2_doc);

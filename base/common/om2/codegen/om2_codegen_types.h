@@ -51,7 +51,11 @@ struct RuntimeResourceSemantic {
   uint32_t event_num{0U};
   uint32_t label_num{0U};
   uint32_t kernel_bin_num{0U};
+  uint64_t logic_mem_base{0U};
+  bool has_label_switch{false};
+  bool has_label_goto{false};
   std::vector<std::string> stream_flag_values;
+  std::vector<std::string> bind_flag_values;
 };
 
 struct ModelIoEntry {
