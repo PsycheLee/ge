@@ -125,6 +125,7 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/model_parser_base_unittest.cc"
     "executor/ge_executor_unittest.cc"
     "executor/om2_model_executor_unittest.cc"
+    "executor/file_const_loader_unittest.cc"
     "executor/executor_utils_unittest.cc"
     "executor/runtime/model_rt_var_manager_unittest.cc"
     "graph/load/model_helper_unittest.cc"
@@ -816,6 +817,7 @@ target_link_libraries(ut_libge_common_utest
     symengine
     slice
     ge_graph_dsl
+    om2_executor
     ge_compiler
     ge_runner
     ge_executor_shared
