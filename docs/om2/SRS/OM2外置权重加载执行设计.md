@@ -14,7 +14,7 @@
 
 本文档中的“const 元信息”是指针对每一个 const 单独记录的一组描述信息。它本身不是权重数据，也不是设备地址，而是后续打包、加载和地址映射都要依赖的静态描述数据。
 
-在本方案中，`constants.json` 中 consts 条目的组织形式分如下两种大的场景。
+在本方案中，`constants.json` 中 consts 条目的组织形式如下：
 
 ```json
 {
@@ -36,6 +36,7 @@
 
 | 字段 | 含义 |
 |------|------|
+| weight_size | 权重文件大小，不使用外置权重时有效|
 | file_name | 当前 const 对应的统一文件名；外置场景下 executor 用它查用户传入内存并恢复真实文件路径，内嵌场景下对应打包出的逻辑文件名 |
 | index | 当前 codegen const index，用于和 `constants[index]` 对齐 |
 | external | 权重组织方式，取值为 `INTERNAL` / `INDIVIDUAL` / `COMBINED` |
