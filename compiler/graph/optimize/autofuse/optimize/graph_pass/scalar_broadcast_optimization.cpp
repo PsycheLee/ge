@@ -40,6 +40,29 @@ Status ScalarBroadcastOptimizationPass::GetNodeScalarInputList(const ge::NodePtr
   return ge::SUCCESS;
 }
 
+bool ScalarBroadcastOptimizationPass::IsVectorFunctionScalarSupport(const ascir::NodeView &brc_node,
+                                                          const ge::AscNodePtr &next_node) {
+  // 检查 Broadcast 的输入是否是 Scalar 节点
+  const auto &brc_in_nodes = brc_node->GetInDataNodes();
+  GE_ASSERT_TRUE(brc_in_nodes.size() == 1UL, "Broadcast node should have exactly 1 input.");
+  const auto &brc_input_node = brc_in_nodes[0];
+  GE_CHECK_NOTNULL(brc_input_node);
+
+  if (!ge::ops::IsOps<ge::ascir_op::Scalar>(brc_input_node)) {
+    // UBscalar 场景，直接返回，不进入优化
+    GELOGD("Broadcast input is UBscalar, skip optimization for node %s(%s).", next_node->GetTypePtr(), next_node->GetNamePtr());
+    return false;
+  }
+
+  // Scalar 场景，继续判断微指令是否支持 scalar 输入
+  if (!ScheduleUtils::IsMicroApiSupportsScalarInput(next_node)) {
+    GELOGD("Node %s(%s) supports vector function but its micro API does not support scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
+    return false;
+  }
+
+  return true;
+}
+
 Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeView &brc_node, bool &is_supported) {
   is_supported = false;
   if (!IsOps<Broadcast>(brc_node)) {
@@ -52,11 +75,11 @@ Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeV
       GE_CHECK_NOTNULL(next_in_anchor);
       const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
       GE_CHECK_NOTNULL(next_node);
-      // step1: 判断节点是否是高阶API且微指令不支持scalar输入，此处优化只针对非高阶API或高阶API但微指令支持scalar的场景
-      if (ascgen_utils::IsNodeSupportsVectorFunction(next_node) &&
-          !ScheduleUtils::IsMicroApiSupportsScalarInput(next_node)) {
-        GELOGD("Node %s(%s) supports vector function but its micro API does not support scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;  // 直接返回， is_supported 为 false
+      // step1: 判断节点是否是高阶API且微指令是否支持scalar输入
+      if (ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
+        if (!IsVectorFunctionScalarSupport(brc_node, next_node)) {
+          return ge::SUCCESS;  // 直接返回， is_supported 为 false
+        }
       }
       // step2: 若当前节点支持全部是Scalar，则继续校验其他节点
       if (ascgen_utils::IsNodeSupportsAllScalar(next_node)) {
