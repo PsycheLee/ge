@@ -194,7 +194,12 @@ ge::Status ParseConstItems(const ge::JsonFile &constants_json, std::vector<Om2Co
     Om2ConstItem const_item;
     GE_ASSERT_TRUE(const_item_json.Get("index", const_item.index));
     GE_ASSERT_TRUE(const_item_json.Get("external", const_item.external));
-    GE_ASSERT_TRUE(const_item_json.Get("file_name", const_item.file_name));
+    if (const_item.external == "INTERNAL") {
+      (void)const_item_json.Get("file_name", const_item.file_name);
+    } else {
+      GE_ASSERT_TRUE(const_item_json.Get("file_name", const_item.file_name));
+      GE_ASSERT_TRUE(!const_item.file_name.empty());
+    }
     GE_ASSERT_TRUE(const_item_json.Get("offset", const_item.offset));
     GE_ASSERT_TRUE(const_item_json.Get("size", const_item.size));
     const_items.emplace_back(const_item);

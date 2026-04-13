@@ -266,13 +266,18 @@ Status Om2PackageHelper::SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_wr
     JsonFile const_info;
     const_info.Set("index", const_meta.index);
     const_info.Set("external", const_meta.external);
-    const_info.Set("file_name", const_meta.file_name);
+    if (!const_meta.file_name.empty()) {
+      const_info.Set("file_name", const_meta.file_name);
+    }
     const_info.Set("offset", const_meta.offset);
     const_info.Set("size", const_meta.size);
     if (!const_meta.op_name.empty()) {
       const_info.Set("op_name", const_meta.op_name);
     }
-    const std::string const_key = const_meta.op_name.empty() ? const_meta.file_name : const_meta.op_name;
+    std::string const_key = const_meta.op_name.empty() ? const_meta.file_name : const_meta.op_name;
+    if (const_key.empty()) {
+      const_key = "constant_" + std::to_string(const_meta.index);
+    }
     const_json_object[const_key] = const_info.Raw();
   }
   json_file.Set("consts", const_json_object);

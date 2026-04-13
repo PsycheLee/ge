@@ -86,7 +86,7 @@ Status Om2DocumentBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc, Om
     weight_offset_to_varname_.emplace(data_offset, var_name);
     const_metas.push_back(Om2ConstMeta{const_index,
                                        "INTERNAL",
-                                       std::string("constant_") + std::to_string(const_index),
+                                       "",
                                        data_offset,
                                        tensor_size,
                                        ""});

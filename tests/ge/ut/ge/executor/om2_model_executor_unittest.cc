@@ -283,7 +283,6 @@ std::string MakeConstantsConfigJson() {
     "weight_size": 16,
     "consts": {
       "fc1_weight": {
-        "file_name": "constant_0",
         "index": 0,
         "external": "INTERNAL",
         "offset": 0,
@@ -346,7 +345,6 @@ std::string MakeMixedConstantsConfigJson() {
     "weight_size": 16,
     "consts": {
       "fc0_weight": {
-        "file_name": "constant_0",
         "index": 0,
         "external": "INTERNAL",
         "offset": 0,

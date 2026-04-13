@@ -8,9 +8,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "framework/common/helper/model_save_helper.h"
+#include "common/helper/om2/zip_archive.h"
+#include "common/om2/codegen/om2_codegen_types.h"
+#define private public
 #include "framework/common/helper/om2_package_helper.h"
+#undef private
 #include "framework/common/types.h"
 #include "common/helper/om2/json_file.h"
+#include "common/model/ge_model.h"
 #include "file_utils.h"
 #include <gtest/gtest.h>
 #include <filesystem>
@@ -283,14 +289,55 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
   ASSERT_TRUE(consts.contains("constant_1"));
   EXPECT_EQ(consts.at("constant_0").at("index"), JsonFile::json(0));
   EXPECT_EQ(consts.at("constant_0").at("external"), JsonFile::json("INTERNAL"));
-  EXPECT_EQ(consts.at("constant_0").at("file_name"), JsonFile::json("constant_0"));
+  EXPECT_FALSE(consts.at("constant_0").contains("file_name"));
   EXPECT_EQ(consts.at("constant_0").at("offset"), JsonFile::json(0));
   EXPECT_EQ(consts.at("constant_0").at("size"), JsonFile::json(200704));
   EXPECT_EQ(consts.at("constant_1").at("index"), JsonFile::json(1));
   EXPECT_EQ(consts.at("constant_1").at("external"), JsonFile::json("INTERNAL"));
-  EXPECT_EQ(consts.at("constant_1").at("file_name"), JsonFile::json("constant_1"));
+  EXPECT_FALSE(consts.at("constant_1").contains("file_name"));
   EXPECT_EQ(consts.at("constant_1").at("offset"), JsonFile::json(200704));
   EXPECT_EQ(consts.at("constant_1").at("size"), JsonFile::json(200704));
+}
+
+TEST_F(Om2PackageHelperUt, SaveConstants_Ok_SkipEmptyFileName) {
+  const std::string output_file = PathUtils::Join({test_work_dir, "fake_constants_only.om2"});
+  auto zip_writer = std::make_shared<ZipArchiveWriter>(output_file);
+  ASSERT_TRUE(zip_writer->IsMemFileOpened());
+
+  auto ge_model = std::make_shared<GeModel>();
+  std::vector<uint8_t> weights_value(16U, 1U);
+  ge_model->SetWeight(Buffer::CopyFrom(weights_value.data(), weights_value.size()));
+
+  std::vector<Om2ConstMeta> const_metas = {
+      {0U, "INTERNAL", "", 0, 8, ""},
+      {1U, "COMBINED", "weight_combined.bin", 4, 8, "file_const"},
+  };
+  ASSERT_EQ(Om2PackageHelper::SaveConstants(zip_writer, ge_model, 0UL, const_metas), SUCCESS);
+  ASSERT_TRUE(zip_writer->SaveModelDataToFile());
+
+  uint32_t model_buf_size = 0;
+  const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
+  RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
+  ASSERT_TRUE(archive.IsGood());
+
+  size_t constants_config_size = 0;
+  const auto constants_config_buf =
+      archive.ExtractToMem("fake_constants_only/data/constants/model_0_constants_config.json", constants_config_size);
+  ASSERT_NE(constants_config_buf, nullptr);
+  const JsonFile constants_json(reinterpret_cast<const uint8_t *>(constants_config_buf.get()), constants_config_size);
+  ASSERT_TRUE(constants_json.IsValid());
+  EXPECT_EQ(constants_json.Raw().at("weight_size"), JsonFile::json(16));
+  ASSERT_TRUE(constants_json.Raw().contains("consts"));
+  const auto &consts = constants_json.Raw().at("consts");
+  ASSERT_TRUE(consts.contains("constant_0"));
+  const auto &internal_const = consts.at("constant_0");
+  EXPECT_EQ(internal_const.at("external"), JsonFile::json("INTERNAL"));
+  EXPECT_FALSE(internal_const.contains("file_name"));
+
+  ASSERT_TRUE(consts.contains("file_const"));
+  const auto &file_const = consts.at("file_const");
+  EXPECT_EQ(file_const.at("external"), JsonFile::json("COMBINED"));
+  EXPECT_EQ(file_const.at("file_name"), JsonFile::json("weight_combined.bin"));
 }
 
 TEST_F(Om2PackageHelperUt, ConvertOm2Model_Fail_GenFailedAndRemoveOm2File) {
@@ -332,7 +379,7 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithFileConstMeta) {
   const auto &internal_const = consts.at("constant_1");
   EXPECT_EQ(internal_const.at("index"), JsonFile::json(1));
   EXPECT_EQ(internal_const.at("external"), JsonFile::json("INTERNAL"));
-  EXPECT_EQ(internal_const.at("file_name"), JsonFile::json("constant_1"));
+  EXPECT_FALSE(internal_const.contains("file_name"));
   EXPECT_EQ(internal_const.at("offset"), JsonFile::json(0));
   EXPECT_EQ(internal_const.at("size"), JsonFile::json(200704));
 
