@@ -27,7 +27,6 @@
 #include "common/om2/codegen/handler/task_code_handler/fe/fusion_start_task_code_handler.h"
 #include "common/om2/codegen/handler/task_code_handler/fe/kernel_task_code_handler.h"
 #include "common/om2/codegen/handler/task_code_handler/rts/end_graph_task_code_handler.h"
-#include "common/om2/codegen/handler/task_code_handler/rts/memcpy_async_task_code_handler.h"
 #include "framework/common/taskdown_common.h"
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_runtime_stub/include/faker/aicore_taskdef_faker.h"
@@ -437,13 +436,10 @@ GeRootModelPtr CreateGeRootModelWithSimpleTasksAndStub() {
     return nullptr;
   }
 
-  const int64_t add_op_index = model_task_def->task(0).kernel().context().op_index();
   auto *fusion_start_task = model_task_def->add_task();
   auto *fusion_end_task = model_task_def->add_task();
   auto *end_graph_task = model_task_def->add_task();
-  auto *memcpy_async_task = model_task_def->add_task();
-  if ((fusion_start_task == nullptr) || (fusion_end_task == nullptr) || (end_graph_task == nullptr) ||
-      (memcpy_async_task == nullptr)) {
+  if ((fusion_start_task == nullptr) || (fusion_end_task == nullptr) || (end_graph_task == nullptr)) {
     return nullptr;
   }
 
@@ -456,9 +452,6 @@ GeRootModelPtr CreateGeRootModelWithSimpleTasksAndStub() {
   end_graph_task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH));
   end_graph_task->set_stream_id(3U);
 
-  memcpy_async_task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
-  memcpy_async_task->set_stream_id(4U);
-  memcpy_async_task->mutable_memcpy_async()->set_op_index(static_cast<uint32_t>(add_op_index));
   return ge_root_model;
 }
 
@@ -733,8 +726,8 @@ TEST_F(Om2DocumentBuilderUt, BuildConstInputs_FollowsTaskOrder_Ok) {
     EXPECT_EQ(const_metas[i].index, i);
     EXPECT_EQ(const_metas[i].external, "INTERNAL");
   }
-  EXPECT_EQ(const_metas[0].offset, 256);
-  EXPECT_EQ(const_metas[1].offset, 128);
+  EXPECT_EQ(const_metas[0].offset, 128);
+  EXPECT_EQ(const_metas[1].offset, 256);
 }
 
 TEST_F(Om2DocumentBuilderUt, BuildKernelRegistry_Aicore_Ok) {
@@ -783,7 +776,7 @@ TEST_F(Om2DocumentBuilderUt, BuildTaskSemantics_SimpleTasksAndStub_Ok) {
   std::vector<TaskCodeHandlerPtr> task_generators;
   ASSERT_EQ(BuildDocument(ge_root_model, doc, &task_generators), SUCCESS);
 
-  ASSERT_EQ(task_generators.size(), 5U);
+  ASSERT_EQ(task_generators.size(), 4U);
 
   const auto *kernel_generator = dynamic_cast<KernelTaskCodeHandler *>(task_generators[0].get());
   ASSERT_NE(kernel_generator, nullptr);
@@ -803,8 +796,6 @@ TEST_F(Om2DocumentBuilderUt, BuildTaskSemantics_SimpleTasksAndStub_Ok) {
   const auto *end_graph_generator = dynamic_cast<EndGraphTaskCodeHandler *>(task_generators[3].get());
   ASSERT_NE(end_graph_generator, nullptr);
 
-  const auto *memcpy_async_handler = dynamic_cast<MemcpyAsyncTaskCodeHandler *>(task_generators[4].get());
-  ASSERT_NE(memcpy_async_handler, nullptr);
 }
 
 TEST_F(Om2DocumentBuilderUt, BuildTaskSemantics_AicpuTaskCount_Ok) {
@@ -839,12 +830,11 @@ TEST_F(Om2DocumentBuilderUt, BuildTaskSemantics_KernelTask_UsesTaskTypeAndKernel
 TEST_F(Om2DocumentBuilderUt, BuildTaskSemantics_UsesGeneratorContribute_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithSimpleTasksAndStub();
   ASSERT_NE(ge_root_model, nullptr);
-  std::vector<TaskCodeHandlerPtr> task_generators(5U);
+  std::vector<TaskCodeHandlerPtr> task_generators(4U);
   task_generators[0] = MakeShared<KernelTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   task_generators[1] = MakeShared<CustomFusionStartTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   task_generators[2] = MakeShared<FusionEndTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   task_generators[3] = MakeShared<EndGraphTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
-  task_generators[4] = MakeShared<MemcpyAsyncTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   Om2Document doc;
   ASSERT_EQ(BuildDocumentWithTaskGenerators(ge_root_model, task_generators, doc), SUCCESS);
 
@@ -880,7 +870,7 @@ TEST_F(Om2DocumentBuilderUt, BuildTaskSemantics_KernelLaunchAndArgs_AicoreFormat
   for (const auto &addr : kernel_task.ordered_arg_values) {
     ordered_arg_symbols.push_back(addr.symbol_hint);
   }
-  EXPECT_EQ(ordered_arg_symbols, std::vector<std::string>({"i0", "i1", "o0", "ws0"}));
+  EXPECT_EQ(ordered_arg_symbols, std::vector<std::string>({"op2_input0", "op2_input1", "op2_output0", "op2_ws0"}));
   std::vector<uint64_t> io_addr_refresh_host_offsets;
   std::vector<int64_t> io_addr_refresh_compile_offsets;
   for (const auto &record : kernel_generator->GetIoAddrRefreshRecords()) {
@@ -1074,14 +1064,13 @@ TEST_F(Om2DocumentBuilderUt, RenderDistribution_UsesSemanticSimpleTaskContribs_O
   GeRootModelPtr ge_root_model = CreateGeRootModelWithSimpleTasksAndStub();
   ASSERT_NE(ge_root_model, nullptr);
   Om2Document doc;
-  std::vector<TaskCodeHandlerPtr> task_generators(5U);
+  std::vector<TaskCodeHandlerPtr> task_generators(4U);
   task_generators[0] = MakeShared<KernelTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   task_generators[1] = MakeShared<CustomFusionStartTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   task_generators[2] = MakeShared<CustomFusionEndTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   task_generators[3] = MakeShared<CustomEndGraphTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
-  task_generators[4] = MakeShared<MemcpyAsyncTaskCodeHandler>(GetOm2DocumentBuilderUtAst());
   ASSERT_EQ(BuildDocumentWithTaskGenerators(ge_root_model, task_generators, doc), SUCCESS);
-  ASSERT_EQ(task_generators.size(), 5U);
+  ASSERT_EQ(task_generators.size(), 4U);
 
   auto *fusion_start_generator = dynamic_cast<CustomFusionStartTaskCodeHandler *>(task_generators[1].get());
   auto *fusion_end_generator = dynamic_cast<CustomFusionEndTaskCodeHandler *>(task_generators[2].get());
