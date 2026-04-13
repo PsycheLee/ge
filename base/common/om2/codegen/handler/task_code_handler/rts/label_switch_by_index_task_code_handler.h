@@ -18,6 +18,7 @@ class LabelSwitchByIndexTaskCodeHandler : public TaskCodeHandler {
  public:
   using TaskCodeHandler::TaskCodeHandler;
   Status Contribute(const TaskSemanticContributeContext &context) override;
+<<<<<<< HEAD
   Status RenderInitResource(std::vector<BodyItem> &items) override;
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
@@ -27,6 +28,16 @@ class LabelSwitchByIndexTaskCodeHandler : public TaskCodeHandler {
   std::vector<AddrSemantic> input_addr_nodes_;
   uint32_t branch_max_{0U};
   std::vector<uint32_t> label_idx_list_;
+=======
+  Status RenderInitResource(AstBuildContext &ast, std::vector<BodyItem> &items) override;
+  Status RenderDistribution(std::vector<BodyItem> &items) override;
+  Status RenderDistHelper(std::vector<DeclNode *> &items) override;
+  int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
+private:
+  std::vector<AddrSemantic> input_addr_nodes_;
+  uint32_t branch_max_;
+  std::vector<uint32_t> label_idx_list;
+>>>>>>> 34309b666 (add contronl)
 };
 }  // namespace ge
 

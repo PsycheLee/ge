@@ -20,32 +20,26 @@
 namespace ge {
 Status LabelSwitchByIndexTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
-  GE_ASSERT_NOTNULL(context.runtime);
-  GE_ASSERT_NOTNULL(context.op_desc);
+  // labelList
   const domi::LabelSwitchByIndexDef &label_switch = context.task_def.label_switch_by_index();
   branch_max_ = label_switch.label_max();
-
+ 	
   GE_ASSERT_TRUE(AttrUtils::GetListInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_LIST, label_idx_list_),
-                 "[Get][Attr] %s in op:%s(%s) fail, attribute value not set",
-                 ATTR_NAME_LABEL_SWITCH_LIST.c_str(), context.op_desc->GetName().c_str(),
-                 context.op_desc->GetType().c_str());
-
+                "[Get][Attr] %s in op:%s(%s) fail, attribute value not set",
+                ATTR_NAME_LABEL_SWITCH_LIST.c_str(), context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+  
   const auto validate_label_id = [&context](const std::vector<uint32_t> &ids) -> bool {
     return std::all_of(ids.cbegin(), ids.cend(),
-                       [&context](const uint32_t id) -> bool { return id < context.runtime->label_num; });
+                      [&context](const uint32_t id) -> bool { return id < context.runtime_param.label_num; });
   };
-  GE_ASSERT_TRUE(!label_idx_list_.empty() && (label_idx_list_.size() == static_cast<size_t>(branch_max_)) &&
-                 validate_label_id(label_idx_list_),
+  GE_ASSERT_TRUE(!label_idx_list_.empty() && label_idx_list_.size() == branch_max_ && validate_label_id(label_idx_list_),
                 "[Check][Param] %s(%s) label index size:%zu, task branch max:%u.",
-                context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(),
-                label_idx_list_.size(), branch_max_);
-
+                context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(), label_idx_list_.size(), branch_max_);
+  
   GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, input_addr_nodes_));
-  GE_ASSERT_TRUE(!input_addr_nodes_.empty(), "[OM2][Check][Param] %s(%s) input addr is empty.",
-                 context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
 
-  GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
-                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
+  GE_ASSERT_TRUE(header_.stream_id < context.runtime.stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime.stream_num, header_.stream_id);
   return SUCCESS;
 }
 

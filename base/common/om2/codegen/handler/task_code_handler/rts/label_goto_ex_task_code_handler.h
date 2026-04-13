@@ -14,6 +14,7 @@
 #include "common/om2/codegen/handler/task_code_handler/task_code_handler.h"
 
 namespace ge {
+constexpr uint8_t kGotoBranchMax = 1U;
 class LabelGotoExTaskCodeHandler : public TaskCodeHandler {
  public:
   using TaskCodeHandler::TaskCodeHandler;
@@ -30,3 +31,4 @@ class LabelGotoExTaskCodeHandler : public TaskCodeHandler {
 }  // namespace ge
 
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_HANDLER_RTS_LABEL_GOTO_EX_TASK_CODE_HANDLER_H_
+

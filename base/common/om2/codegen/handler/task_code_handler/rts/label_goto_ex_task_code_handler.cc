@@ -9,33 +9,32 @@
  */
 
 #include "label_goto_ex_task_code_handler.h"
-
 #include <cinttypes>
 
 #include "acl/acl_rt.h"
 #include "common/om2/codegen/handler/task_code_handler_factory.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
 
 namespace ge {
 Status LabelGotoExTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   GE_ASSERT_NOTNULL(context.runtime);
   GE_ASSERT_NOTNULL(context.op_desc);
-  int64_t label_index = 0;
-  GE_ASSERT_TRUE(AttrUtils::GetInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index),
+  GE_ASSERT_TRUE(AttrUtils::GetInt(context.op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index_),
                  "[OM2][Get][Attr] %s in op:%s(%s) fail.", ATTR_NAME_LABEL_SWITCH_INDEX.c_str(),
                  header_.op_name.c_str(), context.op_desc->GetType().c_str());
-  GE_ASSERT_TRUE(label_index >= 0, "[OM2][Check][Param] label index %" PRId64 " is invalid.", label_index);
-  label_index_ = static_cast<uint32_t>(label_index);
   GE_ASSERT_TRUE(label_index_ < context.runtime->label_num,
-                 "[OM2][Check][Param] label list size:%u, cur:%u, op:%s(%s).", context.runtime->label_num,
-                 label_index_, context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+                "[OM2][Check][Param] label list size:%u, cur:%u, op:%s(%s).", context.runtime->label_num,
+                label_index_, context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
+  // memory type
   memory_type_ = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(sizeof(uint64_t)));
-  GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
-                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
+  // stream
+  GE_ASSERT_TRUE(header_.stream_id < context.runtime.stream_num,
+                "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime.stream_num, header_.stream_id);
 
-  GELOGI("memory_type: %u, stream_id %u, op_index %" PRId64, memory_type_, header_.stream_id, header_.op_index);
+  GELOGI("memory_type: %u, stream_id %u, op_index %ld", memory_type_, header_.stream_id, header_.op_index);
   return SUCCESS;
 }
 
@@ -103,6 +102,12 @@ Status LabelGotoExTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &ite
       ChkStatus(ast_.Call("aclrtSwitchLabelByIndex", {ptr, max_value, label_list, stream})),
       ast_.Return("ACL_SUCCESS"),
   }));
+=======
+
+Status LabelGotoExTaskCodeHandler::RenderInitResource(AstBuildContext &ast, std::vector<BodyItem> &items) {
+
+  items.push_back(ast.Call("OM2_CHK_STATUS",
+                           {ast.Call("CreateLabelListForLabelGotoEx", {header_.op_index, label_index_})}));
   return SUCCESS;
 }
 
@@ -113,3 +118,4 @@ int64_t LabelGotoExTaskCodeHandler::ParseOpIndex(const domi::TaskDef &task_def) 
 
 REGISTER_TASK_CODE_HANDLER(MODEL_TASK_STREAM_LABEL_GOTO, LabelGotoExTaskCodeHandler);
 }  // namespace ge
+
