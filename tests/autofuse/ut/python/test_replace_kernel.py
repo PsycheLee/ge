@@ -429,6 +429,58 @@ def test_compile_inner_raises_when_multiple_ready_stable_versions_exist(monkeypa
         compile_adapter_module.compile_inner("tiling_def", "host_tiling", "op_kernel", temp_dir, argv, None)
 
 
+def test_pgo_kernel_compile_passes_stable_solver_args_to_host_compile(monkeypatch, tmpdir, asc_codegen_compile_module):
+    captured = []
+
+    class _ScheduleResult(object):
+        @staticmethod
+        def get_input_num():
+            return 1
+
+        @staticmethod
+        def get_output_num():
+            return 1
+
+        @staticmethod
+        def get_name():
+            return "DemoGraph"
+
+    monkeypatch.setattr(asc_codegen_compile_module, "get_pgo_dir", lambda temp_dir: str(tmpdir.mkdir("pgo")))
+    monkeypatch.setattr(asc_codegen_compile_module, "generate_file", lambda *args, **kwargs: None)
+    def fake_kernel_compile(*args, **kwargs):
+        kernel_path = str(tmpdir.join("kernel.o"))
+        json_path = str(tmpdir.join("kernel.json"))
+        tmpdir.join("kernel.o").write("obj")
+        tmpdir.join("kernel.json").write("{}")
+        return kernel_path, json_path
+
+    monkeypatch.setattr(asc_codegen_compile_module, "ascbc_kernel_compile", fake_kernel_compile)
+
+    def fake_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape,
+                          stable_solver_include_dir="", stable_solver_lib=""):
+        captured.append((graph_name, kernel_name, stable_solver_include_dir, stable_solver_lib))
+        os.makedirs(host_build_dir, exist_ok=True)
+        with open(os.path.join(host_build_dir, f"lib{kernel_name}.so"), "w") as file:
+            file.write("so")
+
+    monkeypatch.setattr(asc_codegen_compile_module, "ascbc_host_compile", fake_host_compile)
+
+    class _CodeGen(object):
+        @staticmethod
+        def get_kernel_and_json_generator(*args, **kwargs):
+            return "get_kernel_src"
+
+    params = {"schedule_results": _ScheduleResult(), "impl_mode": None}
+    result, _ = asc_codegen_compile_module.pgo_kernel_compile(
+        "arg0", "demo_kernel", temp_dir=str(tmpdir), params=params, op_kernel_src="kernel",
+        code_gen=_CodeGen(), stable_solver_include_dir="/tmp/stable/include",
+        stable_solver_lib="/tmp/stable/libatt_tiling_solver_stable.a")
+
+    assert result is True
+    assert captured == [("DemoGraph", "demo_kernel", "/tmp/stable/include",
+                         "/tmp/stable/libatt_tiling_solver_stable.a")]
+
+
 @pytest.fixture(scope="module")
 def compile_adapter_module():
     _stub_module("asc_op_compile_base")
