@@ -3382,6 +3382,9 @@ TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
   const ModelData model_data{model_buffer.data.get(), static_cast<uint32_t>(model_buffer.length), 0, "", ""};
 
   // 两路输入队列：size() > 1 → LoadWithHardwareQueue 发射 RT_DQS_TASK_FRAME_ALIGN
+  // SetMemQueueEntityType(1) 使 rtMemQueueQuery 返回非零 entity_type，
+  // 令 SetQueueType() 设置 is_hw_q_ = true，
+  // 从而 LoadWithQueue() 在 is_hw_q_ 判断处 early-return，只走 LoadWithHardwareQueue 路径。
   {
     ModelHelper model_helper3;
     EXPECT_EQ(model_helper3.LoadModel(model_data), SUCCESS);
@@ -3391,6 +3394,8 @@ TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
     const std::vector<uint32_t> output_queue_ids{1002U};
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
     ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
+    // 设置硬件队列标记：entity_type != 0 → is_hw_q_ = true → LoadWithQueue early-return
+    SetMemQueueEntityType(1);
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -3404,6 +3409,7 @@ TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
+    SetMemQueueEntityType(0);
     ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
