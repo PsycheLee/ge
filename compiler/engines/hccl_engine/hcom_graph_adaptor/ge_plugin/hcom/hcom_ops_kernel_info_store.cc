@@ -799,6 +799,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceOpKernel(const ge::GETaskInfo &t
   u64 count;
   HcclReduceOp reduceType;
   u32 shapeType;
+  u32 root = 0;
   std::vector<void *> globalWorkSpaceAddr;
   std::vector<ge::GETaskKernelHcclInfo> hcclInfos = task.kernelHcclInfo;
   CHK_PRT_RET((hcclInfos.size() != 1),
@@ -857,8 +858,8 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceOpKernel(const ge::GETaskInfo &t
     CHK_RET(IsUsingOpenSource(openSourceTag));
     if (openSourceTag) {      
       HCCL_INFO("[HcomAllReduceOpKernel] enter opensource produce, call HcceAllReduceGraphMode");
-      CHK_RET(HcceAllReduceGraphMode(
-        inputDataPtr, outputDataPtr, count, dataType, reduceType, groupName, streamMain,
+      CHK_RET(HcceReduceGraphMode(
+        inputDataPtr, outputDataPtr, count, dataType, reduceType, root, groupName, streamMain,
         resParams.tag.c_str(), resParams.streamArray, resParams.streamCount,
         resParams.scratchMemAddr, resParams.scratchMemSize));
       HCCL_INFO("[HcomAllReduceOpKernel] HcceAllReduceGraphMode end");
