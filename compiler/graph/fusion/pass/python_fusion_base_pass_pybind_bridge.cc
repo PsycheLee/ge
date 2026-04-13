@@ -141,24 +141,6 @@ class PythonFusionBasePassPybindBridge {
     }
   }
 
-  void FinalizeInterpreter() {
-    if (Py_IsInitialized() == 0) {
-      return;
-    }
-    {
-      py::gil_scoped_acquire gil;
-      try {
-        // 在解释器终结前释放 bridge_module_ 的 Python 引用，避免 finalize 后再触发对象析构。
-        bridge_module_ = py::object();
-      } catch (const py::error_already_set &err) {
-        GELOGW("Clear bridge module failed: %s", err.what());
-      }
-    }
-    // 注意：gil_scoped_acquire 必须先析构，再调用 finalize_interpreter，
-    // 否则 pybind11 在释放 GIL 状态时可能访问已释放的 Python 线程状态。
-    py::finalize_interpreter();
-  }
-
   void *CreateHolder(const PythonPassDescriptor &pass_desc) {
     if (EnsureBridgeReady() != SUCCESS) {
       GELOGW("Prepare python bridge failed when creating holder.");
@@ -376,10 +358,6 @@ Status RegisterFusionBasePassesFromBridge(const PythonFusionBasePassRegistrar *r
 void ResetPythonFusionBasePassBridgeState() {
   PythonFusionBasePassPybindBridge::GetInstance().ResetBridgeState();
 }
-
-void FinalizePythonInterpreter() {
-  PythonFusionBasePassPybindBridge::GetInstance().FinalizeInterpreter();
-}
 }  // namespace fusion
 }  // namespace ge
 
@@ -388,7 +366,6 @@ extern "C" const ge::fusion::PythonFusionBasePassBridgeApi *GeGetPythonFusionBas
       ge::fusion::kPythonFusionBasePassBridgeAbiVersion,
       &ge::fusion::RegisterFusionBasePassesFromBridge,
       &ge::fusion::ResetPythonFusionBasePassBridgeState,
-      &ge::fusion::FinalizePythonInterpreter,
   };
   return &kBridgeApi;
 }
