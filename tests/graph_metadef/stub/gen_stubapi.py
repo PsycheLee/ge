@@ -1068,6 +1068,17 @@ class H2CC(object):
         function_def += '\n'
         function_def += '}\n'
         function_def += '\n'
+
+        # 主动添加 TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding 函数
+        tensor_utils_func = '''ge::graphStatus TensorUtils::
+GetTensorMemorySizeInBytesWithAutoPadding(const GeTensorDesc &desc_temp, int64_t &size_temp)
+{
+    return ge::GRAPH_SUCCESS;
+}
+'''
+        function_def += tensor_utils_func
+        function_def += '\n'
+
         return function_def
 
 
