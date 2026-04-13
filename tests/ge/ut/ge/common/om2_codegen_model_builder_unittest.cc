@@ -530,7 +530,7 @@ class CustomFusionStartTaskCodeBuilder : public FusionStartTaskCodeBuilder {
  public:
   using FusionStartTaskCodeBuilder::FusionStartTaskCodeBuilder;
 
-  Status Contribute(const TaskSemanticContributeContext &context) override {
+  Status Contribute(TaskSemanticContributeContext &context) override {
     contribute_called_ = true;
     return FusionStartTaskCodeBuilder::Contribute(context);
   }
@@ -574,15 +574,9 @@ Status BuildCodegenModel(const GeRootModelPtr &ge_root_model, Om2CodegenModel &d
   const auto &ge_model = name_to_ge_model.begin()->second;
   GE_ASSERT_NOTNULL(ge_model);
 
-<<<<<<< HEAD:tests/ge/ut/ge/common/om2_codegen_model_builder_unittest.cc
   std::vector<TaskCodeBuilderPtr> task_builders;
   GE_ASSERT_SUCCESS(Om2CodegenModelBuilder::CreateTaskCodeBuilders(ge_model, GetOm2CodegenModelBuilderUtAst(),
                                                                task_builders, doc));
-=======
-  std::vector<TaskCodeHandlerPtr> task_generators;
-  GE_ASSERT_SUCCESS(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, GetOm2DocumentBuilderUtAst(),
-                                                               task_generators));
->>>>>>> parent of 05e81af2c... add control task for om2:tests/ge/ut/ge/common/om2_document_builder_unittest.cc
 
   Om2CodegenModelBuilder builder;
   Om2ConstMetas const_metas;

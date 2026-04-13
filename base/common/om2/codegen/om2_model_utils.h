@@ -18,6 +18,16 @@
 
 namespace ge {
 struct TaskSemanticContributeContext;
+enum IowMemoryType : uint64_t {
+ 	   kFmMemType = 0x1000000000UL,
+ 	   kFixMemType,
+ 	   kWeightMemType,
+ 	   kVarMemType,
+ 	   kVarAutoMemType,
+ 	   kConstantMemType,
+ 	   kAicpuMemMallMemType,
+ 	   kAbsoluteMemType
+ 	 };
 
 class Om2ModelUtils {
  public:
@@ -29,6 +39,11 @@ class Om2ModelUtils {
 
   static Status ResolveWorkspaceAddrs(const TaskSemanticContributeContext &context,
                                       std::vector<AddrSemantic> &workspace_addrs);
+
+  static Status GetRtAddress(const TaskSemanticContributeContext &context, const uintptr_t logic_addr,
+                                    uint64_t &mem_type, AddrSemantic &addr_node, bool isInput, uint32_t index);
+
+  static uint32_t ArgsSizeAlign8(uint32_t args_size);
 
  private:
   static uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
@@ -43,6 +58,19 @@ class Om2ModelUtils {
   static bool GetFileConstInputVarName(int64_t input_offset,
                                        const std::unordered_map<int64_t, std::string> &fileconst_output_offset_to_varname,
                                        std::string &input_ptr_name);
+  static Status ConstructAddrSemanticForInputConst(
+                const TaskSemanticContributeContext &context, AddrSemantic &input_addr,
+                const GeTensorDescPtr &tensor_desc, size_t index);
+  static Status ConstructAddrSemanticForCommon(
+                const TaskSemanticContributeContext &context, AddrSemantic &input_addr,
+                const GeTensorDescPtr &tensor_desc, size_t &input_offset_index,
+                const std::vector<int64_t> &input_offsets, size_t index);
+  static Status ConstructOutputAddrForCommon(
+                const TaskSemanticContributeContext &context, AddrSemantic &output_addr,
+                const GeTensorDescPtr &tensor_desc, std::vector<int64_t> &v_memory_type,
+                const std::vector<int64_t> &v_output_offset, size_t index);
+  static Status GetRtInputAddress(const TaskSemanticContributeContext &context,
+                                  const int64_t logical_offset, AddrSemantic &addr_node, uint32_t index);
 };
 }  // namespace ge
 

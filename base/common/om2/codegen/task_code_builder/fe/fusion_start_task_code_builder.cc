@@ -14,11 +14,7 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/fe/fusion_start_task_code_builder.cc
 Status FusionStartTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
-=======
-Status FusionStartTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/fe/fusion_start_task_code_handler.cc
   FillTaskSemanticHeader(context, header_);
   return SUCCESS;
 }

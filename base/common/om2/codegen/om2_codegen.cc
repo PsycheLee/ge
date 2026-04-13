@@ -62,21 +62,12 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   const_metas.clear();
   AstContext ast_ctx;
   AstBuildContext ast(ast_ctx);
-<<<<<<< HEAD
   Om2CodegenModel codegen_model;
   std::vector<TaskCodeBuilderPtr> task_code_builders;
   GE_ASSERT_SUCCESS(Om2CodegenModelBuilder::CreateTaskCodeBuilders(ge_model, ast, task_code_builders, codegen_model));
   Om2CodegenModelBuilder builder;
   GE_ASSERT_SUCCESS(builder.Build(ge_model, task_code_builders, codegen_model, const_metas));
   ProgramGenerator generator(ast, task_code_builders, codegen_model);
-=======
-  std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  GE_ASSERT_SUCCESS(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers));
-  Om2Document om2_doc;
-  Om2DocumentBuilder builder;
-  GE_ASSERT_SUCCESS(builder.Build(ge_model, task_code_handlers, om2_doc, const_metas));
-  ProgramGenerator generator(ast, task_code_handlers, om2_doc);
->>>>>>> parent of 05e81af2c... add control task for om2
   GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
   const std::string runtime_ws_dir = ws_dir_ + "runtime/";
   GE_ASSERT_SUCCESS(ge::CreateDir(runtime_ws_dir), "Failed to create om2 work dir: [%s]", runtime_ws_dir.c_str());
