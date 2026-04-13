@@ -1325,16 +1325,15 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
-    for (const auto &out_node : node.GetOutNodes()) {
-      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
-        continue;
-      }
-      return false;
-    }
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
-    return true;
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
+        return true;
+      }
+    }
+    return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -1387,11 +1386,10 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
     }
     for (const auto &out_node : node.GetOutNodes()) {
       if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
-        continue;
+        return true;
       }
-      return false;
     }
-    return true;
+    return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -1505,19 +1503,18 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "GT";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    for (const auto &out_node : node.GetOutNodes()) {
-      if ((out_node->GetType() == "Select") || (out_node->GetType() == "Where") || (out_node->GetType() == "Store")) {
-        continue;
-      }
-      return false;
-    }
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
-    return true;
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
+        return true;
+      }
+    }
+    return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -1615,16 +1612,15 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
-    for (const auto &out_node : node.GetOutNodes()) {
-      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
-        continue;
-      }
-      return false;
-    }
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
-    return true;
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
+        return true;
+      }
+    }
+    return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -2094,16 +2090,6 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
         in_node->GetType() != "Le" && in_node->GetType() != "Lt" && in_node->GetType() != "Gt" &&
         in_node->GetType() != "Load") {
       return false;
-    }
-    // 如果是compare算子，继续检查原有条件（去掉dtype匹配限制）
-    if (in_node->GetType() != "Load") {
-      // 当前节点的第一个输入节点的所有输出节点必须全部是Where算子或Select算子或Store算子
-      for (const auto &out_node : in_node->GetOutNodes()) {
-        if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
-          continue;
-        }
-        return false;
-      }
     }
     return true;
   }
