@@ -121,6 +121,14 @@ HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **
 }
 
 // 图模式相关函数实现
+HcclResult HcceIsHcclGraphModeValid(bool &isValid) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+  
+  isValid = DlHcclFunction::get_instance().isLoadHcclGraphModeFunctions();
+  return HCCL_SUCCESS;
+}
+
 HcclResult HcceCreateOpParamGraphMode(OpParamGraphModePtr *opParam) {
   CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
               HCCL_E_PARA);
