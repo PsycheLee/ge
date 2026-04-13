@@ -9,6 +9,7 @@ GE-PY 模块包含以下核心组件：
 - **graph 模块** - 图基础操作模块，提供 Graph、Node、Tensor 等核心类
 - **ge_global 模块** - GE 全局初始化和析构接口
 - **session 模块** - 图编译执行接口
+- **allocator 模块** - 内存分配器抽象，供异步执行场景注册自定义 allocator
 - **es 模块** - Eager-Style 图构建接口，提供函数式风格的图构建方式
 
 ## 文档导航
@@ -21,6 +22,7 @@ GE-PY 模块包含以下核心组件：
   - Tensor 类：张量数据类
   - GeApi 类：GE 初始化和析构
   - Session 类：图编译执行接口
+  - Allocator 类：异步执行场景下的外置内存分配器接口
 
 - **[ES-PY 模块文档](../es/api/es_python.md)** - Eager-Style 图构建模块的详细说明
   - GraphBuilder 类：Eager-Style 图构建器
@@ -31,6 +33,7 @@ GE-PY 模块包含以下核心组件：
 - **graph 模块** - 提供图的基础操作能力，是其他模块的基础
 - **es 模块** - 提供函数式图构建方式，最终构建出 graph 模块的 Graph 对象
 - **session 模块** - 使用 graph 模块构建的图进行编译和执行
+- **allocator 模块** - 为 session 异步执行提供按 stream 维度注册的外置内存分配能力
 - **ge_global 模块** - 提供全局初始化和资源管理
 
 ## 使用示例
