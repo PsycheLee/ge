@@ -151,7 +151,7 @@ Status KernelTaskCodeHandler::FillLevel1DescTargetOffsets() {
   return SUCCESS;
 }
 
-Status KernelTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+Status KernelTaskCodeHandler::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeHandler::Contribute(context));
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);

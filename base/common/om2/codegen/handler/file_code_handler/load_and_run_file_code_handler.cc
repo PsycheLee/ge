@@ -79,8 +79,8 @@ Status LoadAndRunFileCodeHandler::BuildRunAsyncBody(std::vector<BodyItem> &body,
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
   for (const auto &entry : om2_doc.model_io.entries) {
-    auto tensor_var_name;
-    auto addr_var_name;
+    std::string tensor_var_name = "";
+    std::string addr_var_name = "";
     if (entry.is_input) {
       tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
       addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
@@ -98,8 +98,8 @@ Status LoadAndRunFileCodeHandler::BuildRunAsyncBody(std::vector<BodyItem> &body,
                                                                   ast_.ReinterpretCast("uintptr_t",
                                                                                        tensor.Arrow("GetAddr")()))));
     } else {
-      auto dev_addr = ast_.Var("auto", tenaddr_var_namesor_var_name);
-      body.push_back(ast_.VarDecl(dev_addr, GetAddr(ast.Var("void *", "total_dev_mem_ptr_"), entry.memory_offset)));
+      auto dev_addr = ast_.Var("auto", addr_var_name);
+      body.push_back(ast_.VarDecl(dev_addr, GetAddr(ast_.Var("void *", "total_dev_mem_ptr_"), entry.memory_offset)));
       body.push_back(ChkStatus(AclrtMemcpyAsync(dev_addr, tensor.Arrow("GetSize")(), tensor.Arrow("GetAddr")(),
                                                 tensor.Arrow("GetSize")(), "ACL_MEMCPY_DEVICE_TO_DEVICE", exe_stream)));
     }
@@ -133,8 +133,8 @@ Status LoadAndRunFileCodeHandler::BuildRunBody(std::vector<BodyItem> &body, cons
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
   for (const auto &entry : om2_doc.model_io.entries) {
-    auto tensor_var_name;
-    auto addr_var_name;
+    std::string tensor_var_name = "";
+    std::string addr_var_name = "";
     if (entry.is_input) {
       tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
       addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
@@ -152,8 +152,8 @@ Status LoadAndRunFileCodeHandler::BuildRunBody(std::vector<BodyItem> &body, cons
                                                                   ast_.ReinterpretCast("uintptr_t",
                                                                                        tensor.Arrow("GetAddr")()))));
     } else {
-      auto dev_addr = ast_.Var("auto", tenaddr_var_namesor_var_name);
-      body.push_back(ast_.VarDecl(dev_addr, GetAddr(ast.Var("void *", "total_dev_mem_ptr_"), entry.memory_offset)));
+      auto dev_addr = ast_.Var("auto", addr_var_name);
+      body.push_back(ast_.VarDecl(dev_addr, GetAddr(ast_.Var("void *", "total_dev_mem_ptr_"), entry.memory_offset)));
       body.push_back(ChkStatus(AclrtMemcpy(dev_addr, tensor.Arrow("GetSize")(), tensor.Arrow("GetAddr")(),
                                                 tensor.Arrow("GetSize")(), "ACL_MEMCPY_DEVICE_TO_DEVICE")));
     }

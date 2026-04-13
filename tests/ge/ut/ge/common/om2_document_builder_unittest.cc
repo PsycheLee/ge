@@ -537,7 +537,7 @@ class CustomFusionStartTaskCodeHandler : public FusionStartTaskCodeHandler {
  public:
   using FusionStartTaskCodeHandler::FusionStartTaskCodeHandler;
 
-  Status Contribute(const TaskSemanticContributeContext &context) override {
+  Status Contribute(TaskSemanticContributeContext &context) override {
     contribute_called_ = true;
     return FusionStartTaskCodeHandler::Contribute(context);
   }

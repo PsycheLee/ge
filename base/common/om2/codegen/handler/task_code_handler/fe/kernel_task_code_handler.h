@@ -32,7 +32,7 @@ class KernelTaskCodeHandler : public TaskCodeHandler {
       : TaskCodeHandler(ast), cust_value_var_index_(0), place_holder_var_index_(0) {}
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
-  Status Contribute(const TaskSemanticContributeContext &context) override;
+  Status Contribute(TaskSemanticContributeContext &context) override;
   const KernelTaskSemantic &GetTaskSemantic() const {
     return semantic_;
   }

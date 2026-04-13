@@ -13,7 +13,7 @@
 #include "common/om2/codegen/handler/task_code_handler_factory.h"
 
 namespace ge {
-Status EventWaitTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+Status EventWaitTaskCodeHandler::Contribute(TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   GE_ASSERT_NOTNULL(context.runtime);
   event_id_ = context.task_def.event_id();

@@ -16,7 +16,7 @@ namespace ge {
 class EndGraphTaskCodeHandler : public TaskCodeHandler {
  public:
   using TaskCodeHandler::TaskCodeHandler;
-  Status Contribute(const TaskSemanticContributeContext &context) override;
+  Status Contribute(TaskSemanticContributeContext &context) override;
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
 };

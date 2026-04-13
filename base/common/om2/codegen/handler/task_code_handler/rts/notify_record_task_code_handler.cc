@@ -13,7 +13,7 @@
 #include "common/om2/codegen/handler/task_code_handler_factory.h"
 
 namespace ge {
-Status NotifyRecordTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+Status NotifyRecordTaskCodeHandler::Contribute(TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   GE_ASSERT_NOTNULL(context.runtime);
   notify_id_ = context.task_def.notify_id();

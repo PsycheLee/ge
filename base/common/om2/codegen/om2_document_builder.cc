@@ -24,6 +24,7 @@
 
 namespace ge {
 namespace {
+constexpr uint32_t kTrueBranchStreamCount = 1U;
 struct InputModelIoItem {
   uint32_t index{0U};
   int64_t memory_offset{0};
@@ -263,17 +264,18 @@ Status Om2DocumentBuilder::UpdateStreamFlag(const GeModelPtr &model, Om2Document
   const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());
 
   std::set<uint32_t> active_stream_indication;
-  const ComputeGraphPtr compute_graph = ge_model_->GetGraph();
+  const ComputeGraphPtr compute_graph = model->GetGraph();
   GE_ASSERT_NOTNULL(compute_graph);
   for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
+    GE_CHECK_NOTNULL(op_desc);
+    const auto &op_type = op_desc->GetType();
     if (op_type == STREAMACTIVE) {
       GE_ASSERT_SUCCESS(InitStreamActive(op_desc, active_stream_indication));
       continue;
     }
     if (op_type == STREAMSWITCH) {
-      GE_ASSERT_SUCCESS(InitStreamSwitch(op_desc, active_stream_indication))
+      GE_ASSERT_SUCCESS(InitStreamSwitch(op_desc, active_stream_indication));
       continue;
     }
   }
@@ -284,7 +286,7 @@ Status Om2DocumentBuilder::UpdateStreamFlag(const GeModelPtr &model, Om2Document
       doc.runtime.stream_flag_values[i] = "RT_STREAM_PERSISTENT|RT_STREAM_HUGE";
     }
     if (active_stream_indication.count(i) > 0U) {
-      bind_flag_values[i] = "RT_INVALID_FLAG";
+      doc.runtime.bind_flag_values[i] = "RT_INVALID_FLAG";
     }
   }
   return SUCCESS;

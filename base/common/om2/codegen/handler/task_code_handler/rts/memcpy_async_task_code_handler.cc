@@ -16,7 +16,7 @@
 #include "common/om2/codegen/om2_model_utils.h"
 
 namespace ge {
-Status MemcpyAsyncTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+Status MemcpyAsyncTaskCodeHandler::Contribute(TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   GE_ASSERT_NOTNULL(context.runtime);
   GE_ASSERT_NOTNULL(context.op_desc);
@@ -39,7 +39,7 @@ Status MemcpyAsyncTaskCodeHandler::Contribute(const TaskSemanticContributeContex
                                                 logical_src_mem_type, input_addr_node_, true, internal_index));
   GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.dst()),
                                                 logical_dst_mem_type, output_addr_node_, false, internal_index));
-  for (auto &item : context.model_io.entries) {
+  for (auto &item : context.model_io->entries) {
     if (item.memory_offset == input_addr_node_.mem_offset || item.memory_offset == output_addr_node_.mem_offset) {
       item.is_addr_refreshable = false;
     }

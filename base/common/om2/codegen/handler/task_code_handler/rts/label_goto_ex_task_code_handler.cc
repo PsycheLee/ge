@@ -18,7 +18,7 @@
 #include "common/om2/codegen/om2_codegen_utils.h"
 
 namespace ge {
-Status LabelGotoExTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+Status LabelGotoExTaskCodeHandler::Contribute(TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   GE_ASSERT_NOTNULL(context.runtime);
   GE_ASSERT_NOTNULL(context.op_desc);

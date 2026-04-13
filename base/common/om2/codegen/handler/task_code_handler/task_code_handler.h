@@ -30,7 +30,7 @@ struct TaskSemanticContributeContext {
   int64_t op_index{kInvalidOpIndex};
   OpDescPtr op_desc;
   const RuntimeResourceSemantic *runtime{nullptr};
-  const ModelIoSemantic *model_io{nullptr};
+  ModelIoSemantic *model_io{nullptr};
   const std::unordered_map<std::string, uint32_t> *func_handle_indices{nullptr};
   const std::unordered_map<int64_t, std::string> *weight_offset_to_varname{nullptr};
   const std::unordered_map<int64_t, std::string> *fileconst_output_offset_to_varname{nullptr};
@@ -51,7 +51,7 @@ class TaskCodeHandler : public Om2ModelClassCodeHandler {
     return -1L;
   }
 
-  virtual Status Contribute(const TaskSemanticContributeContext &context) {
+  virtual Status Contribute(TaskSemanticContributeContext &context) {
     FillTaskSemanticHeader(context, header_);
     return SUCCESS;
   }

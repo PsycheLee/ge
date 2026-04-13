@@ -18,7 +18,7 @@
 #include "graph/utils/attr_utils.h"
 
 namespace ge {
-Status LabelSwitchByIndexTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+Status LabelSwitchByIndexTaskCodeHandler::Contribute(TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   // labelList
   const domi::LabelSwitchByIndexDef &label_switch = context.task_def.label_switch_by_index();

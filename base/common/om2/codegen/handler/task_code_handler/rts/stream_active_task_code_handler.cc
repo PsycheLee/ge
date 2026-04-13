@@ -15,7 +15,7 @@
 #include "graph/utils/attr_utils.h"
 
 namespace ge {
-Status StreamActiveTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+Status StreamActiveTaskCodeHandler::Contribute(TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   GE_ASSERT_NOTNULL(context.runtime);
   GE_ASSERT_NOTNULL(context.op_desc);

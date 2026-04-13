@@ -17,7 +17,7 @@ namespace ge {
 class StreamActiveTaskCodeHandler : public TaskCodeHandler {
  public:
   using TaskCodeHandler::TaskCodeHandler;
-  Status Contribute(const TaskSemanticContributeContext &context) override;
+  Status Contribute(TaskSemanticContributeContext &context) override;
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
