@@ -1860,7 +1860,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] op type[%s] is not supported.", ret, sCollectiveType.c_str()),
       HCCL_E_NOT_SUPPORT);
-  // aiv参数
+  // 补充参数
   u64 count = 0;
   void* counts = nullptr;
   HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
@@ -1885,8 +1885,6 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret);
   
   // 补充参数
-  // 设置 dataType
-  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
   ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
@@ -1941,8 +1939,6 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set rank_size[%d] failed.", ret, rankSize),
       ret);
 
-  // 设置 DataCount
-  u64 count = 0;
   ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
   HCCL_INFO("GetCountFromOpDesc count[%d]", count);
   

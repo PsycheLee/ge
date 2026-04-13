@@ -284,7 +284,8 @@ HcclResult HcceReduceScatterGraphMode(void *sendBuf, void *recvBuf, uint64_t rec
                                                                        group, stream, tag, streams, streamCount,
                                                                        scratchMemAddr, scratchMemSize);
 }
-HcclResult HcceSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit) {
+HcclResult HcceSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit)
+{
     CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
                 HCCL_E_PARA);
     return DlHcclFunction::get_instance().dlHcclSetAivCoreLimitGraphMode(group, aivCoreLimit);
