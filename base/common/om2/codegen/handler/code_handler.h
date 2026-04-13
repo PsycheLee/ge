@@ -86,8 +86,8 @@ class CodeHandler {
   ExprRef AclrtRecordEvent(Arg event, Arg stream) const { return ast_.Call("aclrtRecordEvent", {event, stream}); }
   ExprRef AclrtResetEvent(Arg event, Arg stream) const { return ast_.Call("aclrtResetEvent", {event, stream}); }
   ExprRef AclrtSetLabel(Arg label, Arg stream) const { return ast_.Call("aclrtSetLabel", {label, stream}); }
-  ExprRef AclrtStreamActive(Arg active_stream, Arg stream) const {
-    return ast_.Call("aclrtStreamActive", {active_stream, stream});
+  ExprRef AclrtActiveStream(Arg active_stream, Arg stream) const {
+    return ast_.Call("aclrtActiveStream", {active_stream, stream});
   }
   ExprRef AclrtRecordNotify(Arg notify, Arg stream) const { return ast_.Call("aclrtRecordNotify", {notify, stream}); }
   ExprRef AclrtWaitAndResetNotify(Arg notify, Arg stream, Arg timeout) const {

@@ -70,7 +70,7 @@ Status StreamActiveTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &it
   auto stream = ast_.Var("aclrtStream", "stream");
   items.push_back(ast_.DefineFunction("KernelStreamActiveDistribute", {op_name, active_stream, stream}, "aclError", {
       ChkRt(RtSetTaskTag(op_name)),
-      ChkStatus(AclrtStreamActive(active_stream, stream)),
+      ChkStatus(AclrtActiveStream(active_stream, stream)),
       ast_.Return("ACL_SUCCESS"),
   }));
   return SUCCESS;
