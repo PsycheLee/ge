@@ -20,7 +20,7 @@
 #include "common/debug/ge_log.h"
 #include "framework/common/ge_visibility.h"
 #include "runtime/subscriber/executor_subscriber_c.h"
-#include "runtime/base.h"
+#include "runtime/rt_external.h"
 #include "aprof_pub.h"
 #include "common/checker.h"
 #include "graph/gnode.h"
