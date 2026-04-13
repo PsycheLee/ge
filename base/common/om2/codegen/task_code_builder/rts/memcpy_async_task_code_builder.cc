@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/memcpy_async_task_code_builder.cc
 #include "memcpy_async_task_code_builder.h"
 
 #include <cinttypes>
@@ -106,19 +105,6 @@ Status MemcpyAsyncTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &ite
           ChkRt(RtGeneralCtrl(inputs[0].Addr(), ast_.StaticCast("uint32_t", 7), 0)),
           ast_.Return("ACL_SUCCESS"),
       }));
-=======
-#include "memcpy_async_task_code_handler.h"
-#include "common/om2/codegen/handler/task_code_handler_factory.h"
-
-namespace ge {
-Status MemcpyAsyncTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items) {
-  (void)items;
-  return SUCCESS;
-}
-
-Status MemcpyAsyncTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &items) {
-  (void)items;
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/rts/memcpy_async_task_code_handler.cc
   return SUCCESS;
 }
 

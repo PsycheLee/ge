@@ -14,21 +14,21 @@
 #include "common/om2/codegen/task_code_builder/task_code_builder.h"
 
 namespace ge {
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/stream_switch_task_code_builder.h
 constexpr size_t kTrueBranchStreamNum_1 = 1U;
 
 class StreamSwitchTaskCodeBuilder : public TaskCodeBuilder {
  public:
   using TaskCodeBuilder::TaskCodeBuilder;
   Status Contribute(TaskSemanticContributeContext &context) override;
-=======
-class StreamSwitchTaskCodeHandler : public TaskCodeHandler {
- public:
-  using TaskCodeHandler::TaskCodeHandler;
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/rts/stream_switch_task_code_handler.h
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
+
+ private:
+  std::vector<AddrSemantic> input_addr_nodes_;
+  uint32_t true_stream_id_{0U};
+  uint32_t cond_ = 0U;
+  int64_t data_type_ = 0;
 };
 }  // namespace ge
 
