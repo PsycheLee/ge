@@ -780,18 +780,10 @@ bool IsInferShapeV2Registered(const ge::OpDescPtr &op_desc) {
   }
 
   const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
-  if (functions == nullptr) {
-    GELOGI("[%s][%s] Registry functions is null.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
-    return false;
-  }
-
-  if ((functions->infer_shape == nullptr) && (ge::ShapeInferenceRule::FromOpDesc(op_desc) == nullptr)) {
-    GELOGI(
-      "[%s][%s] Infer shape is null.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
-    return false;
-  }
-
-  return true;
+  const bool is_infer_func_reg = (functions != nullptr) && (functions->infer_shape != nullptr);
+  const bool is_rule_reg = (ge::ShapeInferenceRule::FromOpDesc(op_desc) == nullptr);
+  GELOGI("*********** thj IsInferShapeV2Registered %s, %d, %d", op_desc->GetNamePtr(), is_infer_func_reg, is_rule_reg);
+  return is_infer_func_reg || is_rule_reg;
 }
 
 
