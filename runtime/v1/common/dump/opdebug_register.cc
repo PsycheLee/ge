@@ -85,6 +85,7 @@ Status OpdebugRegister::CreateOpDebugTaskByStream(aclrtStream const stream, cons
   op_debug_task = MakeUnique<OpDebugTask>();
   GE_CHECK_NOTNULL(op_debug_task);
   const auto memory_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, kOpDebugMemorySize);
+  GELOGD("20260415 -------------- CreateOpDebugTaskByStream  memory_type :%u", memory_type);
   GE_CHK_RT_RET(rtMalloc(&op_debug_task->op_debug_addr_, kOpDebugMemorySize, memory_type, GE_MODULE_NAME_U16));
   GE_CHK_RT_RET(rtDebugRegisterForStream(stream, op_debug_mode, op_debug_task->op_debug_addr_,
                                          &op_debug_task->debug_stream_id_, &op_debug_task->debug_task_id_));
