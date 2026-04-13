@@ -8,24 +8,18 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "hccl_task_code_generator.h"
-#include "common/om2/codegen/code_generator_factory.h"
+#ifndef GE_RUNTIME_OM2_OM2_EXECUTOR_UTILS_H_
+#define GE_RUNTIME_OM2_OM2_EXECUTOR_UTILS_H_
+
+#include <string>
+
+#include "ge/ge_api_types.h"
 
 namespace ge {
-Status HcclTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  (void)context;
-  return SUCCESS;
-}
-
-Status HcclTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
-  (void)context;
-  return SUCCESS;
-}
-
-int64_t HcclTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {
-  const auto &hccl_def = task_def.kernel_hccl();
-  return static_cast<int64_t>(hccl_def.op_index());
-}
-
-REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_HCCL, HcclTaskCodeGenerator);
+namespace om2 {
+Status CreateOm2WorkspaceDir(std::string &ws_dir);
+Status RmOm2WorkspaceDir(const std::string &ws_dir);
+}  // namespace om2
 }  // namespace ge
+
+#endif  // GE_RUNTIME_OM2_OM2_EXECUTOR_UTILS_H_
