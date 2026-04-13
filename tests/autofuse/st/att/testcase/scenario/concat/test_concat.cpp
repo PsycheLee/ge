@@ -38,6 +38,7 @@ static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::Fuse
     return false;
   }
   tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
   return true;
 }
 
@@ -364,14 +365,14 @@ using namespace att::test;
 
 namespace {
 // 编译命令常量
-const std::string kCompileCmd = "g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp "
+const std::string kCompileCmd = "g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp "
                                 "-o tiling_func_main_concat -I ./ -DSTUB_LOG";
 const std::string kCompileDebugCmd = "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp "
-                                     "-o tiling_func_main_concat -I ./ -DSTUB_LOG";
-const std::string kCompileAllCmd = "g++ tiling_func_main_concat.cpp Concat_*_tiling_func.cpp "
+                                     "tiling_solver_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG";
+const std::string kCompileAllCmd = "g++ tiling_func_main_concat.cpp Concat_*_tiling_func.cpp tiling_solver_func.cpp "
                                    "-o tiling_func_main_concat -I ./ -DSTUB_LOG";
 const std::string kCompileEmptyCmd = "g++ tiling_func_main_concat_empty.cpp Concat_tiling_func.cpp "
-                                     "-o tiling_func_main_concat_empty -I ./ -DSTUB_LOG";
+                                     "tiling_solver_func.cpp -o tiling_func_main_concat_empty -I ./ -DSTUB_LOG";
 }  // namespace
 
 class STestGenConcat : public ::testing::Test {

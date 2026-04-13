@@ -27,6 +27,12 @@ std::string RemoveAutoFuseTilingHeadGuards(const std::string &input);
 // 为文件添加头文件宏保护
 void AddHeaderGuardToFile(const std::string &file_name, const std::string &macro_name);
 
+// 从已有的 stable_solver_files map 写入文件到当前目录
+void WriteStableSolverFiles(const std::map<std::string, std::string> &stable_solver_files);
+
+// 独立生成 stable solver 文件并写入当前目录（用于旧 TilingCodeGenerator 路径）
+void GenerateAndWriteStableSolverFiles();
+
 }  // namespace test
 }  // namespace att
 

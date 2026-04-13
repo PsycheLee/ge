@@ -110,6 +110,7 @@ inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_re
   // 拼接tiling函数
   std::string tiling_func;
   att::test::CombineTilings(split_result.nonstable_files, tiling_func);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
 
   // 写入tiling函数到文件
   std::ofstream oss;
@@ -267,6 +268,8 @@ inline void CleanupTestArtifacts() {
   (void)system("rm -f ./op_log.h ./autofuse_tiling_func_common.h");
   // 删除日志文件
   (void)system("rm -f *.log");
+  // 删除 stable solver 文件
+  (void)system("rm -f ./tiling_solver_types.h ./tiling_solver_class.h ./tiling_solver_func.cpp");
   // 删除生成的二进制文件
   (void)system("rm -f ./tiling_func_main ./tiling_func_main_concat ./tiling_func_main_transpose ./tiling_func_main_softmax");
   // 删除生成的tiling data和func文件

@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "ascir_ops.h"
+#include "common_gen_utils.h"
 #include "common/autofuse_config/auto_fuse_config.h"
 #include "ascendc_ir_core/ascendc_ir_def.h"
 #include "base/att_const_values.h"
@@ -68,11 +69,9 @@ bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedSchedu
     return false;
   }
   tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
   return true;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 辅助：构建一个 Concat ND 图（复用 test_concat.cpp 中已有的图构建工具）
+}（复用 test_concat.cpp 中已有的图构建工具）
 // ─────────────────────────────────────────────────────────────────────────────
 
 void BuildGraphAndAddToGroup(uint32_t tiling_key, const std::string &graph_name,

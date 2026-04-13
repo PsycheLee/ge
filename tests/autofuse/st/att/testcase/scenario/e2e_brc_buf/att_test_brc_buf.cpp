@@ -322,8 +322,10 @@ TEST_F(TestBrcBuf, case_01) {
       std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
+  att::test::GenerateAndWriteStableSolverFiles();
 
-  ret = std::system("g++ tiling_func_main_brc.cpp BrcBuf_*_tiling_func.cpp -o tiling_func_main_brc -I ./ -DSTUB_LOG");
+  ret = std::system("g++ tiling_func_main_brc.cpp BrcBuf_*_tiling_func.cpp tiling_solver_func.cpp "
+                    "-o tiling_func_main_brc -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_brc");

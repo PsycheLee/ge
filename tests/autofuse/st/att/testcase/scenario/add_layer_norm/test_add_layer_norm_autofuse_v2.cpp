@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include "common_gen_utils.h"
 #include <iostream>
 #include "gtest/gtest.h"
 #include "base/att_const_values.h"
@@ -36,6 +37,7 @@ static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::Fuse
     return false;
   }
   tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
   return true;
 }
 
@@ -233,8 +235,8 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder)
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
   BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func_*_3.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func_*_3.cpp "
+      "tiling_solver_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./",
       "./tiling_func_main_add_layer_norm_autofuse");
 }
 std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
@@ -379,7 +381,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_gr
             ResultCheckerUtils::DefineCheckerFunction() + kGroupParallelTilingMain);
   CopyStubArtifacts();
   BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp tiling_solver_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./",
       "./tiling_func_main_add_layer_norm_autofuse");
 }
@@ -412,7 +414,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_uniq_grou
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm.cpp"));
   BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "g++ tiling_func_main_add_layer_norm.cpp add_layer_norm_autofuse_*_tiling_func.cpp tiling_solver_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
 }
@@ -453,7 +455,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_reuse_sol
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_reuse_solver.cpp"));
   BuildAndRunBinary(
-      "g++ -g -O0 tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "g++ -g -O0 tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_*_tiling_func.cpp tiling_solver_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
@@ -501,7 +503,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
   BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp tiling_solver_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
@@ -547,7 +549,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
   ret = std::system("sed -i '/schedule0_g1_tiling_data/d' ./tiling_func_main_add_layer_norm_sche.cpp");
   EXPECT_EQ(ret, 0);
   BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp tiling_solver_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
@@ -589,7 +591,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_high_perf_choose_first
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
   BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp tiling_solver_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
@@ -632,7 +634,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_high_perf_choose_secon
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
   BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp tiling_solver_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
@@ -731,7 +733,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, case_axes_reorder_by_env)
 
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm.cpp"));
   BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm "
+      "g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp tiling_solver_func.cpp -o tiling_func_main_add_layer_norm "
       "-I ./ -DSTUB_LOG",
       "./tiling_func_main_add_layer_norm");
   unsetenv("AUTOFUSE_DFX_FLAGS");

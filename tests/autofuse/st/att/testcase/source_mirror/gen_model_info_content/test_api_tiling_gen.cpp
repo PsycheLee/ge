@@ -42,6 +42,7 @@ static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::Fuse
     return false;
   }
   tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
   return true;
 }
 
@@ -576,7 +577,7 @@ int32_t CopyStubsAndCompile(const std::string &main_cpp, const std::string &tili
           .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
           .c_str());
   EXPECT_EQ(ret, 0);
-  std::string cmd = "g++ " + main_cpp + " " + tiling_cpp + " -o " + output_bin + " -I ./ -DSTUB_LOG";
+  std::string cmd = "g++ " + main_cpp + " " + tiling_cpp + " tiling_solver_func.cpp -o " + output_bin + " -I ./ -DSTUB_LOG";
   ret = std::system(cmd.c_str());
   EXPECT_EQ(ret, 0);
   return std::system(("./" + output_bin).c_str());
@@ -646,8 +647,8 @@ int32_t CopyAndRunTransposeTest() {
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
+      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp tiling_solver_func.cpp "
+      "-o tiling_func_main_transpose -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_transpose");
   return ret;
@@ -743,8 +744,8 @@ int main() {
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   GE_ASSERT_TRUE(ret == 0);
   ret = std::system(
-      "g++ tiling_func_main.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
-      "-DSTUB_LOG");
+      "g++ tiling_func_main.cpp flash_softmax_tiling_func.cpp tiling_solver_func.cpp "
+      "-o tiling_func_main_softmax -I ./ -DSTUB_LOG");
   GE_ASSERT_TRUE(ret == 0);
   ret = std::system("./tiling_func_main_softmax > softmax_tiling.log");
   GE_ASSERT_TRUE(ret == 0);

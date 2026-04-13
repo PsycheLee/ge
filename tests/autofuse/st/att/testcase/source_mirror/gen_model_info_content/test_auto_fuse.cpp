@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <iostream>
 #include <fstream>
 #include "gtest/gtest.h"
@@ -43,6 +44,7 @@ bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedSchedu
     return false;
   }
   tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
   return true;
 }
 
@@ -256,7 +258,7 @@ TEST_F(TestAutoFuse, casev2) {
   EXPECT_EQ(ret, 0);
 
   ret = std::system(
-      "g++ tiling_func_main_auto_fuse.cpp OpTest4_*_tiling_func.cpp -I ./ "
+      "g++ tiling_func_main_auto_fuse.cpp OpTest4_*_tiling_func.cpp tiling_solver_func.cpp -I ./ "
       "-o tiling_func_main_autofuse -g");
   EXPECT_EQ(ret, 0);
 

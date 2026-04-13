@@ -16,6 +16,7 @@
 #include "base/att_const_values.h"
 #include "gen_tiling_impl.h"
 #include "common/st_scenario_utils.h"
+#include "common_gen_utils.h"
 #include "test_common_utils.h"
 
 using namespace att;
@@ -516,8 +517,9 @@ TEST_F(TestGenModelInfo, OptionTest05)
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
+  att::test::GenerateAndWriteStableSolverFiles();
 
-  ret = std::system("g++ tiling_func_main_fa.cpp FA_tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  ret = std::system("g++ tiling_func_main_fa.cpp FA_tiling_func.cpp tiling_solver_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_fa");
