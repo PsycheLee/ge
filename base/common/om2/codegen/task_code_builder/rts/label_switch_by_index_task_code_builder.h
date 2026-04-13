@@ -8,34 +8,26 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/label_switch_by_index_task_code_builder.h
 #ifndef AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_BUILDER_RTS_LABEL_SWITCH_BY_INDEX_TASK_CODE_BUILDER_H_
 #define AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_BUILDER_RTS_LABEL_SWITCH_BY_INDEX_TASK_CODE_BUILDER_H_
-=======
-#ifndef AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_LABEL_SWITCH_BY_INDEX_TASK_CODE_GENERATOR_H_
-#define AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_LABEL_SWITCH_BY_INDEX_TASK_CODE_GENERATOR_H_
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/rts/label_switch_by_index_task_code_handler.h
 
 #include "common/om2/codegen/task_code_builder/task_code_builder.h"
 
 namespace ge {
 class LabelSwitchByIndexTaskCodeBuilder : public TaskCodeBuilder {
  public:
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/label_switch_by_index_task_code_builder.h
   using TaskCodeBuilder::TaskCodeBuilder;
   Status Contribute(TaskSemanticContributeContext &context) override;
   Status RenderInitResource(std::vector<BodyItem> &items) override;
-=======
-  using TaskCodeHandler::TaskCodeHandler;
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/rts/label_switch_by_index_task_code_handler.h
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
+
+ private:
+  std::vector<AddrSemantic> input_addr_nodes_;
+  uint32_t branch_max_{0U};
+  std::vector<uint32_t> label_idx_list_;
 };
 }  // namespace ge
 
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/label_switch_by_index_task_code_builder.h
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_BUILDER_RTS_LABEL_SWITCH_BY_INDEX_TASK_CODE_BUILDER_H_
-=======
-#endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_LABEL_SWITCH_BY_INDEX_TASK_CODE_GENERATOR_H_
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/rts/label_switch_by_index_task_code_handler.h

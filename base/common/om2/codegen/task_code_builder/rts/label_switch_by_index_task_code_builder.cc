@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/label_switch_by_index_task_code_builder.cc
 #include "label_switch_by_index_task_code_builder.h"
 
 #include <algorithm>
@@ -84,19 +83,6 @@ Status LabelSwitchByIndexTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode 
       ChkStatus(AclrtSwitchLabelByIndex(ptr, max_value, label_list, stream)),
       ast_.Return("ACL_SUCCESS"),
   }));
-=======
-#include "label_switch_by_index_task_code_handler.h"
-#include "common/om2/codegen/handler/task_code_handler_factory.h"
-
-namespace ge {
-Status LabelSwitchByIndexTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items) {
-  (void)items;
-  return SUCCESS;
-}
-
-Status LabelSwitchByIndexTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &items) {
-  (void)items;
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/rts/label_switch_by_index_task_code_handler.cc
   return SUCCESS;
 }
 

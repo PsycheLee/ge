@@ -12,11 +12,7 @@
 #include "common/om2/codegen/task_code_builder_factory.h"
 
 namespace ge {
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/end_graph_task_code_builder.cc
 Status EndGraphTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
-=======
-Status EndGraphTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/rts/end_graph_task_code_handler.cc
   FillTaskSemanticHeader(context, header_);
   return SUCCESS;
 }
