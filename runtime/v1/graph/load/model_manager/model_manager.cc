@@ -375,6 +375,7 @@ Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_no
       };
       GE_ASSERT_SUCCESS(ge_tensor.SetData(static_cast<uint8_t *>(mem_block->GetAddr()), ret_tensor_size[i],
                                           deleter));
+      ge_tensor.MutableTensorDesc().SetPlacement(ge::kPlacementDevice);
       GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
              mem_block->GetAddr(), ret_tensor_size[i]);
       outputs.emplace_back(std::move(ge_tensor));
