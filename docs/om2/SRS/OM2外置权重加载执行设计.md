@@ -16,15 +16,9 @@
 
 在本方案中，`constants.json` 中 consts 条目的组织形式分如下两种大的场景。
 
-1. 内置权重场景，如下：
 ```json
 {
-   "weight_size": 381634
-}
-```
-1. 外置权重场景，包括单个和多个外置权重文件的情况，如下：
-```json
-{
+  "weight_size": 381634,
   "consts": {
       "const_0": {
           "op_name": "fc1_weight",
