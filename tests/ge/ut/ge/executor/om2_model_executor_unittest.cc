@@ -20,7 +20,7 @@
 
 #include "framework/runtime/om2_model_executor.h"
 #include "common/env_path.h"
-#include "common/helper/om2/zip_archive.h"
+#include "common/helper/om2/zip_archive_writer.h"
 #include "common/path_utils.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"

@@ -17,15 +17,15 @@
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
 #include "ge/ge_error_codes.h"
-#include "common/helper/om2/om2_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph_metadef/common/ge_common/util.h"
 #include "runtime/mem.h"
-#include "common/helper/om2/zip_archive.h"
 #include "common/helper/om2/json_file.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "file_const_loader.h"
+#include "om2_executor_utils.h"
 #include "om2_file_utils.h"
+#include "zip_archive_reader.h"
 
 namespace gert {
 namespace {
@@ -239,7 +239,7 @@ class Om2ModelExecutor::Impl {
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
 
-    GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
+    GE_ASSERT_SUCCESS(ge::om2::CreateOm2WorkspaceDir(ws_dir_));
     ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
     if (!archive.IsGood()) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -430,7 +430,7 @@ class Om2ModelExecutor::Impl {
     }
     ReleaseOwnedMemory();
     if (mmAccess2(ws_dir_.c_str(), M_F_OK) == EN_OK) {
-      ge::Om2Utils::RmOm2WorkspaceDir(ws_dir_);
+      ge::om2::RmOm2WorkspaceDir(ws_dir_);
     }
   }
 

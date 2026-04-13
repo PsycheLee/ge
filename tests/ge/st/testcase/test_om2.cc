@@ -10,6 +10,7 @@
 
 #include "framework/common/helper/om2_package_helper.h"
 #include "file_utils.h"
+#include "runtime/om2/zip_archive_reader.h"
 #include <gtest/gtest.h>
 #include <filesystem>
 #include <fstream>

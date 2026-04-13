@@ -9,7 +9,8 @@
  */
 
 #include "framework/common/helper/model_save_helper.h"
-#include "common/helper/om2/zip_archive.h"
+#include "common/helper/om2/zip_archive_writer.h"
+#include "runtime/om2/zip_archive_reader.h"
 #include "common/om2/codegen/om2_codegen_types.h"
 #define private public
 #include "framework/common/helper/om2_package_helper.h"

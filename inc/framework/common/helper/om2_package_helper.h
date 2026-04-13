@@ -12,7 +12,7 @@
 #define INC_FRAMEWORK_COMMON_HELPER_OM2_PACKAGE_HELPER_H
 
 #include "framework/common/helper/model_save_helper.h"
-#include "common/helper/om2/zip_archive.h"
+#include "common/helper/om2/zip_archive_writer.h"
 #include "common/om2/codegen/om2_codegen_types.h"
 #include <memory>
 

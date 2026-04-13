@@ -12,7 +12,7 @@
 #include "framework/common/helper/model_save_helper_factory.h"
 #include "common/ge_common/ge_types.h"
 #include "common/ge_common/string_util.h"
-#include "common/helper/om2/zip_archive.h"
+#include "common/helper/om2/zip_archive_writer.h"
 #include "common/helper/om2/om2_package_contants.h"
 #include "common/helper/om2/json_file.h"
 #include "common/om2/codegen/om2_codegen.h"

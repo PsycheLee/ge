@@ -817,6 +817,7 @@ target_link_libraries(ut_libge_common_utest
     symengine
     slice
     ge_graph_dsl
+    om2_executor
     ge_compiler
     ge_runner
     ge_executor_shared
