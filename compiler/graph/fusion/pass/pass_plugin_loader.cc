@@ -12,13 +12,8 @@
 
 #include <cstdlib>
 #include <mutex>
-#include <set>
-#include <string>
-#include <utility>
-#include <vector>
 
 #include "framework/common/debug/ge_log.h"
-#include "framework/common/string_util.h"
 #include "register/custom_pass_helper.h"
 #include "python_fusion_base_pass_pybind_bridge.h"
 
@@ -27,42 +22,9 @@ namespace fusion {
 namespace {
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
 
-std::vector<std::string> SplitAndTrim(const std::string &raw_value, const char_t delimiter) {
-  std::vector<std::string> values;
-  if (raw_value.empty()) {
-    return values;
-  }
-  for (auto item : ge::StringUtils::Split(raw_value, delimiter)) {
-    ge::StringUtils::Trim(item);
-    if (!item.empty()) {
-      values.emplace_back(std::move(item));
-    }
-  }
-  return values;
-}
-
-std::string JoinStrings(const std::vector<std::string> &items, const std::string &delimiter) {
-  return ge::StrJoin(items.begin(), items.end(), delimiter);
-}
-
 bool NeedLoadPythonPasses() {
   const auto *env_value = std::getenv(kEnvPythonPassPath);
   return (env_value != nullptr) && (*env_value != '\0');
-}
-
-std::string GetNormalizedPythonPassEnvValue() {
-  const auto *env_value = std::getenv(kEnvPythonPassPath);
-  if ((env_value == nullptr) || (*env_value == '\0')) {
-    return "";
-  }
-  return JoinStrings(SplitAndTrim(env_value, ':'), ":");
-}
-
-std::string BuildPythonPassPluginSignature() {
-  if (!NeedLoadPythonPasses()) {
-    return "";
-  }
-  return GetNormalizedPythonPassEnvValue();
 }
 
 class PassPluginLoader {
@@ -75,23 +37,21 @@ class PassPluginLoader {
   Status Load() {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    if (!custom_pass_loaded_) {
+    if (!cpp_pass_loaded_) {
       const auto ret = CustomPassHelper::Instance().Load();
       if (ret != SUCCESS) {
-        GELOGE(ret, "Load legacy custom pass plugins failed.");
+        GELOGE(ret, "Load C++ custom pass plugins failed.");
         return ret;
       }
-      custom_pass_loaded_ = true;
+      cpp_pass_loaded_ = true;
     }
 
-    const auto signature = BuildPythonPassPluginSignature();
-    if ((!signature.empty()) && (loaded_python_plugin_signatures_.find(signature) == loaded_python_plugin_signatures_.cend())) {
+    if (!python_pass_loaded_ && NeedLoadPythonPasses()) {
       const auto ret = RegisterPythonFusionBasePassesFromPlugin();
       if (ret != SUCCESS) {
-        GELOGE(ret, "Load python fusion base pass plugins failed.");
+        GELOGE(ret, "Load Python fusion base pass plugins failed.");
         return ret;
       }
-      (void)loaded_python_plugin_signatures_.emplace(signature);
       python_pass_loaded_ = true;
     }
     return SUCCESS;
@@ -101,23 +61,21 @@ class PassPluginLoader {
     std::lock_guard<std::mutex> lock(mutex_);
     if (python_pass_loaded_) {
       UnloadPythonFusionBasePasses();
-      loaded_python_plugin_signatures_.clear();
       python_pass_loaded_ = false;
     }
 
-    if (!custom_pass_loaded_) {
+    if (!cpp_pass_loaded_) {
       return SUCCESS;
     }
 
-    custom_pass_loaded_ = false;
+    cpp_pass_loaded_ = false;
     return CustomPassHelper::Instance().Unload();
   }
 
  private:
   std::mutex mutex_;
-  bool custom_pass_loaded_{false};
+  bool cpp_pass_loaded_{false};
   bool python_pass_loaded_{false};
-  std::set<std::string> loaded_python_plugin_signatures_;
 };
 }  // namespace
 
