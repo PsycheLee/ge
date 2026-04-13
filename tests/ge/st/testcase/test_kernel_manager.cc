@@ -84,6 +84,7 @@ TEST_F(TestKernelManager, test_aicore_kernel_register) {
 }
 
 TEST_F(TestKernelManager, test_aicore_kernel_with_atomic_register_and_get_func) {
+  dlog_setlevel(-1, 0, 1);
   ModelKernelHandlesManager kernel_manager;
   auto aicore_kernel_handle = kernel_manager.GetKernelHandle(KernelHandleType::kAicore);
   EXPECT_NE(aicore_kernel_handle, nullptr);
@@ -138,6 +139,7 @@ TEST_F(TestKernelManager, test_aicore_kernel_with_atomic_register_and_get_func) 
   EXPECT_NE(atomic_func_handle, nullptr);
   EXPECT_EQ(kernel_manager.ClearAllHandle(), SUCCESS);
   EXPECT_EQ(KernelHandlesManager::global_bin_store_.size(), 0);
+  dlog_setlevel(-1, 3, 0);
 }
 
 TEST_F(TestKernelManager, test_aicpu_kernel_register_and_get_func) {
