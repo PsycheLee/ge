@@ -3344,8 +3344,9 @@ void SetupTwoInputNoTilingNodes(const ComputeGraph::Vistor<NodePtr> &all_nodes) 
   }
 }
 
-// 封装两输入图的构建与序列化，避免 TEST_F 函数体过长
-ModelData CreateTwoInputNoTilingModelData() {
+// 封装两输入图的构建与序列化，避免 TEST_F 函数体过长。
+// model_buffer_out 由调用方持有，确保 ModelData 中的裸指针在整个测试期间有效。
+ModelData CreateTwoInputNoTilingModelData(ModelBufferData &model_buffer_out) {
   auto add = OP_CFG(ADD).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
   auto data0 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(ATTR_NAME_INDEX, 0);
   auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(ATTR_NAME_INDEX, 1);
@@ -3374,18 +3375,19 @@ ModelData CreateTwoInputNoTilingModelData() {
 
   ModelHelper model_helper;
   model_helper.SetSaveMode(false);
-  ModelBufferData model_buffer;
   EXPECT_TRUE(tbe_kernel_store.Build());
   ge_model->SetTBEKernelStore(tbe_kernel_store);
-  EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "file_name_prefix", model_buffer), SUCCESS);
-  return ModelData{model_buffer.data.get(), static_cast<uint32_t>(model_buffer.length), 0, "", ""};
+  EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "file_name_prefix", model_buffer_out), SUCCESS);
+  return ModelData{model_buffer_out.data.get(), static_cast<uint32_t>(model_buffer_out.length), 0, "", ""};
 }
 }  // namespace
 
 // 覆盖 LoadWithHardwareQueue 中 input_queue_attrs_.size() > 1 的帧对齐分支
 // 两路输入队列触发 RT_DQS_TASK_FRAME_ALIGN 任务发射
 TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
-  const ModelData model_data = CreateTwoInputNoTilingModelData();
+  // model_buffer 必须与 model_data 同生命周期，ModelData 只持有裸指针
+  ModelBufferData model_buffer;
+  const ModelData model_data = CreateTwoInputNoTilingModelData(model_buffer);
   // 两路输入队列：size() > 1 → LoadWithHardwareQueue 发射 RT_DQS_TASK_FRAME_ALIGN
   // SetMemQueueEntityType(1) 使 rtMemQueueQuery 返回非零 entity_type，
   // 令 SetQueueType() 设置 is_hw_q_ = true，
