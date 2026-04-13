@@ -775,6 +775,7 @@ Status CaffeModelParser::ParseOpParam(const domi::caffe::LayerParameter &layer, 
   if (parse_param_func == nullptr) {
     // Parsing weight information through opparser
     status = op_parser->ParseParams(&layer, op);
+    GELOGI("[HAHA] parse_param_func is null, layer_type[%s], op_type[%s]", op_type, op->GetType().c_str());
   } else {
     // The custom op defined by customer deals with parse params separately
     std::shared_ptr<ge::CaffeCustomParserAdapter> caffe_custom_op_parser =
