@@ -82,9 +82,9 @@ class PythonFusionBasePassBridgeLoader {
     if ((api_ != nullptr) && (api_->reset_bridge_state != nullptr)) {
       api_->reset_bridge_state();
     }
-    // embedded CPython + pybind11 在同一进程内反复 finalize/dlopen 容易触发
-    // 线程状态和静态对象析构时序问题。这里仅按轮清空 bridge/runtime 状态，
-    // 保持 bridge so 与解释器在进程内常驻，由进程退出时统一回收。
+    // 清空 bridge/runtime 状态并 dlclose bridge so
+    // 注意：Python 解释器不在中间 finalize（避免 CAPI 问题），
+    // 由进程退出时统一回收
     api_ = nullptr;
     if (handle_ != nullptr) {
       (void)dlclose(handle_);
