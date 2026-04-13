@@ -10,6 +10,8 @@
 
 #include "common/om2/codegen/handler/file_code_handler/resources_file_code_handler.h"
 
+#include "common/om2/codegen/handler/task_code_handler/task_code_handler.h"
+
 namespace ge {
 
 ResourcesFileCodeHandler::ResourcesFileCodeHandler(AstBuildContext &ast) : Om2ModelClassCodeHandler(ast) {}
@@ -58,7 +60,8 @@ MethodDef *ResourcesFileCodeHandler::BuildOm2ModelDestructor() {
   });
 }
 
-MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document &om2_doc) {
+MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(
+    const Om2Document &om2_doc, const std::vector<TaskCodeHandlerPtr> &task_code_handlers) {
   std::vector<BodyItem> body = {
       ast_.Comment("1. 创建 model"),
       ChkStatus(AclmdlRIBuildBegin(model_handle_.Addr(), 0)),
@@ -99,6 +102,10 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document 
     body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < static_cast<int>(runtime.label_num), ast_.PreInc(i), {
         ChkStatus(AclrtCreateLabel(label_list_[i].Addr())),
     }));
+  }
+  for (const auto &task_code_handler : task_code_handlers) {
+    GE_ASSERT_NOTNULL(task_code_handler);
+    GE_ASSERT_SUCCESS(task_code_handler->RenderInitResource(body));
   }
   body.emplace_back(args_table_.Attr("Init")());
   body.emplace_back(ast_.Return("ACL_SUCCESS"));

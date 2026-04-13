@@ -671,6 +671,8 @@ aclError Om2Model::InitResources() {
   for (size_t i = 0; (i < 3); ++i) {
     OM2_CHK_STATUS(aclrtCreateLabel(&label_list_[i]));
   }
+  OM2_CHK_STATUS(CreateLabelListForLabelSwitch(6, {1, 2}));
+  OM2_CHK_STATUS(CreateLabelListForLabelGotoEx(11, 0));
   args_table_.Init();
   return ACL_SUCCESS;
 }

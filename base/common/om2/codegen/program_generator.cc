@@ -98,7 +98,7 @@ Status ProgramGenerator::GenerateResourcesSource() {
   std::vector<DeclNode *> resources_items = {
       resources_handler.BuildOm2ModelConstructor(om2_doc_),
       resources_handler.BuildOm2ModelDestructor(),
-      resources_handler.BuildInitResourcesMethod(om2_doc_),
+      resources_handler.BuildInitResourcesMethod(om2_doc_, task_code_handler_list_),
       resources_handler.BuildReleaseResourcesMethod(om2_doc_),
   };
   if (om2_doc_.runtime.has_label_switch) {

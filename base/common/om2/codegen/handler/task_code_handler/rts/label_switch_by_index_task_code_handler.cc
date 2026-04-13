@@ -67,7 +67,7 @@ Status LabelSwitchByIndexTaskCodeHandler::RenderDistribution(std::vector<BodyIte
   items.push_back(ChkStatus(ast_.Call("KernelLabelSwitchByIndexDistribute", {
       input_addr_nodes_[0].symbol_hint,
       static_cast<int64_t>(branch_max_),
-      aclrt_label_list_[static_cast<int>(header_.op_index)],
+      label_switch_label_list_[static_cast<int>(header_.op_index)],
       stream_list_[static_cast<int>(header_.stream_id)],
   })));
   return SUCCESS;
