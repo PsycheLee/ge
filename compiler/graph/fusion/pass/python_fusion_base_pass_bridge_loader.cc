@@ -87,6 +87,23 @@ class PythonFusionBasePassBridgeLoader {
     PassRegistry::GetInstance().ClearPythonPasses();
   }
 
+  void ShutdownForProcess() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if ((api_ != nullptr) && (api_->shutdown_bridge != nullptr)) {
+      api_->shutdown_bridge();
+    }
+    // 进程级 shutdown 后再显式 dlclose bridge so，
+    // 既满足资源释放要求，也避免每轮业务 Unload 都热卸载 bridge。
+    api_ = nullptr;
+    if (handle_ != nullptr) {
+      if (dlclose(handle_) != 0) {
+        GELOGW("Close python fusion base bridge library failed: %s", dlerror());
+      }
+      handle_ = nullptr;
+    }
+    loaded_path_.clear();
+  }
+
  private:
   Status EnsureLoaded() {
     if (api_ != nullptr) {
@@ -116,7 +133,8 @@ class PythonFusionBasePassBridgeLoader {
       }
       const auto *api = get_api();
       if ((api == nullptr) || (api->abi_version != kPythonFusionBasePassBridgeAbiVersion) ||
-          (api->register_fusion_base_passes == nullptr) || (api->reset_bridge_state == nullptr)) {
+          (api->register_fusion_base_passes == nullptr) || (api->reset_bridge_state == nullptr) ||
+          (api->shutdown_bridge == nullptr)) {
         GELOGW("Python fusion base bridge api is invalid from [%s].", candidate.c_str());
         (void)dlclose(handle);
         continue;
@@ -144,6 +162,10 @@ Status RegisterPythonFusionBasePassesFromPlugin() {
 
 void UnloadPythonFusionBasePasses() {
   PythonFusionBasePassBridgeLoader::GetInstance().Unload();
+}
+
+void ShutdownPythonFusionBasePassesForProcess() {
+  PythonFusionBasePassBridgeLoader::GetInstance().ShutdownForProcess();
 }
 }  // namespace fusion
 }  // namespace ge

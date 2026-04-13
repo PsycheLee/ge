@@ -367,7 +367,8 @@ graphStatus aclgrphBuildInitialize(std::map<AscendString, AscendString> &global_
 }
 
 void aclgrphBuildFinalize() {
-  (void)fusion::UnloadPassPlugins();
+  // ge_ir_build 生命周期结束时显式关闭 Python bridge so，避免进程退出前长期悬挂。
+  (void)fusion::ShutdownPassPluginsForProcess();
   if (ge::GELib::GetInstance() != nullptr && ge::GELib::GetInstance()->InitFlag()) {
     (void)ge::GELib::GetInstance()->Finalize();
     return;

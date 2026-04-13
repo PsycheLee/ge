@@ -501,7 +501,8 @@ Status GeGenerator::Finalize() {
   if (impl_ == nullptr) {
     return SUCCESS;
   }
-  (void)fusion::UnloadPassPlugins();
+  // GeGenerator::Finalize 对应本轮构建流程结束，这里走进程级 shutdown。
+  (void)fusion::ShutdownPassPluginsForProcess();
   Status ret = impl_->graph_manager_.Finalize();
   if (ret != SUCCESS) {
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_FINALIZE_FAILED, "[Call][Finalize] Graph manager finalize failed.");

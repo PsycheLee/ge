@@ -17,6 +17,7 @@ namespace ge {
 namespace fusion {
 Status RegisterPythonFusionBasePassesFromPlugin();
 void UnloadPythonFusionBasePasses();
+void ShutdownPythonFusionBasePassesForProcess();
 }  // namespace fusion
 }  // namespace ge
 

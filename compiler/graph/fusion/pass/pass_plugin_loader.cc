@@ -72,6 +72,22 @@ public:
     return CustomPassHelper::Instance().Unload();
   }
 
+  Status ShutdownForProcess() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (python_pass_loaded_) {
+      UnloadPythonFusionBasePasses();
+      python_pass_loaded_ = false;
+    }
+    // 进程级 shutdown 额外负责关闭 bridge so。
+    ShutdownPythonFusionBasePassesForProcess();
+
+    if (!cpp_pass_loaded_) {
+      return SUCCESS;
+    }
+    cpp_pass_loaded_ = false;
+    return CustomPassHelper::Instance().Unload();
+  }
+
 private:
   std::mutex mutex_;
   bool cpp_pass_loaded_{false};
@@ -85,6 +101,10 @@ Status LoadPassPlugins() {
 
 Status UnloadPassPlugins() {
   return PassPluginLoader::GetInstance().Unload();
+}
+
+Status ShutdownPassPluginsForProcess() {
+  return PassPluginLoader::GetInstance().ShutdownForProcess();
 }
 }  // namespace fusion
 }  // namespace ge
