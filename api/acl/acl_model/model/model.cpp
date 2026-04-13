@@ -106,18 +106,6 @@ ge::ModelLoadArg ConstructGeModelLoadArg(void *devPtr, size_t memSize, void *wei
     return loadArgs;
 }
 
-gert::Om2ModelLoadArg ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
-    gert::RtSession *rtSession = nullptr, const std::vector<ge::FileConstantMem> &fileConstantMems = {}) {
-    gert::Om2ModelLoadArg loadArgs;
-    loadArgs.work_ptr = workPtr;
-    loadArgs.work_size = workSize;
-    loadArgs.weight_ptr = weightPtr;
-    loadArgs.weight_size = weightSize;
-    loadArgs.rt_session = rtSession;
-    loadArgs.file_constant_mems = fileConstantMems;
-    return loadArgs;
-}
-
 aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
     int32_t deviceId = -1;
     const auto ret = aclrtGetDevice(&deviceId);
