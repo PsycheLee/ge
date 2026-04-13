@@ -74,10 +74,10 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(
     for (uint32_t i = 0U; i < runtime.stream_num; ++i) {
       const auto stream_flag = ast_.Var("uint32_t", "stream" + std::to_string(i) + "_flag");
       body.emplace_back(ast_.VarDecl(stream_flag, runtime.stream_flag_values[i]));
-      body.emplace_back(ChkStatus(
-          AclrtCreateStreamWithConfig(stream_list_[static_cast<int>(i)].Addr(), 0, stream_flag)));
-      body.emplace_back(
-          ChkStatus(AclmdlRIBindStream(model_handle_, stream_list_[static_cast<int>(i)], "ACL_MODEL_STREAM_FLAG_HEAD")));
+      body.emplace_back(ChkRt(RtStreamCreateWithFlags(stream_list_[static_cast<int>(i)].Addr(), 0, stream_flag)));
+      const auto bind_flag = ast_.Var("auto", "bind" + std::to_string(i) + "_flag");
+      body.emplace_back(ast_.VarDecl(bind_flag, runtime.bind_flag_values[i]));
+      body.emplace_back(ChkRt(RtModelBindStream(model_handle_, stream_list_[static_cast<int>(i)], bind_flag)));
     }
     body.emplace_back(ast_.Assign(is_stream_list_bind_, true));
   }

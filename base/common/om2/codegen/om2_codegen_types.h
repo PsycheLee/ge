@@ -55,6 +55,7 @@ struct RuntimeResourceSemantic {
   bool has_label_switch{false};
   bool has_label_goto{false};
   std::vector<std::string> stream_flag_values;
+  std::vector<std::string> bind_flag_values;
 };
 
 struct ModelIoEntry {

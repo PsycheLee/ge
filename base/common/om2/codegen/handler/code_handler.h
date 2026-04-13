@@ -102,6 +102,12 @@ class CodeHandler {
     return ast_.Call("rtStreamSwitchEx", {input_ptr, cond, value_ptr, true_stream, stream, data_type});
   }
   ExprRef RtGeneralCtrl(Arg inputs, Arg size, Arg type) const { return ast_.Call("rtGeneralCtrl", {inputs, size, type}); }
+  ExprRef RtStreamCreateWithFlags(Arg stream, Arg priority, Arg stream_flag) const {
+    return ast_.Call("rtStreamCreateWithFlags", {stream, priority, stream_flag});
+  }
+  ExprRef RtModelBindStream(Arg model, Arg stream, Arg bind_flag) const {
+    return ast_.Call("rtModelBindStream", {model, stream, bind_flag});
+  }
   ExprRef AclrtLaunchKernelV2(Arg func_handle, Arg block_dim, Arg args, Arg args_size, Arg config, Arg stream) const {
     return ast_.Call("aclrtLaunchKernelV2", {func_handle, block_dim, args, args_size, config, stream});
   }
