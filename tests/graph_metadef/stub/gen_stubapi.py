@@ -50,6 +50,7 @@ RETURN_STATEMENTS = {
     'TensorDesc': '    return TensorDesc();',
     'TensorDesc&': '    return *this;',
     'Tensor': '    return Tensor();',
+    'TensorData': '    return TensorData();',
     'Operator&': '    return *this;',
     'GNode': '    return GNode();',
     'GNodePtr': '    return nullptr;',
@@ -647,6 +648,11 @@ class H2CC(object):
                 continue
 
             if self.should_skip_func(line):
+                self.line_index += 1
+                continue
+            # As a special case, tensor_utils.h currently only adds GetTensorMemorySizeInBytesWithAutoPadding to
+            # the stub. Adding it to all stubs would cause memory limits to exceed in the 1911 tiny scene.
+            if "tensor_utils.h" in self.input_file and "GetTensorMemorySizeInBytesWithAutoPadding" not in line:
                 self.line_index += 1
                 continue
 
