@@ -14,8 +14,8 @@ GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关�
 ├── node.py          # Node 类定义
 ├── types.py         # 数据类型定义
 ├── tensor.py        # Tensor 类定义
-|── _attr.py         # 內部属性值类定义
-└── _numeric.py      # 內部数值转换类定义
+├── _attr.py         # 内部属性值类定义
+└── _numeric.py      # 内部数值转换类定义
 ```
 注：下划线开头的为 Python 风格下的对内模块
 
@@ -29,7 +29,7 @@ graph TB
         Tensor[Tensor<br/>张量类]
         DataType[DataType<br/>数据类型枚举]
         Format[Format<br/>格式枚举]
-        Placement[Format<br/>数据地址枚举]
+        Placement[Placement<br/>数据存储位置枚举]
         AttrValue[_AttrValue<br/>属性值类]
     end
     
@@ -160,11 +160,11 @@ graph TB
 
 **文件位置**: `types.py`
 
-**功能**: 定义 Tensor 数据的放置位置
+**功能**: 定义 Tensor 数据的存储位置
 
 **关系**:
 - 与 C++ 中的 `ge::Placement` 对应
-- 用于外部内存绑定场景下描述 Host/Device 放置位置
+- 用于外部内存绑定场景下描述 Host/Device 存储位置
 
 #### 依赖关系
 
@@ -186,7 +186,11 @@ graph TB
 - `get_format()` - 获取格式
 - `set_data_type(data_type)` - 设置数据类型
 - `get_data_type()` - 获取数据类型
-- `to_host()` - 将 Device Tensor 拷贝为新的 Host Tensor，不修改当前 Tensor；异步执行场景下调用前需先完成对应 stream 同步
+- `get_shape()` - 获取形状
+- `get_data()` - 获取数据
+- `get_placement()` - 获取数据所在存储位置
+- `to_device()` - 将当前 Tensor 从 Host 移动到 Device
+- `to_host()` - 将当前 Tensor 从 Device 移动到 Host
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄
@@ -195,6 +199,40 @@ graph TB
 **关系**:
 - 通过 `graph_lib` 和 `esb_lib` 调用底层C API
 - 与 `Session` 对象关联
+
+### allocator 模块
+
+#### 目录结构
+```
+allocator/
+├── __init__.py           # 模块初始化文件
+└── allocator.py          # Allocator、MemBlock 定义
+```
+
+#### 类详细说明
+
+##### 1. MemBlock 类
+
+**文件位置**: `allocator.py`
+
+**功能**: 描述由 allocator 管理的一段 Device 内存。
+
+**主要属性**:
+- `addr` - Device 侧地址
+- `size` - 内存大小（字节）
+
+##### 2. Allocator 类
+
+**文件位置**: `allocator.py`
+
+**功能**: 内存分配器抽象基类
+
+**主要方法**:
+- `malloc(size)` - 申请一段 Device 内存，返回 `MemBlock`
+- `free(block)` - 释放 `malloc()` 返回的 `MemBlock`
+
+**关系**:
+- 由 `Session.register_external_allocator()` 注册到指定 stream，在 `Session.run_graph_with_stream_async()` 时使用该 allocator
 
 ### ge_global模块
 #### 目录结构
@@ -228,7 +266,7 @@ ge_api.ge_initialize(config)
 ge_api.ge_finalize()
 ```
 
-### Session模块
+### Session 模块
 
 #### 目录结构
 ```
@@ -241,15 +279,16 @@ ge_api.ge_finalize()
 
 **文件位置**: `session.py`
 
-**功能**: 张量数据类
+**功能**: 图编译执行操作接口类
 
 **主要方法**:
 - `__init__()` - 初始化session
 - `add_graph(graph_id, add_graph, options)` - 添加图
-- `compile_graph(graph_id)` - 编译图
-- `run_graph(graph_id, inputs)` - 运行图
-- `run_graph_with_stream_async(graph_id, stream, inputs)` - 基于指定流异步运行图，输入、输出数据为Device上的内存空间
 - `remove_graph(graph_id)` - 移除图
+- `run_graph(graph_id, inputs)` - 运行图
+- `register_external_allocator(stream, allocator)` - 为指定 stream 注册外置 allocator
+- `unregister_external_allocator(stream)` - 注销指定 stream 的外置 allocator
+- `run_graph_with_stream_async(graph_id, stream, inputs)` - 在指定 stream 上异步执行图
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄

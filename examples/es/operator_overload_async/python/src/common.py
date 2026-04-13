@@ -33,17 +33,17 @@ def check_ret(name: str, ret: int) -> None:
         raise RuntimeError(f"{name} failed, ret={ret}")
 
 
-# def build_overload_graph() -> Graph:
-#     """使用操作符重载构建静态 shape 加法图（shape 固定为 [2, 3]）。"""
-#     builder = GraphBuilder("MakeAddGraph")
-#     h1 = builder.create_input(index=0, name="input1", data_type=DataType.DT_FLOAT,  shape=[2, 3])
-#     h2 = builder.create_input(index=1, name="input2", data_type=DataType.DT_INT64,  shape=[2, 3])
-#     h3 = builder.create_input(index=2, name="input3", data_type=DataType.DT_INT64,  shape=[2, 3])
-#     builder.set_graph_output(h1 + h2 + h3, 0)
-#     return builder.build_and_reset()
-
-
 def build_overload_graph() -> Graph:
+    """使用操作符重载构建静态 shape 加法图（shape 固定为 [2, 3]）。"""
+    builder = GraphBuilder("MakeAddGraph")
+    h1 = builder.create_input(index=0, name="input1", data_type=DataType.DT_FLOAT,  shape=[2, 3])
+    h2 = builder.create_input(index=1, name="input2", data_type=DataType.DT_INT64,  shape=[2, 3])
+    h3 = builder.create_input(index=2, name="input3", data_type=DataType.DT_INT64,  shape=[2, 3])
+    builder.set_graph_output(h1 + h2 + h3, 0)
+    return builder.build_and_reset()
+
+
+def build_overload_graph_d() -> Graph:
     builder = GraphBuilder("MakeAddGraph")
     h1 = builder.create_input(index=0, name="input1", data_type=DataType.DT_FLOAT, shape=[-1, 3])
     h2 = builder.create_input(index=1, name="input2", data_type=DataType.DT_INT64, shape=[-1, 3])
