@@ -27,6 +27,8 @@
 - 仅在ge仓使用的skills可直接提交到ge仓`.claude/skills`目录
 - 多个仓都时用的skills，源码在公共仓（当前是https://gitcode.com/cann-agent/skills），启动agent时会自动下载或者更新skills到`.claude/skills`目录
 
+> **注意**：`gitcode-issue`、`gitcode-pr` 等跨仓共享的 skills 不在 GE 仓的 `.claude/skills` 目录中维护。它们的源码存放在公共仓，在 ge 目录下启动 agent 后会自动下载并安装到本地 `.claude/skills` 目录。
+
 ## Agent辅助流程
 ```mermaid
 flowchart TB
