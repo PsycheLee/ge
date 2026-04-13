@@ -2567,6 +2567,7 @@ ComputeGraphPtr GraphUtils::FindRootGraph(ComputeGraphPtr graph) {
   }
   return result;
 }
+
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::CopyComputeGraph(
     const ComputeGraphPtr &src_compute_graph, const NodeFilter &node_filter, const GraphFilter &graph_filter,
     const AttrFilter &attr_filter, ComputeGraphPtr &dst_compute_graph) {
@@ -3601,17 +3602,16 @@ bool GraphUtils::IsUnknownShapeGraph(const ComputeGraphPtr &graph) {
     GELOGW("[Check][Param] Input graph is nullptr.");
     return false;
   }
+
   for (const auto &node : graph->GetDirectNode()) {
     bool is_unknown = false;
     const auto ret = NodeUtils::GetNodeUnknownShapeStatus(*node, is_unknown);
     if (ret != GRAPH_SUCCESS) {
-      GELOGW("[Check][UnknownGraph] Get unknown status failed, node name:%s, type:%s", node->GetName().c_str(),
-             node->GetType().c_str());
+      GELOGW("[Check][UnknownGraph] Get unknown status failed, node name:%s, type:%s", node->GetName().c_str(),node->GetType().c_str());
       continue;
     }
     if (is_unknown) {
-      GELOGD("Node %s, type %s is unknown shape in graph %s.",
-             node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
+      GELOGD("Node %s, type %s is unknown shape in graph %s.",node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
       return true;
     }
   }
@@ -4765,6 +4765,7 @@ void CompleteGraphBuilder::PostProcess(graphStatus &error_code, std::string &err
       return;
     }
     if (parent_graph->HasAttr(ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED)) {
+      /// tips 继承父图的属性
       bool is_dynamic_shape = false;
       if ((!AttrUtils::GetBool(parent_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape)) ||
           (!AttrUtils::SetBool(owner_graph_, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape))) {

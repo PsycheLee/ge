@@ -40,7 +40,7 @@ class PassManager {
   /// @return NOT_CHANGED not optimized
   /// @return others optimized failed
   static Status Run(const ge::ComputeGraphPtr &graph,
-                    std::vector<std::pair<std::string, GraphPass *>> &names_to_passes);
+                    const std::vector<std::pair<std::string, GraphPass *>> &names_to_passes);
 
   ~PassManager();
 

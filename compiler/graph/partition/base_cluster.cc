@@ -344,6 +344,7 @@ bool BaseCluster::AddFrameInput(InDataAnchorPtr anchor) {
     }
     data_to_node_inputs_[index].emplace_back(anchor);
   }
+
   return added;
 }
 
@@ -369,65 +370,62 @@ OutControlAnchorPtr BaseCluster::GetFrameOutControlAnchor() { return partition_n
 Status BaseCluster::BuildFrame() {
   if (partitioner_->IsNeedBuildPartitionFrame(*this)) {
     return BuildPartitionFrame();
-  } else {
-    auto node = nodes_.front();
-    auto in_control_anchor = node->GetInControlAnchor();
-    if (in_control_anchor != nullptr) {
-      for (const auto &peer_out_control_anchor : in_control_anchor->GetPeerOutControlAnchors()) {
-        auto src_cluster = partitioner_->node_2_cluster_[peer_out_control_anchor->GetOwnerNode()];
-        if (src_cluster->id_ != id_) {
-          GE_CHK_GRAPH_STATUS_RET(
-              GraphUtils::RemoveEdge(peer_out_control_anchor, in_control_anchor),
-              "[Remove][Edge] from node %s index %d to node %s failed, index %d.",
-              peer_out_control_anchor->GetOwnerNode()->GetName().c_str(), AnchorUtils::GetIdx(peer_out_control_anchor),
-              in_control_anchor->GetOwnerNode()->GetName().c_str(), AnchorUtils::GetIdx(in_control_anchor));
-          control_inputs_.insert(src_cluster);
-          src_cluster->control_outputs_.insert(peer_out_control_anchor);
-        }
-      }
-    }
-    if (IsData() || IsIndependent()) {
-      for (const auto &anchor : node->GetAllOutDataAnchors()) {
-        AddFrameOutput(anchor);
-      }
-    } else {
-      for (const auto &anchor : node->GetAllInDataAnchors()) {
-        (void)AddFrameInput(anchor);
-      }
-    }
-    partition_node_ = node;
   }
+
+  auto node = nodes_.front();
+  auto in_control_anchor = node->GetInControlAnchor();
+  if (in_control_anchor != nullptr) {
+    for (const auto &peer_out_control_anchor : in_control_anchor->GetPeerOutControlAnchors()) {
+      auto src_cluster = partitioner_->node_2_cluster_[peer_out_control_anchor->GetOwnerNode()];
+      if (src_cluster->id_ != id_) {
+        GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveEdge(peer_out_control_anchor, in_control_anchor), "[Remove][Edge] from node %s index %d to node %s failed, index %d.", peer_out_control_anchor->GetOwnerNode()->GetName().c_str(), AnchorUtils::GetIdx(peer_out_control_anchor),in_control_anchor->GetOwnerNode()->GetName().c_str(), AnchorUtils::GetIdx(in_control_anchor));
+
+        control_inputs_.insert(src_cluster);
+        src_cluster->control_outputs_.insert(peer_out_control_anchor);
+      }
+    }
+  }
+
+  if (IsData() || IsIndependent()) {
+    for (const auto &anchor : node->GetAllOutDataAnchors()) {
+      AddFrameOutput(anchor);
+    }
+  } else {
+    for (const auto &anchor : node->GetAllInDataAnchors()) {
+      (void)AddFrameInput(anchor);
+    }
+  }
+  partition_node_ = node;
+
   return SUCCESS;
 }
 
 Status BaseCluster::AddPartitionedCallNodeOutput(const NodePtr &node, const OpDescPtr &partition_op) {
   for (const auto &anchor : node->GetAllOutDataAnchors()) {
     auto peer_in_anchors = anchor->GetPeerInDataAnchors();
+
     for (const auto &peer_in_anchor : peer_in_anchors) {
       auto src_cluster = partitioner_->node_2_cluster_[peer_in_anchor->GetOwnerNode()];
       if (src_cluster->id_ != id_) {
         AddFrameOutput(anchor);
-        GE_CHK_GRAPH_STATUS_RET(partition_op->AddOutputDesc(node->GetOpDesc()->GetOutputDesc(anchor->GetIdx())),
-                                "[Add][OutputDesc] to op:%s failed.", partition_op->GetName().c_str());
+        GE_CHK_GRAPH_STATUS_RET(partition_op->AddOutputDesc(node->GetOpDesc()->GetOutputDesc(anchor->GetIdx())), "[Add][OutputDesc] to op:%s failed.", partition_op->GetName().c_str());
         auto tensor = partition_op->MutableOutputDesc(partition_op->GetAllOutputsDescPtr().size() - 1U);
-        GE_CHK_GRAPH_STATUS_RET(UpdateFrameTensor(node->GetOpDesc(), tensor),
-                                "[Call][UpdateFrameOutTensor] failed, from %s to %s:%d.", node->GetName().c_str(),
-                                partition_op->GetName().c_str(), anchor->GetIdx());
+        GE_CHK_GRAPH_STATUS_RET(UpdateFrameTensor(node->GetOpDesc(), tensor), "[Call][UpdateFrameOutTensor] failed, from %s to %s:%d.", node->GetName().c_str(),partition_op->GetName().c_str(), anchor->GetIdx());
         break;
       }
     }
   }
+
   return SUCCESS;
 }
 
 Status BaseCluster::RemoveNodeFromRoot(const ge::ComputeGraphPtr &graph) {
   for (auto &node : nodes_) {
     GE_ASSERT_NOTNULL(subgraph_->AddNode(node), "[Add][Node] failed.");
-    GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveJustNode(graph, node), "[Remove][JustNode] failed, graph:%s, node:%s.",
-                            graph->GetName().c_str(), node->GetName().c_str());
-    GE_CHK_GRAPH_STATUS_RET(node->SetOwnerComputeGraph(subgraph_), "[Set][OwnerComputeGraph] %s for node:%s failed.",
-                            subgraph_->GetName().c_str(), node->GetName().c_str());
+    GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveJustNode(graph, node), "[Remove][JustNode] failed, graph:%s, node:%s.", graph->GetName().c_str(), node->GetName().c_str());
+    GE_CHK_GRAPH_STATUS_RET(node->SetOwnerComputeGraph(subgraph_), "[Set][OwnerComputeGraph] %s for node:%s failed.", subgraph_->GetName().c_str(), node->GetName().c_str());
   }
+
   return SUCCESS;
 }
 
@@ -435,41 +433,40 @@ Status BaseCluster::BuildPartitionNodes(const OpDescPtr &partition_op) {
   for (auto &node : nodes_) {
     for (const auto &anchor : node->GetAllInDataAnchors()) {
       auto peer_out_anchor = anchor->GetPeerOutAnchor();
-      if (peer_out_anchor == nullptr) {
+
+      if (peer_out_anchor == nullptr) { /// 模型的输入
         continue;  // Skip overhang input.
       }
+
+      /// 这是 node : BaseCluster 啊
       auto src_cluster = partitioner_->node_2_cluster_[peer_out_anchor->GetOwnerNode()];
       if (src_cluster->id_ != id_) {
         if (AddFrameInput(anchor)) {
-          GE_CHK_GRAPH_STATUS_RET(partition_op->AddInputDesc(node->GetOpDesc()->GetInputDesc(anchor->GetIdx())),
-                                  "[Add][InputDesc] to op:%s failed.", partition_op->GetName().c_str());
+          GE_CHK_GRAPH_STATUS_RET(partition_op->AddInputDesc(node->GetOpDesc()->GetInputDesc(anchor->GetIdx())), "[Add][InputDesc] to op:%s failed.", partition_op->GetName().c_str());
+
           auto tensor = partition_op->MutableInputDesc(partition_op->GetAllInputsSize() - 1U);
-          GE_CHK_GRAPH_STATUS_RET(UpdateFrameTensor(node->GetOpDesc(), tensor),
-                                  "[Call][UpdateFrameInTensor] failed, from %s to %s:%zu.", node->GetName().c_str(),
-                                  partition_op->GetName().c_str(), partition_op->GetAllInputsSize() - 1U);
+          GE_CHK_GRAPH_STATUS_RET(UpdateFrameTensor(node->GetOpDesc(), tensor),"[Call][UpdateFrameInTensor] failed, from %s to %s:%zu.", node->GetName().c_str(),partition_op->GetName().c_str(), partition_op->GetAllInputsSize() - 1U);
         }
       }
     }
+
     auto in_control_anchor = node->GetInControlAnchor();
     if (in_control_anchor != nullptr) {
       for (const auto &peer_out_control_anchor : in_control_anchor->GetPeerOutControlAnchors()) {
         if (peer_out_control_anchor == nullptr) {
           continue;
         }
+
         auto src_cluster = partitioner_->node_2_cluster_[peer_out_control_anchor->GetOwnerNode()];
         if (src_cluster->id_ != id_) {
-          GE_CHK_GRAPH_STATUS_RET(
-              GraphUtils::RemoveEdge(peer_out_control_anchor, in_control_anchor),
-              "[Remove][Edge] from %s:%d to %s:%d failed.", peer_out_control_anchor->GetOwnerNode()->GetName().c_str(),
-              peer_out_control_anchor->GetIdx(), node->GetName().c_str(), in_control_anchor->GetIdx());
+          GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveEdge(peer_out_control_anchor, in_control_anchor), "[Remove][Edge] from %s:%d to %s:%d failed.", peer_out_control_anchor->GetOwnerNode()->GetName().c_str(),peer_out_control_anchor->GetIdx(), node->GetName().c_str(), in_control_anchor->GetIdx());
           control_inputs_.insert(src_cluster);
           src_cluster->control_outputs_.insert(peer_out_control_anchor);
         }
       }
     }
-    GE_CHK_GRAPH_STATUS_RET(AddPartitionedCallNodeOutput(node, partition_op),
-                            "[Add][PartitionedCallNodeOutput] failed, node[%s], partitioned_call[%s].",
-                            node->GetName().c_str(), partition_op->GetName().c_str());
+
+    GE_CHK_GRAPH_STATUS_RET(AddPartitionedCallNodeOutput(node, partition_op),"[Add][PartitionedCallNodeOutput] failed, node[%s], partitioned_call[%s].",node->GetName().c_str(), partition_op->GetName().c_str());
   }
   return SUCCESS;
 }
@@ -479,8 +476,7 @@ Status BaseCluster::BuildPartitionFrame() {
   std::string sub_graph_name = partitioner_->GetSubgraphName(*this);
   subgraph_ = MakeShared<ComputeGraph>(sub_graph_name);
   GE_ASSERT_NOTNULL(subgraph_, "[New][Memory] for subgraph failed, name:%s.", sub_graph_name.c_str());
-  auto partitioned_op =
-      MakeShared<OpDesc>(sub_graph_name + "_PartitionedCall_" + std::to_string(unique_id_++), "PartitionedCall");
+  auto partitioned_op = MakeShared<OpDesc>(sub_graph_name + "_PartitionedCall_" + std::to_string(unique_id_++), "PartitionedCall");
   GE_ASSERT_NOTNULL(partitioned_op, "[New][Memory] for partition op failed.");
   GE_CHK_GRAPH_STATUS_RET(partitioned_op->AddSubgraphName(subgraph_->GetName()), "[Add][SubgraphName] %s for op:%s.",
                           subgraph_->GetName().c_str(), partitioned_op->GetName().c_str());
@@ -536,6 +532,7 @@ Status BaseCluster::CombinePartitionFrame() {
                             dst_anchor->GetOwnerNode()->GetName().c_str(), dst_anchor->GetIdx());
     ++index;
   }
+
   for (const auto &src_cluster : control_inputs_) {
     auto src_anchor = src_cluster->GetFrameOutControlAnchor();
     auto dst_anchor = GetFrameInControlAnchor();
@@ -546,38 +543,36 @@ Status BaseCluster::CombinePartitionFrame() {
   return SUCCESS;
 }
 
+
 Status BaseCluster::BuildPartitionSubgraph() {
   if (IsData() || IsNetOutput() || IsIndependent()) {
     return SUCCESS;
   }
+
   int64_t parent_node_index = 0;
   for (const auto &anchor : inputs_) {
     GE_CHECK_NOTNULL(subgraph_);
-    auto data_op =
-        MakeShared<OpDesc>(subgraph_->GetName() + std::string("_Data_") + std::to_string(parent_node_index), ge::DATA);
+    auto data_op = MakeShared<OpDesc>(subgraph_->GetName() + std::string("_Data_") + std::to_string(parent_node_index), ge::DATA);
     GE_ASSERT_NOTNULL(data_op, "[New][Memory] for data op failed.");
     auto input_desc = anchor->GetOwnerNode()->GetOpDesc()->GetInputDesc(anchor->GetIdx());
     GE_CHK_GRAPH_STATUS_RET(data_op->AddInputDesc(input_desc), "[Add][InputDesc] to op:%s failed, graph %s.",
                             data_op->GetName().c_str(), subgraph_->GetName().c_str());
     GE_CHK_GRAPH_STATUS_RET(data_op->AddOutputDesc(input_desc), "[Add][OutputDesc] to op:%s failed, graph %s.",
                             data_op->GetName().c_str(), subgraph_->GetName().c_str());
-    GE_ASSERT_TRUE(AttrUtils::SetInt(data_op, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index),
-                   "[Set][Attr] %s on subgraph data node:%s failed.", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
-                   data_op->GetName().c_str());
+    GE_ASSERT_TRUE(AttrUtils::SetInt(data_op, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index), "[Set][Attr] %s on subgraph data node:%s failed.", ATTR_NAME_PARENT_NODE_INDEX.c_str(), data_op->GetName().c_str());
     // node and opdesc can not be nullptr
     GE_CHK_STATUS_RET(CopyOpAttr(anchor->GetOwnerNode()->GetOpDesc(), data_op), "[Call][CopyOpAttr] data op failed.");
     auto data_node = subgraph_->AddNode(data_op);
-    GE_ASSERT_NOTNULL(data_node, "[Add][Node] %s to subgraph:%s failed.", data_op->GetName().c_str(),
-                      subgraph_->GetName().c_str());
-    GE_CHK_GRAPH_STATUS_RET(data_node->SetOwnerComputeGraph(subgraph_), "[Set][OwnerGraph] %s of data node:%s failed.",
-                            subgraph_->GetName().c_str(), data_op->GetName().c_str());
+    GE_ASSERT_NOTNULL(data_node, "[Add][Node] %s to subgraph:%s failed.", data_op->GetName().c_str(), subgraph_->GetName().c_str());
+    GE_CHK_GRAPH_STATUS_RET(data_node->SetOwnerComputeGraph(subgraph_), "[Set][OwnerGraph] %s of data node:%s failed.", subgraph_->GetName().c_str(), data_op->GetName().c_str());
+
     for (const auto &node_anchor : data_to_node_inputs_[parent_node_index]) {
-      GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), node_anchor),
-                              "[Call][AddEdge] Failed add data input edge to %s:%d",
-                              node_anchor->GetOwnerNode()->GetName().c_str(), node_anchor->GetIdx());
+      GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), node_anchor), "[Call][AddEdge] Failed add data input edge to %s:%d", node_anchor->GetOwnerNode()->GetName().c_str(), node_anchor->GetIdx());
     }
+
     parent_node_index++;
   }
+
   if (outputs_.empty() && control_outputs_.empty()) {
     return SUCCESS;
   }
@@ -585,25 +580,21 @@ Status BaseCluster::BuildPartitionSubgraph() {
   auto net_output_op = MakeShared<OpDesc>(subgraph_->GetName() + "_" + NODE_NAME_NET_OUTPUT, ge::NETOUTPUT);
   GE_ASSERT_NOTNULL(net_output_op, "[New][Memory] for netoutput op failed.");
   GE_CHK_STATUS_RET(SetAttrToNetoutput(net_output_op), "[Call][SetAttrToNetoutput] net_output_op failed.");
+
   for (size_t i = 0; i < outputs_.size(); ++i) {
     GeTensorDesc input_desc;
-    GE_CHK_GRAPH_STATUS_RET(net_output_op->AddInputDesc(input_desc), "[Add][InputDesc] to op:%s failed.",
-                            net_output_op->GetName().c_str());
+    GE_CHK_GRAPH_STATUS_RET(net_output_op->AddInputDesc(input_desc), "[Add][InputDesc] to op:%s failed.", net_output_op->GetName().c_str());
   }
+
   auto net_output_node = subgraph_->AddNode(net_output_op);
-  GE_ASSERT_NOTNULL(net_output_node, "[Call][AddNode] Failed add netoutput node:%s to subgraph:%s.",
-                    net_output_op->GetName().c_str(), subgraph_->GetName().c_str());
-  GE_CHK_GRAPH_STATUS_RET(net_output_node->SetOwnerComputeGraph(subgraph_),
-                          "[Set][OwnerGraph] %s of netoutput node:%s failed.", subgraph_->GetName().c_str(),
-                          net_output_node->GetName().c_str());
+  GE_ASSERT_NOTNULL(net_output_node, "[Call][AddNode] Failed add netoutput node:%s to subgraph:%s.", net_output_op->GetName().c_str(), subgraph_->GetName().c_str());
+  GE_CHK_GRAPH_STATUS_RET(net_output_node->SetOwnerComputeGraph(subgraph_), "[Set][OwnerGraph] %s of netoutput node:%s failed.", subgraph_->GetName().c_str(), net_output_node->GetName().c_str());
+
   parent_node_index = 0;
   for (const auto &anchor : outputs_) {
     auto output_desc = anchor->GetOwnerNode()->GetOpDesc()->GetOutputDesc(static_cast<uint32_t>(anchor->GetIdx()));
-    GE_ASSERT_TRUE(AttrUtils::SetInt(output_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index),
-                   "[Set][Attr] parent_node_index on subgraph node:%s netoutput's input failed.",
-                   anchor->GetOwnerNode()->GetName().c_str());
-    GE_CHK_GRAPH_STATUS_RET(net_output_op->UpdateInputDesc(parent_node_index, output_desc),
-                            "[Update][InputDesc] of netoutput node:%s failed.", net_output_op->GetName().c_str());
+    GE_ASSERT_TRUE(AttrUtils::SetInt(output_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index), "[Set][Attr] parent_node_index on subgraph node:%s netoutput's input failed.", anchor->GetOwnerNode()->GetName().c_str());
+    GE_CHK_GRAPH_STATUS_RET(net_output_op->UpdateInputDesc(parent_node_index, output_desc), "[Update][InputDesc] of netoutput node:%s failed.", net_output_op->GetName().c_str());
     GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(anchor, net_output_node->GetInDataAnchor(parent_node_index)),
                             "[Add][Edge] from %s:%d to netoutput node:%s failed.",
                             anchor->GetOwnerNode()->GetName().c_str(), anchor->GetIdx(),

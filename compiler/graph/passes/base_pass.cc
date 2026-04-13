@@ -416,8 +416,8 @@ Status GEPass::RunPassesOneGraph(const NamesToPass &names_to_passes) {
   if (TypeUtilsInner::CheckUint64MulOverflow(node_size_in_graph, kMaxPassNodesSizeMutiple) == SUCCESS) {
     graph_state.max_pass_node_size = node_size_in_graph * kMaxPassNodesSizeMutiple;
   }
-  GELOGD("In graph %s, max pass node size %lu, node size %lu.", graph_->GetName().c_str(),
-         graph_state.max_pass_node_size, node_size_in_graph);
+
+  GELOGD("In graph %s, max pass node size %lu, node size %lu.", graph_->GetName().c_str(), graph_state.max_pass_node_size, node_size_in_graph);
 
   do {
     if (!graph_state.nodes_suspend.empty()) {
@@ -436,14 +436,9 @@ Status GEPass::RunPassesOneGraph(const NamesToPass &names_to_passes) {
       return ret;
     }
     if (graph_state.nodes_suspend.empty()) {
-      ret = RunPassesAfterFinishGraph(graph_state);
-      if (ret != SUCCESS) {
-        // log inside upper function
-        return ret;
-      }
+      (void)RunPassesAfterFinishGraph(graph_state);
     }
-  } while ((!graph_state.nodes_suspend.empty() || !graph_state.nodes.empty()) &&
-           (graph_state.passed_node_size < graph_state.max_pass_node_size));
+  } while ((!graph_state.nodes_suspend.empty() || !graph_state.nodes.empty()) && (graph_state.passed_node_size < graph_state.max_pass_node_size));
 
   return SUCCESS;
 }
@@ -475,8 +470,7 @@ Status GEPass::RunPassesGraphRepass(const NamesToPass &names_to_passes, GraphLev
       }
       auto ret = RunPassesNodeOnce(node, names_to_passes, graph_state, rp_state);
       if (ret != SUCCESS) {
-        GELOGE(ret, "[Process][Passes] on node %s type %s failed, error code:%u", node->GetName().c_str(),
-               node->GetType().c_str(), ret);
+        GELOGE(ret, "[Process][Passes] on node %s type %s failed, error code:%u", node->GetName().c_str(), node->GetType().c_str(), ret);
         return ret;
       }
       AddGlobalImmediateRepassNodeToQueueIfSeen(graph_state);
@@ -519,8 +513,7 @@ Status GEPass::RunPassesNodeOnce(NodePtr &node, const NamesToPass &names_to_pass
                                  GraphLevelState &graph_state, RepassLevelState &rp_state) {
   auto ret = RunPassesOnNode(node, names_to_passes, graph_state, rp_state);
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Process][Passes] on node %s type %s failed, error code:%u", node->GetName().c_str(),
-           node->GetType().c_str(), ret);
+    GELOGE(ret, "[Process][Passes] on node %s type %s failed, error code:%u", node->GetName().c_str(), node->GetType().c_str(), ret);
     return ret;
   }
 
@@ -558,6 +551,7 @@ Status GEPass::RunPassesOnNode(NodePtr &node, const NamesToPass &names_to_passes
     GELOGE(FAILED, "[Check][Param] parameter node is nullptr.");
     return FAILED;
   }
+
   GELOGD("Begin to run pass for node %s", node->GetName().c_str());
   for (const auto &name_to_pass : names_to_passes) {
     GELOGD("Begin to run pass %s for node %s", name_to_pass.first.c_str(), node->GetName().c_str());
@@ -568,26 +562,21 @@ Status GEPass::RunPassesOnNode(NodePtr &node, const NamesToPass &names_to_passes
     name_to_pass.second->MutablePerf().time_cost_ += (ge::GetCurrentTimestamp() - start_time);
     name_to_pass.second->MutablePerf().call_num_++;
     if (result != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "process pass %s on node:%s failed, ret:%u",
-                        name_to_pass.first.c_str(), node->GetName().c_str(), result);
-      GELOGE(INTERNAL_ERROR, "[Process][Pass] %s on node %s failed, result "
-                             "%u, the passes will be terminated immediately.",
-             name_to_pass.first.c_str(), node->GetName().c_str(), result);
+      REPORT_INNER_ERR_MSG("E19999", "process pass %s on node:%s failed, ret:%u", name_to_pass.first.c_str(), node->GetName().c_str(), result);
+      GELOGE(INTERNAL_ERROR, "[Process][Pass] %s on node %s failed, result %u, the passes will be terminated immediately.", name_to_pass.first.c_str(), node->GetName().c_str(), result);
       return result;
     }
     if (name_to_pass.second->GetNodesDeleted().count(node) > 0) {
-      GELOGD("The node %s was deleted by pass %s, stop the remain passes", node->GetName().c_str(),
-             name_to_pass.first.c_str());
+      GELOGD("The node %s was deleted by pass %s, stop the remain passes", node->GetName().c_str(), name_to_pass.first.c_str());
       break;
     }
   }
   graph_state.nodes_passed.insert(node);
   OrderedNodePassMap re_pass_imm_nodes_to_pass_names;
   OrderedNodePassMap resume_nodes_to_pass_names;
-  // if muti psss repass one same node, it will add to queue many times, so collect and duplicate
+  // if muti pass repass one same node, it will add to queue many times, so collect and duplicate
   for (const auto &name_to_pass : names_to_passes) {
-    PushToRePassIfSeen(node, name_to_pass, graph_state.nodes_seen,
-                       name_to_pass.second->GetNodesNeedRePass(), rp_state);
+    PushToRePassIfSeen(node, name_to_pass, graph_state.nodes_seen, name_to_pass.second->GetNodesNeedRePass(), rp_state);
     // collect imm_node && resume_node among these passes
     for (const auto &imm_node : name_to_pass.second->GetNodesNeedRePassImmediately()) {
       re_pass_imm_nodes_to_pass_names[imm_node].append(name_to_pass.first + ",");
@@ -595,9 +584,9 @@ Status GEPass::RunPassesOnNode(NodePtr &node, const NamesToPass &names_to_passes
     for (const auto &resume_node : name_to_pass.second->GetNodesResume()) {
       resume_nodes_to_pass_names[resume_node].append(name_to_pass.first + ",");
     }
+
     for (const auto &suspend_node : name_to_pass.second->GetNodesSuspend()) {
-      GELOGD("The iteration suspend of node %s has been set by pass %s", suspend_node->GetName().c_str(),
-             name_to_pass.first.c_str());
+      GELOGD("The iteration suspend of node %s has been set by pass %s", suspend_node->GetName().c_str(), name_to_pass.first.c_str());
       graph_state.nodes_suspend.insert(suspend_node.get());
     }
     const auto &nodes_deleted_by_pass = name_to_pass.second->GetNodesDeleted();
@@ -605,11 +594,11 @@ Status GEPass::RunPassesOnNode(NodePtr &node, const NamesToPass &names_to_passes
     // add global repass node
     for (const auto &global_repass_node : name_to_pass.second->GetGlobalNodesNeedRePassImmediately()) {
       if (repass_nodes_on_root_graph_->AddNodeToRepass(global_repass_node)) {
-        GELOGD("The global node %s immediate repass triggered node %s when execute pass %s.",
-               global_repass_node->GetName().c_str(), node->GetName().c_str(), name_to_pass.first.c_str());
+        GELOGD("The global node %s immediate repass triggered node %s when execute pass %s.", global_repass_node->GetName().c_str(), node->GetName().c_str(), name_to_pass.first.c_str());
       }
     }
   }
+
   AddImmediateRepassNodesToQueue(node, re_pass_imm_nodes_to_pass_names, graph_state);
   AddResumeNodesToQueue(resume_nodes_to_pass_names, graph_state);
   return SUCCESS;

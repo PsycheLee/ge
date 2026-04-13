@@ -84,6 +84,7 @@ class PassOptionRegister {
   explicit PassOptionRegister(std::string pass_name)
       : pass_reg_data_(new(std::nothrow) PassOptRegData({std::move(pass_name), {}, {}})) {}
   PassOptionRegister(const PassOptionRegister &other);
+
   PassOptionRegister &SetOptLevel(const std::vector<OoLevel> &levels);
   PassOptionRegister &BindSwitchOption(const std::string &opt_name, OoHierarchy hierarchy = OoHierarchy::kH1);
 

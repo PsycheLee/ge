@@ -306,6 +306,7 @@ ge::graphStatus UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferSh
     const auto *shape = infer_shape_ctx->GetOutputShape(index);
     GE_ASSERT_NOTNULL(shape);
     dst_out_shape.SetDimNum(shape->GetDimNum());
+
     for (size_t dim = 0UL; dim < shape->GetDimNum(); dim++) {
       (void)dst_out_shape.SetDim(dim, shape->GetDim(dim));
     }
@@ -531,14 +532,15 @@ ge::graphStatus InferShapeByRegisteredFuncOrRule(const OpImplKernelRegistry::OpI
                                                  const ge::OpDescPtr &op_desc,
                                                  gert::InferShapeContext *infer_shape_ctx) {
   if (functions != nullptr && functions->infer_shape != nullptr) {
-    if (functions->IsOutputShapeDependOnCompute()) {
+    if (functions->IsOutputShapeDependOnCompute()) { // 三类算子
       GELOGD("OpDesc %s(%s) is third class operator", op_desc->GetNamePtr(), op_desc->GetTypePtr());
-      (void) ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE,
-                                   static_cast<int64_t>(ge::DEPEND_SHAPE_RANGE));
+      (void) ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, static_cast<int64_t>(ge::DEPEND_SHAPE_RANGE));
     }
+
     GELOGD("Infer shape for %s[%s] by registered func", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return functions->infer_shape(infer_shape_ctx);
   }
+
   const auto shape_infer_rule = ge::ShapeInferenceRule::FromOpDesc(op_desc);
   if (shape_infer_rule == nullptr) {
     REPORT_INNER_ERR_MSG("EZ9999",
@@ -553,18 +555,13 @@ ge::graphStatus InferShapeByRegisteredFuncOrRule(const OpImplKernelRegistry::OpI
            op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return ge::GRAPH_FAILED;
   }
+
   if (!shape_infer_rule->IsValid()) {
-    REPORT_INNER_ERR_MSG(
-        "EZ9999",
-        "No infer shape func registered for node %s[%s], and inference rule: %s is set but failed to parse: %s.",
-        op_desc->GetNamePtr(), op_desc->GetTypePtr(), ge::InferenceRule::GetInferenceRule(op_desc).c_str(),
-        shape_infer_rule->Error().c_str());
-    GELOGE(ge::GRAPH_FAILED,
-           "No infer shape func registered for node %s[%s], and inference rule: %s is set but failed to parse: %s.",
-           op_desc->GetNamePtr(), op_desc->GetTypePtr(), ge::InferenceRule::GetInferenceRule(op_desc).c_str(),
-           shape_infer_rule->Error().c_str());
+    GELOGE(ge::GRAPH_FAILED, "No infer shape func registered for node %s[%s], and inference rule: %s is set but failed to parse: %s.",
+           op_desc->GetNamePtr(), op_desc->GetTypePtr(), ge::InferenceRule::GetInferenceRule(op_desc).c_str(), shape_infer_rule->Error().c_str());
     return ge::GRAPH_FAILED;
   }
+
   GELOGD("Infer shape for %s[%s] by inference rule", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   return shape_infer_rule->InferOnCompile(infer_shape_ctx);
 }
@@ -592,6 +589,7 @@ ge::graphStatus InferDtypeByRegisteredFuncOrRule(const OpImplKernelRegistry::OpI
            op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return ge::GRAPH_FAILED;
   }
+
   if (!dtype_infer_rule->IsValid()) {
     REPORT_INNER_ERR_MSG(
         "EZ9999",
@@ -604,6 +602,7 @@ ge::graphStatus InferDtypeByRegisteredFuncOrRule(const OpImplKernelRegistry::OpI
            dtype_infer_rule->Error().c_str());
     return ge::GRAPH_FAILED;
   }
+
   GELOGD("Infer dtype for %s[%s] by inference rule", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   return dtype_infer_rule->InferDtype(infer_dtype_ctx);
 }
@@ -643,25 +642,24 @@ ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr 
   GE_ASSERT_NOTNULL(space_registry);
 
   ge::NodeShapeTransUtils transformer(op_desc);
-  GE_CHK_BOOL_RET_STATUS(transformer.Init(), ge::GRAPH_FAILED, "Failed to init transformer for %s",
-                         op_desc->GetNamePtr());
-  GE_CHK_BOOL_RET_STATUS(transformer.CatchFormatAndShape(), ge::GRAPH_FAILED, "Failed to catch format and shape for %s",
-                         op_desc->GetNamePtr());
+  GE_CHK_BOOL_RET_STATUS(transformer.Init(), ge::GRAPH_FAILED, "Failed to init transformer for %s", op_desc->GetNamePtr());
+  GE_CHK_BOOL_RET_STATUS(transformer.CatchFormatAndShape(), ge::GRAPH_FAILED, "Failed to catch format and shape for %s", op_desc->GetNamePtr());
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   std::vector<std::unique_ptr<ge::Tensor>> ge_tensors_holder;
   ge_tensors_holder.resize(op_desc->GetAllInputsSize());
+
   auto ret = ConstructInferShapeContextInputs(op, op_desc, inputs_holder, ge_tensors_holder);
   if (ret == ge::GRAPH_PARAM_INVALID) {
     return ret;
   }
   GE_ASSERT_GRAPH_SUCCESS(ret, "[Construct][InferShapeContextInputs] failed, op_desc[%s]", op_desc->GetName().c_str());
-  GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextOutputs(op_desc, outputs_holder),
-                          "[Construct][InferShapeContextOutputs] failed, op_desc[%s]", op_desc->GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextOutputs(op_desc, outputs_holder), "[Construct][InferShapeContextOutputs] failed, op_desc[%s]", op_desc->GetName().c_str());
   const auto kernel_context_holder = gert::KernelRunContextBuilder()
                                          .Inputs(GetInputs(op, inputs_holder))
                                          .Outputs(GetOutputs(outputs_holder))
                                          .Build(op_desc);
+
   auto infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(kernel_context_holder.context_);
 
   const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
@@ -669,11 +667,9 @@ ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr 
   ret = InferShapeByRegisteredFuncOrRule(functions, op_desc, infer_shape_ctx);
   GE_CHK_STATUS_RET(ret, "[Call][InferShapeV2Func] failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), ret);
 
-  GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutShape(op_desc, infer_shape_ctx),
-                          "UpdateOpDescOutShape failed, OutputShape is nullptr. op_desc[%s]",
-                          op_desc->GetName().c_str());
-  GE_CHK_BOOL_RET_STATUS(transformer.UpdateFormatAndShape(), ge::GRAPH_FAILED,
-                         "Failed to update format and shape for %s", op_desc->GetNamePtr());
+  GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutShape(op_desc, infer_shape_ctx), "UpdateOpDescOutShape failed, OutputShape is nullptr. op_desc[%s]", op_desc->GetName().c_str());
+  GE_CHK_BOOL_RET_STATUS(transformer.UpdateFormatAndShape(), ge::GRAPH_FAILED, "Failed to update format and shape for %s", op_desc->GetNamePtr());
+
   return ge::GRAPH_SUCCESS;
 }
 
@@ -682,6 +678,7 @@ ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc) {
       DefaultOpImplSpaceRegistryV2::GetInstance()
           .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
           .get();
+
   if (space_registry == nullptr) {
     GELOGW("Default space registry has not been initialized!");
     if (op_desc->IsSupportSymbolicInferDataType()) {
@@ -740,19 +737,18 @@ ge::graphStatus InferFormatOnCompile(const ge::Operator &op, const ge::OpDescPtr
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   std::vector<std::unique_ptr<ge::Tensor>> ge_tensors_holder;
   ge_tensors_holder.resize(op_desc->GetAllInputsSize());
-  GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextInputs(op, op_desc, inputs_holder, ge_tensors_holder),
-                          "[Construct][InferFormatContextInputs] failed, op_desc[%s]", op_desc->GetName().c_str());
-  GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextOutputs(op_desc, outputs_holder),
-                          "[Construct][InferShapeContextOutputs] failed, op_desc[%s]", op_desc->GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextInputs(op, op_desc, inputs_holder, ge_tensors_holder), "[Construct][InferFormatContextInputs] failed, op_desc[%s]", op_desc->GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextOutputs(op_desc, outputs_holder), "[Construct][InferShapeContextOutputs] failed, op_desc[%s]", op_desc->GetName().c_str());
   const auto kernel_context_holder = gert::KernelRunContextBuilder()
                                          .Inputs(GetInputs(inputs_holder))
                                          .Outputs(GetOutputs(outputs_holder))
                                          .Build(op_desc);
+
   const auto infer_format_ctx = reinterpret_cast<gert::InferFormatContext *>(kernel_context_holder.context_);
   const auto ret = functions->infer_format_func(infer_format_ctx);
   GE_CHK_STATUS_RET(ret, "[Call][InferFormatV2Func] failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), ret);
-  GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutFormat(op_desc, infer_format_ctx), "UpdateOpDescOutFormat failed for op[%s]",
-                          op_desc->GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutFormat(op_desc, infer_format_ctx), "UpdateOpDescOutFormat failed for op[%s]", op_desc->GetName().c_str());
+
   return ge::GRAPH_SUCCESS;
 }
 

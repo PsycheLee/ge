@@ -41,9 +41,9 @@
 using domi::BuildMode;
 
 namespace {
-const int32_t kDecimalBase = 10;
-const int32_t kInvalidPerfLevel = -1;
-const int64_t kProfilingArStep = 2;
+constexpr int32_t kDecimalBase = 10;
+constexpr int32_t kInvalidPerfLevel = -1;
+constexpr int64_t kProfilingArStep = 2;
 const int64_t kProfilingArStartLogid = 10000;
 const int64_t kProfilingGetNextStartLogid = 20000;
 const uint32_t kSubgraphIndexOfPartitionedCall = 0U;
@@ -278,7 +278,6 @@ Status GraphBuilder::UpdateParentNodeOutputSize(const ge::ComputeGraphPtr &graph
 Status GraphBuilder::Build(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model_ptr, uint64_t session_id) {
   FuncPerfScope func_perf_scope("GraphBuilder", __FUNCTION__);
   if (comp_graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "check compute_graph nullptr, session_id:%lu", session_id);
     GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Check][Param] comp_graph is null, session_id:%lu", session_id);
     return GE_GRAPH_PARAM_NULLPTR;
   }
@@ -292,23 +291,22 @@ Status GraphBuilder::Build(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_
   ConvertConstOrConstantByLifecycle(comp_graph);
   GE_ASSERT_SUCCESS(GraphMemoryAssigner::AssignVarMemory(comp_graph));
 
+
   GeModelPtr ge_model_ptr = nullptr;
   bool is_dynamic_shape = false;
   // To be compatible with the old process, do not verify the return value temporarily.
   (void)AttrUtils::GetBool(comp_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
+  /// tips 图是 unknown shape 的话，也走 动态调度
   if (is_dynamic_shape || comp_graph->GetGraphUnknownFlag()) {
-    GE_CHK_STATUS_RET(
-        BuildForDynamicShapeGraph(comp_graph, ge_root_model_ptr, ge_model_ptr, session_id, true),
-        "[Build][DynamicShapeGraph] failed, graph:%s, session id:%lu.", comp_graph->GetName().c_str(), session_id);
+    GE_CHK_STATUS_RET(BuildForDynamicShapeGraph(comp_graph, ge_root_model_ptr, ge_model_ptr, session_id, true),"[Build][DynamicShapeGraph] failed, graph:%s, session id:%lu.", comp_graph->GetName().c_str(), session_id);
     GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
   } else {
-    GE_CHK_STATUS_RET(BuildForKnownShapeGraph(comp_graph, ge_model_ptr, session_id, true),
-                      "[Build][KnownShapeGraph] failed, graph:%s, session id:%lu.",
-                      comp_graph->GetName().c_str(), session_id);
+    GE_CHK_STATUS_RET(BuildForKnownShapeGraph(comp_graph, ge_model_ptr, session_id, true),"[Build][KnownShapeGraph] failed, graph:%s, session id:%lu.",comp_graph->GetName().c_str(), session_id);
     GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
     ge_root_model_ptr->SetModelName(ge_model_ptr->GetName());
     ge_root_model_ptr->SetSubgraphInstanceNameToModel(comp_graph->GetName(), ge_model_ptr);
   }
+
   GE_DUMP(comp_graph, "AfterAssignResource");
   return SUCCESS;
 }
@@ -437,14 +435,15 @@ Status GraphBuilder::SetConstantInputOffset(const ComputeGraphPtr &comp_graph) c
 Status GraphBuilder::BuildForUnknownShapeGraph(ComputeGraphPtr &comp_graph, GeModelPtr &ge_model_ptr,
                                                uint64_t session_id) {
   GELOGI("Begin to build unknown shape graph[%s].", comp_graph->GetName().c_str());
+
   Graph2SubGraphInfoList subgraph_map;
   if (comp_graph->GetParentGraph() == nullptr) {
     GE_ASSERT_SUCCESS(SecondPartition(comp_graph));
     subgraph_map = graph_partitioner_.GetSubGraphMap();
   }
+
   ge::ModelBuilder builder(session_id, comp_graph, subgraph_map, stream_max_parallel_num_, hcom_parallel_, build_mode_);
-  GE_ASSERT_SUCCESS(builder.AssignStreamForDynamicShapeGraph(comp_graph), "Allocate stream for graph: %s failed.",
-                    comp_graph->GetName().c_str());
+  GE_ASSERT_SUCCESS(builder.AssignStreamForDynamicShapeGraph(comp_graph), "Allocate stream for graph: %s failed.",comp_graph->GetName().c_str());
   subgraph_map.clear();
 
   GE_TRACE_START(PreBuildModel);
@@ -456,8 +455,7 @@ Status GraphBuilder::BuildForUnknownShapeGraph(ComputeGraphPtr &comp_graph, GeMo
   GE_COMPILE_TRACE_TIMESTAMP_END(CalcOpParam, "GraphBuilder::CalcOpParam");
 
   GE_TRACE_START(SetConstantInputOffset);
-  GE_CHK_STATUS_RET(SetConstantInputOffset(comp_graph),
-                    "[Set][Offset] Graph[%s] failed to set constant input offset.", comp_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(SetConstantInputOffset(comp_graph),"[Set][Offset] Graph[%s] failed to set constant input offset.", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(SetConstantInputOffset, "GraphBuilder::SetConstantInputOffset");
   GE_TRACE_START(MergeWeights);
   GE_CHK_STATUS_RET(builder.MergeWeights(), "[Merge][Weights] failed for Graph[%s].", comp_graph->GetName().c_str());
@@ -467,24 +465,20 @@ Status GraphBuilder::BuildForUnknownShapeGraph(ComputeGraphPtr &comp_graph, GeMo
   GE_CHK_BOOL_RET_STATUS(model_ptr != nullptr, MEMALLOC_FAILED, "[Make][Model] nullptr failed.");
 
   GE_TRACE_START(BuildModelForGetDynShapeTask);
-  GE_CHK_STATUS_RET(builder.BuildModelForGetDynShapeTask(*model_ptr),
-                    "[Build][Model] ForGetDynShapeTask fail, Graph[%s].", comp_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(builder.BuildModelForGetDynShapeTask(*model_ptr), "[Build][Model] ForGetDynShapeTask fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(BuildModelForGetDynShapeTask, "GraphBuilder::BuildModelForGetDynShapeTask");
 
   GE_TRACE_START(GetTaskInfo);
-  GE_ASSERT_SUCCESS(GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id),
-                    "[Get][GetTaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
+  GE_ASSERT_SUCCESS(GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id), "[Get][GetTaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(GetTaskInfo, "GraphBuilder::GetTaskInfo");
 
   GE_TRACE_START(ReGetTaskInfo);
-  GE_ASSERT_SUCCESS(ReGetTaskInfo(comp_graph, session_id, *model_ptr),
-                    "[Get][ReGetTaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
+  GE_ASSERT_SUCCESS(ReGetTaskInfo(comp_graph, session_id, *model_ptr), "[Get][ReGetTaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(ReGetTaskInfo, "GraphBuilder::ReGetTaskInfo");
 
   ge_model_ptr = MakeShared<ge::GeModel>();
   GE_CHK_BOOL_RET_STATUS(ge_model_ptr != nullptr, MEMALLOC_FAILED, "[Make][GeModel] nullptr failed");
-  GE_CHK_STATUS_RET(builder.SaveDataToModel(*model_ptr, *ge_model_ptr),
-                    "[Save][Data] ToModel fail, Graph[%s].", comp_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(builder.SaveDataToModel(*model_ptr, *ge_model_ptr), "[Save][Data] ToModel fail, Graph[%s].", comp_graph->GetName().c_str());
   GELOGD("Success to build graph[%s] model.", comp_graph->GetName().c_str());
   return SUCCESS;
 }
@@ -504,7 +498,7 @@ Status GraphBuilder::CalcLogIdAndSetAttr(const OpDescPtr &op_desc, const std::ve
 }
 
 Status GraphBuilder::MarkFpBpProfilingTaskAttr(ComputeGraphPtr &com_graph) const {
-  bool original_unknown_shape_flag = com_graph->GetGraphUnknownFlag();
+  bool original_unknown_shape_flag = com_graph->GetGraphUnknownFlag(); /// 先保存属性，然后再恢复
   com_graph->SetGraphUnknownFlag(false);
 
   GELOGD("Start to mark profiling task attr for fp and bp.");
@@ -514,7 +508,8 @@ Status GraphBuilder::MarkFpBpProfilingTaskAttr(ComputeGraphPtr &com_graph) const
   if (ret != SUCCESS) {
     GELOGW("Find profiling node index failed.");
   }
-  com_graph->SetGraphUnknownFlag(original_unknown_shape_flag);
+  com_graph->SetGraphUnknownFlag(original_unknown_shape_flag); /// recover
+
   // mark profiling task attr for node
   for (const auto &node : com_graph->GetAllNodes()) {
     OpDescPtr op_desc = node->GetOpDesc();
@@ -528,29 +523,31 @@ Status GraphBuilder::MarkFpBpProfilingTaskAttr(ComputeGraphPtr &com_graph) const
       GELOGI("The bp node of dynamic graph is %s, idx %ld", op_desc->GetName().c_str(), node_index);
       (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_INSERT_BP_PROFILILNG_TASK, true);
     }
+
     for (size_t i = 0; i < profiling_point.all_reduce_node_index.size(); i++) {
       if (profiling_point.all_reduce_node_index[i] == node_index) {
         GELOGI("The all reduce node of dynamic graph is %s, idx %ld", op_desc->GetName().c_str(), node_index);
         (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_INSERT_BP_PROFILILNG_TASK, true);
-        GE_IF_BOOL_EXEC(TypeUtilsInner::CheckUint64MulOverflow(i, kProfilingArStep),
-                        REPORT_INNER_ERR_MSG("E19999", "Multiply result is out of range when calc profiling ar log id "
-                                           "for node:%s(%s)", op_desc->GetName().c_str(), op_desc->GetType().c_str());
-                        GELOGE(FAILED, "[Check][Param] Multiply result is out of range, node:%s(%s)",
-                               op_desc->GetName().c_str(), op_desc->GetType().c_str());
-                        return FAILED);
+        if (TypeUtilsInner::CheckUint64MulOverflow(i, kProfilingArStep)) {
+          GELOGE(FAILED, "[Check][Param] Multiply result is out of range, node:%s(%s)", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+          return FAILED;
+        }
+
         FMK_UINT64_ADDCHECK((i * kProfilingArStep), kProfilingArStartLogid);
         int64_t log_id = i * kProfilingArStep + kProfilingArStartLogid;
         (void)ge::AttrUtils::SetInt(op_desc, ATTR_NAME_INSERT_PROFILILNG_TASK_LOG_ID, log_id);
         break;
       }
     }
-    GE_ASSERT_SUCCESS(CalcLogIdAndSetAttr(op_desc, profiling_point.get_next_node_index,
-        node_index, kProfilingGetNextStartLogid));
+
+    GE_ASSERT_SUCCESS(CalcLogIdAndSetAttr(op_desc, profiling_point.get_next_node_index,node_index, kProfilingGetNextStartLogid));
+
     if (profiling_point.end_index.find(node_index) != profiling_point.end_index.end()) {
       GELOGI("The end node of dynamic graph is %s, idx %ld", op_desc->GetName().c_str(), node_index);
       (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_INSERT_END_PROFILILNG_TASK, true);
     }
   }
+
   return SUCCESS;
 }
 
@@ -578,16 +575,14 @@ Status GraphBuilder::BuildForDynamicShapeGraph(ComputeGraphPtr &comp_graph,
     auto op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
     if (OpTypeUtils::IsDataNode(node->GetType())) {
-      GE_CHK_STATUS_RET(CalcDynShapeRootGraphDataSize(op_desc), "[Calc][DynShapeRootGraphDataSize] failed, op:%s.",
-                        op_desc->GetName().c_str());
+      GE_CHK_STATUS_RET(CalcDynShapeRootGraphDataSize(op_desc), "[Calc][DynShapeRootGraphDataSize] failed, op:%s.",op_desc->GetName().c_str());
     }
   }
 
   // Set fp bp profiling task attr for graph
   GE_ASSERT_SUCCESS(MarkFpBpProfilingTaskAttr(comp_graph));
 
-  GE_ASSERT_SUCCESS(
-      BuildForUnknownShapeAllGraphs(comp_graph, ge_root_model_ptr, ge_model_ptr, session_id, has_assigned_var_mem));
+  GE_ASSERT_SUCCESS(BuildForUnknownShapeAllGraphs(comp_graph, ge_root_model_ptr, ge_model_ptr, session_id, has_assigned_var_mem));
 
   GE_ASSERT_SUCCESS(AssignAttachedResourceForAllDynamicGraph(comp_graph, ge_root_model_ptr));
 
@@ -651,12 +646,12 @@ Status GraphBuilder::BuildForUnknownShapeAllGraphs(ComputeGraphPtr &comp_graph,
                                                    const uint64_t session_id, const bool has_assigned_var_mem) {
   auto all_graphs = comp_graph->GetAllSubgraphs();
   bool is_partitioned = false;
-  // is_partitioned in singleop and helper hostcpu scenes is false
+  // is_partitioned in single op and helper host cpu scenes is false
   (void) AttrUtils::GetBool(comp_graph,  ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_partitioned);
-  if ((!gert::GraphUnfolder::IsGraphNeedUnfold(comp_graph)) || (!is_partitioned) ||
-      IsDataDirectConnNetoutput(comp_graph)) {
+  if ((!gert::GraphUnfolder::IsGraphNeedUnfold(comp_graph)) || (!is_partitioned) || IsDataDirectConnNetoutput(comp_graph)) {
     all_graphs.insert(all_graphs.cbegin(), comp_graph);
   }
+
   for (auto &sub_graph : all_graphs) {
     // exclude functional subgraph in known subgraph
     const auto &parent_graph = sub_graph->GetParentGraph();
@@ -672,22 +667,19 @@ Status GraphBuilder::BuildForUnknownShapeAllGraphs(ComputeGraphPtr &comp_graph,
 
     if (sub_graph->GetGraphUnknownFlag()) {
       // unknown shape build flow
-      GE_CHK_STATUS_RET(BuildForUnknownShapeGraph(sub_graph, ge_model_ptr, session_id),
-                        "[Build][Graph] as unknown shape failed, session id:%lu.", session_id);
+      GE_CHK_STATUS_RET(BuildForUnknownShapeGraph(sub_graph, ge_model_ptr, session_id),"[Build][Graph] as unknown shape failed, session id:%lu.", session_id);
     } else {
       // reset functional subgraph parent graph as known subgraph
       for (const auto &node : sub_graph->GetAllNodes()) {
         for (const auto &sub_graph_name : node->GetOpDesc()->GetSubgraphInstanceNames()) {
           auto sub_sub_graph = comp_graph->GetSubgraph(sub_graph_name);
-          GE_CHK_STATUS_RET(sub_graph->AddSubgraph(sub_sub_graph),
-                            "[Add][SubGraph] %s to known graph:%s failed.", sub_sub_graph->GetName().c_str(),
-                            sub_graph->GetName().c_str());
+          GE_CHK_STATUS_RET(sub_graph->AddSubgraph(sub_sub_graph),"[Add][SubGraph] %s to known graph:%s failed.", sub_sub_graph->GetName().c_str(),sub_graph->GetName().c_str());
         }
       }
       // known shape build flow
-      GE_CHK_STATUS_RET(BuildForKnownShapeGraph(sub_graph, ge_model_ptr, session_id, has_assigned_var_mem),
-                        "[Build][Graph] for known shape failed, session id:%lu.", session_id);
+      GE_CHK_STATUS_RET(BuildForKnownShapeGraph(sub_graph, ge_model_ptr, session_id, has_assigned_var_mem),"[Build][Graph] for known shape failed, session id:%lu.", session_id);
     }
+
     const auto &model_info = ge_root_model_ptr->GetSubgraphInstanceNameToModel();
     GE_ASSERT_TRUE(model_info.find(sub_graph->GetName()) == model_info.end());
     ge_root_model_ptr->SetSubgraphInstanceNameToModel(sub_graph->GetName(), ge_model_ptr);

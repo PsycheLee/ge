@@ -35,8 +35,7 @@ Status PassManager::Run(const ComputeGraphPtr &graph) {
   return Run(graph, names_to_graph_passes_);
 }
 
-Status PassManager::Run(const ComputeGraphPtr &graph,
-                        std::vector<std::pair<std::string, GraphPass *>> &names_to_passes) {
+Status PassManager::Run(const ComputeGraphPtr &graph, const std::vector<std::pair<std::string, GraphPass *>> &names_to_passes) {
   GE_CHECK_NOTNULL(graph);
   const auto &disabled_optimizations = PassUtils::GetDisabledOptimizations();
   for (auto &pass_pair : names_to_passes) {
@@ -45,6 +44,7 @@ Status PassManager::Run(const ComputeGraphPtr &graph,
       GELOGI("Pass [%s] is disabled, skip it", pass_name.c_str());
       continue;
     }
+
     const auto &pass = pass_pair.second;
     GE_CHECK_NOTNULL(pass);
     TraceOwnerGuard guard("GE", pass_name, graph->GetName());
@@ -54,6 +54,7 @@ Status PassManager::Run(const ComputeGraphPtr &graph,
       GELOGE(status, "[Pass][Run] failed on graph %s", graph->GetName().c_str());
       return status;
     }
+
     for (const auto &subgraph :graph->GetAllSubgraphs()) {
       GE_CHECK_NOTNULL(subgraph);
       GE_CHK_STATUS_RET(pass->ClearStatus(), "[Pass][ClearStatus] failed for subgraph %s", subgraph->GetName().c_str());

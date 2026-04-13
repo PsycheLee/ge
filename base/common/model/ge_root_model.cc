@@ -77,7 +77,7 @@ Status GeRootModel::CheckIsUnknownShape(bool &is_dynamic_shape) const {
   }
   is_dynamic_shape = false;
   (void)AttrUtils::GetBool(root_graph_, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
-  is_dynamic_shape = (is_dynamic_shape || (root_graph_->GetGraphUnknownFlag()));
+  is_dynamic_shape |= root_graph_->GetGraphUnknownFlag();
   return SUCCESS;
 }
 

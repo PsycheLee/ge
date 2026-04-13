@@ -422,7 +422,7 @@ class GraphManager {
 
   Status CheckRepeatAdd(uint32_t graph_id, bool &is_added);
 
-  Status NotifyWaittingGraph(uint32_t graph_id);
+  Status NotifyWaitingGraph(uint32_t graph_id);
 
   Status CreateGraphNode(uint32_t graph_id, const Graph &graph, const std::map<std::string, std::string> &options);
 

@@ -120,7 +120,9 @@ bool IsSupportHostcpu(const OpDescPtr &op_desc) {
   if (kBlackList.count(op_desc->GetType()) > 0U) {
     return false;
   }
-  auto op_infos = OpsKernelManager::GetInstance().GetOpsKernelInfo(op_desc->GetType());
+
+  /// ops kernel 是算子定义信息吧
+  const auto op_infos = OpsKernelManager::GetInstance().GetOpsKernelInfo(op_desc->GetType());
   for (const auto &it : op_infos) {
     if ((it.engine == kHostCpuEngineName) && (it.opKernelLib == kHostCpuOpKernelLibName)) {
       return true;
@@ -232,6 +234,7 @@ bool HostcpuEngineUpdatePass::CheckAndMarkHostExec(const NodePtr &node, NodeEngi
     host_exe_ops_.insert(node);
     return true;
   }
+
   if (IsSupportHostcpu(op_desc) && IsExecOnDevice(op_desc)) {
     op_desc->SetOpEngineName(kHostCpuEngineName);
     op_desc->SetOpKernelLibName(kHostCpuOpKernelLibName);
@@ -240,8 +243,7 @@ bool HostcpuEngineUpdatePass::CheckAndMarkHostExec(const NodePtr &node, NodeEngi
     (void)AttrUtils::SetBool(op_desc, kSmallShapeHostcpu, true);
     node_atomic_engine_map[node] = kHostCpuEngineName;
     node_composite_engine_map[node] = kHostCpuEngineName;
-    GELOGI("[HostcpuEngineUpdatePass]: Set OpKernelLibName %s and OpEngineName %s to %s", kHostCpuOpKernelLibName,
-           kHostCpuEngineName, op_desc->GetName().c_str());
+    GELOGI("[HostcpuEngineUpdatePass]: Set OpKernelLibName %s and OpEngineName %s to %s", kHostCpuOpKernelLibName.c_str(), kHostCpuEngineName.c_str(), op_desc->GetName().c_str());
     host_exe_ops_.insert(node);
     return true;
   }

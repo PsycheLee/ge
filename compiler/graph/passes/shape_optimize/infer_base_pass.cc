@@ -72,6 +72,7 @@ bool InferBasePass::NeedInfer(const NodePtr &node) const {
   (void)node;
   return true;
 }
+
 void InferBasePass::AddChangedNodesImmediateRepass(const OrderedNodeSet &changed_nodes) {
 // need passed_nodes set to solve the problem that multi-input operators do repass in advance.
 // when there is passed_nodes set, wo should call AddImmediateRePassNode for all nodes in changed_nodes.
@@ -89,8 +90,7 @@ graphStatus InferBasePass::InferAndUpdate(NodePtr &node, bool before_subgraph, O
       ret = UpdateTensorDescToParentNodeOutput(node);
     }
     if (ret != GRAPH_SUCCESS) {
-      GELOGE(ret, "[Update][TensorDesc] failed between parent node %s and subgraphs. ret: %u", node->GetName().c_str(),
-             ret);
+      GELOGE(ret, "[Update][TensorDesc] failed between parent node %s and subgraphs. ret: %u", node->GetName().c_str(), ret);
       return ret;
     }
   }
@@ -98,6 +98,7 @@ graphStatus InferBasePass::InferAndUpdate(NodePtr &node, bool before_subgraph, O
   PrintInOutTensors(node, "before_infer");
   ret = Infer(node);
   PrintInOutTensors(node, "after_infer");
+
   if (ret == GRAPH_NODE_NEED_REPASS) {
     // if a node need re_pass, it is not necessary to update peer node input.
     changed_nodes.insert(node);

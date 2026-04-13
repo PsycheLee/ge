@@ -1690,7 +1690,7 @@ TEST_F(UtestGraphManagerTest, test_CheckRepeatAdd2) {
 TEST_F(UtestGraphManagerTest, test_NotifyWaittingGraph) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
-  EXPECT_EQ(graph_manager.NotifyWaittingGraph(graph_id), INTERNAL_ERROR);
+  EXPECT_EQ(graph_manager.NotifyWaitingGraph(graph_id), INTERNAL_ERROR);
 }
 
 TEST_F(UtestGraphManagerTest, test_CheckGraphAdded) {

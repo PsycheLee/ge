@@ -54,30 +54,28 @@ bool EnableIgnoreInferError() {
 }
 
 graphStatus OpDescUtilsEx::CallInferFuncV2(const OpDescPtr &op_desc, Operator &op) {
+  /// 不同类型算子应该有不同的推导函数，应该通过算子类型加载指定类型的推导函数才对啊
+  /// 哦，这里是内部搞了个装饰器，装饰器内部会通过算子类型拿到指定的推导函数
   const auto call_infer_data_type = OperatorFactoryImpl::GetInferDataTypeFunc();
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   const auto call_infer_shape_range = OperatorFactoryImpl::GetInferShapeRangeFunc();
+
   if ((call_infer_data_type == nullptr) || (call_infer_shape_v2 == nullptr) || (call_infer_shape_range == nullptr)) {
-    GELOGW("[Call][InferFuncV2] Node %s(%s) has no infer func v2 either v1. Please check op proto to make sure at "
-           "least has one.",
-           op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    GELOGW("[Call][InferFuncV2] Node %s(%s) has no infer func v2 either v1. Please check op proto to make sure at least has one.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return GRAPH_FAILED;
   }
+
   if (op_desc->GetIrInputs().empty() && op_desc->GetIrOutputs().empty() && op_desc->GetAllOutputsDescSize() != 0U) {
-    GE_CHK_STATUS_RET(RecoverIrUtils::RecoverOpDescIrDefinition(op_desc), "Failed recover ir def for %s %s",
-                      op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    GE_CHK_STATUS_RET(RecoverIrUtils::RecoverOpDescIrDefinition(op_desc), "Failed recover ir def for %s %s", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   }
-  GE_WARN_ASSERT_GRAPH_SUCCESS(call_infer_data_type(op_desc),
-                               "[Call][InferFuncV2]Failed to infer data_type of node %s[%s].", op_desc->GetNamePtr(),
-                               op_desc->GetTypePtr());
-  GE_WARN_ASSERT_GRAPH_SUCCESS(call_infer_shape_v2(op, op_desc),
-                               "[Call][InferFuncV2]Failed to infer shape of node %s[%s].", op_desc->GetNamePtr(),
-                               op_desc->GetTypePtr());
-  GE_WARN_ASSERT_GRAPH_SUCCESS(call_infer_shape_range(op, op_desc),
-                               "[Call][InferFuncV2]Failed to infer shape_range of node %s[%s].", op_desc->GetNamePtr(),
-                               op_desc->GetTypePtr());
+
+
+  GE_WARN_ASSERT_GRAPH_SUCCESS(call_infer_data_type(op_desc), "[Call][InferFuncV2]Failed to infer data_type of node %s[%s].", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  GE_WARN_ASSERT_GRAPH_SUCCESS(call_infer_shape_v2(op, op_desc), "[Call][InferFuncV2]Failed to infer shape of node %s[%s].", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  GE_WARN_ASSERT_GRAPH_SUCCESS(call_infer_shape_range(op, op_desc),"[Call][InferFuncV2]Failed to infer shape_range of node %s[%s].", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   return GRAPH_SUCCESS;
 }
+
 
 graphStatus OpDescUtilsEx::CallInferFuncV1(const OpDescPtr &op_desc, Operator &op) {
   NodeShapeTransUtils transformer(op_desc);
@@ -121,6 +119,7 @@ graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator
     GELOGI("[Call][InferFunc] call V2 func for op [%s][%s]", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return CallInferFuncV2(op_desc, op);
   }
+
   for (size_t index = 0UL; index < op_desc->GetOutputsSize(); index++) {
     auto output_tensor = op_desc->MutableOutputDesc(index);
     GE_ASSERT_NOTNULL(output_tensor);
@@ -139,31 +138,32 @@ graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator
       output_tensor->SetOriginFormat(FORMAT_ND);
     }
   }
+
   return GRAPH_SUCCESS;
 }
 
 graphStatus OpDescUtilsEx::CallInferFunc(const OpDescPtr &op_desc, Operator &op) {
   GE_CHECK_NOTNULL(op_desc, ", Op is null for Infer Shape.");
   graphStatus ret;
+
   // NoOp算子有原型，无infershape, 无数据输出, 此类需要跳过infer
   const bool has_io = (op_desc->GetInputsSize() != 0U || op_desc->GetOutputsSize() != 0U);
-  const bool need_infer =
-      (has_io && (OperatorFactory::IsExistOp(op_desc->GetTypePtr()) || (op_desc->GetInferFunc() != nullptr)));
+  // 有输入或输出且有原型、或者infershape func存在 的情况下都需要进行 infershape 推导
+  const bool need_infer = (has_io && (OperatorFactory::IsExistOp(op_desc->GetTypePtr()) || (op_desc->GetInferFunc() != nullptr)));
   if (!need_infer) {
     // todo 这是一个特殊错误码，早期版本与接口调用方约定的错误码，调用方认为这不是个错误，并且会依据该错误码作额外工作
     // 如，映射到已有的IR上等行为，或无痛地跳过infershape（如netoutput/framework
     // 这里暂时为了v1动态shape执行时保留该错误码，后续整改
     GELOGD("Node %s(%s) no io or no prototype so does not need infer.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     ret = GRAPH_PARAM_INVALID;
-  } else if (CustomOpFactory::IsExistOp(op_desc->GetTypePtr())) {
+  } else if (CustomOpFactory::IsExistOp(op_desc->GetTypePtr())) { // 自定义算子，有用户定义的原型
     ret = InferCustomOpShape(op_desc, op);
   } else {
     // priority of use infer func v1
     // when v2 func is ready, remove v1 func, it will automatically follow the V2 process
     auto infer_func = TryGetV1InferFunc(op_desc);
     bool can_support_rt1 = (infer_func != nullptr);
-    GELOGD("Op %s[%s] Call InferShapeFuncV%s", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
-           can_support_rt1 ? "1" : "2");
+    GELOGD("Op %s[%s] Call InferShapeFuncV%s", op_desc->GetNamePtr(), op_desc->GetTypePtr(), can_support_rt1 ? "1" : "2");
     if (can_support_rt1) {
       op_desc->AddInferFunc(infer_func);
       ret = CallInferFuncV1(op_desc, op);
@@ -185,8 +185,7 @@ graphStatus OpDescUtilsEx::CallInferFunc(const OpDescPtr &op_desc, Operator &op)
   }
 
   if (ret == GRAPH_SUCCESS) {
-    GE_ASSERT_SUCCESS(InferShapeByOutputShapesAttr(op_desc), "[Infer][ByShapeValue] failed, op = %s",
-                      op_desc->GetNamePtr());
+    GE_ASSERT_SUCCESS(InferShapeByOutputShapesAttr(op_desc), "[Infer][ByShapeValue] failed, op = %s", op_desc->GetNamePtr());
   }
   return ret;
 }

@@ -1515,13 +1515,13 @@ Status GeGenerator::Impl::SaveModel(const std::string &file_name_prefix, GeModel
 Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, const GeRootModelPtr &ge_root_model,
                                         ModelBufferData &model_buff, OfflineModelFormat om_format) const {
   bool is_unknown_shape = false;
-  GE_ASSERT_SUCCESS(ge_root_model->CheckIsUnknownShape(is_unknown_shape),
-                    "root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
+  GE_ASSERT_SUCCESS(ge_root_model->CheckIsUnknownShape(is_unknown_shape),"root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
   GELOGD("begin save root model, cur model is %s", (is_unknown_shape ? "unknown shape model" : "known shape model"));
-  GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),
-                   REPORT_INNER_ERR_MSG("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
-                   return FAILED, "[Get][SubModel] ge root model has no sub model");
+
+  GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),return FAILED, "[Get][SubModel] ge root model has no sub model");
   GeModelPtr model_root = nullptr;
+
+  /// tips 动态的话，存在多个子图；静态的话，
   if (is_unknown_shape) {
     auto name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
     model_root = name_to_ge_model[ge_root_model->GetRootGraph()->GetName()];
@@ -1533,15 +1533,17 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   if (!SetAtcVersionInfo(*(model_root.get()))) {
     GELOGW("SetPackageVersionInfo of atc failed!");
   }
+
   SetOmSystemInfo(*model_root.get());
   SetHcomGroupRanks(*(model_root.get()));
-  GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.",
-                    ge_root_model->GetModelId());
+  GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.", ge_root_model->GetModelId());
   SetHostEnvOsCpuInfo(ge_root_model, *(model_root.get()));
+
   if (IsMobile()) {
     GELOGI("[Mobile] set om_format to OM_FORMAT_MOBILE.");
     om_format = OfflineModelFormat::OM_FORMAT_MOBILE;
   }
+
   const auto model_save_helper = ModelSaveHelperFactory::Instance().Create(om_format);
   GE_CHECK_NOTNULL(model_save_helper);
   model_save_helper->SetSaveMode(is_offline_);
@@ -1553,19 +1555,16 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
     (void)model_save_helper->ConfigureAttrCompressionMode(attr_compression_value);
   }
 
-  GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, file_name_prefix, model_buff, is_unknown_shape),
-                    "SaveToOmRootModel failed, model id:%u, om_format:%d", ge_root_model->GetModelId(), om_format);
+  GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, file_name_prefix, model_buff, is_unknown_shape),"SaveToOmRootModel failed, model id:%u, om_format:%d", ge_root_model->GetModelId(), om_format);
   return SUCCESS;
 }
 
-Status GeGenerator::Impl::BuildModel(const Graph &graph, const std::vector<GeTensor> &inputs,
-                                     GeRootModelPtr &ge_root_model) {
+Status GeGenerator::Impl::BuildModel(const Graph &graph, const std::vector<GeTensor> &inputs, GeRootModelPtr &ge_root_model) {
   static std::atomic<GraphId> atomic_graph_id(0);
   auto graph_id = atomic_graph_id.fetch_add(1);
   const std::map<std::string, std::string> options = GetThreadLocalContext().GetAllGraphOptions();
   Status ret = graph_manager_.AddGraph(graph_id, graph, options, omg_context_);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "add graph(id:%u) failed, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED, "[Add][Graph] fail, graph id: %u", graph_id);
     (void)graph_manager_.Finalize();
     return GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED;

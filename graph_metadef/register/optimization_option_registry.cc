@@ -46,8 +46,7 @@ void OptionRegistry::Register(const OoInfo &option) {
     return;
   }
   (void) registered_opt_table_.emplace(option.name, option);
-  GELOGD("Add optimization option [%s], OoLevel is [%s]", option.name.c_str(),
-         OoInfoUtils::GenOoLevelStr(option.levels).c_str());
+  GELOGD("Add optimization option [%s], OoLevel is [%s]", option.name.c_str(), OoInfoUtils::GenOoLevelStr(option.levels).c_str());
 }
 
 const OoInfo *OptionRegistry::FindOptInfo(const std::string &opt_name) const {
@@ -197,15 +196,16 @@ PassOptionRegister::PassOptionRegister(const PassOptionRegister &other) : pass_r
   if (pass_reg_data_ptr->options.empty()) {
     for (const auto level : pass_reg_data_ptr->levels) {
       if (level >= OoLevel::kEnd) {
-        GELOGW("The option level [%u] of pass [%s] is invalid", static_cast<uint32_t>(level),
-               pass_reg_data_ptr->pass_name.c_str());
+        GELOGW("The option level [%u] of pass [%s] is invalid", static_cast<uint32_t>(level),pass_reg_data_ptr->pass_name.c_str());
         return;
       }
     }
+
     // 功能性 Pass 没有对外开放的 Option, 所以使用 PassName 作为 OptionName
-    OoInfo default_option{pass_reg_data_ptr->pass_name, OoHierarchy::kH1,
-                          OoInfoUtils::GenOptLevelBits(pass_reg_data_ptr->levels)};
+    OoInfo default_option{pass_reg_data_ptr->pass_name, OoHierarchy::kH1, OoInfoUtils::GenOptLevelBits(pass_reg_data_ptr->levels)};
+
     OptionRegistry::GetInstance().Register(default_option);
+
     PassOptionRegistry::GetInstance().Register(pass_reg_data_ptr->pass_name, {{OoHierarchy::kH1, default_option.name}});
   } else {
     if (IsPassOptionValid(pass_reg_data_ptr->pass_name, pass_reg_data_ptr->options)) {

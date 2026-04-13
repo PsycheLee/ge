@@ -1235,8 +1235,9 @@ bool IsInEdgeZeroNode(const NodePtr &node) {
   if (node == nullptr) {
     return false;
   }
-  for (const auto &anchor : node->GetAllInDataAnchors()) {
-    if (anchor->GetPeerAnchorsSize() > 0) {
+
+  for (const auto &anchor : node->GetAllInDataAnchors()) {  /// 拿到所有输入节点
+    if (anchor->GetPeerAnchorsSize() > 0) { // 大于0 说明这些节点有对应的输入节点（nodeA output0 -> nodeB input0,output0和input0互为peer node）
       return false;
     }
   }
@@ -1426,22 +1427,25 @@ Status GraphPrepare::CheckGraphAndUpdateOriginShape() const {
     GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] Invalid graph, no nodes in this graph.");
     return GE_GRAPH_INIT_FAILED;
   }
-  for (const NodePtr &node : compute_graph_->GetAllNodes()) {
+
+  for (const NodePtr &node : nodes) {
     GE_CHECK_NOTNULL(node);
     if (node->GetOpDesc() == nullptr) {
       REPORT_INNER_ERR_MSG("E19999", "node without opdesc exist in graph, check invalid");
       GELOGE(GE_GRAPH_INIT_FAILED, "[Get][OpDesc] failed, Check Graph node opdesc is NULL");
       return GE_GRAPH_INIT_FAILED;
     }
+
+    /// 入度为0的节点，就是输入节点
     if (IsInEdgeZeroNode(node)) {
       auto ret = UpdateUninitializedOriginShape(node);
       if (ret != SUCCESS) {
-        GELOGE(GE_GRAPH_INIT_FAILED, "[Update][OriginalShape]update original shape for node:%s failed.",
-               node->GetName().c_str());
+        GELOGE(GE_GRAPH_INIT_FAILED, "[Update][OriginalShape]update original shape for node:%s failed.", node->GetName().c_str());
         return ret;
       }
     }
   }
+
   return SUCCESS;
 }
 
@@ -1647,44 +1651,44 @@ Status GraphPrepare::UpdateUninitializedOriginShape(const NodePtr &input_node) c
   GE_CHECK_NOTNULL(input_node);
   auto op_desc = input_node->GetOpDesc();
   GE_CHECK_NOTNULL(op_desc);
-  GELOGD("Start to update original shape for node:%s, type:%s",
-         op_desc->GetName().c_str(), op_desc->GetType().c_str());
-  for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) {
+  GELOGD("Start to update original shape for node:%s, type:%s", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+
+  for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) { // 输入个数
     auto input_desc = op_desc->MutableInputDesc(i);
     GE_CHECK_NOTNULL(input_desc);
     if (input_desc->IsOriginShapeInitialized()) {
-      GELOGD("The input[%zu] original shape of node:%s has already initialized, no need to change",
-             i, op_desc->GetName().c_str());
+      GELOGD("The input[%zu] original shape of node:%s has already initialized, no need to change", i, op_desc->GetName().c_str());
       continue;
     }
+
     input_desc->SetOriginShape(GeShape(input_desc->GetShape().GetDims()));
-    GELOGD("The input[%zu] original shape of node:%s has been changed to %s",
-           i, op_desc->GetName().c_str(), input_desc->GetOriginShape().ToString().c_str());
+    GELOGD("The input[%zu] original shape of node:%s has been changed to %s", i, op_desc->GetName().c_str(), input_desc->GetOriginShape().ToString().c_str());
   }
+
+  /// 下面开始初始化 输出shape
 
   if (op_desc->GetType() == FILECONSTANT) {
     auto output_desc = op_desc->MutableOutputDesc(0U);
     GE_CHECK_NOTNULL(output_desc);
     std::vector<int64_t> attr_shape;
+    /// shape属性是哪里打上的呢？
     (void)AttrUtils::GetListInt(op_desc, "shape", attr_shape);
     if (!(output_desc->IsOriginShapeInitialized())) {
       output_desc->SetShape(GeShape(attr_shape));
       output_desc->SetOriginShape(GeShape(attr_shape));
-      GELOGI("The output original shape of node:%s has been changed to %s", op_desc->GetName().c_str(),
-             output_desc->GetOriginShape().ToString().c_str());
+      GELOGI("The output original shape of node:%s has been changed to %s", op_desc->GetName().c_str(), output_desc->GetOriginShape().ToString().c_str());
     }
   }
+
   for (size_t i = 0; i < op_desc->GetOutputsSize(); ++i) {
     auto output_desc = op_desc->MutableOutputDesc(i);
     GE_CHECK_NOTNULL(output_desc);
     if (output_desc->IsOriginShapeInitialized()) {
-      GELOGD("The output[%zu] original shape of node:%s has already initialized, no need to change",
-             i, op_desc->GetName().c_str());
+      GELOGD("The output[%zu] original shape of node:%s has already initialized, no need to change", i, op_desc->GetName().c_str());
       continue;
     }
     output_desc->SetOriginShape(GeShape(output_desc->GetShape().GetDims()));
-    GELOGD("The output[%zu] original shape of node:%s has been changed to %s",
-           i, op_desc->GetName().c_str(), output_desc->GetOriginShape().ToString().c_str());
+    GELOGD("The output[%zu] original shape of node:%s has been changed to %s", i, op_desc->GetName().c_str(), output_desc->GetOriginShape().ToString().c_str());
   }
 
   if (op_desc->GetType() == CONSTANTOP || op_desc->GetType() == CONSTANT) {
@@ -1692,14 +1696,15 @@ Status GraphPrepare::UpdateUninitializedOriginShape(const NodePtr &input_node) c
     (void)AttrUtils::MutableTensor(op_desc, ATTR_NAME_WEIGHTS, weight);
     if (weight != nullptr && !(weight->GetTensorDesc().IsOriginShapeInitialized())) {
       weight->MutableTensorDesc().SetOriginShape(GeShape(weight->MutableTensorDesc().GetShape().GetDims()));
-      GELOGI("The weight original shape of node:%s has been changed to %s",
-             op_desc->GetName().c_str(), weight->GetTensorDesc().GetOriginShape().ToString().c_str());
+      GELOGI("The weight original shape of node:%s has been changed to %s", op_desc->GetName().c_str(), weight->GetTensorDesc().GetOriginShape().ToString().c_str());
+
       auto output_desc = op_desc->MutableOutputDesc(0);
       GE_CHECK_NOTNULL(output_desc);
       output_desc->SetShape(weight->MutableTensorDesc().GetShape());
       output_desc->SetOriginShape((weight->MutableTensorDesc().GetOriginShape()));
     }
   }
+
   return SUCCESS;
 }
 
@@ -1808,8 +1813,7 @@ Status GraphPrepare::RunCustomPass() const {
 
 Status GraphPrepare::InferFormatStage2() const {
   GE_TRACE_START(InferOriginFormat2);
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtilsEx::InferOriginFormat(compute_graph_),
-                          "[Call][InferOriginFormat] Prepare Graph inferformat failed.");
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtilsEx::InferOriginFormat(compute_graph_), "[Call][InferOriginFormat] Prepare Graph inferformat failed.");
   GE_COMPILE_TRACE_TIMESTAMP_END(InferOriginFormat2, "GraphPrepare::InferOriginFormat2");
   GE_DUMP(compute_graph_, "AfterSecondInferformat");
   return SUCCESS;
@@ -2387,8 +2391,7 @@ Status GraphPrepare::CheckUserInput(const std::vector<GeTensor> &user_input) {
 Status GraphPrepare::InferShapeForPreprocess(ComputeGraphPtr &compute_graph, GraphRebuildStateCtrl *rebuild_ctrl,
                                              ResourceContextMgr *resource_mgr) {
   GELOGI("Start infershape for preprocess.");
-  GE_CHK_STATUS_RET(RecoverIrDefinitions(compute_graph),
-                    "[Recover][IrDefinitions] failed, graph[%s]", compute_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(RecoverIrDefinitions(compute_graph), "[Recover][IrDefinitions] failed, graph[%s]", compute_graph->GetName().c_str());
   // Prepare dummy_shape for v1 control_flow op before infershape
   InitDummyShapeOnControlFlow(compute_graph);
 

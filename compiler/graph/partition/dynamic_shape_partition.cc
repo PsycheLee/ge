@@ -57,13 +57,11 @@ constexpr char_t const *kOffline = "offline";
 namespace ge {
 namespace {
 Status MarkUnknownShapeOp(const ge::OpDescPtr &op, const bool is_unknown_shape) {
-  GE_ASSERT_TRUE(AttrUtils::SetBool(op, ATTR_NAME_IS_UNKNOWN_SHAPE, is_unknown_shape),
-                 "[Set][Attr] %s flag to node[%s,%s] failed.", ATTR_NAME_IS_UNKNOWN_SHAPE.c_str(), op->GetNamePtr(),
-                 op->GetTypePtr());
-  GELOGI("Mark node[%s,%s] attr[%s] to %d.", op->GetNamePtr(), op->GetTypePtr(), ATTR_NAME_IS_UNKNOWN_SHAPE.c_str(),
-         is_unknown_shape);
+  GE_ASSERT_TRUE(AttrUtils::SetBool(op, ATTR_NAME_IS_UNKNOWN_SHAPE, is_unknown_shape), "[Set][Attr] %s flag to node[%s,%s] failed.", ATTR_NAME_IS_UNKNOWN_SHAPE.c_str(), op->GetNamePtr(), op->GetTypePtr());
+  GELOGI("Mark node[%s,%s] attr[%s] to %d.", op->GetNamePtr(), op->GetTypePtr(), ATTR_NAME_IS_UNKNOWN_SHAPE.c_str(), is_unknown_shape);
   return SUCCESS;
 }
+
 std::vector<std::vector<int64_t>> SplitMaxShapeStr(const std::string &str) {
   std::vector<std::vector<int64_t>> result;
   std::vector<std::string> tensor_result = StringUtils::Split(str, ';');
@@ -125,8 +123,7 @@ bool IsUnknownShape(const OpDescPtr &op_desc) {
 }
 
 bool IsExportShapeOps(const std::string &type) {
-  return OpTypeUtils::IsDataNode(type) || (type == ge::MEMCPYASYNC) || (type == ge::STREAMMERGE) ||
-         (type == ge::PARTITIONEDCALL) || (type == ge::CASE);
+  return OpTypeUtils::IsDataNode(type) || kNotilingOps.count(type) > 0 || (type == ge::CASE);
 }
 
 Status IsSupportTilingSink(gert::DataDependentInterpreter &ddi, bool &is_support) {
@@ -141,21 +138,20 @@ Status IsSupportTilingSink(gert::DataDependentInterpreter &ddi, bool &is_support
   // 判断是否为离线编译场景，离线场景值根据option判断是否支持tiling下沉
   std::string build_graph_mode;
   const bool is_build_graph_offline =
-      ((GetContext().GetOption(OPTION_BUILD_GRAPH_MODE, build_graph_mode) == GRAPH_SUCCESS) &&
-       (build_graph_mode.compare(kOffline) == 0));
-  if (!is_build_graph_offline) {
+    ((GetContext().GetOption(OPTION_BUILD_GRAPH_MODE, build_graph_mode) == GRAPH_SUCCESS) && (build_graph_mode == kOffline));
+
+  if (!is_build_graph_offline) {    /// 不是离线场景的话，
     int32_t value = 0;
     constexpr int32_t STUB_DEV_ID = 64;
     GE_CHK_RT_RET(rtGetDeviceCapability(STUB_DEV_ID, RT_MODULE_TYPE_TSCPU, FEATURE_TYPE_MODEL_TASK_UPDATE, &value));
     if (value != RT_DEV_CAP_SUPPORT) {
-      GELOGD("tiling sink feature not support.");
+      GELOGD("tiling sink feature not support.");  /// 这里是看 device 是否支持 tiling sink
       return SUCCESS;
     }
   }
 
-  // 判断算子是否支持tiling下沉在aicpu上执行
-  GE_ASSERT_SUCCESS(ddi.IsSupportTilingDependPlacement(static_cast<uint32_t>(gert::TilingPlacement::TILING_ON_AICPU),
-                                                       is_support));
+  // 判断算子是否支持tiling下沉在aicpu上执行。  这个在算子原型定义时，会指定
+  GE_ASSERT_SUCCESS(ddi.IsSupportTilingDependPlacement(static_cast<uint32_t>(gert::TilingPlacement::TILING_ON_AICPU), is_support));
   return SUCCESS;
 }
 } // namespace
@@ -205,12 +201,8 @@ Status DynamicShapePartitioner::IsSingleOpGraph(bool &is_single_op) const {
   (void)AttrUtils::GetBool(GetRootGraph(), ATTR_SINGLE_OP_SCENE, is_single_op);
   if (is_single_op) {
     GELOGD("Skip dynamic shape partition as in single op scene.");
-    GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false),
-                   "[Set][Attr] dynamic shape partitioned flag on root graph:%s failed.",
-                   GetRootGraph()->GetName().c_str());
-    GE_CHK_STATUS_RET(MarkMemoryDiscontiguousAllocation(),
-                      "[Set][Attr]memory discontiguous flag on root graph:%s failed",
-                      GetRootGraph()->GetName().c_str());
+    GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false),"[Set][Attr] dynamic shape partitioned flag on root graph:%s failed.",GetRootGraph()->GetName().c_str());
+    GE_CHK_STATUS_RET(MarkMemoryDiscontiguousAllocation(),"[Set][Attr]memory discontiguous flag on root graph:%s failed",GetRootGraph()->GetName().c_str());
     is_single_op = true;
     return SUCCESS;
   }
@@ -222,8 +214,7 @@ bool DynamicShapePartitioner::IsSubgraphMultiDims() const {
   for (const auto &subgraph : GetRootGraph()->GetAllSubgraphs()) {
     for (const auto &node : subgraph->GetDirectNode()) {
       if ((node->GetType() == DATA) && AttrUtils::HasAttr(node->GetOpDesc(), ATTR_NAME_OP_MULTI_DIMS_INPUT_DIMS)) {
-        GELOGD("Subgraph %s is multi dims in root graph %s.", subgraph->GetName().c_str(),
-               GetRootGraph()->GetName().c_str());
+        GELOGD("Subgraph %s is multi dims in root graph %s.", subgraph->GetName().c_str(), GetRootGraph()->GetName().c_str());
         return true;
       }
     }
@@ -232,6 +223,7 @@ bool DynamicShapePartitioner::IsSubgraphMultiDims() const {
 }
 
 Status DynamicShapePartitioner::IsGraphNeedUnknownShapePartition(bool &need_unknown_shape_partition) {
+  /// tips 好像是针对 多batch、多hw、多dims 子图的，它们是构建静态多子图的
   bool no_need_dsp = false;
   if (AttrUtils::GetBool(GetRootGraph(), ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, no_need_dsp) && no_need_dsp) {
     need_unknown_shape_partition = false;
@@ -239,75 +231,83 @@ Status DynamicShapePartitioner::IsGraphNeedUnknownShapePartition(bool &need_unkn
     return SUCCESS;
   }
 
-  GE_CHK_STATUS_RET(MarkUnknownShapeNodes(), "[Call][MarkUnknownShapeNodes] failed, root grah name:%s.",
-                    GetRootGraph()->GetName().c_str());
+  /// 搜集 unknown shape 节点，
+  GE_CHK_STATUS_RET(MarkUnknownShapeNodes(), "[Call][MarkUnknownShapeNodes] failed, root graph name:%s.", GetRootGraph()->GetName().c_str());
   // 动态节点支持no tiling时:
   // 1. 若是子图分档场景，则必须要走静态图；
   // 2. 若存在动态节点，且动态节点支持no tiling，则走静态图(不包括Data及NetOutput)
   // 3. 若非上述场景，存在动态节点就应该走动态图拆分，比如Data(-1)->NetOutput(-1)，必须走动态图拆分，否则加载会出错
-  if ((IsSubgraphMultiDims() || has_no_tiling_ || unknown_shape_no_tiling_nodes_.empty()) &&
-      unknown_shape_nodes_.empty()) {
+  if ((IsSubgraphMultiDims() || has_no_tiling_ || unknown_shape_no_tiling_nodes_.empty()) && unknown_shape_nodes_.empty()) {
     GELOGD("Skip dynamic shape partition of graph %s as all nodes are known shape.", GetRootGraph()->GetName().c_str());
-    GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false),
-                   "[Set][Attr] dynamic shape partitioned flag on root graph %s failed.",
-                   GetRootGraph()->GetName().c_str());
+    GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false),"[Set][Attr] dynamic shape partitioned flag on root graph %s failed.",GetRootGraph()->GetName().c_str());
     // 当前先将默认的动态调度的最大值设置为0
     std::string host_scheduling_max_threshold = "0";
     (void)ge::GetContext().GetOption(OPTION_HOST_SCHEDULING_MAX_THRESHOLD, host_scheduling_max_threshold);
     // option OPTION_HOST_SCHEDULING_MAX_THRESHOLD is check in CheckOptionValidThreshold
     int64_t max_threshold = std::strtol(host_scheduling_max_threshold.c_str(), nullptr, kBase);
+
     // if IsNeedTrainIteFlowCtrl is true, while insert not support V2, streamSwitch, StreamActive.....
-    const bool is_need_iteration = PassUtils::IsNeedTrainIteFlowCtrl(GetRootGraph());
-    if ((known_shape_nodes_.size() < static_cast<size_t>(max_threshold)) && (!has_special_node_) &&
-        (!is_need_iteration)) {
+    const bool is_need_iteration = PassUtils::IsNeedTrainIteFlowCtrl(GetRootGraph()); /// tips 是不是可以理解为是否有 next_iteration 算子呢？
+
+    /// 控制静态小图（根图）执行时是否走动态shape调度的最大阈值。默认阈值为0。建议大模型场景使用。
+    // 如果静态根图节点的个数<最大阈值，则走动态shape调度。大模型场景，该方式可以节约Stream资源。
+    // 如果静态根图节点的个数>最大阈值，则保持原有流程不变。
+    // 说明：如果静态根图节点包括子图，则该参数不生效。
+    if ((known_shape_nodes_.size() < static_cast<size_t>(max_threshold)) && (!has_special_node_) && (!is_need_iteration)) {
+
+      /// known_shape_nodes_ size 可以通过统计大致条目数得到；
+      /// max_threshold 这个有打印，可以获得
+      /// has_special_node_ 通过日志也可以获得
+      /// is_need_iteration ? 这个通过日志暂无法获得
+
       GetRootGraph()->SetGraphUnknownFlag(true);
     }
-    GELOGD("graph %s, known shape node size[%zu], option max threshold[%ld], has special node status[%s],"
-        "iteration status[%s].", GetRootGraph()->GetName().c_str(), known_shape_nodes_.size(), max_threshold,
-        has_special_node_ ? "true" : "false", is_need_iteration ? "true" : "false");
+
     need_unknown_shape_partition = false;
     return SUCCESS;
   }
+
+  /// tips 不是动态分档；不支持no tiling；存在unknown shape节点
+
   GetRootGraph()->SetGraphUnknownFlag(true);
+
   bool is_single_op = false;
-  GE_CHK_STATUS_RET(IsSingleOpGraph(is_single_op), "[Check][SingleOpGraph] failed, graph[%s].",
-                    GetRootGraph()->GetName().c_str());
+  GE_CHK_STATUS_RET(IsSingleOpGraph(is_single_op), "[Check][SingleOpGraph] failed, graph[%s].", GetRootGraph()->GetName().c_str());
   if (is_single_op) {
     need_unknown_shape_partition = false;
     for (const auto &sub_node : GetRootGraph()->GetDirectNode()) {
-      GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]",
-             sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
+      GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]", sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
       (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
     }
+
     for (const auto &graph : GetRootGraph()->GetAllSubgraphs()) {
-      MarkSubgraphUnknownStatus(graph);
+      (void)MarkSubgraphUnknownStatus(graph);
     }
     return SUCCESS;
   }
+
   for (const auto &sub_node : GetRootGraph()->GetDirectNode()) {
-      GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]",
-             sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
+      GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]", sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
       (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
   }
-  GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true),
-                 "[Set][Attr] dynamic shape partitioned flag on root graph %s failed.",
-                 GetRootGraph()->GetName().c_str());
+
+  GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true), "[Set][Attr] dynamic shape partitioned flag on root graph %s failed.", GetRootGraph()->GetName().c_str());
   need_unknown_shape_partition = true;
   return SUCCESS;
 }
 
 void DynamicShapePartitioner::SetRootGraphUnknown() const {
   GetRootGraph()->SetGraphUnknownFlag(true);
+
   for (const auto &sub_node : GetRootGraph()->GetDirectNode()) {
-    GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]",
-           sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
+    GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]", sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
     (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
   }
+
   for (const auto &sub_graph : GetRootGraph()->GetAllSubgraphs()) {
     sub_graph->SetGraphUnknownFlag(true);
     for (const auto &sub_node : sub_graph->GetDirectNode()) {
-      GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]",
-             sub_node->GetName().c_str(), sub_graph->GetName().c_str());
+      GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]", sub_node->GetName().c_str(), sub_graph->GetName().c_str());
       (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
     }
   }
@@ -322,6 +322,7 @@ bool IsUnknownGraphOnlyContainDataNetOutput(const ComputeGraphPtr &graph) {
     if (!is_node_match(node)) {
       return false;
     }
+    /// 这很正常啊！ 图上存在 unknown shape 节点还是输入输出节点，肯定要把标记为 unknown shape 的
     if (IsUnknownShape(node->GetOpDesc())) {
       has_unknown_node = true;
     }
@@ -354,13 +355,12 @@ Status DynamicShapePartitioner::Initialize() {
   return SUCCESS;
 }
 
-Status DynamicShapePartitioner::GetMultiBatchIndependCompileGraphs(
-    const ComputeGraphPtr &compute_graph,
+Status DynamicShapePartitioner::GetMultiBatchIndependCompileGraphs(const ComputeGraphPtr &compute_graph,
     std::vector<ComputeGraphPtr> &independ_graphs) {
   bool enable_dynamic_batch = false;
-  (void)ge::AttrUtils::GetBool(compute_graph, "_enable_dynamic_batch", enable_dynamic_batch);
+  (void)ge::AttrUtils::GetBool(compute_graph, ATTR_NAME_ENABLE_DYNAMIC_BATCH, enable_dynamic_batch);
   if (!enable_dynamic_batch) {
-    GELOGI("No need to partited graph for no multi batch graph.");
+    GELOGI("No need to partitioned graph for no multi batch graph.");
     return SUCCESS;
   }
   for (const auto &node : compute_graph->GetDirectNode()) {
@@ -382,44 +382,52 @@ Status DynamicShapePartitioner::GetMultiBatchIndependCompileGraphs(
   return GRAPH_SUCCESS;
 }
 
+/// 判断节点是否是 dynamic tilingdepend
+/// 以下场景是满足条件的：
+/// 1、tiling 依赖 输入数据，且是unknown shape的
+/// 2、tiling 依赖 输入数据，但上游节点是非const（同样无法在编译期计算，只能放到执行期）
 bool DynamicShapePartitioner::IsNeedMarkDynamicTilingDepend(const NodePtr &node) const {
   GE_ASSERT_NOTNULL(node);
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
+
   gert::OpImplSpaceRegistryV2Array space_registry_array;
   GE_ASSERT_TRUE(static_cast<size_t>(op_desc->GetOppImplVersion()) < space_registry_array.size());
-  space_registry_array.at(static_cast<size_t>(op_desc->GetOppImplVersion())) =
-      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  space_registry_array.at(static_cast<size_t>(op_desc->GetOppImplVersion())) = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+
   gert::DataDependentInterpreter ddi(op_desc, space_registry_array);
   size_t index = 0UL;
   const auto &in_anchors = node->GetAllInDataAnchors();
+
   for (size_t i = 0UL; i < in_anchors.size(); i++) {
     bool is_tiling_depend = false;
     const auto in_anchor = in_anchors.at(i);
     GE_ASSERT_NOTNULL(in_anchor);
-    if (in_anchor->GetPeerOutAnchor() == nullptr) {
+    if (in_anchor->GetPeerOutAnchor() == nullptr) { /// 说明是模型的输入
       continue;
     }
     GE_ASSERT_SUCCESS(ddi.IsTilingInputDataDependent(static_cast<int32_t>(index), is_tiling_depend));
-    index++;
-    if (is_tiling_depend) {
+    index++; // 非模型输入的索引
+    if (is_tiling_depend) { // true，说明该算子配置的 tilingDepend 的
       // 动态shape直接打标记
       if (IsUnknownShape(node->GetOpDesc())) {
         return true;
       }
-      // 输入时非const的时候打标记
+
+      // 输入是非const的时候打标记
       auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
       if (ge::OpDescUtils::GetInputConstData(op, static_cast<uint32_t>(i)) != nullptr) {
         continue;
       }
-      GELOGD("Input[%zu] of node: %s is dyanmic tilingDependent, index: %zu",
-             i, node->GetName().c_str(), index);
+      GELOGD("Input[%zu] of node: %s is dynamic tilingDependent, index: %zu", i, node->GetName().c_str(), index);
       return true;
     }
   }
+
   return false;
 }
 
+//// 动态 tiling 依赖
 void DynamicShapePartitioner::MarkDynamicTilingDependNoe(const ComputeGraphPtr &compute_graph) const {
   for (const auto &node : compute_graph->GetAllNodes()) {
     if (IsNeedMarkDynamicTilingDepend(node)) {
@@ -433,49 +441,50 @@ Status DynamicShapePartitioner::Partition() {
   GE_ASSERT_SUCCESS(Initialize());
   GE_ASSERT_NOTNULL(GetRootGraph(), "[Check][Param] Graph is nullptr.");
   MarkDynamicTilingDependNoe(GetRootGraph());
-  if (ge::GetContext().GetHostExecFlag() || IsUnknownGraphOnlyContainDataNetOutput(GetRootGraph()) ||
-      (static_model_ops_lower_limit_ == kThresholdForMergeAllToUnknownGraph)) {
+
+  /// tips 如果是 host 侧执行，或者图上只包含输入输出接节点
+  if (ge::GetContext().GetHostExecFlag() || IsUnknownGraphOnlyContainDataNetOutput(GetRootGraph()) || (static_model_ops_lower_limit_ == kThresholdForMergeAllToUnknownGraph)) {
     SetRootGraphUnknown();
-    GELOGI("Graph = %s do not need dynamic shape partition, host_flag = %d, static_model_ops_lower_limit = %ld.",
-           GetRootGraph()->GetName().c_str(), ge::GetContext().GetHostExecFlag(), static_model_ops_lower_limit_);
+    GELOGI("Graph = %s do not need dynamic shape partition, host_flag = %d, static_model_ops_lower_limit = %ld.", GetRootGraph()->GetName().c_str(), ge::GetContext().GetHostExecFlag(), static_model_ops_lower_limit_);
     return SUCCESS;
   }
   GE_DUMP(GetRootGraph(), "Before_DSP");
 
   std::vector<ComputeGraphPtr> independent_compile_graphs;
-  GE_CHK_GRAPH_STATUS_RET(GetMultiBatchIndependCompileGraphs(GetRootGraph(), independent_compile_graphs),
-                          "[Get][GetMultiBatchIndependCompileGraphs]failed, graph name:%s",
-                          GetRootGraph()->GetName().c_str());
-  GE_CHK_GRAPH_STATUS_RET(GraphUtils::GetIndependentCompileGraphs(GetRootGraph(), independent_compile_graphs),
-                          "[Get][IndependentCompileGraph]failed, graph name:%s",
-                          GetRootGraph()->GetName().c_str());
-  auto root_graph = GetRootGraph();  // save root_graph_ for recovery
+  GE_CHK_GRAPH_STATUS_RET(GetMultiBatchIndependCompileGraphs(GetRootGraph(), independent_compile_graphs), "[Get][GetMultiBatchIndependCompileGraphs]failed, graph name:%s",GetRootGraph()->GetName().c_str());
+  GE_CHK_GRAPH_STATUS_RET(GraphUtils::GetIndependentCompileGraphs(GetRootGraph(), independent_compile_graphs), "[Get][IndependentCompileGraph]failed, graph name:%s",GetRootGraph()->GetName().c_str());
+
+  const auto &root_graph = GetRootGraph();  // save root_graph_ for recovery
+
   for (const auto &graph : independent_compile_graphs) {
     // independent compile graph is which need to be partitioned, so set root_graph_ by independent compile graph
     SetRootGraph(graph);
     GELOGD("Start dynamic shape partition graph %s.", GetRootGraph()->GetName().c_str());
+
+
+    /// tips 这里关键点啊
+    /// 判断是否需要动态拆分，如果true，那么必定会走下去，进行拆分
+
     bool need_unknown_shape_partition = false;
-    GE_CHK_STATUS_RET(IsGraphNeedUnknownShapePartition(need_unknown_shape_partition),
-                      "[Mark][UnknownShapeGraph] failed, graph[%s]", graph->GetName().c_str());
+    GE_CHK_STATUS_RET(IsGraphNeedUnknownShapePartition(need_unknown_shape_partition),"[Mark][UnknownShapeGraph] failed, graph[%s]", graph->GetName().c_str());
     if (!need_unknown_shape_partition) {
       continue;
     }
-    GE_CHK_STATUS_RET(CtrlEdgeTransfer(), "[Call][CtrlEdgeTransfer] failed, graph:%s.",
-                      GetRootGraph()->GetName().c_str());
 
-    auto status = PartitionImpl();
+    GE_CHK_STATUS_RET(CtrlEdgeTransfer(), "[Call][CtrlEdgeTransfer] failed, graph:%s.", GetRootGraph()->GetName().c_str());
+
+    const auto status = PartitionImpl();
     GELOGD("%s", DebugString().c_str());
+
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Call partition impl failed in dynamic shape partition, graph:%s",
-                         GetRootGraph()->GetName().c_str());
-      GELOGE(status, "[Call][PartitionImpl] Failed dynamic shape partition graph:%s, ret:%s",
-             GetRootGraph()->GetName().c_str(), DebugString().c_str());
+      GELOGE(status, "[Call][PartitionImpl] Failed dynamic shape partition graph:%s, ret:%s", GetRootGraph()->GetName().c_str(), DebugString().c_str());
       ClearResource();
       return status;
     }
     GELOGD("Finish dynamic shape partition graph %s.", GetRootGraph()->GetName().c_str());
     ClearResource();
   }
+
   SetRootGraph(root_graph); // recovery root_graph_
   GE_DUMP(GetRootGraph(), "After_DSP");
   return SUCCESS;
@@ -484,11 +493,13 @@ Status DynamicShapePartitioner::Partition() {
 Status DynamicShapePartitioner::CtrlEdgeTransfer() const {
   GELOGD("Do ctrl edge transfer start!");
   GE_CHECK_NOTNULL(GetRootGraph());
+
   bool is_dynamic_shape = false;
   (void)AttrUtils::GetBool(GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
   if (!is_dynamic_shape) {
     return SUCCESS;
   }
+
   auto root_graph = GraphUtils::FindRootGraph(GetRootGraph());
   GE_ASSERT_NOTNULL(root_graph, "[Check][Param] root_graph not valid");
   const auto all_subgraphs = root_graph->GetAllSubgraphs();
@@ -510,19 +521,13 @@ Status DynamicShapePartitioner::CtrlEdgeTransfer() const {
         for (auto &in_control_node : n->GetInControlNodes()) {
           GE_CHECK_NOTNULL(in_control_node);
           GE_CHECK_NOTNULL(in_control_node->GetOutControlAnchor());
-          GE_CHK_GRAPH_STATUS_RET(
-              ge::GraphUtils::RemoveEdge(in_control_node->GetOutControlAnchor(), n->GetInControlAnchor()),
-              "[Remove][Edge] between %s and %s failed",
-              in_control_node->GetOutControlAnchor()->GetOwnerNode()->GetName().c_str(), n->GetName().c_str());
+          GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::RemoveEdge(in_control_node->GetOutControlAnchor(), n->GetInControlAnchor()),"[Remove][Edge] between %s and %s failed",in_control_node->GetOutControlAnchor()->GetOwnerNode()->GetName().c_str(), n->GetName().c_str());
           for (auto &out_node : n->GetOutNodes()) {
             if (out_node == nullptr) {
               continue;
             }
             GE_CHECK_NOTNULL(in_control_node->GetOutControlAnchor());
-            GE_CHK_GRAPH_STATUS_RET(
-                ge::GraphUtils::AddEdge(in_control_node->GetOutControlAnchor(), out_node->GetInControlAnchor()),
-                "[Add][Edge] between %s and %s failed.",
-                in_control_node->GetOutControlAnchor()->GetOwnerNode()->GetName().c_str(), out_node->GetName().c_str());
+            GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::AddEdge(in_control_node->GetOutControlAnchor(), out_node->GetInControlAnchor()),"[Add][Edge] between %s and %s failed.",in_control_node->GetOutControlAnchor()->GetOwnerNode()->GetName().c_str(), out_node->GetName().c_str());
           }
         }
       }
@@ -547,8 +552,7 @@ Status DynamicShapePartitioner::PruneUniqueClusters() {
 }
 
 Status DynamicShapePartitioner::GenerateCluster() {
-  GE_CHK_STATUS_RET(MarkUnknownShapeNodes(), "[Call][MarkUnknownShapeNodes] failed, root grah name:%s.",
-                    GetRootGraph()->GetName().c_str());
+  GE_CHK_STATUS_RET(MarkUnknownShapeNodes(), "[Call][MarkUnknownShapeNodes] failed, root graph name:%s.",GetRootGraph()->GetName().c_str());
   GE_CHK_STATUS_RET(InitClusters(), "[Init][Clusters] failed, graph:%s.", GetRootGraph()->GetName().c_str());
   GE_CHK_STATUS_RET(MergeClusters(), "[Merge][Clusters] failed, graph:%s.", GetRootGraph()->GetName().c_str());
   GE_CHK_STATUS_RET(PruneUniqueClusters(), "[Prune][Clusters] failed, graph:%s.", GetRootGraph()->GetName().c_str());
@@ -567,6 +571,7 @@ std::string DynamicShapePartitioner::DebugString() const {
   for (const auto &node : unknown_shape_nodes_) {
     ss << "  [" << node->GetName() << "](" << node->GetType() << ")" << std::endl;
   }
+
   for (const auto &unique_cluster : GetUniqueClusters()) {
     const auto cluster = std::dynamic_pointer_cast<DynamicShapeCluster>(unique_cluster);
     if (cluster == nullptr) {
@@ -586,6 +591,7 @@ std::string DynamicShapePartitioner::DebugString() const {
       stage++;
     }
   }
+
   ss << "All clusters:" << GetUniqueClusters().size() << ", data:" << data << ", known:" << known
      << ", unknown:" << unknown << ", netoutput:" << netoutput << ", is_inputnode:" << is_inputnode
      << ", stage:" << stage << std::endl;
@@ -603,20 +609,23 @@ void DynamicShapePartitioner::ClearResource() {
   control_nodes_.clear();
 }
 
+/// 遍历图的所有直接节点
 Status DynamicShapePartitioner::MarkUnknownShapeNodes() {
   for (auto &node : GetRootGraph()->GetDirectNode()) {
-    GE_CHK_STATUS_RET(CollectSpreadUnknownShapeNodes(node),
-                      "[Call][CollectSpreadUnknownShapeNodes] for node:%s failed.", node->GetName().c_str());
+    /// 图的直接节点也很多啊！遍历很慢
+    GE_CHK_STATUS_RET(CollectSpreadUnknownShapeNodes(node), "[Call][CollectSpreadUnknownShapeNodes] for node:%s failed.", node->GetName().c_str());
   }
+
   for (const auto &unknown_shape_node : unknown_shape_nodes_) {
     GELOGI("Collect unknown shape node:%s.", unknown_shape_node->GetNamePtr());
   }
   for (const auto &unknown_shape_no_tiling_node : unknown_shape_no_tiling_nodes_) {
     GELOGI("Collect unknown shape no tiling node:%s.", unknown_shape_no_tiling_node->GetNamePtr());
   }
+
   if (!unknown_shape_nodes_.empty() && !unknown_shape_no_tiling_nodes_.empty()) {
-    GELOGW("Graph cannot support no tiling, cause [%zu] no tiling nodes and [%zu] unknown shape nodes coexist.",
-           unknown_shape_no_tiling_nodes_.size(), unknown_shape_nodes_.size());
+    GELOGW("Graph cannot support no tiling, cause [%zu] no tiling nodes and [%zu] unknown shape nodes coexist.", unknown_shape_no_tiling_nodes_.size(), unknown_shape_nodes_.size());
+
     // cannot support mixed scene now, move no tiling nodes to unknown set
     for (const auto &no_tiling_node : unknown_shape_no_tiling_nodes_) {
       RevertOpNoTilingAttr(no_tiling_node);
@@ -980,6 +989,7 @@ bool DynamicShapePartitioner::JudgeUnknowShapeWithAttr(const OpDescPtr &opdesc) 
 namespace {
 bool NoTilingCheckInputNodeUpdateShape(const ConstNodePtr &node) {
   auto op_desc = node->GetOpDesc();
+
   for (size_t i = 0; i < op_desc->GetInputsSize(); i++) {
     auto input_desc = op_desc->GetInputDescPtr(static_cast<uint32_t>(i));
     if (!input_desc->GetShape().IsUnknownShape()) {
@@ -988,71 +998,74 @@ bool NoTilingCheckInputNodeUpdateShape(const ConstNodePtr &node) {
     const auto &in_anchor = node->GetInAnchor(static_cast<int32_t>(i));
     GE_RT_FALSE_CHECK_NOTNULL(in_anchor);
     for (auto &peer_anchor : in_anchor->GetPeerAnchorsPtr()) {
-      if (peer_anchor == nullptr) {
+      if (peer_anchor == nullptr) { /// 说明是输入节点
         continue;
       }
-      auto peer_node = peer_anchor->GetOwnerNode();
+      auto peer_node = peer_anchor->GetOwnerNode();  /// 拿到前一个节点
       GE_RT_FALSE_CHECK_NOTNULL(peer_node);
       auto peer_op_desc = peer_node->GetOpDesc();
       GE_RT_FALSE_CHECK_NOTNULL(peer_op_desc);
-      if (IsExportShapeOps(peer_op_desc->GetType())) {
-        GELOGD("System opType[%s], opName[%s] default support export shape.", peer_op_desc->GetType().c_str(),
-               peer_op_desc->GetName().c_str());
+
+      if (IsExportShapeOps(peer_op_desc->GetType())) { /// 判断是否是data或op tiling的节点类型
+        GELOGD("System opType[%s], opName[%s] default support export shape.", peer_op_desc->GetType().c_str(), peer_op_desc->GetName().c_str());
         continue;
       }
+
       const std::string &peer_engine_name = peer_op_desc->GetOpEngineName();
       std::vector<std::string> update_shape_engine;
       (void)AttrUtils::GetListStr(peer_op_desc, ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, update_shape_engine);
       auto it = find(update_shape_engine.begin(), update_shape_engine.end(), peer_engine_name);
       if (it == update_shape_engine.end()) {
-        GELOGI("Op[%s] not support no tiling, cause parent node[%s] engine[%s] not support export shape.",
-               op_desc->GetName().c_str(), peer_op_desc->GetName().c_str(), peer_engine_name.c_str());
+        GELOGI("Op[%s] not support no tiling, cause parent node[%s] engine[%s] not support export shape.", op_desc->GetName().c_str(), peer_op_desc->GetName().c_str(), peer_engine_name.c_str());
         return false;
       }
     }
   }
+
   return true;
 }
 } // namespace
 
+  /// node 是否支持 no tiling
 bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) {
   auto op_desc = node->GetOpDesc();
   GE_RT_FALSE_CHECK_NOTNULL(op_desc);
-  if (kNotilingOps.find(op_desc->GetType()) != kNotilingOps.end()) {
-    GELOGD("System opType[%s] opName[%s] default support no tiling.", op_desc->GetType().c_str(),
-           op_desc->GetName().c_str());
+  if (kNotilingOps.find(op_desc->GetType()) != kNotilingOps.end()) { /// 支持no tiling 的op类型
+    GELOGD("System opType[%s] opName[%s] default support no tiling.", op_desc->GetType().c_str(), op_desc->GetName().c_str());
     has_no_tiling_ = true;
     return true;
   }
+
   bool no_tiling = false;
-  (void)AttrUtils::GetBool(op_desc, ATTR_NAME_OP_NO_TILING, no_tiling);
+  (void)AttrUtils::GetBool(op_desc, ATTR_NAME_OP_NO_TILING, no_tiling); /// 记忆化
   if (no_tiling) {
-    GELOGD("System opType[%s] opName[%s] marked as support no tiling.", op_desc->GetType().c_str(),
-           op_desc->GetName().c_str());
+    GELOGD("System opType[%s] opName[%s] marked as support no tiling.", op_desc->GetType().c_str(), op_desc->GetName().c_str());
     has_no_tiling_ = true;
     return true;
   }
 
   bool is_data_or_net_output = false;
   const std::string &op_engine_name = op_desc->GetOpEngineName();
-  if ((!OpTypeUtils::IsDataNode(op_desc->GetType())) && (op_desc->GetType() != NETOUTPUT)) {
+
+  /// 判断该节点是否是模型的输入输出节点，有许多方式能做到
+  if ((!OpTypeUtils::IsDataNode(op_desc->GetType())) && (op_desc->GetType() != NETOUTPUT)) { /// 非输入和输出节点
     // judge engine support tiling inline
     std::vector<std::string> tiling_inline_engine;
+    /// 这个属性应该是其他组件打上的
     (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_OP_TILING_INLINE_ENGINE, tiling_inline_engine);
     auto it = find(tiling_inline_engine.begin(), tiling_inline_engine.end(), op_engine_name);
-    if (it == tiling_inline_engine.end()) {
-      GELOGD("Op[%s] not support no tiling, cause engine[%s] not support tiling inline.",
-             op_desc->GetName().c_str(), op_engine_name.c_str());
+    if (it == tiling_inline_engine.end()) { /// 没找到就是不支持no tiling。那这个里面都是支持no tiling的类型
+      GELOGD("Op[%s] not support no tiling, cause engine[%s] not support tiling inline.", op_desc->GetName().c_str(), op_engine_name.c_str());
       return false;
     }
 
     // judge engine support update shape after execute
     std::vector<std::string> update_shape_engine;
+    /// 这个属性也是其他组件打上的
     (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, update_shape_engine);
     it = find(update_shape_engine.begin(), update_shape_engine.end(), op_engine_name);
-    if (it == update_shape_engine.end()) {
-      GELOGD("Op[%s] not support no tiling, cause engine[%s] not support update shape.",
-             op_desc->GetName().c_str(), op_engine_name.c_str());
+    if (it == update_shape_engine.end()) { /// 没找到就是不支持no tiling。那这个里面都是支持no tiling的engine类型
+      GELOGD("Op[%s] not support no tiling, cause engine[%s] not support update shape.", op_desc->GetName().c_str(), op_engine_name.c_str());
       return false;
     }
   } else {
@@ -1068,6 +1081,7 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) {
       if (!out_tensor->GetShape().IsUnknownShape()) {
         continue;
       }
+      // [1]  [-2, ]
       if (out_tensor->GetShape().IsUnknownDimNum()) {
         GELOGD("Op[%s] unknown dim num not support no tiling.", op_desc->GetNamePtr());
         return false;
@@ -1091,10 +1105,9 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) {
     return false;
   }
 
-  // Data/NetOutput不需要标记has_no_tiling,其他算子需要标记has_no_tiling
+  // Data/NetOutput不需要标记has_no_tiling，其他算子需要标记has_no_tiling
   has_no_tiling_ = has_no_tiling_ || (!is_data_or_net_output);
-  GELOGD("Op[%s] check no tiling ok, has_no_tiling[%d], data_or_net_output[%d].", op_desc->GetName().c_str(),
-         has_no_tiling_, is_data_or_net_output);
+  GELOGD("Op[%s] check no tiling ok, has_no_tiling[%d], data_or_net_output[%d].", op_desc->GetName().c_str(), has_no_tiling_, is_data_or_net_output);
   return true;
 }
 
@@ -1126,9 +1139,7 @@ Status DynamicShapePartitioner::MarkOpNoTiling(const NodePtr &node, bool no_tili
   // get op max shape attr and parse to max_shape_list
   bool has_shape_range_attr = false;
   std::vector<std::vector<int64_t>> max_shape_list;
-  GE_CHK_STATUS_RET(ParseShapeRangeAttr(opdesc, has_shape_range_attr, max_shape_list),
-                    "[Call]node[%s] invalid input shape range. Use ';' between tensors, use ',' between dims",
-                    GetRootGraph()->GetName().c_str());
+  GE_CHK_STATUS_RET(ParseShapeRangeAttr(opdesc, has_shape_range_attr, max_shape_list),"[Call]node[%s] invalid input shape range. Use ';' between tensors, use ',' between dims",GetRootGraph()->GetName().c_str());
 
   for (auto &in_tensor : opdesc->GetAllInputsDescPtr()) {
     if (in_tensor->GetShape().IsUnknownShape()) {
@@ -1136,6 +1147,7 @@ Status DynamicShapePartitioner::MarkOpNoTiling(const NodePtr &node, bool no_tili
       GELOGD("op[%s] set in tensor no tiling", opdesc->GetName().c_str());
     }
   }
+
   for (size_t i = 0; i < opdesc->GetOutputsSize(); i++) {
     auto out_tensor = opdesc->MutableOutputDesc(i);
     if (out_tensor->GetShape().IsUnknownShape()) {
@@ -1149,16 +1161,17 @@ Status DynamicShapePartitioner::MarkOpNoTiling(const NodePtr &node, bool no_tili
       if (anchor == nullptr) {
         continue;
       }
+
       for (const auto peer_anchor : anchor->GetPeerAnchorsPtr()) {
         auto peer_node = peer_anchor->GetOwnerNode();
         auto peer_op_desc = peer_node->GetOpDesc();
         auto peer_tensor = peer_op_desc->MutableInputDesc(peer_anchor->GetIdx());
         (void)AttrUtils::SetListInt(peer_tensor, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list[i]);
-        GELOGD("No tiling set max shape for peer node[%s] tensor[%d]",
-               peer_op_desc->GetName().c_str(), peer_anchor->GetIdx());
+        GELOGD("No tiling set max shape for peer node[%s] tensor[%d]",peer_op_desc->GetName().c_str(), peer_anchor->GetIdx());
       }
     }
   }
+
   (void)AttrUtils::SetBool(opdesc, ATTR_NAME_OP_NO_TILING, no_tiling);
   GELOGI("mark op[%s] no tiling success", opdesc->GetName().c_str());
   return SUCCESS;
@@ -1167,6 +1180,7 @@ Status DynamicShapePartitioner::MarkOpNoTiling(const NodePtr &node, bool no_tili
 bool DynamicShapePartitioner::IsNodeSupportAddrRefresh(const NodePtr &node) const {
   constexpr char_t kIsSupportAddrRefresh[] = "_is_support_addr_refresh";
   bool is_support_addr_refresh = true;
+  /// tips 这个属性 没看到哪里会打上
   bool got = AttrUtils::GetBool(node->GetOpDescBarePtr(), kIsSupportAddrRefresh, is_support_addr_refresh);
   if (got && (!is_support_addr_refresh)) {
     GELOGI("Mark node[%s,%s] force unknown as it does not support address refresh", node->GetNamePtr(), node->GetTypePtr());
@@ -1176,39 +1190,52 @@ bool DynamicShapePartitioner::IsNodeSupportAddrRefresh(const NodePtr &node) cons
   return true;
 }
 
+/**
+ *  判断节点是否是 TilingDepend 节点
+ *  判断条件如下（满足所有条件才是 tilingdepend 节点）
+ *  1、必须是 dynamic tiling depend 节点（之前处理过，这里直接获取属性即可）
+ *  2、tiling可以在host执行，也可以tiling sink
+ */
 Status DynamicShapePartitioner::JudgeUnknownShapeForTilingDependNode(const NodePtr &node, bool &is_dynamic) const {
   GE_ASSERT_NOTNULL(node);
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   gert::OpImplSpaceRegistryV2Array space_registry_array;
   GE_ASSERT_TRUE(static_cast<size_t>(op_desc->GetOppImplVersion()) < space_registry_array.size());
-  space_registry_array.at(static_cast<size_t>(op_desc->GetOppImplVersion())) =
-      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  space_registry_array.at(static_cast<size_t>(op_desc->GetOppImplVersion())) = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   gert::DataDependentInterpreter ddi(op_desc, space_registry_array);
+
   bool is_tiling_depend = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, is_tiling_depend);
   if (!is_tiling_depend) {
     is_dynamic = false;
     return SUCCESS;
   }
+
+  /// 已经是一个 dynamic tilingdepend 的算子了
+
   // 判断是否支持host计算
   bool is_support = false;
-  GE_ASSERT_SUCCESS(ddi.IsSupportTilingDependPlacement(static_cast<uint32_t>(gert::TilingPlacement::TILING_ON_HOST),
-                                                       is_support));
+  GE_ASSERT_SUCCESS(ddi.IsSupportTilingDependPlacement(static_cast<uint32_t>(gert::TilingPlacement::TILING_ON_HOST), is_support));
   GE_ASSERT_TRUE(is_support);
-  GE_ASSERT_SUCCESS(IsSupportTilingSink(ddi, is_support));
+  GE_ASSERT_SUCCESS(IsSupportTilingSink(ddi, is_support)); /// 在AICPU上是否支持
+
+  /// TODO 什么情况下 is_support == false 吧
+
   if (is_support) {
     GELOGI("Node: %s is tilingDependent support tiling sink", node->GetName().c_str());
     // 为FE标记此算子，gentask阶段走框架的tiling下沉逻辑
+
     (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_tiling_sink_op", true);
-    is_dynamic = false;
+    is_dynamic = false; /// 就不走动态调度了吗？
   } else {
     GELOGI("Mark node[%s,%s] force unknown as dynamic tilingDependent", node->GetNamePtr(), node->GetTypePtr());
     is_dynamic = true;
-    // tilingDepend算子当tilingDepend的输入是非const算子且不支持tiling下沉时
+    // tilingDepend算子当tilingDepend的输入是非const算子且不支持tiling下沉时   /// 这种情况只能host侧调度
     // 需要强制走动态，防止后续流程由于其shape是静态的而改变图的状态
     (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
   }
+
   return SUCCESS;
 }
 
@@ -1223,59 +1250,78 @@ bool DynamicShapePartitioner::IsSpecialNode(const OpDescPtr &op_desc) const {
   return is_special_node;
 }
 
+/// 搜索 扩散的 unknown shape 节点。怎么理解 扩散的？收集做什么？保存在哪里
 Status DynamicShapePartitioner::CollectSpreadUnknownShapeNodes(NodePtr node) {
-  if (unknown_shape_nodes_.count(node) > 0UL) {
+  if (unknown_shape_nodes_.count(node) > 0UL) { /// 说明已经收集过了，也是记忆化
     return SUCCESS;
   }
+
   bool is_unknown = false;
-  GE_CHK_STATUS_RET(IsUnknownShapeNode(node, is_unknown), "[Call][IsUnknownShapeNode]Failed check node %s shape.",
-                    node->GetName().c_str());
+  /// tips 哪些情况 是 unknown shape 呢？
+  GE_CHK_STATUS_RET(IsUnknownShapeNode(node, is_unknown), "[Call][IsUnknownShapeNode]Failed check node %s shape.", node->GetName().c_str());
   if (is_unknown) {
     unknown_shape_nodes_.insert(node);
     // 与动态shape算子相连的const算子需要放在动态图中，防止多余拷贝
     for (const auto &in_node : node->GetInDataNodes()) {
       if ((in_node->GetType() == CONSTANT) || (in_node->GetType() == CONSTANTOP)) {
-        unknown_shape_nodes_.insert(in_node);
+        unknown_shape_nodes_.insert(in_node);  /// 输出与 unknown shape 节点相连的节点放在动态图中了
       }
     }
-  } else {
-    // 与支持tilingDepend 功能不冲突，unknown_shape_nodes_ 如果已经赋值，则在函数IsGraphNeedUnknownShapePartition中不会使用
-    // 如下的known_shape_nodes_ 和 has_special_node_ 进行功能判断
+  }
+  else {
+    // 与支持 tilingDepend 功能不冲突，unknown_shape_nodes_ 如果已经赋值，则在函数 IsGraphNeedUnknownShapePartition 中不会使用
+    // 如下的 known_shape_nodes_ 和 has_special_node_ 进行功能判断
     auto opdesc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(opdesc, "[Get][OpDesc] Opdesc is nullptr.");
     known_shape_nodes_.insert(node);
     const auto is_special_node = IsSpecialNode(opdesc);
-    has_special_node_ = (!has_special_node_ && is_special_node) ? true : has_special_node_;
-    GELOGD("node: %s type: %s is shape known, has special node status[%s].", node->GetName().c_str(),
-           opdesc->GetType().c_str(), has_special_node_ ? "true" : "false");
+    // has_special_node_ = (!has_special_node_ && is_special_node) ? true : has_special_node_;
+    has_special_node_ |= is_special_node;
+
+    /// tips known shape 中存在 special node
+
+    GELOGD("node: %s type: %s is shape known, has special node status[%s].", node->GetName().c_str(), opdesc->GetType().c_str(), has_special_node_ ? "true" : "false");
   }
   return SUCCESS;
 }
 
 Status DynamicShapePartitioner::IsUnknownShapeNode(NodePtr node, bool &is_unknown) {
-  auto opdesc = node->GetOpDesc();
+  const auto opdesc = node->GetOpDesc();
   GE_CHECK_NOTNULL(opdesc);
-  // One can set 'ATTR_NAME_IS_UNKNOWN_SHAPE=true' on node so as to forcing the node flow into the unknown subgraph,
+  // One can set 'ATTR_NAME_IS_UNKNOWN_SHAPE=true' on node to forcing the node flow into the unknown subgraph,
   // ignore the actual shape.
-  if (JudgeUnknowShapeWithAttr(opdesc)) {
+
+  /**
+   * 功能：判断节点是否是 unknown shape 节点
+   * 判断标准：（依次判断，满足一点即为unknown shape节点）
+   *  1、是否存在属性ATTR_NAME_IS_UNKNOWN_SHAPE、ATTR_NAME_FORCE_UNKNOWN_SHAPE
+   *  2、opengines是否为 hostcpu
+   *  3、是shape unknown，且不支持no tiling
+   *  4、递归遍历子图，重复1~3点。如果依然没有发现一个满足上述3点中任意一点的节点，则继续
+   *  5、如果是shape unknown，那肯定也支持no tiling(不然上面就返回了)，则把当前节点保存一份
+   *  6、如果是tilingDepend或者是不支持地址刷新的，则视为unknown shape
+   *  7、否则就是known shape node
+   */
+
+  if (JudgeUnknowShapeWithAttr(opdesc)) { /// 如果已经被打上 unknown shape 相关属性了，就无需再次处理了
     is_unknown = true;
     GELOGD("Mark force unknown node %s unknown as shape unknown.", node->GetName().c_str());
     return SUCCESS;
   }
+
   auto graph = GetRootGraph();
   GELOGD("node: %s, engine_name: %s.", node->GetNamePtr(), opdesc->GetOpEngineName().c_str());
+
   if (opdesc->GetOpEngineName() == kHostCpuEngineName) {
     is_unknown = true;
-    GELOGD("Mark host cpu node %s unknown as host engine as it relies on the runtime scheduler for execution.",
-           node->GetName().c_str());
+    GELOGD("Mark host cpu node %s unknown as host engine as it relies on the runtime scheduler for execution.", node->GetName().c_str());
     return SUCCESS;
   }
 
-  bool is_shape_unknown = IsUnknownShape(opdesc);
+  bool is_shape_unknown = IsUnknownShape(opdesc); /// 扫描输入输出的shape
   if (is_shape_unknown) {
     bool is_no_tiling = IsNodeSupportNoTiling(node);
-    GE_CHK_STATUS_RET(MarkOpNoTiling(node, is_no_tiling), "[Call][MarkOpNoTiling] failed for node[%s].",
-                      node->GetName().c_str());
+    GE_CHK_STATUS_RET(MarkOpNoTiling(node, is_no_tiling), "[Call][MarkOpNoTiling] failed for node[%s].", node->GetName().c_str());
     // do not set tiling attr for unknown && no tiling node's subgraph, mark unknown
     if (!is_no_tiling) {
       is_unknown = true;
@@ -1283,49 +1329,50 @@ Status DynamicShapePartitioner::IsUnknownShapeNode(NodePtr node, bool &is_unknow
       return SUCCESS;
     }
   } else {
-    GE_CHK_STATUS_RET(MarkOpNoTiling(node, false), "[Call][MarkOpNoTiling] failed for node[%s].",
-                      node->GetName().c_str());
+    GE_CHK_STATUS_RET(MarkOpNoTiling(node, false), "[Call][MarkOpNoTiling] failed for node[%s].", node->GetName().c_str());
   }
 
   // loop subgraph to check unknown&no_tiling for known node or unknown&no_tiling node
   for (auto &subgraph_name : opdesc->GetSubgraphInstanceNames()) {
     auto subgraph = graph->GetSubgraph(subgraph_name);
-    GE_ASSERT_NOTNULL(subgraph, "[Get][Subgraph] %s of node %s on root graph failed.", subgraph_name.c_str(),
-                      node->GetName().c_str());
+    GE_ASSERT_NOTNULL(subgraph, "[Get][Subgraph] %s of node %s on root graph failed.", subgraph_name.c_str(), node->GetName().c_str());
     bool is_subgraph_unknown = false;
-    GE_CHK_STATUS_RET(IsUnknownShapeGraph(subgraph, is_subgraph_unknown),
-                      "[Call][IsUnknownShapeGraph] Failed check subgraph %s shape of node %s.", subgraph_name.c_str(),
-                      node->GetName().c_str());
+    GE_CHK_STATUS_RET(IsUnknownShapeGraph(subgraph, is_subgraph_unknown),"[Call][IsUnknownShapeGraph] Failed check subgraph %s shape of node %s.", subgraph_name.c_str(),node->GetName().c_str());
     if (is_subgraph_unknown) {
       is_unknown = true;
-      GE_CHK_STATUS_RET(MarkOpNoTiling(node, false), "[Call][MarkOpNoTiling] failed for node[%s].",
-                        node->GetName().c_str());
-      GELOGD("Mark node %s unknown as subgraph unknown, owner node is_shape_unknown[%d].",
-             node->GetName().c_str(), is_shape_unknown);
+      GE_CHK_STATUS_RET(MarkOpNoTiling(node, false), "[Call][MarkOpNoTiling] failed for node[%s].",node->GetName().c_str());
+      GELOGD("Mark node %s unknown as subgraph unknown, owner node is_shape_unknown[%d].",node->GetName().c_str(), is_shape_unknown);
       return SUCCESS;
     }
   }
+
   if (is_shape_unknown) {
+    /// unknown shape, 支持 no tiling
     unknown_shape_no_tiling_nodes_.insert(node);
   }
+
+  /// tips 到这里说明 opengine 都不是 hostcpu；都没有那两个属性；
+  /// 要么是 known shape，要么是 unknown shape && no tiling
+
+  /// 判断这个 Unknown shape 算子是否是 tilingdepend
   GE_ASSERT_SUCCESS(JudgeUnknownShapeForTilingDependNode(node, is_unknown));
-  if (is_unknown || (!IsNodeSupportAddrRefresh(node))) {
+  if (is_unknown || (!IsNodeSupportAddrRefresh(node))) { /// 不支持地址刷新也是动态的
     is_unknown = true;
     return SUCCESS;
   }
+
   is_unknown = false;
   GELOGD("Mark node %s known as %s.", node->GetName().c_str(), is_shape_unknown ? "no tiling" : "known shape");
   return SUCCESS;
 }
 
+/// 判断当前图是否 是 unknown shape 呢？ 判断哪些条件了
 Status DynamicShapePartitioner::IsUnknownShapeGraph(const ComputeGraphPtr &graph, bool &is_unknown) {
   for (auto &node : graph->GetDirectNode()) {
-    GE_CHK_STATUS_RET(IsUnknownShapeNode(node, is_unknown),
-                      "[Call][IsUnknownShapeNode]Failed check node %s shape on graph %s.", node->GetName().c_str(),
-                      graph->GetName().c_str());
+    /// 自身直接节点和所有子图的节点中，是否存在 unknown shape 节点，
+    GE_CHK_STATUS_RET(IsUnknownShapeNode(node, is_unknown),"[Call][IsUnknownShapeNode]Failed check node %s shape on graph %s.", node->GetName().c_str(),graph->GetName().c_str());
     if (is_unknown) {
-      GELOGD("Mark graph %s unknown as contains unknown node %s.",
-             graph->GetName().c_str(), node->GetName().c_str());
+      GELOGD("Mark graph %s unknown as contains unknown node %s.", graph->GetName().c_str(), node->GetName().c_str());
       return SUCCESS;
     }
   }
@@ -1339,8 +1386,7 @@ std::string DynamicShapePartitioner::GetSubgraphName(const BaseCluster &cluster)
   bool is_input = cluster.IsInputNode();
   std::string known_name = (is_unknown_shape ? "_unknow" : "_know");
   std::string sub_graph_name_patten = (is_input ? "_input" : known_name);
-  std::string sub_graph_name = GetRootGraph()->GetName() + "_sub_" + std::to_string(cluster.UniqueId()) +
-                               sub_graph_name_patten;
+  std::string sub_graph_name = GetRootGraph()->GetName() + "_sub_" + std::to_string(cluster.UniqueId()) + sub_graph_name_patten;
   return sub_graph_name;
 }
 
@@ -1389,31 +1435,32 @@ std::string DynamicShapePartitioner::GetPartitionName() const {
   return "DynamicShapePartitioner";
 }
 
+/// 检查图是否是 unknown shape 的
 Status DynamicShapePartitioner::CheckIfSubgraphUnknown(const ComputeGraphPtr &graph,
                                                        bool &is_unknown_shape) const {
   bool forced_unknown = false;
   is_unknown_shape = false;
   for (const auto &node : graph->GetDirectNode()) {
+    /// tips 这里判断的3个情况：是否存在-1/-2shape；opengine是否是 HostCpu； 是否之前被打上 force_unknown_shape 属性
+    GE_CHK_GRAPH_STATUS_RET(ge::NodeUtils::GetNodeUnknownShapeStatus(*node, is_unknown_shape), "[Get][ShapeStatus] of node[%s] failed!", node->GetName().c_str());
+
     auto desc = node->GetOpDesc();
-    GE_CHK_GRAPH_STATUS_RET(ge::NodeUtils::GetNodeUnknownShapeStatus(*node, is_unknown_shape),
-                            "[Get][ShapeStatus] of node[%s] failed!", node->GetName().c_str());
-    if (desc->GetOpEngineName() == "DNN_VM_HOST_CPU") {
+    if (!is_unknown_shape && desc->GetOpEngineName() == kHostCpuEngineName) {
       is_unknown_shape = true;
       GELOGD("Mark host cpu node %s unknown.", node->GetName().c_str());
-    }
-    if (is_unknown_shape) {
       break;
     }
+
     if (AttrUtils::GetBool(desc, ATTR_NAME_FORCE_UNKNOWN_SHAPE, forced_unknown) && forced_unknown) {
       GELOGI("node %s was marked as force unknown shape.", node->GetName().c_str());
       is_unknown_shape = true;
       break;
     }
   }
+
   const auto &parent_node = graph->GetParentNode();
   if (!is_unknown_shape && parent_node != nullptr && parent_node->GetType() == PARTITIONEDCALL) {
-    GE_CHK_GRAPH_STATUS_RET(NodeUtils::GetNodeUnknownShapeStatus(*parent_node, is_unknown_shape),
-                            "[Get][ShapeStatus] of node[%s] failed!", parent_node->GetName().c_str());
+    GE_CHK_GRAPH_STATUS_RET(NodeUtils::GetNodeUnknownShapeStatus(*parent_node, is_unknown_shape),"[Get][ShapeStatus] of node[%s] failed!", parent_node->GetName().c_str());
   }
   return SUCCESS;
 }
@@ -1422,13 +1469,15 @@ Status DynamicShapePartitioner::MarkSubgraphUnknownStatus(ComputeGraphPtr graph)
   GE_CHECK_NOTNULL(graph);
   bool is_unknown_shape = graph->GetGraphUnknownFlag();
   if (!is_unknown_shape) {
-    GE_ASSERT_SUCCESS(CheckIfSubgraphUnknown(graph, is_unknown_shape));
+    GE_ASSERT_SUCCESS(CheckIfSubgraphUnknown(graph, is_unknown_shape)); /// 再次对图进行unknown shape情况检测
   }
+
   for (const auto &sub_node : graph->GetDirectNode()) {
     GELOGD("Set OwnerGraphIsUnknown attr to node[%s]", sub_node->GetName().c_str());
+    /// 给所有图上直接节点打上属性 true/false
     (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, is_unknown_shape);
   }
-  graph->SetGraphUnknownFlag(is_unknown_shape);
+  graph->SetGraphUnknownFlag(is_unknown_shape); /// 记忆化
   GELOGD("mark graph [%s] unknown status success! value is %d", graph->GetName().c_str(), is_unknown_shape);
   return SUCCESS;
 }
@@ -1450,19 +1499,21 @@ Status DynamicShapeCluster::BuildPartitionFrame() {
 }
 
 Status DynamicShapeCluster::SetUnknownAttr() {
-  bool is_unknown_shape = IsUnknownShape();
+  const bool is_unknown_shape = IsUnknownShape();
+
   if (is_unknown_shape) {
-    GE_ASSERT_TRUE(AttrUtils::SetBool(GetMutableSubgraph(), ATTR_NAME_MEMORY_DISCONTIGUOUS_ALLOCATION, true),
-                   "[Set][Attr] memory discontiguous flag on subgraph graph:%s failed.",
-                   GetMutableSubgraph()->GetName().c_str());
+    GE_ASSERT_TRUE(AttrUtils::SetBool(GetMutableSubgraph(), ATTR_NAME_MEMORY_DISCONTIGUOUS_ALLOCATION, true), "[Set][Attr] memory discontiguous flag on subgraph graph:%s failed.", GetMutableSubgraph()->GetName().c_str());
   }
+
   GetMutableSubgraph()->SetGraphUnknownFlag(is_unknown_shape);
-  auto partition_op = GetPartitionNode()->GetOpDesc();
+  const auto partition_op = GetPartitionNode()->GetOpDesc();
   GE_ASSERT_SUCCESS(MarkUnknownShapeOp(partition_op, is_unknown_shape));
-  for (auto &node : GetMutableDirectNode()) {
+
+  for (const auto &node : GetMutableDirectNode()) {
     GE_ASSERT_SUCCESS(MarkUnknownShapeOp(node->GetOpDesc(), is_unknown_shape));
     (void)AttrUtils::SetBool(node->GetOpDesc(), kOwnerGraphIsUnknown, is_unknown_shape);
   }
+
   return SUCCESS;
 }
 

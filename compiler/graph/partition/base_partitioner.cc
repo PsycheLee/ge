@@ -121,14 +121,10 @@ void BasePartitioner::ClearResource() {
 Status BasePartitioner::PartitionImpl() {
   GE_CHK_STATUS_RET(InitClusters(), "[Call][InitClusters] failed, graph:%s.", root_graph_->GetName().c_str());
   GE_CHK_STATUS_RET(MergeClusters(), "[Call][MergeClusters] failed, graph:%s.", root_graph_->GetName().c_str());
-  GE_CHK_STATUS_RET(ProcessUniqueClusters(), "[Call][ProcessUniqueClusters] failed, graph:%s.",
-                    root_graph_->GetName().c_str());
-  GE_CHK_STATUS_RET(BuildPartitionFrame(), "[Call][BuildPartitionFrameNoLinkParent] failed, graph:%s.",
-                    root_graph_->GetName().c_str());
-  GE_CHK_STATUS_RET(CombinePartitionFrame(), "[Call][CombinePartitionFrame] failed, graph:%s.",
-                    root_graph_->GetName().c_str());
-  GE_CHK_STATUS_RET(BuildPartitionSubgraph(), "[Call][BuildPartitionSubgraph] failed, graph:%s.",
-                    root_graph_->GetName().c_str());
+  GE_CHK_STATUS_RET(ProcessUniqueClusters(), "[Call][ProcessUniqueClusters] failed, graph:%s.", root_graph_->GetName().c_str());
+  GE_CHK_STATUS_RET(BuildPartitionFrame(), "[Call][BuildPartitionFrameNoLinkParent] failed, graph:%s.", root_graph_->GetName().c_str());
+  GE_CHK_STATUS_RET(CombinePartitionFrame(), "[Call][CombinePartitionFrame] failed, graph:%s.", root_graph_->GetName().c_str());
+  GE_CHK_STATUS_RET(BuildPartitionSubgraph(), "[Call][BuildPartitionSubgraph] failed, graph:%s.", root_graph_->GetName().c_str());
   return SUCCESS;
 }
 

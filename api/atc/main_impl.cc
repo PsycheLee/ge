@@ -1749,8 +1749,7 @@ Status GenerateOmModel() {
   }
 
   options.insert(std::pair<std::string, std::string>(std::string(OP_SELECT_IMPL_MODE), FLAGS_op_select_implmode));
-  options.insert(std::pair<std::string, std::string>(std::string(OPTYPELIST_FOR_IMPLMODE),
-                                                     FLAGS_optypelist_for_implmode));
+  options.insert(std::pair<std::string, std::string>(std::string(OPTYPELIST_FOR_IMPLMODE),FLAGS_optypelist_for_implmode));
 
   if (!FLAGS_input_fp16_nodes.empty()) {
     GELOGI("FLAGS_input_fp16_nodes : %s .", FLAGS_input_fp16_nodes.c_str());

@@ -20,7 +20,7 @@
 namespace ge {
 class InferShapePass : public InferBasePass {
  public:
-  InferShapePass() {}
+  InferShapePass() = default;
   InferShapePass(GraphRebuildStateCtrl *ctrl, ResourceContextMgr *resource_mgr)
       : resource_op_access_ctrl_(ctrl), resource_context_mgr_(resource_mgr) {}
   std::string SerialTensorInfo(const GeTensorDescPtr &tensor_desc) const override;

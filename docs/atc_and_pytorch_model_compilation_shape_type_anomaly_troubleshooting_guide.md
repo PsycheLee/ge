@@ -54,7 +54,7 @@ export DUMP_GRAPH_PATH=./dump
 
 ## 1.2 排查动态shape引入原因
 
-### 1. 存在shape为-1或-2的算子
+### 1. 存在shape为-1或-2的算子：
 
 ### 2. 强制走动态调度的场景有：
 
@@ -84,37 +84,37 @@ export DUMP_GRAPH_PATH=./dump
 ```cpp
 // 文件：compiler/graph/preprocess/graph_prepare.cc
 Status GraphPrepare::CheckGraphAndUpdateOriginShape() const {
-  // 步骤1：检查图结构完整性
-  if (compute_graph_ == nullptr) {
-    GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] compute_graph_ is nullptr");
-    return GE_GRAPH_INIT_FAILED;
-  }
-  
-  auto nodes = compute_graph_->GetAllNodes();
-  if (nodes.empty()) {
-    GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] Invalid graph, no nodes in this graph.");
-    return GE_GRAPH_INIT_FAILED;
-  }
-  
-  // 步骤2：遍历所有节点，检查输入节点的shape
-  for (const NodePtr &node : compute_graph_->GetAllNodes()) {
-    GE_CHECK_NOTNULL(node);
-    if (node->GetOpDesc() == nullptr) {
-      GELOGE(GE_GRAPH_INIT_FAILED, "[Check][OpDesc] failed, Check Graph node opdesc is NULL");
-      return GE_GRAPH_INIT_FAILED;
+    // 步骤1：检查图结构完整性
+    if (compute_graph_ == nullptr) {
+        GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] compute_graph_ is nullptr");
+        return GE_GRAPH_INIT_FAILED;
     }
-    
-    // 关键：只对图的输入节点（入度为0）进行shape
-    if (IsInEdgeZeroNode(node)) {
-      auto ret = UpdateUninitializedOriginShape(node);
-      if (ret != SUCCESS) {
-        GELOGE(GE_GRAPH_INIT_FAILED, "[Update][OriginalShape]update original shape for node:%s failed.",
-               node->GetName().c_str());
-        return ret;
-      }
+
+    auto nodes = compute_graph_->GetAllNodes();
+    if (nodes.empty()) {
+        GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] Invalid graph, no nodes in this graph.");
+        return GE_GRAPH_INIT_FAILED;
     }
-  }
-  return SUCCESS;
+
+    // 步骤2：遍历所有节点，检查输入节点的shape
+    for (const NodePtr &node : compute_graph_->GetAllNodes()) {
+        GE_CHECK_NOTNULL(node);
+        if (node->GetOpDesc() == nullptr) {
+            GELOGE(GE_GRAPH_INIT_FAILED, "[Check][OpDesc] failed, Check Graph node opdesc is NULL");
+            return GE_GRAPH_INIT_FAILED;
+        }
+
+        // 关键：只对图的输入节点（入度为0）进行shape
+        if (IsInEdgeZeroNode(node)) {
+            auto ret = UpdateUninitializedOriginShape(node);
+            if (ret != SUCCESS) {
+                GELOGE(GE_GRAPH_INIT_FAILED, "[Update][OriginalShape]update original shape for node:%s failed.",
+                       node->GetName().c_str());
+                return ret;
+            }
+        }
+    }
+    return SUCCESS;
 }
 ```
 
@@ -125,86 +125,86 @@ Status GraphPrepare::CheckGraphAndUpdateOriginShape() const {
 - 确保输入节点的shape信息完整
 
 
-
-
 #### 2. UpdateUninitializedOriginShape() - shape初始化
 
 ```cpp
 Status GraphPrepare::UpdateUninitializedOriginShape(const NodePtr &input_node) const {
-  GE_CHECK_NOTNULL(input_node);
-  auto op_desc = input_node->GetOpDesc();
-  GE_CHECK_NOTNULL(op_desc);
-  
-  GELOGD("Start to update original shape for node:%s, type:%s",
+    GE_CHECK_NOTNULL(input_node);
+    auto op_desc = input_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+
+    GELOGD("Start to update original shape for node:%s, type:%s",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
-  
-  // 步骤1：更新输入tensor的origin_shape
-  for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) {
-    auto input_desc = op_desc->MutableInputDesc(i);
-    GE_CHECK_NOTNULL(input_desc);
-    
-    if (input_desc->IsOriginShapeInitialized()) {
-      GELOGD("The input[%zu] original shape of node:%s has already initialized, no need to change",
-             i, op_desc->GetName().c_str());
-      continue;
-    }
-    
-    input_desc->SetOriginShape(GeShape(input_desc->GetShape().GetDims()));
-    GELOGD("The input[%zu] original shape of node:%s has been changed to %s",
-           i, op_desc->GetName().c_str(), input_desc->->GetOriginShape().ToString().c_str());
-  }
 
-  // 步骤2：处理FILECONSTANT类型节点的输出shape
-  if (op_desc->GetType() == FILECONSTANT) {
-    auto output_desc = op_desc->MutableOutputDesc(0U);
-    GE_CHECK_NOTNULL(output_desc);
-    
-    std::vector<int64_t> attr_shape;
-    (void)AttrUtils::GetListInt(op_desc, "shape", attr_shape);
-    
-    if (!(output_desc->IsOriginShapeInitialized())) {
-      output_desc->SetShape(GeShape(attr_shape));
-      output_desc->SetOriginShape(GeShape(attr_shape));
-      GELOGI("The output original shape of node:%s has been changed to %s", 
-               op_desc->GetName().c_str(),
-               output_desc->GetOriginShape().ToString().c_str());
-    }
-  }
-  
-  // 步骤3：更新输出tensor的origin_shape
-  for (size_t i = 0; i < op_desc->GetOutputsSize(); ++i) {
-    auto output_desc = op_desc->MutableOutputDesc(i);
-    GE_CHECK_NOTNULL(output_desc);
-    
-    if (output_desc->IsOriginShapeInitialized()) {
-      GELOGD("The output[%zu] original shape of node:%s has already initialized, no need to change",
-             i, op_desc->GetName().c_str());
-      continue;
-    }
-    
-    output_desc->SetOriginShape(GeShape(output_desc->GetShape().GetDims()));
-    GELOGD("The output[%zu] original shape of node:%s has been changed to %s",
-           i, op_desc->GetName().c_str(), output_desc->GetOriginShape().ToString().c_str());
-  }
+    // 步骤1：更新输入tensor的origin_shape
+    for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) {
+        auto input_desc = op_desc->MutableInputDesc(i);
+        GE_CHECK_NOTNULL(input_desc);
 
-  // 步骤4：处理常量节点的权重shape
-  if (op_desc->GetType() == CONSTANTOP || op_desc->GetType() == CONSTANT) {
-    GeTensorPtr weight = nullptr;
-    (void)AttrUtils::MutableTensor(op_desc, ATTR_NAME_WEIGHTS, weight);
-    
-    if (weight != nullptr && !(weight->GetTensorDesc().IsOriginShapeInitialized())) {
-      weight->MutableTensorDesc().SetOriginShape(GeShape(weight->MutableTensorDesc().GetShape().GetDims()));
-      GELOGI("The weight original shape of node:%s has been changed to %s",
-               op_desc->GetName().c_str(),
-               weight->GetTensorDesc().GetOriginShape().ToString().c_str());
-      
-      auto output_desc = op_desc->MutableOutputDesc(0);
-      GE_CHECK_NOTNULL(output_desc);
-      output_desc->SetShape(weight->MutableTensorDesc().GetShape());
-      output_desc->SetOriginShape((weight->MutableTensorDesc().GetOriginShape()));
+        if (input_desc->IsOriginShapeInitialized()) {
+            GELOGD("The input[%zu] original shape of node:%s has already initialized, no need to change",
+                   i, op_desc->GetName().c_str());
+            continue;
+        }
+
+        input_desc->SetOriginShape(GeShape(input_desc->GetShape().GetDims()));
+        GELOGD("The input[%zu] original shape of node:%s has been changed to %s",
+               i, op_desc->GetName().c_str(), input_desc->->GetOriginShape().ToString().c_str());
     }
-  }
-  return SUCCESS;
+
+    // 步骤2：处理FILECONSTANT类型节点的输出shape
+    if (op_desc->GetType() == FILECONSTANT) {
+        auto output_desc = op_desc->MutableOutputDesc(0U);
+        GE_CHECK_NOTNULL(output_desc);
+
+        std::vector<int64_t> attr_shape;
+        (void)AttrUtils::GetListInt(op_desc, "shape", attr_shape);
+
+        if (!(output_desc->IsOriginShapeInitialized())) {
+            output_desc->SetShape(GeShape(attr_shape));
+            output_desc->SetOriginShape(GeShape(attr_shape));
+            GELOGI("The output original shape of node:%s has been changed to %s", 
+                   op_desc->GetName().c_str(),
+                   output_desc->GetOriginShape().ToString().c_str());
+        }
+    }
+
+    // 步骤3：更新输出tensor的origin_shape
+    for (size_t i = 0; i < op_desc->GetOutputsSize(); ++i) {
+        auto output_desc = op_desc->MutableOutputDesc(i);
+        GE_CHECK_NOTNULL(output_desc);
+
+        if (output_desc->IsOriginShapeInitialized()) {
+            GELOGD("The output[%zu] original shape of node:%s has already initialized, no need to change",
+                   i, op_desc->GetName().c_str());
+            continue;
+        }
+
+        output_desc->SetOriginShape(GeShape(output_desc->GetShape().GetDims()));
+        // 查看
+        GELOGD("The output[%zu] original shape of node:%s has been changed to %s",
+               i, op_desc->GetName().c_str(), output_desc->GetOriginShape().ToString().c_str());
+    }
+
+    // 步骤4：处理常量节点的权重shape
+    if (op_desc->GetType() == CONSTANTOP || op_desc->GetType() == CONSTANT) {
+        GeTensorPtr weight = nullptr;
+        (void)AttrUtils::MutableTensor(op_desc, ATTR_NAME_WEIGHTS, weight);
+
+        if (weight != nullptr && !(weight->GetTensorDesc().IsOriginShapeInitialized())) {
+            weight->MutableTensorDesc().SetOriginShape(GeShape(weight->MutableTensorDesc().GetShape().GetDims()));
+            GELOGI("The weight original shape of node:%s has been changed to %s",
+                   op_desc->GetName().c_str(),
+                   weight->GetTensorDesc().GetOriginShape().ToString().c_str());
+
+            auto output_desc = op_desc->MutableOutputDesc(0);
+            GE_CHECK_NOTNULL(output_desc);
+            output_desc->SetShape(weight->MutableTensorDesc().GetShape());
+            output_desc->SetOriginShape((weight->MutableTensorDesc().GetOriginShape()));
+        }
+    }
+    
+    return SUCCESS;
 }
 ```
 
@@ -223,70 +223,70 @@ Status GraphPrepare::UpdateUninitializedOriginShape(const NodePtr &input_node) c
 ```cpp
 // 文件：compiler/graph/preprocess/graph_prepare.cc
 Status GraphPrepare::InferShapeForPreprocess(ComputeGraphPtr &compute_graph, 
-                                              GraphRebuildStateCtrl *rebuild_ctrl,
-                                              ResourceContextMgr *resource_mgr) {
-  GELOGI("Start infershape for preprocess.");
-  
-  // 步骤1：恢复IR定义
-  GE_CHK_STATUS_RET(RecoverIrDefinitions(compute_graph),
-                    "[Recover][IrDefinitions] failed, graph[%s]", compute_graph->GetName().c_str());
-  
-  // 步骤2：为v1控制流算子准备dummy_shape
-  InitDummyShapeOnControlFlow(compute_graph);
+                                             GraphRebuildStateCtrl *rebuild_ctrl,
+                                             ResourceContextMgr *resource_mgr) {
+    GELOGI("Start infershape for preprocess.");
 
-  // 步骤3：创建并配置InferShapePass
-  GEPass ge_passes(compute_graph);
-  NamesToPass names_to_passes;
-  
-  // 添加AssertPass（推理场景）
-  AssertPass assert_pass;
-  if (!domi::GetContext().train_flag) {
-    names_to_passes.emplace_back("AssertPass", &assert_pass);
-  }
+    // 步骤1：恢复IR定义
+    GE_CHK_STATUS_RET(RecoverIrDefinitions(compute_graph),
+                      "[Recover][IrDefinitions] failed, graph[%s]", compute_graph->GetName().c_str());
 
-  // 添加控制流相关pass
-  SwitchDeadBranchElimination switch_dead_branch_elimination;
-  names_to_passes.emplace_back("SwitchDeadBranchElimination", &switch_dead_branch_elimination);
-  
-  CondRemovePass condition_remove_pass;
-  names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
-  
-  MergePass merge_pass;
-  names_to_passes.emplace_back("MergePass", &merge_pass);
-  
-  // 关键：添加InferShapePass
-  InferShapePass infer_shape_pass(rebuild_ctrl, resource_mgr);
-  names_to_passes.emplace_back("InferShapePass", &infer_shape_pass);
-  
-  // 添加后续优化pass
-  bool need_fold = false;
-  ReplaceWithEmptyConstPass replace_with_empty_const_pass(need_fold);
-  names_to_passes.emplace_back("ReplaceWithEmptyConstPass", &replace_with_empty_const_pass);
-  
-  SplitShapeNPass split_shape_n_pass;
-  names_to_passes.emplace_back("SplitShapeNPass", &split_shape_n_pass);
-  
-  DimensionComputePass dimension_compute_pass(need_fold);
-  names_to_passes.emplace_back("DimensionComputePass", &dimension_compute_pass);
-  
-  ConstantClipPass constant_clip_pass;
-  names_to_passes.emplace_back("ConstantClipPass", &constant_clip_pass);
-  
-  ConstantFoldingPass constant_folding_pass;
-  names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
-  
-  InferValueRangePass infer_value_pass;
-  names_to_passes.emplace_back("InferValueRangePass", &infer_value_pass);
+    // 步骤2：为v1控制流算子准备dummy_shape
+    InitDummyShapeOnControlFlow(compute_graph);
 
-  // 步骤4：执行所有pass
-  Status ret = ge_passes.Run(names_to_passes);
-  ShapeRefiner::ClearContextMap();
-  
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Run][GePasses] infershape for preprocess failed, ret:%u.", ret);
-    return ret;
-  }
-  return SUCCESS;
+    // 步骤3：创建并配置InferShapePass
+    GEPass ge_passes(compute_graph);
+    NamesToPass names_to_passes;
+
+    // 添加AssertPass（推理场景）
+    AssertPass assert_pass;
+    if (!domi::GetContext().train_flag) {
+        names_to_passes.emplace_back("AssertPass", &assert_pass);
+    }
+
+    // 添加控制流相关pass
+    SwitchDeadBranchElimination switch_dead_branch_elimination;
+    names_to_passes.emplace_back("SwitchDeadBranchElimination", &switch_dead_branch_elimination);
+
+    CondRemovePass condition_remove_pass;
+    names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
+
+    MergePass merge_pass;
+    names_to_passes.emplace_back("MergePass", &merge_pass);
+
+    // 关键：添加InferShapePass
+    InferShapePass infer_shape_pass(rebuild_ctrl, resource_mgr);
+    names_to_passes.emplace_back("InferShapePass", &infer_shape_pass);
+
+    // 添加后续优化pass
+    bool need_fold = false;
+    ReplaceWithEmptyConstPass replace_with_empty_const_pass(need_fold);
+    names_to_passes.emplace_back("ReplaceWithEmptyConstPass", &replace_with_empty_const_pass);
+
+    SplitShapeNPass split_shape_n_pass;
+    names_to_passes.emplace_back("SplitShapeNPass", &split_shape_n_pass);
+
+    DimensionComputePass dimension_compute_pass(need_fold);
+    names_to_passes.emplace_back("DimensionComputePass", &dimension_compute_pass);
+
+    ConstantClipPass constant_clip_pass;
+    names_to_passes.emplace_back("ConstantClipPass", &constant_clip_pass);
+
+    ConstantFoldingPass constant_folding_pass;
+    names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
+
+    InferValueRangePass infer_value_pass;
+    names_to_passes.emplace_back("InferValueRangePass", &infer_value_pass);
+
+    // 步骤4：执行所有pass
+    Status ret = ge_passes.Run(names_to_passes);
+    ShapeRefiner::ClearContextMap();
+
+    if (ret != SUCCESS) {
+        GELOGE(ret, "[Run][GePasses] infershape for preprocess failed, ret:%u.", ret);
+        return ret;
+    }
+    return SUCCESS;
 }
 ```
 
@@ -301,71 +301,71 @@ Status GraphPrepare::InferShapeForPreprocess(ComputeGraphPtr &compute_graph,
 
 ```cpp
 graphStatus InferShapePass::InferShapeAndType(NodePtr &node) {
-  // 步骤1：处理v1控制流的Exit节点
-  GE_ASSERT_SUCCESS(SuspendV1LoopExitNodes(node), "[Call][SuspendV1LoopExitNodes] failed.");
-  
-  // 步骤2：验证节点
-  if (NodeUtilsEx::Verify(node) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Verifying %s failed.", node->GetName().c_str());
-    GELOGE(GRAPH_FAILED, "[Call][Verify] Verifying %s failed.", node->GetName().c_str());
-    return GRAPH_FAILED;
-  }
-  
-  // 步骤3：创建Operator对象
-  Operator op = OpDescUtils::CreateOperatorFromNode(node);
+    // 步骤1：处理v1控制流的Exit节点
+    GE_ASSERT_SUCCESS(SuspendV1LoopExitNodes(node), "[Call][SuspendV1LoopExitNodes] failed.");
 
-  // 步骤4：创建推理上下文（静态图场景）
-  bool is_unknown_graph = node->GetOwnerComputeGraph()->GetGraphUnknownFlag();
-  if (!is_unknown_graph) {
-    InferenceContextPtr inference_context;
-    if (ShapeRefiner::CreateInferenceContext(node, resource_context_mgr_, inference_context) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "CreateInferenceContext of %s failed.", node->GetName().c_str());
-      GELOGE(GRAPH_FAILED, "[Create][Context] CreateInferenceContext of %s failed.", node->GetName().c_str());
-      return GRAPH_FAILED;
+    // 步骤2：验证节点
+    if (NodeUtilsEx::Verify(node) != GRAPH_SUCCESS) {
+        REPORT_INNER_ERR_MSG("E19999", "Verifying %s failed.", node->GetName().c_str());
+        GELOGE(GRAPH_FAILED, "[Call][Verify] Verifying %s failed.", node->GetName().c_str());
+        return GRAPH_FAILED;
     }
-    GE_CHECK_NOTNULL(inference_context);
-    
-    std::vector<AscendString> marks;
-    inference_context->GetMarks(marks);
-    GELOGD("Create context for node:%s, marks %zu.", node->GetName().c_str(), marks.size());
-    op.SetInferenceContext(inference_context);
-  }
 
-  // 步骤5：调用算子的InferShape函数（关键步骤）
-  graphStatus status = CallInferShapeFunc(node, op);
-  if ((status != GRAPH_NODE_NEED_REPASS) && (status != GRAPH_PARAM_INVALID) && (status != GRAPH_SUCCESS)) {
-    return GE_GRAPH_INFERSHAPE_FAILED;
-  }
-  
-  // 步骤6：更新NetOutput节点的IO描述
-  GE_ASSERT_SUCCESS(UpdateNetOutputIODesc(node), "Update IO desc of %s failed.", node->GetName().c_str());
-  
-  // 步骤7：更新当前节点的输出描述
-  UpdateCurNodeOutputDesc(node);
-  
-  // 步骤8：处理推理上下文（静态图场景）
-  if (!is_unknown_graph) {
-    auto ctx_after_infer = op.GetInferenceContext();
-    if (ctx_after_infer != nullptr) {
-      std::vector<AscendString> marks;
-      ctx_after_infer->GetMarks(marks);
+    // 步骤3：创建Operator对象
+    Operator op = OpDescUtils::CreateOperatorFromNode(node);
 
-      GELOGD("[%s] after infershape. mark:%zu.", node->GetName().c_str(), marks.size());
-      if (!ctx_after_infer->GetOutputHandleShapesAndTypes().empty() || !marks.empty()) {
-        GELOGD("[%s] set inference context after. mark:%zu", node->GetName().c_str(),
-               marks.size());
-        ShapeRefiner::PushToContextMap(node, ctx_after_infer);
-      }
-      
-      // 处理资源依赖
-      if (resource_op_access_ctrl_ != nullptr && resource_context_mgr_ != nullptr) {
-        GE_ASSERT_SUCCESS(RepassReliedNodeIfResourceChanged(ctx_after_infer, node));
-        (void) RegisterNodesReliedOnResource(ctx_after_infer, node);
-      }
+    // 步骤4：创建推理上下文（静态图场景）
+    bool is_unknown_graph = node->GetOwnerComputeGraph()->GetGraphUnknownFlag();
+    if (!is_unknown_graph) {
+        InferenceContextPtr inference_context;
+        if (ShapeRefiner::CreateInferenceContext(node, resource_context_mgr_, inference_context) != SUCCESS) {
+            REPORT_INNER_ERR_MSG("E19999", "CreateInferenceContext of %s failed.", node->GetName().c_str());
+            GELOGE(GRAPH_FAILED, "[Create][Context] CreateInferenceContext of %s failed.", node->GetName().c_str());
+            return GRAPH_FAILED;
+        }
+        GE_CHECK_NOTNULL(inference_context);
+
+        std::vector<AscendString> marks;
+        inference_context->GetMarks(marks);
+        GELOGD("Create context for node:%s, marks %zu.", node->GetName().c_str(), marks.size());
+        op.SetInferenceContext(inference_context);
     }
-  }
 
-  return (status == GRAPH_NODE_NEED_REPASS) ? GRAPH_NODE_NEED_REPASS : GRAPH_SUCCESS;
+    // 步骤5：调用算子的InferShape函数（关键步骤）
+    graphStatus status = CallInferShapeFunc(node, op);
+    if ((status != GRAPH_NODE_NEED_REPASS) && (status != GRAPH_PARAM_INVALID) && (status != GRAPH_SUCCESS)) {
+        return GE_GRAPH_INFERSHAPE_FAILED;
+    }
+
+    // 步骤6：更新NetOutput节点的IO描述
+    GE_ASSERT_SUCCESS(UpdateNetOutputIODesc(node), "Update IO desc of %s failed.", node->GetName().c_str());
+
+    // 步骤7：更新当前节点的输出描述
+    UpdateCurNodeOutputDesc(node);
+
+    // 步骤8：处理推理上下文（静态图场景）
+    if (!is_unknown_graph) {
+        auto ctx_after_infer = op.GetInferenceContext();
+        if (ctx_after_infer != nullptr) {
+            std::vector<AscendString> marks;
+            ctx_after_infer->GetMarks(marks);
+
+            GELOGD("[%s] after infershape. mark:%zu.", node->GetName().c_str(), marks.size());
+            if (!ctx_after_infer->GetOutputHandleShapesAndTypes().empty() || !marks.empty()) {
+                GELOGD("[%s] set inference context after. mark:%zu", node->GetName().c_str(),
+                       marks.size());
+                ShapeRefiner::PushToContextMap(node, ctx_after_infer);
+            }
+
+            // 处理资源依赖
+            if (resource_op_access_ctrl_ != nullptr && resource_context_mgr_ != nullptr) {
+                GE_ASSERT_SUCCESS(RepassReliedNodeIfResourceChanged(ctx_after_infer, node));
+                (void) RegisterNodesReliedOnResource(ctx_after_infer, node);
+            }
+        }
+    }
+
+    return (status == GRAPH_NODE_NEED_REPASS) ? GRAPH_NODE_NEED_REPASS : GRAPH_SUCCESS;
 }
 ```
 
@@ -383,35 +383,35 @@ graphStatus InferShapePass::InferShapeAndType(NodePtr &node) {
 ```cpp
 // 文件：compiler/graph/partition/dynamic_shape_partition.cc
 Status DynamicShapePartitioner::MarkUnknownShapeNodes() {
-  // 步骤1：遍历所有节点，收集unknown shape节点
-  for (auto &node : GetRootGraph()->GetDirectNode()) {
-    GE_CHK_STATUS_RET(CollectSpreadUnknownShapeNodes(node),
-                      "[Call][CollectSpreadUnknownShapeNodes] for node:%s failed.", 
-                      node->GetName().c_str());
-  }
-  
-  // 步骤2：输出unknown shape节点信息
-  for (const auto &unknown_shape_node : unknown_shape_nodes_) {
-    GELOGI("Collect unknown shape node:%s.", unknown_shape_node->GetNamePtr());
-  }
-  
-  for (const auto &unknown_shape_no_tiling_node : unknown_shape_no_tiling_nodes_) {
-    GELOGI("Collect unknown shape no tiling node:%s.", unknown_shape_no_tiling_node->GetNamePtr());
-  }
-  
-  // 步骤3：检查unknown shape和no-tiling节点的共存情况
-  if (!unknown_shape_nodes_.empty() && !unknown_shape_no_tiling_nodes_.empty()) {
-    GELOGW("Graph cannot support no tiling, cause [%zu] no tiling nodes and [%zu] unknown shape nodes coexist.",
-           unknown_shape_no_tiling_nodes_.size(), unknown_shape_nodes_.size());
-    
-    // 将no-tiling节点移到unknown shape集合
-    for (const auto &no_tiling_node : unknown_shape_no_tiling_nodes_) {
-      RevertOpNoTilingAttr(no_tiling_node);
-      unknown_shape_nodes_.insert(no_tiling_node);
+    // 步骤1：遍历所有节点，收集unknown shape节点
+    for (auto &node : GetRootGraph()->GetDirectNode()) {
+        GE_CHK_STATUS_RET(CollectSpreadUnknownShapeNodes(node),
+                          "[Call][CollectSpreadUnknownShapeNodes] for node:%s failed.", 
+                          node->GetName().c_str());
     }
-    unknown_shape_no_tiling_nodes_.clear();
-  }
-  return SUCCESS;
+
+    // 步骤2：输出unknown shape节点信息
+    for (const auto &unknown_shape_node : unknown_shape_nodes_) {
+        GELOGI("Collect unknown shape node:%s.", unknown_shape_node->GetNamePtr());
+    }
+
+    for (const auto &unknown_shape_no_tiling_node : unknown_shape_no_tiling_nodes_) {
+        GELOGI("Collect unknown shape no tiling node:%s.", unknown_shape_no_tiling_node->GetNamePtr());
+    }
+
+    // 步骤3：检查unknown shape和no-tiling节点的共存情况
+    if (!unknown_shape_nodes_.empty() && !unknown_shape_no_tiling_nodes_.empty()) {
+        GELOGW("Graph cannot support no tiling, cause [%zu] no tiling nodes and [%zu] unknown shape nodes coexist.",
+               unknown_shape_no_tiling_nodes_.size(), unknown_shape_nodes_.size());
+
+        // 将no-tiling节点移到unknown shape集合
+        for (const auto &no_tiling_node : unknown_shape_no_tiling_nodes_) {
+            RevertOpNoTilingAttr(no_tiling_node);
+            unknown_shape_nodes_.insert(no_tiling_node);
+        }
+        unknown_shape_no_tiling_nodes_.clear();
+    }
+    return SUCCESS;
 }
 ```
 
@@ -420,8 +420,6 @@ Status DynamicShapePartitioner::MarkUnknownShapeNodes() {
 1. 算子被分配到HostCpu Engine
 2. 存在输入或输出shape中含-1/-2的算子（这种被标识为unknown shape）
 3. 子图中存在 unknown shape 的算子
-
-
 
 ```c++
 Status DynamicShapePartitioner::IsUnknownShapeNode(NodePtr node, bool &is_unknown) {
@@ -501,82 +499,82 @@ Status DynamicShapePartitioner::IsUnknownShapeNode(NodePtr node, bool &is_unknow
 
 ```cpp
 Status DynamicShapePartitioner::IsGraphNeedUnknownShapePartition(bool &need_unknown_shape_partition) {
-  // 检查1：是否禁用动态shape分区
-  bool no_need_dsp = false;
-  if (AttrUtils::GetBool(GetRootGraph(), ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, no_need_dsp) && no_need_dsp) {
-    need_unknown_shape_partition = false;
-    GELOGD("Skip dynamic shape partition, root graph name:%s.", GetRootGraph()->GetName().c_str());
-    return SUCCESS;
-  }
+    // 检查1：是否禁用动态shape分区
+    bool no_need_dsp = false;
+    if (AttrUtils::GetBool(GetRootGraph(), ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, no_need_dsp) && no_need_dsp) {
+        need_unknown_shape_partition = false;
+        GELOGD("Skip dynamic shape partition, root graph name:%s.", GetRootGraph()->GetName().c_str());
+        return SUCCESS;
+    }
 
-  // 检查2：标记unknown shape节点
-  GE_CHK_STATUS_RET(MarkUnknownShapeNodes(), 
-                    "[Call][MarkUnknownShapeNodes] failed, root grah name:%s.",
-                    GetRootGraph()->GetName().c_str());
-  
-  // 检查3：判断是否需要动态shape分区
-  // 动态节点支持no tiling时:
-  // 1. 若是子图分档场景，则必须要走静态图；
-  // 2. 若存在动态节点，且动态节点支持no tiling，则走静态图(不包括Data及NetOutput)
-  // 3. 若非上述场景，存在动态节点就应该走动态图拆分，比如Data(-1)->NetOutput(-1)，必须走动态图拆分，否则加载会出错
-  if ((IsSubgraphMultiDims() || has_no_tiling_ || unknown_shape_no_tiling_nodes_.empty()) &&
-      unknown_shape_nodes_.empty()) {
-    GELOGD("Skip dynamic shape partition of graph %s as all nodes are known shape.", 
-             GetRootGraph()->GetName().c_str());
-    
-    GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false),
+    // 检查2：标记unknown shape节点
+    GE_CHK_STATUS_RET(MarkUnknownShapeNodes(), 
+                      "[Call][MarkUnknownShapeNodes] failed, root grah name:%s.",
+                      GetRootGraph()->GetName().c_str());
+
+    // 检查3：判断是否需要动态shape分区
+    // 动态节点支持no tiling时:
+    // 1. 若是子图分档场景，则必须要走静态图；
+    // 2. 若存在动态节点，且动态节点支持no tiling，则走静态图(不包括Data及NetOutput)
+    // 3. 若非上述场景，存在动态节点就应该走动态图拆分，比如Data(-1)->NetOutput(-1)，必须走动态图拆分，否则加载会出错
+    if ((IsSubgraphMultiDims() || has_no_tiling_ || unknown_shape_no_tiling_nodes_.empty()) &&
+        unknown_shape_nodes_.empty()) {
+        GELOGD("Skip dynamic shape partition of graph %s as all nodes are known shape.", 
+               GetRootGraph()->GetName().c_str());
+
+        GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false),
+                       "[Set][Attr] dynamic shape partitioned flag on root graph %s failed.",
+                       GetRootGraph()->GetName().c_str());
+
+        // 当前先将默认的动态调度的最大值设置为0
+        std::string host_scheduling_max_threshold = "0";
+        (void)ge::GetContext().GetOption(OPTION_HOST_SCHEDULING_MAX_THRESHOLD, host_scheduling_max_threshold);
+        int64_t max_threshold = std::strtol(host_scheduling_max_threshold.c_str(), nullptr, kBase);
+
+        const bool is_need_iteration = PassUtils::IsNeedTrainIteFlowCtrl(GetRootGraph());
+        if ((known_shape_nodes_.size() < static_cast<size_t>(max_threshold)) && (!has_special_node_) &&
+            (!is_need_iteration)) {
+            GetRootGraph()->SetGraphUnknownFlag(true);
+        }
+
+        need_unknown_shape_partition = false;
+        return SUCCESS;
+    }
+
+    // 设置为动态shape
+    GetRootGraph()->SetGraphUnknownFlag(true);
+
+    bool is_single_op = false;
+    GE_CHK_STATUS_RET(IsSingleOpGraph(is_single_op), "[Check][SingleOpGraph] failed, graph[%s].",
+                      GetRootGraph()->GetName().c_str());
+
+    /// 单算子场景不考虑
+    if (is_single_op) {
+        need_unknown_shape_partition = false;
+        for (const auto &sub_node : GetRootGraph()->GetDirectNode()) {
+            GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]",
+                   sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
+            (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
+        }
+
+        for (const auto &graph : GetRootGraph()->GetAllSubgraphs()) {
+            MarkSubgraphUnknownStatus(graph);
+        }
+        return SUCCESS;
+    }
+
+    for (const auto &sub_node : GetRootGraph()->GetDirectNode()) {
+        GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]",
+               sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
+        (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
+    }
+
+    GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true),
                    "[Set][Attr] dynamic shape partitioned flag on root graph %s failed.",
                    GetRootGraph()->GetName().c_str());
-    
-    // 当前先将默认的动态调度的最大值设置为0
-    std::string host_scheduling_max_threshold = "0";
-    (void)ge::GetContext().GetOption(OPTION_HOST_SCHEDULING_MAX_THRESHOLD, host_scheduling_max_threshold);
-    int64_t max_threshold = std::strtol(host_scheduling_max_threshold.c_str(), nullptr, kBase);
-    
-    const bool is_need_iteration = PassUtils::IsNeedTrainIteFlowCtrl(GetRootGraph());
-    if ((known_shape_nodes_.size() < static_cast<size_t>(max_threshold)) && (!has_special_node_) &&
-        (!is_need_iteration)) {
-      GetRootGraph()->SetGraphUnknownFlag(true);
-    }
-    
-    need_unknown_shape_partition = false;
+
+    need_unknown_shape_partition = true;
     return SUCCESS;
-  }
-  
-  // 设置为动态shape
-  GetRootGraph()->SetGraphUnknownFlag(true);
-  
-  bool is_single_op = false;
-  GE_CHK_STATUS_RET(IsSingleOpGraph(is_single_op), "[Check][SingleOpGraph] failed, graph[%s].",
-                    GetRootGraph()->GetName().c_str());
-  
-  /// 单算子场景不考虑
-  if (is_single_op) {
-    need_unknown_shape_partition = false;
-    for (const auto &sub_node : GetRootGraph()->GetDirectNode()) {
-      GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]",
-             sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
-      (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
-    }
-    
-    for (const auto &graph : GetRootGraph()->GetAllSubgraphs()) {
-      MarkSubgraphUnknownStatus(graph);
-    }
-    return SUCCESS;
-  }
-  
-  for (const auto &sub_node : GetRootGraph()->GetDirectNode()) {
-    GELOGD("Set OwnerGraphIsUnknow attr to node[%s], graph [%s]",
-           sub_node->GetName().c_str(), GetRootGraph()->GetName().c_str());
-    (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
-  }
-  
-  GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true),
-                 "[Set][Attr] dynamic shape partitioned flag on root graph %s failed.",
-                 GetRootGraph()->GetName().c_str());
-  
-  need_unknown_shape_partition = true;
-  return SUCCESS;
 }
 ```
 
@@ -639,9 +637,7 @@ Status GraphBuilder::Build(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_
 | **图准备** | `CheckGraphAndUpdateOriginShape()`   | 检查图结构完整性，确保输入节点shape初始化               | 输入节点shape是否完整         |
 | **图准备** | `UpdateUninitializedOriginShape()`   | 初始化未初始化的shape，确保shape信息完整                | 输入/输出tensor的origin_shape |
 | **图准备** | `InferShapeForPreprocess()`          | **核心shape推导阶段**，调用所有算子的InferShape函数    | 所有节点的输出shape          |
-| **图准备** | `InferShapePass::Infer()`            | 单节点shape推导，失败时记录分析信息                    | 节点shape推导结果             |
 | **图准备** | `InferShapePass::InferShapeAndType()`| shape推导实现，处理推理上下文和资源依赖                | 节点shape推导状态             |
-| **图准备** | `InferShapePass::CallInferShapeFunc()`| 调用具体算子的InferShape实现                            | 算子shape推导结果             |
 | **图拆分** | `MarkUnknownShapeNodes()`            | 收集unknown shape节点，分类unknown shape和no-tiling节点 | unknown_shape_nodes_集合      |
 | **图拆分** | `IsUnknownShapeNode()`               | 判断单个节点是否为unknown shape                         | 检查4个条件                   |
 | **图拆分** | `IsGraphNeedUnknownShapePartition()` | **最终判定静态/动态shape**                              | need_unknown_shape_partition  |
@@ -863,7 +859,6 @@ if check_dynamic_shape_in_ge_graph(self.graph):
 ## 后续图给到GE，流程同上
 
 ### 
-
 
 
 

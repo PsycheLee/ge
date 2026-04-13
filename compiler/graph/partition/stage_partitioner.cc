@@ -147,17 +147,17 @@ Status StagePartitioner::StagePartition() {
       GELOGE(FAILED, "[Build][Subgraph] %s failed.", subgraph_name.c_str());
       return FAILED;
     }
+
     if (!AttrUtils::SetInt(stage_subgraph, ATTR_STAGE_LEVEL, stage.first)) {
-      REPORT_INNER_ERR_MSG("E19999", "Set attr %s on graph %s failed.", ATTR_STAGE_LEVEL.c_str(),
-                        stage_subgraph->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Set attr %s on graph %s failed.", ATTR_STAGE_LEVEL.c_str(), stage_subgraph->GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s on graph %s failed.", ATTR_STAGE_LEVEL.c_str(), stage_subgraph->GetName().c_str());
       return FAILED;
     }
+
     const auto &parent_node = stage_subgraph->GetParentNode();
     GE_CHECK_NOTNULL(parent_node);
     if (!AttrUtils::SetInt(parent_node->GetOpDesc(), ATTR_STAGE_LEVEL, stage.first)) {
-      REPORT_INNER_ERR_MSG("E19999", "Set attr %s on node %s failed", ATTR_STAGE_LEVEL.c_str(),
-                        parent_node->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Set attr %s on node %s failed", ATTR_STAGE_LEVEL.c_str(), parent_node->GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s on node %s failed", ATTR_STAGE_LEVEL.c_str(), parent_node->GetName().c_str());
       return FAILED;
     }

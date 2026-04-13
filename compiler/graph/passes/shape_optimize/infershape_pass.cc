@@ -117,10 +117,8 @@ Status InferShapePass::Infer(NodePtr &node) {
     (void)Analyzer::GetInstance()->DoAnalyze(analyze_info);
     (void)Analyzer::GetInstance()->SaveAnalyzerDataToFile(root_graph->GetSessionID(),
                                                           root_graph->GetGraphID());
-    REPORT_INNER_ERR_MSG("EZ9999", "Call InferShapeAndType for node:%s(%s) failed", node->GetName().c_str(),
-                      node->GetType().c_str());
-    GELOGE(GE_GRAPH_INFERSHAPE_FAILED, "[Call][InferShapeAndType] for node:%s(%s) failed", node->GetName().c_str(),
-           node->GetType().c_str());
+    REPORT_INNER_ERR_MSG("EZ9999", "Call InferShapeAndType for node:%s(%s) failed", node->GetName().c_str(), node->GetType().c_str());
+    GELOGE(GE_GRAPH_INFERSHAPE_FAILED, "[Call][InferShapeAndType] for node:%s(%s) failed", node->GetName().c_str(), node->GetType().c_str());
     GE_DUMP(root_graph, "InferShapeBlackBox");
     return GE_GRAPH_INFERSHAPE_FAILED;
   }
