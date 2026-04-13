@@ -36,6 +36,10 @@ class Om2ModelClassCodeHandler : public CodeHandler {
   VarRef session_id_;
   VarRef kernel_id_;
   VarRef dev_ext_info_mem_ptrs_;
+  VarRef label_switch_label_list_;
+  VarRef label_goto_ex_index_values_;
+  VarRef label_goto_args_;
+  VarRef label_goto_ex_label_list_;
 };
 }  // namespace ge
 

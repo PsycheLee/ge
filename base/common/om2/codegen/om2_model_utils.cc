@@ -380,4 +380,8 @@ Status Om2ModelUtils::GetRtAddress(const TaskSemanticContributeContext &context,
   return SUCCESS;
 }
 
+ uint32_t Om2ModelUtils::ArgsSizeAlign8(uint32_t args_size)
+{
+  return (args_size + kAlign8B - 1) / kAlign8B * kAlign8B;
+}
 }  // namespace ge

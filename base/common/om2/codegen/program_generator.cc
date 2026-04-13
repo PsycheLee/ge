@@ -102,6 +102,8 @@ Status ProgramGenerator::GenerateResourcesSource() {
           resources_handler.BuildOm2ModelDestructor(),
           resources_handler.BuildInitResourcesMethod(om2_doc_),
           resources_handler.BuildReleaseResourcesMethod(om2_doc_),
+          ast.StablePart(StablePartId::kCreateLabelListForLabelSwitch),
+          ast.StablePart(StablePartId::kCreateLabelListForLabelGotoEx),
       }),
   });
   auto &file = MutableProgramFile(GeneratedFileIndex::kResourcesFile);

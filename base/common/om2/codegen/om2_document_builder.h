@@ -22,7 +22,7 @@ namespace ge {
 class Om2DocumentBuilder {
  public:
   static Status CreateTaskCodeHandlers(const GeModelPtr &model, AstBuildContext &ast,
-                                       std::vector<TaskCodeHandlerPtr> &task_generators);
+                                       std::vector<TaskCodeHandlerPtr> &task_generators, Om2Document &doc);
   Status Build(const GeModelPtr &model, const std::vector<TaskCodeHandlerPtr> &task_generators, Om2Document &doc,
                Om2ConstMetas &const_metas);
 

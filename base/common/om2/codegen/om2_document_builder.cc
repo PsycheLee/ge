@@ -95,7 +95,7 @@ Status Om2DocumentBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc, Om
 }
 
 Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model, AstBuildContext &ast,
-                                                  std::vector<TaskCodeHandlerPtr> &task_generators) {
+                                                  std::vector<TaskCodeHandlerPtr> &task_generators, Om2Document &doc) {
   GE_ASSERT_NOTNULL(model);
   const auto &model_task_def = model->GetModelTaskDefPtr();
   GE_ASSERT_NOTNULL(model_task_def);
@@ -144,6 +144,12 @@ Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model, AstBu
     }
     GE_ASSERT_NOTNULL(task_generator, "Failed to create task code handler from type %d, task index %zu",
                       task_def->type(), i);
+    if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX) {
+      doc.runtime.has_label_switch = true;
+    }
+    if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO) {
+      doc.runtime.has_label_goto = true;
+    }
   }
   return SUCCESS;
 }
@@ -244,6 +250,7 @@ Status Om2DocumentBuilder::BuildRuntimeResource(const GeModelPtr &model, Om2Docu
   (void)AttrUtils::GetInt(model, ATTR_MODEL_NOTIFY_NUM, doc.runtime.notify_num);
   (void)AttrUtils::GetInt(model, ATTR_MODEL_EVENT_NUM, doc.runtime.event_num);
   (void)AttrUtils::GetInt(model, ATTR_MODEL_LABEL_NUM, doc.runtime.label_num);
+  (void)AttrUtils::GetInt(model, MODEL_ATTR_TASK_GEN_BASE_ADDR, doc.runtime.logic_mem_base);
   doc.runtime.stream_flag_values.assign(doc.runtime.stream_num, "ACL_STREAM_PERSISTENT");
   return SUCCESS;
 }

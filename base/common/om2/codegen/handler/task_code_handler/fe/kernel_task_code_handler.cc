@@ -114,6 +114,22 @@ void KernelTaskCodeHandler::AppendOrderedArgValue(const AddrSemantic &semantic) 
   semantic_.ordered_arg_values.push_back(semantic);
 }
 
+void KernelTaskCodeHandler::AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset) {
+  if (args_table_entry_ == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "Args table entry is required before append ordered arg.");
+    GELOGE(FAILED, "[OM2] Args table entry is required before append ordered arg.");
+    return;
+  }
+
+  if (semantic.memory_app == MemoryAppType::kModelIo) {
+  io_addr_refresh_records_.push_back(
+        IoAddrRefreshRecord{static_cast<uint64_t>(semantic.compile_state_io_addr_offset), addr_offset});
+    GELOGI("[OM2]append input addr offset map: compile offset[%lu], args info offset[%lu]",
+      semantic.compile_state_io_addr_offset, addr_offset);
+  }
+  semantic_.ordered_arg_values.push_back(semantic);
+}
+
 Status KernelTaskCodeHandler::FillLevel1DescTargetOffsets() {
   size_t level1_desc_count = 0UL;
   while ((level1_desc_count < semantic_.ordered_arg_values.size()) &&
@@ -177,7 +193,7 @@ Status KernelTaskCodeHandler::Contribute(const TaskSemanticContributeContext &co
   }
   if (semantic_.args_table_entry.has_value()) {
     ++(*context.next_args_table_index);
-    *context.next_host_args_offset += semantic_.args_table_entry->args_size;
+    *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
   return SUCCESS;
 }
@@ -1190,14 +1206,17 @@ Status KernelTaskCodeHandler::BuildOrderedArgValuesForAicpu(const TaskSemanticCo
   semantic_.args_table_entry->args_size = args_size;
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
   args_table_entry_ = &(*semantic_.args_table_entry);
+  uint64_t addr_offset = *context.next_host_args_offset + kAicpuParamHeadLen;
   for (const auto &input_addr : semantic_.input_addrs) {
-    AppendOrderedArgValue(input_addr);
+    AppendOrderedArgValueForAicpu(input_addr, addr_offset);
+    addr_offset += kAddressLen;
   }
   for (const auto &output_addr : semantic_.output_addrs) {
     if (!IsMaterializedOutput(output_addr)) {
       continue;
     }
-    AppendOrderedArgValue(output_addr);
+    AppendOrderedArgValueForAicpu(output_addr, addr_offset);
+    addr_offset += kAddressLen;
   }
   return SUCCESS;
 }
