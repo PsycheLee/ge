@@ -949,8 +949,7 @@ aclError Om2ArgsTable::CopyArgsToDevice() {
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
+  const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 namespace {
@@ -1144,8 +1143,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
+  const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 namespace {
@@ -1339,8 +1337,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicpu_Ok) {
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
+  const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 namespace {
@@ -1554,8 +1551,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
+  const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 namespace {

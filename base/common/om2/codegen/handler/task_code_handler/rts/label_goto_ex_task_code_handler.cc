@@ -76,7 +76,6 @@ Status LabelGotoExTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &ite
   auto aligned_size = ast_.Var("const auto", "aligned_size");
   auto final_block_size = ast_.Var("const auto", "final_block_size");
   auto rt_ret = ast_.Var("const auto", "rt_ret");
-  items.push_back(ast_.Field("constexpr uint32_t", "RT_MEMORY_TS", "0x40U"));
   items.push_back(ast_.Field("constexpr uint16_t", "GE_MODULE_NAME_U16", 45));
   items.push_back(ast_.DefineFunction("MallocDynamicMemory", {dev_ptr, size, mem_type}, "aclError", {
       ast_.VarDecl(block_size, (2 * 1024 * 1024)),

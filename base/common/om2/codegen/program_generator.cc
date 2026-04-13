@@ -173,7 +173,6 @@ Status ProgramGenerator::GenerateLoadAndRunSource() {
   ResetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   LoadAndRunFileCodeHandler load_and_run_handler(ast_);
   auto *translation_unit = ast_.File({
-      ast_.Include("rt_external_kernel.h"),
       ast_.Include(om2_doc_.model_name + "_interface.h"),
       ast_.Space(),
       ast_.Namespace("om2", {
