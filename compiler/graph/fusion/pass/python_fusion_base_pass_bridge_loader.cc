@@ -66,9 +66,9 @@ class PythonFusionBasePassBridgeLoader {
 
   Status Register() {
     std::lock_guard<std::mutex> lock(mutex_);
-    EnsureLoaded();
-    if (api_ == nullptr) {
-      return SUCCESS;
+    const auto ret = EnsureLoaded();
+    if (ret != SUCCESS) {
+      return ret;
     }
     static const PythonFusionBasePassRegistrar kRegistrar = {
         &RegisterPythonFusionBasePassFromBridge,
@@ -96,9 +96,9 @@ class PythonFusionBasePassBridgeLoader {
   }
 
  private:
-  void EnsureLoaded() {
+  Status EnsureLoaded() {
     if (api_ != nullptr) {
-      return;
+      return SUCCESS;
     }
 
     const auto candidates = BuildBridgeLibraryCandidates();
@@ -133,8 +133,10 @@ class PythonFusionBasePassBridgeLoader {
       api_ = api;
       loaded_path_ = candidate;
       GELOGI("Load python fusion base bridge from [%s] success.", loaded_path_.c_str());
-      return;
+      return SUCCESS;
     }
+    GELOGE(FAILED, "Load python fusion base bridge library failed.");
+    return FAILED;
   }
 
   std::mutex mutex_;
