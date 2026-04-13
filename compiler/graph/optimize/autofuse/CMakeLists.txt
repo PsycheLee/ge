@@ -263,24 +263,6 @@ if (ENABLE_OPEN_SRC)
             DESTINATION python/site-packages/autofuse ${INSTALL_OPTIONAL} COMPONENT packages EXCLUDE_FROM_ALL
     )
 
-    set(version_info "${ASCEND_INSTALL_PATH}/runtime/version.info")
-    set(install_script_dir "${CMAKE_CURRENT_BINARY_DIR}/install_scripts/")
-
-    add_custom_target(generate_install_script_autofuse ALL
-        COMMAND rm -rf ${install_script_dir}
-        COMMAND cp -rf ${ASCEND_INSTALL_PATH}/toolkit/tools/ascend_project/open_install_scripts ${install_script_dir}
-        COMMAND chmod -R u+w ${install_script_dir}
-        COMMAND echo "base_package=compiler" > ${install_script_dir}/version.info
-        COMMAND echo "backup_dir=autofuse" >> ${install_script_dir}/version.info
-        COMMAND grep -iE "'^(version|version_dir)='" ${version_info} >> ${install_script_dir}/version.info
-    )
-
-    install(DIRECTORY ${install_script_dir}
-        DESTINATION . ${INSTALL_OPTIONAL}
-        FILE_PERMISSIONS OWNER_EXECUTE OWNER_READ GROUP_READ
-        COMPONENT . EXCLUDE_FROM_ALL
-    )
-
     set(CPACK_COMPONENTS_ALL ".;packages")
     set(CPACK_PACKAGE_NAME ${CMAKE_PROJECT_NAME})
     set(CPACK_PACKAGE_VERSION ${CMAKE_PROJECT_VERSION})
