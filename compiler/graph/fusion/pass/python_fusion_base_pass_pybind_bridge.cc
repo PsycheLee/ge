@@ -133,9 +133,18 @@ class PythonFusionBasePassPybindBridge {
     py::gil_scoped_acquire gil;
     try {
       EnsureBridgeModuleUnlocked();
+      // 清理所有 pass holders，释放对 C++ 对象的引用
       (void)bridge_module_.attr("clear_pass_holders")();
+      // 清理已加载的 pass 模块
       (void)bridge_module_.attr("clear_loaded_pass_modules")();
+      // 清理注册的 passes
       (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
+      // 强制 Python GC 回收，确保 capsule deleter 被执行
+      py::module_ gc = py::module_::import("gc");
+      gc.attr("collect")();
+      // 多次触发 GC 以清理循环引用（Python 的 GC 采用分代回收）
+      gc.attr("collect")();
+      GELOGI("Python fusion base pybind bridge state reset completed with GC collection.");
     } catch (const py::error_already_set &err) {
       GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
     }

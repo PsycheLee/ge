@@ -78,19 +78,23 @@ class PythonFusionBasePassBridgeLoader {
 
   void Unload() {
     std::lock_guard<std::mutex> lock(mutex_);
+    // 步骤1: 重置 bridge 状态（包括强制 GC 清理 Python 对象）
+    // 这必须在 dlclose 之前完成，确保 capsule deleter 被执行
     if ((api_ != nullptr) && (api_->reset_bridge_state != nullptr)) {
       api_->reset_bridge_state();
     }
-    // 清理关联的 C++ 侧资源
+    // 步骤2: 清理关联的 C++ 侧资源
     ClearPythonFusionBasePassRuntimeRegistry();
     PassRegistry::GetInstance().ClearPythonPasses();
-    // 清空 bridge/runtime 状态并 dlclose bridge so
+    // 步骤3: 清空 API 指针（防止后续误用）
+    api_ = nullptr;
+    // 步骤4: dlclose bridge so（必须在 Python 对象清理完成后执行）
     // 注意：Python 解释器不在中间 finalize（避免 CAPI 问题），
     // 由进程退出时统一回收
-    api_ = nullptr;
     if (handle_ != nullptr) {
       (void)dlclose(handle_);
       handle_ = nullptr;
+      GELOGI("Python fusion base bridge library unloaded.");
     }
     loaded_path_.clear();
   }
