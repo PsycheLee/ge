@@ -20,18 +20,7 @@ using namespace testing;
 namespace {
 bool FailingCodegenFunc(const std::string &op_name, const ::ascir::FusedScheduledResult& fused_schedule_result,
                         std::map<std::string, std::string> &options,
-                        std::map<std::string, std::string> &tiling_file_name_to_content, bool is_inductor_scene) {
-  (void)op_name;
-  (void)fused_schedule_result;
-  (void)options;
-  (void)tiling_file_name_to_content;
-  (void)is_inductor_scene;
-  return false;
-}
-
-bool FailingCodegenSplitFunc(const std::string &op_name, const ::ascir::FusedScheduledResult& fused_schedule_result,
-                             std::map<std::string, std::string> &options,
-                             att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
+                        att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
   (void)op_name;
   (void)fused_schedule_result;
   (void)options;
@@ -40,16 +29,16 @@ bool FailingCodegenSplitFunc(const std::string &op_name, const ::ascir::FusedSch
   return false;
 }
 
-bool SuccessCodegenSplitFunc(const std::string &op_name, const ::ascir::FusedScheduledResult& fused_schedule_result,
-                             std::map<std::string, std::string> &options,
-                             att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
+bool SuccessCodegenFunc(const std::string &op_name, const ::ascir::FusedScheduledResult& fused_schedule_result,
+                        std::map<std::string, std::string> &options,
+                        att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
   (void)op_name;
   (void)fused_schedule_result;
   (void)options;
   (void)is_inductor_scene;
   tiling_result.nonstable_files[kTilingHeadIdentify] = "#ifndef __AUTOFUSE_TILING_FUNC_COMMON_H__\n"
-                                                   "#define __AUTOFUSE_TILING_FUNC_COMMON_H__\n"
-                                                   "#endif\n";
+                                                       "#define __AUTOFUSE_TILING_FUNC_COMMON_H__\n"
+                                                       "#endif\n";
   return true;
 }
 }  // namespace
@@ -63,7 +52,7 @@ class CodegenTest : public testing::Test {
 TEST_F(CodegenTest, GenerateTiling_ShouldReturnFailed_WhenInnerTilingCodegenFails)
 {
   codegen::Codegen codegen(codegen::CodegenOptions{});
-  codegen.tiling_lib_.codegen_split_func_ = FailingCodegenSplitFunc;
+  codegen.tiling_lib_.codegen_func_ = FailingCodegenFunc;
 
   ::ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.fused_graph_name = ge::AscendString("test_graph");
@@ -89,7 +78,7 @@ TEST_F(CodegenTest, GenerateTilingForInductor_ShouldPreferSplitFunc_OverLegacyFu
 {
   codegen::Codegen codegen(codegen::CodegenOptions{});
   codegen.tiling_lib_.codegen_func_ = FailingCodegenFunc;
-  codegen.tiling_lib_.codegen_split_func_ = SuccessCodegenSplitFunc;
+  codegen.tiling_lib_.codegen_func_ = SuccessCodegenFunc;
 
   ::ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.fused_graph_name = ge::AscendString("test_graph");
@@ -102,7 +91,7 @@ TEST_F(CodegenTest, GenerateTilingForInductor_ShouldPreferSplitFunc_OverLegacyFu
 TEST_F(CodegenTest, GenerateTilingForInductor_LegacyApi_ShouldReturnContent_WhenInnerTilingSucceeds)
 {
   codegen::Codegen codegen(codegen::CodegenOptions{});
-  codegen.tiling_lib_.codegen_split_func_ = SuccessCodegenSplitFunc;
+  codegen.tiling_lib_.codegen_func_ = SuccessCodegenFunc;
 
   ::ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.fused_graph_name = ge::AscendString("test_graph");
@@ -115,7 +104,7 @@ TEST_F(CodegenTest, GenerateTilingForInductor_LegacyApi_ShouldReturnContent_When
 TEST_F(CodegenTest, GenerateTiling_LegacyApi_ShouldReturnContent_WhenInnerTilingSucceeds)
 {
   codegen::Codegen codegen(codegen::CodegenOptions{});
-  codegen.tiling_lib_.codegen_split_func_ = SuccessCodegenSplitFunc;
+  codegen.tiling_lib_.codegen_func_ = SuccessCodegenFunc;
 
   ::ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.fused_graph_name = ge::AscendString("test_graph");

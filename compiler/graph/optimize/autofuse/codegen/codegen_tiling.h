@@ -29,15 +29,10 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
 const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data.h\"";
 
   using TilingLibCodegenFunc = bool (*)(const std::string &op_name,
-                                        const ::ascir::FusedScheduledResult& fused_schedule_result,
+                                        const ::ascir::FusedScheduledResult &fused_schedule_result,
                                         std::map<std::string, std::string> &options,
-                                        std::map<std::string, std::string> &tiling_file_name_to_content,
+                                        att::StableSplitTilingResult &tiling_result,
                                         bool is_inductor_scene);
-  using TilingLibCodegenSplitFunc = bool (*)(const std::string &op_name,
-                                             const ::ascir::FusedScheduledResult &fused_schedule_result,
-                                             std::map<std::string, std::string> &options,
-                                             att::StableSplitTilingResult &tiling_result,
-                                             bool is_inductor_scene);
   struct PgoShapeStringStream {
     std::stringstream shape_dim_def;
     std::stringstream tiling_set_shape_dim;
@@ -199,7 +194,6 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
                                         const std::string &pgo_dir) const;
     std::string GenAscirTilingAndLaunchFunc(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
-    TilingLibCodegenSplitFunc codegen_split_func_{nullptr};
     bool enable_autofuse_pgo_{false};
   };
   }  // namespace codegen

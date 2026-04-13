@@ -15,7 +15,7 @@
 
 extern "C" bool CodegenTiling(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
                               std::map<std::string, std::string> &options,
-                              std::map<std::string, std::string> &tiling_func) {
+                              att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
   std::stringstream ss;
 
   ss << OptilingStub() << std::endl;
@@ -25,14 +25,18 @@ extern "C" bool CodegenTiling(const std::string &op_name, const ascir::FusedSche
   ss << "  tiling_data.set_z1t_size(tiling_data.get_s1());" << std::endl;
   ss << "}" << std::endl;
 
-  tiling_func["TilingHead"] += ss.str();
+  tiling_result.nonstable_files["TilingHead"] += ss.str();
   return true;
 }
 
-extern "C" bool CodegenTiling_int64(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
+extern "C" bool CodegenTiling_int64(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
                               std::map<std::string, std::string> &options,
-                              std::map<std::string, std::string> &tiling_func) {
+                              att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
   std::stringstream ss;
+  (void)op_name;
+  (void)fused_schedule_result;
+  (void)options;
+  (void)is_inductor_scene;
 
   ss << OptilingStub() << std::endl;
   ss << "extern \"C\" void GetTiling_int64(AutofuseTilingData& tiling_data) {" << std::endl;
@@ -41,14 +45,18 @@ extern "C" bool CodegenTiling_int64(const std::string &op_name, const std::vecto
   ss << "  tiling_data.set_z1t_size(tiling_data.get_s1());" << std::endl;
   ss << "}" << std::endl;
 
-  tiling_func["TilingHead"] += ss.str();
+  tiling_result.nonstable_files["TilingHead"] += ss.str();
   return true;
 }
 
-extern "C" bool CodegenTiling_uint8(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
+extern "C" bool CodegenTiling_uint8(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
                               std::map<std::string, std::string> &options,
-                              std::map<std::string, std::string> &tiling_func) {
+                              att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
   std::stringstream ss;
+  (void)op_name;
+  (void)fused_schedule_result;
+  (void)options;
+  (void)is_inductor_scene;
 
   ss << OptilingStub() << std::endl;
   ss << "extern \"C\" void GetTiling_uint8(AutofuseTilingData& tiling_data) {" << std::endl;
@@ -57,6 +65,6 @@ extern "C" bool CodegenTiling_uint8(const std::string &op_name, const std::vecto
   ss << "  tiling_data.set_z1t_size(tiling_data.get_s1());" << std::endl;
   ss << "}" << std::endl;
 
-  tiling_func["TilingHead"] += ss.str();
+  tiling_result.nonstable_files["TilingHead"] += ss.str();
   return true;
 }
