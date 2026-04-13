@@ -699,9 +699,13 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
       HCCL_ERROR("[Get][TaskDefSetNumBlocks]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret), ret);
 
   CHK_RET(GetCommFromOpDesc(opDescPtr, comm, group));
+  if (group.empty()) {
+    CHK_RET(HcomOpUtils::GetGroupFromOpDesc(opDescPtr, group));
+  }
   // 获取rankSize，用于计算数据量
   u32 rankSize = 0;
   CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
+  HCCL_INFO("[TaskDefSetNumBlocks] [%s] get rankSize [%u] group [%s] success", sCollectiveType.c_str(), rankSize, group.c_str());
   // 计算数据量，后续根据数据量选择算法并设置核数
   ret = HcomOpUtils::GetAccuracyCountFromOpDesc(opDescPtr, sCollectiveType, dataType, count, rankSize);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
