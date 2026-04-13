@@ -274,7 +274,7 @@ ge::Status GraphUnfolder::UnfoldSubGraphPartitioncall(const ge::ComputeGraphPtr 
     GE_CHK_STATUS_RET(MergeNetOutputNode(*partiticall_sub_graph),
                       "[Invoke][MergeNetOutputNode][%s] Failed to merge net output nodes for subgraph",
                       partiticall_sub_graph->GetName().c_str());
-    for (const auto &anchor : node->GetPeerInDataAnchorsPtr()) {
+    for (const auto &anchor : node->GetAllInDataAnchorsPtr()) {
       (void)anchor->UnlinkAll();
     }
     root_graph->RemoveSubgraph(partiticall_sub_graph->GetName());
