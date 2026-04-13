@@ -348,23 +348,13 @@ ProgramGenerator CreateProgramGenerator(GeRootModelPtr &ge_root_model) {
     return ProgramGenerator(ast, {}, Om2CodegenModel());
   }
   const auto &ge_model = name_to_ge_model.begin()->second;
-<<<<<<< HEAD
   std::vector<TaskCodeBuilderPtr> task_code_builders;
   Om2CodegenModel codegen_model;
   if (Om2CodegenModelBuilder::CreateTaskCodeBuilders(ge_model, ast, task_code_builders, codegen_model) != SUCCESS) {
-=======
-  std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers) != SUCCESS) {
->>>>>>> parent of 05e81af2c... add control task for om2
     ADD_FAILURE() << "[OM2] Failed to create task code handlers";
     return ProgramGenerator(ast, {}, Om2CodegenModel());
   }
-<<<<<<< HEAD
   Om2CodegenModelBuilder builder;
-=======
-  Om2Document om2_doc;
-  Om2DocumentBuilder builder;
->>>>>>> parent of 05e81af2c... add control task for om2
   Om2ConstMetas const_metas;
   if (builder.Build(ge_model, task_code_builders, codegen_model, const_metas) != SUCCESS) {
     ADD_FAILURE() << "[OM2] Failed to build om2 codegen model";
@@ -543,10 +533,12 @@ TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
 #include <functional>
 #include <cstdint>
 #include <type_traits>
+#include <array>
 #include "securec.h"
 #include "acl/acl.h"
 #include "acl/acl_base.h"
 #include "exe_graph/runtime/tensor.h"
+#include "rt.h"
 
 #define OM2_CHK_STATUS(expr, ...)            \
 do {                                       \
@@ -566,6 +558,14 @@ do {                                       \
 #define OM2_CHK_TRUE(expr, ...)              \
 do {                                       \
   if (!(expr)) {                           \
+    return ACL_ERROR_FAILURE;              \
+  }                                        \
+} while (false)
+
+#define OM2_CHK_RT(expr, ...)               \
+do {                                       \
+  const rtError_t _rt_err = (expr);        \
+  if (_rt_err != RT_ERROR_NONE) {          \
     return ACL_ERROR_FAILURE;              \
   }                                        \
 } while (false)
@@ -942,14 +942,7 @@ aclError Om2ArgsTable::CopyArgsToDevice() {
 )";
   ASSERT_EQ(outputs[GeneratedFileIndex::kArgsManagerFile], args_manager_expected);
 
-<<<<<<< HEAD
   const std::string expected = R"(#include "g1_interface.h"
-=======
-  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
->>>>>>> parent of 05e81af2c... add control task for om2
 
 namespace om2 {
 namespace {
@@ -1141,14 +1134,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
   std::map<GeneratedFileIndex, std::string> outputs;
   ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-<<<<<<< HEAD
   const std::string expected = R"(#include "g1_interface.h"
-=======
-  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
->>>>>>> parent of 05e81af2c... add control task for om2
 
 namespace om2 {
 namespace {
@@ -1340,14 +1326,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicpu_Ok) {
   std::map<GeneratedFileIndex, std::string> outputs;
   ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-<<<<<<< HEAD
   const std::string expected = R"(#include "g1_interface.h"
-=======
-  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
->>>>>>> parent of 05e81af2c... add control task for om2
 
 namespace om2 {
 namespace {
@@ -1559,14 +1538,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
   std::map<GeneratedFileIndex, std::string> outputs;
   ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-<<<<<<< HEAD
   const std::string expected = R"(#include "g1_interface.h"
-=======
-  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
->>>>>>> parent of 05e81af2c... add control task for om2
 
 namespace om2 {
 namespace {

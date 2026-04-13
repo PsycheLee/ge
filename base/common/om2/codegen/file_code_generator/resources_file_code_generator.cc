@@ -10,11 +10,8 @@
 
 #include "common/om2/codegen/file_code_generator/resources_file_code_generator.h"
 
-<<<<<<< HEAD:base/common/om2/codegen/file_code_generator/resources_file_code_generator.cc
 #include "common/om2/codegen/task_code_builder/task_code_builder.h"
 
-=======
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/file_code_handler/resources_file_code_handler.cc
 namespace ge {
 
 ResourcesFileCodeGenerator::ResourcesFileCodeGenerator(AstBuildContext &ast) : Om2ModelClassGeneratorBase(ast) {}
@@ -63,12 +60,8 @@ MethodDef *ResourcesFileCodeGenerator::BuildOm2ModelDestructor() {
   });
 }
 
-<<<<<<< HEAD:base/common/om2/codegen/file_code_generator/resources_file_code_generator.cc
 MethodDef *ResourcesFileCodeGenerator::BuildInitResourcesMethod(
     const Om2CodegenModel &codegen_model, const std::vector<TaskCodeBuilderPtr> &task_code_builders) {
-=======
-MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document &om2_doc) {
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/file_code_handler/resources_file_code_handler.cc
   std::vector<BodyItem> body = {
       ast_.Comment("1. 创建 model"),
       ChkStatus(AclmdlRIBuildBegin(model_handle_.Addr(), 0)),
@@ -81,17 +74,10 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document 
     for (uint32_t i = 0U; i < runtime.stream_num; ++i) {
       const auto stream_flag = ast_.Var("uint32_t", "stream" + std::to_string(i) + "_flag");
       body.emplace_back(ast_.VarDecl(stream_flag, runtime.stream_flag_values[i]));
-<<<<<<< HEAD:base/common/om2/codegen/file_code_generator/resources_file_code_generator.cc
       body.emplace_back(ChkRt(RtStreamCreateWithFlags(stream_list_[i].Addr(), 0, stream_flag)));
       const auto bind_flag = ast_.Var("auto", "bind" + std::to_string(i) + "_flag");
       body.emplace_back(ast_.VarDecl(bind_flag, runtime.bind_flag_values[i]));
       body.emplace_back(ChkRt(RtModelBindStream(model_handle_, stream_list_[i], bind_flag)));
-=======
-      body.emplace_back(ChkStatus(
-          AclrtCreateStreamWithConfig(stream_list_[static_cast<int>(i)].Addr(), 0, stream_flag)));
-      body.emplace_back(
-          ChkStatus(AclmdlRIBindStream(model_handle_, stream_list_[static_cast<int>(i)], "ACL_MODEL_STREAM_FLAG_HEAD")));
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/file_code_handler/resources_file_code_handler.cc
     }
     body.emplace_back(ast_.Assign(is_stream_list_bind_, true));
   }
@@ -105,14 +91,9 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document 
   if (runtime.event_num > 0U) {
     auto i = ast_.Var("size_t", "i");
     body.emplace_back(ast_.Comment("创建Event"));
-<<<<<<< HEAD:base/common/om2/codegen/file_code_generator/resources_file_code_generator.cc
     body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < runtime.event_num, ast_.PreInc(i), {
         ChkStatus(AclrtCreateEventWithFlag(event_list_[i].Addr(),
                                            "ACL_EVENT_SYNC | ACL_EVENT_CAPTURE_STREAM_PROGRESS | ACL_EVENT_TIME_LINE")),
-=======
-    body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < static_cast<int>(runtime.event_num), ast_.PreInc(i), {
-        ChkStatus(AclrtCreateEventWithFlag(event_list_[i].Addr(), "ACL_EVENT_SYNC")),
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/file_code_handler/resources_file_code_handler.cc
     }));
   }
   if (runtime.label_num > 0U) {
@@ -121,15 +102,10 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document 
     body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < runtime.label_num, ast_.PreInc(i), {
         ChkStatus(AclrtCreateLabel(label_list_[i].Addr())),
     }));
-<<<<<<< HEAD:base/common/om2/codegen/file_code_generator/resources_file_code_generator.cc
   }
   for (const auto &task_code_builder : task_code_builders) {
     GE_ASSERT_NOTNULL(task_code_builder);
     GE_ASSERT_SUCCESS(task_code_builder->RenderInitResource(body));
-=======
-    body.emplace_back(ChkStatus(
-        AclrtCreateLabelList(label_list_.Attr("data")(), label_list_.Attr("size")(), aclrt_label_list_.Addr())));
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/file_code_handler/resources_file_code_handler.cc
   }
   body.emplace_back(args_table_.Attr("Init")());
   body.emplace_back(ast_.Return("ACL_SUCCESS"));
@@ -144,7 +120,6 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
     body.emplace_back(ast_.RangeFor(label, label_list_, {
         ast_.If(label != nullptr, {ChkStatus(AclrtDestroyLabel(label))}),
     }));
-    body.emplace_back(ChkStatus(AclrtDestroyLabelList(aclrt_label_list_)));
   }
   if (runtime.event_num > 0U) {
     auto event = ast_.Var("auto", "event");
@@ -172,6 +147,28 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
     body.emplace_back(ast_.RangeFor(bin_handle, bin_handles_, {
         ChkStatus(AclrtBinaryUnLoad(bin_handle)),
     }));
+  }
+  if (runtime.has_label_switch) {
+    auto label = ast_.Var("auto &", "label");
+    body.emplace_back(ast_.RangeFor(label, label_switch_label_list_, {
+        ast_.If(label.Attr("second") != nullptr, {ChkStatus(AclrtDestroyLabelList(label.Attr("second")))}),
+    }));
+  }
+  if (runtime.has_label_goto) {
+    auto label_goto_ex_index_value = ast_.Var("auto &", "label_goto_ex_index_value");
+    body.emplace_back(
+      ast_.RangeFor(label_goto_ex_index_value, label_goto_ex_index_values_,
+                    {ChkStatus(AclrtFree(label_goto_ex_index_value)),})
+    );
+    auto label_goto_arg = ast_.Var("auto &", "label_goto_arg");
+    auto arg_addr = ast_.Var("void *", "arg_addr");
+    body.emplace_back(
+      ast_.RangeFor(label_goto_arg, label_goto_args_,
+                    {
+                      ast_.VarDecl(arg_addr, label_goto_arg.Attr("second").Attr("first")),
+                      ast_.If(arg_addr != nullptr, {ChkStatus(AclrtDestroyLabelList(arg_addr))})
+                    }));
+    body.emplace_back(label_goto_args_.Attr("clear")());
   }
   auto i = ast_.Var("int", "i");
   body.emplace_back(ChkStatus(AclmdlRIDestroy(model_handle_)));

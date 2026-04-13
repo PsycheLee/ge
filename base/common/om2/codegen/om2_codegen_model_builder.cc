@@ -24,6 +24,7 @@
 
 namespace ge {
 namespace {
+constexpr uint32_t kTrueBranchStreamCount = 1U;
 struct InputModelIoItem {
   uint32_t index{0U};
   int64_t memory_offset{0};
@@ -94,14 +95,9 @@ Status Om2CodegenModelBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc
   return SUCCESS;
 }
 
-<<<<<<< HEAD:base/common/om2/codegen/om2_codegen_model_builder.cc
 Status Om2CodegenModelBuilder::CreateTaskCodeBuilders(const GeModelPtr &model, AstBuildContext &ast,
                                                       std::vector<TaskCodeBuilderPtr> &task_builders,
                                                       Om2CodegenModel &codegen_model) {
-=======
-Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model, AstBuildContext &ast,
-                                                  std::vector<TaskCodeHandlerPtr> &task_generators) {
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/om2_document_builder.cc
   GE_ASSERT_NOTNULL(model);
   const auto &model_task_def = model->GetModelTaskDefPtr();
   GE_ASSERT_NOTNULL(model_task_def);
@@ -150,15 +146,12 @@ Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model, AstBu
     }
     GE_ASSERT_NOTNULL(task_builder, "Failed to create task code builder from type %d, task index %zu",
                       task_def->type(), i);
-<<<<<<< HEAD:base/common/om2/codegen/om2_codegen_model_builder.cc
     if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX) {
       codegen_model.runtime.has_label_switch = true;
     }
     if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO) {
       codegen_model.runtime.has_label_goto = true;
     }
-=======
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/om2_document_builder.cc
   }
   return SUCCESS;
 }
@@ -169,6 +162,7 @@ Status Om2CodegenModelBuilder::Build(const GeModelPtr &model, const std::vector<
   op_id_to_input_edges_.clear();
   weight_offset_to_varname_.clear();
   fileconst_output_offset_to_varname_.clear();
+  op_index_to_count_map_.clear();
   const_metas.clear();
   GE_ASSERT_SUCCESS(BuildOpDescLookup(model));
   GE_ASSERT_SUCCESS(BuildOpInputEdges(model));
@@ -252,7 +246,6 @@ Status Om2CodegenModelBuilder::BuildModelInfo(const GeModelPtr &model, Om2Codege
 
 Status Om2CodegenModelBuilder::BuildRuntimeResource(const GeModelPtr &model, Om2CodegenModel &codegen_model) {
   GE_ASSERT_NOTNULL(model);
-<<<<<<< HEAD:base/common/om2/codegen/om2_codegen_model_builder.cc
   (void)AttrUtils::GetInt(model, ATTR_MODEL_MEMORY_SIZE, codegen_model.runtime.total_mem_size);
   (void)AttrUtils::GetInt(model, ATTR_MODEL_WEIGHT_SIZE, codegen_model.runtime.total_weight_size);
   (void)AttrUtils::GetInt(model, ATTR_MODEL_STREAM_NUM, codegen_model.runtime.stream_num);
@@ -337,15 +330,6 @@ Status Om2CodegenModelBuilder::InitStreamSwitch(const OpDescPtr &op_desc,
   (void)active_stream_indication.insert(true_stream_id);
   GELOGI("[OM2]flowctrl_op_index_map node:%s, true_stream_id=%u.", op_desc->GetName().c_str(), true_stream_id);
 
-=======
-  (void)AttrUtils::GetInt(model, ATTR_MODEL_MEMORY_SIZE, doc.runtime.total_mem_size);
-  (void)AttrUtils::GetInt(model, ATTR_MODEL_WEIGHT_SIZE, doc.runtime.total_weight_size);
-  (void)AttrUtils::GetInt(model, ATTR_MODEL_STREAM_NUM, doc.runtime.stream_num);
-  (void)AttrUtils::GetInt(model, ATTR_MODEL_NOTIFY_NUM, doc.runtime.notify_num);
-  (void)AttrUtils::GetInt(model, ATTR_MODEL_EVENT_NUM, doc.runtime.event_num);
-  (void)AttrUtils::GetInt(model, ATTR_MODEL_LABEL_NUM, doc.runtime.label_num);
-  doc.runtime.stream_flag_values.assign(doc.runtime.stream_num, "ACL_STREAM_PERSISTENT");
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/om2_document_builder.cc
   return SUCCESS;
 }
 
@@ -606,19 +590,11 @@ Status Om2CodegenModelBuilder::BuildTaskSemantics(const GeModelPtr &model,
 
     TaskSemanticContributeContext context{
         task_type,                  task_def,                       op_index,
-<<<<<<< HEAD:base/common/om2/codegen/om2_codegen_model_builder.cc
         op_desc,                    &codegen_model.runtime,         &codegen_model.model_io,
         &codegen_model.kernel_registry.func_handle_indices, &weight_offset_to_varname_,
         &fileconst_output_offset_to_varname_, &op_id_to_input_edges_, &op_index_to_count_map_,
         &next_args_table_index,     &next_host_args_offset,         &codegen_model.aicpu_task_count};
     GE_ASSERT_SUCCESS(task_builder->Contribute(context));
-=======
-        op_desc,                    &doc.runtime,                   &doc.model_io,
-        &doc.kernel_registry.func_handle_indices, &weight_offset_to_varname_,
-        &fileconst_output_offset_to_varname_, &op_id_to_input_edges_,
-        &next_args_table_index,     &next_host_args_offset,         &doc.aicpu_task_count};
-    GE_ASSERT_SUCCESS(task_generator->Contribute(context));
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/om2_document_builder.cc
   }
   return SUCCESS;
 }

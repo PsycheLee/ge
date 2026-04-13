@@ -114,7 +114,6 @@ void KernelTaskCodeBuilder::AppendOrderedArgValue(const AddrSemantic &semantic) 
   semantic_.ordered_arg_values.push_back(semantic);
 }
 
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/fe/kernel_task_code_builder.cc
 void KernelTaskCodeBuilder::AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset) {
   if (args_table_entry_ == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "Args table entry is required before append ordered arg.");
@@ -132,9 +131,6 @@ void KernelTaskCodeBuilder::AppendOrderedArgValueForAicpu(const AddrSemantic &se
 }
 
 Status KernelTaskCodeBuilder::FillLevel1DescTargetOffsets() {
-=======
-Status KernelTaskCodeHandler::FillLevel1DescTargetOffsets() {
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/fe/kernel_task_code_handler.cc
   size_t level1_desc_count = 0UL;
   while ((level1_desc_count < semantic_.ordered_arg_values.size()) &&
          (semantic_.ordered_arg_values[level1_desc_count].kind == AddrValueKind::kLevel1DescPtr)) {
@@ -155,13 +151,8 @@ Status KernelTaskCodeHandler::FillLevel1DescTargetOffsets() {
   return SUCCESS;
 }
 
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/fe/kernel_task_code_builder.cc
 Status KernelTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
-=======
-Status KernelTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
-  GE_ASSERT_SUCCESS(TaskCodeHandler::Contribute(context));
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/fe/kernel_task_code_handler.cc
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
   GE_ASSERT_NOTNULL(context.aicpu_task_count);
@@ -202,7 +193,7 @@ Status KernelTaskCodeHandler::Contribute(const TaskSemanticContributeContext &co
   }
   if (semantic_.args_table_entry.has_value()) {
     ++(*context.next_args_table_index);
-    *context.next_host_args_offset += semantic_.args_table_entry->args_size;
+    *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
   return SUCCESS;
 }
@@ -1215,14 +1206,17 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesForAicpu(const TaskSemanticCo
   semantic_.args_table_entry->args_size = args_size;
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
   args_table_entry_ = &(*semantic_.args_table_entry);
+  uint64_t addr_offset = *context.next_host_args_offset + kAicpuArgsioAddrOffset;
   for (const auto &input_addr : semantic_.input_addrs) {
-    AppendOrderedArgValue(input_addr);
+    AppendOrderedArgValueForAicpu(input_addr, addr_offset);
+    addr_offset += kAddressLen;
   }
   for (const auto &output_addr : semantic_.output_addrs) {
     if (!IsMaterializedOutput(output_addr)) {
       continue;
     }
-    AppendOrderedArgValue(output_addr);
+    AppendOrderedArgValueForAicpu(output_addr, addr_offset);
+    addr_offset += kAddressLen;
   }
   return SUCCESS;
 }
