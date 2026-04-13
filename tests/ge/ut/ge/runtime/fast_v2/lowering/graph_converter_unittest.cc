@@ -351,7 +351,7 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   CheckGraphGenerally(exe_graph.get());
   CheckAllocFreeStageMatch(exe_graph.get());
   auto nodes = GetNodeTypes(exe_graph->GetAllNodes());
-  ASSERT_EQ(nodes.count("MakeSureTensorAtHost"), 1);
+  ASSERT_EQ(nodes.count("MakeSureTensorAtHostWithoutSync"), 1);
 }
 
 TEST_F(GraphConverterUT, LoweringSingleNodeGraph_DataDependent_LessIrInputs_Failed) {
