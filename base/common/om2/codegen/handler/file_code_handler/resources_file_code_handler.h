@@ -12,6 +12,7 @@
 #define AIR_CXX_BASE_COMMON_OM2_CODEGEN_HANDLER_FILE_CODE_HANDLER_RESOURCES_FILE_CODE_HANDLER_H_
 
 #include "common/om2/codegen/handler/om2_model_class_code_handler.h"
+#include "common/om2/codegen/handler/task_code_handler_factory.h"
 
 namespace ge {
 class ResourcesFileCodeHandler : public Om2ModelClassCodeHandler {
@@ -21,7 +22,8 @@ class ResourcesFileCodeHandler : public Om2ModelClassCodeHandler {
 
   MethodDef *BuildOm2ModelConstructor(const Om2Document &om2_doc);
   MethodDef *BuildOm2ModelDestructor();
-  MethodDef *BuildInitResourcesMethod(const Om2Document &om2_doc);
+  MethodDef *BuildInitResourcesMethod(const Om2Document &om2_doc,
+                                      const std::vector<TaskCodeHandlerPtr> &task_code_handlers);
   MethodDef *BuildReleaseResourcesMethod(const Om2Document &om2_doc);
 };
 }  // namespace ge

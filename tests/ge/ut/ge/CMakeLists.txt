@@ -402,6 +402,7 @@ set(BASE_COMMON_TEST_FILES
     "common/zip_archive_unittest.cc"
     "common/om2_codegen_unittest.cc"
     "common/om2_document_builder_unittest.cc"
+    "common/control_task_code_generator_unittest.cc"
     "common/program_generator_unittest.cc"
 )
 

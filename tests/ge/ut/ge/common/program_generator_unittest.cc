@@ -346,11 +346,11 @@ ProgramGenerator CreateProgramGenerator(GeRootModelPtr &ge_root_model) {
   }
   const auto &ge_model = name_to_ge_model.begin()->second;
   std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers) != SUCCESS) {
+  Om2Document om2_doc;
+  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers, om2_doc) != SUCCESS) {
     ADD_FAILURE() << "[OM2] Failed to create task code handlers";
     return ProgramGenerator(ast, {}, Om2Document());
   }
-  Om2Document om2_doc;
   Om2DocumentBuilder builder;
   Om2ConstMetas const_metas;
   if (builder.Build(ge_model, task_code_handlers, om2_doc, const_metas) != SUCCESS) {
@@ -528,10 +528,12 @@ TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
 #include <functional>
 #include <cstdint>
 #include <type_traits>
+#include <array>
 #include "securec.h"
 #include "acl/acl.h"
 #include "acl/acl_base.h"
 #include "exe_graph/runtime/tensor.h"
+#include "rt.h"
 
 #define OM2_CHK_STATUS(expr, ...)            \
 do {                                       \
@@ -551,6 +553,14 @@ do {                                       \
 #define OM2_CHK_TRUE(expr, ...)              \
 do {                                       \
   if (!(expr)) {                           \
+    return ACL_ERROR_FAILURE;              \
+  }                                        \
+} while (false)
+
+#define OM2_CHK_RT(expr, ...)               \
+do {                                       \
+  const rtError_t _rt_err = (expr);        \
+  if (_rt_err != RT_ERROR_NONE) {          \
     return ACL_ERROR_FAILURE;              \
   }                                        \
 } while (false)
@@ -939,8 +949,7 @@ aclError Om2ArgsTable::CopyArgsToDevice() {
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
+  const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 namespace {
@@ -1134,8 +1143,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
+  const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 namespace {
@@ -1329,8 +1337,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicpu_Ok) {
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
+  const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 namespace {
@@ -1544,8 +1551,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
-  const std::string expected = R"(#include "rt_external_kernel.h"
-#include "g1_interface.h"
+  const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
 namespace {

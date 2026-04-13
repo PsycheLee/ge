@@ -14,7 +14,7 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
-Status FusionEndTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+Status FusionEndTaskCodeHandler::Contribute(TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   return SUCCESS;
 }

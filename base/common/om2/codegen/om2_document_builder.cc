@@ -24,6 +24,7 @@
 
 namespace ge {
 namespace {
+constexpr uint32_t kTrueBranchStreamCount = 1U;
 struct InputModelIoItem {
   uint32_t index{0U};
   int64_t memory_offset{0};
@@ -95,7 +96,7 @@ Status Om2DocumentBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc, Om
 }
 
 Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model, AstBuildContext &ast,
-                                                  std::vector<TaskCodeHandlerPtr> &task_generators) {
+                                                  std::vector<TaskCodeHandlerPtr> &task_generators, Om2Document &doc) {
   GE_ASSERT_NOTNULL(model);
   const auto &model_task_def = model->GetModelTaskDefPtr();
   GE_ASSERT_NOTNULL(model_task_def);
@@ -144,6 +145,12 @@ Status Om2DocumentBuilder::CreateTaskCodeHandlers(const GeModelPtr &model, AstBu
     }
     GE_ASSERT_NOTNULL(task_generator, "Failed to create task code handler from type %d, task index %zu",
                       task_def->type(), i);
+    if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX) {
+      doc.runtime.has_label_switch = true;
+    }
+    if (task_type == ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO) {
+      doc.runtime.has_label_goto = true;
+    }
   }
   return SUCCESS;
 }
@@ -154,6 +161,7 @@ Status Om2DocumentBuilder::Build(const GeModelPtr &model, const std::vector<Task
   op_id_to_input_edges_.clear();
   weight_offset_to_varname_.clear();
   fileconst_output_offset_to_varname_.clear();
+  op_index_to_count_map_.clear();
   const_metas.clear();
   GE_ASSERT_SUCCESS(BuildOpDescLookup(model));
   GE_ASSERT_SUCCESS(BuildOpInputEdges(model));
@@ -243,7 +251,82 @@ Status Om2DocumentBuilder::BuildRuntimeResource(const GeModelPtr &model, Om2Docu
   (void)AttrUtils::GetInt(model, ATTR_MODEL_NOTIFY_NUM, doc.runtime.notify_num);
   (void)AttrUtils::GetInt(model, ATTR_MODEL_EVENT_NUM, doc.runtime.event_num);
   (void)AttrUtils::GetInt(model, ATTR_MODEL_LABEL_NUM, doc.runtime.label_num);
-  doc.runtime.stream_flag_values.assign(doc.runtime.stream_num, "ACL_STREAM_PERSISTENT");
+  (void)AttrUtils::GetInt(model, MODEL_ATTR_TASK_GEN_BASE_ADDR, doc.runtime.logic_mem_base);
+  doc.runtime.stream_flag_values.assign(doc.runtime.stream_num, "RT_STREAM_PERSISTENT");
+  doc.runtime.bind_flag_values.assign(doc.runtime.stream_num, "RT_HEAD_STREAM");
+  UpdateStreamFlag(model, doc);
+  return SUCCESS;
+}
+
+Status Om2DocumentBuilder::UpdateStreamFlag(const GeModelPtr &model, Om2Document &doc) {
+  std::vector<int64_t> huge_stream_list;
+  (void)AttrUtils::GetListInt(model, ATTR_MODEL_HUGE_STREAM_LIST, huge_stream_list);
+  const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());
+
+  std::set<uint32_t> active_stream_indication;
+  const ComputeGraphPtr compute_graph = model->GetGraph();
+  GE_ASSERT_NOTNULL(compute_graph);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    const auto &op_type = op_desc->GetType();
+    if (op_type == STREAMACTIVE) {
+      GE_ASSERT_SUCCESS(InitStreamActive(op_desc, active_stream_indication));
+      continue;
+    }
+    if (op_type == STREAMSWITCH) {
+      GE_ASSERT_SUCCESS(InitStreamSwitch(op_desc, active_stream_indication));
+      continue;
+    }
+  }
+
+  for (uint32_t i = 0U; i < doc.runtime.stream_num; ++i) {
+    if (huge_streams.count(static_cast<int32_t>(i)) > 0U) {
+      GELOGI("[OM2]Stream %u is huge stream.", i);
+      doc.runtime.stream_flag_values[i] = "RT_STREAM_PERSISTENT|RT_STREAM_HUGE";
+    }
+    if (active_stream_indication.count(i) > 0U) {
+      doc.runtime.bind_flag_values[i] = "RT_INVALID_FLAG";
+    }
+  }
+  return SUCCESS;
+}
+
+Status Om2DocumentBuilder::InitStreamActive(const OpDescPtr &op_desc, std::set<uint32_t> &active_stream_indication) {
+  if (op_desc->HasAttr(ATTR_NAME_SWITCH_BRANCH_NODE_LABEL)) {
+    std::vector<uint32_t> active_stream_list;
+    if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list)) {
+      REPORT_INNER_ERR_MSG("E19999", "[Get][Attr] active_stream_list in op:%s(%s) failed.",
+                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      GELOGE(INTERNAL_ERROR, "[Get][Attr] active_stream_list in op:%s(%s) failed.",
+             op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      return INTERNAL_ERROR;
+    }
+
+    for (size_t j = 0U; j < active_stream_list.size(); ++j) {
+      (void)active_stream_indication.insert(active_stream_list[j]);
+      GELOGI("[OM2]flowctrl_op_index_map node:%s, active_stream_id=%u.", op_desc->GetName().c_str(), active_stream_list[j]);
+    }
+  }
+  return SUCCESS;
+}
+
+Status Om2DocumentBuilder::InitStreamSwitch(const OpDescPtr &op_desc, std::set<uint32_t> &active_stream_indication) {
+  std::vector<uint32_t> active_stream_list;
+  GE_LOGI_IF(!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list),
+             "GetInt active_stream_list failed.");
+  if (active_stream_list.size() != kTrueBranchStreamCount) {
+    REPORT_INNER_ERR_MSG("E19999", "[Check][Param] Attr: active_stream_list.size:%zu in op:%s(%s) != 1, "
+        "check invalid", active_stream_list.size(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    GELOGE(INTERNAL_ERROR, "[Check][Param] Attr: active_stream_list.size:%zu in op:%s(%s) != 1",
+           active_stream_list.size(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return INTERNAL_ERROR;
+  }
+
+  const uint32_t true_stream_id = active_stream_list.front();
+  (void)active_stream_indication.insert(true_stream_id);
+  GELOGI("[OM2]flowctrl_op_index_map node:%s, true_stream_id=%u.", op_desc->GetName().c_str(), true_stream_id);
+
   return SUCCESS;
 }
 
@@ -500,7 +583,7 @@ Status Om2DocumentBuilder::BuildTaskSemantics(const GeModelPtr &model,
         task_type,                  task_def,                       op_index,
         op_desc,                    &doc.runtime,                   &doc.model_io,
         &doc.kernel_registry.func_handle_indices, &weight_offset_to_varname_,
-        &fileconst_output_offset_to_varname_, &op_id_to_input_edges_,
+        &fileconst_output_offset_to_varname_, &op_id_to_input_edges_, &op_index_to_count_map_,
         &next_args_table_index,     &next_host_args_offset,         &doc.aicpu_task_count};
     GE_ASSERT_SUCCESS(task_generator->Contribute(context));
   }
