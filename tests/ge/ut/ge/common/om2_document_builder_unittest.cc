@@ -583,7 +583,7 @@ Status BuildDocument(const GeRootModelPtr &ge_root_model, Om2Document &doc,
 
   std::vector<TaskCodeHandlerPtr> task_generators;
   GE_ASSERT_SUCCESS(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, GetOm2DocumentBuilderUtAst(),
-                                                               task_generators));
+                                                               task_generators, doc));
 
   Om2DocumentBuilder builder;
   Om2ConstMetas const_metas;

@@ -113,15 +113,15 @@ ClassDecl *InterfaceFileCodeHandler::BuildOm2ModelClass(const Om2Document &om2_d
     items.push_back(ast_.Field("std::vector<aclrtLabel>", "label_list_"));
     items.push_back(ast_.Field("aclrtLabelList", "aclrt_label_list_"));
   }
-  if (om2_doc_.has_label_switch || om2_doc_.has_label_goto) {
-    items.push_back(ast_.Field("std::vector<aclrtLabelList>", "label_used_"));
-    if (om2_doc_.has_label_switch) {
+  if (runtime.has_label_switch || runtime.has_label_goto) {
+    items.push_back(ast_.Field("std::vector<aclrtLabel>", "label_used_"));
+    if (runtime.has_label_switch) {
       items.push_back(ast_.DeclareMethod("CreateLabelListForLabelSwitch",
                                         {ast_.Var("uint32_t", "op_index"),
                                           ast_.Var("std::vector<uint32_t>", "label_list_indexs")}, "aclError"));
       items.push_back(ast_.Field("std::map<uint32_t, aclrtLabelList>", "label_switch_label_list_"));
     }
-    if (om2_doc_.has_label_goto) {
+    if (runtime.has_label_goto) {
       items.push_back(ast_.DeclareMethod("CreateLabelListForLabelGotoEx",
                                         {ast_.Var("uint32_t", "op_index"),
                                           ast_.Var("uint32_t", "label_index")}, "aclError"));

@@ -11,21 +11,25 @@
 #include "stream_active_task_code_handler.h"
 
 #include "common/om2/codegen/handler/task_code_handler_factory.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/utils/attr_utils.h"
 
 namespace ge {
 Status StreamActiveTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
   FillTaskSemanticHeader(context, header_);
   GE_ASSERT_NOTNULL(context.runtime);
+  GE_ASSERT_NOTNULL(context.op_desc);
+  GE_ASSERT_NOTNULL(context.op_index_to_count_map);
   // active stream
   uint32_t internal_index = 0;
-  const uint32_t op_index =  context.task_def.stream_active().op_index();
-  auto it = context.op_index_to_count_map.find(op_index);
-  if (it == context.op_index_to_count_map.end()) {
+  const uint32_t op_index = context.task_def.stream_active().op_index();
+  auto it = context.op_index_to_count_map->find(op_index);
+  if (it == context.op_index_to_count_map->end()) {
     internal_index = 0;
-    context.op_index_to_count_map[op_index] = 1;
+    (*context.op_index_to_count_map)[op_index] = 1;
   } else {
     internal_index = it->second;
-    ++(context.op_index_to_count_map[op_index]);
+    ++(*context.op_index_to_count_map)[op_index];
   }
 
   GE_ASSERT_TRUE(AttrUtils::GetListInt(context.op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_index_list_),
@@ -34,26 +38,19 @@ Status StreamActiveTaskCodeHandler::Contribute(const TaskSemanticContributeConte
   GE_ASSERT_TRUE(internal_index < active_stream_index_list_.size(),
                 "[OM2][Check][Param] stream id index invalid. index:%u, list size:%zu, op:%s", internal_index,
                 active_stream_index_list_.size(), context.op_desc->GetName().c_str());
-  GE_ASSERT_TRUE(active_stream_index_list_[internal_index] < context.runtime.stream_num, 
+  GE_ASSERT_TRUE(active_stream_index_list_[internal_index] < context.runtime->stream_num,
                 "[OM2][Check][Param] active_stream_index:%u in op:%s(%s) >= stream size:%u in model",
                 active_stream_index_list_[internal_index], context.op_desc->GetName().c_str(),
-                context.op_desc->GetType().c_str(), context.runtime.stream_num);
+                context.op_desc->GetType().c_str(), context.runtime->stream_num);
 
   // stream
-  uint32_t stream_id = context.task_def.stream_id();
-  GE_ASSERT_TRUE(stream_id < context.runtime.stream_num,
-                "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime.stream_num, stream_id);
+  const uint32_t stream_id = context.task_def.stream_id();
+  GE_ASSERT_TRUE(stream_id < context.runtime->stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, stream_id);
 
   GELOGI("Stream Active Task Codegen: op[%s], internal index[%u], active stream id[%u], stream id[%u].",
         context.op_desc->GetName().c_str(), internal_index, active_stream_index_list_[internal_index], stream_id);
-
-
-
   active_stream_id_ = active_stream_index_list_[internal_index];
-  GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
-                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
-  GE_ASSERT_TRUE(active_stream_id_ < context.runtime->stream_num,
-                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, active_stream_id_);
   return SUCCESS;
 }
 

@@ -11,11 +11,19 @@
 #include "stream_switch_task_code_handler.h"
 
 #include "common/om2/codegen/handler/task_code_handler_factory.h"
+#include "common/om2/codegen/om2_model_utils.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/utils/attr_utils.h"
 
 namespace ge {
 Status StreamSwitchTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
+  FillTaskSemanticHeader(context, header_);
+  GE_ASSERT_NOTNULL(context.runtime);
+  GE_ASSERT_NOTNULL(context.op_desc);
   // input_ptr, value_ptr
-  GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
+  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, input_addr_nodes_));
+  GE_ASSERT_TRUE(input_addr_nodes_.size() >= 2U, "[OM2][Check][Param] %s(%s) input addr size:%zu is invalid.",
+                 context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(), input_addr_nodes_.size());
 
   // cond
   GE_ASSERT_TRUE(AttrUtils::GetInt(context.op_desc, ATTR_NAME_STREAM_SWITCH_COND, cond_),
@@ -28,14 +36,14 @@ Status StreamSwitchTaskCodeHandler::Contribute(const TaskSemanticContributeConte
                 active_stream_list.size() == kTrueBranchStreamNum_1,
                 "[Get][Attr] %s in op:%s fail, active_stream_list.size():%zu", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                 context.op_desc->GetName().c_str(), active_stream_list.size());
-  const size_t true_stream_index = static_cast<size_t>(active_stream_list.front());
-  GE_ASSERT_TRUE(true_stream_index < context.runtime.stream_num,
+  true_stream_id_ = active_stream_list.front();
+  GE_ASSERT_TRUE(true_stream_id_ < context.runtime->stream_num,
                 "[OM2][Check][Param] active_stream_index:%zu in op:%s(%s) >= stream list size:%u in model",
-                true_stream_index, context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(),
-                context.runtime.stream_num);
+                static_cast<size_t>(true_stream_id_), context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str(),
+                context.runtime->stream_num);
   // stream
-  GE_ASSERT_TRUE(head_.stream_id < context.runtime.stream_num,
-                "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime.stream_num, head_.stream_id);
+  GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
 
   // data_type
   if (context.op_desc->HasAttr(ATTR_NAME_SWITCH_DATA_TYPE) &&
@@ -47,18 +55,29 @@ Status StreamSwitchTaskCodeHandler::Contribute(const TaskSemanticContributeConte
     return FAILED;
   }
   GELOGI("Stream Switch Task Codegen: op[%s], cond_[%u], true stream id[%lu], stream id[%u], data type[%ld].",
-        context.op_desc->GetName().c_str(), cond_, true_stream_index, head_.stream_id, data_type_);
- 	 
+         context.op_desc->GetName().c_str(), cond_, static_cast<unsigned long>(true_stream_id_), header_.stream_id,
+         data_type_);
+  return SUCCESS;
 }
 
 Status StreamSwitchTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items) {
- 	AstContext &ast_ctx = GetRawStmtContext(ast);
-  std::stringstream code_stream;
-  code_stream << "  // ============================= " + head_.op_name + " ===============================";
-  code_stream << "  OM2_CHK_STATUS(KernelStreamSwitchDistribute(\"" + head_.op_name + "\", "
-    + input_addr_nodes_[0].symbol_hint + ", static_cast<rtCondition_t>(" + std::to_string(cond_) + "), "
-    + input_addr_nodes_[1].symbol_hint + ", stream_list_[" + std::to_string(true_stream_index) + "], stream_list_["
-    + std::to_string(head_.stream_id) + "], static_cast<rtSwitchDataType_t>(" + std::to_string(data_type_) + ")));";
+  items.push_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
+  for (const auto &input_addr_node : input_addr_nodes_) {
+    if (input_addr_node.is_reused_from_upstream) {
+      continue;
+    }
+    items.push_back(ast_.VarDecl("auto", input_addr_node.symbol_hint,
+                                 GetAddr(total_dev_mem_ptr_, input_addr_node.mem_offset)));
+  }
+  items.push_back(ChkStatus(ast_.Call("KernelStreamSwitchDistribute", {
+      ast_.Str(header_.op_name),
+      input_addr_nodes_[0].symbol_hint,
+      ast_.StaticCast("rtCondition_t", static_cast<int64_t>(cond_)),
+      input_addr_nodes_[1].symbol_hint,
+      stream_list_[static_cast<int>(true_stream_id_)],
+      stream_list_[static_cast<int>(header_.stream_id)],
+      ast_.StaticCast("rtSwitchDataType_t", data_type_),
+  })));
   return SUCCESS;
 }
 

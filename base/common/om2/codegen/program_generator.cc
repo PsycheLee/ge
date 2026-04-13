@@ -59,6 +59,7 @@ Status ProgramGenerator::GenerateInterfaceHeader() {
       ast_.Include("iomanip", IncludeDecl::Kind::kAngle),
       ast_.Include("sstream", IncludeDecl::Kind::kAngle),
       ast_.Include("vector", IncludeDecl::Kind::kAngle),
+      ast_.Include("map", IncludeDecl::Kind::kAngle),
       ast_.Include("unordered_map", IncludeDecl::Kind::kAngle),
       ast_.Include("functional", IncludeDecl::Kind::kAngle),
       ast_.Include("cstdint", IncludeDecl::Kind::kAngle),
@@ -94,17 +95,22 @@ Status ProgramGenerator::GenerateInterfaceHeader() {
 Status ProgramGenerator::GenerateResourcesSource() {
   ResetProgramFile(GeneratedFileIndex::kResourcesFile);
   ResourcesFileCodeHandler resources_handler(ast_);
+  std::vector<DeclNode *> resources_items = {
+      resources_handler.BuildOm2ModelConstructor(om2_doc_),
+      resources_handler.BuildOm2ModelDestructor(),
+      resources_handler.BuildInitResourcesMethod(om2_doc_),
+      resources_handler.BuildReleaseResourcesMethod(om2_doc_),
+  };
+  if (om2_doc_.runtime.has_label_switch) {
+    resources_items.push_back(ast_.StablePart(StablePartId::kCreateLabelListForLabelSwitch));
+  }
+  if (om2_doc_.runtime.has_label_goto) {
+    resources_items.push_back(ast_.StablePart(StablePartId::kCreateLabelListForLabelGotoEx));
+  }
   auto *translation_unit = ast_.File({
       ast_.Include(om2_doc_.model_name + "_interface.h"),
       ast_.Space(),
-      ast_.Namespace("om2", {
-          resources_handler.BuildOm2ModelConstructor(om2_doc_),
-          resources_handler.BuildOm2ModelDestructor(),
-          resources_handler.BuildInitResourcesMethod(om2_doc_),
-          resources_handler.BuildReleaseResourcesMethod(om2_doc_),
-          ast.StablePart(StablePartId::kCreateLabelListForLabelSwitch),
-          ast.StablePart(StablePartId::kCreateLabelListForLabelGotoEx),
-      }),
+      ast_.Namespace("om2", resources_items),
   });
   auto &file = MutableProgramFile(GeneratedFileIndex::kResourcesFile);
   file.unit = translation_unit;

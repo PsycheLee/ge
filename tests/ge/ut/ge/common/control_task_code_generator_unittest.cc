@@ -69,10 +69,14 @@ GeModelPtr CreateGeModelWithControlTasks() {
   }
   {
     const auto op_desc = cond_graph->FindNode("Stream_0")->GetOpDesc();
+    GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, {2}),
+                   "[UT] set active stream list failed");
     domi::TaskDef *task_def = model_def->add_task();
     task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
     task_def->set_stream_id(op_desc->GetStreamId());
-    task_def->mutable_stream_active()->set_op_index(op_desc->GetId());
+    auto *stream_active_def = task_def->mutable_stream_active();
+    stream_active_def->set_op_index(op_desc->GetId());
+    stream_active_def->set_active_stream_id(2U);
   }
   {
     const auto op_desc = cond_graph->FindNode("SwitchByIndex")->GetOpDesc();
@@ -103,10 +107,14 @@ GeModelPtr CreateGeModelWithControlTasks() {
   }
   {
     const auto op_desc = body_graph->FindNode("Stream_1")->GetOpDesc();
+    GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, {2}),
+                   "[UT] set active stream list failed");
     domi::TaskDef *task_def = model_def->add_task();
     task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE));
     task_def->set_stream_id(op_desc->GetStreamId());
-    task_def->mutable_stream_active()->set_op_index(op_desc->GetId());
+    auto *stream_active_def = task_def->mutable_stream_active();
+    stream_active_def->set_op_index(op_desc->GetId());
+    stream_active_def->set_active_stream_id(2U);
   }
   {
     const auto op_desc = body_graph->FindNode("LabelGoto")->GetOpDesc();
@@ -164,7 +172,7 @@ GeModelPtr CreateGeModelWithControlTasks() {
   }
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2048);
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, 0);
-  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, max_stream_id + 1);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, std::max<int64_t>(max_stream_id + 1, 3));
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_NOTIFY_NUM, 1);
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 1);
   (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_LABEL_NUM, 3);
@@ -355,10 +363,10 @@ TEST_F(ControlTaskCodeGeneratorUt, GenerateControlTaskFiles_Ok) {
   AstContext ast_ctx;
   AstBuildContext ast(ast_ctx);
   std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  std::cout << "=== CONTROL_STAGE: create_task_handlers ===" << std::endl;
-  ASSERT_EQ(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers), SUCCESS);
-
   Om2Document om2_doc;
+  std::cout << "=== CONTROL_STAGE: create_task_handlers ===" << std::endl;
+  ASSERT_EQ(Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers, om2_doc), SUCCESS);
+
   Om2ConstMetas const_metas;
   Om2DocumentBuilder builder;
   std::cout << "=== CONTROL_STAGE: build_document ===" << std::endl;
@@ -412,6 +420,7 @@ TEST_F(ControlTaskCodeGeneratorUt, GenerateControlTaskFiles_Ok) {
 #include <iomanip>
 #include <sstream>
 #include <vector>
+#include <map>
 #include <unordered_map>
 #include <functional>
 #include <cstdint>
@@ -584,6 +593,13 @@ class Om2Model {
     std::vector<aclrtEvent> event_list_;
     std::vector<aclrtLabel> label_list_;
     aclrtLabelList aclrt_label_list_;
+    std::vector<aclrtLabel> label_used_;
+    aclError CreateLabelListForLabelSwitch(uint32_t op_index, std::vector<uint32_t> label_list_indexs);
+    std::map<uint32_t, aclrtLabelList> label_switch_label_list_;
+    aclError CreateLabelListForLabelGotoEx(uint32_t op_index, uint32_t label_index);
+    std::vector<void *> label_goto_ex_index_values_;
+    std::map<uint32_t, std::pair<void *, uint32_t>> label_goto_args_;
+    std::map<uint32_t, aclrtLabelList> label_goto_ex_label_list_;
     void *total_dev_mem_ptr_;
     bool is_stream_list_bind_;
     std::unordered_map<std::string, BinDataInfo> bin_info_map_;
@@ -617,7 +633,7 @@ Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_si
   for (size_t i = 0; (i < bin_num); ++i) {
     bin_info_map_[std::string(bin_files[i])] = {bin_data[i], bin_size[i]};
   }
-  stream_list_.resize(1);
+  stream_list_.resize(3);
   notify_list_.resize(1);
   event_list_.resize(1);
   label_list_.resize(3);
@@ -636,6 +652,12 @@ aclError Om2Model::InitResources() {
   uint32_t stream0_flag = ACL_STREAM_PERSISTENT;
   OM2_CHK_STATUS(aclrtCreateStreamWithConfig(&stream_list_[0], 0, stream0_flag));
   OM2_CHK_STATUS(aclmdlRIBindStream(model_handle_, stream_list_[0], ACL_MODEL_STREAM_FLAG_HEAD));
+  uint32_t stream1_flag = ACL_STREAM_PERSISTENT;
+  OM2_CHK_STATUS(aclrtCreateStreamWithConfig(&stream_list_[1], 0, stream1_flag));
+  OM2_CHK_STATUS(aclmdlRIBindStream(model_handle_, stream_list_[1], ACL_MODEL_STREAM_FLAG_HEAD));
+  uint32_t stream2_flag = ACL_STREAM_PERSISTENT;
+  OM2_CHK_STATUS(aclrtCreateStreamWithConfig(&stream_list_[2], 0, stream2_flag));
+  OM2_CHK_STATUS(aclmdlRIBindStream(model_handle_, stream_list_[2], ACL_MODEL_STREAM_FLAG_HEAD));
   is_stream_list_bind_ = true;
   // 创建Notify
   for (size_t i = 0; (i < 1); ++i) {
@@ -649,7 +671,6 @@ aclError Om2Model::InitResources() {
   for (size_t i = 0; (i < 3); ++i) {
     OM2_CHK_STATUS(aclrtCreateLabel(&label_list_[i]));
   }
-  OM2_CHK_STATUS(aclrtCreateLabelList(label_list_.data(), label_list_.size(), &aclrt_label_list_));
   args_table_.Init();
   return ACL_SUCCESS;
 }
@@ -660,7 +681,6 @@ aclError Om2Model::ReleaseResources() {
       OM2_CHK_STATUS(aclrtDestroyLabel(label));
     }
   }
-  OM2_CHK_STATUS(aclrtDestroyLabelList(aclrt_label_list_));
   for (auto event : event_list_) {
     OM2_CHK_STATUS(aclrtDestroyEvent(event));
   }
@@ -675,11 +695,53 @@ aclError Om2Model::ReleaseResources() {
   for (auto stream : stream_list_) {
     OM2_CHK_STATUS(aclrtDestroyStream(stream));
   }
+  for (auto &label : label_switch_label_list_) {
+    if ((label.second != nullptr)) {
+      OM2_CHK_STATUS(aclrtDestroyLabelList(label.second));
+    }
+  }
+  for (auto &label_goto_ex_index_value : label_goto_ex_index_values_) {
+    OM2_CHK_STATUS(aclrtFree(label_goto_ex_index_value));
+  }
+  for (auto &label_goto_arg : label_goto_args_) {
+    void *arg_addr = label_goto_arg.second.first;
+    if ((arg_addr != nullptr)) {
+      OM2_CHK_STATUS(aclrtDestroyLabelList(arg_addr));
+    }
+  }
+  label_goto_args_.clear();
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
   for (int i = 0; (i < dev_ext_info_mem_ptrs_.size()); i++) {
     if ((dev_ext_info_mem_ptrs_[i] != nullptr)) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
     }
+  }
+  return ACL_SUCCESS;
+}
+
+aclError Om2Model::CreateLabelListForLabelSwitch(uint32_t op_index, std::vector<uint32_t> label_list_indexs)
+{
+  label_switch_label_list_[op_index] = nullptr;
+  uint32_t label_used_size = label_list_indexs.size();
+  label_used_.resize(label_used_size, nullptr);
+  for (uint32_t i = 0; i < label_used_size; i++) {
+    label_used_[i] = label_list_[label_list_indexs[i]];
+  }
+  OM2_CHK_STATUS(aclrtCreateLabelList(label_used_.data(), label_used_.size(), &(label_switch_label_list_[op_index])));
+  return ACL_SUCCESS;
+}
+
+aclError Om2Model::CreateLabelListForLabelGotoEx(uint32_t op_index, uint32_t label_index)
+{
+  label_goto_ex_label_list_[op_index] = nullptr;
+  const auto it = label_goto_args_.find(label_index);
+  if (it != label_goto_args_.cend()) {
+    label_goto_ex_label_list_[op_index] = it->second.first;
+  } else {
+    label_used_.resize(1, nullptr);
+    label_used_[0] = label_list_[static_cast<size_t>(label_index)];
+    OM2_CHK_STATUS(aclrtCreateLabelList(label_used_.data(), label_used_.size(), &(label_goto_ex_label_list_[op_index])));
+    label_goto_args_[label_index] = {label_goto_ex_label_list_[op_index], static_cast<uint32_t>(sizeof(rtLabelDevInfo))};
   }
   return ACL_SUCCESS;
 }

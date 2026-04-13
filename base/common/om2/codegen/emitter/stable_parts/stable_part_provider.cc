@@ -304,7 +304,7 @@ Status ResolveStablePart(StablePartId id, std::string &output) {
               "  }\n"
               "  OM2_CHK_STATUS(aclrtCreateLabelList(label_used_.data(), label_used_.size(), &(label_switch_label_list_[op_index])));\n"
               "  return ACL_SUCCESS;\n"
-              "}\n"
+              "}\n";
       return SUCCESS;
     case StablePartId::kCreateLabelListForLabelGotoEx:
       output =
@@ -321,7 +321,7 @@ Status ResolveStablePart(StablePartId id, std::string &output) {
               "    label_goto_args_[label_index] = {label_goto_ex_label_list_[op_index], static_cast<uint32_t>(sizeof(rtLabelDevInfo))};\n"
               "  }\n"
               "  return ACL_SUCCESS;\n"
-              "}\n"
+              "}\n";
       return SUCCESS;
     default:
       output.clear();

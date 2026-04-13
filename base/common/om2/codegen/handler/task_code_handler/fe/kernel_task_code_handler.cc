@@ -1206,7 +1206,7 @@ Status KernelTaskCodeHandler::BuildOrderedArgValuesForAicpu(const TaskSemanticCo
   semantic_.args_table_entry->args_size = args_size;
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
   args_table_entry_ = &(*semantic_.args_table_entry);
-  uint64_t addr_offset = *context.next_host_args_offset + kAicpuParamHeadLen;
+  uint64_t addr_offset = *context.next_host_args_offset + kAicpuArgsioAddrOffset;
   for (const auto &input_addr : semantic_.input_addrs) {
     AppendOrderedArgValueForAicpu(input_addr, addr_offset);
     addr_offset += kAddressLen;

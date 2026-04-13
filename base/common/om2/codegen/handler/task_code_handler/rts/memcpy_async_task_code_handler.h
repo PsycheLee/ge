@@ -21,6 +21,13 @@ class MemcpyAsyncTaskCodeHandler : public TaskCodeHandler {
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
+
+ private:
+  AddrSemantic input_addr_node_;
+  AddrSemantic output_addr_node_;
+  uint64_t dst_max_{0U};
+  uint64_t count_{0U};
+  uint32_t kind_{0U};
 };
 }  // namespace ge
 

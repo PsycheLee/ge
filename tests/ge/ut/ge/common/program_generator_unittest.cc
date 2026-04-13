@@ -346,11 +346,11 @@ ProgramGenerator CreateProgramGenerator(GeRootModelPtr &ge_root_model) {
   }
   const auto &ge_model = name_to_ge_model.begin()->second;
   std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers) != SUCCESS) {
+  Om2Document om2_doc;
+  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers, om2_doc) != SUCCESS) {
     ADD_FAILURE() << "[OM2] Failed to create task code handlers";
     return ProgramGenerator(ast, {}, Om2Document());
   }
-  Om2Document om2_doc;
   Om2DocumentBuilder builder;
   Om2ConstMetas const_metas;
   if (builder.Build(ge_model, task_code_handlers, om2_doc, const_metas) != SUCCESS) {

@@ -17,14 +17,16 @@ namespace ge {
 constexpr size_t kTrueBranchStreamNum_1 = 1U;
 
 class StreamSwitchTaskCodeHandler : public TaskCodeHandler {
-public:
+ public:
   using TaskCodeHandler::TaskCodeHandler;
   Status Contribute(const TaskSemanticContributeContext &context) override;
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
-private:
+
+ private:
   std::vector<AddrSemantic> input_addr_nodes_;
+  uint32_t true_stream_id_{0U};
   uint32_t cond_ = 0U;
   int64_t data_type_ = 0;
 };

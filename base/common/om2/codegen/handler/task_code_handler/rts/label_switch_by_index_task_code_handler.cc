@@ -30,7 +30,7 @@ Status LabelSwitchByIndexTaskCodeHandler::Contribute(const TaskSemanticContribut
   
   const auto validate_label_id = [&context](const std::vector<uint32_t> &ids) -> bool {
     return std::all_of(ids.cbegin(), ids.cend(),
-                      [&context](const uint32_t id) -> bool { return id < context.runtime_param.label_num; });
+                      [&context](const uint32_t id) -> bool { return id < context.runtime->label_num; });
   };
   GE_ASSERT_TRUE(!label_idx_list_.empty() && label_idx_list_.size() == branch_max_ && validate_label_id(label_idx_list_),
                 "[Check][Param] %s(%s) label index size:%zu, task branch max:%u.",
@@ -38,8 +38,8 @@ Status LabelSwitchByIndexTaskCodeHandler::Contribute(const TaskSemanticContribut
   
   GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, input_addr_nodes_));
 
-  GE_ASSERT_TRUE(header_.stream_id < context.runtime.stream_num,
-                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime.stream_num, header_.stream_id);
+  GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
   return SUCCESS;
 }
 

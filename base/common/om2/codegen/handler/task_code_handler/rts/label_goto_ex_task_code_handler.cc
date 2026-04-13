@@ -31,8 +31,8 @@ Status LabelGotoExTaskCodeHandler::Contribute(const TaskSemanticContributeContex
   // memory type
   memory_type_ = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(sizeof(uint64_t)));
   // stream
-  GE_ASSERT_TRUE(header_.stream_id < context.runtime.stream_num,
-                "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime.stream_num, header_.stream_id);
+  GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
+                "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
 
   GELOGI("memory_type: %u, stream_id %u, op_index %ld", memory_type_, header_.stream_id, header_.op_index);
   return SUCCESS;
@@ -102,12 +102,6 @@ Status LabelGotoExTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &ite
       ChkStatus(ast_.Call("aclrtSwitchLabelByIndex", {ptr, max_value, label_list, stream})),
       ast_.Return("ACL_SUCCESS"),
   }));
-=======
-
-Status LabelGotoExTaskCodeHandler::RenderInitResource(AstBuildContext &ast, std::vector<BodyItem> &items) {
-
-  items.push_back(ast.Call("OM2_CHK_STATUS",
-                           {ast.Call("CreateLabelListForLabelGotoEx", {header_.op_index, label_index_})}));
   return SUCCESS;
 }
 
