@@ -35,6 +35,7 @@ struct TaskSemanticContributeContext {
   const std::unordered_map<int64_t, std::string> *weight_offset_to_varname{nullptr};
   const std::unordered_map<int64_t, std::string> *fileconst_output_offset_to_varname{nullptr};
   std::unordered_map<int64_t, OpInputEdges> *op_id_to_input_edges{nullptr};
+  std::unordered_map<uint32_t, uint32_t> *op_index_to_count_map{nullptr};
   uint64_t *next_args_table_index{nullptr};
   uint64_t *next_host_args_offset{nullptr};
   uint32_t *aicpu_task_count{nullptr};

@@ -14,58 +14,58 @@
 
 namespace ge {
 Status MemcpyAsyncTaskCodeHandler::Contribute(const TaskSemanticContributeContext &context) {
-  // FillTaskSemanticHeader(context, header_);
-  // const domi::MemcpyAsyncDef &memcpy_async = context.task_def.memcpy_async();
-  // uint32_t internal_index;
-  // bool isFirstDistribute = false;
-  // auto it = context.op_index_to_count_map.find(op_index);
-  // if (it == context.op_index_to_count_map.end()) {
-  //   isFirstDistribute =true;
-  //   internal_index = 0;
-  //   context.op_index_to_count_map[op_index] = 1;
-  // } else {
-  //   internal_index = it->second;
-  //   ++(context.op_index_to_count_map[op_index]);
-  // }
+  FillTaskSemanticHeader(context, header_);
+  const domi::MemcpyAsyncDef &memcpy_async = context.task_def.memcpy_async();
+  uint32_t internal_index;
+  bool isFirstDistribute = false;
+  auto it = context.op_index_to_count_map.find(op_index);
+  if (it == context.op_index_to_count_map.end()) {
+    isFirstDistribute =true;
+    internal_index = 0;
+    context.op_index_to_count_map[op_index] = 1;
+  } else {
+    internal_index = it->second;
+    ++(context.op_index_to_count_map[op_index]);
+  }
  	 
-  // AddrSemantic input_addr_node;
-  // AddrSemantic output_addr_node;
-  // uint64_t logical_src_mem_type;
-  // uint64_t logical_dst_mem_type;
-  // GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.src()),
-  //                                                 logical_src_mem_type, input_addr_node, true, internal_index));
-  // GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.dst()),
-  //                                                 logical_dst_mem_type, output_addr_node, false, internal_index));
-  // uint64_t dst_max = memcpy_async.dst_max();
-  // uint64_t count = memcpy_async.count();
-  // uint32_t kind = memcpy_async.kind();
-  // const uint32_t stream_id = context.task_def.stream_id();
-  // GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
-  //               "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
-  // GELOGI("Memcpy Async Task Codegen: op[%s], dst max[%lu], count[%lu], kind[%u], stream id[%u].",
-  //       context.op_desc->GetName().c_str(), dst_max, count, kind, stream_id);
-  // GELOGI("op_index %ld, op_id %ld", memcpy_async.op_index(), context.op_desc->GetId());
+  AddrSemantic input_addr_node;
+  AddrSemantic output_addr_node;
+  uint64_t logical_src_mem_type;
+  uint64_t logical_dst_mem_type;
+  GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.src()),
+                                                  logical_src_mem_type, input_addr_node, true, internal_index));
+  GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.dst()),
+                                                  logical_dst_mem_type, output_addr_node, false, internal_index));
+  uint64_t dst_max = memcpy_async.dst_max();
+  uint64_t count = memcpy_async.count();
+  uint32_t kind = memcpy_async.kind();
+  const uint32_t stream_id = context.task_def.stream_id();
+  GE_ASSERT_TRUE(stream_id < context.runtime_param.stream_num,
+                "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime_param.stream_num, stream_id);
+  GELOGI("Memcpy Async Task Codegen: op[%s], dst max[%lu], count[%lu], kind[%u], stream id[%u].",
+        context.op_desc->GetName().c_str(), dst_max, count, kind, stream_id);
+  GELOGI("op_index %ld, op_id %ld", memcpy_async.op_index(), context.op_desc->GetId());
 }
 
 Status MemcpyAsyncTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items) {
-  // // 渲染
-  // std::string op_head = "op" + std::to_string(ParseOpIndex(context.task_def)) + "_";
-  // std::string op_name = op_head + "name";
-  // context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
-  //   "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
-  //   + " ==============================="));
-  // context.nodes.insert(context.nodes.cend(), input_addr_node.nodes.cbegin(), input_addr_node.nodes.cend());
-  // context.nodes.insert(context.nodes.cend(), output_addr_node.nodes.cbegin(), output_addr_node.nodes.cend());
-  // if (isFirstDistribute) {
-  //   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  const char *" + op_name + " = \""
-  //                                                       + context.op_desc->GetName() + "\";"));
-  // }
-  // context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelMemcpyAsyncDistribute(" + op_name
-  //                                                       + ", " + output_addr_node.var_name + ", "
-  //                                                       + std::to_string(dst_max) + ", " + input_addr_node.var_name
-  //                                                       + ", " + std::to_string(count)
-  //                                                       + ", static_cast<rtMemcpyKind_t>(" + std::to_string(kind)
-  //                                                       + "), stream_list_[" + std::to_string(stream_id) + "], 0));"));
+  // 渲染
+  std::string op_head = "op" + std::to_string(ParseOpIndex(context.task_def)) + "_";
+  std::string op_name = op_head + "name";
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
+    "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
+    + " ==============================="));
+  context.nodes.insert(context.nodes.cend(), input_addr_node.nodes.cbegin(), input_addr_node.nodes.cend());
+  context.nodes.insert(context.nodes.cend(), output_addr_node.nodes.cbegin(), output_addr_node.nodes.cend());
+  if (isFirstDistribute) {
+    context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  const char *" + op_name + " = \""
+                                                        + context.op_desc->GetName() + "\";"));
+  }
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_STATUS(KernelMemcpyAsyncDistribute(" + op_name
+                                                        + ", " + output_addr_node.var_name + ", "
+                                                        + std::to_string(dst_max) + ", " + input_addr_node.var_name
+                                                        + ", " + std::to_string(count)
+                                                        + ", static_cast<rtMemcpyKind_t>(" + std::to_string(kind)
+                                                        + "), stream_list_[" + std::to_string(stream_id) + "], 0));"));
   return SUCCESS;
 }
 

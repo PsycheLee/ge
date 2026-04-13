@@ -47,6 +47,7 @@ class Om2DocumentBuilder {
   std::unordered_map<int64_t, OpInputEdges> op_id_to_input_edges_;
   std::unordered_map<int64_t, std::string> weight_offset_to_varname_;
   std::unordered_map<int64_t, std::string> fileconst_output_offset_to_varname_;
+  std::unordered_map<uint32_t, uint32_t> op_index_to_count_map_;
 };
 }  // namespace ge
 

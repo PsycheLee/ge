@@ -24,6 +24,7 @@ class StreamActiveTaskCodeHandler : public TaskCodeHandler {
 
  private:
   uint32_t active_stream_id_{0U};
+  std::vector<uint32_t> active_stream_index_list_;
 };
 }  // namespace ge
 

@@ -154,6 +154,7 @@ Status Om2DocumentBuilder::Build(const GeModelPtr &model, const std::vector<Task
   op_id_to_input_edges_.clear();
   weight_offset_to_varname_.clear();
   fileconst_output_offset_to_varname_.clear();
+  op_index_to_count_map_.clear();
   const_metas.clear();
   GE_ASSERT_SUCCESS(BuildOpDescLookup(model));
   GE_ASSERT_SUCCESS(BuildOpInputEdges(model));
@@ -500,7 +501,7 @@ Status Om2DocumentBuilder::BuildTaskSemantics(const GeModelPtr &model,
         task_type,                  task_def,                       op_index,
         op_desc,                    &doc.runtime,                   &doc.model_io,
         &doc.kernel_registry.func_handle_indices, &weight_offset_to_varname_,
-        &fileconst_output_offset_to_varname_, &op_id_to_input_edges_,
+        &fileconst_output_offset_to_varname_, &op_id_to_input_edges_, &op_index_to_count_map_;
         &next_args_table_index,     &next_host_args_offset,         &doc.aicpu_task_count};
     GE_ASSERT_SUCCESS(task_generator->Contribute(context));
   }
