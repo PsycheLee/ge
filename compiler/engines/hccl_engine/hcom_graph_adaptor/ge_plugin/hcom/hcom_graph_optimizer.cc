@@ -1452,9 +1452,6 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, HcomOpParam 
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
       ret);
 
-  // 补充参数
-  // 设置 dataType
-  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
   ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
@@ -1509,8 +1506,6 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, HcomOpParam 
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set rank_size[%d] failed.", ret, rankSize),
       ret);
 
-  // 设置 DataCount
-  u64 count = 0;
   ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
   HCCL_INFO("GetCountFromOpDesc count[%d]", count);
   
