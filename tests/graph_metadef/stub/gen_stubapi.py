@@ -50,6 +50,7 @@ RETURN_STATEMENTS = {
     'TensorDesc': '    return TensorDesc();',
     'TensorDesc&': '    return *this;',
     'Tensor': '    return Tensor();',
+    'TensorData': '    return TensorData();',
     'Operator&': '    return *this;',
     'GNode': '    return GNode();',
     'GNodePtr': '    return nullptr;',
@@ -604,7 +605,7 @@ class H2CC(object):
         self.output_fd.write("\n")
 
     def should_skip_func(self, func_line):
-        return any(skip_method in func_line for skip_method in SKIP_METHODS)
+        return any(skip_method in func_line for skip_method in SKIP_METHODS) or ("tensor_utils.h" in self.input_file and "GetTensorMemorySizeInBytesWithAutoPadding" not in func_line)
 
     def h2cc(self):
         logging.info("start generate cc_file[%s] from h_file[%s]", self.output_file, self.input_file)
@@ -628,6 +629,9 @@ class H2CC(object):
             template_string = self.handle_template()
 
             line = self.input_content[self.line_index]
+            # if "tensor_utils.h" in self.input_file and "GetTensorMemorySizeInBytesWithAutoPadding" not in line:
+            #     self.line_index += 1
+            #     continue
             if pattern_visibility.search(line):
                 line = pattern_visibility.sub('', line)
             if pattern_override.search(line):
