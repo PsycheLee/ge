@@ -1003,7 +1003,7 @@ static bool ProcessConv2DNode(const ge::AscNodePtr &node, PyObject *attr_dict) {
   std::string npu_arch;
   PY_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch),
                     "Failed to get npu_arch");
-  PyDict_SetItemString(attr_dict, "npu_arch", PyUnicode_FromString(v.c_str()));
+  PyDict_SetItemString(attr_dict, "npu_arch", PyUnicode_FromString(npu_arch.c_str()));
   return true;
 }
 

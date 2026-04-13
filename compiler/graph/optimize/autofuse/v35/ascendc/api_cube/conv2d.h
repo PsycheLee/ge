@@ -10,7 +10,6 @@
 
 #include "autofuse_cube_tiling_data.h"
 
-#include "conv/conv_pingpong_basic_atcos.h"
 
 using namespace Atcos;
 using namespace Atcos::Conv;

@@ -19,6 +19,7 @@
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "codegen_infershape.h"
+#include "common/platform_context.h"
 
 using namespace codegen;
 

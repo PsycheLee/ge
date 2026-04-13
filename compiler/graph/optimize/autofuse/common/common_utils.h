@@ -231,6 +231,8 @@ namespace ascgen_utils {
   bool IsConc2DFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
   ge::Status ParseConv2DAttr(const ascir::NodeView &node, Conv2DAttr &conv_attr_data);
   bool IsConv2DGraphType(const ascir::ImplGraph &impl_graph);
+  bool IsConv2DTypeWithBias(const ascir::ImplGraph &impl_graph);
+  bool IsConv2DTypeWithOffsetW(const ascir::ImplGraph &impl_graph);
 }  // namespace ascgen_utils
 
 #endif
