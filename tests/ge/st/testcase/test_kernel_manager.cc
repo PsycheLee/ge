@@ -126,6 +126,11 @@ TEST_F(TestKernelManager, test_aicore_kernel_with_atomic_register_and_get_func) 
   EXPECT_EQ(KernelHandlesManager::global_bin_store_[aicore_key].refer_cnt, 2);
   EXPECT_EQ(KernelHandlesManager::global_bin_store_[atomic_key].refer_cnt, 1);
   auto aicore_func_handle = KernelHandleUtils::GetFuncHandle(aicore_bin_handle, 0);
+  if (aicore_func_handle != nullptr) {
+    std::cout << "JH: aicore_func_handle != nullptr" << std::endl;
+  } else {
+    std::cout << "JH: aicore_func_handle == nullptr" << std::endl;
+  }
   EXPECT_NE(aicore_func_handle, nullptr);
   auto atomic_bin_handle = aicore_kernel_handle->GetOrRegisterKernel(memset_register_info, atomic_key);
   EXPECT_NE(atomic_bin_handle, nullptr);
