@@ -50,7 +50,7 @@ bool IsSourceNodeSpecial(const NodePtr &node) {
     return true;
   }
 
-  const auto ref_origin_name = AttrUtils::GetStr(node->GetOpDesc(), ge::REF_VAR_SRC_VAR_NAME)
+  const auto ref_origin_name = AttrUtils::GetStr(node->GetOpDesc(), ge::REF_VAR_SRC_VAR_NAME);
   if (ref_origin_name != nullptr && !ref_origin_name->empty()) {
     GELOGI("Node %s of type %s is special node because it has ref var src name: %s",
            node->GetName().c_str(), node_type.c_str(), ref_origin_name->c_str());
