@@ -148,6 +148,7 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
         ChkStatus(AclrtBinaryUnLoad(bin_handle)),
     }));
   }
+  BuildReleaseResourcesMethodForControlTask(body, runtime);
   auto i = ast_.Var("int", "i");
   body.emplace_back(ChkStatus(AclmdlRIDestroy(model_handle_)));
   body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < dev_ext_info_mem_ptrs_.Size(), ast_.PostInc(i), {
@@ -157,4 +158,29 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
   return ast_.DefineMethod("Om2Model", "ReleaseResources", {}, "aclError", body);
 }
 
+void ResourcesFileCodeGenerator::BuildReleaseResourcesMethodForControlTask(std::vector<BodyItem> &body,
+                                                                           const RuntimeResourceSemantic &runtime) {
+  if (runtime.has_label_switch) {
+    auto label = ast_.Var("auto &", "label");
+    body.emplace_back(ast_.RangeFor(label, label_switch_label_list_, {
+        ast_.If(label.Attr("second") != nullptr, {ChkStatus(AclrtDestroyLabelList(label.Attr("second")))}),
+    }));
+  }
+  if (runtime.has_label_goto) {
+    auto label_goto_ex_index_value = ast_.Var("auto &", "label_goto_ex_index_value");
+    body.emplace_back(
+      ast_.RangeFor(label_goto_ex_index_value, label_goto_ex_index_values_,
+                    {ChkStatus(AclrtFree(label_goto_ex_index_value)),})
+    );
+    auto label_goto_arg = ast_.Var("auto &", "label_goto_arg");
+    auto arg_addr = ast_.Var("void *", "arg_addr");
+    body.emplace_back(
+      ast_.RangeFor(label_goto_arg, label_goto_args_,
+                    {
+                      ast_.VarDecl(arg_addr, label_goto_arg.Attr("second").Attr("first")),
+                      ast_.If(arg_addr != nullptr, {ChkStatus(AclrtDestroyLabelList(arg_addr))})
+                    }));
+    body.emplace_back(label_goto_args_.Clear());
+  }
+}
 }  // namespace ge
