@@ -53,14 +53,17 @@ Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
       ast_.Include("iomanip", IncludeDecl::Kind::kAngle),
       ast_.Include("sstream", IncludeDecl::Kind::kAngle),
       ast_.Include("vector", IncludeDecl::Kind::kAngle),
+      ast_.Include("map", IncludeDecl::Kind::kAngle),
       ast_.Include("unordered_map", IncludeDecl::Kind::kAngle),
       ast_.Include("functional", IncludeDecl::Kind::kAngle),
       ast_.Include("cstdint", IncludeDecl::Kind::kAngle),
       ast_.Include("type_traits", IncludeDecl::Kind::kAngle),
+      ast_.Include("array", IncludeDecl::Kind::kAngle),
       ast_.Include("securec.h"),
       ast_.Include("acl/acl.h"),
       ast_.Include("acl/acl_base.h"),
       ast_.Include("exe_graph/runtime/tensor.h"),
+      ast_.Include("rt.h"),
       ast_.Space(),
       ast_.StablePart(StablePartId::kInterfaceMacros),
       ast_.StablePart(StablePartId::kInterfacePointerHelpers),
@@ -82,7 +85,6 @@ Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
   return SUCCESS;
 }
 
-<<<<<<< HEAD
 Status ProgramGenerator::GenerateResourcesSource(Om2CodePrinter &code_printer) {
   ResourcesFileCodeGenerator resources_handler(ast_);
   std::vector<DeclNode *> resources_items = {
@@ -97,20 +99,10 @@ Status ProgramGenerator::GenerateResourcesSource(Om2CodePrinter &code_printer) {
   if (codegen_model_.runtime.has_label_goto) {
     resources_items.push_back(ast_.StablePart(StablePartId::kCreateLabelListForLabelGotoEx));
   }
-=======
-Status ProgramGenerator::GenerateResourcesSource() {
-  ResetProgramFile(GeneratedFileIndex::kResourcesFile);
-  ResourcesFileCodeHandler resources_handler(ast_);
->>>>>>> parent of 05e81af2c... add control task for om2
   auto *translation_unit = ast_.File({
       ast_.Include(codegen_model_.model_name + "_interface.h"),
       ast_.Space(),
-      ast_.Namespace("om2", {
-          resources_handler.BuildOm2ModelConstructor(om2_doc_),
-          resources_handler.BuildOm2ModelDestructor(),
-          resources_handler.BuildInitResourcesMethod(om2_doc_),
-          resources_handler.BuildReleaseResourcesMethod(om2_doc_),
-      }),
+      ast_.Namespace("om2", resources_items),
   });
   GE_ASSERT_SUCCESS(EmitFile(GeneratedFileIndex::kResourcesFile, translation_unit, code_printer));
   GELOGD("[OM2] Interface header file code is generated.");
@@ -167,12 +159,7 @@ Status ProgramGenerator::GenerateKernelRegSource(Om2CodePrinter &code_printer) {
 Status ProgramGenerator::GenerateLoadAndRunSource(Om2CodePrinter &code_printer) {
   LoadAndRunFileCodeGenerator load_and_run_handler(ast_);
   auto *translation_unit = ast_.File({
-<<<<<<< HEAD
       ast_.Include(codegen_model_.model_name + "_interface.h"),
-=======
-      ast_.Include("rt_external_kernel.h"),
-      ast_.Include(om2_doc_.model_name + "_interface.h"),
->>>>>>> parent of 05e81af2c... add control task for om2
       ast_.Space(),
       ast_.Namespace("om2", {
           ast_.Namespace("", load_and_run_handler.BuildAnonymousNamespaceItems(codegen_model_, task_code_builder_list_)),
