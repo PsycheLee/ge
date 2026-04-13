@@ -240,7 +240,7 @@ if (NOT ENABLE_OPEN_SRC)
     )
 endif ()
 
-if (ENABLE_OPEN_SRC)
+if (NOT DEFINED BUILD_COMPONENT AND ENABLE_OPEN_SRC)
     set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
 
     install(TARGETS aihac_autofusion
