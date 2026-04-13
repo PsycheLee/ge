@@ -59,8 +59,8 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_run) {
       << CreateTilingMainFunc("ReduceSplitPenalty", "64", "245760", {{"S0", "1024"}, {"S1", "1024"}});
   oss.close();
   ret = std::system(
-      "g++ -ggdb3 -O0 tiling_func_main_ReduceSplitPenalty.cpp ReduceSplitPenalty_tiling_func.cpp -o "
-      "tiling_func_main_ReduceSplitPenalty -I ./ -DSTUB_LOG");
+      "g++ -ggdb3 -O0 tiling_func_main_ReduceSplitPenalty.cpp ReduceSplitPenalty_tiling_func.cpp "
+      "tiling_solver_func.cpp -o tiling_func_main_ReduceSplitPenalty -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_ReduceSplitPenalty");
   EXPECT_EQ(ret, 0);

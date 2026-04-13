@@ -89,9 +89,11 @@ TEST_F(TestGenMatmulModelInfoE2E, axes_reorder) {
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
+  GenerateAndWriteStableSolverFiles();
 
   ret = std::system(
-      "g++ tiling_func_matmul_main.cpp Matmul_*tiling_func.cpp -I ./ -o tiling_func_main -Werror -DSTUB_LOG");
+      "g++ tiling_func_matmul_main.cpp Matmul_*tiling_func.cpp tiling_solver_func.cpp -I ./ -o tiling_func_main "
+      "-Werror -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main");

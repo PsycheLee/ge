@@ -12,6 +12,7 @@
 #include <sstream>
 #include <fstream>
 #include <algorithm>
+#include "generator/stable/stable_solver_codegen.h"
 
 namespace att {
 namespace test {
@@ -84,6 +85,22 @@ void AddHeaderGuardToFile(const std::string &file_name, const std::string &macro
   out_file << "\n";
   out_file << "#endif // " << macro_name << "\n";
   out_file.close();
+}
+
+void WriteStableSolverFiles(const std::map<std::string, std::string> &stable_solver_files) {
+  for (const auto &[filename, content] : stable_solver_files) {
+    std::ofstream ofs(filename, std::ios::out);
+    ofs << content;
+    ofs.close();
+  }
+}
+
+void GenerateAndWriteStableSolverFiles() {
+  std::map<std::string, std::string> stable_solver_files;
+  ge::autofuse::att::StableCodegenContext ctx;
+  ge::autofuse::att::StableSolverCodegen codegen;
+  codegen.Generate(ctx, stable_solver_files);
+  WriteStableSolverFiles(stable_solver_files);
 }
 
 }  // namespace test

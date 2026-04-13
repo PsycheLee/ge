@@ -40,6 +40,7 @@ static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::Fuse
     return false;
   }
   tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
   return true;
 }
 
@@ -467,7 +468,8 @@ int main() {
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
   auto ret =
-      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp "
+                  "-o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -507,7 +509,8 @@ int main() {
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
   auto ret =
-      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp "
+                  "-o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);
@@ -596,7 +599,8 @@ void PrepareTwoGroupTestEnv() {
 // 辅助函数：编译和运行测试
 void CompileAndRunTwoGroupTest() {
   auto ret = std::system(
-      "g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+      "g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp "
+      "-o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_concat > ./info.log");
