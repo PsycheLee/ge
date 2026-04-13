@@ -123,6 +123,7 @@ parse_cmake_extra_args() {
 # parse and set options
 checkopts() {
   VERBOSE=""
+  CMAKE_VERBOSE=""
   THREAD_NUM=$(grep -c ^processor /proc/cpuinfo)
 
   ENABLE_SIGN="off"
@@ -160,6 +161,7 @@ checkopts() {
         ;;
       -v | --verbose)
         VERBOSE="VERBOSE=1"
+        CMAKE_VERBOSE="--verbose"
         shift
         ;;
       --ge_compiler)
@@ -382,7 +384,7 @@ make_package() {
         -D LLVM_PATH=${LLVM_PATH} \
         -D CMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} \
         ..
-  make ${VERBOSE} $1 -j${THREAD_NUM} && cpack
+  # make ${VERBOSE} $1 -j${THREAD_NUM} && cpack
   copy_pkg
 }
 
