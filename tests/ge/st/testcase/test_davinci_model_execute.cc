@@ -3294,58 +3294,60 @@ TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
   }
 }
 
+namespace {
+void SetupTwoInputNoTilingNodes(const ComputeGraph::Vistor<NodePtr> &all_nodes) {
+  GeTensorDesc tensor0(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
+  TensorUtils::SetSize(tensor0, 64);
+  AttrUtils::SetBool(tensor0, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  AttrUtils::SetInt(tensor0, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
+
+  GeTensorDesc tensor1(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
+  TensorUtils::SetSize(tensor1, 64);
+  AttrUtils::SetBool(tensor1, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  AttrUtils::SetInt(tensor1, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
+
+  GeTensorDesc tensor_out(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
+  TensorUtils::SetSize(tensor_out, 64);
+  AttrUtils::SetBool(tensor_out, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  AttrUtils::SetInt(tensor_out, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 1024);
+
+  for (const auto &node : all_nodes) {
+    const auto op_desc = node->GetOpDesc();
+    if (op_desc->GetType() == DATA && op_desc->GetName() == "data0") {
+      op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+      op_desc->UpdateOutputDesc(0, tensor0);
+      op_desc->SetOutputOffset({2048});
+      op_desc->SetWorkspace({});
+      op_desc->SetWorkspaceBytes({});
+    } else if (op_desc->GetType() == DATA && op_desc->GetName() == "data1") {
+      op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+      op_desc->UpdateOutputDesc(0, tensor1);
+      op_desc->SetOutputOffset({2048});
+      op_desc->SetWorkspace({});
+      op_desc->SetWorkspaceBytes({});
+    } else if (op_desc->GetType() == ADD) {
+      op_desc->SetOpKernelLibName("AIcoreEngine");
+      op_desc->UpdateInputDesc(0, tensor0);
+      op_desc->UpdateInputDesc(1, tensor1);
+      op_desc->UpdateOutputDesc(0, tensor_out);
+      op_desc->SetInputOffset({0, 2048});
+      op_desc->SetOutputOffset({2112});
+      op_desc->SetWorkspace({});
+      op_desc->SetWorkspaceBytes({});
+    } else {
+      op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+      op_desc->UpdateInputDesc(0, tensor_out);
+      op_desc->SetInputOffset({2112});
+      op_desc->SetSrcName({"add"});
+      op_desc->SetSrcIndex({0});
+    }
+  }
+}
+}  // namespace
+
 // 覆盖 LoadWithHardwareQueue 中 input_queue_attrs_.size() > 1 的帧对齐分支
 // 两路输入队列触发 RT_DQS_TASK_FRAME_ALIGN 任务发射
 TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
-  const auto SetupNoTilingNodes = [](const ComputeGraph::Vistor<NodePtr> &all_nodes) {
-    GeTensorDesc tensor0(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
-    TensorUtils::SetSize(tensor0, 64);
-    AttrUtils::SetBool(tensor0, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
-    AttrUtils::SetInt(tensor0, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
-
-    GeTensorDesc tensor1(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
-    TensorUtils::SetSize(tensor1, 64);
-    AttrUtils::SetBool(tensor1, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
-    AttrUtils::SetInt(tensor1, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
-
-    GeTensorDesc tensor_out(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
-    TensorUtils::SetSize(tensor_out, 64);
-    AttrUtils::SetBool(tensor_out, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
-    AttrUtils::SetInt(tensor_out, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 1024);
-
-    for (const auto &node : all_nodes) {
-      const auto op_desc = node->GetOpDesc();
-      if (op_desc->GetType() == DATA && op_desc->GetName() == "data0") {
-        op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
-        op_desc->UpdateOutputDesc(0, tensor0);
-        op_desc->SetOutputOffset({2048});
-        op_desc->SetWorkspace({});
-        op_desc->SetWorkspaceBytes({});
-      } else if (op_desc->GetType() == DATA && op_desc->GetName() == "data1") {
-        op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
-        op_desc->UpdateOutputDesc(0, tensor1);
-        op_desc->SetOutputOffset({2048});
-        op_desc->SetWorkspace({});
-        op_desc->SetWorkspaceBytes({});
-      } else if (op_desc->GetType() == ADD) {
-        op_desc->SetOpKernelLibName("AIcoreEngine");
-        op_desc->UpdateInputDesc(0, tensor0);
-        op_desc->UpdateInputDesc(1, tensor1);
-        op_desc->UpdateOutputDesc(0, tensor_out);
-        op_desc->SetInputOffset({0, 2048});
-        op_desc->SetOutputOffset({2112});
-        op_desc->SetWorkspace({});
-        op_desc->SetWorkspaceBytes({});
-      } else {
-        op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
-        op_desc->UpdateInputDesc(0, tensor_out);
-        op_desc->SetInputOffset({2112});
-        op_desc->SetSrcName({"add"});
-        op_desc->SetSrcIndex({0});
-      }
-    }
-  };
-
   auto add = OP_CFG(ADD).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
   auto data0 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(ATTR_NAME_INDEX, 0);
   auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(ATTR_NAME_INDEX, 1);
@@ -3357,7 +3359,7 @@ TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
   };
 
   auto graph = ToComputeGraph(g1);
-  SetupNoTilingNodes(graph->GetDirectNode());
+  SetupTwoInputNoTilingNodes(graph->GetDirectNode());
   EXPECT_NE(graph, nullptr);
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
