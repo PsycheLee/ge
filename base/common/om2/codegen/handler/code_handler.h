@@ -23,6 +23,7 @@ class CodeHandler {
 
  protected:
   ExprRef ChkStatus(Arg expr) const { return ast_.Call("OM2_CHK_STATUS", {expr}); }
+  ExprRef ChkRt(Arg expr) const { return ast_.Call("OM2_CHK_RT", {expr}); }
   ExprRef ChkNotNull(Arg expr) const { return ast_.Call("OM2_CHK_NOTNULL", {expr}); }
   ExprRef ChkTrue(Arg expr) const { return ast_.Call("OM2_CHK_TRUE", {expr}); }
   ExprRef GetAddr(Arg mem_ptr, Arg offset) const { return ast_.Call("GET_ADDR", {mem_ptr, offset}); }
@@ -64,6 +65,9 @@ class CodeHandler {
   ExprRef AclrtMemcpy(Arg dst, Arg dest_max, Arg src, Arg count, Arg kind) const {
     return ast_.Call("aclrtMemcpy", {dst, dest_max, src, count, kind});
   }
+  ExprRef AclrtMemcpyAsync(Arg dst, Arg dest_max, Arg src, Arg count, Arg kind, Arg stream) const {
+    return ast_.Call("aclrtMemcpyAsync", {dst, dest_max, src, count, kind, stream});
+  }
   ExprRef AclrtCreateStreamWithConfig(Arg stream, Arg priority, Arg stream_flag) const {
     return ast_.Call("aclrtCreateStreamWithConfig", {stream, priority, stream_flag});
   }
@@ -82,6 +86,28 @@ class CodeHandler {
   ExprRef AclrtDestroyStream(Arg stream) const { return ast_.Call("aclrtDestroyStream", {stream}); }
   ExprRef AclrtBinaryUnLoad(Arg bin_handle) const { return ast_.Call("aclrtBinaryUnLoad", {bin_handle}); }
   ExprRef AclrtFree(Arg dev_ptr) const { return ast_.Call("aclrtFree", {dev_ptr}); }
+  ExprRef AclrtRecordEvent(Arg event, Arg stream) const { return ast_.Call("aclrtRecordEvent", {event, stream}); }
+  ExprRef AclrtResetEvent(Arg event, Arg stream) const { return ast_.Call("aclrtResetEvent", {event, stream}); }
+  ExprRef AclrtSetLabel(Arg label, Arg stream) const { return ast_.Call("aclrtSetLabel", {label, stream}); }
+  ExprRef AclrtActiveStream(Arg active_stream, Arg stream) const {
+    return ast_.Call("aclrtActiveStream", {active_stream, stream});
+  }
+  ExprRef AclrtRecordNotify(Arg notify, Arg stream) const { return ast_.Call("aclrtRecordNotify", {notify, stream}); }
+  ExprRef AclrtWaitAndResetNotify(Arg notify, Arg stream, Arg timeout) const {
+    return ast_.Call("aclrtWaitAndResetNotify", {notify, stream, timeout});
+  }
+  ExprRef RtSetTaskTag(Arg op_name) const { return ast_.Call("rtSetTaskTag", {op_name}); }
+  ExprRef RtStreamWaitEvent(Arg stream, Arg event) const { return ast_.Call("rtStreamWaitEvent", {stream, event}); }
+  ExprRef RtStreamSwitchEx(Arg input_ptr, Arg cond, Arg value_ptr, Arg true_stream, Arg stream, Arg data_type) const {
+    return ast_.Call("rtStreamSwitchEx", {input_ptr, cond, value_ptr, true_stream, stream, data_type});
+  }
+  ExprRef RtGeneralCtrl(Arg inputs, Arg size, Arg type) const { return ast_.Call("rtGeneralCtrl", {inputs, size, type}); }
+  ExprRef RtStreamCreateWithFlags(Arg stream, Arg priority, Arg stream_flag) const {
+    return ast_.Call("rtStreamCreateWithFlags", {stream, priority, stream_flag});
+  }
+  ExprRef RtModelBindStream(Arg model, Arg stream, Arg bind_flag) const {
+    return ast_.Call("rtModelBindStream", {model, stream, bind_flag});
+  }
   ExprRef AclrtLaunchKernelV2(Arg func_handle, Arg block_dim, Arg args, Arg args_size, Arg config, Arg stream) const {
     return ast_.Call("aclrtLaunchKernelV2", {func_handle, block_dim, args, args_size, config, stream});
   }

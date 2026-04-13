@@ -10,6 +10,8 @@
 
 #include "common/om2/codegen/handler/file_code_handler/resources_file_code_handler.h"
 
+#include "common/om2/codegen/handler/task_code_handler/task_code_handler.h"
+
 namespace ge {
 
 ResourcesFileCodeHandler::ResourcesFileCodeHandler(AstBuildContext &ast) : Om2ModelClassCodeHandler(ast) {}
@@ -58,7 +60,8 @@ MethodDef *ResourcesFileCodeHandler::BuildOm2ModelDestructor() {
   });
 }
 
-MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document &om2_doc) {
+MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(
+    const Om2Document &om2_doc, const std::vector<TaskCodeHandlerPtr> &task_code_handlers) {
   std::vector<BodyItem> body = {
       ast_.Comment("1. 创建 model"),
       ChkStatus(AclmdlRIBuildBegin(model_handle_.Addr(), 0)),
@@ -71,10 +74,10 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document 
     for (uint32_t i = 0U; i < runtime.stream_num; ++i) {
       const auto stream_flag = ast_.Var("uint32_t", "stream" + std::to_string(i) + "_flag");
       body.emplace_back(ast_.VarDecl(stream_flag, runtime.stream_flag_values[i]));
-      body.emplace_back(ChkStatus(
-          AclrtCreateStreamWithConfig(stream_list_[static_cast<int>(i)].Addr(), 0, stream_flag)));
-      body.emplace_back(
-          ChkStatus(AclmdlRIBindStream(model_handle_, stream_list_[static_cast<int>(i)], "ACL_MODEL_STREAM_FLAG_HEAD")));
+      body.emplace_back(ChkRt(RtStreamCreateWithFlags(stream_list_[static_cast<int>(i)].Addr(), 0, stream_flag)));
+      const auto bind_flag = ast_.Var("auto", "bind" + std::to_string(i) + "_flag");
+      body.emplace_back(ast_.VarDecl(bind_flag, runtime.bind_flag_values[i]));
+      body.emplace_back(ChkRt(RtModelBindStream(model_handle_, stream_list_[static_cast<int>(i)], bind_flag)));
     }
     body.emplace_back(ast_.Assign(is_stream_list_bind_, true));
   }
@@ -89,7 +92,8 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document 
     auto i = ast_.Var("size_t", "i");
     body.emplace_back(ast_.Comment("创建Event"));
     body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < static_cast<int>(runtime.event_num), ast_.PreInc(i), {
-        ChkStatus(AclrtCreateEventWithFlag(event_list_[i].Addr(), "ACL_EVENT_SYNC")),
+        ChkStatus(AclrtCreateEventWithFlag(event_list_[i].Addr(),
+                                           "ACL_EVENT_SYNC | ACL_EVENT_CAPTURE_STREAM_PROGRESS | ACL_EVENT_TIME_LINE")),
     }));
   }
   if (runtime.label_num > 0U) {
@@ -98,8 +102,10 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(const Om2Document 
     body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < static_cast<int>(runtime.label_num), ast_.PreInc(i), {
         ChkStatus(AclrtCreateLabel(label_list_[i].Addr())),
     }));
-    body.emplace_back(ChkStatus(
-        AclrtCreateLabelList(label_list_.Attr("data")(), label_list_.Attr("size")(), aclrt_label_list_.Addr())));
+  }
+  for (const auto &task_code_handler : task_code_handlers) {
+    GE_ASSERT_NOTNULL(task_code_handler);
+    GE_ASSERT_SUCCESS(task_code_handler->RenderInitResource(body));
   }
   body.emplace_back(args_table_.Attr("Init")());
   body.emplace_back(ast_.Return("ACL_SUCCESS"));
@@ -114,7 +120,6 @@ MethodDef *ResourcesFileCodeHandler::BuildReleaseResourcesMethod(const Om2Docume
     body.emplace_back(ast_.RangeFor(label, label_list_, {
         ast_.If(label != nullptr, {ChkStatus(AclrtDestroyLabel(label))}),
     }));
-    body.emplace_back(ChkStatus(AclrtDestroyLabelList(aclrt_label_list_)));
   }
   if (runtime.event_num > 0U) {
     auto event = ast_.Var("auto", "event");
@@ -142,6 +147,28 @@ MethodDef *ResourcesFileCodeHandler::BuildReleaseResourcesMethod(const Om2Docume
     body.emplace_back(ast_.RangeFor(bin_handle, bin_handles_, {
         ChkStatus(AclrtBinaryUnLoad(bin_handle)),
     }));
+  }
+  if (runtime.has_label_switch) {
+    auto label = ast_.Var("auto &", "label");
+    body.emplace_back(ast_.RangeFor(label, label_switch_label_list_, {
+        ast_.If(label.Attr("second") != nullptr, {ChkStatus(AclrtDestroyLabelList(label.Attr("second")))}),
+    }));
+  }
+  if (runtime.has_label_goto) {
+    auto label_goto_ex_index_value = ast_.Var("auto &", "label_goto_ex_index_value");
+    body.emplace_back(
+      ast_.RangeFor(label_goto_ex_index_value, label_goto_ex_index_values_,
+                    {ChkStatus(AclrtFree(label_goto_ex_index_value)),})
+    );
+    auto label_goto_arg = ast_.Var("auto &", "label_goto_arg");
+    auto arg_addr = ast_.Var("void *", "arg_addr");
+    body.emplace_back(
+      ast_.RangeFor(label_goto_arg, label_goto_args_,
+                    {
+                      ast_.VarDecl(arg_addr, label_goto_arg.Attr("second").Attr("first")),
+                      ast_.If(arg_addr != nullptr, {ChkStatus(AclrtDestroyLabelList(arg_addr))})
+                    }));
+    body.emplace_back(label_goto_args_.Attr("clear")());
   }
   auto i = ast_.Var("int", "i");
   body.emplace_back(ChkStatus(AclmdlRIDestroy(model_handle_)));

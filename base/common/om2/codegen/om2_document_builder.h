@@ -22,7 +22,7 @@ namespace ge {
 class Om2DocumentBuilder {
  public:
   static Status CreateTaskCodeHandlers(const GeModelPtr &model, AstBuildContext &ast,
-                                       std::vector<TaskCodeHandlerPtr> &task_generators);
+                                       std::vector<TaskCodeHandlerPtr> &task_generators, Om2Document &doc);
   Status Build(const GeModelPtr &model, const std::vector<TaskCodeHandlerPtr> &task_generators, Om2Document &doc,
                Om2ConstMetas &const_metas);
 
@@ -42,11 +42,15 @@ class Om2DocumentBuilder {
   Status AggregateArgsTable(const std::vector<TaskCodeHandlerPtr> &task_generators, Om2Document &doc);
   Status BuildHostArgsOffsets(const std::multimap<uint64_t, uint64_t> &io_addr_offset_map, Om2Document &doc) const;
   Status CollectConstInputsFromOp(const OpDescPtr &op_desc, Om2Document &doc, Om2ConstMetas &const_metas);
+  Status UpdateStreamFlag(const GeModelPtr &model, Om2Document &doc);
+  Status InitStreamActive(const OpDescPtr &op_desc, std::set<uint32_t> &active_stream_indication);
+  Status InitStreamSwitch(const OpDescPtr &op_desc, std::set<uint32_t> &active_stream_indication);
 
   std::unordered_map<int64_t, OpDescPtr> op_desc_by_index_;
   std::unordered_map<int64_t, OpInputEdges> op_id_to_input_edges_;
   std::unordered_map<int64_t, std::string> weight_offset_to_varname_;
   std::unordered_map<int64_t, std::string> fileconst_output_offset_to_varname_;
+  std::unordered_map<uint32_t, uint32_t> op_index_to_count_map_;
 };
 }  // namespace ge
 

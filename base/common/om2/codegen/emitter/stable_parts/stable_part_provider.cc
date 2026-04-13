@@ -75,6 +75,14 @@ Status ResolveStablePart(StablePartId id, std::string &output) {
           "  }                                        \\\n"
           "} while (false)\n"
           "\n"
+          "#define OM2_CHK_RT(expr, ...)               \\\n"
+          "do {                                       \\\n"
+          "  const rtError_t _rt_err = (expr);        \\\n"
+          "  if (_rt_err != RT_ERROR_NONE) {          \\\n"
+          "    return ACL_ERROR_FAILURE;              \\\n"
+          "  }                                        \\\n"
+          "} while (false)\n"
+          "\n"
           "#define GET_ADDR(mem_ptr, offset)   \\\n"
           "(reinterpret_cast<void *>(                 \\\n"
           "  reinterpret_cast<uintptr_t>(mem_ptr) +   \\\n"
@@ -283,6 +291,37 @@ Status ResolveStablePart(StablePartId id, std::string &output) {
           "  delete static_cast<om2::Om2Model*>(*model_handle);\n"
           "  return ACL_SUCCESS;\n"
           "}\n";
+      return SUCCESS;
+    case StablePartId::kCreateLabelListForLabelSwitch:
+      output = 
+              "aclError Om2Model::CreateLabelListForLabelSwitch(uint32_t op_index, std::vector<uint32_t> label_list_indexs)\n"
+              "{\n"
+              "  label_switch_label_list_[op_index] = nullptr;\n"
+              "  uint32_t label_used_size = label_list_indexs.size();\n"
+              "  label_used_.resize(label_used_size, nullptr);\n"
+              "  for (uint32_t i = 0; i < label_used_size; i++) {\n"
+              "    label_used_[i] = label_list_[label_list_indexs[i]];\n"
+              "  }\n"
+              "  OM2_CHK_STATUS(aclrtCreateLabelList(label_used_.data(), label_used_.size(), &(label_switch_label_list_[op_index])));\n"
+              "  return ACL_SUCCESS;\n"
+              "}\n";
+      return SUCCESS;
+    case StablePartId::kCreateLabelListForLabelGotoEx:
+      output =
+              "aclError Om2Model::CreateLabelListForLabelGotoEx(uint32_t op_index, uint32_t label_index)\n"
+              "{\n"
+              "  label_goto_ex_label_list_[op_index] = nullptr;\n"
+              "  const auto it = label_goto_args_.find(label_index);\n"
+              "  if (it != label_goto_args_.cend()) {\n"
+              "    label_goto_ex_label_list_[op_index] = it->second.first;\n"
+              "  } else {\n"
+              "    label_used_.resize(1, nullptr);\n"
+              "    label_used_[0] = label_list_[static_cast<size_t>(label_index)];\n"
+              "    OM2_CHK_STATUS(aclrtCreateLabelList(label_used_.data(), label_used_.size(), &(label_goto_ex_label_list_[op_index])));\n"
+              "    label_goto_args_[label_index] = {label_goto_ex_label_list_[op_index], static_cast<uint32_t>(sizeof(rtLabelDevInfo))};\n"
+              "  }\n"
+              "  return ACL_SUCCESS;\n"
+              "}\n";
       return SUCCESS;
     default:
       output.clear();
