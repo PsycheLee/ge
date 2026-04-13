@@ -15,6 +15,14 @@
 #include <functional>
 #include <memory>
 #include "graph/ge_error_codes.h"
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
+#include "graph/ge_error_codes.h"
+#include "exe_graph/runtime/infer_datatype_context.h"
+#include "exe_graph/runtime/infer_shape_context.h"
 
 namespace ge {
 /**
