@@ -57,7 +57,7 @@ Status LoadAndRunFileCodeGenerator::BuildLoadBody(std::vector<BodyItem> &body, c
 
 MethodDef *LoadAndRunFileCodeGenerator::BuildRunAsyncMethod(const Om2CodegenModel &codegen_model) {
   std::vector<BodyItem> body;
-  (void)BuildRunAsyncBody(body, codegen_model);
+  (void)BuildRunBodyImpl(body, codegen_model, true);
   auto exe_stream = ast_.Var("aclrtStream &", "exe_stream");
   auto input_count = ast_.Var("size_t", "input_count");
   auto input_data = ast_.Var("void **", "input_data");
@@ -67,8 +67,18 @@ MethodDef *LoadAndRunFileCodeGenerator::BuildRunAsyncMethod(const Om2CodegenMode
                            "aclError", body);
 }
 
-Status LoadAndRunFileCodeGenerator::BuildRunAsyncBody(std::vector<BodyItem> &body,
-                                                    const Om2CodegenModel &codegen_model) {
+MethodDef *LoadAndRunFileCodeGenerator::BuildRunMethod(const Om2CodegenModel &codegen_model) {
+  std::vector<BodyItem> body;
+  (void)BuildRunBodyImpl(body, codegen_model, false);
+  auto input_count = ast_.Var("size_t", "input_count");
+  auto input_data = ast_.Var("void **", "input_data");
+  auto output_count = ast_.Var("size_t", "output_count");
+  auto output_data = ast_.Var("void **", "output_data");
+  return ast_.DefineMethod("Om2Model", "Run", {input_count, input_data, output_count, output_data}, "aclError", body);
+}
+
+Status LoadAndRunFileCodeGenerator::BuildRunBodyImpl(std::vector<BodyItem> &body,
+                                                   const Om2CodegenModel &codegen_model, bool is_async) {
   auto input_count = ast_.Var("size_t", "input_count");
   auto input_data = ast_.Var("void **", "input_data");
   auto output_count = ast_.Var("size_t", "output_count");
@@ -101,68 +111,23 @@ Status LoadAndRunFileCodeGenerator::BuildRunAsyncBody(std::vector<BodyItem> &bod
     } else {
       auto dev_addr = ast_.Var("auto", addr_var_name);
       body.push_back(ast_.VarDecl(dev_addr, GetAddr(ast_.Var("void *", "total_dev_mem_ptr_"), entry.memory_offset)));
-      body.push_back(ChkStatus(AclrtMemcpyAsync(dev_addr, tensor.Arrow("GetSize")(), tensor.Arrow("GetAddr")(),
-                                                tensor.Arrow("GetSize")(), "ACL_MEMCPY_DEVICE_TO_DEVICE", exe_stream)));
+      if (is_async) {
+        body.push_back(ChkStatus(AclrtMemcpyAsync(dev_addr, tensor.Arrow("GetSize")(), tensor.Arrow("GetAddr")(),
+                                                  tensor.Arrow("GetSize")(), "ACL_MEMCPY_DEVICE_TO_DEVICE",
+                                                  exe_stream)));
+      } else {
+        body.push_back(ChkStatus(AclrtMemcpy(dev_addr, tensor.Arrow("GetSize")(), tensor.Arrow("GetAddr")(),
+                                             tensor.Arrow("GetSize")(), "ACL_MEMCPY_DEVICE_TO_DEVICE")));
+      }
     }
   }
   body.push_back(ast_.BlankLine());
   body.push_back(ChkStatus(args_table_.Attr("CopyArgsToDevice")()));
-  body.push_back(ChkStatus(AclmdlRIExecuteAsync(model_handle_, exe_stream)));
-  body.push_back(ast_.BlankLine());
-  body.push_back(ast_.Return("ACL_SUCCESS"));
-  return SUCCESS;
-}
-
-MethodDef *LoadAndRunFileCodeGenerator::BuildRunMethod(const Om2CodegenModel &codegen_model) {
-  std::vector<BodyItem> body;
-  (void)BuildRunBody(body, codegen_model);
-  auto input_count = ast_.Var("size_t", "input_count");
-  auto input_data = ast_.Var("void **", "input_data");
-  auto output_count = ast_.Var("size_t", "output_count");
-  auto output_data = ast_.Var("void **", "output_data");
-  return ast_.DefineMethod("Om2Model", "Run", {input_count, input_data, output_count, output_data}, "aclError", body);
-}
-
-Status LoadAndRunFileCodeGenerator::BuildRunBody(std::vector<BodyItem> &body,
-                                               const Om2CodegenModel &codegen_model) {
-  auto input_count = ast_.Var("size_t", "input_count");
-  auto input_data = ast_.Var("void **", "input_data");
-  auto output_count = ast_.Var("size_t", "output_count");
-  auto output_data = ast_.Var("void **", "output_data");
-  body.push_back(ast_.If((input_count != "om2::INPUT_NUM") || (output_count != "om2::OUTPUT_NUM"), {
-      ast_.Return("ACL_ERROR_FAILURE"),
-  }));
-  uint32_t input_data_index = 0U;
-  uint32_t output_data_index = 0U;
-  for (const auto &entry : codegen_model.model_io.entries) {
-    std::string tensor_var_name = "";
-    std::string addr_var_name = "";
-    if (entry.is_input) {
-      tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
-      addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
-      input_data_index++;
-    } else {
-      tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
-      addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
-      output_data_index++;
-    }
-    auto tensor = ast_.Var("auto", tensor_var_name);
-    body.push_back(ast_.VarDecl(tensor, ast_.ReinterpretCast("gert::Tensor *",
-                                                             (entry.is_input ? input_data : output_data)[entry.index])));
-    if (entry.is_addr_refreshable) {
-      body.push_back(ChkStatus(args_table_.Attr("UpdateHostArgs")(entry.update_host_args_index,
-                                                                  ast_.ReinterpretCast("uintptr_t",
-                                                                                       tensor.Arrow("GetAddr")()))));
-    } else {
-      auto dev_addr = ast_.Var("auto", addr_var_name);
-      body.push_back(ast_.VarDecl(dev_addr, GetAddr(ast_.Var("void *", "total_dev_mem_ptr_"), entry.memory_offset)));
-      body.push_back(ChkStatus(AclrtMemcpy(dev_addr, tensor.Arrow("GetSize")(), tensor.Arrow("GetAddr")(),
-                                                tensor.Arrow("GetSize")(), "ACL_MEMCPY_DEVICE_TO_DEVICE")));
-    }
+  if (is_async) {
+    body.push_back(ChkStatus(AclmdlRIExecuteAsync(model_handle_, exe_stream)));
+  } else {
+    body.push_back(ChkStatus(AclmdlRIExecute(model_handle_, -1)));
   }
-  body.push_back(ast_.BlankLine());
-  body.push_back(ChkStatus(args_table_.Attr("CopyArgsToDevice")()));
-  body.push_back(ChkStatus(AclmdlRIExecute(model_handle_, -1)));
   body.push_back(ast_.BlankLine());
   body.push_back(ast_.Return("ACL_SUCCESS"));
   return SUCCESS;
