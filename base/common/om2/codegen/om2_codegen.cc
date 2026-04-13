@@ -27,19 +27,8 @@ namespace ge {
 namespace {
 constexpr int32_t kCppFileExtLen = 4;
 
-Status WriteProgramToFiles(const ProgramGenerator &generator, const std::string &ws_dir, const std::string &model_name,
+Status WriteGeneratedFiles(Om2CodePrinter &code_printer, const std::string &ws_dir, const std::string &model_name,
                            std::vector<std::string> &output_file_paths) {
-  Om2CodePrinter code_printer(model_name, ws_dir);
-
-  for (size_t i = 0U; i < static_cast<size_t>(GeneratedFileIndex::kEnd); i++) {
-    const auto &program_file = generator.GetProgramFile(static_cast<GeneratedFileIndex>(i));
-    if (program_file.content.empty()) {
-      GELOGI("[OM2] Model %s program part %d has no content.", model_name.c_str(), i);
-      continue;
-    }
-    code_printer.AddLine(static_cast<GeneratedFileIndex>(i), program_file.content);
-  }
-
   GE_ASSERT_SUCCESS(code_printer.WriteFiles(ws_dir));
   code_printer.GetOutputFilePaths(output_file_paths);
   GELOGI("[OM2] Model %s has finished the codegen process.", model_name.c_str());
@@ -83,11 +72,11 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   const std::string runtime_ws_dir = ws_dir_ + "runtime/";
   GE_ASSERT_SUCCESS(ge::CreateDir(runtime_ws_dir), "Failed to create om2 work dir: [%s]", runtime_ws_dir.c_str());
 
-  GE_ASSERT_SUCCESS(generator.GenerateProgram());
-  GE_ASSERT_SUCCESS(generator.EmitProgram());
+  Om2CodePrinter code_printer(ge_model->GetName(), runtime_ws_dir);
+  GE_ASSERT_SUCCESS(generator.GenerateProgram(code_printer));
 
   std::vector<std::string> all_file_paths;
-  GE_ASSERT_SUCCESS(WriteProgramToFiles(generator, runtime_ws_dir, ge_model->GetName(), all_file_paths));
+  GE_ASSERT_SUCCESS(WriteGeneratedFiles(code_printer, runtime_ws_dir, ge_model->GetName(), all_file_paths));
 
   std::vector<std::string> cpp_file_paths;
   for (const auto &path : all_file_paths) {

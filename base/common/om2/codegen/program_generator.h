@@ -11,16 +11,15 @@
 #ifndef AIR_CXX_BASE_COMMON_OM2_CODEGEN_PROGRAM_GENERATOR_H_
 #define AIR_CXX_BASE_COMMON_OM2_CODEGEN_PROGRAM_GENERATOR_H_
 
-#include <array>
 #include <set>
 #include <string>
 #include <unordered_set>
 #include <vector>
-#include "om2_codegen.h"
 #include "common/om2/codegen/handler/task_code_handler_factory.h"
 #include "common/om2/codegen/om2_codegen_types.h"
 #include "common/om2/codegen/handler/task_code_handler/task_code_handler.h"
 #include "common/om2/codegen/ast/ast_build_context.h"
+#include "common/om2/codegen/om2_code_printer.h"
 #include "framework/common/ge_inner_error_codes.h"
 
 namespace ge {
@@ -31,32 +30,18 @@ class ProgramGenerator {
   ProgramGenerator(AstBuildContext &ast, const std::vector<TaskCodeHandlerPtr> &task_code_handlers,
                    const Om2Document &om2_doc)
       : ast_(ast), task_code_handler_list_(task_code_handlers), om2_doc_(om2_doc) {}
-  Status GenerateProgram();
-  Status EmitProgram();
-  Status GenerateMakeFile();
-  const ProgramFile &GetProgramFile(const GeneratedFileIndex file_index) const {
-    return program_files_[static_cast<size_t>(file_index)];
-  }
+  Status GenerateProgram(Om2CodePrinter &code_printer);
 
  private:
-  Status GenerateInterfaceHeader();
-  Status GenerateResourcesSource();
-  Status GenerateKernelRegSource();
-  Status GenerateArgsManagerSource();
-  Status GenerateLoadAndRunSource();
-
-  ProgramFile &MutableProgramFile(const GeneratedFileIndex file_index) {
-    return program_files_[static_cast<size_t>(file_index)];
-  }
-  void ResetProgramFile(const GeneratedFileIndex file_index) {
-    auto &file = MutableProgramFile(file_index);
-    file.unit = nullptr;
-    file.content.clear();
-  }
+  Status GenerateInterfaceHeader(Om2CodePrinter &code_printer);
+  Status GenerateResourcesSource(Om2CodePrinter &code_printer);
+  Status GenerateKernelRegSource(Om2CodePrinter &code_printer);
+  Status GenerateArgsManagerSource(Om2CodePrinter &code_printer);
+  Status GenerateLoadAndRunSource(Om2CodePrinter &code_printer);
+  Status GenerateMakeFile(Om2CodePrinter &code_printer);
 
   AstBuildContext &ast_;
   std::vector<TaskCodeHandlerPtr> task_code_handler_list_;
-  std::array<ProgramFile, static_cast<size_t>(GeneratedFileIndex::kEnd)> program_files_{};
   uint64_t args_table_index_ = 0U;
   Om2Document om2_doc_;
 };

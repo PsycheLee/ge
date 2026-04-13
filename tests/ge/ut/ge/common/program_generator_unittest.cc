@@ -20,8 +20,11 @@
 #include "graph/debug/ge_attr_define.h"
 
 #include <cinttypes>
+#include <fstream>
 #include <map>
+#include <sstream>
 #include <securec.h>
+#include "common/env_path.h"
 #include "faker/task_def_faker.h"
 #include "aicpu_engine_struct.h"
 #include "aicpu_task_struct.h"
@@ -360,27 +363,32 @@ ProgramGenerator CreateProgramGenerator(GeRootModelPtr &ge_root_model) {
   return ProgramGenerator(ast, task_code_handlers, om2_doc);
 }
 
-Status BuildFullProgram(ProgramGenerator &generator) {
-  GE_ASSERT_SUCCESS(generator.GenerateProgram());
-  GE_ASSERT_SUCCESS(generator.EmitProgram());
+const std::map<GeneratedFileIndex, std::string> kGeneratedFileNames = {
+    {GeneratedFileIndex::kKernelRegistryFile, "g1_kernel_reg.cpp"},
+    {GeneratedFileIndex::kResourcesFile, "g1_resources.cpp"},
+    {GeneratedFileIndex::kArgsManagerFile, "g1_args_manager.cpp"},
+    {GeneratedFileIndex::kLoadingAndRunningFile, "g1_load_and_run.cpp"},
+    {GeneratedFileIndex::kInterfaceHeaderFile, "g1_interface.h"},
+    {GeneratedFileIndex::kCMakeListsFile, "Makefile"},
+};
+
+Status ReadGeneratedFile(const std::string &base_dir, const GeneratedFileIndex file_index, std::string &output) {
+  const auto iter = kGeneratedFileNames.find(file_index);
+  GE_ASSERT_TRUE(iter != kGeneratedFileNames.end(), "[OM2] unknown generated file index: %zu",
+                 static_cast<size_t>(file_index));
+  std::ifstream file(base_dir + "/" + iter->second, std::ios::binary);
+  GE_ASSERT_TRUE(file.good(), "[OM2] failed to open generated file: %s", iter->second.c_str());
+  std::ostringstream oss;
+  oss << file.rdbuf();
+  output = oss.str();
   return SUCCESS;
 }
 
-Status EmitProgramFile(const ProgramGenerator &generator, const GeneratedFileIndex file_index, std::string &output) {
-  const auto &file = generator.GetProgramFile(file_index);
-  if (file_index == GeneratedFileIndex::kCMakeListsFile) {
-    GE_ASSERT_TRUE(file.unit == nullptr,
-                   "[OM2] CMakeLists should not use TranslationUnit, index = %zu", static_cast<size_t>(file_index));
-  } else {
-    GE_ASSERT_TRUE(file.unit != nullptr,
-                   "[OM2] program file should use TranslationUnit, index = %zu", static_cast<size_t>(file_index));
-  }
-  GE_ASSERT_TRUE(!file.content.empty(), "[OM2] program file content is empty, index = %zu", static_cast<size_t>(file_index));
-  output = file.content;
-  return SUCCESS;
-}
-
-Status EmitAllProgramFiles(const ProgramGenerator &generator, std::map<GeneratedFileIndex, std::string> &outputs) {
+Status GenerateProgramFiles(ProgramGenerator &generator, std::map<GeneratedFileIndex, std::string> &outputs) {
+  const std::string work_dir = EnvPath().GetOrCreateCaseTmpPath("ProgramGeneratorUt");
+  Om2CodePrinter code_printer("g1", work_dir + "/");
+  GE_ASSERT_SUCCESS(generator.GenerateProgram(code_printer));
+  GE_ASSERT_SUCCESS(code_printer.WriteFiles(work_dir));
   outputs.clear();
   for (const auto file_index : {GeneratedFileIndex::kKernelRegistryFile,
                                 GeneratedFileIndex::kResourcesFile,
@@ -389,7 +397,7 @@ Status EmitAllProgramFiles(const ProgramGenerator &generator, std::map<Generated
                                 GeneratedFileIndex::kInterfaceHeaderFile,
                                 GeneratedFileIndex::kCMakeListsFile}) {
     std::string output;
-    GE_ASSERT_SUCCESS(EmitProgramFile(generator, file_index, output));
+    GE_ASSERT_SUCCESS(ReadGeneratedFile(work_dir, file_index, output));
     outputs.emplace(file_index, std::move(output));
   }
   return SUCCESS;
@@ -399,15 +407,16 @@ Status EmitAllProgramFiles(const ProgramGenerator &generator, std::map<Generated
 class ProgramGeneratorUt : public testing::Test {
  public:
   void SetUp() override {}
-  void TearDown() override {}
+  void TearDown() override {
+    EnvPath().RemoveRfCaseTmpPath("ProgramGeneratorUt");
+  }
 };
 
 TEST_F(ProgramGeneratorUt, GenerateMakefile_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(BuildFullProgram(generator), SUCCESS);
   std::map<GeneratedFileIndex, std::string> outputs;
-  ASSERT_EQ(EmitAllProgramFiles(generator, outputs), SUCCESS);
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
   const std::string expected = R"(CANN_ROOT ?= $(ASCEND_HOME_PATH)
 USE_STUB_LIB ?= 0
@@ -448,11 +457,8 @@ $(TARGET): $(SRC_FILES)
 TEST_F(ProgramGeneratorUt, GenerateResourcesSource_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(BuildFullProgram(generator), SUCCESS);
-  const auto &resources_file = generator.GetProgramFile(GeneratedFileIndex::kResourcesFile);
-  ASSERT_NE(resources_file.unit, nullptr);
   std::map<GeneratedFileIndex, std::string> outputs;
-  ASSERT_EQ(EmitAllProgramFiles(generator, outputs), SUCCESS);
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
   const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
@@ -511,11 +517,8 @@ aclError Om2Model::ReleaseResources() {
 TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(BuildFullProgram(generator), SUCCESS);
-  const auto &interface_header_file = generator.GetProgramFile(GeneratedFileIndex::kInterfaceHeaderFile);
-  ASSERT_NE(interface_header_file.unit, nullptr);
   std::map<GeneratedFileIndex, std::string> outputs;
-  ASSERT_EQ(EmitAllProgramFiles(generator, outputs), SUCCESS);
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
   const std::string expected = R"(#include <iostream>
 #include <cstddef>
 #include <ctime>
@@ -725,11 +728,9 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle *model_handle);
 TEST_F(ProgramGeneratorUt, GenerateKernelRegSource_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
-  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-  const auto &kernel_reg_file = generator.GetProgramFile(GeneratedFileIndex::kKernelRegistryFile);
-  ASSERT_NE(kernel_reg_file.unit, nullptr);
   const std::string kernel_reg_expected = R"OM2(#include "g1_interface.h"
 namespace om2 {
 namespace {
@@ -861,37 +862,29 @@ aclError Om2Model::RegisterKernels() {
 }
 } // namespace om2
 )OM2";
-  ASSERT_EQ(kernel_reg_file.content, kernel_reg_expected);
+  ASSERT_EQ(outputs[GeneratedFileIndex::kKernelRegistryFile], kernel_reg_expected);
 }
 
 TEST_F(ProgramGeneratorUt, GenerateProgram_FileStorageShape_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(BuildFullProgram(generator), SUCCESS);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-  for (const auto file_index : {GeneratedFileIndex::kKernelRegistryFile,
-                                GeneratedFileIndex::kResourcesFile,
-                                GeneratedFileIndex::kArgsManagerFile,
-                                GeneratedFileIndex::kLoadingAndRunningFile,
-                                GeneratedFileIndex::kInterfaceHeaderFile}) {
-    const auto &file = generator.GetProgramFile(file_index);
-    ASSERT_NE(file.unit, nullptr);
-    ASSERT_FALSE(file.content.empty());
+  for (const auto file_index : {GeneratedFileIndex::kKernelRegistryFile, GeneratedFileIndex::kResourcesFile,
+                                GeneratedFileIndex::kArgsManagerFile, GeneratedFileIndex::kLoadingAndRunningFile,
+                                GeneratedFileIndex::kInterfaceHeaderFile, GeneratedFileIndex::kCMakeListsFile}) {
+    ASSERT_NE(outputs.find(file_index), outputs.end());
+    ASSERT_FALSE(outputs[file_index].empty());
   }
-
-  const auto &cmake_file = generator.GetProgramFile(GeneratedFileIndex::kCMakeListsFile);
-  ASSERT_EQ(cmake_file.unit, nullptr);
-  ASSERT_FALSE(cmake_file.content.empty());
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
-  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-  const auto &args_manager_file = generator.GetProgramFile(GeneratedFileIndex::kArgsManagerFile);
-  ASSERT_NE(args_manager_file.unit, nullptr);
   const std::string args_manager_expected = R"(#include "g1_interface.h"
 
 namespace om2 {
@@ -945,7 +938,7 @@ aclError Om2ArgsTable::CopyArgsToDevice() {
 }
 } // namespace om2
 )";
-  ASSERT_EQ(args_manager_file.content, args_manager_expected);
+  ASSERT_EQ(outputs[GeneratedFileIndex::kArgsManagerFile], args_manager_expected);
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
@@ -1132,14 +1125,14 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle *model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  ASSERT_EQ(load_and_run_file.content, expected + "\n");
+  ASSERT_EQ(outputs[GeneratedFileIndex::kLoadingAndRunningFile], expected + "\n");
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp2();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
-  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
@@ -1326,14 +1319,14 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle *model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  ASSERT_EQ(load_and_run_file.content, expected + "\n");
+  ASSERT_EQ(outputs[GeneratedFileIndex::kLoadingAndRunningFile], expected + "\n");
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicpu_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicpuOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
-  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
@@ -1539,15 +1532,15 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle *model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  ASSERT_EQ(load_and_run_file.content, expected + "\n");
+  ASSERT_EQ(outputs[GeneratedFileIndex::kLoadingAndRunningFile], expected + "\n");
 }
 
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOpOfDynamicIo();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
-  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
   const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
   ASSERT_NE(load_and_run_file.unit, nullptr);
@@ -1742,13 +1735,13 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle *model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  ASSERT_EQ(load_and_run_file.content, expected + "\n");
+  ASSERT_EQ(outputs[GeneratedFileIndex::kLoadingAndRunningFile], expected + "\n");
 }
 
 TEST_F(ProgramGeneratorUt, DoesNotDependOnGeModel_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   auto generator = CreateProgramGenerator(ge_root_model);
-  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
-  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 }
 } // namespace ge

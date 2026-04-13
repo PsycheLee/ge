@@ -20,35 +20,29 @@
 #include "framework/common/debug/ge_log.h"
 
 namespace ge {
-Status ProgramGenerator::GenerateProgram() {
-  GE_ASSERT_SUCCESS(GenerateKernelRegSource());
-  GE_ASSERT_SUCCESS(GenerateInterfaceHeader());
-  GE_ASSERT_SUCCESS(GenerateResourcesSource());
-  GE_ASSERT_SUCCESS(GenerateLoadAndRunSource());
-  GE_ASSERT_SUCCESS(GenerateArgsManagerSource());
-  GE_ASSERT_SUCCESS(GenerateMakeFile());
-  return SUCCESS;
-}
-
-Status ProgramGenerator::EmitProgram() {
+namespace {
+Status EmitFile(const GeneratedFileIndex file_index, const AstNode *unit, Om2CodePrinter &code_printer) {
+  GE_ASSERT_TRUE(unit != nullptr, "[OM2] Program %zu AST is null.", static_cast<size_t>(file_index));
   CppEmitter emitter;
-  for (size_t i = 0U; i < static_cast<size_t>(GeneratedFileIndex::kEnd); ++i) {
-    auto &file = program_files_[i];
-    if (!file.content.empty()) {
-      continue;
-    }
-    if (file.unit == nullptr) {
-      continue;
-    }
-    std::string code_content;
-    GE_ASSERT_SUCCESS(file.unit->Accept(emitter, code_content), "[OM2] Program %zu code generation failed.", i);
-    file.content = code_content;
-  }
+  std::string code_content;
+  GE_ASSERT_SUCCESS(unit->Accept(emitter, code_content), "[OM2] Program %zu code generation failed.",
+                    static_cast<size_t>(file_index));
+  code_printer.AddContent(file_index, code_content);
+  return SUCCESS;
+}
+}  // namespace
+
+Status ProgramGenerator::GenerateProgram(Om2CodePrinter &code_printer) {
+  GE_ASSERT_SUCCESS(GenerateKernelRegSource(code_printer));
+  GE_ASSERT_SUCCESS(GenerateInterfaceHeader(code_printer));
+  GE_ASSERT_SUCCESS(GenerateResourcesSource(code_printer));
+  GE_ASSERT_SUCCESS(GenerateLoadAndRunSource(code_printer));
+  GE_ASSERT_SUCCESS(GenerateArgsManagerSource(code_printer));
+  GE_ASSERT_SUCCESS(GenerateMakeFile(code_printer));
   return SUCCESS;
 }
 
-Status ProgramGenerator::GenerateInterfaceHeader() {
-  ResetProgramFile(GeneratedFileIndex::kInterfaceHeaderFile);
+Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
   InterfaceFileCodeHandler interface_handler(ast_);
   auto *translation_unit = ast_.File({
       ast_.Include("iostream", IncludeDecl::Kind::kAngle),
@@ -87,13 +81,11 @@ Status ProgramGenerator::GenerateInterfaceHeader() {
       }),
       ast_.ExternBlock("C", interface_handler.BuildExternalApiDecls()),
   });
-  auto &file = MutableProgramFile(GeneratedFileIndex::kInterfaceHeaderFile);
-  file.unit = translation_unit;
+  GE_ASSERT_SUCCESS(EmitFile(GeneratedFileIndex::kInterfaceHeaderFile, translation_unit, code_printer));
   return SUCCESS;
 }
 
-Status ProgramGenerator::GenerateResourcesSource() {
-  ResetProgramFile(GeneratedFileIndex::kResourcesFile);
+Status ProgramGenerator::GenerateResourcesSource(Om2CodePrinter &code_printer) {
   ResourcesFileCodeHandler resources_handler(ast_);
   std::vector<DeclNode *> resources_items = {
       resources_handler.BuildOm2ModelConstructor(om2_doc_),
@@ -112,14 +104,12 @@ Status ProgramGenerator::GenerateResourcesSource() {
       ast_.Space(),
       ast_.Namespace("om2", resources_items),
   });
-  auto &file = MutableProgramFile(GeneratedFileIndex::kResourcesFile);
-  file.unit = translation_unit;
+  GE_ASSERT_SUCCESS(EmitFile(GeneratedFileIndex::kResourcesFile, translation_unit, code_printer));
   GELOGD("[OM2] Interface header file code is generated.");
   return SUCCESS;
 }
 
-Status ProgramGenerator::GenerateArgsManagerSource() {
-  ResetProgramFile(GeneratedFileIndex::kArgsManagerFile);
+Status ProgramGenerator::GenerateArgsManagerSource(Om2CodePrinter &code_printer) {
   ArgsManagerFileCodeHandler args_manager_handler(ast_);
   auto *translation_unit = ast_.File({
       ast_.Include(om2_doc_.model_name + "_interface.h"),
@@ -134,14 +124,12 @@ Status ProgramGenerator::GenerateArgsManagerSource() {
           args_manager_handler.BuildCopyArgsToDeviceMethod(),
       }),
   });
-  auto &file = MutableProgramFile(GeneratedFileIndex::kArgsManagerFile);
-  file.unit = translation_unit;
+  GE_ASSERT_SUCCESS(EmitFile(GeneratedFileIndex::kArgsManagerFile, translation_unit, code_printer));
   GELOGD("[OM2] Args Manager source file code is generated.");
   return SUCCESS;
 }
 
-Status ProgramGenerator::GenerateKernelRegSource() {
-  ResetProgramFile(GeneratedFileIndex::kKernelRegistryFile);
+Status ProgramGenerator::GenerateKernelRegSource(Om2CodePrinter &code_printer) {
   KernelRegFileCodeHandler kernel_reg_handler(ast_);
   std::vector<DeclNode *> anonymous_items = {
       ast_.Field("constexpr uint32_t", "kMaxJsonFileLen", ast_.UInt(512)),
@@ -163,14 +151,12 @@ Status ProgramGenerator::GenerateKernelRegSource() {
           kernel_reg_handler.BuildRegisterKernels(om2_doc_),
       }),
   });
-  auto &file = MutableProgramFile(GeneratedFileIndex::kKernelRegistryFile);
-  file.unit = translation_unit;
+  GE_ASSERT_SUCCESS(EmitFile(GeneratedFileIndex::kKernelRegistryFile, translation_unit, code_printer));
   GELOGD("[OM2] Kernel Reg source file code is generated.");
   return SUCCESS;
 }
 
-Status ProgramGenerator::GenerateLoadAndRunSource() {
-  ResetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
+Status ProgramGenerator::GenerateLoadAndRunSource(Om2CodePrinter &code_printer) {
   LoadAndRunFileCodeHandler load_and_run_handler(ast_);
   auto *translation_unit = ast_.File({
       ast_.Include(om2_doc_.model_name + "_interface.h"),
@@ -183,14 +169,12 @@ Status ProgramGenerator::GenerateLoadAndRunSource() {
       }),
       ast_.StablePart(StablePartId::kLoadAndRunExternalApis),
   });
-  auto &file = MutableProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  file.unit = translation_unit;
+  GE_ASSERT_SUCCESS(EmitFile(GeneratedFileIndex::kLoadingAndRunningFile, translation_unit, code_printer));
   GELOGD("[OM2] Load and run source file code is generated.");
   return SUCCESS;
 }
 
-Status ProgramGenerator::GenerateMakeFile() {
-  ResetProgramFile(GeneratedFileIndex::kCMakeListsFile);
+Status ProgramGenerator::GenerateMakeFile(Om2CodePrinter &code_printer) {
   const std::string model_name = om2_doc_.model_name;
   const std::string lib_name = model_name + "_om2";
   std::string cmakelists_content = R"(CANN_ROOT ?= $(ASCEND_HOME_PATH)
@@ -227,8 +211,7 @@ $(TARGET): $(SRC_FILES)
   clean:
 	rm -f $(TARGET)
 )";
-  auto &file = MutableProgramFile(GeneratedFileIndex::kCMakeListsFile);
-  file.content = cmakelists_content + "\n";
+  code_printer.AddContent(GeneratedFileIndex::kCMakeListsFile, cmakelists_content + "\n");
   GELOGD("[OM2] Makefile code is generated.");
   return SUCCESS;
 }
