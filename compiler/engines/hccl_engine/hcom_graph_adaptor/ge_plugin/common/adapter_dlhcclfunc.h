@@ -61,6 +61,7 @@ HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **
 
 // 图模式相关函数
 // OpParamGraphModePtr 操作函数
+HcclResult HcceIsHcclGraphModeValid(bool &isValid);
 HcclResult HcceCreateOpParamGraphMode(OpParamGraphModePtr *opParam);
 HcclResult HcceDestroyOpParamGraphMode(OpParamGraphModePtr opParam);
 HcclResult HcceSetOpParamGraphModeOpType(OpParamGraphModePtr opParam, const char *opType);
