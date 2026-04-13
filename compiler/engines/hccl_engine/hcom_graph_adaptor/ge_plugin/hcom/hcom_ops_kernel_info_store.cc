@@ -122,7 +122,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
       sTag = group + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       ret = HcomGetRankId(groupname, &srcRank);
       CHK_PRT_RET(ret != HCCL_SUCCESS,
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
@@ -143,7 +143,7 @@ HcclResult HcomOpsKernelInfoStore::GenerateOpTagFromTaskInfo(const ge::GETaskInf
       sTag = group + "_" + sSrTag + "_" + sSrcRank + "_" + sDestRank;
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       ret = HcomGetRankId(groupname, &destRank);
       CHK_PRT_RET(ret != HCCL_SUCCESS,
                   HCCL_ERROR("[Generate][OpTag]op[%s]: get rank id failed. ret[%d]", opType.c_str(), ret), ret);
@@ -211,7 +211,7 @@ HcclResult HcomOpsKernelInfoStore::GetOpKernelLoopTime(const ge::GETaskInfo &tas
       CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomGetRankSize(groupname, &rankSize));
     }
 
@@ -234,7 +234,7 @@ HcclResult HcomOpsKernelInfoStore::GetOpKernelLoopTime(const ge::GETaskInfo &tas
       CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomGetRankSize(groupname, &rankSize));
     }
 
@@ -466,7 +466,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllVOpKernel(const ge::GETaskInfo &t
                           group.c_str(), stream, tagVec[0].c_str()));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(HcomAlltoAllV(sendBufPtr, sendCounts, sendDispls, sendType, recvBufPtr, recvCounts, recvDispls, recvType,
                           groupname, stream, tagVec[0].c_str()));
     HCCL_DEBUG("[HcclCommGraph][Type]AlltoAllVOpKernel.");
@@ -495,7 +495,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllOpKernel(const ge::GETaskInfo &ta
     CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(HcomGetRankSize(groupname, &rankSize));
   }
 
@@ -565,7 +565,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAlltoAllVCOpKernel(const ge::GETaskInfo &
                            tagVec[0].c_str()));
   } else {
     char *sGroup = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &sGroup));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &sGroup));
     CHK_RET(
         HcomAlltoAllVC(sendBufPtr, sendCountMatrix, sendType, recvBufPtr, recvType, sGroup, stream, tagVec[0].c_str()));
     HCCL_DEBUG("[HcclCommGraph][Type]AlltoAllVCOpKernel.");
@@ -764,7 +764,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceOpKernel(const ge::GETaskInfo &t
                             streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomAllReduce(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType, groupname,
                             streamMain));
     }
@@ -858,7 +858,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceLoop(const ge::GETaskInfo &task,
                             group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomAllReduce(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType,
                             groupname, streamMain));
     }
@@ -924,7 +924,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
           HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupname, streamMain));
     }
   }
@@ -987,7 +987,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
     CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(HcomGetRankSize(groupname, &rankSize));
   }
   u64 maxCountPerLoop = commOutputSize / (rankSize * unitSize);  // ccl buffer内存单次最多能够接受的input count
@@ -1031,7 +1031,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
                             streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomAllGather(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, groupname,
                             streamMain));
     }
@@ -1100,7 +1100,7 @@ HcclResult HcomOpsKernelInfoStore::GetOutputCCLbufPtrAndIndirectOutCCLbufPtr(con
     }
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetOutCCLbuffer(group, commOutputPtr, commOutputSize));
     if (commOutputPtr == nullptr || commOutputSize == 0) {
       CHK_RET(HcomCreateCommCCLbuffer(group));
@@ -1133,7 +1133,7 @@ HcclResult HcomOpsKernelInfoStore::GetInputCCLbufPtrAndIndirectInCCLbufPtr(const
     }
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetInCCLbuffer(group, commInputPtr, commInputSize));
     if (commInputPtr == nullptr || commInputSize == 0) {
       CHK_RET(HcomCreateCommCCLbuffer(group));
@@ -1203,7 +1203,7 @@ HcclResult HcomOpsKernelInfoStore::GetHcomOutCCLbufferSize(u64 &commOutputSize, 
     }
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetOutCCLbuffer(group, commOutputPtr, commOutputSize));
     if (commOutputPtr == nullptr || commOutputSize == 0) {
       CHK_RET(HcomCreateCommCCLbuffer(group));
@@ -1225,7 +1225,7 @@ HcclResult HcomOpsKernelInfoStore::GetHcomInCCLbufferSize(u64 &commInputSize, u3
     }
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetInCCLbuffer(group, commInputPtr, commInputSize));
     if (commInputPtr == nullptr || commInputSize == 0) {
       CHK_RET(HcomCreateCommCCLbuffer(group));
@@ -1290,7 +1290,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterOpKernel(const ge::GETaskInf
                                 group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomReduceScatter(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType, groupname,
                                 streamMain));
     }
@@ -1364,7 +1364,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterLoop(const ge::GETaskInfo &t
     CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(HcomGetRankSize(groupname, &rankSize));
   }
   u64 maxCountPerLoop = commInputSize / (rankSize * unitSize);  // 中转内存单次最多能够接受的output count
@@ -1424,7 +1424,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceScatterLoop(const ge::GETaskInfo &t
                                 group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomReduceScatter(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType, groupname,
                                 streamMain));
     }
@@ -1532,7 +1532,7 @@ HcclResult HcomOpsKernelInfoStore::HcomBroadcastOpKernel(const ge::GETaskInfo &t
       CHK_RET(HcomBroadcast(tagVec[0].c_str(), inputDataPtr, count, dataType, root, group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomBroadcast(tagVec[0].c_str(), inputDataPtr, count, dataType, root, groupname, streamMain));
     }
   }
@@ -1591,7 +1591,7 @@ HcclResult HcomOpsKernelInfoStore::HcomBroadcastLoop(const std::vector<std::stri
           HcomBroadcast(tagVec[loopTime].c_str(), commInputPtr, curCount, dataType, root, group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomBroadcast(tagVec[loopTime].c_str(), commInputPtr, curCount, dataType, root, groupname, streamMain));
     }
 
@@ -1667,7 +1667,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceOpKernel(const ge::GETaskInfo &task
                          group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomReduce(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, reduceType, root, groupname,
                          streamMain));
     }
@@ -1697,7 +1697,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceLoop(const ge::GETaskInfo &task, co
     CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(HcomGetRankId(groupname, &rankId));
     CHK_RET(HcomGetRankSize(groupname, &rankSize));
   }
@@ -1749,7 +1749,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReduceLoop(const ge::GETaskInfo &task, co
                          group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomReduce(tagVec[loopTime].c_str(), commInputPtr, commOutputPtr, curCount, dataType, reduceType, root,
                          groupname, streamMain));
     }
@@ -1815,7 +1815,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendOpKernel(const ge::GETaskInfo &task,
       CHK_RET(HcomSend(tagVec[0].c_str(), inputDataPtr, count, dataType, destRank, srTag, group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomSend(tagVec[0].c_str(), inputDataPtr, count, dataType, destRank, srTag, groupname, streamMain));
     }
   }
@@ -1870,7 +1870,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendLoop(const std::vector<std::string> &
         CHK_RET(GetInCCLbuffer(group.c_str(), commInputPtr, commInputSize));
       } else {
         char *groupname = nullptr;
-        CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+        CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
         CHK_RET(GetInCCLbuffer(groupname, commInputPtr, commInputSize));
       }
     }
@@ -1881,7 +1881,7 @@ HcclResult HcomOpsKernelInfoStore::HcomSendLoop(const std::vector<std::string> &
                        streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(
           HcomSend(tagVec[loopTime].c_str(), commInputPtr, curCount, dataType, destRank, srTag, groupname, streamMain));
     }
@@ -1940,7 +1940,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveOpKernel(const ge::GETaskInfo &tas
           HcomReceive(tagVec[0].c_str(), outputDataPtr, count, dataType, srcRank, srTag, group.c_str(), streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomReceive(tagVec[0].c_str(), outputDataPtr, count, dataType, srcRank, srTag, groupname, streamMain));
     }
   }
@@ -1993,7 +1993,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveLoop(const std::vector<std::string
         CHK_RET(GetOutCCLbuffer(group.c_str(), commOutputPtr, commOutputSize));
       } else {
         char *groupname = nullptr;
-        CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+        CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
         CHK_RET(GetOutCCLbuffer(groupname, commOutputPtr, commOutputSize));
       }
     }
@@ -2004,7 +2004,7 @@ HcclResult HcomOpsKernelInfoStore::HcomReceiveLoop(const std::vector<std::string
                           streamMain));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomReceive(tagVec[loopTime].c_str(), commOutputPtr, curCount, dataType, srcRank, srTag, groupname,
                           streamMain));
     }
@@ -2038,7 +2038,7 @@ HcclResult HcomOpsKernelInfoStore::GetHcomAlltoallVOpMemSize(u32 shapeType, cons
     CHK_RET(HcomGetRankSize(sGroup.c_str(), &rankSize));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &groupname));
     CHK_RET(HcomGetRankSize(groupname, &rankSize));
   }
 
@@ -2076,7 +2076,7 @@ HcclResult HcomOpsKernelInfoStore::GetHcomAlltoallVCOpMemSize(u32 shapeType, con
     CHK_RET(HcomGetRankId(sGroup.c_str(), &rankId));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &groupname));
     CHK_RET(HcomGetRankSize(groupname, &rankSize));
     CHK_RET(HcomGetRankId(groupname, &rankId));
   }
@@ -2107,7 +2107,7 @@ HcclResult HcomOpsKernelInfoStore::GetHcomOpMemSize(u32 shapeType, const std::st
     CHK_RET(HcomGetRankSize(sGroup.c_str(), &rankSize));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &groupname));
     CHK_RET(HcomGetRankSize(groupname, &rankSize));
   }
 
@@ -2156,7 +2156,7 @@ HcclResult HcomOpsKernelInfoStore::GetCommCCLBuf(u32 shapeType, const int64_t &h
     CHK_RET(GetOutCCLbuffer(sGroup.c_str(), commOutputPtr, commOutputSize));
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetInCCLbuffer(group, commInputPtr, commInputSize));
     CHK_RET(GetOutCCLbuffer(group, commOutputPtr, commOutputSize));
   }
@@ -2206,7 +2206,7 @@ HcclResult HcomOpsKernelInfoStore::GetCommCCLBuf(u32 shapeType, const std::strin
     CHK_RET(GetInCCLbuffer(sGroup.c_str(), commInputPtr, commInputSize));
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetInCCLbuffer(group, commInputPtr, commInputSize));
   }
 
@@ -2272,7 +2272,7 @@ HcclResult HcomOpsKernelInfoStore::SetUnknownShapeWorkspaceResource(const ge::GE
   } else {
     auto workSpaceIter = workSpaceMemInfo_.find(to_string(comm));
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &group));
     if (workSpaceIter != workSpaceMemInfo_.end()) {
       CHK_RET(SetWorkspaceResourceFromtagVec(task, group, tagVec, std::get<0>(workSpaceMemInfo_[to_string(comm)]),
                                              std::get<1>(workSpaceMemInfo_[to_string(comm)])));
@@ -2347,7 +2347,7 @@ HcclResult HcomOpsKernelInfoStore::SetKnownShapeWorkspaceResource(const ge::GETa
         SetWorkspaceResourceFromtagVec(task, group.c_str(), tagVec, hcclInfo.workSpaceAddr, hcclInfo.workSpaceMemSize));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(SetWorkspaceResourceFromtagVec(task, groupname, tagVec, hcclInfo.workSpaceAddr, hcclInfo.workSpaceMemSize));
   }
 
@@ -2372,7 +2372,7 @@ HcclResult HcomOpsKernelInfoStore::SetAttachedStream(const ge::GETaskInfo &task)
     CHK_RET(HcomSetAttachedStream(group.c_str(), graphId, streamPtr, streamNum));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(HcomSetAttachedStream(groupname, graphId, streamPtr, streamNum));
   }
 
@@ -2405,7 +2405,7 @@ HcclResult HcomOpsKernelInfoStore::RefreshInputAddr(u32 shapeType, const int64_t
     }
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetInCCLbuffer(group, commInputPtr, commInputSize));
     if (commInputPtr == nullptr || commInputSize == 0) {
       CHK_RET(HcomCreateCommCCLbuffer(group));
@@ -2548,7 +2548,7 @@ HcclResult HcomOpsKernelInfoStore::RefreshOutputAddr(DevType deviceType, u32 sha
     CHK_RET(GetIndirectInCCLbuf(indirectInCCLbufPtr, indirectCommInputSize));
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetInCCLbuffer(group, commInputPtr, commInputSize));
     CHK_RET(GetIndirectInCCLbuf(indirectInCCLbufPtr, indirectCommInputSize));
   }
@@ -2854,7 +2854,7 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
     if (graphIdByCommId_.find(comm) == graphIdByCommId_.end() || graphIdByCommId_[comm] != privateDefBuf->graphId) {
       graphIdByCommId_[comm] = privateDefBuf->graphId;
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomClearAivSyncBuf(groupname, true));
     }
   }
@@ -2875,7 +2875,7 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
     CHK_RET(HcceGetandClearOverFlowTasks(group.c_str(), &hcclDumpInfoPtr, &len));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(HcceGetandClearOverFlowTasks(groupname, &hcclDumpInfoPtr, &len));
   }
   HCCL_DEBUG("hcclDumpInfo.size = %d", len);
@@ -2919,7 +2919,7 @@ ge::Status HcomOpsKernelInfoStore::UnloadTask(ge::GETaskInfo &task) {
       CHK_RET(HcomUnloadTask(group.c_str(), (*tagIter).c_str()));
     } else {
       char *groupname = nullptr;
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+      CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
       CHK_RET(HcomUnloadTask(groupname, (*tagIter).c_str()));
     }
   }
@@ -2956,7 +2956,7 @@ HcclResult HcomOpsKernelInfoStore::GetHcclGroup(ge::GETaskInfo &task, std::strin
     CHK_RET(GetGroupFromTaskInfo(task, sGroup));
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &group));
     sGroup = group;
   }
   HCCL_INFO("%s success, comm:%llu, group:%s", __func__, comm, sGroup.c_str());
@@ -3047,7 +3047,7 @@ HcclResult HcomOpsKernelInfoStore::SetGlobalWorkSpace(const int64_t &hcomComm, c
     CHK_RET(HcomSetGlobalWorkSpace(sGroup.c_str(), globalWorkSpaceAddrPtr, globalWorkSpaceAddr.size()));
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(HcomSetGlobalWorkSpace(group, globalWorkSpaceAddrPtr, globalWorkSpaceAddr.size()));
   }
   return HCCL_SUCCESS;
@@ -3066,7 +3066,7 @@ HcclResult HcomOpsKernelInfoStore::SetAivCoreLimit(const ge::GETaskInfo &task) {
     CHK_RET(HcomSetAivCoreLimit(group.c_str(), privateDefBuf->aivCoreLimit));
   } else {
     char *groupname = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));
+    CHK_RET(HcomGetGroupNameByOpBase(comm, &groupname));
     CHK_RET(HcomSetAivCoreLimit(groupname, privateDefBuf->aivCoreLimit));
   }
 
