@@ -127,18 +127,12 @@ class PythonFusionBasePassPybindBridge {
   }
 
   void ResetBridgeState() {
+    std::lock_guard<std::mutex> lock(mutex_);
     if (Py_IsInitialized() == 0) {
       return;
     }
     py::gil_scoped_acquire gil;
-    try {
-      EnsureBridgeModuleUnlocked();
-      (void)bridge_module_.attr("clear_pass_holders")();
-      (void)bridge_module_.attr("clear_loaded_pass_modules")();
-      (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
-    } catch (const py::error_already_set &err) {
-      GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
-    }
+    ResetBridgeStateUnlocked();
   }
 
   void *CreateHolder(const PythonPassDescriptor &pass_desc) {
@@ -231,6 +225,17 @@ class PythonFusionBasePassPybindBridge {
       return;
     }
     bridge_module_ = py::module_::import(kBridgeModuleName);
+  }
+
+  void ResetBridgeStateUnlocked() {
+    try {
+      EnsureBridgeModuleUnlocked();
+      (void)bridge_module_.attr("clear_pass_holders")();
+      (void)bridge_module_.attr("clear_loaded_pass_modules")();
+      (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
+    } catch (const py::error_already_set &err) {
+      GELOGW("Reset python fusion base pybind bridge state failed: %s", err.what());
+    }
   }
 
   void ClearPythonEnvVarUnlocked() {

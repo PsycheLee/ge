@@ -81,18 +81,10 @@ class PythonFusionBasePassBridgeLoader {
     if ((api_ != nullptr) && (api_->reset_bridge_state != nullptr)) {
       api_->reset_bridge_state();
     }
-    // 清理关联的 C++ 侧资源
+    // 这里只清理本轮 Python pass 注册态与 C++ runtime 状态，
+    // 不接管进程级 Python 解释器生命周期，也不热卸载 bridge so。
     ClearPythonFusionBasePassRuntimeRegistry();
     PassRegistry::GetInstance().ClearPythonPasses();
-    // 清空 bridge/runtime 状态并 dlclose bridge so
-    // 注意：Python 解释器不在中间 finalize（避免 CAPI 问题），
-    // 由进程退出时统一回收
-    api_ = nullptr;
-    if (handle_ != nullptr) {
-      (void)dlclose(handle_);
-      handle_ = nullptr;
-    }
-    loaded_path_.clear();
   }
 
  private:
