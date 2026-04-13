@@ -121,6 +121,14 @@ HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **
 }
 
 // 图模式相关函数实现
+HcclResult HcceIsHcclGraphModeValid(bool &isValid) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+  
+  isValid = DlHcclFunction::get_instance().isLoadHcclGraphModeFunctions();
+  return HCCL_SUCCESS;
+}
+
 HcclResult HcceCreateOpParamGraphMode(OpParamGraphModePtr *opParam) {
   CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
               HCCL_E_PARA);
@@ -186,7 +194,7 @@ HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMem
 }
 
 HcclResult HcceCalcOpResOnlineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
-  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init  () fail \n"),
               HCCL_E_PARA);
 
   return DlHcclFunction::get_instance().dlHcclCalcOpResOnlineGraphMode(opParam, opMemSize, streamNum, taskNum, aivCoreNum);

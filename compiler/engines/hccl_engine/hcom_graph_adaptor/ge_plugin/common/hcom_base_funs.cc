@@ -19,7 +19,7 @@
 #include "hccl/hcom.h"
 #include "mmpa/mmpa_api.h"
 #include <pthread.h>
-
+#include "adapter_dlhcclfunc.h"
 namespace hccl {
 
 HcclResult HcomInitialize() {
@@ -375,6 +375,14 @@ HcclResult SalParseInformation(nlohmann::json &parseInformation, const std::stri
 }
 
 HcclResult IsUsingOpenSource(bool &openSource) {
+  // 如果开源模式HCCL相关函数未定义，走原流程
+  bool dllFuncValid = false;
+  CHK_RET(HcceIsHcclGraphModeValid(dllFuncValid))
+  if (!dllFuncValid) {
+    openSource = false;
+    HCCL_INFO("[HcomBaseFuns] IsUsingOpenSource: HcceIsHcclGraphModeValid is false, use original flow.");
+    return HCCL_SUCCESS;
+  }
   std::string socVersion{};
   if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
     HCCL_ERROR("[HcomBaseFuns][IsUsingOpenSource] get soc version failed");
