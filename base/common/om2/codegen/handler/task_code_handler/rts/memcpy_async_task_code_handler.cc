@@ -39,6 +39,11 @@ Status MemcpyAsyncTaskCodeHandler::Contribute(const TaskSemanticContributeContex
                                                 logical_src_mem_type, input_addr_node_, true, internal_index));
   GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.dst()),
                                                 logical_dst_mem_type, output_addr_node_, false, internal_index));
+  for (auto &item : context.model_io.entries) {
+    if (item.memory_offset == input_addr_node_.mem_offset || item.memory_offset == output_addr_node_.mem_offset) {
+      item.is_addr_refreshable = false;
+    }
+  }
   dst_max_ = memcpy_async.dst_max();
   count_ = memcpy_async.count();
   kind_ = memcpy_async.kind();

@@ -79,8 +79,17 @@ Status LoadAndRunFileCodeHandler::BuildRunAsyncBody(std::vector<BodyItem> &body,
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
   for (const auto &entry : om2_doc.model_io.entries) {
-    const auto tensor_var_name = (entry.is_input ? "input_data_" : "output_data_") +
-                                 std::to_string(entry.is_input ? input_data_index++ : output_data_index++) + "_tensor";
+    auto tensor_var_name;
+    auto addr_var_name;
+    if (entry.is_input) {
+      tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
+      addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
+      input_data_index++;
+    } else {
+      tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
+      addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
+      output_data_index++;
+    }
     auto tensor = ast_.Var("auto", tensor_var_name);
     body.push_back(ast_.VarDecl(tensor, ast_.ReinterpretCast("gert::Tensor *",
                                                              (entry.is_input ? input_data : output_data)[static_cast<int>(entry.index)])));
@@ -89,7 +98,10 @@ Status LoadAndRunFileCodeHandler::BuildRunAsyncBody(std::vector<BodyItem> &body,
                                                                   ast_.ReinterpretCast("uintptr_t",
                                                                                        tensor.Arrow("GetAddr")()))));
     } else {
-      // TODO: fallback to memcpy-based IO memory sinking for non-refreshable model IO.
+      auto dev_addr = ast_.Var("auto", tenaddr_var_namesor_var_name);
+      body.push_back(ast_.VarDecl(dev_addr, GetAddr(ast.Var("void *", "total_dev_mem_ptr_"), entry.memory_offset)));
+      body.push_back(ChkStatus(AclrtMemcpyAsync(dev_addr, tensor.Arrow("GetSize")(), tensor.Arrow("GetAddr")(),
+                                                tensor.Arrow("GetSize")(), "ACL_MEMCPY_DEVICE_TO_DEVICE", exe_stream)));
     }
   }
   body.push_back(ast_.BlankLine());
@@ -121,8 +133,17 @@ Status LoadAndRunFileCodeHandler::BuildRunBody(std::vector<BodyItem> &body, cons
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
   for (const auto &entry : om2_doc.model_io.entries) {
-    const auto tensor_var_name = (entry.is_input ? "input_data_" : "output_data_") +
-                                 std::to_string(entry.is_input ? input_data_index++ : output_data_index++) + "_tensor";
+    auto tensor_var_name;
+    auto addr_var_name;
+    if (entry.is_input) {
+      tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
+      addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
+      input_data_index++;
+    } else {
+      tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
+      addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
+      output_data_index++;
+    }
     auto tensor = ast_.Var("auto", tensor_var_name);
     body.push_back(ast_.VarDecl(tensor, ast_.ReinterpretCast("gert::Tensor *",
                                                              (entry.is_input ? input_data : output_data)[static_cast<int>(entry.index)])));
@@ -131,7 +152,10 @@ Status LoadAndRunFileCodeHandler::BuildRunBody(std::vector<BodyItem> &body, cons
                                                                   ast_.ReinterpretCast("uintptr_t",
                                                                                        tensor.Arrow("GetAddr")()))));
     } else {
-      // TODO: fallback to memcpy-based IO memory sinking for non-refreshable model IO.
+      auto dev_addr = ast_.Var("auto", tenaddr_var_namesor_var_name);
+      body.push_back(ast_.VarDecl(dev_addr, GetAddr(ast.Var("void *", "total_dev_mem_ptr_"), entry.memory_offset)));
+      body.push_back(ChkStatus(AclrtMemcpy(dev_addr, tensor.Arrow("GetSize")(), tensor.Arrow("GetAddr")(),
+                                                tensor.Arrow("GetSize")(), "ACL_MEMCPY_DEVICE_TO_DEVICE")));
     }
   }
   body.push_back(ast_.BlankLine());

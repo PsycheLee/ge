@@ -65,6 +65,9 @@ class CodeHandler {
   ExprRef AclrtMemcpy(Arg dst, Arg dest_max, Arg src, Arg count, Arg kind) const {
     return ast_.Call("aclrtMemcpy", {dst, dest_max, src, count, kind});
   }
+  ExprRef AclrtMemcpyAsync(Arg dst, Arg dest_max, Arg src, Arg count, Arg kind, Arg stream) const {
+    return ast_.Call("aclrtMemcpyAsync", {dst, dest_max, src, count, kind, stream});
+  }
   ExprRef AclrtCreateStreamWithConfig(Arg stream, Arg priority, Arg stream_flag) const {
     return ast_.Call("aclrtCreateStreamWithConfig", {stream, priority, stream_flag});
   }
