@@ -89,7 +89,6 @@ class PythonFusionBasePassBridgeLoader {
     // 由进程退出时统一回收
     api_ = nullptr;
     if (handle_ != nullptr) {
-      (void)dlclose(handle_);
       handle_ = nullptr;
     }
     loaded_path_.clear();
