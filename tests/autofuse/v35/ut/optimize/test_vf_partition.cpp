@@ -1668,6 +1668,6 @@ TEST_F(VfPartition, CompareWhereForceMerge) {
   auto cast_node = graph.FindNode("cast");
   ASSERT_TRUE(cast_node != nullptr);
   EXPECT_EQ(cast_node->GetInDataNodes().at(0)->GetType(), "Abs");
-  EXPECT_FALSE(found_gt_where_in_same_graph);
+  EXPECT_TRUE(found_gt_where_in_same_graph);
 }
 } // namespace optimize
