@@ -50,6 +50,7 @@ RETURN_STATEMENTS = {
     'TensorDesc': '    return TensorDesc();',
     'TensorDesc&': '    return *this;',
     'Tensor': '    return Tensor();',
+    'TensorData': '    return TensorData();',
     'Operator&': '    return *this;',
     'GNode': '    return GNode();',
     'GNodePtr': '    return nullptr;',
