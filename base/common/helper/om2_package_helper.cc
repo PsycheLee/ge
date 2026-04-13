@@ -251,7 +251,16 @@ Status Om2PackageHelper::SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_wr
   }
 
   JsonFile json_file;
-  json_file.Set("weight_size", ge_model->GetWeightSize());
+  bool has_internal_const = false;
+  for (const auto &const_meta : const_metas) {
+    if (const_meta.external == "INTERNAL") {
+      has_internal_const = true;
+      break;
+    }
+  }
+  if (has_internal_const) {
+    json_file.Set("weight_size", ge_model->GetWeightSize());
+  }
   auto const_json_object = JsonFile::json::object();
   for (const auto &const_meta : const_metas) {
     JsonFile const_info;

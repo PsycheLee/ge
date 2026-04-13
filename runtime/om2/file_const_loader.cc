@@ -10,7 +10,6 @@
 
 #include "file_const_loader.h"
 
-#include <algorithm>
 #include <fstream>
 #include <vector>
 
@@ -84,6 +83,39 @@ ge::Status ReadWholeFile(const std::string &file_path, std::vector<uint8_t> &buf
   GE_ASSERT_TRUE(ifs.good(), "[OM2][Read] Failed to read combined file.");
   return ge::SUCCESS;
 }
+
+ge::Status LoadCombinedConstBase(const std::string &file_name, const FileConstContext &ctx, void *&base_addr,
+                                 size_t &file_size) {
+  base_addr = nullptr;
+  file_size = 0U;
+  if ((ctx.user_file_const_mems != nullptr) && !ctx.user_file_const_mems->empty()) {
+    const auto iter = ctx.user_file_const_mems->find(file_name);
+    if (iter != ctx.user_file_const_mems->end()) {
+      GE_ASSERT_TRUE(iter->second.device_mem != nullptr, "[OM2][Check] User combined device memory is nullptr.");
+      base_addr = const_cast<void *>(iter->second.device_mem);
+      file_size = iter->second.mem_size;
+      return ge::SUCCESS;
+    }
+  }
+
+  std::string file_path;
+  GE_ASSERT_SUCCESS(ResolveFileConstFilePath(ctx.weight_dir, file_name, file_path));
+  std::vector<uint8_t> host_buffer;
+  GE_ASSERT_SUCCESS(ReadWholeFile(file_path, host_buffer));
+  file_size = host_buffer.size();
+  return RtMallocAndCopyToDevice(host_buffer.data(), host_buffer.size(), ctx, base_addr);
+}
+
+ge::Status MapCombinedConstItem(const Om2ConstItem &const_item, void *base_addr, size_t file_size,
+                                std::vector<void *> &constants) {
+  GE_ASSERT_TRUE(const_item.index < constants.size(), "[OM2][Check] Invalid combined const index.");
+  GE_ASSERT_TRUE(const_item.offset <= file_size, "[OM2][Check] Invalid combined const offset or size.");
+  GE_ASSERT_TRUE(const_item.size <= (file_size - const_item.offset),
+                 "[OM2][Check] Invalid combined const offset or size.");
+  constants[const_item.index] =
+      (base_addr == nullptr) ? nullptr : (static_cast<uint8_t *>(base_addr) + const_item.offset);
+  return ge::SUCCESS;
+}
 }  // namespace
 
 ge::Status BuildUserFileConstMemMap(const std::vector<ge::FileConstantMem> &file_constant_mems,
@@ -131,61 +163,25 @@ ge::Status ResolveFileConstFilePath(const std::string &weight_dir, const std::st
   return ge::SUCCESS;
 }
 
-ge::Status PrepareCombinedConst(const Om2ConstItem &const_item, const FileConstContext &ctx, void *&const_addr) {
-  const_addr = nullptr;
-  GE_ASSERT_TRUE(const_item.external == "COMBINED", "[OM2][Check] PrepareCombinedConst only supports COMBINED.");
-  if ((ctx.user_file_const_mems != nullptr) && !ctx.user_file_const_mems->empty()) {
-    const auto iter = ctx.user_file_const_mems->find(const_item.file_name);
-    if (iter != ctx.user_file_const_mems->end()) {
-      GE_ASSERT_TRUE(iter->second.device_mem != nullptr, "[OM2][Check] User combined device memory is nullptr.");
-      GE_ASSERT_TRUE(iter->second.mem_size >= (const_item.offset + const_item.size),
-                     "[OM2][Check] User combined device memory size is invalid.");
-      const_addr = static_cast<uint8_t *>(const_cast<void *>(iter->second.device_mem)) + const_item.offset;
-      return ge::SUCCESS;
-    }
+ge::Status PrepareCombinedConsts(const std::vector<Om2ConstItem> &const_items, const FileConstContext &ctx,
+                                 std::vector<void *> &constants) {
+  if (const_items.empty()) {
+    return ge::SUCCESS;
   }
 
-  GE_ASSERT_NOTNULL(ctx.combined_file_bases);
-  GE_ASSERT_NOTNULL(ctx.combined_file_sizes);
-  GE_ASSERT_NOTNULL(ctx.combined_mutex);
-  {
-    const std::lock_guard<std::mutex> lock(*ctx.combined_mutex);
-    const auto base_iter = ctx.combined_file_bases->find(const_item.file_name);
-    if (base_iter != ctx.combined_file_bases->end()) {
-      const auto size_iter = ctx.combined_file_sizes->find(const_item.file_name);
-      GE_ASSERT_TRUE(size_iter != ctx.combined_file_sizes->end(), "[OM2][Check] Missing combined file size cache.");
-      GE_ASSERT_TRUE((const_item.offset + const_item.size) <= size_iter->second,
-                     "[OM2][Check] Invalid combined const offset or size.");
-      const_addr = static_cast<uint8_t *>(base_iter->second) + const_item.offset;
-      return ge::SUCCESS;
-    }
+  const auto &combined_file_name = const_items.front().file_name;
+  for (const auto &const_item : const_items) {
+    GE_ASSERT_TRUE(const_item.external == "COMBINED", "[OM2][Check] PrepareCombinedConsts only supports COMBINED.");
+    GE_ASSERT_TRUE(const_item.file_name == combined_file_name,
+                   "[OM2][Check] Combined consts must use the same file.");
   }
 
-  std::string file_path;
-  GE_ASSERT_SUCCESS(ResolveFileConstFilePath(ctx.weight_dir, const_item.file_name, file_path));
-  std::vector<uint8_t> host_buffer;
-  GE_ASSERT_SUCCESS(ReadWholeFile(file_path, host_buffer));
-  GE_ASSERT_TRUE((const_item.offset + const_item.size) <= host_buffer.size(),
-                 "[OM2][Check] Invalid combined const offset or size.");
-  void *device_base = nullptr;
-  GE_ASSERT_SUCCESS(RtMallocAndCopyToDevice(host_buffer.data(), host_buffer.size(), ctx, device_base));
-  {
-    const std::lock_guard<std::mutex> lock(*ctx.combined_mutex);
-    auto [base_iter, inserted] = ctx.combined_file_bases->emplace(const_item.file_name, device_base);
-    if (inserted) {
-      (*ctx.combined_file_sizes)[const_item.file_name] = host_buffer.size();
-    } else {
-      if ((ctx.owned_buffers != nullptr) && (device_base != nullptr)) {
-        auto owned_iter = std::find(ctx.owned_buffers->begin(), ctx.owned_buffers->end(), device_base);
-        if (owned_iter != ctx.owned_buffers->end()) {
-          ctx.owned_buffers->erase(owned_iter);
-        }
-      }
-      (void)rtFree(device_base);
-      device_base = base_iter->second;
-    }
+  void *base_addr = nullptr;
+  size_t file_size = 0U;
+  GE_ASSERT_SUCCESS(LoadCombinedConstBase(combined_file_name, ctx, base_addr, file_size));
+  for (const auto &const_item : const_items) {
+    GE_ASSERT_SUCCESS(MapCombinedConstItem(const_item, base_addr, file_size, constants));
   }
-  const_addr = static_cast<uint8_t *>(device_base) + const_item.offset;
   return ge::SUCCESS;
 }
 
