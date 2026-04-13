@@ -47,7 +47,7 @@ class EagerExecuteOp : virtual public BaseCustomOp {
   virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
 };
 
-class SinkableExecuteOp : public BaseCustomOp {
+class SinkableExecuteOp : virtual public BaseCustomOp {
  public:
   /**
    * sinkable类自定义OP的执行函数
