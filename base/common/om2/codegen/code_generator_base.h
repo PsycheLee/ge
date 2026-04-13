@@ -23,6 +23,7 @@ class CodeGeneratorBase {
 
  protected:
   ExprRef ChkStatus(Arg expr) const { return ast_.Call("OM2_CHK_STATUS", {expr}); }
+  ExprRef ChkRt(Arg expr) const { return ast_.Call("OM2_CHK_RT", {expr}); }
   ExprRef ChkNotNull(Arg expr) const { return ast_.Call("OM2_CHK_NOTNULL", {expr}); }
   ExprRef ChkTrue(Arg expr) const { return ast_.Call("OM2_CHK_TRUE", {expr}); }
   ExprRef GetAddr(Arg mem_ptr, Arg offset) const { return ast_.Call("GET_ADDR", {mem_ptr, offset}); }
@@ -64,6 +65,9 @@ class CodeGeneratorBase {
   ExprRef AclrtMemcpy(Arg dst, Arg dest_max, Arg src, Arg count, Arg kind) const {
     return ast_.Call("aclrtMemcpy", {dst, dest_max, src, count, kind});
   }
+  ExprRef AclrtMemcpyAsync(Arg dst, Arg dest_max, Arg src, Arg count, Arg kind, Arg stream) const {
+    return ast_.Call("aclrtMemcpyAsync", {dst, dest_max, src, count, kind, stream});
+  }
   ExprRef AclrtCreateStreamWithConfig(Arg stream, Arg priority, Arg stream_flag) const {
     return ast_.Call("aclrtCreateStreamWithConfig", {stream, priority, stream_flag});
   }
@@ -82,7 +86,6 @@ class CodeGeneratorBase {
   ExprRef AclrtDestroyStream(Arg stream) const { return ast_.Call("aclrtDestroyStream", {stream}); }
   ExprRef AclrtBinaryUnLoad(Arg bin_handle) const { return ast_.Call("aclrtBinaryUnLoad", {bin_handle}); }
   ExprRef AclrtFree(Arg dev_ptr) const { return ast_.Call("aclrtFree", {dev_ptr}); }
-<<<<<<< HEAD:base/common/om2/codegen/code_generator_base.h
   ExprRef AclrtRecordEvent(Arg event, Arg stream) const { return ast_.Call("aclrtRecordEvent", {event, stream}); }
   ExprRef AclrtResetEvent(Arg event, Arg stream) const { return ast_.Call("aclrtResetEvent", {event, stream}); }
   ExprRef AclrtSetLabel(Arg label, Arg stream) const { return ast_.Call("aclrtSetLabel", {label, stream}); }
@@ -117,8 +120,6 @@ class CodeGeneratorBase {
   ExprRef AclrtSwitchLabelByIndex(Arg ptr, Arg max_value, Arg label_list, Arg stream) const {
     return ast_.Call("aclrtSwitchLabelByIndex", {ptr, max_value, label_list, stream});
   }
-=======
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/code_handler.h
   ExprRef AclrtLaunchKernelV2(Arg func_handle, Arg block_dim, Arg args, Arg args_size, Arg config, Arg stream) const {
     return ast_.Call("aclrtLaunchKernelV2", {func_handle, block_dim, args, args_size, config, stream});
   }

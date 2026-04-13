@@ -15,13 +15,8 @@
 namespace ge {
 class EndGraphTaskCodeBuilder : public TaskCodeBuilder {
  public:
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/end_graph_task_code_builder.h
   using TaskCodeBuilder::TaskCodeBuilder;
   Status Contribute(TaskSemanticContributeContext &context) override;
-=======
-  using TaskCodeHandler::TaskCodeHandler;
-  Status Contribute(const TaskSemanticContributeContext &context) override;
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/fe/fusion_start_task_code_handler.h
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
 };

@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-<<<<<<< HEAD:base/common/om2/codegen/task_code_builder/rts/stream_switch_task_code_builder.cc
 #include "stream_switch_task_code_builder.h"
 
 #include "common/om2/codegen/task_code_builder_factory.h"
@@ -96,19 +95,6 @@ Status StreamSwitchTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &it
           ChkRt(RtStreamSwitchEx(input_ptr, cond, value_ptr, true_stream, stream, data_type)),
           ast_.Return("ACL_SUCCESS"),
       }));
-=======
-#include "stream_switch_task_code_handler.h"
-#include "common/om2/codegen/handler/task_code_handler_factory.h"
-
-namespace ge {
-Status StreamSwitchTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items) {
-  (void)items;
-  return SUCCESS;
-}
-
-Status StreamSwitchTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &items) {
-  (void)items;
->>>>>>> parent of 05e81af2c... add control task for om2:base/common/om2/codegen/handler/task_code_handler/rts/stream_switch_task_code_handler.cc
   return SUCCESS;
 }
 
