@@ -68,6 +68,18 @@ enum class TensorType : std::uint8_t {
     OUTPUT_TENSOR_TYPE
 };
 
+const std::unordered_set<aclmdlConfigAttr> kOm2SupportedLoadConfigOpts = {
+    ACL_MDL_PRIORITY_INT32,
+    ACL_MDL_LOAD_TYPE_SIZET,
+    ACL_MDL_PATH_PTR,
+    ACL_MDL_MEM_ADDR_PTR,
+    ACL_MDL_MEM_SIZET,
+    ACL_MDL_WEIGHT_ADDR_PTR,
+    ACL_MDL_WEIGHT_SIZET,
+    ACL_MDL_WORKSPACE_ADDR_PTR,
+    ACL_MDL_WORKSPACE_SIZET
+};
+
 aclError aclmdlCheckQueueParam(const uint32_t *const inputQ, const size_t inputQNum, const uint32_t *const outputQ,
                                 const size_t outputQNum) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(inputQ);
@@ -116,6 +128,18 @@ aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
     loadArgs.device_id = deviceId;
     return ACL_SUCCESS;
 }
+
+aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle* handle) {
+    ACL_REQUIRES_NOT_NULL(handle);
+    for (const aclmdlConfigAttr& attr : handle->attrState) {
+        if (kOm2SupportedLoadConfigOpts.find(attr) == kOm2SupportedLoadConfigOpts.end()) {
+            ACL_LOG_ERROR("[Check][ConfigOpt]config opt [%d] is not supported in om2",  static_cast<int>(attr));
+            return ACL_ERROR_INVALID_PARAM;
+        }
+    }
+    return ACL_SUCCESS;
+}
+
 }
 
 aclmdlDesc *aclmdlCreateDescImpl()
@@ -3520,6 +3544,10 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
             bool isSupportOm2 = false;
             ACL_REQUIRES_OK(gert::IsOm2Model(handle->loadPath.c_str(), isSupportOm2));
             if (isSupportOm2) {
+                const aclError ret = CheckOm2UserLoadConfigOptValid(handle);
+                if (ret != ACL_SUCCESS) {
+                    return ret;
+                }
                 const auto loadArgs = ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, nullptr, file_constant_mems);
                 return acl::Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, loadArgs);
             }
@@ -3538,6 +3566,10 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
             bool isSupportOm2 = false;
             ACL_REQUIRES_OK(gert::IsOm2Model(handle->loadPath.c_str(), isSupportOm2));
             if (isSupportOm2) {
+                const aclError ret = CheckOm2UserLoadConfigOptValid(handle);
+                if (ret != ACL_SUCCESS) {
+                    return ret;
+                }
                 const auto loadArgs = ConstructOm2ModelLoadArg(handle->workPtr, handle->workSize, handle->weightPtr,
                     handle->weightSize, nullptr, file_constant_mems);
                 return acl::Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, loadArgs);
@@ -3558,6 +3590,10 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
             bool isSupportOm2 = false;
             ACL_REQUIRES_OK(gert::IsOm2Model(handle->mdlAddr, handle->mdlSize, isSupportOm2));
             if (isSupportOm2) {
+                const aclError ret = CheckOm2UserLoadConfigOptValid(handle);
+                if (ret != ACL_SUCCESS) {
+                    return ret;
+                }
                 const auto loadArgs = ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, nullptr, file_constant_mems);
                 return acl::Om2ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, modelId, loadArgs);
             }
@@ -3579,6 +3615,10 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
             bool isSupportOm2 = false;
             ACL_REQUIRES_OK(gert::IsOm2Model(handle->mdlAddr, handle->mdlSize, isSupportOm2));
             if (isSupportOm2) {
+                const aclError ret = CheckOm2UserLoadConfigOptValid(handle);
+                if (ret != ACL_SUCCESS) {
+                    return ret;
+                }
                 const auto loadArgs = ConstructOm2ModelLoadArg(handle->workPtr, handle->workSize, handle->weightPtr,
                     handle->weightSize, nullptr, file_constant_mems);
                 return acl::Om2ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, modelId, loadArgs);
@@ -3599,6 +3639,14 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
                 ACL_SUCCESS) {
                 return ACL_ERROR_INVALID_PARAM;
             }
+
+            bool isSupportOm2 = false;
+            ACL_REQUIRES_OK(gert::IsOm2Model(handle->loadPath.c_str(), isSupportOm2));
+            if (isSupportOm2) {
+                ACL_LOG_INNER_ERROR("[Load][Model]model load type[%zu] is not supported in om2", handle->mdlLoadType);
+                return ACL_ERROR_INVALID_PARAM;
+            }
+
             std::vector<uint32_t> inputQVec(handle->inputQ, handle->inputQ + handle->inputQNum);
             std::vector<uint32_t> outputQVec(handle->outputQ, handle->outputQ + handle->outputQNum);
             ge::ModelQueueArg args{std::move(inputQVec), std::move(outputQVec),
@@ -3611,6 +3659,14 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
                 ACL_SUCCESS) {
                 return ACL_ERROR_INVALID_PARAM;
             }
+
+            bool isSupportOm2 = false;
+            ACL_REQUIRES_OK(gert::IsOm2Model(handle->loadPath.c_str(), isSupportOm2));
+            if (isSupportOm2) {
+                ACL_LOG_INNER_ERROR("[Load][Model] model load type[%zu] is not supported in om2", handle->mdlLoadType);
+                return ACL_ERROR_INVALID_PARAM;
+            }
+
             std::vector<uint32_t> inputQVec(handle->inputQ, handle->inputQ + handle->inputQNum);
             std::vector<uint32_t> outputQVec(handle->outputQ, handle->outputQ + handle->outputQNum);
             ge::ModelQueueArg que_args{std::move(inputQVec), std::move(outputQVec),
