@@ -28,6 +28,9 @@ using namespace testing;
 using namespace std;
 using namespace acl;
 
+ge::Status IsNotOm2ModelFromFile(const char *file_path, bool &is_support);
+ge::Status IsNotOm2ModelFromData(const void *data, size_t size, bool &is_support);
+
 class UTEST_ACL_Model : public testing::Test {
 public:
     UTEST_ACL_Model()
@@ -38,6 +41,10 @@ protected:
     void SetUp() override
     {
         MockFunctionTest::aclStubInstance().ResetToDefaultMock();
+        ON_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_))
+            .WillByDefault(Invoke(IsNotOm2ModelFromFile));
+        ON_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_, testing::_))
+            .WillByDefault(Invoke(IsNotOm2ModelFromData));
     }
     void TearDown() override
     {
@@ -352,6 +359,19 @@ ge::Status IsOm2ModelFromData(const void *data, size_t size, bool &is_support) {
   return ge::SUCCESS;
 }
 
+ge::Status IsNotOm2ModelFromFile(const char *file_path, bool &is_support) {
+  (void)file_path;
+  is_support = false;
+  return ge::SUCCESS;
+}
+
+ge::Status IsNotOm2ModelFromData(const void *data, size_t size, bool &is_support) {
+  (void)data;
+  (void)size;
+  is_support = false;
+  return ge::SUCCESS;
+}
+
 ge::Status LoadOm2DataFromFileSuccess(const std::string &model_path, ge::ModelData &model_data) {
     (void) model_path;
     model_data.model_data = new (std::nothrow) uint8_t[100];
@@ -363,18 +383,39 @@ ge::Status LoadOm2DataFromFileFail(const std::string &model_path, ge::ModelData 
     (void) model_data;
     return ge::FAILED;
 }
-std::unique_ptr<gert::Om2ModelExecutor> LoadOm2ExecutorFromDataSuccess(ge::ModelData &model_data, 
+std::unique_ptr<gert::Om2ModelExecutor> LoadOm2ExecutorFromDataSuccess(ge::ModelData &model_data,
+                                                                       const gert::Om2ModelLoadArg &load_arg,
                                                                        ge::graphStatus &error_code) {
     (void) model_data;
+    (void) load_arg;
     auto executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
     error_code = ge::GRAPH_SUCCESS;
     return executor;
 }
-std::unique_ptr<gert::Om2ModelExecutor> LoadOm2ExecutorFromDataFail(ge::ModelData &model_data, 
+std::unique_ptr<gert::Om2ModelExecutor> LoadOm2ExecutorFromDataFail(ge::ModelData &model_data,
+                                                                    const gert::Om2ModelLoadArg &load_arg,
                                                                     ge::graphStatus &error_code) {
     (void) model_data;
+    (void) load_arg;
     error_code = ge::GRAPH_FAILED;
     return nullptr;
+}
+
+std::unique_ptr<gert::Om2ModelExecutor> LoadOm2ExecutorFromDataCheckLoadArg(ge::ModelData &model_data,
+                                                                             const gert::Om2ModelLoadArg &load_arg,
+                                                                             ge::graphStatus &error_code) {
+    (void) model_data;
+    if (load_arg.work_ptr != reinterpret_cast<void *>(0x1) || load_arg.work_size != 1U ||
+        load_arg.weight_ptr != reinterpret_cast<void *>(0x1) || load_arg.weight_size != 1U ||
+        load_arg.file_constant_mems.size() != 2U ||
+        load_arg.file_constant_mems[0].file_name != "fileconstant1.bin" ||
+        load_arg.file_constant_mems[1].file_name != "fileconstant2.bin") {
+        error_code = ge::GRAPH_FAILED;
+        return nullptr;
+    }
+    auto executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
+    error_code = ge::GRAPH_SUCCESS;
+    return executor;
 }
 
 TEST_F(UTEST_ACL_Model, aclmdlGetOpAttr)
@@ -731,7 +772,7 @@ TEST_F(UTEST_ACL_Model, aclmdlLoadFromFile_Ok_LoadOm2Model)
     // Case 1: Load OM2 model from file successfully
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2DataFromFile(_, _))
         .WillOnce(Invoke(LoadOm2DataFromFileSuccess));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _, _))
         .WillOnce(Invoke(LoadOm2ExecutorFromDataSuccess));
     auto ret = aclmdlLoadFromFile(modelPath, &modelId);
     EXPECT_EQ(ret, ACL_SUCCESS);
@@ -745,7 +786,7 @@ TEST_F(UTEST_ACL_Model, aclmdlLoadFromFile_Ok_LoadOm2Model)
     // Case 3: Load OM2 model from file - LoadOm2ExecutorFromData fails with error
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2DataFromFile(_, _))
         .WillOnce(Invoke(LoadOm2DataFromFileSuccess));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _, _))
         .WillOnce(Invoke(LoadOm2ExecutorFromDataFail));
     ret = aclmdlLoadFromFile(modelPath, &modelId);
     EXPECT_NE(ret, ACL_SUCCESS);
@@ -760,16 +801,51 @@ TEST_F(UTEST_ACL_Model, aclmdlLoadFromMem_Ok_LoadOm2Model)
         .WillRepeatedly(Invoke(IsOm2ModelFromData));
     
     // Case 1: Load OM2 model from memory successfully
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _, _))
         .WillOnce(Invoke(LoadOm2ExecutorFromDataSuccess));
     auto ret = aclmdlLoadFromMem(om2ModelData, sizeof(om2ModelData), &modelId);
     EXPECT_EQ(ret, ACL_SUCCESS);
     
     // Case 2: Load OM2 model from memory - LoadOm2ExecutorFromData fails with error
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _, _))
         .WillOnce(Invoke(LoadOm2ExecutorFromDataFail));
     ret = aclmdlLoadFromMem(om2ModelData, sizeof(om2ModelData), &modelId);
     EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(UTEST_ACL_Model, aclmdlLoadWithConfig_Ok_LoadOm2Model) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+    uint32_t modelId = 1U;
+    ge::ModelFileHeader head;
+    head.version = ge::MODEL_VERSION + 1U;
+    void *mdl_addr = static_cast<void *>(&head);
+    size_t mdl_size = sizeof(head);
+    void *work_ptr = reinterpret_cast<void *>(0x1);
+    size_t work_size = 1U;
+    void *weight_ptr = reinterpret_cast<void *>(0x1);
+    size_t weight_size = 1U;
+    const char *load_path = "/fake/om2_model.om2";
+
+    ASSERT_EQ(aclmdlSetConfigOpt(handle, ACL_MDL_PATH_PTR, &load_path, sizeof(load_path)), ACL_SUCCESS);
+    ASSERT_EQ(aclmdlSetConfigOpt(handle, ACL_MDL_MEM_ADDR_PTR, &mdl_addr, sizeof(mdl_addr)), ACL_SUCCESS);
+    ASSERT_EQ(aclmdlSetConfigOpt(handle, ACL_MDL_MEM_SIZET, &mdl_size, sizeof(mdl_size)), ACL_SUCCESS);
+    ASSERT_EQ(aclmdlSetConfigOpt(handle, ACL_MDL_WORKSPACE_ADDR_PTR, &work_ptr, sizeof(work_ptr)), ACL_SUCCESS);
+    ASSERT_EQ(aclmdlSetConfigOpt(handle, ACL_MDL_WORKSPACE_SIZET, &work_size, sizeof(work_size)), ACL_SUCCESS);
+    ASSERT_EQ(aclmdlSetConfigOpt(handle, ACL_MDL_WEIGHT_ADDR_PTR, &weight_ptr, sizeof(weight_ptr)), ACL_SUCCESS);
+    ASSERT_EQ(aclmdlSetConfigOpt(handle, ACL_MDL_WEIGHT_SIZET, &weight_size, sizeof(weight_size)), ACL_SUCCESS);
+
+    size_t load_type = ACL_MDL_LOAD_FROM_MEM_WITH_MEM;
+    ASSERT_EQ(aclmdlSetConfigOpt(handle, ACL_MDL_LOAD_TYPE_SIZET, &load_type, sizeof(load_type)), ACL_SUCCESS);
+    ASSERT_EQ(aclmdlSetExternalWeightAddress(handle, "fileconstant1.bin", reinterpret_cast<void *>(0x2), 1024U), ACL_SUCCESS);
+    ASSERT_EQ(aclmdlSetExternalWeightAddress(handle, "fileconstant2.bin", reinterpret_cast<void *>(0x3), 2048U), ACL_SUCCESS);
+
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _, _))
+        .WillRepeatedly(Invoke(IsOm2ModelFromData));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _, _))
+        .WillOnce(Invoke(LoadOm2ExecutorFromDataCheckLoadArg));
+    EXPECT_EQ(aclmdlLoadWithConfig(handle, &modelId), ACL_SUCCESS);
+    EXPECT_EQ(aclmdlDestroyConfigHandle(handle), ACL_SUCCESS);
 }
 
 TEST_F(UTEST_ACL_Model, aclmdlLoadFromFileWithMemRTV2)
@@ -1026,6 +1102,32 @@ TEST_F(UTEST_ACL_Model, aclmdlQuerySizeFromMem)
         .WillOnce(Return((PARAM_INVALID)));
     ret = aclmdlQuerySizeFromMem(model, 1, &memSize, &weightSize);
     EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(UTEST_ACL_Model, aclmdlQuerySize_Ok_Om2Model) {
+    const char *fileName = "/fake/om2_model.om2";
+    size_t workSize = 0U;
+    size_t weightSize = 0U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _))
+        .WillRepeatedly(Invoke(IsOm2ModelFromFile));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), GetOm2MemAndWeightSize(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(2048U), SetArgReferee<2>(1024U), Return(ge::SUCCESS)));
+    EXPECT_EQ(aclmdlQuerySize(fileName, &workSize, &weightSize), ACL_SUCCESS);
+    EXPECT_EQ(workSize, 2048U);
+    EXPECT_EQ(weightSize, 1024U);
+}
+
+TEST_F(UTEST_ACL_Model, aclmdlQuerySizeFromMem_Ok_Om2Model) {
+    uint8_t om2ModelData[] = {0x50, 0x4B, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00};
+    size_t workSize = 0U;
+    size_t weightSize = 0U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _, _))
+        .WillRepeatedly(Invoke(IsOm2ModelFromData));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), GetOm2MemAndWeightSize(_, _, _, _))
+        .WillOnce(DoAll(SetArgReferee<2>(2048U), SetArgReferee<3>(1024U), Return(ge::SUCCESS)));
+    EXPECT_EQ(aclmdlQuerySizeFromMem(om2ModelData, sizeof(om2ModelData), &workSize, &weightSize), ACL_SUCCESS);
+    EXPECT_EQ(workSize, 2048U);
+    EXPECT_EQ(weightSize, 1024U);
 }
 
 TEST_F(UTEST_ACL_Model, aclmdlExecute)
