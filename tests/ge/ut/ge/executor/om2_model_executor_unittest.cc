@@ -190,6 +190,26 @@ bool CheckConst0(void **constants) {
   return *(static_cast<unsigned char *>(constants[0])) == expect;
 }
 
+bool CheckConst0Ptr(void **constants) {
+  const char *mode = std::getenv("OM2_EXPECT_CONST0_PTR_MODE");
+  if ((mode == nullptr) || (mode[0] == '\0')) {
+    return true;
+  }
+  if ((constants == nullptr) || (constants[0] == nullptr)) {
+    return false;
+  }
+  const std::string mode_str(mode);
+  if (mode_str == "EQUAL") {
+    const char *value = std::getenv("OM2_EXPECT_CONST0_PTR_VALUE");
+    if (value == nullptr) {
+      return false;
+    }
+    const auto expect_ptr = reinterpret_cast<void *>(std::stoull(value, nullptr, 16));
+    return constants[0] == expect_ptr;
+  }
+  return false;
+}
+
 bool CheckConstByIndex(void **constants, size_t index, const char *mode_env, const char *value_env) {
   const char *mode = std::getenv(mode_env);
   if ((mode == nullptr) || (mode[0] == '\0')) {
@@ -212,7 +232,7 @@ extern "C" int Om2ModelCreate(void **model_handle, const char **, const void **,
   if (model_handle == nullptr) {
     return 1;
   }
-  if (!CheckWorkPtr(work_ptr) || !CheckConst0(constants) ||
+  if (!CheckWorkPtr(work_ptr) || !CheckConst0(constants) || !CheckConst0Ptr(constants) ||
       !CheckConstByIndex(constants, 1U, "OM2_EXPECT_CONST1_MODE", "OM2_EXPECT_CONST1_FIRST_BYTE") ||
       !CheckConstByIndex(constants, 2U, "OM2_EXPECT_CONST2_MODE", "OM2_EXPECT_CONST2_FIRST_BYTE")) {
     return 1;
@@ -391,6 +411,8 @@ class Om2ModelExecutorUt : public testing::Test {
     unsetenv("OM2_EXPECT_WORK_PTR_VALUE");
     unsetenv("OM2_EXPECT_CONST0_MODE");
     unsetenv("OM2_EXPECT_CONST0_FIRST_BYTE");
+    unsetenv("OM2_EXPECT_CONST0_PTR_MODE");
+    unsetenv("OM2_EXPECT_CONST0_PTR_VALUE");
     unsetenv("OM2_EXPECT_CONST1_MODE");
     unsetenv("OM2_EXPECT_CONST1_FIRST_BYTE");
     unsetenv("OM2_EXPECT_CONST2_MODE");
@@ -402,6 +424,8 @@ class Om2ModelExecutorUt : public testing::Test {
     unsetenv("OM2_EXPECT_WORK_PTR_VALUE");
     unsetenv("OM2_EXPECT_CONST0_MODE");
     unsetenv("OM2_EXPECT_CONST0_FIRST_BYTE");
+    unsetenv("OM2_EXPECT_CONST0_PTR_MODE");
+    unsetenv("OM2_EXPECT_CONST0_PTR_VALUE");
     unsetenv("OM2_EXPECT_CONST1_MODE");
     unsetenv("OM2_EXPECT_CONST1_FIRST_BYTE");
     unsetenv("OM2_EXPECT_CONST2_MODE");
@@ -754,6 +778,8 @@ TEST_F(Om2ModelExecutorUt, load_ok_with_internal_work_ptr_and_external_device_we
   ASSERT_EQ(setenv("OM2_EXPECT_WORK_PTR_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "1", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_PTR_MODE", "EQUAL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_PTR_VALUE", PtrToHexString(load_arg.weight_ptr).c_str(), 1), 0);
   EXPECT_EQ(executor.Load(model_data_holder.model_data, load_arg), SUCCESS);
 }
 
@@ -846,6 +872,8 @@ TEST_F(Om2ModelExecutorUt, load_ok_with_mixed_consts_and_external_resources) {
   ASSERT_EQ(setenv("OM2_EXPECT_WORK_PTR_VALUE", PtrToHexString(load_arg.work_ptr).c_str(), 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST0_FIRST_BYTE", "1", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_PTR_MODE", "EQUAL", 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_CONST0_PTR_VALUE", PtrToHexString(load_arg.weight_ptr).c_str(), 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST1_MODE", "NON_NULL", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST1_FIRST_BYTE", "81", 1), 0);
   ASSERT_EQ(setenv("OM2_EXPECT_CONST2_MODE", "NON_NULL", 1), 0);
