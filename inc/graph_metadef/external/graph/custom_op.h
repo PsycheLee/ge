@@ -60,7 +60,7 @@ class ShapeInferOp : virtual public BaseCustomOp {
    * @param ctx 数据类型推理上下文，可通过上下文获取输入张量数据类型，设置输出张量数据类型等
    * @return 状态码
    */
-  virtual graphStatus InferShapeType(gert::InferDataTypeContext *ctx) = 0;
+  virtual graphStatus InferDataType(gert::InferDataTypeContext *ctx) = 0;
 };
 
 using BaseOpCreator = std::function<std::unique_ptr<BaseCustomOp>()>;

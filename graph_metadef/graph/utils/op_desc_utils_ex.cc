@@ -177,6 +177,21 @@ std::vector<void *> GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &ou
   return outputs;
 }
 
+ge::graphStatus UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferShapeContext *infer_shape_ctx) {
+  for (size_t index = 0UL; index < op_desc->GetOutputsSize(); index++) {
+    auto &dst_out_shape = op_desc->MutableOutputDesc(static_cast<size_t>(index))->MutableShape();
+    const auto *shape = infer_shape_ctx->GetOutputShape(index);
+    GE_ASSERT_NOTNULL(shape);
+    dst_out_shape.SetDimNum(shape->GetDimNum());
+    for (size_t dim = 0UL; dim < shape->GetDimNum(); dim++) {
+      (void)dst_out_shape.SetDim(dim, shape->GetDim(dim));
+    }
+    op_desc->MutableOutputDesc(static_cast<uint32_t>(index))->SetOriginShape(dst_out_shape);
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+
 graphStatus CallShapeInferOp(ShapeInferOp *shape_infer_op, const OpDescPtr &op_desc, Operator &op) {
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
@@ -204,14 +219,21 @@ graphStatus CallShapeInferOp(ShapeInferOp *shape_infer_op, const OpDescPtr &op_d
   auto infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(kernel_context_holder.context_);
   const graphStatus infer_shape_ret = shape_infer_op->InferShape(infer_shape_ctx);
   GE_CHK_STATUS_RET(infer_shape_ret, "[Check][InferShape] result failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), infer_shape_ret);
+  GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutShape(op_desc, infer_shape_ctx),
+                      "UpdateOpDescOutShape failed, OutputShape is nullptr. op_desc[%s]",
+                      op_desc->GetName().c_str());
   std::vector<void *> inputs;
   std::vector<void *> outputs;
   ConstructDataTypeContextInputs(op_desc, inputs);
   ConstructDataTypeContextOutputs(op_desc, outputs);
   const auto kernel_context_holder1 = gert::KernelRunContextBuilder().Inputs(inputs).Outputs(outputs).Build(op_desc);
   const auto kernel_context = reinterpret_cast<gert::InferDataTypeContext *>(kernel_context_holder1.context_);
-  const graphStatus infer_shape_type_ret  = shape_infer_op->InferShapeType(kernel_context);
+  const graphStatus infer_shape_type_ret  = shape_infer_op->InferDataType(kernel_context);
   GE_CHK_STATUS_RET(infer_shape_type_ret, "[Check][InferDataType] result failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), infer_shape_type_ret);
+  for (size_t i = 0UL; i < op_desc->GetOutputsSize(); i++) {
+    const auto &out_desc = op_desc->MutableOutputDesc(static_cast<size_t>(i));
+    out_desc->SetDataType(kernel_context->GetOutputDataType(i));
+  }
   return GRAPH_SUCCESS;
 }
 
@@ -224,6 +246,8 @@ graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator
   if (shape_infer_op != nullptr) {
     return CallShapeInferOp(shape_infer_op, op_desc, op);
   }
+  // todo 自定义算子和内置算子重名时，需要静默掉内置算子的 InferDataType 和 InferShape 函数，不使用内置算子的InferDataType 和 InferShape（期望方案）
+  // 当前自定义算子和内置算子重名时，未静默掉内置算子的 InferDataType 和 InferShape 函数，若内置算子的 InferDataType 和 InferShape 存在则直接使用（当前方案）
   const auto is_infer_shape_v2_registered_func = OperatorFactoryImpl::GetIsInferShapeV2RegisteredFunc();
   if ((is_infer_shape_v2_registered_func != nullptr) && is_infer_shape_v2_registered_func(op_desc))  {
     GELOGI("[Call][InferFunc] call V2 func for op [%s][%s]", op_desc->GetNamePtr(), op_desc->GetTypePtr());
