@@ -82,7 +82,6 @@ void AxesReorderTilingCodeGenImpl::ConfigureSolverPassManagerCommon(SolverPassMa
 }
 
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
-  tiling_head_.AddLine("#include \"tiling_solver_class.h\"");
   if (config_.enable_autofuse_pgo) {
     std::string pgo_solver_head = SolverPassManager::GenAxesReorderPgoClassesHead(config_.pgo_step_max);
     tiling_head_.AddLine(pgo_solver_head);

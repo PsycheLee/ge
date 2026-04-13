@@ -1087,9 +1087,7 @@ enum class PipeType : uint8_t {
  
  ge::Status TilingCodeGenImpl::GenCommonFrameWork() {
    GE_ASSERT_SUCCESS(GenToolFuncs(), "Generate tool funcs failed.");
-   if (!UseStableSolverHeaders()) {
-     GE_ASSERT_SUCCESS(GenCommonStruct());
-   }
+   GE_ASSERT_SUCCESS(GenCommonStruct());
    GE_ASSERT_TRUE(!tiling_model_info_.empty(), "Tiling model info should not be empty.");
    GE_ASSERT_SUCCESS(GenSolverBaseClass(), "Generate base class failed.");
    return ge::SUCCESS;
@@ -2605,10 +2603,16 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    }
    // 2、生成公共的TilingFunc代码
    GE_ASSERT_SUCCESS(GenMacroInclude(), "Generate macro include failed.");
+   if (UseStableSolverHeaders()) {
+     tiling_head_.AddLine("#include \"tiling_solver_class.h\"");
+   }
    tiling_head_.AddLine("namespace optiling{};");
    tiling_head_.AddLine("using namespace optiling;");
    tiling_head_.AddLine("uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data);");
    tiling_head_.AddLine("namespace optiling {");
+  if (UseStableSolverHeaders()) {
+    tiling_head_.AddLine("using namespace att;");
+  }
    tiling_func_.AddLine("namespace optiling {");
    // 支持二次Tiling：在第一个namespace optiling中extern声明全局变量（定义在GenTilingTail中）
    // PGO场景不需要此全局变量声明
