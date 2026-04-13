@@ -26,6 +26,7 @@ DOWNLOAD_LIST=(
     "https://gitcode.com/cann-src-third-party/makeself/releases/download/release-2.5.0-patch1.0/makeself-release-2.5.0-patch1.tar.gz makeself"
     "https://gitcode.com/cann-src-third-party/mockcpp/releases/download/v2.7-h1/mockcpp-2.7.tar.gz mockcpp-2.7"
     "https://gitcode.com/cann-src-third-party/libseccomp/releases/download/v2.5.4/libseccomp-2.5.4.tar.gz libseccomp-2.5.4"
+    "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-001.tar.gz cann-cmake"
     # Example:
     # "https://example.com/xxx.tar.gz xxx"
 )

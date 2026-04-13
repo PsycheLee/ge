@@ -49,5 +49,26 @@ process_file "makeself-release-2.5.0-patch1.tar.gz" "makeself"
 process_file "mockcpp-2.7.tar.gz" "mockcpp-2.7"
 process_file "libseccomp-2.5.4.tar.gz" "libseccomp-2.5.4"
 
+# reverse_move_file $dir_name $file_name
+# Reverse operation: move file from subdirectory to parent directory
+reverse_move_file() {
+    local dir_name=$1
+    local file_name=$2
+
+    if [ -d "${dir_name}" ]; then
+        if [ -f "${dir_name}/${file_name}" ]; then
+            mv "${dir_name}/${file_name}" "./"
+            echo "[Third part prepare] info: ${file_name} moved from ${dir_name} to parent directory, success."
+        else
+            echo "[Third part prepare] info: ${file_name} not found in ${dir_name}, skip."
+        fi
+        rm -rf "${dir_name}"
+    else
+        echo "[Third part prepare] info: ${dir_name} directory not found, skip."
+    fi
+}
+
+reverse_move_file "cann-cmake" "cmake-master-001.tar.gz"
+
 echo "[Third part prepare] finish."
 exit 0
