@@ -42,8 +42,8 @@ namespace ge {
 namespace fusion {
 namespace py = pybind11;
 namespace {
-constexpr const char *kBridgeModuleName = "ge.pass._bridge";
-constexpr const char *kPassModuleName = "ge.pass";
+constexpr const char *kBridgeModuleName = "ge.passes._bridge";
+constexpr const char *kPassModuleName = "ge.passes";
 constexpr const char *kPassKindFusionBase = "fusion_base";
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
 
