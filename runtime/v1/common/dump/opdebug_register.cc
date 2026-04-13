@@ -22,10 +22,7 @@ std::map<aclrtStream, uint32_t>  OpdebugRegister::stream_ref_count_;
 
 OpDebugTask::~OpDebugTask() {
   if (op_debug_addr_ != nullptr) {
-    auto acl_ret = aclrtFree(op_debug_addr_);
-    if (acl_ret != ACL_SUCCESS) {
-      GELOGW("aclrtFree failed in OpDebugTask destructor, ret: 0x%X", acl_ret);
-    }
+    GE_CHK_RT(aclrtFree(op_debug_addr_));
     op_debug_addr_ = nullptr;
   }
 }
@@ -126,13 +123,6 @@ void OpdebugRegister::UnregisterDebugForStream(aclrtStream const stream) {
       GE_CHK_RT(rtDebugUnRegisterForStream(stream));
       const auto iter = op_debug_tasks_.find(stream);
       if (iter != op_debug_tasks_.end()) {
-        if (iter->second->op_debug_addr_ != nullptr) {
-          auto acl_ret = aclrtFree(iter->second->op_debug_addr_);
-          if (acl_ret != ACL_SUCCESS) {
-            GELOGW("aclrtFree failed for op_debug_addr_, ret: 0x%X", acl_ret);
-          }
-          iter->second->op_debug_addr_ = nullptr;
-        }
         (void)op_debug_tasks_.erase(iter);
       }
     }
