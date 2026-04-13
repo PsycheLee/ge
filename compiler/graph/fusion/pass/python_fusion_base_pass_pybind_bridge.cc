@@ -141,24 +141,6 @@ class PythonFusionBasePassPybindBridge {
     }
   }
 
-  void FinalizeInterpreter() {
-    if (Py_IsInitialized() == 0) {
-      return;
-    }
-    {
-      py::gil_scoped_acquire gil;
-      try {
-        // 在解释器终结前释放 bridge_module_ 的 Python 引用，避免 finalize 后再触发对象析构。
-        bridge_module_ = py::object();
-      } catch (const py::error_already_set &err) {
-        GELOGW("Clear bridge module failed: %s", err.what());
-      }
-    }
-    // 注意：gil_scoped_acquire 必须先析构，再调用 finalize_interpreter，
-    // 否则 pybind11 在释放 GIL 状态时可能访问已释放的 Python 线程状态。
-    py::finalize_interpreter();
-  }
-
   void *CreateHolder(const PythonPassDescriptor &pass_desc) {
     if (EnsureBridgeReady() != SUCCESS) {
       GELOGW("Prepare python bridge failed when creating holder.");
@@ -229,8 +211,10 @@ class PythonFusionBasePassPybindBridge {
       try {
         py::initialize_interpreter();
       } catch (const std::exception &err) {
-        GELOGE(FAILED, "Initialize python interpreter failed: %s", err.what());
-        return FAILED;
+        // Python 解释器初始化失败，说明没有 Python 环境
+        // 静默返回成功，认为不需要加载 Python pass
+        GELOGI("Python interpreter not available, skip loading Python passes: %s", err.what());
+        return SUCCESS;
       }
     }
     py::gil_scoped_acquire gil;
@@ -238,8 +222,10 @@ class PythonFusionBasePassPybindBridge {
       SyncProcessEnvToPythonUnlocked();
       EnsureBridgeModuleUnlocked();
     } catch (const py::error_already_set &err) {
-      GELOGE(FAILED, "Prepare python bridge module failed: %s", err.what());
-      return FAILED;
+      // Python 模块导入失败，说明没有 GE Python 环境
+      // 静默返回成功，认为不需要加载 Python pass
+      GELOGI("GE Python module not available, skip loading Python passes: %s", err.what());
+      return SUCCESS;
     }
     return SUCCESS;
   }
@@ -376,10 +362,6 @@ Status RegisterFusionBasePassesFromBridge(const PythonFusionBasePassRegistrar *r
 void ResetPythonFusionBasePassBridgeState() {
   PythonFusionBasePassPybindBridge::GetInstance().ResetBridgeState();
 }
-
-void FinalizePythonInterpreter() {
-  PythonFusionBasePassPybindBridge::GetInstance().FinalizeInterpreter();
-}
 }  // namespace fusion
 }  // namespace ge
 
@@ -388,7 +370,6 @@ extern "C" const ge::fusion::PythonFusionBasePassBridgeApi *GeGetPythonFusionBas
       ge::fusion::kPythonFusionBasePassBridgeAbiVersion,
       &ge::fusion::RegisterFusionBasePassesFromBridge,
       &ge::fusion::ResetPythonFusionBasePassBridgeState,
-      &ge::fusion::FinalizePythonInterpreter,
   };
   return &kBridgeApi;
 }
