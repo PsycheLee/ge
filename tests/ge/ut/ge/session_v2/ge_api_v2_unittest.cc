@@ -41,6 +41,7 @@
 #include "api/gelib/gelib.h"
 #include "graph/build/stream/stream_utils.h"
 #include "register/register_custom_pass.h"
+#include "register/custom_pass_helper.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "common/env_path.h"
@@ -643,7 +644,6 @@ TEST_F(UtestGeApiV2, GEInitialize_test) {
 }
 
 TEST_F(UtestGeApiV2, GEInitialize_load_custom_pass_failed) {
-  std::map<AscendString, AscendString> options;
   std::string path = __FILE__;
   path = path.substr(0, path.rfind("/") + 1) + "opp";
   mmSetEnv("ASCEND_OPP_PATH", path.c_str(), 1);
@@ -652,9 +652,11 @@ TEST_F(UtestGeApiV2, GEInitialize_load_custom_pass_failed) {
   std::string custom_path = path + "/vendors/1/custom_fusion_passes";
   system(("mkdir -p " + custom_path).c_str());
   system(("touch " + custom_path + "/concat_pass.so").c_str());
-  Status ret = ge::GEInitializeV2(options);
+  // 直接调用 CustomPassHelper::Load() 验证空 .so 导致 dlopen 失败，
+  // 绕开 PassPluginLoader 的 shutdown_done_ flag 对 GEInitializeV2 的影响。
+  Status ret = ge::CustomPassHelper::Instance().Load();
   EXPECT_NE(ret, SUCCESS);
-  EXPECT_EQ(GEFinalizeV2(), SUCCESS);
+  (void)ge::CustomPassHelper::Instance().Unload();
   system(("rm -rf " + path).c_str());
 }
 

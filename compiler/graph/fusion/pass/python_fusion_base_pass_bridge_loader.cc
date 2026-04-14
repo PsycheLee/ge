@@ -89,19 +89,24 @@ class PythonFusionBasePassBridgeLoader {
 
   void ShutdownForProcess() {
     std::lock_guard<std::mutex> lock(mutex_);
+    GELOGI("[PythonPass] BridgeLoader::ShutdownForProcess begin, api=%p, handle=%p.", api_, handle_);
     if ((api_ != nullptr) && (api_->shutdown_bridge != nullptr)) {
+      GELOGI("[PythonPass] BridgeLoader calling api_->shutdown_bridge().");
       api_->shutdown_bridge();
+      GELOGI("[PythonPass] BridgeLoader api_->shutdown_bridge() done.");
     }
     // 进程级 shutdown 后再显式 dlclose bridge so，
     // 既满足资源释放要求，也避免每轮业务 Unload 都热卸载 bridge。
     api_ = nullptr;
     if (handle_ != nullptr) {
+      GELOGI("[PythonPass] BridgeLoader dlclose bridge so [%s].", loaded_path_.c_str());
       if (dlclose(handle_) != 0) {
         GELOGW("Close python fusion base bridge library failed: %s", dlerror());
       }
       handle_ = nullptr;
     }
     loaded_path_.clear();
+    GELOGI("[PythonPass] BridgeLoader::ShutdownForProcess done.");
   }
 
  private:
