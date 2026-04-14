@@ -148,6 +148,18 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
         ChkStatus(AclrtBinaryUnLoad(bin_handle)),
     }));
   }
+  BuildReleaseResourcesMethodForControlTask(body, runtime);
+  auto i = ast_.Var("int", "i");
+  body.emplace_back(ChkStatus(AclmdlRIDestroy(model_handle_)));
+  body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < dev_ext_info_mem_ptrs_.Attr("size")(), ast_.PostInc(i), {
+      ast_.If(dev_ext_info_mem_ptrs_[i] != nullptr, {ChkStatus(AclrtFree(dev_ext_info_mem_ptrs_[i]))}),
+  }));
+  body.emplace_back(ast_.Return("ACL_SUCCESS"));
+  return ast_.DefineMethod("Om2Model", "ReleaseResources", {}, "aclError", body);
+}
+
+void ResourcesFileCodeGenerator::BuildReleaseResourcesMethodForControlTask(std::vector<BodyItem> &body,
+                                                                           const RuntimeResourceSemantic &runtime) {
   if (runtime.has_label_switch) {
     auto label = ast_.Var("auto &", "label");
     body.emplace_back(ast_.RangeFor(label, label_switch_label_list_, {
@@ -170,12 +182,5 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
                     }));
     body.emplace_back(label_goto_args_.Attr("clear")());
   }
-  auto i = ast_.Var("int", "i");
-  body.emplace_back(ChkStatus(AclmdlRIDestroy(model_handle_)));
-  body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < dev_ext_info_mem_ptrs_.Attr("size")(), ast_.PostInc(i), {
-      ast_.If(dev_ext_info_mem_ptrs_[i] != nullptr, {ChkStatus(AclrtFree(dev_ext_info_mem_ptrs_[i]))}),
-  }));
-  body.emplace_back(ast_.Return("ACL_SUCCESS"));
-  return ast_.DefineMethod("Om2Model", "ReleaseResources", {}, "aclError", body);
 }
 }  // namespace ge

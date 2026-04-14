@@ -96,6 +96,19 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
       ast_.Field("void **", "constants_"),
       ast_.Field("aclmdlRI", "model_handle_"),
   };
+  DealParamForOm2ModelClass(items, runtime);
+  items.push_back(ast_.Field("void *", "total_dev_mem_ptr_"));
+  items.push_back(ast_.Field("bool", "is_stream_list_bind_"));
+  items.push_back(ast_.Field("std::unordered_map<std::string, BinDataInfo>", "bin_info_map_"));
+  items.push_back(ast_.Field("Om2ArgsTable", "args_table_"));
+  items.push_back(ast_.Field("uint64_t *", "session_id_"));
+  items.push_back(ast_.Field("uint64_t", "kernel_id_"));
+  items.push_back(ast_.Field("std::vector<void *>", "dev_ext_info_mem_ptrs_"));
+  return ast_.Class("Om2Model", items);
+}
+
+void InterfaceFileCodeGenerator::DealParamForOm2ModelClass(std::vector<DeclNode *> &items,
+                                                           const RuntimeResourceSemantic &runtime) {
   if (runtime.kernel_bin_num > 0U) {
     items.push_back(ast_.Field("std::vector<aclrtBinHandle>", "bin_handles_"));
     items.push_back(ast_.Field("std::vector<aclrtFuncHandle>", "func_handles_"));
@@ -130,14 +143,6 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
       items.push_back(ast_.Field("std::map<uint32_t, aclrtLabelList>", "label_goto_ex_label_list_"));
     }
   }
-  items.push_back(ast_.Field("void *", "total_dev_mem_ptr_"));
-  items.push_back(ast_.Field("bool", "is_stream_list_bind_"));
-  items.push_back(ast_.Field("std::unordered_map<std::string, BinDataInfo>", "bin_info_map_"));
-  items.push_back(ast_.Field("Om2ArgsTable", "args_table_"));
-  items.push_back(ast_.Field("uint64_t *", "session_id_"));
-  items.push_back(ast_.Field("uint64_t", "kernel_id_"));
-  items.push_back(ast_.Field("std::vector<void *>", "dev_ext_info_mem_ptrs_"));
-  return ast_.Class("Om2Model", items);
 }
 
 std::vector<DeclNode *> InterfaceFileCodeGenerator::BuildExternalApiDecls() {

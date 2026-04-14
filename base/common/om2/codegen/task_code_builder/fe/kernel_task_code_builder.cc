@@ -551,24 +551,10 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       addr_gen_info.nodes.emplace_back(ast_.VarDecl("auto", semantic.symbol_hint, ast_.UInt(semantic.custom_value)));
       return SUCCESS;
     case AddrValueKind::kLevel1DescPtr: {
-      GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Level1 desc symbol hint is empty.");
-      GE_ASSERT_TRUE(semantic_.args_table_entry.has_value(),
-                     "[OM2] Args table entry is required for level1 desc render.");
-      GE_ASSERT_TRUE(semantic.level1_target_offset.has_value(),
-                     "[OM2] Level1 desc target offset is required for render.");
-      const auto host_args_offset = semantic_.args_table_entry->host_offset + *semantic.level1_target_offset;
-      auto symbol = ast_.Var("auto", semantic.symbol_hint);
-      addr_gen_info.nodes.emplace_back(
-          ast_.VarDecl(symbol, args_table_.Attr("GetDevArgAddr")(static_cast<int64_t>(host_args_offset))));
-      addr_gen_info.nodes.emplace_back(ChkNotNull(symbol));
-      return SUCCESS;
+      return BuildAddrGenInfoForLevel1DescPtr(semantic, addr_gen_info);
     }
     case AddrValueKind::kShapeInfoBuffer:
-      GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Shape info symbol hint is empty.");
-      GE_ASSERT_TRUE(semantic.shape_info.has_value(), "[OM2] Shape info semantic data is missing.");
-      addr_gen_info.nodes.emplace_back(
-          ast_.VarDecl("std::vector<int64_t>", semantic.symbol_hint, ast_.InitList(ConvertToArgs(*semantic.shape_info))));
-      return SUCCESS;
+      return BuildAddrGenInfoForShapeInfoBuffer(semantic, addr_gen_info);
     default:
       REPORT_INNER_ERR_MSG("E19999", "Unsupported addr semantic kind %d in render stage.",
                            static_cast<int32_t>(semantic.kind));
@@ -576,6 +562,30 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
              static_cast<int32_t>(semantic.kind));
       return FAILED;
   }
+}
+
+Status KernelTaskCodeBuilder::BuildAddrGenInfoForLevel1DescPtr(const AddrSemantic &semantic,
+                                                           RenderedAddrInfo &addr_gen_info) const {
+  GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Level1 desc symbol hint is empty.");
+  GE_ASSERT_TRUE(semantic_.args_table_entry.has_value(),
+                  "[OM2] Args table entry is required for level1 desc render.");
+  GE_ASSERT_TRUE(semantic.level1_target_offset.has_value(),
+                  "[OM2] Level1 desc target offset is required for render.");
+  const auto host_args_offset = semantic_.args_table_entry->host_offset + *semantic.level1_target_offset;
+  auto symbol = ast_.Var("auto", semantic.symbol_hint);
+  addr_gen_info.nodes.emplace_back(
+      ast_.VarDecl(symbol, args_table_.Attr("GetDevArgAddr")(static_cast<int64_t>(host_args_offset))));
+  addr_gen_info.nodes.emplace_back(ChkNotNull(symbol));
+  return SUCCESS;
+}
+
+Status KernelTaskCodeBuilder::BuildAddrGenInfoForShapeInfoBuffer(const AddrSemantic &semantic,
+                                                           RenderedAddrInfo &addr_gen_info) const {
+  GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Shape info symbol hint is empty.");
+  GE_ASSERT_TRUE(semantic.shape_info.has_value(), "[OM2] Shape info semantic data is missing.");
+  addr_gen_info.nodes.emplace_back(
+      ast_.VarDecl("std::vector<int64_t>", semantic.symbol_hint, ast_.InitList(ConvertToArgs(*semantic.shape_info))));
+  return SUCCESS;
 }
 
 Status KernelTaskCodeBuilder::AppendAicpuArgsCode(Arg iow_addr, const VarRef &args_var,
