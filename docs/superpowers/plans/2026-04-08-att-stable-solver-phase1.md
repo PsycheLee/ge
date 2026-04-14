@@ -7,7 +7,7 @@
 **Architecture:** ATT 第一阶段显式返回 `stable_solver_files` 与 `nonstable_files` 两份源码 map；Codegen/Compile 上层将 stable solver 文件落盘到 `cache_dir/common_src/<stable_version>/solver/`，通过文件锁和 ready/failed 状态管理跨进程复用，再把 stable include/lib 注入普通、inductor、tf 三类 compile 输入。inductor 仅对 `nonstable_files` 执行 `CombineTilings`，stable 路径与 tf/普通场景统一。
 
 
-当前执行状态快照（2026-04-09）
+当前执行状态快照（2026-04-14）
 Task 1: 已完成（stable 生成器骨架已接入，提交：6d76526d）
 Task 2: 已完成（ATT 显式双 map 已接入，提交：864e1ca6）
 Task 3: 已完成（stable solver 文件生成骨架已接入，提交：6d76526d, 864e1ca6）
@@ -16,6 +16,9 @@ Task 5: 已完成（Codegen 层显式双 map 与 inductor nonstable-only 合并�
 Task 6: 已完成（compile_adapter 生命周期与 .a 构建入口已接入，提交：59573ef5）
 Task 7: 已完成（tf/inductor/普通场景 stable include/lib/version 注入链路已接入，提交：59059505, 0c5111d8, 59573ef5）
 Task 8: 已完成（host_code_generator 相关 UT 通过；stable artifact 生命周期回归用例通过；真实 `.a` 落盘验证通过）
+Task 9: 已完成（ATT ST/UT 本地 stable solver 编译链已收口到公共 helper，提交：20ab1b9c, 5bb46efb, 129374a3, 67a97c3e）
+
+说明：以下分任务步骤是最初实施拆解，未逐项回填 checkbox；当前真实进展以上述“执行状态快照”和对应提交为准。
 
 ## 时序图（任务映射）
 
@@ -132,22 +135,6 @@ sequenceDiagram
   - `stable_solver_codegen.*` 再复用 `axes_reorder_solver_code/*` 的模板/片段生成 stable_solver_files
 - 实现约束：`stable_solver_codegen.cpp` 不允许手工长期维护一套与 `axes_reorder_solver_code/*` 平行的 solver 正文；若需要新增/修改 solver 主逻辑，应优先修改模板来源，再由 stable 导出适配器复用。
 
-### 模板来源与 stable 生成关系
-- `compiler/graph/optimize/autofuse/att/generator/solver_pass/axes_reorder_solver_code/*` 是 ATT 当前 solver 代码模板来源，承载 solver 各段代码的生成素材和拼接逻辑。
-- `compiler/graph/optimize/autofuse/att/generator/stable/stable_solver_codegen.*` 是第一阶段新增的 **stable 导出适配器**，职责不是重写一套 solver，而是复用/汇总 `axes_reorder_solver_code/*` 的稳定子集，生成：
-  - `include/tiling_solver_types.h`
-  - `include/tiling_solver_class.h`
-  - `src/tiling_solver_func.cpp`
-- 调用方向必须保持为：
-  - ATT 主生成链路调用 `stable_solver_codegen.*`
-  - `stable_solver_codegen.*` 再复用 `axes_reorder_solver_code/*` 的模板/片段生成 `stable_solver_files`
-- 第一阶段实现上，优先方式是：
-  - 从 `axes_reorder_solver_code/*` 抽取可复用的稳定代码片段生成函数
-  - 由 `stable_solver_codegen.*` 调用这些片段函数并重组为 stable 三件套
-- 明确禁止：
-  - 在 `stable_solver_codegen.cpp` 中长期手工维护一套与 `axes_reorder_solver_code/*` 平行的 solver 正文
-  - 让 stable 与 nonstable 分别维护两套独立 solver 实现
-- 若当前阶段无法一次性把所有片段函数抽平，允许先打通 stable 骨架链路，再逐步把 solver 正文从 `axes_reorder_solver_code/*` 向可复用片段收敛。
 
 ## 文件职责与改动范围
 

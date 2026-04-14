@@ -169,6 +169,8 @@ flowchart TD
   - host 编译链已注入 stable include/lib，并已有 Python UT 覆盖
   - `jit_compile(...)` 保持原接口兼容：未显式传 `stable_version` 时会自动搜索默认 ready 版本，若存在多个 ready 版本则报错
   - tf / graph compile 主链和 PGO host so 编译链都已补齐 stable include/lib 透传
+  - ATT ST/UT 本地编译链已新增公共 helper `CompileTilingBinaryWithStableSolver(...)`，统一生成 stable solver 三件套并自动链接 `tiling_solver_func.cpp`
+  - 已完成 scenario / v35 / source_mirror 多处 axes_reorder stable case 的本地编译链收口，减少手工拼接 `GenerateAndWriteStableSolverFiles()` + `g++ ... tiling_solver_func.cpp ...` 的重复逻辑
 
 - 当前已验证通过的关键闭环
   - `host_code_generator` 可返回 `__stable_solver_files__`
@@ -178,6 +180,8 @@ flowchart TD
   - `generate_cmake_lists(...)` 已验证会注入 stable include/lib
   - `fuser.codegen(...) / fuser.autofuse_backend(...)` 已返回 `stable_version`
   - `jit_compile(...)` 已验证在 `stable_version=None` 时能自动命中唯一 ready 版本，并在多版本冲突时报错
+  - ATT ST 关键回归已通过：`TestGenAddLayerNormalModelInfoV2.case_axes_reorder_by_env`、`STestGenConcat.equal_priority_tiling`、`STestGenConcat.equal_priority_tiling_trade_off`、`STestGenConcat.case_axes_reorder`、`STestReduceSplitPenaltyV2.reduce_split_penalty_run`
+  - helper 收口后的更大 ATT ST 子集已通过，包括 `test_autofuse_v2_axes_reorder*`、`test_autofuse_v2_axes_reorder_with_score_funcs*`、`TestApiTilingGen.gen_transpose021_split_api_tiling_success`、`STestGenConcatV2` 部分 case
 
 - 还需要做的（待办）
   - [ ] 对外部 inductor 调用方做最终接线：把 `stable_version` 显式追加到 `jit_compile(..., argv)`
@@ -188,6 +192,7 @@ flowchart TD
   - [x] 更严格的锁机制（当前已改为原子创建 build.lock，避免并发覆盖）
   - [x] 更强的 `stable_version` 输入白名单治理（如 compiler id / abi tag / stable generator 白名单源码摘要）
   - [ ] 更完整的 TF / inductor / 普通 JIT 端到端矩阵回归
+  - [ ] 继续扩大 ATT ST 子集回归范围，覆盖更多 source_mirror / scenario / v35 本地编译路径
   - [x] 增加真实多进程并发复用验证，确认只有一个进程构建 stable solver，其余进程等待 ready/failed
 
 ---
