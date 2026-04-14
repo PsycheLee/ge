@@ -2000,7 +2000,10 @@ TEST_F(STestGenConcat, equal_priority_tiling)
   oss.open("tiling_func_main_concat_equal_priority.cpp", std::ios::out);
   oss << ResultCheckerUtils::DefineCheckerFunction() << kEqualPriorityTilingMain;
   oss.close();
-  auto ret = std::system(kCompileEqualPriorityCmd.c_str());
+  auto ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_concat_equal_priority.cpp Concat_tiling_func.cpp",
+      "tiling_func_main_concat_equal_priority",
+      "-ggdb3 -O0 -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat_equal_priority");
   EXPECT_EQ(ret, 0);
@@ -2020,7 +2023,10 @@ TEST_F(STestGenConcat, equal_priority_tiling_trade_off)
   std::ofstream oss("tiling_func_main_concat_equal_priority.cpp", std::ios::out);
   oss << ResultCheckerUtils::DefineCheckerFunction() << kEqualPriorityTradeoffMain;
   oss.close();
-  auto ret = std::system(kCompileEqualPriorityCmd.c_str());
+  auto ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_concat_equal_priority.cpp Concat_tiling_func.cpp",
+      "tiling_func_main_concat_equal_priority",
+      "-ggdb3 -O0 -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat_equal_priority");
   EXPECT_EQ(ret, 0);
@@ -2291,14 +2297,16 @@ TEST_F(STestGenConcat, case_axes_reorder)
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("Concat", graphs, options), true);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
-  att::test::GenerateAndWriteStableSolverFiles();
   auto ret = std::system(
       std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_concat.cpp ./ -f").c_str());
   ret = autofuse::test::CopyOpLog(TOP_DIR);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system(kCompileAllCmd.c_str());
+  ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_concat.cpp Concat_*_tiling_func.cpp",
+      "tiling_func_main_concat",
+      "-DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_concat");
