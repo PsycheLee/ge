@@ -105,15 +105,15 @@ TEST_F(STestReduceSplitPenaltyV2, reduce_split_penalty_run) {
   std::vector<ascir::ScheduledResult> schedule_results;
   ASSERT_EQ(ConstructSingleCaseForReduceSplitPenalty(schedule_results), ge::SUCCESS);
   ASSERT_EQ(GenTilingImpl(schedule_results), ge::SUCCESS);
-  att::test::GenerateAndWriteStableSolverFiles();
   std::ofstream oss;
   oss.open("tiling_func_main_ReduceSplitPenalty.cpp", std::ios::out);
   oss << "#include \"ReduceSplitPenalty_tiling_data.h\"" << ResultCheckerUtils::DefineCheckerFunction()
       << CreateRunTestMainV2();
   oss.close();
-  ret = std::system(
-      "g++ -ggdb3 -O0 tiling_func_main_ReduceSplitPenalty.cpp ReduceSplitPenalty_tiling_func.cpp tiling_solver_func.cpp -o "
-      "tiling_func_main_ReduceSplitPenalty -I ./ -DSTUB_LOG");
+  ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_ReduceSplitPenalty.cpp ReduceSplitPenalty_tiling_func.cpp",
+      "tiling_func_main_ReduceSplitPenalty",
+      "-ggdb3 -O0 -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_ReduceSplitPenalty");
   EXPECT_EQ(ret, 0);

@@ -467,9 +467,10 @@ int main() {
 )";
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret =
-      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp "
-                  "-o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  auto ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_concat.cpp Concat_tiling_func.cpp",
+      "tiling_func_main_concat",
+      "-DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -508,9 +509,10 @@ int main() {
 )";
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret =
-      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp "
-                  "-o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  auto ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_concat.cpp Concat_tiling_func.cpp",
+      "tiling_func_main_concat",
+      "-DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);
