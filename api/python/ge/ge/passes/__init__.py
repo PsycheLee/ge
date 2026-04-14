@@ -15,7 +15,6 @@ __all__ = [
     "DecomposePass",
     "FusionBasePass",
     "MatchResult",
-    "PassContext",
     "PassStage",
     "PatternFusionPass",
     "clear_registered_passes",
@@ -29,7 +28,6 @@ __all__ = [
 from .base import DecomposePass
 from .base import FusionBasePass
 from .base import MatchResult
-from .base import PassContext
 from .base import PassStage
 from .base import PatternFusionPass
 from .registry import clear_registered_passes
