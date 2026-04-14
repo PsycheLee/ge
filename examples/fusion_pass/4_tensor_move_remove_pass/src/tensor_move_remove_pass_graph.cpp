@@ -88,6 +88,25 @@ ge::graphStatus TensorMoveRemovePass(ge::GraphPtr &graph, ge::CustomPassContext 
   int candidates = 0;   // TM nodes whose sole consumer is ScatterNdUpdate[0]
   int candidates2 = 0;  // pattern-2 candidates (pattern 1 failed)
 
+  // Pattern 3 only removes TM1 (no TM2 in the chain).
+  struct MatchedP3 {
+    ge::GNode tm1;
+    ge::GNodePtr tm1_src;  int32_t tm1_src_port;
+    ge::GNodePtr mla;      // MlaPrologV3; mla_in_port is always 9
+  };
+  std::vector<MatchedP3> pairs3;
+  int candidates3 = 0;
+
+  // Pattern 4: MlaPrologV3:port ──► Reshape ──► TM ──► ScatterNdUpdate[0]
+  // No TM1; only TM (acting as TM2) is removed by bypassing it.
+  struct MatchedP4 {
+    ge::GNode tm;
+    ge::GNodePtr reshape;   int32_t reshape_out_port;
+    ge::GNodePtr scatter;   int32_t scatter_in_port;
+  };
+  std::vector<MatchedP4> pairs4;
+  int candidates4 = 0;
+
   for (auto &node : graph->GetAllNodes()) {
     // -----------------------------------------------------------------------
     // Anchor on TM2 candidate: TensorMove whose sole output consumer is
@@ -262,6 +281,114 @@ ge::graphStatus TensorMoveRemovePass(ge::GraphPtr &graph, ge::CustomPassContext 
   }
 
   // -------------------------------------------------------------------------
+  // Pattern 3: MlaPrologV3:3 ──► Squeeze ──► Reshape ──► ScatterNdUpdate[0]
+  //            with TM1 at MlaPrologV3[9] but NO TM2 in the chain.
+  //            Only TM1 is removed.
+  //
+  // This is the "no-TM2" variant of the Pattern 1 / Pattern 2 scenario.
+  // In Pattern 1/2, MlaPrologV3:3→Squeeze→Reshape has a TM2 before
+  // ScatterNdUpdate; here the Reshape connects directly to ScatterNdUpdate.
+  // We anchor on MlaPrologV3 nodes to avoid re-visiting nodes already matched.
+  // -------------------------------------------------------------------------
+  for (auto &node : graph->GetAllNodes()) {
+    if (GNodeType(node) != "MlaPrologV3") continue;
+    const std::string mla3_name = GNodeName(node);
+
+    // Check TM1 at input 9 (kv_cache slot, same as Pattern 1)
+    auto [tm1p3_ptr, tm1p3_out_port] = node.GetInDataNodesAndPortIndexs(9);
+    if (!tm1p3_ptr || GNodeType(*tm1p3_ptr) != "TensorMove") continue;
+
+    ++candidates3;
+    const std::string tm1p3_name = GNodeName(*tm1p3_ptr);
+
+    // TM1 must have exactly one consumer (this MlaPrologV3)
+    auto down_tm1p3 = tm1p3_ptr->GetOutDataNodesAndPortIndexs(tm1p3_out_port);
+    if (down_tm1p3.size() != 1U) {
+      std::cout << "[TensorMoveRemovePass]   P3 skip " << mla3_name
+                << ": TM1(" << tm1p3_name << ") has "
+                << down_tm1p3.size() << " consumer(s), expected exactly 1\n";
+      continue;
+    }
+
+    auto [tm1p3_src_ptr, tm1p3_src_port] = tm1p3_ptr->GetInDataNodesAndPortIndexs(0);
+    if (!tm1p3_src_ptr) {
+      std::cout << "[TensorMoveRemovePass]   P3 skip " << mla3_name
+                << ": TM1(" << tm1p3_name << ") has no upstream node\n";
+      continue;
+    }
+
+    // MlaPrologV3:3 ──► Squeeze ──► Reshape ──► ScatterNdUpdate[0]  (no TM2)
+    bool found_p3_chain = false;
+    for (auto &[squeeze_ptr3, squeeze_in_port3] : node.GetOutDataNodesAndPortIndexs(3)) {
+      if (!squeeze_ptr3 || GNodeType(*squeeze_ptr3) != "Squeeze" || squeeze_in_port3 != 0) continue;
+      for (auto &[reshape_ptr3, reshape_in_port3] : squeeze_ptr3->GetOutDataNodesAndPortIndexs(0)) {
+        if (!reshape_ptr3 || GNodeType(*reshape_ptr3) != "Reshape" || reshape_in_port3 != 0) continue;
+        for (auto &[scatter_ptr3, scatter_in_port3] : reshape_ptr3->GetOutDataNodesAndPortIndexs(0)) {
+          if (!scatter_ptr3 || GNodeType(*scatter_ptr3) != "ScatterNdUpdate" || scatter_in_port3 != 0) continue;
+          // This is the no-TM2 variant; check there is no TM2 between Reshape and ScatterNdUpdate
+          // (already confirmed: the direct consumer is ScatterNdUpdate, not TensorMove)
+          found_p3_chain = true;
+          break;
+        }
+        if (found_p3_chain) break;
+      }
+      if (found_p3_chain) break;
+    }
+
+    if (!found_p3_chain) {
+      std::cout << "[TensorMoveRemovePass]   P3 skip " << mla3_name
+                << ": no Squeeze→Reshape→ScatterNdUpdate[0] chain from MlaPrologV3:3\n";
+      continue;
+    }
+
+    // Make sure this MlaPrologV3 was not already matched by Pattern 2
+    // (Pattern 2 requires a TM2 between Reshape and ScatterNdUpdate).
+    // Since found_p3_chain confirmed direct Reshape→ScatterNdUpdate, no clash.
+
+    std::cout << "[TensorMoveRemovePass]   P3 MATCH: TM1=" << tm1p3_name
+              << "  MlaPrologV3=" << mla3_name << "\n";
+    pairs3.push_back({*tm1p3_ptr, tm1p3_src_ptr, tm1p3_src_port,
+                      std::make_shared<ge::GNode>(node)});
+  }
+
+  // -------------------------------------------------------------------------
+  // Pattern 4: MlaPrologV3:port ──► Reshape ──► TM ──► ScatterNdUpdate[0]
+  //            No TM1; only TM is removed by bypassing Reshape → ScatterNdUpdate.
+  //            This handles the case where the kv_cache output goes through a
+  //            single Reshape and then a TensorMove before ScatterNdUpdate,
+  //            without any corresponding TM1 on the MlaPrologV3 input side.
+  // -------------------------------------------------------------------------
+  for (auto &node : graph->GetAllNodes()) {
+    if (GNodeType(node) != "TensorMove") continue;
+    const std::string tm4_name = GNodeName(node);
+
+    // Must feed ScatterNdUpdate at input 0
+    auto down_tm4 = node.GetOutDataNodesAndPortIndexs(0);
+    if (down_tm4.size() != 1U) continue;
+    auto &[scatter4_ptr, scatter4_in_port] = down_tm4[0];
+    if (!scatter4_ptr || GNodeType(*scatter4_ptr) != "ScatterNdUpdate" || scatter4_in_port != 0) continue;
+
+    // Upstream must be Reshape whose upstream is MlaPrologV3 (any port)
+    auto [reshape4_ptr, reshape4_out_port] = node.GetInDataNodesAndPortIndexs(0);
+    if (!reshape4_ptr || GNodeType(*reshape4_ptr) != "Reshape") continue;
+
+    auto [mla4_ptr, mla4_out_port] = reshape4_ptr->GetInDataNodesAndPortIndexs(0);
+    if (!mla4_ptr || GNodeType(*mla4_ptr) != "MlaPrologV3") continue;
+
+    // Skip if this TM was already matched by P1 or P2 (those also anchor on TM→ScatterNdUpdate[0])
+    // P1 requires Reshape←Reshape←Reshape←MlaPrologV3 (3 layers of Reshape above TM)
+    // P2 requires Reshape←Squeeze←MlaPrologV3
+    // Here the Reshape is directly from MlaPrologV3 (no Squeeze in between), so no clash with P2.
+    // P1 requires 3 Reshape layers; we have exactly 1, so no clash with P1 either.
+
+    ++candidates4;
+    std::cout << "[TensorMoveRemovePass]   P4 MATCH: TM=" << tm4_name
+              << "  MlaPrologV3=" << GNodeName(*mla4_ptr) << ":" << mla4_out_port
+              << "  → " << GNodeName(*scatter4_ptr) << "[0]\n";
+    pairs4.push_back({node, reshape4_ptr, reshape4_out_port, scatter4_ptr, scatter4_in_port});
+  }
+
+  // -------------------------------------------------------------------------
   // Apply all removals after the full scan to avoid iterator invalidation.
   // -------------------------------------------------------------------------
   for (auto &p : pairs) {
@@ -298,11 +425,35 @@ ge::graphStatus TensorMoveRemovePass(ge::GraphPtr &graph, ge::CustomPassContext 
     graph->RemoveNode(p.tm2);
   }
 
+  for (auto &p : pairs3) {
+    std::cout << "[TensorMoveRemovePass] P3 remove TM1: " << GNodeName(p.tm1) << "\n";
+    // Bypass TM1: tm1_src[tm1_src_port] → mla[9]
+    graph->RemoveEdge(p.tm1,      0,              *p.mla,  9);
+    graph->RemoveEdge(*p.tm1_src, p.tm1_src_port,  p.tm1,  0);
+    graph->AddDataEdge(*p.tm1_src, p.tm1_src_port, *p.mla, 9);
+
+    graph->RemoveNode(p.tm1);
+  }
+
+  for (auto &p : pairs4) {
+    std::cout << "[TensorMoveRemovePass] P4 remove TM: " << GNodeName(p.tm) << "\n";
+    // Bypass TM: reshape[reshape_out_port] → scatter[0]
+    graph->RemoveEdge(p.tm,       0,               *p.scatter, p.scatter_in_port);
+    graph->RemoveEdge(*p.reshape, p.reshape_out_port, p.tm,    0);
+    graph->AddDataEdge(*p.reshape, p.reshape_out_port, *p.scatter, p.scatter_in_port);
+
+    graph->RemoveNode(p.tm);
+  }
+
   std::cout << "[TensorMoveRemovePass] done — candidates=" << candidates
             << "  matched_p1=" << pairs.size()
             << "  candidates2=" << candidates2
             << "  matched_p2=" << pairs2.size()
-            << "  eliminated=" << (pairs.size() + pairs2.size()) * 2 << " TensorMove nodes\n";
+            << "  candidates3=" << candidates3
+            << "  matched_p3=" << pairs3.size()
+            << "  candidates4=" << candidates4
+            << "  matched_p4=" << pairs4.size()
+            << "  eliminated=" << (pairs.size() + pairs2.size()) * 2 + pairs3.size() + pairs4.size() << " TensorMove nodes\n";
   return ge::SUCCESS;
 }
 REGISTER_CUSTOM_PASS("TensorMoveRemovePass").CustomPassFn(TensorMoveRemovePass).Stage(ge::CustomPassStage::kBeforeInferShape);

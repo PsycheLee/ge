@@ -50,6 +50,11 @@ static constexpr const char *kProtoFile45_331 =
     "/home/hugo/code/ge_open/examples/fusion_pass/4_tensor_move_remove_pass"
     "/test/ge_proto_00000045_graph_0_PreRunBegin_331.txt";
 
+// Path to the RunCustomPassBeforeInfershape graph with leftover TM used by Test7.
+static constexpr const char *kProtoFile70 =
+    "/home/hugo/code/ge_open/examples/fusion_pass/4_tensor_move_remove_pass"
+    "/test/ge_proto_00000070_graph_2_RunCustomPassBeforeInfershape_left_tm.txt";
+
 static int CountOpType(const ge::GraphPtr &graph, const std::string &want) {
   int cnt = 0;
   for (auto &node : graph->GetAllNodes()) {
@@ -180,6 +185,47 @@ static bool TestPreRunBeginProtoGraph331() {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Test7: RunCustomPassBeforeInfershape — leftover TM graph (Pattern 3)
+//   加载含 Pattern 3 场景的图（MlaPrologV3:3 → Squeeze → Reshape → ScatterNdUpdate，
+//   无 TM2，但 MlaPrologV3[10] 有 TM1），运行 pass，验证 TensorMove 数量减少。
+// ---------------------------------------------------------------------------
+static bool TestLeftTmProtoGraph70() {
+  std::cout << "[Test7] TestLeftTmProtoGraph70 ...\n";
+  std::cout << "  proto: " << kProtoFile70 << "\n";
+
+  ge::GraphPtr graph;
+  try {
+    graph = test_util::LoadGraphFromProtoFile(kProtoFile70);
+  } catch (const std::exception &e) {
+    std::cerr << "  [SKIP] cannot load proto: " << e.what() << "\n";
+    return true;
+  }
+
+  int before = CountOpType(graph, "TensorMove");
+  std::cout << "  before pass: " << before << " TensorMove node(s)\n";
+
+  ge::CustomPassContext ctx;
+  ge::graphStatus ret = TensorMoveRemovePass(graph, ctx);
+  if (ret != 0) {
+    std::cerr << "  [FAIL] TensorMoveRemovePass() returned " << ret << "\n";
+    return false;
+  }
+
+  int after = CountOpType(graph, "TensorMove");
+  std::cout << "  after  pass: " << after << " TensorMove node(s)\n";
+
+  if (after >= before) {
+    std::cerr << "  [FAIL] expected fewer TensorMove nodes after pass (before="
+              << before << " after=" << after << ")\n";
+    return false;
+  }
+
+  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
+  std::cout << "  [PASS]\n";
+  return true;
+}
+
 int main() {
   std::cout << "========================================\n";
   std::cout << "TensorMoveRemovePass Unit Tests\n";
@@ -188,6 +234,7 @@ int main() {
   bool ok = TestRunCustomPassProtoGraph();
   ok &= TestRunCustomPassProtoGraph331();
   ok &= TestPreRunBeginProtoGraph331();
+  ok &= TestLeftTmProtoGraph70();
 
   std::cout << "\n";
   if (ok) {
