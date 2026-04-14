@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "graph/compute_graph.h"
+#include <string>
 #include "common/checker.h"
 #include "common/types.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
@@ -160,8 +161,17 @@ ge::graphStatus CheckConv2DGroups(const gert::InferSymbolShapeContext *context, 
   const auto group_ptr = attrs->GetAttrPointer<int64_t>(kGroupsIdxConv2d);
   GE_ASSERT_NOTNULL(group_ptr);
   const int64_t groups = *group_ptr;
+  if (groups <= 0) {
+    GELOGE(PARAM_INVALID, "groups %ld is invalid.", groups);
+    return ge::PARAM_INVALID;
+  }
+
   Expression ex_groups = Symbol(groups);
-  if (groups == 1 && EXPECT_SYMBOL_NE(w_shapes.ic, kSymbolZero)) {
+  const auto *node_type = context->GetNodeType();
+  const bool is_conv2dv2 = (node_type != nullptr) && (std::string(node_type) == "Conv2DV2");
+
+  // Keep Conv2DV2 aligned with op_host InferShape semantics.
+  if (is_conv2dv2 && groups == 1 && EXPECT_SYMBOL_NE(x_shapes.ic, kSymbolZero) && EXPECT_SYMBOL_NE(w_shapes.ic, kSymbolZero)) {
     const auto mod_result = sym::Mod(x_shapes.ic, w_shapes.ic);
     if (EXPECT_SYMBOL_EQ(mod_result, kSymbolZero)) {
       ex_groups = x_shapes.ic / w_shapes.ic;
@@ -170,6 +180,11 @@ ge::graphStatus CheckConv2DGroups(const gert::InferSymbolShapeContext *context, 
       return ge::PARAM_INVALID;
     }
   }
+
+  if (is_conv2dv2) {
+    ASSERT_SYMBOL_EQ(x_shapes.ic, w_shapes.ic * ex_groups);
+  }
+
   if (CheckGroupsAndOutChannel(w_shapes.in, ex_groups) != ge::GRAPH_SUCCESS) {
     GELOGE(PARAM_INVALID, "out_channels should be divisible by groups.");
     return ge::PARAM_INVALID;
@@ -270,14 +285,14 @@ ge::graphStatus CheckPositivePads(const Conv2DAttrs &conv2d_attrs) {
 }
 
 ge::graphStatus InferConv2DPadsWithPadding(const size_t pad_size, const Conv2DInputShapes &x_shapes,
-                                           const Conv2DInputShapes &w_shapes, const std::string &padding_str,
+                                           const Conv2DInputShapes &w_shapes, const std::string &padding_mode,
                                            Conv2DAttrs &conv2d_attrs) {
-  if (padding_str.empty()) {
+  if (padding_mode.empty()) {
     return ge::GRAPH_SUCCESS;  // no padding on node, return
   }
-  if (padding_str == "EXPLICIT") {
+  if ((padding_mode == "EXPLICIT") || (padding_mode == "SPECIFIC")) {
     GE_ASSERT_TRUE(pad_size == kPadLimitSizeConv2d, "pads list should be 4D. actual is: %zu.", pad_size);
-  } else if (padding_str == "SAME") {
+  } else if ((padding_mode == "SAME") || (padding_mode == "SAME_UPPER") || (padding_mode == "SAME_LOWER")) {
     const auto tails_h = sym::Mod(x_shapes.ih, conv2d_attrs.strh);
     const auto tails_w = sym::Mod(x_shapes.iw, conv2d_attrs.strw);
     const auto dk_h = conv2d_attrs.dilh * (w_shapes.ih - kSymbolOne) + kSymbolOne;
@@ -292,26 +307,37 @@ ge::graphStatus InferConv2DPadsWithPadding(const size_t pad_size, const Conv2DIn
       pad_w = dk_w - conv2d_attrs.strw;
     }
     if (EXPECT_SYMBOL_GT(pad_h, kSymbolZero)) {
-      conv2d_attrs.padt = sym::Floor(pad_h / kSymbolTwo);
-      conv2d_attrs.padb = sym::Floor(pad_h / kSymbolTwo) + sym::Mod(pad_h, kSymbolTwo);
+      if (padding_mode == "SAME_LOWER") {
+        conv2d_attrs.padt = sym::Floor(pad_h / kSymbolTwo) + sym::Mod(pad_h, kSymbolTwo);
+        conv2d_attrs.padb = sym::Floor(pad_h / kSymbolTwo);
+      } else {
+        conv2d_attrs.padt = sym::Floor(pad_h / kSymbolTwo);
+        conv2d_attrs.padb = sym::Floor(pad_h / kSymbolTwo) + sym::Mod(pad_h, kSymbolTwo);
+      }
     } else {
       conv2d_attrs.padt = kSymbolZero;
       conv2d_attrs.padb = kSymbolZero;
     }
     if (EXPECT_SYMBOL_GT(pad_w, kSymbolZero)) {
-      conv2d_attrs.padl = sym::Floor(pad_w / kSymbolTwo);
-      conv2d_attrs.padr = sym::Floor(pad_w / kSymbolTwo) + sym::Mod(pad_w, kSymbolTwo);
+      if (padding_mode == "SAME_LOWER") {
+        conv2d_attrs.padl = sym::Floor(pad_w / kSymbolTwo) + sym::Mod(pad_w, kSymbolTwo);
+        conv2d_attrs.padr = sym::Floor(pad_w / kSymbolTwo);
+      } else {
+        conv2d_attrs.padl = sym::Floor(pad_w / kSymbolTwo);
+        conv2d_attrs.padr = sym::Floor(pad_w / kSymbolTwo) + sym::Mod(pad_w, kSymbolTwo);
+      }
     } else {
       conv2d_attrs.padl = kSymbolZero;
       conv2d_attrs.padr = kSymbolZero;
     }
-  } else if (padding_str == "VALID") {
+  } else if (padding_mode == "VALID") {
     conv2d_attrs.padt = kSymbolZero;
     conv2d_attrs.padb = kSymbolZero;
     conv2d_attrs.padl = kSymbolZero;
     conv2d_attrs.padr = kSymbolZero;
   } else {
-    GELOGE(PARAM_INVALID, "padding should be EXPLICIT or SAME or VALID, but the actual is: %s.", padding_str.c_str());
+    GELOGE(PARAM_INVALID, "padding should be EXPLICIT/SPECIFIC or SAME/SAME_UPPER/SAME_LOWER or VALID, but the actual is: %s.",
+           padding_mode.c_str());
     return ge::PARAM_INVALID;
   }
   return ge::GRAPH_SUCCESS;
@@ -333,7 +359,7 @@ ge::graphStatus GetConv2DPads(const gert::InferSymbolShapeContext *context, cons
     conv2d_attrs.padl = Symbol(static_cast<int64_t>(pads_array[kPadLeftIdxConv2d]));
     conv2d_attrs.padr = Symbol(static_cast<int64_t>(pads_array[kPadRightIdxConv2d]));
   }
-  // Infer pads if "padding" is defined.
+  // Infer pads if "padding/pad_mode" is defined.
   if (attrs->GetAttrNum() > kPaddingIdxConv2d) {
     const char *padding_ptr = attrs->GetAttrPointer<char>(kPaddingIdxConv2d);
     GE_ASSERT_NOTNULL(padding_ptr);
@@ -450,5 +476,6 @@ graphStatus InferShape4Conv2D(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Conv2D).InferSymbolShape(InferShape4Conv2D);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Conv2DV2).InferSymbolShape(InferShape4Conv2D);
 }  // namespace
 }  // namespace ge
