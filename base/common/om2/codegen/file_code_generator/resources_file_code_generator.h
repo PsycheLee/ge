@@ -25,6 +25,9 @@ class ResourcesFileCodeGenerator : public Om2ModelClassGeneratorBase {
   MethodDef *BuildInitResourcesMethod(const Om2CodegenModel &codegen_model,
                                       const std::vector<TaskCodeBuilderPtr> &task_code_builders);
   MethodDef *BuildReleaseResourcesMethod(const Om2CodegenModel &codegen_model);
+
+private:
+  void BuildReleaseResourcesMethodForControlTask(std::vector<BodyItem> &body, const RuntimeResourceSemantic &runtime);
 };
 }  // namespace ge
 

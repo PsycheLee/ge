@@ -25,16 +25,6 @@
 namespace ge {
 namespace {
 constexpr uint32_t kTrueBranchStreamCount = 1U;
-struct InputModelIoItem {
-  uint32_t index{0U};
-  int64_t memory_offset{0};
-  size_t visit_order{0U};
-};
-
-struct OutputModelIoItem {
-  uint32_t index{0U};
-  int64_t memory_offset{0};
-};
 
 bool CompareInputModelIoItem(const InputModelIoItem &lhs, const InputModelIoItem &rhs) {
   if (lhs.index != rhs.index) {
@@ -95,6 +85,33 @@ Status Om2CodegenModelBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc
   return SUCCESS;
 }
 
+void Om2CodegenModelBuilder::ReportUnsupportedTask(TaskCodeBuilderPtr &task_builder,  domi::TaskDef *const task_def,
+                                               std::unordered_map<int64_t, OpDescPtr> &op_desc_by_index,
+                                               const ModelTaskType &task_type) {
+  const auto op_index =
+      (task_builder == nullptr) ? kInvalidOpIndex : task_builder->ParseOpIndex(*task_def);
+  if (task_builder == nullptr || op_index == kInvalidOpIndex) {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
+    GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+            task_def->ShortDebugString().c_str());
+  } else {
+    const auto op_desc_it = op_desc_by_index.find(op_index);
+    if (op_desc_it == op_desc_by_index.end() || op_desc_it->second == nullptr) {
+      REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, op_index=%" PRId64,
+                           static_cast<int32_t>(task_type), op_index);
+      GELOGE(FAILED, "[OM2] Unsupported task type %d, op_index=%" PRId64 ", task def %s",
+             static_cast<int32_t>(task_type), op_index, task_def->ShortDebugString().c_str());
+    } else {
+      const auto &op_desc = op_desc_it->second;
+      REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d for op %s, op_index=%" PRId64,
+                            static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index);
+      GELOGE(FAILED, "[OM2] Unsupported task type %d for op %s, op type %s, op_index=%" PRId64 ", task def %s",
+             static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_desc->GetTypePtr(), op_index,
+             task_def->ShortDebugString().c_str());
+    }
+  }
+}
+
 Status Om2CodegenModelBuilder::CreateTaskCodeBuilders(const GeModelPtr &model, AstBuildContext &ast,
                                                       std::vector<TaskCodeBuilderPtr> &task_builders,
                                                       Om2CodegenModel &codegen_model) {
@@ -120,28 +137,7 @@ Status Om2CodegenModelBuilder::CreateTaskCodeBuilders(const GeModelPtr &model, A
     auto &task_builder = task_builders.at(i);
     task_builder = TaskCodeBuilderFactory::Instance().Create(task_type, ast);
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      const auto op_index =
-          (task_builder == nullptr) ? kInvalidOpIndex : task_builder->ParseOpIndex(*task_def);
-      if (task_builder == nullptr || op_index == kInvalidOpIndex) {
-        REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
-        GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-               task_def->ShortDebugString().c_str());
-      } else {
-        const auto op_desc_it = op_desc_by_index.find(op_index);
-        if (op_desc_it == op_desc_by_index.end() || op_desc_it->second == nullptr) {
-          REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, op_index=%" PRId64,
-                               static_cast<int32_t>(task_type), op_index);
-          GELOGE(FAILED, "[OM2] Unsupported task type %d, op_index=%" PRId64 ", task def %s",
-                 static_cast<int32_t>(task_type), op_index, task_def->ShortDebugString().c_str());
-        } else {
-          const auto &op_desc = op_desc_it->second;
-          REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d for op %s, op_index=%" PRId64,
-                               static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index);
-          GELOGE(FAILED, "[OM2] Unsupported task type %d for op %s, op type %s, op_index=%" PRId64 ", task def %s",
-                 static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_desc->GetTypePtr(), op_index,
-                 task_def->ShortDebugString().c_str());
-        }
-      }
+      ReportUnsupportedTask(task_builder, task_def, op_desc_by_index, task_type);
       return FAILED;
     }
     GE_ASSERT_NOTNULL(task_builder, "Failed to create task code builder from type %d, task index %zu",
@@ -339,6 +335,25 @@ Status Om2CodegenModelBuilder::BuildModelIo(const GeModelPtr &model, Om2CodegenM
   GE_ASSERT_NOTNULL(compute_graph);
   std::vector<InputModelIoItem> input_items;
   std::vector<OutputModelIoItem> output_items;
+  GE_ASSERT_SUCCESS(CollectModelIoItems(codegen_model, compute_graph, input_items, output_items));
+  std::stable_sort(input_items.begin(), input_items.end(), CompareInputModelIoItem);
+  uint32_t update_host_args_index = 0U;
+  for (const auto &item : input_items) {
+    codegen_model.model_io.entries.push_back(ModelIoEntry{item.index, item.memory_offset, update_host_args_index, true});
+    ++update_host_args_index;
+  }
+  for (const auto &item : output_items) {
+    codegen_model.model_io.entries.push_back(
+        ModelIoEntry{item.index, item.memory_offset, update_host_args_index, false});
+    ++update_host_args_index;
+  }
+  codegen_model.model_io.input_count = static_cast<uint32_t>(input_items.size());
+  codegen_model.model_io.output_count = static_cast<uint32_t>(output_items.size());
+  return SUCCESS;
+}
+
+Status CollectModelIoItems(Om2CodegenModel &codegen_model, const ComputeGraphPtr &compute_graph, std::vector<InputModelIoItem> &input_items,
+                           std::vector<OutputModelIoItem> &output_items) {
   size_t input_visit_order = 0U;
   for (const auto &node : compute_graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
@@ -373,20 +388,6 @@ Status Om2CodegenModelBuilder::BuildModelIo(const GeModelPtr &model, Om2CodegenM
       codegen_model.model_io.io_offsets.emplace(input_offsets[i]);
     }
   }
-
-  std::stable_sort(input_items.begin(), input_items.end(), CompareInputModelIoItem);
-  uint32_t update_host_args_index = 0U;
-  for (const auto &item : input_items) {
-    codegen_model.model_io.entries.push_back(ModelIoEntry{item.index, item.memory_offset, update_host_args_index, true});
-    ++update_host_args_index;
-  }
-  for (const auto &item : output_items) {
-    codegen_model.model_io.entries.push_back(
-        ModelIoEntry{item.index, item.memory_offset, update_host_args_index, false});
-    ++update_host_args_index;
-  }
-  codegen_model.model_io.input_count = static_cast<uint32_t>(input_items.size());
-  codegen_model.model_io.output_count = static_cast<uint32_t>(output_items.size());
   return SUCCESS;
 }
 
@@ -510,43 +511,19 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
           codegen_model.kernel_registry.func_handle_indices.end()) {
         continue;
       }
-      std::string magic;
-      GE_CHK_STATUS(Om2CodegenUtils::GetMagic(op_desc, magic));
-      const uint32_t func_handle_index =
-          static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
-      codegen_model.kernel_registry.binaries.push_back(KernelBinaryRecord{KernelBinaryKind::kAicore,
-                                                                          kernel_name,
-                                                                          Om2CodegenUtils::GetKernelNameWithExtension(
-                                                                              kernel_name),
-                                                                          "",
-                                                                          "",
-                                                                          "",
-                                                                          magic,
-                                                                          func_handle_index});
-      codegen_model.kernel_registry.func_handle_indices.emplace(kernel_name, func_handle_index);
+      GE_ASSERT_SUCCESS(BuildKernelRegistryForAicore(codegen_model, op_desc, kernel_name));
       continue;
     }
 
     if (static_cast<ge::ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
       const std::string op_type = op_desc->GetType();
-      const std::string &so_name = task_def.kernel().so_name();
-      const std::string op_kernel_lib = "AICPUKernel";
       const std::string aicpu_kernel_sign = op_type + kernel_name;
       if (codegen_model.kernel_registry.func_handle_indices.find(aicpu_kernel_sign) !=
           codegen_model.kernel_registry.func_handle_indices.end()) {
         continue;
       }
-      const uint32_t func_handle_index =
-          static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
-      codegen_model.kernel_registry.binaries.push_back(KernelBinaryRecord{KernelBinaryKind::kAicpu,
-                                                                          kernel_name,
-                                                                          "",
-                                                                          op_type,
-                                                                          so_name,
-                                                                          op_kernel_lib,
-                                                                          "",
-                                                                          func_handle_index});
-      codegen_model.kernel_registry.func_handle_indices.emplace(aicpu_kernel_sign, func_handle_index);
+      GE_ASSERT_SUCCESS(BuildKernelRegistryForAicpu(codegen_model, task_def, op_type, kernel_name,
+                                                    aicpu_kernel_sign));
       continue;
     }
 
@@ -556,6 +533,46 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
     return FAILED;
   }
   codegen_model.runtime.kernel_bin_num = static_cast<uint32_t>(codegen_model.kernel_registry.binaries.size());
+  return SUCCESS;
+}
+
+Status Om2CodegenModelBuilder::BuildKernelRegistryForAicore(Om2CodegenModel &codegen_model, const OpDescPtr &op_desc,
+                                                            const std::string &kernel_name) {
+  std::string magic;
+  GE_CHK_STATUS(Om2CodegenUtils::GetMagic(op_desc, magic));
+  const uint32_t func_handle_index =
+      static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
+  codegen_model.kernel_registry.binaries.push_back(KernelBinaryRecord{KernelBinaryKind::kAicore,
+                                                                      kernel_name,
+                                                                      Om2CodegenUtils::GetKernelNameWithExtension(
+                                                                          kernel_name),
+                                                                      "",
+                                                                      "",
+                                                                      "",
+                                                                      magic,
+                                                                      func_handle_index});
+  codegen_model.kernel_registry.func_handle_indices.emplace(kernel_name, func_handle_index);
+  return SUCCESS;
+}
+
+Status Om2CodegenModelBuilder::BuildKernelRegistryForAicpu(Om2CodegenModel &codegen_model,
+                                                           const domi::TaskDef task_def,
+                                                           const std::string op_type,
+                                                           const std::string &kernel_name,
+                                                           const std::string &aicpu_kernel_sign) {
+  const std::string &so_name = task_def.kernel().so_name();
+  const std::string op_kernel_lib = "AICPUKernel";
+  const uint32_t func_handle_index =
+      static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
+  codegen_model.kernel_registry.binaries.push_back(KernelBinaryRecord{KernelBinaryKind::kAicpu,
+                                                                      kernel_name,
+                                                                      "",
+                                                                      op_type,
+                                                                      so_name,
+                                                                      op_kernel_lib,
+                                                                      "",
+                                                                      func_handle_index});
+  codegen_model.kernel_registry.func_handle_indices.emplace(aicpu_kernel_sign, func_handle_index);
   return SUCCESS;
 }
 
