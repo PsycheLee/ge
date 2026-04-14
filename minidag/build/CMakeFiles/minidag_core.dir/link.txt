@@ -1,0 +1,2 @@
+/usr/bin/ar qc libminidag_core.a  CMakeFiles/minidag_core.dir/src/node.cpp.o CMakeFiles/minidag_core.dir/src/edge.cpp.o CMakeFiles/minidag_core.dir/src/graph.cpp.o CMakeFiles/minidag_core.dir/src/stream_allocator.cpp.o
+/usr/bin/ranlib libminidag_core.a
