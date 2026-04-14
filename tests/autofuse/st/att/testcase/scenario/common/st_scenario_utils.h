@@ -271,9 +271,11 @@ inline void CleanupTestArtifacts() {
   // 删除 stable solver 文件
   (void)system("rm -f ./tiling_solver_types.h ./tiling_solver_class.h ./tiling_solver_func.cpp");
   // 删除生成的二进制文件
-  (void)system("rm -f ./tiling_func_main ./tiling_func_main_concat ./tiling_func_main_transpose ./tiling_func_main_softmax");
+  (void)system("rm -f ./tiling_func_main ./tiling_func_main_*");
   // 删除生成的tiling data和func文件
   (void)system("rm -f ./*_tiling_data.h ./*_tiling_func.cpp ./tiling_func_main_*.cpp");
+  // 删除备份和临时文件
+  (void)system("rm -f *.bak *.dot ./output.csv ./result.txt ./vars_info_st.json ./profiler.py");
 }
 
 }  // namespace test_common
