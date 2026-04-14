@@ -89,13 +89,13 @@ std::vector<uint8_t> BuildCustomKernelPartition(const std::string &op_type, cons
 }
 }  // namespace
 
-class TestCustomKernelsPartition : public testing::Test {
+class TestCustomOpsPartition : public testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
 };
 
-TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_success) {
+TEST_F(TestCustomOpsPartition, load_custom_kernels_partition_success) {
   const std::string op_type = "StPortableOpForPartition";
   const auto reg_ret = CustomOpFactory::RegisterCustomOpCreator(op_type.c_str(), []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<TestPortableOpForPartition>();
@@ -104,51 +104,51 @@ TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_success) {
 
   const std::vector<uint8_t> fake_bin = {0x1U, 0x2U, 0x3U};
   const auto payload = BuildCustomKernelPartition(op_type, fake_bin);
-  EXPECT_EQ(GRAPH_SUCCESS, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(GRAPH_SUCCESS, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
-TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_unregistered_op_failed) {
+TEST_F(TestCustomOpsPartition, load_custom_kernels_partition_unregistered_op_failed) {
   const std::string op_type = "StNoSuchPortableOpForPartition";
   const std::vector<uint8_t> fake_bin = {0x5AU};
   const auto payload = BuildCustomKernelPartition(op_type, fake_bin);
 
-  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
-TEST_F(TestCustomKernelsPartition, register_custom_op_creator_nullptr_failed) {
+TEST_F(TestCustomOpsPartition, register_custom_op_creator_nullptr_failed) {
   EXPECT_EQ(GRAPH_PARAM_INVALID,
             CustomOpFactory::RegisterCustomOpCreator("StNullCreatorForPartition", BaseOpCreator{}));
 }
 
-TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_invalid_data_failed) {
+TEST_F(TestCustomOpsPartition, load_custom_kernels_partition_invalid_data_failed) {
   uint8_t payload[1] = {0U};
-  EXPECT_EQ(GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomKernelsPartition(nullptr, sizeof(payload)));
-  EXPECT_EQ(GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomKernelsPartition(payload, 0U));
+  EXPECT_EQ(GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomOpsPartition(nullptr, sizeof(payload)));
+  EXPECT_EQ(GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomOpsPartition(payload, 0U));
 }
 
-TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_header_too_short_failed) {
+TEST_F(TestCustomOpsPartition, load_custom_kernels_partition_header_too_short_failed) {
   std::vector<uint8_t> payload(sizeof(CustomKernelItemHeader) - 1U, 0U);
-  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
-TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_invalid_magic_failed) {
+TEST_F(TestCustomOpsPartition, load_custom_kernels_partition_invalid_magic_failed) {
   const std::string op_type = "StPortableOpInvalidMagicForPartition";
   const std::vector<uint8_t> fake_bin = {0x1U, 0x2U, 0x3U};
   const CustomKernelItemHeader header{0x12345678U, static_cast<uint32_t>(op_type.size()),
                                       static_cast<uint32_t>(fake_bin.size())};
   const auto payload = BuildCustomKernelPartitionWithHeader(header, op_type, fake_bin);
-  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
-TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_entry_size_overflow_failed) {
+TEST_F(TestCustomOpsPartition, load_custom_kernels_partition_entry_size_overflow_failed) {
   const CustomKernelItemHeader header{kCustomKernelItemMagic, std::numeric_limits<uint32_t>::max(),
                                       std::numeric_limits<uint32_t>::max()};
   std::vector<uint8_t> payload(sizeof(CustomKernelItemHeader), 0U);
   (void)memcpy_s(payload.data(), payload.size(), &header, sizeof(CustomKernelItemHeader));
-  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
-TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_non_portable_op_failed) {
+TEST_F(TestCustomOpsPartition, load_custom_kernels_partition_non_portable_op_failed) {
   const std::string op_type = "StNonPortableOpForPartition";
   const auto reg_ret = CustomOpFactory::RegisterCustomOpCreator(op_type.c_str(), []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<TestNonPortableOpForPartition>();
@@ -157,10 +157,10 @@ TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_non_portable_op
 
   const std::vector<uint8_t> fake_bin = {0x9U};
   const auto payload = BuildCustomKernelPartition(op_type, fake_bin);
-  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
-TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_deserialize_failed_return_failed_code) {
+TEST_F(TestCustomOpsPartition, load_custom_kernels_partition_deserialize_failed_return_failed_code) {
   const std::string op_type = "StPortableDeserializeFailOpForPartition";
   const auto reg_ret = CustomOpFactory::RegisterCustomOpCreator(op_type.c_str(), []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<TestPortableDeserializeFailOpForPartition>();
@@ -169,6 +169,6 @@ TEST_F(TestCustomKernelsPartition, load_custom_kernels_partition_deserialize_fai
 
   const std::vector<uint8_t> fake_bin = {0xEEU};
   const auto payload = BuildCustomKernelPartition(op_type, fake_bin);
-  EXPECT_EQ(GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 }  // namespace ge
