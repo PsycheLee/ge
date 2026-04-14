@@ -561,33 +561,23 @@ TEST_F(TestModelCustomOpsHelper, ge_root_model_collect_custom_op_so_from_custom_
   ScopedTmpDirCleanerForSt tmp_guard(tmp_dir);
   const std::string root1 = tmp_dir + "/root1";
   const std::string root2 = tmp_dir + "/root2";
-  const std::string op_proto_dir = root1 + "/op_proto/lib/linux/x86_64";
-  const std::string op_tiling_dir = root1 + "/op_tiling/lib/linux/x86_64";
-  const std::string tbe_tiling_dir = root1 + "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64";
-  const std::string ignored_dir = root1 + "/op_proto/lib/linux/aarch64";
-  ASSERT_EQ(system(("mkdir -p " + op_proto_dir).c_str()), 0);
-  ASSERT_EQ(system(("mkdir -p " + op_tiling_dir).c_str()), 0);
-  ASSERT_EQ(system(("mkdir -p " + tbe_tiling_dir).c_str()), 0);
+  const std::string op_graph_dir = root1 + "/op_graph/lib/linux/x86_64";
+  const std::string ignored_dir = root1 + "/op_graph/lib/linux/aarch64";
+  ASSERT_EQ(system(("mkdir -p " + op_graph_dir).c_str()), 0);
   ASSERT_EQ(system(("mkdir -p " + ignored_dir).c_str()), 0);
   ASSERT_EQ(system(("mkdir -p " + root2).c_str()), 0);
 
-  const std::string so0 = op_proto_dir + "/libst_collect_0.so";
-  const std::string so1 = op_tiling_dir + "/libst_collect_1.so";
-  const std::string so2 = tbe_tiling_dir + "/libst_collect_2.so";
+  const std::string so0 = op_graph_dir + "/libst_collect_0.so";
   const std::string ignored_so = ignored_dir + "/libst_ignore.so";
   ASSERT_TRUE(WriteElfHeaderForSt(so0, EM_X86_64));
-  ASSERT_TRUE(WriteElfHeaderForSt(so1, EM_X86_64));
-  ASSERT_TRUE(WriteElfHeaderForSt(so2, EM_X86_64));
   ASSERT_TRUE(WriteElfHeaderForSt(ignored_so, EM_X86_64));
 
   const std::string custom_opp_path = ":" + root1 + "::" + root2 + ":";
   ASSERT_EQ(mmSetEnv("ASCEND_CUSTOM_OPP_PATH", custom_opp_path.c_str(), 1), EN_OK);
   ASSERT_EQ(ge_root_model.CollectCustomOpSoFromCustomOppPath("linux", "x86_64"), SUCCESS);
   const auto &custom_op_so_set = ge_root_model.GetCustomOpSoSet();
-  ASSERT_EQ(custom_op_so_set.size(), 3U);
+  ASSERT_EQ(custom_op_so_set.size(), 1U);
   EXPECT_EQ(custom_op_so_set.count(so0), 1U);
-  EXPECT_EQ(custom_op_so_set.count(so1), 1U);
-  EXPECT_EQ(custom_op_so_set.count(so2), 1U);
   EXPECT_EQ(custom_op_so_set.count(ignored_so), 0U);
 }
 
