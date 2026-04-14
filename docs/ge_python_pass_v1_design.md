@@ -684,23 +684,92 @@ session 结束时：
 
 这样更符合 Python 用户预期，也能减少悬挂引用问题。
 
-#### 8.9.5 bridge 卸载顺序
+#### 8.9.5 bridge 卸载与析构顺序
 
-为避免 `dlclose`、Python 解释器和全局析构之间的顺序问题，bridge 侧建议采用显式清理顺序：
+GE 提供两级卸载语义，分别对应"一轮业务结束"和"进程退出"两个生命周期：
 
-1. 阻止新 session 创建
-2. 等待或拒绝在途回调进入
-3. 清理进程级注册表中的 holder
-4. 若解释器由 bridge 自行初始化，则在 holder 清理完成后再做 Python finalize
-5. 最后允许 so 卸载
+##### Unload — 业务级卸载
 
-如果发现解释器已经被外部提前 finalize：
+一轮图编译完成后，GE 调用 `UnloadPassPlugins()` 清理本轮 pass 注册态，但不关闭 Python 解释器也不卸载 bridge so。这样下一轮业务可以复用已初始化的 Python 运行时，避免反复初始化/终结带来的开销。
 
-- 不再对 Python 对象做 `DECREF`
-- 仅清理 C++ 侧 descriptor 和状态
-- 允许进程退出时由 OS 回收内存
+当前实现链路：
 
-这里优先保证“不崩溃”，而不是极限回收所有尾声内存。
+```
+UnloadPassPlugins()
+  → PassPluginLoader::Unload()                              [pass_plugin_loader.cc]
+    ├─ UnloadPythonFusionBasePasses()                        // 仅在 python_pass_loaded_ 为 true 时执行
+    │   → BridgeLoader::Unload()                             [bridge_loader.cc]
+    │     ├─ api_->reset_bridge_state()                      // 通知 bridge 清理 Python 侧注册表与 holder
+    │     ├─ ClearPythonFusionBasePassRuntimeRegistry()      // 清理 C++ 侧 runtime 注册表
+    │     └─ PassRegistry::ClearPythonPasses()               // 清理 C++ 侧 pass 注册表
+    │   python_pass_loaded_ = false
+    └─ CustomPassHelper::Unload()                            // 清理 C++ 自定义 pass
+```
+
+Unload 不触及 Python 解释器生命周期和 bridge so 句柄，确保下一轮 `Load()` 可以直接复用。
+
+##### ShutdownForProcess — 进程级关闭
+
+进程退出时，GE 调用 `ShutdownPassPluginsForProcess()` 执行完整的资源释放。当前有 3 个入口可以触发：
+
+- `GEFinalizeV2()` — 在线模式进程结束时
+- `aclgrphBuildFinalize()` — 离线编译结束时
+- `GeGenerator::Finalize()` — 生成器模式结束时
+
+当前实现链路：
+
+```
+ShutdownPassPluginsForProcess()
+  → PassPluginLoader::ShutdownForProcess()                   [pass_plugin_loader.cc]
+    ├─ 一次性守卫: if (shutdown_done_) return               // 确保进程级 shutdown 只执行一次
+    ├─ shutdown_done_ = true
+    │
+    ├─ if (python_pass_loaded_):
+    │   UnloadPythonFusionBasePasses()                       // 先清理注册态（同 Unload）
+    │     → BridgeLoader::Unload()
+    │       ├─ api_->reset_bridge_state()
+    │       ├─ ClearPythonFusionBasePassRuntimeRegistry()
+    │       └─ PassRegistry::ClearPythonPasses()
+    │   python_pass_loaded_ = false
+    │
+    ├─ ShutdownPythonFusionBasePassesForProcess()            // 无条件执行
+    │   → BridgeLoader::ShutdownForProcess()                 [bridge_loader.cc]
+    │     ├─ if (api_ != nullptr):
+    │     │   api_->shutdown_bridge()                        // 调用 bridge so 导出的 shutdown
+    │     │     → PybindBridge::Shutdown()                   [pybind_bridge.cc]
+    │     │       ├─ ResetBridgeStateUnlocked()              // 清理 Python 侧 holder 和注册表
+    │     │       ├─ bridge_module_ = py::object()           // 释放 bridge 持有的 Python 模块引用
+    │     │       ├─ gc.collect()                            // 打破循环引用，回收 Python 对象
+    │     │       └─ if (owns_interpreter_):                 // 仅当解释器由 bridge 自己拉起时
+    │     │           py::finalize_interpreter()             // 终结 Python 解释器
+    │     │     owns_interpreter_ = false
+    │     ├─ api_ = nullptr                                  // 置空，防止后续再调用
+    │     ├─ if (handle_ != nullptr):
+    │     │   dlclose(handle_)                               // 卸载 bridge so
+    │     │   handle_ = nullptr                              // 置空，防止 dlclose 重复
+    │     └─ loaded_path_.clear()
+    │
+    └─ CustomPassHelper::Unload()                            // 清理 C++ 自定义 pass
+```
+
+##### 幂等性保证
+
+由于 `ShutdownPassPluginsForProcess()` 可能从多个入口被重复调用，整条链路通过以下守卫保证幂等：
+
+1. **PassPluginLoader 层** — `shutdown_done_` 标志：首次执行后置为 `true`，后续调用直接返回 `SUCCESS`
+2. **BridgeLoader 层** — `api_` / `handle_` 空指针守卫：首次执行后置为 `nullptr`，后续调用跳过 shutdown 和 dlclose
+3. **PybindBridge 层** — `Py_IsInitialized()` 守卫：解释器已终结后不再进入 Python 清理逻辑；`owns_interpreter_` 守卫确保只终结自己初始化的解释器
+
+##### 卸载顺序的核心约束
+
+当前实现遵循以下顺序原则：
+
+1. **先清理 C++ 注册表，再 dlclose bridge so** — `UnloadPythonFusionBasePasses()` 先清理 `PassRegistry` 和 `PythonFusionBasePassRuntimeRegistry`，之后才执行 `ShutdownForProcess()` 进行 `dlclose`。这保证 dlclose 时没有任何 C++ 对象仍在持有 bridge 侧的回调函数指针。
+2. **先清理 Python 对象，再终结解释器** — `PybindBridge::Shutdown()` 先调用 `ResetBridgeStateUnlocked()` 清理 Python 侧注册表和 holder，再执行 `bridge_module_ = py::object()` 释放模块引用，然后调用 `gc.collect()` 打破循环引用，最后才调用 `py::finalize_interpreter()`。
+3. **先终结解释器，再 dlclose so** — `shutdown_bridge()` 在 `BridgeLoader::ShutdownForProcess()` 中先于 `dlclose(handle_)` 执行，保证 dlclose 时 Python 解释器已不再运行。
+4. **如果解释器已被外部终结** — `Py_IsInitialized()` 返回 0，bridge 跳过所有 Python 清理逻辑，仅清理 C++ 侧状态，不会对已释放的 Python 对象做 `DECREF`。
+
+这里优先保证"不崩溃"，而不是极限回收所有尾声内存。CPython 的内部 arena 分配器在 `Py_Finalize()` 后可能仍有残余内存不被回收，这是 CPython 的已知行为，不影响进程正常退出。
 
 ### 8.10 锁与 GIL 策略细化
 

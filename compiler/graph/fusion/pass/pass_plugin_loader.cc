@@ -74,6 +74,11 @@ public:
 
   Status ShutdownForProcess() {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (shutdown_done_) {
+      return SUCCESS;
+    }
+    shutdown_done_ = true;
+
     if (python_pass_loaded_) {
       UnloadPythonFusionBasePasses();
       python_pass_loaded_ = false;
@@ -92,6 +97,7 @@ private:
   std::mutex mutex_;
   bool cpp_pass_loaded_{false};
   bool python_pass_loaded_{false};
+  bool shutdown_done_{false};
 };
 }
 
