@@ -53,6 +53,7 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_run) {
   std::vector<ascir::ScheduledResult> schedule_results;
   ASSERT_EQ(ConstructSingleCaseForReduceSplitPenalty(schedule_results), ge::SUCCESS);
   ASSERT_EQ(GenTilingImpl(schedule_results), ge::SUCCESS);
+  att::test::GenerateAndWriteStableSolverFiles();
   std::ofstream oss;
   oss.open("tiling_func_main_ReduceSplitPenalty.cpp", std::ios::out);
   oss << "#include \"ReduceSplitPenalty_tiling_data.h\"" << ResultCheckerUtils::DefineCheckerFunction()
