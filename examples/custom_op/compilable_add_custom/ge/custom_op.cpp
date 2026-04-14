@@ -32,6 +32,51 @@ using namespace ge;
 
 namespace {
 constexpr const char *kKernelSourceFileName = "add_custom_kernel.asc";
+constexpr const char *kCompileOptionDeviceId = "ge.exec.deviceId";
+constexpr const char *kCompileOptionJitCompile = "ge.jit_compile";
+
+void DumpCompileOption(gert::OpCompileContext *ctx, const char *option_key) {
+  if ((ctx == nullptr) || (option_key == nullptr)) {
+    std::cout << __FILE__ << ":" << __LINE__ << " skip GetOption because ctx or option_key is null" << std::endl;
+    return;
+  }
+  AscendString option_key_str(option_key);
+  AscendString option_value;
+  const auto ret = ctx->GetOption(option_key_str, option_value);
+  if (ret != GRAPH_SUCCESS) {
+    std::cout << __FILE__ << ":" << __LINE__ << " ctx->GetOption(" << option_key << ") ret: " << ret << std::endl;
+    return;
+  }
+  const auto *const value_str = option_value.GetString();
+  std::cout << __FILE__ << ":" << __LINE__ << " ctx->GetOption(" << option_key << ") ret: " << ret
+            << ", value: " << ((value_str == nullptr) ? "<null>" : value_str) << std::endl;
+}
+
+void DumpPlatformInfos(gert::OpCompileContext *ctx) {
+  if (ctx == nullptr) {
+    std::cout << __FILE__ << ":" << __LINE__ << " skip GetPlatformInfos because ctx is null" << std::endl;
+    return;
+  }
+  fe::PlatFormInfos platform_infos;
+  fe::OptionalInfos optional_infos;
+  const auto ret = ctx->GetPlatformInfos(platform_infos, optional_infos);
+  std::cout << __FILE__ << ":" << __LINE__ << " ctx->GetPlatformInfos ret: " << ret << std::endl;
+  if (ret != GRAPH_SUCCESS) {
+    return;
+  }
+
+  const auto core_num = platform_infos.GetCoreNum();
+  std::string short_soc_version;
+  const bool got_short_soc_version =
+      platform_infos.GetPlatformResWithLock("version", "Short_SoC_Version", short_soc_version);
+  std::cout << __FILE__ << ":" << __LINE__ << " platform_infos core_num: " << core_num
+            << ", got_short_soc_version: " << got_short_soc_version
+            << ", short_soc_version: " << (got_short_soc_version ? short_soc_version : "<unavailable>")
+            << std::endl;
+
+  std::cout << __FILE__ << ":" << __LINE__ << " optional_infos soc_version: " << optional_infos.GetSocVersion()
+            << ", ai_core_num: " << optional_infos.GetAICoreNum() << std::endl;
+}
 
 std::string LoadTextFromFile(const std::string &filePath) {
   std::ifstream file(filePath, std::ios::in);
@@ -142,7 +187,14 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     return GRAPH_SUCCESS;
   }
   graphStatus Compile(gert::OpCompileContext *ctx) override {
-    (void)ctx;
+    if (ctx == nullptr) {
+      std::cout << __FILE__ << ":" << __LINE__ << " Compile context is null, skip OpCompileContext dump"
+                << std::endl;
+    } else {
+      DumpCompileOption(ctx, kCompileOptionDeviceId);
+      DumpCompileOption(ctx, kCompileOptionJitCompile);
+      DumpPlatformInfos(ctx);
+    }
     const auto source_path = GetKernelSourcePath();
     const auto source = LoadTextFromFile(source_path);
     if (source.empty()) {
