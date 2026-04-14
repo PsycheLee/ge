@@ -35,6 +35,47 @@ constexpr const char *kKernelSourceFileName = "add_custom_kernel.asc";
 constexpr const char *kCompileOptionDeviceId = "ge.exec.deviceId";
 constexpr const char *kCompileOptionJitCompile = "ge.jit_compile";
 
+void DumpCompileTimeTensorDesc(const char *tag, size_t index, const gert::CompileTimeTensorDesc *td) {
+  if (td == nullptr) {
+    std::cout << __FILE__ << ":" << __LINE__ << " " << tag << "[" << index << "] tensor desc is null" << std::endl;
+    return;
+  }
+  std::cout << __FILE__ << ":" << __LINE__ << " " << tag << "[" << index << "]"
+            << " exist: " << td->IsExist()
+            << ", data_type: " << td->GetDataType()
+            << ", storage_format: " << td->GetStorageFormat()
+            << ", origin_format: " << td->GetOriginFormat() << std::endl;
+}
+
+void DumpComputeNodeInfo(gert::OpCompileContext *ctx) {
+  if (ctx == nullptr) {
+    std::cout << __FILE__ << ":" << __LINE__ << " skip GetComputeNodeInfo because ctx is null" << std::endl;
+    return;
+  }
+  const auto *const compute_node_info = ctx->GetComputeNodeInfo();
+  if (compute_node_info == nullptr) {
+    std::cout << __FILE__ << ":" << __LINE__ << " compute_node_info is null" << std::endl;
+    return;
+  }
+
+  const auto inputs_num = compute_node_info->GetInputsNum();
+  const auto outputs_num = compute_node_info->GetOutputsNum();
+  std::cout << __FILE__ << ":" << __LINE__ << " compute_node_info node_name: "
+            << ((compute_node_info->GetNodeName() == nullptr) ? "<null>" : compute_node_info->GetNodeName())
+            << ", node_type: "
+            << ((compute_node_info->GetNodeType() == nullptr) ? "<null>" : compute_node_info->GetNodeType())
+            << ", ir_inputs_num: " << compute_node_info->GetIrInputsNum()
+            << ", inputs_num: " << inputs_num
+            << ", outputs_num: " << outputs_num << std::endl;
+
+  for (size_t i = 0; i < inputs_num; ++i) {
+    DumpCompileTimeTensorDesc("input", i, compute_node_info->GetInputTdInfo(i));
+  }
+  for (size_t i = 0; i < outputs_num; ++i) {
+    DumpCompileTimeTensorDesc("output", i, compute_node_info->GetOutputTdInfo(i));
+  }
+}
+
 void DumpCompileOption(gert::OpCompileContext *ctx, const char *option_key) {
   if ((ctx == nullptr) || (option_key == nullptr)) {
     std::cout << __FILE__ << ":" << __LINE__ << " skip GetOption because ctx or option_key is null" << std::endl;
@@ -193,6 +234,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     } else {
       DumpCompileOption(ctx, kCompileOptionDeviceId);
       DumpCompileOption(ctx, kCompileOptionJitCompile);
+      DumpComputeNodeInfo(ctx);
       DumpPlatformInfos(ctx);
     }
     const auto source_path = GetKernelSourcePath();
