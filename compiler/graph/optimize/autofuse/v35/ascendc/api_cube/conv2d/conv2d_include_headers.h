@@ -10,7 +10,7 @@
 #ifndef CONV2D_INCLUDE_HEADERS_H
 #define CONV2D_INCLUDE_HEADERS_H
 // conv2d
-#include "arch35/conv2d_v2_api_tilingdata.h"
+#include "arch35/conv2d_v2_tiling_def.h"
 
 
 #endif  // CONV2D_INCLUDE_HEADERS_H

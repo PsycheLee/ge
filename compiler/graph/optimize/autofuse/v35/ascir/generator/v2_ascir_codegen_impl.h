@@ -3554,12 +3554,14 @@ class Conv2DAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Conv2D";
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"conv_tiling_key.h"};
+    return {"conv2d_include_headers.h",
+            "conv2d_v2_tilingkey.h",
+            "conv_pingpong_basic_atcos.h",
+            "conv2d.h"};
   }
   std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_common_intf.h",
-      "adv_api/conv/conv.h",
     };
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
@@ -3608,12 +3610,14 @@ class Conv2DOffsetAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Conv2DOffset";
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"conv_tiling_key.h"};
+    return {"conv2d_include_headers.h",
+            "conv2d_v2_tilingkey.h",
+            "conv_pingpong_basic_atcos.h",
+            "conv2d.h"};
   }
   std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_common_intf.h",
-      "adv_api/conv/conv.h",
     };
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
@@ -3636,12 +3640,14 @@ class Conv2DOffsetBiasAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Conv2DOffsetBias";
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"conv_tiling_key.h"};
+    return {"conv2d_include_headers.h",
+            "conv2d_v2_tilingkey.h",
+            "conv_pingpong_basic_atcos.h",
+            "conv2d.h"};
   }
   std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
       "basic_api/kernel_operator_common_intf.h",
-      "adv_api/conv/conv.h",
     };
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
