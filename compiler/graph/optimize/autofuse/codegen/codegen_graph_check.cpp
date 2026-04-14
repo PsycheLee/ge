@@ -216,7 +216,7 @@ Status IsGraphNodeValid(const ascir::ImplGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status CheckSingleGraphValidity(const ascir::ImplGraph &graph) {
+Status CheckGraphValidity(const ascir::ImplGraph &graph) {
   GE_ASSERT_SUCCESS(IsDataTypeSupported(graph), "Graph: %s check dtype failed", graph.GetName().c_str());
   // matmul模板不走正常schedule流程，暂不做后续校验。
   if (ascgen_utils::IsCubeType(graph)) {
@@ -224,16 +224,6 @@ Status CheckSingleGraphValidity(const ascir::ImplGraph &graph) {
   }
   GE_ASSERT_SUCCESS(IsRepeatStrideValid(graph), "Graph: %s check repeat stride failed", graph.GetName().c_str());
   GE_ASSERT_SUCCESS(IsGraphNodeValid(graph), "Graph: %s check graph node failed", graph.GetName().c_str());
-  return ge::SUCCESS;
-}
-
-Status CheckGraphValidity(const ascir::ImplGraph &graph) {
-  GE_ASSERT_SUCCESS(CheckSingleGraphValidity(graph), "CheckSingleGraphValidity failed");
-  std::vector<ge::AscGraph> sub_graphs;
-  GE_ASSERT_SUCCESS(graph.GetAllSubGraphs(sub_graphs), "Graph: %s get sub graph failed", graph.GetName().c_str());
-  for (auto sub_graph : sub_graphs) {
-    GE_ASSERT_SUCCESS(CheckSingleGraphValidity(sub_graph), "SubGraph: %s check validity failed", sub_graph.GetName().c_str());
-  }
   return ge::SUCCESS;
 }
 } // namespace codegen
