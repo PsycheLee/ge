@@ -11,12 +11,11 @@
 #include <iostream>
 #include <vector>
 #include "graph.h"
-#include "types.h"
-#include "tensor.h"
 #include "operator_reg.h"
 #include "ops_proto_legacy.h"
+#include "tensor.h"
+#include "types.h"
 
-using namespace std;
 using ge::Operator;
 
 namespace ge {
@@ -30,7 +29,7 @@ REG_OP(AddCustom)
     .OP_END_FACTORY_REG(AddCustom);
 
 bool GenGraph(Graph &graph) {
-  auto shape_data = vector<int64_t>({4, 4});
+  const std::vector<int64_t> shape_data = {4, 4};
   TensorDesc desc_data(Shape(shape_data), FORMAT_ND, DT_FLOAT);
 
   auto data = op::Data("data");
@@ -48,14 +47,14 @@ bool GenGraph(Graph &graph) {
 }  // namespace ge
 
 int main(int argc, char *argv[]) {
-  cout << "========== Test Start ==========" << endl;
-  ge::Graph graph1("IrGraph1");
+  std::cout << "========== Test Start ==========" << std::endl;
+  ge::Graph graph1("GraphBuildGraph1");
   const bool ret = ge::GenGraph(graph1);
 
   if (ret == ge::GRAPH_SUCCESS) {
-    cout << "========== Generate Graph1 Success! ==========" << endl;
+    std::cout << "========== Generate Graph1 Success! ==========" << std::endl;
     return 0;
   }
-  cout << "========== Generate Graph1 Failed! ==========" << endl;
+  std::cout << "========== Generate Graph1 Failed! ==========" << std::endl;
   return -1;
 }

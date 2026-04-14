@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.14)
 project(compilable_add_custom LANGUAGES CXX)
 
-# 分别控制 GE 交付件、AIR 导出程序、OM 执行程序的构建。
+# 分别控制 GE 交付件、graph_build 程序、OM 执行程序的构建。
 option(COMPILABLE_ADD_BUILD_CUSTOM_OP "Build libcust_opapi.so for GE" ON)
-option(COMPILABLE_ADD_BUILD_IR_DEMO "Build AIR graph demo for ATC" ON)
+option(COMPILABLE_ADD_BUILD_GRAPH_BUILD "Build graph_build exporter for ATC" ON)
 option(COMPILABLE_ADD_BUILD_MODEL_EXEC "Build OM execution demo" ON)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -80,23 +80,23 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
 
 endif()
 
-if(COMPILABLE_ADD_BUILD_IR_DEMO)
-  # 构图程序：运行后在 output/ 目录下导出 single_add.air。
-  add_executable(compilable_add_demo_ir
-    ir/demo.cc
+if(COMPILABLE_ADD_BUILD_GRAPH_BUILD)
+  # graph_build 程序：运行后在 output/ 目录下导出 single_add.air。
+  add_executable(compilable_add_graph_build
+    graph_build/main.cc
   )
-  target_compile_options(compilable_add_demo_ir PRIVATE ${COMMON_COMPILE_OPTIONS})
-  target_compile_definitions(compilable_add_demo_ir PRIVATE _GLIBCXX_USE_CXX11_ABI=0)
+  target_compile_options(compilable_add_graph_build PRIVATE ${COMMON_COMPILE_OPTIONS})
+  target_compile_definitions(compilable_add_graph_build PRIVATE _GLIBCXX_USE_CXX11_ABI=0)
 
   if(ASCEND_HOME_PATH)
-    target_include_directories(compilable_add_demo_ir PRIVATE
+    target_include_directories(compilable_add_graph_build PRIVATE
       "${ASCEND_HOME_PATH}/include"
       "${ASCEND_HOME_PATH}/include/graph"
       "${ASCEND_HOME_PATH}/include/ge"
       "${ASCEND_HOME_PATH}/opp/built-in/op_proto/inc"
     )
-    target_link_directories(compilable_add_demo_ir PRIVATE "${ASCEND_HOME_PATH}/lib64")
-    target_link_libraries(compilable_add_demo_ir PRIVATE
+    target_link_directories(compilable_add_graph_build PRIVATE "${ASCEND_HOME_PATH}/lib64")
+    target_link_libraries(compilable_add_graph_build PRIVATE
       graph
       ge_compiler
       ascendcl
@@ -104,7 +104,7 @@ if(COMPILABLE_ADD_BUILD_IR_DEMO)
     )
   endif()
 
-  set_target_properties(compilable_add_demo_ir PROPERTIES
+  set_target_properties(compilable_add_graph_build PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
   )
 endif()

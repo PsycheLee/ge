@@ -120,11 +120,11 @@ cmake --build "${BUILD_DIR}" -j"${JOBS}"
 cmake --install "${BUILD_DIR}"
 export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}:${ASCEND_CUSTOM_OPP_PATH:-}"
 
-info "Step 2/5: export AIR graph"
+info "Step 2/5: run graph_build exporter"
 rm -f "${AIR_PATH}"
 (
   cd "${OUTPUT_DIR}"
-  "${BUILD_DIR}/compilable_add_demo_ir"
+  "${BUILD_DIR}/compilable_add_graph_build"
 )
 
 if [[ ! -f "${AIR_PATH}" ]]; then
