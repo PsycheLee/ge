@@ -183,6 +183,23 @@ def static_shape_kernel_proc(args: argparse.Namespace, temp_dir):
             f.writelines(result)
 
 
+# SPIKE_ONLY: Must be removed or absorbed into PGO Core when scheme A starts.
+def maybe_generate_spike_config(*, args, argv, temp_dir, so_path):
+    graph_name = args.graph_name
+    kernel_name = os.path.splitext(os.path.basename(args.output_file))[0]
+    from .inductor_pgo_spike import run_inductor_pgo_spike
+    config_file = run_inductor_pgo_spike(
+        temp_dir=temp_dir,
+        argv=argv,
+        graph_name=graph_name,
+        kernel_name=kernel_name,
+        output_file=so_path,
+    )
+    if config_file is None:
+        print("[spike] no config generated, fallback to original inductor compile flow")
+    return config_file
+
+
 def static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
     if not args.force_unknown:
         import ctypes
@@ -190,7 +207,7 @@ def static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
         lib.AutofuseIsStaticShape.argtypes = []
         lib.AutofuseIsStaticShape.restype = ctypes.c_bool
         is_static = lib.AutofuseIsStaticShape()
-        if bool(is_static):
+        if bool(is_static) and args.config_file:
             print("static shape recompile")
             ascendc_clean(temp_dir)
             static_shape_kernel_proc(args, temp_dir)
@@ -210,7 +227,7 @@ def static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
             compile_autofuse_target(args, temp_dir)
 
 
-def main(argv: List[str], temp_dir):
+def main(argv: List[str], temp_dir, use_spike=False):
     """Main process."""
     # 解析编译的参数
     print(argv)
@@ -230,6 +247,12 @@ def main(argv: List[str], temp_dir):
 
     so_file_name = os.path.basename(args.output_file)
     src_file = os.path.join(current_directory, so_file_name)
+
+    # SPIKE_ONLY: if spike mode and no external config, try to generate one via TF PGO flow
+    if use_spike and not args.config_file:
+        spike_config = maybe_generate_spike_config(args=args, argv=argv, temp_dir=temp_dir, so_path=src_file)
+        if spike_config is not None:
+            args.config_file = spike_config
 
     # 静态shape编译流程
     static_shape_compile(args, temp_dir, src_file)
@@ -253,7 +276,7 @@ def main_with_except(argv: List[str]):
     """Main process with except exceptions."""
     try:
         print("Enter main func")
-        return main(argv)
+        return main(argv, temp_dir=tempfile.mkdtemp())
     except ArgumentError as ex:
         print(f'error: check arguments error, {ex}')
         return False
