@@ -5026,6 +5026,78 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
   }
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DV2) {
+  auto func = GetInferFunc("Conv2DV2");
+  ASSERT_TRUE(func.first != nullptr);
+  InferSymbolShapeContextTestBuilder builder("Conv2DV2", "conv2DV2");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+  auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+  auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+  auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+  auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 8));
+  std::vector<int64_t> strides = {1, 1, 1, 1};
+  std::vector<int64_t> pads = {0, 0, 0, 0};
+  std::vector<int64_t> dilations = {1, 1, 1, 1};
+
+  BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, strides, pads, dilations, 1,
+                          FORMAT_NHWC, FORMAT_HWCN);
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("data_format");
+  op_desc->AppendIrAttrName("offset_x");
+  op_desc->AppendIrAttrName("pad_mode");
+  op_desc->AppendIrAttrName("enable_hf32");
+  AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+  AttrUtils::SetInt(op_desc, "offset_x", 0);
+  AttrUtils::SetStr(op_desc, "pad_mode", "SPECIFIC");
+  AttrUtils::SetBool(op_desc, "enable_hf32", false);
+
+  auto infer_context = builder.Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto out_shape = infer_context->GetOutputSymbolShape(0);
+  ASSERT_EQ(out_shape->GetDimNum(), pads.size());
+  ASSERT_EQ(out_shape->GetDim(0), s0);
+  ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1 - (s4 - Symbol(1))));
+  ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2 - (s5 - Symbol(1))));
+  ASSERT_EQ(out_shape->GetDim(3), s7);
+
+  // SAME_LOWER should be accepted for Conv2DV2.
+  builder.Destroy();
+  BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, strides, pads, dilations, 1,
+                          FORMAT_NHWC, FORMAT_HWCN);
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("data_format");
+  op_desc->AppendIrAttrName("offset_x");
+  op_desc->AppendIrAttrName("pad_mode");
+  op_desc->AppendIrAttrName("enable_hf32");
+  AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+  AttrUtils::SetInt(op_desc, "offset_x", 0);
+  AttrUtils::SetStr(op_desc, "pad_mode", "SAME_LOWER");
+  AttrUtils::SetBool(op_desc, "enable_hf32", false);
+  infer_context = builder.Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+
+  // 非法pad_mode应返回失败
+  builder.Destroy();
+  BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, strides, pads, dilations, 1,
+                          FORMAT_NHWC, FORMAT_HWCN);
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("data_format");
+  op_desc->AppendIrAttrName("offset_x");
+  op_desc->AppendIrAttrName("pad_mode");
+  op_desc->AppendIrAttrName("enable_hf32");
+  AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+  AttrUtils::SetInt(op_desc, "offset_x", 0);
+  AttrUtils::SetStr(op_desc, "pad_mode", "AABB");
+  AttrUtils::SetBool(op_desc, "enable_hf32", false);
+  infer_context = builder.Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddLayerNorm) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
