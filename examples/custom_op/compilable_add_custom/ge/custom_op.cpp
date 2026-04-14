@@ -34,6 +34,52 @@ namespace {
 constexpr const char *kKernelSourceFileName = "add_custom_kernel.asc";
 constexpr const char *kCompileOptionDeviceId = "ge.exec.deviceId";
 constexpr const char *kCompileOptionJitCompile = "ge.jit_compile";
+constexpr const char *kPlatformInfoVersionGroup = "version";
+constexpr const char *kPlatformInfoShortSocVersion = "Short_SoC_Version";
+constexpr const char *kPlatformInfoShortSocVersionCompat = "Short_SoC_version";
+
+bool GetShortSocVersion(fe::PlatFormInfos &platform_infos, std::string &short_soc_version, const char *&matched_key) {
+  if (platform_infos.GetPlatformResWithLock(kPlatformInfoVersionGroup, kPlatformInfoShortSocVersion, short_soc_version)) {
+    matched_key = kPlatformInfoShortSocVersion;
+    return true;
+  }
+  if (platform_infos.GetPlatformResWithLock(kPlatformInfoVersionGroup, kPlatformInfoShortSocVersionCompat,
+                                            short_soc_version)) {
+    matched_key = kPlatformInfoShortSocVersionCompat;
+    return true;
+  }
+  matched_key = nullptr;
+  short_soc_version.clear();
+  return false;
+}
+
+graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option) {
+  if (ctx == nullptr) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " Compile context is null, can not build rtc compile option"
+              << std::endl;
+    return GRAPH_FAILED;
+  }
+  fe::PlatFormInfos platform_infos;
+  fe::OptionalInfos optional_infos;
+  const auto ret = ctx->GetPlatformInfos(platform_infos, optional_infos);
+  if (ret != GRAPH_SUCCESS) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " GetPlatformInfos failed, ret: " << ret << std::endl;
+    return ret;
+  }
+  std::string short_soc_version;
+  const char *matched_key = nullptr;
+  if (!GetShortSocVersion(platform_infos, short_soc_version, matched_key) || short_soc_version.empty()) {
+    std::cerr << __FILE__ << ":" << __LINE__
+              << " failed to get short soc version from platform infos, optional soc_version: "
+              << optional_infos.GetSocVersion() << std::endl;
+    return GRAPH_FAILED;
+  }
+  rtc_compile_option = std::string("--npu-arch=") + short_soc_version;
+  std::cout << __FILE__ << ":" << __LINE__ << " build rtc compile option from " << matched_key
+            << ", optional soc_version: " << optional_infos.GetSocVersion()
+            << ", option: " << rtc_compile_option << std::endl;
+  return GRAPH_SUCCESS;
+}
 
 void DumpCompileTimeTensorDesc(const char *tag, size_t index, const gert::CompileTimeTensorDesc *td) {
   if (td == nullptr) {
@@ -108,10 +154,11 @@ void DumpPlatformInfos(gert::OpCompileContext *ctx) {
 
   const auto core_num = platform_infos.GetCoreNum();
   std::string short_soc_version;
-  const bool got_short_soc_version =
-      platform_infos.GetPlatformResWithLock("version", "Short_SoC_Version", short_soc_version);
+  const char *matched_key = nullptr;
+  const bool got_short_soc_version = GetShortSocVersion(platform_infos, short_soc_version, matched_key);
   std::cout << __FILE__ << ":" << __LINE__ << " platform_infos core_num: " << core_num
             << ", got_short_soc_version: " << got_short_soc_version
+            << ", short_soc_version_key: " << ((matched_key == nullptr) ? "<unavailable>" : matched_key)
             << ", short_soc_version: " << (got_short_soc_version ? short_soc_version : "<unavailable>")
             << std::endl;
 
@@ -229,14 +276,13 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
   }
   graphStatus Compile(gert::OpCompileContext *ctx) override {
     if (ctx == nullptr) {
-      std::cout << __FILE__ << ":" << __LINE__ << " Compile context is null, skip OpCompileContext dump"
-                << std::endl;
-    } else {
-      DumpCompileOption(ctx, kCompileOptionDeviceId);
-      DumpCompileOption(ctx, kCompileOptionJitCompile);
-      DumpComputeNodeInfo(ctx);
-      DumpPlatformInfos(ctx);
+      std::cerr << __FILE__ << ":" << __LINE__ << " Compile context is null" << std::endl;
+      return GRAPH_FAILED;
     }
+    DumpCompileOption(ctx, kCompileOptionDeviceId);
+    DumpCompileOption(ctx, kCompileOptionJitCompile);
+    DumpComputeNodeInfo(ctx);
+    DumpPlatformInfos(ctx);
     const auto source_path = GetKernelSourcePath();
     const auto source = LoadTextFromFile(source_path);
     if (source.empty()) {
@@ -244,13 +290,20 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
       return GRAPH_FAILED;
     }
     std::cout << __FILE__ << ":" << __LINE__ << " Compile started" << std::endl;
+    std::string rtc_compile_option;
+    const auto build_option_ret = BuildRtcCompileOptionFromContext(ctx, rtc_compile_option);
+    if (build_option_ret != GRAPH_SUCCESS) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to build rtc compile option, ret: "
+                << build_option_ret << std::endl;
+      return build_option_ret;
+    }
     aclrtcProg prog;
     CHECK_ACL(aclrtcCreateProg(&prog, source.c_str(), "add_custom", 0, nullptr, nullptr));
     std::cout << __FILE__ << ":" << __LINE__ << " aclrtcCreateProg succeeded" << std::endl;
 
-    // aclrtc流程，传入毕昇编译器的编译选项，调用aclrtcCompileProg进行编译
+    // aclrtc流程，结合 OpCompileContext 中的平台信息组装毕昇编译器选项，再调用aclrtcCompileProg进行编译
     const char *options[] = {
-        "--npu-arch=dav-2201",
+        rtc_compile_option.c_str(),
     };
     const int numOptions = sizeof(options) / sizeof(options[0]);
     CHECK_ACL(aclrtcCompileProg(prog, numOptions, options));
