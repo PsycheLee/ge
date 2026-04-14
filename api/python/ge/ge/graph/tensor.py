@@ -51,6 +51,8 @@ class Tensor:
         if shape is not None:
             if not isinstance(shape, list) or not all(isinstance(dim, int) for dim in shape):
                 raise TypeError("Shape must be a list of integers")
+        if not isinstance(placement, Placement):
+            raise TypeError("Placement must be a Placement")
         if data is not None and file_path is not None:
             raise RuntimeError("Tensor should be created either by data or by file")
         elif data is not None and file_path is None:
@@ -61,12 +63,10 @@ class Tensor:
             self._handle = graph_lib.GeApiWrapper_Tensor_CreateTensor()
         if not self._handle:
             raise RuntimeError("Failed to create Tensor")
-        if not isinstance(placement, Placement):
-            raise TypeError("Placement must be a Placement")
-        if placement == Placement.PLACEMENT_DEVICE:
-            self.to_device()
         self._owns_handle = True
         self._owner = None
+        if placement == Placement.PLACEMENT_DEVICE:
+            self.to_device()
 
     @staticmethod
     def _prepare_ctypes_array(data: List[Any], data_type: DataType):
