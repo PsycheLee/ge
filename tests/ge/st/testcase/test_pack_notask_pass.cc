@@ -16,6 +16,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
 #include "ge_running_env/op_reg.h"
@@ -802,5 +803,98 @@ TEST_F(PackNotaskPassTest, pack_cascaded_second_pack_reject) {
   bool notask2 = false;
   (void)AttrUtils::GetBool(pack2_node->GetOpDesc(), ATTR_NAME_NOTASK, notask2);
   EXPECT_FALSE(notask2);
+}
+
+/*
+ * 校验 NoTask 零拷贝地址布局 (axis=0, ND):
+ *   data0[1x256] -> ReLU(pre0) --\
+ *   data1[1x256] -> ReLU(pre1) ----> Pack(pack_zc, axis=0)  output:[3,1,256]
+ *   data2[1x256] -> ReLU(pre2) --/
+ *   Pack -> Identity(post) -> out
+ *
+ * 期望 (零拷贝语义):
+ *   1) pack.output_offset[0] == pack.input_offset[0]           输出复用首输入
+ *   2) pack.input_offset[i]  == pre_i.output_offset[0]         上游直写 Pack 输入槽
+ *   3) pack.input_offset[i]  == pack.input_offset[i-1] + size(input[i-1])  连续无 padding
+ */
+TEST_F(PackNotaskPassTest, pack_notask_zero_copy_address_layout) {
+  MockPackNotaskPassEnv mock_env;
+  constexpr int64_t kInputNum = 3;
+  constexpr char kPackNode[] = "pack_zc";
+  const std::array<const char *, kInputNum> kPreNames{"pre0", "pre1", "pre2"};
+
+  DEF_GRAPH(g1) {
+    auto data0 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data0");
+    auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data1");
+    auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).Build("data2");
+
+    auto pre0 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre0");
+    auto pre1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre1");
+    auto pre2 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 256}).InCnt(1).OutCnt(1).Build("pre2");
+
+    auto pack_zc = OP_CFG("Pack")
+        .InCnt(kInputNum).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT16, {kInputNum, 1, 256})
+        .Attr("axis", 0).Attr("N", kInputNum)
+        .Build(kPackNode);
+    auto post = OP_CFG("Identity").TensorDesc(FORMAT_ND, DT_FLOAT16, {kInputNum, 1, 256}).InCnt(1).OutCnt(1).Build("post");
+
+    CHAIN(NODE(data0)->NODE(pre0)->EDGE(0, 0)->NODE(pack_zc));
+    CHAIN(NODE(data1)->NODE(pre1)->EDGE(0, 1)->NODE(pack_zc));
+    CHAIN(NODE(data2)->NODE(pre2)->EDGE(0, 2)->NODE(pack_zc));
+    CHAIN(NODE(pack_zc)->NODE(post));
+    ADD_OUTPUT(post, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  ASSERT_NE(compute_graph, nullptr);
+  SetAiCoreEngine(compute_graph, {kPackNode, "pre0", "pre1", "pre2", "post"});
+
+  std::map<AscendString, AscendString> options = {
+      {ge::OO_LEVEL, "O3"},
+      {ge::OO_CONSTANT_FOLDING, "false"}
+  };
+  Session session(options);
+  ASSERT_EQ(session.AddGraph(10, graph, options), SUCCESS);
+
+  std::vector<InputTensorInfo> inputs;
+  ASSERT_EQ(session.BuildGraph(10, inputs), SUCCESS);
+
+  const auto pack_node = compute_graph->FindNode(kPackNode);
+  ASSERT_NE(pack_node, nullptr);
+
+  // 前置条件：确认 NoTask 属性已打标（否则 offset 校验无意义）
+  bool notask = false;
+  (void)AttrUtils::GetBool(pack_node->GetOpDesc(), ATTR_NAME_NOTASK, notask);
+  ASSERT_TRUE(notask);
+
+  const auto pack_in_offsets = pack_node->GetOpDesc()->GetInputOffset();
+  const auto pack_out_offsets = pack_node->GetOpDesc()->GetOutputOffset();
+  ASSERT_EQ(pack_in_offsets.size(), static_cast<size_t>(kInputNum));
+  ASSERT_FALSE(pack_out_offsets.empty());
+
+  // (1) 输出复用首输入
+  EXPECT_EQ(pack_out_offsets[0], pack_in_offsets[0]);
+
+  // (2) 上游直写 Pack 输入槽位 + (3) 段间连续无 padding
+  int64_t prev_size = 0;
+  for (size_t i = 0; i < static_cast<size_t>(kInputNum); ++i) {
+    const auto pre_node = compute_graph->FindNode(kPreNames[i]);
+    ASSERT_NE(pre_node, nullptr);
+    const auto pre_out_offsets = pre_node->GetOpDesc()->GetOutputOffset();
+    ASSERT_FALSE(pre_out_offsets.empty());
+
+    EXPECT_EQ(pre_out_offsets[0], pack_in_offsets[i])
+        << "pre" << i << " output should directly write to pack input slot " << i;
+
+    if (i > 0U) {
+      EXPECT_EQ(pack_in_offsets[i], pack_in_offsets[i - 1U] + prev_size)
+          << "pack input " << i << " must be contiguous with input " << (i - 1U);
+    }
+
+    int64_t cur_size = 0;
+    (void)TensorUtils::GetTensorSizeInBytes(pre_node->GetOpDesc()->GetOutputDesc(0), cur_size);
+    prev_size = cur_size;
+  }
 }
 }  // namespace ge
