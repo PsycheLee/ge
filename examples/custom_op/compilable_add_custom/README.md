@@ -1,21 +1,21 @@
-# Ascend C 自定义算子算子在线编译并下沉 OM 样例
+# Ascend C 自定义算子算子即时编译并下沉 om离线模型样例
 
 ## 样例概述
 
-- 构图入口：`GE graph_build + ATC`
+- 构图入口：`GE构图 + ATC离线编译`
 - 算子编成语言：`Ascend C`
-- 编译方式：`在线编译`
-- 模型下沉能力：`支持模型下沉到 OM`
-- 核心链路：`Ascend C kernel 源码 -> GE 交付件 -> AIR -> ATC -> OM -> ACL 执行`
-- 与其他 sample 的区别：本样例在编译阶段在线编译 kernel，并把编译产物序列化进 OM，后续可在模型执行阶段反序列化使用。
+- 编译方式：`即时编译`
+- 模型下沉能力：`支持下沉om离线模型`
+- 核心链路：`Ascend C kernel 源码 -> GE 交付件 -> AIR -> ATC离线编译 -> om离线模型 -> ACL 执行`
+- 与其他 sample 的区别：本样例在编译阶段即时编译 kernel，并把编译产物序列化进 om离线模型，后续可在模型执行阶段反序列化使用。
 
-本样例展示一条最小可运行的 GE 自定义算子下沉链路：先构图生成 `AIR`，再通过 `ATC` 转成 `OM`，最后由 `ACL` 程序加载并执行。样例中的 AddCustom 同时继承 `CompilableOp` 和 `PortableOp`，因此既能在编译阶段在线编译 Ascend C kernel，也能把编译结果序列化到最终模型中。
+本样例展示一条最小可运行的 GE 自定义算子下沉链路：先构图生成 `AIR`，再通过 `ATC离线编译` 生成 `om离线模型`，最后由 `ACL` 程序加载并执行。样例中的 AddCustom 同时继承 `CompilableOp` 和 `PortableOp`，因此既能在编译阶段即时编译 Ascend C kernel，也能把编译结果序列化到最终模型中。
 
 ## 适用场景
 
-- 想看 `GE + ATC + OM` 链路中的 Ascend C 自定义算子样例。
-- 想参考自定义算子在线编译、模型下沉和最终模型执行的完整流程。
-- 想看 `AIR -> OM -> ACL` 这条最小可运行链路。
+- 想看 `GE构图 + ATC离线编译 + om离线模型` 链路中的 Ascend C 自定义算子样例。
+- 想参考自定义算子即时编译、模型下沉和最终模型执行的完整流程。
+- 想看 `AIR -> ATC离线编译 -> om离线模型 -> ACL` 这条最小可运行链路。
 - 不适合用于了解 `PyTorch/TorchAir` 或 `TensorFlow/Triton` 场景。
 
 ## 前置依赖
@@ -84,51 +84,51 @@ compilable_add_custom
 ├── README.md
 ├── run.sh
 ├── ge
-│   ├── add_custom_kernel.asc // 在线编译时读取的 Ascend C kernel 源码
+│   ├── add_custom_kernel.asc // 即时编译时读取的 Ascend C kernel 源码
 │   ├── custom_op.cpp         // CompilableOp/PortableOp 实现
 │   └── infershape.cpp        // shape/type 推导注册逻辑
 ├── graph_build
 │   └── main.cc               // 构图并导出 single_add.air
 └── model_exec
-    └── main.cc               // 加载 OM 并执行
+    └── main.cc               // 加载 om离线模型并执行
 ```
 
 重点文件：
 
 - `ge/custom_op.cpp`
-  自定义算子的核心实现，负责在线编译、序列化、反序列化和执行。
+  自定义算子的核心实现，负责即时编译、序列化、反序列化和执行。
 - `ge/infershape.cpp`
   注册 `AddCustom` 的 shape/type 推导逻辑。
 - `ge/add_custom_kernel.asc`
-  在线编译阶段读取的 Ascend C kernel 源码。
+  即时编译阶段读取的 Ascend C kernel 源码。
 - `graph_build/main.cc`
   构建最小 Add 图并导出 `single_add.air`。
 - `model_exec/main.cc`
-  加载 OM，准备输入输出并执行模型。
+  加载 om离线模型，准备输入输出并执行模型。
 - `run.sh`
-  串起 configure、build、install、ATC 转换和模型执行。
+  串起 configure、build、install、ATC离线编译和模型执行。
 
 ## 核心链路
 
-1. `ge/custom_op.cpp` 在编译阶段读取 `ge/add_custom_kernel.asc`，通过 `aclrtc` 在线编译 Add kernel。
+1. `ge/custom_op.cpp` 在编译阶段读取 `ge/add_custom_kernel.asc`，通过 `aclrtc` 即时编译 Add kernel。
 2. `graph_build/main.cc` 构造最小 Add 图并导出 `single_add.air`。
-3. `atc` 将 `single_add.air` 转换为 `single_add.om`。
+3. `atc` 将 `single_add.air` 离线编译为 `single_add.om`。
 4. `model_exec/main.cc` 通过 ACL 加载 `single_add.om` 并执行，输出第一项结果用于校验。
 
 ## 构建产物
 
 - `output/libcust_opapi.so`
-  GE/ATC 使用的自定义算子交付件。
+  GE/ATC离线编译使用的自定义算子交付件。
 - `output/add_custom_kernel.asc`
-  随交付件一起输出的 kernel 源码文件，供在线编译阶段读取。
+  随交付件一起输出的 kernel 源码文件，供即时编译阶段读取。
 - `output/single_add.air`
-  构图程序导出的 AIR 文件，作为 ATC 输入。
+  构图程序导出的 AIR 文件，作为 ATC离线编译输入。
 - `output/single_add.om`
-  ATC 转换得到的 OM 模型文件。
+  ATC离线编译生成的 `.om` 离线模型文件。
 - `build/compilable_add_graph_build`
   graph_build 程序。
 - `build/compilable_add_model_exec`
-  OM 执行程序。
+  om离线模型执行程序。
 
 ## 结果校验
 
@@ -150,18 +150,18 @@ compilable_add_custom
 
 - `run.sh` 当前固定 `soc_version=Ascend910B1`，如需适配其他产品请按实际环境调整。
 - `build/compilable_add_model_exec` 需要以位置参数传入模型路径。
-- `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 `ATC` 加载同目录下的 `libcust_opapi.so`。
+- `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 `ATC离线编译` 加载同目录下的 `libcust_opapi.so`。
 
 ## 附录
 
-### 在线编译与下沉机制
+### 即时编译与下沉机制
 
-- `CompilableOp` 负责在编译阶段读取 kernel 源码并调用 `aclrtc` 完成在线编译。
+- `CompilableOp` 负责在编译阶段读取 kernel 源码并调用 `aclrtc` 完成即时编译。
 - `PortableOp` 负责把编译产物序列化进最终模型，并在执行阶段反序列化恢复。
-- 这两部分配合后，ATC 生成的 OM 中会包含样例自定义算子运行所需的设备侧二进制。
+- 这两部分配合后，ATC离线编译生成的 om离线模型中会包含样例自定义算子运行所需的设备侧二进制。
 
 ### 关键实现职责
 
-- `Compile`：读取源码并触发在线编译。
+- `Compile`：读取源码并触发即时编译。
 - `Serialize / Deserialize`：把编译产物写入模型并在执行阶段恢复。
 - `Execute`：在模型执行阶段加载设备侧二进制并发起 kernel 调用。

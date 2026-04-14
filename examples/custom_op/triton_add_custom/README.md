@@ -7,7 +7,7 @@
 - 编译方式：`预编译为 npubin`
 - 模型下沉能力：`不涉及`
 - 核心链路：`Triton kernel -> TensorFlow 交付件 + GE 交付件 -> TensorFlow 入图执行`
-- 与其他 sample 的区别：本样例聚焦 Triton kernel 与 TensorFlow/GE 交付件协同，不涉及 TorchAir，也不涉及 `ATC -> OM` 模型下沉。
+- 与其他 sample 的区别：本样例聚焦 Triton kernel 与 TensorFlow/GE 交付件协同，不涉及 TorchAir，也不涉及 `ATC离线编译 -> om离线模型` 模型下沉。
 
 本样例展示如何把 Triton Add kernel 接入 TensorFlow，并通过 GE 自定义算子交付件完成 NPU 执行。链路包含 `npubin` 生成、TensorFlow 自定义算子 so 构建、GE 交付件构建，以及最终的 TensorFlow 脚本结果校验。
 
@@ -16,7 +16,7 @@
 - 想看 `TensorFlow + Triton` 场景下的自定义算子入图示例。
 - 想参考 `npubin`、TensorFlow 交付件和 GE 交付件之间的配合方式。
 - 想验证 Triton kernel 在 TensorFlow 图中的数值正确性。
-- 不适合用于了解 `TorchAir` 或 `ATC -> OM` 链路。
+- 不适合用于了解 `TorchAir` 或 `ATC离线编译 -> om离线模型` 链路。
 
 ## 前置依赖
 

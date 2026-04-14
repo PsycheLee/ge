@@ -7,7 +7,7 @@
 - 编译方式：`预编译/直接调用`
 - 模型下沉能力：`不涉及`
 - 核心链路：`Ascend C kernel -> GE 交付件 -> TorchAir 入图 -> 图模式执行`
-- 与其他 sample 的区别：本样例聚焦 `PyTorch + TorchAir` 场景，不涉及 `ATC -> OM` 模型下沉，也不涉及 Triton kernel。
+- 与其他 sample 的区别：本样例聚焦 `PyTorch + TorchAir` 场景，不涉及 `ATC离线编译 -> om离线模型` 模型下沉，也不涉及 Triton kernel。
 
 本样例展示如何注册 Ascend C 自定义算子，并通过 `TorchAir` 将算子接入 GE 图。样例以 Add 算子为例，交付件侧通过 `EagerExecuteOp` 完成 GE 入图执行，Python 侧同时覆盖 eager 调用和图模式编译调用。
 
@@ -16,7 +16,7 @@
 - 想看 `PyTorch + TorchAir` 场景下 Ascend C 自定义算子的最小入图链路。
 - 想参考 `TORCH_LIBRARY` 注册、自定义 converter 和 GE 自定义算子之间的配合方式。
 - 想验证 Ascend C kernel 在 eager 和图模式下的数值结果。
-- 不适合用于了解 `ATC -> OM` 或模型下沉链路。
+- 不适合用于了解 `ATC离线编译 -> om离线模型` 或模型下沉链路。
 
 ## 前置依赖
 
@@ -125,7 +125,7 @@ ascendc_add_custom
 - 支持的产品：`Atlas A2 训练系列产品 / Atlas A2 推理系列产品`。
 - 样例当前使用 `float16` 的 `8 x 2048` 输入做结果校验。
 - `script/add_custom_test.py` 依赖可用 NPU 环境，CPU 环境下无法通过。
-- 本样例展示的是 `PyTorch + TorchAir` 入图路径，不涉及模型下沉到 OM。
+- 本样例展示的是 `PyTorch + TorchAir` 入图路径，不涉及模型下沉到 om离线模型。
 
 ## 附录
 
