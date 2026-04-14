@@ -340,7 +340,7 @@ TEST_F(GraphConverterUT, LoweringSingleNodeGraph_DataDependent_OK) {
   reshape->GetOpDesc()->AppendIrInput("shape", kIrInputRequired);
 
   graph->TopologicalSorting();
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Reshape", false).Build();
   ASSERT_NE(graph, nullptr);
   auto model_desc_holder = ModelDescHolderFaker().Build();
@@ -351,7 +351,25 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   CheckGraphGenerally(exe_graph.get());
   CheckAllocFreeStageMatch(exe_graph.get());
   auto nodes = GetNodeTypes(exe_graph->GetAllNodes());
-  ASSERT_EQ(nodes.count("MakeSureTensorAtHost"), 1);
+  ASSERT_EQ(nodes.count("MakeSureTensorAtHostWithoutSync"), 1);
+}
+
+TEST_F(GraphConverterUT, LoweringGraph_DataWithRefNode_OK) {
+  auto graph = ShareGraph::BuildAssignAsTwoOutputGraph();
+
+  graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Assign", false).Build();
+  ASSERT_NE(graph, nullptr);
+  auto model_desc_holder = ModelDescHolderFaker().Build();
+  auto exe_graph =
+      GraphConverter().SetModelDescHolder(&model_desc_holder).ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+
+  CheckGraphGenerally(exe_graph.get());
+  CheckAllocFreeStageMatch(exe_graph.get());
+  auto nodes = GetNodeTypes(exe_graph->GetAllNodes());
+  ASSERT_EQ(nodes.count("MakeSureTensorAtHostWithoutSync"), 1);
 }
 
 TEST_F(GraphConverterUT, LoweringSingleNodeGraph_DataDependent_LessIrInputs_Failed) {
