@@ -266,7 +266,7 @@ void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
   }
 }
 
-bool IsNodeShouldLowering(const NodePtr &node) {
+bool CheckSuperKernelScope(const NodePtr &node) {
   std::string super_kernel_scope;
   if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
     GELOGE(FAILED, "Node %s is in super kernel scope", node->GetName().c_str());
@@ -274,44 +274,71 @@ bool IsNodeShouldLowering(const NodePtr &node) {
                                                     GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
     return false;
   }
-  bool disable_autofuse_scope;
+  return true;
+}
+
+bool CheckDisableAutofuseScope(const NodePtr &node) {
+  bool disable_autofuse_scope = false;
   if ((AttrUtils::GetBool(node->GetOpDesc(), "_disable_autofuse_scope", disable_autofuse_scope))
       && disable_autofuse_scope) {
     GELOGE(FAILED, "Node %s is in disable autofuse scope", node->GetName().c_str());
-    GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "it is in disable autofuse scope",
+    GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "disable autofuse scope",
                                                     GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
     return false;
   }
+  return true;
+}
 
+bool CheckSkipList(const NodePtr &node) {
   const auto &skip_node_types = AutoFuseConfig::LoweringConfig().skip_node_types;
   const auto &skip_node_names = AutoFuseConfig::LoweringConfig().skip_node_names;
-  
+
   if (!skip_node_types.empty() && skip_node_types.find(node->GetType()) != skip_node_types.end()) {
     GELOGE(FAILED, "Node %s type %s is in skip list", node->GetName().c_str(), node->GetType().c_str());
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), node->GetType() + " is in skip list",
                                                     GraphFusionReasonStore::FailReasonCategory::TEMPORARILY_NOT_SUPPORTED);
     return false;
   }
-  
+
   if (!skip_node_names.empty() && skip_node_names.find(node->GetName()) != skip_node_names.end()) {
     GELOGE(FAILED, "Node %s is in skip list", node->GetName().c_str());
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), node->GetName() + " is in skip list",
                                                     GraphFusionReasonStore::FailReasonCategory::TEMPORARILY_NOT_SUPPORTED);
     return false;
   }
-  
+  return true;
+}
+
+bool CheckEmptyTensor(const NodePtr &node) {
   auto in_anchors = node->GetAllInDataAnchors();
   auto out_anchors = node->GetAllOutDataAnchors();
-  bool is_indata_empty = std::any_of(in_anchors.begin(), in_anchors.end(), [](const InDataAnchorPtr& in_anchor) -> bool {
+  bool is_indata_empty = std::any_of(in_anchors.begin(), in_anchors.end(), [](const InDataAnchorPtr &in_anchor) -> bool {
     return (in_anchor != nullptr && IsInputAnchorEmptyTensor(in_anchor));
   });
-  bool is_outdata_empty = std::any_of(out_anchors.begin(), out_anchors.end(), [](const OutDataAnchorPtr& out_anchor) -> bool {
-    return (out_anchor != nullptr && IsOutputAnchorEmptyTensor(out_anchor.get()));
-  });
+  bool is_outdata_empty = std::any_of(out_anchors.begin(), out_anchors.end(),
+                                       [](const OutDataAnchorPtr &out_anchor) -> bool {
+                                         return (out_anchor != nullptr && IsOutputAnchorEmptyTensor(out_anchor.get()));
+                                       });
   if (is_indata_empty && !is_outdata_empty) {
     GELOGE(FAILED, "Node %s is empty tensor to nonempty tensor", node->GetName().c_str());
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "it is in empty tensor to nonempty tensor",
                                                     GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
+    return false;
+  }
+  return true;
+}
+
+bool IsNodeShouldLowering(const NodePtr &node) {
+  if (!CheckSuperKernelScope(node)) {
+    return false;
+  }
+  if (!CheckDisableAutofuseScope(node)) {
+    return false;
+  }
+  if (!CheckSkipList(node)) {
+    return false;
+  }
+  if (!CheckEmptyTensor(node)) {
     return false;
   }
   if ((node->GetType() != NETOUTPUT) && !CheckIrSpec(node->GetOpDesc())) {

@@ -3568,34 +3568,23 @@ class Conv2DAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
     std::string node_type = node.GetType();
-    if (node_type == "Conv2D") {
-      size_t input_size = node.GetInDataNodes().size();
-      for (size_t i = 0; i < input_size; i++) {
-        if (i < 2 && node.GetInDataNodes().at(i)->GetType() == "Scalar") {
-          GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index %zu", node.GetTypePtr(), node.GetNamePtr(), i);
-        }
-      }
-    } else if (node_type == "Conv2DBias") {
-      for (size_t i = 0; i < node.GetInDataNodes().size(); i++) {
-        if (i < 2 && node.GetInDataNodes().at(i)->GetType() == "Scalar") {
-          GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index %zu", node.GetTypePtr(), node.GetNamePtr(), i);
-        }
-      }
-    } else if (node_type == "Conv2DOffset") {
-      if (node.GetInDataNodes().size() >= 1 && node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+    if (node_type == "Conv2D" || node_type == "Conv2DBias") {
+      const auto &inputs = node.GetInDataNodes();
+      if (inputs.size() > 0 && inputs.at(0)->GetType() == "Scalar") {
         GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 0", node.GetTypePtr(), node.GetNamePtr());
       }
-      if (node.GetInDataNodes().size() >= 2 && node.GetInDataNodes().at(1)->GetType() == "Scalar") {
+      if (inputs.size() > 1 && inputs.at(1)->GetType() == "Scalar") {
         GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 1", node.GetTypePtr(), node.GetNamePtr());
       }
-    } else if (node_type == "Conv2DOffsetBias") {
-      if (node.GetInDataNodes().size() >= 1 && node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+    } else if (node_type == "Conv2DOffset" || node_type == "Conv2DOffsetBias") {
+      const auto &inputs = node.GetInDataNodes();
+      if (inputs.size() > 0 && inputs.at(0)->GetType() == "Scalar") {
         GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 0", node.GetTypePtr(), node.GetNamePtr());
       }
-      if (node.GetInDataNodes().size() >= 2 && node.GetInDataNodes().at(1)->GetType() == "Scalar") {
+      if (inputs.size() > 1 && inputs.at(1)->GetType() == "Scalar") {
         GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 1", node.GetTypePtr(), node.GetNamePtr());
       }
-      if (node.GetInDataNodes().size() >= 4 && node.GetInDataNodes().at(3)->GetType() == "Scalar") {
+      if (node_type == "Conv2DOffsetBias" && inputs.size() > 3 && inputs.at(3)->GetType() == "Scalar") {
         GE_ASSERT_TRUE(false, "Node %s[%s] not support scalar input at index 3", node.GetTypePtr(), node.GetNamePtr());
       }
     }

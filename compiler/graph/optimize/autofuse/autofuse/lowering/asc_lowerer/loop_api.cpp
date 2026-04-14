@@ -454,6 +454,57 @@ bool IsSameBatchSize(const std::vector<std::vector<Expression>> &input_dims) {
   return true;
 }
 
+namespace {
+bool ValidateAndLoadInputs(const ge::OutDataAnchorPtr &dst,
+                          const std::vector<ge::InDataAnchorPtr> &inputs,
+                          std::vector<LoopOpPtr> &input_buffers,
+                          std::vector<std::vector<Expression>> &input_dims,
+                          size_t &max_dim) {
+  input_dims.resize(inputs.size());
+  max_dim = 0U;
+  for (size_t i = 0; i < inputs.size(); i++) {
+    if ((inputs[i] == nullptr) || (inputs[i]->GetPeerOutAnchor() == nullptr)) {
+      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+      return false;
+    }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
+    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
+    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
+      GELOGI("Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+             BufferName(buffer).c_str());
+      return false;
+    }
+    if (input_dims[i].size() > max_dim) {
+      max_dim = input_dims[i].size();
+    }
+  }
+  return true;
+}
+
+bool ValidateConv2DInputDims(const ge::OutDataAnchorPtr &dst,
+                             const std::vector<std::vector<Expression>> &input_dims) {
+  for (size_t i = 0; i < input_dims.size(); i++) {
+    if (input_dims[i].size() != 4 && input_dims[i].size() != 1 && input_dims[i].size() != 0) {
+      GELOGI("Drop lower result of %s as input %zu dim=%zu not support", BufferName(dst).c_str(), i, input_dims[i].size());
+      return false;
+    }
+  }
+  return true;
+}
+
+void PadDimsToMax(std::vector<std::vector<Expression>> &input_dims, size_t max_dim) {
+  for (size_t i = 0; i < input_dims.size(); i++) {
+    if (input_dims[i].size() < max_dim) {
+      size_t diff = max_dim - input_dims[i].size();
+      for (size_t j = 0; j < diff; j++) {
+        input_dims[i].insert(input_dims[i].begin(), ge::Symbol(1));
+      }
+    }
+  }
+}
+}  // anonymous namespace
+
 KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
                       const MatMulAttr &matmul_attr) {
   if ((inputs.size() <= 1U) || (inputs.size() > 4U)) {
@@ -467,34 +518,11 @@ KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
   }
   std::vector<LoopOpPtr> input_buffers;
   std::vector<std::vector<Expression>> input_dims;
-  input_dims.resize(inputs.size());
   size_t max_dim = 0U;
-  for (size_t i = 0U; i < inputs.size(); i++) {
-    if ((inputs[i] == nullptr) || (inputs[i]->GetPeerOutAnchor() == nullptr)) {
-      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
-      return StoreExtern(dst);
-    }
-    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
-    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
-    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
-    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
-      GELOGI("Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
-             BufferName(buffer).c_str());
-      return StoreExtern(dst);
-    }
-    if (input_dims[i].size() > max_dim) {
-      max_dim = input_dims[i].size();
-    }
+  if (!ValidateAndLoadInputs(dst, inputs, input_buffers, input_dims, max_dim)) {
+    return StoreExtern(dst);
   }
-
-  for (size_t i = 0U; i < inputs.size(); i++) {
-    if (input_dims[i].size() < max_dim) {
-      size_t diff = max_dim - input_dims[i].size();
-      for (size_t j = 0U; j < diff; j++) {
-        input_dims[i].insert(input_dims[i].begin(), ge::Symbol(1));
-      }
-    }
-  }
+  PadDimsToMax(input_dims, max_dim);
   if (!IsSameBatchSize(input_dims)) {
     GELOGI("Drop lower result of %s as it has different batch size", BufferName(dst).c_str());
     return StoreExtern(dst);
@@ -531,41 +559,15 @@ KernelBox StoreConv2D(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
   }
   std::vector<LoopOpPtr> input_buffers;
   std::vector<std::vector<Expression>> input_dims;
-  input_dims.resize(inputs.size());
-  for (size_t i = 0; i < inputs.size(); i++) {
-    if ((inputs[i] == nullptr) || (inputs[i]->GetPeerOutAnchor() == nullptr)) {
-      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
-      return StoreExtern(dst);
-    }
-    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
-    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
-    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
-    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
-      GELOGI("Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
-             BufferName(buffer).c_str());
-      return StoreExtern(dst);
-    }
-    if (input_dims[i].size() != 4 && input_dims[i].size() != 1 && input_dims[i].size() != 0) {
-      GELOGI("Drop lower result of %s as input %zu dim=%zu not support", BufferName(dst).c_str(), i, input_dims[i].size());
-      return StoreExtern(dst);
-    }
-  }
-  
   size_t max_dim = 0U;
-  for (size_t i = 0; i < inputs.size(); i++) {
-    if (input_dims[i].size() > max_dim) {
-      max_dim = input_dims[i].size();
-    }
+  if (!ValidateAndLoadInputs(dst, inputs, input_buffers, input_dims, max_dim)) {
+    return StoreExtern(dst);
   }
-  for (size_t i = 0; i < inputs.size(); i++) {
-    if (input_dims[i].size() < max_dim) {
-      size_t diff = max_dim - input_dims[i].size();
-      for (size_t j = 0; j < diff; j++) {
-        input_dims[i].insert(input_dims[i].begin(), ge::Symbol(1));
-      }
-    }
+  if (!ValidateConv2DInputDims(dst, input_dims)) {
+    return StoreExtern(dst);
   }
-  
+  PadDimsToMax(input_dims, max_dim);
+
   if (!IsStaticShape(dims)) {
     GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
     return StoreExtern(dst);

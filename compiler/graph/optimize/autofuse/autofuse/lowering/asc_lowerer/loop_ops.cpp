@@ -395,19 +395,29 @@ bool BroadcastOp::InferDataType(const std::vector<DataType> &input_dtypes,
   return AutofuseUtils::CallAscirInferDataType<ascir_op::Broadcast>(input_dtypes, expect_output_dtypes) == SUCCESS;
 }
 
+namespace {
+bool BuildLoopCtx(const std::vector<LoopOpPtr> &inputs, const std::vector<std::vector<Expression>> &input_dims,
+                  LoopCtx &loop_ctx) {
+  auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
+  if (load_index == nullptr) {
+    return false;
+  }
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    auto input = inputs[i].get();
+    loop_ctx.load_2_index[input] = load_index;
+    auto desc = TensorLoopDesc(input_dims[i], ContiguousStrides(input_dims[i]));
+    loop_ctx.load_2_god_desc.emplace(input, LoopCtx::GodLoadSpec(desc, desc));
+  }
+  return true;
+}
+}  // anonymous namespace
+
 graphStatus StoreMatMulOp::RealizeImpl() {
   LoopCtx loop_ctx(dims_);
-  // mm不考虑前融合，此处简化处理
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
-
-  auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
-  GE_ASSERT_NOTNULL(load_index);
-  GE_WARN_ASSERT(inputs_.size() == input_dims_.size());
-  for (size_t i = 0U; i < inputs_.size(); i++) {
-    auto input = inputs_[i].get();
-    loop_ctx.load_2_index[input] = load_index;
-    auto desc = TensorLoopDesc(input_dims_[i], ContiguousStrides(input_dims_[i]));
-    loop_ctx.load_2_god_desc.emplace(input, LoopCtx::GodLoadSpec(desc, desc));
+  if (!BuildLoopCtx(inputs_, input_dims_, loop_ctx)) {
+    GELOGE(FAILED, "BuildLoopCtx failed for StoreMatMulOp");
+    return GRAPH_FAILED;
   }
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
@@ -424,15 +434,9 @@ graphStatus StoreMatMulOp::RealizeImpl() {
 graphStatus StoreConv2DOp::RealizeImpl() {
   LoopCtx loop_ctx(dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
-
-  auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
-  GE_ASSERT_NOTNULL(load_index);
-  GE_WARN_ASSERT(inputs_.size() == input_dims_.size());
-  for (size_t i = 0U; i < inputs_.size(); i++) {
-    auto input = inputs_[i].get();
-    loop_ctx.load_2_index[input] = load_index;
-    auto desc = TensorLoopDesc(input_dims_[i], ContiguousStrides(input_dims_[i]));
-    loop_ctx.load_2_god_desc.emplace(input, LoopCtx::GodLoadSpec(desc, desc));
+  if (!BuildLoopCtx(inputs_, input_dims_, loop_ctx)) {
+    GELOGE(FAILED, "BuildLoopCtx failed for StoreConv2DOp");
+    return GRAPH_FAILED;
   }
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
