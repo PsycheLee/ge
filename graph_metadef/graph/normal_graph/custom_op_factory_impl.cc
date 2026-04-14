@@ -31,6 +31,7 @@ Status CustomOpFactoryImpl::RegisterCustomOpCreator(const AscendString &op_type,
   return GRAPH_SUCCESS;
 }
 
+BaseCustomOp *CustomOpFactoryImpl::CreateOrGetCustomOp(const AscendString &op_type) {
 BaseCustomOp *CustomOpFactoryImpl::CreateCustomOp(const AscendString &op_type) {
   const std::lock_guard<std::mutex> lock(mu_);
   if (const auto it = custom_ops_.find(op_type); it != custom_ops_.cend()) {
