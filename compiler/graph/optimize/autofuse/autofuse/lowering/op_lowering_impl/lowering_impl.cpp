@@ -139,7 +139,8 @@ graphStatus CollectConcatInputs(const NodePtr &node, int64_t concat_dim_tensor_i
       continue;
     }
     std::vector<Expression> input_dims;
-    GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(in_anchor, input_dims));
+    LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(in_anchor, input_dims) == GRAPH_SUCCESS,
+      node, "Failed to get input symbol shape.");
     for (int64_t i = concat_dim; i < static_cast<int64_t>(input_dims.size()); ++i) {
       if (!input_dims[i].IsConstExpr()) {
         GELOGD("%s inputs[%d] is dynamic: %s", node->GetNamePtr(), in_anchor->GetIdx(),
@@ -180,13 +181,16 @@ graphStatus ConcatToBroadcast(const NodePtr &node) {
   GE_ASSERT_NOTNULL(x_anchor);
   auto x = loop::Load(x_anchor);
   std::vector<ge::Expression> x_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetInDataAnchor(0), x_dims));
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(node->GetInDataAnchor(0), x_dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
   std::vector<Expression> output_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-output symbol shape.");
   indices.emplace_back(output_dims);
   indices.emplace_back(x_dims);
   loop::Index broadcast;
-  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));
+  LOWERING_WARN_RECORD_REASON(Broadcast(indices, broadcast) == GRAPH_SUCCESS,
+    node, "Failed to imply input broadcast");
   loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(x, x_dims, broadcast));
   GELOGD("concat node: %s lowered to broadcast", node->GetNamePtr());
   (void) AttrUtils::SetBool(node->GetOpDesc(), "_disable_lifting", true);
@@ -238,14 +242,16 @@ graphStatus LowerConcat(const NodePtr &node) {
 
   std::vector<InDataAnchorPtr> inputs;
   size_t dyn_input_num = 0;
+  // CollectConcatInputs 内部已经调用宏，打印原因
   GE_WARN_ASSERT_GRAPH_SUCCESS(CollectConcatInputs(node, concat_dim_tensor_index, concat_dim, inputs, dyn_input_num));
   if (inputs.size() == 1UL) {
     (void) loop::Store(node->GetOutDataAnchor(0), loop::Load(inputs[0]));
     return GRAPH_SUCCESS;
   }
   const auto backend_spec = optimize::BackendSpec::GetInstance();
-  GE_WARN_ASSERT(backend_spec != nullptr);
+  LOWERING_WARN_RECORD_REASON(backend_spec != nullptr, node, "backend spec is nullptr.");
   if ((backend_spec->concat_alg != kAlgTranspose) && ConcatCanBeConvertedToBrc(inputs, concat_dim)) {
+    // ConcatToBroadcast 内部已经调用宏，存储原因
     GE_WARN_ASSERT_GRAPH_SUCCESS(ConcatToBroadcast(node));
     return GRAPH_SUCCESS;
   }
@@ -382,7 +388,7 @@ graphStatus BroadCastByInDataAnchors(const vector<InDataAnchorPtr> &indata_ancho
     LOWERING_WARN_RECORD_REASON(sym_attr != nullptr, in_anchor->GetOwnerNode(), "No symbolic desc attr for node");
     indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
   }
-  GE_WARN_ASSERT(Broadcast(indices, broadcasted) == GRAPH_SUCCESS, "Failed to broadcast input");
+  LOWERING_WARN_RECORD_REASON(Broadcast(indices, broadcasted) == GRAPH_SUCCESS, node, "Failed to broadcast input");
   return GRAPH_SUCCESS;
 }
 
@@ -493,14 +499,16 @@ graphStatus ParseSplitNodeAndValidate(const NodePtr &split_node, InDataAnchorPtr
 
 graphStatus ComputeSplitSplits(const NodePtr &node, const Expression &x_dim, vector<Expression> &size_splits) {
   vector<int64_t> num_split_list = {};
-  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split"),
-                 "Skip lowering node %s, as: Failed to get num_split.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(
+    AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS,
+    node, "Failed to get num_split.");
   GE_ASSERT(!num_split_list.empty());
 
   vector<int64_t> size_splits_list = {};
   if (node->GetType() == AF_SPLITVD || node->GetType() == AF_SPLITV) {
-    GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits"),
-                   "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
+    LOWERING_WARN_RECORD_REASON(
+      AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
+      node, "Failed to get size_splits .");
     GE_ASSERT(!size_splits_list.empty());
     for (size_t i = 0U; i < size_splits_list.size(); ++i) {
       size_splits.push_back(Symbol(size_splits_list[i]));
@@ -932,14 +940,12 @@ graphStatus GetTransposePerms(const NodePtr &node, std::vector<int64_t> &perm) {
   if (!AttrUtils::GetListInt(node->GetOpDesc(), "perm", perm)) {
     const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
     ge::Tensor perm_tensor;
-    GE_WARN_ASSERT(op.GetInputConstData("perm", perm_tensor) == ge::SUCCESS,
-                   "Skip lowering node %s, as: Failed to get perm dim", node->GetNamePtr());
+    LOWERING_WARN_RECORD_REASON(op.GetInputConstData("perm", perm_tensor) == ge::SUCCESS,
+      node, "Failed to get perm dim");
 
     const std::vector<int64_t> dims = perm_tensor.GetTensorDesc().GetShape().GetDims();
-    GE_WARN_ASSERT(dims.size() == 1U,
-                   "Skip lowering node %s, as: Perm dims(%zu) is not 1.", node->GetNamePtr(), dims.size());
-    GE_WARN_ASSERT(perm_tensor.GetData() != nullptr,
-                   "Skip lowering node %s, as: Perm dims value is null.", node->GetNamePtr());
+    LOWERING_WARN_RECORD_REASON(dims.size() == 1U, node, "Perm dims(%zu) is not 1.", dims.size());
+    LOWERING_WARN_RECORD_REASON(perm_tensor.GetData() != nullptr, node, "Perm dims value is null.");
 
     const ge::DataType tensor_dtype = perm_tensor.GetTensorDesc().GetDataType();
     for (int64_t i = 0L; i < dims[0]; ++i) {
@@ -950,7 +956,7 @@ graphStatus GetTransposePerms(const NodePtr &node, std::vector<int64_t> &perm) {
         int64_t axis = *reinterpret_cast<const int64_t *>(perm_tensor.GetData() + i * sizeof(int64_t));
         perm.emplace_back(axis);
       } else {
-        GE_WARN_ASSERT(false, "Skip lowering node %s, as: Multiples must be int32 or int64", node->GetNamePtr());
+        LOWERING_WARN_RECORD_REASON(false, node, "Multiples must be int32 or int64");
       }
     }
   }
@@ -960,13 +966,9 @@ graphStatus GetTransposePerms(const NodePtr &node, std::vector<int64_t> &perm) {
 
 graphStatus LowerTranspose(const NodePtr &node) {
   //暂时添加环境变量控制是否启用
-  if (!ge::AutoFuseConfig::LoweringConfig().experimental_lowering_transpose) {
-    GELOGI(
-        "Skip lowering node %s, you can enable it by setting AUTOFUSE_FLAGS=\"--autofuse_enable_pass=transpose\""
-        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=transpose\"",
-        node->GetNamePtr());
-    return GRAPH_FAILED;
-  }
+  LOWERING_WARN_RECORD_REASON(ge::AutoFuseConfig::LoweringConfig().experimental_lowering_transpose,
+    node, "Transpose pass is not on, you can enable it by setting AUTOFUSE_FLAGS=\"--autofuse_enable_pass=transpose\""
+          " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=transpose\"");
 
   const auto x_anchor = node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(x_anchor);
@@ -975,17 +977,16 @@ graphStatus LowerTranspose(const NodePtr &node) {
     loop::GetKernelBox(src).Realize();
   }
   std::vector<ge::Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   const ge::DataType input_dtype = desc->GetDataType();
-  if (input_dtype != DT_FLOAT16 && input_dtype != DT_FLOAT) {
-    GELOGI("Skip lowering node %s, as input dtype is not float32 or float16, not lowering.", node->GetNamePtr());
-    return GRAPH_FAILED;
-  }
+  LOWERING_WARN_RECORD_REASON((input_dtype == DT_FLOAT16 || input_dtype == DT_FLOAT),
+ 	  node, "Input dtype is not float32 or float16, not lowering");
 
   auto x = loop::Load(node->GetInDataAnchor(0));
   std::vector<int64_t> perm;
+  // 内部打印原因，此处不需要打印
   auto ret = GetTransposePerms(node, perm);
   if (ret != GRAPH_SUCCESS) {
     return ret;
@@ -994,11 +995,8 @@ graphStatus LowerTranspose(const NodePtr &node) {
   const auto backend_spec = optimize::BackendSpec::GetInstance();
   GE_CHECK_NOTNULL(backend_spec);
   uint32_t transpose_mode = backend_spec->transpose_mode;
-  auto transpose_can_lower = IsPermSupported(perm, transpose_mode);
-  if (transpose_can_lower != true) {
-    GELOGI("dims or perm is not supported, not lowering.");
-    return GRAPH_FAILED;
-  }
+  LOWERING_WARN_RECORD_REASON(IsPermSupported(perm, transpose_mode) == true,
+    node, "Dims or perm is not supported, not lowering");
   x = loop::Transpose(x, dims, perm);
   loop::Store(node->GetOutDataAnchor(0), x).Realize();
   return GRAPH_SUCCESS;
@@ -1277,12 +1275,12 @@ REGISTER_LOWERING(ClipByValue) {
   std::vector<Expression> input_tensor_dims;
   std::vector<Expression> clip_value_min_dims;
   std::vector<Expression> clip_value_max_dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(input_tensor, input_tensor_dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input_tensor shape.", node->GetNamePtr());
-  GE_WARN_ASSERT(loop::GetBufferShape(clip_value_min, clip_value_min_dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get clip_value_min shape.", node->GetNamePtr());
-  GE_WARN_ASSERT(loop::GetBufferShape(clip_value_max, clip_value_max_dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get clip_value_max shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(input_tensor, input_tensor_dims) == GRAPH_SUCCESS,
+    node, "Failed to get input_tensor symbol shape.");
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(clip_value_min, clip_value_min_dims) == GRAPH_SUCCESS,
+    node, "Failed to get clip_value_min shape.");
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(clip_value_max, clip_value_max_dims) == GRAPH_SUCCESS,
+    node, "Failed to get clip_value_max shape.");
 
   auto UnsqueezeToMatchRank = [&](loop::LoopVar tensor, std::vector<Expression> &dims) {
     if (dims.size() < input_tensor_dims.size()) {
@@ -1302,7 +1300,7 @@ REGISTER_LOWERING(ClipByValue) {
   indices.emplace_back(clip_value_min_dims);
   indices.emplace_back(clip_value_max_dims);
 
-  GE_WARN_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  LOWERING_WARN_RECORD_REASON(Broadcast(indices, broadcasted) == GRAPH_SUCCESS, node, "Failed to imply broadcast.");
   constexpr size_t clip_value_min_idx = 1U;
   constexpr size_t clip_value_max_idx = 2U;
   auto clip_value_min_var = loop::Broadcast(clip_value_min_tensor, indices[clip_value_min_idx], broadcasted);
@@ -1319,7 +1317,7 @@ REGISTER_LOWERING(BiasAdd) {
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-    node, "Failed to get input shape.");
+    node, "Failed to get 0th-input shape.");
   std::string data_format;
   GE_ASSERT(AttrUtils::GetStr(node->GetOpDesc(), "data_format", data_format));
 
@@ -1417,16 +1415,15 @@ REGISTER_LOWERING(AddN) {
   std::vector<loop::Index> indices;
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     auto src = in_anchor->GetPeerOutAnchor();
-    GE_WARN_ASSERT(src != nullptr,
-                   "Skip lowering node %s, as: Input anchor is nullptr", node->GetName().c_str());
+    LOWERING_WARN_RECORD_REASON(src != nullptr, node, "Input anchor is nullptr");
     auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
     GE_ASSERT_NOTNULL(desc);
     auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
-    GE_WARN_ASSERT(sym_attr != nullptr,
-                   "Skip lowering node %s, as: No symbolic desc attr.", node->GetName().c_str());
+    LOWERING_WARN_RECORD_REASON(sym_attr != nullptr, node, "No symbolic desc attr.");
     indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
   }
-  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  LOWERING_WARN_RECORD_REASON(Broadcast(indices, broadcasted) == GRAPH_SUCCESS,
+    node, "Failed to imply input broadcast");
 
   auto sum = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
   for (size_t i = 1U; i < node->GetAllInDataAnchorsSize(); i++) {
@@ -1455,8 +1452,8 @@ REGISTER_LOWERING(Cast) {
   auto x = loop::Load(node->GetInDataAnchor(0));
   int32_t data_type = 0;
   GE_ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), "dst_type", data_type));
-  GE_WARN_ASSERT(static_cast<ge::DataType>(data_type) != ge::DT_BOOL,
-                 "Skip lowering node %s, as: Dst type no support bool.", node->GetName().c_str());
+  LOWERING_WARN_RECORD_REASON(static_cast<ge::DataType>(data_type) != ge::DT_BOOL,
+    node, "Dst type no support bool.");
   loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
   return GRAPH_SUCCESS;
 }
@@ -1466,8 +1463,8 @@ REGISTER_LOWERING(BiasAddGrad) {
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input shape.");
   std::string data_format;
   GE_ASSERT(AttrUtils::GetStr(node->GetOpDesc(), "data_format", data_format));
   size_t offset = 0U;
@@ -1501,15 +1498,18 @@ REGISTER_LOWERING(BroadcastTo) {
   auto x = loop::Load(x_anchor);
   auto shape = loop::Load(shape_anchor);
   std::vector<ge::Expression> x_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetInDataAnchor(0), x_dims));
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(node->GetInDataAnchor(0), x_dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0-th input symbol shape.");
 
   std::vector<Expression> output_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0-th output symbol shape.");
   indices.emplace_back(output_dims);
   indices.emplace_back(x_dims);
 
   loop::Index broadcast;
-  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));
+  LOWERING_WARN_RECORD_REASON(Broadcast(indices, broadcast) == GRAPH_SUCCESS, 
+    node, "Failed to imply input broadcast");
   loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(x, x_dims, broadcast));
   return GRAPH_SUCCESS;
 }
@@ -1525,12 +1525,12 @@ REGISTER_LOWERING(LayerNormBetaGammaBackpropV2) {
   std::vector<ge::Expression> res_for_gamma_dims;
   auto src_dy = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src_dy);
-  GE_WARN_ASSERT(loop::GetBufferShape(src_dy, dy_dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input0 shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src_dy, dy_dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
   auto src_res_for_gamma = node->GetInDataAnchor(1)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src_res_for_gamma);
-  GE_WARN_ASSERT(loop::GetBufferShape(src_res_for_gamma, res_for_gamma_dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input1 shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src_res_for_gamma, res_for_gamma_dims) == GRAPH_SUCCESS,
+    node, "Failed to get 1th-input symbol shape.");
   indices.emplace_back(dy_dims);
   indices.emplace_back(res_for_gamma_dims);
   loop::Index mul_shape;
@@ -1565,12 +1565,13 @@ REGISTER_LOWERING(ReluGrad) {
   auto features = loop::Load(node->GetInDataAnchor(1));
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_WARN_ASSERT((src != nullptr) && (src->GetOwnerNode() != nullptr) && (src->GetOwnerNode()->GetOpDesc() != nullptr));
+  LOWERING_WARN_RECORD_REASON((src != nullptr) && (src->GetOwnerNode() != nullptr) && (src->GetOwnerNode()->GetOpDesc() != nullptr),
+    node, "0th-input is null");
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_ASSERT_NOTNULL(desc);
   std::vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
   GE_ASSERT_NOTNULL(desc);
   auto dtype = desc->GetDataType();
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
@@ -1593,7 +1594,7 @@ REGISTER_LOWERING(ReluGrad) {
   }
 
   auto derivative = CalculateOneOrZero(features, transdtype, status);
-  GE_WARN_ASSERT(derivative.IsValid(), "Skip lowering node %s, as derivative is invalid.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(derivative.IsValid(), node, "derivative is invalid.");
   if ((dtype == DT_INT8) || (dtype == DT_UINT8) || (dtype == DT_BF16)) {
     derivative = loop::Cast(derivative, dtype);
   }
@@ -1608,14 +1609,13 @@ REGISTER_LOWERING(RsqrtGrad) {
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
   GE_ASSERT_NOTNULL(src);
   GE_ASSERT_NOTNULL(src->GetOwnerNode());
   GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_WARN_ASSERT(desc != nullptr,
-               "Skip lowering node %s, as: Input opdesc is nullptr.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(desc != nullptr, node, "Input opdesc is nullptr.");
   auto dtype = desc->GetDataType();
 
   auto scalar_num = loop::Scalar("-0.5", dtype);
@@ -1633,16 +1633,15 @@ REGISTER_LOWERING(Muls) {
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_WARN_ASSERT(desc != nullptr,
-                 "Skip lowering node %s, as: Input opdesc is nullptr.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(desc != nullptr, node, "Input opdesc is nullptr.");
   auto dtype = desc->GetDataType();
 
   float32_t value = 0;
-  GE_WARN_ASSERT(AttrUtils::GetFloat(node->GetOpDesc(), "value", value),
-                 "Skip lowering node %s, as: Failed to get value from opdesc.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(AttrUtils::GetFloat(node->GetOpDesc(), "value", value) == GRAPH_SUCCESS,
+    node, "Failed to get value from opdesc.");
 
   std::ostringstream oss;
   oss.precision(7);            // 设置小数点后位数
@@ -1666,8 +1665,8 @@ REGISTER_LOWERING(SquareSumV1) {
 
   auto pow = loop::Mul(x_anchor, x_anchor);
   std::vector<ge::Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get input shape.");
   int32_t dim_num = dims.size();
   std::vector<size_t> reduce_axis;
 
@@ -1698,8 +1697,8 @@ REGISTER_LOWERING(Squeeze) {
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   std::vector<ge::Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
   if (vec_axes.empty()) {
     for (size_t i = 0UL; i < dims.size(); i++) {
       if (EXPECT_SYMBOL_EQ(Symbol(1), dims[i])) {
@@ -1710,9 +1709,8 @@ REGISTER_LOWERING(Squeeze) {
   for (auto &vec_axe : vec_axes) {
     if (vec_axe < 0) {
       vec_axe += static_cast<int64_t>(dims.size());
-      GE_WARN_ASSERT(vec_axe >= 0 && static_cast<size_t>(vec_axe) < dims.size(),
-                     "Skip lowering node %s, as: Squeeze axis %ld must >= 0 and within rank %zu",
-                     node->GetNamePtr(), vec_axe, dims.size());
+      LOWERING_WARN_RECORD_REASON(vec_axe >= 0 && static_cast<size_t>(vec_axe) < dims.size(),
+        node, "Squeeze axis %ld must >= 0 and within rank %zu", vec_axe, dims.size());
     }
   }
   sort(vec_axes.begin(), vec_axes.end());
@@ -1736,8 +1734,8 @@ REGISTER_LOWERING(DivNoNan) {
   auto dtype = desc->GetDataType();
   loop::LoopVar scalar_var = loop::Scalar("0", dtype);
   vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get 1th-input symbol shape.");
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   auto scalar_zero = loop::Broadcast(scalar_var, status);
@@ -1763,12 +1761,11 @@ REGISTER_LOWERING(LeakyReluGrad) {
   loop::Index broadcasted_var;
   std::vector<loop::Index> indices_var;
   vector<InDataAnchorPtr> indata_anchors_var;
-  GE_WARN_ASSERT(node->GetAllInDataAnchorsSize() == 2U,
-               "Skip lowering node %s, as: Input size is not 2.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(node->GetAllInDataAnchorsSize() == 2U, node, "Input size is not 2.");
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     indata_anchors_var.emplace_back(in_anchor);
   }
-  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
+  LOWERING_WARN_RECORD_REASON(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
   auto gradients = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices_var[0], broadcasted_var);
   auto features = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices_var[1], broadcasted_var);;
 
@@ -2188,9 +2185,9 @@ REGISTER_LOWERING(ApplyGradientDescent) {
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     indata_anchors.emplace_back(in_anchor);
   }
-  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
-  GE_WARN_ASSERT(indices.size() == 3,
-                 "Skip lowering node %s, as: Input size is not 3.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted) == GRAPH_SUCCESS,
+    node, "Failed to do brc for input data anchor");
+  LOWERING_WARN_RECORD_REASON(indices.size() == 3, node, "Input size is not 3.");
   auto var = loop::Load(node->GetInDataAnchor(0));
   auto alpha = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
   auto delta = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices[2], broadcasted);
@@ -2210,8 +2207,8 @@ REGISTER_LOWERING(Elu) {
   GE_ASSERT_NOTNULL(desc);
   const auto dtype = desc->GetDataType();
   std::vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input0 shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
   const auto x = loop::Load(node->GetInDataAnchor(0));
   float alpha = 1.0f;
   float scale = 1.0f;
@@ -2270,10 +2267,10 @@ REGISTER_LOWERING(EluGrad) {
 
   std::vector<Expression> grads_dims;
   std::vector<Expression> activate_dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(grads, grads_dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input0 shape.", node->GetNamePtr());
-  GE_WARN_ASSERT(loop::GetBufferShape(activate, activate_dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input1 shape.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(grads, grads_dims) == GRAPH_SUCCESS,
+    node, "Failed to get 0th-input symbol shape.");
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(activate, activate_dims) == GRAPH_SUCCESS,
+    node, "Failed to get 1th-input symbol shape.");
   loop::Index broadcast;
   std::vector<loop::Index> indices;
   indices.emplace_back(grads_dims);
