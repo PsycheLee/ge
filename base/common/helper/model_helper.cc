@@ -690,8 +690,8 @@ Status ModelHelper::SaveRootModelPartitionsForOmModel(std::shared_ptr<OmFileSave
   if (is_offline_) {
     GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model, output_file_name, ge_model),
                       "[SaveSoStoreModelPartition]Failed");
-    GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper, ge_root_model),
-                      "[Save][CustomKernelsPartition]Failed");
+    GE_ASSERT_SUCCESS(SaveCustomOpsPartition(om_file_save_helper, ge_root_model),
+                      "[Save][CustomOpsPartition]Failed");
   }
   GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model), "Save tiling data to model failed.");
   return SUCCESS;
@@ -783,8 +783,8 @@ Status ModelHelper::SaveRootModelPartitions(std::shared_ptr<OmFileSaveHelper> &o
   if (is_offline_ || has_asc_node) {
     GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model,
         output_file_name, first_ge_model), "[SaveSoStoreModelPartitionInfo]Failed");
-    GE_ASSERT_SUCCESS(SaveCustomKernelsPartition(om_file_save_helper, ge_root_model),
-                      "[Save][CustomKernelsPartition]Failed");
+    GE_ASSERT_SUCCESS(SaveCustomOpsPartition(om_file_save_helper, ge_root_model),
+                      "[Save][CustomOpsPartition]Failed");
   }
   GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model));
   return SUCCESS;
@@ -1336,7 +1336,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
     GE_ASSERT_SUCCESS(root_model_->Initialize(model_->GetGraph()));
     root_model_->SetModelName(model_->GetName());
     GE_CHK_STATUS_RET(LoadOpSoBin(om_load_helper, root_model_), "[Generate][LoadOpSoBin]Failed");
-    GE_CHK_STATUS_RET(LoadCustomKernels(om_load_helper), "[Generate][LoadCustomKernels]Failed");
+    GE_CHK_STATUS_RET(LoadCustomOps(om_load_helper), "[Generate][LoadCustomOps]Failed");
     GE_CHK_STATUS_RET(LoadTilingData(om_load_helper, root_model_), "[Generate][LoadTilingData]Failed");
     root_model_->SetSubgraphInstanceNameToModel(model_->GetGraph()->GetName(), model_);
     return SUCCESS;
@@ -1350,7 +1350,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
       root_model_->SetModelName(cur_model->GetName());
       model_ = cur_model;
       GE_CHK_STATUS_RET(LoadOpSoBin(om_load_helper, root_model_), "[Generate][LoadOpSoBin]Failed");
-      GE_CHK_STATUS_RET(LoadCustomKernels(om_load_helper), "[Generate][LoadCustomKernels]Failed");
+      GE_CHK_STATUS_RET(LoadCustomOps(om_load_helper), "[Generate][LoadCustomOps]Failed");
       GE_CHK_STATUS_RET(LoadTilingData(om_load_helper, root_model_), "[Generate][LoadTilingData]Failed");
       if (IsPartitionedGraph(cur_model)) {
         if (!gert::GraphUnfolder::IsGraphNeedUnfold(cur_model->GetGraph())) {
