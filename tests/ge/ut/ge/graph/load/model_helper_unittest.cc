@@ -517,13 +517,13 @@ static GeRootModelPtr CreateGeRootModelForModelHelperUt(const std::string &root_
   return ge_root_model;
 }
 
-static bool FindCustomKernelsPartitionForModelHelperUt(const std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+static bool FindCustomOpsPartitionForModelHelperUt(const std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                                        ModelPartition &partition) {
   if (om_file_save_helper == nullptr || om_file_save_helper->model_contexts_.empty()) {
     return false;
   }
   for (const auto &saved_partition : om_file_save_helper->model_contexts_[0U].partition_datas_) {
-    if (saved_partition.type == ModelPartitionType::CUSTOM_KERNELS) {
+    if (saved_partition.type == ModelPartitionType::CUSTOM_OPS) {
       partition = saved_partition;
       return true;
     }
@@ -531,7 +531,7 @@ static bool FindCustomKernelsPartitionForModelHelperUt(const std::shared_ptr<OmF
   return false;
 }
 
-static std::vector<uint8_t> BuildExpectedCustomKernelsDataForModelHelperUt(const std::string &op_type,
+static std::vector<uint8_t> BuildExpectedCustomOpsDataForModelHelperUt(const std::string &op_type,
                                                                             const std::vector<uint8_t> &kernel_bin) {
   CustomKernelItemHeader header{};
   header.magic = kCustomKernelItemMagic;
@@ -1216,29 +1216,29 @@ TEST_F(UtestModelHelper, LoadTilingDataSuccess) {
   EXPECT_EQ(model_helper.LoadTilingData(load_helper, ge_root_model), SUCCESS);
 }
 
-TEST_F(UtestModelHelper, LoadCustomKernelsPartitionMissingSuccess) {
+TEST_F(UtestModelHelper, LoadCustomOpsPartitionMissingSuccess) {
   OmFileLoadHelper load_helper;
   load_helper.is_inited_ = true;
   load_helper.model_contexts_.emplace_back(OmFileContext{});
 
   ModelHelper model_helper;
-  EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
+  EXPECT_EQ(model_helper.LoadCustomOps(load_helper), SUCCESS);
 }
 
-TEST_F(UtestModelHelper, LoadCustomKernelsEmptyPartitionSuccess) {
+TEST_F(UtestModelHelper, LoadCustomOpsEmptyPartitionSuccess) {
   OmFileLoadHelper load_helper;
   load_helper.is_inited_ = true;
 
   OmFileContext cur_ctx;
   ModelPartition custom_partition;
-  custom_partition.type = ModelPartitionType::CUSTOM_KERNELS;
+  custom_partition.type = ModelPartitionType::CUSTOM_OPS;
   custom_partition.data = nullptr;
   custom_partition.size = 0U;
   cur_ctx.partition_datas_.push_back(custom_partition);
   load_helper.model_contexts_.push_back(cur_ctx);
 
   ModelHelper model_helper;
-  EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
+  EXPECT_EQ(model_helper.LoadCustomOps(load_helper), SUCCESS);
 }
 
 TEST_F(UtestModelHelper, SerializeCustomOpKernelNullPortableOpReturnsFailed) {
@@ -1293,7 +1293,7 @@ TEST_F(UtestModelHelper, SerializeCustomOpKernelPortableOpSerializeSuccessAppend
   EXPECT_EQ(kernel_bin, kPortableKernelBinForModelHelper);
 }
 
-TEST_F(UtestModelHelper, SaveCustomKernelsPartitionPortableOpsWithoutKernelBinSkipsPartition) {
+TEST_F(UtestModelHelper, SaveCustomOpsPartitionPortableOpsWithoutKernelBinSkipsPartition) {
   RegisterCustomOpCreatorForModelHelperUt(kPortableOpEmptyTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<ModelHelperPortableOpEmptyForUt>();
   });
@@ -1303,11 +1303,11 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionPortableOpsWithoutKernelBinSk
 
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   ModelHelper model_helper;
-  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  EXPECT_EQ(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), SUCCESS);
   EXPECT_TRUE(om_file_save_helper->model_contexts_.empty());
 }
 
-TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSerializeFailedReturnsFailed) {
+TEST_F(UtestModelHelper, SaveCustomOpsPartitionSerializeFailedReturnsFailed) {
   RegisterCustomOpCreatorForModelHelperUt(kPortableOpSerializeFailTypeForModelHelper,
                                           []() -> std::unique_ptr<BaseCustomOp> {
                                             return std::make_unique<ModelHelperPortableOpSerializeFailForUt>();
@@ -1318,10 +1318,10 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSerializeFailedReturnsFailed)
 
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   ModelHelper model_helper;
-  EXPECT_NE(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  EXPECT_NE(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), SUCCESS);
 }
 
-TEST_F(UtestModelHelper, SaveCustomKernelsPartitionCreateCustomOpFailedReturnsFailed) {
+TEST_F(UtestModelHelper, SaveCustomOpsPartitionCreateCustomOpFailedReturnsFailed) {
   RegisterCustomOpCreatorForModelHelperUt(kUnregisteredPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
     return nullptr;
   });
@@ -1332,10 +1332,10 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionCreateCustomOpFailedReturnsFa
 
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   ModelHelper model_helper;
-  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), FAILED);
+  EXPECT_EQ(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), FAILED);
 }
 
-TEST_F(UtestModelHelper, SaveCustomKernelsPartitionHasSerializablePortableOpsSavesPartition) {
+TEST_F(UtestModelHelper, SaveCustomOpsPartitionHasSerializablePortableOpsSavesPartition) {
   RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<ModelHelperPortableOpForUt>();
   });
@@ -1345,10 +1345,10 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionHasSerializablePortableOpsSav
 
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   ModelHelper model_helper;
-  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  EXPECT_EQ(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), SUCCESS);
 
   ModelPartition custom_partition;
-  ASSERT_TRUE(FindCustomKernelsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
+  ASSERT_TRUE(FindCustomOpsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
   ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
   ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
   EXPECT_EQ(custom_partition.data, om_file_save_helper->model_contexts_[0U].owned_partitions_[0U]->data());
@@ -1358,7 +1358,7 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionHasSerializablePortableOpsSav
   ASSERT_EQ(custom_partition.size, expected_partition_size);
 }
 
-TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSaveModelToBufferBytesStable) {
+TEST_F(UtestModelHelper, SaveCustomOpsPartitionSaveModelToBufferBytesStable) {
   RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<ModelHelperPortableOpForUt>();
   });
@@ -1368,11 +1368,11 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSaveModelToBufferBytesStable)
 
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   ModelHelper model_helper;
-  ASSERT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  ASSERT_EQ(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), SUCCESS);
   ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
   ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
 
-  const std::vector<uint8_t> expected_partition = BuildExpectedCustomKernelsDataForModelHelperUt(
+  const std::vector<uint8_t> expected_partition = BuildExpectedCustomOpsDataForModelHelperUt(
       kPortableOpTypeForModelHelper, kPortableKernelBinForModelHelper);
 
   // Overwrite allocator cache to stress payload lifetime before delayed SaveModel serialization.
@@ -1389,7 +1389,7 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSaveModelToBufferBytesStable)
   EXPECT_EQ(loaded_data, expected_partition);
 }
 
-TEST_F(UtestModelHelper, SaveCustomKernelsPartitionPortableAndNonPortableFails)
+TEST_F(UtestModelHelper, SaveCustomOpsPartitionPortableAndNonPortableFails)
 {
   RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<ModelHelperPortableOpForUt>();
@@ -1404,10 +1404,10 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionPortableAndNonPortableFails)
 
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   ModelHelper model_helper;
-  EXPECT_NE(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  EXPECT_NE(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), SUCCESS);
 }
 
-TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSkipsRootGraphRepeatedInSubgraphMap) {
+TEST_F(UtestModelHelper, SaveCustomOpsPartitionSkipsRootGraphRepeatedInSubgraphMap) {
   RegisterCustomOpCreatorForModelHelperUt(kPortableOpTypeForModelHelper, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<ModelHelperPortableOpForUt>();
   });
@@ -1421,10 +1421,10 @@ TEST_F(UtestModelHelper, SaveCustomKernelsPartitionSkipsRootGraphRepeatedInSubgr
 
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   ModelHelper model_helper;
-  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  EXPECT_EQ(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), SUCCESS);
 
   ModelPartition custom_partition;
-  ASSERT_TRUE(FindCustomKernelsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
+  ASSERT_TRUE(FindCustomOpsPartitionForModelHelperUt(om_file_save_helper, custom_partition));
   ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
   ASSERT_EQ(om_file_save_helper->model_contexts_[0U].owned_partitions_.size(), 1U);
   EXPECT_EQ(custom_partition.data, om_file_save_helper->model_contexts_[0U].owned_partitions_[0U]->data());
