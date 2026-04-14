@@ -140,7 +140,7 @@ void OpdebugRegister::UnregisterDebugForStream(aclrtStream const stream) {
 
 Status OpdebugRegister::MallocMemForOpdebug() {
   aclError rt_ret = aclrtMallocForTaskScheduler(&op_debug_addr_,
-      kOpDebugMemorySize, ACL_MEM_TYPE_HIGH_BAND_WIDTH, nullptr);
+      kOpDebugMemorySize, ACL_MEM_TYPE_LOW_BAND_WIDTH, nullptr);
   if (rt_ret != ACL_SUCCESS) {
     GELOGE(RT_FAILED, "[Call][aclrtMallocForTaskScheduler]Failed, ret %d", rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "Call aclrtMallocForTaskScheduler failed, ret %d", rt_ret);
