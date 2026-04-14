@@ -153,7 +153,7 @@ def get_inductor_pgo_spike_flag():
     return params.get('autofuse_inductor_pgo_spike', 'false').lower() == 'true'
 
 
-def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str], use_spike=False):
+def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str], use_spike=False, pgo_src=None):
     print("创建临时目录路径：", temp_dir)
     args = parse_compile_args(argv)
 
@@ -163,29 +163,31 @@ def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str],
     generate_file(os.path.join(temp_dir, "host"), args.graph_name + "_tiling_func.cpp", host_tiling)
     generate_file(os.path.join(temp_dir, "device"), "autofuse_tiling_data.h", tiling_def)
     generate_file(os.path.join(temp_dir, "device"), args.graph_name + "_op_kernel.cpp", op_kernel)
+    if use_spike and pgo_src is not None:
+        generate_file(os.path.join(temp_dir, "host"), args.graph_name + "_pgo.cpp", pgo_src)
 
     argv.extend(["--host_files", os.path.join(temp_dir, "host") + "/" + args.graph_name + "_tiling_func.cpp"])
     argv.extend(["--device_files", os.path.join(temp_dir, "device") + "/" + args.graph_name + "_op_kernel.cpp"])
 
-    ascendc_compile.main(argv, temp_dir, use_spike=use_spike)
+    ascendc_compile.main(argv, temp_dir, use_spike=use_spike, pgo_src=pgo_src)
 
 
-def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
+def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str], pgo_src=None):
     args = parse_compile_args(argv)
     # SPIKE_ONLY: use_spike only active when both flags are true
     use_spike = get_pgo_env_flag() and get_inductor_pgo_spike_flag()
     if args.output_path != '':
-        compile_inner(tiling_def, host_tiling, op_kernel, args.output_path, argv, use_spike=use_spike)
+        compile_inner(tiling_def, host_tiling, op_kernel, args.output_path, argv, use_spike=use_spike, pgo_src=pgo_src)
         return
 
     # 使用上下文管理器确保临时目录在结束时被删除
     compile_debug = get_debug_flag()
     if not compile_debug:
         with tempfile.TemporaryDirectory() as temp_dir:
-            compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv, use_spike=use_spike)
+            compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv, use_spike=use_spike, pgo_src=pgo_src)
     else:
         temp_dir = tempfile.mkdtemp()
-        compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv, use_spike=use_spike)
+        compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv, use_spike=use_spike, pgo_src=pgo_src)
 
 
 def extract_time(line):

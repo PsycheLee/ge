@@ -184,7 +184,7 @@ def static_shape_kernel_proc(args: argparse.Namespace, temp_dir):
 
 
 # SPIKE_ONLY: Must be removed or absorbed into PGO Core when scheme A starts.
-def maybe_generate_spike_config(*, args, argv, temp_dir, so_path):
+def maybe_generate_spike_config(*, args, argv, temp_dir, so_path, pgo_src=None):
     graph_name = args.graph_name
     kernel_name = os.path.splitext(os.path.basename(args.output_file))[0]
     from .inductor_pgo_spike import run_inductor_pgo_spike
@@ -227,7 +227,7 @@ def static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
             compile_autofuse_target(args, temp_dir)
 
 
-def main(argv: List[str], temp_dir, use_spike=False):
+def main(argv: List[str], temp_dir, use_spike=False, pgo_src=None):
     """Main process."""
     # 解析编译的参数
     print(argv)
@@ -248,9 +248,16 @@ def main(argv: List[str], temp_dir, use_spike=False):
     so_file_name = os.path.basename(args.output_file)
     src_file = os.path.join(current_directory, so_file_name)
 
+    # SPIKE_ONLY: copy initial so to pgo_dir for pgo_src runtime dlopen
+    if use_spike and pgo_src is not None:
+        pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
+        os.makedirs(pgo_dir, exist_ok=True)
+        pgo_so = os.path.join(pgo_dir, f"lib{args.graph_name}.so")
+        shutil.copy(src_file, pgo_so)
+
     # SPIKE_ONLY: if spike mode and no external config, try to generate one via TF PGO flow
     if use_spike and not args.config_file:
-        spike_config = maybe_generate_spike_config(args=args, argv=argv, temp_dir=temp_dir, so_path=src_file)
+        spike_config = maybe_generate_spike_config(args=args, argv=argv, temp_dir=temp_dir, so_path=src_file, pgo_src=pgo_src)
         if spike_config is not None:
             args.config_file = spike_config
 
