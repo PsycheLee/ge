@@ -170,6 +170,14 @@ HcclResult HcceSetOpParamGraphModeDataType(OpParamGraphModePtr opParam, HcclData
   return DlHcclFunction::get_instance().dlHcclSetOpParamGraphModeDataType(opParam, dataType);
 }
 
+HcclResult HcceSetAivSelectOpParamGraphMode(OpParamGraphModePtr opParam, const char *group, u64 count, void *counts, 
+ 	                                       HcclDataType dataType, HcclReduceOp op, HcclCMDType opTypeAiv, u32 aivCoreLimit, bool ifAiv) {
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+
+  return DlHcclFunction::get_instance().dlHcclSetAivSelectOpParamGraphMode(opParam, group, count, counts, dataType, op, opTypeAiv, aivCoreLimit, ifAiv);
+}
+
 HcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphModePtr opParam, u64 *opMemSize, u32 *streamNum, u32 *taskNum, u32 *aivCoreNum) {
   CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
               HCCL_E_PARA);
@@ -277,4 +285,11 @@ HcclResult HcceReduceScatterGraphMode(void *sendBuf, void *recvBuf, uint64_t rec
     return DlHcclFunction::get_instance().dlHcclReduceScatterGraphMode(sendBuf, recvBuf, recvCount, dataType, op,
                                                                        group, stream, tag, streams, streamCount,
                                                                        scratchMemAddr, scratchMemSize);
+}
+
+HcclResult HcceSetAivCoreLimitGraphMode(const char *group, u32 aivCoreLimit)
+{
+    CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+                HCCL_E_PARA);
+    return DlHcclFunction::get_instance().dlHcclSetAivCoreLimitGraphMode(group, aivCoreLimit);
 }
