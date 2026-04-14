@@ -82,6 +82,8 @@ class PluginManager {
 
   static Status GetUpgradedOpsProtoPath(std::string &opsproto_path);
 
+  static Status GetOpsProtoPathFromLoader(const std::string &opp_path, std::string &opsproto_path);
+
   static Status GetUpgradedOpMasterPath(std::string &op_tiling_path);
 
   static Status GetCustomOpPath(const std::string &fmk_type, std::string &customop_path);
