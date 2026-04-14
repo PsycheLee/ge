@@ -131,7 +131,8 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   }
   const auto actual_thread_num = GetThreadNum();
   GELOGI("Custom op compile thread num is %u", actual_thread_num);
-  ThreadPool executor("custom_opt_compile", actual_thread_num, false);
+  // Compile may read options through OpCompileContext::GetOption, which ultimately depends on thread-local context.
+  ThreadPool executor("custom_opt_compile", actual_thread_num, true);
   std::vector<std::future<Status>> vector_future;
   std::unordered_map<CompilableOp *, std::vector<CompileTask *>> compile_tasks_by_op;
   for (auto &task : compile_tasks) {
