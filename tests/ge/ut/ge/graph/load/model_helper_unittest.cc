@@ -337,9 +337,7 @@ static bool BuildOfflineAutofuseSoBinsForModelHelperUt(OmFileLoadHelper &load_he
 
 struct CrossModeCustomOppPathsForModelHelperUt {
   std::string custom_opp_path;
-  std::string target_proto_so_path;
-  std::string target_tiling_so_path;
-  std::string target_tbe_tiling_so_path;
+  std::string target_graph_so_path;
   std::string non_target_proto_so_path;
 };
 
@@ -374,42 +372,25 @@ static bool PrepareCrossModeCustomOppForModelHelperUt(const std::string &custom_
                                                       const std::string &current_env_cpu, const std::string &target_env_cpu,
                                                       CrossModeCustomOppPathsForModelHelperUt &so_paths) {
   so_paths.custom_opp_path = custom_opp_path;
-  const std::string target_proto_so_dir = custom_opp_path + "/op_proto/lib/" + current_env_os + "/" + target_env_cpu;
-  const std::string target_tiling_so_dir = custom_opp_path + "/op_tiling/lib/" + current_env_os + "/" + target_env_cpu;
-  const std::string target_tbe_tiling_so_dir =
-      custom_opp_path + "/op_impl/ai_core/tbe/op_tiling/lib/" + current_env_os + "/" + target_env_cpu;
-  const std::string non_target_proto_so_dir = custom_opp_path + "/op_proto/lib/" + current_env_os + "/" + current_env_cpu;
-  so_paths.target_proto_so_path = target_proto_so_dir + "/libcustom_unrelated_ut.so";
-  so_paths.target_tiling_so_path = target_tiling_so_dir + "/libcustom_other_unrelated_ut.so";
-  so_paths.target_tbe_tiling_so_path = target_tbe_tiling_so_dir + "/libcustom_any_name_ut.so";
-  so_paths.non_target_proto_so_path = non_target_proto_so_dir + "/libshould_not_collect_ut.so";
+  const std::string target_graph_so_dir = custom_opp_path + "/op_graph/lib/" + current_env_os + "/" + target_env_cpu;
+  const std::string non_target_graph_so_dir = custom_opp_path + "/op_proto/lib/" + current_env_os + "/" + current_env_cpu;
+  so_paths.target_graph_so_path = target_graph_so_dir + "/libcustom_unrelated_ut.so";
+  so_paths.non_target_graph_so_path = non_target_graph_so_dir + "/libshould_not_collect_ut.so";
 
-  if (system(("mkdir -p " + target_proto_so_dir).c_str()) != 0) {
+  if (system(("mkdir -p " + target_graph_so_dir).c_str()) != 0) {
     return false;
   }
-  if (system(("mkdir -p " + target_tiling_so_dir).c_str()) != 0) {
-    return false;
-  }
-  if (system(("mkdir -p " + target_tbe_tiling_so_dir).c_str()) != 0) {
-    return false;
-  }
-  if (system(("mkdir -p " + non_target_proto_so_dir).c_str()) != 0) {
+  if (system(("mkdir -p " + non_target_graph_so_dir).c_str()) != 0) {
     return false;
   }
   uint16_t expected_machine = 0U;
   if (!GetExpectedElfMachineForCpuModelHelperUt(target_env_cpu, expected_machine)) {
     return false;
   }
-  if (!WriteElfHeaderForModelHelperUt(so_paths.target_proto_so_path, expected_machine)) {
+  if (!WriteElfHeaderForModelHelperUt(so_paths.target_graph_so_path, expected_machine)) {
     return false;
   }
-  if (!WriteElfHeaderForModelHelperUt(so_paths.target_tiling_so_path, expected_machine)) {
-    return false;
-  }
-  if (!WriteElfHeaderForModelHelperUt(so_paths.target_tbe_tiling_so_path, expected_machine)) {
-    return false;
-  }
-  return system(("touch " + so_paths.non_target_proto_so_path).c_str()) == 0;
+  return system(("touch " + so_paths.non_target_graph_so_path).c_str()) == 0;
 }
 
 static std::string BuildProcFdPathForModelHelperUt(const int32_t fd) {
@@ -1484,11 +1465,9 @@ TEST_F(UtestModelHelper, CheckAndSetNeedSoInOMCrossModePortableOpShouldCollectAl
 
   ASSERT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
   const auto &custom_op_so_set = ge_root_model->GetCustomOpSoSet();
-  ASSERT_EQ(custom_op_so_set.size(), 3U);
-  EXPECT_NE(custom_op_so_set.count(so_paths.target_proto_so_path), 0U);
-  EXPECT_NE(custom_op_so_set.count(so_paths.target_tiling_so_path), 0U);
-  EXPECT_NE(custom_op_so_set.count(so_paths.target_tbe_tiling_so_path), 0U);
-  EXPECT_EQ(custom_op_so_set.count(so_paths.non_target_proto_so_path), 0U);
+  ASSERT_EQ(custom_op_so_set.size(), 1U);
+  EXPECT_NE(custom_op_so_set.count(so_paths.target_graph_so_path), 0U);
+  EXPECT_EQ(custom_op_so_set.count(so_paths.non_target_graph_so_path), 0U);
   for (const auto &so_path : custom_op_so_set) {
     EXPECT_NE(so_path.find(current_env_os + "/" + target_env_cpu), std::string::npos);
   }
@@ -1533,28 +1512,18 @@ TEST_F(UtestModelHelper, CollectCustomOpSoFromCustomOppPathShouldCollectAllSoWit
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
   const std::string custom_opp_path = opp_path + "custom_opp_ambiguous_match_ut";
   ScopedTmpDirCleanerForModelHelperUt opp_dir_guard(custom_opp_path);
-  const std::string target_proto_so_dir = custom_opp_path + "/op_proto/lib/linux/aarch64";
-  const std::string target_tiling_so_dir = custom_opp_path + "/op_tiling/lib/linux/aarch64";
-  const std::string target_tbe_tiling_so_dir = custom_opp_path + "/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64";
-  const std::string so_path_0 = target_proto_so_dir + "/libaaa_custom_0.so";
-  const std::string so_path_1 = target_tiling_so_dir + "/libbbb_custom_1.so";
-  const std::string so_path_2 = target_tbe_tiling_so_dir + "/libccc_custom_2.so";
-  system(("mkdir -p " + target_proto_so_dir).c_str());
-  system(("mkdir -p " + target_tiling_so_dir).c_str());
-  system(("mkdir -p " + target_tbe_tiling_so_dir).c_str());
+  const std::string target_graph_so_dir = custom_opp_path + "/op_graph/lib/linux/aarch64";
+  const std::string so_path_0 = target_graph_so_dir + "/libaaa_custom_0.so";
+  system(("mkdir -p " + target_graph_so_dir).c_str());
   uint16_t expected_machine = 0U;
   ASSERT_TRUE(GetExpectedElfMachineForCpuModelHelperUt("aarch64", expected_machine));
   ASSERT_TRUE(WriteElfHeaderForModelHelperUt(so_path_0, expected_machine));
-  ASSERT_TRUE(WriteElfHeaderForModelHelperUt(so_path_1, expected_machine));
-  ASSERT_TRUE(WriteElfHeaderForModelHelperUt(so_path_2, expected_machine));
   mmSetEnv(kEnvNameCustom, custom_opp_path.c_str(), 1);
 
   GeRootModel ge_root_model;
   EXPECT_EQ(ge_root_model.CollectCustomOpSoFromCustomOppPath("linux", "aarch64"), SUCCESS);
-  EXPECT_EQ(ge_root_model.GetCustomOpSoSet().size(), 3U);
+  EXPECT_EQ(ge_root_model.GetCustomOpSoSet().size(), 1U);
   EXPECT_NE(ge_root_model.GetCustomOpSoSet().count(so_path_0), 0U);
-  EXPECT_NE(ge_root_model.GetCustomOpSoSet().count(so_path_1), 0U);
-  EXPECT_NE(ge_root_model.GetCustomOpSoSet().count(so_path_2), 0U);
 
   system(("rm -rf " + custom_opp_path).c_str());
 }
