@@ -31,11 +31,11 @@ class UtestCustomOpFactory : public testing::Test {
 };
 
 
-TEST(UtestCustomOpFactory, create_custom_op) {
+TEST(UtestCustomOpFactory, create_or_get_custom_op) {
   EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyCustomOp"));
-  EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyPortableOp"));
-  const auto op = CustomOpFactory::CreateCustomOp("MyCustomOp");
-  const auto op2 = CustomOpFactory::CreateCustomOp("NonExists");
+  EXPECT_EQ(false, CustomOpFactory::IsExistOp("MyPortableOp"));
+  const auto op = CustomOpFactory::CreateOrGetCustomOp("MyCustomOp");
+  const auto op2 = CustomOpFactory::CreateOrGetCustomOp("NonExists");
   EXPECT_EQ(true, op != nullptr);
   EXPECT_EQ(true, op2 == nullptr);
 }
@@ -140,8 +140,8 @@ TEST(UtestCustomOpFactory, load_custom_kernels_partition_deserialize_fail_propag
 
 
 TEST(UtestCustomOpFactory, test_compilable_op) {
-  const auto my_custom_op_2 = CustomOpFactory::CreateCustomOp("MyCustomOp2");
-  const auto my_custom_op_3 = CustomOpFactory::CreateCustomOp("MyCustomOp3");
+  const auto my_custom_op_2 = CustomOpFactory::CreateOrGetCustomOp("MyCustomOp2");
+  const auto my_custom_op_3 = CustomOpFactory::CreateOrGetCustomOp("MyCustomOp3");
   const auto compilable_op_2 = dynamic_cast<CompilableOp *>(my_custom_op_2);
   const auto compilable_op_3 = dynamic_cast<CompilableOp *>(my_custom_op_3);
   EXPECT_EQ(true, compilable_op_2 == nullptr);
@@ -153,8 +153,8 @@ TEST(UtestCustomOpFactory, test_compilable_op) {
   EXPECT_EQ("stub_compiled_path", res);
 }
 
-TEST(UtestCustomOpFactory, duplicate_instance_equal) {
-  const auto base_custom_op = CustomOpFactory::CreateCustomOp("MyCustomOp");
-  const auto base_custom_op2 = CustomOpFactory::CreateCustomOp("MyCustomOp");
+TEST(UtestCustomOpFactory, create_or_get_returns_same_instance) {
+  const auto base_custom_op = CustomOpFactory::CreateOrGetCustomOp("MyCustomOp");
+  const auto base_custom_op2 = CustomOpFactory::CreateOrGetCustomOp("MyCustomOp");
   EXPECT_EQ(true, base_custom_op == base_custom_op2);
 }

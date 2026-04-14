@@ -116,7 +116,7 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
     AscendString op_type_(op_type.c_str());
     if (CustomOpFactory::IsExistOp(op_type_)) {
       GELOGI("during optimize subgraph post proc, %s is custom op", op_type_.GetString());
-      auto *base_custom_op_ptr = CustomOpFactory::CreateCustomOp(op_type_);
+      auto *base_custom_op_ptr = CustomOpFactory::CreateOrGetCustomOp(op_type_);
       auto *compilable_op_ptr = dynamic_cast<CompilableOp *>(base_custom_op_ptr);
       if (compilable_op_ptr == nullptr) {
         GELOGI("%s is custom op but did not implement compilable_op", op_type_.GetString());
