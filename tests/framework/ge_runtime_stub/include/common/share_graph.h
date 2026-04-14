@@ -263,6 +263,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildNestedPartitionedCallTwice();
   static ge::ComputeGraphPtr BuildIfWithNestedPartitionedCall();
   static ge::ComputeGraphPtr BuildCaseWithNestedPartitionedCall();
+  static ge::ComputeGraphPtr BuildAssignReshapeAddGraph();
   // TODO value depend, aicpu, ffts, refdata
   };
 
