@@ -69,6 +69,7 @@ bool GenNonstableTilingImpl(const std::string &op_name, const ::ascir::FusedSche
     return false;
   }
   tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
   return true;
 }
 }  // namespace
@@ -583,7 +584,8 @@ void PrepareStubAndCompile() {
 
 void CompileAndRunConcat() {
   auto ret = std::system(
-      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp -o "
+      "tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);
