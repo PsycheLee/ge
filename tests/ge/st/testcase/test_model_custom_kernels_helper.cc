@@ -57,8 +57,8 @@ size_t g_last_deserialize_bin_size = 0U;
 class TestableModelHelper : public ModelHelper {
  public:
   using ModelHelper::CollectUsedCustomOpTypes;
-  using ModelHelper::LoadCustomKernels;
-  using ModelHelper::SaveCustomKernelsPartition;
+  using ModelHelper::LoadCustomOps;
+  using ModelHelper::SaveCustomOpsPartition;
   using ModelHelper::SerializeCustomOpKernel;
 };
 
@@ -158,7 +158,7 @@ static NodePtr AddNodeWithType(const ComputeGraphPtr &graph, const std::string &
   return graph->AddNode(op_desc);
 }
 
-static GeRootModelPtr CreateRootModelForCustomKernels(const std::string &root_op_type,
+static GeRootModelPtr CreateRootModelForCustomOps(const std::string &root_op_type,
                                                        const std::string &sub_op_type,
                                                        const bool with_null_sub_model,
                                                        const bool with_null_sub_graph) {
@@ -369,13 +369,13 @@ static void GetCurrentEnvWithFallbackForSt(std::string &current_env_os, std::str
 
 }  // namespace
 
-class TestModelCustomKernelsHelper : public testing::Test {
+class TestModelCustomOpsHelper : public testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
 };
 
-TEST_F(TestModelCustomKernelsHelper, collect_used_custom_op_types_collects_root_subgraph_and_skips_invalid_subgraphs) {
+TEST_F(TestModelCustomOpsHelper, collect_used_custom_op_types_collects_root_subgraph_and_skips_invalid_subgraphs) {
   RegisterCustomOpCreatorForSt(kCollectRootType, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<PortableOpForSerializeSuccess>();
   });
@@ -383,7 +383,7 @@ TEST_F(TestModelCustomKernelsHelper, collect_used_custom_op_types_collects_root_
     return std::make_unique<PortableOpForSerializeSuccess>();
   });
 
-  const auto ge_root_model = CreateRootModelForCustomKernels(kCollectRootType, kCollectSubType, true, true);
+  const auto ge_root_model = CreateRootModelForCustomOps(kCollectRootType, kCollectSubType, true, true);
   ASSERT_NE(ge_root_model, nullptr);
 
   TestableModelHelper model_helper;
@@ -394,7 +394,7 @@ TEST_F(TestModelCustomKernelsHelper, collect_used_custom_op_types_collects_root_
   EXPECT_EQ(used_custom_op_types.count(kCollectSubType), 1U);
 }
 
-TEST_F(TestModelCustomKernelsHelper, serialize_custom_op_kernel_covers_all_target_branches) {
+TEST_F(TestModelCustomOpsHelper, serialize_custom_op_kernel_covers_all_target_branches) {
   TestableModelHelper model_helper;
 
   std::vector<uint8_t> create_fail_merged_kernels = {0xA1U};
@@ -430,7 +430,7 @@ TEST_F(TestModelCustomKernelsHelper, serialize_custom_op_kernel_covers_all_targe
   EXPECT_EQ(header.bin_len, kPortableKernelBin.size());
 }
 
-TEST_F(TestModelCustomKernelsHelper, save_custom_kernels_partition_skips_when_merged_kernels_empty_after_loop) {
+TEST_F(TestModelCustomOpsHelper, save_custom_kernels_partition_skips_when_merged_kernels_empty_after_loop) {
   RegisterCustomOpCreatorForSt(kSaveEmptyRootType, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<PortableOpForSerializeEmpty>();
   });
@@ -438,15 +438,15 @@ TEST_F(TestModelCustomKernelsHelper, save_custom_kernels_partition_skips_when_me
     return std::make_unique<PortableOpForSerializeEmpty>();
   });
 
-  const auto ge_root_model = CreateRootModelForCustomKernels(kSaveEmptyRootType, kSaveEmptySubType, false, false);
+  const auto ge_root_model = CreateRootModelForCustomOps(kSaveEmptyRootType, kSaveEmptySubType, false, false);
   ASSERT_NE(ge_root_model, nullptr);
 
   auto om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   TestableModelHelper model_helper;
-  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  EXPECT_EQ(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), SUCCESS);
 }
 
-TEST_F(TestModelCustomKernelsHelper, save_custom_kernels_partition_success_with_non_empty_used_custom_op_types) {
+TEST_F(TestModelCustomOpsHelper, save_custom_kernels_partition_success_with_non_empty_used_custom_op_types) {
   RegisterCustomOpCreatorForSt(kSaveSuccessRootType, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<PortableOpForSerializeSuccess>();
   });
@@ -454,23 +454,23 @@ TEST_F(TestModelCustomKernelsHelper, save_custom_kernels_partition_success_with_
     return std::make_unique<PortableOpForSerializeSuccess>();
   });
 
-  const auto ge_root_model = CreateRootModelForCustomKernels(kSaveSuccessRootType, kSaveSuccessSubType, false, false);
+  const auto ge_root_model = CreateRootModelForCustomOps(kSaveSuccessRootType, kSaveSuccessSubType, false, false);
   ASSERT_NE(ge_root_model, nullptr);
 
   auto om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   TestableModelHelper model_helper;
-  EXPECT_EQ(model_helper.SaveCustomKernelsPartition(om_file_save_helper, ge_root_model), SUCCESS);
+  EXPECT_EQ(model_helper.SaveCustomOpsPartition(om_file_save_helper, ge_root_model), SUCCESS);
 }
 
-TEST_F(TestModelCustomKernelsHelper, load_custom_kernels_returns_success_when_partition_not_found) {
+TEST_F(TestModelCustomOpsHelper, load_custom_kernels_returns_success_when_partition_not_found) {
   TestableModelHelper model_helper;
   OmFileLoadHelper load_helper;
   load_helper.is_inited_ = true;
   load_helper.model_contexts_.emplace_back(OmFileContext{});
-  EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
+  EXPECT_EQ(model_helper.LoadCustomOps(load_helper), SUCCESS);
 }
 
-TEST_F(TestModelCustomKernelsHelper, load_custom_kernels_loads_non_empty_partition_successfully) {
+TEST_F(TestModelCustomOpsHelper, load_custom_kernels_loads_non_empty_partition_successfully) {
   RegisterCustomOpCreatorForSt(kLoadSuccessType, []() -> std::unique_ptr<BaseCustomOp> {
     return std::make_unique<PortableOpForDeserializeRecord>();
   });
@@ -482,7 +482,7 @@ TEST_F(TestModelCustomKernelsHelper, load_custom_kernels_loads_non_empty_partiti
   load_helper.is_inited_ = true;
   OmFileContext context;
   ModelPartition custom_partition;
-  custom_partition.type = ModelPartitionType::CUSTOM_KERNELS;
+  custom_partition.type = ModelPartitionType::CUSTOM_OPS;
   custom_partition.data = payload.data();
   custom_partition.size = payload.size();
   context.partition_datas_.push_back(custom_partition);
@@ -491,12 +491,12 @@ TEST_F(TestModelCustomKernelsHelper, load_custom_kernels_loads_non_empty_partiti
   g_deserialize_called_count = 0U;
   g_last_deserialize_bin_size = 0U;
   TestableModelHelper model_helper;
-  EXPECT_EQ(model_helper.LoadCustomKernels(load_helper), SUCCESS);
+  EXPECT_EQ(model_helper.LoadCustomOps(load_helper), SUCCESS);
   EXPECT_EQ(g_deserialize_called_count, 1U);
   EXPECT_EQ(g_last_deserialize_bin_size, serialized_bin.size());
 }
 
-TEST_F(TestModelCustomKernelsHelper, custom_op_so_loader_load_success_repeat_and_conflict_are_stable) {
+TEST_F(TestModelCustomOpsHelper, custom_op_so_loader_load_success_repeat_and_conflict_are_stable) {
   std::string source_so_path;
   ASSERT_TRUE(FindReadableSystemSoPathForSt(source_so_path));
   std::vector<char_t> so_data;
@@ -524,13 +524,13 @@ TEST_F(TestModelCustomKernelsHelper, custom_op_so_loader_load_success_repeat_and
   EXPECT_TRUE(loader.loaded_states_.empty());
 }
 
-TEST_F(TestModelCustomKernelsHelper, custom_op_so_loader_get_instance_and_empty_input_success) {
+TEST_F(TestModelCustomOpsHelper, custom_op_so_loader_get_instance_and_empty_input_success) {
   auto &loader = CustomOpSoLoader::GetInstance();
   EXPECT_EQ(loader.LoadCustomOpSoBins({}), SUCCESS);
   loader.Cleanup();
 }
 
-TEST_F(TestModelCustomKernelsHelper, ge_root_model_check_so_arch_matches_target_covers_core_paths) {
+TEST_F(TestModelCustomOpsHelper, ge_root_model_check_so_arch_matches_target_covers_core_paths) {
   GeRootModel ge_root_model;
   const std::string tmp_dir = BuildTmpDirForSt("arch_check");
   ScopedTmpDirCleanerForSt tmp_guard(tmp_dir);
@@ -553,7 +553,7 @@ TEST_F(TestModelCustomKernelsHelper, ge_root_model_check_so_arch_matches_target_
   EXPECT_EQ(ge_root_model.CheckSoArchMatchesTarget(not_elf_so_path, "unsupported_cpu"), SUCCESS);
 }
 
-TEST_F(TestModelCustomKernelsHelper, ge_root_model_collect_custom_op_so_from_custom_opp_path_success) {
+TEST_F(TestModelCustomOpsHelper, ge_root_model_collect_custom_op_so_from_custom_opp_path_success) {
   ScopedEnvVarForSt custom_opp_env_guard("ASCEND_CUSTOM_OPP_PATH");
   GeRootModel ge_root_model;
 
@@ -591,7 +591,7 @@ TEST_F(TestModelCustomKernelsHelper, ge_root_model_collect_custom_op_so_from_cus
   EXPECT_EQ(custom_op_so_set.count(ignored_so), 0U);
 }
 
-TEST_F(TestModelCustomKernelsHelper, ge_root_model_collect_custom_op_so_from_custom_opp_path_arch_mismatch_fail) {
+TEST_F(TestModelCustomOpsHelper, ge_root_model_collect_custom_op_so_from_custom_opp_path_arch_mismatch_fail) {
   ScopedEnvVarForSt custom_opp_env_guard("ASCEND_CUSTOM_OPP_PATH");
   GeRootModel ge_root_model;
 
@@ -605,7 +605,7 @@ TEST_F(TestModelCustomKernelsHelper, ge_root_model_collect_custom_op_so_from_cus
   EXPECT_NE(ge_root_model.CollectCustomOpSoFromCustomOppPath("linux", "x86_64"), SUCCESS);
 }
 
-TEST_F(TestModelCustomKernelsHelper, ge_root_model_target_host_env_and_cross_compile_decision) {
+TEST_F(TestModelCustomOpsHelper, ge_root_model_target_host_env_and_cross_compile_decision) {
   std::string current_env_os;
   std::string current_env_cpu;
   GetCurrentEnvWithFallbackForSt(current_env_os, current_env_cpu);
