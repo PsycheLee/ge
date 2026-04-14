@@ -120,6 +120,47 @@ const char *UnaryOpToken(UnaryExpr::Op op) {
 
 bool IsPrefixUnaryOp(UnaryExpr::Op op) { return op != UnaryExpr::Op::kPostInc; }
 
+const char *BuiltinTypeToken(BuiltinType type) {
+  switch (type) {
+    case BuiltinType::kVoid:
+      return "void";
+    case BuiltinType::kBool:
+      return "bool";
+    case BuiltinType::kChar:
+      return "char";
+    case BuiltinType::kInt8:
+      return "int8_t";
+    case BuiltinType::kUInt8:
+      return "uint8_t";
+    case BuiltinType::kInt16:
+      return "int16_t";
+    case BuiltinType::kUInt16:
+      return "uint16_t";
+    case BuiltinType::kInt32:
+      return "int32_t";
+    case BuiltinType::kUInt32:
+      return "uint32_t";
+    case BuiltinType::kInt64:
+      return "int64_t";
+    case BuiltinType::kUInt64:
+      return "uint64_t";
+    case BuiltinType::kFloat:
+      return "float";
+    case BuiltinType::kDouble:
+      return "double";
+    default:
+      return "";
+  }
+}
+
+void AppendTypeName(const TypeName &type_name, std::string &output) {
+  if (std::holds_alternative<BuiltinType>(type_name)) {
+    output.append(BuiltinTypeToken(std::get<BuiltinType>(type_name)));
+    return;
+  }
+  AppendStringRef(std::get<StringRef>(type_name), output);
+}
+
 Status EmitForInitStmt(const Stmt &node, CppEmitter &emitter, std::string &output) {
   if (const auto *var_decl = dynamic_cast<const VarDeclStmt *>(&node)) {
     AppendStringRef(var_decl->GetTypeSpec(), output);
@@ -520,6 +561,18 @@ Status CppEmitter::Emit(const CallExpr &node, std::string &output) {
   if ((args.Size() > 0) && (dynamic_cast<const LambdaExpr *>(args[args.Size() - 1]) != nullptr) && !output.empty() &&
       output.back() == '\n') {
     output.pop_back();
+  }
+  output.append(")");
+  return SUCCESS;
+}
+
+Status CppEmitter::Emit(const MakeUniqueArrayExpr &node, std::string &output) {
+  output.append("std::make_unique<");
+  AppendTypeName(node.GetElemType(), output);
+  output.append("[]>(");
+  const auto status = node.GetCount()->Accept(*this, output);
+  if (status != SUCCESS) {
+    return status;
   }
   output.append(")");
   return SUCCESS;

@@ -22,14 +22,14 @@ Status FusionEndTaskCodeHandler::Contribute(TaskSemanticContributeContext &conte
 Status FusionEndTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items) {
   auto stream_list = ast_.Var("std::vector<aclrtStream>", "stream_list_");
   items.push_back(ast_.Comment("============================= FUSION_END ==============================="));
-  items.push_back(ast_.Call("OM2_CHK_STATUS", {ast_.Call("KernelFusionEndDistribute", {stream_list[header_.stream_id]})}));
+  items.push_back(ChkStatus(ast_.Call("KernelFusionEndDistribute", {stream_list[header_.stream_id]})));
   return SUCCESS;
 }
 
 Status FusionEndTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &items) {
   auto stream = ast_.Var("aclrtStream", "stream");
   items.push_back(ast_.DefineFunction("KernelFusionEndDistribute", {stream}, "aclError", {
-      ast_.CStyleCast("void", ast_.Call("rtKernelFusionEnd", {stream})),
+      ast_.CStyleCast("void", RtKernelFusionEnd(stream)),
       ast_.Return("ACL_SUCCESS"),
   }));
   return SUCCESS;

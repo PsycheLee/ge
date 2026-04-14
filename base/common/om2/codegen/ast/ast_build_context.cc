@@ -431,6 +431,22 @@ ExprRef AstBuildContext::Call(const std::string &callee_name, const std::vector<
   return BuildCallExpr(ctx_, IdentifierExpr::Create(ctx_, callee_name), args);
 }
 
+ExprRef AstBuildContext::MakeUniqueArray(BuiltinType elem_type, Arg count) {
+  return MakeUniqueArray(TypeName(elem_type), count);
+}
+
+ExprRef AstBuildContext::MakeUniqueArray(const std::string &elem_type, Arg count) {
+  return MakeUniqueArray(TypeName(ctx_.CopyString(elem_type.c_str())), count);
+}
+
+ExprRef AstBuildContext::MakeUniqueArray(const char *elem_type, Arg count) {
+  return MakeUniqueArray(std::string(elem_type == nullptr ? "" : elem_type), count);
+}
+
+ExprRef AstBuildContext::MakeUniqueArray(const TypeName &elem_type, Arg count) {
+  return ExprRef(ctx_, MakeUniqueArrayExpr::Create(ctx_, elem_type, ResolveArg(count, ctx_)));
+}
+
 ReturnStmt *AstBuildContext::Return(Arg value) { return ReturnStmt::Create(ctx_, ResolveArg(value, ctx_)); }
 
 VarDeclStmt *AstBuildContext::VarDecl(const std::string &type_spec, const std::string &name, Arg init) {

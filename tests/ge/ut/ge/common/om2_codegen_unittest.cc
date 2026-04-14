@@ -479,6 +479,25 @@ TEST_F(Om2CodegenUt, AstDsl_ArgSupportsAllIntegralTypes_Ok) {
   });
 }
 
+TEST_F(Om2CodegenUt, AstDsl_MakeUniqueArray_Ok) {
+  AstContext ctx;
+  AstBuildContext ast(ctx);
+
+  auto count = ast.Var("size_t", "count");
+  auto *fn = ast.DefineFunction("BuildArrays", {count}, "void", {
+      ast.VarDecl("auto", "builtin_buffer", ast.MakeUniqueArray(BuiltinType::kUInt8, count)),
+      ast.VarDecl("auto", "custom_buffer", ast.MakeUniqueArray("CustomType", 4)),
+      ast.Return(),
+  });
+  ASSERT_NE(fn, nullptr);
+
+  const auto output = EmitNode(*fn);
+  ExpectContainsAll(output, {
+      "auto builtin_buffer = std::make_unique<uint8_t[]>(count);\n",
+      "auto custom_buffer = std::make_unique<CustomType[]>(4);\n",
+  });
+}
+
 TEST_F(Om2CodegenUt, AstDsl_ControlFlowAndCtorInit_Ok) {
   AstContext ctx;
   AstBuildContext ast(ctx);

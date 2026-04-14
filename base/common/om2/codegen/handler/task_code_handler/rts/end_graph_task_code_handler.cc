@@ -21,9 +21,7 @@ Status EndGraphTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items)
   auto model_handle = ast_.Var("aclmdlRI", "model_handle_");
   auto stream_list = ast_.Var("std::vector<aclrtStream>", "stream_list_");
   items.push_back(ast_.Comment("EndGraph"));
-  items.push_back(ast_.Call("OM2_CHK_STATUS", {
-      ast_.Call("EndGraphTaskDistribute", {model_handle, stream_list[header_.stream_id]}),
-  }));
+  items.push_back(ChkStatus(ast_.Call("EndGraphTaskDistribute", {model_handle, stream_list[header_.stream_id]})));
   return SUCCESS;
 }
 
@@ -31,7 +29,7 @@ Status EndGraphTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &items)
   auto mdl = ast_.Var("aclmdlRI", "mdl");
   auto stream = ast_.Var("aclrtStream", "stream");
   items.push_back(ast_.DefineFunction("EndGraphTaskDistribute", {mdl, stream}, "aclError", {
-      ast_.Call("OM2_CHK_STATUS", {ast_.Call("aclmdlRIEndTask", {mdl, stream})}),
+      ChkStatus(AclmdlRIEndTask(mdl, stream)),
       ast_.Return("ACL_SUCCESS"),
   }));
   return SUCCESS;

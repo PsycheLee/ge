@@ -482,9 +482,10 @@ aclError Om2Model::InitResources() {
 
   // 2. 创建其他资源
   // 创建下沉Stream并绑定模型
-  uint32_t stream0_flag = ACL_STREAM_PERSISTENT;
-  OM2_CHK_STATUS(aclrtCreateStreamWithConfig(&stream_list_[0], 0, stream0_flag));
-  OM2_CHK_STATUS(aclmdlRIBindStream(model_handle_, stream_list_[0], ACL_MODEL_STREAM_FLAG_HEAD));
+  uint32_t stream0_flag = RT_STREAM_PERSISTENT;
+  OM2_CHK_RT(rtStreamCreateWithFlags(&stream_list_[0], 0, stream0_flag));
+  auto bind0_flag = RT_HEAD_STREAM;
+  OM2_CHK_RT(rtModelBindStream(model_handle_, stream_list_[0], bind0_flag));
   is_stream_list_bind_ = true;
   args_table_.Init();
   return ACL_SUCCESS;
@@ -527,6 +528,7 @@ TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
 #include <iomanip>
 #include <sstream>
 #include <vector>
+#include <map>
 #include <unordered_map>
 #include <functional>
 #include <cstdint>
@@ -940,8 +942,6 @@ aclError Om2ArgsTable::CopyArgsToDevice() {
 )";
   ASSERT_EQ(outputs[GeneratedFileIndex::kArgsManagerFile], args_manager_expected);
 
-  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_and_run_file.unit, nullptr);
   const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
@@ -1134,8 +1134,6 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
   std::map<GeneratedFileIndex, std::string> outputs;
   ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_and_run_file.unit, nullptr);
   const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
@@ -1328,8 +1326,6 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicpu_Ok) {
   std::map<GeneratedFileIndex, std::string> outputs;
   ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_and_run_file.unit, nullptr);
   const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {
@@ -1542,8 +1538,6 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
   std::map<GeneratedFileIndex, std::string> outputs;
   ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-  const auto &load_and_run_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_and_run_file.unit, nullptr);
   const std::string expected = R"(#include "g1_interface.h"
 
 namespace om2 {

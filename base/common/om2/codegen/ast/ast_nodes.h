@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "ast_context.h"
@@ -31,6 +32,24 @@ class AstNode {
 class DeclNode : public AstNode {};
 class Stmt : public AstNode {};
 class Expr : public AstNode {};
+
+enum class BuiltinType : uint8_t {
+  kVoid = 0,
+  kBool,
+  kChar,
+  kInt8,
+  kUInt8,
+  kInt16,
+  kUInt16,
+  kInt32,
+  kUInt32,
+  kInt64,
+  kUInt64,
+  kFloat,
+  kDouble,
+};
+
+using TypeName = std::variant<BuiltinType, StringRef>;
 
 class ParamDecl final : public AstNode {
  public:
@@ -460,6 +479,20 @@ public:
  private:
   Expr *callee_;
   ArrayRef<Expr *> args_;
+};
+
+class MakeUniqueArrayExpr final : public Expr {
+ public:
+  static MakeUniqueArrayExpr *Create(AstContext &ctx, const TypeName &elem_type, Expr *count);
+  MakeUniqueArrayExpr(TypeName elem_type, Expr *count) : elem_type_(elem_type), count_(count) {}
+  Status Accept(CodeEmitter &emitter, std::string &output) const override;
+
+  const TypeName &GetElemType() const { return elem_type_; }
+  Expr *GetCount() const { return count_; }
+
+ private:
+  TypeName elem_type_;
+  Expr *count_;
 };
 
 class ToStrExpr final : public Expr {

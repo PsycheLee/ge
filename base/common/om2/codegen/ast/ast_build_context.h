@@ -15,6 +15,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "ast_context.h"
@@ -245,6 +246,9 @@ class AstBuildContext {
   ExprRef Lambda(std::initializer_list<LambdaCaptureSpec> captures, std::initializer_list<BodyItem> items);
   ExprRef Call(const std::string &callee_name, std::initializer_list<Arg> args);
   ExprRef Call(const std::string &callee_name, const std::vector<Arg> &args);
+  ExprRef MakeUniqueArray(BuiltinType elem_type, Arg count);
+  ExprRef MakeUniqueArray(const std::string &elem_type, Arg count);
+  ExprRef MakeUniqueArray(const char *elem_type, Arg count);
   ReturnStmt *Return(Arg value = {});
   VarDeclStmt *VarDecl(const std::string &type_spec, const std::string &name, Arg init = {});
   VarDeclStmt *VarDecl(const VarRef &symbol, Arg init = {});
@@ -264,6 +268,8 @@ class AstBuildContext {
 
  private:
   AstContext &ctx_;
+
+  ExprRef MakeUniqueArray(const TypeName &elem_type, Arg count);
 };
 
 class BodyItem {

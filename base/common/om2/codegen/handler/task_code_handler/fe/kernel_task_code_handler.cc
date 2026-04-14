@@ -437,7 +437,7 @@ FunctionDef *KernelTaskCodeHandler::BuildAssembleAicpuExtInfo() {
                              {ext_info, ext_info_len, session_info_offset, session_id, kernel_id,
                               dev_ext_info_mem_ptrs, index},
                              "aclError", {
-                                 ast_.VarDecl(tmp_ext_info, ast_.Call("std::make_unique<uint8_t[]>", {ext_info_len})),
+                                 ast_.VarDecl(tmp_ext_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, ext_info_len)),
                                  MemcpyS(tmp_ext_info.Attr("get")(), ext_info_len, ext_info, ext_info_len),
                                  ast_.If(session_info_offset != -1, {
                                      ChkStatus(ast_.Call("UpdateExtInfoSession",
@@ -468,7 +468,7 @@ FunctionDef *KernelTaskCodeHandler::BuildAssembleAicpuArgs() {
   return ast_.DefineFunction("AssembleAicpuArgs", {args, args_len, ext_info_addr, ext_info_len, io_addr,
                                                    target_args_ptr},
                              "aclError", {
-                                 ast_.VarDecl(tmp_args, ast_.Call("std::make_unique<uint8_t[]>", {args_len})),
+                                 ast_.VarDecl(tmp_args, ast_.MakeUniqueArray(BuiltinType::kUInt8, args_len)),
                                  MemcpyS(tmp_args.Attr("get")(), args_len, args, args_len),
                                  ast_.VarDecl(aicpu_param_head,
                                               ast_.ReinterpretCast("AicpuParamHead *", tmp_args.Attr("get")())),

@@ -47,6 +47,7 @@ class CppEmitter final : public CodeEmitter {
   Status Emit(const BinaryExpr &node, std::string &output) override;
   Status Emit(const UnaryExpr &node, std::string &output) override;
   Status Emit(const CallExpr &node, std::string &output) override;
+  Status Emit(const MakeUniqueArrayExpr &node, std::string &output) override;
   Status Emit(const ToStrExpr &node, std::string &output) override;
   Status Emit(const MemcpyExpr &node, std::string &output) override;
   Status Emit(const SizeofExpr &node, std::string &output) override;

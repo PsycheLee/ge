@@ -216,6 +216,15 @@ CallExpr *CallExpr::Create(AstContext &ctx, Expr *callee, const std::vector<Expr
 
 Status CallExpr::Accept(CodeEmitter &emitter, std::string &output) const { return emitter.Emit(*this, output); }
 
+MakeUniqueArrayExpr *MakeUniqueArrayExpr::Create(AstContext &ctx, const TypeName &elem_type, Expr *count) {
+  GE_ASSERT_NOTNULL(count);
+  return AllocateNode<MakeUniqueArrayExpr>(ctx, elem_type, count);
+}
+
+Status MakeUniqueArrayExpr::Accept(CodeEmitter &emitter, std::string &output) const {
+  return emitter.Emit(*this, output);
+}
+
 ToStrExpr *ToStrExpr::Create(AstContext &ctx, Expr *expr) {
   GE_ASSERT_NOTNULL(expr);
   return AllocateNode<ToStrExpr>(ctx, expr);

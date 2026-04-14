@@ -108,6 +108,18 @@ class CodeHandler {
   ExprRef RtModelBindStream(Arg model, Arg stream, Arg bind_flag) const {
     return ast_.Call("rtModelBindStream", {model, stream, bind_flag});
   }
+  ExprRef RtKernelFusionStart(Arg stream) const { return ast_.Call("rtKernelFusionStart", {stream}); }
+  ExprRef RtKernelFusionEnd(Arg stream) const { return ast_.Call("rtKernelFusionEnd", {stream}); }
+  ExprRef RtMalloc(Arg dev_ptr, Arg size, Arg mem_type, Arg module_name) const {
+    return ast_.Call("rtMalloc", {dev_ptr, size, mem_type, module_name});
+  }
+  ExprRef RtMemset(Arg dev_ptr, Arg max_count, Arg value, Arg count) const {
+    return ast_.Call("rtMemset", {dev_ptr, max_count, value, count});
+  }
+  ExprRef AclmdlRIEndTask(Arg model_handle, Arg stream) const { return ast_.Call("aclmdlRIEndTask", {model_handle, stream}); }
+  ExprRef AclrtSwitchLabelByIndex(Arg ptr, Arg max_value, Arg label_list, Arg stream) const {
+    return ast_.Call("aclrtSwitchLabelByIndex", {ptr, max_value, label_list, stream});
+  }
   ExprRef AclrtLaunchKernelV2(Arg func_handle, Arg block_dim, Arg args, Arg args_size, Arg config, Arg stream) const {
     return ast_.Call("aclrtLaunchKernelV2", {func_handle, block_dim, args, args_size, config, stream});
   }

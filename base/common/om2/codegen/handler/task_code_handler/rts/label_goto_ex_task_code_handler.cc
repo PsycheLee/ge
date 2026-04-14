@@ -84,11 +84,11 @@ Status LabelGotoExTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &ite
       }),
       ast_.VarDecl(aligned_size, ((size + 512) - 1) / 512 * 512),
       ast_.VarDecl(final_block_size, ((aligned_size + block_size) - 1) / block_size * block_size),
-      ast_.VarDecl(rt_ret, ast_.Call("rtMalloc", {dev_ptr.Addr(), final_block_size, mem_type, "GE_MODULE_NAME_U16"})),
+      ast_.VarDecl(rt_ret, RtMalloc(dev_ptr.Addr(), final_block_size, mem_type, "GE_MODULE_NAME_U16")),
       ast_.If((rt_ret != "RT_ERROR_NONE") || (dev_ptr == nullptr), {
           ast_.Return("ACL_ERROR_FAILURE"),
       }),
-      ChkTrue(ast_.Call("rtMemset", {dev_ptr, block_size, 0, block_size}) == "RT_ERROR_NONE"),
+      ChkTrue(RtMemset(dev_ptr, block_size, 0, block_size) == "RT_ERROR_NONE"),
       ast_.Return("ACL_SUCCESS"),
   }));
 
@@ -98,7 +98,7 @@ Status LabelGotoExTaskCodeHandler::RenderDistHelper(std::vector<DeclNode *> &ite
   auto stream = ast_.Var("aclrtStream", "stream");
   items.push_back(ast_.DefineFunction("KernelLabelGotoExDistribute",
                                       {ptr, max_value, label_list, stream}, "aclError", {
-      ChkStatus(ast_.Call("aclrtSwitchLabelByIndex", {ptr, max_value, label_list, stream})),
+      ChkStatus(AclrtSwitchLabelByIndex(ptr, max_value, label_list, stream)),
       ast_.Return("ACL_SUCCESS"),
   }));
   return SUCCESS;
@@ -111,4 +111,3 @@ int64_t LabelGotoExTaskCodeHandler::ParseOpIndex(const domi::TaskDef &task_def) 
 
 REGISTER_TASK_CODE_HANDLER(MODEL_TASK_STREAM_LABEL_GOTO, LabelGotoExTaskCodeHandler);
 }  // namespace ge
-

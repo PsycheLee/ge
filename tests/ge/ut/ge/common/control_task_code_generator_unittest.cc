@@ -10,6 +10,8 @@
 
 #include <gtest/gtest.h>
 
+#include <fstream>
+#include <map>
 #include <memory>
 #include <sstream>
 
@@ -17,7 +19,9 @@
 #include "common/om2/codegen/ast/ast_build_context.h"
 #include "common/om2/codegen/emitter/cpp_emitter.h"
 #include "common/om2/codegen/om2_document_builder.h"
+#include "common/om2/codegen/om2_code_printer.h"
 #include "common/om2/codegen/program_generator.h"
+#include "common/env_path.h"
 #include "framework/common/taskdown_common.h"
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_runtime_stub/include/faker/ge_model_builder.h"
@@ -205,6 +209,27 @@ void EmitCodeFromNodes(const std::vector<AstNode *> &nodes, std::stringstream &o
   }
 }
 
+const std::map<GeneratedFileIndex, std::string> kGeneratedFileNames = {
+    {GeneratedFileIndex::kKernelRegistryFile, "g1_kernel_reg.cpp"},
+    {GeneratedFileIndex::kResourcesFile, "g1_resources.cpp"},
+    {GeneratedFileIndex::kArgsManagerFile, "g1_args_manager.cpp"},
+    {GeneratedFileIndex::kLoadingAndRunningFile, "g1_load_and_run.cpp"},
+    {GeneratedFileIndex::kInterfaceHeaderFile, "g1_interface.h"},
+    {GeneratedFileIndex::kCMakeListsFile, "Makefile"},
+};
+
+Status ReadGeneratedFile(const std::string &base_dir, const GeneratedFileIndex file_index, std::string &output) {
+  const auto iter = kGeneratedFileNames.find(file_index);
+  GE_ASSERT_TRUE(iter != kGeneratedFileNames.end(), "[OM2] unknown generated file index: %zu",
+                 static_cast<size_t>(file_index));
+  std::ifstream file(base_dir + "/" + iter->second, std::ios::binary);
+  GE_ASSERT_TRUE(file.good(), "[OM2] failed to open generated file: %s", iter->second.c_str());
+  std::ostringstream oss;
+  oss << file.rdbuf();
+  output = oss.str();
+  return SUCCESS;
+}
+
 OpDescPtr CreateOpDesc(const std::string &name, const std::string &type, const int64_t id, const uint32_t stream_id,
                        const size_t input_num = 0U, const size_t output_num = 0U) {
   auto op_desc = std::make_shared<OpDesc>(name, type);
@@ -374,43 +399,45 @@ TEST_F(ControlTaskCodeGeneratorUt, GenerateControlTaskFiles_Ok) {
 
   ProgramGenerator generator(ast, task_code_handlers, om2_doc);
   std::cout << "=== CONTROL_STAGE: generate_program ===" << std::endl;
-  ASSERT_EQ(generator.GenerateProgram(), SUCCESS);
-  ASSERT_EQ(generator.EmitProgram(), SUCCESS);
+  const std::string work_dir = EnvPath().GetOrCreateCaseTmpPath("ControlTaskCodeGeneratorUt");
+  Om2CodePrinter code_printer("g1", work_dir + "/");
+  ASSERT_EQ(generator.GenerateProgram(code_printer), SUCCESS);
+  ASSERT_EQ(code_printer.WriteFiles(work_dir), SUCCESS);
 
   std::cout << "=== CONTROL_STAGE: emit_interface ===" << std::endl;
-  const auto &header_file = generator.GetProgramFile(GeneratedFileIndex::kInterfaceHeaderFile);
-  ASSERT_NE(header_file.unit, nullptr);
-  ASSERT_FALSE(header_file.content.empty());
-  std::cout << "=== CONTROL_INTERFACE_BEGIN ===\n" << header_file.content
+  std::string header_file;
+  ASSERT_EQ(ReadGeneratedFile(work_dir, GeneratedFileIndex::kInterfaceHeaderFile, header_file), SUCCESS);
+  ASSERT_FALSE(header_file.empty());
+  std::cout << "=== CONTROL_INTERFACE_BEGIN ===\n" << header_file
             << "=== CONTROL_INTERFACE_END ===\n";
 
   std::cout << "=== CONTROL_STAGE: emit_resources ===" << std::endl;
-  const auto &resources_file = generator.GetProgramFile(GeneratedFileIndex::kResourcesFile);
-  ASSERT_NE(resources_file.unit, nullptr);
-  ASSERT_FALSE(resources_file.content.empty());
-  std::cout << "=== CONTROL_RESOURCES_BEGIN ===\n" << resources_file.content
+  std::string resources_file;
+  ASSERT_EQ(ReadGeneratedFile(work_dir, GeneratedFileIndex::kResourcesFile, resources_file), SUCCESS);
+  ASSERT_FALSE(resources_file.empty());
+  std::cout << "=== CONTROL_RESOURCES_BEGIN ===\n" << resources_file
             << "=== CONTROL_RESOURCES_END ===\n";
 
   std::cout << "=== CONTROL_STAGE: emit_load_and_run ===" << std::endl;
-  const auto &load_file = generator.GetProgramFile(GeneratedFileIndex::kLoadingAndRunningFile);
-  ASSERT_NE(load_file.unit, nullptr);
-  ASSERT_FALSE(load_file.content.empty());
-  std::cout << "=== CONTROL_LOAD_AND_RUN_BEGIN ===\n" << load_file.content
+  std::string load_file;
+  ASSERT_EQ(ReadGeneratedFile(work_dir, GeneratedFileIndex::kLoadingAndRunningFile, load_file), SUCCESS);
+  ASSERT_FALSE(load_file.empty());
+  std::cout << "=== CONTROL_LOAD_AND_RUN_BEGIN ===\n" << load_file
             << "=== CONTROL_LOAD_AND_RUN_END ===\n";
 
-  EXPECT_NE(load_file.content.find("KernelLabelSwitchByIndexDistribute"), std::string::npos);
-  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(KernelLabelSwitchByIndexDistribute("),
+  EXPECT_NE(load_file.find("KernelLabelSwitchByIndexDistribute"), std::string::npos);
+  EXPECT_NE(load_file.find("OM2_CHK_STATUS(KernelLabelSwitchByIndexDistribute("),
             std::string::npos);
-  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(aclrtSwitchLabelByIndex(ptr, max_value, label_list, stream))"),
+  EXPECT_NE(load_file.find("OM2_CHK_STATUS(aclrtSwitchLabelByIndex(ptr, max_value, label_list, stream))"),
             std::string::npos);
-  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(aclrtSwitchLabelByIndex(ptr, maxValue, labelList, stream))"),
+  EXPECT_NE(load_file.find("OM2_CHK_STATUS(aclrtSwitchLabelByIndex(ptr, maxValue, labelList, stream))"),
             std::string::npos);
-  EXPECT_NE(load_file.content.find("KernelLabelGotoExDistribute"), std::string::npos);
-  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(KernelLabelGotoExDistribute("), std::string::npos);
-  EXPECT_NE(load_file.content.find("MallocDynamicMemory"), std::string::npos);
-  EXPECT_NE(load_file.content.find("constexpr uint32_t RT_MEMORY_TS = 0x40U"), std::string::npos);
-  EXPECT_NE(load_file.content.find("label_goto_ex_index_values_.push_back"), std::string::npos);
-  EXPECT_NE(load_file.content.find("OM2_CHK_STATUS(aclrtMemcpy"), std::string::npos);
+  EXPECT_NE(load_file.find("KernelLabelGotoExDistribute"), std::string::npos);
+  EXPECT_NE(load_file.find("OM2_CHK_STATUS(KernelLabelGotoExDistribute("), std::string::npos);
+  EXPECT_NE(load_file.find("MallocDynamicMemory"), std::string::npos);
+  EXPECT_NE(load_file.find("constexpr uint32_t RT_MEMORY_TS = 0x40U"), std::string::npos);
+  EXPECT_NE(load_file.find("label_goto_ex_index_values_.push_back"), std::string::npos);
+  EXPECT_NE(load_file.find("OM2_CHK_STATUS(aclrtMemcpy"), std::string::npos);
 
   const std::string expected_header = R"(#include <iostream>
 #include <cstddef>
@@ -749,8 +776,8 @@ aclError Om2Model::CreateLabelListForLabelGotoEx(uint32_t op_index, uint32_t lab
 }
 } // namespace om2
 )";
-  ASSERT_EQ(header_file.content, expected_header);
-  ASSERT_EQ(resources_file.content, expected_resources);
+  ASSERT_EQ(header_file, expected_header);
+  ASSERT_EQ(resources_file, expected_resources);
 }
 
 #if 0

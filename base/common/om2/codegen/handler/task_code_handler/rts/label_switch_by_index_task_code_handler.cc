@@ -80,7 +80,7 @@ Status LabelSwitchByIndexTaskCodeHandler::RenderDistHelper(std::vector<DeclNode 
   auto stream = ast_.Var("aclrtStream", "stream");
   items.push_back(ast_.DefineFunction("KernelLabelSwitchByIndexDistribute",
                                       {ptr, max_value, label_list, stream}, "aclError", {
-      ChkStatus(ast_.Call("aclrtSwitchLabelByIndex", {ptr, max_value, label_list, stream})),
+      ChkStatus(AclrtSwitchLabelByIndex(ptr, max_value, label_list, stream)),
       ast_.Return("ACL_SUCCESS"),
   }));
   return SUCCESS;
