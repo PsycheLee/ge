@@ -6186,8 +6186,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   auto infer_context = builder.AppendInputSymbolTensor(x_shape)
                              .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value)
                              .AppendInputSymbolTensor(strides_shape1)
-                             .OutputNum(1)
-                             .Build();
+                             .OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto out_shape = infer_context->GetOutputSymbolShape(0);
   ASSERT_EQ(out_shape->GetDims(), x_shape.GetDims());
@@ -6205,8 +6204,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
                          .AppendInputSymbolTensor(strides_shape2)
                          .AppendInputSymbolTensor(indices_shape1)
                          .AppendInputSymbolTensor(indices_shape2)
-                         .OutputNum(1)
-                         .Build();
+                         .OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   out_shape = infer_context->GetOutputSymbolShape(0);
   auto expect_shape2 = gert::SymbolShape({s4, s1, s5, s5});
@@ -6223,8 +6221,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value3)
                          .AppendInputSymbolTensor(strides_shape3)
                          .AppendInputSymbolTensor(indices_shape3)
-                         .OutputNum(1)
-                         .Build();
+                         .OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   out_shape = infer_context->GetOutputSymbolShape(0);
   auto expect_shape3 = gert::SymbolShape({s4, s1, s2, s3});
