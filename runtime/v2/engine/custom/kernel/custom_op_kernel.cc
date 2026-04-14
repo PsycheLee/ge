@@ -63,7 +63,7 @@ void PrintTensor(std::stringstream &ss, const gert::Tensor *tensor) {
 ge::graphStatus FindCustomOpFunc(KernelContext *context) {
   const char *node_type = context->GetInputValue<char *>(0);
   GE_ASSERT_NOTNULL(node_type, "Failed to find custom op func, node type is nullptr");
-  auto custom_op_ptr = ge::CustomOpFactory::CreateCustomOp(node_type);
+  auto custom_op_ptr = ge::CustomOpFactory::CreateOrGetCustomOp(node_type);
   GE_ASSERT_NOTNULL(custom_op_ptr);
   auto chain = context->GetOutput(0);
   GE_ASSERT_NOTNULL(chain);
