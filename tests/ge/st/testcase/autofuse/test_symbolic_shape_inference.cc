@@ -9291,11 +9291,11 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForMaskedFill) {
   dlog_setlevel(0, 3, 0);
 }
 
-TEST_F(SymbolicShapeComputeST, InferShapeForIndex) {
+TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
   dlog_setlevel(0, 0, 0);
   // Create input tensors
   auto data0 = builder_->CreateInput(0, "data0");
-  GE_ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
   data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
 
   std::vector<int32_t> const_data0 = {4};
@@ -9303,18 +9303,20 @@ TEST_F(SymbolicShapeComputeST, InferShapeForIndex) {
   auto sizes = builder_->CreateConst(const_data0, const_dim);
 
   auto strides = builder_->CreateInput(2, "strides");
-  GE_ASSERT_NE(strides.GetCTensorHolder(), nullptr);
+  ASSERT_NE(strides.GetCTensorHolder(), nullptr);
   strides.SetOriginSymbolShape(std::vector<const char *>({"4"}));
 
   auto indices0 = builder_->CreateInput(3, "indices0");
-  GE_ASSERT_NE(indices0.GetCTensorHolder(), nullptr);
+  ASSERT_NE(indices0.GetCTensorHolder(), nullptr);
   indices0.SetOriginSymbolShape(std::vector<const char *>({"s4", "1", "s5"}));
   auto indices1 = builder_->CreateInput(4, "indices1");
-  GE_ASSERT_NE(indices1.GetCTensorHolder(), nullptr);
+  ASSERT_NE(indices1.GetCTensorHolder(), nullptr);
   indices1.SetOriginSymbolShape(std::vector<const char *>({"1", "1", "s5"}));
 
   // Create Index operator
-  std::vector<es::Tensor> indices = {indices0, indices1};
+  std::vector<ge::GeTensor> indices;
+  indices.emplace_back(indices0);
+  indices.emplace_back(indices1);
   auto index = es::Index(data0, sizes, strides, indices);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(index, 0), 0);
   auto graph = builder_->BuildAndReset();

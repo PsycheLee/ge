@@ -6199,11 +6199,13 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   auto strides_shape2 = gert::SymbolShape({Symbol(4)});
   auto indices_shape1 = gert::SymbolShape({s4, Symbol(1)});
   auto indices_shape2 = gert::SymbolShape({Symbol(1), s5});
+  auto indices_shape3 = gert::SymbolShape({s4, s5});
   infer_context = builder.AppendInputSymbolTensor(x_shape)
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value2)
                          .AppendInputSymbolTensor(strides_shape2)
                          .AppendInputSymbolTensor(indices_shape1)
                          .AppendInputSymbolTensor(indices_shape2)
+                         .AppendInputSymbolTensor(indices_shape3)
                          .OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   out_shape = infer_context->GetOutputSymbolShape(0);
