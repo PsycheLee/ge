@@ -6185,8 +6185,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   auto strides_shape1 = gert::SymbolShape({Symbol(4)});
   auto infer_context = builder.AppendInputSymbolTensor(x_shape)
                              .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value)
-                             .AppendInputSymbolTensor(strides_shape1)
-                             .OutputNum(1).Build();
+                             .AppendInputSymbolTensor(strides_shape1).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto out_shape = infer_context->GetOutputSymbolShape(0);
   ASSERT_EQ(out_shape->GetDims(), x_shape.GetDims());
@@ -6196,13 +6195,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   // 期望out_shape={s4, s1, s5, s5}
   builder.Destroy();
   std::vector<ge::Expression> sizes_value2 = {Symbol(1), Symbol(0), Symbol(1), Symbol(1)};
-  auto strides_shape2 = gert::SymbolShape({Symbol(4)});
   auto indices_shape1 = gert::SymbolShape({s4, Symbol(1)});
   auto indices_shape2 = gert::SymbolShape({Symbol(1), s5});
   auto indices_shape3 = gert::SymbolShape({s4, s5});
   infer_context = builder.AppendInputSymbolTensor(x_shape)
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value2)
-                         .AppendInputSymbolTensor(strides_shape2)
+                         .AppendInputSymbolTensor(strides_shape1)
                          .AppendInputSymbolTensor(indices_shape1)
                          .AppendInputSymbolTensor(indices_shape2)
                          .AppendInputSymbolTensor(indices_shape3)
@@ -6217,12 +6215,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   // 期望out_shape={s4, s1, s2, s3}
   builder.Destroy();
   std::vector<ge::Expression> sizes_value3 = {Symbol(1), Symbol(0), Symbol(0), Symbol(0)};
-  auto strides_shape3 = gert::SymbolShape({Symbol(4)});
-  auto indices_shape3 = gert::SymbolShape({s4});
+  auto indices_shape4 = gert::SymbolShape({s4});
   infer_context = builder.AppendInputSymbolTensor(x_shape)
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value3)
-                         .AppendInputSymbolTensor(strides_shape3)
-                         .AppendInputSymbolTensor(indices_shape3)
+                         .AppendInputSymbolTensor(strides_shape1)
+                         .AppendInputSymbolTensor(indices_shape4)
                          .OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   out_shape = infer_context->GetOutputSymbolShape(0);
