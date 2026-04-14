@@ -82,6 +82,60 @@ class SymbolicShapeInferenceST : public testing::Test {
   std::map<std::string, std::string> session_options_;
 };
 
+static void SetupDataNodeTensorDesc(const ge::NodePtr &data_node, const int64_t index, const ge::DataType data_type,
+                                    const ge::Format origin_format) {
+  ASSERT_NE(data_node, nullptr);
+  auto data_op_desc = data_node->GetOpDesc();
+  ASSERT_NE(data_op_desc, nullptr);
+  ge::AttrUtils::SetInt(data_op_desc, "index", index);
+  data_op_desc->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc->MutableInputDesc(0)->SetDataType(data_type);
+  data_op_desc->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc->MutableOutputDesc(0)->SetDataType(data_type);
+  data_op_desc->MutableOutputDesc(0)->SetOriginFormat(origin_format);
+}
+
+static ge::GeTensor MakeInputTensor(const std::vector<int64_t> &dims, const ge::Format format, const ge::DataType dt) {
+  ge::Shape shape({dims});
+  ge::TensorDesc td{shape, format, dt};
+  td.SetOriginShape(shape);
+  ge::Tensor tensor{td};
+  return ge::TensorAdapter::AsGeTensor(tensor);
+}
+
+static void SetConvInputFormats(const ge::OpDescPtr &conv_op_desc, const ge::Format x_format,
+                                const ge::Format w_format) {
+  ASSERT_NE(conv_op_desc, nullptr);
+  conv_op_desc->MutableInputDesc(0)->SetFormat(x_format);
+  conv_op_desc->MutableInputDesc(0)->SetOriginFormat(x_format);
+  conv_op_desc->MutableInputDesc(1)->SetFormat(w_format);
+  conv_op_desc->MutableInputDesc(1)->SetOriginFormat(w_format);
+}
+
+static void SetConv2DV2Attrs(const ge::OpDescPtr &conv_op_desc, const std::vector<int64_t> &strides,
+                             const std::vector<int64_t> &pads, const std::vector<int64_t> &dilations,
+                             const std::string &pad_mode) {
+  ASSERT_NE(conv_op_desc, nullptr);
+  conv_op_desc->AppendIrAttrName("strides");
+  conv_op_desc->AppendIrAttrName("pads");
+  conv_op_desc->AppendIrAttrName("dilations");
+  conv_op_desc->AppendIrAttrName("groups");
+  conv_op_desc->AppendIrAttrName("data_format");
+  conv_op_desc->AppendIrAttrName("offset_x");
+  conv_op_desc->AppendIrAttrName("pad_mode");
+  conv_op_desc->AppendIrAttrName("enable_hf32");
+  ge::AttrUtils::SetListInt(conv_op_desc, "strides", strides);
+  ge::AttrUtils::SetListInt(conv_op_desc, "pads", pads);
+  ge::AttrUtils::SetListInt(conv_op_desc, "dilations", dilations);
+  ge::AttrUtils::SetInt(conv_op_desc, "groups", 1);
+  ge::AttrUtils::SetStr(conv_op_desc, "data_format", "NHWC");
+  ge::AttrUtils::SetInt(conv_op_desc, "offset_x", 0);
+  ge::AttrUtils::SetStr(conv_op_desc, "pad_mode", pad_mode);
+  ge::AttrUtils::SetBool(conv_op_desc, "enable_hf32", false);
+}
+
 /**
  *      Data0     Data1
  *        |  \     /
@@ -4313,6 +4367,111 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadCastGraphWithGuard) {
 }
 
 IMPL_OP(Conv2D).PrivateAttr("padding", "");
+TEST_F(SymbolicShapeInferenceST, test_einsum_basic) {
+  auto data0 = OP_CFG("Data").InCnt(0).OutCnt(1).InNames({"x"}).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(0).OutCnt(1).InNames({"x"}).OutNames({"y"}).Build("data1");
+  auto einsum1 = OP_CFG("Einsum").InCnt(2).OutCnt(1).Build("einsum1");
+  DEF_GRAPH(graph) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(einsum1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(einsum1));
+    CHAIN(NODE(einsum1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto cg = ToComputeGraph(graph);
+  cg->TopologicalSorting();
+  ASSERT_NE(cg, nullptr);
+  auto einsum_node = cg->FindNode("einsum1");
+  ASSERT_NE(einsum_node, nullptr);
+  auto einsum_op_desc = einsum_node->GetOpDesc();
+  ASSERT_NE(einsum_op_desc, nullptr);
+  einsum_op_desc->AppendIrAttrName("equation");
+  einsum_op_desc->AppendIrAttrName("N");
+  AttrUtils::SetStr(einsum_op_desc, "equation", "ab,bc->ac");
+  AttrUtils::SetInt(einsum_op_desc, "N", static_cast<int64_t>(2));
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  data_node0->GetOpDescBarePtr()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      gert::SymbolShape({Symbol("s0"), Symbol("s1")}));
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  data_node1->GetOpDescBarePtr()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      gert::SymbolShape({Symbol("s1"), Symbol("s2")}));
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto einsum_attr = einsum_node->GetOpDesc()->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(einsum_attr, nullptr);
+  EXPECT_EQ(einsum_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), Symbol("s2")}));
+}
+
+TEST_F(SymbolicShapeInferenceST, test_einsum_with_ellipsis) {
+  auto data0 = OP_CFG("Data").InCnt(0).OutCnt(1).InNames({"x"}).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(0).OutCnt(1).InNames({"x"}).OutNames({"y"}).Build("data1");
+  auto einsum1 = OP_CFG("Einsum").InCnt(2).OutCnt(1).Build("einsum1");
+  DEF_GRAPH(graph) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(einsum1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(einsum1));
+    CHAIN(NODE(einsum1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto cg = ToComputeGraph(graph);
+  cg->TopologicalSorting();
+  ASSERT_NE(cg, nullptr);
+  auto einsum_node = cg->FindNode("einsum1");
+  ASSERT_NE(einsum_node, nullptr);
+  auto einsum_op_desc = einsum_node->GetOpDesc();
+  ASSERT_NE(einsum_op_desc, nullptr);
+  einsum_op_desc->AppendIrAttrName("equation");
+  einsum_op_desc->AppendIrAttrName("N");
+  AttrUtils::SetStr(einsum_op_desc, "equation", "...ab,...bc->...ac");
+  AttrUtils::SetInt(einsum_op_desc, "N", static_cast<int64_t>(2));
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  data_node0->GetOpDescBarePtr()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}));
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  data_node1->GetOpDescBarePtr()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      gert::SymbolShape({Symbol("s0"), Symbol("s2"), Symbol("s3")}));
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto einsum_attr = einsum_node->GetOpDesc()->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(einsum_attr, nullptr);
+  EXPECT_EQ(einsum_attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s3")}));
+}
+
+TEST_F(SymbolicShapeInferenceST, test_einsum_invalid_label_mismatch) {
+  auto data0 = OP_CFG("Data").InCnt(0).OutCnt(1).InNames({"x"}).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(0).OutCnt(1).InNames({"x"}).OutNames({"y"}).Build("data1");
+  auto einsum1 = OP_CFG("Einsum").InCnt(2).OutCnt(1).Build("einsum1");
+  DEF_GRAPH(graph) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(einsum1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(einsum1));
+    CHAIN(NODE(einsum1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto cg = ToComputeGraph(graph);
+  cg->TopologicalSorting();
+  ASSERT_NE(cg, nullptr);
+  auto einsum_node = cg->FindNode("einsum1");
+  ASSERT_NE(einsum_node, nullptr);
+  auto einsum_op_desc = einsum_node->GetOpDesc();
+  ASSERT_NE(einsum_op_desc, nullptr);
+  einsum_op_desc->AppendIrAttrName("equation");
+  einsum_op_desc->AppendIrAttrName("N");
+  AttrUtils::SetStr(einsum_op_desc, "equation", "ab,bc->ac");
+  AttrUtils::SetInt(einsum_op_desc, "N", static_cast<int64_t>(2));
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  data_node0->GetOpDescBarePtr()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      gert::SymbolShape({Symbol(2), Symbol(1)}));
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  data_node1->GetOpDescBarePtr()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      gert::SymbolShape({Symbol(3), Symbol(4)}));
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::PARAM_INVALID);
+}
+
 TEST_F(SymbolicShapeInferenceST, test_conv2d_NHWC) {
   auto data0 = builder_->CreateInput(0, "data0");
   ASSERT_NE(data0.GetCTensorHolder(), nullptr);
@@ -4327,54 +4486,18 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NHWC) {
   auto graph = builder_->BuildAndReset();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
-  auto data_node0 = cg->FindNode("data0");
-  ASSERT_NE(data_node0, nullptr);
-  auto data_op_desc0 = data_node0->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
-  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-
-  auto data_node1 = cg->FindNode("data1");
-  ASSERT_NE(data_node1, nullptr);
-  auto data_op_desc1 = data_node1->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
-  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
+  SetupDataNodeTensorDesc(cg->FindNode("data0"), 0, DT_FLOAT, FORMAT_NHWC);
+  SetupDataNodeTensorDesc(cg->FindNode("data1"), 1, DT_FLOAT, FORMAT_HWCN);
 
   std::vector<ge::GeTensor> input_vec;
-  std::vector<int64_t> dims_vec0 = {2, 28, 28, 3};
-  ge::Shape shape0({dims_vec0});
-  ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_FLOAT};
-  td0.SetOriginShape(shape0);
-  ge::Tensor tensor0{td0};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
-
-  std::vector<int64_t> dims_vec1 = {3, 3, 3, 16};
-  ge::Shape shape1({dims_vec1});
-  ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_FLOAT};
-  td1.SetOriginShape(shape1);
-  ge::Tensor tensor1{td1};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+  input_vec.emplace_back(MakeInputTensor({2, 28, 28, 3}, ge::FORMAT_NHWC, DT_FLOAT));
+  input_vec.emplace_back(MakeInputTensor({3, 3, 3, 16}, ge::FORMAT_HWCN, DT_FLOAT));
 
   SymbolicShapeInference ssi;
   auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
   ASSERT_NE(conv_node, nullptr);
   auto conv_op_desc = conv_node->GetOpDesc();
-  ASSERT_NE(conv_op_desc, nullptr);
-  conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
-  conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+  SetConvInputFormats(conv_op_desc, FORMAT_NHWC, FORMAT_HWCN);
   ge::AttrUtils::SetStr(conv_op_desc, "padding", "");
   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
@@ -4427,54 +4550,18 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NCHW) {
   auto graph = builder_->BuildAndReset();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
-  auto data_node0 = cg->FindNode("data0");
-  ASSERT_NE(data_node0, nullptr);
-  auto data_op_desc0 = data_node0->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
-  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
-
-  auto data_node1 = cg->FindNode("data1");
-  ASSERT_NE(data_node1, nullptr);
-  auto data_op_desc1 = data_node1->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
-  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+  SetupDataNodeTensorDesc(cg->FindNode("data0"), 0, DT_FLOAT, FORMAT_NCHW);
+  SetupDataNodeTensorDesc(cg->FindNode("data1"), 1, DT_FLOAT, FORMAT_NCHW);
 
   std::vector<ge::GeTensor> input_vec;
-  std::vector<int64_t> dims_vec0 = {2, 3, 28, 28};
-  ge::Shape shape0({dims_vec0});
-  ge::TensorDesc td0{shape0, ge::FORMAT_NCHW, DT_FLOAT};
-  td0.SetOriginShape(shape0);
-  ge::Tensor tensor0{td0};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
-
-  std::vector<int64_t> dims_vec1 = {16, 3, 3, 3};
-  ge::Shape shape1({dims_vec1});
-  ge::TensorDesc td1{shape1, ge::FORMAT_NCHW, DT_FLOAT};
-  td1.SetOriginShape(shape1);
-  ge::Tensor tensor1{td1};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+  input_vec.emplace_back(MakeInputTensor({2, 3, 28, 28}, ge::FORMAT_NCHW, DT_FLOAT));
+  input_vec.emplace_back(MakeInputTensor({16, 3, 3, 3}, ge::FORMAT_NCHW, DT_FLOAT));
 
   SymbolicShapeInference ssi;
   auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
   ASSERT_NE(conv_node, nullptr);
   auto conv_op_desc = conv_node->GetOpDesc();
-  ASSERT_NE(conv_op_desc, nullptr);
-  conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
-  conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
-  conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_NCHW);
-  conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_NCHW);
+  SetConvInputFormats(conv_op_desc, FORMAT_NCHW, FORMAT_NCHW);
   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
@@ -4509,6 +4596,76 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NCHW) {
   for (auto &iter : assert_infos) {
     EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
   }
+}
+
+TEST_F(SymbolicShapeInferenceST, test_conv2dv2_NHWC) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  auto data1 = builder_->CreateInput(1, "data1");
+  ASSERT_NE(data1.GetCTensorHolder(), nullptr);
+  std::vector<int64_t> strides = {1, 1, 1, 1};
+  std::vector<int64_t> pads = {0, 0, 0, 0};
+  std::vector<int64_t> dilations = {1, 1, 1, 1};
+
+  auto conv2dv2 = es::Conv2DV2(data0, data1, nullptr, nullptr, strides, pads, dilations, 1, "NHWC", 0, "SPECIFIC", false);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(conv2dv2, 0), 0);
+  auto graph = builder_->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  SetupDataNodeTensorDesc(cg->FindNode("data0"), 0, DT_FLOAT, FORMAT_NHWC);
+  SetupDataNodeTensorDesc(cg->FindNode("data1"), 1, DT_FLOAT, FORMAT_HWCN);
+  std::vector<ge::GeTensor> input_vec;
+  input_vec.emplace_back(MakeInputTensor({2, 28, 28, 3}, ge::FORMAT_NHWC, DT_FLOAT));
+  input_vec.emplace_back(MakeInputTensor({3, 3, 3, 16}, ge::FORMAT_HWCN, DT_FLOAT));
+
+  SymbolicShapeInference ssi;
+  auto conv_node = cg->FindFirstNodeMatchType("Conv2DV2");
+  ASSERT_NE(conv_node, nullptr);
+  auto conv_op_desc = conv_node->GetOpDesc();
+  SetConv2DV2Attrs(conv_op_desc, strides, pads, dilations, "SPECIFIC");
+  SetConvInputFormats(conv_op_desc, FORMAT_NHWC, FORMAT_HWCN);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(conv_attr, nullptr);
+  auto conv_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(conv_symbol_shape.GetDimNum(), 4);
+  EXPECT_EQ(std::string(conv_symbol_shape.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(conv_symbol_shape.GetDim(1).Serialize().get()), "Floor((s1 - (-1 + s4)))");
+  EXPECT_EQ(std::string(conv_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s5)))");
+  EXPECT_EQ(std::string(conv_symbol_shape.GetDim(3).Serialize().get()), "s7");
+}
+
+TEST_F(SymbolicShapeInferenceST, test_conv2dv2_pad_mode_same_lower) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  auto data1 = builder_->CreateInput(1, "data1");
+  ASSERT_NE(data1.GetCTensorHolder(), nullptr);
+  std::vector<int64_t> strides = {1, 2, 2, 1};
+  std::vector<int64_t> pads = {-1, -1, -1, -1};
+  std::vector<int64_t> dilations = {1, 1, 1, 1};
+
+  auto conv2dv2 = es::Conv2DV2(data0, data1, nullptr, nullptr, strides, pads, dilations, 1, "NHWC", 0, "SAME_LOWER", false);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(conv2dv2, 0), 0);
+  auto graph = builder_->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  SetupDataNodeTensorDesc(cg->FindNode("data0"), 0, DT_INT64, FORMAT_NHWC);
+  SetupDataNodeTensorDesc(cg->FindNode("data1"), 1, DT_INT64, FORMAT_HWCN);
+  std::vector<ge::GeTensor> input_vec;
+  input_vec.emplace_back(MakeInputTensor({48, 112, 112, 3}, ge::FORMAT_NHWC, DT_INT64));
+  input_vec.emplace_back(MakeInputTensor({7, 7, 3, 64}, ge::FORMAT_HWCN, DT_INT64));
+
+  SymbolicShapeInference ssi;
+  auto conv_node = cg->FindFirstNodeMatchType("Conv2DV2");
+  ASSERT_NE(conv_node, nullptr);
+  auto conv_op_desc = conv_node->GetOpDesc();
+  SetConv2DV2Attrs(conv_op_desc, strides, pads, dilations, "SAME_LOWER");
+  SetConvInputFormats(conv_op_desc, FORMAT_NHWC, FORMAT_HWCN);
+
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
 }
 
 TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
