@@ -12,11 +12,8 @@
 #define METADEF_CXX_INC_GRAPH_BASE_CUSTOM_OP_H
 #include "exe_graph/runtime/eager_op_execution_context.h"
 #include "exe_graph/runtime/op_compile_context.h"
-#include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <memory>
-#include <vector>
 #include "graph/ge_error_codes.h"
 #include "exe_graph/runtime/infer_datatype_context.h"
 #include "exe_graph/runtime/infer_shape_context.h"
