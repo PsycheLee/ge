@@ -72,13 +72,13 @@ TEST(UtestCustomOpFactory, creator_register) {
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_invalid_data) {
   uint8_t payload[1] = {0U};
-  EXPECT_EQ(ge::GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomKernelsPartition(nullptr, sizeof(payload)));
-  EXPECT_EQ(ge::GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomKernelsPartition(payload, 0U));
+  EXPECT_EQ(ge::GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomOpsPartition(nullptr, sizeof(payload)));
+  EXPECT_EQ(ge::GRAPH_PARAM_INVALID, CustomOpFactory::LoadCustomOpsPartition(payload, 0U));
 }
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_header_too_short_fail) {
   uint8_t payload[2] = {0x1U, 0x2U};
-  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload, sizeof(payload)));
+  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload, sizeof(payload)));
 }
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_invalid_magic_fail) {
@@ -87,7 +87,7 @@ TEST(UtestCustomOpFactory, load_custom_kernels_partition_invalid_magic_fail) {
   std::vector<uint8_t> payload(sizeof(header) + name.size() + 3U, 0U);
   (void)memcpy_s(payload.data(), payload.size(), &header, sizeof(header));
   (void)memcpy_s(payload.data() + sizeof(header), payload.size() - sizeof(header), name.data(), name.size());
-  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_unregistered_op_fail) {
@@ -97,7 +97,7 @@ TEST(UtestCustomOpFactory, load_custom_kernels_partition_unregistered_op_fail) {
   (void)memcpy_s(payload.data(), payload.size(), &header, sizeof(header));
   (void)memcpy_s(payload.data() + sizeof(header), payload.size() - sizeof(header), name.data(), name.size());
   payload.back() = 0x1U;
-  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_not_portable_op_fail) {
@@ -107,7 +107,7 @@ TEST(UtestCustomOpFactory, load_custom_kernels_partition_not_portable_op_fail) {
   (void)memcpy_s(payload.data(), payload.size(), &header, sizeof(header));
   (void)memcpy_s(payload.data() + sizeof(header), payload.size() - sizeof(header), name.data(), name.size());
   payload.back() = 0x1U;
-  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_success) {
@@ -119,7 +119,7 @@ TEST(UtestCustomOpFactory, load_custom_kernels_partition_success) {
   payload[sizeof(header) + name.size() + 0U] = 0x1U;
   payload[sizeof(header) + name.size() + 1U] = 0x2U;
   payload[sizeof(header) + name.size() + 2U] = 0x3U;
-  EXPECT_EQ(ge::SUCCESS, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(ge::SUCCESS, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_deserialize_fail_propagate) {
@@ -135,5 +135,5 @@ TEST(UtestCustomOpFactory, load_custom_kernels_partition_deserialize_fail_propag
   (void)memcpy_s(payload.data(), payload.size(), &header, sizeof(header));
   (void)memcpy_s(payload.data() + sizeof(header), payload.size() - sizeof(header), name.data(), name.size());
   payload.back() = 0x9U;
-  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomKernelsPartition(payload.data(), payload.size()));
+  EXPECT_EQ(ge::GRAPH_FAILED, CustomOpFactory::LoadCustomOpsPartition(payload.data(), payload.size()));
 }
