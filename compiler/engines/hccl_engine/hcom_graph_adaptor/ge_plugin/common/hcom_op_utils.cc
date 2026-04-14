@@ -699,6 +699,9 @@ HcclResult HcomOpUtils::CalcCountForAlignedOp(const ge::OpDescPtr &op, const std
 // 除了allreduce算子以外的通用算子count计算
 HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                         u32 dataTypeSize, u32 rankSize, u64 &count) {
+  // 参数检查rankSize，需要不为0
+  CHK_PRT_RET(rankSize == 0, 
+      HCCL_ERROR("[%s][Get][CountFromOpDesc]rankSize is zero.", __func__), HCCL_E_PARA);
   // 内存连续类型的算子后续需要做对齐
   bool is_continuous_input = false;
   (void)ge::AttrUtils::GetBool(op, ge::ATTR_NAME_CONTINUOUS_INPUT, is_continuous_input);
@@ -721,8 +724,8 @@ HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::stri
     // 根据算子类型计算 blockSize
     u64 blockSize = 0;
     if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) {
-      u64 reduceSize = inputSize / rankSize;
-      blockSize = is_continuous_input ? (reduceSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE : reduceSize;
+      // 如果是连续内存，inputSize需要对齐后除以rankSize
+      blockSize = is_continuous_input ? (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE / rankSize : inputSize / rankSize;
     } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER) {
       // ALLGATHER算子判断是否连续内存，连续内存需要对齐，非连续内存不需要对齐
       blockSize = is_continuous_input ? (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE : inputSize;
