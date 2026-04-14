@@ -214,20 +214,61 @@ static void SetupShapeEnvWithMoreSymbols(ShapeEnvAttr& shape_env) {
   (void)shape_env.CreateSymbol(32, MakeShared<GraphInputShapeSourceStub>(0, 7));
 }
 
-static bool FindConv2DInAscGraph(const ComputeGraphPtr& cg, const std::vector<std::string>& node_types) {
+static bool HasAscNodeType(const ComputeGraphPtr& cg, const std::string& target_type) {
   for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            for (const auto &node_type : node_types) {
-              if (asc_node->GetType() == node_type) {
-                return true;
-              }
-            }
-          }
+    if (node->GetType() != "AscBackend") continue;
+    const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
+    if (attr == nullptr) continue;
+    const auto &asc_graph = attr->GetAscGraph();
+    if (asc_graph == nullptr) continue;
+    for (const auto &asc_node : asc_graph->GetAllNodes()) {
+      if (asc_node->GetType() == target_type) return true;
+    }
+  }
+  return false;
+}
+
+static bool FindConv2DInAscGraph(const ComputeGraphPtr& cg, const std::vector<std::string>& node_types) {
+  for (const auto &node_type : node_types) {
+    if (HasAscNodeType(cg, node_type)) return true;
+  }
+  return false;
+}
+
+static void CheckConv2DOffsetX(const NodePtr& asc_node, const std::string& node_type, int64_t expected_offset_x) {
+  auto op_desc = asc_node->GetOpDesc();
+  const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+  if (node_attr == nullptr || node_attr->ir_attr == nullptr) return;
+  
+  int64_t offset_x_attr = 0;
+  if (node_type == "Conv2DBias") {
+    auto conv2d_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DBias::AscConv2DBiasIrAttrDef>();
+    if (conv2d_attr != nullptr) {
+      (void)conv2d_attr->GetOffset_x(offset_x_attr);
+      EXPECT_EQ(offset_x_attr, expected_offset_x);
+    }
+  } else if (node_type == "Conv2D") {
+    auto conv2d_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2D::AscConv2DIrAttrDef>();
+    if (conv2d_attr != nullptr) {
+      (void)conv2d_attr->GetOffset_x(offset_x_attr);
+      EXPECT_EQ(offset_x_attr, expected_offset_x);
+    }
+  }
+}
+
+static bool FindAndCheckConv2DAttr(const ComputeGraphPtr& cg, const std::vector<std::string>& node_types,
+                                   int64_t expected_offset_x) {
+  for (const auto &node : cg->GetAllNodes()) {
+    if (node->GetType() != "AscBackend") continue;
+    const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
+    if (attr == nullptr) continue;
+    const auto &asc_graph = attr->GetAscGraph();
+    if (asc_graph == nullptr) continue;
+    for (const auto &asc_node : asc_graph->GetAllNodes()) {
+      for (const auto &node_type : node_types) {
+        if (asc_node->GetType() == node_type) {
+          CheckConv2DOffsetX(asc_node, node_type, expected_offset_x);
+          return true;
         }
       }
     }
@@ -237,46 +278,55 @@ static bool FindConv2DInAscGraph(const ComputeGraphPtr& cg, const std::vector<st
 
 static void VerifyConv2DAttrGeneric(const ComputeGraphPtr& cg, const std::vector<std::string>& node_types,
                                      int64_t expected_offset_x) {
-  bool found = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            for (const auto &node_type : node_types) {
-              if (asc_node->GetType() == node_type) {
-                auto op_desc = asc_node->GetOpDesc();
-                const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-                if (node_attr != nullptr && node_attr->ir_attr != nullptr) {
-                  int64_t offset_x_attr = 0;
-                  if (node_type == "Conv2DBias") {
-                    auto conv2d_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DBias::AscConv2DBiasIrAttrDef>();
-                    if (conv2d_attr != nullptr) {
-                      (void)conv2d_attr->GetOffset_x(offset_x_attr);
-                      EXPECT_EQ(offset_x_attr, expected_offset_x);
-                    }
-                  } else if (node_type == "Conv2D") {
-                    auto conv2d_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2D::AscConv2DIrAttrDef>();
-                    if (conv2d_attr != nullptr) {
-                      (void)conv2d_attr->GetOffset_x(offset_x_attr);
-                      EXPECT_EQ(offset_x_attr, expected_offset_x);
-                    }
-                  }
-                }
-                found = true;
-                break;
-              }
-            }
-            if (found) break;
-          }
-        }
-      }
-    }
-    if (found) break;
-  }
+  bool found = FindAndCheckConv2DAttr(cg, node_types, expected_offset_x);
   EXPECT_TRUE(found) << "Conv2D node not found in AscGraph";
+}
+
+static bool VerifyConv2DIrAttr(const NodePtr& asc_node, const std::string& node_type) {
+  auto op_desc = asc_node->GetOpDesc();
+  const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+  if (node_attr == nullptr || node_attr->ir_attr == nullptr) return false;
+  
+  std::vector<int64_t> strides, pads, dilations;
+  int64_t groups = 0;
+  
+  if (node_type == "Conv2D") {
+    auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2D::AscConv2DIrAttrDef>();
+    if (conv_attr == nullptr) return false;
+    (void)conv_attr->GetStrides(strides);
+    (void)conv_attr->GetPads(pads);
+    (void)conv_attr->GetDilations(dilations);
+    (void)conv_attr->GetGroups(groups);
+  } else if (node_type == "Conv2DBias") {
+    auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DBias::AscConv2DBiasIrAttrDef>();
+    if (conv_attr == nullptr) return false;
+    (void)conv_attr->GetStrides(strides);
+    (void)conv_attr->GetPads(pads);
+    (void)conv_attr->GetDilations(dilations);
+    (void)conv_attr->GetGroups(groups);
+  } else if (node_type == "Conv2DOffset") {
+    auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DOffset::AscConv2DOffsetIrAttrDef>();
+    if (conv_attr == nullptr) return false;
+    (void)conv_attr->GetStrides(strides);
+    (void)conv_attr->GetPads(pads);
+    (void)conv_attr->GetDilations(dilations);
+    (void)conv_attr->GetGroups(groups);
+  } else if (node_type == "Conv2DOffsetBias") {
+    auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DOffsetBias::AscConv2DOffsetBiasIrAttrDef>();
+    if (conv_attr == nullptr) return false;
+    (void)conv_attr->GetStrides(strides);
+    (void)conv_attr->GetPads(pads);
+    (void)conv_attr->GetDilations(dilations);
+    (void)conv_attr->GetGroups(groups);
+  } else {
+    return false;
+  }
+  
+  EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
+  EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
+  EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
+  EXPECT_EQ(groups, 1);
+  return true;
 }
 
 static void VerifyConv2DRepeats(const ComputeGraphPtr& cg, const std::string& node_type,
@@ -284,85 +334,25 @@ static void VerifyConv2DRepeats(const ComputeGraphPtr& cg, const std::string& no
                                  const std::vector<int64_t>& expected_input1,
                                  const std::vector<int64_t>& expected_output,
                                  size_t min_inputs, size_t min_outputs) {
-  bool found = false;
   for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == node_type) {
-              found = true;
-              auto op_desc = asc_node->GetOpDesc();
-              const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-              ASSERT_NE(node_attr, nullptr);
-              ASSERT_NE(node_attr->ir_attr, nullptr);
-              std::vector<int64_t> strides;
-              std::vector<int64_t> pads;
-              std::vector<int64_t> dilations;
-              int64_t groups;
-              
-              if (node_type == "Conv2D") {
-                auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2D::AscConv2DIrAttrDef>();
-                ASSERT_NE(conv_attr, nullptr);
-                (void)conv_attr->GetStrides(strides);
-                (void)conv_attr->GetPads(pads);
-                (void)conv_attr->GetDilations(dilations);
-                (void)conv_attr->GetGroups(groups);
-                EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(groups, 1);
-              } else if (node_type == "Conv2DBias") {
-                auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DBias::AscConv2DBiasIrAttrDef>();
-                ASSERT_NE(conv_attr, nullptr);
-                (void)conv_attr->GetStrides(strides);
-                (void)conv_attr->GetPads(pads);
-                (void)conv_attr->GetDilations(dilations);
-                (void)conv_attr->GetGroups(groups);
-                EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(groups, 1);
-              } else if (node_type == "Conv2DOffset") {
-                auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DOffset::AscConv2DOffsetIrAttrDef>();
-                ASSERT_NE(conv_attr, nullptr);
-                (void)conv_attr->GetStrides(strides);
-                (void)conv_attr->GetPads(pads);
-                (void)conv_attr->GetDilations(dilations);
-                (void)conv_attr->GetGroups(groups);
-                EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(groups, 1);
-              } else if (node_type == "Conv2DOffsetBias") {
-                auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DOffsetBias::AscConv2DOffsetBiasIrAttrDef>();
-                ASSERT_NE(conv_attr, nullptr);
-                (void)conv_attr->GetStrides(strides);
-                (void)conv_attr->GetPads(pads);
-                (void)conv_attr->GetDilations(dilations);
-                (void)conv_attr->GetGroups(groups);
-                EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
-                EXPECT_EQ(groups, 1);
-              }
-              
-              ASSERT_GE(op_desc->GetInputsSize(), min_inputs);
-              ASSERT_GE(op_desc->GetOutputsSize(), min_outputs);
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[0].attr.repeats), expected_input0);
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[1].attr.repeats), expected_input1);
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->outputs[0].attr.repeats), expected_output);
-              break;
-            }
-          }
-        }
-      }
+    if (node->GetType() != "AscBackend") continue;
+    const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
+    if (attr == nullptr) continue;
+    const auto &asc_graph = attr->GetAscGraph();
+    if (asc_graph == nullptr) continue;
+    for (const auto &asc_node : asc_graph->GetAllNodes()) {
+      if (asc_node->GetType() != node_type) continue;
+      auto op_desc = asc_node->GetOpDesc();
+      if (!VerifyConv2DIrAttr(asc_node, node_type)) continue;
+      ASSERT_GE(op_desc->GetInputsSize(), min_inputs);
+      ASSERT_GE(op_desc->GetOutputsSize(), min_outputs);
+      EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[0].attr.repeats), expected_input0);
+      EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[1].attr.repeats), expected_input1);
+      EXPECT_EQ(RepeatsToInt64Vec(asc_node->outputs[0].attr.repeats), expected_output);
+      return;
     }
-    if (found) break;
   }
-  EXPECT_TRUE(found) << node_type << " node not found in AscGraph";
+  EXPECT_TRUE(false) << node_type << " node not found in AscGraph";
 }
 
 static ComputeGraphPtr ProcessGraphWithPipeline(const Graph& graph) {

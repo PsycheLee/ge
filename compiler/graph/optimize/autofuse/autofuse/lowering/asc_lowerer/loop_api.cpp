@@ -84,7 +84,7 @@ void DropLowerResultIfNeeded(const std::shared_ptr<KernelBoxMeta> &meta, const g
         result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
-  if ((meta->type == FuseType::kCube) && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_matmul) {
+  if (result.Op()->Type() == "ops.StoreMatMul" && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_matmul) {
     GELOGI(
         "Drop lower result %s of %s as disabled, you can enable it by setting "
         "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=matmul\""
