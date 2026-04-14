@@ -174,7 +174,7 @@ graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator
   GE_ASSERT_NOTNULL(op_desc);
   GELOGI("[%s][%s] Infer Custom op shape.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   AscendString op_type(op_desc->GetType().c_str());
-  auto custom_op_ptr = CustomOpFactory::CreateCustomOp(op_type);
+  auto custom_op_ptr = CustomOpFactory::CreateOrGetCustomOp(op_type);
   auto *shape_infer_op = dynamic_cast<ShapeInferOp *>(custom_op_ptr);
   if (shape_infer_op != nullptr) {
     return CallShapeInferOp(shape_infer_op, op_desc, op);
