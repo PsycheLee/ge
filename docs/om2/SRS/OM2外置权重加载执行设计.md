@@ -37,7 +37,7 @@
 | 字段 | 含义 |
 |------|------|
 | weight_size | 权重文件大小，不使用外置权重时有效|
-| file_name | 当前 const 对应的统一文件名；外置场景下 executor 用它查用户传入内存并恢复真实文件路径，内嵌场景下对应打包出的逻辑文件名 |
+| file_name | 当前 const 对应的统一文件名；外置场景下 executor 用它查用户传入内存并恢复真实文件路径，内嵌场景下对应打包出的逻辑文件名，内置权重时为空 |
 | index | 当前 codegen const index，用于和 `constants[index]` 对齐 |
 | external | 权重组织方式，取值为 `INTERNAL` / `INDIVIDUAL` / `COMBINED` |
 | offset | 当权重来自内嵌权重块或 combined 外置文件时，对应的偏移 |
