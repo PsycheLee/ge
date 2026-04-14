@@ -21,8 +21,10 @@
 #include "mmpa/mmpa_api.h"
 #include "runtime/mem.h"
 #include "file_const_loader.h"
+#include "om2_external_weight_manager.h"
 #include "om2_file_utils.h"
 #include "om2_thread_pool.h"
+#include "om2_var_manager.h"
 
 namespace ge {
 namespace {
@@ -177,6 +179,111 @@ TEST_F(FileConstLoaderUt, prepare_individual_from_file_ok) {
   ASSERT_EQ(owned_buffers.size(), 1U);
   EXPECT_EQ(*(static_cast<uint8_t *>(const_addr)), 12U);
   (void)rtFree(owned_buffers[0]);
+}
+
+TEST_F(FileConstLoaderUt, prepare_individual_consts_reuses_same_file_and_offset_only) {
+  const auto weight_dir = PathUtils::Join({test_dir_, "weight"});
+  const auto file_path = PathUtils::Join({weight_dir, "fc.bin"});
+  WriteBinaryFile(file_path, {101U, 102U, 103U, 104U, 105U});
+
+  gert::Om2ConstItem const_item0;
+  const_item0.index = 0U;
+  const_item0.external = "INDIVIDUAL";
+  const_item0.file_name = "fc.bin";
+  const_item0.offset = 1U;
+  const_item0.size = 2U;
+
+  gert::Om2ConstItem const_item1 = const_item0;
+  const_item1.index = 1U;
+
+  gert::Om2ConstItem const_item2 = const_item0;
+  const_item2.index = 2U;
+  const_item2.offset = 2U;
+
+  std::vector<void *> owned_buffers;
+  gert::FileConstContext ctx;
+  ctx.weight_dir = weight_dir + "/";
+  ctx.owned_buffers = &owned_buffers;
+  ctx.session_id = 1001U;
+  ctx.device_id = 0;
+
+  std::vector<void *> constants(3U, nullptr);
+  ASSERT_EQ(gert::PrepareIndividualConsts({const_item0, const_item1, const_item2}, ctx, 0, constants), SUCCESS);
+  ASSERT_NE(constants[0], nullptr);
+  ASSERT_NE(constants[2], nullptr);
+  EXPECT_EQ(constants[0], constants[1]);
+  EXPECT_NE(constants[0], constants[2]);
+  EXPECT_EQ(*(static_cast<uint8_t *>(constants[0])), 102U);
+  EXPECT_EQ(*(static_cast<uint8_t *>(constants[2])), 103U);
+
+  EXPECT_TRUE(owned_buffers.empty());
+  for (auto *buffer : owned_buffers) {
+    (void)rtFree(buffer);
+  }
+  gert::Om2VarManagerPool::Instance().RemoveManager(ctx.session_id);
+  gert::Om2ExternalWeightManagerPool::Instance().RemoveManager(ctx.session_id);
+}
+
+TEST_F(FileConstLoaderUt, prepare_individual_consts_rejects_same_key_with_different_size) {
+  const auto weight_dir = PathUtils::Join({test_dir_, "weight"});
+  const auto file_path = PathUtils::Join({weight_dir, "fc.bin"});
+  WriteBinaryFile(file_path, {101U, 102U, 103U, 104U, 105U});
+
+  gert::Om2ConstItem const_item0;
+  const_item0.index = 0U;
+  const_item0.external = "INDIVIDUAL";
+  const_item0.file_name = "fc.bin";
+  const_item0.offset = 1U;
+  const_item0.size = 2U;
+
+  gert::Om2ConstItem const_item1 = const_item0;
+  const_item1.index = 1U;
+  const_item1.size = 3U;
+
+  std::vector<void *> owned_buffers;
+  gert::FileConstContext ctx;
+  ctx.weight_dir = weight_dir + "/";
+  ctx.owned_buffers = &owned_buffers;
+  ctx.session_id = 1002U;
+  ctx.device_id = 0;
+
+  std::vector<void *> constants(2U, nullptr);
+  EXPECT_NE(gert::PrepareIndividualConsts({const_item0, const_item1}, ctx, 0, constants), SUCCESS);
+  for (auto *buffer : owned_buffers) {
+    (void)rtFree(buffer);
+  }
+  gert::Om2VarManagerPool::Instance().RemoveManager(ctx.session_id);
+  gert::Om2ExternalWeightManagerPool::Instance().RemoveManager(ctx.session_id);
+}
+
+TEST_F(FileConstLoaderUt, prepare_individual_consts_supports_zero_size_file_const) {
+  const auto weight_dir = PathUtils::Join({test_dir_, "weight"});
+  const auto file_path = PathUtils::Join({weight_dir, "fc.bin"});
+  WriteBinaryFile(file_path, {101U, 102U, 103U});
+
+  gert::Om2ConstItem const_item;
+  const_item.index = 0U;
+  const_item.external = "INDIVIDUAL";
+  const_item.file_name = "fc.bin";
+  const_item.offset = 1U;
+  const_item.size = 0U;
+
+  std::vector<void *> owned_buffers;
+  gert::FileConstContext ctx;
+  ctx.weight_dir = weight_dir + "/";
+  ctx.owned_buffers = &owned_buffers;
+  ctx.session_id = 1003U;
+  ctx.device_id = 0;
+
+  std::vector<void *> constants(1U, reinterpret_cast<void *>(0x1UL));
+  EXPECT_EQ(gert::PrepareIndividualConsts({const_item}, ctx, 0, constants), SUCCESS);
+  EXPECT_EQ(constants[0], nullptr);
+  EXPECT_TRUE(owned_buffers.empty());
+  for (auto *buffer : owned_buffers) {
+    (void)rtFree(buffer);
+  }
+  gert::Om2VarManagerPool::Instance().RemoveManager(ctx.session_id);
+  gert::Om2ExternalWeightManagerPool::Instance().RemoveManager(ctx.session_id);
 }
 
 TEST_F(FileConstLoaderUt, prepare_combined_from_user_mem_ok) {

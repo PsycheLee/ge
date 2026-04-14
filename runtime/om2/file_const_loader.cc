@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <fstream>
 #include <future>
+#include <set>
 #include <vector>
 
 #include "acl/acl_rt.h"
@@ -20,13 +21,28 @@
 #include "common/ge_common/scope_guard.h"
 #include "common/ge_inner_error_codes.h"
 #include "ge/ge_error_codes.h"
+#include "om2_external_weight_manager.h"
+#include "om2_var_manager.h"
 #include "om2_file_utils.h"
 #include "om2_thread_pool.h"
 #include "runtime/mem.h"
 
 namespace gert {
 namespace {
-ge::Status RtMallocAndCopyToDevice(const void *host_addr, size_t size, std::vector<void *> *owned_buffers, void *&device_addr) {
+ge::Status RtMemcpyToDevice(const void *const host_addr, const size_t size, void *const device_addr) {
+  if ((size == 0U) || (device_addr == nullptr)) {
+    return ge::SUCCESS;
+  }
+  const auto memcpy_ret = rtMemcpy(device_addr, size, host_addr, size, RT_MEMCPY_HOST_TO_DEVICE);
+  if (memcpy_ret != RT_ERROR_NONE) {
+    GELOGE(ge::FAILED, "[OM2][Memcpy] rtMemcpy H2D failed, size=%zu, rt_ret=%u", size, memcpy_ret);
+    return ge::FAILED;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status RtMallocAndCopyToDevice(const void *const host_addr, const size_t size, const FileConstContext &ctx,
+                                   void *&device_addr) {
   device_addr = nullptr;
   if (size == 0U) {
     return ge::SUCCESS;
@@ -36,21 +52,12 @@ ge::Status RtMallocAndCopyToDevice(const void *host_addr, size_t size, std::vect
     GELOGE(ge::FAILED, "[OM2][Alloc] rtMalloc failed, size=%zu, rt_ret=%u", size, malloc_ret);
     return ge::FAILED;
   }
-  const auto memcpy_ret = rtMemcpy(device_addr, size, host_addr, size, RT_MEMCPY_HOST_TO_DEVICE);
-  if (memcpy_ret != RT_ERROR_NONE) {
-    GELOGE(ge::FAILED, "[OM2][Memcpy] rtMemcpy H2D failed, size=%zu, rt_ret=%u", size, memcpy_ret);
+  const auto memcpy_ret = RtMemcpyToDevice(host_addr, size, device_addr);
+  if (memcpy_ret != ge::SUCCESS) {
     (void)rtFree(device_addr);
     device_addr = nullptr;
-    return ge::FAILED;
+    return memcpy_ret;
   }
-  if (owned_buffers != nullptr) {
-    owned_buffers->push_back(device_addr);
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status RtMallocAndCopyToDevice(const void *host_addr, size_t size, const FileConstContext &ctx, void *&device_addr) {
-  GE_ASSERT_SUCCESS(RtMallocAndCopyToDevice(host_addr, size, nullptr, device_addr));
   if ((ctx.owned_buffers != nullptr) && (device_addr != nullptr)) {
     if (ctx.owned_buffers_mutex != nullptr) {
       const std::lock_guard<std::mutex> lock(*ctx.owned_buffers_mutex);
@@ -88,6 +95,24 @@ ge::Status ReadWholeFile(const std::string &file_path, std::vector<uint8_t> &buf
   ifs.read(reinterpret_cast<char *>(buffer.data()), static_cast<std::streamsize>(file_size));
   GE_ASSERT_TRUE(ifs.good(), "[OM2][Read] Failed to read combined file.");
   return ge::SUCCESS;
+}
+
+std::string MakeFileConstKey(const std::string &file_name, const size_t offset) {
+  return file_name + ":" + std::to_string(offset);
+}
+
+Om2VarManagerPtr GetVarManager(const FileConstContext &ctx) {
+  if (ctx.device_id < 0) {
+    return nullptr;
+  }
+  return Om2VarManagerPool::Instance().GetManager(ctx.session_id);
+}
+
+Om2ExternalWeightManagerPtr GetExternalWeightManager(const FileConstContext &ctx) {
+  if (ctx.device_id < 0) {
+    return nullptr;
+  }
+  return Om2ExternalWeightManagerPool::Instance().GetManager(ctx.session_id);
 }
 
 ge::Status LoadCombinedConstBase(const std::string &file_name, const FileConstContext &ctx, void *&base_addr,
@@ -203,12 +228,20 @@ ge::Status PrepareIndividualConst(const Om2ConstItem &const_item, const FileCons
     const_addr = static_cast<uint8_t *>(const_cast<void *>(iter->second.device_mem)) + const_item.offset;
     return ge::SUCCESS;
   }
-
   std::string file_path;
   GE_ASSERT_SUCCESS(ResolveFileConstFilePath(ctx.weight_dir, const_item.file_name, file_path));
   std::vector<uint8_t> host_buffer;
   GE_ASSERT_SUCCESS(ReadFileSlice(file_path, const_item.offset, const_item.size, host_buffer));
   return RtMallocAndCopyToDevice(host_buffer.data(), host_buffer.size(), ctx, const_addr);
+}
+
+ge::Status LoadIndividualConstToAddr(const Om2ConstItem &const_item, const FileConstContext &ctx, void *const const_addr) {
+  GE_ASSERT_TRUE(const_item.external == "INDIVIDUAL", "[OM2][Check] LoadIndividualConstToAddr only supports INDIVIDUAL.");
+  std::string file_path;
+  GE_ASSERT_SUCCESS(ResolveFileConstFilePath(ctx.weight_dir, const_item.file_name, file_path));
+  std::vector<uint8_t> host_buffer;
+  GE_ASSERT_SUCCESS(ReadFileSlice(file_path, const_item.offset, const_item.size, host_buffer));
+  return RtMemcpyToDevice(host_buffer.data(), host_buffer.size(), const_addr);
 }
 
 ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items, const FileConstContext &ctx,
@@ -217,51 +250,68 @@ ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items,
     return ge::SUCCESS;
   }
 
-  std::vector<const Om2ConstItem *> inner_individual_consts;
+  const auto var_manager = GetVarManager(ctx);
+  const auto external_weight_manager = GetExternalWeightManager(ctx);
+  GE_ASSERT_TRUE(((var_manager != nullptr) && (external_weight_manager != nullptr)) ||
+                     ((ctx.user_file_const_mems != nullptr) && !ctx.user_file_const_mems->empty()),
+                 "[OM2][Check] Invalid individual const managers.");
+  std::map<std::string, const Om2ConstItem *> unique_file_consts;
   for (const auto &const_item : const_items) {
     GE_ASSERT_TRUE(const_item.index < constants.size(), "[OM2][Check] Invalid individual const index.");
     if ((ctx.user_file_const_mems != nullptr) &&
         (ctx.user_file_const_mems->find(const_item.file_name) != ctx.user_file_const_mems->end())) {
       GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, ctx, constants[const_item.index]));
     } else {
-      inner_individual_consts.push_back(&const_item);
+      GE_ASSERT_NOTNULL(var_manager);
+      const auto key = MakeFileConstKey(const_item.file_name, const_item.offset);
+      const auto [iter, inserted] = unique_file_consts.emplace(key, nullptr);
+      if (inserted) {
+        iter->second = &const_item;
+      }
+      void *const_addr = nullptr;
+      GE_ASSERT_SUCCESS(var_manager->GetOrCreateVarAddr(key, static_cast<uint32_t>(device_id), const_item.size,
+                                                       const_addr));
+      constants[const_item.index] = const_addr;
     }
   }
-  if (inner_individual_consts.empty()) {
+  if (unique_file_consts.empty()) {
     return ge::SUCCESS;
   }
 
-  const uint32_t pool_size = static_cast<uint32_t>(std::min<size_t>(4U, inner_individual_consts.size()));
+  const uint32_t pool_size = static_cast<uint32_t>(std::min<size_t>(4U, unique_file_consts.size()));
   ge::om2::ThreadPool thread_pool("om2fc", pool_size == 0U ? 1U : pool_size);
-  struct IndividualConstResult {
-    ge::Status status = ge::SUCCESS;
-    size_t index = 0U;
-    void *const_addr = nullptr;
-  };
-  std::vector<std::future<IndividualConstResult>> futures;
-  futures.reserve(inner_individual_consts.size());
-  for (const auto *const_item : inner_individual_consts) {
-    futures.emplace_back(thread_pool.commit([const_item, &ctx, device_id]() {
-      IndividualConstResult result;
-      result.index = const_item->index;
+  std::vector<std::future<ge::Status>> futures;
+  futures.reserve(unique_file_consts.size());
+  for (const auto &item : unique_file_consts) {
+    const auto key = item.first;
+    const auto *const_item = item.second;
+    futures.emplace_back(thread_pool.commit([const_item, key, &ctx, device_id, var_manager, external_weight_manager]() {
       const auto set_device_ret = aclrtSetDevice(device_id);
       if (set_device_ret != ACL_ERROR_NONE) {
         GELOGE(ge::FAILED, "[OM2][SetDevice] aclrtSetDevice failed, device_id=%d, ret=%u", device_id, set_device_ret);
-        result.status = ge::FAILED;
-        return result;
+        return ge::FAILED;
       }
       GE_MAKE_GUARD(reset_device, [device_id]() {
         GE_CHK_RT(aclrtResetDevice(device_id));
       });
-      result.status = PrepareIndividualConst(*const_item, ctx, result.const_addr);
-      return result;
+      void *const_addr = nullptr;
+      if (const_item->size == 0U) {
+        return ge::SUCCESS;
+      }
+      if (external_weight_manager->CheckAndSetWeightLoading(key, static_cast<uint32_t>(device_id))) {
+        return ge::SUCCESS;
+      }
+      if (!var_manager->TryGetVarAddr(key, static_cast<uint32_t>(device_id), const_addr)) {
+        GELOGE(ge::INTERNAL_ERROR, "[OM2][Get][VarAddr] Failed to get addr, key=%s, device_id=%d.", key.c_str(),
+               device_id);
+        return ge::INTERNAL_ERROR;
+      }
+      return LoadIndividualConstToAddr(*const_item, ctx, const_addr);
     }));
   }
   for (auto &future : futures) {
     GE_ASSERT_TRUE(future.valid(), "[OM2][Check] Invalid individual const future.");
-    auto result = future.get();
-    GE_ASSERT_SUCCESS(result.status);
-    constants[result.index] = result.const_addr;
+    GE_ASSERT_SUCCESS(future.get());
   }
   return ge::SUCCESS;
 }

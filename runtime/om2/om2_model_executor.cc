@@ -13,6 +13,7 @@
 #include <regex>
 #include "acl/acl_rt.h"
 #include "registry/op_impl_space_registry_v2.h"
+#include "framework/runtime/rt_session.h"
 #include "runtime/om2_model_executor.h"
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
@@ -23,8 +24,10 @@
 #include "common/helper/om2/json_file.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "file_const_loader.h"
+#include "om2_external_weight_manager.h"
 #include "om2_executor_utils.h"
 #include "om2_file_utils.h"
+#include "om2_var_manager.h"
 #include "zip_archive_reader.h"
 
 namespace gert {
@@ -124,6 +127,10 @@ ge::Status SetTensorDesc(ge::JsonFile::json &tensor_array_json, std::vector<ge::
 uint64_t GetNextSessionId() {
   static std::atomic<uint64_t> atomic_session_id(0);
   return atomic_session_id.fetch_add(1);
+}
+
+uint64_t ResolveSessionId(const Om2ModelLoadArg &load_arg) {
+  return (load_arg.rt_session == nullptr) ? GetNextSessionId() : load_arg.rt_session->GetSessionId();
 }
 
 ge::Status GetOm2MemAndWeightSizeFromArchive(ge::RAIIZipArchive &archive, size_t &work_size, size_t &weight_size) {
@@ -336,7 +343,8 @@ class Om2ModelExecutor::Impl {
   }
 
   ge::Status CreateModel(ge::ModelData &model_data, ge::UniqueByteBuffer &weight_buf,
-                         std::vector<KernelBinInfo> &kernel_bin_info, const Om2ModelLoadArg &load_arg) {
+                         std::vector<KernelBinInfo> &kernel_bin_info, const Om2ModelLoadArg &load_arg,
+                         uint64_t session_id) {
     GE_ASSERT_TRUE(has_model_);
     GE_ASSERT_TRUE(load_arg.device_id >= 0, "[OM2][Check] Invalid device id.");
     device_id_ = load_arg.device_id;
@@ -350,13 +358,13 @@ class Om2ModelExecutor::Impl {
       bin_data[i] = kernel_bin_info[i].data.get();
       bin_sizes[i] = kernel_bin_info[i].data_size;
     }
+    session_id_ = session_id;
     GE_ASSERT_SUCCESS(PrepareWorkPtr(load_arg, work_ptr));
     GE_ASSERT_SUCCESS(PrepareConstants(model_data, weight_buf, load_arg, constants));
-    uint64_t new_session_id = GetNextSessionId();
     GE_ASSERT_SUCCESS(run_model_info_.create_func(&run_model_info_.model_handle, bin_files.data(), bin_data.data(),
                                                   bin_sizes.data(), static_cast<int>(bin_data.size()),
                                                   constants.empty() ? nullptr : constants.data(), work_ptr,
-                                                  &new_session_id));
+                                                  &session_id_));
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
     return ge::GRAPH_SUCCESS;
@@ -429,6 +437,10 @@ class Om2ModelExecutor::Impl {
       run_model_info_.so_handle = nullptr;
     }
     ReleaseOwnedMemory();
+    // Currently only the non-shared OM2 path is supported, so the executor releases session-level managers here.
+    // When bundle model or shared RtSession is supported, add a condition to avoid releasing shared resources.
+    Om2VarManagerPool::Instance().RemoveManager(session_id_);
+    Om2ExternalWeightManagerPool::Instance().RemoveManager(session_id_);
     if (mmAccess2(ws_dir_.c_str(), M_F_OK) == EN_OK) {
       ge::om2::RmOm2WorkspaceDir(ws_dir_);
     }
@@ -509,6 +521,8 @@ class Om2ModelExecutor::Impl {
     file_const_ctx.weight_dir = weight_dir;
     file_const_ctx.user_file_const_mems = &user_file_const_mems;
     file_const_ctx.owned_buffers = &owned_buffers_;
+    file_const_ctx.session_id = session_id_;
+    file_const_ctx.device_id = device_id_;
     return gert::PrepareCombinedConsts(const_items, file_const_ctx, constants);
   }
 
@@ -526,6 +540,8 @@ class Om2ModelExecutor::Impl {
     file_const_ctx.user_file_const_mems = &user_file_const_mems;
     file_const_ctx.owned_buffers = &owned_buffers_;
     file_const_ctx.owned_buffers_mutex = &owned_buffers_mutex;
+    file_const_ctx.session_id = session_id_;
+    file_const_ctx.device_id = device_id_;
 
     return gert::PrepareIndividualConsts(const_items, file_const_ctx, device_id_, constants);
   }
@@ -543,6 +559,7 @@ class Om2ModelExecutor::Impl {
   RunModelInfo run_model_info_;
   std::vector<void *> owned_buffers_;
   int32_t device_id_ = -1;
+  uint64_t session_id_ = 0U;
   bool has_model_ = false;
 };
 
@@ -554,19 +571,15 @@ Om2ModelExecutor::~Om2ModelExecutor() {
   }
 }
 
-ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data) const {
-  const Om2ModelLoadArg load_arg;
-  return Load(model_data, load_arg);
-}
-
-ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadArg &load_arg) const {
+ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadArg &load_arg,
+                                  const uint64_t session_id) const {
   ge::UniqueByteBuffer weight_buf;
   std::vector<KernelBinInfo> kernel_bin_info;
   GE_CHK_STATUS_RET(impl_->ParseModel(model_data, weight_buf, kernel_bin_info),
                     "[OM2][Load] Parse model failed.");
   GE_ASSERT_SUCCESS(impl_->LoadSharedObject());
   GE_ASSERT_SUCCESS(impl_->ResolveSymbols());
-  GE_ASSERT_SUCCESS(impl_->CreateModel(model_data, weight_buf, kernel_bin_info, load_arg));
+  GE_ASSERT_SUCCESS(impl_->CreateModel(model_data, weight_buf, kernel_bin_info, load_arg, session_id));
   return ge::SUCCESS;
 }
 
@@ -648,7 +661,8 @@ std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_d
     GELOGE(ge::FAILED, "Constructing Om2ModelExecutor failed.");
     return executor;
   }
-  error_code = executor->Load(model_data, load_arg);
+  const uint64_t session_id = ResolveSessionId(load_arg);
+  error_code = executor->Load(model_data, load_arg, session_id);
   GE_ASSERT_SUCCESS(error_code);
   return executor;
 }

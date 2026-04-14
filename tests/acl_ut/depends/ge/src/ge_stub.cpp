@@ -2407,13 +2407,11 @@ namespace gert {
         return 0;
     }
 
-    ge::graphStatus Om2ModelExecutor::Load(ge::ModelData &model_data) const {
-        const Om2ModelLoadArg load_arg;
-        return Load(model_data, load_arg);
-    }
-    ge::graphStatus Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadArg &load_arg) const {
+    ge::graphStatus Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadArg &load_arg,
+                                           uint64_t session_id) const {
         (void)model_data;
         (void)load_arg;
+        (void)session_id;
         return ge::GRAPH_SUCCESS;
     }
     ge::graphStatus Om2ModelExecutor::Run(std::vector<gert::Tensor *> &inputs,

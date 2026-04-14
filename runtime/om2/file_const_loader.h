@@ -11,6 +11,7 @@
 #ifndef AIR_RUNTIME_OM2_FILE_CONST_LOADER_H_
 #define AIR_RUNTIME_OM2_FILE_CONST_LOADER_H_
 
+#include <cstdint>
 #include <map>
 #include <mutex>
 #include <string>
@@ -31,6 +32,8 @@ struct FileConstContext {
   const std::map<std::string, ge::FileConstantMem> *user_file_const_mems = nullptr;
   std::vector<void *> *owned_buffers = nullptr;
   std::mutex *owned_buffers_mutex = nullptr;
+  uint64_t session_id = 0U;
+  int32_t device_id = -1;
 };
 
 ge::Status BuildUserFileConstMemMap(const std::vector<ge::FileConstantMem> &file_constant_mems,
