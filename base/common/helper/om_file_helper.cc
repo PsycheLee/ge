@@ -117,7 +117,7 @@ Status OmFileLoadHelper::GetModelPartition(const ModelPartitionType type,
   static const std::set<ModelPartitionType> model_partitions = {
       ModelPartitionType::TBE_KERNELS,      ModelPartitionType::WEIGHTS_DATA,      ModelPartitionType::CUST_AICPU_KERNELS,
       ModelPartitionType::SO_BINS,          ModelPartitionType::MODEL_INOUT_INFO,  ModelPartitionType::TASK_INFO,
-      ModelPartitionType::TILING_DATA,      ModelPartitionType::CUSTOM_KERNELS,
+      ModelPartitionType::TILING_DATA,      ModelPartitionType::CUSTOM_OPS,
   };
 
   if (model_partitions.count(type) == 0UL) {
