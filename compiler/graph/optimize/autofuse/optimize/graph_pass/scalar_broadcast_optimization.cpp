@@ -52,11 +52,23 @@ Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeV
       GE_CHECK_NOTNULL(next_in_anchor);
       const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
       GE_CHECK_NOTNULL(next_node);
-      // step1: 判断节点是否是高阶API且微指令不支持scalar输入，此处优化只针对非高阶API或高阶API但微指令支持scalar的场景
-      if (ascgen_utils::IsNodeSupportsVectorFunction(next_node) &&
-          !ScheduleUtils::IsMicroApiSupportsScalarInput(next_node)) {
-        GELOGD("Node %s(%s) supports vector function but its micro API does not support scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;  // 直接返回， is_supported 为 false
+      // step1: 判断节点是否是高阶API，此处优化只针对高阶API
+      if (ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
+        // step1.1: 对于UbScalar节点，保持原有逻辑，直接返回
+        const auto idx = static_cast<size_t>(next_in_anchor->GetIdx());
+        const auto &repeats = next_node->inputs[idx].attr.repeats;
+        bool is_ub_scalar = std::all_of(repeats.begin(), repeats.end(), [](const ge::Expression &repeat) {
+          return ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+        });
+        if (is_ub_scalar) {
+          GELOGD("Node %s(%s) input index %zu is UbScalar, not support scalar broadcast optimization.", next_node->GetTypePtr(), next_node->GetNamePtr(), idx);
+          return ge::SUCCESS;  // 直接返回， is_supported 为 false
+        }
+        // step1.2: 对于Scalar节点，如果微指令不支持scalar输入，则跳过优化
+        if (!ScheduleUtils::IsMicroApiSupportsScalarInput(next_node)) {
+          GELOGD("Node %s(%s) supports vector function but its micro API does not support scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
+          return ge::SUCCESS;  // 直接返回， is_supported 为 false
+        }
       }
       // step2: 若当前节点支持全部是Scalar，则继续校验其他节点
       if (ascgen_utils::IsNodeSupportsAllScalar(next_node)) {

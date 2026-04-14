@@ -1022,24 +1022,14 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Not_Support_VF) {
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
 
-  Data data("data", graph);
-  data.ir_attr.SetIndex(0);
-  data.y.dtype = ge::DT_FLOAT;
-
-  Load load("load");
-  load.attr.sched.axis = {z0.id, z1.id, z2.id};
-  load.x = data.y;
-  *load.y.axis = {z0.id, z1.id, z2.id};
-  load.y.dtype = ge::DT_FLOAT;
-  *load.y.repeats = {ge::ops::One, ge::ops::One, ge::ops::One};
-  *load.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::Zero};
+  Scalar scalar("scalar", graph);
+  scalar.ir_attr.SetValue("1.0");
+  scalar.y.dtype = ge::DT_FLOAT;
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
   brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
-  brc1.x = load.y;
-  *brc1.y.axis = {z0.id, z1.id, z2.id};
-  brc1.y.dtype = ge::DT_FLOAT;
+  brc1.x = scalar.y;
   *brc1.y.repeats = {ge::ops::One, ge::ops::One, s2};
   *brc1.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::One};
 
@@ -1099,7 +1089,7 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Not_Support_VF) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
@@ -1137,22 +1127,14 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Min_Support_VF) {
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
 
-  Data data("data", graph);
-  data.ir_attr.SetIndex(0);
-  data.y.dtype = ge::DT_FLOAT;
-
-  Load load("load");
-  load.attr.sched.axis = {z0.id, z1.id, z2.id};
-  load.x = data.y;
-  *load.y.axis = {z0.id, z1.id, z2.id};
-  load.y.dtype = ge::DT_FLOAT;
-  *load.y.repeats = {ge::ops::One, ge::ops::One, ge::ops::One};
-  *load.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::Zero};
+  Scalar scalar("scalar", graph);
+  scalar.ir_attr.SetValue("1.0");
+  scalar.y.dtype = ge::DT_FLOAT;
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
   brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
-  brc1.x = load.y;
+  brc1.x = scalar.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
   *brc1.y.repeats = {ge::ops::One, ge::ops::One, s2};
@@ -1214,7 +1196,7 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Min_Support_VF) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
@@ -1252,22 +1234,14 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Max_Support_VF) {
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
 
-  Data data("data", graph);
-  data.ir_attr.SetIndex(0);
-  data.y.dtype = ge::DT_FLOAT;
-
-  Load load("load");
-  load.attr.sched.axis = {z0.id, z1.id, z2.id};
-  load.x = data.y;
-  *load.y.axis = {z0.id, z1.id, z2.id};
-  load.y.dtype = ge::DT_FLOAT;
-  *load.y.repeats = {ge::ops::One, ge::ops::One, ge::ops::One};
-  *load.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::Zero};
+  Scalar scalar("scalar", graph);
+  scalar.ir_attr.SetValue("1.0");
+  scalar.y.dtype = ge::DT_FLOAT;
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
   brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
-  brc1.x = load.y;
+  brc1.x = scalar.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
   *brc1.y.repeats = {ge::ops::One, ge::ops::One, s2};
@@ -1329,7 +1303,7 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Max_Support_VF) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
