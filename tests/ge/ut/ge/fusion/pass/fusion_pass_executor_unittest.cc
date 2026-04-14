@@ -153,7 +153,7 @@ void EnsureSharedPybindPassFile() {
               << "class PythonPybindBridgePass(FusionBasePass):\n"
               << "    def run(self, graph, context):\n"
               << "        assert isinstance(graph, Graph)\n"
-              << "        Path(MARKER_FILE).write_text(f\"{graph.name}|{context.pass_name}\", encoding='utf-8')\n"
+              << "        Path(MARKER_FILE).write_text(f\"{graph.name}|{context.get_pass_name()}\", encoding='utf-8')\n"
               << "        return 0\n\n"
               << "@register_fusion_pass(name='PythonPybindBridgeFailedPass', "
                  "stage=PassStage.AFTER_BUILTIN_FUSION_PASS)\n"
