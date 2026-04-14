@@ -22,7 +22,7 @@ Status EndGraphTaskCodeHandler::RenderDistribution(std::vector<BodyItem> &items)
   auto stream_list = ast_.Var("std::vector<aclrtStream>", "stream_list_");
   items.push_back(ast_.Comment("EndGraph"));
   items.push_back(ast_.Call("OM2_CHK_STATUS", {
-      ast_.Call("EndGraphTaskDistribute", {model_handle, stream_list[static_cast<int>(header_.stream_id)]}),
+      ast_.Call("EndGraphTaskDistribute", {model_handle, stream_list[header_.stream_id]}),
   }));
   return SUCCESS;
 }

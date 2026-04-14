@@ -42,9 +42,9 @@ MethodDef *LoadAndRunFileCodeHandler::BuildLoadMethod(const Om2Document &om2_doc
 
 Status LoadAndRunFileCodeHandler::BuildLoadBody(std::vector<BodyItem> &body, const Om2Document &om2_doc,
                                                 const std::vector<TaskCodeHandlerPtr> &task_code_handlers) {
-  body.push_back(dev_ext_info_mem_ptrs_.Attr("resize")(static_cast<int>(om2_doc.aicpu_task_count)));
+  body.push_back(dev_ext_info_mem_ptrs_.Attr("resize")(om2_doc.aicpu_task_count));
   for (const auto &entry : om2_doc.const_inputs) {
-    body.push_back(ast_.VarDecl("auto", entry.var_name, constants_[static_cast<int>(entry.const_index)]));
+    body.push_back(ast_.VarDecl("auto", entry.var_name, constants_[entry.const_index]));
   }
   for (const auto &task_code_handler : task_code_handlers) {
     GE_ASSERT_NOTNULL(task_code_handler);
@@ -92,9 +92,9 @@ Status LoadAndRunFileCodeHandler::BuildRunAsyncBody(std::vector<BodyItem> &body,
     }
     auto tensor = ast_.Var("auto", tensor_var_name);
     body.push_back(ast_.VarDecl(tensor, ast_.ReinterpretCast("gert::Tensor *",
-                                                             (entry.is_input ? input_data : output_data)[static_cast<int>(entry.index)])));
+                                                             (entry.is_input ? input_data : output_data)[entry.index])));
     if (entry.is_addr_refreshable) {
-      body.push_back(ChkStatus(args_table_.Attr("UpdateHostArgs")(static_cast<int>(entry.update_host_args_index),
+      body.push_back(ChkStatus(args_table_.Attr("UpdateHostArgs")(entry.update_host_args_index,
                                                                   ast_.ReinterpretCast("uintptr_t",
                                                                                        tensor.Arrow("GetAddr")()))));
     } else {
@@ -146,9 +146,9 @@ Status LoadAndRunFileCodeHandler::BuildRunBody(std::vector<BodyItem> &body, cons
     }
     auto tensor = ast_.Var("auto", tensor_var_name);
     body.push_back(ast_.VarDecl(tensor, ast_.ReinterpretCast("gert::Tensor *",
-                                                             (entry.is_input ? input_data : output_data)[static_cast<int>(entry.index)])));
+                                                             (entry.is_input ? input_data : output_data)[entry.index])));
     if (entry.is_addr_refreshable) {
-      body.push_back(ChkStatus(args_table_.Attr("UpdateHostArgs")(static_cast<int>(entry.update_host_args_index),
+      body.push_back(ChkStatus(args_table_.Attr("UpdateHostArgs")(entry.update_host_args_index,
                                                                   ast_.ReinterpretCast("uintptr_t",
                                                                                        tensor.Arrow("GetAddr")()))));
     } else {

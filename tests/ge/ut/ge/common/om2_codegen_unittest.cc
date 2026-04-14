@@ -16,6 +16,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <vector>
 
 namespace ge {
@@ -447,6 +448,34 @@ TEST_F(Om2CodegenUt, AstDsl_AllPublicInterfaces_Ok) {
       "if ((lhs > rhs)) {\n",
       "return lhs;\n",
       "return rhs;\n",
+  });
+}
+
+TEST_F(Om2CodegenUt, AstDsl_ArgSupportsAllIntegralTypes_Ok) {
+  AstContext ctx;
+  AstBuildContext ast(ctx);
+
+  const uint32_t u32_value = 7U;
+  const size_t size_value = 9U;
+  const uint8_t u8_value = 3U;
+
+  ASSERT_NE(Arg(u32_value).Resolve(ctx), nullptr);
+  ASSERT_NE(Arg(size_value).Resolve(ctx), nullptr);
+  ASSERT_NE(Arg(u8_value).Resolve(ctx), nullptr);
+
+  auto *fn = ast.DefineFunction("IntegralArgs", {}, "void", {
+      ast.VarDecl("auto", "u32_v", u32_value),
+      ast.VarDecl("auto", "size_v", size_value),
+      ast.VarDecl("auto", "u8_v", u8_value),
+      ast.Return(),
+  });
+  ASSERT_NE(fn, nullptr);
+
+  const auto output = EmitNode(*fn);
+  ExpectContainsAll(output, {
+      "auto u32_v = 7;\n",
+      "auto size_v = 9;\n",
+      "auto u8_v = 3;\n",
   });
 }
 

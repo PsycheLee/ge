@@ -23,9 +23,7 @@ MethodDef *ArgsManagerFileCodeHandler::BuildInitMethod(const Om2Document &om2_do
   std::vector<Arg> args_info_items;
   args_info_items.reserve(om2_doc.args_table.entries.size());
   for (const auto &entry : om2_doc.args_table.entries) {
-    args_info_items.push_back({GetHostArgAddr(static_cast<int>(entry.host_offset)),
-                               GetDevArgAddr(static_cast<int>(entry.host_offset)),
-                               static_cast<int>(entry.args_size)});
+    args_info_items.push_back({GetHostArgAddr(entry.host_offset), GetDevArgAddr(entry.host_offset), entry.args_size});
   }
 
   std::vector<Arg> refresh_group_items;
@@ -34,13 +32,13 @@ MethodDef *ArgsManagerFileCodeHandler::BuildInitMethod(const Om2Document &om2_do
     std::vector<Arg> host_offsets;
     host_offsets.reserve(group.size());
     for (const auto host_offset : group) {
-      host_offsets.push_back(GetHostArgAddr(static_cast<int>(host_offset)));
+      host_offsets.push_back(GetHostArgAddr(host_offset));
     }
     refresh_group_items.push_back(host_offsets);
   }
 
   return ast_.DefineMethod("Om2ArgsTable", "Init", {}, "aclError", {
-      ast_.Assign(args_size_, static_cast<int>(om2_doc.args_table.total_host_args_len)),
+      ast_.Assign(args_size_, om2_doc.args_table.total_host_args_len),
       host_args_.Attr("clear")(),
       host_args_.Attr("resize")(args_size_),
       ChkStatus(AclrtMalloc(dev_args_.Addr(), args_size_, "ACL_MEM_MALLOC_HUGE_FIRST")),

@@ -94,8 +94,6 @@ std::pair<std::vector<std::string>, std::vector<Expr *>> BuildMemberInits(AstCon
 Arg::Arg() : kind_(Kind::kEmpty), int_value_(0), bool_value_(false), expr_(nullptr) {}
 Arg::Arg(const char *text) : kind_(Kind::kIdentifier), text_(text), int_value_(0), bool_value_(false), expr_(nullptr) {}
 Arg::Arg(const std::string &text) : kind_(Kind::kIdentifier), text_(text), int_value_(0), bool_value_(false), expr_(nullptr) {}
-Arg::Arg(int64_t value) : kind_(Kind::kInt), int_value_(value), bool_value_(false), expr_(nullptr) {}
-Arg::Arg(int value) : kind_(Kind::kInt), int_value_(value), bool_value_(false), expr_(nullptr) {}
 Arg::Arg(bool value) : kind_(Kind::kBool), int_value_(0), bool_value_(value), expr_(nullptr) {}
 Arg::Arg(std::nullptr_t) : kind_(Kind::kNullptr), int_value_(0), bool_value_(false), expr_(nullptr) {}
 Arg::Arg(std::initializer_list<Arg> items)

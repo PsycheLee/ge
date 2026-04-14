@@ -13,6 +13,7 @@
 
 #include <initializer_list>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -51,8 +52,6 @@ class Arg {
   Arg();
   Arg(const char *text);
   Arg(const std::string &text);
-  Arg(int64_t value);
-  Arg(int value);
   Arg(bool value);
   Arg(std::nullptr_t);
   Arg(std::initializer_list<Arg> items);
@@ -61,6 +60,12 @@ class Arg {
   Arg(const ExprRef &expr);
   Arg(const MemberRef &member);
   Arg(const VarRef &symbol);
+
+  template <typename T,
+            typename = std::enable_if_t<std::is_integral<typename std::decay<T>::type>::value &&
+                                        !std::is_same<typename std::decay<T>::type, bool>::value>>
+  Arg(T value)
+      : kind_(Kind::kInt), int_value_(static_cast<int64_t>(value)), bool_value_(false), expr_(nullptr) {}
 
   static Arg StringLiteral(const std::string &text);
 

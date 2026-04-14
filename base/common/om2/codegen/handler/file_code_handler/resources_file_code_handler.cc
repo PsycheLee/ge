@@ -32,20 +32,20 @@ MethodDef *ResourcesFileCodeHandler::BuildOm2ModelConstructor(const Om2Document 
   };
   const auto &runtime = om2_doc.runtime;
   if (runtime.kernel_bin_num > 0U) {
-    body.emplace_back(bin_handles_.Attr("resize")(static_cast<int>(runtime.kernel_bin_num)));
-    body.emplace_back(func_handles_.Attr("resize")(static_cast<int>(runtime.kernel_bin_num)));
+    body.emplace_back(bin_handles_.Attr("resize")(runtime.kernel_bin_num));
+    body.emplace_back(func_handles_.Attr("resize")(runtime.kernel_bin_num));
   }
   if (runtime.stream_num > 0U) {
-    body.emplace_back(stream_list_.Attr("resize")(static_cast<int>(runtime.stream_num)));
+    body.emplace_back(stream_list_.Attr("resize")(runtime.stream_num));
   }
   if (runtime.notify_num > 0U) {
-    body.emplace_back(notify_list_.Attr("resize")(static_cast<int>(runtime.notify_num)));
+    body.emplace_back(notify_list_.Attr("resize")(runtime.notify_num));
   }
   if (runtime.event_num > 0U) {
-    body.emplace_back(event_list_.Attr("resize")(static_cast<int>(runtime.event_num)));
+    body.emplace_back(event_list_.Attr("resize")(runtime.event_num));
   }
   if (runtime.label_num > 0U) {
-    body.emplace_back(label_list_.Attr("resize")(static_cast<int>(runtime.label_num)));
+    body.emplace_back(label_list_.Attr("resize")(runtime.label_num));
   }
   return ast_.DefineMethod(
       "Om2Model", "Om2Model", {bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id}, "",
@@ -74,24 +74,24 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(
     for (uint32_t i = 0U; i < runtime.stream_num; ++i) {
       const auto stream_flag = ast_.Var("uint32_t", "stream" + std::to_string(i) + "_flag");
       body.emplace_back(ast_.VarDecl(stream_flag, runtime.stream_flag_values[i]));
-      body.emplace_back(ChkRt(RtStreamCreateWithFlags(stream_list_[static_cast<int>(i)].Addr(), 0, stream_flag)));
+      body.emplace_back(ChkRt(RtStreamCreateWithFlags(stream_list_[i].Addr(), 0, stream_flag)));
       const auto bind_flag = ast_.Var("auto", "bind" + std::to_string(i) + "_flag");
       body.emplace_back(ast_.VarDecl(bind_flag, runtime.bind_flag_values[i]));
-      body.emplace_back(ChkRt(RtModelBindStream(model_handle_, stream_list_[static_cast<int>(i)], bind_flag)));
+      body.emplace_back(ChkRt(RtModelBindStream(model_handle_, stream_list_[i], bind_flag)));
     }
     body.emplace_back(ast_.Assign(is_stream_list_bind_, true));
   }
   if (runtime.notify_num > 0U) {
     auto i = ast_.Var("size_t", "i");
     body.emplace_back(ast_.Comment("创建Notify"));
-    body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < static_cast<int>(runtime.notify_num), ast_.PreInc(i), {
+    body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < runtime.notify_num, ast_.PreInc(i), {
         ChkStatus(AclrtCreateNotify(notify_list_[i].Addr(), "ACL_NOTIFY_DEVICE_USE_ONLY")),
     }));
   }
   if (runtime.event_num > 0U) {
     auto i = ast_.Var("size_t", "i");
     body.emplace_back(ast_.Comment("创建Event"));
-    body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < static_cast<int>(runtime.event_num), ast_.PreInc(i), {
+    body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < runtime.event_num, ast_.PreInc(i), {
         ChkStatus(AclrtCreateEventWithFlag(event_list_[i].Addr(),
                                            "ACL_EVENT_SYNC | ACL_EVENT_CAPTURE_STREAM_PROGRESS | ACL_EVENT_TIME_LINE")),
     }));
@@ -99,7 +99,7 @@ MethodDef *ResourcesFileCodeHandler::BuildInitResourcesMethod(
   if (runtime.label_num > 0U) {
     auto i = ast_.Var("size_t", "i");
     body.emplace_back(ast_.Comment("创建Label"));
-    body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < static_cast<int>(runtime.label_num), ast_.PreInc(i), {
+    body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < runtime.label_num, ast_.PreInc(i), {
         ChkStatus(AclrtCreateLabel(label_list_[i].Addr())),
     }));
   }
