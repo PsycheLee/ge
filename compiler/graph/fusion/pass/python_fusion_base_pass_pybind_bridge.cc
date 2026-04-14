@@ -137,28 +137,41 @@ class PythonFusionBasePassPybindBridge {
 
   void Shutdown() {
     std::lock_guard<std::mutex> lock(mutex_);
+    GELOGI("[PythonPass] PybindBridge::Shutdown begin, Py_IsInitialized=%d, owns_interpreter=%d.",
+           Py_IsInitialized(), static_cast<int>(owns_interpreter_));
     if (Py_IsInitialized() != 0) {
       py::gil_scoped_acquire gil;
+      GELOGI("[PythonPass] PybindBridge resetting bridge state (clear holders/modules/passes).");
       ResetBridgeStateUnlocked();
       // 先释放 bridge 持有的 Python 对象引用，再决定是否回收解释器。
+      GELOGI("[PythonPass] PybindBridge releasing bridge_module_ reference.");
       bridge_module_ = py::object();
       // 打破 Python 对象循环引用，让 finalize 前尽可能多的对象可回收。
       try {
+        GELOGI("[PythonPass] PybindBridge calling gc.collect().");
         (void)py::module_::import("gc").attr("collect")();
+        GELOGI("[PythonPass] PybindBridge gc.collect() done.");
       } catch (const py::error_already_set &err) {
         GELOGW("Python gc.collect() during shutdown failed: %s", err.what());
       }
     }
     if (owns_interpreter_ && (Py_IsInitialized() != 0)) {
       try {
+        GELOGI("[PythonPass] PybindBridge finalizing interpreter (bridge owns it).");
         // 只有 bridge 自己拉起了解释器，才在进程级 shutdown 时回收它；
         // 如果解释器来自进程中的其他 Python 用户，这里只清理 bridge 自己的状态。
         py::finalize_interpreter();
+        GELOGI("[PythonPass] PybindBridge interpreter finalized successfully.");
       } catch (const std::exception &err) {
         GELOGW("Finalize python fusion base pybind bridge interpreter failed: %s", err.what());
       }
+    } else if (!owns_interpreter_) {
+      GELOGI("[PythonPass] PybindBridge skip finalize (owns_interpreter=false).");
+    } else {
+      GELOGI("[PythonPass] PybindBridge skip finalize (interpreter already down).");
     }
     owns_interpreter_ = false;
+    GELOGI("[PythonPass] PybindBridge::Shutdown done.");
   }
 
   void *CreateHolder(const PythonPassDescriptor &pass_desc) {

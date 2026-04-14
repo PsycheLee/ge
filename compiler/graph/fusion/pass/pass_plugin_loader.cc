@@ -75,16 +75,22 @@ public:
   Status ShutdownForProcess() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (shutdown_done_) {
+      GELOGI("[PythonPass] ShutdownForProcess skipped, already done.");
       return SUCCESS;
     }
+    GELOGI("[PythonPass] ShutdownForProcess begin, python_pass_loaded=%d, cpp_pass_loaded=%d.",
+           static_cast<int>(python_pass_loaded_), static_cast<int>(cpp_pass_loaded_));
     shutdown_done_ = true;
 
     if (python_pass_loaded_) {
+      GELOGI("[PythonPass] ShutdownForProcess unloading python passes.");
       UnloadPythonFusionBasePasses();
       python_pass_loaded_ = false;
     }
     // 进程级 shutdown 额外负责关闭 bridge so。
+    GELOGI("[PythonPass] ShutdownForProcess calling ShutdownPythonFusionBasePassesForProcess.");
     ShutdownPythonFusionBasePassesForProcess();
+    GELOGI("[PythonPass] ShutdownPythonFusionBasePassesForProcess done.");
 
     if (!cpp_pass_loaded_) {
       return SUCCESS;
