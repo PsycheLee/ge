@@ -25,6 +25,27 @@ namespace {
 constexpr int32_t kFirstInputIndex = 0;
 constexpr int32_t kSecondInputIndex = 1;
 constexpr int32_t kSupportScalarInputNum = 2;
+
+// 检查VF节点的Scalar输入类型，返回true表示需要跳过优化
+bool ShouldSkipVfNodeScalarOptimization(const ge::AscNodePtr &next_node, size_t input_idx) {
+  const auto &repeats = next_node->inputs[input_idx].attr.repeats;
+  // UbScalar: repeats非空且全为1 → 跳过优化
+  bool is_ub_scalar = !repeats.empty() && std::all_of(repeats.begin(), repeats.end(), [](const ge::Expression &r) {
+    return ge::SymbolicUtils::StaticCheckEq(r, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+  });
+  if (is_ub_scalar) {
+    GELOGD("Node %s(%s) input %zu is UbScalar, skip optimization.", next_node->GetTypePtr(),
+           next_node->GetNamePtr(), input_idx);
+    return true;
+  }
+  // Scalar: repeats为空，判断微指令是否支持，不支持则跳过
+  if (!ge::ScheduleUtils::IsMicroApiSupportsScalarInput(next_node)) {
+    GELOGD("Node %s(%s) micro API does not support scalar input.", next_node->GetTypePtr(),
+           next_node->GetNamePtr());
+    return true;
+  }
+  return false;
+}
 }  // namespace
 
 namespace optimize {
@@ -54,8 +75,10 @@ Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeV
       GE_CHECK_NOTNULL(next_node);
       // step1: 判断节点是否是高阶API，此处优化只针对高阶API
       if (ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
-        GELOGD("Not support vector function node %s(%s).", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;  // 直接返回， is_supported 为 false
+        const auto idx = static_cast<size_t>(next_in_anchor->GetIdx());
+        if (ShouldSkipVfNodeScalarOptimization(next_node, idx)) {
+          return ge::SUCCESS;
+        }
       }
       // step2: 若当前节点支持全部是Scalar，则继续校验其他节点
       if (ascgen_utils::IsNodeSupportsAllScalar(next_node)) {
