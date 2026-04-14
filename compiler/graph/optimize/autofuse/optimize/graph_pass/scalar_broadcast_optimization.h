@@ -20,6 +20,7 @@ class ScalarBroadcastOptimizationPass final : public BaseGraphPass {
   Status RunPass(ge::AscGraph &graph) override;
   static Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_supported);
   static Status GetNodeScalarInputList(const ge::NodePtr &node, std::vector<bool> &is_scalar_list);
+  static bool IsVectorFunctionScalarSupport(const ascir::NodeView &brc_node, const ge::AscNodePtr &next_node);
 };
 }  // namespace optimize
 

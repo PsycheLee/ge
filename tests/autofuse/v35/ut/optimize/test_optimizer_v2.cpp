@@ -1099,10 +1099,12 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Not_Support_VF) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
-  EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
-  EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
-  EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
+  // UbScalar场景不会被优化，所有节点保留
+  // 预期节点数：data(1) + load(1) + brc1(1) + brc2(1) + brc3(1) + data2(1) + load1(1) + add(1) + store(1) + output(1) = 10
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
+  EXPECT_NE(compute_graph->FindNode("brc1"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("brc2"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
   EXPECT_NE(compute_graph->FindNode("add"), nullptr);
 }
 
@@ -1214,10 +1216,12 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Min_Support_VF) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
-  EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
-  EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
-  EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
+  // UbScalar场景不会被优化，所有节点保留
+  // 预期节点数：data(1) + load(1) + brc1(1) + brc2(1) + brc3(1) + data2(1) + load1(1) + min(1) + store(1) + output(1) = 10
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
+  EXPECT_NE(compute_graph->FindNode("brc1"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("brc2"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
   EXPECT_NE(compute_graph->FindNode("min"), nullptr);
 }
 
@@ -1329,11 +1333,121 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Max_Support_VF) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  // UbScalar场景不会被优化，所有节点保留
+  // 预期节点数：data(1) + load(1) + brc1(1) + brc2(1) + brc3(1) + data2(1) + load1(1) + max(1) + store(1) + output(1) = 10
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
+  EXPECT_NE(compute_graph->FindNode("brc1"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("brc2"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("max"), nullptr);
+}
+
+/**
+ *           scalar
+ *             |
+ *           brc1
+ *             |
+ *           brc2
+ *             |
+ *           brc3
+ *             |
+ *      data2  |
+ *        |    |
+ *      load1  |
+ *        |    |
+ *         add
+ *          |
+ *        store
+ *          |
+ *        output
+ */
+TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Scalar_Node) {
+  ge::AscGraph graph("ScalarBroadcastOptimization_Scalar_Node");
+
+  auto s0 = graph.CreateSizeVar(4);
+  auto s1 = graph.CreateSizeVar(5);
+  auto s2 = graph.CreateSizeVar(6);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  // Scalar节点作为输入，没有repeats属性
+  ge::ascir_op::Scalar scalar("scalar", graph);
+  scalar.y.dtype = ge::DT_FLOAT;
+
+  Broadcast brc1("brc1");
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc1.x = scalar.y;
+  *brc1.y.axis = {z0.id, z1.id, z2.id};
+  brc1.y.dtype = ge::DT_FLOAT;
+  *brc1.y.repeats = {ge::ops::One, ge::ops::One, s2};
+  *brc1.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::One};
+
+  Broadcast brc2("brc2");
+  brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc2.x = brc1.y;
+  *brc2.y.axis = {z0.id, z1.id, z2.id};
+  brc2.y.dtype = ge::DT_FLOAT;
+  *brc2.y.repeats = {ge::ops::One, s1, s2};
+  *brc2.y.strides = {ge::ops::Zero, s2, ge::ops::One};
+
+  Broadcast brc3("brc3");
+  brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc3.x = brc2.y;
+  *brc3.y.axis = {z0.id, z1.id, z2.id};
+  brc3.y.dtype = ge::DT_FLOAT;
+  *brc3.y.repeats = {s0, s1, s2};
+  *brc3.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Data data2("data2", graph);
+  data2.ir_attr.SetIndex(0);
+  data2.y.dtype = ge::DT_FLOAT;
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.x = data2.y;
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {s0, s1, s2};
+  *load1.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Add add("add");
+  add.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add.x1 = brc3.y;
+  add.x2 = load1.y;
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.axis = {z0.id, z1.id, z2.id};
+  *add.y.repeats = {s0, s1, s2};
+  *add.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op.x = add.y;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  *store_op.y.repeats = {s0, s1, s2};
+  *store_op.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Output output_op("output");
+  output_op.ir_attr.SetIndex(0);
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+
+  Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
+  EXPECT_EQ(res, ge::SUCCESS);
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  // Scalar节点会被优化掉，brc1、brc2、brc3也会被优化掉
+  // 预期节点数：scalar(1) + data2(1) + load1(1) + add(1) + store(1) + output(1) = 6
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("max"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("add"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("scalar"), nullptr);
 }
 
 /**
