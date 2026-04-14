@@ -1,124 +1,70 @@
-# compilable_add_custom（自定义算子在线编译与序列化 demo）
+# Ascend C 自定义算子算子在线编译并下沉 OM 样例
 
-本样例展示一条最小可运行链路：
+## 样例概述
 
-1. 在 `ge/` 中编译生成 `libcust_opapi.so`
-2. 在 `ir/demo.cc` 中构建 AIR 图
-3. 通过 `atc` 将 `.air` 转换为 `.om`
-4. 通过 `model_exec` 可执行程序加载并执行 `.om`
+- 构图入口：`GE graph_build + ATC`
+- 算子编成语言：`Ascend C`
+- 编译方式：`在线编译`
+- 模型下沉能力：`支持模型下沉到 OM`
+- 核心链路：`Ascend C kernel 源码 -> GE 交付件 -> AIR -> ATC -> OM -> ACL 执行`
+- 与其他 sample 的区别：本样例在编译阶段在线编译 kernel，并把编译产物序列化进 OM，后续可在模型执行阶段反序列化使用。
 
-与 `portable_add_custom` 的区别在于：本样例中的自定义算子实现类同时继承了 `CompilableOp` 和 `PortableOp`，会在编译阶段调用 `aclrtc` 在线编译 kernel，并将生成的设备侧二进制序列化进 OM。
+本样例展示一条最小可运行的 GE 自定义算子下沉链路：先构图生成 `AIR`，再通过 `ATC` 转成 `OM`，最后由 `ACL` 程序加载并执行。样例中的 AddCustom 同时继承 `CompilableOp` 和 `PortableOp`，因此既能在编译阶段在线编译 Ascend C kernel，也能把编译结果序列化到最终模型中。
 
-## 目录结构
+## 适用场景
 
-```text
-compilable_add_custom
-├── CMakeLists.txt
-├── README.md
-├── run.sh
-├── ge
-│   ├── add_custom_kernel.asc // 在线编译时读取的 kernel 源码文件
-│   ├── custom_op.cpp      // 执行/编译/序列化逻辑，编入 libcust_opapi.so
-│   └── infershape.cpp     // shape/type 推导注册逻辑，编入 libcust_opapi.so
-├── ir
-│   └── demo.cc            // 构图并导出 single_add.air
-└── model_exec
-    └── main.cc            // 加载 OM 并执行
-```
+- 想看 `GE + ATC + OM` 链路中的 Ascend C 自定义算子样例。
+- 想参考自定义算子在线编译、模型下沉和最终模型执行的完整流程。
+- 想看 `AIR -> OM -> ACL` 这条最小可运行链路。
+- 不适合用于了解 `PyTorch/TorchAir` 或 `TensorFlow/Triton` 场景。
 
 ## 前置依赖
 
-- 已正确安装并配置 CANN 环境，例如执行过 `source ${ASCEND_HOME_PATH}/set_env.sh`
-- `ASCEND_HOME_PATH` 已设置
-- `cmake`、`g++` 可用
-- `atc` 命令可用
-- 当前环境具备 ACL/GE/Graph 相关头文件与库
+### CANN
 
-## 生成产物
+- 已正确安装并配置 CANN 环境，例如执行过 `source ${ASCEND_HOME_PATH}/set_env.sh`。
+- `atc` 命令可用。
+- 当前环境具备 `ACL`、`GE`、`Graph` 相关头文件与库。
+- 参考 [安装指导](../../../docs/build.md#2-安装软件包) 完成 toolkit 和 ops 包安装。
 
-- `output/libcust_opapi.so`：GE/ATC 使用的自定义算子交付件，内含执行逻辑与 infer shape/type 注册逻辑
-- `output/add_custom_kernel.asc`：随交付件一起放置的 kernel 源码，供 `Compile()` 在运行时读取
-- `output/single_add.air`：IR demo 生成的 AIR 图
-- `output/single_add.om`：ATC 转换生成的 OM 模型
-- `build/compilable_add_demo_ir`：AIR 导出程序
-- `build/compilable_add_model_exec`：OM 执行程序，运行时通过命令行位置参数接收模型路径
+### 框架与插件
 
-## 编译
+- 本样例不依赖 PyTorch 或 TensorFlow。
+
+### 环境变量
+
+- `ASCEND_HOME_PATH`
+- `ASCEND_CUSTOM_OPP_PATH` 会在 `run.sh` 中自动追加 `output/`
+
+### 额外依赖
+
+- `cmake`
+- `g++`
+
+## 快速运行
 
 在 `examples/custom_op/compilable_add_custom` 目录下执行：
 
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j"$(nproc)"
-cmake --install build
-```
-
-说明：
-
-- `libcust_opapi.so` 会输出到 `output/`
-- `ge/custom_op.cpp` 和 `ge/infershape.cpp` 会一起编译进同一个 `libcust_opapi.so`
-- `compilable_add_demo_ir` 与 `compilable_add_model_exec` 会输出到 `build/`
-- `run.sh` 会在此基础上继续完成 AIR 导出、ATC 转 OM 和模型执行
-
-## CMakeLists 说明
-
-[CMakeLists.txt](/home/ekoxier/Code/ge/examples/custom_op/compilable_add_custom/CMakeLists.txt) 中补充了几类注释，便于后续维护：
-
-- 开头的 `option(...)` 注释说明 3 个 target 的职责边界
-- `PROJECT_OUTPUT_DIR` 注释说明为什么将 so、air、om 统一放在 `output/`
-- `ASCEND_HOME_PATH_OVERRIDE` 注释说明 CANN 路径的来源与覆盖方式
-- 每个 target 前面的注释说明该 target 在完整链路中的位置
-- `cust_opapi` 前面的注释说明为什么把 `custom_op.cpp` 与 `infershape.cpp` 合并进同一个 so
-- `install(...)` 前的注释说明安装路径为什么仍然落到 `output/`
-
-## 执行步骤
-
-### 1. 一键执行完整流程
-
-推荐直接执行：
+### 推荐方式
 
 ```bash
 bash run.sh
 ```
 
-`run.sh` 默认执行以下步骤：
+`run.sh` 在生成 `output/libcust_opapi.so` 后会自动将 `output/` 追加到 `ASCEND_CUSTOM_OPP_PATH`。若运行成功，会生成 `output/single_add.air`、`output/single_add.om`，并在终端打印 `Model executed successfully!` 与 `First element of output: 2.000000`。
 
-1. 检查 `ASCEND_HOME_PATH`
-2. 执行 CMake configure/build/install
-3. 进入 `output/` 目录运行 `compilable_add_demo_ir`，生成 `single_add.air`
-4. 调用 `atc` 将 `single_add.air` 转成 `single_add.om`
-5. 进入 `build/` 目录执行 `./compilable_add_model_exec /path/to/single_add.om`
+### 分步方式
 
-其中第 4 步已经直接集成在 `run.sh` 内部，会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 ATC 加载同目录下的 `libcust_opapi.so`。
-
-### 1.1 `run.sh` 执行后会产出的文件
-
-`run.sh` 主要会生成或覆盖以下产物：
-
-- `output/libcust_opapi.so`
-  GE/ATC 使用的自定义算子交付件，由 `ge/custom_op.cpp` 与 `ge/infershape.cpp` 一起编译并安装得到。
-- `output/add_custom_kernel.asc`
-  从 `ge/add_custom_kernel.asc` 同步到 `output/` 的 kernel 源码文件，供 `libcust_opapi.so` 在 `Compile()` 阶段按同目录路径读取。
-- `output/single_add.air`
-  由 `build/compilable_add_demo_ir` 导出的 AIR 图文件，是 ATC 的输入。
-- `output/single_add.om`
-  由 `run.sh` 内部调用 `atc` 生成的 OM 模型文件，是最终待执行模型。
-- `build/compilable_add_demo_ir`
-  AIR 导出可执行程序，由 `ir/demo.cc` 编译得到。
-- `build/compilable_add_model_exec`
-  OM 执行可执行程序，由 `model_exec/main.cc` 编译得到。
-
-除上述业务相关产物外，`build/` 目录下还会包含 CMake 自身生成的构建文件，例如 `CMakeCache.txt`、`CMakeFiles/`、`Makefile` 等；这些属于构建中间文件，不参与 ATC 转换和模型执行链路本身。
-
-### 2. 手动分步执行
+如果想手动观察各阶段产物，可执行：
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j"$(nproc)"
 cmake --install build
+export ASCEND_CUSTOM_OPP_PATH="$(pwd)/output:$ASCEND_CUSTOM_OPP_PATH"
 
 cd output
-../build/compilable_add_demo_ir
+../build/compilable_add_graph_build
 cd ..
 
 bash run.sh --atc-only
@@ -128,39 +74,94 @@ cd build
 cd ..
 ```
 
-如果只想单独执行 AIR -> OM，也可以直接运行：
+其中 `export ASCEND_CUSTOM_OPP_PATH="$(pwd)/output:$ASCEND_CUSTOM_OPP_PATH"` 用于在 `output/libcust_opapi.so` 生成后，将其所在目录加入环境变量。
 
-```bash
-bash run.sh --atc-only
-```
-
-若模型执行成功，终端会打印类似如下信息：
+## 目录结构与关键文件
 
 ```text
-[INFO] Model executed successfully!
-[INFO] First element of output: 2.000000
+compilable_add_custom
+├── CMakeLists.txt
+├── README.md
+├── run.sh
+├── ge
+│   ├── add_custom_kernel.asc // 在线编译时读取的 Ascend C kernel 源码
+│   ├── custom_op.cpp         // CompilableOp/PortableOp 实现
+│   └── infershape.cpp        // shape/type 推导注册逻辑
+├── graph_build
+│   └── main.cc               // 构图并导出 single_add.air
+└── model_exec
+    └── main.cc               // 加载 OM 并执行
 ```
 
-## 关键代码说明
+重点文件：
 
 - `ge/custom_op.cpp`
-  - 注册 `AddCustom`
-  - 在 `Compile` 中按 `libcust_opapi.so` 同目录读取 `add_custom_kernel.asc`
-  - 读取到源码后通过 `aclrtcCreateProg/aclrtcCompileProg` 在线编译 kernel
-  - 在 `Serialize/Deserialize` 中序列化、反序列化编译产物
-  - 在 `Execute` 中加载设备侧二进制并发起 kernel 执行
+  自定义算子的核心实现，负责在线编译、序列化、反序列化和执行。
 - `ge/infershape.cpp`
-  - 提供 `AddCustom` 对应的 shape/type 推导与相关注册逻辑
-  - 与 `ge/custom_op.cpp` 一起编译进同一个 `libcust_opapi.so`
+  注册 `AddCustom` 的 shape/type 推导逻辑。
 - `ge/add_custom_kernel.asc`
-  - 保存实际传给 `aclrtc` 的 kernel 源码，便于单独维护和查看
-- `ir/demo.cc`
-  - 构造一个简单的 `Add` 图并导出为 `single_add.air`
+  在线编译阶段读取的 Ascend C kernel 源码。
+- `graph_build/main.cc`
+  构建最小 Add 图并导出 `single_add.air`。
 - `model_exec/main.cc`
-  - 使用 ACL 初始化、加载命令行传入的 OM、准备输入输出并执行模型
+  加载 OM，准备输入输出并执行模型。
+- `run.sh`
+  串起 configure、build、install、ATC 转换和模型执行。
 
-## 备注
+## 核心链路
 
-- 当前 `run.sh` 直接固定 `soc_version=Ascend910B1`，如需适配其他产品请按实际环境调整。
-- 当前 `build/compilable_add_model_exec` 需要以位置参数传入模型路径，例如 `./compilable_add_model_exec ../output/single_add.om`。
-- 当前 `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`。
+1. `ge/custom_op.cpp` 在编译阶段读取 `ge/add_custom_kernel.asc`，通过 `aclrtc` 在线编译 Add kernel。
+2. `graph_build/main.cc` 构造最小 Add 图并导出 `single_add.air`。
+3. `atc` 将 `single_add.air` 转换为 `single_add.om`。
+4. `model_exec/main.cc` 通过 ACL 加载 `single_add.om` 并执行，输出第一项结果用于校验。
+
+## 构建产物
+
+- `output/libcust_opapi.so`
+  GE/ATC 使用的自定义算子交付件。
+- `output/add_custom_kernel.asc`
+  随交付件一起输出的 kernel 源码文件，供在线编译阶段读取。
+- `output/single_add.air`
+  构图程序导出的 AIR 文件，作为 ATC 输入。
+- `output/single_add.om`
+  ATC 转换得到的 OM 模型文件。
+- `build/compilable_add_graph_build`
+  graph_build 程序。
+- `build/compilable_add_model_exec`
+  OM 执行程序。
+
+## 结果校验
+
+成功时可观察到：
+
+- `output/single_add.air` 已生成。
+- `output/single_add.om` 已生成。
+- 终端输出包含 `Model executed successfully!`。
+- 终端输出包含 `First element of output: 2.000000`。
+
+若失败，优先检查：
+
+- `ASCEND_HOME_PATH` 是否已设置并已正确 `source` CANN 环境。
+- `atc` 是否可用。
+- `output/libcust_opapi.so` 和 `output/add_custom_kernel.asc` 是否已生成。
+- 当前 `soc_version` 是否与实际环境一致，`run.sh` 默认使用 `Ascend910B1`。
+
+## 注意事项 / 限制
+
+- `run.sh` 当前固定 `soc_version=Ascend910B1`，如需适配其他产品请按实际环境调整。
+- `build/compilable_add_model_exec` 需要以位置参数传入模型路径。
+- `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 `ATC` 加载同目录下的 `libcust_opapi.so`。
+
+## 附录
+
+### 在线编译与下沉机制
+
+- `CompilableOp` 负责在编译阶段读取 kernel 源码并调用 `aclrtc` 完成在线编译。
+- `PortableOp` 负责把编译产物序列化进最终模型，并在执行阶段反序列化恢复。
+- 这两部分配合后，ATC 生成的 OM 中会包含样例自定义算子运行所需的设备侧二进制。
+
+### 关键实现职责
+
+- `Compile`：读取源码并触发在线编译。
+- `Serialize / Deserialize`：把编译产物写入模型并在执行阶段恢复。
+- `Execute`：在模型执行阶段加载设备侧二进制并发起 kernel 调用。
