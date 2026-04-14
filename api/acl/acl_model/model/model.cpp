@@ -69,7 +69,6 @@ enum class TensorType : std::uint8_t {
 };
 
 const std::unordered_set<aclmdlConfigAttr> kOm2SupportedLoadConfigOpts = {
-    ACL_MDL_PRIORITY_INT32,
     ACL_MDL_LOAD_TYPE_SIZET,
     ACL_MDL_PATH_PTR,
     ACL_MDL_MEM_ADDR_PTR,
