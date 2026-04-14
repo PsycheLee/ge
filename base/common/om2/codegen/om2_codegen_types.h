@@ -76,7 +76,7 @@ struct ConstInputEntry {
 
 struct Om2ConstMeta {
   size_t index = 0U;
-  std::string external;
+  std::string type;
   std::string file_name;
   int64_t offset = 0;
   int64_t size = 0;
