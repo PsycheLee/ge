@@ -9,15 +9,21 @@
  */
 
 #include "framework/common/helper/om2_package_helper.h"
+#include "common/helper/om2/zip_archive_writer.h"
+#include "framework/runtime/om2_model_executor.h"
 #include "file_utils.h"
+#include "runtime/om2/zip_archive_reader.h"
 #include <gtest/gtest.h>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include "common/env_path.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/file_utils.h"
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
 
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_runtime_stub/include/faker/ge_model_builder.h"
@@ -340,6 +346,225 @@ GeRootModelPtr CreateGeRootModelWithAicoreOpOfDynamicIo() {
   return ge_root_model;
 }
 
+std::string GetParentDir(const std::string &path) {
+  const auto pos = path.find_last_of('/');
+  if (pos == std::string::npos) {
+    return {};
+  }
+  return path.substr(0, pos);
+}
+
+void WriteTextFile(const std::string &file_path, const std::string &content) {
+  const auto parent_dir = GetParentDir(file_path);
+  ASSERT_FALSE(parent_dir.empty());
+  ASSERT_EQ(CreateDir(parent_dir), 0);
+  std::ofstream ofs(file_path, std::ios::binary | std::ios::trunc);
+  ASSERT_TRUE(ofs.is_open());
+  ofs << content;
+  ASSERT_TRUE(ofs.good());
+}
+
+void WriteBinaryFile(const std::string &file_path, const std::vector<uint8_t> &content) {
+  const auto parent_dir = GetParentDir(file_path);
+  ASSERT_FALSE(parent_dir.empty());
+  ASSERT_EQ(CreateDir(parent_dir), 0);
+  std::ofstream ofs(file_path, std::ios::binary | std::ios::trunc);
+  ASSERT_TRUE(ofs.is_open());
+  ofs.write(reinterpret_cast<const char *>(content.data()), static_cast<std::streamsize>(content.size()));
+  ASSERT_TRUE(ofs.good());
+}
+
+void RunCommandOrAssert(const std::string &command) {
+  const std::string wrapped_command = "env ASAN_OPTIONS=detect_leaks=0:halt_on_error=0 LSAN_OPTIONS=exitcode=0 " +
+                                      command;
+  ASSERT_EQ(system(wrapped_command.c_str()), 0) << wrapped_command;
+}
+
+std::string MakeFakeOm2ManifestJson() {
+  return R"({
+    "atc_command": "",
+    "model_num": 1,
+    "om2_version": "0"
+})";
+}
+
+std::string MakeFakeOm2ModelMetaJson() {
+  return R"({
+    "dynamic_batch_info": [],
+    "dynamic_output_shape": [],
+    "dynamic_type": 0,
+    "inputs": [
+      {"data_type": "DT_FLOAT", "format": "NCHW", "index": 0, "name": "data1",
+       "shape": [1, 1, 224, 224], "shape_range": [], "shape_v2": [1, 1, 224, 224], "size": 0},
+      {"data_type": "DT_FLOAT", "format": "NCHW", "index": 1, "name": "data2",
+       "shape": [1, 1, 224, 224], "shape_range": [], "shape_v2": [1, 1, 224, 224], "size": 0}
+    ],
+    "name": "g1",
+    "outputs": [
+      {"data_type": "DT_FLOAT", "format": "NCHW", "index": 0, "name": "output",
+       "shape": [1, 1, 224, 224], "shape_range": [], "size": 0}
+    ],
+    "work_size": 2048,
+    "user_designate_shape_order": []
+})";
+}
+
+std::string MakeFakeOm2ConstantsConfigJson() {
+  return R"({
+    "weight_size": 16,
+    "consts": {
+      "const_0": {
+        "index": 0,
+        "external": "INTERNAL",
+        "offset": 0,
+        "size": 16,
+        "op_name": "const_0"
+      }
+    }
+})";
+}
+
+std::string MakeFakeOm2InterfaceHeader() {
+  return R"(#pragma once
+#include <cstddef>
+#include <cstdint>
+
+extern "C" {
+int Om2ModelCreate(void **model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num,
+                   void **constants, void *work_ptr, uint64_t *session_id);
+int Om2ModelRunAsync(void **model_handle, void *stream, int input_count, void **input_data, int output_count,
+                     void **output_data);
+int Om2ModelRun(void **model_handle, int input_count, void **input_data, int output_count, void **output_data);
+int Om2ModelDestroy(void **model_handle);
+}
+)";
+}
+
+std::string MakeFakeOm2LoadAndRunCpp() {
+  return R"(#include "g1_interface.h"
+
+#include <new>
+
+namespace {
+struct FakeModel {
+  uint64_t session_id;
+};
+}
+
+extern "C" int Om2ModelCreate(void **model_handle, const char **, const void **, size_t *, int, void **constants,
+                              void *work_ptr, uint64_t *session_id) {
+  if ((model_handle == nullptr) || (work_ptr == nullptr) || (constants == nullptr) || (constants[0] == nullptr)) {
+    return 1;
+  }
+  auto *model = new (std::nothrow) FakeModel();
+  if (model == nullptr) {
+    return 1;
+  }
+  model->session_id = (session_id == nullptr) ? 0UL : *session_id;
+  *model_handle = model;
+  return 0;
+}
+
+extern "C" int Om2ModelRunAsync(void **model_handle, void *, int input_count, void **input_data, int output_count,
+                                void **output_data) {
+  if ((model_handle == nullptr) || (*model_handle == nullptr) || (input_data == nullptr) || (output_data == nullptr)) {
+    return 1;
+  }
+  return (input_count == 2 && output_count == 1) ? 0 : 1;
+}
+
+extern "C" int Om2ModelRun(void **model_handle, int input_count, void **input_data, int output_count,
+                           void **output_data) {
+  if ((model_handle == nullptr) || (*model_handle == nullptr) || (input_data == nullptr) || (output_data == nullptr)) {
+    return 1;
+  }
+  return (input_count == 2 && output_count == 1) ? 0 : 1;
+}
+
+extern "C" int Om2ModelDestroy(void **model_handle) {
+  if ((model_handle == nullptr) || (*model_handle == nullptr)) {
+    return 0;
+  }
+  delete static_cast<FakeModel *>(*model_handle);
+  *model_handle = nullptr;
+  return 0;
+}
+)";
+}
+
+std::string MakeFakeOm2EmptyCpp() {
+  return R"(#include "g1_interface.h"
+)";
+}
+
+std::string MakeFakeOm2CMakeLists() {
+  return R"(cmake_minimum_required(VERSION 3.10)
+project(g1_om2 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+add_library(g1_om2 SHARED
+  g1_resources.cpp
+  g1_kernel_reg.cpp
+  g1_load_and_run.cpp
+  g1_args_manager.cpp
+)
+
+set_target_properties(g1_om2 PROPERTIES
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+)
+)";
+}
+
+void CreateFakeOm2File(const std::string &work_dir, const std::string &output_file) {
+  const std::string runtime_dir = PathUtils::Join({work_dir, "fake_om2_runtime"});
+  const std::string build_dir = PathUtils::Join({runtime_dir, "build"});
+  const std::string so_path = PathUtils::Join({runtime_dir, "libg1_om2.so"});
+  const std::string constant_path = PathUtils::Join({work_dir, "constant_0"});
+  const std::string constants_config_path = PathUtils::Join({work_dir, "model_0_constants_config.json"});
+
+  (void)PathUtils::RemoveDirectories(runtime_dir);
+  ASSERT_EQ(CreateDir(runtime_dir), 0);
+  WriteTextFile(PathUtils::Join({runtime_dir, "g1_interface.h"}), MakeFakeOm2InterfaceHeader());
+  WriteTextFile(PathUtils::Join({runtime_dir, "g1_resources.cpp"}), MakeFakeOm2EmptyCpp());
+  WriteTextFile(PathUtils::Join({runtime_dir, "g1_kernel_reg.cpp"}), MakeFakeOm2EmptyCpp());
+  WriteTextFile(PathUtils::Join({runtime_dir, "g1_args_manager.cpp"}), MakeFakeOm2EmptyCpp());
+  WriteTextFile(PathUtils::Join({runtime_dir, "g1_load_and_run.cpp"}), MakeFakeOm2LoadAndRunCpp());
+  WriteTextFile(PathUtils::Join({runtime_dir, "CMakeLists.txt"}), MakeFakeOm2CMakeLists());
+
+  RunCommandOrAssert("cmake -S " + runtime_dir + " -B " + build_dir);
+  RunCommandOrAssert("cmake --build " + build_dir + " -j1");
+  ASSERT_EQ(mmAccess2(so_path.c_str(), M_F_OK), EOK);
+
+  WriteBinaryFile(constant_path, {1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U, 9U, 10U, 11U, 12U, 13U, 14U, 15U, 16U});
+  WriteTextFile(constants_config_path, MakeFakeOm2ConstantsConfigJson());
+
+  ZipArchiveWriter zip_writer(output_file);
+  ASSERT_TRUE(zip_writer.IsMemFileOpened());
+  const auto manifest = MakeFakeOm2ManifestJson();
+  const auto model_meta = MakeFakeOm2ModelMetaJson();
+  ASSERT_TRUE(zip_writer.WriteBytes("manifest.json", manifest.data(), manifest.size(), false));
+  ASSERT_TRUE(zip_writer.WriteBytes("data/model_0/model_meta.json", model_meta.data(), model_meta.size(), false));
+  ASSERT_TRUE(zip_writer.WriteFile("data/model_0/runtime/libg1_om2.so", so_path, false));
+  ASSERT_TRUE(zip_writer.WriteFile("data/constants/constant_0", constant_path, false));
+  ASSERT_TRUE(zip_writer.WriteFile("data/constants/model_0_constants_config.json", constants_config_path, false));
+  ASSERT_TRUE(zip_writer.SaveModelDataToFile());
+  ASSERT_EQ(mmAccess2(output_file.c_str(), M_F_OK), EOK);
+}
+
+void ConstructOm2IoTensors(std::vector<gert::Tensor> &input_tensors, std::vector<gert::Tensor> &output_tensors,
+                           std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs) {
+  input_tensors.resize(2U);
+  output_tensors.resize(1U);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[0], {1, 1, 224, 224}, DT_FLOAT, FORMAT_NCHW);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[1], {1, 1, 224, 224}, DT_FLOAT, FORMAT_NCHW);
+  TensorCheckUtils::ConstructGertTensor(output_tensors[0], {1, 1, 224, 224}, DT_FLOAT, FORMAT_NCHW);
+  inputs = {&input_tensors[0], &input_tensors[1]};
+  outputs = {&output_tensors[0]};
+}
+
 }  // namespace
 
 class Om2St : public testing::Test {
@@ -348,11 +573,13 @@ class Om2St : public testing::Test {
     const ::testing::TestInfo *test_info = ::testing::UnitTest::GetInstance()->current_test_info();
     test_case_name = test_info->test_case_name();  // Om2ST
     test_work_dir = EnvPath().GetOrCreateCaseTmpPath(test_case_name);
+    setenv("ASCEND_WORK_PATH", test_work_dir.c_str(), 1);
     const auto ascend_install_path = EnvPath().GetAscendInstallPath();
     setenv("ASCEND_HOME_PATH", ascend_install_path.c_str(), 1);
   }
   void TearDown() override {
     EnvPath().RemoveRfCaseTmpPath(test_case_name);
+    unsetenv("ASCEND_WORK_PATH");
     unsetenv("ASCEND_HOME_PATH");
   }
 
@@ -495,6 +722,113 @@ TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithAicpuOp) {
   for (const auto &file_name : file_names) {
     EXPECT_EQ(expect_files.count(file_name), 1);
   }
+}
+
+TEST_F(Om2St, LoadGeneratedOm2_Ok_ExecutorMainFlow) {
+  const std::string output_file = PathUtils::Join({test_work_dir, kZipFileBaseName + "_load.om2"});
+  CreateFakeOm2File(test_work_dir, output_file);
+
+  bool is_support = false;
+  ASSERT_EQ(gert::IsOm2Model(output_file.c_str(), is_support), SUCCESS);
+  ASSERT_TRUE(is_support);
+
+  ge::ModelData model_data;
+  ASSERT_EQ(gert::LoadOm2DataFromFile(output_file, model_data), SUCCESS);
+  std::shared_ptr<void> model_data_guard(model_data.model_data, [](const void *const p) {
+    if (p != nullptr) {
+      delete[] static_cast<const uint8_t *>(p);
+    }
+  });
+
+  is_support = false;
+  ASSERT_EQ(gert::IsOm2Model(model_data.model_data, model_data.model_len, is_support), SUCCESS);
+  ASSERT_TRUE(is_support);
+
+  size_t work_size = 0U;
+  size_t weight_size = 0U;
+  ASSERT_EQ(gert::GetOm2MemAndWeightSize(output_file, work_size, weight_size), SUCCESS);
+  EXPECT_EQ(work_size, 2048U);
+  EXPECT_EQ(weight_size, 16U);
+  size_t mem_work_size = 0U;
+  size_t mem_weight_size = 0U;
+  ASSERT_EQ(gert::GetOm2MemAndWeightSize(model_data.model_data, model_data.model_len, mem_work_size, mem_weight_size),
+            SUCCESS);
+  EXPECT_EQ(mem_work_size, work_size);
+  EXPECT_EQ(mem_weight_size, weight_size);
+
+  gert::Om2ModelLoadArg load_arg;
+  load_arg.device_id = 0;
+  ge::Status error_code = SUCCESS;
+  auto executor = gert::LoadOm2ExecutorFromData(model_data, load_arg, error_code);
+  ASSERT_EQ(error_code, SUCCESS);
+  ASSERT_NE(executor, nullptr);
+
+  std::vector<ge::TensorDesc> input_desc;
+  std::vector<ge::TensorDesc> output_desc;
+  EXPECT_EQ(executor->GetModelDescInfo(input_desc, output_desc), SUCCESS);
+  EXPECT_EQ(input_desc.size(), 2U);
+  EXPECT_EQ(output_desc.size(), 1U);
+
+  std::vector<std::vector<int64_t>> dynamic_batch_info;
+  int32_t dynamic_type = -1;
+  EXPECT_EQ(executor->GetDynamicBatchInfo(dynamic_batch_info, dynamic_type), SUCCESS);
+  EXPECT_TRUE(dynamic_batch_info.empty());
+  EXPECT_EQ(dynamic_type, 0);
+
+  std::vector<std::string> dynamic_output_shape;
+  EXPECT_EQ(executor->GetModelAttrs(dynamic_output_shape), SUCCESS);
+  EXPECT_TRUE(dynamic_output_shape.empty());
+
+  std::vector<std::string> user_designate_shape_order;
+  EXPECT_EQ(executor->GetUserDesignateShapeOrder(user_designate_shape_order), SUCCESS);
+  EXPECT_TRUE(user_designate_shape_order.empty());
+
+  std::vector<gert::Tensor> input_tensors;
+  std::vector<gert::Tensor> output_tensors;
+  std::vector<gert::Tensor *> inputs;
+  std::vector<gert::Tensor *> outputs;
+  ConstructOm2IoTensors(input_tensors, output_tensors, inputs, outputs);
+  EXPECT_EQ(executor->Run(inputs, outputs), SUCCESS);
+  EXPECT_EQ(executor->RunAsync(nullptr, inputs, outputs), SUCCESS);
+}
+
+TEST_F(Om2St, LoadGeneratedOm2WithExternalResources_Ok) {
+  const std::string output_file = PathUtils::Join({test_work_dir, kZipFileBaseName + "_load_external.om2"});
+  CreateFakeOm2File(test_work_dir, output_file);
+
+  ge::ModelData model_data;
+  ASSERT_EQ(gert::LoadOm2DataFromFile(output_file, model_data), SUCCESS);
+  std::shared_ptr<void> model_data_guard(model_data.model_data, [](const void *const p) {
+    if (p != nullptr) {
+      delete[] static_cast<const uint8_t *>(p);
+    }
+  });
+
+  size_t work_size = 0U;
+  size_t weight_size = 0U;
+  ASSERT_EQ(gert::GetOm2MemAndWeightSize(model_data.model_data, model_data.model_len, work_size, weight_size), SUCCESS);
+  ASSERT_GT(work_size, 0U);
+  ASSERT_GT(weight_size, 0U);
+
+  std::vector<uint8_t> external_work(work_size, 0U);
+  std::vector<uint8_t> external_weight(weight_size, 0U);
+  gert::Om2ModelLoadArg load_arg;
+  load_arg.device_id = 0;
+  load_arg.work_ptr = external_work.data();
+  load_arg.work_size = external_work.size();
+  load_arg.weight_ptr = external_weight.data();
+  load_arg.weight_size = external_weight.size();
+
+  ge::Status error_code = SUCCESS;
+  auto executor = gert::LoadOm2ExecutorFromData(model_data, load_arg, error_code);
+  ASSERT_EQ(error_code, SUCCESS);
+  ASSERT_NE(executor, nullptr);
+
+  std::vector<ge::TensorDesc> input_desc;
+  std::vector<ge::TensorDesc> output_desc;
+  EXPECT_EQ(executor->GetModelDescInfo(input_desc, output_desc), SUCCESS);
+  EXPECT_EQ(input_desc.size(), 2U);
+  EXPECT_EQ(output_desc.size(), 1U);
 }
 
 }  // namespace ge
