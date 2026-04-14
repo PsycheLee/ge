@@ -74,23 +74,31 @@ public:
 
   Status ShutdownForProcess() {
     std::lock_guard<std::mutex> lock(mutex_);
+
+    // 业务级状态 reset 必须在 shutdown_done_ 检查之前执行，
+    // 否则串行 GEInitialize/GEFinalize 场景下 cpp_pass_loaded_ 不会被 reset，
+    // 后续 Load() 会因 cpp_pass_loaded_=true 跳过实际加载。
+    if (python_pass_loaded_) {
+      GELOGI("[PythonPass] ShutdownForProcess unloading python passes.");
+      UnloadPythonFusionBasePasses();
+      python_pass_loaded_ = false;
+    }
+    if (cpp_pass_loaded_) {
+      cpp_pass_loaded_ = false;
+      (void)CustomPassHelper::Instance().Unload();
+    }
+
+    // 进程级资源（Python 解释器、bridge so）只清理一次
     if (shutdown_done_) {
+      GELOGI("[PythonPass] ShutdownForProcess process-level cleanup already done, skip.");
       return SUCCESS;
     }
     shutdown_done_ = true;
 
-    if (python_pass_loaded_) {
-      UnloadPythonFusionBasePasses();
-      python_pass_loaded_ = false;
-    }
     // 进程级 shutdown 额外负责关闭 bridge so。
     ShutdownPythonFusionBasePassesForProcess();
-
-    if (!cpp_pass_loaded_) {
-      return SUCCESS;
-    }
-    cpp_pass_loaded_ = false;
-    return CustomPassHelper::Instance().Unload();
+    GELOGI("[PythonPass] ShutdownPythonFusionBasePassesForProcess done.");
+    return SUCCESS;
   }
 
 private:

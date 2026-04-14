@@ -357,7 +357,7 @@ class PythonFusionBasePassPybindBridge {
 
   PythonFusionBasePassCallbacks GetCallbacks() {
     PythonFusionBasePassCallbacks callbacks;
-    callbacks.create = [](const PythonPassDescriptor *pass_desc) -> void * {
+    callbacks.create = [](const PythonPassDescriptor *pass_desc) -> void* {
       if (pass_desc == nullptr) {
         return nullptr;
       }
