@@ -14,17 +14,34 @@
 
 本文档中的“const 元信息”是指针对每一个 const 单独记录的一组描述信息。它本身不是权重数据，也不是设备地址，而是后续打包、加载和地址映射都要依赖的静态描述数据。
 
-在本方案中，`constants.json` 中 consts 条目的组织形式如下：
+在本方案中，`constants.json` 中 consts 条目的组织形式，分两种大的场景，具体如下：
 
+1. 内置权重场景：
 ```json
 {
   "weight_size": 381634,
   "consts": {
       "const_0": {
+          "op_name": "",
+          "file_name": "",
+          "index": 0,
+          "external": "INTERNAL",
+          "offset": 0,
+          "size": 1024
+       }
+   }
+}
+```
+2.外置权重场景：
+
+```json
+{
+  "consts": {
+      "const_0": {
           "op_name": "fc1_weight",
           "file_name": "constant_0",
           "index": 0,
-          "external": "INTERNAL",
+          "external": "COMBINED",
           "offset": 0,
           "size": 1024
        }
