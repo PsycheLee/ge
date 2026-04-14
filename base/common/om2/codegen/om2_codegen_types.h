@@ -204,7 +204,7 @@ struct ArgsTableSemantic {
   std::vector<std::vector<uint64_t>> host_args_offsets;
 };
 
-struct Om2Document {
+struct Om2CodegenModel {
   std::string model_name;
   RuntimeResourceSemantic runtime;
   ModelIoSemantic model_io;

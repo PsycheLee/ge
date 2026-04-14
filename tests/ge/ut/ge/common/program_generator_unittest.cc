@@ -11,7 +11,7 @@
 #include <gtest/gtest.h>
 #include "common/om2/codegen/ast/ast_context.h"
 #include "common/om2/codegen/program_generator.h"
-#include "common/om2/codegen/om2_document_builder.h"
+#include "common/om2/codegen/om2_codegen_model_builder.h"
 #include "framework/common/taskdown_common.h"
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_runtime_stub/include/faker/ge_model_builder.h"
@@ -345,22 +345,22 @@ ProgramGenerator CreateProgramGenerator(GeRootModelPtr &ge_root_model) {
   const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   if (name_to_ge_model.empty()) {
     ADD_FAILURE() << "[OM2] No subgraphs found in ge_root_model";
-    return ProgramGenerator(ast, {}, Om2Document());
+    return ProgramGenerator(ast, {}, Om2CodegenModel());
   }
   const auto &ge_model = name_to_ge_model.begin()->second;
-  std::vector<TaskCodeHandlerPtr> task_code_handlers;
-  Om2Document om2_doc;
-  if (Om2DocumentBuilder::CreateTaskCodeHandlers(ge_model, ast, task_code_handlers, om2_doc) != SUCCESS) {
+  std::vector<TaskCodeBuilderPtr> task_code_builders;
+  Om2CodegenModel codegen_model;
+  if (Om2CodegenModelBuilder::CreateTaskCodeBuilders(ge_model, ast, task_code_builders, codegen_model) != SUCCESS) {
     ADD_FAILURE() << "[OM2] Failed to create task code handlers";
-    return ProgramGenerator(ast, {}, Om2Document());
+    return ProgramGenerator(ast, {}, Om2CodegenModel());
   }
-  Om2DocumentBuilder builder;
+  Om2CodegenModelBuilder builder;
   Om2ConstMetas const_metas;
-  if (builder.Build(ge_model, task_code_handlers, om2_doc, const_metas) != SUCCESS) {
-    ADD_FAILURE() << "[OM2] Failed to build om2 document";
-    return ProgramGenerator(ast, {}, Om2Document());
+  if (builder.Build(ge_model, task_code_builders, codegen_model, const_metas) != SUCCESS) {
+    ADD_FAILURE() << "[OM2] Failed to build om2 codegen model";
+    return ProgramGenerator(ast, {}, Om2CodegenModel());
   }
-  return ProgramGenerator(ast, task_code_handlers, om2_doc);
+  return ProgramGenerator(ast, task_code_builders, codegen_model);
 }
 
 const std::map<GeneratedFileIndex, std::string> kGeneratedFileNames = {

@@ -11,11 +11,11 @@
 #include "program_generator.h"
 #include "common/om2/codegen/ast/ast_nodes.h"
 #include "common/om2/codegen/emitter/cpp_emitter.h"
-#include "common/om2/codegen/handler/file_code_handler/args_manager_file_code_handler.h"
-#include "common/om2/codegen/handler/file_code_handler/interface_file_code_handler.h"
-#include "common/om2/codegen/handler/file_code_handler/kernel_reg_file_code_handler.h"
-#include "common/om2/codegen/handler/file_code_handler/load_and_run_file_code_handler.h"
-#include "common/om2/codegen/handler/file_code_handler/resources_file_code_handler.h"
+#include "common/om2/codegen/file_code_generator/args_manager_file_code_generator.h"
+#include "common/om2/codegen/file_code_generator/interface_file_code_generator.h"
+#include "common/om2/codegen/file_code_generator/kernel_reg_file_code_generator.h"
+#include "common/om2/codegen/file_code_generator/load_and_run_file_code_generator.h"
+#include "common/om2/codegen/file_code_generator/resources_file_code_generator.h"
 #include "common/om2/codegen/om2_codegen_utils.h"
 #include "framework/common/debug/ge_log.h"
 
@@ -43,7 +43,7 @@ Status ProgramGenerator::GenerateProgram(Om2CodePrinter &code_printer) {
 }
 
 Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
-  InterfaceFileCodeHandler interface_handler(ast_);
+  InterfaceFileCodeGenerator interface_handler(ast_);
   auto *translation_unit = ast_.File({
       ast_.Include("iostream", IncludeDecl::Kind::kAngle),
       ast_.Include("cstddef", IncludeDecl::Kind::kAngle),
@@ -68,8 +68,8 @@ Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
       ast_.StablePart(StablePartId::kInterfaceMacros),
       ast_.StablePart(StablePartId::kInterfacePointerHelpers),
       ast_.Namespace("om2", {
-          ast_.Field("constexpr int32_t", "INPUT_NUM", static_cast<int>(om2_doc_.model_io.input_count)),
-          ast_.Field("constexpr int32_t", "OUTPUT_NUM", static_cast<int>(om2_doc_.model_io.output_count)),
+          ast_.Field("constexpr int32_t", "INPUT_NUM", static_cast<int>(codegen_model_.model_io.input_count)),
+          ast_.Field("constexpr int32_t", "OUTPUT_NUM", static_cast<int>(codegen_model_.model_io.output_count)),
           interface_handler.BuildOm2ModelHandleAlias(),
           interface_handler.BuildBinDataInfoStruct(),
           interface_handler.BuildAicpuParamHeadStruct(),
@@ -77,7 +77,7 @@ Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
           interface_handler.BuildArgsInfoStruct(),
           ast_.StablePart(StablePartId::kScopeGuard, StablePartPlacement::kNamespace),
           interface_handler.BuildOm2ArgsTableClass(),
-          interface_handler.BuildOm2ModelClass(om2_doc_),
+          interface_handler.BuildOm2ModelClass(codegen_model_),
       }),
       ast_.ExternBlock("C", interface_handler.BuildExternalApiDecls()),
   });
@@ -86,21 +86,21 @@ Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
 }
 
 Status ProgramGenerator::GenerateResourcesSource(Om2CodePrinter &code_printer) {
-  ResourcesFileCodeHandler resources_handler(ast_);
+  ResourcesFileCodeGenerator resources_handler(ast_);
   std::vector<DeclNode *> resources_items = {
-      resources_handler.BuildOm2ModelConstructor(om2_doc_),
+      resources_handler.BuildOm2ModelConstructor(codegen_model_),
       resources_handler.BuildOm2ModelDestructor(),
-      resources_handler.BuildInitResourcesMethod(om2_doc_, task_code_handler_list_),
-      resources_handler.BuildReleaseResourcesMethod(om2_doc_),
+      resources_handler.BuildInitResourcesMethod(codegen_model_, task_code_builder_list_),
+      resources_handler.BuildReleaseResourcesMethod(codegen_model_),
   };
-  if (om2_doc_.runtime.has_label_switch) {
+  if (codegen_model_.runtime.has_label_switch) {
     resources_items.push_back(ast_.StablePart(StablePartId::kCreateLabelListForLabelSwitch));
   }
-  if (om2_doc_.runtime.has_label_goto) {
+  if (codegen_model_.runtime.has_label_goto) {
     resources_items.push_back(ast_.StablePart(StablePartId::kCreateLabelListForLabelGotoEx));
   }
   auto *translation_unit = ast_.File({
-      ast_.Include(om2_doc_.model_name + "_interface.h"),
+      ast_.Include(codegen_model_.model_name + "_interface.h"),
       ast_.Space(),
       ast_.Namespace("om2", resources_items),
   });
@@ -110,12 +110,12 @@ Status ProgramGenerator::GenerateResourcesSource(Om2CodePrinter &code_printer) {
 }
 
 Status ProgramGenerator::GenerateArgsManagerSource(Om2CodePrinter &code_printer) {
-  ArgsManagerFileCodeHandler args_manager_handler(ast_);
+  ArgsManagerFileCodeGenerator args_manager_handler(ast_);
   auto *translation_unit = ast_.File({
-      ast_.Include(om2_doc_.model_name + "_interface.h"),
+      ast_.Include(codegen_model_.model_name + "_interface.h"),
       ast_.Space(),
       ast_.Namespace("om2", {
-          args_manager_handler.BuildInitMethod(om2_doc_),
+          args_manager_handler.BuildInitMethod(codegen_model_),
           args_manager_handler.BuildDestructor(),
           args_manager_handler.BuildGetArgsInfoMethod(),
           args_manager_handler.BuildGetDevArgAddrMethod(),
@@ -130,7 +130,7 @@ Status ProgramGenerator::GenerateArgsManagerSource(Om2CodePrinter &code_printer)
 }
 
 Status ProgramGenerator::GenerateKernelRegSource(Om2CodePrinter &code_printer) {
-  KernelRegFileCodeHandler kernel_reg_handler(ast_);
+  KernelRegFileCodeGenerator kernel_reg_handler(ast_);
   std::vector<DeclNode *> anonymous_items = {
       ast_.Field("constexpr uint32_t", "kMaxJsonFileLen", ast_.UInt(512)),
       kernel_reg_handler.BuildBinaryBufferStruct(),
@@ -145,10 +145,10 @@ Status ProgramGenerator::GenerateKernelRegSource(Om2CodePrinter &code_printer) {
       kernel_reg_handler.BuildRegisterCustAicpuKernel(),
   };
   auto *translation_unit = ast_.File({
-      ast_.Include(om2_doc_.model_name + "_interface.h"),
+      ast_.Include(codegen_model_.model_name + "_interface.h"),
       ast_.Namespace("om2", {
           ast_.Namespace("", anonymous_items),
-          kernel_reg_handler.BuildRegisterKernels(om2_doc_),
+          kernel_reg_handler.BuildRegisterKernels(codegen_model_),
       }),
   });
   GE_ASSERT_SUCCESS(EmitFile(GeneratedFileIndex::kKernelRegistryFile, translation_unit, code_printer));
@@ -157,15 +157,15 @@ Status ProgramGenerator::GenerateKernelRegSource(Om2CodePrinter &code_printer) {
 }
 
 Status ProgramGenerator::GenerateLoadAndRunSource(Om2CodePrinter &code_printer) {
-  LoadAndRunFileCodeHandler load_and_run_handler(ast_);
+  LoadAndRunFileCodeGenerator load_and_run_handler(ast_);
   auto *translation_unit = ast_.File({
-      ast_.Include(om2_doc_.model_name + "_interface.h"),
+      ast_.Include(codegen_model_.model_name + "_interface.h"),
       ast_.Space(),
       ast_.Namespace("om2", {
-          ast_.Namespace("", load_and_run_handler.BuildAnonymousNamespaceItems(om2_doc_, task_code_handler_list_)),
-          load_and_run_handler.BuildLoadMethod(om2_doc_, task_code_handler_list_),
-          load_and_run_handler.BuildRunAsyncMethod(om2_doc_),
-          load_and_run_handler.BuildRunMethod(om2_doc_),
+          ast_.Namespace("", load_and_run_handler.BuildAnonymousNamespaceItems(codegen_model_, task_code_builder_list_)),
+          load_and_run_handler.BuildLoadMethod(codegen_model_, task_code_builder_list_),
+          load_and_run_handler.BuildRunAsyncMethod(codegen_model_),
+          load_and_run_handler.BuildRunMethod(codegen_model_),
       }),
       ast_.StablePart(StablePartId::kLoadAndRunExternalApis),
   });
@@ -175,7 +175,7 @@ Status ProgramGenerator::GenerateLoadAndRunSource(Om2CodePrinter &code_printer) 
 }
 
 Status ProgramGenerator::GenerateMakeFile(Om2CodePrinter &code_printer) {
-  const std::string model_name = om2_doc_.model_name;
+  const std::string model_name = codegen_model_.model_name;
   const std::string lib_name = model_name + "_om2";
   std::string cmakelists_content = R"(CANN_ROOT ?= $(ASCEND_HOME_PATH)
 USE_STUB_LIB ?= 0

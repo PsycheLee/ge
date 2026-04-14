@@ -15,9 +15,9 @@
 #include <string>
 #include <unordered_set>
 #include <vector>
-#include "common/om2/codegen/handler/task_code_handler_factory.h"
+#include "common/om2/codegen/task_code_builder_factory.h"
 #include "common/om2/codegen/om2_codegen_types.h"
-#include "common/om2/codegen/handler/task_code_handler/task_code_handler.h"
+#include "common/om2/codegen/task_code_builder/task_code_builder.h"
 #include "common/om2/codegen/ast/ast_build_context.h"
 #include "common/om2/codegen/om2_code_printer.h"
 #include "framework/common/ge_inner_error_codes.h"
@@ -27,9 +27,9 @@ namespace ge {
 
 class ProgramGenerator {
  public:
-  ProgramGenerator(AstBuildContext &ast, const std::vector<TaskCodeHandlerPtr> &task_code_handlers,
-                   const Om2Document &om2_doc)
-      : ast_(ast), task_code_handler_list_(task_code_handlers), om2_doc_(om2_doc) {}
+  ProgramGenerator(AstBuildContext &ast, const std::vector<TaskCodeBuilderPtr> &task_code_builders,
+                   const Om2CodegenModel &codegen_model)
+      : ast_(ast), task_code_builder_list_(task_code_builders), codegen_model_(codegen_model) {}
   Status GenerateProgram(Om2CodePrinter &code_printer);
 
  private:
@@ -41,9 +41,9 @@ class ProgramGenerator {
   Status GenerateMakeFile(Om2CodePrinter &code_printer);
 
   AstBuildContext &ast_;
-  std::vector<TaskCodeHandlerPtr> task_code_handler_list_;
+  std::vector<TaskCodeBuilderPtr> task_code_builder_list_;
   uint64_t args_table_index_ = 0U;
-  Om2Document om2_doc_;
+  Om2CodegenModel codegen_model_;
 };
 }  // namespace ge
 
