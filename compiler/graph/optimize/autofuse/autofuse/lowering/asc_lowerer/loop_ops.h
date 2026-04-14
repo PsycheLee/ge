@@ -1110,13 +1110,13 @@ class StoreConv2DOp : public LoopOp {
   }
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
-    std::stringstream ss;
-    ss << Type() << "(\"";
-    ss << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
-    ss << loop::StrJoin(var_names) << ", strides=[" << loop::StrJoin(attrs_.strides) << "], "
+    std::stringstream ss_conv;
+    ss_conv << Type() << "(\"";
+    ss_conv << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
+    ss_conv << loop::StrJoin(var_names) << ", strides=[" << loop::StrJoin(attrs_.strides) << "], "
        << "pads=[" << loop::StrJoin(attrs_.pads) << "], dilations=[" << loop::StrJoin(attrs_.dilations) << "], "
        << "groups=" << attrs_.groups << ", padding=" << attrs_.padding << ")";
-    return ss.str();
+    return ss_conv.str();
   }
 
   graphStatus RealizeImpl() override;

@@ -1181,28 +1181,8 @@ graphStatus BatchLowerMatMul(const NodePtr &node) {
   return InnerLowerMatMul(node, true);
 }
 
-graphStatus LowerConv2D(const NodePtr &node) {
-  const auto x_anchor = node->GetInDataAnchor(0);
-  const auto w_anchor = node->GetInDataAnchor(1);
-  GE_ASSERT_NOTNULL(x_anchor);
-  GE_ASSERT_NOTNULL(w_anchor);
-
-  std::vector<Expression> x_dims;
-  auto ret = loop::GetBufferShape(x_anchor, x_dims);
-  LOWERING_WARN_RECORD_REASON((ret == GRAPH_SUCCESS),
-    node, "Failed to get input x shape");
-  LOWERING_WARN_RECORD_REASON((x_dims.size() == 4U), node, "Conv2D input x must be 4D (NHWC)");
-
-  std::vector<Expression> w_dims;
-  ret = loop::GetBufferShape(w_anchor, w_dims);
-  LOWERING_WARN_RECORD_REASON((ret == GRAPH_SUCCESS),
-    node, "Failed to get filter shape");
-  LOWERING_WARN_RECORD_REASON((w_dims.size() == 4U), node, "Conv2D filter must be 4D (HWCN)");
-
-  Conv2DAttr conv2d_attr;
-  auto op_desc = node->GetOpDesc();
-  GE_ASSERT_NOTNULL(op_desc);
-
+namespace {
+void BuildConv2DAttr(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
   std::vector<int64_t> strides;
   if (AttrUtils::GetListInt(op_desc, "strides", strides)) {
     conv2d_attr.strides = strides;
@@ -1261,6 +1241,32 @@ graphStatus LowerConv2D(const NodePtr &node) {
   bool enable_hf32 = false;
   (void)AttrUtils::GetBool(op_desc, "enable_hf32", enable_hf32);
   conv2d_attr.enable_hf32 = enable_hf32;
+}
+}  // anonymous namespace
+
+graphStatus LowerConv2D(const NodePtr &node) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto w_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(w_anchor);
+
+  std::vector<Expression> x_dims;
+  auto ret = loop::GetBufferShape(x_anchor, x_dims);
+  LOWERING_WARN_RECORD_REASON((ret == GRAPH_SUCCESS),
+    node, "Failed to get input x shape");
+  LOWERING_WARN_RECORD_REASON((x_dims.size() == 4U), node, "Conv2D input x must be 4D (NHWC)");
+
+  std::vector<Expression> w_dims;
+  ret = loop::GetBufferShape(w_anchor, w_dims);
+  LOWERING_WARN_RECORD_REASON((ret == GRAPH_SUCCESS),
+    node, "Failed to get filter shape");
+  LOWERING_WARN_RECORD_REASON((w_dims.size() == 4U), node, "Conv2D filter must be 4D (HWCN)");
+
+  Conv2DAttr conv2d_attr;
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+
+  BuildConv2DAttr(op_desc, conv2d_attr);
 
   auto bias_index = op_desc->GetInputIndexByName("bias");
   if (bias_index >= 0) {
