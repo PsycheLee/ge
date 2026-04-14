@@ -109,7 +109,6 @@ static graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context, co
   output_shape->Clear();
 
   size_t x_dim_num = x_shape.GetDimNum();
-  int64_t indexed_sizes_num = sizes_value.size();
 
   // 检查索引维度是否连续
   if (!AreIndicesContiguous(sizes_value)) {
