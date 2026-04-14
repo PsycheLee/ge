@@ -248,6 +248,10 @@ void PluginManager::SetCustomOpLibPath(const std::string &custom_op_Lib_path) {
   custom_op_lib_path_ = custom_op_Lib_path;
 }
 
+std::string PluginManager::GetCustomOpLibPath() {
+  return custom_op_lib_path_;
+}
+
 void PluginManager::GetPluginPathFromCustomOppPath(const std::string &sub_path, std::string &plugin_path) {
   plugin_path = "";
   if (custom_op_lib_path_.empty()) {

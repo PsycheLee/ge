@@ -1162,6 +1162,41 @@ void LoadModelParserLib(std::string caffe_parser_path) {
   return;
 }
 
+void GetCustomOpSoLibs(std::vector<std::string> &fileList) {
+  const auto path_str = PluginManager::GetCustomOpLibPath();
+  if (path_str.empty()) {
+    GELOGI("Custom op lib path is empty, skip loading custom op so from op_graph.");
+    return;
+  }
+  // 获取当前环境的 os 和 cpu 信息
+  std::string host_os;
+  std::string host_cpu;
+  PluginManager::GetCurEnvPackageOsAndCpuType(host_os, host_cpu);
+  GELOGI("Current host os is %s, cpu is %s.", host_os.c_str(), host_cpu.c_str());
+  if (host_os.empty() || host_cpu.empty()) {
+    GELOGW("Failed to get current environment os or cpu type, host_os: %s, host_cpu: %s.", host_os.c_str(),
+           host_cpu.c_str());
+    return;
+  }
+  // 按照:切分自定义算子库路径，支持多个路径
+  std::vector<std::string> custom_op_lib_paths = StringUtils::Split(path_str, ':');
+  for (const auto &custom_op_lib_path : custom_op_lib_paths) {
+    if (custom_op_lib_path.empty()) {
+      continue;
+    }
+    // 加载custom_op_lib_path/op_graph/lib/host_os/host_cpu/下的所有so文件
+    std::string custom_op_so_path = custom_op_lib_path + "/op_graph/lib/" + host_os + "/" + host_cpu + "/";
+    std::vector<std::string> so_files;
+    PluginManager::GetFileListWithSuffix(custom_op_so_path, ".so", so_files);
+    if (so_files.empty()) {
+      GELOGW("No so file found in custom op lib path: %s.", custom_op_so_path.c_str());
+    } else {
+      GELOGI("Find %zu so files in custom op lib path: %s.", so_files.size(), custom_op_so_path.c_str());
+      fileList.insert(fileList.end(), so_files.begin(), so_files.end());
+    }
+  }
+}
+
 void LoadCustomOpLib(bool need_load_ops_plugin) {
   std::string plugin_path;
   GetCustomOpPath(plugin_path);
@@ -1171,6 +1206,9 @@ void LoadCustomOpLib(bool need_load_ops_plugin) {
 
   // whether there are files in the plugin so path
   GetPluginSoFileList(plugin_path, fileList, caffe_parser_path);
+
+  // 增加获取自定义算子op_graph目录中的 so 文件
+  GetCustomOpSoLibs(fileList);
 
   // no file
   if (fileList.empty() && caffe_parser_path.empty()) {
