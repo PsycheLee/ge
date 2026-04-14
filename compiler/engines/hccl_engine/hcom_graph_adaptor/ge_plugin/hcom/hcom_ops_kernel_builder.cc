@@ -34,7 +34,6 @@
 #include "acl/acl_rt.h"
 #include "mmpa/mmpa_api.h"
 
-
 using namespace std;
 
 namespace {
@@ -1938,10 +1937,6 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set rank_size[%d] failed.", ret, rankSize),
       ret);
-
-  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
-  HCCL_INFO("GetCountFromOpDesc count[%d]", count);
-  
   ret = HcomOpUtils::GetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
   HCCL_INFO("GetAccuracyCountFromOpDesc count[%d]", count);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
