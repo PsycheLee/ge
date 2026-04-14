@@ -338,7 +338,7 @@ static bool BuildOfflineAutofuseSoBinsForModelHelperUt(OmFileLoadHelper &load_he
 struct CrossModeCustomOppPathsForModelHelperUt {
   std::string custom_opp_path;
   std::string target_graph_so_path;
-  std::string non_target_proto_so_path;
+  std::string non_target_graph_so_path;
 };
 
 static bool ResolveCrossModeTargetEnvForModelHelperUt(std::string &current_env_os, std::string &current_env_cpu,
