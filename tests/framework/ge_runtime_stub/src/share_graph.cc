@@ -13477,4 +13477,64 @@ ComputeGraphPtr ShareGraph::BuildCaseWithNestedPartitionedCall() {
   (void)main_graph->AddSubGraph(batch2);
   return main_graph;
 }
+
+/**
+ *       netoutput
+ *          |
+ *         add
+ *         /  \
+ *    reshape  refnode1
+ *      |    \   |
+ *     data1  data2
+ */
+ge::ComputeGraphPtr ShareGraph::BuildAssignReshapeAddGraph() {
+  auto fake_ref = OP_CFG("FakeRef")
+                       .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, -1 - 1, -1})
+                       .InNames({"ref"})
+                       .OutNames({"ref"})
+                       .Attr(ge::ATTR_NAME_REFERENCE, true)
+                       .Build("refnode1");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("reshape1", "Reshape")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
+	  CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("reshape1", "Reshape"));
+	  CHAIN(NODE("data2", "Data")->NODE(fake_ref)->EDGE(0, 1)->NODE("add1", "add"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(data1->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(data2->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto reshape1 = graph->FindNode("reshape1");
+  SetNoStorage(reshape1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1});
+  reshape1->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
+  reshape1->GetOpDesc()->AppendIrInput("x", kIrInputRequired);
+  reshape1->GetOpDesc()->AppendIrInput("shape", kIrInputRequired);
+  auto &name_index = reshape1->GetOpDesc()->MutableAllInputName();
+  name_index.clear();
+  name_index["x"] = 0;
+  name_index["shape"] = 1;
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1});
+
+  auto ref_op = graph->FindNode("refnode1");
+  SetNoStorage(ref_op->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1});
+
+  auto net_output = graph->FindNode("NetOutput");
+  SetNoStorage(net_output->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1});
+  net_output->GetOpDesc()->SetSrcName({"add"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
 }  // namespace gert
