@@ -794,14 +794,14 @@ TEST_F(TensorUT, GeTensorDesc2TensorDesc_expand_dims_rule) {
 }
 
 TEST_F(TensorUT, GetPaddingSize_ReturnsValidValue) {
-  const int64_t padding_size = TensorUtils::GetPaddingSize();
+  const int64_t padding_size = TensorUtilsEx::GetPaddingSize();
   EXPECT_GE(padding_size, 0);
   EXPECT_LE(padding_size, 32);
 }
 
 TEST_F(TensorUT, GetPaddingSize_ReturnsCachedValue) {
-  const int64_t first = TensorUtils::GetPaddingSize();
-  const int64_t second = TensorUtils::GetPaddingSize();
+  const int64_t first = TensorUtilsEx::GetPaddingSize();
+  const int64_t second = TensorUtilsEx::GetPaddingSize();
   EXPECT_EQ(first, second);
 }
 }  // namespace ge
