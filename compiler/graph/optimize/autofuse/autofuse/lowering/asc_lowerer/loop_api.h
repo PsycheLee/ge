@@ -144,8 +144,9 @@ LoopVar Load(const ge::InDataAnchorPtr &src);
 LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params,
     const ge::InDataAnchorPtr &indices, int64_t axis, bool negative_index_support);
 KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src);
+KernelBox StoreReshape(const ge::OutDataAnchorPtr &dst, const LoopVar &src);
 KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const LoopVar &src,
-                         const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis);
+                          const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis);
 KernelBox StoreConcat(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
                       size_t concat_dim);
 KernelBox StorePack(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
