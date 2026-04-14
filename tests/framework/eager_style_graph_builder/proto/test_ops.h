@@ -1117,6 +1117,48 @@ REG_OP(Swish)
     .ATTR(scale, Float, 1.0)
     .OP_END_FACTORY_REG(Swish)
 
+REG_OP(Sin)
+    .INPUT(x, TensorType::UnaryDataType())
+    .OUTPUT(y, TensorType::UnaryDataType())
+    .OP_END_FACTORY_REG(Sin)
+
+REG_OP(MaskedFill)
+    .INPUT(x, TensorType({DT_FLOAT, DT_BF16, DT_FLOAT16, DT_INT8, DT_INT32, DT_INT64, DT_BOOL}))
+    .INPUT(mask, TensorType({DT_BOOL}))
+    .INPUT(value, TensorType({DT_FLOAT, DT_BF16, DT_FLOAT16, DT_INT8, DT_INT32, DT_INT64, DT_BOOL}))
+    .OUTPUT(y, TensorType({DT_FLOAT, DT_BF16, DT_FLOAT16, DT_INT8, DT_INT32, DT_INT64, DT_BOOL}))
+    .OP_END_FACTORY_REG(MaskedFill)
+
+REG_OP(Ceil)
+    .INPUT(x, TensorType({FloatingDataType, DT_BF16}))
+    .OUTPUT(y, TensorType({FloatingDataType, DT_BF16}))
+    .OP_END_FACTORY_REG(Ceil)
+
+REG_OP(LayerNormV4)
+    .INPUT(x, "T1")
+    .INPUT(normalized_shape, "T2")
+    .OPTIONAL_INPUT(gamma, "T3")
+    .OPTIONAL_INPUT(beta, "T4")
+    .OUTPUT(y, "T5")
+    .OUTPUT(mean, "T6")
+    .OUTPUT(rstd, "T6")
+    .ATTR(epsilon, Float, 0.00001f)
+    .DATATYPE(T1, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16}))
+    .DATATYPE(T2, TensorType({DT_INT32, DT_INT64}))
+    .DATATYPE(T3, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16}))
+    .DATATYPE(T4, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16}))
+    .DATATYPE(T5, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16}))
+    .DATATYPE(T6, TensorType({DT_FLOAT, DT_FLOAT16, DT_BF16}))
+    .OP_END_FACTORY_REG(LayerNormV4)
+
+REG_OP(Index)
+    .INPUT(x, TensorType::BasicType())
+    .INPUT(indexed_sizes, TensorType({DT_INT64}))
+    .INPUT(indexed_strides, TensorType({DT_INT64}))
+    .DYNAMIC_INPUT(indices, TensorType({DT_INT64, DT_INT32}))
+    .OUTPUT(y, TensorType::BasicType())
+    .OP_END_FACTORY_REG(Index)
+    
 }  // namespace ge 
 
 #endif  // GE_TESTS_FRAMEWORK_ESB_TEST_OPS_H_
