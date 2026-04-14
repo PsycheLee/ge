@@ -329,11 +329,12 @@ set_target_properties(g1_om2 PROPERTIES
 
 std::string MakeConstantsConfigJson() {
   return R"({
-    "weight_size": 16,
+    "internal_weight_size": 16,
     "consts": {
       "fc1_weight": {
+        "file_name": "",
         "index": 0,
-        "external": "INTERNAL",
+        "type": "INTERNAL",
         "offset": 0,
         "size": 16,
         "op_name": "fc1_weight"
@@ -344,12 +345,12 @@ std::string MakeConstantsConfigJson() {
 
 std::string MakeIndividualConstantsConfigJson() {
   return R"({
-    "weight_size": 0,
+    "internal_weight_size": 0,
     "consts": {
       "fc1_weight": {
         "file_name": "fc.bin",
         "index": 0,
-        "external": "INDIVIDUAL",
+        "type": "INDIVIDUAL",
         "offset": 1,
         "size": 2,
         "op_name": "fc1_weight"
@@ -358,13 +359,14 @@ std::string MakeIndividualConstantsConfigJson() {
   })";
 }
 
-std::string MakeIndividualConstantsConfigJsonWithoutWeightSize() {
+std::string MakeIndividualConstantsConfigJsonWithZeroInternalWeightSize() {
   return R"({
+    "internal_weight_size": 0,
     "consts": {
       "fc1_weight": {
         "file_name": "fc.bin",
         "index": 0,
-        "external": "INDIVIDUAL",
+        "type": "INDIVIDUAL",
         "offset": 1,
         "size": 2,
         "op_name": "fc1_weight"
@@ -375,12 +377,12 @@ std::string MakeIndividualConstantsConfigJsonWithoutWeightSize() {
 
 std::string MakeCombinedConstantsConfigJson() {
   return R"({
-    "weight_size": 0,
+    "internal_weight_size": 0,
     "consts": {
       "fc1_weight": {
         "file_name": "combined.bin",
         "index": 0,
-        "external": "COMBINED",
+        "type": "COMBINED",
         "offset": 1,
         "size": 2,
         "op_name": "fc1_weight"
@@ -391,11 +393,12 @@ std::string MakeCombinedConstantsConfigJson() {
 
 std::string MakeMixedConstantsConfigJson() {
   return R"({
-    "weight_size": 16,
+    "internal_weight_size": 16,
     "consts": {
       "fc0_weight": {
+        "file_name": "",
         "index": 0,
-        "external": "INTERNAL",
+        "type": "INTERNAL",
         "offset": 0,
         "size": 16,
         "op_name": "fc0_weight"
@@ -403,7 +406,7 @@ std::string MakeMixedConstantsConfigJson() {
       "fc1_weight": {
         "file_name": "mixed_fc.bin",
         "index": 1,
-        "external": "INDIVIDUAL",
+        "type": "INDIVIDUAL",
         "offset": 1,
         "size": 2,
         "op_name": "fc1_weight"
@@ -411,7 +414,7 @@ std::string MakeMixedConstantsConfigJson() {
       "fc2_weight": {
         "file_name": "mixed_combined.bin",
         "index": 2,
-        "external": "COMBINED",
+        "type": "COMBINED",
         "offset": 1,
         "size": 2,
         "op_name": "fc2_weight"
@@ -422,12 +425,12 @@ std::string MakeMixedConstantsConfigJson() {
 
 std::string MakeDuplicateIndividualConstantsConfigJson() {
   return R"({
-    "weight_size": 0,
+    "internal_weight_size": 0,
     "consts": {
       "fc1_weight": {
         "file_name": "duplicate_fc.bin",
         "index": 1,
-        "external": "INDIVIDUAL",
+        "type": "INDIVIDUAL",
         "offset": 1,
         "size": 2,
         "op_name": "fc1_weight"
@@ -435,7 +438,7 @@ std::string MakeDuplicateIndividualConstantsConfigJson() {
       "fc2_weight": {
         "file_name": "duplicate_fc.bin",
         "index": 2,
-        "external": "INDIVIDUAL",
+        "type": "INDIVIDUAL",
         "offset": 1,
         "size": 2,
         "op_name": "fc2_weight"
@@ -1212,12 +1215,12 @@ TEST_F(Om2ModelExecutorUt, get_mem_and_weight_size_from_file_ok) {
   EXPECT_EQ(weight_size, 16U);
 }
 
-TEST_F(Om2ModelExecutorUt, get_mem_and_weight_size_external_only_without_weight_size_ok) {
-  const std::string om2_file_path = PathUtils::Join({test_work_dir_, "external_only_without_weight_size.om2"});
+TEST_F(Om2ModelExecutorUt, get_mem_and_weight_size_external_only_with_zero_internal_weight_size_ok) {
+  const std::string om2_file_path = PathUtils::Join({test_work_dir_, "external_only_with_zero_internal_weight_size.om2"});
   ZipArchiveWriter zip_writer(om2_file_path);
   ASSERT_TRUE(zip_writer.IsMemFileOpened());
   const auto manifest = MakeManifestJson();
-  const auto constants_config = MakeIndividualConstantsConfigJsonWithoutWeightSize();
+  const auto constants_config = MakeIndividualConstantsConfigJsonWithZeroInternalWeightSize();
   const auto model_meta = MakeModelMetaJson();
   ASSERT_TRUE(zip_writer.WriteBytes("manifest.json", manifest.data(), manifest.size(), false));
   ASSERT_TRUE(zip_writer.WriteBytes("data/constants/model_0_constants_config.json",

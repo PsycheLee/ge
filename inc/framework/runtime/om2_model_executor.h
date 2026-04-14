@@ -57,9 +57,9 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
 
 VISIBILITY_EXPORT ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &model_data);
 VISIBILITY_EXPORT ge::Status GetOm2MemAndWeightSize(const std::string &model_path, size_t &work_size,
-                                                    size_t &weight_size);
+                                                    size_t &internal_weight_size);
 VISIBILITY_EXPORT ge::Status GetOm2MemAndWeightSize(const void *model_data, size_t model_size,
-                                                    size_t &work_size, size_t &weight_size);
+                                                    size_t &work_size, size_t &internal_weight_size);
 VISIBILITY_EXPORT std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data,
                                                                             const Om2ModelLoadArg &load_arg,
                                                                             ge::graphStatus &error_code);

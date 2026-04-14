@@ -244,36 +244,30 @@ void Om2PackageHelper::SetSaveMode(const bool val) {
 Status Om2PackageHelper::SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model,
                                        const size_t model_index, const std::vector<Om2ConstMeta> &const_metas) {
   GELOGI("[OM2] Begin to save model constants");
-  if (ge_model->GetWeightSize() > 0) {
+  bool is_all_internal_const = !const_metas.empty();
+  for (const auto &const_meta : const_metas) {
+    if (const_meta.type != "INTERNAL") {
+      is_all_internal_const = false;
+      break;
+    }
+  }
+  if (is_all_internal_const && (ge_model->GetWeightSize() > 0)) {
     const auto constant_file_name = FormatOm2Path("%s%s%zu", OM2_CONSTANTS_DIR, OM2_CONSTANTS_FILE_PREFIX, model_index);
     GE_ASSERT_TRUE(
         zip_writer->WriteBytes(constant_file_name, ge_model->GetWeightData(), ge_model->GetWeightSize(), false));
   }
 
   JsonFile json_file;
-  bool has_internal_const = false;
-  for (const auto &const_meta : const_metas) {
-    if (const_meta.external == "INTERNAL") {
-      has_internal_const = true;
-      break;
-    }
-  }
-  if (has_internal_const) {
-    json_file.Set("weight_size", ge_model->GetWeightSize());
-  }
+  json_file.Set("internal_weight_size", is_all_internal_const ? ge_model->GetWeightSize() : 0U);
   auto const_json_object = JsonFile::json::object();
   for (const auto &const_meta : const_metas) {
     JsonFile const_info;
     const_info.Set("index", const_meta.index);
-    const_info.Set("external", const_meta.external);
-    if (!const_meta.file_name.empty()) {
-      const_info.Set("file_name", const_meta.file_name);
-    }
+    const_info.Set("type", const_meta.type);
+    const_info.Set("file_name", const_meta.file_name);
     const_info.Set("offset", const_meta.offset);
     const_info.Set("size", const_meta.size);
-    if (!const_meta.op_name.empty()) {
-      const_info.Set("op_name", const_meta.op_name);
-    }
+    const_info.Set("op_name", const_meta.op_name);
     std::string const_key = const_meta.op_name.empty() ? const_meta.file_name : const_meta.op_name;
     if (const_key.empty()) {
       const_key = "constant_" + std::to_string(const_meta.index);

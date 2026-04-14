@@ -19,6 +19,7 @@
 #include "common/helper/om2/json_file.h"
 #include "common/model/ge_model.h"
 #include "file_utils.h"
+#include <algorithm>
 #include <gtest/gtest.h>
 #include <filesystem>
 #include <fstream>
@@ -281,7 +282,8 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
   ASSERT_NE(constants_config_buf, nullptr);
   const JsonFile constants_json(reinterpret_cast<const uint8_t *>(constants_config_buf.get()), constants_config_size);
   ASSERT_TRUE(constants_json.IsValid());
-  EXPECT_EQ(constants_json.Raw().at("weight_size"), JsonFile::json(401408));
+  EXPECT_EQ(constants_json.Raw().at("internal_weight_size"), JsonFile::json(401408));
+  EXPECT_FALSE(constants_json.Raw().contains("weight_size"));
   ASSERT_TRUE(constants_json.Raw().contains("consts"));
   const auto &consts = constants_json.Raw().at("consts");
   ASSERT_TRUE(consts.is_object());
@@ -289,13 +291,17 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
   ASSERT_TRUE(consts.contains("constant_0"));
   ASSERT_TRUE(consts.contains("constant_1"));
   EXPECT_EQ(consts.at("constant_0").at("index"), JsonFile::json(0));
-  EXPECT_EQ(consts.at("constant_0").at("external"), JsonFile::json("INTERNAL"));
-  EXPECT_FALSE(consts.at("constant_0").contains("file_name"));
+  EXPECT_EQ(consts.at("constant_0").at("type"), JsonFile::json("INTERNAL"));
+  EXPECT_FALSE(consts.at("constant_0").contains("external"));
+  EXPECT_EQ(consts.at("constant_0").at("file_name"), JsonFile::json(""));
+  EXPECT_EQ(consts.at("constant_0").at("op_name"), JsonFile::json(""));
   EXPECT_EQ(consts.at("constant_0").at("offset"), JsonFile::json(0));
   EXPECT_EQ(consts.at("constant_0").at("size"), JsonFile::json(200704));
   EXPECT_EQ(consts.at("constant_1").at("index"), JsonFile::json(1));
-  EXPECT_EQ(consts.at("constant_1").at("external"), JsonFile::json("INTERNAL"));
-  EXPECT_FALSE(consts.at("constant_1").contains("file_name"));
+  EXPECT_EQ(consts.at("constant_1").at("type"), JsonFile::json("INTERNAL"));
+  EXPECT_FALSE(consts.at("constant_1").contains("external"));
+  EXPECT_EQ(consts.at("constant_1").at("file_name"), JsonFile::json(""));
+  EXPECT_EQ(consts.at("constant_1").at("op_name"), JsonFile::json(""));
   EXPECT_EQ(consts.at("constant_1").at("offset"), JsonFile::json(200704));
   EXPECT_EQ(consts.at("constant_1").at("size"), JsonFile::json(200704));
 }
@@ -327,17 +333,19 @@ TEST_F(Om2PackageHelperUt, SaveConstants_Ok_SkipEmptyFileName) {
   ASSERT_NE(constants_config_buf, nullptr);
   const JsonFile constants_json(reinterpret_cast<const uint8_t *>(constants_config_buf.get()), constants_config_size);
   ASSERT_TRUE(constants_json.IsValid());
-  EXPECT_EQ(constants_json.Raw().at("weight_size"), JsonFile::json(16));
+  EXPECT_EQ(constants_json.Raw().at("internal_weight_size"), JsonFile::json(0));
+  EXPECT_FALSE(constants_json.Raw().contains("weight_size"));
   ASSERT_TRUE(constants_json.Raw().contains("consts"));
   const auto &consts = constants_json.Raw().at("consts");
   ASSERT_TRUE(consts.contains("constant_0"));
   const auto &internal_const = consts.at("constant_0");
-  EXPECT_EQ(internal_const.at("external"), JsonFile::json("INTERNAL"));
-  EXPECT_FALSE(internal_const.contains("file_name"));
+  EXPECT_EQ(internal_const.at("type"), JsonFile::json("INTERNAL"));
+  EXPECT_EQ(internal_const.at("file_name"), JsonFile::json(""));
+  EXPECT_EQ(internal_const.at("op_name"), JsonFile::json(""));
 
   ASSERT_TRUE(consts.contains("file_const"));
   const auto &file_const = consts.at("file_const");
-  EXPECT_EQ(file_const.at("external"), JsonFile::json("COMBINED"));
+  EXPECT_EQ(file_const.at("type"), JsonFile::json("COMBINED"));
   EXPECT_EQ(file_const.at("file_name"), JsonFile::json("weight_combined.bin"));
 }
 
@@ -363,6 +371,9 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithFileConstMeta) {
   const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
   RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
   ASSERT_TRUE(archive.IsGood());
+  const auto file_names = archive.ListFiles();
+  EXPECT_EQ(std::find(file_names.begin(), file_names.end(), "fake_fileconst/data/constants/constant_0"),
+            file_names.end());
 
   size_t constants_config_size = 0;
   const auto constants_config_buf =
@@ -370,6 +381,8 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithFileConstMeta) {
   ASSERT_NE(constants_config_buf, nullptr);
   const JsonFile constants_json(reinterpret_cast<const uint8_t *>(constants_config_buf.get()), constants_config_size);
   ASSERT_TRUE(constants_json.IsValid());
+  EXPECT_EQ(constants_json.Raw().at("internal_weight_size"), JsonFile::json(0));
+  EXPECT_FALSE(constants_json.Raw().contains("weight_size"));
   ASSERT_TRUE(constants_json.Raw().contains("consts"));
   const auto &consts = constants_json.Raw().at("consts");
   ASSERT_TRUE(consts.is_object());
@@ -379,15 +392,16 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithFileConstMeta) {
 
   const auto &internal_const = consts.at("constant_1");
   EXPECT_EQ(internal_const.at("index"), JsonFile::json(1));
-  EXPECT_EQ(internal_const.at("external"), JsonFile::json("INTERNAL"));
-  EXPECT_FALSE(internal_const.contains("file_name"));
+  EXPECT_EQ(internal_const.at("type"), JsonFile::json("INTERNAL"));
+  EXPECT_EQ(internal_const.at("file_name"), JsonFile::json(""));
+  EXPECT_EQ(internal_const.at("op_name"), JsonFile::json(""));
   EXPECT_EQ(internal_const.at("offset"), JsonFile::json(0));
   EXPECT_EQ(internal_const.at("size"), JsonFile::json(200704));
 
   const auto &file_const = consts.at("data2");
   EXPECT_EQ(file_const.at("op_name"), JsonFile::json("data2"));
   EXPECT_EQ(file_const.at("index"), JsonFile::json(0));
-  EXPECT_EQ(file_const.at("external"), JsonFile::json("COMBINED"));
+  EXPECT_EQ(file_const.at("type"), JsonFile::json("COMBINED"));
   EXPECT_EQ(file_const.at("file_name"), JsonFile::json("weight_combined.bin"));
   EXPECT_EQ(file_const.at("offset"), JsonFile::json(64));
   EXPECT_EQ(file_const.at("size"), JsonFile::json(200704));

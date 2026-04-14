@@ -724,7 +724,7 @@ TEST_F(Om2CodegenModelBuilderUt, BuildConstInputs_FollowsTaskOrder_Ok) {
     EXPECT_EQ(doc.const_inputs[i].const_index, i);
     EXPECT_EQ(doc.const_inputs[i].var_name, "const_" + std::to_string(i));
     EXPECT_EQ(const_metas[i].index, i);
-    EXPECT_EQ(const_metas[i].external, "INTERNAL");
+    EXPECT_EQ(const_metas[i].type, "INTERNAL");
   }
   EXPECT_EQ(const_metas[0].offset, 128);
   EXPECT_EQ(const_metas[1].offset, 256);

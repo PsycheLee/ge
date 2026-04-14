@@ -448,7 +448,7 @@ Status Om2CodegenModelBuilder::BuildFileConstInputs(const GeModelPtr &model, Om2
     } else if (is_combined && (combined_file_path != file_path)) {
       is_combined = false;
       for (const auto meta_index : file_const_meta_indices) {
-        const_metas[meta_index].external = "INDIVIDUAL";
+        const_metas[meta_index].type = "INDIVIDUAL";
       }
     }
 

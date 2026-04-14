@@ -202,7 +202,7 @@ ge::Status PrepareCombinedConsts(const std::vector<Om2ConstItem> &const_items, c
 
   const auto &combined_file_name = const_items.front().file_name;
   for (const auto &const_item : const_items) {
-    GE_ASSERT_TRUE(const_item.external == "COMBINED", "[OM2][Check] PrepareCombinedConsts only supports COMBINED.");
+    GE_ASSERT_TRUE(const_item.type == "COMBINED", "[OM2][Check] PrepareCombinedConsts only supports COMBINED.");
     GE_ASSERT_TRUE(const_item.file_name == combined_file_name,
                    "[OM2][Check] Combined consts must use the same file.");
   }
@@ -218,7 +218,7 @@ ge::Status PrepareCombinedConsts(const std::vector<Om2ConstItem> &const_items, c
 
 ge::Status PrepareIndividualConst(const Om2ConstItem &const_item, const FileConstContext &ctx, void *&const_addr) {
   const_addr = nullptr;
-  GE_ASSERT_TRUE(const_item.external == "INDIVIDUAL", "[OM2][Check] PrepareIndividualConst only supports INDIVIDUAL.");
+  GE_ASSERT_TRUE(const_item.type == "INDIVIDUAL", "[OM2][Check] PrepareIndividualConst only supports INDIVIDUAL.");
   if ((ctx.user_file_const_mems != nullptr) && !ctx.user_file_const_mems->empty()) {
     const auto iter = ctx.user_file_const_mems->find(const_item.file_name);
     GE_ASSERT_TRUE(iter != ctx.user_file_const_mems->end(), "[OM2][Check] User file const memory not found.");
@@ -236,7 +236,7 @@ ge::Status PrepareIndividualConst(const Om2ConstItem &const_item, const FileCons
 }
 
 ge::Status LoadIndividualConstToAddr(const Om2ConstItem &const_item, const FileConstContext &ctx, void *const const_addr) {
-  GE_ASSERT_TRUE(const_item.external == "INDIVIDUAL", "[OM2][Check] LoadIndividualConstToAddr only supports INDIVIDUAL.");
+  GE_ASSERT_TRUE(const_item.type == "INDIVIDUAL", "[OM2][Check] LoadIndividualConstToAddr only supports INDIVIDUAL.");
   std::string file_path;
   GE_ASSERT_SUCCESS(ResolveFileConstFilePath(ctx.weight_dir, const_item.file_name, file_path));
   std::vector<uint8_t> host_buffer;

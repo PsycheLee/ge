@@ -129,7 +129,7 @@ TEST_F(FileConstLoaderUt, build_user_map_and_prepare_individual_from_user_mem_ok
   std::map<std::string, ge::FileConstantMem> file_name_to_mem;
   ASSERT_EQ(gert::BuildUserFileConstMemMap(mems, file_name_to_mem), SUCCESS);
   gert::Om2ConstItem const_item;
-  const_item.external = "INDIVIDUAL";
+  const_item.type = "INDIVIDUAL";
   const_item.file_name = "fc.bin";
   const_item.offset = 1U;
   const_item.size = 2U;
@@ -148,7 +148,7 @@ TEST_F(FileConstLoaderUt, prepare_individual_consts_from_user_mem_ok) {
   ASSERT_EQ(gert::BuildUserFileConstMemMap(mems, file_name_to_mem), SUCCESS);
   gert::Om2ConstItem const_item;
   const_item.index = 0U;
-  const_item.external = "INDIVIDUAL";
+  const_item.type = "INDIVIDUAL";
   const_item.file_name = "fc.bin";
   const_item.offset = 1U;
   const_item.size = 2U;
@@ -165,7 +165,7 @@ TEST_F(FileConstLoaderUt, prepare_individual_from_file_ok) {
   const auto file_path = PathUtils::Join({weight_dir, "fc.bin"});
   WriteBinaryFile(file_path, {11U, 12U, 13U, 14U});
   gert::Om2ConstItem const_item;
-  const_item.external = "INDIVIDUAL";
+  const_item.type = "INDIVIDUAL";
   const_item.file_name = "fc.bin";
   const_item.offset = 1U;
   const_item.size = 2U;
@@ -188,7 +188,7 @@ TEST_F(FileConstLoaderUt, prepare_individual_consts_reuses_same_file_and_offset_
 
   gert::Om2ConstItem const_item0;
   const_item0.index = 0U;
-  const_item0.external = "INDIVIDUAL";
+  const_item0.type = "INDIVIDUAL";
   const_item0.file_name = "fc.bin";
   const_item0.offset = 1U;
   const_item0.size = 2U;
@@ -231,7 +231,7 @@ TEST_F(FileConstLoaderUt, prepare_individual_consts_rejects_same_key_with_differ
 
   gert::Om2ConstItem const_item0;
   const_item0.index = 0U;
-  const_item0.external = "INDIVIDUAL";
+  const_item0.type = "INDIVIDUAL";
   const_item0.file_name = "fc.bin";
   const_item0.offset = 1U;
   const_item0.size = 2U;
@@ -263,7 +263,7 @@ TEST_F(FileConstLoaderUt, prepare_individual_consts_supports_zero_size_file_cons
 
   gert::Om2ConstItem const_item;
   const_item.index = 0U;
-  const_item.external = "INDIVIDUAL";
+  const_item.type = "INDIVIDUAL";
   const_item.file_name = "fc.bin";
   const_item.offset = 1U;
   const_item.size = 0U;
@@ -292,7 +292,7 @@ TEST_F(FileConstLoaderUt, prepare_combined_from_user_mem_ok) {
   std::map<std::string, ge::FileConstantMem> file_name_to_mem;
   ASSERT_EQ(gert::BuildUserFileConstMemMap(mems, file_name_to_mem), SUCCESS);
   gert::Om2ConstItem const_item;
-  const_item.external = "COMBINED";
+  const_item.type = "COMBINED";
   const_item.file_name = "combined.bin";
   const_item.offset = 1U;
   const_item.size = 2U;
@@ -315,14 +315,14 @@ TEST_F(FileConstLoaderUt, prepare_combined_from_file_loads_once_and_maps_offsets
 
   gert::Om2ConstItem const_item0;
   const_item0.index = 0U;
-  const_item0.external = "COMBINED";
+  const_item0.type = "COMBINED";
   const_item0.file_name = "combined.bin";
   const_item0.offset = 0U;
   const_item0.size = 2U;
 
   gert::Om2ConstItem const_item1;
   const_item1.index = 1U;
-  const_item1.external = "COMBINED";
+  const_item1.type = "COMBINED";
   const_item1.file_name = "combined.bin";
   const_item1.offset = 1U;
   const_item1.size = 2U;
@@ -345,14 +345,14 @@ TEST_F(FileConstLoaderUt, prepare_combined_consts_rejects_different_file_names) 
 
   gert::Om2ConstItem const_item0;
   const_item0.index = 0U;
-  const_item0.external = "COMBINED";
+  const_item0.type = "COMBINED";
   const_item0.file_name = "combined0.bin";
   const_item0.offset = 0U;
   const_item0.size = 2U;
 
   gert::Om2ConstItem const_item1;
   const_item1.index = 1U;
-  const_item1.external = "COMBINED";
+  const_item1.type = "COMBINED";
   const_item1.file_name = "combined1.bin";
   const_item1.offset = 0U;
   const_item1.size = 2U;
