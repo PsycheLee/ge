@@ -12,7 +12,7 @@
 #include "tikicpulib.h"
 
 #include "autofuse_tiling_data.h"
-extern "C" __global__ __aicore__ void vf_scalar_fusion_comprehensive_test(GM_ADDR x0, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
+extern "C" __global__ __aicore__ void vf_scalar_fusion_comprehensive_test(GM_ADDR x0, GM_ADDR x1, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" int64_t AutofuseTiling(int s0, int s1, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint64_t *blockDim, uint32_t aiv_num, uint32_t ub_size);
 
 class E2E_BackendVfScalarFusionComprehensive_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
@@ -33,12 +33,14 @@ TEST_P(E2E_BackendVfScalarFusionComprehensive_Code, CalculateCorrect) {
 
   AutofuseTilingData tiling_data;
   half* x0 = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
+  half* x1 = (half *)AscendC::GmAlloc(sizeof(half) + 32);  // scalar input
   half* y = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
   half *expect = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
 
   // Prepare test and expect data
   srand(1);
   float scalar_val = 1.0f;
+  x1[0] = static_cast<half>(scalar_val);  // scalar input
   for (int i = 0; i < test_size; i++) {
     // 生成随机值，范围在0.0到10.0之间
     float rand_val = static_cast<float>(rand()) / static_cast<float>(RAND_MAX) * 10.0f;
@@ -78,7 +80,7 @@ TEST_P(E2E_BackendVfScalarFusionComprehensive_Code, CalculateCorrect) {
   printf("tiling key: %d, core_num: %d\n", tiling_data.tiling_key, tiling_data.block_dim);
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(vf_scalar_fusion_comprehensive_test, tiling_data.block_dim, (uint8_t *)x0, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
+  ICPU_RUN_KF(vf_scalar_fusion_comprehensive_test, tiling_data.block_dim, (uint8_t *)x0, (uint8_t *)x1, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference
   uint32_t diff_count = 0;
@@ -93,6 +95,7 @@ TEST_P(E2E_BackendVfScalarFusionComprehensive_Code, CalculateCorrect) {
   EXPECT_EQ(diff_count, 0) << " of " << test_size;
 
   AscendC::GmFree(x0);
+  AscendC::GmFree(x1);
   AscendC::GmFree(y);
   AscendC::GmFree(expect);
 }
