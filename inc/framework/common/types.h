@@ -723,10 +723,10 @@ enum ModelPartitionType {
   PRE_MODEL_DESC_EXTEND = 23,
   BUNDLE_MODEL_INFO = 24,
   BUNDLE_MODEL_VAR_INFO = 25,
-  CUSTOM_KERNELS = 26
+  CUSTOM_OPS = 26
 };
 
-// Custom kernel item header for CUSTOM_KERNELS partition
+// Custom kernel item header for CUSTOM_OPS partition
 // GE 解析此 header 用于路由，但不解析 kernel_bin 的内容
 struct CustomKernelItemHeader {
   uint32_t magic;        // 0x4B43534B ("KCSK" = Kernel Custom SerializedKernel)

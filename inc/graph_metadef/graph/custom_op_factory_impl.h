@@ -26,7 +26,7 @@ public:
 
   bool IsExistOp(const AscendString &op_type);
 
-  graphStatus LoadCustomKernelsPartition(const uint8_t *data, size_t len);
+  graphStatus LoadCustomOpsPartition(const uint8_t *data, size_t len);
 
   static CustomOpFactoryImpl &GetInstance() {
     static CustomOpFactoryImpl instance;
