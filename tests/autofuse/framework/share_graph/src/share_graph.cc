@@ -10880,11 +10880,6 @@ static void CreateVfScalarFusionComprehensiveGraph(ge::AscGraph &graph) {
   // 使用标准的轴构造函数，创建2D轴（与测试用例一致）
   ConstructVVAscGraphAxisInfo(graph, 2);
 
-  // ========== Scalar节点 ==========
-  ge::ascir_op::Scalar scalar0("scalar0", graph);
-  scalar0.ir_attr.SetValue("1.0");
-  scalar0.y.dtype = ge::DT_FLOAT16;
-
   // ========== 数据源（tensor输入） ==========
   ge::ascir_op::Data data0("data0", graph);
   data0.y.dtype = ge::DT_FLOAT16;
@@ -10894,24 +10889,35 @@ static void CreateVfScalarFusionComprehensiveGraph(ge::AscGraph &graph) {
   load1.x = data0.y;
   load1.y.dtype = ge::DT_FLOAT16;
 
+  // ========== UBscalar节点（scalar输入） ==========
+  ge::ascir_op::Data data_scalar("data_scalar", graph);
+  data_scalar.y.dtype = ge::DT_FLOAT16;
+  data_scalar.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load_scalar("load_scalar");
+  load_scalar.x = data_scalar.y;
+  load_scalar.y.dtype = ge::DT_FLOAT16;
+  *load_scalar.y.repeats = {ge::sym::kSymbolOne, ge::sym::kSymbolOne};
+  *load_scalar.y.strides = {ge::sym::kSymbolZero, ge::sym::kSymbolZero};
+
   // ========== 计算节点 - 使用支持scalar输入的算子 ==========
   // 注意：根据OnlySecondInputSupportScalar约束，只有第二个输入可以是scalar，第一个必须是tensor
-  // 1. Maximum (第一分支: load1 + scalar0)
+  // 1. Maximum (第一分支: load1 + load_scalar)
   ge::ascir_op::Maximum maximum0("maximum0");
   maximum0.x1 = load1.y;   // tensor输入（第一个）
-  maximum0.x2 = scalar0.y;  // scalar输入（第二个）
+  maximum0.x2 = load_scalar.y;  // scalar输入（第二个）
   maximum0.y.dtype = ge::DT_FLOAT16;
 
-  // 2. Minimum (第二分支: load1 + scalar0)
+  // 2. Minimum (第二分支: load1 + load_scalar)
   ge::ascir_op::Minimum minimum1("minimum1");
   minimum1.x1 = load1.y;   // tensor输入（第一个）
-  minimum1.x2 = scalar0.y;  // scalar输入（第二个）
+  minimum1.x2 = load_scalar.y;  // scalar输入（第二个）
   minimum1.y.dtype = ge::DT_FLOAT16;
 
-  // 3. Add (第三分支: load1 + scalar0)
+  // 3. Add (第三分支: load1 + load_scalar)
   ge::ascir_op::Add add2("add2");
   add2.x1 = load1.y;   // tensor输入（第一个）
-  add2.x2 = scalar0.y;  // scalar输入（第二个）
+  add2.x2 = load_scalar.y;  // scalar输入（第二个）
   add2.y.dtype = ge::DT_FLOAT16;
 
   // 4. 继续串联更多支持scalar输入的算子
@@ -10948,10 +10954,14 @@ ge::ComputeGraphPtr ShareGraph::VfScalarFusionComprehensiveFusedGraph() {
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
   ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
 
-  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
   auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
 
   builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
   builder.AddDataEdge(ascbc, 0, netoutput, 0);
   ComputeGraphPtr compute_graph = builder.GetGraph();
   if (compute_graph == nullptr) {
