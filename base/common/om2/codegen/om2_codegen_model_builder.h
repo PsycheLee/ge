@@ -47,6 +47,8 @@ class Om2CodegenModelBuilder {
   Status UpdateStreamFlag(const GeModelPtr &model, Om2CodegenModel &codegen_model);
   Status InitStreamActive(const OpDescPtr &op_desc, std::set<uint32_t> &active_stream_indication);
   Status InitStreamSwitch(const OpDescPtr &op_desc, std::set<uint32_t> &active_stream_indication);
+  static void ReportUnsupportedTask(TaskCodeBuilderPtr &task_builder,  domi::TaskDef *const task_def,
+                             std::unordered_map<int64_t, OpDescPtr> &op_desc_by_index, const ModelTaskType &task_type);
 
   std::unordered_map<int64_t, OpDescPtr> op_desc_by_index_;
   std::unordered_map<int64_t, OpInputEdges> op_id_to_input_edges_;

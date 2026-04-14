@@ -95,6 +95,33 @@ Status Om2CodegenModelBuilder::CollectConstInputsFromOp(const OpDescPtr &op_desc
   return SUCCESS;
 }
 
+void Om2DocumentBuilder::ReportUnsupportedTask(TaskCodeBuilderPtr &task_builder,  domi::TaskDef *const task_def,
+                                               std::unordered_map<int64_t, OpDescPtr> &op_desc_by_index,
+                                               const ModelTaskType &task_type) {
+  const auto op_index =
+      (task_builder == nullptr) ? kInvalidOpIndex : task_builder->ParseOpIndex(*task_def);
+  if (task_builder == nullptr || op_index == kInvalidOpIndex) {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
+    GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+            task_def->ShortDebugString().c_str());
+  } else {
+    const auto op_desc_it = op_desc_by_index.find(op_index);
+    if (op_desc_it == op_desc_by_index.end() || op_desc_it->second == nullptr) {
+      REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, op_index=%" PRId64,
+                           static_cast<int32_t>(task_type), op_index);
+      GELOGE(FAILED, "[OM2] Unsupported task type %d, op_index=%" PRId64 ", task def %s",
+             static_cast<int32_t>(task_type), op_index, task_def->ShortDebugString().c_str());
+    } else {
+      const auto &op_desc = op_desc_it->second;
+      REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d for op %s, op_index=%" PRId64,
+                            static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index);
+      GELOGE(FAILED, "[OM2] Unsupported task type %d for op %s, op type %s, op_index=%" PRId64 ", task def %s",
+             static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_desc->GetTypePtr(), op_index,
+             task_def->ShortDebugString().c_str());
+    }
+  }
+}
+
 Status Om2CodegenModelBuilder::CreateTaskCodeBuilders(const GeModelPtr &model, AstBuildContext &ast,
                                                       std::vector<TaskCodeBuilderPtr> &task_builders,
                                                       Om2CodegenModel &codegen_model) {
@@ -120,28 +147,7 @@ Status Om2CodegenModelBuilder::CreateTaskCodeBuilders(const GeModelPtr &model, A
     auto &task_builder = task_builders.at(i);
     task_builder = TaskCodeBuilderFactory::Instance().Create(task_type, ast);
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      const auto op_index =
-          (task_builder == nullptr) ? kInvalidOpIndex : task_builder->ParseOpIndex(*task_def);
-      if (task_builder == nullptr || op_index == kInvalidOpIndex) {
-        REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
-        GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-               task_def->ShortDebugString().c_str());
-      } else {
-        const auto op_desc_it = op_desc_by_index.find(op_index);
-        if (op_desc_it == op_desc_by_index.end() || op_desc_it->second == nullptr) {
-          REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, op_index=%" PRId64,
-                               static_cast<int32_t>(task_type), op_index);
-          GELOGE(FAILED, "[OM2] Unsupported task type %d, op_index=%" PRId64 ", task def %s",
-                 static_cast<int32_t>(task_type), op_index, task_def->ShortDebugString().c_str());
-        } else {
-          const auto &op_desc = op_desc_it->second;
-          REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d for op %s, op_index=%" PRId64,
-                               static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index);
-          GELOGE(FAILED, "[OM2] Unsupported task type %d for op %s, op type %s, op_index=%" PRId64 ", task def %s",
-                 static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_desc->GetTypePtr(), op_index,
-                 task_def->ShortDebugString().c_str());
-        }
-      }
+      ReportUnsupportedTask(task_builder, task_def, op_desc_by_index, task_type);
       return FAILED;
     }
     GE_ASSERT_NOTNULL(task_builder, "Failed to create task code builder from type %d, task index %zu",
