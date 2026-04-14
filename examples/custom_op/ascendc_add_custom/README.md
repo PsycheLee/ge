@@ -16,7 +16,6 @@
 - 想看 `PyTorch + TorchAir` 场景下 Ascend C 自定义算子的最小入图链路。
 - 想参考 `TORCH_LIBRARY` 注册、自定义 converter 和 GE 自定义算子之间的配合方式。
 - 想验证 Ascend C kernel 在 eager 和图模式下的数值结果。
-- 不适合用于了解 `ATC离线编译 -> om离线模型` 或模型下沉链路。
 
 ## 前置依赖
 
