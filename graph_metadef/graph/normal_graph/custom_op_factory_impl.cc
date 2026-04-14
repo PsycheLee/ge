@@ -61,9 +61,9 @@ bool CustomOpFactoryImpl::IsExistOp(const AscendString &op_type) {
   return custom_op_creators_.find(op_type) != custom_op_creators_.end();
 }
 
-graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data, size_t len) {
+graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, size_t len) {
   if ((data == nullptr) || (len == 0U)) {
-    GELOGE(GRAPH_PARAM_INVALID, "[Check][Data]custom kernels partition data is invalid, data %p, len %zu.", data, len);
+    GELOGE(GRAPH_PARAM_INVALID, "[CUSTOM OP] custom ops partition data is invalid, data %p, len %zu.", data, len);
     return GRAPH_PARAM_INVALID;
   }
 
@@ -71,14 +71,14 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
   while (offset < len) {
     // 1. 检查剩余空间是否足够读取 header
     if (offset + sizeof(CustomKernelItemHeader) > len) {
-      GELOGE(GRAPH_FAILED, "[Check][Data] Insufficient data for CustomKernelItemHeader at offset %zu", offset);
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Insufficient data for CustomKernelItemHeader at offset %zu", offset);
       return GRAPH_FAILED;
     }
 
     // 2. 解析 header
     const auto *header = reinterpret_cast<const CustomKernelItemHeader *>(data + offset);
     if (header->magic != kCustomKernelItemMagic) {
-      GELOGE(GRAPH_FAILED, "[Check][Magic] Invalid magic in CustomKernelItemHeader: 0x%X, expected 0x%X",
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Invalid magic in CustomKernelItemHeader: 0x%X, expected 0x%X",
              header->magic, kCustomKernelItemMagic);
       return GRAPH_FAILED;
     }
@@ -87,27 +87,27 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
     const size_t entry_size = sizeof(CustomKernelItemHeader) + static_cast<size_t>(header->name_len) +
                               static_cast<size_t>(header->bin_len);
     if (offset + entry_size > len) {
-      GELOGE(GRAPH_FAILED, "[Check][Data] Insufficient data for kernel entry at offset %zu, need %zu bytes", offset, entry_size);
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Insufficient data for kernel entry at offset %zu, need %zu bytes", offset, entry_size);
       return GRAPH_FAILED;
     }
 
-    // 4. 读取 kernel_name
-    const char *kernel_name_ptr = reinterpret_cast<const char *>(data + offset + sizeof(CustomKernelItemHeader));
-    const std::string kernel_name(kernel_name_ptr, header->name_len);
+    // 4. 读取 op_type
+    const char *op_type_ptr = reinterpret_cast<const char *>(data + offset + sizeof(CustomKernelItemHeader));
+    const std::string op_type(op_type_ptr, header->name_len);
 
     // 5. 创建算子实例
-    auto op = CreateCustomOp(AscendString(kernel_name.c_str()));
+    auto op = CreateCustomOp(AscendString(op_type.c_str()));
     if (op == nullptr) {
-      GELOGE(GRAPH_FAILED, "[Load][CustomKernelsPartition] Custom op '%s' not found in registry, "
-             "environment mismatch detected", kernel_name.c_str());
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Custom op '%s' not found in registry, "
+             "environment mismatch detected", op_type.c_str());
       return GRAPH_FAILED;
     }
 
     // 6. 能力检测
     auto *serializable_op = dynamic_cast<PortableOp *>(op.get());
     if (serializable_op == nullptr) {
-      GELOGE(GRAPH_FAILED, "[Load][CustomKernelsPartition] Custom op '%s' is not PortableOp, "
-             "type mismatch or version inconsistency detected", kernel_name.c_str());
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Custom op '%s' is not PortableOp, "
+             "type mismatch or version inconsistency detected", op_type.c_str());
       return GRAPH_FAILED;
     }
 
@@ -116,17 +116,17 @@ graphStatus CustomOpFactoryImpl::LoadCustomKernelsPartition(const uint8_t *data,
     const std::vector<uint8_t> kernel_bin_buffer(kernel_bin, kernel_bin + header->bin_len);
     const auto ret = serializable_op->Deserialize(kernel_bin_buffer);
     if (ret != GRAPH_SUCCESS) {
-      GELOGE(ret, "[Load][CustomKernelsPartition] Failed to deserialize custom op '%s'", kernel_name.c_str());
+      GELOGE(ret, "[CUSTOM OP] Failed to deserialize custom op '%s'", op_type.c_str());
       return ret;
     }
 
-    GELOGI("[CUSTOM OP] Successfully deserialized custom op '%s'", kernel_name.c_str());
+    GELOGI("[CUSTOM OP] Successfully deserialized custom op '%s'", op_type.c_str());
 
     // 8. 推进 offset
     offset += entry_size;
   }
 
-  GELOGI("[CUSTOM OP] load custom kernels partition success.");
+  GELOGI("[CUSTOM OP] load custom ops partition success.");
   return GRAPH_SUCCESS;
 }
 
