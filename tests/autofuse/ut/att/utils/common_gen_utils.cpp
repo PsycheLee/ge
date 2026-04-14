@@ -9,6 +9,7 @@
  */
 
 #include "common_gen_utils.h"
+#include <cstdlib>
 #include <sstream>
 #include <fstream>
 #include <algorithm>
@@ -123,6 +124,17 @@ void GenerateAndWriteStableSolverFiles() {
   ge::autofuse::att::StableSolverCodegen codegen;
   codegen.Generate(ctx, stable_solver_files);
   WriteStableSolverFiles(stable_solver_files);
+}
+
+int32_t CompileTilingBinaryWithStableSolver(const std::string &sources,
+                                            const std::string &output_file,
+                                            const std::string &extra_flags) {
+  GenerateAndWriteStableSolverFiles();
+  std::string compile_cmd = "g++ " + sources + " tiling_solver_func.cpp -o " + output_file + " -I ./";
+  if (!extra_flags.empty()) {
+    compile_cmd += " " + extra_flags;
+  }
+  return std::system(compile_cmd.c_str());
 }
 
 }  // namespace test

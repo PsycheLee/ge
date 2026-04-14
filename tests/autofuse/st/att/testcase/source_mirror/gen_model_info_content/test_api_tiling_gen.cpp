@@ -577,8 +577,10 @@ int32_t CopyStubsAndCompile(const std::string &main_cpp, const std::string &tili
           .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
           .c_str());
   EXPECT_EQ(ret, 0);
-  std::string cmd = "g++ " + main_cpp + " " + tiling_cpp + " tiling_solver_func.cpp -o " + output_bin + " -I ./ -DSTUB_LOG";
-  ret = std::system(cmd.c_str());
+  ret = att::test::CompileTilingBinaryWithStableSolver(
+      main_cpp + " " + tiling_cpp,
+      output_bin,
+      "-DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   return std::system(("./" + output_bin).c_str());
 }
