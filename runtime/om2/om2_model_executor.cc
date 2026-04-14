@@ -395,12 +395,14 @@ class Om2ModelExecutor::Impl {
   ge::Status GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info, int32_t &dynamic_type) const {
     GE_ASSERT_TRUE(has_model_);
     GE_ASSERT_SUCCESS(GetModelJsonValue("dynamic_batch_info", dynamic_batch_info, run_model_info_.model_meta_json));
-    return GetModelJsonValue("dynamic_type", dynamic_type, run_model_info_.model_meta_json);
+    GE_ASSERT_SUCCESS(GetModelJsonValue("dynamic_type", dynamic_type, run_model_info_.model_meta_json));
+    return ge::SUCCESS;
   }
 
   ge::Status GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const {
     GE_ASSERT_TRUE(has_model_);
-    return GetModelJsonValue("dynamic_output_shape", dynamic_output_shape, run_model_info_.model_meta_json);
+    GE_ASSERT_SUCCESS(GetModelJsonValue("dynamic_output_shape", dynamic_output_shape, run_model_info_.model_meta_json));
+    return ge::SUCCESS;
   }
 
   ge::Status GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
@@ -418,7 +420,9 @@ class Om2ModelExecutor::Impl {
 
   ge::Status GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const {
     GE_ASSERT_TRUE(has_model_);
-    return GetModelJsonValue("user_designate_shape_order", user_designate_shape_order, run_model_info_.model_meta_json);
+    GE_ASSERT_SUCCESS(
+        GetModelJsonValue("user_designate_shape_order", user_designate_shape_order, run_model_info_.model_meta_json));
+    return ge::SUCCESS;
   }
 
   void Cleanup() {
@@ -481,8 +485,11 @@ class Om2ModelExecutor::Impl {
     GE_ASSERT_SUCCESS(BuildUserFileConstMemMap(load_arg.file_constant_mems, user_file_const_mems));
     GE_ASSERT_SUCCESS(PrepareInternalConsts(weight_buf, load_arg, classified_items.internal_consts,
                                             internal_weight_size, constants));
-    GE_ASSERT_SUCCESS(PrepareCombinedConsts(model_data, user_file_const_mems, classified_items.combined_consts, constants));
-    return PrepareIndividualConsts(model_data, user_file_const_mems, classified_items.individual_consts, constants);
+    GE_ASSERT_SUCCESS(
+        PrepareCombinedConsts(model_data, user_file_const_mems, classified_items.combined_consts, constants));
+    GE_ASSERT_SUCCESS(PrepareIndividualConsts(model_data, user_file_const_mems, classified_items.individual_consts,
+                                              constants));
+    return ge::SUCCESS;
   }
 
   ge::Status PrepareInternalConsts(const ge::UniqueByteBuffer &weight_buf, const Om2ModelLoadArg &load_arg,
@@ -526,7 +533,8 @@ class Om2ModelExecutor::Impl {
     file_const_ctx.owned_buffers = &owned_buffers_;
     file_const_ctx.session_id = session_id_;
     file_const_ctx.device_id = device_id_;
-    return gert::PrepareCombinedConsts(const_items, file_const_ctx, constants);
+    GE_ASSERT_SUCCESS(gert::PrepareCombinedConsts(const_items, file_const_ctx, constants));
+    return ge::SUCCESS;
   }
 
   ge::Status PrepareIndividualConsts(const ge::ModelData &model_data,
@@ -546,7 +554,8 @@ class Om2ModelExecutor::Impl {
     file_const_ctx.session_id = session_id_;
     file_const_ctx.device_id = device_id_;
 
-    return gert::PrepareIndividualConsts(const_items, file_const_ctx, device_id_, constants);
+    GE_ASSERT_SUCCESS(gert::PrepareIndividualConsts(const_items, file_const_ctx, device_id_, constants));
+    return ge::SUCCESS;
   }
 
   void ReleaseOwnedMemory() {
@@ -680,14 +689,16 @@ ge::Status GetOm2MemAndWeightSize(const std::string &model_path, size_t &work_si
   });
   ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
   GE_ASSERT_TRUE(archive.IsGood());
-  return GetOm2MemAndWeightSizeFromArchive(archive, work_size, internal_weight_size);
+  GE_ASSERT_SUCCESS(GetOm2MemAndWeightSizeFromArchive(archive, work_size, internal_weight_size));
+  return ge::SUCCESS;
 }
 
 ge::Status GetOm2MemAndWeightSize(const void *model_data, size_t model_size, size_t &work_size,
                                   size_t &internal_weight_size) {
   ge::RAIIZipArchive archive(static_cast<uint8_t *>(const_cast<void *>(model_data)), model_size);
   GE_ASSERT_TRUE(archive.IsGood());
-  return GetOm2MemAndWeightSizeFromArchive(archive, work_size, internal_weight_size);
+  GE_ASSERT_SUCCESS(GetOm2MemAndWeightSizeFromArchive(archive, work_size, internal_weight_size));
+  return ge::SUCCESS;
 }
 
 ge::Status IsOm2Model(const void *data, size_t size, bool &is_support) {
@@ -753,6 +764,7 @@ ge::Status IsOm2Model(const char *file_path, bool &is_support) {
   file.read(reinterpret_cast<char *>(magic), FILE_MAGIC_HEADER_SIZE);
   const auto read_len = static_cast<size_t>(file.gcount());
 
-  return IsOm2Model(magic, read_len, is_support);
+  GE_ASSERT_SUCCESS(IsOm2Model(magic, read_len, is_support));
+  return ge::SUCCESS;
 }
 }  // namespace gert

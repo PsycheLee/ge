@@ -134,7 +134,8 @@ ge::Status LoadCombinedConstBase(const std::string &file_name, const FileConstCo
   std::vector<uint8_t> host_buffer;
   GE_ASSERT_SUCCESS(ReadWholeFile(file_path, host_buffer));
   file_size = host_buffer.size();
-  return RtMallocAndCopyToDevice(host_buffer.data(), host_buffer.size(), ctx, base_addr);
+  GE_ASSERT_SUCCESS(RtMallocAndCopyToDevice(host_buffer.data(), host_buffer.size(), ctx, base_addr));
+  return ge::SUCCESS;
 }
 
 ge::Status MapCombinedConstItem(const Om2ConstItem &const_item, void *base_addr, size_t file_size,
@@ -232,7 +233,8 @@ ge::Status PrepareIndividualConst(const Om2ConstItem &const_item, const FileCons
   GE_ASSERT_SUCCESS(ResolveFileConstFilePath(ctx.weight_dir, const_item.file_name, file_path));
   std::vector<uint8_t> host_buffer;
   GE_ASSERT_SUCCESS(ReadFileSlice(file_path, const_item.offset, const_item.size, host_buffer));
-  return RtMallocAndCopyToDevice(host_buffer.data(), host_buffer.size(), ctx, const_addr);
+  GE_ASSERT_SUCCESS(RtMallocAndCopyToDevice(host_buffer.data(), host_buffer.size(), ctx, const_addr));
+  return ge::SUCCESS;
 }
 
 ge::Status LoadIndividualConstToAddr(const Om2ConstItem &const_item, const FileConstContext &ctx, void *const const_addr) {
@@ -241,39 +243,14 @@ ge::Status LoadIndividualConstToAddr(const Om2ConstItem &const_item, const FileC
   GE_ASSERT_SUCCESS(ResolveFileConstFilePath(ctx.weight_dir, const_item.file_name, file_path));
   std::vector<uint8_t> host_buffer;
   GE_ASSERT_SUCCESS(ReadFileSlice(file_path, const_item.offset, const_item.size, host_buffer));
-  return RtMemcpyToDevice(host_buffer.data(), host_buffer.size(), const_addr);
+  GE_ASSERT_SUCCESS(RtMemcpyToDevice(host_buffer.data(), host_buffer.size(), const_addr));
+  return ge::SUCCESS;
 }
 
-ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items, const FileConstContext &ctx,
-                                   int32_t device_id, std::vector<void *> &constants) {
-  if (const_items.empty()) {
-    return ge::SUCCESS;
-  }
-
-  const auto var_manager = GetVarManager(ctx);
-  const auto external_weight_manager = GetExternalWeightManager(ctx);
-  GE_ASSERT_TRUE(((var_manager != nullptr) && (external_weight_manager != nullptr)) ||
-                     ((ctx.user_file_const_mems != nullptr) && !ctx.user_file_const_mems->empty()),
-                 "[OM2][Check] Invalid individual const managers.");
-  std::map<std::string, const Om2ConstItem *> unique_file_consts;
-  for (const auto &const_item : const_items) {
-    GE_ASSERT_TRUE(const_item.index < constants.size(), "[OM2][Check] Invalid individual const index.");
-    if ((ctx.user_file_const_mems != nullptr) &&
-        (ctx.user_file_const_mems->find(const_item.file_name) != ctx.user_file_const_mems->end())) {
-      GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, ctx, constants[const_item.index]));
-    } else {
-      GE_ASSERT_NOTNULL(var_manager);
-      const auto key = MakeFileConstKey(const_item.file_name, const_item.offset);
-      const auto [iter, inserted] = unique_file_consts.emplace(key, nullptr);
-      if (inserted) {
-        iter->second = &const_item;
-      }
-      void *const_addr = nullptr;
-      GE_ASSERT_SUCCESS(var_manager->GetOrCreateVarAddr(key, static_cast<uint32_t>(device_id), const_item.size,
-                                                       const_addr));
-      constants[const_item.index] = const_addr;
-    }
-  }
+ge::Status LoadUniqueIndividualConsts(const std::map<std::string, const Om2ConstItem *> &unique_file_consts,
+                                      const FileConstContext &ctx, const int32_t device_id,
+                                      const Om2VarManagerPtr &var_manager,
+                                      const Om2ExternalWeightManagerPtr &external_weight_manager) {
   if (unique_file_consts.empty()) {
     return ge::SUCCESS;
   }
@@ -313,6 +290,41 @@ ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items,
     GE_ASSERT_TRUE(future.valid(), "[OM2][Check] Invalid individual const future.");
     GE_ASSERT_SUCCESS(future.get());
   }
+  return ge::SUCCESS;
+}
+
+ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items, const FileConstContext &ctx,
+                                   int32_t device_id, std::vector<void *> &constants) {
+  if (const_items.empty()) {
+    return ge::SUCCESS;
+  }
+
+  const auto var_manager = GetVarManager(ctx);
+  const auto external_weight_manager = GetExternalWeightManager(ctx);
+  GE_ASSERT_TRUE(((var_manager != nullptr) && (external_weight_manager != nullptr)) ||
+                     ((ctx.user_file_const_mems != nullptr) && !ctx.user_file_const_mems->empty()),
+                 "[OM2][Check] Invalid individual const managers.");
+  std::map<std::string, const Om2ConstItem *> unique_file_consts;
+  for (const auto &const_item : const_items) {
+    GE_ASSERT_TRUE(const_item.index < constants.size(), "[OM2][Check] Invalid individual const index.");
+    if ((ctx.user_file_const_mems != nullptr) &&
+        (ctx.user_file_const_mems->find(const_item.file_name) != ctx.user_file_const_mems->end())) {
+      GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, ctx, constants[const_item.index]));
+    } else {
+      GE_ASSERT_NOTNULL(var_manager);
+      const auto key = MakeFileConstKey(const_item.file_name, const_item.offset);
+      const auto [iter, inserted] = unique_file_consts.emplace(key, nullptr);
+      if (inserted) {
+        iter->second = &const_item;
+      }
+      void *const_addr = nullptr;
+      GE_ASSERT_SUCCESS(var_manager->GetOrCreateVarAddr(key, static_cast<uint32_t>(device_id), const_item.size,
+                                                       const_addr));
+      constants[const_item.index] = const_addr;
+    }
+  }
+  GE_ASSERT_SUCCESS(
+      LoadUniqueIndividualConsts(unique_file_consts, ctx, device_id, var_manager, external_weight_manager));
   return ge::SUCCESS;
 }
 }  // namespace gert

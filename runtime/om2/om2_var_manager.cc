@@ -23,6 +23,25 @@ Om2VarManager::~Om2VarManager() {
   Finalize();
 }
 
+ge::Status Om2VarManager::TryGetExistingVarAddr(const std::string &key, const uint32_t device_id, const size_t size,
+                                                void *&addr) const {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  const auto device_iter = device_to_vars_.find(device_id);
+  if (device_iter != device_to_vars_.end()) {
+    const auto var_iter = device_iter->second.find(key);
+    if (var_iter != device_iter->second.end()) {
+      if (var_iter->second.size != size) {
+        GELOGE(ge::FAILED, "[OM2][Check][Var] key=%s size mismatch, stored=%zu, requested=%zu.", key.c_str(),
+               var_iter->second.size, size);
+        return ge::FAILED;
+      }
+      addr = var_iter->second.addr;
+      return ge::SUCCESS;
+    }
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status Om2VarManager::GetOrCreateVarAddr(const std::string &key, const uint32_t device_id, const size_t size,
                                              void *&addr) {
   addr = nullptr;
@@ -30,21 +49,9 @@ ge::Status Om2VarManager::GetOrCreateVarAddr(const std::string &key, const uint3
     return ge::SUCCESS;
   }
 
-  {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    const auto device_iter = device_to_vars_.find(device_id);
-    if (device_iter != device_to_vars_.end()) {
-      const auto var_iter = device_iter->second.find(key);
-      if (var_iter != device_iter->second.end()) {
-        if (var_iter->second.size != size) {
-          GELOGE(ge::FAILED, "[OM2][Check][Var] key=%s size mismatch, stored=%zu, requested=%zu.", key.c_str(),
-                 var_iter->second.size, size);
-          return ge::FAILED;
-        }
-        addr = var_iter->second.addr;
-        return ge::SUCCESS;
-      }
-    }
+  const auto get_ret = TryGetExistingVarAddr(key, device_id, size, addr);
+  if ((get_ret != ge::SUCCESS) || (addr != nullptr)) {
+    return get_ret;
   }
 
   void *new_addr = nullptr;

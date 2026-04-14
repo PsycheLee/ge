@@ -36,6 +36,8 @@ class Om2VarManager {
     size_t size = 0U;
   };
 
+  ge::Status TryGetExistingVarAddr(const std::string &key, uint32_t device_id, size_t size, void *&addr) const;
+
   mutable std::mutex mutex_;
   std::map<uint32_t, std::map<std::string, VarAddrInfo>> device_to_vars_;
 };
