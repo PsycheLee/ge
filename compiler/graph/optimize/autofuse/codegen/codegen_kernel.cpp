@@ -4779,9 +4779,9 @@ class AutoFusionVector {
     // conv2d
     result
         << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
-        << ">& cLocal, int64_t l1M, int64_t l1NAlign, int64_t ubOffset, int64_t &stage_size1, int64_t &stage_size2) {";
+        << ">& cLocal, int64_t &stage_size1, int64_t &stage_size2) {";
     result << std::endl;
-    result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << "));" << std::endl;
+    result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
     result << "const int32_t basen_align = (tmpTilingData.conv2dApiTiling.hoL0 * tmpTilingData.conv2dApiTiling.woL0  + ub_align_value - 1) / "
               "ub_align_value * ub_align_value;"
            << std::endl;
@@ -4790,7 +4790,7 @@ class AutoFusionVector {
               "autofuse_tiling_size.STAGE_SIZE_NAME : 144;"
            << std::endl;
     result << "int32_t stage_size = basen_basem_align;" << std::endl;
-    result << "stage_size2 = basen_basem_align / sizeof(" << dtype_name << "));" << std::endl;
+    result << "stage_size2 = basen_basem_align / sizeof(" << dtype_name << ");" << std::endl;
   } else {
     result << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
            << ">& cLocal, int64_t l1M, int64_t l1NAlign, int64_t ubOffset, int64_t &stage_size_type) {";
@@ -4848,9 +4848,14 @@ class AutoFusionVector {
   stringstream ss;
   GE_ASSERT_SUCCESS(this->GenerateSubGraphFuncDef(&(this->root_loop), ss));
   result << ss.str() << std::endl;
-
+    if (is_conv2d) {
+        result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t offsetH, int64_t, offsetW, int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+            "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
+    }
+    else {
   result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, "
             "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
+    }
   result << std::endl;
   result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
   result << "int64_t load_block_len = curAlignN;" << std::endl;
@@ -4866,8 +4871,14 @@ class AutoFusionVector {
   result << tmp;
   result << "}" << std::endl;
 
-  result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t curAivM, int64_t curAivN, "
-            "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
+  if (is_conv2d) {
+    result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t offsetH, int64_t, offsetW, "
+              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
+  } else {
+    result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t curAivM, int64_t curAivN, "
+              "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
+  }
   result << std::endl;
   result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
   result << "int64_t load_block_len = curAlignN;" << std::endl;
@@ -4883,22 +4894,52 @@ class AutoFusionVector {
   result << tmp;
   result << "}" << std::endl;
 
-  result << "inline __aicore__ void operator()(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, "
-            "int64_t shapeM, int64_t curAlignN, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
-         << std::endl
-         << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();" << std::endl
-         << "if (stage == 1) {" << std::endl
-         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);" << std::endl
-         << "} else if (stage == 2) {" << std::endl
-         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);" << std::endl
-         << "} else {" << std::endl
-         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);" << std::endl
-         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);" << std::endl
-         << "}" << std::endl
-         << "}" << std::endl;
-
+  if (is_conv2d) {
+    result << "inline __aicore__ void operator()(int64_t offset, int64_t offsetH, int64_t, offsetW, int64_t "
+              "offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
+           << std::endl
+           << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();"
+           << std::endl
+           << "if (stage == 1) {" << std::endl
+           << "  auto_fusion_vector_stage1(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+              "shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "} else if (stage == 2) {" << std::endl
+           << "  auto_fusion_vector_stage2(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+              "shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "} else {" << std::endl
+           << "  auto_fusion_vector_stage1(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+              "shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "  auto_fusion_vector_stage2(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+              "shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "}" << std::endl
+           << "}" << std::endl;
+  } else {
+    result << "inline __aicore__ void operator()(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, "
+              "int64_t shapeM, int64_t curAlignN, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
+           << std::endl
+           << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();"
+           << std::endl
+           << "if (stage == 1) {" << std::endl
+           << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "} else if (stage == 2) {" << std::endl
+           << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "} else {" << std::endl
+           << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "}" << std::endl
+           << "}" << std::endl;
+  }
   result << "};" << std::endl;
-  result << "#endif" << std::endl; // CV_UB_NO_DB/CV_UB_DB
+  result << "#endif" << std::endl;  // CV_UB_NO_DB/CV_UB_DB
   return ge::SUCCESS;
 }
 
