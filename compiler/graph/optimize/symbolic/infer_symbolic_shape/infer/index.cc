@@ -30,13 +30,13 @@ static graphStatus CollectIndicesShapes(gert::InferSymbolShapeContext *context, 
     
     for (int64_t i = 0; i < indexed_sizes_num; i++) {
         if (i >= static_cast<int64_t>(x_dim_num)) {
-            GE_LOGW("sizes index %ld out of range for input with %zu dimensions", i, x_dim_num);
+            GELOGW("sizes index %ld out of range for input with %zu dimensions", i, x_dim_num);
             break;
         }
         
         int64_t size_val = 0;
         if (!sizes_value[i].GetConstValue(size_val)) {
-            GE_LOGW("Symbol infer unsupported, sizes contains non-constant value");
+            GELOGW("Symbol infer unsupported, sizes contains non-constant value");
             return UNSUPPORTED;
         }
         if (size_val == 1) {
@@ -65,13 +65,13 @@ static graphStatus ComputeBroadcastShape(const std::vector<gert::SymbolShape> &i
     }
     
     if (SymbolicInferUtil::Broadcast(indices_dims_list, broadcast_dims) != SUCCESS) {
-        GE_LOGE("Failed to compute broadcast shape");
+        GELOGE("Failed to compute broadcast shape");
         return GRAPH_FAILED;
     }
     return GRAPH_SUCCESS;
 }
 
-static void ComputeOutputShape(gert::InferSymbolShapeContext *context, 
+static graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context, 
                                const gert::SymbolShape &x_shape, 
                                const std::vector<Expression> &sizes_value, 
                                const std::vector<Expression> &broadcast_dims) {
@@ -108,7 +108,7 @@ static void ComputeOutputShape(gert::InferSymbolShapeContext *context,
 }
 
 static graphStatus InferShape4Index(gert::InferSymbolShapeContext *context) {
-    GE_LOGD("index symbol infershape is begin");
+    GELOGD("index symbol infershape is begin");
     
     // Get input x shape
     auto x_shape = context->GetInputSymbolShape(IDX_X);
@@ -124,7 +124,7 @@ static graphStatus InferShape4Index(gert::InferSymbolShapeContext *context) {
     // Collect indices shapes
     std::vector<gert::SymbolShape> indices_shape_list;
     if (CollectIndicesShapes(context, x_dim_num, *sizes_value, indices_shape_list) != GRAPH_SUCCESS) {
-        GE_LOGE("Failed to collect indices shapes. node %s[%s]", context->GetNodeName(), context->GetNodeType());
+        GELOGE("Failed to collect indices shapes. node %s[%s]", context->GetNodeName(), context->GetNodeType());
         return GRAPH_FAILED;
     }
     
@@ -133,21 +133,21 @@ static graphStatus InferShape4Index(gert::InferSymbolShapeContext *context) {
         if (HandleNoIndicesCase(context, *x_shape) != GRAPH_SUCCESS) {
             return GRAPH_FAILED;
         }
-        GE_LOGD("index symbol infershape is end. node %s[%s]", context->GetNodeName(), context->GetNodeType());
+        GELOGD("index symbol infershape is end. node %s[%s]", context->GetNodeName(), context->GetNodeType());
         return GRAPH_SUCCESS;
     }
     
     // Compute broadcast shape
     std::vector<Expression> broadcast_dims;
     if (ComputeBroadcastShape(indices_shape_list, broadcast_dims) != GRAPH_SUCCESS) {
-        GE_LOGE("Failed to compute broadcast shape. node %s[%s]", context->GetNodeName(), context->GetNodeType());
+        GELOGE("Failed to compute broadcast shape. node %s[%s]", context->GetNodeName(), context->GetNodeType());
         return GRAPH_FAILED;
     }
     
     // Compute output shape
     ComputeOutputShape(context, *x_shape, *sizes_value, broadcast_dims);
     
-    GE_LOGD("index symbol infershape is end");
+    GELOGD("index symbol infershape is end");
     return GRAPH_SUCCESS;
 }
 
