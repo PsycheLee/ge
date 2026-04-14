@@ -63,6 +63,8 @@ class PluginManager {
 
   static void GetPluginPathFromCustomOppPath(const std::string &sub_path, std::string &plugin_path);
 
+  static Status GetOpsProtoPathFromLoader(const std::string &opp_path, std::string &opsproto_path);
+
   static void SetCustomOpLibPath(const std::string &custom_op_Lib_path);
 
   static Status GetOppPluginPathOld(const std::string &opp_path,
