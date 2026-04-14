@@ -9314,7 +9314,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
   indices1.SetOriginSymbolShape(std::vector<const char *>({"1", "1", "s5"}));
 
   // Create Index operator
-  std::vector<ge::GeTensor> indices;
+  std::vector<es::Tensor> indices;
   indices.emplace_back(indices0);
   indices.emplace_back(indices1);
   auto index = es::Index(data0, sizes, strides, indices);
