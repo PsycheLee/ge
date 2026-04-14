@@ -34,6 +34,18 @@ using HintGraph = AscGraph;
 }  // namespace ascir
 using namespace att;
 
+static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                                   std::map<std::string, std::string> &options,
+                                   std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  StableSplitTilingResult split_result;
+  if (!GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
+  return true;
+}
+
 // 辅助函数：生成特定操作的主程序文件
 inline void GenerateOpMainFile(const std::string &op_name, const std::string &tiling_data_type) {
   std::ofstream oss;
@@ -565,8 +577,10 @@ int32_t CopyStubsAndCompile(const std::string &main_cpp, const std::string &tili
           .append("/tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/kernel_tiling/ ./ -f")
           .c_str());
   EXPECT_EQ(ret, 0);
-  std::string cmd = "g++ " + main_cpp + " " + tiling_cpp + " -o " + output_bin + " -I ./ -DSTUB_LOG";
-  ret = std::system(cmd.c_str());
+  ret = att::test::CompileTilingBinaryWithStableSolver(
+      main_cpp + " " + tiling_cpp,
+      output_bin,
+      "-DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   return std::system(("./" + output_bin).c_str());
 }
@@ -583,7 +597,7 @@ void PrepareSingleSchedule(const ascir::AscGraph &graph, ascir::FusedScheduledRe
   schedule_result.schedule_groups.emplace_back(schedule_group);
   schedule_results.emplace_back(schedule_result);
   fused_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  GenTilingImplAutoFuseV3(op_name, fused_result, options, tiling_funcs, true);
+  GenNonstableTilingImpl(op_name, fused_result, options, tiling_funcs, true);
 }
 
 void WriteTransposeTilingFiles(const ascir::FusedScheduledResult &fused_result,
@@ -635,8 +649,8 @@ int32_t CopyAndRunTransposeTest() {
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   ret = std::system(
-      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp -o tiling_func_main_transpose -I ./ "
-      "-DSTUB_LOG");
+      "g++ tiling_func_main_transpose.cpp transpose_autofuse_tiling_func.cpp tiling_solver_func.cpp "
+      "-o tiling_func_main_transpose -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_transpose");
   return ret;
@@ -662,7 +676,7 @@ ge::Status PrepareFlashSoftmaxSchedule(ascir::FusedScheduledResult &fused_schedu
     scheduled_results.emplace_back(scheduled_result);
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
-  GE_ASSERT_TRUE(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true));
+  GE_ASSERT_TRUE(GenNonstableTilingImpl("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true));
   return ge::SUCCESS;
 }
 
@@ -732,8 +746,8 @@ int main() {
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   GE_ASSERT_TRUE(ret == 0);
   ret = std::system(
-      "g++ tiling_func_main.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
-      "-DSTUB_LOG");
+      "g++ tiling_func_main.cpp flash_softmax_tiling_func.cpp tiling_solver_func.cpp "
+      "-o tiling_func_main_softmax -I ./ -DSTUB_LOG");
   GE_ASSERT_TRUE(ret == 0);
   ret = std::system("./tiling_func_main_softmax > softmax_tiling.log");
   GE_ASSERT_TRUE(ret == 0);
@@ -795,7 +809,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("Transpose", fused_scheduled_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(ascgen_utils::FormatExpression("(s2 * s3)"),
@@ -943,7 +957,7 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), false);
+  EXPECT_EQ(GenNonstableTilingImpl("Transpose", fused_scheduled_results, options, tiling_funcs, true), false);
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
@@ -960,7 +974,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   ascir::FusedScheduledResult fused_scheduled_results;
   PrepareDualScheduleResult(graph_normal, fused_scheduled_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   WriteTilingFuncFile(tiling_func, "FlashSoftmax");
@@ -997,7 +1011,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
@@ -1064,7 +1078,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find(
@@ -1102,7 +1116,7 @@ TEST_F(TestApiTilingGen, gen_workspace_with_tensor_id) {
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("tiling_data.set_workspace0(it0->second);"), std::string::npos);
@@ -1121,7 +1135,7 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   ascir::FusedScheduledResult fused_scheduled_results;
   PrepareDualScheduleResult(graph_normal, fused_scheduled_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("MatMul", fused_scheduled_results, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("MatMul", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   WriteTilingFuncFile(tiling_func, "MatMul");
@@ -1197,7 +1211,7 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -1272,7 +1286,7 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -1331,7 +1345,7 @@ TEST_F(TestApiTilingGen, two_level_cache_full_test) {
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
 
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  EXPECT_EQ(GenNonstableTilingImpl("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 

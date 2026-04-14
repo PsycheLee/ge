@@ -32,6 +32,18 @@ namespace ascir {
 using namespace ge;
 }
 
+static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                                   std::map<std::string, std::string> &options,
+                                   std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  att::StableSplitTilingResult split_result;
+  if (!att::GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
+  return true;
+}
+
 std::string kRunTilingFuncMainTwoGroup = R"RAW(
 #include <iostream>
 #include "Concat_tiling_data.h"
@@ -406,7 +418,7 @@ ge::Status GenTilingImplForGraphS0WithVectorFunc(bool tile_key = false) {
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl("Concat", fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -455,8 +467,10 @@ int main() {
 )";
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret =
-      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  auto ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_concat.cpp Concat_tiling_func.cpp",
+      "tiling_func_main_concat",
+      "-DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
@@ -495,8 +509,10 @@ int main() {
 )";
   oss << ResultCheckerUtils::DefineCheckerFunction() << kRunTilingFuncMainLocal;
   oss.close();
-  auto ret =
-      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  auto ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_concat.cpp Concat_tiling_func.cpp",
+      "tiling_func_main_concat",
+      "-DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);
@@ -541,7 +557,7 @@ void GenerateTwoGroupTilingFuncAndData(const ascir::FusedScheduledResult &fused_
   options.emplace(kGenConfigType, "AxesReorder");
 
   // 生成tiling函数
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -585,7 +601,8 @@ void PrepareTwoGroupTestEnv() {
 // 辅助函数：编译和运行测试
 void CompileAndRunTwoGroupTest() {
   auto ret = std::system(
-      "g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+      "g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp "
+      "-o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_concat > ./info.log");

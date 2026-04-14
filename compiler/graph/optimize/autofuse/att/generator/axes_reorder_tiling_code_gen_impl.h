@@ -25,6 +25,7 @@ class AxesReorderTilingCodeGenImpl : public TilingCodeGenImpl {
 
  protected:
   ge::Status GenSolverBaseClass() override;
+  bool UseStableSolverHeaders() const override { return true; }
   ge::Status GenTilingImplPublicFunc() override;
   ge::Status GenSolverTiling(const ModelInfo &model_info) override;
   ge::Status GenDoTiling(const ModelInfo &model_info) override;

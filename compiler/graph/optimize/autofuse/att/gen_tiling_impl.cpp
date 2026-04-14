@@ -19,6 +19,7 @@
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "common/scope_tracing_recorder.h"
 #include "common_utils.h"
+#include "generator/stable/stable_solver_codegen.h"
 
 namespace att {
 namespace {
@@ -152,9 +153,11 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
   }
 }
 
-bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
-                             std::map<std::string, std::string> &options, std::map<std::string, std::string> &tiling_func,
-                             bool is_inductor_scene) {
+bool GenTilingImplAutoFuseV3StableSplit(const std::string &op_name,
+                                        const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                        std::map<std::string, std::string> &options,
+                                        StableSplitTilingResult &tiling_result,
+                                        bool is_inductor_scene) {
   TRACING_PERF_SCOPE(ge::TracingModule::kModelCompile, "GenTilingImpl", op_name);
   GE_ASSERT_TRUE(!fused_schedule_result.node_idx_to_scheduled_results.empty(), "fused schedule results of %s empty.",
                  op_name.c_str());
@@ -165,10 +168,10 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
            fused_schedule_result.node_idx_to_scheduled_results.size(), op_name.c_str());
     id++;
   }
+  tiling_result.stable_solver_files.clear();
+  tiling_result.nonstable_files.clear();
   const auto duration_level = GetDurationLevel(options);
   DurationInitGuard duration_init_guard(duration_level);
-  // 四个层级的结构，分别是：
-  // asc graphs->schedule results->schedule groups->impl graphs
   std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists;
   std::map<std::string, std::string> all_graph_score_funcs;
   if (options.find(kTilingDataTypeName) == options.cend()) {
@@ -189,8 +192,15 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
   TilingCodeGenerator generator;
   FusedParsedScheduleResult fused_parsed_schedule_result;
   GE_ASSERT_SUCCESS(GetModelInfoMap(fused_schedule_result, options, fused_parsed_schedule_result));
-  GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, fused_parsed_schedule_result, generator_config, tiling_func));
-  GE_ASSERT_TRUE(tiling_func.find(kTilingHeadIdentify) != tiling_func.cend(), "Get tiling func failed.");
+  GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, fused_parsed_schedule_result, generator_config,
+                                            tiling_result.nonstable_files));
+  GE_ASSERT_TRUE(tiling_result.nonstable_files.find(kTilingHeadIdentify) != tiling_result.nonstable_files.cend(),
+                 "Get tiling func failed.");
+
+  ge::autofuse::att::StableCodegenContext stable_ctx;
+  ge::autofuse::att::StableSolverCodegen stable_codegen;
+  GE_ASSERT_SUCCESS(stable_codegen.Generate(stable_ctx, tiling_result.stable_solver_files),
+                    "Generate stable solver files failed.");
   return true;
 }
 }  // namespace att

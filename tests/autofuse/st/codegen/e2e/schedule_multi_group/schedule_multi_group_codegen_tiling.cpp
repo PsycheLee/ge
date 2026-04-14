@@ -14,8 +14,8 @@
 
 extern "C" bool CodegenTiling(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
                               std::map<std::string, std::string> &options,
-                              std::map<std::string, std::string> &tiling_func) {
+                              att::StableSplitTilingResult &tiling_result, bool is_inductor_scene) {
   // stub no need tiling
-  tiling_func["TilingHead"] += OptilingStub(fused_schedule_result);
+  tiling_result.nonstable_files["TilingHead"] += OptilingStub(fused_schedule_result);
   return true;
 }

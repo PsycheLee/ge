@@ -194,6 +194,7 @@ class TilingCodeGenImpl {
   ge::Status GenSmallShapeTiling(const ModelInfo &model_info);
   // 生成求解器的基类
   virtual ge::Status GenSolverBaseClass() = 0;
+  virtual bool UseStableSolverHeaders() const { return false; }
   // 生成由solver_pass_gen构造的求解器子类
   virtual ge::Status GenSolverTiling(const ModelInfo &model_info) = 0;
   // 调用求解器的函数

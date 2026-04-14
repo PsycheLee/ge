@@ -332,7 +332,61 @@ class TestAutofuseLoadAbsStore():
 
         hint_graph = self.construct_graph()
         impl_graphs = fuser.schedule(hint_graph)
-        tiling_def, host_tiling, op_kernel = fuser.codegen(impl_graphs)
+        tiling_def, host_tiling, op_kernel, stable_version = fuser.codegen(impl_graphs)
+        assert isinstance(stable_version, str)
+        assert stable_version.startswith("stable_solver_v_")
+
+    def test_codegen_prepares_stable_artifact_before_return(self, monkeypatch):
+        import importlib.util
+        import sys
+        import types
+
+        tbe_module = sys.modules.get("tbe") or types.ModuleType("tbe")
+        common_module = sys.modules.get("tbe.common") or types.ModuleType("tbe.common")
+        buildcfg_module = types.ModuleType("tbe.common.buildcfg")
+        buildcfg_module.get_current_build_config = lambda key: ""
+        tbe_module.common = common_module
+        common_module.buildcfg = buildcfg_module
+        sys.modules["tbe"] = tbe_module
+        sys.modules["tbe.common"] = common_module
+        sys.modules["tbe.common.buildcfg"] = buildcfg_module
+
+        package = sys.modules.get("autofuse")
+        if package is not None and not hasattr(package, "ascendc_compile"):
+            ascendc_compile_module = types.ModuleType("autofuse.ascendc_compile")
+            ascendc_compile_module.str2bool = lambda value: str(value).lower() in ("true", "1", "yes", "y")
+            ascendc_compile_module.main = lambda *args, **kwargs: None
+            package.ascendc_compile = ascendc_compile_module
+            sys.modules["autofuse.ascendc_compile"] = ascendc_compile_module
+
+        module_name = "autofuse.compile_adapter"
+        module_path = os.path.join(PYF_PATH, "..", "..", "..", "..", "compiler", "graph", "optimize",
+                                   "autofuse", "compiler", "python", "compile_adapter.py")
+        spec = importlib.util.spec_from_file_location(module_name, module_path)
+        compile_adapter = importlib.util.module_from_spec(spec)
+        assert spec is not None and spec.loader is not None
+        spec.loader.exec_module(compile_adapter)
+        sys.modules[module_name] = compile_adapter
+
+        captured = {}
+
+        def fake_prepare(stable_solver_files, soc_version="Ascend910B", compile_options=""):
+            captured["stable_solver_files"] = stable_solver_files
+            return "stable_solver_v_mocked"
+
+        monkeypatch.setattr(compile_adapter, "prepare_inductor_stable_solver_artifact", fake_prepare, raising=False)
+
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        hint_graph = self.construct_graph()
+        impl_graphs = fuser.schedule(hint_graph)
+
+        _, _, _, stable_version = fuser.codegen(impl_graphs)
+
+        assert stable_version == "stable_solver_v_mocked"
+        assert "tiling_solver_types.h" in captured["stable_solver_files"]
+        assert "tiling_solver_class.h" in captured["stable_solver_files"]
+        assert "tiling_solver_func.cpp" in captured["stable_solver_files"]
 
     def test_device_code_generator(self):
         # 测试device_code_generator方法
@@ -383,6 +437,17 @@ class TestAutofuseLoadAbsStore():
         # 验证py_tilings中包含预期的键（可能是"ub"、"common"或"default"）
         assert any(key in py_tilings for key in ["ub", "common", "default"]), \
             "py_tilings should contain at least one of the expected keys"
+        assert "__stable_solver_files__" in py_tilings
+        stable_solver_files = py_tilings["__stable_solver_files__"]
+        assert isinstance(stable_solver_files, dict)
+        assert "tiling_solver_types.h" in stable_solver_files
+        assert "tiling_solver_class.h" in stable_solver_files
+        assert "tiling_solver_func.cpp" in stable_solver_files
+
+        default_tiling = py_tilings["default"]
+        assert "#include \"tiling_solver_class.h\"" in default_tiling["TilingHead"]
+        assert "class AxesReorderSolver {" not in default_tiling["TilingHead"]
+        assert "bool AxesReorderSolver::Run" not in default_tiling.get("solver_func", "")
 
 
     def test_autofuse_backend(self):
@@ -390,7 +455,9 @@ class TestAutofuseLoadAbsStore():
         fuser = Autofuser(options)
 
         hint_graph = self.construct_graph()
-        tiling_def, host_tiling, op_kernel = fuser.autofuse_backend(hint_graph)
+        tiling_def, host_tiling, op_kernel, stable_version = fuser.autofuse_backend(hint_graph)
+        assert isinstance(stable_version, str)
+        assert stable_version.startswith("stable_solver_v_")
 
 
 class TestAutofuseLoadMatMulStore():
@@ -532,6 +599,17 @@ class TestAutofuseLoadMatMulStore():
         # 验证py_tilings中包含预期的键（可能是"ub"、"common"或"default"）
         assert any(key in py_tilings for key in ["ub", "common", "default"]), \
             "py_tilings should contain at least one of the expected keys"
+        assert "__stable_solver_files__" in py_tilings
+        stable_solver_files = py_tilings["__stable_solver_files__"]
+        assert isinstance(stable_solver_files, dict)
+        assert "tiling_solver_types.h" in stable_solver_files
+        assert "tiling_solver_class.h" in stable_solver_files
+        assert "tiling_solver_func.cpp" in stable_solver_files
+
+        default_tiling = py_tilings["default"]
+        assert "#include \"tiling_solver_class.h\"" in default_tiling["TilingHead"]
+        assert "class AxesReorderSolver {" not in default_tiling["TilingHead"]
+        assert "bool AxesReorderSolver::Run" not in default_tiling.get("solver_func", "")
 
         # 验证每个值也是字典
         for key, value in py_tilings.items():
@@ -797,11 +875,18 @@ class TestAutofuseLoadMatMulStoreNew():
         assert isinstance(py_tilings, dict), "py_tilings should be a dictionary"
         assert isinstance(infer_shape, str), "infer_shape should be a string"
 
-        # 验证py_tilings中只包含"ub"或"common"键
+        # 验证py_tilings中包含预期键，允许附带 stable solver 保留字段
         assert any(key in py_tilings for key in ["ub", "common", "default"]), \
             "py_tilings should contain either 'ub', 'common' or 'default' key"
-        assert all(key in ["ub", "common", "default"] for key in py_tilings.keys()), \
-            "py_tilings should only contain 'ub', 'common' or 'default' keys"
+        assert all(key in ["ub", "common", "default", "__stable_solver_files__"] for key in py_tilings.keys()), \
+            "py_tilings should only contain expected template keys and stable solver files"
+
+        if "__stable_solver_files__" in py_tilings:
+            stable_solver_files = py_tilings["__stable_solver_files__"]
+            assert isinstance(stable_solver_files, dict)
+            assert "tiling_solver_types.h" in stable_solver_files
+            assert "tiling_solver_class.h" in stable_solver_files
+            assert "tiling_solver_func.cpp" in stable_solver_files
 
         # 验证每个值也是字典
         for key, value in py_tilings.items():
@@ -1013,7 +1098,9 @@ class TestAutofuseGatherAbsStore():
 
         hint_graph = self.construct_graph()
         impl_graphs = fuser.schedule(hint_graph)
-        tiling_def, host_tiling, op_kernel = fuser.codegen(impl_graphs)
+        tiling_def, host_tiling, op_kernel, stable_version = fuser.codegen(impl_graphs)
+        assert isinstance(stable_version, str)
+        assert stable_version.startswith("stable_solver_v_")
 
 
 class TestAutofuseLoadConcatStore():
@@ -1723,7 +1810,9 @@ class TestFusedGraph():
         fuser = Autofuser(options)
         try:
             schedule_results = fuser.schedule(FusedGraph)
-            tiling_def, host_tiling, op_kernel = fuser.autofuse_backend(FusedGraph)
+            tiling_def, host_tiling, op_kernel, stable_version = fuser.autofuse_backend(FusedGraph)
+            assert isinstance(stable_version, str)
+            assert stable_version.startswith("stable_solver_v_")
         except RuntimeError as e:
             pass
 
@@ -1902,7 +1991,9 @@ class TestAutofuseLoadTransposeStore():
          try:
             hint_graph = self.construct_graph()
             sched_result = fuser.schedule(hint_graph)
-            tiling_def, host_tiling, op_kernel = fuser.codegen(sched_result)
+            tiling_def, host_tiling, op_kernel, stable_version = fuser.codegen(sched_result)
+            assert isinstance(stable_version, str)
+            assert stable_version.startswith("stable_solver_v_")
             assert len(tiling_def) > 0
             assert len(host_tiling) > 0
             assert len(op_kernel) > 0

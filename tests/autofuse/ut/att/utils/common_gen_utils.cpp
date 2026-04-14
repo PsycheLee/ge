@@ -9,9 +9,11 @@
  */
 
 #include "common_gen_utils.h"
+#include <cstdlib>
 #include <sstream>
 #include <fstream>
 #include <algorithm>
+#include "generator/stable/stable_solver_codegen.h"
 
 namespace att {
 namespace test {
@@ -84,6 +86,55 @@ void AddHeaderGuardToFile(const std::string &file_name, const std::string &macro
   out_file << "\n";
   out_file << "#endif // " << macro_name << "\n";
   out_file.close();
+}
+
+void EnsureStableSolverIncludeBeforeNamespace(const std::string &file_name) {
+  std::ifstream in_file(file_name);
+  if (!in_file.is_open()) {
+    return;
+  }
+  std::string content((std::istreambuf_iterator<char>(in_file)), std::istreambuf_iterator<char>());
+  in_file.close();
+  const std::string stable_include = "#include \"tiling_solver_class.h\"\n";
+  if (content.find(stable_include) != std::string::npos) {
+    return;
+  }
+  const std::string namespace_marker = "namespace optiling{};";
+  auto insert_pos = content.find(namespace_marker);
+  if (insert_pos == std::string::npos) {
+    return;
+  }
+  content.insert(insert_pos, stable_include);
+  std::ofstream out_file(file_name, std::ios::out);
+  out_file << content;
+}
+
+void WriteStableSolverFiles(const std::map<std::string, std::string> &stable_solver_files) {
+  for (const auto &[filename, content] : stable_solver_files) {
+    std::ofstream ofs(filename, std::ios::out);
+    ofs << content;
+    ofs.close();
+  }
+  EnsureStableSolverIncludeBeforeNamespace("autofuse_tiling_func_common.h");
+}
+
+void GenerateAndWriteStableSolverFiles() {
+  std::map<std::string, std::string> stable_solver_files;
+  ge::autofuse::att::StableCodegenContext ctx;
+  ge::autofuse::att::StableSolverCodegen codegen;
+  codegen.Generate(ctx, stable_solver_files);
+  WriteStableSolverFiles(stable_solver_files);
+}
+
+int32_t CompileTilingBinaryWithStableSolver(const std::string &sources,
+                                            const std::string &output_file,
+                                            const std::string &extra_flags) {
+  GenerateAndWriteStableSolverFiles();
+  std::string compile_cmd = "g++ " + sources + " tiling_solver_func.cpp -o " + output_file + " -I ./";
+  if (!extra_flags.empty()) {
+    compile_cmd += " " + extra_flags;
+  }
+  return std::system(compile_cmd.c_str());
 }
 
 }  // namespace test

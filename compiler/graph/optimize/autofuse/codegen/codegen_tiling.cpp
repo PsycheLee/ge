@@ -182,8 +182,8 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   }
   GELOGI("TilingLib lib_path:%s, symbol_name:%s", lib_path.c_str(), codegen_symbol_name.c_str());
   if (lib_path.empty() || codegen_symbol_name.empty()) {
-    GELOGI("TilingLib using default att api: GenTilingImplAutoFuseV3");
-    this->codegen_func_ = att::GenTilingImplAutoFuseV3;
+    GELOGI("TilingLib using default att api: GenTilingImplAutoFuseV3StableSplit");
+    this->codegen_func_ = att::GenTilingImplAutoFuseV3StableSplit;
     return;
   }
 
@@ -219,6 +219,29 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
 
   return tiling_file_name_to_content;
+}
+
+StableSplitTilingResult TilingLib::GenerateStableSplit(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                       const std::map<std::string, std::string> &shape_info,
+                                                       const std::string &pgo_dir,
+                                                       const std::string &core_num,
+                                                       bool is_inductor_scene) const {
+  StableSplitTilingResult split_result;
+  if (this->codegen_func_ == nullptr || IsEmptyTensorSence(fused_schedule_result)) {
+    split_result.nonstable_files = is_inductor_scene ? GenerateForInductor(fused_schedule_result)
+                                                     : Generate(fused_schedule_result, shape_info, pgo_dir, core_num);
+    return split_result;
+  }
+
+  std::map<std::string, std::string> options;
+  const std::string tiling_name = "AutofuseTilingData";
+  options.emplace("tiling_data_type_name", tiling_name);
+  options.emplace("solver_type", "AxesReorder");
+  GE_CHK_BOOL_EXEC(this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(),
+                                       fused_schedule_result, options, split_result, is_inductor_scene),
+                   return StableSplitTilingResult(), "Codegen Gen stable split tiling func failed, graph:%s",
+                   fused_schedule_result.fused_graph_name.GetString());
+  return split_result;
 }
 
 std::string GenAutofuseLaunchDeclare(const ascir::FusedScheduledResult &fused_schedule_result) {
@@ -1593,15 +1616,17 @@ std::map<std::string, std::string> TilingLib::GetTilingHeaders(const ascir::Fuse
   }
   if (this->codegen_func_ != nullptr && !IsEmptyTensorSence(fused_schedule_result)) {
     std::map<std::string, std::string> options;
+    StableSplitTilingResult split_result;
     tiling_file_name_to_content[kTilingHeadIdentify] += ss.str();
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "AxesReorder");
     GE_CHK_BOOL_EXEC(this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(), fused_schedule_result,
-                                          options, tiling_file_name_to_content, is_inductor_scene),
+                                         options, split_result, is_inductor_scene),
                      GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
                      tiling_file_name_to_content[kTilingHeadIdentify] += "#endif // __AUTOFUSE_TILING_FUNC_COMMON_H__\n";
                      tiling_file_name_to_content[kTilingDefAndConstIdentify] = INVALID_TILING;
                      return tiling_file_name_to_content);
+    tiling_file_name_to_content.insert(split_result.nonstable_files.begin(), split_result.nonstable_files.end());
   } else {
     GELOGI("TilingLib generate stub GetTiling func start");
     ss << GetStubTilingHeaders(fused_schedule_result);

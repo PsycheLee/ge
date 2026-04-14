@@ -88,7 +88,10 @@ def asc_codegen_compile_module():
     _stub_module(package_prefix + ".ascbc_kernel_compile",
                  ascbc_kernel_compile=lambda *args, **kwargs: ("kernel.o", "kernel.json"),
                  camel_to_snake=lambda value: value)
-    _stub_module(package_prefix + ".compile_adapter", get_pgo_env_flag=lambda: False, get_pgo_topn=lambda: 5)
+    _stub_module(package_prefix + ".compile_adapter",
+                 get_pgo_env_flag=lambda: False,
+                 get_pgo_topn=lambda: 5,
+                 append_stable_solver_args=lambda *args, **kwargs: None)
 
     spec = importlib.util.spec_from_file_location(MODULE_NAME, MODULE_PATH)
     module = importlib.util.module_from_spec(spec)
@@ -334,3 +337,340 @@ def test_replace_host_files_does_not_touch_infershape_cpp(tmpdir, asc_codegen_co
 
     assert host_build_dir.join("demo_graph_tiling_func_0.cpp").read() == "new0"
     assert host_build_dir.join("demo_graph_infershape.cpp").read() == "old infershape"
+
+
+def test_generate_cmake_lists_contains_stable_solver_link_and_include(tmpdir, asc_codegen_compile_module):
+    host_build_dir = tmpdir.ensure("build", "host", dir=True)
+    stable_include_dir = "/tmp/stable/include"
+    stable_lib = "/tmp/stable/libatt_tiling_solver_stable.a"
+
+    asc_codegen_compile_module.generate_cmake_lists(
+        "demo_graph",
+        "demo_kernel",
+        str(host_build_dir),
+        is_last_compile=False,
+        is_static_shape=False,
+        is_cube=False,
+        stable_solver_include_dir=stable_include_dir,
+        stable_solver_lib=stable_lib,
+    )
+
+    cmake_text = host_build_dir.join("CMakeLists.txt").read()
+    assert stable_include_dir in cmake_text
+    assert stable_lib in cmake_text
+
+
+def test_compile_inner_uses_common_src_cache_root_for_stable_version(monkeypatch, tmpdir, compile_adapter_module):
+    captured = []
+    expected_cache_dir = str(tmpdir.mkdir("kernel_meta_parent"))
+
+    def fake_append(argv, cache_dir, stable_version, stable_solver_files=None, soc_version="Ascend910B", compile_options=""):
+        captured.append((cache_dir, stable_version, stable_solver_files, soc_version, compile_options))
+
+    monkeypatch.setattr(compile_adapter_module, "append_stable_solver_args", fake_append)
+    monkeypatch.setattr(compile_adapter_module, "get_current_build_config", lambda key: expected_cache_dir, raising=False)
+
+    argv = [
+        "--graph_name=demo_graph",
+        "--output_file=demo_kernel.so",
+        "--soc_version=Ascend910B",
+        "--stable_version=stable_v_test",
+    ]
+    temp_dir = str(tmpdir.mkdir("jit_tmp"))
+
+    compile_adapter_module.compile_inner("tiling_def", "host_tiling", "op_kernel", temp_dir, argv, None)
+
+    assert captured == [(expected_cache_dir, "stable_v_test", None, "Ascend910B", "")]
+
+
+def test_compile_inner_uses_single_ready_stable_version_when_argv_omits_it(monkeypatch, tmpdir, compile_adapter_module):
+    captured = []
+    cache_dir = str(tmpdir.mkdir("kernel_meta_parent"))
+    stable_version = "stable_solver_v_ready"
+    stable_root = compile_adapter_module.get_stable_solver_root(cache_dir, stable_version)
+    os.makedirs(stable_root, exist_ok=True)
+    compile_adapter_module.mark_stable_solver_ready(cache_dir, stable_version)
+
+    def fake_append(argv, cache_dir_arg, stable_version_arg, stable_solver_files=None, soc_version="Ascend910B", compile_options=""):
+        captured.append((cache_dir_arg, stable_version_arg, stable_solver_files, soc_version, compile_options))
+
+    monkeypatch.setattr(compile_adapter_module, "append_stable_solver_args", fake_append)
+    monkeypatch.setattr(compile_adapter_module, "get_current_build_config", lambda key: cache_dir, raising=False)
+
+    argv = [
+        "--graph_name=demo_graph",
+        "--output_file=demo_kernel.so",
+        "--soc_version=Ascend910B",
+    ]
+    temp_dir = str(tmpdir.mkdir("jit_tmp"))
+
+    compile_adapter_module.compile_inner("tiling_def", "host_tiling", "op_kernel", temp_dir, argv, None)
+
+    assert captured == [(cache_dir, stable_version, None, "Ascend910B", "")]
+
+
+def test_compile_inner_raises_when_multiple_ready_stable_versions_exist(monkeypatch, tmpdir, compile_adapter_module):
+    cache_dir = str(tmpdir.mkdir("kernel_meta_parent"))
+    for stable_version in ["stable_solver_v_a", "stable_solver_v_b"]:
+        stable_root = compile_adapter_module.get_stable_solver_root(cache_dir, stable_version)
+        os.makedirs(stable_root, exist_ok=True)
+        compile_adapter_module.mark_stable_solver_ready(cache_dir, stable_version)
+
+    monkeypatch.setattr(compile_adapter_module, "get_current_build_config", lambda key: cache_dir, raising=False)
+
+    argv = [
+        "--graph_name=demo_graph",
+        "--output_file=demo_kernel.so",
+        "--soc_version=Ascend910B",
+    ]
+    temp_dir = str(tmpdir.mkdir("jit_tmp"))
+
+    with pytest.raises(RuntimeError):
+        compile_adapter_module.compile_inner("tiling_def", "host_tiling", "op_kernel", temp_dir, argv, None)
+
+
+def test_pgo_kernel_compile_passes_stable_solver_args_to_host_compile(monkeypatch, tmpdir, asc_codegen_compile_module):
+    captured = []
+
+    class _ScheduleResult(object):
+        @staticmethod
+        def get_input_num():
+            return 1
+
+        @staticmethod
+        def get_output_num():
+            return 1
+
+        @staticmethod
+        def get_name():
+            return "DemoGraph"
+
+    monkeypatch.setattr(asc_codegen_compile_module, "get_pgo_dir", lambda temp_dir: str(tmpdir.mkdir("pgo")))
+    monkeypatch.setattr(asc_codegen_compile_module, "generate_file", lambda *args, **kwargs: None)
+    def fake_kernel_compile(*args, **kwargs):
+        kernel_path = str(tmpdir.join("kernel.o"))
+        json_path = str(tmpdir.join("kernel.json"))
+        tmpdir.join("kernel.o").write("obj")
+        tmpdir.join("kernel.json").write("{}")
+        return kernel_path, json_path
+
+    monkeypatch.setattr(asc_codegen_compile_module, "ascbc_kernel_compile", fake_kernel_compile)
+
+    def fake_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape,
+                          stable_solver_include_dir="", stable_solver_lib=""):
+        captured.append((graph_name, kernel_name, stable_solver_include_dir, stable_solver_lib))
+        os.makedirs(host_build_dir, exist_ok=True)
+        with open(os.path.join(host_build_dir, f"lib{kernel_name}.so"), "w") as file:
+            file.write("so")
+
+    monkeypatch.setattr(asc_codegen_compile_module, "ascbc_host_compile", fake_host_compile)
+
+    class _CodeGen(object):
+        @staticmethod
+        def get_kernel_and_json_generator(*args, **kwargs):
+            return "get_kernel_src"
+
+    params = {"schedule_results": _ScheduleResult(), "impl_mode": None}
+    result, _ = asc_codegen_compile_module.pgo_kernel_compile(
+        "arg0", "demo_kernel", temp_dir=str(tmpdir), params=params, op_kernel_src="kernel",
+        code_gen=_CodeGen(), stable_solver_include_dir="/tmp/stable/include",
+        stable_solver_lib="/tmp/stable/libatt_tiling_solver_stable.a")
+
+    assert result is True
+    assert captured == [("DemoGraph", "demo_kernel", "/tmp/stable/include",
+                         "/tmp/stable/libatt_tiling_solver_stable.a")]
+
+
+def test_asc_graph_compile_passes_stable_solver_args_to_pgo_exec(monkeypatch, tmpdir, asc_codegen_compile_module):
+    captured = []
+
+    class _ScheduleResult(object):
+        @staticmethod
+        def get_input_num():
+            return 1
+
+        @staticmethod
+        def get_output_num():
+            return 1
+
+        @staticmethod
+        def is_cube_type():
+            return False
+
+        @staticmethod
+        def get_cube_attributes():
+            return {}
+
+        @staticmethod
+        def get_name():
+            return "DemoGraph"
+
+    monkeypatch.setattr(asc_codegen_compile_module, "generate_device_and_host_code",
+                        lambda **kwargs: ("kernel_src", {"default": "tiling"}, {"tiling_solver_class.h": "x"}))
+    monkeypatch.setattr(asc_codegen_compile_module, "get_stable_solver_compile_args",
+                        lambda *args, **kwargs: {
+                            "stable_solver_include_dir": "/tmp/stable/include",
+                            "stable_solver_lib": "/tmp/stable/libatt_tiling_solver_stable.a",
+                        })
+    monkeypatch.setattr(asc_codegen_compile_module, "is_static_compile", lambda *args, **kwargs: True)
+    monkeypatch.setattr(asc_codegen_compile_module, "get_pgo_env_flag", lambda: True)
+    monkeypatch.setattr(asc_codegen_compile_module, "get_replace_kernel_root", lambda: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "replace_host_files_if_needed", lambda *args, **kwargs: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "timestamp_set", lambda *args, **kwargs: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "static_shape_compile", lambda *args, **kwargs: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "replace_kernel", lambda *args, **kwargs: None)
+    monkeypatch.setattr(asc_codegen_compile_module, "ascbc_kernel_compile",
+                        lambda *args, **kwargs: (str(tmpdir.join("kernel.o")), str(tmpdir.join("kernel.json"))))
+    monkeypatch.setattr(asc_codegen_compile_module, "asc_graph_compile_post", lambda *args, **kwargs: None)
+    device_dir = str(tmpdir.ensure("device", dir=True))
+    host_dir = str(tmpdir.ensure("host", dir=True))
+    monkeypatch.setattr(asc_codegen_compile_module, "get_device_build_dir", lambda *args, **kwargs: device_dir)
+    monkeypatch.setattr(asc_codegen_compile_module, "get_host_build_dir", lambda *args, **kwargs: host_dir)
+
+    def fake_pgo_exec(*args, **kwargs):
+        captured.append((kwargs["stable_solver_include_dir"], kwargs["stable_solver_lib"]))
+
+    monkeypatch.setattr(asc_codegen_compile_module, "asc_pgo_exec", fake_pgo_exec)
+
+    params = {"schedule_results": _ScheduleResult(), "vector_core_num": "0", "impl_mode": None}
+    asc_codegen_compile_module.asc_graph_compile("arg0", "demo_kernel", temp_dir=str(tmpdir), params=params)
+
+    assert captured == [("/tmp/stable/include", "/tmp/stable/libatt_tiling_solver_stable.a")]
+
+
+@pytest.fixture(scope="module")
+def compile_adapter_module():
+    _stub_module("asc_op_compile_base")
+    _stub_module("asc_op_compile_base.common")
+    _stub_module("asc_op_compile_base.common.platform")
+    _stub_module("asc_op_compile_base.common.platform.platform_info", get_soc_spec=lambda *args, **kwargs: None)
+
+    package = sys.modules.get("autofuse") or _stub_module("autofuse")
+    ascendc_compile_module = types.ModuleType("autofuse.ascendc_compile")
+    ascendc_compile_module.str2bool = lambda value: str(value).lower() in ("true", "1", "yes", "y")
+    ascendc_compile_module.main = lambda *args, **kwargs: None
+    package.ascendc_compile = ascendc_compile_module
+    sys.modules["autofuse.ascendc_compile"] = ascendc_compile_module
+
+    module_name = "autofuse.compile_adapter"
+    module_path = os.path.join(PYTHON_DIR, "compile_adapter.py")
+    spec = importlib.util.spec_from_file_location(module_name, module_path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec is not None and spec.loader is not None
+    spec.loader.exec_module(module)
+    sys.modules[module_name] = module
+    return module
+
+
+def test_acquire_stable_solver_lock_fails_when_lock_exists(tmpdir, compile_adapter_module):
+    cache_dir = str(tmpdir)
+    stable_version = "stable_lock_exists_v1"
+    first_lock = compile_adapter_module.acquire_stable_solver_lock(cache_dir, stable_version)
+    try:
+        with pytest.raises(FileExistsError):
+            compile_adapter_module.acquire_stable_solver_lock(cache_dir, stable_version)
+    finally:
+        compile_adapter_module.release_stable_solver_lock(first_lock)
+
+
+
+def test_prepare_stable_solver_artifact_builds_archive_and_ready(monkeypatch, tmpdir, compile_adapter_module):
+    commands = []
+
+    class _Completed(object):
+        returncode = 0
+
+    def fake_run(command, check=True):
+        commands.append(command)
+        if command[0].endswith("bisheng"):
+            output = command[command.index("-o") + 1]
+            with open(output, "w") as file:
+                file.write("obj")
+        elif command[0] == "ar":
+            output = command[2]
+            with open(output, "w") as file:
+                file.write("archive")
+        return _Completed()
+
+    monkeypatch.setattr(compile_adapter_module.subprocess, "run", fake_run)
+
+    cache_dir = str(tmpdir)
+    stable_version = "stable_verify_v1"
+    stable_solver_files = {
+        "tiling_solver_types.h": "struct StableSolverInput { int x; };\n",
+        "tiling_solver_class.h": "#include \"tiling_solver_types.h\"\nclass StableSolver {};\n",
+        "tiling_solver_func.cpp": "#include \"tiling_solver_class.h\"\nint StableSolve() { return 0; }\n",
+    }
+
+    compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files)
+
+    assert os.path.exists(compile_adapter_module.get_stable_solver_lib(cache_dir, stable_version))
+    assert os.path.exists(compile_adapter_module.get_stable_solver_meta_file(cache_dir, stable_version))
+    assert os.path.exists(compile_adapter_module.get_stable_solver_ready_flag(cache_dir, stable_version))
+    assert not os.path.exists(compile_adapter_module.get_stable_solver_failed_flag(cache_dir, stable_version))
+    assert os.path.exists(os.path.join(compile_adapter_module.get_stable_solver_object_dir(cache_dir, stable_version),
+                                       "tiling_solver_func.o"))
+    assert any(command[0].endswith("bisheng") for command in commands)
+    assert any(command[0] == "ar" for command in commands)
+
+    first_command_count = len(commands)
+    compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, stable_solver_files)
+    assert len(commands) == first_command_count
+
+
+def test_prepare_stable_solver_artifact_waits_existing_lock(monkeypatch, tmpdir, compile_adapter_module):
+    waited = []
+    cache_dir = str(tmpdir)
+    stable_version = "stable_wait_v1"
+    lock_file = compile_adapter_module.get_stable_solver_lock_file(cache_dir, stable_version)
+    os.makedirs(os.path.dirname(lock_file), exist_ok=True)
+    with open(lock_file, "w") as file:
+        file.write("123\n")
+
+    def fake_wait(cache_dir_arg, stable_version_arg, timeout_sec=30.0, interval_sec=0.1):
+        waited.append((cache_dir_arg, stable_version_arg))
+        os.remove(lock_file)
+        compile_adapter_module.mark_stable_solver_ready(cache_dir_arg, stable_version_arg)
+
+    monkeypatch.setattr(compile_adapter_module, "wait_stable_solver_artifact", fake_wait)
+    compile_adapter_module.prepare_stable_solver_artifact(cache_dir, stable_version, None)
+    assert waited == [(cache_dir, stable_version)]
+
+
+def test_compute_stable_solver_version_changes_with_sources_options_and_inputs(compile_adapter_module):
+    stable_solver_files = {
+        "tiling_solver_types.h": "struct StableSolverInput { int x; };\n",
+        "tiling_solver_func.cpp": "int StableSolve() { return 0; }\n",
+    }
+    generator_sources = {
+        "stable_solver_codegen.cpp": "gen stable solver",
+    }
+    version1 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    version2 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    changed_files = dict(stable_solver_files)
+    changed_files["tiling_solver_func.cpp"] = "int StableSolve() { return 1; }\n"
+    version3 = compile_adapter_module.compute_stable_solver_version(
+        changed_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    version4 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "-O3", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    version5 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-2", abi_tag="abi-v1",
+        generator_sources=generator_sources)
+    version6 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v2",
+        generator_sources=generator_sources)
+    version7 = compile_adapter_module.compute_stable_solver_version(
+        stable_solver_files, "Ascend910B", "", compiler_id="bisheng-1", abi_tag="abi-v1",
+        generator_sources={"stable_solver_codegen.cpp": "changed"})
+    assert version1 == version2
+    assert version1 != version3
+    assert version1 != version4
+    assert version1 != version5
+    assert version1 != version6
+    assert version1 != version7

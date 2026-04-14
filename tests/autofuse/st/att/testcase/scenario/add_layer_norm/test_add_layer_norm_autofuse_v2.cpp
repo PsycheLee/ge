@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include "common_gen_utils.h"
 #include <iostream>
 #include "gtest/gtest.h"
 #include "base/att_const_values.h"
@@ -26,6 +27,18 @@ namespace ascir {
 constexpr int64_t ID_NONE = -1;
 using namespace ge;
 using HintGraph = AscGraph;
+}
+
+static bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                                   std::map<std::string, std::string> &options,
+                                   std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  att::StableSplitTilingResult split_result;
+  if (!att::GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
+  return true;
 }
 
 // Forward declarations of graph construction functions from test_add_layer_norm.cpp
@@ -148,6 +161,16 @@ void BuildAndRunBinary(const std::string &compile_cmd, const std::string &run_cm
   EXPECT_EQ(ret, 0);
 }
 
+void BuildAndRunBinaryWithStableSolver(const std::string &sources,
+                                       const std::string &output_bin,
+                                       const std::string &run_cmd,
+                                       const std::string &extra_flags = "") {
+  auto ret = att::test::CompileTilingBinaryWithStableSolver(sources, output_bin, extra_flags);
+  EXPECT_EQ(ret, 0);
+  ret = std::system(run_cmd.c_str());
+  EXPECT_EQ(ret, 0);
+}
+
 bool IsFileContainsString(const std::string& filename, const std::string& searchString) {
   std::ifstream file(filename);
   if (!file.is_open()) {
@@ -208,7 +231,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder)
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, schedule_results, options, tiling_funcs, true);
   WriteTilingFiles(tiling_funcs,
                    "autofuse_tiling_func_common.h",
                    "add_layer_norm_autofuse_tiling_func_",
@@ -221,9 +244,9 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder)
                          "graph_normalTilingData",
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
-  BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func_*_3.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func_*_3.cpp",
+      "tiling_func_main_add_layer_norm_autofuse",
       "./tiling_func_main_add_layer_norm_autofuse");
 }
 std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
@@ -354,7 +377,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_gr
   std::map<std::string, std::string> tiling_funcs;
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl("AddLayerNorm", schedule_results, options, tiling_funcs, true);
   std::string tiling_func;
   WriteCombinedTilingFile(tiling_funcs, "add_layer_norm_autofuse_*_tiling_func.cpp",
                           "#include \"AddLayerNorm_tiling_data.h\"\n", &tiling_func);
@@ -367,9 +390,9 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_enable_gr
   WriteFile("tiling_func_main_add_layer_norm_sche.cpp",
             ResultCheckerUtils::DefineCheckerFunction() + kGroupParallelTilingMain);
   CopyStubArtifacts();
-  BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm_autofuse",
       "./tiling_func_main_add_layer_norm_autofuse");
 }
 
@@ -389,7 +412,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_uniq_grou
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, scheduled_results, options, tiling_funcs, true);
   WriteCombinedTilingFile(tiling_funcs,
                           "add_layer_norm_autofuse_*_tiling_func.cpp",
                           "#include \"AddLayerNorm_tiling_data.h\"\n");
@@ -400,9 +423,9 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_uniq_grou
                          "graph_normalTilingData",
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm.cpp"));
-  BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm.cpp add_layer_norm_autofuse_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm_autofuse",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
 }
 
@@ -430,7 +453,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_reuse_sol
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, scheduled_results, options, tiling_funcs, true);
   WriteCombinedTilingFile(tiling_funcs,
                           "add_layer_norm_autofuse_*_tiling_func.cpp",
                           "#include \"AddLayerNorm_tiling_data.h\"\n");
@@ -441,10 +464,11 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_reuse_sol
                          "graph_normalTilingData",
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_reuse_solver.cpp"));
-  BuildAndRunBinary(
-      "g++ -g -O0 tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
-      "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm_autofuse",
+      "./tiling_func_main_add_layer_norm_autofuse > ./info.log",
+      "-g -O0");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
@@ -475,7 +499,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   WriteCombinedTilingFile(tiling_funcs,
                           "add_layer_norm_autofuse_*_tiling_func.cpp",
@@ -489,9 +513,9 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
                          "graph_normalTilingData",
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
-  BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm_autofuse",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
@@ -520,7 +544,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, scheduled_results, options, tiling_funcs, true);
   WriteCombinedTilingFile(tiling_funcs,
                           "add_layer_norm_autofuse_*_tiling_func.cpp",
                           "#include \"AddLayerNorm_tiling_data.h\"\n");
@@ -535,9 +559,9 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_with_scor
   EXPECT_EQ(ret, 0);
   ret = std::system("sed -i '/schedule0_g1_tiling_data/d' ./tiling_func_main_add_layer_norm_sche.cpp");
   EXPECT_EQ(ret, 0);
-  BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm_autofuse",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
@@ -566,7 +590,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_high_perf_choose_first
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, scheduled_results, options, tiling_funcs, true);
   WriteCombinedTilingFile(tiling_funcs,
                           "add_layer_norm_autofuse_*_tiling_func.cpp",
                           "#include \"AddLayerNorm_tiling_data.h\"\n");
@@ -577,9 +601,9 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_high_perf_choose_first
                          "graph_normalTilingData",
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
-  BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm_autofuse",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
@@ -609,7 +633,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_high_perf_choose_secon
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, scheduled_results, options, tiling_funcs, true);
   WriteCombinedTilingFile(tiling_funcs,
                           "add_layer_norm_autofuse_*_tiling_func.cpp",
                           "#include \"AddLayerNorm_tiling_data.h\"\n");
@@ -620,9 +644,9 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_high_perf_choose_secon
                          "graph_normalTilingData",
                          "AddLayerNorm_tiling_data.h");
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm_sche.cpp"));
-  BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
-      "tiling_func_main_add_layer_norm_autofuse -I ./",
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm_autofuse",
       "./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
@@ -651,7 +675,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_set_log_debug)
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
-  EXPECT_TRUE(GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true));
+  EXPECT_TRUE(GenNonstableTilingImpl(op_name, scheduled_results, options, tiling_funcs, true));
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("OP_LOGD(OP_NAME"), std::string::npos);
@@ -681,7 +705,7 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, test_autofuse_v2_axes_reorder_by_env)
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("axes reorder solver"), std::string::npos);
@@ -719,10 +743,11 @@ TEST_F(TestGenAddLayerNormalModelInfoV2, case_axes_reorder_by_env)
   EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
 
   CopyBuildArtifacts(std::string(TILING_DATA_DIR).append("/tiling_func_main_add_layer_norm.cpp"));
-  BuildAndRunBinary(
-      "g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm "
-      "-I ./ -DSTUB_LOG",
-      "./tiling_func_main_add_layer_norm");
+  BuildAndRunBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm",
+      "./tiling_func_main_add_layer_norm",
+      "-DSTUB_LOG");
   unsetenv("AUTOFUSE_DFX_FLAGS");
   att::AutoFuseConfig::MutableAttStrategyConfig().enable_multicore_ub_tradeoff = false;
   att::AutoFuseConfig::MutableAttStrategyConfig().enable_small_shape_strategy = false;

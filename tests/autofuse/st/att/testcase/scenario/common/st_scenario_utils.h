@@ -93,7 +93,7 @@ inline ge::Status ConstructSingleCaseForReduceSplitPenalty(std::vector<ascir::Sc
 // 生成tiling实现
 inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_results) {
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
+  StableSplitTilingResult split_result;
   std::string op_name = "ReduceSplitPenalty";
 
   // 设置tiling选项
@@ -105,11 +105,12 @@ inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_re
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
 
   // 生成tiling实现
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenTilingImplAutoFuseV3StableSplit(op_name, fused_scheduled_result, options, split_result, true);
 
   // 拼接tiling函数
   std::string tiling_func;
-  att::test::CombineTilings(tiling_funcs, tiling_func);
+  att::test::CombineTilings(split_result.nonstable_files, tiling_func);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
 
   // 写入tiling函数到文件
   std::ofstream oss;
@@ -252,11 +253,11 @@ inline void RunBasicTilingTest(const std::string &op_name, const std::vector<asc
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
       const_cast<std::vector<ascir::ScheduledResult> &>(schedule_results));
 
-  std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  StableSplitTilingResult split_result;
+  auto res = GenTilingImplAutoFuseV3StableSplit(op_name, fused_scheduled_result, options, split_result, true);
   EXPECT_EQ(res, true);
-  EXPECT_EQ(ValidateTilingResult(tiling_funcs), true);
-  PrintTilingDebugInfo(tiling_funcs);
+  EXPECT_EQ(ValidateTilingResult(split_result.nonstable_files), true);
+  PrintTilingDebugInfo(split_result.nonstable_files);
 }
 
 // 清理测试用例生成的临时文件和stub拷贝
@@ -267,10 +268,14 @@ inline void CleanupTestArtifacts() {
   (void)system("rm -f ./op_log.h ./autofuse_tiling_func_common.h");
   // 删除日志文件
   (void)system("rm -f *.log");
+  // 删除 stable solver 文件
+  (void)system("rm -f ./tiling_solver_types.h ./tiling_solver_class.h ./tiling_solver_func.cpp");
   // 删除生成的二进制文件
-  (void)system("rm -f ./tiling_func_main ./tiling_func_main_concat ./tiling_func_main_transpose ./tiling_func_main_softmax");
+  (void)system("rm -f ./tiling_func_main ./tiling_func_main_*");
   // 删除生成的tiling data和func文件
   (void)system("rm -f ./*_tiling_data.h ./*_tiling_func.cpp ./tiling_func_main_*.cpp");
+  // 删除备份和临时文件
+  (void)system("rm -f *.bak *.dot ./output.csv ./result.txt ./vars_info_st.json ./profiler.py");
 }
 
 }  // namespace test_common

@@ -644,9 +644,10 @@ void BuildAddLayerNormBinary() {
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
-  ret = std::system(
-      "g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm "
-      "-I ./ -DSTUB_LOG");
+  ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp",
+      "tiling_func_main_add_layer_norm",
+      "-DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 }
 

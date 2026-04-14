@@ -36,9 +36,11 @@ inline void CleanupTestArtifacts() {
   // 删除日志文件
   system("rm -f *.log");
   // 删除生成的二进制文件
-  system("rm -f ./tiling_func_main ./tiling_func_main_concat ./tiling_func_main_transpose ./tiling_func_main_softmax");
+  system("rm -f ./tiling_func_main ./tiling_func_main_*");
   // 删除生成的tiling data和func文件
   system("rm -f ./*_tiling_func.cpp ./tiling_func_main_*.cpp");
+  // 删除备份和临时文件
+  system("rm -f *.bak *.dot ./output.csv ./result.txt ./vars_info_st.json ./profiler.py");
 
   // 清理build根目录下可能残留的tiling和register目录
   // 测试在build/tests/autofuse/st/att下运行，build根目录在../../

@@ -59,6 +59,19 @@ void InitOutputNode(Output &node, int &exec_order, const std::vector<int64_t> &a
   *node.y.repeats = repeats;
   *node.y.strides = strides;
 }
+
+bool GenNonstableTilingImpl(const std::string &op_name, const ::ascir::FusedScheduledResult &fused_schedule_result,
+                            std::map<std::string, std::string> &options,
+                            std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  att::StableSplitTilingResult split_result;
+  if (!att::GenTilingImplAutoFuseV3StableSplit(op_name, fused_schedule_result, options, split_result,
+                                               is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
+  return true;
+}
 }  // namespace
 namespace ascir {
 constexpr int64_t ID_NONE = -1;  //取多少？
@@ -571,7 +584,8 @@ void PrepareStubAndCompile() {
 
 void CompileAndRunConcat() {
   auto ret = std::system(
-      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp tiling_solver_func.cpp -o "
+      "tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);
@@ -631,7 +645,7 @@ void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
   std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl("Concat", fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(res, true);
@@ -728,7 +742,7 @@ TEST_F(TestGenConcat, tque_tbuf_case1) {
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
   std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3("Concat", fused_scheduled_result, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl("Concat", fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(res, true);

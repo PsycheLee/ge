@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "common_gen_utils.h"
 #include <iostream>
 #include <fstream>
 #include "gtest/gtest.h"
@@ -33,6 +34,18 @@ void InitNode(NodeT &node, int32_t &exec_order, std::initializer_list<int64_t> a
   *node.y.axis = axis;
   *node.y.repeats = repeats;
   *node.y.strides = strides;
+}
+
+bool GenNonstableTilingImpl(const std::string &op_name, const ascir::FusedScheduledResult &fused_result,
+                            std::map<std::string, std::string> &options,
+                            std::map<std::string, std::string> &tiling_funcs, bool is_inductor_scene) {
+  StableSplitTilingResult split_result;
+  if (!GenTilingImplAutoFuseV3StableSplit(op_name, fused_result, options, split_result, is_inductor_scene)) {
+    return false;
+  }
+  tiling_funcs = std::move(split_result.nonstable_files);
+  att::test::WriteStableSolverFiles(split_result.stable_solver_files);
+  return true;
 }
 
 template <typename NodeT, typename InputT>
@@ -220,7 +233,7 @@ TEST_F(TestAutoFuse, casev2) {
   std::string op_name = "OpTest4";
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_results, options, tiling_funcs, true);
   for (auto &[key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;
@@ -244,9 +257,10 @@ TEST_F(TestAutoFuse, casev2) {
   ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system(
-      "g++ tiling_func_main_auto_fuse.cpp OpTest4_*_tiling_func.cpp -I ./ "
-      "-o tiling_func_main_autofuse -g");
+  ret = att::test::CompileTilingBinaryWithStableSolver(
+      "tiling_func_main_auto_fuse.cpp OpTest4_*_tiling_func.cpp",
+      "tiling_func_main_autofuse",
+      "-g");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_autofuse");
@@ -276,7 +290,7 @@ TEST_F(TestAutoFuse, casev3) {
   std::string op_name = "OpTest";
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs, true);
+  auto res = GenNonstableTilingImpl(op_name, fused_scheduled_results, options, tiling_funcs, true);
   for (auto &[key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;
