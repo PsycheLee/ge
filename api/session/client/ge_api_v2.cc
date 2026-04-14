@@ -222,6 +222,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
 
   // 4. init OpsProto lib plugin
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
+  gert::OppPackageUtils::LoadAllOppPackage();
   std::string opsproto_path;
   ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {
@@ -240,7 +241,6 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
                          opsproto_path.c_str());
     return FAILED;
   }
-  gert::OppPackageUtils::LoadAllOppPackage();
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
 
   ge::GetContext().Init();
