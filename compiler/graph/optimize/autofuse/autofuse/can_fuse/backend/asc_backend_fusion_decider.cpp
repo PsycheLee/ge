@@ -925,11 +925,6 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
     if (CanMergeAscGraph(graph1, graph2, node1, node2) == SUCCESS) {
       GE_ASSERT_SUCCESS(BackendUtils::TuningSubgraphBeforeMerge(node1, node2, graph1, graph2, node_fuse_info));
       merged_graph = MergeAscGraphByLoop(graph1, graph2, node1, node2, node_fuse_info);
-      if (merged_graph == nullptr) {
-        GELOGE(FAILED, "MergeAscGraphByLoop returned nullptr for node %s and %s", node1->GetName().c_str(), node2->GetName().c_str());
-      }
-    } else {
-      GELOGE(FAILED, "CanMergeAscGraph FAILED for node %s and %s", node1->GetName().c_str(), node2->GetName().c_str());
     }
   }
   const auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info, counter);

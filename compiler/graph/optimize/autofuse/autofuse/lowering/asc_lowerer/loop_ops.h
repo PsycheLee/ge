@@ -1121,10 +1121,10 @@ class StoreConv2DOp : public LoopOp {
 
   graphStatus RealizeImpl() override;
 
-  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
-                                   std::vector<DataType> &expect_output_dtypes) const override {
-    (void)input_dtypes;
-    expect_output_dtypes.emplace_back(attrs_.output_dtype);
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes_conv,
+                                   std::vector<DataType> &expect_output_dtypes_conv) const override {
+    (void)input_dtypes_conv;
+    expect_output_dtypes_conv.emplace_back(attrs_.output_dtype);
     return true;
   }
 
