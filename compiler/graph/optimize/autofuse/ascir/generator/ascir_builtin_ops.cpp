@@ -963,8 +963,8 @@ REG_ASC_IR(Conv2D)
     .Input("x", "T1")
     .Input("filter", "T1")
     .Output("y", "T2")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
-    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8})
+    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8})
     .Attr<std::vector<int64_t>>("strides")
     .Attr<std::vector<int64_t>>("pads")
     .Attr<std::vector<int64_t>>("dilations")
@@ -973,20 +973,20 @@ REG_ASC_IR(Conv2D)
     .Attr<std::string>("pad_mode")
     .Attr<std::string>("data_format")
     .Attr<int64_t>("offset_x")
-    .Attr<int64_t>("enable_hf32")
+    .Attr<bool>("enable_hf32")
     .ComputeType(ge::ComputeType::kComputeCube)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<Conv2DAscIrAttImpl>(),
                               ge::ascir::AscIrImplCreator<ge::ascir::Conv2DAscIrCodegenImpl>(),
-                              {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
-                               {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
+                              {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}},
+                               {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}}}});
 
 REG_ASC_IR(Conv2DBias)
     .Input("x", "T1")
     .Input("filter", "T1")
     .Input("bias", "T2")
     .Output("y", "T2")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
-    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8})
+    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8})
     .Attr<std::vector<int64_t>>("strides")
     .Attr<std::vector<int64_t>>("pads")
     .Attr<std::vector<int64_t>>("dilations")
@@ -995,20 +995,20 @@ REG_ASC_IR(Conv2DBias)
     .Attr<std::string>("pad_mode")
     .Attr<std::string>("data_format")
     .Attr<int64_t>("offset_x")
-    .Attr<int64_t>("enable_hf32")
+    .Attr<bool>("enable_hf32")
     .ComputeType(ge::ComputeType::kComputeCube)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<Conv2DAscIrAttImpl>(),
                               ge::ascir::AscIrImplCreator<ge::ascir::Conv2DAscIrCodegenImpl>(),
-                              {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
-                               {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
+                              {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}},
+                               {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}}}});
 
 REG_ASC_IR(Conv2DOffset)
     .Input("x", "T1")
     .Input("filter", "T1")
     .Input("offset_w", "T3")
     .Output("y", "T2")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
-    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8})
+    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8})
     .DataType("T3", TensorType{DT_INT8})
     .Attr<std::vector<int64_t>>("strides")
     .Attr<std::vector<int64_t>>("pads")
@@ -1018,12 +1018,12 @@ REG_ASC_IR(Conv2DOffset)
     .Attr<std::string>("pad_mode")
     .Attr<std::string>("data_format")
     .Attr<int64_t>("offset_x")
-    .Attr<int64_t>("enable_hf32")
+    .Attr<bool>("enable_hf32")
     .ComputeType(ge::ComputeType::kComputeCube)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<Conv2DAscIrAttImpl>(),
                               ge::ascir::AscIrImplCreator<ge::ascir::Conv2DAscIrCodegenImpl>(),
-                              {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
-                               {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                              {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}},
+                               {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}},
                                {"T3", TensorType{DT_INT8}}}});
 
 REG_ASC_IR(Conv2DOffsetBias)
@@ -1032,8 +1032,8 @@ REG_ASC_IR(Conv2DOffsetBias)
     .Input("bias", "T2")
     .Input("offset_w", "T3")
     .Output("y", "T2")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
-    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8})
+    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8})
     .DataType("T3", TensorType{DT_INT8})
     .Attr<std::vector<int64_t>>("strides")
     .Attr<std::vector<int64_t>>("pads")
@@ -1043,12 +1043,12 @@ REG_ASC_IR(Conv2DOffsetBias)
     .Attr<std::string>("pad_mode")
     .Attr<std::string>("data_format")
     .Attr<int64_t>("offset_x")
-    .Attr<int64_t>("enable_hf32")
+    .Attr<bool>("enable_hf32")
     .ComputeType(ge::ComputeType::kComputeCube)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<Conv2DAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::Conv2DAscIrCodegenImpl>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}},
                              {"T3", TensorType{DT_INT8}}}});
 
 REG_ASC_IR(Split)
