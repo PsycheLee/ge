@@ -182,7 +182,7 @@ Status CustomTaskInfo::Distribute() {
   const TaskProfGuarder prof_guarder(this);
 
   AscendString op_type(op_desc_->GetType().c_str());
-  auto custom_op_ptr = CustomOpFactory::CreateCustomOp(op_type);
+  auto custom_op_ptr = CustomOpFactory::CreateOrGetCustomOp(op_type);
   GE_ASSERT_NOTNULL(custom_op_ptr);
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;

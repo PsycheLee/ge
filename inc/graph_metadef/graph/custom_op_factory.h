@@ -23,7 +23,7 @@ class CustomOpFactory {
 public:
   static graphStatus RegisterCustomOpCreator(const AscendString &op_type, const BaseOpCreator &op_creator);
 
-  static BaseCustomOp *CreateCustomOp(const AscendString &op_type);
+  static BaseCustomOp *CreateOrGetCustomOp(const AscendString &op_type);
 
   static graphStatus GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops);
 
