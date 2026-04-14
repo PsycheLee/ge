@@ -10,6 +10,7 @@
 
 #include "graph/utils/op_desc_utils_ex.h"
 
+#include "shape_inference.h"
 #include "graph_metadef/common/ge_common/util.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "graph/normal_graph/operator_impl.h"
@@ -30,6 +31,7 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/custom_op_factory.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
+#include "graph/utils/prepare_infer_shape_context.h"
 #include "graph_metadef/graph/debug/ge_util.h"
 
 namespace ge {
@@ -137,95 +139,26 @@ graphStatus UpdateOutputDescFromOriginShape(const OpDescPtr &op_desc) {
   return GRAPH_SUCCESS;
 }
 
-void ConstructDataTypeContextInputs(const OpDescPtr &op_desc, std::vector<void *> &inputs) {
-  inputs.reserve(op_desc->GetAllInputsSize());
-  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
-    const auto &compile_tensor = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
-    if (compile_tensor == nullptr) {
-      GELOGD("OpDesc[%s]type[%s], input desc[%zu] is nullptr, skip constructing rt2 ctx for it.", op_desc->GetNamePtr(),
-             op_desc->GetTypePtr(), i);
-      continue;
-    }
-    inputs.emplace_back(reinterpret_cast<void *>(compile_tensor->GetDataType()));
-  }
-}
-
-void ConstructDataTypeContextOutputs(const OpDescPtr &op_desc, std::vector<void *> &outputs) {
-  outputs.reserve(op_desc->GetAllOutputsDescSize());
-  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescSize(); i++) {
-    const auto &compile_tensor = op_desc->GetOutputDesc(static_cast<uint32_t>(i));
-    outputs.emplace_back(reinterpret_cast<void *>(compile_tensor.GetDataType()));
-  }
-}
-
-std::vector<void *> GetInputs(const Operator &op, const std::vector<std::unique_ptr<uint8_t[]>> &inputs_holders) {
-  std::vector<void *> inputs;
-  inputs.reserve(inputs_holders.size() + 1UL);
-  for (const auto &input_holder : inputs_holders) {
-    inputs.emplace_back(input_holder.get());
-  }
-  inputs.emplace_back(op.GetInferenceContext().get());
-  return inputs;
-}
-
-std::vector<void *> GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &outputs_holders) {
-  std::vector<void *> outputs;
-  outputs.reserve(outputs_holders.size());
-  for (const auto &output_holder : outputs_holders) {
-    outputs.emplace_back(output_holder.get());
-  }
-  return outputs;
-}
-
-ge::graphStatus UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferShapeContext *infer_shape_ctx) {
-  for (size_t index = 0UL; index < op_desc->GetOutputsSize(); index++) {
-    auto &dst_out_shape = op_desc->MutableOutputDesc(static_cast<size_t>(index))->MutableShape();
-    const auto *shape = infer_shape_ctx->GetOutputShape(index);
-    GE_ASSERT_NOTNULL(shape);
-    dst_out_shape.SetDimNum(shape->GetDimNum());
-    for (size_t dim = 0UL; dim < shape->GetDimNum(); dim++) {
-      (void)dst_out_shape.SetDim(dim, shape->GetDim(dim));
-    }
-    op_desc->MutableOutputDesc(static_cast<uint32_t>(index))->SetOriginShape(dst_out_shape);
-  }
-  return ge::GRAPH_SUCCESS;
-}
-
-
 graphStatus CallShapeInferOp(ShapeInferOp *shape_infer_op, const OpDescPtr &op_desc, Operator &op) {
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
-  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
-    auto tensor_holder = ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
-    if (tensor_holder == nullptr) {
-      GELOGE(GRAPH_FAILED, "Create tensor holder failed.");
-      return GRAPH_FAILED;
-    }
-    (void)inputs_holder.emplace_back(std::move(tensor_holder));
-  }
-  (void)inputs_holder.emplace_back(nullptr);
-  for (size_t i = 0UL; i < op_desc->GetAllOutputsDescSize(); i++) {
-    auto tensor_holder = ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
-    if (tensor_holder == nullptr) {
-      GELOGE(GRAPH_FAILED, "Create tensor holder failed.");
-      return GRAPH_FAILED;
-    }
-    (void)outputs_holder.emplace_back(std::move(tensor_holder));
-  }
+  std::vector<std::unique_ptr<ge::Tensor>> ge_tensors_holder;
+  GE_CHK_STATUS_RET(gert::PrepareInferShapeContext(op, op_desc, inputs_holder, outputs_holder, ge_tensors_holder),
+                  "PrepareInferShapeContext failed for op_desc[%s]", op_desc->GetName().c_str());
   const auto kernel_context_holder = gert::KernelRunContextBuilder()
-                                     .Inputs(GetInputs(op, inputs_holder))
-                                     .Outputs(GetOutputs(outputs_holder))
+                                     .Inputs(gert::GetInputs(op, inputs_holder))
+                                     .Outputs(gert::GetOutputs(outputs_holder))
                                      .Build(op_desc);
   auto infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(kernel_context_holder.context_);
   const graphStatus infer_shape_ret = shape_infer_op->InferShape(infer_shape_ctx);
   GE_CHK_STATUS_RET(infer_shape_ret, "[Check][InferShape] result failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), infer_shape_ret);
-  GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutShape(op_desc, infer_shape_ctx),
+  GE_ASSERT_GRAPH_SUCCESS(gert::UpdateOpDescOutShape(op_desc, infer_shape_ctx),
                       "UpdateOpDescOutShape failed, OutputShape is nullptr. op_desc[%s]",
                       op_desc->GetName().c_str());
   std::vector<void *> inputs;
   std::vector<void *> outputs;
-  ConstructDataTypeContextInputs(op_desc, inputs);
-  ConstructDataTypeContextOutputs(op_desc, outputs);
+  gert::ConstructDataTypeContextInputs(op_desc, inputs);
+  gert::ConstructDataTypeContextOutputs(op_desc, outputs);
   const auto kernel_context_holder1 = gert::KernelRunContextBuilder().Inputs(inputs).Outputs(outputs).Build(op_desc);
   const auto kernel_context = reinterpret_cast<gert::InferDataTypeContext *>(kernel_context_holder1.context_);
   const graphStatus infer_shape_type_ret  = shape_infer_op->InferDataType(kernel_context);
