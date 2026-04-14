@@ -42,7 +42,6 @@ struct PyCallbackAllocator : public ge::Allocator, public std::enable_shared_fro
 
   ge::MemBlock *Malloc(size_t size) override;
   void Free(ge::MemBlock *mb) override;
-  ge::MemBlock *MallocAdvise(size_t size, void *addr) override;
 
   ~PyCallbackAllocator() override {
     if (on_destroy_func != nullptr) {
@@ -81,11 +80,6 @@ void PyCallbackAllocator::Free(ge::MemBlock *mb) {
     free_func(nullptr, pcmb->py_handle_);
   }
   delete pcmb;
-}
-
-ge::MemBlock *PyCallbackAllocator::MallocAdvise(size_t size, void *addr) {
-  (void)addr;
-  return Malloc(size);
 }
 
 struct DefaultMemBlock {
