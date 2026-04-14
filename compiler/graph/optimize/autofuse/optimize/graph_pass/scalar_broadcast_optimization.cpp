@@ -28,6 +28,31 @@ constexpr int32_t kSupportScalarInputNum = 2;
 }  // namespace
 
 namespace optimize {
+// 检查VF节点的Scalar输入是否不支持，返回true表示不支持（需跳过优化）
+static bool IsVfNodeScalarUnsupported(const ge::AscNodePtr &next_node, const InDataAnchorPtr &next_in_anchor) {
+  // 判断节点是否支持VF
+  if (!ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
+    return false;
+  }
+  const auto idx = static_cast<size_t>(next_in_anchor->GetIdx());
+  const auto &repeats = next_node->inputs[idx].attr.repeats;
+  // UbScalar: repeats非空且全为1 → 跳过优化
+  bool is_ub_scalar = !repeats.empty() && std::all_of(repeats.begin(), repeats.end(), [](const ge::Expression &r) {
+    return ge::SymbolicUtils::StaticCheckEq(r, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+  });
+  if (is_ub_scalar) {
+    GELOGD("Node %s(%s) input %zu is UbScalar, skip optimization.", next_node->GetTypePtr(),
+           next_node->GetNamePtr(), idx);
+    return true;
+  }
+  // Scalar: repeats为空，判断微指令是否支持，不支持则跳过
+  if (!ScheduleUtils::IsMicroApiSupportsScalarInput(next_node)) {
+    GELOGD("Node %s(%s) micro API does not support scalar input.", next_node->GetTypePtr(),
+           next_node->GetNamePtr());
+    return true;
+  }
+  return false;
+}
 Status ScalarBroadcastOptimizationPass::GetNodeScalarInputList(const ge::NodePtr &node,
                                                                std::vector<bool> &is_scalar_list) {
   GE_ASSERT_NOTNULL(node);
@@ -52,10 +77,9 @@ Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeV
       GE_CHECK_NOTNULL(next_in_anchor);
       const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
       GE_CHECK_NOTNULL(next_node);
-      // step1: 判断节点是否是高阶API，此处优化只针对高阶API
-      if (ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
-        GELOGD("Not support vector function node %s(%s).", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;  // 直接返回， is_supported 为 false
+      // step1: 判断节点是否支持VF，如果支持VF，则需要判断节点的VF接口是否支持scalar
+      if (IsVfNodeScalarUnsupported(next_node, next_in_anchor)) {
+        return ge::SUCCESS;
       }
       // step2: 若当前节点支持全部是Scalar，则继续校验其他节点
       if (ascgen_utils::IsNodeSupportsAllScalar(next_node)) {
