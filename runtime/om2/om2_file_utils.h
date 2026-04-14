@@ -8,14 +8,21 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_END_GRAPH_TASK_CODE_GENERATOR_H_
-#define AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_END_GRAPH_TASK_CODE_GENERATOR_H_
+#ifndef GE_RUNTIME_OM2_OM2_FILE_UTILS_H_
+#define GE_RUNTIME_OM2_OM2_FILE_UTILS_H_
 
-#include "common/om2/codegen/task_code_generator/task_code_generator.h"
+#include <cstdint>
+#include <string>
+
+#include "ge/ge_api_types.h"
+
 namespace ge {
-class EndGraphTaskCodeGenerator : public TaskCodeGenerator {
-  Status GenTaskDistributionCode(TaskDistributionContext &context) override;
-  Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
-};
+namespace om2 {
+std::string RealPath(const char_t *path);
+void SplitFilePath(const std::string &file_path, std::string &dir_path, std::string &file_name);
+int32_t CreateDir(const std::string &directory_path);
+Status GetAscendWorkPath(std::string &ascend_work_path);
+}  // namespace om2
 }  // namespace ge
-#endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_END_GRAPH_TASK_CODE_GENERATOR_H_
+
+#endif  // GE_RUNTIME_OM2_OM2_FILE_UTILS_H_
