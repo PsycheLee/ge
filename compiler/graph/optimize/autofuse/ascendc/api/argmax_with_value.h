@@ -32,7 +32,7 @@ namespace AscendC {
  *
  * @note maxIndexTemp 会被原地修改为 maxIndexTemp + offset，调用后不应再使用原始值
  * @note 仅支持 cal_cnt > 1 的 tensor 情况
- */
+ 
 template <typename T>
 inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxIndexTemp,
                                              const LocalTensor<T> &maxValueTemp,
@@ -417,6 +417,309 @@ __aicore__ inline void ArgMaxWithValueExtend(const LocalTensor<T> &dstindex,
     static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(), "failed to check Reduce pattern, only support AR/RA pattern!");
     uint32_t first = srcShape[0];
     uint32_t last = srcShape[1];
+    if constexpr (SupportType<pattern, Pattern::Reduce::AR>()) {
+        if (last <= 64) {
+            uint32_t repeatTimes = first;
+            ArgmaxLEOneRepeatWithValue<U, false>(dstindex, dstvalue, src, sharedTmpBuffer, repeatTimes, last);
+        } else {
+            uint32_t repeatTimesOneRow = CeilDivision(last, 64);
+            ArgmaxGTOneRepeatWithValue<U, Pattern::Reduce::AR, false>(dstindex, dstvalue, src, sharedTmpBuffer, first, last, repeatTimesOneRow);
+        }
+    } else if constexpr (SupportType<pattern, Pattern::Reduce::RA>()) {
+        uint32_t repeatTimesOneRow = CeilDivision(last, 64);
+        ArgmaxRAWithValue<U, Pattern::Reduce::RA, false>(dstindex, dstvalue, src, sharedTmpBuffer, first, last, repeatTimesOneRow);
+    }
+}
+ */
+
+template <typename T>
+inline __aicore__ void ScalarReduceMax64(float &dstindex, T &dstvalue, const LocalTensor<T> &src) {
+    T maxVal = src(0);
+    int32_t maxIdx = 0;
+    float ops = 1e-9;
+    
+    for (uint32_t i = 1; i < 64; ++i) {
+        T current = src(i);
+        maxIdx = (current > maxVal + ops) ? i : maxIdx;
+        maxVal = (current > maxVal + ops) ? current : maxVal;
+    }
+    
+    dstindex = static_cast<float>(maxIdx);
+    dstvalue = static_cast<T>(maxVal);
+}
+
+template <typename T>
+inline __aicore__ void ScalarReduceMin64(float &dstindex, T &dstvalue, const LocalTensor<T> &src, const uint64_t mask) {
+    T minVal;
+    int32_t minIdx = -1;
+    float ops = 1e-9;
+    
+    for (uint32_t i = 0; i < 64; ++i) {
+        T current = src(i);
+        minVal = (((mask >> i) & 1) && (minIdx == -1)) ? current : minVal;
+        minIdx = (((mask >> i) & 1) && (minIdx == -1 || current < minVal - ops)) ? i : minIdx;
+        minVal = (((mask >> i) & 1) && (current < minVal - ops)) ? current : minVal;
+    }
+
+    dstindex = static_cast<float>(minIdx);
+    dstvalue = static_cast<T>(minVal);
+}
+
+// AR, float/int32_t, R less than one repeat(64)
+template <typename T, bool isReuseSource = false>
+inline __aicore__ void ArgmaxLEOneRepeatWithValue(const LocalTensor<int64_t>& dstindex, const LocalTensor<T>& dstvalue, const LocalTensor<T>& src, 
+    const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t repeatTimes, const uint32_t last) 
+{
+    LocalTensor<T> tailTmp = sharedTmpBuffer.ReinterpretCast<T>();
+    LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[256];
+
+    uint32_t copyNum = last;
+
+    for (uint32_t i = 0; i < repeatTimes; ++i) {
+        // tailTmp used for ±0 first, then process tail
+        if constexpr (std::is_same_v<T, float>) {
+            AscendC::PipeBarrier<PIPE_V>();
+            Duplicate(tailTmp, 0.0f, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            Compare(tmpMask, src, tailTmp, AscendC::CMPMODE::NE, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select(src, tmpMask, src, 0.0f, AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+        }
+        AscendC::PipeBarrier<PIPE_V>();
+        if constexpr (std::is_same_v<T, float>) {
+            Duplicate(tailTmp, -INFINITY, 64);
+        } else if constexpr (std::is_same_v<T, int32_t>) {
+            Duplicate(tailTmp, INT32_MIN, 64);
+        }
+        AscendC::PipeBarrier<PIPE_V>();
+        DataCopy(tailTmp, src[i * last], copyNum);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::SetFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+        float maxIndex;
+        T maxValue;
+        ScalarReduceMax64<T>(maxIndex, maxValue, tailTmp);
+        int32_t index = static_cast<int32_t>(maxIndex);
+        AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+        dstindex(i) = static_cast<int64_t>(index);
+        dstvalue(i) = static_cast<T>(maxValue);
+    }
+
+    // add for test, fill illegal index dstindex with 0
+    // if u won't access dstindex after this, u can remove this loop
+    for (uint32_t i = repeatTimes; i < dstindex.GetSize(); ++i) {
+        dstindex(i) = static_cast<int64_t>(0);
+    }
+    for (uint32_t i = repeatTimes; i < dstvalue.GetSize(); ++i) {
+        dstvalue(i) = static_cast<T>(0);
+    }
+}
+
+// AR/RA, float/int32_t, R greater than one repeat(64)
+template <typename T, class pattern, bool isReuseSource = false>
+__aicore__ void ArgmaxGTOneRepeatWithValue(const LocalTensor<int64_t>& dstindex, const LocalTensor<T>& dstvalue, const LocalTensor<T>& src, 
+    const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t first, const uint32_t last, const uint32_t repeatTimesOneRow) 
+{
+    LocalTensor<float> dupIndexTensor = sharedTmpBuffer[768].ReinterpretCast<float>();
+    LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[1024].ReinterpretCast<uint8_t>();
+    LocalTensor<T> maxBefore = sharedTmpBuffer[1280].ReinterpretCast<T>();
+    LocalTensor<T> maxAfter = sharedTmpBuffer[1536].ReinterpretCast<T>();
+    LocalTensor<T> tailTmp = sharedTmpBuffer[1792].ReinterpretCast<T>();
+    LocalTensor<float> tmpdstTensor = sharedTmpBuffer[2048].ReinterpretCast<float>();
+
+    uint32_t tailNum = last % 64;
+    tailNum = (tailNum == 0) ? 64 : tailNum;
+    uint32_t copyNum = tailNum;
+    uint32_t tailCtrl = 1; // force tail process
+
+    for (uint32_t i = 0; i < first; ++i) {
+        Duplicate(tmpdstTensor, 0.0f, tmpdstTensor.GetSize());
+        AscendC::PipeBarrier<PIPE_V>();
+        DataCopy(maxBefore, src[i * last], 64);
+        AscendC::PipeBarrier<PIPE_V>();
+        for (uint32_t j = 0; j < repeatTimesOneRow - 2; ++j) {
+            AscendC::PipeBarrier<PIPE_V>();
+            Duplicate(dupIndexTensor, (j + 1) * 64.0f, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            Max(maxAfter, maxBefore, src[i * last + (j + 1) * 64], 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            Compare(tmpMask, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select(tmpdstTensor, tmpMask, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            DataCopy(maxBefore, maxAfter, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+        }
+        AscendC::PipeBarrier<PIPE_V>();
+        // tail process
+        for (uint32_t j = 0; j < tailCtrl; ++j) {
+            if constexpr (std::is_same_v<T, float>) {
+                Duplicate(tailTmp, -INFINITY, 64);
+            } else if constexpr (std::is_same_v<T, int32_t>) {
+                Duplicate(tailTmp, INT32_MIN, 64);
+            }
+            AscendC::PipeBarrier<PIPE_V>();
+            DataCopy(tailTmp, src[(i + 1) * last - copyNum], copyNum);
+            AscendC::PipeBarrier<PIPE_V>();
+            Duplicate(dupIndexTensor, (repeatTimesOneRow - 1) * 64.0f, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            Max(maxAfter, maxBefore, tailTmp, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            Compare(tmpMask, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select(tmpdstTensor, tmpMask, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+        }
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::SetFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+        float maxIndex;
+        T maxValue;
+        ScalarReduceMax64<T>(maxIndex, maxValue, maxAfter);
+        AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+        Compares(tmpMask, maxAfter, maxValue, AscendC::CMPMODE::EQ, 64);
+        AscendC::SetFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+        uint64_t minMask[1] = {(static_cast<uint64_t>(tmpMask(0)) << 0)
+                            | (static_cast<uint64_t>(tmpMask(1)) << 8)
+                            | (static_cast<uint64_t>(tmpMask(2)) << 16)
+                            | (static_cast<uint64_t>(tmpMask(3)) << 24)
+                            | (static_cast<uint64_t>(tmpMask(4)) << 32)
+                            | (static_cast<uint64_t>(tmpMask(5)) << 40)
+                            | (static_cast<uint64_t>(tmpMask(6)) << 48)
+                            | (static_cast<uint64_t>(tmpMask(7)) << 56)};
+        float Index, Value;
+        ScalarReduceMin64<float>(Index, Value, tmpdstTensor, minMask[0]);
+        int32_t relative_index = static_cast<int32_t>(Index);
+        AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+        float finalIndex = tmpdstTensor(relative_index) + relative_index * 1.0f;
+        dstindex(i) = static_cast<int64_t>(finalIndex);
+        dstvalue(i) = static_cast<T>(maxValue);
+    }
+
+    // add for test, fill illegal index dstindex with 0
+    // if u won't access dstindex after this, you can remove this loop
+    if constexpr (SupportType<pattern, Pattern::Reduce::AR>()) {
+        for (uint32_t i = first; i < dstindex.GetSize(); ++i) {
+            dstindex(i) = static_cast<int64_t>(0);
+        }
+        for (uint32_t i = first; i < dstvalue.GetSize(); ++i) {
+            dstvalue(i) = static_cast<T>(0);
+        }
+    }
+}
+
+template <typename T, class pattern, bool isReuseSource = false>
+__aicore__ void ArgmaxRAWithValue(const LocalTensor<int64_t>& dstindex, const LocalTensor<T>& dstvalue, const LocalTensor<T>& src, 
+    const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t first, const uint32_t last, const uint32_t repeatTimesOneRow) 
+{
+    LocalTensor<float> dupIndexTensor = sharedTmpBuffer[768].ReinterpretCast<float>();
+    LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[1024].ReinterpretCast<uint8_t>();
+    LocalTensor<T> maxBefore = sharedTmpBuffer[1280].ReinterpretCast<T>();
+    LocalTensor<T> maxAfter = sharedTmpBuffer[1536].ReinterpretCast<T>();
+    LocalTensor<T> tailTmp = sharedTmpBuffer[1792].ReinterpretCast<T>();
+    LocalTensor<float> tmpdstTensor = sharedTmpBuffer[2048].ReinterpretCast<float>();
+    
+    Duplicate(tmpdstTensor, 0.0f, tmpdstTensor.GetSize());
+
+    uint32_t tailNum = last % 64;
+    tailNum = (tailNum == 0) ? 64 : tailNum;
+    uint32_t copyNum = tailNum;
+    uint32_t tailCtrl = 1; // force tail process
+    uint32_t tailOffset = last - tailNum;
+
+    if (first == 1) {
+        Duplicate(tmpdstTensor, 0.0f, dstindex.GetSize());
+        AscendC::PipeBarrier<PIPE_V>();
+        Cast<int64_t, float>(dstindex, tmpdstTensor, AscendC::RoundMode::CAST_RINT, dstindex.GetSize());
+        DataCopy(dstvalue, src, last);
+    } else {
+        for (uint32_t i = 0; i < repeatTimesOneRow - 1; ++i) {
+            Duplicate(tmpdstTensor, 0.0f, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            DataCopy(maxBefore, src[i * 64], 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            for (uint32_t j = 0; j < first - 1; ++j) {
+                Duplicate(dupIndexTensor, (j + 1) * 1.0f, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                Max(maxAfter, maxBefore, src[i * 64 + (j + 1) * last], 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                Compare(tmpMask, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                Select(tmpdstTensor, tmpMask, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                DataCopy(maxBefore, maxAfter, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                Cast<int64_t, float>(dstindex[i * 64], tmpdstTensor, AscendC::RoundMode::CAST_RINT, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+            }
+            AscendC::PipeBarrier<PIPE_V>();
+            DataCopy(dstvalue[i * 64], maxAfter, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+        }
+        for (uint32_t j = 0; j < tailCtrl; ++j) {
+            Duplicate(tmpdstTensor, 0.0f, 64);
+            if constexpr (std::is_same_v<T, float>) {
+                Duplicate(tailTmp, -INFINITY, 64);
+            } else if constexpr (std::is_same_v<T, int32_t>) {
+                Duplicate(tailTmp, INT32_MIN, 64);
+            }
+            AscendC::PipeBarrier<PIPE_V>();
+            DataCopy(tailTmp, src[tailOffset], tailNum);
+            AscendC::PipeBarrier<PIPE_V>(); 
+            DataCopy(maxBefore, tailTmp, 64);
+            AscendC::PipeBarrier<PIPE_V>();
+            for (uint32_t k = 0; k < first - 1; ++k) {
+                AscendC::PipeBarrier<PIPE_V>();
+                Duplicate(dupIndexTensor, (k + 1) * 1.0f, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                if constexpr (std::is_same_v<T, float>) {
+                    Duplicate(tailTmp, -INFINITY, 64);
+                } else if constexpr (std::is_same_v<T, int32_t>) {
+                    Duplicate(tailTmp, INT32_MIN, 64);
+                }
+                AscendC::PipeBarrier<PIPE_V>();
+                DataCopy(tailTmp, src[(k + 1) * last + tailOffset], tailNum);
+                AscendC::PipeBarrier<PIPE_V>();
+                Max(maxAfter, maxBefore, tailTmp, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                Compare(tmpMask, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                Select(tmpdstTensor, tmpMask, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                DataCopy(maxBefore, maxAfter, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+                Cast<int64_t, float>(dstindex[tailOffset], tmpdstTensor, AscendC::RoundMode::CAST_RINT, 64);
+                AscendC::PipeBarrier<PIPE_V>();
+            }
+            AscendC::PipeBarrier<PIPE_V>();
+            DataCopy(dstvalue[tailOffset], maxAfter, tailNum);
+            AscendC::PipeBarrier<PIPE_V>();
+        }
+    }
+}
+
+template<typename T, typename U, class pattern>
+__aicore__ inline void ArgMaxWithValueExtend(const LocalTensor<T> &dstindex,
+                                        const LocalTensor<U> &dstvalue,
+                                        const LocalTensor<U> &src,
+                                        const LocalTensor<uint8_t> &sharedTmpBuffer,
+                                        const uint32_t srcShape[],
+                                        bool srcInnerPad)
+{
+    if ASCEND_IS_AIC {
+        return;
+    }
+    static_assert(std::is_same_v<U, float> || std::is_same_v<U, int32_t>, "ArgMaxWithValue src only support float and int32_t");
+    static_assert(std::is_same_v<T, int64_t>, "ArgMaxWithValue dstindex only support int64_t dst type");
+    static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(), "failed to check Reduce pattern, only support AR/RA pattern!");
+    uint32_t first = srcShape[0];
+    uint32_t last = srcShape[1];
+
     if constexpr (SupportType<pattern, Pattern::Reduce::AR>()) {
         if (last <= 64) {
             uint32_t repeatTimes = first;
