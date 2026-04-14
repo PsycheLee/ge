@@ -1103,7 +1103,7 @@ HcclResult HcomGraphOptimizer::SetOpRunningParamAttributes(ge::Node &node, const
 
   if (!ge::AttrUtils::SetInt(node.GetOpDesc(), "used_stream_num", streamNum)) {
     HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set stream number[%u] to OpDesc failed.", 
-               HCCL_E_PARA, sCollectiveType.c_str(), streamNum);
+               HCOM_ERROR_CODE(HCCL_E_PARA), sCollectiveType.c_str(), streamNum);
     return HCCL_E_INTERNAL;
   }
 
@@ -1112,19 +1112,19 @@ HcclResult HcomGraphOptimizer::SetOpRunningParamAttributes(ge::Node &node, const
   HcclResult ret = SetOpMemAttr(node, node.GetOpDesc()->GetType(), opMemSize);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set node[%s] mem attr failed.", 
-                         ret, node.GetName().c_str()),
+                         HCOM_ERROR_CODE(ret), node.GetName().c_str()),
               HCCL_E_INTERNAL);
 
   ret = SetOpOutputMemSize(node, sCollectiveType.c_str());
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] output size failed.", 
-                         ret, sCollectiveType.c_str()),
+                         HCOM_ERROR_CODE(ret), sCollectiveType.c_str()),
               HCCL_E_INTERNAL);
 
   ret = SetOpAtomicInputIndex(node, sCollectiveType.c_str());
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] atomic input index failed.", 
-                         ret, sCollectiveType.c_str()),
+                         HCOM_ERROR_CODE(ret), sCollectiveType.c_str()),
               HCCL_E_INTERNAL);
 
   HCCL_INFO("[Calc][OpRunningParam] node[%s] calculate hccl runing parameters completed. "
