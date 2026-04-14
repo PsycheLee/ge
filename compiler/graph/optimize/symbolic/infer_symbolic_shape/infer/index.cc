@@ -65,7 +65,6 @@ static graphStatus ComputeBroadcastShape(const std::vector<gert::SymbolShape> &i
     }
     
     if (SymbolicInferUtil::Broadcast(indices_dims_list, broadcast_dims) != SUCCESS) {
-        GELOGE(GRAPH_FAILED, "Failed to compute broadcast shape. node %s[%s]", context->GetNodeName(), context->GetNodeType());
         return GRAPH_FAILED;
     }
     return GRAPH_SUCCESS;
