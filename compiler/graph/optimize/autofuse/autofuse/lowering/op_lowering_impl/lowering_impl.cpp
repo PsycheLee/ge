@@ -1245,7 +1245,7 @@ graphStatus LowerConv2D(const NodePtr &node) {
   if (AttrUtils::GetStr(op_desc, "padding", padding)) {
     conv2d_attr.padding = padding;
   } else {
-    conv2d_attr.padding = "EXPLICIT";
+    conv2d_attr.padding = "SPECIFIC";
   }
 
   int64_t activation = 0;

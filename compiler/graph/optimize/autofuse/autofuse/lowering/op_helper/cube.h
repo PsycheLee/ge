@@ -35,7 +35,7 @@ struct Conv2DAttr {
   std::vector<int64_t> pads;
   std::vector<int64_t> dilations;
   int64_t groups = 1;
-  std::string padding = "EXPLICIT";
+  std::string padding = "SPECIFIC";
   bool has_bias = false;
   bool has_offset_w = false;
   int64_t activation = 0;
