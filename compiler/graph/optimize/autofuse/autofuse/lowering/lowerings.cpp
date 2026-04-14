@@ -419,41 +419,35 @@ graphStatus LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &att
   return GRAPH_SUCCESS;
 }
 
-OpDescPtr LoweringManager::BuildOpDescForKernelBox(
-  loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs, CounterPtr counter) {
-  auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
-  GE_ASSERT_NOTNULL(anchor);
-  std::string graph_name = loop::BufferName(anchor) + "_graph";
+namespace {
+graphStatus RealizeAscGraph(loop::KernelBox &kernel_box, const std::string &graph_name,
+                             std::shared_ptr<ge::loop::AscOverrides> &asc_graph) {
   GELOGI("Realize AscendC IR graph %s for kernel box %s, loop graph:\n%s", graph_name.c_str(),
          kernel_box.DebugString().c_str(), kernel_box.Readable().c_str());
-  auto asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
+  asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
   if (asc_graph == nullptr) {
     GELOGE(FAILED, "asc_graph is nullptr for: %s", graph_name.c_str());
-    return nullptr;
+    return FAILED;
   }
   GE_WARN_ASSERT(asc_graph != nullptr,
                  "Fall back lowering for node scope: %s. As Realize AscendC IR graph for kernel box %s failed",
                  kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
-  
   auto check_result = LoweringUtils::CheckSpecialFuseType(kernel_box, asc_graph);
-  GE_WARN_ASSERT_GRAPH_SUCCESS(check_result,
-                               "Fall back lowering, reason is showed above.");
+  GE_WARN_ASSERT_GRAPH_SUCCESS(check_result, "Fall back lowering, reason is showed above.");
   if (check_result != GRAPH_SUCCESS) {
     GELOGE(FAILED, "CheckSpecialFuseType failed for graph %s", graph_name.c_str());
-    return nullptr;
+    return FAILED;
   }
-  LoweringUtils::PrintReadableAscGraph(*asc_graph->SharedGraph());
-  origin_inputs = asc_graph->GetInputs();
-  Operator asc_op;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildOpForKernelBox(kernel_box, counter, asc_graph, asc_op));
-  auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
-  GE_ASSERT_NOTNULL(asc_desc);
-  GE_ASSERT_SUCCESS(AutofuseUtils::AddOperatorPrototypeAttrs(asc_desc));
-  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::SetStreamLabelForOpDesc(kernel_box, asc_desc),
-                               "Fall back lowering, reason is showed above.");
+  return GRAPH_SUCCESS;
+}
 
+graphStatus SetFuseAttrsAndUpdateDesc(loop::KernelBox &kernel_box, OpDescPtr &asc_desc,
+                                       const std::shared_ptr<ge::loop::AscOverrides> &asc_graph,
+                                       const std::string &graph_name,
+                                       const std::vector<const ge::OutDataAnchor *> &origin_inputs) {
   auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
+  auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
   GE_ASSERT_NOTNULL(asc_graph->SharedGraph());
   fuse_attrs->SetAscGraph(asc_graph->SharedGraph(), kernel_box.Type());
   fuse_attrs->SetOriginOutputBuffers({anchor});
@@ -473,10 +467,37 @@ OpDescPtr LoweringManager::BuildOpDescForKernelBox(
   GE_ASSERT_NOTNULL(asc_desc->MutableOutputDesc(0));
   const auto sym_attr = asc_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
   GE_ASSERT_NOTNULL(sym_attr);
-  GE_ASSERT_GRAPH_SUCCESS(
-      loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
+  return loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims());
+}
+}  // namespace
 
-  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::AssembleConcreteEdges(kernel_box, *fuse_attrs, origin_inputs),
+OpDescPtr LoweringManager::BuildOpDescForKernelBox(
+  loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs, CounterPtr counter) {
+  auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
+  GE_ASSERT_NOTNULL(anchor);
+  std::string graph_name = loop::BufferName(anchor) + "_graph";
+
+  std::shared_ptr<ge::loop::AscOverrides> asc_graph = nullptr;
+  if (RealizeAscGraph(kernel_box, graph_name, asc_graph) != GRAPH_SUCCESS) {
+    return nullptr;
+  }
+
+  LoweringUtils::PrintReadableAscGraph(*asc_graph->SharedGraph());
+  origin_inputs = asc_graph->GetInputs();
+  Operator asc_op;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildOpForKernelBox(kernel_box, counter, asc_graph, asc_op));
+  auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
+  GE_ASSERT_NOTNULL(asc_desc);
+  GE_ASSERT_SUCCESS(AutofuseUtils::AddOperatorPrototypeAttrs(asc_desc));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::SetStreamLabelForOpDesc(kernel_box, asc_desc),
+                               "Fall back lowering, reason is showed above.");
+
+  if (SetFuseAttrsAndUpdateDesc(kernel_box, asc_desc, asc_graph, graph_name, origin_inputs) != GRAPH_SUCCESS) {
+    GELOGE(FAILED, "SetFuseAttrsAndUpdateDesc failed for graph %s", graph_name.c_str());
+    return nullptr;
+  }
+
+  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::AssembleConcreteEdges(kernel_box, *asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>(), origin_inputs),
                                "Fall back lowering for node scope: %s. As failed to assemble concrete edges.",
                                kernel_box.DebugString().c_str());
   return asc_desc;
