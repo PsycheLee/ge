@@ -51,6 +51,12 @@ std::vector<void *> GetInputs(const ge::Operator &op, const std::vector<std::uni
 std::vector<void *> GetOutputs(const std::vector<std::unique_ptr<uint8_t[]>> &outputs_holders);
 
 ge::graphStatus UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferShapeContext *infer_shape_ctx);
+
+ge::graphStatus PrepareInferShapeContext(const ge::Operator &op, const ge::OpDescPtr &op_desc,
+                                         std::vector<std::unique_ptr<uint8_t[]>> &inputs_holder,
+                                         std::vector<std::unique_ptr<uint8_t[]>> &outputs_holder,
+                                         std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder);
+
 }  // namespace gert
 
 #endif  // METADEF_CXX_INC_GRAPH_UTILS_PREPARE_INFER_SHAPE_CONTEXT_H_
