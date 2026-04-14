@@ -22,6 +22,36 @@ constexpr size_t IDX_STRIDES = 2;
 constexpr size_t IDX_INDICES_START = 3;
 constexpr size_t IDX_Y = 0;
 
+static bool AreIndicesContiguous(const std::vector<Expression> &sizes_value) {
+  if (sizes_value.empty()) {
+    return true;
+  }
+
+  int64_t first = -1L;
+  int64_t last = -1L;
+  for (size_t i = 0; i < sizes_value.size(); ++i) {
+    int64_t size_val = 0;
+    if (sizes_value[i].GetConstValue(size_val) && size_val == 1) {
+      if (first == -1LL) {
+        first = static_cast<int64_t>(i);
+      }
+      last = static_cast<int64_t>(i);
+    }
+  }
+
+  if (first == -1LL) {
+    return true;
+  }
+
+  for (int64_t i = first; i <= last; ++i) {
+    int64_t size_val = 0;
+    if (!sizes_value[i].GetConstValue(size_val) || size_val != 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static graphStatus CollectIndicesShapes(gert::InferSymbolShapeContext *context, size_t x_dim_num,
                                         const std::vector<Expression> &sizes_value,
                                         std::vector<gert::SymbolShape> &indices_shape_list) {
@@ -80,28 +110,39 @@ static graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context, co
 
   size_t x_dim_num = x_shape.GetDimNum();
   int64_t indexed_sizes_num = sizes_value.size();
-  size_t broadcast_dim_idx = 0;
 
-  for (size_t i = 0; i < x_dim_num; i++) {
-    // Handle case where i is out of bounds for sizes
-    if (i >= static_cast<size_t>(indexed_sizes_num)) {
-      output_shape->AppendDim(x_shape.GetDim(i));
-      continue;
+  // 检查索引维度是否连续
+  if (!AreIndicesContiguous(sizes_value)) {
+    // 情况1：索引维度不连续，先添加广播形状，然后添加非索引维度
+    output_shape->MutableDims() = broadcast_dims;
+    for (size_t i = 0; i < x_dim_num; i++) {
+      int64_t size_val = 0;
+      if (!sizes_value[i].GetConstValue(size_val) || size_val != 1) {
+        output_shape->AppendDim(x_shape.GetDim(i));
+      }
     }
+  } else {
+    // 情况2：索引维度连续，在遇到第一个索引维度时添加广播形状，然后跳过所有连续的索引维度
+    bool replaced = false;
+    for (size_t i = 0; i < x_dim_num; i++) {
+      int64_t size_val = 0;
+      if (sizes_value[i].GetConstValue(size_val) && size_val == 1 && !replaced) {
+        // 添加广播形状
+        output_shape->MutableDims() = broadcast_dims;
 
-    // Handle case where size is not 1
-    int64_t size_val = 0;
-    if (!sizes_value[i].GetConstValue(size_val) || size_val != 1) {
-      output_shape->AppendDim(x_shape.GetDim(i));
-      continue;
-    }
-
-    // Handle case where we have broadcast dimensions
-    if (broadcast_dim_idx < broadcast_dims.size()) {
-      output_shape->AppendDim(broadcast_dims[broadcast_dim_idx]);
-      broadcast_dim_idx++;
-    } else {
-      output_shape->AppendDim(kSymbolOne);
+        replaced = true;
+        // 跳过所有连续的索引维度
+        while (i + 1 < x_dim_num) {
+          int64_t next_size_val = 0;
+          if (sizes_value[i + 1].GetConstValue(next_size_val) && next_size_val == 1) {
+            i++;
+          } else {
+            break;
+          }
+        }
+      } else {
+        output_shape->AppendDim(x_shape.GetDim(i));
+      }
     }
   }
   return GRAPH_SUCCESS;
