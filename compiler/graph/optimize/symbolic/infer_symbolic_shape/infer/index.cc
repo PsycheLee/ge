@@ -65,7 +65,7 @@ static graphStatus ComputeBroadcastShape(const std::vector<gert::SymbolShape> &i
     }
     
     if (SymbolicInferUtil::Broadcast(indices_dims_list, broadcast_dims) != SUCCESS) {
-        GELOGE("Failed to compute broadcast shape");
+        GELOGE(GRAPH_FAILED, "Failed to compute broadcast shape. node %s[%s]", context->GetNodeName(), context->GetNodeType());
         return GRAPH_FAILED;
     }
     return GRAPH_SUCCESS;
@@ -105,6 +105,7 @@ static graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context,
             output_shape->AppendDim(kSymbolOne);
         }
     }
+    return GRAPH_SUCCESS;
 }
 
 static graphStatus InferShape4Index(gert::InferSymbolShapeContext *context) {
@@ -124,7 +125,7 @@ static graphStatus InferShape4Index(gert::InferSymbolShapeContext *context) {
     // Collect indices shapes
     std::vector<gert::SymbolShape> indices_shape_list;
     if (CollectIndicesShapes(context, x_dim_num, *sizes_value, indices_shape_list) != GRAPH_SUCCESS) {
-        GELOGE("Failed to collect indices shapes. node %s[%s]", context->GetNodeName(), context->GetNodeType());
+        GELOGE(GRAPH_FAILED, "Failed to collect indices shapes. node %s[%s]", context->GetNodeName(), context->GetNodeType());
         return GRAPH_FAILED;
     }
     
@@ -140,7 +141,7 @@ static graphStatus InferShape4Index(gert::InferSymbolShapeContext *context) {
     // Compute broadcast shape
     std::vector<Expression> broadcast_dims;
     if (ComputeBroadcastShape(indices_shape_list, broadcast_dims) != GRAPH_SUCCESS) {
-        GELOGE("Failed to compute broadcast shape. node %s[%s]", context->GetNodeName(), context->GetNodeType());
+        GELOGE(GRAPH_FAILED, "Failed to compute broadcast shape. node %s[%s]", context->GetNodeName(), context->GetNodeType());
         return GRAPH_FAILED;
     }
     
