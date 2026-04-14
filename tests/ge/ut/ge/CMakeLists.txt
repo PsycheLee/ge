@@ -400,6 +400,12 @@ set(BASE_COMMON_TEST_FILES
     "common/error_registry_unittest.cc"
     "common/zip_archive_unittest.cc"
     "common/om2_codegen_unittest.cc"
+<<<<<<< HEAD
+    "common/om2_codegen_model_builder_unittest.cc"
+    "common/control_task_code_builder_unittest.cc"
+=======
+    "common/om2_document_builder_unittest.cc"
+>>>>>>> parent of 05e81af2c... add control task for om2
     "common/program_generator_unittest.cc"
 )
 
