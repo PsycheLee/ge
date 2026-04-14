@@ -3293,6 +3293,50 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForRandomLikeDataInput) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
 
+TEST_F(SymbolicShapeInferenceUT, InferShapeForDynamicStitch) {
+  auto indices0 = EsCreateScalarInt32(graph_, 6);
+  ASSERT_NE(indices0, nullptr);
+  std::vector<int32_t> const_data1 = {4, 1};
+  auto indices1 = EsCreateVectorInt32(graph_, const_data1.data(), const_data1.size());
+  ASSERT_NE(indices1, nullptr);
+  std::vector<int32_t> const_data2 = {5, 2, 0, 3};
+  std::vector<int64_t> const_dim2 = {2, 2};
+  auto indices2 = EsCreateConstInt32(graph_, const_data2.data(), const_dim2.data(), const_dim2.size());
+  ASSERT_NE(indices2, nullptr);
+
+  std::vector<int32_t> const_data3 = {61, 62};
+  auto x0 = EsCreateVectorInt32(graph_, const_data3.data(), const_data3.size());
+  ASSERT_NE(x0, nullptr);
+  std::vector<int32_t> const_data4 = {41, 42, 11, 12};
+  std::vector<int64_t> const_dim4 = {2, 2};
+  auto x1 = EsCreateConstInt32(graph_, const_data4.data(), const_dim4.data(), const_dim4.size());
+  ASSERT_NE(x1, nullptr);
+  std::vector<int32_t> const_data5 = {51, 52, 21, 22, 1, 2, 31, 32};
+  std::vector<int64_t> const_dim5 = {2, 2, 2};
+  auto x2 = EsCreateConstInt32(graph_, const_data5.data(), const_dim5.data(), const_dim5.size());
+  ASSERT_NE(x2, nullptr);
+
+  EsCTensorHolder *indices_list[] = {indices0, indices1, indices2};
+  EsCTensorHolder *x_list[] = {x0, x1, x2};
+  auto output = EsDynamicStitch(indices_list, 3, x_list, 3, 3);
+  ASSERT_EQ(EsSetGraphOutput(output, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("DynamicStitch");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetDataType(DT_INT32);
+
+  std::vector<Expression> expect_dim = {Symbol(7), Symbol(2)};
+  ExpectNodeInfo expect_node("DynamicStitch", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
 TEST_F(SymbolicShapeInferenceUT, InferShapeForBroadCastToGraphWithGuard) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   std::vector<int32_t> const_data0 = {3, 2, 3, 4};
