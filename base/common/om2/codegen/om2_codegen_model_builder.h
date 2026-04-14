@@ -19,6 +19,17 @@
 #include "common/om2/codegen/om2_codegen_types.h"
 
 namespace ge {
+struct InputModelIoItem {
+  uint32_t index{0U};
+  int64_t memory_offset{0};
+  size_t visit_order{0U};
+};
+
+struct OutputModelIoItem {
+  uint32_t index{0U};
+  int64_t memory_offset{0};
+};
+
 class Om2CodegenModelBuilder {
  public:
   static Status CreateTaskCodeBuilders(const GeModelPtr &model, AstBuildContext &ast,
@@ -32,6 +43,9 @@ class Om2CodegenModelBuilder {
   Status BuildModelInfo(const GeModelPtr &model, Om2CodegenModel &codegen_model);
   Status BuildRuntimeResource(const GeModelPtr &model, Om2CodegenModel &codegen_model);
   Status BuildModelIo(const GeModelPtr &model, Om2CodegenModel &codegen_model);
+  Status CollectModelIoItems(Om2CodegenModel &codegen_model, const ComputeGraphPtr &compute_graph,
+                             std::vector<InputModelIoItem> &input_items,
+                             std::vector<OutputModelIoItem> &output_items);
   Status BuildConstInputs(const GeModelPtr &model, const std::vector<TaskCodeBuilderPtr> &task_builders,
                           Om2CodegenModel &codegen_model, Om2ConstMetas &const_metas);
   Status BuildFileConstInputs(const GeModelPtr &model, Om2CodegenModel &codegen_model, Om2ConstMetas &const_metas);
@@ -47,7 +61,15 @@ class Om2CodegenModelBuilder {
   Status UpdateStreamFlag(const GeModelPtr &model, Om2CodegenModel &codegen_model);
   Status InitStreamActive(const OpDescPtr &op_desc, std::set<uint32_t> &active_stream_indication);
   Status InitStreamSwitch(const OpDescPtr &op_desc, std::set<uint32_t> &active_stream_indication);
-
+  static void ReportUnsupportedTask(TaskCodeBuilderPtr &task_builder,  domi::TaskDef *const task_def,
+                             std::unordered_map<int64_t, OpDescPtr> &op_desc_by_index, const ModelTaskType &task_type);
+  static Status BuildKernelRegistryForAicore(Om2CodegenModel &codegen_model, const OpDescPtr &op_desc,
+                                             const std::string &kernel_name);
+  static Status BuildKernelRegistryForAicpu(Om2CodegenModel &codegen_model,
+                                    const domi::TaskDef task_def,
+                                    const std::string op_type,
+                                    const std::string &kernel_name,
+                                    const std::string &aicpu_kernel_sign) ;
   std::unordered_map<int64_t, OpDescPtr> op_desc_by_index_;
   std::unordered_map<int64_t, OpInputEdges> op_id_to_input_edges_;
   std::unordered_map<int64_t, std::string> weight_offset_to_varname_;
