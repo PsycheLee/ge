@@ -373,6 +373,53 @@ class StoreOp : public LoopOp {
   std::vector<Expression> dims_;
 };
 
+class StoreReshapeOp : public LoopOp {
+ public:
+  explicit StoreReshapeOp(const ge::OutDataAnchorPtr &dst, LoopOpPtr src, std::vector<Expression> dims)
+      : LoopOp(std::move(src)), dims_(std::move(dims)), dst_(dst.get()) {}
+
+  [[nodiscard]] graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex = index;
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    const std::string target = BufferName(dst_);
+    Ops()->SetBufferSrc(target, dst_);
+    return Ops()->Store(target, ctx.Get(inputs_[0]), TensorLoopDesc(dims_, ContiguousStrides(dims_)));
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.StoreReshape";
+    return kType;
+  }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<StoreReshapeOp>(*this);
+  };
+
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
+    return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(\"";
+    ss << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\"";
+    ss << ", " << var_names[0] << ")";
+    return ss.str();
+  }
+
+  graphStatus RealizeImpl() override;
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
+
+ private:
+  ge::OutDataAnchor *dst_;
+  std::vector<Expression> dims_;
+};
+
 class ReductionBaseOp : public LoopOp {
  public:
   explicit ReductionBaseOp(LoopOpPtr src) : LoopOp(std::move(src)) {}

@@ -303,6 +303,37 @@ bool StoreOp::InferDataType(const std::vector<DataType> &input_dtypes,
   return AutofuseUtils::CallAscirInferDataType<ascir_op::Store>(input_dtypes, expect_output_dtypes) == SUCCESS;
 }
 
+graphStatus StoreReshapeOp::RealizeImpl() {
+  for (size_t i = 0U; i < dims_.size(); ++i) {
+    dims_[i] = dims_[i].Simplify();
+  }
+  LoopCtx loop_ctx(dims_);
+  Ops()->SetLoopAxis(loop_ctx.loop_axis);
+  const auto &loop_axis = loop_ctx.loop_axis;
+
+  GE_WARN_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_axis.axis, this, loop_ctx));
+
+  auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
+    const auto result = op->Compute(loop_ctx);
+    GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    loop_ctx.Set(op, result);
+    return GRAPH_SUCCESS;
+  });
+  GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
+
+  std::string buffer = BufferName(dst_);
+  Ops()->SetBufferSrc(buffer, dst_);
+  const TensorLoopDesc loop_desc(loop_axis.repeats, ContiguousStrides(loop_axis.repeats));
+  auto var = Ops()->Store(buffer, loop_ctx.Get(this), loop_desc, Symbol(0));
+  GE_WARN_ASSERT(var.IsValid());
+  return GRAPH_SUCCESS;
+}
+
+bool StoreReshapeOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                                   std::vector<DataType> &expect_output_dtypes) const {
+  return AutofuseUtils::CallAscirInferDataType<ascir_op::Store>(input_dtypes, expect_output_dtypes) == SUCCESS;
+}
+
 graphStatus StoreReductionOp::RealizeImpl() {
   LoopCtx loop_ctx(src_dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
