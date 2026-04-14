@@ -28,6 +28,33 @@ constexpr int32_t kSupportScalarInputNum = 2;
 }  // namespace
 
 namespace optimize {
+// 检查VF节点的Scalar输入是否不支持，返回true表示不支持（需跳过优化）
+// first_brc_node: Broadcast链的第一个节点，用于追溯原始scalar source的repeats
+static bool IsVfNodeScalarUnsupported(const ge::AscNodePtr &next_node, size_t input_idx,
+                                       const ge::AscNodePtr &first_brc_node) {
+  // 判断节点是否支持VF
+  if (!ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
+    return false;
+  }
+  // 从Broadcast链的第一个节点的输入获取原始repeats
+  const auto &repeats = first_brc_node->inputs[0].attr.repeats;
+  // UbScalar: repeats非空且全为1 → 跳过优化
+  bool is_ub_scalar = !repeats.empty() && std::all_of(repeats.begin(), repeats.end(), [](const ge::Expression &r) {
+    return ge::SymbolicUtils::StaticCheckEq(r, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+  });
+  if (is_ub_scalar) {
+    GELOGD("Node %s(%s) input %zu is UbScalar (from first brc node), skip optimization.", next_node->GetTypePtr(),
+           next_node->GetNamePtr(), input_idx);
+    return true;
+  }
+  // Scalar: repeats为空，判断微指令是否支持，不支持则跳过
+  if (!ScheduleUtils::IsMicroApiSupportsScalarInput(next_node)) {
+    GELOGD("Node %s(%s) micro API does not support scalar input.", next_node->GetTypePtr(),
+           next_node->GetNamePtr());
+    return true;
+  }
+  return false;
+}
 Status ScalarBroadcastOptimizationPass::GetNodeScalarInputList(const ge::NodePtr &node,
                                                                std::vector<bool> &is_scalar_list) {
   GE_ASSERT_NOTNULL(node);
@@ -40,7 +67,8 @@ Status ScalarBroadcastOptimizationPass::GetNodeScalarInputList(const ge::NodePtr
   return ge::SUCCESS;
 }
 
-Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeView &brc_node, bool &is_supported) {
+Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeView &brc_node, bool &is_supported,
+                                                                          const ge::AscNodePtr &first_brc_node) {
   is_supported = false;
   if (!IsOps<Broadcast>(brc_node)) {
     return ge::SUCCESS;
@@ -52,10 +80,9 @@ Status ScalarBroadcastOptimizationPass::IsNextNodeSupportScalarInput(const NodeV
       GE_CHECK_NOTNULL(next_in_anchor);
       const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
       GE_CHECK_NOTNULL(next_node);
-      // step1: 判断节点是否是高阶API，此处优化只针对高阶API
-      if (ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
-        GELOGD("Not support vector function node %s(%s).", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;  // 直接返回， is_supported 为 false
+      // step1: 判断节点是否支持VF，如果支持VF，则需要判断节点的VF接口是否支持scalar
+      if (IsVfNodeScalarUnsupported(next_node, static_cast<size_t>(next_in_anchor->GetIdx()), first_brc_node)) {
+        return ge::SUCCESS;
       }
       // step2: 若当前节点支持全部是Scalar，则继续校验其他节点
       if (ascgen_utils::IsNodeSupportsAllScalar(next_node)) {
@@ -127,7 +154,8 @@ Status ScalarBroadcastOptimizationPass::RunPass(ge::AscGraph &graph) {
 
     // Determine whether the next node supports scalar input ?
     bool is_next_node_supported_scalar = false;
-    GE_ASSERT_SUCCESS(IsNextNodeSupportScalarInput(last_brc_node, is_next_node_supported_scalar));
+    const auto &first_brc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
+    GE_ASSERT_SUCCESS(IsNextNodeSupportScalarInput(last_brc_node, is_next_node_supported_scalar, first_brc_node));
     if (!is_next_node_supported_scalar) {
       continues_brc_nodes.clear();
       continue;
