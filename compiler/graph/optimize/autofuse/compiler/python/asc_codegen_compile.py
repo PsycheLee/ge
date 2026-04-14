@@ -1030,7 +1030,7 @@ def _build_mm_args(args_list, input_num, mm_attr1, mm_attr2):
     logger.info("CV fusion op, m=%s, n=%s new matmul output info: %s", _m, _n, str(_origin_outputs_[-1]))
     return _origin_inputs_, _origin_outputs_, _inputs_
 
-def _build_conv_args(args_list, input_num):
+def _build_conv_args(args_list, input_num, data_format):
     _inputs_ = []
     _origin_inputs_ = []
     _origin_outputs_ = []
@@ -1056,6 +1056,8 @@ def _build_conv_args(args_list, input_num):
         shape = _inputs_[-1]["shape"]
         _inputs_[-1]["shape"] = shape
         _inputs_[-1]["ori_shape"] = shape
+        _inputs_[-1]["ori_format"] = data_format
+        _inputs_[-1]["format"] = data_format
 
     msg = "Processing output " + ":" + str(args_list[-2])
     logger.info("CV fusion op, conv output info: %s", msg)
@@ -1065,6 +1067,8 @@ def _build_conv_args(args_list, input_num):
     _origin_outputs_[-1]["shape"] = args_list[-2]["shape"]
     _origin_outputs_[-1]["dtype"] = _inputs_[-1]["dtype"]
     _origin_outputs_[-1]["ori_shape"] = args_list[-2]["shape"]
+    _origin_outputs_[-1]["ori_format"] = data_format
+    _origin_outputs_[-1]["format"] = data_format
     logger.info("CV fusion op, new conv output info: %s", str(_origin_outputs_[-1]))
     return _origin_inputs_, _origin_outputs_, _inputs_
 
@@ -1090,7 +1094,7 @@ def is_matmul_relu_fixpip(tiling_info, cube_info):
     return has_relu and (cube_tiling_key_fixpip == 1)
 
 
-def template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
+def template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info, is_conv = False):
     _, is_batch, cube_block_dim, use_cv_common, has_relu = cube_info[:5]
     tiling_key = static_shape_cv_compile(kernel_name=kernel_name, temp_dir=temp_dir,
                                                         graph_name=graph_name)
@@ -1098,10 +1102,10 @@ def template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
     use_cv_common = use_cv_common or [False]
     tiling_key_transpose_mask = 0xF0
     cube_tiling_key_ub = tiling_info.tiling_key & ~tiling_key_transpose_mask
-    if (is_matmul_relu_fixpip(tiling_info, cube_info)):
+    if (is_matmul_relu_fixpip(tiling_info, cube_info) and not is_conv):
         logger.info("CV fusion op, entering fixpip fusion mode.")
         tiling_info.file_content += "\n#define CV_UB_NO_DB 1\n" # 防止编译问题
-    elif (tiling_key == -1 or cube_tiling_key_ub != 1):
+    elif ((tiling_key == -1 or cube_tiling_key_ub != 1) and not is_conv):
         is_in_mix_white_list = (is_batch and tiling_info.tiling_key in CV_COMMON_BMM_MIX_WHITE_LIST) or (
                 not is_batch and tiling_info.tiling_key in CV_COMMON_MIX_WHITE_LIST)
         if is_in_mix_white_list:
@@ -1201,12 +1205,12 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
 
 def create_conv_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info, cube_attributes):
     cube_output_type_size, cube_block_dim, use_cv_common, is_bias, is_offset_w, origin_inputs, origin_outputs = cube_info[:7]
-    struct_name = "TConv2DTiling"
-    data_prefix = "(*tmpTilingData)"
+    struct_name = "Conv2DTilingData"
+    data_prefix = "(*tmpTilingData).conv2dApiTiling"
 
     host_tiling_data = f"""
 // conv2d
-#include "arch35/conv2d_v2_api_tilingdata.h"
+#include "arch35/conv2d_v2_tiling_def.h"
 const int32_t cube_output_type_size = {cube_output_type_size};
 GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
 """
@@ -1225,9 +1229,9 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
     generate_file(os.path.join(temp_dir, "host", "cv_common"), "autofuse_cube_tiling_data.h", host_tiling_content)
 
     # 生成决定走哪一个vector模板的宏
-    template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
+    template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info, True)
 
-    device_tiling_data = f"""\n#include "arch35/conv2d_v2_api_tilingdata.h"
+    device_tiling_data = f"""\n#include "arch35/conv2d_v2_tiling_def.h"
 #define IS_ENABLE_BIAS {str(is_bias).lower()}
 #define IS_ENABLE_OFFSET_W {str(is_offset_w).lower()}
 #define DTYPE_X {map_dtype_to_string(origin_inputs[0]["dtype"])}
@@ -1295,20 +1299,20 @@ def ascbc_conv_kernel_tiling_pro(
     pads = cube_attributes.get("pads", [0, 0, 0, 0])
     dilations = cube_attributes.get("dilations", [1, 1])
 
-    conv_attr1 = {"name": "strides", "dtype": "list", "value": strides}
-    conv_attr2 = {"name": "pads", "dtype": "list", "value": pads}
-    conv_attr3 = {"name": "dilations", "dtype": "list", "value": dilations}
+    conv_attr1 = {"name": "strides", "dtype": "list_int", "value": strides}
+    conv_attr2 = {"name": "pads", "dtype": "list_int", "value": pads}
+    conv_attr3 = {"name": "dilations", "dtype": "list_int", "value": dilations}
     conv_attr4 = {"name": "groups", "dtype": "int", "value": groups}
-    conv_attr5 = {"name": "pad_mode", "dtype": "str", "value": pad_mode}
-    conv_attr6 = {"name": "data_format", "dtype": "str", "value": data_format}
-    conv_attr7 = {"name": "offset_x", "dtype": "int", "value": offset_x}
+    conv_attr5 = {"name": "data_format", "dtype": "str", "value": data_format}
+    conv_attr6 = {"name": "offset_x", "dtype": "int", "value": offset_x}
+    conv_attr7 = {"name": "pad_mode", "dtype": "str", "value": pad_mode}
     conv_attr8 = {"name": "enable_hf32", "dtype": "bool", "value": enable_hf32}
     conv_attr9 = {"name": "is_bias", "dtype": "bool", "value": is_bias}
     conv_attr10 = {"name": "is_offset_w", "dtype": "bool", "value": is_offset_w}
 
     conv_input_num = cube_attributes.get("input_num", 0)
     _origin_inputs_, _origin_outputs_, _inputs_ = \
-        _build_conv_args(args_list, input_num=conv_input_num)
+        _build_conv_args(args_list, input_num=conv_input_num, data_format=data_format)
 
     attrs = [conv_attr1, conv_attr2, conv_attr3, conv_attr4, conv_attr5, conv_attr6,
              conv_attr7, conv_attr8, conv_attr9, conv_attr10]
@@ -1320,8 +1324,8 @@ def ascbc_conv_kernel_tiling_pro(
     tiling_config = {"name": "ascendc_op_para_size", "dtype": "int", "value": 2 * 1024 * 1024}
     attrs.append(tiling_config)
 
-    op_type = "Conv2D"
-    tiling_data_type = f"{op_type}TilingData"
+    op_type = "Conv2DV2"
+    tiling_data_type = "Conv2DTilingData"
 
     run_info = do_op_tiling(op_type, compile_info, _origin_inputs_, _origin_outputs_, None, None, attrs)
     tiling_info.tiling_data = run_info["tiling_data"]

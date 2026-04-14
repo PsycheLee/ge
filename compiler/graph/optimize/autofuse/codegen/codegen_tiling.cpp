@@ -1697,6 +1697,10 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   ss << kTilingHeadEndGuard << std::endl;
 
   if (is_static) {
+    ss << TilingFuncDef(elemwise_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
+    // 生成GenConstTilingData方法
+    ss << TilingData("Autofuse").GenerateConst(elemwise_schedule_result, false) << std::endl;
+
     ss << GenCVTilingFunc();
     // 还得增加判断是ub复用模板
     if (ascgen_utils::IsCubeUBFusedScheduled(elemwise_schedule_result)) {
@@ -1739,13 +1743,12 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
     ss << call_cube_tiling.str();
     tiling_file_name_to_content[kCubeKernelTilingWrapperHpp] = kCubeKernelTilingWrapperHppValue;
     tiling_file_name_to_content[kCubeKernelTilingWrapperCpp] = kCubeKernelTilingWrapperCppValue;
+    ss << TilingFuncDef(elemwise_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
+    // 生成GenConstTilingData方法
+    ss << TilingData("Autofuse").GenerateConst(elemwise_schedule_result, false) << std::endl;
   }
-  ss << TilingFuncDef(elemwise_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
-  // 生成GenConstTilingData方法
-  ss << TilingData("Autofuse").GenerateConst(elemwise_schedule_result, false) << std::endl;
 
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
-
   return tiling_file_name_to_content;
 }
 

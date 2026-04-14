@@ -4782,10 +4782,10 @@ class AutoFusionVector {
         << ">& cLocal, int64_t l1M, int64_t l1NAlign, int64_t ubOffset, int64_t &stage_size1, int64_t &stage_size2) {";
     result << std::endl;
     result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << "));" << std::endl;
-    result << "const int32_t basen_align = (tmpTilingData.hoL0 * tmpTilingData.woL0  + ub_align_value - 1) / "
+    result << "const int32_t basen_align = (tmpTilingData.conv2dApiTiling.hoL0 * tmpTilingData.conv2dApiTiling.woL0  + ub_align_value - 1) / "
               "ub_align_value * ub_align_value;"
            << std::endl;
-    result << "stage_size1 = (tmpTilingData.orgCo * basen_align) + basen_align;" << std::endl;
+    result << "stage_size1 = (tmpTilingData.conv2dApiTiling.orgCo * basen_align) + basen_align;" << std::endl;
     result << "const int32_t basen_basem_align = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? "
               "autofuse_tiling_size.STAGE_SIZE_NAME : 144;"
            << std::endl;
