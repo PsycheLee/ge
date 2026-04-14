@@ -34,7 +34,6 @@
 #include "acl/acl_rt.h"
 #include "mmpa/mmpa_api.h"
 
-
 using namespace std;
 
 namespace {
@@ -833,7 +832,7 @@ HcclResult HcomOpsKernelBuilder::CalcOpRunningResources(const ge::Node &node, st
     
     if (!ge::AttrUtils::SetInt(node.GetOpDesc(), "hccl_aiv_core_num", static_cast<int64_t>(aivCoreNum))) {
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set aivCore number[%llu] to OpDesc failed.", 
-                 HCCL_E_PARA, hcomOpParam.opType, aivCoreNum);
+                 HCOM_ERROR_CODE(HCCL_E_PARA), hcomOpParam.opType, aivCoreNum);
       return HCCL_E_INTERNAL;
     }
     
@@ -1875,13 +1874,13 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, group, count, counts, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", ret),
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", HCOM_ERROR_CODE(ret)),
       ret);
   // 设置 opType
   ret = HcceSetOpParamGraphModeOpType(opParamPtr, sCollectiveType.c_str());
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", HCOM_ERROR_CODE(ret), sCollectiveType.c_str()),
       ret);
   
   // 补充参数
@@ -1893,7 +1892,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   ret = HcceSetOpParamGraphModeDataType(opParamPtr, dataType);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set data type failed.", ret),
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set data type failed.", HCOM_ERROR_CODE(ret)),
       ret);
 
   // 设置 rankSize
@@ -1936,12 +1935,8 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   ret = HcceSetOpParamGraphModeRankSize(opParamPtr, &rankSize);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set rank_size[%d] failed.", ret, rankSize),
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set rank_size[%d] failed.", HCOM_ERROR_CODE(ret), rankSize),
       ret);
-
-  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
-  HCCL_INFO("GetCountFromOpDesc count[%d]", count);
-  
   ret = HcomOpUtils::GetAccuracyCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
   HCCL_INFO("GetAccuracyCountFromOpDesc count[%d]", count);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
@@ -1951,7 +1946,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   HCCL_INFO("Count[%llu]", count);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", HCOM_ERROR_CODE(ret), count),
       ret);
   
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
@@ -1963,7 +1958,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
     HCCL_INFO("REDUCESCATTERV Count[%llu]", count);
     CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", HCOM_ERROR_CODE(ret), count),
       ret);
   }
 
@@ -1975,7 +1970,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
     HCCL_INFO("ALLGATHERV Count[%llu]", count);
     CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", HCOM_ERROR_CODE(ret), count),
       ret);
   }
 
@@ -2002,7 +1997,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
     HCCL_INFO("ALLTOALLV Count[%llu]", count);
     CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", ret, count),
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set count[%d] failed.", HCOM_ERROR_CODE(ret), count),
       ret);
   }
   
@@ -2012,7 +2007,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   ret = HcceSetOpParamGraphModeHCCLBufferSize(opParamPtr, &cclBuffSize);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set cclBuffSize[%llu] failed.", HCOM_ERROR_CODE(ret), cclBuffSize),
       ret);
   return HCCL_SUCCESS;
 }
