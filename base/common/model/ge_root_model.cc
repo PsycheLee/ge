@@ -231,27 +231,20 @@ Status GeRootModel::CollectCustomOpSoFromCustomOppPath(const std::string &target
                  "[CustomOp] ASCEND_CUSTOM_OPP_PATH is empty in cross-compile mode.");
 
   const auto custom_opp_roots = StringUtils::Split(custom_opp_path, ':');
-  const std::string os_cpu_type = target_os + "/" + target_cpu;
-  const std::vector<std::string> so_sub_dirs = {
-      "/op_proto/lib/" + os_cpu_type,
-      "/op_tiling/lib/" + os_cpu_type,
-      "/op_impl/ai_core/tbe/op_tiling/lib/" + os_cpu_type
-  };
+  const std::string so_sub_dir = "/op_graph/lib/" + target_os + "/" + target_cpu;
 
   for (const auto &custom_opp_root : custom_opp_roots) {
     if (custom_opp_root.empty()) {
       continue;
     }
-    for (const auto &so_sub_dir : so_sub_dirs) {
-      std::vector<std::string> so_files;
-      PluginManager::GetFileListWithSuffix(custom_opp_root + so_sub_dir, ".so", so_files);
-      for (const auto &so_path : so_files) {
-        GE_ASSERT_TRUE(access(so_path.c_str(), R_OK) == 0, "custom op so[%s] is not readable.", so_path.c_str());
-        GE_ASSERT_SUCCESS(CheckSoArchMatchesTarget(so_path, target_cpu), "Custom op so arch check failed.");
-        const auto insert_ret = custom_op_so_set_.insert(so_path);
-        if (insert_ret.second) {
-          GELOGI("[CustomOp] Collect custom op so[%s] from custom opp path in cross-compile mode.", so_path.c_str());
-        }
+    std::vector<std::string> so_files;
+    PluginManager::GetFileListWithSuffix(custom_opp_root + so_sub_dir, ".so", so_files);
+    for (const auto &so_path : so_files) {
+      GE_ASSERT_TRUE(access(so_path.c_str(), R_OK) == 0, "custom op so[%s] is not readable.", so_path.c_str());
+      GE_ASSERT_SUCCESS(CheckSoArchMatchesTarget(so_path, target_cpu), "Custom op so arch check failed.");
+      const auto insert_ret = custom_op_so_set_.insert(so_path);
+      if (insert_ret.second) {
+        GELOGI("[CustomOp] Collect custom op so[%s] from custom opp path in cross-compile mode.", so_path.c_str());
       }
     }
   }
