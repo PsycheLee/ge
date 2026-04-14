@@ -55,18 +55,12 @@ void TbeTaskBuilder::GetKernelName(const OpDescPtr &op_desc, std::string &kernel
 
 Status TbeTaskBuilder::DoRegisterBinary(const OpKernelBin &kernel_bin, void **const bin_handle,
                                         const SingleOpModelParam &param) const {
-  rtDevBinary_t binary;
-  binary.version = 0U;
-  binary.data = kernel_bin.GetBinData();
-  binary.length = kernel_bin.GetBinDataSize();
-  GE_CHK_STATUS_RET_NOLOG(GetMagic(binary.magic));
-  rtError_t ret = RT_ERROR_NONE;
-  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_ALL_KERNEL) {
-    ret = rtRegisterAllKernel(&binary, bin_handle);
-  } else {
-    ret = rtDevBinaryRegister(&binary, bin_handle);
-  }
-  if (ret != RT_ERROR_NONE) {
+  aclrtBinaryLoadOption option;
+  GE_CHK_STATUS_RET_NOLOG(GetMagic(option.value.magic));
+  aclrtBinaryLoadOptions loadOpts;
+  loadOpts.options = &option;
+  aclError ret = aclrtBinaryLoadFromData(kernel_bin.GetBinData(), kernel_bin.GetBinDataSize(), &loadOpts, bin_handle);
+  if (ret != ACL_SUCCESS) {
     GELOGE(FAILED, "[DoRegister][Binary] failed, bin key = %s, core_type = %" PRId64 ", rt ret = %d", stub_name_.c_str(),
         param.core_type, static_cast<int32_t>(ret));
     REPORT_INNER_ERR_MSG("E19999", "DoRegisterBinary failed, bin key = %s, core_type = %" PRId64 ", rt ret = %d",
