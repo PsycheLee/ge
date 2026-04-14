@@ -42,7 +42,7 @@
 | external | 权重组织方式，取值为 `INTERNAL` / `INDIVIDUAL` / `COMBINED` |
 | offset | 当权重来自内嵌权重块或 combined 外置文件时，对应的偏移 |
 | size | 当前 const 对应权重数据大小 |
-| op_name | 若 codegen 在收集 const 元信息时可定位到对应的源 const 节点，则使用该节点的 `op_desc->GetName()` 作为辅助标识字段；默认同时作为 json key 使用；executor 不依赖该字段 |
+| op_name | 若 codegen 在收集 const 元信息时可定位到对应的源 const 节点，则使用该节点的 `op_desc->GetName()` 作为辅助标识字段；默认同时作为 json key 使用；executor 不依赖该字段，内置权重时为空 |
 
 const 元信息的职责是“描述 const 应该如何被定位和获取”，不是“保存 const 数据本体”。
 
