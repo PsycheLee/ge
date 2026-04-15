@@ -20,6 +20,7 @@ OM_PATH="${OUTPUT_DIR}/single_add.om"
 ATC_BIN="atc"
 RUN_MODE="full"
 CUSTOM_OP_DIR=""
+CUSTOM_OP_LIBRARY_NAME=""
 CUSTOM_OP_LIBRARY_PATH=""
 CUSTOM_OP_SOURCE_PATH=""
 
@@ -66,6 +67,22 @@ get_custom_op_library_name() {
     return
   fi
   echo "libcust_opapi.so"
+}
+
+dump_custom_op_artifacts() {
+  local phase="$1"
+  info "[${phase}] expected custom op dir: ${CUSTOM_OP_DIR}"
+  info "[${phase}] expected custom op library: ${CUSTOM_OP_LIBRARY_PATH}"
+  info "[${phase}] expected custom op source: ${CUSTOM_OP_SOURCE_PATH}"
+  if [[ -d "${CUSTOM_OP_DIR}" ]]; then
+    info "[${phase}] current files under expected custom op dir:"
+    ls -l "${CUSTOM_OP_DIR}" || true
+  else
+    info "[${phase}] expected custom op dir does not exist yet"
+  fi
+  info "[${phase}] searching custom op artifacts under output/ and build/"
+  find "${OUTPUT_DIR}" "${BUILD_DIR}" -maxdepth 6 \
+    \( -name "${CUSTOM_OP_LIBRARY_NAME}" -o -name "add_custom_kernel.asc" \) -print 2>/dev/null || true
 }
 
 detect_jobs() {
@@ -144,10 +161,14 @@ if [[ -z "${ASCEND_HOME_PATH:-}" ]]; then
 fi
 
 CUSTOM_OP_DIR="${OUTPUT_DIR}/op_graph/lib/$(detect_opp_os_dir)/$(detect_opp_arch_dir)"
-CUSTOM_OP_LIBRARY_PATH="${CUSTOM_OP_DIR}/$(get_custom_op_library_name)"
+CUSTOM_OP_LIBRARY_NAME="$(get_custom_op_library_name)"
+CUSTOM_OP_LIBRARY_PATH="${CUSTOM_OP_DIR}/${CUSTOM_OP_LIBRARY_NAME}"
 CUSTOM_OP_SOURCE_PATH="${CUSTOM_OP_DIR}/add_custom_kernel.asc"
 
 mkdir -p "${BUILD_DIR}" "${OUTPUT_DIR}" "${CUSTOM_OP_DIR}"
+info "Host OPP os dir: $(detect_opp_os_dir)"
+info "Host OPP arch dir: $(detect_opp_arch_dir)"
+dump_custom_op_artifacts "initial"
 
 if [[ "${RUN_MODE}" == "atc_only" ]]; then
   info "Run mode: ATC only"
@@ -161,15 +182,19 @@ JOBS="$(detect_jobs)"
 info "Step 1/5: configure and build sample targets"
 cmake -S "${PROJECT_DIR}" -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
 cmake --build "${BUILD_DIR}" -j"${JOBS}"
+dump_custom_op_artifacts "after build"
 cmake --install "${BUILD_DIR}"
 export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}:${ASCEND_CUSTOM_OPP_PATH:-}"
 info "ASCEND_CUSTOM_OPP_PATH=${ASCEND_CUSTOM_OPP_PATH}"
+dump_custom_op_artifacts "after install"
 
 if [[ ! -f "${CUSTOM_OP_LIBRARY_PATH}" ]]; then
+  dump_custom_op_artifacts "missing library"
   error "Custom op library was not generated: ${CUSTOM_OP_LIBRARY_PATH}"
   exit 1
 fi
 if [[ ! -f "${CUSTOM_OP_SOURCE_PATH}" ]]; then
+  dump_custom_op_artifacts "missing source"
   error "Custom op source file was not generated: ${CUSTOM_OP_SOURCE_PATH}"
   exit 1
 fi
