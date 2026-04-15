@@ -19,6 +19,9 @@ AIR_PATH="${OUTPUT_DIR}/single_add.air"
 OM_PATH="${OUTPUT_DIR}/single_add.om"
 ATC_BIN="atc"
 RUN_MODE="full"
+CUSTOM_OP_DIR=""
+CUSTOM_OP_LIBRARY_PATH=""
+CUSTOM_OP_SOURCE_PATH=""
 
 info() {
   echo "[INFO] $*"
@@ -26,6 +29,43 @@ info() {
 
 error() {
   echo "[ERROR] $*" >&2
+}
+
+detect_opp_os_dir() {
+  local os_name
+  os_name="$(uname -s | tr '[:upper:]' '[:lower:]')"
+  case "${os_name}" in
+    mingw*|msys*|cygwin*)
+      echo "windows"
+      ;;
+    *)
+      echo "linux"
+      ;;
+  esac
+}
+
+detect_opp_arch_dir() {
+  local arch_name
+  arch_name="$(uname -m | tr '[:upper:]' '[:lower:]')"
+  case "${arch_name}" in
+    aarch64|arm64)
+      echo "aarch64"
+      ;;
+    x86_64|amd64)
+      echo "x86_64"
+      ;;
+    *)
+      echo "${arch_name}"
+      ;;
+  esac
+}
+
+get_custom_op_library_name() {
+  if [[ "$(detect_opp_os_dir)" == "windows" ]]; then
+    echo "cust_opapi.dll"
+    return
+  fi
+  echo "libcust_opapi.so"
 }
 
 detect_jobs() {
@@ -103,7 +143,11 @@ if [[ -z "${ASCEND_HOME_PATH:-}" ]]; then
   exit 1
 fi
 
-mkdir -p "${BUILD_DIR}" "${OUTPUT_DIR}"
+CUSTOM_OP_DIR="${OUTPUT_DIR}/op_graph/lib/$(detect_opp_os_dir)/$(detect_opp_arch_dir)"
+CUSTOM_OP_LIBRARY_PATH="${CUSTOM_OP_DIR}/$(get_custom_op_library_name)"
+CUSTOM_OP_SOURCE_PATH="${CUSTOM_OP_DIR}/add_custom_kernel.asc"
+
+mkdir -p "${BUILD_DIR}" "${OUTPUT_DIR}" "${CUSTOM_OP_DIR}"
 
 if [[ "${RUN_MODE}" == "atc_only" ]]; then
   info "Run mode: ATC only"
@@ -119,6 +163,16 @@ cmake -S "${PROJECT_DIR}" -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
 cmake --build "${BUILD_DIR}" -j"${JOBS}"
 cmake --install "${BUILD_DIR}"
 export ASCEND_CUSTOM_OPP_PATH="${OUTPUT_DIR}:${ASCEND_CUSTOM_OPP_PATH:-}"
+info "ASCEND_CUSTOM_OPP_PATH=${ASCEND_CUSTOM_OPP_PATH}"
+
+if [[ ! -f "${CUSTOM_OP_LIBRARY_PATH}" ]]; then
+  error "Custom op library was not generated: ${CUSTOM_OP_LIBRARY_PATH}"
+  exit 1
+fi
+if [[ ! -f "${CUSTOM_OP_SOURCE_PATH}" ]]; then
+  error "Custom op source file was not generated: ${CUSTOM_OP_SOURCE_PATH}"
+  exit 1
+fi
 
 info "Step 2/5: run graph_build exporter"
 rm -f "${AIR_PATH}"

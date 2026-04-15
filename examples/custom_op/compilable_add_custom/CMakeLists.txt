@@ -20,11 +20,28 @@ set(COMMON_COMPILE_OPTIONS
   -Wno-unused-parameter
 )
 
-# 与 sample 运行时目录对齐：so、air、om 都统一放到 output/ 下。
+# 与 sample 运行时目录对齐：AIR、OM 保持在 output/ 下，自定义算子交付件按 OPP 目录规范输出。
 set(PROJECT_OUTPUT_DIR "${CMAKE_SOURCE_DIR}/output")
 file(MAKE_DIRECTORY "${PROJECT_OUTPUT_DIR}")
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+  set(OPP_OS_TYPE "windows")
+else()
+  set(OPP_OS_TYPE "linux")
+endif()
+
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" CMAKE_SYSTEM_PROCESSOR_LOWER)
+if(CMAKE_SYSTEM_PROCESSOR_LOWER MATCHES "^(aarch64|arm64)$")
+  set(OPP_CPU_TYPE "aarch64")
+elseif(CMAKE_SYSTEM_PROCESSOR_LOWER MATCHES "^(x86_64|amd64)$")
+  set(OPP_CPU_TYPE "x86_64")
+else()
+  set(OPP_CPU_TYPE "${CMAKE_SYSTEM_PROCESSOR_LOWER}")
+endif()
+
+set(CUSTOM_OP_OUTPUT_DIR "${PROJECT_OUTPUT_DIR}/op_graph/lib/${OPP_OS_TYPE}/${OPP_CPU_TYPE}")
+file(MAKE_DIRECTORY "${CUSTOM_OP_OUTPUT_DIR}")
 set(KERNEL_SOURCE_FILE "${CMAKE_SOURCE_DIR}/ge/add_custom_kernel.asc")
-configure_file("${KERNEL_SOURCE_FILE}" "${PROJECT_OUTPUT_DIR}/add_custom_kernel.asc" COPYONLY)
+configure_file("${KERNEL_SOURCE_FILE}" "${CUSTOM_OP_OUTPUT_DIR}/add_custom_kernel.asc" COPYONLY)
 
 # 默认从环境变量读取 CANN 安装路径，也支持通过 cache 变量手动覆盖。
 set(ASCEND_HOME_PATH_OVERRIDE "" CACHE PATH "Optional ASCEND_HOME_PATH override")
@@ -71,11 +88,13 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
 
   set_target_properties(cust_opapi PROPERTIES
     OUTPUT_NAME "cust_opapi"
-    LIBRARY_OUTPUT_DIRECTORY "${PROJECT_OUTPUT_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${CUSTOM_OP_OUTPUT_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CUSTOM_OP_OUTPUT_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${CUSTOM_OP_OUTPUT_DIR}"
   )
 
   install(FILES "${KERNEL_SOURCE_FILE}"
-    DESTINATION "${PROJECT_OUTPUT_DIR}"
+    DESTINATION "${CUSTOM_OP_OUTPUT_DIR}"
   )
 
 endif()

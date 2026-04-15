@@ -34,7 +34,7 @@
 ### 环境变量
 
 - `ASCEND_HOME_PATH`
-- `ASCEND_CUSTOM_OPP_PATH` 会在 `run.sh` 中自动追加 `output/`
+- `ASCEND_CUSTOM_OPP_PATH` 会在 `run.sh` 中自动追加 `output/`，而自定义算子交付件会放到 `output/op_graph/lib/linux/x86_64/` 或 `output/op_graph/lib/linux/aarch64/`
 
 ### 额外依赖
 
@@ -51,7 +51,7 @@
 bash run.sh
 ```
 
-`run.sh` 在生成 `output/libcust_opapi.so` 后会自动将 `output/` 追加到 `ASCEND_CUSTOM_OPP_PATH`。若运行成功，会生成 `output/single_add.air`、`output/single_add.om`，并在终端打印 `Model executed successfully!` 与 `First element of output: 2.000000`。
+`run.sh` 在生成 `output/op_graph/lib/<os>/<arch>/libcust_opapi.so` 后会自动将 `output/` 追加到 `ASCEND_CUSTOM_OPP_PATH`。若运行成功，会生成 `output/single_add.air`、`output/single_add.om`，并在终端打印 `Model executed successfully!` 与 `First element of output: 2.000000`。
 
 ### 分步方式
 
@@ -74,7 +74,7 @@ cd build
 cd ..
 ```
 
-其中 `export ASCEND_CUSTOM_OPP_PATH="$(pwd)/output:$ASCEND_CUSTOM_OPP_PATH"` 用于在 `output/libcust_opapi.so` 生成后，将其所在目录加入环境变量。
+其中 `export ASCEND_CUSTOM_OPP_PATH="$(pwd)/output:$ASCEND_CUSTOM_OPP_PATH"` 用于将自定义算子包根目录加入环境变量，随后 GE/ATC 会按 `output/op_graph/lib/<os>/<arch>/libcust_opapi.so` 规则加载交付件。
 
 ## 目录结构与关键文件
 
@@ -117,10 +117,10 @@ compilable_add_custom
 
 ## 构建产物
 
-- `output/libcust_opapi.so`
-  GE/ATC离线编译使用的自定义算子交付件。
-- `output/add_custom_kernel.asc`
-  随交付件一起输出的 kernel 源码文件，供算子运行时编译阶段读取。
+- `output/op_graph/lib/linux/x86_64/libcust_opapi.so`
+  Linux x86_64 环境下 GE/ATC离线编译使用的自定义算子交付件；aarch64 环境对应 `output/op_graph/lib/linux/aarch64/libcust_opapi.so`。
+- `output/op_graph/lib/linux/x86_64/add_custom_kernel.asc`
+  随交付件一起输出的 kernel 源码文件，供算子运行时编译阶段读取；aarch64 环境对应 `output/op_graph/lib/linux/aarch64/add_custom_kernel.asc`。
 - `output/single_add.air`
   构图程序导出的 AIR 文件，作为 ATC离线编译输入。
 - `output/single_add.om`
@@ -143,14 +143,14 @@ compilable_add_custom
 
 - `ASCEND_HOME_PATH` 是否已设置并已正确 `source` CANN 环境。
 - `atc` 是否可用。
-- `output/libcust_opapi.so` 和 `output/add_custom_kernel.asc` 是否已生成。
+- `output/op_graph/lib/<os>/<arch>/libcust_opapi.so` 和 `output/op_graph/lib/<os>/<arch>/add_custom_kernel.asc` 是否已生成。
 - 当前 `soc_version` 是否与实际环境一致，`run.sh` 默认使用 `Ascend910B1`。
 
 ## 注意事项 / 限制
 
 - `run.sh` 当前固定 `soc_version=Ascend910B1`，如需适配其他产品请按实际环境调整。
 - `build/compilable_add_model_exec` 需要以位置参数传入模型路径。
-- `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 `ATC离线编译` 加载同目录下的 `libcust_opapi.so`。
+- `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 `ATC离线编译` 按 `op_graph/lib/<os>/<arch>/` 目录规范加载 `libcust_opapi.so`。
 
 ## 附录
 
