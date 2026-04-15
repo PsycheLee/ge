@@ -168,6 +168,71 @@ bool CheckSplitReshapeFusion(const NodePtr &split_node, const NodePtr &reshape_n
          split_node->GetName().c_str(), reshape_node->GetName().c_str());
   return false;
 }
+
+// 检查两个Split节点是否能融合
+bool CheckSplitSplitFusion(const NodePtr &node1, const NodePtr &node2,
+                           const std::shared_ptr<AutoFuseAttr> &attr1,
+                           const std::shared_ptr<AutoFuseAttr> &attr2) {
+  if (attr1->GetSplitGlobalId() != attr2->GetSplitGlobalId()) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are horizontal fuse, "
+           "node1 is split, node2 is split, and they are different split nodes before lowering.]",
+           node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
+           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseSplitHorizontal));
+    return false;
+  }
+  // 前端必须保证同一个Ascend IR split lowering成的N个split AscBackend在canfuse阶段融合到同一个AscBackend内
+  return true;
+}
+
+// 检查Split低融合比例
+bool CheckSplitLowFusionRatio(const NodePtr &node1, const NodePtr &node2,
+                              const std::shared_ptr<AutoFuseAttr> &attr1) {
+  if (attr1->GetSplitFusionRatioRequirementState() == SplitFusionRatioRequirementState::NOT_SATISFIED) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 or node2 has low fuse ratio]",
+           node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
+           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitLowFuseRatio));
+    return false;
+  }
+  return true;
+}
+
+// 检查Split与Reduction融合
+bool CheckSplitReductionFusion(const NodePtr &node1, const NodePtr &node2,
+                               const std::shared_ptr<AutoFuseAttr> &attr1,
+                               const std::shared_ptr<AutoFuseAttr> &attr2) {
+  if ((attr1->HasFuseType(loop::FuseType::kSplit) && attr2->HasFuseType(loop::FuseType::kReduction)) ||
+      (attr1->HasFuseType(loop::FuseType::kReduction) && attr2->HasFuseType(loop::FuseType::kSplit))) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][split cannot fuse reduction]",
+           node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
+           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseReduction));
+    return false;
+  }
+  return true;
+}
+
+// 检查Split前向融合
+bool CheckSplitForwardFusion(const NodePtr &node1, const NodePtr &node2,
+                             const std::shared_ptr<AutoFuseAttr> &attr2) {
+  if (BackendUtils::IsVertical(node1, node2) && attr2->HasFuseType(loop::FuseType::kSplit)) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, "
+           "and node2 is split, split can not fuse forward]", node1->GetName().c_str(), node1->GetType().c_str(),
+           node2->GetName().c_str(), node2->GetType().c_str(),
+           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseForward));
+    return false;
+  }
+  return true;
+}
+
+// 检查Split水平融合
+bool CheckSplitHorizontalFusion(const NodePtr &node1, const NodePtr &node2) {
+  if (!BackendUtils::IsVertical(node1, node2)) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][split cannot fuse other node horizontal.]",
+           node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
+           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseHorizontal));
+    return false;
+  }
+  return true;
+}
 } // namespace
 
 bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
@@ -176,64 +241,41 @@ bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
 
+  // 两个Split节点融合检查
   if (attr1->HasFuseType(loop::FuseType::kSplit) && attr2->HasFuseType(loop::FuseType::kSplit)) {
     GELOGI("node1 %s(%s) has split global id %d, node2 %s(%s) has split global id %d.",
            node1->GetName().c_str(), node1->GetType().c_str(), attr1->GetSplitGlobalId(),
            node2->GetName().c_str(), node2->GetType().c_str(), attr2->GetSplitGlobalId());
-    // 不同的Ascend IR split在Canfuse阶段不相融
-    if (attr1->GetSplitGlobalId() != attr2->GetSplitGlobalId()) {
-      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are horizontal fuse, "
-             "node1 is split, node2 is split, and they are different split nodes before lowering.]",
-             node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
-             ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseSplitHorizontal));
-      return false;
-    }
-    // 前端必须保证同一个Ascend IR split lowering成的N个split AscBackend在canfuse阶段融合到同一个AscBackend内
-    return true;
+    return CheckSplitSplitFusion(node1, node2, attr1, attr2);
   }
 
-  // canfuse框架已经预测过split融合比例过低，复用判断结果提前返回false
-  if (attr1->GetSplitFusionRatioRequirementState() == SplitFusionRatioRequirementState::NOT_SATISFIED) {
-    // Split类型不支持低融合比例, 当前只支持split后向融合
-    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 or node2 has low fuse ratio]",
-           node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
-           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitLowFuseRatio));
+  // 检查低融合比例
+  if (!CheckSplitLowFusionRatio(node1, node2, attr1)) {
     return false;
   }
+
   // split不与reduction融合
-  if ((attr1->HasFuseType(loop::FuseType::kSplit) && attr2->HasFuseType(loop::FuseType::kReduction)) ||
-      (attr1->HasFuseType(loop::FuseType::kReduction) && attr2->HasFuseType(loop::FuseType::kSplit))) {
-    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][split cannot fuse reduction]",
-           node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
-           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseReduction));
+  if (!CheckSplitReductionFusion(node1, node2, attr1, attr2)) {
     return false;
   }
-  if (BackendUtils::IsVertical(node1, node2) && attr2->HasFuseType(loop::FuseType::kSplit)) {
-    // node2 为 Split 类型时，不支持向前融合
-    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, "
-           "and node2 is split, split can not fuse forward]", node1->GetName().c_str(), node1->GetType().c_str(),
-           node2->GetName().c_str(), node2->GetType().c_str(),
-           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseForward));
+
+  // node2 为 Split 类型时，不支持向前融合
+  if (!CheckSplitForwardFusion(node1, node2, attr2)) {
     return false;
   }
+
   // split不做水平融合
-  if (!BackendUtils::IsVertical(node1, node2)) {
-    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][split cannot fuse other node horizontal.]",
-           node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
-           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseHorizontal));
+  if (!CheckSplitHorizontalFusion(node1, node2)) {
     return false;
   }
 
   // 检查Split与Reshape融合的特殊场景
-  // 当Split(node1)与Reshape节点(node2)融合时
-  if (attr1->HasFuseType(loop::FuseType::kSplit)) {
-    if (!CheckSplitReshapeFusion(node1, node2)) {
-      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s]"
-             "[split cannot fuse reshape that only squeezes dims with size 1 when next node cannot fuse]",
-             node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
-             ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseReshapeSqueeze));
-      return false;
-    }
+  if (attr1->HasFuseType(loop::FuseType::kSplit) && !CheckSplitReshapeFusion(node1, node2)) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s]"
+           "[split cannot fuse reshape that only squeezes dims with size 1 when next node cannot fuse]",
+           node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
+           ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseReshapeSqueeze));
+    return false;
   }
 
   return true;
