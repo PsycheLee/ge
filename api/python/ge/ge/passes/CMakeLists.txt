@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-add_library(_ge_pass_native MODULE pass_wrapper/pass_context_wrapper.cc)
+add_library(_ge_pass_native MODULE python_bindings/pass_context_wrapper.cc)
 target_include_directories(_ge_pass_native PRIVATE
         ${HI_PYTHON_INC}
         ${pybind11_INCLUDE_DIR}
