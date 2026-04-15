@@ -119,6 +119,8 @@ graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context, const ger
 
   size_t x_dim_num = x_shape.GetDimNum();
   bool indices_contiguous = AreIndicesContiguous(sizes_value);
+  GELOGD("ComputeOutputShape sizes_value are contiguous: %d. node %s[%s]", indices_contiguous, context->GetNodeName(),
+         context->GetNodeType());
 
   if (!indices_contiguous) {
     // 情况1：索引维度不连续，先添加广播形状，然后添加非索引维度
@@ -135,8 +137,10 @@ graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context, const ger
   bool replaced = false;
   for (size_t i = 0; i < x_dim_num; i++) {
     if (IsIndexedDimension(sizes_value, i) && !replaced) {
-      // 添加广播形状
-      output_shape->MutableDims() = broadcast_dims;
+      // 插入广播形状
+      for (const auto &dim : broadcast_dims) {
+        output_shape->AppendDim(dim);
+      }
       replaced = true;
 
       // 跳过所有连续的索引维度
