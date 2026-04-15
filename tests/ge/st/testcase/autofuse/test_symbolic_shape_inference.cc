@@ -9298,8 +9298,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
   ASSERT_NE(data0.GetCTensorHolder(), nullptr);
   data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
 
-  std::vector<int32_t> const_data0 = {4};
-  std::vector<int64_t> const_dim = {0, 1, 1, 0};
+  std::vector<int32_t> const_data0 = {0, 1, 1, 0};
+  std::vector<int64_t> const_dim = {4};
   auto sizes = builder_->CreateConst(const_data0, const_dim);
 
   auto strides = builder_->CreateInput(2, "strides");
@@ -9311,7 +9311,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
   indices0.SetOriginSymbolShape(std::vector<const char *>({"s4", "s5"}));
   auto indices1 = builder_->CreateInput(4, "indices1");
   ASSERT_NE(indices1.GetCTensorHolder(), nullptr);
-  indices1.SetOriginSymbolShape(std::vector<const char *>({"1", "s5"}));
+  indices1.SetOriginSymbolShape(std::vector<const char *>({"s4", "s5"}));
 
   // Create Index operator
   std::vector<EsTensorHolder> indices;
