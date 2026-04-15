@@ -1224,10 +1224,6 @@ void GetConv2DScalarAttrs(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
   (void)AttrUtils::GetInt(op_desc, "groups", groups);
   conv2d_attr.groups = groups;
 
-  int64_t activation = 0;
-  (void)AttrUtils::GetInt(op_desc, "activation", activation);
-  conv2d_attr.activation = activation;
-
   int64_t offset_x = 0;
   (void)AttrUtils::GetInt(op_desc, "offset_x", offset_x);
   conv2d_attr.offset_x = offset_x;
@@ -1264,43 +1260,17 @@ void BuildConv2DAttr(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
 }  // anonymous namespace
 
 namespace {
-void RecordLoweringReason(const NodePtr &node, const char *fmt, ...) {
-  if (node == nullptr) {
-    return;
-  }
-  char reason_buf[256] = {0};
-  va_list args;
-  va_start(args, fmt);
-  auto ret = vsnprintf_s(reason_buf, sizeof(reason_buf), sizeof(reason_buf) - 1U, fmt, args);
-  va_end(args);
-  if (ret >= 0) {
-    GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), reason_buf,
-        GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
-  }
-}
-
-void GetConv2DDims(const NodePtr &node, const ge::InDataAnchorPtr &x_anchor,
-                  const ge::InDataAnchorPtr &w_anchor, std::vector<Expression> &x_dims,
-                  std::vector<Expression> &w_dims) {
+graphStatus GetConv2DDims(const NodePtr &node, const ge::InDataAnchorPtr &x_anchor,
+                          const ge::InDataAnchorPtr &w_anchor, std::vector<Expression> &x_dims,
+                          std::vector<Expression> &w_dims) {
   auto ret = loop::GetBufferShape(x_anchor, x_dims);
-  if (ret != GRAPH_SUCCESS) {
-    GELOGW("Failed to get input x shape for node %s", node->GetName().c_str());
-    RecordLoweringReason(node, "Failed to get input x shape");
-  }
-  if (x_dims.size() != 4U) {
-    GELOGW("Conv2D input x must be 4D (NHWC) for node %s", node->GetName().c_str());
-    RecordLoweringReason(node, "Conv2D input x must be 4D (NHWC)");
-  }
+  LOWERING_WARN_RECORD_REASON(ret == GRAPH_SUCCESS, node, "Failed to get input x shape for node %s", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(x_dims.size() == 4U, node, "Conv2D input x must be 4D for node %s", node->GetNamePtr());
 
   ret = loop::GetBufferShape(w_anchor, w_dims);
-  if (ret != GRAPH_SUCCESS) {
-    GELOGW("Failed to get filter shape for node %s", node->GetName().c_str());
-    RecordLoweringReason(node, "Failed to get filter shape");
-  }
-  if (w_dims.size() != 4U) {
-    GELOGW("Conv2D filter must be 4D (HWCN) for node %s", node->GetName().c_str());
-    RecordLoweringReason(node, "Conv2D filter must be 4D (HWCN)");
-  }
+  LOWERING_WARN_RECORD_REASON(ret == GRAPH_SUCCESS, node, "Failed to get filter shape for node %s", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(w_dims.size() == 4U, node, "Conv2D filter must be 4D for node %s", node->GetNamePtr());
+  return GRAPH_SUCCESS;
 }
 
 void SetConv2DBiasAndOffsetW(const NodePtr &node, const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
@@ -1342,7 +1312,8 @@ graphStatus LowerConv2D(const NodePtr &node) {
 
   std::vector<Expression> x_dims;
   std::vector<Expression> w_dims;
-  GetConv2DDims(node, x_anchor, w_anchor, x_dims, w_dims);
+  GE_WARN_ASSERT(GetConv2DDims(node, x_anchor, w_anchor, x_dims, w_dims) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get dims.", node->GetNamePtr());
 
   Conv2DAttr conv2d_attr;
   auto op_desc = node->GetOpDesc();
@@ -1358,14 +1329,13 @@ graphStatus LowerConv2D(const NodePtr &node) {
 
   auto inputs = CollectConv2DInputs(node);
 
-  GELOGI("Conv2D lowering: strides=[%s], pads=[%s], dilations=[%s], groups=%ld, padding=%s, has_bias=%d, activation=%ld",
+  GELOGI("Conv2D lowering: strides=[%s], pads=[%s], dilations=[%s], groups=%ld, padding=%s, has_bias=%d",
          loop::StrJoin(conv2d_attr.strides).c_str(),
          loop::StrJoin(conv2d_attr.pads).c_str(),
          loop::StrJoin(conv2d_attr.dilations).c_str(),
          conv2d_attr.groups,
          conv2d_attr.padding.c_str(),
-         conv2d_attr.has_bias,
-         conv2d_attr.activation);
+         conv2d_attr.has_bias);
 
   auto kernel_box = loop::StoreConv2D(node->GetOutDataAnchor(0), inputs, conv2d_attr);
   return GRAPH_SUCCESS;

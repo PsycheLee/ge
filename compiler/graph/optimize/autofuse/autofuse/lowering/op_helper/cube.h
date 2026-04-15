@@ -38,7 +38,6 @@ struct Conv2DAttr {
   std::string padding = "SPECIFIC";
   bool has_bias = false;
   bool has_offset_w = false;
-  int64_t activation = 0;
   ge::DataType output_dtype = ge::DataType::DT_MAX;
   std::string data_format = "NCHW";
   int64_t offset_x = 0;
