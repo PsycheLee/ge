@@ -15,6 +15,7 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, List, Optional
+from ._ge_pass_native import PassContext
 
 
 class PassStage(str, Enum):
@@ -38,7 +39,7 @@ class MatchResult:
 class FusionBasePass:
     """Python FusionBasePass contract."""
 
-    def run(self, graph: Any, context: Any) -> Any:
+    def run(self, graph: Any, context: PassContext) -> Any:
         raise NotImplementedError("FusionBasePass.run must be implemented")
 
 

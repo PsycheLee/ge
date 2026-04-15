@@ -147,8 +147,7 @@ void EnsureSharedPybindPassFile() {
     std::ostringstream pass_code;
     pass_code << "from pathlib import Path\n"
               << "from ge.graph import Graph\n"
-              << "from ge.passes import FusionBasePass, PassStage, register_fusion_pass\n\n"
-              << "from ge.passes.ge_pass_native import PassContext\n\n"
+              << "from ge.passes import FusionBasePass, PassStage, register_fusion_pass, PassContext\n\n"
               << "MARKER_FILE = r'" << GetSharedPybindMarkerFilePath() << "'\n\n"
               << "@register_fusion_pass(name='PythonPybindBridgePass', stage=PassStage.AFTER_INFER_SHAPE)\n"
               << "class PythonPybindBridgePass(FusionBasePass):\n"
