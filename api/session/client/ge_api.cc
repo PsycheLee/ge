@@ -740,7 +740,7 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, 
   return ret;
 }
 
-Status Session::DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString &json_result) const {
+Status Session::GraphDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString &json_result) const {
   if (!IsGEInitialize()) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
@@ -1256,9 +1256,9 @@ ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t g
   return session.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
 }
 
-ge::Status GeSessionDumpDebugJSONPrint(ge::Session &session, uint32_t graph_id, uint32_t flags,
+ge::Status GeSessionGraphDebugJSONPrint(ge::Session &session, uint32_t graph_id, uint32_t flags,
                                        ge::AscendString &json_result) {
-  return session.DumpDebugJSONPrint(graph_id, flags, json_result);
+  return session.GraphDebugJSONPrint(graph_id, flags, json_result);
 }
 
 ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::AscendString, ge::AscendString>> &inputs,

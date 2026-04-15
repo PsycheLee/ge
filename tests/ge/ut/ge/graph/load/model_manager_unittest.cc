@@ -916,12 +916,8 @@ TEST_F(UtestModelManagerModelManager, AutoDumpDebugJsonOnline_DumpGeGraphEnabled
       {RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
 
   EXPECT_EQ(ModelManager::GetInstance().LoadModelOnline(model_id, ge_root_model, graph_node, device_id), SUCCESS);
-  /*
-* 背景：GE接口依赖RTS，RTS该接口还没上库
-* 临时规避方案：先注销该代码，GE先保证主体上库，等RTS上库后再重新打开。
-*/
-  // EXPECT_FALSE(g_acl_stub_debug_json_last_file_path.empty());
-  // EXPECT_NE(g_acl_stub_debug_json_last_file_path.find("debug_graph_"), std::string::npos);
+  EXPECT_FALSE(g_acl_stub_debug_json_last_file_path.empty());
+  EXPECT_NE(g_acl_stub_debug_json_last_file_path.find("debug_graph_"), std::string::npos);
   (void)ModelManager::GetInstance().Unload(model_id);
 
   GetThreadLocalContext().SetGraphOption(old_graph_options);
@@ -944,12 +940,8 @@ TEST_F(UtestModelManagerModelManager, AutoDumpDebugJsonOffline_DumpGeGraphEnable
     const ModelParam param;
     EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), SUCCESS);
   }
-  /*
-* 背景：GE接口依赖RTS，RTS该接口还没上库
-* 临时规避方案：先注销该代码，GE先保证主体上库，等RTS上库后再重新打开。
-*/
-  // EXPECT_FALSE(g_acl_stub_debug_json_last_file_path.empty());
-  // EXPECT_NE(g_acl_stub_debug_json_last_file_path.find("debug_graph_"), std::string::npos);
+  EXPECT_FALSE(g_acl_stub_debug_json_last_file_path.empty());
+  EXPECT_NE(g_acl_stub_debug_json_last_file_path.find("debug_graph_"), std::string::npos);
 
   delete [] (uint8_t *)data.model_data;
   unsetenv("DUMP_GE_GRAPH");

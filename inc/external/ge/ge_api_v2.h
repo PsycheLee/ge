@@ -173,7 +173,7 @@ class GE_FUNC_VISIBILITY GeSession {
   /// @param [out] json_result JSON string result
   /// @return Status result of function
   ///
-  Status DumpDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString &json_result) const;
+  Status GraphDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString &json_result) const;
 
   ///
   /// @ingroup ge_graph
