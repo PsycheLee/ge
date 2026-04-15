@@ -248,12 +248,14 @@ PyObject *Autofuser::Schedule(PyObject *self, PyObject *args, PyObject *kwds) {
 }
 
 PyObject *Autofuser::Codegen(PyObject *self, PyObject *args, PyObject *kwds) {
-  (void)kwds;
   DumpGraphGuard guard;
   auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
   PyObject *list_result_result = nullptr;
-  if (PyArg_ParseTuple(args, "O", &list_result_result) == kPythonFail) {
+  int emit_pgo_src = 0;
+  static const char *kwlist[] = {"schedule_result", "emit_pgo_src", nullptr};
+  if (PyArg_ParseTupleAndKeywords(args, const_cast<PyObject *>(kwds), "O|p", const_cast<char **>(kwlist),
+                                  &list_result_result, &emit_pgo_src) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen requires a list of schedule result");
   }
 
@@ -262,11 +264,18 @@ PyObject *Autofuser::Codegen(PyObject *self, PyObject *args, PyObject *kwds) {
   ge::Status ret = ge::FAILED;
   try {
     ret = self_->codegen->GenerateForInductor(fused_schedule_result->fused_schedule_result, result);
+    if (ret == ge::SUCCESS && emit_pgo_src != 0) {
+      result.pgo_src = self_->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, "");
+    }
   } catch (const std::runtime_error &e) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
   PY_ASSERT_SUCCESS(ret, "Codegen generate kernel failed or abort");
   DumpGraphGuard::ReInit();
+  if (emit_pgo_src != 0) {
+    return Py_BuildValue("ssss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str(),
+                         result.pgo_src.c_str());
+  }
   return Py_BuildValue("sss", result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str());
 }
 

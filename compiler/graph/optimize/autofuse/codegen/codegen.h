@@ -23,6 +23,7 @@ struct CodegenResult {
   std::string tiling = "";
   std::string kernel = "";
   std::string infer_shape = "";
+  std::string pgo_src = "";
 };
 
 struct CodegenOptions {

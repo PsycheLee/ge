@@ -48,7 +48,8 @@ graph.set_outputs([y])
 options = AutofuserOptions(tiling_lib_path="", tiling_lib_codegen_symbol="")
 fuser = Autofuser(options)
 impl_graphs = fuser.schedule(graph)
-op_proto, tiling_def, host_tiling, op_kernel = fuser.codegen(graph, impl_graphs)
+op_proto, tiling_def, host_tiling, op_kernel, pgo_src = fuser.codegen(graph, impl_graphs, emit_pgo_src=True)
 
 #print(host_tiling)
-compile_adapter.jit_compile('graph', tiling_def, host_tiling, op_kernel,['--soc_version=Ascend910B2', '--output_file=my_add'])
+compile_adapter.jit_compile('graph', tiling_def, host_tiling, op_kernel,
+                            ['--soc_version=Ascend910B2', '--output_file=my_add'], pgo_src=pgo_src)

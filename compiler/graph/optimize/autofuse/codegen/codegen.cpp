@@ -137,6 +137,7 @@ Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_sch
   std::map<std::string, std::string> tiling_file_name_to_content;
   GE_CHK_STATUS_RET(GenerateTilingForInductor(fused_schedule_result, tiling_file_name_to_content));
   GE_CHK_STATUS_RET(CombineTilings(tiling_file_name_to_content, result.tiling));
+  result.pgo_src = "";
   return ge::SUCCESS;
 }
 
