@@ -2849,4 +2849,84 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitReshapeSqueezeShouldNotFuseWhenNextIsNetO
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
+
+// Split与Reshape融合测试：Reshape不是squeeze（改变了shape的其他维度）
+// 预期：Split应该可以与Reshape融合
+TEST_F(UTestLoweringAndCanfuseV2, SplitReshapeNotSqueezeShouldFuse) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    // 创建输入数据 shape: (64, 96, 16)
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"64", "96", "16"});
+
+    // Split将数据在axis=1上分成2份
+    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{48, 48});
+    size_splits.SetSymbolShape({"2"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    split_dim.SetSymbolShape({"1"});
+    auto split_outputs = es::SplitV(data0, size_splits, split_dim, 2);
+
+    // Split输出shape: (64, 48, 16)
+    split_outputs[0].SetSymbolShape({"64", "48", "16"});
+    auto abs0 = es::Abs(split_outputs[0]);
+    abs0.SetSymbolShape({"64", "48", "16"});
+    es_graph_->SetOutput(abs0, 0);
+
+    // 第二个Split输出经过Reshape，这是一个非squeeze的reshape
+    // Split输出shape: (64, 48, 16) -> Reshape输出shape: (64, 768)
+    split_outputs[1].SetSymbolShape({"64", "48", "16"});
+    auto reshape_shape = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{64, 768});
+    reshape_shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(split_outputs[1], reshape_shape);
+    reshape.SetSymbolShape({"64", "768"});
+    auto abs1 = es::Abs(reshape);
+    abs1.SetSymbolShape({"64", "768"});
+    es_graph_->SetOutput(abs1, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+
+  // 验证融合效果：非squeeze的Reshape，Split应该可以与之融合
+  EXPECT_LT(asc_backend_count_after, asc_backend_count_before)
+      << "Expected fusion to reduce AscBackend node count. Before: " << asc_backend_count_before
+      << ", After: " << asc_backend_count_after;
+  GELOGI("SplitReshapeNotSqueezeShouldFuse: AscBackend nodes before=%zu, after=%zu",
+         asc_backend_count_before, asc_backend_count_after);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  ge::SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
 }  // namespace ge
