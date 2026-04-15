@@ -533,7 +533,7 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
   vector<Expression> start;
   vector<Expression> stride;
   vector<Expression> size_splits;
-  for (size_t i = 0; i < x_dims.size(); ++i) {
+  for (size_t i = 0U; i < x_dims.size(); ++i) {
     stride.push_back(Symbol(1));
     start.push_back(Symbol(0));
   }
@@ -1188,7 +1188,7 @@ void GetConv2DStrides(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
     conv2d_attr.strides = strides;
   } else {
     conv2d_attr.strides = {1, 1};
-    if (strides.size() >= 4) {
+    if (strides.size() >= 4U) {
       conv2d_attr.strides[0] = strides[1];
       conv2d_attr.strides[1] = strides[2];
     }
@@ -1198,9 +1198,9 @@ void GetConv2DStrides(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
 void GetConv2DPads(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
   std::vector<int64_t> pads;
   if (AttrUtils::GetListInt(op_desc, "pads", pads)) {
-    if (pads.size() == 4) {
+    if (pads.size() == 4U) {
       conv2d_attr.pads = {pads[0], pads[1], pads[2], pads[3]};
-    } else if (pads.size() == 8) {
+    } else if (pads.size() == 8U) {
       conv2d_attr.pads = {pads[0], pads[1], pads[2], pads[3]};
     }
   } else {
@@ -1211,7 +1211,7 @@ void GetConv2DPads(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
 void GetConv2DDilations(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
   std::vector<int64_t> dilations;
   if (AttrUtils::GetListInt(op_desc, "dilations", dilations)) {
-    if (dilations.size() >= 4) {
+    if (dilations.size() >= 4U) {
       conv2d_attr.dilations = {dilations[0], dilations[1], dilations[2], dilations[3]};
     }
   } else {

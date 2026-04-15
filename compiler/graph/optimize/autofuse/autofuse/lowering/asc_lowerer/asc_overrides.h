@@ -398,13 +398,13 @@ class AscOverrides final : public OpOverrides {
                      const Conv2DAttr &conv2d_attr, const std::vector<DataType> &explicit_output_dtypes) override {
     GE_WARN_ASSERT(loop_desc.repeats.size() == asc_axis_.size());
     GE_WARN_ASSERT(loop_desc.strides.size() == asc_axis_.size());
-    GE_WARN_ASSERT(inputs.size() >= 2 && inputs.size() <= 4);
+    GE_WARN_ASSERT(inputs.size() >= 2U && inputs.size() <= 4U);
 
     AscVar conv;
-    if (inputs.size() == 2) {
+    if (inputs.size() == 2U) {
       conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1]);
       SET_CONV2D_ATTRS(Conv2D, conv, conv2d_attr);
-    } else if (inputs.size() == 3) {
+    } else if (inputs.size() == 3U) {
       if (conv2d_attr.has_bias) {
         conv = MakeAscVar<ascir_op::Conv2DBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
         SET_CONV2D_ATTRS(Conv2DBias, conv, conv2d_attr);
@@ -422,11 +422,6 @@ class AscOverrides final : public OpOverrides {
         GE_WARN_ASSERT(false, "Conv2D attr info not match, input=4, bias or offset is false.");
       }
     }
-
-    if (!conv.IsValid()) {
-      GELOGE(FAILED, "conv is invalid for buffer %s", buffer.c_str());
-    }
-
     conv.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
     return CseVar(AddOutput(buffer, conv, loop_desc.repeats, loop_desc.strides).Shared());
   }
