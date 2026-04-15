@@ -549,7 +549,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
         add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump	 
                 reader_writer udf_profiling flow_func built_in_flowfunc udf_executor) 
         add_dependencies(dflow-executor version_dflow-executor_info)
-        if (DEFINED ENV{TOOLCHAIN_DIR} AND ENABLE_BUILD_DEVICE)
+        if (DEFINED ENV{TOOLCHAIN_DIR} OR ENABLE_BUILD_DEVICE)
             message(STATUS $ENV{TOOLCHAIN_DIR})
             set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
             set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
@@ -564,7 +564,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                     BINARY_DIR ${CMAKE_BINARY_DIR}/device_build
                     CMAKE_ARGS
                     -DTOP_DIR=${TOP_DIR}
-                    -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
+                    -DTOOLCHAIN_DIR=${ASCEND_INSTALL_PATH}/toolkit/toolchain/hcc
                     -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
                     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
                     -DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}
