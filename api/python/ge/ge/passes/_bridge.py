@@ -16,7 +16,7 @@ import sys
 import threading
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
-from .ge_pass_native import PassContext
+from ._ge_pass_native import PassContext
 
 from .bootstrap import get_registered_passes, load_pass_plugins
 from .registry import get_registered_pass_by_descriptor_key
