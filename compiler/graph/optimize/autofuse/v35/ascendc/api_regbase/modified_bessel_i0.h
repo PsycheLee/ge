@@ -53,9 +53,9 @@ __aicore__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
     uint16_t repeat_time = static_cast<uint16_t>(AscendC::CeilDivision(calc_cnt, vl_size));
 
     MicroAPI::RegTensor<T> src_reg, abs_x_reg, factor_reg, x_factor_reg, const_reg, iter_reg;
-    MicroAPI::RegTensor<T> p_reg, q_reg, small_dst_reg, big_dst_reg, dst_reg;
+    MicroAPI::RegTensor<T> p_reg, q_reg, small_dst_reg, big_dst_reg, dst_reg, zero_reg;
     MicroAPI::MaskReg mask, branch_mask;
-
+    
     for (uint16_t i = 0U; i < repeat_time; ++i) {
         mask = AscendC::MicroAPI::UpdateMask<T>(calc_cnt);
         MicroAPI::LoadAlign(src_reg, src + i * vl_size);
@@ -64,6 +64,7 @@ __aicore__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
         MicroAPI::Compares<T, CMPMODE::LE>(branch_mask, abs_x_reg, (T)8.0, mask);
 
         // ===== Small branch: |x| <= 8.0 =====
+        MicroAPI::Duplicate(zero_reg, (T)0.0, branch_mask);
         MicroAPI::Duplicate(p_reg, (T)0.0, branch_mask);
         MicroAPI::Duplicate(q_reg, (T)0.0, branch_mask);
         // x_factor = |x|/2 - 2
@@ -73,8 +74,8 @@ __aicore__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
         MicroAPI::Duplicate(const_reg, I0_A[0], branch_mask);
 
         for (uint16_t j = 1U; j < 30U; ++j) {
-            MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
-            MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
+            MicroAPI::Add(p_reg, q_reg, zero_reg, branch_mask);
+            MicroAPI::Add(q_reg, const_reg, zero_reg, branch_mask);
             MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
             MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
             MicroAPI::Adds(const_reg, iter_reg, (T)I0_A[j], branch_mask);
@@ -90,14 +91,14 @@ __aicore__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
         MicroAPI::Compares<T, CMPMODE::GT>(branch_mask, abs_x_reg, (T)8.0, mask);
 
         // x_factor = 32/|x| - 2
-        MicroAPI::Duplicate(x_factor_reg, (T)32, branch_mask);
+        MicroAPI::Duplicate(x_factor_reg, (T)32.0, branch_mask);
         MicroAPI::Div(x_factor_reg, x_factor_reg, abs_x_reg, branch_mask);
         MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
 
         MicroAPI::Duplicate(const_reg, (T)I0_B[0], branch_mask);
         for (uint16_t j = 1U; j < 25U; ++j) {
-            MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
-            MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
+            MicroAPI::Add(p_reg, q_reg, zero_reg, branch_mask);
+            MicroAPI::Add(q_reg, const_reg, zero_reg, branch_mask);
             MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
             MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
             MicroAPI::Adds(const_reg, iter_reg, (T)I0_B[j], branch_mask);
