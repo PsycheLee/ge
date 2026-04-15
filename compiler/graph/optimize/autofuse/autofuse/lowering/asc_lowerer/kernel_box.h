@@ -56,28 +56,55 @@ struct KernelBoxMeta {
     if (!var.IsValid()) {
       type = FuseType::kExtern;
     } else {
-      if (var.Op()->Type() == "ops.StoreReduction") {
+      bool has_reshape = false;
+      bool has_other_ops = false;
+      if (var.Op()->Type() == "ops.StoreReshape") {
+        type = FuseType::kReshape;
+        has_reshape = true;
+      } else if (var.Op()->Type() == "ops.StoreReduction") {
         type = FuseType::kReduction;
+        has_other_ops = true;
       } else if (var.Op()->Type() == "ops.StoreConcat") {
         type = FuseType::kConcat;
+        has_other_ops = true;
       } else if (var.Op()->Type() == "ops.StoreSplit") {
         type = FuseType::kSplit;
+        has_other_ops = true;
       }else if (var.Op()->Type() == "ops.StoreStridedSlice") {
         type = FuseType::kSliceSplit;
+        has_other_ops = true;
       } else if (var.Op()->Type() == "ops.StoreMatMul") {
         type = FuseType::kCube;
+        has_other_ops = true;
       } else {
         type = FuseType::kPointwise;
-        LoopOp::Dfs(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
-          if (op != nullptr && op->Type() == "ops.StoreStridedSlice") {
+        GELOGI("type is pointwise");
+        LoopOp::Dfs(var.Op().get(), [this, &has_reshape, &has_other_ops](const LoopOp *op) -> graphStatus {
+          if (op != nullptr && op->Type() == "ops.Reshape") {
+            has_reshape = true;
+            GELOGI("type has reshape");
+          } else if (op != nullptr && op->Type() == "ops.StoreStridedSlice") {
             type = FuseType::kSliceSplit;
+            has_other_ops = true;
+            GELOGI("type is SliceSplit");
           } else if (op != nullptr && op->IsReduction()) {
             type = FuseType::kReduction;
+            has_other_ops = true;
+            GELOGI("type is reduction");
           } else if (op != nullptr && op->IsGather()) {
             type = FuseType::kGather;
-          } 
+            has_other_ops = true;
+            GELOGI("type is gather");
+          } else if (op != nullptr && op->Type() != "ops.Load" && op->Type() != "ops.Store") {
+            has_other_ops = true;
+            GELOGI("has_other_ops");
+          }
           return GRAPH_SUCCESS;
         });
+      }
+      if (has_reshape && !has_other_ops) {
+        type = FuseType::kReshape;
+        GELOGI("type is reset to reshapwe");
       }
     }
   }
@@ -233,6 +260,10 @@ class KernelBox {
 
   bool IsSlice() const {
     return (meta_ != nullptr) && (meta_->type == FuseType::kSliceSplit);
+  }
+
+  bool IsReshape() const {
+    return (meta_ != nullptr) && (meta_->type == FuseType::kReshape);
   }
 
   bool IsSliceOnly() const {
