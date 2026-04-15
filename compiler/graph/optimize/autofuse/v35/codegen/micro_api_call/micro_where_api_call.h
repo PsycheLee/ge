@@ -17,7 +17,18 @@ class MicroWhereApiCall final : public MicroApiCall {
  public:
   explicit MicroWhereApiCall(const std::string &api_name) : MicroApiCall(api_name) {}
   ~MicroWhereApiCall() override = default;
+  Status Init(const ascir::NodeView &node) override;
   Status Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result) override;
+
+ private:
+  // 记录第一个输入是否来自load
+  bool from_load_ = false;
+  // 记录第一个输入是否来自compare
+  bool from_compare_ = false;
+  // 记录T2类型的数据大小
+  int t2_dtype_size_ = 2;
+  // 记录compare输入的T1类型的数据大小
+  int compare_t1_dtype_size_ = 2;
 };
 }  // namespace codegen
 
