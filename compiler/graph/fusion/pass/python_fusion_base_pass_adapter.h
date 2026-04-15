@@ -80,7 +80,22 @@ class PythonFusionBasePassAdapter : public FusionBasePass {
   std::unique_ptr<Impl> impl_;
 };
 
-class PythonPatternFusionPassAdapter;
+class PythonPatternFusionPassAdapter : public PatternFusionPass {
+ public:
+  explicit PythonPatternFusionPassAdapter(const PythonPassDescriptor &pass_desc);
+  ~PythonPatternFusionPassAdapter() override;
+
+  bool IsValid() const;
+
+ protected:
+  std::vector<PatternUniqPtr> Patterns() override;
+  bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override;
+  GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override;
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
 
 FusionBasePass *CreatePythonPassAdapter();
 bool RegisterPythonPass(const PythonPassDescriptor &pass_desc,

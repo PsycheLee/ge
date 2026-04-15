@@ -221,10 +221,14 @@ FusionBasePass *CreatePythonPassAdapter() {
       }
       return adapter;
     }
-    case PythonPassKind::kPatternFusion:
-      // TODO(gengch): Step 2 中实现 PythonPatternFusionPassAdapter
-      GELOGW("Create python pass adapter failed because PatternFusionPass is not implemented yet.");
-      return nullptr;
+    case PythonPassKind::kPatternFusion: {
+      auto *adapter = new (std::nothrow) PythonPatternFusionPassAdapter(pass_desc);
+      if ((adapter == nullptr) || (!adapter->IsValid())) {
+        delete adapter;
+        return nullptr;
+      }
+      return adapter;
+    }
     default:
       GELOGW("Create python pass adapter failed because pass kind[%u] is unsupported.",
              static_cast<uint32_t>(pass_desc.kind));
