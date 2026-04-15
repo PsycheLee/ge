@@ -6194,6 +6194,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   // x_shape={s0, s1, s2, s3, s4, s5} sizes=[1, 0, 1, 0, 1, 0] 索引形状=[s4, 1], [1, s5], [s4, s5]
   // 期望out_shape={s4, s5, s1, s3, s5}
   builder.Destroy();
+  x_shape = gert::SymbolShape({s0, s1, s2, s3, s4, s5});
   std::vector<ge::Expression> sizes_value2 = {Symbol(1), Symbol(0), Symbol(1), Symbol(0), Symbol(1), Symbol(0)};
   auto indices_shape1 = gert::SymbolShape({s4, Symbol(1)});
   auto indices_shape2 = gert::SymbolShape({Symbol(1), s5});
@@ -6214,6 +6215,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   // x_shape={s0, s1, s2, s3} sizes=[0, 1, 1, 0] 索引形状=[s4]
   // 期望out_shape={s0, s4, s3}
   builder.Destroy();
+  x_shape = gert::SymbolShape({s0, s1, s2, s3});
   std::vector<ge::Expression> sizes_value3 = {Symbol(0), Symbol(1), Symbol(1), Symbol(0)};
   auto indices_shape4 = gert::SymbolShape({s4});
   infer_context = builder.AppendInputSymbolTensor(x_shape)
