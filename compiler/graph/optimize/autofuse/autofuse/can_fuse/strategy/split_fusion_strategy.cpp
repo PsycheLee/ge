@@ -10,12 +10,9 @@
 
 #include "utils/auto_fuse_config.h"
 #include "can_fuse/backend/backend_utils.h"
-#include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "split_fusion_strategy.h"
 #include "utils/not_fuse_reason_code.h"
-#include "graph/ascendc_ir/utils/asc_graph_utils.h"
-#include "lowering/asc_lowerer/loop_common.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 
