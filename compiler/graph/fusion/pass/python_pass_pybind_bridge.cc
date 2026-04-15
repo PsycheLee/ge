@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "python_fusion_base_pass_pybind_bridge.h"
-#include "python_fusion_base_pass_bridge_c_api.h"
+#include "python_pass_pybind_bridge.h"
+#include "python_pass_bridge_c_api.h"
 
 #include "Python.h"
 #ifdef ASCEND_CI_LIMITED_PY37
@@ -34,7 +34,7 @@
 #include "graph/node.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph_metadef/register/custom_pass_context_impl.h"
-#include "python_fusion_base_pass_adapter.h"
+#include "python_pass_adapter.h"
 
 #undef PYBIND11_CHECK_PYTHON_VERSION
 #define PYBIND11_CHECK_PYTHON_VERSION
@@ -82,14 +82,14 @@ bool ParsePythonPassKind(const std::string &kind_name, PythonPassKind &kind) {
   return false;
 }
 
-class PythonFusionBasePassPybindBridge {
+class PythonFusionPassPybindBridge {
  public:
-  static PythonFusionBasePassPybindBridge &GetInstance() {
-    static PythonFusionBasePassPybindBridge instance;
+  static PythonFusionPassPybindBridge &GetInstance() {
+    static PythonFusionPassPybindBridge instance;
     return instance;
   }
 
-  Status RegisterFusionBasePasses(const PythonFusionBasePassRegistrar &registrar) {
+  Status RegisterPythonPasses(const PythonFusionPassRegistrar &registrar) {
     GELOGI("Begin to register python fusion base passes through pybind bridge.");
     const auto prepare_ret = EnsureBridgeReady();
     if (prepare_ret != SUCCESS) {
@@ -361,13 +361,13 @@ class PythonFusionBasePassPybindBridge {
       if (pass_desc == nullptr) {
         return nullptr;
       }
-      return PythonFusionBasePassPybindBridge::GetInstance().CreateHolder(*pass_desc);
+      return PythonFusionPassPybindBridge::GetInstance().CreateHolder(*pass_desc);
     };
     callbacks.destroy = [](void *holder) {
-      PythonFusionBasePassPybindBridge::GetInstance().DestroyHolder(static_cast<PythonBridgeHolder *>(holder));
+      PythonFusionPassPybindBridge::GetInstance().DestroyHolder(static_cast<PythonBridgeHolder *>(holder));
     };
     callbacks.run = [](void *holder, GraphPtr &graph, CustomPassContext &pass_context) -> Status {
-      return PythonFusionBasePassPybindBridge::GetInstance().Run(static_cast<PythonBridgeHolder *>(holder),
+      return PythonFusionPassPybindBridge::GetInstance().Run(static_cast<PythonBridgeHolder *>(holder),
                                                                  graph,
                                                                  pass_context);
     };
@@ -381,29 +381,29 @@ class PythonFusionBasePassPybindBridge {
 };
 }  // namespace
 
-Status RegisterFusionBasePassesFromBridge(const PythonFusionBasePassRegistrar *registrar) {
+Status RegisterPythonPassesFromBridge(const PythonFusionPassRegistrar *registrar) {
   if (registrar == nullptr) {
     return FAILED;
   }
-  return PythonFusionBasePassPybindBridge::GetInstance().RegisterFusionBasePasses(*registrar);
+  return PythonFusionPassPybindBridge::GetInstance().RegisterPythonPasses(*registrar);
 }
 
-void ResetPythonFusionBasePassBridgeState() {
-  PythonFusionBasePassPybindBridge::GetInstance().ResetBridgeState();
+void ResetPythonPassBridgeState() {
+  PythonFusionPassPybindBridge::GetInstance().ResetBridgeState();
 }
 
-void ShutdownPythonFusionBasePassBridge() {
-  PythonFusionBasePassPybindBridge::GetInstance().Shutdown();
+void ShutdownPythonPassBridge() {
+  PythonFusionPassPybindBridge::GetInstance().Shutdown();
 }
 }  // namespace fusion
 }  // namespace ge
 
-extern "C" const ge::fusion::PythonFusionBasePassBridgeApi *GeGetPythonFusionBasePassBridgeApi() {
-  static const ge::fusion::PythonFusionBasePassBridgeApi kBridgeApi = {
-      ge::fusion::kPythonFusionBasePassBridgeAbiVersion,
-      &ge::fusion::RegisterFusionBasePassesFromBridge,
-      &ge::fusion::ResetPythonFusionBasePassBridgeState,
-      &ge::fusion::ShutdownPythonFusionBasePassBridge,
+extern "C" const ge::fusion::PythonFusionPassBridgeApi *GeGetPythonFusionPassBridgeApi() {
+  static const ge::fusion::PythonFusionPassBridgeApi kBridgeApi = {
+      ge::fusion::kPythonFusionPassBridgeAbiVersion,
+      &ge::fusion::RegisterPythonPassesFromBridge,
+      &ge::fusion::ResetPythonPassBridgeState,
+      &ge::fusion::ShutdownPythonPassBridge,
   };
   return &kBridgeApi;
 }

@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_ADAPTER_H
-#define CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_ADAPTER_H
+#ifndef CANN_GRAPH_ENGINE_PYTHON_PASS_ADAPTER_H
+#define CANN_GRAPH_ENGINE_PYTHON_PASS_ADAPTER_H
 
 #include <memory>
 #include <vector>
@@ -105,4 +105,4 @@ void ClearPythonPassRuntimeRegistry();
 }  // namespace fusion
 }  // namespace ge
 
-#endif  // CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_ADAPTER_H
+#endif  // CANN_GRAPH_ENGINE_PYTHON_PASS_ADAPTER_H

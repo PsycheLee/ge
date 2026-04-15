@@ -37,8 +37,8 @@
 #include "compiler/graph/fusion/pass/pass_registry.h"
 #include "ge/fusion/pass/decompose_pass.h"
 #undef private
-#include "compiler/graph/fusion/pass/python_fusion_base_pass_adapter.h"
-#include "compiler/graph/fusion/pass/python_fusion_base_pass_pybind_bridge.h"
+#include "compiler/graph/fusion/pass/python_pass_adapter.h"
+#include "compiler/graph/fusion/pass/python_pass_pybind_bridge.h"
 
 namespace ge {
 namespace fusion {
@@ -218,13 +218,13 @@ class UtestFusionPassExecutor : public testing::Test {
   static void TearDownTestSuite() {
     // Python bridge 的显式 dlclose 放到 suite 结束时做一次，
     // 避免每个用例都把进程级 bridge 热卸载掉。
-    ShutdownPythonFusionBasePassesForProcess();
+    ShutdownPythonPassesForProcess();
   }
 
   void SetUp() override {
     PreparePythonPathForSt();
     (void)unsetenv(kEnvPythonPassPath);
-    UnloadPythonFusionBasePasses();
+    UnloadPythonPasses();
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
     PassRegistry::GetInstance().descriptor_key_2_python_pass_descs_.clear();
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
@@ -237,7 +237,7 @@ class UtestFusionPassExecutor : public testing::Test {
   }
   void TearDown() override {
     (void)unsetenv(kEnvPythonPassPath);
-    UnloadPythonFusionBasePasses();
+    UnloadPythonPasses();
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
     PassRegistry::GetInstance().descriptor_key_2_python_pass_descs_.clear();
     PassRegistry::GetInstance().pass_name_2_python_pass_create_contexts_.clear();
@@ -831,12 +831,12 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_CreateExecuteDestroy) {
   pass_desc.stage = CustomPassStage::kAfterInferShape;
   pass_desc.kind = PythonPassKind::kFusionBase;
 
-  PythonFusionBasePassCallbacks callbacks;
+  PythonFusionPassCallbacks callbacks;
   callbacks.create = CreatePythonFusionBasePassHolderForUt;
   callbacks.destroy = DestroyPythonFusionBasePassHolderForUt;
   callbacks.run = RunPythonFusionBasePassHolderForUt;
 
-  ASSERT_TRUE(RegisterPythonFusionBasePass(pass_desc, callbacks));
+  ASSERT_TRUE(RegisterPythonPass(pass_desc, callbacks));
 
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
   {
@@ -861,12 +861,12 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_Failed) {
   pass_desc.stage = CustomPassStage::kAfterInferShape;
   pass_desc.kind = PythonPassKind::kFusionBase;
 
-  PythonFusionBasePassCallbacks callbacks;
+  PythonFusionPassCallbacks callbacks;
   callbacks.create = CreatePythonFusionBasePassHolderForUt;
   callbacks.destroy = DestroyPythonFusionBasePassHolderForUt;
   callbacks.run = RunPythonFusionBasePassHolderForUt;
 
-  ASSERT_TRUE(RegisterPythonFusionBasePass(pass_desc, callbacks));
+  ASSERT_TRUE(RegisterPythonPass(pass_desc, callbacks));
   g_python_fusion_base_runtime_snapshot.run_status = FAILED;
 
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
@@ -886,7 +886,7 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
   (void)remove(marker_file.c_str());
 
   ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, GetSharedPybindPassFilePath());
-  ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(), SUCCESS);
+  ASSERT_EQ(RegisterPythonPassesFromPlugin(), SUCCESS);
 
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
   const auto expected_graph_name = target_compute_graph->GetName();
@@ -899,7 +899,7 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
 TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunFailedOnPythonException) {
   EnsureSharedPybindPassFile();
   ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, GetSharedPybindPassFilePath());
-  ASSERT_EQ(RegisterPythonFusionBasePassesFromPlugin(), SUCCESS);
+  ASSERT_EQ(RegisterPythonPassesFromPlugin(), SUCCESS);
 
   auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
   FusionPassExecutor pass_executor;

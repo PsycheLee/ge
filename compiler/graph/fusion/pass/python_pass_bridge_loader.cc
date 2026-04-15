@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "python_fusion_base_pass_pybind_bridge.h"
+#include "python_pass_pybind_bridge.h"
 
 #include <dlfcn.h>
 #include <unistd.h>
@@ -19,13 +19,13 @@
 
 #include "framework/common/debug/ge_log.h"
 #include "pass_registry.h"
-#include "python_fusion_base_pass_adapter.h"
-#include "python_fusion_base_pass_bridge_c_api.h"
+#include "python_pass_adapter.h"
+#include "python_pass_bridge_c_api.h"
 
 namespace ge {
 namespace fusion {
 namespace {
-constexpr const char *kPythonFusionBasePassBridgeLibName = "libge_python_pass_bridge.so";
+constexpr const char *kPythonFusionPassBridgeLibName = "libge_python_pass_bridge.so";
 
 std::string DirName(const std::string &path) {
   const auto pos = path.find_last_of('/');
@@ -41,15 +41,15 @@ std::string DirName(const std::string &path) {
 std::vector<std::string> BuildBridgeLibraryCandidates() {
   std::vector<std::string> candidates;
   Dl_info dl_info{};
-  if ((dladdr(reinterpret_cast<void *>(&RegisterPythonFusionBasePassesFromPlugin), &dl_info) != 0) &&
+  if ((dladdr(reinterpret_cast<void *>(&RegisterPythonPassesFromPlugin), &dl_info) != 0) &&
       (dl_info.dli_fname != nullptr) && (dl_info.dli_fname[0] != '\0')) {
-    candidates.emplace_back(DirName(dl_info.dli_fname) + "/" + kPythonFusionBasePassBridgeLibName);
+    candidates.emplace_back(DirName(dl_info.dli_fname) + "/" + kPythonFusionPassBridgeLibName);
   }
-  candidates.emplace_back(kPythonFusionBasePassBridgeLibName);
+  candidates.emplace_back(kPythonFusionPassBridgeLibName);
   return candidates;
 }
 
-bool RegisterPythonFusionBasePassFromBridge(const PythonPassDescriptor *pass_desc,
+bool RegisterPythonPassFromBridge(const PythonPassDescriptor *pass_desc,
                                             const PythonFusionPassCallbacks *callbacks) {
   if ((pass_desc == nullptr) || (callbacks == nullptr)) {
     return false;
@@ -57,10 +57,10 @@ bool RegisterPythonFusionBasePassFromBridge(const PythonPassDescriptor *pass_des
   return RegisterPythonPass(*pass_desc, *callbacks);
 }
 
-class PythonFusionBasePassBridgeLoader {
+class PythonFusionPassBridgeLoader {
  public:
-  static PythonFusionBasePassBridgeLoader &GetInstance() {
-    static PythonFusionBasePassBridgeLoader loader;
+  static PythonFusionPassBridgeLoader &GetInstance() {
+    static PythonFusionPassBridgeLoader loader;
     return loader;
   }
 
@@ -70,8 +70,8 @@ class PythonFusionBasePassBridgeLoader {
     if (ret != SUCCESS) {
       return ret;
     }
-    static const PythonFusionBasePassRegistrar kRegistrar = {
-        &RegisterPythonFusionBasePassFromBridge,
+    static const PythonFusionPassRegistrar kRegistrar = {
+        &RegisterPythonPassFromBridge,
     };
     return api_->register_fusion_base_passes(&kRegistrar);
   }
@@ -122,8 +122,8 @@ class PythonFusionBasePassBridgeLoader {
                dlerror());
         continue;
       }
-      auto *get_api = reinterpret_cast<const PythonFusionBasePassBridgeApi *(*)()>(
-          dlsym(handle, kPythonFusionBasePassBridgeGetApiSymbol));
+      auto *get_api = reinterpret_cast<const PythonFusionPassBridgeApi *(*)()>(
+          dlsym(handle, kPythonFusionPassBridgeGetApiSymbol));
       if (get_api == nullptr) {
         GELOGW("Get python fusion base bridge api symbol failed from [%s]: %s",
                candidate.c_str(),
@@ -132,7 +132,7 @@ class PythonFusionBasePassBridgeLoader {
         continue;
       }
       const auto *api = get_api();
-      if ((api == nullptr) || (api->abi_version != kPythonFusionBasePassBridgeAbiVersion) ||
+      if ((api == nullptr) || (api->abi_version != kPythonFusionPassBridgeAbiVersion) ||
           (api->register_fusion_base_passes == nullptr) || (api->reset_bridge_state == nullptr) ||
           (api->shutdown_bridge == nullptr)) {
         GELOGW("Python fusion base bridge api is invalid from [%s].", candidate.c_str());
@@ -151,21 +151,21 @@ class PythonFusionBasePassBridgeLoader {
 
   std::mutex mutex_;
   void *handle_{nullptr};
-  const PythonFusionBasePassBridgeApi *api_{nullptr};
+  const PythonFusionPassBridgeApi *api_{nullptr};
   std::string loaded_path_;
 };
 }  // namespace
 
-Status RegisterPythonFusionBasePassesFromPlugin() {
-  return PythonFusionBasePassBridgeLoader::GetInstance().Register();
+Status RegisterPythonPassesFromPlugin() {
+  return PythonFusionPassBridgeLoader::GetInstance().Register();
 }
 
-void UnloadPythonFusionBasePasses() {
-  PythonFusionBasePassBridgeLoader::GetInstance().Unload();
+void UnloadPythonPasses() {
+  PythonFusionPassBridgeLoader::GetInstance().Unload();
 }
 
-void ShutdownPythonFusionBasePassesForProcess() {
-  PythonFusionBasePassBridgeLoader::GetInstance().ShutdownForProcess();
+void ShutdownPythonPassesForProcess() {
+  PythonFusionPassBridgeLoader::GetInstance().ShutdownForProcess();
 }
 }  // namespace fusion
 }  // namespace ge

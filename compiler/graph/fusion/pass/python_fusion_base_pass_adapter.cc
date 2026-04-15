@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "python_fusion_base_pass_adapter.h"
+#include "python_pass_adapter.h"
 
 #include <memory>
 #include <mutex>
