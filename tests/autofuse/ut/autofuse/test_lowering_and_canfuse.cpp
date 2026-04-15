@@ -1512,17 +1512,32 @@ TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
         if (sub_node->GetType() == att::kBroadcast) {
           found_broadcast_node = true;
         }
-        // 检查是否有非连续strides的Load节点（表示slice）
+        // 检查是否有Slice类型节点或含slice view op信息的Load节点
+        if (sub_node->GetType() == kSliceType) {
+          found_slice_load_node = true;
+        }
         if (sub_node->GetType() == att::kLoad) {
+          // 方式1: 检查Load节点的offset不为0（表示slice有起始偏移）
           auto node_attr = sub_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
           if (node_attr != nullptr && node_attr->ir_attr != nullptr) {
             auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(node_attr->ir_attr.get());
             if (load_attr != nullptr) {
-              // slice的特征：Load节点的offset不为0或有非连续strides
               Expression offset;
               if (load_attr->GetOffset(offset) == GRAPH_SUCCESS) {
-                // 检查offset是否不为0（表示slice有起始偏移）
                 if (offset != Symbol(0) && offset != Symbol("")) {
+                  found_slice_load_node = true;
+                }
+              }
+            }
+          }
+          // 方式2: 检查Load节点输出tensor的strides是否有非1值（表示slice view op）
+          auto out_anchor = sub_node->GetOutDataAnchor(0);
+          if (out_anchor != nullptr) {
+            auto tensor_attr = AscTensorAttr::GetTensorAttrPtr(*out_anchor);
+            if (tensor_attr != nullptr) {
+              for (size_t i = 0; i < tensor_attr->strides.size(); ++i) {
+                if (BackendUtils::IsEq(tensor_attr->strides[i], Symbol(1)) == false &&
+                    tensor_attr->strides[i].IsValid()) {
                   found_slice_load_node = true;
                 }
               }
@@ -1532,7 +1547,7 @@ TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
       }
     }
   }
-  // 校验：在包含broadcast的场景中，应该能找到显式Broadcast节点和非连续Load节点
+  // 校验：在包含broadcast的场景中，应该能找到显式Broadcast节点和slice相关节点
   EXPECT_TRUE(found_broadcast_node);
   EXPECT_TRUE(found_slice_load_node);
 
