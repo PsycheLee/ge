@@ -522,12 +522,14 @@ template <typename T, class pattern, bool isReuseSource = false>
 __aicore__ void ArgmaxGTOneRepeatWithValue(const LocalTensor<int64_t>& dstindex, const LocalTensor<T>& dstvalue, const LocalTensor<T>& src, 
     const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t first, const uint32_t last, const uint32_t repeatTimesOneRow) 
 {
-    LocalTensor<float> dupIndexTensor = sharedTmpBuffer[768].ReinterpretCast<float>();
-    LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[1024].ReinterpretCast<uint8_t>();
+    LocalTensor<float> tmpdstTensor = sharedTmpBuffer.ReinterpretCast<float>();
+    LocalTensor<float> dupIndexTensor = sharedTmpBuffer[256].ReinterpretCast<float>();
+    LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[512].ReinterpretCast<uint8_t>();
+    LocalTensor<uint8_t> tmpMask1 = sharedTmpBuffer[768].ReinterpretCast<uint8_t>();
+    LocalTensor<uint8_t> tmpMask2 = sharedTmpBuffer[1024].ReinterpretCast<uint8_t>();
     LocalTensor<T> maxBefore = sharedTmpBuffer[1280].ReinterpretCast<T>();
     LocalTensor<T> maxAfter = sharedTmpBuffer[1536].ReinterpretCast<T>();
     LocalTensor<T> tailTmp = sharedTmpBuffer[1792].ReinterpretCast<T>();
-    LocalTensor<float> tmpdstTensor = sharedTmpBuffer[2048].ReinterpretCast<float>();
 
     uint32_t tailNum = last % 64;
     tailNum = (tailNum == 0) ? 64 : tailNum;
@@ -617,13 +619,16 @@ template <typename T, class pattern, bool isReuseSource = false>
 __aicore__ void ArgmaxRAWithValue(const LocalTensor<int64_t>& dstindex, const LocalTensor<T>& dstvalue, const LocalTensor<T>& src, 
     const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t first, const uint32_t last, const uint32_t repeatTimesOneRow) 
 {
-    LocalTensor<float> dupIndexTensor = sharedTmpBuffer[768].ReinterpretCast<float>();
-    LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[1024].ReinterpretCast<uint8_t>();
+    
+    LocalTensor<float> tmpdstTensor = sharedTmpBuffer.ReinterpretCast<float>();
+    LocalTensor<float> dupIndexTensor = sharedTmpBuffer[256].ReinterpretCast<float>();
+    LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[512].ReinterpretCast<uint8_t>();
+    LocalTensor<uint8_t> tmpMask1 = sharedTmpBuffer[768].ReinterpretCast<uint8_t>();
+    LocalTensor<uint8_t> tmpMask2 = sharedTmpBuffer[1024].ReinterpretCast<uint8_t>();
     LocalTensor<T> maxBefore = sharedTmpBuffer[1280].ReinterpretCast<T>();
     LocalTensor<T> maxAfter = sharedTmpBuffer[1536].ReinterpretCast<T>();
     LocalTensor<T> tailTmp = sharedTmpBuffer[1792].ReinterpretCast<T>();
-    LocalTensor<float> tmpdstTensor = sharedTmpBuffer[2048].ReinterpretCast<float>();
-    
+
     Duplicate(tmpdstTensor, 0.0f, tmpdstTensor.GetSize());
 
     uint32_t tailNum = last % 64;
