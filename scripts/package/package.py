@@ -35,7 +35,7 @@ from common.py.pkg_parser import (
     ParseOption, XmlConfig, parse_xml_config, get_cann_version_info
 )
 from common.py.utils.pkg_utils import (
-    CONFIG_SCRIPT_PATH, CompressError, ContainAsteriskError, DELIVERY_PATH, FAIL,
+    CONFIG_SCRIPT_PATH, CompressError, ContainAsteriskError, FAIL,
     FilelistError, GenerateFilelistError, PackageNameEmptyError, SUCCESS, TOP_DIR,
     UnknownOperateTypeError, path_join
 )
@@ -243,8 +243,8 @@ def parse_install_info(infos: List,
     for target_config in infos:
         target_name = get_target_name(target_config)
         if target_config.get("optional") == 'true' and operate_type in ('copy', 'move'):
-            path = os.path.join(TOP_DIR, DELIVERY_PATH, target_config.get('dst_path'))
-            vaule = os.path.join(TOP_DIR, DELIVERY_PATH, target_config.get('dst_path'), target_name)
+            path = os.path.join(TOP_DIR, args.pkg_dir, target_config.get('dst_path'))
+            vaule = os.path.join(TOP_DIR, args.pkg_dir, target_config.get('dst_path'), target_name)
             if not os.path.exists(path):
                 continue
             if not os.path.exists(vaule):
@@ -570,7 +570,7 @@ def main(pkg_name='', xml_file='', main_args=None):
     参数: pkg_name, os_arch, type
     返回值: SUCCESS/FAIL
     """
-    delivery_dir = os.path.join(TOP_DIR, DELIVERY_PATH)
+    delivery_dir = os.path.join(TOP_DIR, args.pkg_dir)
     if not os.path.exists(delivery_dir):
         return FAIL
 
@@ -643,8 +643,10 @@ def args_parse():
     parser.add_argument('-c', '--chip_scenes', metavar='chip_scenes', required=False, dest='chip_scenes', nargs='?',
                         const='',
                         default='', help='This parameter define chip id for package.')
-    parser.add_argument('-n', '--pkg_name', metavar='pkg_name', required=False,
+    parser.add_argument('-n', '--pkg_name', metavar='pkg_name', required=True,
                         help='This parameter define pkg_name for config_xml.')
+    parser.add_argument('-d', '--pkg_dir', metavar='pkg_dir', required=True,
+                        help='This parameter define the path of the directory where the package is located.')
     parser.add_argument('-o', '--os_arch', metavar='os_arch', required=False, dest='os_arch', nargs='?', const='',
                         default=None, help="This parameter define the package's os_arch")
     parser.add_argument('-t', '--type', metavar='type', required=False, dest='type', nargs='?', const='',
