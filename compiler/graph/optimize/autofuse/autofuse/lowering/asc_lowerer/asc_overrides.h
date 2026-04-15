@@ -412,22 +412,14 @@ class AscOverrides final : public OpOverrides {
         conv = MakeAscVar<ascir_op::Conv2DOffset>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
         SET_CONV2D_ATTRS(Conv2DOffset, conv, conv2d_attr);
       } else {
-        conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1]);
-        SET_CONV2D_ATTRS(Conv2D, conv, conv2d_attr);
+        GE_WARN_ASSERT(false, "Conv2D attr info not match, input=3, bias=false, offset=false.");
       }
-    } else {
+    } else if (inputs.size() == 4U) {
       if (conv2d_attr.has_bias && conv2d_attr.has_offset_w) {
         conv = MakeAscVar<ascir_op::Conv2DOffsetBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2], inputs[3]);
         SET_CONV2D_ATTRS(Conv2DOffsetBias, conv, conv2d_attr);
-      } else if (conv2d_attr.has_bias) {
-        conv = MakeAscVar<ascir_op::Conv2DBias>(explicit_output_dtypes, inputs[0], inputs[1], inputs[2]);
-        SET_CONV2D_ATTRS(Conv2DBias, conv, conv2d_attr);
-      } else if (conv2d_attr.has_offset_w) {
-        GELOGE(FAILED, "Conv2D with offset_w but no bias requires bias as 3rd input");
-        GE_WARN_ASSERT(false, "Conv2D with offset_w but no bias requires bias as 3rd input");
       } else {
-        conv = MakeAscVar<ascir_op::Conv2D>(explicit_output_dtypes, inputs[0], inputs[1]);
-        SET_CONV2D_ATTRS(Conv2D, conv, conv2d_attr);
+        GE_WARN_ASSERT(false, "Conv2D attr info not match, input=4, bias or offset is false.");
       }
     }
 
