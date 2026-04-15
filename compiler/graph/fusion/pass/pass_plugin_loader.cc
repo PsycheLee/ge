@@ -49,7 +49,7 @@ public:
     if ((!python_pass_loaded_) && NeedLoadPythonPasses()) {
       const auto ret = RegisterPythonPassesFromPlugin();
       if (ret != SUCCESS) {
-        GELOGE(ret, "Load Python fusion base pass plugins failed.");
+        GELOGE(ret, "Load Python fusion pass plugins failed.");
         return ret;
       }
       python_pass_loaded_ = true;

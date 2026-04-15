@@ -67,6 +67,26 @@ class PythonFusionPassRuntimeRegistry {
   ~PythonFusionPassRuntimeRegistry() = default;
 };
 
+class PythonPassHolder {
+ public:
+  explicit PythonPassHolder(const PythonPassDescriptor &pass_desc);
+  ~PythonPassHolder();
+
+  PythonPassHolder(const PythonPassHolder &) = delete;
+  PythonPassHolder &operator=(const PythonPassHolder &) = delete;
+
+  bool IsValid() const;
+  void *GetHolder() const;
+  const PythonFusionPassCallbacks &GetCallbacks() const;
+  const PythonPassDescriptor &GetPassDescriptor() const;
+
+ private:
+  PythonPassDescriptor pass_desc_;
+  PythonFusionPassCallbacks callbacks_;
+  void *holder_{nullptr};
+  bool valid_{false};
+};
+
 class PythonFusionBasePassAdapter : public FusionBasePass {
  public:
   explicit PythonFusionBasePassAdapter(const PythonPassDescriptor &pass_desc);
@@ -76,8 +96,7 @@ class PythonFusionBasePassAdapter : public FusionBasePass {
   bool IsValid() const;
 
  private:
-  struct Impl;
-  std::unique_ptr<Impl> impl_;
+  std::unique_ptr<PythonPassHolder> holder_;
 };
 
 class PythonPatternFusionPassAdapter : public PatternFusionPass {
@@ -93,8 +112,7 @@ class PythonPatternFusionPassAdapter : public PatternFusionPass {
   GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override;
 
  private:
-  struct Impl;
-  std::unique_ptr<Impl> impl_;
+  std::unique_ptr<PythonPassHolder> holder_;
 };
 
 FusionBasePass *CreatePythonPassAdapter();

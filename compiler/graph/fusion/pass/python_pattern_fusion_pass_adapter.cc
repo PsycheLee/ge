@@ -18,56 +18,23 @@
 
 namespace ge {
 namespace fusion {
-struct PythonPatternFusionPassAdapter::Impl {
-  explicit Impl(PythonPassDescriptor desc) : pass_desc(std::move(desc)) {}
-
-  PythonPassDescriptor pass_desc;
-  PythonFusionPassCallbacks callbacks;
-  void *holder{nullptr};
-  bool valid{false};
-};
-
 PythonPatternFusionPassAdapter::PythonPatternFusionPassAdapter(const PythonPassDescriptor &pass_desc)
-    : impl_(new (std::nothrow) Impl(pass_desc)) {
-  if (impl_ == nullptr) {
-    return;
-  }
-  if (!PythonFusionPassRuntimeRegistry::GetInstance().Acquire(impl_->pass_desc, impl_->callbacks)) {
-    return;
-  }
-  if (impl_->callbacks.create == nullptr) {
-    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
-    return;
-  }
-  impl_->holder = impl_->callbacks.create(&impl_->pass_desc);
-  if (impl_->holder == nullptr) {
-    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
-    return;
-  }
-  impl_->valid = true;
-}
+    : holder_(new (std::nothrow) PythonPassHolder(pass_desc)) {}
 
-PythonPatternFusionPassAdapter::~PythonPatternFusionPassAdapter() {
-  if ((impl_ != nullptr) && impl_->valid) {
-    if ((impl_->holder != nullptr) && (impl_->callbacks.destroy != nullptr)) {
-      impl_->callbacks.destroy(impl_->holder);
-      impl_->holder = nullptr;
-    }
-    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
-  }
-}
+PythonPatternFusionPassAdapter::~PythonPatternFusionPassAdapter() = default;
 
 bool PythonPatternFusionPassAdapter::IsValid() const {
-  return (impl_ != nullptr) && impl_->valid;
+  return (holder_ != nullptr) && holder_->IsValid();
 }
 
 std::vector<PatternUniqPtr> PythonPatternFusionPassAdapter::Patterns() {
-  if ((impl_ == nullptr) || (!impl_->valid) || (impl_->holder == nullptr) || (impl_->callbacks.patterns == nullptr)) {
+  if ((holder_ == nullptr) || (!holder_->IsValid()) || (holder_->GetHolder() == nullptr) ||
+      (holder_->GetCallbacks().patterns == nullptr)) {
     GELOGW("PythonPatternFusionPassAdapter::Patterns() is invalid.");
     return {};
   }
   std::vector<PatternUniqPtr> patterns;
-  const auto ret = impl_->callbacks.patterns(impl_->holder, patterns);
+  const auto ret = holder_->GetCallbacks().patterns(holder_->GetHolder(), patterns);
   if (ret != SUCCESS) {
     GELOGW("Python pattern fusion adapter Patterns callback failed, ret[%u].", static_cast<uint32_t>(ret));
     return {};
@@ -76,22 +43,23 @@ std::vector<PatternUniqPtr> PythonPatternFusionPassAdapter::Patterns() {
 }
 
 bool PythonPatternFusionPassAdapter::MeetRequirements(const std::unique_ptr<MatchResult> &match_result) {
-  if ((impl_ == nullptr) || (!impl_->valid) || (impl_->holder == nullptr)) {
+  if ((holder_ == nullptr) || (!holder_->IsValid()) || (holder_->GetHolder() == nullptr)) {
     return false;
   }
-  if (impl_->callbacks.meet_requirements == nullptr) {
+  if (holder_->GetCallbacks().meet_requirements == nullptr) {
     return PatternFusionPass::MeetRequirements(match_result);
   }
-  return impl_->callbacks.meet_requirements(impl_->holder, match_result);
+  return holder_->GetCallbacks().meet_requirements(holder_->GetHolder(), match_result);
 }
 
 GraphUniqPtr PythonPatternFusionPassAdapter::Replacement(const std::unique_ptr<MatchResult> &match_result) {
-  if ((impl_ == nullptr) || (!impl_->valid) || (impl_->holder == nullptr) || (impl_->callbacks.replacement == nullptr)) {
+  if ((holder_ == nullptr) || (!holder_->IsValid()) || (holder_->GetHolder() == nullptr) ||
+      (holder_->GetCallbacks().replacement == nullptr)) {
     GELOGW("PythonPatternFusionPassAdapter::Replacement() is invalid.");
     return nullptr;
   }
   GraphUniqPtr replacement_graph;
-  const auto ret = impl_->callbacks.replacement(impl_->holder, match_result, replacement_graph);
+  const auto ret = holder_->GetCallbacks().replacement(holder_->GetHolder(), match_result, replacement_graph);
   if (ret != SUCCESS) {
     GELOGW("Python pattern fusion adapter Replacement callback failed, ret[%u].", static_cast<uint32_t>(ret));
     return nullptr;
