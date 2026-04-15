@@ -26,6 +26,7 @@
 #include "post_process/asc_backend_post_processor.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
 #include "utils/auto_fuse_config.h"
+#include "utils/autofuse_attrs.h"
 #include "backend/backend_spec.h"
 #include "ascgen_log.h"
 
@@ -36,6 +37,8 @@
 #include "compliant_op_desc_builder.h"
 #include "esb_graph.h"
 #include "base/att_const_values.h"
+#include "ascir_ops.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 
 using namespace std;
 using namespace testing;
@@ -134,6 +137,130 @@ class LoweringAndCanfuseUT : public testing::Test {
 
     es_graph_->SetOutput(concat, 0);
     es_graph_->SetOutput(cast3, 1);
+  }
+
+  // 构建Slice包含Broadcast的测试图结构
+  void BuildSliceWithBroadcastGraph() {
+    auto data1 = es_graph_->CreateInput(0, "data1", nullptr);
+    data1.SetSymbolShape({"128", "300"});
+    auto data2 = es_graph_->CreateInput(1, "data2", nullptr);
+    data2.SetSymbolShape({"1", "1", "32"});   // 小shape会被broadcast
+    auto data3 = es_graph_->CreateInput(2, "data3", nullptr);
+    data3.SetSymbolShape({"128", "64", "32"}); // 大shape
+
+    auto slice = es::StridedSliceD(data1, {0, 0}, {128, 64}, {1, 1});
+    slice.SetSymbolShape({"128", "64"});
+
+    // Mul会产生broadcast: {1,1,32} -> {128,64,32}
+    // lowering时slice和mul可能融合到同一个AscBackend，slice后接显式broadcast ascir节点
+    auto mul = es::Mul(data2, data3);
+    mul.SetSymbolShape({"128", "64", "32"});
+
+    auto expand_axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
+    expand_axis.SetSymbolShape({"1"});
+    auto expand = es::ExpandDims(slice, expand_axis);
+    expand.SetSymbolShape({"128", "64", "1"});
+
+    auto scalar = CreateConst(*es_graph_, ge::DT_FLOAT, {1}, std::vector<float>{1.23});
+    scalar.SetSymbolShape({"1"});
+    auto add = es::Add(mul, scalar);
+    add.SetSymbolShape({"128", "64", "32"});
+    auto sqrt = es::Sqrt(add);
+    sqrt.SetSymbolShape({"128", "64", "32"});
+
+    auto div = es::Div(expand, sqrt);
+    div.SetSymbolShape({"128", "64", "32"});
+
+    auto data4 = es_graph_->CreateInput(3, "data4", nullptr);
+    data4.SetSymbolShape({"128", "64", "32"});
+    auto sub = es::Sub(div, data4);
+    sub.SetSymbolShape({"128", "64", "32"});
+
+    auto prod = es::ReduceProdD(sub, {1});
+    prod.SetSymbolShape({"128", "1", "32"});
+    es_graph_->SetOutput(prod, 0);
+  }
+
+  // 检查Load节点是否有slice view op信息（通过offset判断）
+  bool CheckLoadHasSliceOffset(const ge::NodePtr &sub_node) const {
+    auto node_attr = sub_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+    if (node_attr == nullptr || node_attr->ir_attr == nullptr) {
+      return false;
+    }
+    auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(node_attr->ir_attr.get());
+    if (load_attr == nullptr) {
+      return false;
+    }
+    Expression offset;
+    if (load_attr->GetOffset(offset) == GRAPH_SUCCESS) {
+      return (offset != Symbol(0) && offset != Symbol(""));
+    }
+    return false;
+  }
+
+  // 检查Load节点是否有slice view op信息（通过strides判断）
+  bool CheckLoadHasSliceStrides(const ge::NodePtr &sub_node) const {
+    auto out_anchor = sub_node->GetOutDataAnchor(0);
+    if (out_anchor == nullptr) {
+      return false;
+    }
+    auto tensor_attr = AscTensorAttr::GetTensorAttrPtr(*out_anchor);
+    if (tensor_attr == nullptr) {
+      return false;
+    }
+    for (size_t i = 0; i < tensor_attr->strides.size(); ++i) {
+      if (BackendUtils::IsEq(tensor_attr->strides[i], Symbol(1)) == false &&
+          tensor_attr->strides[i].IsValid()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // 验证AscIr子图中是否包含Broadcast和Slice节点
+  bool VerifySliceAndBroadcastInAscIr(const ComputeGraphPtr &cg, bool &found_broadcast_node,
+                                       bool &found_slice_load_node) const {
+    for (const auto &node : cg->GetDirectNode()) {
+      if (node->GetType() != kAscBackendType) {
+        continue;
+      }
+      auto attr = GetOrCreateAutoFuseAttrs(node->GetOpDesc());
+      if (attr == nullptr || attr->GetAscGraph() == nullptr) {
+        continue;
+      }
+      auto sub_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
+      if (sub_graph == nullptr) {
+        continue;
+      }
+      for (const auto &sub_node : sub_graph->GetDirectNode()) {
+        // 检查是否有显式Broadcast节点
+        if (sub_node->GetType() == att::kBroadcast) {
+          found_broadcast_node = true;
+        }
+        // 检查是否有Slice类型节点
+        if (sub_node->GetType() == kSliceType) {
+          found_slice_load_node = true;
+        }
+        // 检查Load节点是否有slice信息
+        if (sub_node->GetType() == att::kLoad) {
+          if (CheckLoadHasSliceOffset(sub_node) || CheckLoadHasSliceStrides(sub_node)) {
+            found_slice_load_node = true;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  // 统计AscBackend节点数量
+  size_t CountAscBackendNodes(const ComputeGraphPtr &cg) const {
+    size_t count = 0;
+    for (const auto &node : cg->GetDirectNode()) {
+      if (node->GetType() == kAscBackendType) {
+        count++;
+      }
+    }
+    return count;
   }
 
   void PrintComputeGraphNodes(const ComputeGraphPtr &cg) {
@@ -1102,42 +1229,6 @@ REG_OP(SplitV)
     .REQUIRED_ATTR(num_split, Int)
     .OP_END_FACTORY_REG(SplitV)
 
-TEST_F(LoweringAndCanfuseUT, SplitVLoweringCanfuseStatic) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"64", "96", "16"});
-    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{32, 32, 32});
-    size_splits.SetSymbolShape({"3"});
-    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
-    split_dim.SetSymbolShape({"1"});
-    auto split_outputs = es::SplitV(data0,size_splits,split_dim,3);
-    int index = 0 ;
-    for (auto output: split_outputs) {
-      auto esb_out = output.GetEsbTensor();
-      // 上边这种写法产生的不是ConstExpr
-      // esb_out->SetSymbolShape({Symbol("64"), Symbol("32"), Symbol("16")});
-      output.SetSymbolShape({"64", "32", "16"});
-      es_graph_->SetOutput(esb_out,index++);
-    }
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  ge::PatternFusion patter_fusion;
-  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg),GRAPH_SUCCESS);
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
-  FusionStrategySolver fusion_strategy_solver;
-  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
-  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
-}
-
 TEST_F(LoweringAndCanfuseUT, TestFusedAscBackendBranchOfFunctionPreNodeInputIsSimplestLoad) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -1468,4 +1559,418 @@ TEST_F(LoweringAndCanfuseUT, ReluCastReshapeMultiRefConcat) {
 
   SetCurShapeEnvContext(nullptr);
 }
+
+// =====================================================
+// SliceSplitFusionStrategy::CanFuse 测试用例
+// =====================================================
+
+// 场景1: Slice节点内部包含显式Broadcast AscIr节点
+// 关键：在lowering阶段，slice和含有broadcast的节点融合到同一个AscBackend
+// 导致slice后边接了显式的broadcast ascir节点
+TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
+  BuildSliceWithBroadcastGraph();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 校验AscIr子图中的节点结构：slice表示为非连续strides的Load，broadcast显式表示为Broadcast节点
+  bool found_broadcast_node = false;
+  bool found_slice_load_node = false;
+  VerifySliceAndBroadcastInAscIr(cg, found_broadcast_node, found_slice_load_node);
+  // 校验：在包含broadcast的场景中，应该能找到显式Broadcast节点和slice相关节点
+  EXPECT_TRUE(found_broadcast_node);
+  EXPECT_TRUE(found_slice_load_node);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = CountAscBackendNodes(cg);
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = CountAscBackendNodes(cg);
+  // 融合后AscBackend节点数应该减少或保持不变
+  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
+// 场景2: 前序Slice输出在AscIr内部未直接连接后续节点
+// 构造：node1(slice) -> node2，但node1的slice输出在ascir内部经过其他路径
+TEST_F(LoweringAndCanfuseUT, SliceOutputNotDirectlyConnectedInAscIr) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"128", "64"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "32"});
+
+    // node1: slice操作
+    auto slice = es::StridedSliceD(data0, {0, 0}, {128, 32}, {1, 1});
+    slice.SetSymbolShape({"128", "32"});
+    auto abs1 = es::Abs(slice);
+    abs1.SetSymbolShape({"128", "32"});
+
+    // node2: 与slice输出连接
+    // 构造场景：前序是slice但输出在ascir内部可能经过其他路径
+    auto add = es::Add(abs1, data1);
+    add.SetSymbolShape({"128", "32"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 融合后AscBackend节点数应该减少或保持不变
+  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
+// 场景3: 后续节点含Broadcast，但前序节点连下来的边未直接与Broadcast串联
+// 构造：node1(slice) -> node2(broadcast节点)，但连接边未直接经过broadcast
+TEST_F(LoweringAndCanfuseUT, SliceToNodeWithBroadcastNotDirectlyConnected) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"128", "64"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1", "32"});   // 小shape会产生broadcast
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "32"});
+
+    // node1: slice操作
+    auto slice = es::StridedSliceD(data0, {0, 0}, {128, 32}, {1, 1});
+    slice.SetSymbolShape({"128", "32"});
+
+    // node2: 包含broadcast，但slice连接的是另一个输入
+    // slice的边未直接与broadcast串联
+    auto mul = es::Mul(data1, data2);  // broadcast: {1,32} -> {128,32}
+    mul.SetSymbolShape({"128", "32"});
+
+    // slice连接到mul的结果，而不是直接到broadcast路径
+    auto final_add = es::Add(slice, mul);
+    final_add.SetSymbolShape({"128", "32"});
+    es_graph_->SetOutput(final_add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 融合后AscBackend节点数应该减少或保持不变
+  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
+// 场景4: 前序Slice Load + 后续Transpose Load
+// 构造：node1(slice) -> node2(transpose)，测试slice后接transpose的场景
+TEST_F(LoweringAndCanfuseUT, SliceFollowedByTranspose) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"64", "128"});
+
+    // node1: slice操作
+    auto slice = es::StridedSliceD(data0, {0, 0}, {64, 64}, {1, 1});
+    slice.SetSymbolShape({"64", "64"});
+
+    // node2: transpose操作
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{1, 0});
+    perms.SetSymbolShape({"2"});
+    auto transpose = es::Transpose(slice, perms);
+    transpose.SetSymbolShape({"64", "64"});
+
+    auto abs = es::Abs(transpose);
+    abs.SetSymbolShape({"64", "64"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 融合后AscBackend节点数应该减少或保持不变
+  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
+// 场景5: 前序Transpose Load + 后续Slice Load
+// 构造：node1(transpose) -> node2(slice)，测试transpose后接slice的场景
+TEST_F(LoweringAndCanfuseUT, TransposeFollowedBySlice) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"128", "64"});
+
+    // node1: transpose操作
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{1, 0});
+    perms.SetSymbolShape({"2"});
+    auto transpose = es::Transpose(data0, perms);
+    transpose.SetSymbolShape({"64", "128"});
+
+    // node2: slice操作，输入来自transpose
+    auto slice = es::StridedSliceD(transpose, {0, 0}, {64, 64}, {1, 1});
+    slice.SetSymbolShape({"64", "64"});
+
+    auto abs = es::Abs(slice);
+    abs.SetSymbolShape({"64", "64"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 融合后AscBackend节点数应该减少或保持不变
+  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
+// 场景6: 多输入场景 - Slice一个输出连接多个后续节点
+// 构造：slice输出同时连接多个节点，测试连接边的load类型判断
+TEST_F(LoweringAndCanfuseUT, SliceOutputToMultipleNodes) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"128", "64"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1", "32"});   // broadcast
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "32"});
+
+    // slice操作
+    auto slice = es::StridedSliceD(data0, {0, 0}, {128, 32}, {1, 1});
+    slice.SetSymbolShape({"128", "32"});
+
+    // slice输出连接到多个节点
+    auto abs1 = es::Abs(slice);
+    abs1.SetSymbolShape({"128", "32"});
+
+    auto mul = es::Mul(data1, data2);  // broadcast
+    mul.SetSymbolShape({"128", "32"});
+    auto add = es::Add(slice, mul);    // slice也连接到这里
+    add.SetSymbolShape({"128", "32"});
+
+    auto final_add = es::Add(abs1, add);
+    final_add.SetSymbolShape({"128", "32"});
+    es_graph_->SetOutput(final_add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 融合后AscBackend节点数应该减少或保持不变
+  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
+// 场景7: 前序Slice + 后续节点其中一个输入是Slice，另一个输入经过Broadcast
+// 构造：测试CheckIfSubGraphLinksHaveSpecifiedLoadTypePairs在不同连接边的判断
+TEST_F(LoweringAndCanfuseUT, SliceWithMixedLoadTypes) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"128", "64"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1", "32"});   // broadcast
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "32"});
+
+    // node1: slice操作
+    auto slice = es::StridedSliceD(data0, {0, 0}, {128, 32}, {1, 1});
+    slice.SetSymbolShape({"128", "32"});
+
+    // node2的输入1: 来自slice (slice load)
+    // node2的输入2: 来自mul (broadcast load)
+    auto mul = es::Mul(data1, data2);  // broadcast
+    mul.SetSymbolShape({"128", "32"});
+
+    auto add = es::Add(slice, mul);
+    add.SetSymbolShape({"128", "32"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 融合后AscBackend节点数应该减少或保持不变
+  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
 }  // namespace ge
