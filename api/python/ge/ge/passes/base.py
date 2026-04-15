@@ -12,10 +12,14 @@
 
 """Base definitions for Python GE passes."""
 
+from __future__ import annotations
+from typing import TYPE_CHECKING
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, List, Optional
-from ._ge_pass_native import PassContext
+if TYPE_CHECKING:
+    from ge.graph.graph import Graph
+    from ._ge_pass_native import PassContext
 
 
 class PassStage(str, Enum):
@@ -39,7 +43,7 @@ class MatchResult:
 class FusionBasePass:
     """Python FusionBasePass contract."""
 
-    def run(self, graph: Any, context: PassContext) -> Any:
+    def run(self, graph: Graph, context: PassContext) -> Any:
         raise NotImplementedError("FusionBasePass.run must be implemented")
 
 
