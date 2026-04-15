@@ -82,7 +82,7 @@ class ScheduleUtils {
 
   static bool IsIOBuffer(const ge::NodePtr &node) {
     return ge::ops::IsOps<ge::ascir_op::Scalar>(node) || ge::ops::IsOps<ge::ascir_op::Data>(node) ||
-           ge::ops::IsOps<ge::ascir_op::Output>(node);
+           ge::ops::IsOps<ge::ascir_op::ScalarData>(node) || ge::ops::IsOps<ge::ascir_op::Output>(node);
   }
 
   static bool IsConstantScalar(const ge::Node *const node) {

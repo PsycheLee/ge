@@ -449,13 +449,16 @@ Status ReducePartitionCaseGenerator::PartitionLoad(ge::AscNodePtr &src_node, ge:
                                                    ascir::ImplGraph &impl_graph) {
   auto load_input_node = src_node->GetInNodes().at(0UL);
   auto load_input_asc_node = std::dynamic_pointer_cast<ge::AscNode>(load_input_node);
-  GE_ASSERT_TRUE(ge::ops::IsOps<ge::ascir_op::Data>(load_input_asc_node) || ge::ops::IsOps<ge::ascir_op::Workspace>(load_input_asc_node));
+  GE_ASSERT_TRUE(ge::ops::IsOps<ge::ascir_op::Data>(load_input_asc_node) || ge::ops::IsOps<ge::ascir_op::ScalarData>(load_input_asc_node) || ge::ops::IsOps<ge::ascir_op::Workspace>(load_input_asc_node));
   ge::ascir_op::Load load(("copy_from_" + src_node->GetName()).c_str());
 
   ge::AscNodePtr new_load_input_node;
   if (ge::ops::IsOps<ge::ascir_op::Data>(load_input_asc_node)) {
     ge::ascir_op::Data data(("copy_from_" + load_input_asc_node->GetName()).c_str());
     new_load_input_node = impl_graph.AddNode(data);
+  } else if (ge::ops::IsOps<ge::ascir_op::ScalarData>(load_input_asc_node)) {
+    ge::ascir_op::ScalarData scalar_data(("copy_from_" + load_input_asc_node->GetName()).c_str());
+    new_load_input_node = impl_graph.AddNode(scalar_data);
   } else {
     ge::ascir_op::Workspace workspace(("copy_from_" + load_input_asc_node->GetName()).c_str());
     new_load_input_node = impl_graph.AddNode(workspace);
