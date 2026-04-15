@@ -549,7 +549,7 @@ struct TilingFuncCall {
 class Kernel {
  public:
   GM_ADDR workspace_arg;
-  std::vector<GM_ADDR> inputs;
+  std::vector<Variable> inputs;
   std::vector<ascir::TensorId> input_tensors;
   std::vector<GM_ADDR> outputs;
   std::vector<ascir::TensorId> output_tensors;
