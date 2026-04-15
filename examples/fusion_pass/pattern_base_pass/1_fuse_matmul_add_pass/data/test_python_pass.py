@@ -10,8 +10,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------
 
-from ge.passes import FusionBasePass, register_fusion_pass, PassStage
-from ge.passes.ge_pass_native import PassContext
+from ge.passes import FusionBasePass, register_fusion_pass, PassStage, PassContext
 
 
 @register_fusion_pass(name="TestPass", stage=PassStage.AFTER_INFER_SHAPE)
