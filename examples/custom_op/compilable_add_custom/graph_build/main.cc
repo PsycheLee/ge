@@ -37,9 +37,10 @@ bool GenGraph(Graph &graph) {
   data.update_output_desc_y(desc_data);
 
   auto add1 = op::AddCustom("add1").set_input_x1(data).set_input_x2(data);
+  auto add2 = op::AddCustom("add2").set_input_x1(add1).set_input_x2(data);
 
   std::vector<Operator> inputs{data};
-  std::vector<Operator> outputs{add1};
+  std::vector<Operator> outputs{add2};
 
   graph.SetInputs(inputs).SetOutputs(outputs);
   return graph.SaveToFile("./single_add.air");
