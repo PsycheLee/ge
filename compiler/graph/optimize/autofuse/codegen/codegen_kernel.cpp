@@ -4781,16 +4781,18 @@ class AutoFusionVector {
         << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
         << ">& cLocal, int64_t &stage_size1, int64_t &stage_size2) {";
     result << std::endl;
+    result << "GET_TILING_DATA_WITH_STRUCT(Conv2DTilingData, tmpTilingData, tmpTilingGM);" << std::endl;
     result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
     result << "const int32_t basen_align = (tmpTilingData.conv2dApiTiling.hoL0 * tmpTilingData.conv2dApiTiling.woL0  + ub_align_value - 1) / "
               "ub_align_value * ub_align_value;"
            << std::endl;
+    result << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
     result << "stage_size1 = (tmpTilingData.conv2dApiTiling.orgCo * basen_align) + basen_align;" << std::endl;
-    result << "const int32_t basen_basem_align = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? "
+    result << "const int32_t compute_size = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? "
               "autofuse_tiling_size.STAGE_SIZE_NAME : 144;"
            << std::endl;
-    result << "int32_t stage_size = basen_basem_align;" << std::endl;
-    result << "stage_size2 = basen_basem_align / sizeof(" << dtype_name << ");" << std::endl;
+    result << "int32_t stage_size = compute_size * sizeof(" << dtype_name << ");" << std::endl;
+    result << "stage_size2 = compute_size;" << std::endl;
   } else {
     result << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
            << ">& cLocal, int64_t l1M, int64_t l1NAlign, int64_t ubOffset, int64_t &stage_size_type) {";
@@ -4812,9 +4814,11 @@ class AutoFusionVector {
   GE_CHK_STATUS_RET(this->root_loop.ActualSizeDefine(this->tiler, this->tpipe, dtype_name, tmp),
                     "actual size define failed");
   result << tmp;
-
-  result << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
-
+  if (is_conv2d) {
+    result << ub_tensor->Str() << "_actual_size =  stage_size1;" << std::endl << std::endl;
+  } else {
+    result << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
+  }
   GE_CHK_STATUS_RET(this->tpipe.TensorSizeAssign(dtype_name, tmp), "Tensor size assign failed");
   result << tmp;
 
@@ -4849,7 +4853,7 @@ class AutoFusionVector {
   GE_ASSERT_SUCCESS(this->GenerateSubGraphFuncDef(&(this->root_loop), ss));
   result << ss.str() << std::endl;
     if (is_conv2d) {
-        result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t offsetH, int64_t, offsetW, int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+        result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t offsetH, int64_t offsetW, int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
             "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
     }
     else {
@@ -4872,7 +4876,7 @@ class AutoFusionVector {
   result << "}" << std::endl;
 
   if (is_conv2d) {
-    result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t offsetH, int64_t, offsetW, "
+    result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t offsetH, int64_t offsetW, "
               "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
               "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
   } else {
@@ -4895,7 +4899,7 @@ class AutoFusionVector {
   result << "}" << std::endl;
 
   if (is_conv2d) {
-    result << "inline __aicore__ void operator()(int64_t offset, int64_t offsetH, int64_t, offsetW, int64_t "
+    result << "inline __aicore__ void operator()(int64_t offset, int64_t offsetH, int64_t offsetW, int64_t "
               "offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
               "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
            << std::endl

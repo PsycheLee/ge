@@ -34,6 +34,7 @@ __aicore__ void conv2d_v2(
 #endif
 )
 {
+    REGISTER_TILING_DEFAULT(Conv2DTilingData);
     if constexpr (FmapTiling == CONV_A_FULL_LOAD_MODE) {
         GET_TILING_DATA_WITH_STRUCT(Conv2DTilingData, tilingData, tilingGM);
         Conv2DV2Advanced::ConvActKernel<AType, BType, CType, BiasType, aLayout, bLayout, cLayout, biasLayout, A_FULL_LOAD_MODE>(

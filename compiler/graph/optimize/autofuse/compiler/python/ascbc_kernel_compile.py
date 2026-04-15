@@ -122,7 +122,9 @@ def _join_path(options, asc_path, is_cube, is_conv):
         if (is_conv):
             # conv2d
             options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
-                                               "ascendc", "conv2d"))
+                                               "ascendc", "conv2d_v2"))
+            options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                               "ops_nn", "ascendc", "conv2d_v2"))
         else:
             options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
                                                "ascendc", "mat_mul_v3"))
