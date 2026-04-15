@@ -22,6 +22,51 @@ from common import (
 )
 
 
+class MinimalPoolAllocator(Allocator):
+    """最小化内存池：按精确 size 缓存空闲块，命中则复用，否则从设备申请。
+
+    适合请求尺寸固定（如推理输出 Tensor 大小不变）的场景，无桶对齐开销。
+    缓存块在对象被 GC 时通过 __del__ 自动释放；也可提前调用 destroy() 显式清理。
+    """
+
+    def __init__(self) -> None:
+        # { size: [addr, ...] }  —— 按精确大小分组的空闲地址列表
+        self._cache: dict[int, list[int]] = {}
+        self._destroyed: bool = False
+
+    def malloc(self, size: int) -> MemBlock:
+        bucket = self._cache.get(size)
+        if bucket:
+            addr = bucket.pop()
+            print(f"[MinimalPool] reuse : addr=0x{addr:016x}  size={size} B")
+            return MemBlock(addr=addr, size=size)
+        ptr, ret = acl.rt.malloc(size, ACL_MEM_MALLOC_NORMAL_ONLY)
+        if ret != ACL_SUCCESS:
+            raise RuntimeError(f"[MinimalPool] malloc failed: size={size} B, ret={ret}")
+        print(f"[MinimalPool] new   : addr=0x{ptr:016x}  size={size} B")
+        return MemBlock(addr=ptr, size=size)
+
+    def free(self, block: MemBlock) -> None:
+        self._cache.setdefault(block.size, []).append(block.addr)
+        print(f"[MinimalPool] cache : addr=0x{block.addr:016x}  size={block.size} B")
+
+    def destroy(self) -> None:
+        """显式释放所有缓存块；__del__ 亦会调用，防止重复释放。"""
+        if self._destroyed:
+            return
+        self._destroyed = True
+        count = sum(len(v) for v in self._cache.values())
+        for addrs in self._cache.values():
+            for addr in addrs:
+                acl.rt.free(addr)
+        self._cache.clear()
+        print(f"[MinimalPool] destroy: freed {count} cached blocks")
+
+    def __del__(self) -> None:
+        """GC 回收对象时自动释放缓存块（兜底清理）。"""
+        self.destroy()
+
+
 class SampleAllocator(Allocator):
     def malloc(self, size: int) -> MemBlock:
         ptr, ret = acl.rt.malloc(size, ACL_MEM_MALLOC_NORMAL_ONLY)
@@ -47,7 +92,8 @@ def run_with_sample_allocator(sample_graph: Graph, session: Session) -> int:
         check_ret("acl.rt.create_stream", ret)
 
         # 2. 注册自定义 allocator：GE 将通过它为输出 Tensor 申请设备内存
-        allocator = SampleAllocator()
+        # allocator = SampleAllocator()
+        allocator = MinimalPoolAllocator()
         session.register_external_allocator(stream, allocator)
         allocator_registered = True
         print("[Info] SampleAllocator 已注册到 stream")
