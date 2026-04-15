@@ -43,6 +43,14 @@ Status LoadRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
     Tensor::DtypeName(gm.dtype, dtype_name);
     ss << "DataCopyPadExtend<" << dtype_name << ", AscendC::PaddingMode::Normal>(" << ub << ", " << gm << "[offset], "
        << "curAivM, load_block_len, load_src_stride, load_dst_stride);" << std::endl;
+    ss << "if (KernelUtils::BlkAlign<" << dtype_name << ">(curAlignN) != curAlignN) {" << std::endl;
+    ss << "AscendC::PipeBarrier<PIPE_ALL>();" << std::endl;
+    ss << "uint8_t mask = 7;" << std::endl;
+    ss << "uint64_t rsvdCnt = 0;" << std::endl;
+    ss << "AscendC::GatherMask(" << ub << ", " << ub << ", mask, true, static_cast<uint32_t>(curAlignN)"
+       << ", {1, static_cast<uint16_t>(curAivM), static_cast<uint16_t>(KernelUtils::BlkAlign<" << dtype_name << ">(curAlignN) * sizeof(" << dtype_name << ") / ONE_BLK_SIZE), 0}"
+       << ", rsvdCnt);" << std::endl;
+    ss << "}" << std::endl;
   } else {
     DataCopyParams param;
     bool status = CalculateDmaParams(tpipe, ub, ub, param);
