@@ -9,16 +9,17 @@
 # -----------------------------------------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.16)
+include(cmake/fetch_cann_cmake.cmake)
 project(CANN-GRAPH-ENGINE)
+
+init_cann_project()
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+    set(CMAKE_CXX_COMPILE_OBJECT "<CMAKE_CXX_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+    set(CMAKE_C_COMPILE_OBJECT "<CMAKE_C_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+endif ()
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
-
-find_program(CCACHE_PROGRAM ccache)
-if(CCACHE_PROGRAM)
-    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
-    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
-endif(CCACHE_PROGRAM)
 
 if(DEFINED BUILD_COMPONENT)
     message(STATUS "Build pkgs in divided mode")
@@ -154,10 +155,6 @@ endif()
 set(CMAKE_VERBOSE_MAKEFILE True)
 
 set(INSTALL_BASE_DIR "")
-set(INSTALL_LIBRARY_DIR lib)
-set(INSTALL_RUNTIME_DIR bin)
-set(INSTALL_INCLUDE_DIR include)
-set(INSTALL_CONFIG_DIR cmake)
 
 include(CMakePackageConfigHelpers)
 include(cmake/intf_pub_linux.cmake)
@@ -201,9 +198,9 @@ endif ()
 
 include(version.cmake)
 if(BUILD_COMPONENT)
-    check_pkg_build_deps(${BUILD_COMPONENT})
+    check_cann_pkg_build_deps(${BUILD_COMPONENT})
 endif()
-add_version_info_targets()
+add_cann_version_info_targets()
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     if (NOT DEFINED HI_PYTHON)
