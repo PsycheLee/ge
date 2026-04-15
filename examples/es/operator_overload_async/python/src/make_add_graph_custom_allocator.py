@@ -32,7 +32,16 @@ class MinimalPoolAllocator(Allocator):
     def __init__(self) -> None:
         # { size: [addr, ...] }  —— 按精确大小分组的空闲地址列表
         self._cache: dict[int, list[int]] = {}
-        self._destroyed: bool = False
+
+    def __del__(self) -> None:
+        count = sum(len(v) for v in self._cache.values())
+        for addrs in self._cache.values():
+            for addr in addrs:
+                ret = acl.rt.free(addr)
+                if ret != ACL_SUCCESS:
+                    raise RuntimeError(f"[MinimalPool] free address failed, ret={ret}")
+        self._cache.clear()
+        print(f"[MinimalPool] destroy: freed {count} cached blocks")
 
     def malloc(self, size: int) -> MemBlock:
         bucket = self._cache.get(size)
@@ -49,22 +58,6 @@ class MinimalPoolAllocator(Allocator):
     def free(self, block: MemBlock) -> None:
         self._cache.setdefault(block.size, []).append(block.addr)
         print(f"[MinimalPool] cache : addr=0x{block.addr:016x}  size={block.size} B")
-
-    def destroy(self) -> None:
-        """显式释放所有缓存块；__del__ 亦会调用，防止重复释放。"""
-        if self._destroyed:
-            return
-        self._destroyed = True
-        count = sum(len(v) for v in self._cache.values())
-        for addrs in self._cache.values():
-            for addr in addrs:
-                acl.rt.free(addr)
-        self._cache.clear()
-        print(f"[MinimalPool] destroy: freed {count} cached blocks")
-
-    def __del__(self) -> None:
-        """GC 回收对象时自动释放缓存块（兜底清理）。"""
-        self.destroy()
 
 
 class SampleAllocator(Allocator):
