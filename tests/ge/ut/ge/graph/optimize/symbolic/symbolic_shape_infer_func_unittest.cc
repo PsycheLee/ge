@@ -6165,7 +6165,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  
+
   // 创建符号
   auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
   auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
@@ -6173,59 +6173,55 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
   auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 4));
   auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
-  
+
   // 输入形状
-  auto x_shape = gert::SymbolShape({s0, s1, s2, s3});
-  
-  // 正常场景1：无索引张量，输出形状与输入相同
-  // x_shape={s0, s1, s2, s3} sizes=[0, 0, 0, 0] 无索引张量
-  // 期望out_shape={s0, s1, s2, s3}
-  InferSymbolShapeContextTestBuilder builder("index", "Index");
-  std::vector<ge::Expression> sizes_value = {Symbol(0), Symbol(0), Symbol(0), Symbol(0)};
+  auto x_shape = gert::SymbolShape({s0, s1, s2, s3, s4, s5});
   auto strides_shape1 = gert::SymbolShape({Symbol(4)});
+  auto indices_shape1 = gert::SymbolShape({s4, Symbol(1)});
+  auto indices_shape2 = gert::SymbolShape({Symbol(1), s5});
+  auto indices_shape3 = gert::SymbolShape({s4, s5});
+
+  InferSymbolShapeContextTestBuilder builder("index", "Index");
+
+  // 正常场景1：无索引张量，输出形状与输入相同
+  // x_shape={s0, s1, s2, s3, s4, s5} sizes=[0, 0, 0, 0, 0, 0] 无索引张量
+  // 期望out_shape={s0, s1, s2, s3, s4, s5}
+  std::vector<ge::Expression> sizes_value = {Symbol(0), Symbol(0), Symbol(0), Symbol(0), Symbol(0), Symbol(0)};
   auto infer_context = builder.AppendInputSymbolTensor(x_shape)
-                             .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value)
-                             .AppendInputSymbolTensor(strides_shape1).OutputNum(1).Build();
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value)
+                           .AppendInputSymbolTensor(strides_shape1).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto out_shape = infer_context->GetOutputSymbolShape(0);
   ASSERT_EQ(out_shape->GetDims(), x_shape.GetDims());
-  
+
   // 正常场景2：有不连续索引张量，且indices需要广播
   // x_shape={s0, s1, s2, s3, s4, s5} sizes=[1, 0, 1, 0, 1, 0] 索引形状=[s4, 1], [1, s5], [s4, s5]
   // 期望out_shape={s4, s5, s1, s3, s5}
   builder.Destroy();
-  x_shape = gert::SymbolShape({s0, s1, s2, s3, s4, s5});
   std::vector<ge::Expression> sizes_value2 = {Symbol(1), Symbol(0), Symbol(1), Symbol(0), Symbol(1), Symbol(0)};
-  auto indices_shape1 = gert::SymbolShape({s4, Symbol(1)});
-  auto indices_shape2 = gert::SymbolShape({Symbol(1), s5});
-  auto indices_shape3 = gert::SymbolShape({s4, s5});
-  infer_context = builder.AppendInputSymbolTensor(x_shape)
-                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value2)
+  infer_context = builder.AppendInputSymbolTensor(x_shape).AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value2)
                          .AppendInputSymbolTensor(strides_shape1)
                          .AppendInputSymbolTensor(indices_shape1)
                          .AppendInputSymbolTensor(indices_shape2)
-                         .AppendInputSymbolTensor(indices_shape3)
-                         .OutputNum(1).Build();
+                         .AppendInputSymbolTensor(indices_shape3).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   out_shape = infer_context->GetOutputSymbolShape(0);
   auto expect_shape2 = gert::SymbolShape({s4, s5, s1, s3, s5});
   ASSERT_EQ(out_shape->GetDims(), expect_shape2.GetDims());
-  
-  // 正常场景3：有连续索引张量，不需要广播（只有一个索引张量）
-  // x_shape={s0, s1, s2, s3} sizes=[0, 1, 1, 0] 索引形状=[s4]
-  // 期望out_shape={s0, s4, s3}
+
+  // 正常场景3：有连续索引张量，indices不需要广播
+  // x_shape={s0, s1, s2, s3, s4, s5} sizes=[0, 1, 1, 1, 0, 0] 索引形状=[s4, 1], [1, s5], [s4, s5]
+  // 期望out_shape={s0, s4, s5, s4, s5}
   builder.Destroy();
-  x_shape = gert::SymbolShape({s0, s1, s2, s3});
-  std::vector<ge::Expression> sizes_value3 = {Symbol(0), Symbol(1), Symbol(1), Symbol(0)};
-  auto indices_shape4 = gert::SymbolShape({s4});
-  infer_context = builder.AppendInputSymbolTensor(x_shape)
-                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value3)
+  std::vector<ge::Expression> sizes_value3 = {Symbol(0), Symbol(1), Symbol(1), Symbol(1), Symbol(0), Symbol(0)};
+  infer_context = builder.AppendInputSymbolTensor(x_shape).AppendInputSymbolTensor(gert::SymbolShape(), true, &sizes_value3)
                          .AppendInputSymbolTensor(strides_shape1)
-                         .AppendInputSymbolTensor(indices_shape4)
-                         .OutputNum(1).Build();
+                         .AppendInputSymbolTensor(indices_shape1)
+                         .AppendInputSymbolTensor(indices_shape2)
+                         .AppendInputSymbolTensor(indices_shape3).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   out_shape = infer_context->GetOutputSymbolShape(0);
-  auto expect_shape3 = gert::SymbolShape({s0, s4, s3});
+  auto expect_shape3 = gert::SymbolShape({s0, s4, s5, s4, s5});
   ASSERT_EQ(out_shape->GetDims(), expect_shape3.GetDims());
 }
 

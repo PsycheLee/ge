@@ -9299,7 +9299,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
   data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
 
   std::vector<int32_t> const_data0 = {4};
-  std::vector<int64_t> const_dim = {1, 1, 0, 1};
+  std::vector<int64_t> const_dim = {0, 1, 1, 1};
   auto sizes = builder_->CreateConst(const_data0, const_dim);
 
   auto strides = builder_->CreateInput(2, "strides");
@@ -9338,7 +9338,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
   // Verify output shape
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
-  std::vector<Expression> expect_symbolic_shape = { ge::Symbol("s4"), ge::Symbol(1), ge::Symbol("s2"), ge::Symbol("s5") };
+  std::vector<Expression> expect_symbolic_shape = { ge::Symbol("s0"), ge::Symbol("s4"), ge::Symbol("s5"), ge::Symbol("s3") };
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_symbolic_shape);
   dlog_setlevel(0, 3, 0);
 }
