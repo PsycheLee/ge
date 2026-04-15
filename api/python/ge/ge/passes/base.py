@@ -28,14 +28,6 @@ class PassStage(str, Enum):
 
 
 @dataclass(frozen=True)
-class PassContext:
-    """Lightweight Python-side pass context view."""
-
-    pass_name: str = ""
-    options: dict = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
 class MatchResult:
     """Placeholder for future native MatchResult binding."""
 
@@ -46,11 +38,8 @@ class MatchResult:
 class FusionBasePass:
     """Python FusionBasePass contract."""
 
-    def run(self, graph: Any, context: PassContext) -> Any:
+    def run(self, graph: Any, context: Any) -> Any:
         raise NotImplementedError("FusionBasePass.run must be implemented")
-
-    def Run(self, graph: Any, context: PassContext) -> Any:  # noqa: N802
-        return self.run(graph, context)
 
 
 class PatternFusionPass(FusionBasePass):
