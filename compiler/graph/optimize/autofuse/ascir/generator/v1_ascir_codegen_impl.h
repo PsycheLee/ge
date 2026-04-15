@@ -15,6 +15,7 @@
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "../reg_func/defalut_reg_func.h"
 #include "ascir_common.h"
+#include <iostream>
 
 namespace ge {
 namespace ascir {
@@ -177,22 +178,8 @@ class CastAscIrCodegenImpl : public AscIrCodegen {
     };
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
-    std::string node_type = node.GetType();
-    if (node_type == "Conv2D" || node_type == "Conv2DBias") {
-      const auto &inputs = node.GetInDataNodes();
-      GE_ASSERT_TRUE(!(inputs.size() > 0 && inputs.at(0)->GetType() == "Scalar"),
-          "Node %s[%s] not support scalar input at index 0", node.GetTypePtr(), node.GetNamePtr());
-      GE_ASSERT_TRUE(!(inputs.size() > 1 && inputs.at(1)->GetType() == "Scalar"),
-          "Node %s[%s] not support scalar input at index 1", node.GetTypePtr(), node.GetNamePtr());
-    } else if (node_type == "Conv2DOffset" || node_type == "Conv2DOffsetBias") {
-      const auto &inputs = node.GetInDataNodes();
-      GE_ASSERT_TRUE(!(inputs.size() > 0 && inputs.at(0)->GetType() == "Scalar"),
-          "Node %s[%s] not support scalar input at index 0", node.GetTypePtr(), node.GetNamePtr());
-      GE_ASSERT_TRUE(!(inputs.size() > 1 && inputs.at(1)->GetType() == "Scalar"),
-          "Node %s[%s] not support scalar input at index 1", node.GetTypePtr(), node.GetNamePtr());
-      GE_ASSERT_TRUE(!(node_type == "Conv2DOffsetBias" && inputs.size() > 3 && inputs.at(3)->GetType() == "Scalar"),
-          "Node %s[%s] not support scalar input at index 3", node.GetTypePtr(), node.GetNamePtr());
-    }
+    GE_ASSERT_SUCCESS(ValidateShapeConsistencyWithSingleOutput(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+                      node.GetNamePtr());
     return true;
   }
 };
@@ -2077,21 +2064,32 @@ class Conv2DAscIrCodegenImpl : public AscIrCodegen {
     return "Conv2D";
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"conv_tiling_key.h",
-            "conv_include_headers.h",
-            "convolution.h"};
+    return {"conv2d_include_headers.h",
+            "conv2d_v2_tilingkey.h",
+            "conv_pingpong_basic_atcos.h",
+            "conv2d.h"};
   }
   std::vector<std::string> IncludeApiHeaderFiles() const override {
-    return {
-      "utils/std/algorithm.h",
-      "basic_api/kernel_operator_common_intf.h",
-      "basic_api/kernel_operator_set_atomic_intf.h",
-      "adv_api/convolution/convolution.h",
-    };
+    return {"basic_api/kernel_operator_common_intf.h"};
   }
   [[nodiscard]] bool IsNodeValid(const ge::AscNode &node) const override {
-    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
-                   node.GetNamePtr());
+    std::string node_type = node.GetType();
+    std::cout << "Conv2DAscIrCodegenImpl::IsNodeValid node_type: " << node_type << std::endl;
+    if (node_type == "Conv2D" || node_type == "Conv2DBias") {
+      const auto &inputs = node.GetInDataNodes();
+      GE_ASSERT_TRUE(!(inputs.size() > 0 && inputs.at(0)->GetType() == "Scalar"),
+          "Node %s[%s] not support scalar input at index 0", node.GetTypePtr(), node.GetNamePtr());
+      GE_ASSERT_TRUE(!(inputs.size() > 1 && inputs.at(1)->GetType() == "Scalar"),
+          "Node %s[%s] not support scalar input at index 1", node.GetTypePtr(), node.GetNamePtr());
+    } else if (node_type == "Conv2DOffset" || node_type == "Conv2DOffsetBias") {
+      const auto &inputs = node.GetInDataNodes();
+      GE_ASSERT_TRUE(!(inputs.size() > 0 && inputs.at(0)->GetType() == "Scalar"),
+          "Node %s[%s] not support scalar input at index 0", node.GetTypePtr(), node.GetNamePtr());
+      GE_ASSERT_TRUE(!(inputs.size() > 1 && inputs.at(1)->GetType() == "Scalar"),
+          "Node %s[%s] not support scalar input at index 1", node.GetTypePtr(), node.GetNamePtr());
+      GE_ASSERT_TRUE(!(node_type == "Conv2DOffsetBias" && inputs.size() > 3 && inputs.at(3)->GetType() == "Scalar"),
+          "Node %s[%s] not support scalar input at index 3", node.GetTypePtr(), node.GetNamePtr());
+    }
     return true;
   }
 };

@@ -63,8 +63,7 @@ namespace loop {
     GET_IR_ATTR(OpType, Obj.Src())->SetPad_mode(Attr.padding); \
     GET_IR_ATTR(OpType, Obj.Src())->SetData_format(Attr.data_format); \
     GET_IR_ATTR(OpType, Obj.Src())->SetOffset_x(Attr.offset_x); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(Attr.enable_hf32); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetHas_relu(Attr.activation)
+    GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(Attr.enable_hf32)
 
 template <typename T>
 bool InferAscirDataType(const std::vector<DataType> &input_dtypes, std::vector<DataType> &output_dtypes) {
