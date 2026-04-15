@@ -73,7 +73,7 @@ class PythonFusionPassBridgeLoader {
     static const PythonFusionPassRegistrar kRegistrar = {
         &RegisterPythonPassFromBridge,
     };
-    return api_->register_fusion_base_passes(&kRegistrar);
+    return api_->register_passes(&kRegistrar);
   }
 
   void Unload() {
@@ -97,7 +97,7 @@ class PythonFusionPassBridgeLoader {
     api_ = nullptr;
     if (handle_ != nullptr) {
       if (dlclose(handle_) != 0) {
-        GELOGW("Close python fusion base bridge library failed: %s", dlerror());
+        GELOGW("Close python pass bridge library failed: %s", dlerror());
       }
       handle_ = nullptr;
     }
@@ -117,7 +117,7 @@ class PythonFusionPassBridgeLoader {
       // 才能从已加载的 libpython 中继续解析 Python C-API 符号。
       void *handle = dlopen(candidate.c_str(), RTLD_NOW | RTLD_GLOBAL);
       if (handle == nullptr) {
-        GELOGI("Skip loading python fusion base bridge candidate[%s]: %s",
+        GELOGI("Skip loading python pass bridge candidate[%s]: %s",
                candidate.c_str(),
                dlerror());
         continue;
@@ -125,7 +125,7 @@ class PythonFusionPassBridgeLoader {
       auto *get_api = reinterpret_cast<const PythonFusionPassBridgeApi *(*)()>(
           dlsym(handle, kPythonFusionPassBridgeGetApiSymbol));
       if (get_api == nullptr) {
-        GELOGW("Get python fusion base bridge api symbol failed from [%s]: %s",
+        GELOGW("Get python pass bridge api symbol failed from [%s]: %s",
                candidate.c_str(),
                dlerror());
         (void)dlclose(handle);
@@ -133,19 +133,19 @@ class PythonFusionPassBridgeLoader {
       }
       const auto *api = get_api();
       if ((api == nullptr) || (api->abi_version != kPythonFusionPassBridgeAbiVersion) ||
-          (api->register_fusion_base_passes == nullptr) || (api->reset_bridge_state == nullptr) ||
+          (api->register_passes == nullptr) || (api->reset_bridge_state == nullptr) ||
           (api->shutdown_bridge == nullptr)) {
-        GELOGW("Python fusion base bridge api is invalid from [%s].", candidate.c_str());
+        GELOGW("Python pass bridge api is invalid from [%s].", candidate.c_str());
         (void)dlclose(handle);
         continue;
       }
       handle_ = handle;
       api_ = api;
       loaded_path_ = candidate;
-      GELOGI("Load python fusion base bridge from [%s] success.", loaded_path_.c_str());
+      GELOGI("Load python pass bridge from [%s] success.", loaded_path_.c_str());
       return SUCCESS;
     }
-    GELOGE(FAILED, "Load python fusion base bridge library failed.");
+    GELOGE(FAILED, "Load python pass bridge library failed.");
     return FAILED;
   }
 

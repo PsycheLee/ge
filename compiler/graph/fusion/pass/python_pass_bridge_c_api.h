@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_BRIDGE_C_API_H
-#define CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_BRIDGE_C_API_H
+#ifndef CANN_GRAPH_ENGINE_PYTHON_PASS_BRIDGE_C_API_H
+#define CANN_GRAPH_ENGINE_PYTHON_PASS_BRIDGE_C_API_H
 
 #include <cstdint>
 
@@ -25,7 +25,7 @@ struct PythonFusionPassRegistrar {
 
 struct PythonFusionPassBridgeApi {
   uint32_t abi_version;
-  Status (*register_fusion_base_passes)(const PythonFusionPassRegistrar *registrar);
+  Status (*register_passes)(const PythonFusionPassRegistrar *registrar);
   void (*reset_bridge_state)();
   void (*shutdown_bridge)();
 };
@@ -38,4 +38,4 @@ constexpr const char *kPythonFusionPassBridgeGetApiSymbol = "GeGetPythonFusionPa
 extern "C" __attribute__((visibility("default")))
 const ge::fusion::PythonFusionPassBridgeApi *GeGetPythonFusionPassBridgeApi();
 
-#endif  // CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_BRIDGE_C_API_H
+#endif  // CANN_GRAPH_ENGINE_PYTHON_PASS_BRIDGE_C_API_H

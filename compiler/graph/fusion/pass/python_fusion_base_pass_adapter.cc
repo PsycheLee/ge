@@ -123,14 +123,39 @@ PythonFusionPassRuntimeRegistryImpl &GetPythonFusionPassRuntimeRegistryImpl() {
 }
 }  // namespace
 
-struct PythonFusionBasePassAdapter::Impl {
-  explicit Impl(PythonPassDescriptor desc) : pass_desc(std::move(desc)) {}
+PythonPassHolder::PythonPassHolder(const PythonPassDescriptor &pass_desc) : pass_desc_(pass_desc) {
+  if (!PythonFusionPassRuntimeRegistry::GetInstance().Acquire(pass_desc_, callbacks_)) {
+    return;
+  }
+  if (callbacks_.create == nullptr) {
+    PythonFusionPassRuntimeRegistry::GetInstance().Release(pass_desc_);
+    return;
+  }
+  holder_ = callbacks_.create(&pass_desc_);
+  if (holder_ == nullptr) {
+    PythonFusionPassRuntimeRegistry::GetInstance().Release(pass_desc_);
+    return;
+  }
+  valid_ = true;
+}
 
-  PythonPassDescriptor pass_desc;
-  PythonFusionPassCallbacks callbacks;
-  void *holder{nullptr};
-  bool valid{false};
-};
+PythonPassHolder::~PythonPassHolder() {
+  if (valid_) {
+    if ((holder_ != nullptr) && (callbacks_.destroy != nullptr)) {
+      callbacks_.destroy(holder_);
+      holder_ = nullptr;
+    }
+    PythonFusionPassRuntimeRegistry::GetInstance().Release(pass_desc_);
+  }
+}
+
+bool PythonPassHolder::IsValid() const { return valid_; }
+
+void *PythonPassHolder::GetHolder() const { return holder_; }
+
+const PythonFusionPassCallbacks &PythonPassHolder::GetCallbacks() const { return callbacks_; }
+
+const PythonPassDescriptor &PythonPassHolder::GetPassDescriptor() const { return pass_desc_; }
 
 PythonFusionPassRuntimeRegistry &PythonFusionPassRuntimeRegistry::GetInstance() {
   static PythonFusionPassRuntimeRegistry runtime_registry;
@@ -160,49 +185,25 @@ void PythonFusionPassRuntimeRegistry::Clear() {
 }
 
 PythonFusionBasePassAdapter::PythonFusionBasePassAdapter(const PythonPassDescriptor &pass_desc)
-    : impl_(new (std::nothrow) Impl(pass_desc)) {
-  if (impl_ == nullptr) {
-    return;
-  }
-  if (!PythonFusionPassRuntimeRegistry::GetInstance().Acquire(impl_->pass_desc, impl_->callbacks)) {
-    return;
-  }
-  if (impl_->callbacks.create == nullptr) {
-    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
-    return;
-  }
-  impl_->holder = impl_->callbacks.create(&impl_->pass_desc);
-  if (impl_->holder == nullptr) {
-    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
-    return;
-  }
-  impl_->valid = true;
-}
+    : holder_(new (std::nothrow) PythonPassHolder(pass_desc)) {}
 
-PythonFusionBasePassAdapter::~PythonFusionBasePassAdapter() {
-  if ((impl_ != nullptr) && impl_->valid) {
-    if ((impl_->holder != nullptr) && (impl_->callbacks.destroy != nullptr)) {
-      impl_->callbacks.destroy(impl_->holder);
-      impl_->holder = nullptr;
-    }
-    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
-  }
-}
+PythonFusionBasePassAdapter::~PythonFusionBasePassAdapter() = default;
 
 Status PythonFusionBasePassAdapter::Run(GraphPtr &graph, CustomPassContext &pass_context) {
-  if ((impl_ == nullptr) || (!impl_->valid)) {
+  if ((holder_ == nullptr) || (!holder_->IsValid())) {
     pass_context.SetErrorMessage("python fusion base adapter is invalid");
     return FAILED;
   }
-  if ((impl_->holder == nullptr) || (impl_->callbacks.run == nullptr)) {
+  const auto &callbacks = holder_->GetCallbacks();
+  if ((holder_->GetHolder() == nullptr) || (callbacks.run == nullptr)) {
     pass_context.SetErrorMessage("python fusion base adapter callback is invalid");
     return FAILED;
   }
-  return impl_->callbacks.run(impl_->holder, graph, pass_context);
+  return callbacks.run(holder_->GetHolder(), graph, pass_context);
 }
 
 bool PythonFusionBasePassAdapter::IsValid() const {
-  return (impl_ != nullptr) && impl_->valid;
+  return (holder_ != nullptr) && holder_->IsValid();
 }
 
 FusionBasePass *CreatePythonPassAdapter() {
