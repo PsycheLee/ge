@@ -32,7 +32,6 @@ Status CustomOpFactoryImpl::RegisterCustomOpCreator(const AscendString &op_type,
 }
 
 BaseCustomOp *CustomOpFactoryImpl::CreateOrGetCustomOp(const AscendString &op_type) {
-BaseCustomOp *CustomOpFactoryImpl::CreateCustomOp(const AscendString &op_type) {
   const std::lock_guard<std::mutex> lock(mu_);
   if (const auto it = custom_ops_.find(op_type); it != custom_ops_.cend()) {
     GELOGD("[CUSTOM OP] custom_op %s already created .", op_type.GetString());
@@ -102,7 +101,7 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
     const std::string op_type(op_type_ptr, header->name_len);
 
     // 5. 创建算子实例
-    auto op = CreateCustomOp(AscendString(op_type.c_str()));
+    auto op = CreateOrGetCustomOp(AscendString(op_type.c_str()));
     if (op == nullptr) {
       GELOGE(GRAPH_FAILED, "[CUSTOM OP] Custom op '%s' not found in registry, "
              "environment mismatch detected", op_type.c_str());
@@ -110,7 +109,7 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
     }
 
     // 6. 能力检测
-    auto *serializable_op = dynamic_cast<PortableOp *>(op.get());
+    auto *serializable_op = dynamic_cast<PortableOp *>(op);
     if (serializable_op == nullptr) {
       GELOGE(GRAPH_FAILED, "[CUSTOM OP] Custom op '%s' is not PortableOp, "
              "type mismatch or version inconsistency detected", op_type.c_str());
