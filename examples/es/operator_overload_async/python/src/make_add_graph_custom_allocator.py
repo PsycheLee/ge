@@ -107,6 +107,11 @@ def run_with_sample_allocator(sample_graph: Graph, session: Session) -> int:
         host_outputs = [out.to_host() for out in device_outputs]
         for idx, tensor in enumerate(host_outputs, start=1):
             print(f"Tensor{idx} 详情：{tensor}")
+
+        device_outputs = session.run_graph_with_stream_async(GRAPH_ID, stream, list(inputs))
+        # 5. 等待 Stream 上的任务完成
+        check_ret("acl.rt.synchronize_stream", acl.rt.synchronize_stream(stream))
+        print("[Info] 第二次异步执行 Graph 成功！")
         return 0
     finally:
         if allocator_registered:
