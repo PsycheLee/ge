@@ -7258,6 +7258,120 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForRandomLikeDataInput) {
             gert::SymbolShape({Symbol("s0"), Symbol(1), Symbol(2)}));
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForDynamicStitch) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
+      CreateOrGetOpImpl("DynamicStitch")->SetInputDataDependency({0});
+  auto indices0 = builder_->CreateInput(0, "data0", nullptr);
+  indices0.SetOriginSymbolShape(std::vector<const char *>({"1"}));
+  auto indices1 = builder_->CreateInput(1, "data1", nullptr);
+  indices1.SetOriginSymbolShape(std::vector<const char *>({"2"}));
+  auto indices2 = builder_->CreateInput(2, "data2", nullptr);
+  indices2.SetOriginSymbolShape(std::vector<const char *>({"2", "2"}));
+
+  auto x0 = builder_->CreateInput(3, "data3", nullptr);
+  x0.SetOriginSymbolShape(std::vector<const char *>({"1", "2"}));
+  auto x1 = builder_->CreateInput(4, "data4", nullptr);
+  x1.SetOriginSymbolShape(std::vector<const char *>({"2", "2"}));
+  auto x2 = builder_->CreateInput(5, "data5", nullptr);
+  x2.SetOriginSymbolShape(std::vector<const char *>({"2", "2", "2"}));
+
+  std::vector<EsTensorHolder> indices_list = {indices0, indices1, indices2};
+  std::vector<EsTensorHolder> x_list = {x0, x1, x2};
+  auto output = es::DynamicStitch(indices_list, x_list, 3);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(output, 0), 0);
+  auto graph = builder_->BuildAndReset();
+  ASSERT_NE(graph, nullptr);
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  auto node0 = cg->FindNode("data0");
+  ASSERT_NE(node0, nullptr);
+  auto op_desc0 = node0->GetOpDesc();
+  ASSERT_NE(op_desc0, nullptr);
+  auto input0 = op_desc0->MutableOutputDesc(0);
+  ASSERT_NE(input0, nullptr);
+  auto ptr0 = std::make_unique<std::vector<ge::Expression>>();
+  ptr0->emplace_back(Symbol(6));
+  input0->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr0));
+
+  auto node1 = cg->FindNode("data1");
+  ASSERT_NE(node1, nullptr);
+  auto op_desc1 = node1->GetOpDesc();
+  ASSERT_NE(op_desc1, nullptr);
+  auto input1 = op_desc1->MutableOutputDesc(0);
+  ASSERT_NE(input1, nullptr);
+  auto ptr1 = std::make_unique<std::vector<ge::Expression>>();
+  ptr1->emplace_back(Symbol("s1"));
+  ptr1->emplace_back(Symbol("s2"));
+  input1->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr1));
+
+  auto node2 = cg->FindNode("data2");
+  ASSERT_NE(node2, nullptr);
+  auto op_desc2 = node2->GetOpDesc();
+  ASSERT_NE(op_desc2, nullptr);
+  auto input2 = op_desc2->MutableOutputDesc(0);
+  ASSERT_NE(input2, nullptr);
+  auto ptr2 = std::make_unique<std::vector<ge::Expression>>();
+  ptr2->emplace_back(Symbol(5));
+  ptr2->emplace_back(Symbol(9));
+  ptr2->emplace_back(Symbol(0));
+  ptr2->emplace_back(Symbol(3));
+  input2->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr2));
+
+  auto node3 = cg->FindNode("data3");
+  ASSERT_NE(node3, nullptr);
+  auto op_desc3 = node3->GetOpDesc();
+  ASSERT_NE(op_desc3, nullptr);
+  auto input3 = op_desc3->MutableOutputDesc(0);
+  ASSERT_NE(input3, nullptr);
+  auto ptr3 = std::make_unique<std::vector<ge::Expression>>();
+  ptr3->emplace_back(Symbol(61));;
+  ptr3->emplace_back(Symbol(62));
+  input3->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr3));
+
+  auto node4 = cg->FindNode("data4");
+  ASSERT_NE(node4, nullptr);
+  auto op_desc4 = node4->GetOpDesc();
+  ASSERT_NE(op_desc4, nullptr);
+  auto input4 = op_desc4->MutableOutputDesc(0);
+  ASSERT_NE(input4, nullptr);
+  auto ptr4 = std::make_unique<std::vector<ge::Expression>>();
+  ptr4->emplace_back(Symbol(41));
+  ptr4->emplace_back(Symbol(42));
+  ptr4->emplace_back(Symbol(11));
+  ptr4->emplace_back(Symbol(12));
+  input4->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr4));
+
+  auto node5 = cg->FindNode("data5");
+  ASSERT_NE(node5, nullptr);
+  auto op_desc5 = node5->GetOpDesc();
+  ASSERT_NE(op_desc5, nullptr);
+  auto input5 = op_desc5->MutableOutputDesc(0);
+  ASSERT_NE(input5, nullptr);
+  auto ptr5 = std::make_unique<std::vector<ge::Expression>>();
+  ptr5->emplace_back(Symbol(51));
+  ptr5->emplace_back(Symbol(52));
+  ptr5->emplace_back(Symbol(21));
+  ptr5->emplace_back(Symbol(22));
+  ptr5->emplace_back(Symbol(1));
+  ptr5->emplace_back(Symbol(2));
+  ptr5->emplace_back(Symbol(31));
+  ptr5->emplace_back(Symbol(32));
+  input5->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr5));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("DynamicStitch");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({sym::Max(Symbol(9), sym::Max(Symbol("s1"), Symbol("s2"))) + Symbol(1), Symbol(2)}));
+}
+
 REG_OP(MatMul)
     .INPUT(x1, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
     .INPUT(x2, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))

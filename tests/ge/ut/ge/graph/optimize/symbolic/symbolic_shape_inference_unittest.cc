@@ -3293,6 +3293,241 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForRandomLikeDataInput) {
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
 
+TEST_F(SymbolicShapeInferenceUT, InferShapeForDynamicStitch) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
+      CreateOrGetOpImpl("DynamicStitch")->SetInputDataDependency({0});
+  auto indices0 = EsCreateGraphInputWithDetails(
+      graph_, 0, "data0", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(indices0, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(indices0, std::vector<const char *>({"1"}).data(), 1), 0);
+  auto indices1 = EsCreateGraphInputWithDetails(
+      graph_, 1, "data1", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(indices1, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(indices1, std::vector<const char *>({"2"}).data(), 1), 0);
+  auto indices2 = EsCreateGraphInputWithDetails(
+      graph_, 2, "data2", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(indices2, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(indices2, std::vector<const char *>({"2", "2"}).data(), 2), 0);
+
+  auto x0 = EsCreateGraphInputWithDetails(
+      graph_, 3, "data3", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(x0, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(x0, std::vector<const char *>({"1", "2"}).data(), 2), 0);
+  auto x1 = EsCreateGraphInputWithDetails(
+      graph_, 4, "data4", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(x1, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(x1, std::vector<const char *>({"2", "2"}).data(), 2), 0);
+  auto x2 = EsCreateGraphInputWithDetails(
+      graph_, 5, "data5", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
+  ASSERT_NE(x2, nullptr);
+  ASSERT_EQ(EsSetOriginSymbolShape(x2, std::vector<const char *>({"2", "2", "2"}).data(), 3), 0);
+
+  EsCTensorHolder *indices_list[] = {indices0, indices1, indices2};
+  EsCTensorHolder *x_list[] = {x0, x1, x2};
+  auto output = EsDynamicStitch(indices_list, 3, x_list, 3, 3);
+  ASSERT_EQ(EsSetGraphOutput(output, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  ASSERT_NE(graph, nullptr);
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  auto node0 = cg->FindNode("data0");
+  ASSERT_NE(node0, nullptr);
+  auto op_desc0 = node0->GetOpDesc();
+  ASSERT_NE(op_desc0, nullptr);
+  auto input0 = op_desc0->MutableOutputDesc(0);
+  ASSERT_NE(input0, nullptr);
+  auto ptr0 = std::make_unique<std::vector<ge::Expression>>();
+  ptr0->emplace_back(Symbol(6));
+  input0->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr0));
+
+  auto node1 = cg->FindNode("data1");
+  ASSERT_NE(node1, nullptr);
+  auto op_desc1 = node1->GetOpDesc();
+  ASSERT_NE(op_desc1, nullptr);
+  auto input1 = op_desc1->MutableOutputDesc(0);
+  ASSERT_NE(input1, nullptr);
+  auto ptr1 = std::make_unique<std::vector<ge::Expression>>();
+  ptr1->emplace_back(Symbol("s1"));
+  ptr1->emplace_back(Symbol("s2"));
+  input1->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr1));
+
+  auto node2 = cg->FindNode("data2");
+  ASSERT_NE(node2, nullptr);
+  auto op_desc2 = node2->GetOpDesc();
+  ASSERT_NE(op_desc2, nullptr);
+  auto input2 = op_desc2->MutableOutputDesc(0);
+  ASSERT_NE(input2, nullptr);
+  auto ptr2 = std::make_unique<std::vector<ge::Expression>>();
+  ptr2->emplace_back(Symbol(5));
+  ptr2->emplace_back(Symbol(9));
+  ptr2->emplace_back(Symbol(0));
+  ptr2->emplace_back(Symbol(3));
+  input2->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr2));
+
+  auto node3 = cg->FindNode("data3");
+  ASSERT_NE(node3, nullptr);
+  auto op_desc3 = node3->GetOpDesc();
+  ASSERT_NE(op_desc3, nullptr);
+  auto input3 = op_desc3->MutableOutputDesc(0);
+  ASSERT_NE(input3, nullptr);
+  auto ptr3 = std::make_unique<std::vector<ge::Expression>>();
+  ptr3->emplace_back(Symbol(61));;
+  ptr3->emplace_back(Symbol(62));
+  input3->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr3));
+
+  auto node4 = cg->FindNode("data4");
+  ASSERT_NE(node4, nullptr);
+  auto op_desc4 = node4->GetOpDesc();
+  ASSERT_NE(op_desc4, nullptr);
+  auto input4 = op_desc4->MutableOutputDesc(0);
+  ASSERT_NE(input4, nullptr);
+  auto ptr4 = std::make_unique<std::vector<ge::Expression>>();
+  ptr4->emplace_back(Symbol(41));
+  ptr4->emplace_back(Symbol(42));
+  ptr4->emplace_back(Symbol(11));
+  ptr4->emplace_back(Symbol(12));
+  input4->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr4));
+
+  auto node5 = cg->FindNode("data5");
+  ASSERT_NE(node5, nullptr);
+  auto op_desc5 = node5->GetOpDesc();
+  ASSERT_NE(op_desc5, nullptr);
+  auto input5 = op_desc5->MutableOutputDesc(0);
+  ASSERT_NE(input5, nullptr);
+  auto ptr5 = std::make_unique<std::vector<ge::Expression>>();
+  ptr5->emplace_back(Symbol(51));
+  ptr5->emplace_back(Symbol(52));
+  ptr5->emplace_back(Symbol(21));
+  ptr5->emplace_back(Symbol(22));
+  ptr5->emplace_back(Symbol(1));
+  ptr5->emplace_back(Symbol(2));
+  ptr5->emplace_back(Symbol(31));
+  ptr5->emplace_back(Symbol(32));
+  input5->template GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(std::move(ptr5));
+
+  std::vector<Expression> expect_dim = {sym::Max(Symbol(9), sym::Max(Symbol("s1"), Symbol("s2"))) + Symbol(1), Symbol(2)};
+  ExpectNodeInfo expect_node("DynamicStitch", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, InferShapeForDynamicStitch_InvalidDimNum) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
+      CreateOrGetOpImpl("DynamicStitch")->SetInputDataDependency({0});
+  std::vector<int32_t> const_data0 = {6};
+  std::vector<int64_t> const_dim0 = {1};
+  auto indices0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim0.data(), const_dim0.size());
+  ASSERT_NE(indices0, nullptr);
+  std::vector<int32_t> const_data1 = {6, 6};
+  std::vector<int64_t> const_dim1 = {2, 2, 2}; /* rank should be smaller than const_dim4 */
+  auto indices1 = EsCreateConstInt32(graph_, const_data1.data(), const_dim1.data(), const_dim1.size());
+  ASSERT_NE(indices1, nullptr);
+
+  std::vector<int32_t> const_data3 = {6, 6};
+  std::vector<int64_t> const_dim3 = {1, 2};
+  auto x0 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
+  ASSERT_NE(x0, nullptr);
+  std::vector<int32_t> const_data4 = {6, 6, 6, 6};
+  std::vector<int64_t> const_dim4 = {2, 2};
+  auto x1 = EsCreateConstInt32(graph_, const_data4.data(), const_dim4.data(), const_dim4.size());
+  ASSERT_NE(x1, nullptr);
+
+  EsCTensorHolder *indices_list[] = {indices0, indices1};
+  EsCTensorHolder *x_list[] = {x0, x1};
+  auto output = EsDynamicStitch(indices_list, 2, x_list, 2, 2);
+  ASSERT_EQ(EsSetGraphOutput(output, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  ASSERT_NE(graph, nullptr);
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  std::vector<Expression> expect_dim = {Symbol(7), Symbol(2)};
+  ExpectNodeInfo expect_node("DynamicStitch", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, InferShapeForDynamicStitch_InvalidPreDim) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
+      CreateOrGetOpImpl("DynamicStitch")->SetInputDataDependency({0});
+  std::vector<int32_t> const_data0 = {6};
+  std::vector<int64_t> const_dim0 = {1};
+  auto indices0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim0.data(), const_dim0.size());
+  ASSERT_NE(indices0, nullptr);
+  std::vector<int32_t> const_data1 = {6, 6};
+  std::vector<int64_t> const_dim1 = {2};
+  auto indices1 = EsCreateConstInt32(graph_, const_data1.data(), const_dim1.data(), const_dim1.size());
+  ASSERT_NE(indices1, nullptr);
+
+  std::vector<int32_t> const_data3 = {6, 6};
+  std::vector<int64_t> const_dim3 = {1, 2};
+  auto x0 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
+  ASSERT_NE(x0, nullptr);
+  std::vector<int32_t> const_data4 = {6, 6, 6, 6};
+  std::vector<int64_t> const_dim4 = {10/*should be 2*/, 2};
+  auto x1 = EsCreateConstInt32(graph_, const_data4.data(), const_dim4.data(), const_dim4.size());
+  ASSERT_NE(x1, nullptr);
+
+  EsCTensorHolder *indices_list[] = {indices0, indices1};
+  EsCTensorHolder *x_list[] = {x0, x1};
+  auto output = EsDynamicStitch(indices_list, 2, x_list, 2, 2);
+  ASSERT_EQ(EsSetGraphOutput(output, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  ASSERT_NE(graph, nullptr);
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  std::vector<Expression> expect_dim = {Symbol(7), Symbol(2)};
+  ExpectNodeInfo expect_node("DynamicStitch", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceUT, InferShapeForDynamicStitch_InvalidConstantDims) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
+      CreateOrGetOpImpl("DynamicStitch")->SetInputDataDependency({0});
+  std::vector<int32_t> const_data0 = {6};
+  std::vector<int64_t> const_dim0 = {1};
+  auto indices0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim0.data(), const_dim0.size());
+  ASSERT_NE(indices0, nullptr);
+  std::vector<int32_t> const_data1 = {6, 6};
+  std::vector<int64_t> const_dim1 = {2};
+  auto indices1 = EsCreateConstInt32(graph_, const_data1.data(), const_dim1.data(), const_dim1.size());
+  ASSERT_NE(indices1, nullptr);
+
+  std::vector<int32_t> const_data3 = {6, 6};
+  std::vector<int64_t> const_dim3 = {1, 2};
+  auto x0 = EsCreateConstInt32(graph_, const_data3.data(), const_dim3.data(), const_dim3.size());
+  ASSERT_NE(x0, nullptr);
+  std::vector<int32_t> const_data4 = {6, 6, 6, 6};
+  std::vector<int64_t> const_dim4 = {2, 10/*should be 2*/};
+  auto x1 = EsCreateConstInt32(graph_, const_data4.data(), const_dim4.data(), const_dim4.size());
+  ASSERT_NE(x1, nullptr);
+
+  EsCTensorHolder *indices_list[] = {indices0, indices1};
+  EsCTensorHolder *x_list[] = {x0, x1};
+  auto output = EsDynamicStitch(indices_list, 2, x_list, 2, 2);
+  ASSERT_EQ(EsSetGraphOutput(output, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  ASSERT_NE(graph, nullptr);
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  std::vector<Expression> expect_dim = {Symbol(7), Symbol(2)};
+  ExpectNodeInfo expect_node("DynamicStitch", expect_dim, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
+}
+
 TEST_F(SymbolicShapeInferenceUT, InferShapeForBroadCastToGraphWithGuard) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   std::vector<int32_t> const_data0 = {3, 2, 3, 4};

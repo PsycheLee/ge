@@ -1062,6 +1062,13 @@ REG_OP(UnsortedSegmentSum)
     .ATTR(is_preprocessed, Bool, false)
     .ATTR(chedk_ids, Bool, false)
     .OP_END_FACTORY_REG(UnsortedSegmentSum)
+
+REG_OP(DynamicStitch)
+    .DYNAMIC_INPUT(indices, TensorType::NumberType())
+    .DYNAMIC_INPUT(x, TensorType::IndexNumberType())
+    .OUTPUT(y, TensorType::NumberType())
+    .ATTR(N, Int, 1)
+    .OP_END_FACTORY_REG(DynamicStitch)
 }  // namespace ge 
 
 #endif  // GE_TESTS_FRAMEWORK_ESB_TEST_OPS_H_
