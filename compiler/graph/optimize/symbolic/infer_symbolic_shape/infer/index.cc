@@ -101,47 +101,47 @@ static graphStatus ComputeBroadcastShape(const std::vector<gert::SymbolShape> &i
   return GRAPH_SUCCESS;
 }
 
-static graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context, const gert::SymbolShape &x_shape,
-                                      const std::vector<Expression> &sizes_value,
-                                      const std::vector<Expression> &broadcast_dims) {
+static bool IsIndexedDimension(const std::vector<Expression> &sizes_value, size_t i) {
+  if (i >= sizes_value.size()) {
+    return false;
+  }
+  int64_t size_val = 0;
+  return sizes_value[i].GetConstValue(size_val) && size_val == 1;
+}
+
+static graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context, const gert::SymbolShape &x_shape,                                      const std::vector<Expression> &sizes_value,                                      const std::vector<Expression> &broadcast_dims) {
   auto output_shape = context->GetOutputSymbolShape(IDX_Y);
   GE_ASSERT_NOTNULL(output_shape);
   output_shape->Clear();
 
   size_t x_dim_num = x_shape.GetDimNum();
+  bool indices_contiguous = AreIndicesContiguous(sizes_value);
 
-  // 检查索引维度是否连续
-  if (!AreIndicesContiguous(sizes_value)) {
+  if (!indices_contiguous) {
     // 情况1：索引维度不连续，先添加广播形状，然后添加非索引维度
     output_shape->MutableDims() = broadcast_dims;
     for (size_t i = 0; i < x_dim_num; i++) {
-      int64_t size_val = 0;
-      if (!sizes_value[i].GetConstValue(size_val) || size_val != 1) {
+      if (!IsIndexedDimension(sizes_value, i)) {
         output_shape->AppendDim(x_shape.GetDim(i));
       }
     }
-  } else {
-    // 情况2：索引维度连续，在遇到第一个索引维度时添加广播形状，然后跳过所有连续的索引维度
-    bool replaced = false;
-    for (size_t i = 0; i < x_dim_num; i++) {
-      int64_t size_val = 0;
-      if (sizes_value[i].GetConstValue(size_val) && size_val == 1 && !replaced) {
-        // 添加广播形状
-        output_shape->MutableDims() = broadcast_dims;
+    return GRAPH_SUCCESS;
+  }
 
-        replaced = true;
-        // 跳过所有连续的索引维度
-        while (i + 1 < x_dim_num) {
-          int64_t next_size_val = 0;
-          if (sizes_value[i + 1].GetConstValue(next_size_val) && next_size_val == 1) {
-            i++;
-          } else {
-            break;
-          }
-        }
-      } else {
-        output_shape->AppendDim(x_shape.GetDim(i));
+  // 情况2：索引维度连续，在遇到第一个索引维度时添加广播形状，然后跳过所有连续的索引维度
+  bool replaced = false;
+  for (size_t i = 0; i < x_dim_num; i++) {
+    if (IsIndexedDimension(sizes_value, i) && !replaced) {
+      // 添加广播形状
+      output_shape->MutableDims() = broadcast_dims;
+      replaced = true;
+      
+      // 跳过所有连续的索引维度
+      while (i + 1 < x_dim_num && IsIndexedDimension(sizes_value, i + 1)) {
+        i++;
       }
+    } else {
+      output_shape->AppendDim(x_shape.GetDim(i));
     }
   }
   return GRAPH_SUCCESS;
