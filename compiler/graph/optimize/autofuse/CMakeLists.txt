@@ -205,7 +205,6 @@ target_link_libraries(aihac_codegen PUBLIC
     ascend_protobuf
     symengine
     Boost::boost
-    -lgcov
 )
 
 if (NOT ENABLE_OPEN_SRC)
