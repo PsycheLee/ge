@@ -44,4 +44,4 @@ target_link_options(ge_pass_native PRIVATE
         -s
 )
 
-
+#set_target_properties(ge_pass_native PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

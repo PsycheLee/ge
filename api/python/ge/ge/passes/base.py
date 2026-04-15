@@ -12,6 +12,7 @@
 
 """Base definitions for Python GE passes."""
 
+from .ge_pass_native import PassContext
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, List, Optional
@@ -38,7 +39,7 @@ class MatchResult:
 class FusionBasePass:
     """Python FusionBasePass contract."""
 
-    def run(self, graph: Any, context: Any) -> Any:
+    def run(self, graph: Any, context: PassContext) -> Any:
         raise NotImplementedError("FusionBasePass.run must be implemented")
 
 

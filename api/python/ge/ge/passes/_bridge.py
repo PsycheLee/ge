@@ -16,6 +16,7 @@ import sys
 import threading
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
+from .ge_pass_native import PassContext
 
 from .bootstrap import get_registered_passes, load_pass_plugins
 from .registry import get_registered_pass_by_descriptor_key
@@ -62,6 +63,8 @@ def run_fusion_base_pass(instance_id: str, graph: Any, context: Optional[Any] = 
         holder = _PASS_HOLDERS.get(instance_id)
     if holder is None:
         raise KeyError(f"python pass holder is not created: {instance_id}")
+    if not isinstance(context, PassContext):
+        raise KeyError(f"context type error")
     return holder.instance.run(graph, context)
 
 
