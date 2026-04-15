@@ -86,33 +86,31 @@ template <typename T>
 inline __aicore__ void ScalarReduceMax64(float &dstindex, T &dstvalue, const LocalTensor<T> &src) {
     T maxVal = src(0);
     int32_t maxIdx = 0;
-    float ops = 1e-9;
     
     for (uint32_t i = 1; i < 64; ++i) {
         T current = src(i);
-        maxIdx = (current > maxVal + ops) ? i : maxIdx;
-        maxVal = (current > maxVal + ops) ? current : maxVal;
+        maxIdx = (!(current <= maxVal) && (maxVal == maxVal)) ? i : maxIdx;
+        maxVal = (!(current <= maxVal) && (maxVal == maxVal)) ? current : maxVal;
     }
     
     dstindex = static_cast<float>(maxIdx);
-    dstvalue = static_cast<T>(maxVal);
+    dstvalue = maxVal;
 }
 
 template <typename T>
 inline __aicore__ void ScalarReduceMin64(float &dstindex, T &dstvalue, const LocalTensor<T> &src, const uint64_t mask) {
     T minVal;
     int32_t minIdx = -1;
-    float ops = 1e-9;
     
     for (uint32_t i = 0; i < 64; ++i) {
         T current = src(i);
         minVal = (((mask >> i) & 1) && (minIdx == -1)) ? current : minVal;
-        minIdx = (((mask >> i) & 1) && (minIdx == -1 || current < minVal - ops)) ? i : minIdx;
-        minVal = (((mask >> i) & 1) && (current < minVal - ops)) ? current : minVal;
+        minIdx = (((mask >> i) & 1) && (minIdx == -1 || current < minVal)) ? i : minIdx;
+        minVal = (((mask >> i) & 1) && (current < minVal)) ? current : minVal;
     }
 
     dstindex = static_cast<float>(minIdx);
-    dstvalue = static_cast<T>(minVal);
+    dstvalue = minVal;
 }
 
 // AR, float/int32_t, R less than one repeat(64)
@@ -197,9 +195,19 @@ __aicore__ void ArgmaxGTOneRepeatWithValue(const LocalTensor<int64_t>& dstindex,
             AscendC::PipeBarrier<PIPE_V>();
             Max(maxAfter, maxBefore, src[i * last + (j + 1) * 64], 64);
             AscendC::PipeBarrier<PIPE_V>();
-            Compare(tmpMask, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+            Compare(tmpMask1, maxBefore, maxBefore, AscendC::CMPMODE::EQ, 64);
             AscendC::PipeBarrier<PIPE_V>();
-            Select(tmpdstTensor, tmpMask, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
+            Compare(tmpMask2, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+            AscendC::SetFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+            AscendC::WaitFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+            for (uint32_t k = 0; k < 8; ++k) {
+                uint8_t val1 = tmpMask1.GetValue(k);
+                uint8_t val2 = tmpMask2.GetValue(k);
+                tmpMask2.SetValue(k, val2 | (~val1));
+            }
+            AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+            AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+            Select(tmpdstTensor, tmpMask2, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
             AscendC::PipeBarrier<PIPE_V>();
             DataCopy(maxBefore, maxAfter, 64);
             AscendC::PipeBarrier<PIPE_V>();
@@ -219,9 +227,19 @@ __aicore__ void ArgmaxGTOneRepeatWithValue(const LocalTensor<int64_t>& dstindex,
             AscendC::PipeBarrier<PIPE_V>();
             Max(maxAfter, maxBefore, tailTmp, 64);
             AscendC::PipeBarrier<PIPE_V>();
-            Compare(tmpMask, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+            Compare(tmpMask1, maxBefore, maxBefore, AscendC::CMPMODE::EQ, 64);
             AscendC::PipeBarrier<PIPE_V>();
-            Select(tmpdstTensor, tmpMask, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
+            Compare(tmpMask2, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+            AscendC::SetFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+            AscendC::WaitFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+            for (uint32_t k = 0; k < 8; ++k) {
+                uint8_t val1 = tmpMask1.GetValue(k);
+                uint8_t val2 = tmpMask2.GetValue(k);
+                tmpMask2.SetValue(k, val2 | (~val1));
+            }
+            AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+            AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+            Select(tmpdstTensor, tmpMask2, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
             AscendC::PipeBarrier<PIPE_V>();
         }
         AscendC::PipeBarrier<PIPE_V>();
@@ -232,17 +250,24 @@ __aicore__ void ArgmaxGTOneRepeatWithValue(const LocalTensor<int64_t>& dstindex,
         ScalarReduceMax64<T>(maxIndex, maxValue, maxAfter);
         AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
         AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
-        Compares(tmpMask, maxAfter, maxValue, AscendC::CMPMODE::EQ, 64);
+        Compare(tmpMask1, maxAfter, maxAfter, AscendC::CMPMODE::EQ, 64);
+        AscendC::PipeBarrier<PIPE_V>();
+        Compares(tmpMask2, maxAfter, maxValue, AscendC::CMPMODE::EQ, 64);
         AscendC::SetFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
         AscendC::WaitFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
-        uint64_t minMask[1] = {(static_cast<uint64_t>(tmpMask(0)) << 0)
-                            | (static_cast<uint64_t>(tmpMask(1)) << 8)
-                            | (static_cast<uint64_t>(tmpMask(2)) << 16)
-                            | (static_cast<uint64_t>(tmpMask(3)) << 24)
-                            | (static_cast<uint64_t>(tmpMask(4)) << 32)
-                            | (static_cast<uint64_t>(tmpMask(5)) << 40)
-                            | (static_cast<uint64_t>(tmpMask(6)) << 48)
-                            | (static_cast<uint64_t>(tmpMask(7)) << 56)};
+        for (uint32_t k = 0; k < 8; ++k) {
+            uint8_t val1 = tmpMask1.GetValue(k);
+            uint8_t val2 = tmpMask2.GetValue(k);
+            tmpMask2.SetValue(k, val2 | (~val1));
+        }
+        uint64_t minMask[1] = {(static_cast<uint64_t>(tmpMask2(0)) << 0)
+                            | (static_cast<uint64_t>(tmpMask2(1)) << 8)
+                            | (static_cast<uint64_t>(tmpMask2(2)) << 16)
+                            | (static_cast<uint64_t>(tmpMask2(3)) << 24)
+                            | (static_cast<uint64_t>(tmpMask2(4)) << 32)
+                            | (static_cast<uint64_t>(tmpMask2(5)) << 40)
+                            | (static_cast<uint64_t>(tmpMask2(6)) << 48)
+                            | (static_cast<uint64_t>(tmpMask2(7)) << 56)};
         float Index, Value;
         ScalarReduceMin64<float>(Index, Value, tmpdstTensor, minMask[0]);
         int32_t relative_index = static_cast<int32_t>(Index);
@@ -303,9 +328,19 @@ __aicore__ void ArgmaxRAWithValue(const LocalTensor<int64_t>& dstindex, const Lo
                 AscendC::PipeBarrier<PIPE_V>();
                 Max(maxAfter, maxBefore, src[i * 64 + (j + 1) * last], 64);
                 AscendC::PipeBarrier<PIPE_V>();
-                Compare(tmpMask, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+                Compare(tmpMask1, maxBefore, maxBefore, AscendC::CMPMODE::EQ, 64);
                 AscendC::PipeBarrier<PIPE_V>();
-                Select(tmpdstTensor, tmpMask, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
+                Compare(tmpMask2, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+                AscendC::SetFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+                AscendC::WaitFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+                for (uint32_t k = 0; k < 8; ++k) {
+                    uint8_t val1 = tmpMask1.GetValue(k);
+                    uint8_t val2 = tmpMask2.GetValue(k);
+                    tmpMask2.SetValue(k, val2 | (~val1));
+                }
+                AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+                AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+                Select(tmpdstTensor, tmpMask2, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
                 AscendC::PipeBarrier<PIPE_V>();
                 DataCopy(maxBefore, maxAfter, 64);
                 AscendC::PipeBarrier<PIPE_V>();
@@ -342,9 +377,19 @@ __aicore__ void ArgmaxRAWithValue(const LocalTensor<int64_t>& dstindex, const Lo
                 AscendC::PipeBarrier<PIPE_V>();
                 Max(maxAfter, maxBefore, tailTmp, 64);
                 AscendC::PipeBarrier<PIPE_V>();
-                Compare(tmpMask, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+                Compare(tmpMask1, maxBefore, maxBefore, AscendC::CMPMODE::EQ, 64);
                 AscendC::PipeBarrier<PIPE_V>();
-                Select(tmpdstTensor, tmpMask, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
+                Compare(tmpMask2, maxAfter, maxBefore, AscendC::CMPMODE::EQ, 64);
+                AscendC::SetFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+                AscendC::WaitFlag<AscendC::HardEvent::V_S>(EVENT_ID0);
+                for (uint32_t k = 0; k < 8; ++k) {
+                    uint8_t val1 = tmpMask1.GetValue(k);
+                    uint8_t val2 = tmpMask2.GetValue(k);
+                    tmpMask2.SetValue(k, val2 | (~val1));
+                }
+                AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+                AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
+                Select(tmpdstTensor, tmpMask2, tmpdstTensor, dupIndexTensor, AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, 64);
                 AscendC::PipeBarrier<PIPE_V>();
                 DataCopy(maxBefore, maxAfter, 64);
                 AscendC::PipeBarrier<PIPE_V>();
