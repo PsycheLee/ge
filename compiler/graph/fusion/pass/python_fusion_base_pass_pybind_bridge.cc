@@ -331,11 +331,8 @@ class PythonFusionBasePassPybindBridge {
     return graph_type.attr("_create_from")(graph_handle, py::bool_(false), graph_owner);
   }
 
-  py::dict BuildPythonPassContext(CustomPassContext &pass_context) const {
-    py::dict py_context;
-    py_context["pass_name"] = pass_context.GetPassName().GetString();
-    py_context["options"] = py::dict();
-    return py_context;
+  py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
+    return py::cast(&pass_context, py::return_value_policy::reference);
   }
 
   Status TranslateRunResult(const py::object &result, CustomPassContext &pass_context) const {
