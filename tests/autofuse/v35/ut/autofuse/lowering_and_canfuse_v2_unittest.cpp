@@ -213,7 +213,7 @@ TEST_F(UTestLoweringAndCanfuseV2, A5TransposeAndElementwiseCanFuse) {
   EXPECT_EQ(asc_backend_node_count, 1);
   EXPECT_EQ(non_asc_backend_node_count, 1);
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -264,7 +264,7 @@ TEST_F(UTestLoweringAndCanfuseV2, A5TransposeAndTransposeLoweringCanfuse) {
   // 支持后开放
   // EXPECT_EQ(asc_backend_node_count, 1);
   // EXPECT_EQ(non_asc_backend_node_count, 2);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -319,7 +319,7 @@ TEST_F(UTestLoweringAndCanfuseV2, A5ElementwiseAndTransposeCanFuse) {
   EXPECT_EQ(asc_backend_node_count, 1);
   EXPECT_EQ(non_asc_backend_node_count, 1);
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -364,7 +364,7 @@ TEST_F(UTestLoweringAndCanfuseV2, A5BroadCastAndTransposeLoweringCanfuse2) {
     }
   }
   ASSERT_EQ(asc_node_count, 0);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
 }
 
 TEST_F(UTestLoweringAndCanfuseV2, A5BroadCastAndTransposeLoweringCanfuse3) {
@@ -412,7 +412,7 @@ TEST_F(UTestLoweringAndCanfuseV2, A5BroadCastAndTransposeLoweringCanfuse3) {
     }
   }
   ASSERT_EQ(asc_node_count, 1);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -462,7 +462,7 @@ TEST_F(UTestLoweringAndCanfuseV2, A5BroadCastAndTransposeLoweringCanfuse4) {
     }
   }
   ASSERT_EQ(asc_node_count, 1);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -511,7 +511,7 @@ TEST_F(UTestLoweringAndCanfuseV2, A5MutiRefEleAndTransposeNotFuse) {
     }
   }
   ASSERT_EQ(asc_node_count, 1);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -554,7 +554,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndMulLoweringCanfuseV2) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -608,7 +608,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndReshapeLoweringCanfuseV2) {
   auto MatMulV3_1_after = cg->FindNode("MatMulV3_0");
   ASSERT_NE(MatMulV3_1_after, nullptr);
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -650,7 +650,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndAddLoweringCanfuseV2) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -700,7 +700,7 @@ TEST_F(UTestLoweringAndCanfuseV2, AbsAndCubeLoweringCanfuseV2CanNotFuseForward) 
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   CubeFixpipPass cube_fixpip_pass;
   EXPECT_EQ(cube_fixpip_pass.Run(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
 
   for (auto &node : cg->GetDirectNode()) {
     std::cout << "node name is " << node->GetNamePtr() << std::endl;
@@ -773,7 +773,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanFuseBroadc
   ASSERT_EQ(autofuse_pointwise_1_BroadcastTo_Add, nullptr);
   auto Add_2_tmp = cg->FindNode("Add_2");
   ASSERT_EQ(Add_2_tmp, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -835,7 +835,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanNotFuseBat
   ASSERT_NE(autofuse_pointwise_1_BroadcastTo_Add, nullptr);
   auto Add_2_tmp = cg->FindNode("Add_2");
   ASSERT_EQ(Add_2_tmp, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -890,7 +890,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanFuseBatchB
   ASSERT_EQ(Broadcast_1, nullptr);
   auto MatMulV3_0 = cg->FindNode("MatMulV3_0");
   ASSERT_EQ(MatMulV3_0, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -952,7 +952,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanNotFuseDir
   ASSERT_NE(autofuse_pointwise_1_BroadcastTo_Add, nullptr);
   auto Add_2_tmp = cg->FindNode("Add_2");
   ASSERT_EQ(Add_2_tmp, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1013,7 +1013,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndScalarLoweringCanfuseV2CanFuseScalar) {
   ASSERT_EQ(autofuse_pointwise_1_ZerosLike_Add, nullptr);
   auto Add_2_tmp = cg->FindNode("Add_2");
   ASSERT_EQ(Add_2_tmp, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1073,7 +1073,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndReduceLoweringCanfuseV2CanNotFuseReduce
   ASSERT_NE(autofuse_reduce_1_Add_ReduceSumD, nullptr);
   auto Add_1_tmp = cg->FindNode("Add_1");
   ASSERT_EQ(Add_1_tmp, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1128,7 +1128,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndElementwiseLoweringCanfuseV2CanNotFuseV
   ASSERT_NE(MatMulV3_0_tmp, nullptr);
   auto Add_1_tmp = cg->FindNode("Add_1");
   ASSERT_NE(Add_1_tmp, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1184,7 +1184,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndReduceLoweringCanfuseReluAbs) {
   ASSERT_EQ(MatMulV3_0_tmp, nullptr);
   auto autofuse_reduce_1_Add_ReduceSumD = cg->FindNode("autofuse_pointwise_1_Relu_Abs");
   ASSERT_EQ(autofuse_reduce_1_Add_ReduceSumD, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1236,7 +1236,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndReduceLoweringCanfuseOnlyRelu) {
   ASSERT_EQ(MatMulV3_0_tmp, nullptr);
   auto autofuse_reduce_1_Add_ReduceSumD = cg->FindNode("autofuse_pointwise_1_Relu");
   ASSERT_EQ(autofuse_reduce_1_Add_ReduceSumD, nullptr);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1272,7 +1272,7 @@ TEST_F(UTestLoweringAndCanfuseV2, EleAndSplitLoweringCanfuse) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1317,7 +1317,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitAndSplitLoweringCanfuse) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1354,7 +1354,7 @@ TEST_F(UTestLoweringAndCanfuseV2, EleAndSplitLoweringCanfuseStatic) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1396,7 +1396,7 @@ TEST_F(UTestLoweringAndCanfuseV2, ReluAndSplitHorizontalLoweringCanfuseStatic) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1438,7 +1438,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitAndEleLoweringCanfuseStaticNoLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1482,7 +1482,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SingleSplitLoweringCanfuseLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1520,7 +1520,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SingleGiantSplitLoweringCanfuseLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1562,7 +1562,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitSingleOutputDoubleQuotesLoweringCanfuseLi
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1605,7 +1605,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitSingleOutputDoubleQuotesLoweringCanfuseLi
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1661,7 +1661,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitVLoweringCanfuseStatic) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1705,7 +1705,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitVLiftingErrorStatic) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1749,7 +1749,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SingleSplitVLiftingErrorStatic) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1794,7 +1794,7 @@ TEST_F(UTestLoweringAndCanfuseV2, FlattenSplitLoweringCanfuseLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1840,7 +1840,7 @@ TEST_F(UTestLoweringAndCanfuseV2, FlattenSplitVLoweringCanfuseLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1887,7 +1887,7 @@ TEST_F(UTestLoweringAndCanfuseV2, FlattenSplitDLoweringCanfuseLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1933,7 +1933,7 @@ TEST_F(UTestLoweringAndCanfuseV2, HierarchicalFlattenSplitLoweringCanfuseLifting
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -1969,7 +1969,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GiantSplitLoweringCanfuseLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -2013,7 +2013,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GiantSplitLoweringCanfuseNoLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -2058,7 +2058,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GiantSplitLoweringCanfuseNoLowering) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -2088,7 +2088,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitAndAddNoBroadcast) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -2132,7 +2132,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitAndConcatAndAbsSplitPartialFuse) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   EXPECT_EQ(prev_node_num - 1, post_node_num);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -2174,7 +2174,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitAndReduceAndAbsSplitLowFuseRatio) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   EXPECT_EQ(prev_node_num, post_node_num);
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   RuntimeStub::Reset();
 }
 
@@ -2228,7 +2228,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherAddBroadcastFuse) {
   }
   ASSERT_EQ(asc_node_count, 1);
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2290,7 +2290,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherAddBroadcastFuseInvalid) {
   }
   ASSERT_EQ(asc_node_count, 0);
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2348,7 +2348,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherReduceBroadcastFuse) {
   }
   ASSERT_EQ(asc_node_count, 1);
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2406,7 +2406,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherReduceBroadcastFuseInvalid) {
   }
   ASSERT_EQ(asc_node_count, 1);
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2461,7 +2461,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherAddSqueezeFuse) {
   }
   ASSERT_EQ(asc_node_count, 0);
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2521,7 +2521,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherBrocConcatFuse) {
   }
   ASSERT_EQ(asc_node_count, 1); // 存在一个tile + concat的融合算子
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2582,7 +2582,7 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherBrocConcatFuse2) {
   }
   ASSERT_EQ(asc_node_count, 1); // 存在一个tile + concat + gather的融合算子
 
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
@@ -2662,7 +2662,190 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherGatherConcatFuse) {
   VerifyGatherGatherConcatFuseResult(cg);
 
   // 清理环境
-  SetCurShapeEnvContext(nullptr);
+  ge::SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+// Split与Reshape融合测试：Reshape只是squeeze掉shape为1的轴，且下游节点可以融合（Abs）
+// 预期：Split应该与Reshape融合
+TEST_F(UTestLoweringAndCanfuseV2, SplitReshapeSqueezeShouldFuseWhenNextNodeCanFuse) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    // 创建输入数据 shape: (64, 96, 1, 16)
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"64", "96", "1", "16"});
+
+    // Split将数据在axis=1上分成3份，每个输出shape: (64, 32, 1, 16)
+    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{32, 32, 32});
+    size_splits.SetSymbolShape({"3"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    split_dim.SetSymbolShape({"1"});
+    auto split_outputs = es::SplitV(data0, size_splits, split_dim, 3);
+
+    // 第一个Split输出直接接Abs然后输出（作为对比）
+    split_outputs[0].SetSymbolShape({"64", "32", "1", "16"});
+    auto abs0 = es::Abs(split_outputs[0]);
+    abs0.SetSymbolShape({"64", "32", "1", "16"});
+    es_graph_->SetOutput(abs0, 0);
+
+    // 第二个Split输出经过Reshape squeeze，后面接Abs（可以融合的节点）
+    // Split输出shape: (64, 32, 1, 16) -> Reshape输出shape: (64, 32, 16)
+    split_outputs[1].SetSymbolShape({"64", "32", "1", "16"});
+    auto reshape_shape = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{64, 32, 16});
+    reshape_shape.SetSymbolShape({"3"});
+    auto reshape = es::Reshape(split_outputs[1], reshape_shape);
+    reshape.SetSymbolShape({"64", "32", "16"});
+    // Reshape后面接Abs，这是可以融合的节点类型
+    auto abs1 = es::Abs(reshape);
+    abs1.SetSymbolShape({"64", "32", "16"});
+    es_graph_->SetOutput(abs1, 1);
+
+    // 第三个Split输出经过Reshape squeeze，后面接Reduce（Split不与Reduce融合）
+    split_outputs[2].SetSymbolShape({"64", "32", "1", "16"});
+    auto reshape2_shape = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{64, 32, 16});
+    reshape2_shape.SetSymbolShape({"3"});
+    auto reshape2 = es::Reshape(split_outputs[2], reshape2_shape);
+    reshape2.SetSymbolShape({"64", "32", "16"});
+    // Reshape后面接ReduceSum，这是Split不能融合的节点类型
+    auto reduce = es::ReduceSumD(reshape2, {1}, true);
+    reduce.SetSymbolShape({"64", "1", "16"});
+    es_graph_->SetOutput(reduce, 2);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+
+  // 验证融合效果：Split应该与Reshape融合（当Reshape下游节点可以融合时）
+  // 根据测试设计，asc_backend_count_before应该大于asc_backend_count_after（发生了融合）
+  // 期望至少融合2个节点：Split+Reshape（下游是Abs）
+  EXPECT_LT(asc_backend_count_after, asc_backend_count_before)
+      << "Expected fusion to reduce AscBackend node count. Before: " << asc_backend_count_before
+      << ", After: " << asc_backend_count_after;
+  GELOGI("SplitReshapeSqueezeShouldFuseWhenNextNodeCanFuse: AscBackend nodes before=%zu, after=%zu",
+         asc_backend_count_before, asc_backend_count_after);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  ge::SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+// Split与Reshape融合测试：Reshape只是squeeze掉shape为1的轴，但下游节点是NetOutput
+// 预期：Split不应与Reshape融合
+TEST_F(UTestLoweringAndCanfuseV2, SplitReshapeSqueezeShouldNotFuseWhenNextIsNetOutput) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    // 创建输入数据 shape: (64, 96, 1, 16)
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"64", "96", "1", "16"});
+
+    // Split将数据在axis=1上分成2份
+    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{48, 48});
+    size_splits.SetSymbolShape({"2"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    split_dim.SetSymbolShape({"1"});
+    auto split_outputs = es::SplitV(data0, size_splits, split_dim, 2);
+
+    // 第一个Split输出直接接Abs然后输出（作为对比）
+    split_outputs[0].SetSymbolShape({"64", "48", "1", "16"});
+    auto abs0 = es::Abs(split_outputs[0]);
+    abs0.SetSymbolShape({"64", "48", "1", "16"});
+    es_graph_->SetOutput(abs0, 0);
+
+    // 第二个Split输出经过Reshape squeeze，直接输出到NetOutput
+    // Split输出shape: (64, 48, 1, 16) -> Reshape输出shape: (64, 48, 16)
+    auto reshape_shape = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{64, 48, 16});
+    reshape_shape.SetSymbolShape({"3"});
+    auto reshape = es::Reshape(split_outputs[1], reshape_shape);
+    reshape.SetSymbolShape({"64", "48", "16"});
+    // Reshape直接输出，后继节点是NetOutput，Split不应与Reshape融合
+    es_graph_->SetOutput(reshape, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+
+  // 在Lowering之前设置SplitV节点的属性
+  for (const auto& node : cg->GetAllNodes()) {
+    if (node->GetType() == "SplitV") {
+      ge::AttrUtils::SetInt(node->GetOpDescBarePtr(), "num_split", 2);
+      ge::AttrUtils::SetInt(node->GetOpDescBarePtr(), "split_dim", 1);
+      ge::AttrUtils::SetListInt(node->GetOpDescBarePtr(), "size_splits", {48, 48});
+    }
+  }
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+  // 验证融合效果：Split不应与Reshape融合（当Reshape下游是NetOutput时）
+  // 融合后的节点数应该与融合前相同（没有发生融合）
+  EXPECT_EQ(asc_backend_count_after, asc_backend_count_before)
+      << "Expected no fusion between Split and Reshape when next node is NetOutput. Before: " << asc_backend_count_before
+      << ", After: " << asc_backend_count_after;
+  GELOGI("SplitReshapeSqueezeShouldNotFuseWhenNextIsNetOutput: AscBackend nodes before=%zu, after=%zu",
+         asc_backend_count_before, asc_backend_count_after);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  ge::SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }

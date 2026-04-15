@@ -1189,6 +1189,16 @@ TEST_F(LoweringAndCanfuseUT, SplitReshapeSqueezeShouldFuseWhenNextNodeCanFuse) {
 
   ge::PatternFusion patter_fusion;
   ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+
+  // 在Lowering之前设置SplitV节点的属性
+  for (const auto& node : cg->GetAllNodes()) {
+    if (node->GetType() == "SplitV") {
+      ge::AttrUtils::SetListInt(node->GetOpDescBarePtr(), "num_split", {3});
+      ge::AttrUtils::SetInt(node->GetOpDescBarePtr(), "split_dim", 1);
+      ge::AttrUtils::SetListInt(node->GetOpDescBarePtr(), "size_splits", {32, 32, 32});
+    }
+  }
+
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
@@ -1212,6 +1222,7 @@ TEST_F(LoweringAndCanfuseUT, SplitReshapeSqueezeShouldFuseWhenNextNodeCanFuse) {
       asc_backend_count_after++;
     }
   }
+
   // 预期融合行为分析：
   // - output[0]: Split -> Abs -> NetOutput: Split与Abs融合，减少1个节点
   // - output[1]: Split -> Reshape(squeeze) -> Abs -> NetOutput:
@@ -1315,6 +1326,15 @@ TEST_F(LoweringAndCanfuseUT, SplitReshapeSqueezeShouldNotFuseWhenNextIsNetOutput
 
   ge::PatternFusion patter_fusion;
   ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
+  // 在Lowering之前设置SplitV节点的属性
+  for (const auto& node : cg->GetAllNodes()) {
+    if (node->GetType() == "SplitV") {
+      ge::AttrUtils::SetListInt(node->GetOpDescBarePtr(), "num_split", {2});
+      ge::AttrUtils::SetInt(node->GetOpDescBarePtr(), "split_dim", 1);
+      ge::AttrUtils::SetListInt(node->GetOpDescBarePtr(), "size_splits", {48, 48});
+    }
+  }
+
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
