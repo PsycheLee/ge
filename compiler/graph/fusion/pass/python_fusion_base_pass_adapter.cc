@@ -20,12 +20,12 @@
 namespace ge {
 namespace fusion {
 namespace {
-struct PythonFusionBasePassRuntimeEntry {
-  explicit PythonFusionBasePassRuntimeEntry(PythonPassDescriptor desc, PythonFusionBasePassCallbacks cb)
+struct PythonFusionPassRuntimeEntry {
+  explicit PythonFusionPassRuntimeEntry(PythonPassDescriptor desc, PythonFusionPassCallbacks cb)
       : pass_desc(std::move(desc)), callbacks(cb) {}
 
   PythonPassDescriptor pass_desc;
-  PythonFusionBasePassCallbacks callbacks;
+  PythonFusionPassCallbacks callbacks;
   // 同一个 descriptor_key 只对应一条共享的 runtime_entry，其映射关系为：
   //   descriptor_key/runtime_entry : adapter = 1 : N
   //   adapter : holder/Python pass instance = 1 : 1
@@ -35,22 +35,23 @@ struct PythonFusionBasePassRuntimeEntry {
   std::mutex mutex;
 };
 
-class PythonFusionBasePassRuntimeRegistryImpl {
+class PythonFusionPassRuntimeRegistryImpl {
  public:
-  bool Register(const PythonPassDescriptor &pass_desc, const PythonFusionBasePassCallbacks &callbacks) {
-    if ((pass_desc.kind != PythonPassKind::kFusionBase) || (!callbacks.IsValid())) {
-      GELOGW("Register python fusion base runtime failed, descriptor key[%s].", pass_desc.descriptor_key.c_str());
+  bool Register(const PythonPassDescriptor &pass_desc, const PythonFusionPassCallbacks &callbacks) {
+    if (!callbacks.IsValid(pass_desc.kind)) {
+      GELOGW("Register python pass runtime failed, descriptor key[%s], kind[%u].",
+             pass_desc.descriptor_key.c_str(), static_cast<uint32_t>(pass_desc.kind));
       return false;
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
     if (descriptor_key_2_runtime_entry_.find(pass_desc.descriptor_key) != descriptor_key_2_runtime_entry_.cend()) {
-      GELOGI("Python fusion base runtime descriptor key [%s] has already registered.", pass_desc.descriptor_key.c_str());
+      GELOGI("Python pass runtime descriptor key [%s] has already registered.", pass_desc.descriptor_key.c_str());
       return false;
     }
 
     descriptor_key_2_runtime_entry_.emplace(
-        pass_desc.descriptor_key, std::make_shared<PythonFusionBasePassRuntimeEntry>(pass_desc, callbacks));
+        pass_desc.descriptor_key, std::make_shared<PythonFusionPassRuntimeEntry>(pass_desc, callbacks));
     return true;
   }
 
@@ -63,17 +64,17 @@ class PythonFusionBasePassRuntimeRegistryImpl {
     const auto &runtime_entry = iter->second;
     std::lock_guard<std::mutex> runtime_lock(runtime_entry->mutex);
     if (runtime_entry->active_adapter_count != 0U) {
-      GELOGW("Python fusion base runtime descriptor key [%s] is still in use.", descriptor_key.c_str());
+      GELOGW("Python pass runtime descriptor key [%s] is still in use.", descriptor_key.c_str());
       return false;
     }
     descriptor_key_2_runtime_entry_.erase(iter);
     return true;
   }
 
-  bool Acquire(const PythonPassDescriptor &pass_desc, PythonFusionBasePassCallbacks &callbacks) {
+  bool Acquire(const PythonPassDescriptor &pass_desc, PythonFusionPassCallbacks &callbacks) {
     auto runtime_entry = Get(pass_desc.descriptor_key);
     if (runtime_entry == nullptr) {
-      GELOGW("Acquire python fusion base runtime failed because descriptor key [%s] is not registered.",
+      GELOGW("Acquire python pass runtime failed because descriptor key [%s] is not registered.",
              pass_desc.descriptor_key.c_str());
       return false;
     }
@@ -103,7 +104,7 @@ class PythonFusionBasePassRuntimeRegistryImpl {
   }
 
  private:
-  std::shared_ptr<PythonFusionBasePassRuntimeEntry> Get(const std::string &descriptor_key) {
+  std::shared_ptr<PythonFusionPassRuntimeEntry> Get(const std::string &descriptor_key) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto iter = descriptor_key_2_runtime_entry_.find(descriptor_key);
     if (iter == descriptor_key_2_runtime_entry_.cend()) {
@@ -113,11 +114,11 @@ class PythonFusionBasePassRuntimeRegistryImpl {
   }
 
   std::mutex mutex_;
-  std::map<std::string, std::shared_ptr<PythonFusionBasePassRuntimeEntry>> descriptor_key_2_runtime_entry_;
+  std::map<std::string, std::shared_ptr<PythonFusionPassRuntimeEntry>> descriptor_key_2_runtime_entry_;
 };
 
-PythonFusionBasePassRuntimeRegistryImpl &GetPythonFusionBasePassRuntimeRegistryImpl() {
-  static PythonFusionBasePassRuntimeRegistryImpl runtime_registry;
+PythonFusionPassRuntimeRegistryImpl &GetPythonFusionPassRuntimeRegistryImpl() {
+  static PythonFusionPassRuntimeRegistryImpl runtime_registry;
   return runtime_registry;
 }
 }  // namespace
@@ -126,36 +127,36 @@ struct PythonFusionBasePassAdapter::Impl {
   explicit Impl(PythonPassDescriptor desc) : pass_desc(std::move(desc)) {}
 
   PythonPassDescriptor pass_desc;
-  PythonFusionBasePassCallbacks callbacks;
+  PythonFusionPassCallbacks callbacks;
   void *holder{nullptr};
   bool valid{false};
 };
 
-PythonFusionBasePassRuntimeRegistry &PythonFusionBasePassRuntimeRegistry::GetInstance() {
-  static PythonFusionBasePassRuntimeRegistry runtime_registry;
+PythonFusionPassRuntimeRegistry &PythonFusionPassRuntimeRegistry::GetInstance() {
+  static PythonFusionPassRuntimeRegistry runtime_registry;
   return runtime_registry;
 }
 
-bool PythonFusionBasePassRuntimeRegistry::Register(const PythonPassDescriptor &pass_desc,
-                                                   const PythonFusionBasePassCallbacks &callbacks) {
-  return GetPythonFusionBasePassRuntimeRegistryImpl().Register(pass_desc, callbacks);
+bool PythonFusionPassRuntimeRegistry::Register(const PythonPassDescriptor &pass_desc,
+                                                const PythonFusionPassCallbacks &callbacks) {
+  return GetPythonFusionPassRuntimeRegistryImpl().Register(pass_desc, callbacks);
 }
 
-bool PythonFusionBasePassRuntimeRegistry::Unregister(const std::string &descriptor_key) {
-  return GetPythonFusionBasePassRuntimeRegistryImpl().Unregister(descriptor_key);
+bool PythonFusionPassRuntimeRegistry::Unregister(const std::string &descriptor_key) {
+  return GetPythonFusionPassRuntimeRegistryImpl().Unregister(descriptor_key);
 }
 
-bool PythonFusionBasePassRuntimeRegistry::Acquire(const PythonPassDescriptor &pass_desc,
-                                                  PythonFusionBasePassCallbacks &callbacks) {
-  return GetPythonFusionBasePassRuntimeRegistryImpl().Acquire(pass_desc, callbacks);
+bool PythonFusionPassRuntimeRegistry::Acquire(const PythonPassDescriptor &pass_desc,
+                                               PythonFusionPassCallbacks &callbacks) {
+  return GetPythonFusionPassRuntimeRegistryImpl().Acquire(pass_desc, callbacks);
 }
 
-void PythonFusionBasePassRuntimeRegistry::Release(const PythonPassDescriptor &pass_desc) {
-  GetPythonFusionBasePassRuntimeRegistryImpl().Release(pass_desc);
+void PythonFusionPassRuntimeRegistry::Release(const PythonPassDescriptor &pass_desc) {
+  GetPythonFusionPassRuntimeRegistryImpl().Release(pass_desc);
 }
 
-void PythonFusionBasePassRuntimeRegistry::Clear() {
-  GetPythonFusionBasePassRuntimeRegistryImpl().Clear();
+void PythonFusionPassRuntimeRegistry::Clear() {
+  GetPythonFusionPassRuntimeRegistryImpl().Clear();
 }
 
 PythonFusionBasePassAdapter::PythonFusionBasePassAdapter(const PythonPassDescriptor &pass_desc)
@@ -163,16 +164,16 @@ PythonFusionBasePassAdapter::PythonFusionBasePassAdapter(const PythonPassDescrip
   if (impl_ == nullptr) {
     return;
   }
-  if (!PythonFusionBasePassRuntimeRegistry::GetInstance().Acquire(impl_->pass_desc, impl_->callbacks)) {
+  if (!PythonFusionPassRuntimeRegistry::GetInstance().Acquire(impl_->pass_desc, impl_->callbacks)) {
     return;
   }
   if (impl_->callbacks.create == nullptr) {
-    PythonFusionBasePassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
+    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
     return;
   }
   impl_->holder = impl_->callbacks.create(&impl_->pass_desc);
   if (impl_->holder == nullptr) {
-    PythonFusionBasePassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
+    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
     return;
   }
   impl_->valid = true;
@@ -184,7 +185,7 @@ PythonFusionBasePassAdapter::~PythonFusionBasePassAdapter() {
       impl_->callbacks.destroy(impl_->holder);
       impl_->holder = nullptr;
     }
-    PythonFusionBasePassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
+    PythonFusionPassRuntimeRegistry::GetInstance().Release(impl_->pass_desc);
   }
 }
 
@@ -204,40 +205,47 @@ bool PythonFusionBasePassAdapter::IsValid() const {
   return (impl_ != nullptr) && impl_->valid;
 }
 
-FusionBasePass *CreatePythonFusionBasePassAdapter() {
+FusionBasePass *CreatePythonPassAdapter() {
   PythonPassDescriptor pass_desc;
   if (!PassRegistry::GetInstance().ResolveCurrentPythonPassDescriptor(pass_desc)) {
-    GELOGW("Create python fusion base adapter failed because current python pass descriptor is missing.");
-    return nullptr;
-  }
-  if (pass_desc.kind != PythonPassKind::kFusionBase) {
-    GELOGW("Create python fusion base adapter failed because pass kind[%u] is unsupported.",
-           static_cast<uint32_t>(pass_desc.kind));
+    GELOGW("Create python pass adapter failed because current python pass descriptor is missing.");
     return nullptr;
   }
 
-  auto *adapter = new (std::nothrow) PythonFusionBasePassAdapter(pass_desc);
-  if ((adapter == nullptr) || (!adapter->IsValid())) {
-    delete adapter;
-    return nullptr;
+  switch (pass_desc.kind) {
+    case PythonPassKind::kFusionBase: {
+      auto *adapter = new (std::nothrow) PythonFusionBasePassAdapter(pass_desc);
+      if ((adapter == nullptr) || (!adapter->IsValid())) {
+        delete adapter;
+        return nullptr;
+      }
+      return adapter;
+    }
+    case PythonPassKind::kPatternFusion:
+      // TODO(gengch): Step 2 中实现 PythonPatternFusionPassAdapter
+      GELOGW("Create python pass adapter failed because PatternFusionPass is not implemented yet.");
+      return nullptr;
+    default:
+      GELOGW("Create python pass adapter failed because pass kind[%u] is unsupported.",
+             static_cast<uint32_t>(pass_desc.kind));
+      return nullptr;
   }
-  return adapter;
 }
 
-bool RegisterPythonFusionBasePass(const PythonPassDescriptor &pass_desc,
-                                  const PythonFusionBasePassCallbacks &callbacks) {
-  if (!PythonFusionBasePassRuntimeRegistry::GetInstance().Register(pass_desc, callbacks)) {
+bool RegisterPythonPass(const PythonPassDescriptor &pass_desc,
+                        const PythonFusionPassCallbacks &callbacks) {
+  if (!PythonFusionPassRuntimeRegistry::GetInstance().Register(pass_desc, callbacks)) {
     return false;
   }
-  if (PassRegistry::GetInstance().RegisterPythonPass(pass_desc, CreatePythonFusionBasePassAdapter)) {
+  if (PassRegistry::GetInstance().RegisterPythonPass(pass_desc, CreatePythonPassAdapter)) {
     return true;
   }
-  (void)PythonFusionBasePassRuntimeRegistry::GetInstance().Unregister(pass_desc.descriptor_key);
+  (void)PythonFusionPassRuntimeRegistry::GetInstance().Unregister(pass_desc.descriptor_key);
   return false;
 }
 
-void ClearPythonFusionBasePassRuntimeRegistry() {
-  PythonFusionBasePassRuntimeRegistry::GetInstance().Clear();
+void ClearPythonPassRuntimeRegistry() {
+  PythonFusionPassRuntimeRegistry::GetInstance().Clear();
 }
 }  // namespace fusion
 }  // namespace ge

@@ -50,11 +50,11 @@ std::vector<std::string> BuildBridgeLibraryCandidates() {
 }
 
 bool RegisterPythonFusionBasePassFromBridge(const PythonPassDescriptor *pass_desc,
-                                            const PythonFusionBasePassCallbacks *callbacks) {
+                                            const PythonFusionPassCallbacks *callbacks) {
   if ((pass_desc == nullptr) || (callbacks == nullptr)) {
     return false;
   }
-  return RegisterPythonFusionBasePass(*pass_desc, *callbacks);
+  return RegisterPythonPass(*pass_desc, *callbacks);
 }
 
 class PythonFusionBasePassBridgeLoader {
@@ -83,7 +83,7 @@ class PythonFusionBasePassBridgeLoader {
     }
     // 这里只清理本轮 Python pass 注册态与 C++ runtime 状态，
     // 不接管进程级 Python 解释器生命周期，也不热卸载 bridge so。
-    ClearPythonFusionBasePassRuntimeRegistry();
+    ClearPythonPassRuntimeRegistry();
     PassRegistry::GetInstance().ClearPythonPasses();
   }
 

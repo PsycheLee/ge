@@ -20,7 +20,7 @@ namespace ge {
 namespace fusion {
 struct PythonFusionBasePassRegistrar {
   bool (*register_pass)(const PythonPassDescriptor *pass_desc,
-                        const PythonFusionBasePassCallbacks *callbacks);
+                        const PythonFusionPassCallbacks *callbacks);
 };
 
 struct PythonFusionBasePassBridgeApi {

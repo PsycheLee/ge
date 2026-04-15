@@ -12,8 +12,10 @@
 #define CANN_GRAPH_ENGINE_PYTHON_FUSION_BASE_PASS_ADAPTER_H
 
 #include <memory>
+#include <vector>
 
 #include "ge/fusion/pass/fusion_base_pass.h"
+#include "ge/fusion/pass/pattern_fusion_pass.h"
 #include "pass_registry.h"
 
 namespace ge {
@@ -22,29 +24,47 @@ using PythonFusionBasePassHolderCreateFn = void *(*)(const PythonPassDescriptor 
 using PythonFusionBasePassHolderDestroyFn = void (*)(void *holder);
 using PythonFusionBasePassRunFn = Status (*)(void *holder, GraphPtr &graph, CustomPassContext &pass_context);
 
-struct PythonFusionBasePassCallbacks {
+using PythonFusionPassPatternsFn = Status (*)(void *holder, std::vector<PatternUniqPtr> &patterns);
+using PythonFusionPassMeetRequirementsFn = bool (*)(void *holder, const std::unique_ptr<MatchResult> &match_result);
+using PythonFusionPassReplacementFn =
+    Status (*)(void *holder, const std::unique_ptr<MatchResult> &match_result, GraphUniqPtr &replacement_graph);
+
+struct PythonFusionPassCallbacks {
   PythonFusionBasePassHolderCreateFn create{nullptr};
   PythonFusionBasePassHolderDestroyFn destroy{nullptr};
   PythonFusionBasePassRunFn run{nullptr};
+  PythonFusionPassPatternsFn patterns{nullptr};
+  PythonFusionPassMeetRequirementsFn meet_requirements{nullptr};
+  PythonFusionPassReplacementFn replacement{nullptr};
 
-  bool IsValid() const {
-    return (create != nullptr) && (destroy != nullptr) && (run != nullptr);
+  bool IsValid(PythonPassKind kind) const {
+    if ((create == nullptr) || (destroy == nullptr)) {
+      return false;
+    }
+    switch (kind) {
+      case PythonPassKind::kFusionBase:
+        return run != nullptr;
+      case PythonPassKind::kPatternFusion:
+        return (patterns != nullptr) && (replacement != nullptr);
+      default:
+        return false;
+    }
   }
 };
 
-class PythonFusionBasePassRuntimeRegistry {
+class PythonFusionPassRuntimeRegistry {
  public:
-  static PythonFusionBasePassRuntimeRegistry &GetInstance();
+  static PythonFusionPassRuntimeRegistry &GetInstance();
 
-  bool Register(const PythonPassDescriptor &pass_desc, const PythonFusionBasePassCallbacks &callbacks);
+  bool Register(const PythonPassDescriptor &pass_desc, const PythonFusionPassCallbacks &callbacks);
   bool Unregister(const std::string &descriptor_key);
-  bool Acquire(const PythonPassDescriptor &pass_desc, PythonFusionBasePassCallbacks &callbacks);
+  bool Acquire(const PythonPassDescriptor &pass_desc, PythonFusionPassCallbacks &callbacks);
   void Release(const PythonPassDescriptor &pass_desc);
   void Clear();
 
  private:
-  PythonFusionBasePassRuntimeRegistry() = default;
-  ~PythonFusionBasePassRuntimeRegistry() = default;
+  PythonFusionPassRuntimeRegistry() = default;
+  ~PythonFusionPassRuntimeRegistry() = default;
 };
 
 class PythonFusionBasePassAdapter : public FusionBasePass {
@@ -60,10 +80,13 @@ class PythonFusionBasePassAdapter : public FusionBasePass {
   std::unique_ptr<Impl> impl_;
 };
 
-FusionBasePass *CreatePythonFusionBasePassAdapter();
-bool RegisterPythonFusionBasePass(const PythonPassDescriptor &pass_desc,
-                                  const PythonFusionBasePassCallbacks &callbacks);
-void ClearPythonFusionBasePassRuntimeRegistry();
+class PythonPatternFusionPassAdapter;
+
+FusionBasePass *CreatePythonPassAdapter();
+bool RegisterPythonPass(const PythonPassDescriptor &pass_desc,
+                        const PythonFusionPassCallbacks &callbacks);
+
+void ClearPythonPassRuntimeRegistry();
 }  // namespace fusion
 }  // namespace ge
 
