@@ -35,22 +35,22 @@ constexpr const char *kKernelSourceFileName = "add_custom_kernel.asc";
 constexpr const char *kCompileOptionDeviceId = "ge.exec.deviceId";
 constexpr const char *kCompileOptionJitCompile = "ge.jit_compile";
 constexpr const char *kPlatformInfoVersionGroup = "version";
-constexpr const char *kPlatformInfoShortSocVersion = "Short_SoC_Version";
-constexpr const char *kPlatformInfoShortSocVersionCompat = "Short_SoC_version";
+constexpr const char *kPlatformInfoNpuArch = "NpuArch";
+constexpr const char *kRtcNpuArchPrefix = "dav-";
 
-bool GetShortSocVersion(fe::PlatFormInfos &platform_infos, std::string &short_soc_version, const char *&matched_key) {
-  if (platform_infos.GetPlatformResWithLock(kPlatformInfoVersionGroup, kPlatformInfoShortSocVersion, short_soc_version)) {
-    matched_key = kPlatformInfoShortSocVersion;
-    return true;
+bool GetNpuArch(fe::PlatFormInfos &platform_infos, std::string &npu_arch) {
+  if (!platform_infos.GetPlatformResWithLock(kPlatformInfoVersionGroup, kPlatformInfoNpuArch, npu_arch)) {
+    npu_arch.clear();
+    return false;
   }
-  if (platform_infos.GetPlatformResWithLock(kPlatformInfoVersionGroup, kPlatformInfoShortSocVersionCompat,
-                                            short_soc_version)) {
-    matched_key = kPlatformInfoShortSocVersionCompat;
-    return true;
+  return !npu_arch.empty();
+}
+
+std::string NormalizeRtcNpuArch(const std::string &npu_arch) {
+  if (npu_arch.rfind(kRtcNpuArchPrefix, 0U) == 0U) {
+    return npu_arch;
   }
-  matched_key = nullptr;
-  short_soc_version.clear();
-  return false;
+  return std::string(kRtcNpuArchPrefix) + npu_arch;
 }
 
 graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option) {
@@ -66,16 +66,15 @@ graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::s
     std::cerr << __FILE__ << ":" << __LINE__ << " GetPlatformInfos failed, ret: " << ret << std::endl;
     return ret;
   }
-  std::string short_soc_version;
-  const char *matched_key = nullptr;
-  if (!GetShortSocVersion(platform_infos, short_soc_version, matched_key) || short_soc_version.empty()) {
+  std::string npu_arch;
+  if (!GetNpuArch(platform_infos, npu_arch)) {
     std::cerr << __FILE__ << ":" << __LINE__
-              << " failed to get short soc version from platform infos, optional soc_version: "
+              << " failed to get NpuArch from platform infos, optional soc_version: "
               << optional_infos.GetSocVersion() << std::endl;
     return GRAPH_FAILED;
   }
-  rtc_compile_option = std::string("--npu-arch=") + short_soc_version;
-  std::cout << __FILE__ << ":" << __LINE__ << " build rtc compile option from " << matched_key
+  rtc_compile_option = std::string("--npu-arch=") + NormalizeRtcNpuArch(npu_arch);
+  std::cout << __FILE__ << ":" << __LINE__ << " build rtc compile option from " << kPlatformInfoNpuArch
             << ", optional soc_version: " << optional_infos.GetSocVersion()
             << ", option: " << rtc_compile_option << std::endl;
   return GRAPH_SUCCESS;
@@ -153,13 +152,12 @@ void DumpPlatformInfos(gert::OpCompileContext *ctx) {
   }
 
   const auto core_num = platform_infos.GetCoreNum();
-  std::string short_soc_version;
-  const char *matched_key = nullptr;
-  const bool got_short_soc_version = GetShortSocVersion(platform_infos, short_soc_version, matched_key);
+  std::string npu_arch;
+  const bool got_npu_arch = GetNpuArch(platform_infos, npu_arch);
   std::cout << __FILE__ << ":" << __LINE__ << " platform_infos core_num: " << core_num
-            << ", got_short_soc_version: " << got_short_soc_version
-            << ", short_soc_version_key: " << ((matched_key == nullptr) ? "<unavailable>" : matched_key)
-            << ", short_soc_version: " << (got_short_soc_version ? short_soc_version : "<unavailable>")
+            << ", got_npu_arch: " << got_npu_arch
+            << ", npu_arch_key: " << kPlatformInfoNpuArch
+            << ", npu_arch: " << (got_npu_arch ? npu_arch : "<unavailable>")
             << std::endl;
 
   std::cout << __FILE__ << ":" << __LINE__ << " optional_infos soc_version: " << optional_infos.GetSocVersion()
