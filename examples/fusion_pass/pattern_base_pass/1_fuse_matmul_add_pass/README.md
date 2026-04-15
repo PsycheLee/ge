@@ -144,8 +144,10 @@
 ## Python Pass[v1]
 引入GE Python自定义Fusion Pass开发能力（V1），使用户可以通过纯Python编写`FusionBasePass`并通过装饰器`@register_fusion_pass`注册，GE编译器在初始化阶段自动发现并执行Python pass。
 [这里](./data/test_python_pass.py)演示了一个使用纯Python实现的Pass实现与注册sample，
-其中设置并获取了`PassContext`中的pass名称，打印了graph对象后设置并获取了图属性。按如下步骤执行（临时条件要求run包编译与执行sample的Python版本一致）：
+其中设置并获取了`PassContext`中的pass名称，打印了graph对象后设置并获取了图属性。按如下步骤执行
 
+> - run包编译与执行sample的Python版本一致（临时要求）
+> - 已安装图编译流程的相关Python库（attrs、decorator、sympy、numpy、psutil、scipy）
 1. 确定whl包位置，例如`path_to_whl/ge_py-0.0.1-py3-none-any.whl`
   ```bash
    find ${INSTALL_PATH} -name ge_py-0.0.1-py3-none-any.whl

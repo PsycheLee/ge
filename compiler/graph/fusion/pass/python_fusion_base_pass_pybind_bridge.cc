@@ -252,6 +252,7 @@ class PythonFusionBasePassPybindBridge {
     if (bridge_module_ && (!bridge_module_.is_none())) {
       return;
     }
+    py::module_ pass_native_module = py::module_::import(kPassNativeModuleName);
     bridge_module_ = py::module_::import(kBridgeModuleName);
   }
 
@@ -333,7 +334,6 @@ class PythonFusionBasePassPybindBridge {
   }
 
   py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
-    py::module_ pass_native_module = py::module_::import(kPassNativeModuleName);
     return py::cast(&pass_context, py::return_value_policy::reference);
   }
 
