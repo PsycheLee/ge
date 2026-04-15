@@ -139,6 +139,130 @@ class LoweringAndCanfuseUT : public testing::Test {
     es_graph_->SetOutput(cast3, 1);
   }
 
+  // 构建Slice包含Broadcast的测试图结构
+  void BuildSliceWithBroadcastGraph() {
+    auto data1 = es_graph_->CreateInput(0, "data1", nullptr);
+    data1.SetSymbolShape({"128", "300"});
+    auto data2 = es_graph_->CreateInput(1, "data2", nullptr);
+    data2.SetSymbolShape({"1", "1", "32"});   // 小shape会被broadcast
+    auto data3 = es_graph_->CreateInput(2, "data3", nullptr);
+    data3.SetSymbolShape({"128", "64", "32"}); // 大shape
+
+    auto slice = es::StridedSliceD(data1, {0, 0}, {128, 64}, {1, 1});
+    slice.SetSymbolShape({"128", "64"});
+
+    // Mul会产生broadcast: {1,1,32} -> {128,64,32}
+    // lowering时slice和mul可能融合到同一个AscBackend，slice后接显式broadcast ascir节点
+    auto mul = es::Mul(data2, data3);
+    mul.SetSymbolShape({"128", "64", "32"});
+
+    auto expand_axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
+    expand_axis.SetSymbolShape({"1"});
+    auto expand = es::ExpandDims(slice, expand_axis);
+    expand.SetSymbolShape({"128", "64", "1"});
+
+    auto scalar = CreateConst(*es_graph_, ge::DT_FLOAT, {1}, std::vector<float>{1.23});
+    scalar.SetSymbolShape({"1"});
+    auto add = es::Add(mul, scalar);
+    add.SetSymbolShape({"128", "64", "32"});
+    auto sqrt = es::Sqrt(add);
+    sqrt.SetSymbolShape({"128", "64", "32"});
+
+    auto div = es::Div(expand, sqrt);
+    div.SetSymbolShape({"128", "64", "32"});
+
+    auto data4 = es_graph_->CreateInput(3, "data4", nullptr);
+    data4.SetSymbolShape({"128", "64", "32"});
+    auto sub = es::Sub(div, data4);
+    sub.SetSymbolShape({"128", "64", "32"});
+
+    auto prod = es::ReduceProdD(sub, {1});
+    prod.SetSymbolShape({"128", "1", "32"});
+    es_graph_->SetOutput(prod, 0);
+  }
+
+  // 检查Load节点是否有slice view op信息（通过offset判断）
+  bool CheckLoadHasSliceOffset(const ge::NodePtr &sub_node) const {
+    auto node_attr = sub_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+    if (node_attr == nullptr || node_attr->ir_attr == nullptr) {
+      return false;
+    }
+    auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(node_attr->ir_attr.get());
+    if (load_attr == nullptr) {
+      return false;
+    }
+    Expression offset;
+    if (load_attr->GetOffset(offset) == GRAPH_SUCCESS) {
+      return (offset != Symbol(0) && offset != Symbol(""));
+    }
+    return false;
+  }
+
+  // 检查Load节点是否有slice view op信息（通过strides判断）
+  bool CheckLoadHasSliceStrides(const ge::NodePtr &sub_node) const {
+    auto out_anchor = sub_node->GetOutDataAnchor(0);
+    if (out_anchor == nullptr) {
+      return false;
+    }
+    auto tensor_attr = AscTensorAttr::GetTensorAttrPtr(*out_anchor);
+    if (tensor_attr == nullptr) {
+      return false;
+    }
+    for (size_t i = 0; i < tensor_attr->strides.size(); ++i) {
+      if (BackendUtils::IsEq(tensor_attr->strides[i], Symbol(1)) == false &&
+          tensor_attr->strides[i].IsValid()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // 验证AscIr子图中是否包含Broadcast和Slice节点
+  bool VerifySliceAndBroadcastInAscIr(const ComputeGraphPtr &cg, bool &found_broadcast_node,
+                                       bool &found_slice_load_node) const {
+    for (const auto &node : cg->GetDirectNode()) {
+      if (node->GetType() != kAscBackendType) {
+        continue;
+      }
+      auto attr = GetOrCreateAutoFuseAttrs(node->GetOpDesc());
+      if (attr == nullptr || attr->GetAscGraph() == nullptr) {
+        continue;
+      }
+      auto sub_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
+      if (sub_graph == nullptr) {
+        continue;
+      }
+      for (const auto &sub_node : sub_graph->GetDirectNode()) {
+        // 检查是否有显式Broadcast节点
+        if (sub_node->GetType() == att::kBroadcast) {
+          found_broadcast_node = true;
+        }
+        // 检查是否有Slice类型节点
+        if (sub_node->GetType() == kSliceType) {
+          found_slice_load_node = true;
+        }
+        // 检查Load节点是否有slice信息
+        if (sub_node->GetType() == att::kLoad) {
+          if (CheckLoadHasSliceOffset(sub_node) || CheckLoadHasSliceStrides(sub_node)) {
+            found_slice_load_node = true;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  // 统计AscBackend节点数量
+  size_t CountAscBackendNodes(const ComputeGraphPtr &cg) const {
+    size_t count = 0;
+    for (const auto &node : cg->GetDirectNode()) {
+      if (node->GetType() == kAscBackendType) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   void PrintComputeGraphNodes(const ComputeGraphPtr &cg) {
     for (const auto &node : cg->GetAllNodes()) {
       std::cout << "Node: " << node->GetName() << ", Type: " << node->GetType() << std::endl;
@@ -1444,46 +1568,7 @@ TEST_F(LoweringAndCanfuseUT, ReluCastReshapeMultiRefConcat) {
 // 关键：在lowering阶段，slice和含有broadcast的节点融合到同一个AscBackend
 // 导致slice后边接了显式的broadcast ascir节点
 TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
-  [this]() {
-    auto data1 = es_graph_->CreateInput(0, "data1", nullptr);
-    data1.SetSymbolShape({"128", "300"});
-    auto data2 = es_graph_->CreateInput(1, "data2", nullptr);
-    data2.SetSymbolShape({"1", "1", "32"});   // 小shape会被broadcast
-    auto data3 = es_graph_->CreateInput(2, "data3", nullptr);
-    data3.SetSymbolShape({"128", "64", "32"}); // 大shape
-
-    auto slice = es::StridedSliceD(data1, {0, 0}, {128, 64}, {1, 1});
-    slice.SetSymbolShape({"128", "64"});
-
-    // Mul会产生broadcast: {1,1,32} -> {128,64,32}
-    // lowering时slice和mul可能融合到同一个AscBackend，slice后接显式broadcast ascir节点
-    auto mul = es::Mul(data2, data3);
-    mul.SetSymbolShape({"128", "64", "32"});
-
-    auto expand_axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
-    expand_axis.SetSymbolShape({"1"});
-    auto expand = es::ExpandDims(slice, expand_axis);
-    expand.SetSymbolShape({"128", "64", "1"});
-
-    auto scalar = CreateConst(*es_graph_, ge::DT_FLOAT, {1}, std::vector<float>{1.23});
-    scalar.SetSymbolShape({"1"});
-    auto add = es::Add(mul, scalar);
-    add.SetSymbolShape({"128", "64", "32"});
-    auto sqrt = es::Sqrt(add);
-    sqrt.SetSymbolShape({"128", "64", "32"});
-
-    auto div = es::Div(expand, sqrt);
-    div.SetSymbolShape({"128", "64", "32"});
-
-    auto data4 = es_graph_->CreateInput(3, "data4", nullptr);
-    data4.SetSymbolShape({"128", "64", "32"});
-    auto sub = es::Sub(div, data4);
-    sub.SetSymbolShape({"128", "64", "32"});
-
-    auto prod = es::ReduceProdD(sub, {1});
-    prod.SetSymbolShape({"128", "1", "32"});
-    es_graph_->SetOutput(prod, 0);
-  }();
+  BuildSliceWithBroadcastGraph();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
@@ -1497,79 +1582,20 @@ TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
   // 校验AscIr子图中的节点结构：slice表示为非连续strides的Load，broadcast显式表示为Broadcast节点
   bool found_broadcast_node = false;
   bool found_slice_load_node = false;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      auto attr = GetOrCreateAutoFuseAttrs(node->GetOpDesc());
-      if (attr == nullptr || attr->GetAscGraph() == nullptr) {
-        continue;
-      }
-      auto sub_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
-      if (sub_graph == nullptr) {
-        continue;
-      }
-      for (const auto &sub_node : sub_graph->GetDirectNode()) {
-        // 检查是否有显式Broadcast节点
-        if (sub_node->GetType() == att::kBroadcast) {
-          found_broadcast_node = true;
-        }
-        // 检查是否有Slice类型节点或含slice view op信息的Load节点
-        if (sub_node->GetType() == kSliceType) {
-          found_slice_load_node = true;
-        }
-        if (sub_node->GetType() == att::kLoad) {
-          // 方式1: 检查Load节点的offset不为0（表示slice有起始偏移）
-          auto node_attr = sub_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-          if (node_attr != nullptr && node_attr->ir_attr != nullptr) {
-            auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(node_attr->ir_attr.get());
-            if (load_attr != nullptr) {
-              Expression offset;
-              if (load_attr->GetOffset(offset) == GRAPH_SUCCESS) {
-                if (offset != Symbol(0) && offset != Symbol("")) {
-                  found_slice_load_node = true;
-                }
-              }
-            }
-          }
-          // 方式2: 检查Load节点输出tensor的strides是否有非1值（表示slice view op）
-          auto out_anchor = sub_node->GetOutDataAnchor(0);
-          if (out_anchor != nullptr) {
-            auto tensor_attr = AscTensorAttr::GetTensorAttrPtr(*out_anchor);
-            if (tensor_attr != nullptr) {
-              for (size_t i = 0; i < tensor_attr->strides.size(); ++i) {
-                if (BackendUtils::IsEq(tensor_attr->strides[i], Symbol(1)) == false &&
-                    tensor_attr->strides[i].IsValid()) {
-                  found_slice_load_node = true;
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  VerifySliceAndBroadcastInAscIr(cg, found_broadcast_node, found_slice_load_node);
   // 校验：在包含broadcast的场景中，应该能找到显式Broadcast节点和slice相关节点
   EXPECT_TRUE(found_broadcast_node);
   EXPECT_TRUE(found_slice_load_node);
 
   // 记录融合前AscBackend节点数
-  size_t asc_backend_count_before = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_before++;
-    }
-  }
+  size_t asc_backend_count_before = CountAscBackendNodes(cg);
 
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
 
   // 记录融合后AscBackend节点数，验证融合效果
-  size_t asc_backend_count_after = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_after++;
-    }
-  }
+  size_t asc_backend_count_after = CountAscBackendNodes(cg);
   // 融合后AscBackend节点数应该减少或保持不变
   EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
 
