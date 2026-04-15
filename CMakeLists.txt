@@ -549,11 +549,9 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
         add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump	 
                 reader_writer udf_profiling flow_func built_in_flowfunc udf_executor) 
         add_dependencies(dflow-executor version_dflow-executor_info)
-        if (DEFINED ENV{TOOLCHAIN_DIR} AND ENABLE_BUILD_DEVICE)
-            message(STATUS $ENV{TOOLCHAIN_DIR})
-            set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
+        if (ENABLE_BUILD_DEVICE)
             set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
-            cmake_print_variables(TOOLCHAIN_DIR ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
+            cmake_print_variables(ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
             if (NOT DEFINED TOP_DIR)
                 set(TOP_DIR ${CMAKE_SOURCE_DIR})
                 message(STATUS "TOP_DIR is not exists, set it to ${CMAKE_SOURCE_DIR}")
@@ -564,7 +562,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                     BINARY_DIR ${CMAKE_BINARY_DIR}/device_build
                     CMAKE_ARGS
                     -DTOP_DIR=${TOP_DIR}
-                    -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
+                    -DTOOLCHAIN_DIR=${ASCEND_INSTALL_PATH}/toolkit/toolchain/hcc
                     -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
                     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
                     -DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}
@@ -579,8 +577,6 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                     -DVERSION_INFO=${VERSION_INFO}
                     BUILD_ALWAYS TRUE)
             add_dependencies(dflow-executor udf_device)
-        else ()
-            message(WARNING "ENV TOOLCHAIN_DIR is not defined, can't build udf device pkg!!!")
         endif ()
         
         include(cmake/package.cmake)
