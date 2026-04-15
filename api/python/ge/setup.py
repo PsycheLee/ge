@@ -23,13 +23,5 @@ setup(
         'ge.es.plugins': [
         ],
     },
-    install_requires=[
-        "attrs",
-        "decorator",
-        "sympy",
-        "numpy",
-        "psutil",
-        "scipy",
-    ],
     ext_modules=[]
 )

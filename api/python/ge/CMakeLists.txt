@@ -22,12 +22,12 @@ add_custom_command(
          && cp -r ${CMAKE_CURRENT_SOURCE_DIR}/MANIFEST.in ${CMAKE_CURRENT_BINARY_DIR}/wheel/
          && cp -r ${CMAKE_CURRENT_SOURCE_DIR}/ge ${CMAKE_CURRENT_BINARY_DIR}/wheel/
          && cp $<TARGET_FILE:graph_wrapper> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/_capi/
-         && cp $<TARGET_FILE:ge_pass_native> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/passes/
+         && cp $<TARGET_FILE:_ge_pass_native> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/passes/
          && cd ${CMAKE_CURRENT_BINARY_DIR}/wheel
          && ${HI_PYTHON} setup.py bdist_wheel >/dev/null
          && cp -f dist/ge_py-0.0.1-py3-none-any.whl ${CMAKE_CURRENT_BINARY_DIR}/
          && echo "Build ge-py wheel package end"
-         DEPENDS eager_style_graph_builder_base ge_api_c_wrapper ge_pass_native ${GE_API_C_WRAPPER}
+         DEPENDS eager_style_graph_builder_base ge_api_c_wrapper _ge_pass_native ${GE_API_C_WRAPPER}
  )
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl ${INSTALL_OPTIONAL}
         DESTINATION ${INSTALL_LIBRARY_DIR}

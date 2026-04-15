@@ -46,7 +46,7 @@ std::string GetOptionValueWrapper(CustomPassContext &context, const std::string 
 }
 }
 
-PYBIND11_MODULE(ge_pass_native, m) {
+PYBIND11_MODULE(_ge_pass_native, m) {
   py::class_<CustomPassContext>(m, "PassContext")
       .def("get_pass_name", [](CustomPassContext &context) -> std::string {
         return AscendStringToString(context.GetPassName());
