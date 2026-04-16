@@ -24,7 +24,7 @@ namespace ge {
 namespace {
 const std::string kConstantFoldingName = "libconstant_folding_ops.so";
 const std::string kOpsHostCpuName = "libops_host_cpu.so";
-const std::string kOpsHostCpuNameNew = "compiler/lib64/libops_host_cpu.so";
+const std::string kAicpuConstFoldingName = "lib64/libaicpu_const_folding.so";
 
 Status GetDataNumber(const GeTensorDesc &out_desc, uint64_t &data_num) {
   int64_t num_size = out_desc.GetShape().IsScalar() ? 1 : out_desc.GetShape().GetShapeSize();
@@ -94,7 +94,7 @@ HostCpuEngine &HostCpuEngine::GetInstance() {
   return instance;
 }
 
-ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
+ge::Status HostCpuEngine::LoadAicpuConstFoldingSo() {
   const char_t *path_env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ASCEND_AICPU_PATH, path_env);
   if (path_env != nullptr) {
@@ -102,9 +102,9 @@ ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
     if (path[path.size() - 1] != '/') {
       (void)path.append("/");
     }
-    std::string ops_host_cpu_name_new = path + kOpsHostCpuNameNew;
-    if (GetEngineRealPath(ops_host_cpu_name_new) == SUCCESS) {
-      if (LoadLib(ops_host_cpu_name_new) == SUCCESS) {
+    std::string aicpu_const_folding_name = path + kAicpuConstFoldingName;
+    if (GetEngineRealPath(aicpu_const_folding_name) == SUCCESS) {
+      if (LoadLib(aicpu_const_folding_name, true) == SUCCESS) {
         return SUCCESS;
       }
     }
@@ -126,7 +126,7 @@ ge::Status HostCpuEngine::Initialize(const std::string &path_base) {
     (void)LoadLib(constant_folding_name);
   }
 
-  if (LoadOpsHostCpuNew() != SUCCESS) {
+  if (LoadAicpuConstFoldingSo() != SUCCESS) {
     std::string ops_host_cpu_name = lib_dir + "/" + kOpsHostCpuName;
     if (GetEngineRealPath(constant_folding_name) == SUCCESS) {
       (void)LoadLib(ops_host_cpu_name);
@@ -254,7 +254,7 @@ Status HostCpuEngine::Run(const NodePtr &node, HostCpuOp &kernel, const std::vec
   return SUCCESS;
 }
 
-Status HostCpuEngine::LoadLib(const std::string &lib_path) {
+Status HostCpuEngine::LoadLib(const std::string &lib_path, bool require_init) {
   GELOGI("To invoke dlopen on lib: %s", lib_path.c_str());
   constexpr uint32_t open_flag = static_cast<uint32_t>(MMPA_RTLD_NOW) | static_cast<uint32_t>(MMPA_RTLD_GLOBAL);
   auto handle = mmDlopen(lib_path.c_str(), static_cast<int32_t>(open_flag));
@@ -271,7 +271,14 @@ Status HostCpuEngine::LoadLib(const std::string &lib_path) {
     GELOGI("Invoke function Initialize in lib: %s", lib_path.c_str());
     if (initialize(HostCpuContext()) != SUCCESS) {
       GELOGW("Failed to invoke function Initialize in lib: %s", lib_path.c_str());
+      if (require_init) {
+        GELOGW("[Invoke][Initialize] failed. path = %s", lib_path.c_str());
+        return INTERNAL_ERROR;
+      }
     }
+  } else if (require_init) {
+    GELOGW("[Find][Initialize] symbol not found in lib: %s", lib_path.c_str());
+    return INTERNAL_ERROR;
   }
 
   GELOGI("Lib: %s has been opened", lib_path.c_str());
