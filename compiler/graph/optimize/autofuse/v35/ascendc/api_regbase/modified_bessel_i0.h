@@ -47,24 +47,39 @@ constexpr float I0_B[25] = {
     +8.04490411014108831608e-01,
 };
 
+template<typename T, int32_t iterationNum, int32_t factorLen, const float* factorList>
+__simd_callee__ inline void mainIter(MicroAPI::RegTensor<T>& p_reg, MicroAPI::RegTensor<T>& q_reg, 
+                                    MicroAPI::RegTensor<T>& const_reg, MicroAPI::RegTensor<T>& x_factor_reg,
+                                    MicroAPI::MaskReg& branch_mask) {
+    MicroAPI::RegTensor<T> iter_reg;
+
+    MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
+    MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
+    MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
+    MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
+    MicroAPI::Adds(const_reg, iter_reg, (T)factorList[factorLen - iterationNum + 1], branch_mask);
+    if constexpr (iterationNum > 2) {
+        mainIter<T, iterationNum - 1, factorLen, factorList>(p_reg, q_reg, const_reg, x_factor_reg, branch_mask);
+    }
+}
+
 template <typename T>
-__aicore__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calc_cnt) {
+__simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calc_cnt) {
     uint32_t vl_size = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeat_time = static_cast<uint16_t>(AscendC::CeilDivision(calc_cnt, vl_size));
 
-    MicroAPI::RegTensor<T> src_reg, abs_x_reg, factor_reg, x_factor_reg, const_reg, iter_reg;
-    MicroAPI::RegTensor<T> p_reg, q_reg, small_dst_reg, big_dst_reg, dst_reg, zero_reg;
+    MicroAPI::RegTensor<T> src_reg, abs_x_reg, factor_reg, x_factor_reg, const_reg;
+    MicroAPI::RegTensor<T> p_reg, q_reg, small_dst_reg, big_dst_reg, dst_reg;
     MicroAPI::MaskReg mask, branch_mask;
     
     for (uint16_t i = 0U; i < repeat_time; ++i) {
-        mask = AscendC::MicroAPI::UpdateMask<T>(calc_cnt);
+        mask = MicroAPI::UpdateMask<T>(calc_cnt);
         MicroAPI::LoadAlign(src_reg, src + i * vl_size);
 
         MicroAPI::Abs(abs_x_reg, src_reg, mask);
         MicroAPI::Compares<T, CMPMODE::LE>(branch_mask, abs_x_reg, (T)8.0, mask);
 
         // ===== Small branch: |x| <= 8.0 =====
-        MicroAPI::Duplicate(zero_reg, (T)0.0, branch_mask);
         MicroAPI::Duplicate(p_reg, (T)0.0, branch_mask);
         MicroAPI::Duplicate(q_reg, (T)0.0, branch_mask);
         // x_factor = |x|/2 - 2
@@ -72,14 +87,7 @@ __aicore__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
         MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
 
         MicroAPI::Duplicate(const_reg, I0_A[0], branch_mask);
-
-        for (uint16_t j = 1U; j < 30U; ++j) {
-            MicroAPI::Add(p_reg, q_reg, zero_reg, branch_mask);
-            MicroAPI::Add(q_reg, const_reg, zero_reg, branch_mask);
-            MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
-            MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
-            MicroAPI::Adds(const_reg, iter_reg, (T)I0_A[j], branch_mask);
-        }
+        mainIter<T, 30, 30, I0_A>(p_reg, q_reg, const_reg, x_factor_reg, branch_mask);
 
         // result_small *= exp(|x|)
         MicroAPI::Exp(factor_reg, abs_x_reg, branch_mask);
@@ -96,13 +104,7 @@ __aicore__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
         MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
 
         MicroAPI::Duplicate(const_reg, (T)I0_B[0], branch_mask);
-        for (uint16_t j = 1U; j < 25U; ++j) {
-            MicroAPI::Add(p_reg, q_reg, zero_reg, branch_mask);
-            MicroAPI::Add(q_reg, const_reg, zero_reg, branch_mask);
-            MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
-            MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
-            MicroAPI::Adds(const_reg, iter_reg, (T)I0_B[j], branch_mask);
-        }
+        mainIter<T, 25, 25, I0_B>(p_reg, q_reg, const_reg, x_factor_reg, branch_mask);
 
         // result_small *= exp(|x|) / sqrt(abs(x))
         MicroAPI::Exp(factor_reg, abs_x_reg, branch_mask);
@@ -123,9 +125,9 @@ __aicore__ inline void ModifiedBesselI0Extend(const LocalTensor<T> &dst, const L
                                            const LocalTensor<uint8_t>& sharedTmpBuffer,
                                            const uint32_t calcount) {
     static_assert(SupportType<T, float>(), "Current data type is  not supported on current device!");
-    VF_CALL<ModifiedBesselI0ImplVF<T>>((__ubuf__ T*)dst.GetPhyAddr(),
-                                        (__ubuf__ T*)src.GetPhyAddr(),
-                                        calcount);
+    ModifiedBesselI0ImplVF<T>((__ubuf__ T*)dst.GetPhyAddr(),
+                                (__ubuf__ T*)src.GetPhyAddr(),
+                                calcount);
 }
 
 #endif  // __ASCENDC_API_REGBASE_MODIFIED_BESSEL_I0_H__
