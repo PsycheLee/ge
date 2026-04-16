@@ -9,19 +9,94 @@
  */
 
 #include <gtest/gtest.h>
+#include <cstdlib>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include <fstream>
 #include "aicpu_const_folding/folding.h"
 #include "stub.h"
 
-TEST(AicpuConstFoldingUT, InitCpuConstantFoldingNew_001)
+class AicpuConstFoldingTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        const char *env = getenv("ASCEND_HOME_PATH");
+        if (env != nullptr) {
+            saved_home_path_ = env;
+            has_saved_home_path_ = true;
+        }
+    }
+    void TearDown() override {
+        if (has_saved_home_path_) {
+            setenv("ASCEND_HOME_PATH", saved_home_path_.c_str(), 1);
+        } else {
+            unsetenv("ASCEND_HOME_PATH");
+        }
+    }
+    std::string saved_home_path_;
+    bool has_saved_home_path_ = false;
+};
+
+TEST_F(AicpuConstFoldingTest, InitCpuConstantFoldingNew_Success)
 {
+    setenv("ASCEND_HOME_PATH", "/tmp", 1);
     int32_t ret = InitCpuConstantFoldingNew([]() -> ge::HostCpuOp * {
         return new (std::nothrow) ge::HostCpuTestOp();
     });
     ASSERT_EQ(ret, 0);
 }
 
-TEST(AicpuConstFoldingUT, CpuConstantFoldingComputeNew_001)
+TEST_F(AicpuConstFoldingTest, InitCpuConstantFoldingNew_NoEnvFail)
 {
+    unsetenv("ASCEND_HOME_PATH");
+    int32_t ret = InitCpuConstantFoldingNew([]() -> ge::HostCpuOp * {
+        return new (std::nothrow) ge::HostCpuTestOp();
+    });
+    ASSERT_EQ(ret, -1);
+}
+
+TEST_F(AicpuConstFoldingTest, InitCpuConstantFoldingNew_LoadSoTraversal)
+{
+    std::string tmp_dir = "/tmp/test_folding_ut_" + std::to_string(getpid());
+    std::string host_cpu_dir = tmp_dir + "/opp/built-in/op_impl/host_cpu/";
+    std::string cmd_mkdir = "mkdir -p " + host_cpu_dir;
+    ASSERT_EQ(system(cmd_mkdir.c_str()), 0);
+
+    // Create files matching lib*constant_folding_ops.so pattern
+    std::ofstream(host_cpu_dir + "libmath_constant_folding_ops.so").close();
+    std::ofstream(host_cpu_dir + "libnn_constant_folding_ops.so").close();
+    std::ofstream(host_cpu_dir + "libcv_constant_folding_ops.so").close();
+    // Create files that should NOT match the pattern
+    std::ofstream(host_cpu_dir + "libother.so").close();
+    std::ofstream(host_cpu_dir + "notlib_constant_folding_ops.so").close();
+
+    setenv("ASCEND_HOME_PATH", tmp_dir.c_str(), 1);
+    int32_t ret = InitCpuConstantFoldingNew([]() -> ge::HostCpuOp * {
+        return new (std::nothrow) ge::HostCpuTestOp();
+    });
+    // Init succeeds even if dlopen fails on empty .so files (just warns)
+    ASSERT_EQ(ret, 0);
+
+    std::string cmd_rm = "rm -rf " + tmp_dir;
+    system(cmd_rm.c_str());
+}
+
+TEST_F(AicpuConstFoldingTest, InitCpuConstantFoldingNew_PathWithTrailingSlash)
+{
+    setenv("ASCEND_HOME_PATH", "/tmp/", 1);
+    int32_t ret = InitCpuConstantFoldingNew([]() -> ge::HostCpuOp * {
+        return new (std::nothrow) ge::HostCpuTestOp();
+    });
+    ASSERT_EQ(ret, 0);
+}
+
+TEST_F(AicpuConstFoldingTest, CpuConstantFoldingComputeNew_Success)
+{
+    setenv("ASCEND_HOME_PATH", "/tmp", 1);
+    InitCpuConstantFoldingNew([]() -> ge::HostCpuOp * {
+        return new (std::nothrow) ge::HostCpuTestOp();
+    });
+
     ge::Operator op("testop");
     auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
     ge::GeTensorDesc testTensorDesc;
@@ -74,4 +149,46 @@ TEST(AicpuConstFoldingUT, CpuConstantFoldingComputeNew_001)
     outputs.emplace("testop", testTensor);
     int32_t ret = CpuConstantFoldingComputeNew(op, inputs, outputs);
     ASSERT_EQ(ret, 0);
+}
+
+TEST_F(AicpuConstFoldingTest, CpuConstantFoldingComputeNew_MissingInput)
+{
+    setenv("ASCEND_HOME_PATH", "/tmp", 1);
+    InitCpuConstantFoldingNew([]() -> ge::HostCpuOp * {
+        return new (std::nothrow) ge::HostCpuTestOp();
+    });
+
+    ge::Operator op("testop");
+    auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+    ge::GeTensorDesc testTensorDesc;
+    op_desc->AddInputDesc("input1", testTensorDesc);
+    op_desc->AddOutputDesc("output1", testTensorDesc);
+    // Deliberately not providing required input
+    std::map<std::string, const ge::Tensor> inputs;
+    std::map<std::string, ge::Tensor> outputs;
+    ge::Tensor testTensor;
+    outputs.emplace("output1", testTensor);
+    int32_t ret = CpuConstantFoldingComputeNew(op, inputs, outputs);
+    ASSERT_EQ(ret, -1);
+}
+
+TEST_F(AicpuConstFoldingTest, CpuConstantFoldingComputeNew_MissingOutput)
+{
+    setenv("ASCEND_HOME_PATH", "/tmp", 1);
+    InitCpuConstantFoldingNew([]() -> ge::HostCpuOp * {
+        return new (std::nothrow) ge::HostCpuTestOp();
+    });
+
+    ge::Operator op("testop");
+    auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+    ge::GeTensorDesc testTensorDesc;
+    op_desc->AddInputDesc("input1", testTensorDesc);
+    op_desc->AddOutputDesc("output1", testTensorDesc);
+    std::map<std::string, const ge::Tensor> inputs;
+    std::map<std::string, ge::Tensor> outputs;
+    ge::Tensor testTensor;
+    inputs.emplace("input1", testTensor);
+    // Deliberately not providing required output
+    int32_t ret = CpuConstantFoldingComputeNew(op, inputs, outputs);
+    ASSERT_EQ(ret, -1);
 }
