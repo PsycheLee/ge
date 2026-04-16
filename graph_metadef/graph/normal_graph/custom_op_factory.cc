@@ -10,6 +10,7 @@
 
 #include <map>
 #include <memory>
+#include <mutex>
 
 #include "graph/custom_op_factory.h"
 #include "debug/ge_log.h"
@@ -25,9 +26,15 @@ std::map<AscendString, std::unique_ptr<BaseCustomOp>> &GetCustomOps() {
   static std::map<AscendString, std::unique_ptr<BaseCustomOp>> custom_ops;
   return custom_ops;
 }
+
+std::mutex &GetCustomOpFactoryMutex() {
+  static std::mutex mu;
+  return mu;
+}
 }  // namespace
 
 graphStatus CustomOpFactory::RegisterCustomOpCreator(const AscendString &op_type, const BaseOpCreator &op_creator) {
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
   auto &custom_op_creators = GetCustomOpCreators();
   const auto it = custom_op_creators.find(op_type);
   if (it != custom_op_creators.cend()) {
@@ -40,6 +47,7 @@ graphStatus CustomOpFactory::RegisterCustomOpCreator(const AscendString &op_type
 }
 
 BaseCustomOp *CustomOpFactory::CreateOrGetCustomOp(const AscendString &op_type) {
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
   auto &custom_ops = GetCustomOps();
   if (const auto it = custom_ops.find(op_type); it != custom_ops.cend()) {
     GELOGD("[CUSTOM OP] custom_op %s already created .", op_type.GetString());
@@ -63,6 +71,7 @@ BaseCustomOp *CustomOpFactory::CreateOrGetCustomOp(const AscendString &op_type) 
 }
 
 graphStatus CustomOpFactory::GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops) {
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
   for (const auto &op_creator : GetCustomOpCreators()) {
     all_registered_ops.push_back(op_creator.first);
   }
@@ -70,10 +79,12 @@ graphStatus CustomOpFactory::GetAllRegisteredOps(std::vector<AscendString> &all_
 }
 
 bool CustomOpFactory::IsExistOp(const AscendString &op_type) {
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
   return GetCustomOpCreators().find(op_type) != GetCustomOpCreators().end();
 }
 
 void CustomOpFactory::Clear() {
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
   GetCustomOps().clear();
   GetCustomOpCreators().clear();
 }
