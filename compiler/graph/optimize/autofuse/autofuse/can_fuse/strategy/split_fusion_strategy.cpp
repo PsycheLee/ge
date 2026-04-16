@@ -127,8 +127,10 @@ bool CheckSplitReshapeFusion(const NodePtr &split_node, const NodePtr &reshape_n
   // 获取Split和Reshape的输出shape
   std::vector<ge::Expression> split_output_shape;
   std::vector<ge::Expression> reshape_output_shape;
-  GE_WARN_ASSERT(GetNodeSymbolicOutputShape(split_node, split_output_shape) == GRAPH_SUCCESS);
-  GE_WARN_ASSERT(GetNodeSymbolicOutputShape(reshape_node, reshape_output_shape) == GRAPH_SUCCESS);
+  GE_ASSERT_GRAPH_SUCCESS(GetNodeSymbolicOutputShape(split_node, split_output_shape),
+                          "Cannot get Split node %s output shape", split_node->GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(GetNodeSymbolicOutputShape(reshape_node, reshape_output_shape),
+                          "Cannot get Reshape node %s output shape", reshape_node->GetName().c_str());
 
   GELOGI("Checking Split %s and Reshape %s for squeeze fusion.",
          split_node->GetName().c_str(), reshape_node->GetName().c_str());
