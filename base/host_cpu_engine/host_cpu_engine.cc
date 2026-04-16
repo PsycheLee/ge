@@ -24,7 +24,7 @@ namespace ge {
 namespace {
 const std::string kConstantFoldingName = "libconstant_folding_ops.so";
 const std::string kOpsHostCpuName = "libops_host_cpu.so";
-const std::string kOpsHostCpuNameNew = "compiler/lib64/libops_host_cpu.so";
+const std::string kAicpuConstFoldingName = "compiler/lib64/libaicpu_const_folding.so";
 
 Status GetDataNumber(const GeTensorDesc &out_desc, uint64_t &data_num) {
   int64_t num_size = out_desc.GetShape().IsScalar() ? 1 : out_desc.GetShape().GetShapeSize();
@@ -94,7 +94,7 @@ HostCpuEngine &HostCpuEngine::GetInstance() {
   return instance;
 }
 
-ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
+ge::Status HostCpuEngine::LoadAicpuConstFoldingSo() {
   const char_t *path_env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ASCEND_AICPU_PATH, path_env);
   if (path_env != nullptr) {
@@ -102,9 +102,9 @@ ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
     if (path[path.size() - 1] != '/') {
       (void)path.append("/");
     }
-    std::string ops_host_cpu_name_new = path + kOpsHostCpuNameNew;
-    if (GetEngineRealPath(ops_host_cpu_name_new) == SUCCESS) {
-      if (LoadLib(ops_host_cpu_name_new) == SUCCESS) {
+    std::string aicpu_const_folding_name = path + kAicpuConstFoldingName;
+    if (GetEngineRealPath(aicpu_const_folding_name) == SUCCESS) {
+      if (LoadLib(aicpu_const_folding_name) == SUCCESS) {
         return SUCCESS;
       }
     }
@@ -126,7 +126,7 @@ ge::Status HostCpuEngine::Initialize(const std::string &path_base) {
     (void)LoadLib(constant_folding_name);
   }
 
-  if (LoadOpsHostCpuNew() != SUCCESS) {
+  if (LoadAicpuConstFoldingSo() != SUCCESS) {
     std::string ops_host_cpu_name = lib_dir + "/" + kOpsHostCpuName;
     if (GetEngineRealPath(constant_folding_name) == SUCCESS) {
       (void)LoadLib(ops_host_cpu_name);
