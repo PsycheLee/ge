@@ -23,9 +23,10 @@ include_directories(${ASCEND_INSTALL_PATH}/pkg_inc/aicpu)
 
 file(GLOB_RECURSE REGISTER_UT_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/ut/register/*.cc" )
 file(GLOB_RECURSE UTILS_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/ut/graph/common/*.cc" )
+file(GLOB_RECURSE FAKER_SRCS CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/depends/faker/*.cc")
 
 add_executable(ut_register
-    ${REGISTER_UT_FILES} ${UTILS_FILES}
+    ${REGISTER_UT_FILES} ${UTILS_FILES} ${FAKER_SRCS}
 )
 add_compile_definitions(CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\")
 target_compile_options(ut_register PRIVATE
