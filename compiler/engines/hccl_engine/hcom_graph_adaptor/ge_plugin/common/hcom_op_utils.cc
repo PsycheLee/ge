@@ -81,7 +81,10 @@ HcclResult HcomOpUtils::GetGroup(const ge::OpDescPtr &opDescPtr, std::string &gr
                            HCOM_ERROR_CODE(HCCL_E_PARA)),
                 HCCL_E_PARA);
   } else {
-    group = HCCL_WORLD_GROUP;
+    CHK_RET(GetHcclCommNameFromConfig(group));
+    if (group.empty()) {
+      group = HCCL_WORLD_GROUP;
+    }
   }
   HCCL_DEBUG("get group name[%s] success.", group.c_str());
   return HCCL_SUCCESS;
@@ -558,7 +561,10 @@ HcclResult HcomOpUtils::GetGroupFromOpDesc(const ge::OpDescPtr &op, std::string 
                            HCOM_ERROR_CODE(HCCL_E_PARA)),
                 HCCL_E_PARA);
   } else {
-    sGroup = HCCL_WORLD_GROUP;
+    CHK_RET(GetHcclCommNameFromConfig(sGroup));
+    if (sGroup.empty()) {
+      sGroup = HCCL_WORLD_GROUP;
+    }
   }
   HCCL_INFO("get group name[%s] success.", sGroup.c_str());
   return HCCL_SUCCESS;
@@ -838,6 +844,23 @@ HcclResult HcomOpUtils::GetTaskNumFromCrackSize(const ge::Node &node, u32 tensor
   }
   if (crackSizeBigger32) {
     taskNum++;
+  }
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpUtils::GetHcclCommNameFromConfig(std::string &commName) {
+  commName.clear();
+  string clusterConfig;
+  if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG, clusterConfig) == ge::GRAPH_SUCCESS) {
+    nlohmann::json clusterConfigJson;
+    HcclResult ret = SalParseInformation(clusterConfigJson, clusterConfig);
+    if (ret != HCCL_SUCCESS) {
+      HCCL_ERROR("[GetHcclCommNameFromConfig] parse cluster config failed, ret[%d]", ret);
+      return ret;
+    }
+    auto &commConfig = clusterConfigJson["HcclCommConfig"];
+    commName = commConfig["hcclCommName"].get<std::string>();
+    HCCL_DEBUG("get hccl comm name from config: %s", commName.c_str());
   }
   return HCCL_SUCCESS;
 }
