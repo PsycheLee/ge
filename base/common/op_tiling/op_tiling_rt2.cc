@@ -70,7 +70,7 @@ const std::string kMatMulSubgraphName = "matmul_subgraph";
 const std::string kConvSubgraphName = "conv_subgraph";
 const std::string kMatMulNodeType = "MatMulV3";
 const std::string kMatMulBatchMatmulNodeType = "BatchMatMulV3";
-const std::string kConv2DNodeType = "Conv2D";
+const std::string kConv2DNodeType = "Conv2DV2";
 constexpr int32_t kSocVersionLen = 50;
 
 gert::KernelContextHolder BuildTilingParseContextHolder(const ge::OpDescPtr &op_desc, const char_t * const compile_info,
