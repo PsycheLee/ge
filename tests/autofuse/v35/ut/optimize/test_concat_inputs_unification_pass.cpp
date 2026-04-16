@@ -51,6 +51,24 @@ class ConcatInputUnificationPassTest : public ::testing::Test {
     return graph_builder.Build();
   }
 
+  static AscGraph BuildGraphShareInput() {
+    const ge::Expression s0 = ge::Symbol(16);
+    const ge::Expression s1 = ge::Symbol(17);
+    auto s2 = s1 * Symbol(4);
+    ge::testing::AscGraphBuilder graph_builder("test_graph");
+    std::vector<std::string> concat_inputs;
+    graph_builder.Loops({s0, s2})
+        .Data("data_0", static_cast<int64_t>(0), ge::DT_FLOAT16)
+        .Data("data_1", static_cast<int64_t>(1), ge::DT_FLOAT16)
+        .Load("load_0", "data_0", {s0, s1}, {s1, ge::sym::kSymbolOne})
+        .Load("load_1", "data_1", {s0, s1}, {s1, ge::sym::kSymbolOne})
+        .Abs("abs_0", "load_1")
+        .Concat("concat_0", {"load_0", "abs_0", "load_0", "abs_0"})
+        .Store("store", "concat_0")
+        .Output("out", "store");
+    return graph_builder.Build();
+  }
+
   static AscGraph Build2InputGraph(const ge::Expression &s0, const ge::Expression &s1, DataType dtype = ge::DT_FLOAT16) {
     const std::vector<bool> inputs_is_load{true, false};
     return BuildGraph(s0, s1, inputs_is_load, dtype);
@@ -84,5 +102,11 @@ TEST_F(ConcatInputUnificationPassTest, AllInputsIsLoad) {
   std::vector<::ascir::ImplGraph> graphs{graph};
   EXPECT_EQ(ConcatInputUnificationPass::Run(graphs), ge::SUCCESS);
   EXPECT_TRUE(graphs[0].FindNode("ub_cpy_load0") == nullptr);
+}
+
+TEST_F(ConcatInputUnificationPassTest, InputShared) {
+  const auto graph = BuildGraphShareInput();
+  std::vector<::ascir::ImplGraph> graphs{graph};
+  EXPECT_EQ(ConcatInputUnificationPass::Run(graphs), ge::SUCCESS);
 }
 }  // namespace schedule
