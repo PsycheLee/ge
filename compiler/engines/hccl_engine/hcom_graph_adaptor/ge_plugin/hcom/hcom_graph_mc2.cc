@@ -36,7 +36,7 @@ bool HcomGetGroupsByOpDesc(const ge::OpDescPtr &opdesc, std::vector<std::string>
 }
 
 u32 HcomGetTilingVersionByOpDesc(const ge::OpDescPtr &opdesc, std::string &tilingData) {
-  const auto tiling = opdesc->GetExtAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_OP_RUN_INFO);
+  const auto tiling = opdesc->GetAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_OP_RUN_INFO);
   if (tiling == nullptr || *tiling == nullptr) {
     HCCL_WARNING("Failed to get tiling info of op %s.", opdesc->GetName().c_str());
     return 0U;
@@ -54,7 +54,7 @@ u32 HcomGetTilingVersionByOpDesc(const ge::OpDescPtr &opdesc, std::string &tilin
 }
 
 rtStream_t HcomGetStreamByOpDesc(const ge::OpDescPtr &opdesc) {
-  const auto rtList = opdesc->TryGetExtAttr<std::shared_ptr<std::vector<void *>>>("_rt_resource_list", nullptr);
+  const auto rtList = opdesc->TryGetAttr<std::shared_ptr<std::vector<void *>>>("_rt_resource_list", nullptr);
   if (rtList == nullptr) {
     HCCL_ERROR("Failed to get rt list of op %s.", opdesc->GetName().c_str());
     return nullptr;
