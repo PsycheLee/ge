@@ -1325,19 +1325,15 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
-    AscNodeInputs compare_inputs = node.inputs;
-    for (const auto &out_node : node.GetOutNodes()) {
-      AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
-      if (((out_node->GetType() == "Where") || (out_node->GetType() == "Select")) &&
-          (compare_inputs[0].attr.dtype == where_inputs[1].attr.dtype)) {
-        continue;
-      }
-      return false;
-    }
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
-    return true;
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
+        return true;
+      }
+    }
+    return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -1388,16 +1384,12 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
-    AscNodeInputs compare_inputs = node.inputs;
     for (const auto &out_node : node.GetOutNodes()) {
-      AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
-      if (((out_node->GetType() == "Where") || (out_node->GetType() == "Select")) &&
-          (compare_inputs[0].attr.dtype == where_inputs[1].attr.dtype)) {
-        continue;
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
+        return true;
       }
-      return false;
     }
-    return true;
+    return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -1458,11 +1450,8 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "MicroCompareApiCall";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    AscNodeInputs compare_inputs = node.inputs;
     for (const auto &out_node : node.GetOutNodes()) {
-      AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
-      if (((out_node->GetType() == "Where") || (out_node->GetType() == "Select")) &&
-          (compare_inputs[0].attr.dtype == where_inputs[1].attr.dtype)) {
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
         continue;
       }
       return false;
@@ -1514,22 +1503,18 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "GT";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    AscNodeInputs compare_inputs = node.inputs;
-    for (const auto &out_node : node.GetOutNodes()) {
-      AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
-      if (((out_node->GetType() == "Select") || (out_node->GetType() == "Where")) &&
-          (compare_inputs[0].attr.dtype == where_inputs[1].attr.dtype)) {
-        continue;
-      }
-      return false;
-    }
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
-    return true;
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
+        return true;
+      }
+    }
+    return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -1577,11 +1562,8 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
-    AscNodeInputs compare_inputs = node.inputs;
     for (const auto &out_node : node.GetOutNodes()) {
-      AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
-      if (((out_node->GetType() == "Where") || (out_node->GetType() == "Select")) &&
-          (compare_inputs[0].attr.dtype == where_inputs[1].attr.dtype)) {
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
         continue;
       }
       return false;
@@ -1630,19 +1612,15 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
-    AscNodeInputs compare_inputs = node.inputs;
-    for (const auto &out_node : node.GetOutNodes()) {
-      AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
-      if (((out_node->GetType() == "Where") || (out_node->GetType() == "Select")) &&
-          (compare_inputs[0].attr.dtype == where_inputs[1].attr.dtype)) {
-        continue;
-      }
-      return false;
-    }
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
-    return true;
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
+        return true;
+      }
+    }
+    return false;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -2107,19 +2085,10 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
       return false;
     }
     auto in_node = std::dynamic_pointer_cast<ge::AscNode>(node.GetInDataNodes().at(0));
-    // 当前节点的第一个输入节点必须是比较算子
+    // 当前节点的第一个输入节点可以是比较算子或Load算子
     if (in_node->GetType() != "Ge" && in_node->GetType() != "Eq" && in_node->GetType() != "Ne" &&
-        in_node->GetType() != "Le" && in_node->GetType() != "Lt" && in_node->GetType() != "Gt") {
-      return false;
-    }
-    AscNodeInputs compare_inputs = in_node->inputs;
-    // 当前节点的第一个输入节点的所有输出节点必须全部是Where算子或Select算子，并且输入tensor类型和compare算子一致
-    for (const auto &out_node : in_node->GetOutNodes()) {
-      AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
-      if (((out_node->GetType() == "Where") || (out_node->GetType() == "Select")) &&
-          (compare_inputs[0].attr.dtype == where_inputs[1].attr.dtype)) {
-        continue;
-      }
+        in_node->GetType() != "Le" && in_node->GetType() != "Lt" && in_node->GetType() != "Gt" &&
+        in_node->GetType() != "Load") {
       return false;
     }
     return true;
@@ -2168,21 +2137,22 @@ class SelectAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
-    auto in_node = node.GetInDataNodes().at(0);
-    // 当前节点的第一个输入节点必须是比较算子
+    auto in_node = std::dynamic_pointer_cast<ge::AscNode>(node.GetInDataNodes().at(0));
+    // 当前节点的第一个输入节点可以是比较算子或Load算子
     if (in_node->GetType() != "Lt" && in_node->GetType() != "Eq" && in_node->GetType() != "Ne" &&
-        in_node->GetType() != "Le" && in_node->GetType() != "Ge" && in_node->GetType() != "Gt") {
+        in_node->GetType() != "Le" && in_node->GetType() != "Ge" && in_node->GetType() != "Gt" &&
+        in_node->GetType() != "Load") {
       return false;
     }
-    AscNodeInputs compare_inputs = std::dynamic_pointer_cast<ge::AscNode>(in_node)->inputs;
-    // 当前节点的第一个输入节点的所有输出节点必须全部是Where算子或Select算子，并且输入tensor类型和compare算子一致
-    for (const auto &out_node : in_node->GetOutNodes()) {
-      AscNodeInputs where_inputs = std::dynamic_pointer_cast<ge::AscNode>(out_node)->inputs;
-      if (((out_node->GetType() == "Where") || (out_node->GetType() == "Select")) &&
-          (compare_inputs[0].attr.dtype == where_inputs[1].attr.dtype)) {
-        continue;
+    // 如果是compare算子，继续检查原有条件（去掉dtype匹配限制）
+    if (in_node->GetType() != "Load") {
+      // 当前节点的第一个输入节点的所有输出节点必须全部是Where算子或Select算子
+      for (const auto &out_node : in_node->GetOutNodes()) {
+        if ((out_node->GetType() == "Where") || (out_node->GetType() == "Select") || (out_node->GetType() == "Store")) {
+          continue;
+        }
+        return false;
       }
-      return false;
     }
     return true;
   }
