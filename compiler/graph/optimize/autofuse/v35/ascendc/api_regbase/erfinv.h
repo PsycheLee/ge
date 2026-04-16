@@ -209,7 +209,7 @@ __aicore__ inline void Erfinv(
     LocalTensor<uint8_t> sharedTmpBuffer;
     bool ans = PopStackBuffer<uint8_t, TPosition::LCM>(sharedTmpBuffer);
     ASCENDC_ASSERT((ans), { KERNEL_LOG(KERNEL_ERROR, "PopStackBuffer Error!"); });
-    ErfinvImpl<T, isReuseSource>(dstTensor, srcTensor, sharedTmpBuffer, calCount);
+    Erfinv<T, isReuseSource>(dstTensor, srcTensor, sharedTmpBuffer, calCount);
 }
 
 } // namespace AscendC
