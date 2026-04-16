@@ -132,7 +132,7 @@ bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes,
     if (!AutofuseUtils::IsCubeNodeType(asc_node)) {
       continue;
     }
-    if (asc_node->GetType() == kConv2DType || asc_node->GetType() == kConv2DBias) {
+    if (asc_node->GetType() == "Conv2D" || asc_node->GetType() == "Conv2DBias") {
       has_conv = true;
       cube_real_inputs = asc_node->GetInNodes().size();
       break;
