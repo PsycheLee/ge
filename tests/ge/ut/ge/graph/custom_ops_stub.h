@@ -12,7 +12,7 @@
 #define GE_CUSTOM_OPS_STUB_H
 #include "graph/custom_op.h"
 using namespace ge;
-class MyCustomOp : public ge::EagerExecuteOp {
+class MyCustomOp : public EagerExecuteOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
