@@ -56,3 +56,9 @@ target_link_libraries(ge_runtime_stub PRIVATE
         Boost::boost
         ascendcl_stub
         )
+
+add_dependencies(ge_runtime_stub
+        gert_op_impl2
+        autofuse_stub
+        slice_autofuse_stub
+)

@@ -70,6 +70,12 @@ target_link_libraries(ut_register
     ge_runtime_stub
 )
 
+add_dependencies(ut_register
+    gert_op_impl2
+    autofuse_stub
+    slice_autofuse_stub
+)
+
 target_include_directories(ut_register PRIVATE
     ${GE_METADEF_TEST_DIR}/ut/graph/common
     ${AIR_CODE_DIR}/inc/graph_metadef/external
