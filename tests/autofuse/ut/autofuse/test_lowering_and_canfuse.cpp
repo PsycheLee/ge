@@ -1599,8 +1599,8 @@ TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
 
   // 记录融合后AscBackend节点数，验证融合效果
   size_t asc_backend_count_after = CountAscBackendNodes(cg);
-  // 融合后AscBackend节点数应该减少或保持不变
-  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+  // 禁止融合：AscBackend节点数应保持不变
+  EXPECT_EQ(asc_backend_count_after, asc_backend_count_before);
 
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
@@ -1644,26 +1644,16 @@ TEST_F(LoweringAndCanfuseUT, SliceToNodeWithBroadcastNotDirectlyConnected) {
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
 
   // 记录融合前AscBackend节点数
-  size_t asc_backend_count_before = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_before++;
-    }
-  }
+  size_t asc_backend_count_before = CountAscBackendNodes(cg);
 
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
 
   // 记录融合后AscBackend节点数，验证融合效果
-  size_t asc_backend_count_after = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_after++;
-    }
-  }
-  // 融合后AscBackend节点数应该减少或保持不变
-  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+  size_t asc_backend_count_after = CountAscBackendNodes(cg);
+  // 允许融合：AscBackend节点数应减少1个
+  EXPECT_EQ(asc_backend_count_after, asc_backend_count_before - 1);
 
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
@@ -1703,26 +1693,16 @@ TEST_F(LoweringAndCanfuseUT, SliceFollowedByTranspose) {
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
 
   // 记录融合前AscBackend节点数
-  size_t asc_backend_count_before = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_before++;
-    }
-  }
+  size_t asc_backend_count_before = CountAscBackendNodes(cg);
 
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
 
   // 记录融合后AscBackend节点数，验证融合效果
-  size_t asc_backend_count_after = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_after++;
-    }
-  }
-  // 融合后AscBackend节点数应该减少或保持不变
-  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+  size_t asc_backend_count_after = CountAscBackendNodes(cg);
+  // 禁止融合：AscBackend节点数应保持不变
+  EXPECT_EQ(asc_backend_count_after, asc_backend_count_before);
 
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
@@ -1762,26 +1742,16 @@ TEST_F(LoweringAndCanfuseUT, TransposeFollowedBySlice) {
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
 
   // 记录融合前AscBackend节点数
-  size_t asc_backend_count_before = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_before++;
-    }
-  }
+  size_t asc_backend_count_before = CountAscBackendNodes(cg);
 
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
 
   // 记录融合后AscBackend节点数，验证融合效果
-  size_t asc_backend_count_after = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_after++;
-    }
-  }
-  // 融合后AscBackend节点数应该减少或保持不变
-  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+  size_t asc_backend_count_after = CountAscBackendNodes(cg);
+  // 禁止融合：AscBackend节点数应保持不变
+  EXPECT_EQ(asc_backend_count_after, asc_backend_count_before);
 
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
@@ -1840,14 +1810,9 @@ TEST_F(LoweringAndCanfuseUT, SliceOutputToMultipleNodes) {
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
 
   // 记录融合后AscBackend节点数，验证融合效果
-  size_t asc_backend_count_after = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_after++;
-    }
-  }
-  // 融合后AscBackend节点数应该减少或保持不变
-  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+  size_t asc_backend_count_after = CountAscBackendNodes(cg);
+  // 允许融合：AscBackend节点数应减少1个
+  EXPECT_EQ(asc_backend_count_after, asc_backend_count_before - 1);
 
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
@@ -1890,26 +1855,16 @@ TEST_F(LoweringAndCanfuseUT, SliceWithMixedLoadTypes) {
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
 
   // 记录融合前AscBackend节点数
-  size_t asc_backend_count_before = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_before++;
-    }
-  }
+  size_t asc_backend_count_before = CountAscBackendNodes(cg);
 
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
 
   // 记录融合后AscBackend节点数，验证融合效果
-  size_t asc_backend_count_after = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_after++;
-    }
-  }
-  // 融合后AscBackend节点数应该减少或保持不变
-  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
+  size_t asc_backend_count_after = CountAscBackendNodes(cg);
+  // 禁止融合：AscBackend节点数应保持不变
+  EXPECT_EQ(asc_backend_count_after, asc_backend_count_before);
 
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
