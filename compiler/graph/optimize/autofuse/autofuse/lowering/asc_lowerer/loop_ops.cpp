@@ -400,7 +400,7 @@ graphStatus BuildLoopCtx(const std::vector<LoopOpPtr> &inputs, const std::vector
                   LoopCtx &loop_ctx) {
   auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
   GE_ASSERT_NOTNULL(load_index);
-  // GE_WARN_ASSERT(inputs_.size() == input_dims_.size());
+  GE_WARN_ASSERT(inputs.size() == input_dims.size());
   for (size_t i = 0U; i < inputs.size(); i++) {
     auto input = inputs[i].get();
     loop_ctx.load_2_index[input] = load_index;

@@ -1230,11 +1230,11 @@ void GetConv2DScalarAttrs(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
 }
 
 void GetConv2DStrAttrs(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
-  std::string padding;
-  if (AttrUtils::GetStr(op_desc, "padding", padding)) {
-    conv2d_attr.padding = padding;
+  std::string pad_mode;
+  if (AttrUtils::GetStr(op_desc, "padding", pad_mode)) {
+    conv2d_attr.pad_mode = pad_mode;
   } else {
-    conv2d_attr.padding = "SPECIFIC";
+    conv2d_attr.pad_mode = "SPECIFIC";
   }
 
   std::string data_format;
@@ -1329,12 +1329,12 @@ graphStatus LowerConv2D(const NodePtr &node) {
 
   auto inputs = CollectConv2DInputs(node);
 
-  GELOGI("Conv2D lowering: strides=[%s], pads=[%s], dilations=[%s], groups=%ld, padding=%s, has_bias=%d",
+  GELOGI("Conv2D lowering: strides=[%s], pads=[%s], dilations=[%s], groups=%ld, pad_mode=%s, has_bias=%d",
          loop::StrJoin(conv2d_attr.strides).c_str(),
          loop::StrJoin(conv2d_attr.pads).c_str(),
          loop::StrJoin(conv2d_attr.dilations).c_str(),
          conv2d_attr.groups,
-         conv2d_attr.padding.c_str(),
+         conv2d_attr.pad_mode.c_str(),
          conv2d_attr.has_bias);
 
   auto kernel_box = loop::StoreConv2D(node->GetOutDataAnchor(0), inputs, conv2d_attr);

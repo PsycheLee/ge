@@ -1041,8 +1041,8 @@ class StoreMatMulOp : public LoopOp {
     std::stringstream ss;
     ss << Type() << "(\"";
     ss << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
-    ss << loop::StrJoin(var_names) << ", transpose_x1=" << attrs_.transpose_x1
-       << ", transpose_x2=" << attrs_.transpose_x2 << ", offset_x=" << attrs_.offset_x
+    ss << loop::StrJoin(var_names) << ", transpose_x1=" << (attrs_.transpose_x1 || attrs_.adj_x1)
+       << ", transpose_x2=" << (attrs_.transpose_x2 || attrs_.adj_x2) << ", offset_x=" << attrs_.offset_x
        << ", enable_hf32=" << attrs_.enable_hf32 << ", has_bias=" << attrs_.has_bias
        << ", has_offset_w=" << attrs_.has_offset_w << ")";
     return ss.str();
@@ -1057,7 +1057,7 @@ class StoreMatMulOp : public LoopOp {
     return true;
   }
 
-  private:
+ private:
   [[nodiscard]] std::string Buffer() const {
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
   }
@@ -1114,8 +1114,10 @@ class StoreConv2DOp : public LoopOp {
     ss_conv << Type() << "(\"";
     ss_conv << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
     ss_conv << loop::StrJoin(var_names) << ", strides=[" << loop::StrJoin(attrs_.strides) << "], "
-       << "pads=[" << loop::StrJoin(attrs_.pads) << "], dilations=[" << loop::StrJoin(attrs_.dilations) << "], "
-       << "groups=" << attrs_.groups << ", padding=" << attrs_.padding << ")";
+            << "pads=[" << loop::StrJoin(attrs_.pads) << "], dilations=[" << loop::StrJoin(attrs_.dilations) << "], "
+            << "groups=" << attrs_.groups << ", data_format=" << attrs_.data_format << ", offset_x=" << attrs_.offset_x
+            << ", pad_mode=" << attrs_.pad_mode << ", enable_hf32=" << attrs_.enable_hf32
+            << ", has_bias=" << attrs_.has_bias << ", has_offset_w=" << attrs_.has_offset_w << ")";
     return ss_conv.str();
   }
 

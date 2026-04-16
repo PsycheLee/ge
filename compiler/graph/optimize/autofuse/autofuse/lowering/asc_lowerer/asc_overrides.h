@@ -60,7 +60,7 @@ namespace loop {
     GET_IR_ATTR(OpType, Obj.Src())->SetPads(Attr.pads); \
     GET_IR_ATTR(OpType, Obj.Src())->SetDilations(Attr.dilations); \
     GET_IR_ATTR(OpType, Obj.Src())->SetGroups(Attr.groups); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetPad_mode(Attr.padding); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetPad_mode(Attr.pad_mode); \
     GET_IR_ATTR(OpType, Obj.Src())->SetData_format(Attr.data_format); \
     GET_IR_ATTR(OpType, Obj.Src())->SetOffset_x(Attr.offset_x); \
     GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(Attr.enable_hf32); \
