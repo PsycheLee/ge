@@ -27,6 +27,7 @@ add_library(test_regbase_ascendc OBJECT
     ./test_trunc_to_int.cpp
     ./test_xor.cpp
     ./test_remainder.cpp
+    ./test_erfinv.cpp
     )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
