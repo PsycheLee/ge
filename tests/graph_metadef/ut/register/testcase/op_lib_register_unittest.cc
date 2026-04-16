@@ -10,6 +10,7 @@
 
 #include "register/op_lib_register_impl.h"
 #include "register/register_base.h"
+#include "graph/custom_op_factory.h"
 
 #include <gtest/gtest.h>
 #include "framework/common/debug/ge_log.h"
@@ -62,6 +63,9 @@ class MockMmpaForOpLib : public ge::MmpaStubApiGe {
   int32_t DlClose(void *handle) override {
     return 0L;
   }
+};
+
+class TestCustomOp : public ge::BaseCustomOp {
 };
 }
 
@@ -176,5 +180,38 @@ TEST_F(OpLibRegisterUT, register_coexistence_env) {
   EXPECT_EQ(expect_path, custom_path);
   DelVendorSoDir(old_dir);
   DelVendorSoDir(vendor_2_dir);
+}
+
+TEST_F(OpLibRegisterUT, custom_op_factory_clear_should_remove_registered_custom_op) {
+  constexpr const char *kCustomOpType = "OpLibRegisterUTClearOnlyCustomOp";
+  const auto ret = CustomOpFactory::RegisterCustomOpCreator(kCustomOpType, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<TestCustomOp>();
+  });
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  EXPECT_EQ(CustomOpFactory::IsExistOp(kCustomOpType), true);
+  EXPECT_NE(CustomOpFactory::CreateOrGetCustomOp(kCustomOpType), nullptr);
+
+  CustomOpFactory::Clear();
+
+  EXPECT_EQ(CustomOpFactory::IsExistOp(kCustomOpType), false);
+  EXPECT_EQ(CustomOpFactory::CreateOrGetCustomOp(kCustomOpType), nullptr);
+}
+
+TEST_F(OpLibRegisterUT, clear_handles_should_clear_custom_op_factory_cache) {
+  ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForOpLib>());
+  constexpr const char *kCustomOpType = "OpLibRegisterUTCustomOp";
+  const auto ret = CustomOpFactory::RegisterCustomOpCreator(kCustomOpType, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<TestCustomOp>();
+  });
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  EXPECT_EQ(CustomOpFactory::IsExistOp(kCustomOpType), true);
+  EXPECT_NE(CustomOpFactory::CreateOrGetCustomOp(kCustomOpType), nullptr);
+
+  OpLibRegistry::GetInstance().handles_.emplace_back(reinterpret_cast<void *>(0x1));
+  OpLibRegistry::GetInstance().ClearHandles();
+
+  EXPECT_EQ(OpLibRegistry::GetInstance().handles_.empty(), true);
+  EXPECT_EQ(CustomOpFactory::IsExistOp(kCustomOpType), false);
+  EXPECT_EQ(CustomOpFactory::CreateOrGetCustomOp(kCustomOpType), nullptr);
 }
 } // namespace ge

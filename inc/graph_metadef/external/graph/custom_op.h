@@ -15,11 +15,10 @@
 namespace ge {
 class BaseCustomOp {
  public:
-  virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
   virtual ~BaseCustomOp() = default;
 };
 
-class PortableOp : public BaseCustomOp {
+class PortableOp : virtual public BaseCustomOp {
  public:
   /**
    * 序列化自定义算子的 kernel bin 数据
@@ -38,11 +37,11 @@ class PortableOp : public BaseCustomOp {
   ~PortableOp() override = default;
 };
 
-class EagerExecuteOp : public BaseCustomOp {
+class EagerExecuteOp : virtual public BaseCustomOp {
  public:
   /**
    * Eager类自定义OP的执行函数
-   * @param ctx。执行时上下文，可通过上下文获取input tensor，分配输出内存，分配workspace等
+   * @param ctx 执行时上下文，可通过上下文获取input tensor，分配输出内存，分配workspace等
    * @return 状态码
    */
   virtual graphStatus Execute(gert::EagerOpExecutionContext *ctx) = 0;
