@@ -396,29 +396,26 @@ bool BroadcastOp::InferDataType(const std::vector<DataType> &input_dtypes,
 }
 
 namespace {
-bool BuildLoopCtx(const std::vector<LoopOpPtr> &inputs, const std::vector<std::vector<Expression>> &input_dims,
+graphStatus BuildLoopCtx(const std::vector<LoopOpPtr> &inputs, const std::vector<std::vector<Expression>> &input_dims,
                   LoopCtx &loop_ctx) {
   auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
-  if (load_index == nullptr) {
-    return false;
-  }
+  GE_ASSERT_NOTNULL(load_index);
+  // GE_WARN_ASSERT(inputs_.size() == input_dims_.size());
   for (size_t i = 0U; i < inputs.size(); i++) {
     auto input = inputs[i].get();
     loop_ctx.load_2_index[input] = load_index;
     auto desc = TensorLoopDesc(input_dims[i], ContiguousStrides(input_dims[i]));
     loop_ctx.load_2_god_desc.emplace(input, LoopCtx::GodLoadSpec(desc, desc));
   }
-  return true;
+  return GRAPH_SUCCESS;
 }
 }  // anonymous namespace
 
 graphStatus StoreMatMulOp::RealizeImpl() {
   LoopCtx loop_ctx(dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
-  if (!BuildLoopCtx(inputs_, input_dims_, loop_ctx)) {
-    GELOGE(FAILED, "BuildLoopCtx failed for StoreMatMulOp");
-    return GRAPH_FAILED;
-  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildLoopCtx(inputs_, input_dims_, loop_ctx), "Failed build loop ctx for %s",
+                               BufferName(dst_).c_str());
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
@@ -434,10 +431,8 @@ graphStatus StoreMatMulOp::RealizeImpl() {
 graphStatus StoreConv2DOp::RealizeImpl() {
   LoopCtx loop_ctx(dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
-  if (!BuildLoopCtx(inputs_, input_dims_, loop_ctx)) {
-    GELOGE(FAILED, "BuildLoopCtx failed for StoreConv2DOp");
-    return GRAPH_FAILED;
-  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildLoopCtx(inputs_, input_dims_, loop_ctx), "Failed build loop ctx for %s",
+                               BufferName(dst_).c_str());
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
