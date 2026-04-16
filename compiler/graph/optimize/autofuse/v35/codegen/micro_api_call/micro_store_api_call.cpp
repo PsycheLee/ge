@@ -26,6 +26,24 @@ Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, con
   std::stringstream ss;
   auto tensor_id = GetInputTensorIdByIndex(0);
   GE_ASSERT_NOTNULL(tensor_mng.GetTensor(tensor_id));
+
+  // 校验：如果Store的输入是MaskReg，则前置节点只能是compare类算子
+  if (tensor_mng.GetTensor(tensor_id)->init_as_mask_reg_) {
+    GE_ASSERT_TRUE(from_compare_, "Store's input is MaskReg, but not from compare, node input tensor: %s",
+                   tensor_mng.GetTensor(tensor_id)->name.c_str());
+  }
+
+  // 如果前序是 compare 且输入是 MaskReg，先添加 MaskPack 使其紧凑
+  if (from_compare_ && tensor_mng.GetTensor(tensor_id)->init_as_mask_reg_) {
+    const std::string &mask_reg = tensor_mng.GetTensor(tensor_id)->name;
+    // 根据 compare 输入的数据类型大小确定 MaskPack 次数
+    // MaskReg 默认按最小位宽（16位）存储，需要 Pack 使其紧凑以适配实际位宽
+    int pack_times = (compare_dtype_size_ == 8) ? 3 : (compare_dtype_size_ >= 4) ? 2 : 1;
+    for (int i = 0; i < pack_times; ++i) {
+      ss << "  AscendC::MicroAPI::MaskPack(" << mask_reg << ", " << mask_reg << ");\n";
+    }
+  }
+
   ss << "AscendC::MicroAPI::StoreAlign";
   if (!dist_.empty()) {
     auto dtype = tensor_mng.GetTensor(tensor_id)->dtype_;
@@ -43,9 +61,22 @@ Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, con
 
 Status MicroStoreApiCall::Init(const ascir::NodeView &node) {
   this->dist_ = "";
+  this->from_compare_ = false;
+  this->compare_dtype_size_ = 2; // 默认16位
+
   auto in_node = std::dynamic_pointer_cast<ge::AscNode>(node->inputs[0].anchor.GetOwnerNode());
   auto in_dtype_size = ge::GetSizeByDataType(in_node->inputs[0].attr.dtype);
   auto out_dtype_size = ge::GetSizeByDataType(in_node->outputs[0].attr.dtype);
+
+  // 判断前序节点是否是 compare 类算子
+  const std::string &in_type = in_node->GetType();
+  if (in_type == "Ge" || in_type == "Eq" || in_type == "Le" ||
+      in_type == "Ne" || in_type == "Gt" || in_type == "Lt") {
+    from_compare_ = true;
+    // 获取 compare 算子输入的数据类型大小
+    compare_dtype_size_ = ge::GetSizeByDataType(in_node->inputs[0].attr.dtype);
+  }
+
   bool is_all_zero = std::all_of(node->outputs[0].attr.vectorized_strides.begin(),
                                  node->outputs[0].attr.vectorized_strides.end(), [](const ascir::SizeExpr &stride) {
                                    return ge::SymbolicUtils::StaticCheckEq(stride.Simplify(), ge::sym::kSymbolZero) ==
