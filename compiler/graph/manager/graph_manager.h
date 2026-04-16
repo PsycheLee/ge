@@ -250,6 +250,7 @@ class GraphManager {
   bool GetLoadFlag(uint32_t graph_id) const;
   bool GetBuildFlag(uint32_t graph_id) const;
   Status GetCompiledFlag(uint32_t graph_id, bool &flag) const;
+  Status DumpDebugJSONPrint(uint32_t graph_id, uint32_t flags, AscendString &json_result);
   Status SetCompiledFlag(uint32_t graph_id, bool flag);
  private:
   struct CompilerStages {
@@ -377,7 +378,7 @@ class GraphManager {
   Status RemoveIsolatedConst(ComputeGraphPtr &compute_graph);
   Status RemoveIsolatedConstInThisGraph(const ComputeGraphPtr &compute_graph) const;
 
-  Status AfterPrecisionRefine(ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs);
+  Status AfterPrecisionRefine(ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) const;
   Status OptimizeStage1(ComputeGraphPtr &compute_graph);
   Status OptimizeStage2(ComputeGraphPtr &compute_graph);
   Status MemConflictProc(ComputeGraphPtr &compute_graph);

@@ -186,7 +186,7 @@ Status GEInitialize(const std::map<std::string, std::string> &options) {
       GELOGE(FAILED, "[Check][Param] GEInitialize failed, option key is empty.");
       (void)REPORT_PREDEFINED_ERR_MSG(
           "E10059", std::vector<const char *>({"stage", "reason"}),
-          std::vector<const char *>({"GEInitialize", "An option key is empty"}));
+          std::vector<const char *>({"GEInitialize", "an option key is empty"}));
       return FAILED;
     }
     const AscendString &key =
@@ -269,7 +269,7 @@ Session::Session(const std::map<AscendString, AscendString> &options) {
       GELOGE(FAILED, "Construct session failed, option key is empty.");
       (void)REPORT_PREDEFINED_ERR_MSG(
           "E10059", std::vector<const char *>({"stage", "reason"}),
-          std::vector<const char *>({"Session Initialization", "An option key is empty"}));
+          std::vector<const char *>({"Session Initialization", "an option key is empty"}));
       return;
     }
     const std::string &key = option_item.first.GetString();
@@ -736,6 +736,24 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, 
 
   const auto ret = inner_session->LoadGraph(graph_id, options, stream);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Load graph failed, error code:%u, session_id:%lu, graph_id:%u",
+                         ret, sessionId_, graph_id);
+  return ret;
+}
+
+Status Session::GraphDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString &json_result) const {
+  if (!IsGEInitialize()) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
+    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    return FAILED;
+  }
+
+  const auto inner_session = g_session_manager->GetSession(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED,
+                         "DumpDebugJSONPrint failed, session_id:%lu.", sessionId_);
+
+  const auto ret = inner_session->DumpDebugJSONPrint(graph_id, flags, json_result);
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
+                         "DumpDebugJSONPrint failed, error code:%u, session_id:%lu, graph_id:%u",
                          ret, sessionId_, graph_id);
   return ret;
 }
@@ -1236,6 +1254,11 @@ ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t g
                                                 const std::vector<gert::Tensor> &inputs,
                                                 std::vector<gert::Tensor> &outputs) {
   return session.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+}
+
+ge::Status GeSessionGraphDebugJSONPrint(ge::Session &session, uint32_t graph_id, uint32_t flags,
+                                       ge::AscendString &json_result) {
+  return session.GraphDebugJSONPrint(graph_id, flags, json_result);
 }
 
 ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::AscendString, ge::AscendString>> &inputs,

@@ -86,8 +86,8 @@ setup_environment() {
         BUILD_DIR="${PROJECT_DIR}/${BUILD_DIR}"
     fi
 
-    if [ -n "${ASCEND_3RD_LIB_PATH}" ]; then
-        THIRD_PARTY_BASE="${ASCEND_3RD_LIB_PATH}"
+    if [ -n "${CANN_3RD_LIB_PATH}" ]; then
+        THIRD_PARTY_BASE="${CANN_3RD_LIB_PATH}"
     elif [ -n "${CMAKE_THIRD_PARTY_LIB_DIR}" ]; then
         THIRD_PARTY_BASE="${CMAKE_THIRD_PARTY_LIB_DIR}"
     else
@@ -175,7 +175,7 @@ build_module() {
     EXTRACT_DIR="${BUILD_DIR}/${MODULE_NAME}_src"
     print_info "Extracting ${MODULE_NAME} source..."
     # Clean extract directory to avoid old cmake cache
-    rm -rf "${EXTRACT_DIR}"
+    [ -n "${EXTRACT_DIR}" ] && rm -rf "${EXTRACT_DIR}"
     mkdir -p "${EXTRACT_DIR}"
     tar -xf "${SOURCE_FILE}" -C "${EXTRACT_DIR}" --strip-components=1
 

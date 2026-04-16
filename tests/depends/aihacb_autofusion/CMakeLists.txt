@@ -24,10 +24,10 @@ file(GLOB_RECURSE ASC_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 file(GLOB ASCIR_SOURCES
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/ascir_builtin_ops.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/ascir_builtin_ops_v1.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/ascir_common.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/*.cpp"
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir/generator/ascir_builtin_ops.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir/generator/ascir_builtin_ops_v2.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir/reg_func/*.cpp"
         "${AIR_CODE_DIR}/tests/graph_metadef/ut/ascendc_ir/stub/*.cc")
 
@@ -51,7 +51,7 @@ target_include_directories(ascir_builtin_ops_stub PUBLIC
         ${C_SEC_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/ge/
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
-        ${ASCEND_3RD_LIB_PATH}/protoc/include
+        ${CANN_3RD_LIB_PATH}/protoc/include
         )
 add_dependencies(ascir_builtin_ops_stub metadef_graph_protos_obj ascir_ops_header_generator)
 

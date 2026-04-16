@@ -230,6 +230,7 @@ const char_t *const kEnvName = "ASCEND_OPP_PATH";
 const char_t *const kBuiltIn = "built-in";
 const char_t *const kVendors = "vendors";
 const char_t *const kOpMasterDeviceLib = "/op_impl/ai_core/tbe/op_master_device/lib/";
+const std::vector<int64_t> kTensorDim = {16};
 
 static void BuildSampleNoTilingGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
   BuildSampleGraph(graph, mem_offset);
@@ -3289,6 +3290,134 @@ TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
+  }
+}
+
+namespace {
+void SetupTwoInputNoTilingNodes(const ComputeGraph::Vistor<NodePtr> &all_nodes) {
+  GeTensorDesc tensor0(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
+  TensorUtils::SetSize(tensor0, 64);
+  AttrUtils::SetBool(tensor0, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  AttrUtils::SetInt(tensor0, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
+
+  GeTensorDesc tensor1(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
+  TensorUtils::SetSize(tensor1, 64);
+  AttrUtils::SetBool(tensor1, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  AttrUtils::SetInt(tensor1, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
+
+  GeTensorDesc tensor_out(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
+  TensorUtils::SetSize(tensor_out, 64);
+  AttrUtils::SetBool(tensor_out, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  AttrUtils::SetInt(tensor_out, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 1024);
+
+  for (const auto &node : all_nodes) {
+    const auto op_desc = node->GetOpDesc();
+    if (op_desc->GetType() == DATA && op_desc->GetName() == "data0") {
+      op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+      op_desc->UpdateOutputDesc(0, tensor0);
+      op_desc->SetOutputOffset({2048});
+      op_desc->SetWorkspace({});
+      op_desc->SetWorkspaceBytes({});
+    } else if (op_desc->GetType() == DATA && op_desc->GetName() == "data1") {
+      op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+      op_desc->UpdateOutputDesc(0, tensor1);
+      // offset 与 data0(2048) 不同，避免虚拟地址去重跳过 SetInputOutsideAddrs → outside_addrs_ 为空
+      op_desc->SetOutputOffset({3072});
+      op_desc->SetWorkspace({});
+      op_desc->SetWorkspaceBytes({});
+    } else if (op_desc->GetType() == ADD) {
+      op_desc->SetOpKernelLibName("AIcoreEngine");
+      op_desc->UpdateInputDesc(0, tensor0);
+      op_desc->UpdateInputDesc(1, tensor1);
+      op_desc->UpdateOutputDesc(0, tensor_out);
+      op_desc->SetInputOffset({2048, 3072});  // 与 data0/data1 的 output offset 对应
+      op_desc->SetOutputOffset({4096});
+      op_desc->SetWorkspace({});
+      op_desc->SetWorkspaceBytes({});
+    } else {
+      op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+      op_desc->UpdateInputDesc(0, tensor_out);
+      op_desc->SetInputOffset({4096});
+      op_desc->SetSrcName({"add"});
+      op_desc->SetSrcIndex({0});
+    }
+  }
+}
+
+// 封装两输入图的构建与序列化，避免 TEST_F 函数体过长。
+// model_buffer_out 由调用方持有，确保 ModelData 中的裸指针在整个测试期间有效。
+ModelData CreateTwoInputNoTilingModelData(ModelBufferData &model_buffer_out) {
+  auto add = OP_CFG(ADD).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  auto data0 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(ATTR_NAME_INDEX, 0);
+  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true).Attr(ATTR_NAME_INDEX, 1);
+  auto output = OP_CFG(NETOUTPUT).Attr(ATTR_NAME_OP_NO_TILING, true);
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("add", add));
+    CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("add", add));
+    CHAIN(NODE("add", add)->EDGE(0, 0)->NODE("output", output));
+  };
+  auto graph = ToComputeGraph(g1);
+  SetupTwoInputNoTilingNodes(graph->GetDirectNode());
+  EXPECT_NE(graph, nullptr);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  TBEKernelStore tbe_kernel_store;
+  InitKernelTaskDef_TE(graph, *model_task_def, "add", tbe_kernel_store);
+  InitEventTaskDef(graph, *model_task_def);
+  InitFusionTaskDef(graph, *model_task_def);
+  InitEndGraphDef(graph, *model_task_def, "output");
+  InitProfilerTaskDef(graph, *model_task_def);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  SetGeModelAttrs(ge_model);
+
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(false);
+  EXPECT_TRUE(tbe_kernel_store.Build());
+  ge_model->SetTBEKernelStore(tbe_kernel_store);
+  EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "file_name_prefix", model_buffer_out), SUCCESS);
+  return ModelData{model_buffer_out.data.get(), static_cast<uint32_t>(model_buffer_out.length), 0, "", ""};
+}
+}  // namespace
+
+// 覆盖 LoadWithHardwareQueue 中 input_queue_attrs_.size() > 1 的帧对齐分支
+// 两路输入队列触发 RT_DQS_TASK_FRAME_ALIGN 任务发射
+TEST_F(DavinciModelTest, davinci_model_multi_input_queue_frame_align) {
+  // model_buffer 必须与 model_data 同生命周期，ModelData 只持有裸指针
+  ModelBufferData model_buffer;
+  const ModelData model_data = CreateTwoInputNoTilingModelData(model_buffer);
+  // 两路输入队列：size() > 1 → LoadWithHardwareQueue 发射 RT_DQS_TASK_FRAME_ALIGN
+  // SetMemQueueEntityType(1) 使 rtMemQueueQuery 返回非零 entity_type，
+  // 令 SetQueueType() 设置 is_hw_q_ = true，
+  // 从而 LoadWithQueue() 在 is_hw_q_ 判断处 early-return，只走 LoadWithHardwareQueue 路径。
+  {
+    ModelHelper model_helper3;
+    EXPECT_EQ(model_helper3.LoadModel(model_data), SUCCESS);
+    const std::vector<uint32_t> input_queue_ids{1001U, 1003U};
+    QueueAttrs in_queue_0 = {.queue_id = 1001U, .device_type = NPU, .device_id = 0};
+    QueueAttrs in_queue_1 = {.queue_id = 1003U, .device_type = NPU, .device_id = 0};
+    const std::vector<uint32_t> output_queue_ids{1002U};
+    QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
+    // 设置硬件队列标记：entity_type != 0 → is_hw_q_ = true → LoadWithQueue early-return
+    SetMemQueueEntityType(1);
+    uint32_t model_id = 0;
+    ModelQueueParam model_queue_param{};
+    model_queue_param.group_total_count = 1;
+    model_queue_param.group_index = 0;
+    model_queue_param.input_queues = input_queue_ids;
+    model_queue_param.output_queues = output_queue_ids;
+    model_queue_param.input_queues_attrs = {in_queue_0, in_queue_1};
+    model_queue_param.output_queues_attrs = {out_queue_0};
+    model_queue_param.is_dynamic_sched = true;
+
+    GeExecutor ge_executor;
+    EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
+    EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
+    SetMemQueueEntityType(0);
     ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
@@ -6780,5 +6909,150 @@ TEST_F(DavinciModelTest, Adump_InputNode) {
   EXPECT_EQ(g_adump_record.call_count, 1);
 }
 
-} // namespace ge
+TEST_F(DavinciModelTest, DavinciModelExecute_SubgraphDump_Blacklist_RootGraph) {
+  gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
 
+  // 辅助常量
+  const int64_t kSizePerTensor = 16 * sizeof(float);
+  const std::vector<int64_t> kTensorDim = {16};
+
+  // ========== 构建根图 ==========
+  // data_0 节点：先清空偏移量，再添加描述符和正确偏移量
+  auto data_0 = CreateOpDesc("data_0", DATA);
+  data_0->SetOutputOffset({});      // 清空默认的 {100,200}
+  data_0->SetInputOffset({});       // 清空默认的 {100,200}
+  GeTensorDesc tensor(GeShape(kTensorDim), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor, kSizePerTensor);
+  data_0->AddOutputDesc(tensor);
+  data_0->SetOutputOffset({0});     // 输出偏移量
+  data_0->AddInputDesc(tensor);     // 添加虚拟输入描述符，避免 InitInputDescInfo 空指针
+
+  // conv_0 节点
+  auto conv_0 = CreateOpDesc("conv_0", CONV2D);
+  conv_0->SetOutputOffset({});
+  conv_0->SetInputOffset({});
+  conv_0->AddInputDesc(tensor);
+  conv_0->AddInputDesc(tensor);
+  conv_0->AddOutputDesc(tensor);
+  conv_0->SetInputOffset({0, kSizePerTensor});
+  conv_0->SetOutputOffset({2 * kSizePerTensor});
+
+  // output_0 节点
+  auto output_0 = CreateOpDesc("output_0", NETOUTPUT);
+  output_0->SetOutputOffset({});
+  output_0->SetInputOffset({});
+  output_0->AddInputDesc(tensor);
+  output_0->SetInputOffset({2 * kSizePerTensor});
+  output_0->SetSrcName({"conv_0"});
+  output_0->SetSrcIndex({0});
+
+  auto root_graph = MakeShared<ComputeGraph>("root_g");
+  auto node_data_0 = root_graph->AddNode(data_0);
+  auto node_conv_0 = root_graph->AddNode(conv_0);
+  auto node_output_0 = root_graph->AddNode(output_0);
+
+  GraphUtils::AddEdge(node_data_0->GetOutDataAnchor(0), node_conv_0->GetInDataAnchor(0));
+  GraphUtils::AddEdge(node_data_0->GetOutDataAnchor(0), node_conv_0->GetInDataAnchor(1));
+  GraphUtils::AddEdge(node_conv_0->GetOutDataAnchor(0), node_output_0->GetInDataAnchor(0));
+
+  // ========== 创建子图并设置父图 ==========
+  ComputeGraphPtr subgraph = MakeShared<ComputeGraph>("subgraph");
+
+  // 调用节点
+  auto call_node_desc = CreateOpDesc("call_subgraph", "Call");
+  call_node_desc->SetOutputOffset({});
+  call_node_desc->SetInputOffset({});
+  call_node_desc->AddInputDesc(tensor);
+  call_node_desc->AddOutputDesc(tensor);
+  call_node_desc->SetInputOffset({0});
+  call_node_desc->SetOutputOffset({0});
+  auto call_node = root_graph->AddNode(call_node_desc);
+
+  call_node->GetOpDesc()->RegisterSubgraphIrName("f", SubgraphType::kStatic);
+  call_node->GetOpDesc()->AddSubgraphName(subgraph->GetName());
+  call_node_desc->SetSubgraphInstanceName(0, subgraph->GetName());
+
+  subgraph->SetParentNode(call_node);
+  subgraph->SetParentGraph(root_graph);
+  root_graph->AddSubgraph(subgraph);
+
+  // ========== 构造子图节点 ==========
+  auto conv_1 = CreateOpDesc("conv_1", CONV2D);
+  conv_1->SetOutputOffset({});
+  conv_1->SetInputOffset({});
+  GeTensorDesc tensor_sub(GeShape(kTensorDim), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor_sub, kSizePerTensor);
+  conv_1->AddInputDesc(tensor_sub);
+  conv_1->AddOutputDesc(tensor_sub);
+  conv_1->SetInputOffset({0});
+  conv_1->SetOutputOffset({kSizePerTensor});
+
+  auto netout = CreateOpDesc("netoutput_1", NETOUTPUT);
+  netout->SetOutputOffset({});
+  netout->SetInputOffset({});
+  netout->AddInputDesc(tensor_sub);
+  netout->SetInputOffset({kSizePerTensor});
+  netout->SetSrcName({"conv_1"});
+  netout->SetSrcIndex({0});
+
+  auto node_conv = subgraph->AddNode(conv_1);
+  auto node_out = subgraph->AddNode(netout);
+  GraphUtils::AddEdge(node_conv->GetOutDataAnchor(0), node_out->GetInDataAnchor(0));
+
+  subgraph->SetGraphUnknownFlag(false);
+
+  // ========== 配置 dump 属性（包含黑名单）==========
+  uint64_t session_id = 12346;
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("all");
+  dump_properties.SetDumpStep("0");
+  dump_properties.AddPropertyValue("root_g", {"_conv_0"});
+  dump_properties.AddPropertyValue("subgraph", {"conv_1"});
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["_conv_0"].output_indices = {0};
+  blacklist["root_g"] = bl;
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+
+  // ========== 构建子图的 GeModel ==========
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  ge::AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  ge::AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  auto model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  // ========== 构建根图的 GeModel（必须包含 ModelTaskDef）==========
+  GeModelPtr root_ge_model = MakeShared<GeModel>();
+  root_ge_model->SetGraph(root_graph);
+  ge::AttrUtils::SetInt(root_ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  ge::AttrUtils::SetInt(root_ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  auto root_model_task_def = MakeShared<domi::ModelTaskDef>();
+  root_ge_model->SetModelTaskDef(root_model_task_def);
+
+  // ========== 创建 GeRootModel 并关联 ==========
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(root_graph);
+  ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), root_ge_model);
+  ge_root_model->SetSubgraphInstanceNameToModel(subgraph->GetName(), ge_model);
+
+  // ========== 加载模型并执行 ==========
+  GraphId graph_id = 1002;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_node->SetGeRootModel(ge_root_model);
+  graph_node->SetLoadFlag(true);
+
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+}
+} // namespace ge
