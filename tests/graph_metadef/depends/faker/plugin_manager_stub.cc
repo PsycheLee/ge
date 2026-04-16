@@ -58,6 +58,9 @@ const char_t *const kOppVersion = "Version=";
 const size_t kEffectiveVersionNum = 2U;
 const char_t *const kOpMasterDeviceLib = "/op_impl/ai_core/tbe/op_master_device/lib/";
 const char_t *const kOppLatest = "opp_latest";
+bool g_use_fake_cur_env_os_cpu = false;
+std::string g_fake_cur_env_os;
+std::string g_fake_cur_env_cpu;
 
 std::string TransRequiredOppAbiVersionToString(const std::vector<std::pair<uint32_t, uint32_t>> &required_version) {
   std::stringstream ss;
@@ -1029,7 +1032,24 @@ void PluginManager::GetOppSupportedOsAndCpuType(
   return;
 }
 
+void SetFakeCurEnvPackageOsAndCpuType(const std::string &host_env_os, const std::string &host_env_cpu) {
+  g_use_fake_cur_env_os_cpu = true;
+  g_fake_cur_env_os = host_env_os;
+  g_fake_cur_env_cpu = host_env_cpu;
+}
+
+void ClearFakeCurEnvPackageOsAndCpuType() {
+  g_use_fake_cur_env_os_cpu = false;
+  g_fake_cur_env_os.clear();
+  g_fake_cur_env_cpu.clear();
+}
+
 void PluginManager::GetCurEnvPackageOsAndCpuType(std::string &host_env_os, std::string &host_env_cpu) {
+  if (g_use_fake_cur_env_os_cpu) {
+    host_env_os = g_fake_cur_env_os;
+    host_env_cpu = g_fake_cur_env_cpu;
+    return;
+  }
   GELOGD("Enter GetCurEnvPackageOsAndCpuType schedule");
   std::string model_path = GetModelPath();
   GELOGD("Current lib path is:%s", model_path.c_str());
