@@ -5,13 +5,13 @@
 
 本文档介绍昇腾 CANN 平台 GE 编译阶段动态 Shape（Unknown Shape）的典型触发场景，以及基于 GE 原生 InferShape 日志定位根因算子的通用方法，适用于模型编译过程中动态 Shape 相关问题的分析与排查。
 
-核心说明：动态 Shape（Unknown Shape）指编译期无法推导出固定维度信息（Shape 中包含 -1或-2），此类场景会触发 Host 侧动态调度逻辑。问题排查的核心思路是：定位第一个输出变为 Unknown Shape 的算子，该算子即为触发动态 Shape 的根因算子。
+**核心说明**：**动态 Shape（Unknown Shape）指编译期无法推导出固定维度信息（Shape 中包含 -1或-2）**，此类场景会触发 Host 侧动态调度逻辑。问题排查的核心思路是：定位第一个输出变为 Unknown Shape 的算子，该算子即为触发动态 Shape 的根因算子。
 
 
 
 ## 二、动态 shape 触发场景
 
-模型编译过程中，触发动态 Shape 或强制动态调度的核心场景如下，各场景配套典型日志关键字，便于快速识别与定位：
+模型编译过程中，触发动态 Shape 或强制动态调度的核心场景如下，各场景对应的核心日志特征词，便于快速识别与定位：
 
 1. **原始模型本身为动态 Shape 模型**
 
@@ -27,7 +27,7 @@
 
 3. **存在 OpEngine 为 HostCpu 的算子**
 
-   当算子的执行引擎（OpEngine）被标记为 HostCpu 时，GE 会强制该算子及关联链路走动态调度。
+   HostCpu 引擎的算子会被标记为 Unknown Shape，触发动态调度。
 
    - 日志关键字：`unknown as host engine as it relies on the runtime scheduler for execution`
 
@@ -41,9 +41,9 @@
 
      1. 算子为 TilingDepend 类型且输出为 Unknown Shape，必须走动态调度；
 
-        日志关键字：`后续添加日志以辅助定位`
+        日志关键字：`后续添加日志以辅助分析定位`
 
-     2. 算子为 TilingDepend 类型且输入非常量，Tiling 计算依赖输入数据，编译期无法完成推导，必须走动态调度；
+     2. 算子为 TilingDepend 类型且输入非const，Tiling 计算依赖输入数据，编译期无法完成推导，必须走动态调度；
 
         日志关键字：`is dynamic tilingDependent, index`
 
@@ -55,7 +55,22 @@
 
 6. **纯常量无输入子图强制触发动态调度**
 
-   子图仅包含 NetOutput、无入边的 Const/ConstOp/Variable 及 GE Local 算子，且无外部数据输入时，GE 会将其标记为 Unknown Graph，强制走动态调度。
+   子图仅包含 NetOutput、无入边的 Const/ConstOp/Variable，且无外部数据输入时，GE 会将其标记为 Unknown Graph，强制走动态调度。
+
+   ```mermaid
+   graph LR
+       subgraph "纯常量无输入子图"
+           direction LR
+           Const["Const<br/>无入边"]
+           Var["Variable<br/>无入边"]
+           NetOutput["NetOutput"]
+           
+           Const --> NetOutput
+           Var --> NetOutput
+       end
+   ```
+
+   - 日志关键字：`后续添加日志以辅助分析定位`
 
 7. **其他引擎强制标记动态图**
 
@@ -65,12 +80,18 @@
 
 ## 三、根因算子定位方法
 
+### 3.1 根因算子说明
+
+**根因算子**是指在 GE 编译阶段，第一个输出 Shape 变为 unknown 的算子。
+
+
+
 下面是动态 Shape 根因算子定位的整体流程，包含两种常用方法，可根据实际场景选择：
 
 ```mermaid
 flowchart TD
-    A["开始：动态Shape根因定位"] --> B1["方法一：基于离线模型 / Dump图定位（3.1）"]
-    A --> B2["方法二：基于GE InferShape日志定位（3.2）"]
+    A["开始：动态Shape根因定位"] --> B1["方法一：基于离线模型 / Dump图定位（3.2）"]
+    A --> B2["方法二：基于GE InferShape日志定位（3.3）"]
 
     %% 方法一 流程
     B1 --> C1["执行 ATC dump_mode 命令导出JSON图"]
@@ -88,7 +109,7 @@ flowchart TD
     G --> H["完成根因定位"]
 ```
 
-### 3.1 根据离线模型或 Dump 图确认 动态 shape 首次出现的算子
+### 3.2 根据离线模型或 Dump 图确认 动态 shape 首次出现的算子
 
 开启 ATC 调试选项 `--dump_mode`，可基于原始模型、离线模型或 GE Dump 图生成包含 Shape 信息的 JSON 文件，用于可视化查看与定位。
 
@@ -107,11 +128,11 @@ atc --mode=5 --om=$HOME/dump/ge_proto_x.txt --json=$HOME/dump/out/ge_proto_x.jso
 
 
 
-### 3.2 通过日志确认引入动态 shape 的算子
+### 3.3 通过日志确认引入动态 shape 的算子
 
-**排查方法**：GE 在 InferShape 执行前后会打印各算子的输入、输出 shape 信息。定位首个输出 shape 由正常维度变为 unknown shape（含 -1）的算子，即为触发动态 shape 的根因算子，该方法适用于所有场景。
+**排查方法**：GE 在 InferShape 执行前后会打印各算子的输入、输出 shape 信息。定位首个输出 shape 由正常维度变为 unknown shape 的算子，即为触发动态 shape 的根因算子，该方法适用于所有场景。
 
-#### 3.2.1 日志开启方式：
+#### 3.3.1 日志开启方式：
 
 排查前需设置环境变量，保证 GE 日志打印完整（推荐开启日志打屏，然后手动重定向将日志保存到本地）：
 
@@ -125,7 +146,7 @@ atc --log=info
 
 > 更多功能可参考官网文档：[--log](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/850/devaids/atctool/atlasatcparam_16_0082.html)
 
-#### 3.2.2 定位步骤：
+#### 3.3.2 定位步骤：
 
 1. 找到 GE 日志文件（默认路径：`$HOME/ascend/log`）并打开。
 2. 在日志中检索关键字 `before_infer` 和 `after_infer`，按日志输出顺序从上至下遍历检索结果。
