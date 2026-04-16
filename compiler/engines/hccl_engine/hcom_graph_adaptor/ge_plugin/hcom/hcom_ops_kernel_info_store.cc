@@ -3478,11 +3478,11 @@ HcclResult HcomOpsKernelInfoStore::SetAivCoreLimit(const ge::GETaskInfo &task) {
     bool openSourceTag = false;
     CHK_RET(IsUsingOpenSource(openSourceTag));
     CHK_RET(GetGroupFromTaskInfo(task, group));
-    if (openSourceTag) {
-      CHK_RET(HcceSetAivCoreLimitGraphMode(group.c_str(), privateDefBuf->aivCoreLimit));
-    } else {
+    // if (openSourceTag) {
+      // CHK_RET(HcceSetAivCoreLimitGraphMode(group.c_str(), privateDefBuf->aivCoreLimit));
+    // } else {
       CHK_RET(HcomSetAivCoreLimit(group.c_str(), privateDefBuf->aivCoreLimit));
-    }
+    // }
   } else {
     char *groupname = nullptr;
     CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupname));

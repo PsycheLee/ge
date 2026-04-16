@@ -1859,6 +1859,13 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] op type[%s] is not supported.", ret, sCollectiveType.c_str()),
       HCCL_E_NOT_SUPPORT);
+    // 设置 opType
+  ret = HcceSetOpParamGraphModeOpType(opParamPtr, sCollectiveType.c_str());
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", HCOM_ERROR_CODE(ret), sCollectiveType.c_str()),
+      ret);
+  return HCCL_SUCCESS;
   // 补充参数
   u64 count = 0;
   void* counts = nullptr;
@@ -1876,12 +1883,7 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", HCOM_ERROR_CODE(ret)),
       ret);
-  // 设置 opType
-  ret = HcceSetOpParamGraphModeOpType(opParamPtr, sCollectiveType.c_str());
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[HcomOpsKernelBuilder][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", HCOM_ERROR_CODE(ret), sCollectiveType.c_str()),
-      ret);
+
   
   // 补充参数
   ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
