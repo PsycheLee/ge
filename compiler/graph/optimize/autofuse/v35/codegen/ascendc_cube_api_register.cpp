@@ -47,6 +47,23 @@ Register::Register() {
 #include "batch_matmul_include_headers_str.h"
 
   };
+  const std::string kAscendcconv2d_include_headers = {
+#include "conv2d_include_headers_str.h"
+
+  };
+  const std::string kAscendcconv2d_v2_tilingkey = {
+#include "conv2d_v2_tilingkey_str.h"
+
+  };
+  const std::string kAscendcconv2d = {
+#include "conv2d_str.h"
+
+  };
+  const std::string kAscendcConv_pingpong_basic_atcos = {
+#include "conv_pingpong_basic_atcos_str.h"
+
+  };
+
   std::unordered_map<std::string, std::string> api_to_file{
       {"matmul.h", kAscendcMatmulStr},
       {"matmul_include_headers.h", kAscendcmat_mul_include_headers},
@@ -54,7 +71,11 @@ Register::Register() {
       {"batch_mat_mul_v3_tiling_key.h", kAscendcbatch_mat_mul_v3_tiling_key},
       {"mat_mul_pingpong_basic_cmct.h", kAscendcmat_mul_pingpong_basic_cmct},
       {"batch_matmul.h", kAscendcbatch_matmul},
-      {"batch_matmul_include_headers.h", kAscendcbatch_matmul_include_headers}};
+      {"batch_matmul_include_headers.h", kAscendcbatch_matmul_include_headers},
+      {"conv2d_include_headers.h", kAscendcconv2d_include_headers},
+      {"conv2d_v2_tilingkey.h", kAscendcconv2d_v2_tilingkey},
+      {"conv_pingpong_basic_atcos.h", kAscendcConv_pingpong_basic_atcos},
+      {"conv2d.h", kAscendcconv2d}};
 
   AscendCApiRegistry::GetInstance().RegisterApi(api_to_file);
 }

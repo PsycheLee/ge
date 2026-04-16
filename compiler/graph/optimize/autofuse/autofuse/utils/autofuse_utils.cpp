@@ -822,7 +822,9 @@ bool AutofuseUtils::IsCubeNodeType(const NodePtr &node) {
       {kBatchMatMul, kBatchMatMul},
       {kBatchMatMulBias, kBatchMatMulBias},
       {kBatchMatMulOffset, kBatchMatMulOffset},
-      {kBatchMatMulOffsetBias, kBatchMatMulOffsetBias}};
+      {kBatchMatMulOffsetBias, kBatchMatMulOffsetBias},
+      {kConv2D, kConv2D},
+      {kConv2DBias, kConv2DBias}};
 
   auto node_type = node->GetType();
   auto it = kCubeTypeList.find(node_type);

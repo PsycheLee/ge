@@ -198,6 +198,18 @@ void RegisterAllOpCreator() {
       "BatchMatMulV3", {"x1", "x2", "bias", "offset_w"},
       {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional}, {"y"},
       kIrOutputRequired, {"adj_x1", "adj_x2"});
+  RegisterVecInputTypeOpCreatorV2("Conv2D", {"x", "filter", "bias", "offset_w"},
+                                  {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional}, {"y"},
+                                  kIrOutputRequired, {"strides", "pads", "dilations", "groups", "data_format", "offset_x"});
+  RegisterVecInputTypeOpCreatorV2("Conv2DBias", {"x", "filter", "bias"},
+                                  {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional}, {"y"},
+                                  kIrOutputRequired, {"strides", "pads", "dilations", "groups", "data_format", "offset_x"});
+  RegisterVecInputTypeOpCreatorV2("Conv2DOffset", {"x", "filter", "offset_w"},
+                                  {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional}, {"y"},
+                                  kIrOutputRequired, {"strides", "pads", "dilations", "groups", "data_format", "offset_x"});
+  RegisterVecInputTypeOpCreatorV2("Conv2DOffsetBias", {"x", "filter", "bias", "offset_w"},
+                                  {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional}, {"y"},
+                                  kIrOutputRequired, {"strides", "pads", "dilations", "groups", "data_format", "offset_x"});
   RegisterVecInputTypeOpCreatorV2(
       "BNInferenceD", {"x1", "x2", "x3", "x4", "x5"},
       {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional},
