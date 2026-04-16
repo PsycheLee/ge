@@ -1182,87 +1182,21 @@ graphStatus BatchLowerMatMul(const NodePtr &node) {
 }
 
 namespace {
-void GetConv2DStrides(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
-  std::vector<int64_t> strides;
-  if (AttrUtils::GetListInt(op_desc, "strides", strides)) {
-    conv2d_attr.strides = strides;
-  } else {
-    conv2d_attr.strides = {1, 1};
-    if (strides.size() >= 4U) {
-      conv2d_attr.strides[0] = strides[1];
-      conv2d_attr.strides[1] = strides[2];
-    }
-  }
-}
-
-void GetConv2DPads(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
-  std::vector<int64_t> pads;
-  if (AttrUtils::GetListInt(op_desc, "pads", pads)) {
-    if (pads.size() == 4U) {
-      conv2d_attr.pads = {pads[0], pads[1], pads[2], pads[3]};
-    } else if (pads.size() == 8U) {
-      conv2d_attr.pads = {pads[0], pads[1], pads[2], pads[3]};
-    }
-  } else {
-    conv2d_attr.pads = {0, 0, 0, 0};
-  }
-}
-
-void GetConv2DDilations(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
-  std::vector<int64_t> dilations;
-  if (AttrUtils::GetListInt(op_desc, "dilations", dilations)) {
-    if (dilations.size() >= 4U) {
-      conv2d_attr.dilations = {dilations[0], dilations[1], dilations[2], dilations[3]};
-    }
-  } else {
-    conv2d_attr.dilations = {1, 1, 1, 1};
-  }
-}
-
-void GetConv2DScalarAttrs(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
-  int64_t groups = 1;
-  (void)AttrUtils::GetInt(op_desc, "groups", groups);
-  conv2d_attr.groups = groups;
-
-  int64_t offset_x = 0;
-  (void)AttrUtils::GetInt(op_desc, "offset_x", offset_x);
-  conv2d_attr.offset_x = offset_x;
-}
-
-void GetConv2DStrAttrs(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
-  std::string pad_mode;
-  if (AttrUtils::GetStr(op_desc, "padding", pad_mode)) {
-    conv2d_attr.pad_mode = pad_mode;
-  } else {
-    conv2d_attr.pad_mode = "SPECIFIC";
-  }
-
-  std::string data_format;
-  if (AttrUtils::GetStr(op_desc, "data_format", data_format)) {
-    conv2d_attr.data_format = data_format;
-  }
-}
-
-void GetConv2DBoolAttrs(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
-  bool enable_hf32 = false;
-  (void)AttrUtils::GetBool(op_desc, "enable_hf32", enable_hf32);
-  conv2d_attr.enable_hf32 = enable_hf32;
-}
-
 void BuildConv2DAttr(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
-  GetConv2DStrides(op_desc, conv2d_attr);
-  GetConv2DPads(op_desc, conv2d_attr);
-  GetConv2DDilations(op_desc, conv2d_attr);
-  GetConv2DScalarAttrs(op_desc, conv2d_attr);
-  GetConv2DStrAttrs(op_desc, conv2d_attr);
-  GetConv2DBoolAttrs(op_desc, conv2d_attr);
+  (void)AttrUtils::GetListInt(op_desc, "strides", conv2d_attr.strides);
+  (void)AttrUtils::GetListInt(op_desc, "pads", conv2d_attr.pads);
+  (void)AttrUtils::GetListInt(op_desc, "dilations", conv2d_attr.dilations);
+  (void)AttrUtils::GetInt(op_desc, "groups", conv2d_attr.groups);
+  (void)AttrUtils::GetStr(op_desc, "data_format", conv2d_attr.data_format);
+  (void)AttrUtils::GetInt(op_desc, "offset_x", conv2d_attr.offset_x);
+  (void)AttrUtils::GetStr(op_desc, "padding", conv2d_attr.pad_mode);
+  (void)AttrUtils::GetBool(op_desc, "enable_hf32", conv2d_attr.enable_hf32);
 }
-}  // anonymous namespace
 
-namespace {
 graphStatus GetConv2DDims(const NodePtr &node, const ge::InDataAnchorPtr &x_anchor,
-                          const ge::InDataAnchorPtr &w_anchor, std::vector<Expression> &x_dims,
-                          std::vector<Expression> &w_dims) {
+                          const ge::InDataAnchorPtr &w_anchor) {
+  std::vector<Expression> x_dims;
+  std::vector<Expression> w_dims;
   auto ret = loop::GetBufferShape(x_anchor, x_dims);
   LOWERING_WARN_RECORD_REASON(ret == GRAPH_SUCCESS, node, "Failed to get input x shape for node %s", node->GetNamePtr());
   LOWERING_WARN_RECORD_REASON(x_dims.size() == 4U, node, "Conv2D input x must be 4D for node %s", node->GetNamePtr());
@@ -1310,9 +1244,7 @@ graphStatus LowerConv2D(const NodePtr &node) {
   GE_ASSERT_NOTNULL(x_anchor);
   GE_ASSERT_NOTNULL(w_anchor);
 
-  std::vector<Expression> x_dims;
-  std::vector<Expression> w_dims;
-  GE_WARN_ASSERT(GetConv2DDims(node, x_anchor, w_anchor, x_dims, w_dims) == GRAPH_SUCCESS,
+  GE_WARN_ASSERT(GetConv2DDims(node, x_anchor, w_anchor) == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get dims.", node->GetNamePtr());
 
   Conv2DAttr conv2d_attr;
@@ -1329,13 +1261,19 @@ graphStatus LowerConv2D(const NodePtr &node) {
 
   auto inputs = CollectConv2DInputs(node);
 
-  GELOGI("Conv2D lowering: strides=[%s], pads=[%s], dilations=[%s], groups=%ld, pad_mode=%s, has_bias=%d",
+  GELOGI("Conv2D lowering: output_dtype=%s, strides=[%s], pads=[%s], dilations=[%s], "
+         "groups=%ld, data_format=%s, offset_x=%ld, pad_mode=%s, enable_hf32=%d, has_bias=%d, has_offset_w=%d",
+         TypeUtils::DataTypeToSerialString(conv2d_attr.output_dtype).c_str(),
          loop::StrJoin(conv2d_attr.strides).c_str(),
          loop::StrJoin(conv2d_attr.pads).c_str(),
          loop::StrJoin(conv2d_attr.dilations).c_str(),
          conv2d_attr.groups,
+         conv2d_attr.data_format.c_str(),
+         conv2d_attr.offset_x,
          conv2d_attr.pad_mode.c_str(),
-         conv2d_attr.has_bias);
+         conv2d_attr.enable_hf32,
+         conv2d_attr.has_bias,
+         conv2d_attr.has_offset_w);
 
   auto kernel_box = loop::StoreConv2D(node->GetOutDataAnchor(0), inputs, conv2d_attr);
   return GRAPH_SUCCESS;
