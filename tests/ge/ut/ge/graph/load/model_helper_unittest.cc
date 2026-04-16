@@ -399,11 +399,6 @@ static std::string BuildProcFdPathForModelHelperUt(const int32_t fd) {
 
 class ModelHelperPortableOpForUt : public PortableOp {
  public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  }
-
   ge::graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     buffer = kPortableKernelBinForModelHelper;
     return ge::GRAPH_SUCCESS;
@@ -417,11 +412,6 @@ class ModelHelperPortableOpForUt : public PortableOp {
 
 class ModelHelperPortableOpEmptyForUt : public PortableOp {
  public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  }
-
   ge::graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     buffer.clear();
     return ge::GRAPH_SUCCESS;
@@ -435,11 +425,6 @@ class ModelHelperPortableOpEmptyForUt : public PortableOp {
 
 class ModelHelperPortableOpSerializeFailForUt : public PortableOp {
  public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  }
-
   ge::graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     (void)buffer;
     return ge::GRAPH_FAILED;
