@@ -256,9 +256,9 @@ Status HcclTaskInfo::CreateStream(const int64_t stream_num, const int64_t main_s
   for (int64_t i = 0; i < stream_num; ++i) {
     aclrtStream stream = nullptr;
     uint32_t stream_flags = ACL_STREAM_PERSISTENT;
+    GELOGI("@@@@@@@@ hccl_task_info.cc:259 flag delete: RT_STREAM_FORCE_COPY and RT_STREAM_OVERFLOW");
     davinci_model_->GetReusableStreamAllocator()->GetOrCreateRtStream(
         stream, davinci_model_->GetRuntimeModelId(), davinci_model_->Priority(), stream_flags, task_num);
-
     hccl_stream_list_.emplace_back(stream);
     davinci_model_->PushHcclStream(stream);
 

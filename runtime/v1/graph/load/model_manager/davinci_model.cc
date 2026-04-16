@@ -1446,6 +1446,7 @@ Status DavinciModel::InitRuntimeResource() {
       GELOGI("Stream %u is huge stream.", i);
       stream_flags |= ACL_STREAM_HUGE;
     }
+    GELOGI("@@@@@@@@ davinci_model.cc:1449 flag delete: RT_STREAM_FORCE_COPY and RT_STREAM_OVERFLOW");
 
     aclrtStream stream = nullptr;
     uint32_t task_num = 0U;
@@ -3432,6 +3433,7 @@ Status DavinciModel::LoadWithHardwareQueue() {
   }
   GELOGI("this is hardware queue, use runtime api");
   // create control stream
+  GELOGI("@@@@@@@@ davinci_model.cc:3436 flag delete: RT_STREAM_DQS_CTRL");
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
                                                                     0));
   // single input or multi input
@@ -5662,6 +5664,7 @@ Status DavinciModel::ModelRunStart() {
 
   // create stream instance which rt_model_handel is running on
   const uint32_t stream_flags = 0;
+  GELOGI("@@@@@@@@ davinci_model.cc:5667 flag delete: RT_STREAM_OVERFLOW");
   GE_CHECK_NOTNULL(reusable_stream_allocator_);
   GE_ASSERT_SUCCESS(
       reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
@@ -7560,6 +7563,7 @@ Status DavinciModel::InitModelStream(aclrtStream const stream) {
 
   if (rt_model_stream_ == nullptr) {
     uint32_t stream_flags = 0;
+    GELOGI("@@@@@@@@ davinci_model.cc:7566 flag delete: RT_STREAM_FORBIDDEN_DEFAULT and RT_STREAM_OVERFLOW");
     // only static model need to create model stream, rt2 is certain to pass stream
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(
@@ -7825,6 +7829,7 @@ Status DavinciModel::AddHeadStream() {
     // Create stream which rt_model_handel running on, this is S0, TS stream.
     GELOGI("Multiple active stream: %zu, create head stream.", active_stream_list_.size());
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
+    GELOGI("@@@@@@@@ davinci_model.cc:7832 no flag delete: RT_STREAM_PERSISTENT --> ACL_STREAM_PERSISTENT");
     GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_head_stream_, runtime_model_id_, priority_,
                                                                       ACL_STREAM_PERSISTENT));
     GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_head_stream_,
@@ -7845,6 +7850,7 @@ Status DavinciModel::AddHeadStream() {
   }
 
   // Create entry stream active head stream. AICPU stream.
+  GELOGI("@@@@@@@@ davinci_model.cc:7853 no flag delete: RT_STREAM_AICPU --> ACL_STREAM_CPU_SCHEDULE | ACL_STREAM_PERSISTENT");
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
                                                                     ACL_STREAM_CPU_SCHEDULE | ACL_STREAM_PERSISTENT));
   GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_entry_stream_,
