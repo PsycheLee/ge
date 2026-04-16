@@ -4217,7 +4217,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV4) {
   InferSymbolShapeContextTestBuilder builder("LayerNormV4", "LayerNormV4");
 
   // 正常场景1：norm_shape是一维张量
-  // x_shape={s0, s1, s2} norm_shape={s1, s2}
+  // x_shape={s0, s1, s2} norm_shape value={s1 ,s2}
   // 期望Y_shape={s0, s1, s2}, Mean_shape={s0, 1, 1}, Rstd_shape={s0, 1, 1}
   std::vector<ge::Expression> norm_shape_value = {s1, s2};
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -4238,7 +4238,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV4) {
   ASSERT_EQ(infer_context->GetOutputSymbolShape(2)->GetDims(), expect_shape3.GetDims());
 
   // 异常场景1：norm_shape的长度超过输入X的维度
-  // x_shape={s0, s1, s2} norm_shape={s0, s1, s2, s0} (长度为4，超过x_shape的维度3)
+  // x_shape={s0, s1, s2} norm_shape value={s0, s1, s2, s0} (长度为4，超过x_shape的维度3)
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   std::vector<ge::Expression> invalid_norm_shape_value = {s0, s1, s2, s0};

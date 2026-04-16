@@ -224,6 +224,7 @@ graphStatus InferShape4LayerNormV4(gert::InferSymbolShapeContext *context) {
 
   int64_t begin_norm_axis_val = real_dim_num - norm_shape_len;
   vector<int64_t> reduce_axes;
+  reduce_axes.reserve(real_dim_num - begin_norm_axis_val);
   for (int64_t i = begin_norm_axis_val; i < real_dim_num; i++) {
     reduce_axes.emplace_back(i);
   }

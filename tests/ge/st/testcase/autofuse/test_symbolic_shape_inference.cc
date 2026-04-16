@@ -1997,14 +1997,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormV4) {
   data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
   ASSERT_NE(data0.GetCTensorHolder(), nullptr);
 
+  std::vector<int64_t> const_data0 = {1, 2};
+  std::vector<int64_t> const_dim = {2};
+  auto normalized_shape = builder_->CreateConst(const_data0, const_dim);
+
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
   auto s2 = ge::Symbol("s2");
   auto kone = ge::Symbol(1);
-
-  std::vector<ge::Symbol> const_data0 = {s1, s2};
-  std::vector<int64_t> const_dim = {2};
-  auto normalized_shape = builder_->CreateConst(const_data0, const_dim);
 
   auto layernormv4 = es::LayerNormV4(data0, normalized_shape, nullptr, nullptr, 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(layernormv4.y, 0), 0);
