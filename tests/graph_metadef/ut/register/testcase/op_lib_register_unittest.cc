@@ -182,6 +182,21 @@ TEST_F(OpLibRegisterUT, register_coexistence_env) {
   DelVendorSoDir(vendor_2_dir);
 }
 
+TEST_F(OpLibRegisterUT, custom_op_factory_clear_should_remove_registered_custom_op) {
+  constexpr const char *kCustomOpType = "OpLibRegisterUTClearOnlyCustomOp";
+  const auto ret = CustomOpFactory::RegisterCustomOpCreator(kCustomOpType, []() -> std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<TestCustomOp>();
+  });
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  EXPECT_EQ(CustomOpFactory::IsExistOp(kCustomOpType), true);
+  EXPECT_NE(CustomOpFactory::CreateOrGetCustomOp(kCustomOpType), nullptr);
+
+  CustomOpFactory::Clear();
+
+  EXPECT_EQ(CustomOpFactory::IsExistOp(kCustomOpType), false);
+  EXPECT_EQ(CustomOpFactory::CreateOrGetCustomOp(kCustomOpType), nullptr);
+}
+
 TEST_F(OpLibRegisterUT, clear_handles_should_clear_custom_op_factory_cache) {
   ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForOpLib>());
   constexpr const char *kCustomOpType = "OpLibRegisterUTCustomOp";

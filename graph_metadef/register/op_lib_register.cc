@@ -9,7 +9,7 @@
  */
 
 #include "register/op_lib_register_impl.h"
-#include "graph/custom_op_factory_impl.h"
+#include "graph/custom_op_factory.h"
 #include "graph_metadef/graph/debug/ge_util.h"
 
 #include "mmpa/mmpa_api.h"
@@ -179,7 +179,7 @@ graphStatus OpLibRegistry::CallInitFunc(const std::string &custom_opp_path,
 
 void OpLibRegistry::ClearHandles() {
   if (!handles_.empty()) {
-    CustomOpFactoryImpl::GetInstance().Clear();
+    CustomOpFactory::Clear();
   }
   for (auto handle : handles_) {
     (void)mmDlclose(handle);
