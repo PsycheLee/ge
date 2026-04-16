@@ -92,12 +92,12 @@ class LoweringAndCanfuseUT : public testing::Test {
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_split = true;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_slice = true;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_reduce = true;
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
   }
   void TearDown() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
   }
   std::unique_ptr<es::Graph> es_graph_;
 
@@ -1568,6 +1568,9 @@ TEST_F(LoweringAndCanfuseUT, ReluCastReshapeMultiRefConcat) {
 // 关键：在lowering阶段，slice和含有broadcast的节点融合到同一个AscBackend
 // 导致slice后边接了显式的broadcast ascir节点
 TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
+  // 开启DEBUG级别日志输出，确保能看到autofuse阶段的详细log
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+
   BuildSliceWithBroadcastGraph();
 
   auto graph = es_graph_->Build();

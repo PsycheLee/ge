@@ -15,7 +15,7 @@
 #include "utils/not_fuse_reason_code.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
-#include "graph/status.h"
+#include "ge/ge_error_codes.h"
 
 namespace ge {
 namespace {
