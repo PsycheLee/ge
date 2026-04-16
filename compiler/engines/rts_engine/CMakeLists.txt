@@ -135,7 +135,7 @@ install(TARGETS rts_engine ${INSTALL_OPTIONAL}
 )
 
 #------------------------- rts_engine_atc -------------------------
-add_library(rts_engine_atc SHARED
+add_library(rts_engine_atc SHARED EXCLUDE_FROM_ALL
             ${rts_kernel_builder_src}
             ${rts_engine_source}
             ${rts_engine_proto_h}
@@ -190,7 +190,7 @@ install(TARGETS rts_engine_atc
         )
 
 ############ librts_kernel_builder.a ############
-add_library(rts_kernel_builder_host_static STATIC
+add_library(rts_kernel_builder_host_static STATIC EXCLUDE_FROM_ALL
         ${rts_kernel_builder_src}
         ${rts_engine_proto_h}
         )
@@ -226,7 +226,7 @@ target_compile_definitions(rts_kernel_builder_host_static PRIVATE
 set(SWITCH_BY_INDEX_SOURCE ${CMAKE_CURRENT_LIST_DIR}/op/switch_by_index.cce)
 set(SWITCH_BY_INDEX_OBJ    ${CMAKE_CURRENT_BINARY_DIR}/switch_by_index.o)
 
-add_custom_target(switch_by_index
+add_custom_target(switch_by_index ALL
     DEPENDS ${SWITCH_BY_INDEX_OBJ}
     )
 

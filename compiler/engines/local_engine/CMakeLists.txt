@@ -230,7 +230,7 @@ set_target_properties(atc_ge_local_opskernel_builder PROPERTIES
 )
 
 ############ libge_local_opskernel_builder.a ############
-add_library(ge_local_opskernel_builder_static STATIC ${OPS_KERNEL_SRC_LIST})
+add_library(ge_local_opskernel_builder_static STATIC EXCLUDE_FROM_ALL ${OPS_KERNEL_SRC_LIST})
 
 add_dependencies(ge_local_opskernel_builder_static
     graphengine_protos

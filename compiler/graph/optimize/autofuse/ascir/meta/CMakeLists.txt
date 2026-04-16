@@ -1,5 +1,5 @@
 file(GLOB_RECURSE META_SRC CONFIGURE_DEPENDS "*.cpp")
-add_library(ascir SHARED
+add_library(ascir SHARED EXCLUDE_FROM_ALL
         ${META_SRC}
 )
 

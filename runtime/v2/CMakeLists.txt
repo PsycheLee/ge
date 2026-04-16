@@ -52,7 +52,7 @@ set(GERT_DEPEND_PROTO
         )
 protobuf_generate(gert_proto GERT_DEPEND_PROTO_SRCS GERT_DEPEND_PROTO_HDRS ${GERT_DEPEND_PROTO} TARGET)
 
-add_library(gert_static STATIC ${RUNTIME2_SRCS})
+add_library(gert_static STATIC EXCLUDE_FROM_ALL ${RUNTIME2_SRCS})
 target_include_directories(gert_static PUBLIC
         ${GERT_INCLUDING_PATH}
         ${CMAKE_BINARY_DIR}/proto/gert_proto
