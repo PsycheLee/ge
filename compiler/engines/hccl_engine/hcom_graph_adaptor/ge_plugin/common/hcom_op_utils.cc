@@ -81,7 +81,15 @@ HcclResult HcomOpUtils::GetGroup(const ge::OpDescPtr &opDescPtr, std::string &gr
                            HCOM_ERROR_CODE(HCCL_E_PARA)),
                 HCCL_E_PARA);
   } else {
-    group = HCCL_WORLD_GROUP;
+    string clusterConfig;
+    if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG, clusterConfig) == ge::GRAPH_SUCCESS) {
+      nlohmann::json clusterConfigJson;
+      CHK_RET(SalParseInformation(clusterConfigJson, clusterConfig));
+      auto &commConfig = clusterConfigJson["HcclCommConfig"];
+      group = commConfig["hcclCommName"].get<std::string>();
+    } else {
+      group = HCCL_WORLD_GROUP;
+    }
   }
   HCCL_DEBUG("get group name[%s] success.", group.c_str());
   return HCCL_SUCCESS;
@@ -558,7 +566,15 @@ HcclResult HcomOpUtils::GetGroupFromOpDesc(const ge::OpDescPtr &op, std::string 
                            HCOM_ERROR_CODE(HCCL_E_PARA)),
                 HCCL_E_PARA);
   } else {
-    sGroup = HCCL_WORLD_GROUP;
+    string clusterConfig;
+    if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG, clusterConfig) == ge::GRAPH_SUCCESS) {
+      nlohmann::json clusterConfigJson;
+      CHK_RET(SalParseInformation(clusterConfigJson, clusterConfig));
+      auto &commConfig = clusterConfigJson["HcclCommConfig"];
+      sGroup = commConfig["hcclCommName"].get<std::string>();
+    } else {
+      sGroup = HCCL_WORLD_GROUP;
+    }
   }
   HCCL_INFO("get group name[%s] success.", sGroup.c_str());
   return HCCL_SUCCESS;
