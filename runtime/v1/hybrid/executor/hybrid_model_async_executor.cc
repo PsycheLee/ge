@@ -204,7 +204,7 @@ Status HybridModelAsyncExecutor::Init(const aclrtStream stream) {
     const bool use_second_stream =
         ((!domi::GetContext().is_online_model) || has_blocking_op || use_new_stream_for_parallel);
     const uint32_t stream_flags =
-        (GetContext().IsOverflowDetectionOpen() ? RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT) | ACL_STREAM_FAST_LAUNCH |
+         RT_STREAM_DEFAULT | ACL_STREAM_FAST_LAUNCH |
           ACL_STREAM_FAST_SYNC;
     GELOGI("@@@@@@@@ hybrid_model_async_executor.cc:207 flag delete: RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT");
     if (!use_second_stream) {

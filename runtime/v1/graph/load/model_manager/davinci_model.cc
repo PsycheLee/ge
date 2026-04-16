@@ -1439,7 +1439,6 @@ Status DavinciModel::InitRuntimeResource() {
       TransStrToMap(split_stream_2_logical_stream_str, split_logic_stream_2_origin_logic_stream_));
   const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());
 
-  const bool isOverflowDetectionOpen = GetContext().IsOverflowDetectionOpen();
   GE_CHECK_NOTNULL(reusable_stream_allocator_);
   for (uint32_t i = 0U; i < runtime_param_.stream_num; ++i) {
     uint32_t stream_flags = ACL_STREAM_PERSISTENT;
@@ -1449,9 +1448,6 @@ Status DavinciModel::InitRuntimeResource() {
     }
     if (hcom_streams_.count(i) > 0U || hcom_attach_streams_.count(i) > 0U) {
       stream_flags |= RT_STREAM_FORCE_COPY;
-    }
-    if (isOverflowDetectionOpen) {
-      stream_flags |= RT_STREAM_OVERFLOW;
     }
     GELOGI("@@@@@@@@ davinci_model.cc:1449 flag delete: RT_STREAM_FORCE_COPY and RT_STREAM_OVERFLOW");
 
@@ -3442,7 +3438,7 @@ Status DavinciModel::LoadWithHardwareQueue() {
   // create control stream
   GELOGI("@@@@@@@@ davinci_model.cc:3436 flag delete: RT_STREAM_DQS_CTRL");
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
-                                                                    RT_STREAM_DQS_CTRL));
+                                                                    0));
   // single input or multi input
   rtDqsSchedConfig_t cfg {};
   cfg.type = static_cast<uint8_t>(RT_DQS_SCHED_TYPE_NN);
@@ -5670,7 +5666,7 @@ Status DavinciModel::ModelRunStart() {
   run_flg_ = true;
 
   // create stream instance which rt_model_handel is running on
-  const uint32_t stream_flags = (GetContext().IsOverflowDetectionOpen()) ? RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT;
+  const uint32_t stream_flags = 0;
   GELOGI("@@@@@@@@ davinci_model.cc:5667 flag delete: RT_STREAM_OVERFLOW");
   GE_CHECK_NOTNULL(reusable_stream_allocator_);
   GE_ASSERT_SUCCESS(
@@ -7570,9 +7566,6 @@ Status DavinciModel::InitModelStream(aclrtStream const stream) {
 
   if (rt_model_stream_ == nullptr) {
     uint32_t stream_flags = RT_STREAM_FORBIDDEN_DEFAULT;
-    if (GetContext().IsOverflowDetectionOpen()) {
-      stream_flags |= RT_STREAM_OVERFLOW;
-    }
     GELOGI("@@@@@@@@ davinci_model.cc:7566 flag delete: RT_STREAM_FORBIDDEN_DEFAULT and RT_STREAM_OVERFLOW");
     // only static model need to create model stream, rt2 is certain to pass stream
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
