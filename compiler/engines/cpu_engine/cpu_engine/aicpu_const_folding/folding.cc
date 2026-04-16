@@ -17,7 +17,10 @@
 
 #include <vector>
 #include <set>
+#include <string>
+#include <dirent.h>
 #include <dlfcn.h>
+#include <cstring>
 #include "weak_cpu_kernel_register.h"
 #include "cpu_kernel.h"
 #include "cpu_context.h"
@@ -44,7 +47,9 @@ const char* const kVtListDataType = "VT_LIST_DATA_TYPE";
 const char* const kVtTensor = "VT_TENSOR";
 const char* const kVtListTensor = "VT_LIST_TENSOR";
 const char kPathSeparator = '/';
-const std::vector<std::string> kConstantFoldingSoLists = {"cv", "math", "nn", "transformer"};
+const char* const kConstantFoldingSoPrefix = "lib";
+const char* const kConstantFoldingSoSuffix = "constant_folding_ops.so";
+bool g_has_v2_interface = false;
 using AttrValueMap = google::protobuf::Map<string, aicpuops::AttrValue>;
 
 void ConvertGeToAicpuTensor(const ge::GeTensorDesc &tensor_desc,
@@ -419,21 +424,53 @@ std::string EnsureTrailingSlash(const std::string &path) {
 }
 
 void LoadConstantFoldingSo(const std::string &base_path) {
-  void *handle = nullptr;
-  for (const auto &constant_folding_so : kConstantFoldingSoLists) {
-    std::string constant_folding_so_path = base_path + "opp/built-in/op_impl/host_cpu/lib"
-      + constant_folding_so + "constant_folding_ops.so";
-    std::string lib_path = GetRealPath(constant_folding_so_path);
-    if (!lib_path.empty()) {
-      AICPUE_LOGI("Found constant folding so path: %s", lib_path.c_str());
-      handle = dlopen(lib_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
-      if (handle == nullptr) {
-        AICPUE_LOGW("Failed to open library %s, reason: %s", lib_path.c_str(), dlerror());
-      } else {
-        AICPUE_LOGI("Successfully open library: %s", lib_path.c_str());
-      }
+  std::string dir_path = base_path + "opp/built-in/op_impl/host_cpu/";
+  DIR *dir = opendir(dir_path.c_str());
+  if (dir == nullptr) {
+    AICPUE_LOGW("Failed to open directory: %s", dir_path.c_str());
+    return;
+  }
+  struct dirent *entry = nullptr;
+  while ((entry = readdir(dir)) != nullptr) {
+    std::string file_name(entry->d_name);
+    if (file_name.find(kConstantFoldingSoPrefix) != 0U) {
+      continue;
+    }
+    size_t suffix_len = strlen(kConstantFoldingSoSuffix);
+    if (file_name.length() < suffix_len) {
+      continue;
+    }
+    if (file_name.compare(file_name.length() - suffix_len, suffix_len, kConstantFoldingSoSuffix) != 0) {
+      continue;
+    }
+    std::string full_path = dir_path + file_name;
+    std::string lib_path = GetRealPath(full_path);
+    if (lib_path.empty()) {
+      continue;
+    }
+    AICPUE_LOGI("Found constant folding so path: %s", lib_path.c_str());
+    void *handle = dlopen(lib_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (handle == nullptr) {
+      AICPUE_LOGW("Failed to open library %s, reason: %s", lib_path.c_str(), dlerror());
+    } else {
+      AICPUE_LOGI("Successfully open library: %s", lib_path.c_str());
     }
   }
+  closedir(dir);
+}
+
+bool CheckV2InterfaceAvailable() {
+  void *handle = dlopen(nullptr, RTLD_NOW);
+  if (handle == nullptr) {
+    return false;
+  }
+  void *sym = dlsym(handle, "_ZN5aicpu17CpuKernelRegister14GetCpuKernelV2ERKNSt7__cxx1112basic_"
+                            "stringIcSt11char_traitsIcESaIcEEE");
+  if (sym == nullptr) {
+    sym = dlsym(handle, "_ZN5aicpu17CpuKernelRegister14GetCpuKernelV2ERKSs");
+  }
+  dlclose(handle);
+  return (sym != nullptr);
 }
 }  // namespace
 
@@ -466,10 +503,13 @@ __attribute__((visibility("default"))) int32_t InitCpuConstantFoldingNew(
 
   LoadConstantFoldingSo(base_path);
 
+  g_has_v2_interface = CheckV2InterfaceAvailable();
+  AICPUE_LOGI("V2 interface available: %d", g_has_v2_interface);
+
   std::vector<std::string> ops = aicpu::CpuKernelRegister::Instance().GetAllRegisteredOpTypes();
   AICPUE_LOGI("Number of registered ops: %llu", static_cast<uint64_t>(ops.size()));
   RegisterHostCpuOp(ops, create_fn);
-  if (&aicpu::CpuKernelRegister::GetAllRegisteredOpTypesV2 != nullptr) {
+  if (g_has_v2_interface) {
       std::vector<std::string> ops_V2 = aicpu::CpuKernelRegister::Instance().GetAllRegisteredOpTypesV2();
       AICPUE_LOGI("Number of registered ops in V2: %llu", static_cast<uint64_t>(ops_V2.size()));
       RegisterHostCpuOp(ops_V2, create_fn);
@@ -488,18 +528,21 @@ __attribute__((visibility("default"))) int32_t CpuConstantFoldingComputeNew(
   AICPUE_LOGI("Enter cpu op[%s].", op_type.GetString());
   std::string op_type_str(op_type.GetString());
   std::shared_ptr<aicpu::CpuKernel> kernel;
-  if (&aicpu::CpuKernelRegister::GetCpuKernelV2 != nullptr) {
+  bool use_v2 = false;
+  if (g_has_v2_interface) {
     kernel = aicpu::CpuKernelRegister::Instance().GetCpuKernelV2(op_type_str);
-    if (kernel == nullptr) {
-      AICPUE_LOGW("Op[%s] is not registered in cpu kernels in V2.", op_type.GetString());
-      return -1;
+    if (kernel != nullptr) {
+      use_v2 = true;
+    } else {
+      AICPUE_LOGW("Op[%s] is not registered in cpu kernels in V2, fallback to V1.", op_type.GetString());
+      kernel = aicpu::CpuKernelRegister::Instance().GetCpuKernel(op_type_str);
     }
   } else {
     kernel = aicpu::CpuKernelRegister::Instance().GetCpuKernel(op_type_str);
-    if (kernel == nullptr) {
-      AICPUE_LOGW("Op[%s] is not registered in cpu kernels.", op_type.GetString());
-      return -1;
-    }
+  }
+  if (kernel == nullptr) {
+    AICPUE_LOGW("Op[%s] is not registered in cpu kernels.", op_type.GetString());
+    return -1;
   }
 
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
@@ -579,7 +622,7 @@ __attribute__((visibility("default"))) int32_t CpuConstantFoldingComputeNew(
     return -1;
   }
 
-  if (&aicpu::CpuKernelRegister::RunCpuKernelV2 != nullptr) {
+  if (use_v2) {
     AICPUE_LOGI("RunCpuKernelV2 op[%s].", op_type.GetString());
     ret = aicpu::CpuKernelRegister::Instance().RunCpuKernelV2(ctx);
   } else {

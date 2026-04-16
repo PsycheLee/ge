@@ -2,7 +2,6 @@
  * Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
-");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
@@ -19,17 +18,4 @@
 
 #include "cpu_kernel_register.h"
 
-#if defined(_MSC_VER)
-#define c _declspec(dllexport)
-#else
-#define FUNC_VISIBILITY __attribute__((visibility("default")))
-#endif
-
-extern "C" {
-  FUNC_VISIBILITY std::shared_ptr<aicpu::CpuKernel> __attribute__((weak)) GetCpuKernelV2(const std::string &op_type);
-
-  FUNC_VISIBILITY std::vector<std::string> __attribute__((weak)) GetAllRegisteredOpTypesV2() const;
-
-  FUNC_VISIBILITY uint32_t __attribute__((weak)) RunCpuKernelV2(aicpu::CpuKernelContext &ctx);
-}
 #endif  // GE_GE_LOCAL_ENGINE_ENGINE_WEAK_CPU_KERNEL_REGISTER_H_
