@@ -402,7 +402,7 @@ build_pkg() {
         -D LLVM_PATH=${LLVM_PATH} \
         -D CMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} \
         .."
-  execute_command "make ${BUILD_COMPONENT} ${VERBOSE} -j${THREAD_NUM}"
+  execute_command "make all ${VERBOSE} -j${THREAD_NUM}"
   execute_command "cpack"
   copy_pkg
   ls -l ${BUILD_OUT_PATH}/cann-*.run && echo "AIR package success!"

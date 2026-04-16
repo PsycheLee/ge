@@ -164,7 +164,7 @@ if("${BUILD_COMPONENT}" MATCHES "ge-compiler")
                 ARCHIVE DESTINATION ge-compiler/lib64 COMPONENT ge-compiler
         )
     endif()
-    
+
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/inc/external/flow_graph
         DESTINATION ge-compiler/include COMPONENT ge-compiler
     )
@@ -404,6 +404,36 @@ if("${BUILD_COMPONENT}" MATCHES "dflow-executor")
             DESTINATION dflow-executor/devlib/device COMPONENT dflow-executor)
 endif()
 
+function(collect_all_targets var)
+    get_property(targets DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY BUILDSYSTEM_TARGETS)
+    set(all ${targets})
+    get_property(subdirs DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY SUBDIRECTORIES)
+    foreach(subdir IN LISTS subdirs)
+        collect_all_targets_from_dir(${subdir} subdir_targets)
+        list(APPEND all ${subdir_targets})
+    endforeach()
+    set(${var} ${all} PARENT_SCOPE)
+endfunction()
+
+function(collect_all_targets_from_dir dir var)
+    get_property(targets DIRECTORY ${dir} PROPERTY BUILDSYSTEM_TARGETS)
+    set(all ${targets})
+    get_property(subdirs DIRECTORY ${dir} PROPERTY SUBDIRECTORIES)
+    foreach(subdir IN LISTS subdirs)
+        collect_all_targets_from_dir(${subdir} subdir_targets)
+        list(APPEND all ${subdir_targets})
+    endforeach()
+    set(${var} ${all} PARENT_SCOPE)
+endfunction()
+
+collect_all_targets(all_targets)
+foreach(target IN LISTS all_targets)
+    if("${BUILD_COMPONENT}" MATCHES "${target}")
+        set_target_properties(${target} PROPERTIES EXCLUDE_FROM_ALL FALSE)
+    else()
+        set_target_properties(${target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+    endif()
+endforeach()
 
 # ============= CPack =============
 set(CPACK_BUILD_COMPONENT "${BUILD_COMPONENT}")
