@@ -26,6 +26,8 @@ public:
 
   bool IsExistOp(const AscendString &op_type);
 
+  void Clear();
+
   static CustomOpFactoryImpl &GetInstance() {
     static CustomOpFactoryImpl instance;
     return instance;

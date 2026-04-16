@@ -57,5 +57,10 @@ bool CustomOpFactoryImpl::IsExistOp(const AscendString &op_type) {
   return custom_op_creators_.find(op_type) != custom_op_creators_.end();
 }
 
+void CustomOpFactoryImpl::Clear() {
+  custom_ops_.clear();
+  custom_op_creators_.clear();
+}
+
 CustomOpFactoryImpl::CustomOpFactoryImpl() = default;
 } // namespace ge
