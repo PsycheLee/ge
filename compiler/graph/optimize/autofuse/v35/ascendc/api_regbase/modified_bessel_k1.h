@@ -13,8 +13,6 @@
 
 #include "modified_bessel_i1.h"
 
-using namespace AscendC;
-
 constexpr float MODIFIED_BESSEL_K1_FLOAT_NAN = 0x7fc00000;
 
 #ifndef INFINITY
@@ -56,105 +54,105 @@ __aicore__ inline void ModifiedBesselK1ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
     uint32_t vl_size = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeat_time = static_cast<uint16_t>(AscendC::CeilDivision(calc_cnt, vl_size));
 
-    MicroAPI::RegTensor<T> src_reg, abs_x_reg, x_factor_reg, const_reg, iter_reg;
-    MicroAPI::RegTensor<T> p_reg, q_reg, small_dst_reg, big_dst_reg, dst_reg;
-    MicroAPI::RegTensor<T> I1_reg, factor_reg;
-    MicroAPI::MaskReg mask, branch_mask;
+    AscendC::MicroAPI::RegTensor<T> src_reg, abs_x_reg, x_factor_reg, const_reg, iter_reg;
+    AscendC::MicroAPI::RegTensor<T> p_reg, q_reg, small_dst_reg, big_dst_reg, dst_reg;
+    AscendC::MicroAPI::RegTensor<T> I1_reg, factor_reg;
+    AscendC::MicroAPI::MaskReg mask, branch_mask;
 
     for (uint16_t i = 0U; i < repeat_time; ++i) {
-        mask = AscendC::MicroAPI::UpdateMask<T>(calc_cnt);
-        MicroAPI::LoadAlign(src_reg, src + i * vl_size);
+        mask = AscendC::AscendC::MicroAPI::UpdateMask<T>(calc_cnt);
+        AscendC::MicroAPI::LoadAlign(src_reg, src + i * vl_size);
 
         // ===== x <= 0: NaN for x < 0=====
-        MicroAPI::Compares<T, CMPMODE::LT>(branch_mask, src_reg, (T)0.0, mask);
-        MicroAPI::Duplicate(dst_reg, MODIFIED_BESSEL_K1_FLOAT_NAN, branch_mask);
+        AscendC::MicroAPI::Compares<T, CMPMODE::LT>(branch_mask, src_reg, (T)0.0, mask);
+        AscendC::MicroAPI::Duplicate(dst_reg, MODIFIED_BESSEL_K1_FLOAT_NAN, branch_mask);
 
         // ===== Inf for x == 0 =====
-        MicroAPI::Compares<T, CMPMODE::EQ>(branch_mask, src_reg, (T)0.0, mask);
-        MicroAPI::Duplicate(dst_reg, INFINITY, branch_mask);
+        AscendC::MicroAPI::Compares<T, CMPMODE::EQ>(branch_mask, src_reg, (T)0.0, mask);
+        AscendC::MicroAPI::Duplicate(dst_reg, INFINITY, branch_mask);
 
         // ===== 0 < x <= 2.0 branch =====
-        MicroAPI::Compares<T, CMPMODE::GT>(branch_mask, src_reg, (T)0.0, mask);
-        MicroAPI::Compares<T, CMPMODE::LE>(branch_mask, src_reg, (T)2.0, branch_mask);
+        AscendC::MicroAPI::Compares<T, CMPMODE::GT>(branch_mask, src_reg, (T)0.0, mask);
+        AscendC::MicroAPI::Compares<T, CMPMODE::LE>(branch_mask, src_reg, (T)2.0, branch_mask);
 
-        MicroAPI::Duplicate(p_reg, (T)0.0, branch_mask);
-        MicroAPI::Duplicate(q_reg, (T)0.0, branch_mask);
+        AscendC::MicroAPI::Duplicate(p_reg, (T)0.0, branch_mask);
+        AscendC::MicroAPI::Duplicate(q_reg, (T)0.0, branch_mask);
         // x_factor = x*x - 2
-        MicroAPI::Mul(x_factor_reg, src_reg, src_reg, branch_mask);
-        MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
+        AscendC::MicroAPI::Mul(x_factor_reg, src_reg, src_reg, branch_mask);
+        AscendC::MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
 
-        MicroAPI::Duplicate(const_reg, K1_A[0], branch_mask);
+        AscendC::MicroAPI::Duplicate(const_reg, K1_A[0], branch_mask);
 
         for (uint16_t j = 1U; j < 11U; ++j) {
-            MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
-            MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
-            MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
-            MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
-            MicroAPI::Adds(const_reg, iter_reg, (T)K1_A[j], branch_mask);
+            AscendC::MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
+            AscendC::MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
+            AscendC::MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
+            AscendC::MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
+            AscendC::MicroAPI::Adds(const_reg, iter_reg, (T)K1_A[j], branch_mask);
         }
 
         // result_small = 0.5 * (a - p) - log(0.5 * x) * I0(x)
-        MicroAPI::Sub(small_dst_reg, const_reg, p_reg, branch_mask);
-        MicroAPI::Muls(small_dst_reg, small_dst_reg, (T)0.5, branch_mask);
-        MicroAPI::Div(small_dst_reg, small_dst_reg, src_reg, branch_mask);
+        AscendC::MicroAPI::Sub(small_dst_reg, const_reg, p_reg, branch_mask);
+        AscendC::MicroAPI::Muls(small_dst_reg, small_dst_reg, (T)0.5, branch_mask);
+        AscendC::MicroAPI::Div(small_dst_reg, small_dst_reg, src_reg, branch_mask);
         
         // calculate modified_bessel_I0(x)
-        MicroAPI::Duplicate(p_reg, (T)0.0, branch_mask);
-        MicroAPI::Duplicate(q_reg, (T)0.0, branch_mask);
-        MicroAPI::Abs(abs_x_reg, src_reg, branch_mask);
-        MicroAPI::Muls(x_factor_reg, abs_x_reg, (T)0.5, branch_mask);
-        MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
+        AscendC::MicroAPI::Duplicate(p_reg, (T)0.0, branch_mask);
+        AscendC::MicroAPI::Duplicate(q_reg, (T)0.0, branch_mask);
+        AscendC::MicroAPI::Abs(abs_x_reg, src_reg, branch_mask);
+        AscendC::MicroAPI::Muls(x_factor_reg, abs_x_reg, (T)0.5, branch_mask);
+        AscendC::MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
 
-        MicroAPI::Duplicate(const_reg, I1_A[0], branch_mask);
+        AscendC::MicroAPI::Duplicate(const_reg, I1_A[0], branch_mask);
         for (uint16_t j = 1U; j < 29U; ++j) {
-            MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
-            MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
-            MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
-            MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
-            MicroAPI::Adds(const_reg, iter_reg, (T)I1_A[j], branch_mask);
+            AscendC::MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
+            AscendC::MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
+            AscendC::MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
+            AscendC::MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
+            AscendC::MicroAPI::Adds(const_reg, iter_reg, (T)I1_A[j], branch_mask);
         }
-        MicroAPI::Exp(factor_reg, abs_x_reg, branch_mask);
-        MicroAPI::Sub(I1_reg, const_reg, p_reg, branch_mask);
-        MicroAPI::Muls(I1_reg, I1_reg, (T)0.5, branch_mask);
-        MicroAPI::Mul(I1_reg, I1_reg, factor_reg, branch_mask);
-        MicroAPI::Mul(I1_reg, I1_reg, src_reg, branch_mask);
+        AscendC::MicroAPI::Exp(factor_reg, abs_x_reg, branch_mask);
+        AscendC::MicroAPI::Sub(I1_reg, const_reg, p_reg, branch_mask);
+        AscendC::MicroAPI::Muls(I1_reg, I1_reg, (T)0.5, branch_mask);
+        AscendC::MicroAPI::Mul(I1_reg, I1_reg, factor_reg, branch_mask);
+        AscendC::MicroAPI::Mul(I1_reg, I1_reg, src_reg, branch_mask);
 
         // get result
-        MicroAPI::Muls(factor_reg, src_reg, (T)0.5, branch_mask);
-        MicroAPI::Log(factor_reg, factor_reg, branch_mask);
-        MicroAPI::Mul(factor_reg, factor_reg, I1_reg, branch_mask);
-        MicroAPI::Add(small_dst_reg, small_dst_reg, factor_reg, branch_mask);
+        AscendC::MicroAPI::Muls(factor_reg, src_reg, (T)0.5, branch_mask);
+        AscendC::MicroAPI::Log(factor_reg, factor_reg, branch_mask);
+        AscendC::MicroAPI::Mul(factor_reg, factor_reg, I1_reg, branch_mask);
+        AscendC::MicroAPI::Add(small_dst_reg, small_dst_reg, factor_reg, branch_mask);
 
         // // ===== Large branch: x > 2.0 =====
-        MicroAPI::Compares<T, CMPMODE::GT>(branch_mask, src_reg, (T)2.0, mask);
+        AscendC::MicroAPI::Compares<T, CMPMODE::GT>(branch_mask, src_reg, (T)2.0, mask);
 
         // x_factor = 8/x - 2
-        MicroAPI::Duplicate(x_factor_reg, (T)8, branch_mask);
-        MicroAPI::Div(x_factor_reg, x_factor_reg, src_reg, branch_mask);
-        MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
+        AscendC::MicroAPI::Duplicate(x_factor_reg, (T)8, branch_mask);
+        AscendC::MicroAPI::Div(x_factor_reg, x_factor_reg, src_reg, branch_mask);
+        AscendC::MicroAPI::Adds(x_factor_reg, x_factor_reg, (T)(-2.0), branch_mask);
 
-        MicroAPI::Duplicate(const_reg, (T)K1_B[0], branch_mask);
+        AscendC::MicroAPI::Duplicate(const_reg, (T)K1_B[0], branch_mask);
         for (uint16_t j = 1U; j < 25U; ++j) {
-            MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
-            MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
-            MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
-            MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
-            MicroAPI::Adds(const_reg, iter_reg, (T)K1_B[j], branch_mask);
+            AscendC::MicroAPI::Adds(p_reg, q_reg, (T)0.0, branch_mask);
+            AscendC::MicroAPI::Adds(q_reg, const_reg, (T)0.0, branch_mask);
+            AscendC::MicroAPI::Mul(iter_reg, x_factor_reg, q_reg, branch_mask);
+            AscendC::MicroAPI::Sub(iter_reg, iter_reg, p_reg, branch_mask);
+            AscendC::MicroAPI::Adds(const_reg, iter_reg, (T)K1_B[j], branch_mask);
         }
 
         // result_big = exp(-x) * (0.5 * (b - p)) / sqrt(x)
-        MicroAPI::Sub(big_dst_reg, const_reg, p_reg, branch_mask);
-        MicroAPI::Muls(big_dst_reg, big_dst_reg, (T)0.5, branch_mask);
-        MicroAPI::Muls(factor_reg, src_reg, (T)(-1), branch_mask);
-        MicroAPI::Exp(factor_reg, factor_reg, branch_mask);
-        MicroAPI::Mul(big_dst_reg, big_dst_reg, factor_reg, branch_mask);
-        MicroAPI::Sqrt(factor_reg, src_reg, branch_mask);
-        MicroAPI::Div(big_dst_reg, big_dst_reg, factor_reg, branch_mask);
+        AscendC::MicroAPI::Sub(big_dst_reg, const_reg, p_reg, branch_mask);
+        AscendC::MicroAPI::Muls(big_dst_reg, big_dst_reg, (T)0.5, branch_mask);
+        AscendC::MicroAPI::Muls(factor_reg, src_reg, (T)(-1), branch_mask);
+        AscendC::MicroAPI::Exp(factor_reg, factor_reg, branch_mask);
+        AscendC::MicroAPI::Mul(big_dst_reg, big_dst_reg, factor_reg, branch_mask);
+        AscendC::MicroAPI::Sqrt(factor_reg, src_reg, branch_mask);
+        AscendC::MicroAPI::Div(big_dst_reg, big_dst_reg, factor_reg, branch_mask);
 
-        MicroAPI::Select(dst_reg, big_dst_reg, small_dst_reg, branch_mask);
+        AscendC::MicroAPI::Select(dst_reg, big_dst_reg, small_dst_reg, branch_mask);
 
         // // Store output
-        MicroAPI::StoreAlign(dst + i * vl_size, dst_reg, mask);
+        AscendC::MicroAPI::StoreAlign(dst + i * vl_size, dst_reg, mask);
     }
 }
 
