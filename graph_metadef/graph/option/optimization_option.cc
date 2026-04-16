@@ -13,6 +13,7 @@
 #include "common/ge_common/string_util.h"
 #include "common/checker.h"
 #include "graph/ge_local_context.h"
+#include "external/ge_common/ge_api_types.h"
 
 namespace ge {
 namespace {
@@ -95,9 +96,12 @@ graphStatus OptimizationOption::IsOptionValueValid(const std::string &opt_name, 
   if (checker == nullptr) {
     return GRAPH_SUCCESS;
   }
-  if (!checker(opt_value)) {
-    ReportParamInvalid(GetThreadLocalContext().GetReadableName(opt_name), opt_value,
-                       "Invalid optimization option value.");
+  std::string reason = "Invalid optimization option value.";
+  if (!checker(opt_value, reason)) {
+    if (reason.empty()) {
+      reason = "Invalid optimization option value.";
+    }
+    ReportParamInvalid(GetThreadLocalContext().GetReadableName(opt_name), opt_value, reason);
     return PARAM_INVALID;
   }
   return GRAPH_SUCCESS;

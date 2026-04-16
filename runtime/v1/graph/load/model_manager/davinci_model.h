@@ -578,14 +578,14 @@ class DavinciModel {
   void SaveDumpTask(const OpDescInfoId &id, const shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                     const FirstLevelAddressInfo &first_level_address_info = {false, {}},
                     const std::map<uint64_t, uint64_t> &cust_to_relevant_offset = {},
-                    const ModelTaskType task_type = ModelTaskType::MODEL_TASK_KERNEL, rtStream_t stream = nullptr) {
+                    const ModelTaskType task_type = ModelTaskType::MODEL_TASK_KERNEL, const rtStream_t stream = nullptr) {
     data_dumper_.SaveDumpTask(id, op_desc, args, first_level_address_info, cust_to_relevant_offset, task_type,
                               is_op_debug_reg_, stream);
   }
 
   void SavePrintDumpTask(const OpDescInfoId &id, const shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                          const FirstLevelAddressInfo &first_level_address_info = {false, {}},
-                         const ModelTaskType task_type = ModelTaskType::MODEL_TASK_KERNEL, rtStream_t stream = nullptr) {
+                         const ModelTaskType task_type = ModelTaskType::MODEL_TASK_KERNEL, const rtStream_t stream = nullptr) {
     data_dumper_.SavePrintDumpTask(id, op_desc, args, first_level_address_info, task_type, stream);
   }
 
@@ -654,6 +654,10 @@ class DavinciModel {
       return false;
     }
 
+    if (IsRootGraphNeedDump(op_name)) {
+      return true;
+    }
+
     return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name) || IsInDumpOpRange(op_name);
   }
 
@@ -675,6 +679,10 @@ class DavinciModel {
   }
 
   bool OpNeedDump(const OpDescPtr &op_desc);
+  
+  bool IsRootGraphNeedDump(const std::string &op_name) const;
+
+  std::string GetRootGraphName() const;
 
   bool OpNeedPrint(const OpDescPtr &op_desc) const;
 
@@ -1551,7 +1559,7 @@ class DavinciModel {
 
   bool is_forbidden_stream_{false};
 
-  bool is_async_mode_{false};  // For NN execute, Async mode use rtMemcpyAsync on rt_model_stream_.
+  bool is_async_mode_{false};  // For NN execute, Async mode use aclrtMemcpyAsync on rt_model_stream_.
   ExecuteMode last_execute_mode_{ExecuteMode::INITIALIZATION};
 
   bool is_stream_list_bind_{false};

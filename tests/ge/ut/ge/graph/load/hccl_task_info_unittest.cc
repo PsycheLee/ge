@@ -13,6 +13,7 @@
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "graph/ge_local_context.h"
 #include "depends/mmpa/src/mmpa_stub.h"
+#include "stub/gert_runtime_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
 
 #include "macro_utils/dt_public_scope.h"
@@ -28,6 +29,11 @@ int32_t g_unload_called_count = 0;
 class MockMemcpy : public RuntimeStub {
  public:
   MOCK_METHOD5(rtMemcpy, int32_t(void * , uint64_t, const void *, uint64_t, rtMemcpyKind_t));
+};
+
+class AclMockMemcpy : public AclRuntimeStub {
+ public:
+  MOCK_METHOD5(aclrtMemcpy, int32_t(void *, size_t, const void *, size_t, aclrtMemcpyKind));
 };
 
 class HcclOpsKernelInfoStore : public OpsKernelInfoStore {
@@ -67,8 +73,25 @@ class UtestHcclTaskInfo : public testing::Test {
  protected:
   void SetUp() {
     g_unload_called_count = 0;
+    auto acl_mock_memcpy = [](void *dst, size_t dest_max, const void *src, size_t count, aclrtMemcpyKind kind) -> int {
+      std::cout << "dst: " << dst << std::endl;
+      if (count == 0) {
+        return -1;
+      }
+      if (dst == nullptr || src == nullptr) {
+        return -1;
+      }
+      if (dst != nullptr && src != nullptr) {
+        memcpy_s(dst, dest_max, src, count);
+      }
+      return RT_ERROR_NONE;
+    };
+    auto acl_runtime_stub = std::make_shared<AclMockMemcpy>();
+    AclRuntimeStub::SetInstance(acl_runtime_stub);
+    EXPECT_CALL(*acl_runtime_stub, aclrtMemcpy).WillRepeatedly(testing::Invoke(acl_mock_memcpy));
   }
   void TearDown() {
+    AclRuntimeStub::Reset();
   }
 };
 
@@ -463,6 +486,30 @@ TEST_F(UtestHcclTaskInfo, test_hccl_task_distribute_release) {
   ASSERT_EQ(g_unload_called_count, 2);
 }
 
+TEST_F(UtestHcclTaskInfo, test_cache_last_task_extend_info_if_collective_success_and_degrade) {
+  auto kernel_info_store = std::make_shared<HcclOpsKernelInfoStore>();
+  HcclTaskInfo hccl_task_info;
+  DavinciModel model(0, nullptr);
+  DumpProperties dump_properties;
+  model.SetDumpProperties(dump_properties);
+  model.SetOmName("test_hccl_om");
+  model.SetDumpModelName("test_hccl_model");
+  model.stream_list_.push_back(reinterpret_cast<void *>(&model));
+  hccl_task_info.davinci_model_ = &model;
+  hccl_task_info.ops_kernel_store_ = kernel_info_store.get();
+  hccl_task_info.hccl_op_desc_ = std::make_shared<OpDesc>("hcom_reduce", HCOMREDUCE);
+
+  EXPECT_EQ(hccl_task_info.Distribute(), SUCCESS);
+
+  EXPECT_EQ(hccl_task_info.Distribute(), SUCCESS);
+
+  hccl_task_info.hccl_op_desc_ = std::make_shared<OpDesc>("hcom_send", HCOMSEND);
+  EXPECT_EQ(hccl_task_info.Distribute(), SUCCESS);
+
+  EXPECT_EQ(hccl_task_info.Release(), SUCCESS);
+  model.stream_list_.clear();
+}
+
 TEST_F(UtestHcclTaskInfo, test_hccl_task_dump_all) {
   auto kernel_info_store = std::make_shared<HcclOpsKernelInfoStore>();
   HcclTaskInfo hccl_task_info;
@@ -540,6 +587,7 @@ TEST_F(UtestHcclTaskInfo, test_hccl_task_dump_output) {
 }
 
 TEST_F(UtestHcclTaskInfo, Calculate_Update_Args) {
+  dlog_setlevel(-1, 0, 1);
   auto mock_memcpy = [](void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind) -> int {
     std::cout << "dst: " << dst << std::endl;
     if (count == 0) {
@@ -556,6 +604,23 @@ TEST_F(UtestHcclTaskInfo, Calculate_Update_Args) {
   auto runtime_stub = std::make_shared<MockMemcpy>();
   RuntimeStub::SetInstance(runtime_stub);
   EXPECT_CALL(*runtime_stub, rtMemcpy).WillRepeatedly(testing::Invoke(mock_memcpy));
+
+  auto acl_mock_memcpy = [](void *dst, size_t dest_max, const void *src, size_t count, aclrtMemcpyKind kind) -> int {
+    std::cout << "dst: " << dst << std::endl;
+    if (count == 0) {
+      return -1;
+    }
+    if (dst == nullptr || src == nullptr) {
+      return -1;
+    }
+    if (dst != nullptr && src != nullptr) {
+      memcpy_s(dst, dest_max, src, count);
+    }
+    return RT_ERROR_NONE;
+  };
+  auto acl_runtime_stub = std::make_shared<AclMockMemcpy>();
+  AclRuntimeStub::SetInstance(acl_runtime_stub);
+  EXPECT_CALL(*acl_runtime_stub, aclrtMemcpy).WillRepeatedly(testing::Invoke(acl_mock_memcpy));
 
   DavinciModel model(0, nullptr);
   rtStream_t stream = nullptr;
@@ -616,6 +681,8 @@ TEST_F(UtestHcclTaskInfo, Calculate_Update_Args) {
   EXPECT_NE(ret, SUCCESS);
   task_def.clear_kernel_hccl();
   RuntimeStub::SetInstance(nullptr);
+  AclRuntimeStub::SetInstance(nullptr);
+  dlog_setlevel(-1, 3, 0);
 }
 
 TEST_F(UtestHcclTaskInfo, AllToAll_GetCount_Success) {

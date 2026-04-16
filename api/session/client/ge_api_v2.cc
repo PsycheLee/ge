@@ -22,7 +22,6 @@
 #include "base/err_msg.h"
 #include "rt_error_codes.h"
 #include "ge/ge_api_types.h"
-#include "register/custom_pass_helper.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/ge_types.h"
@@ -40,6 +39,7 @@
 #include "graph/utils/type_utils.h"
 #include "api/gelib/gelib.h"
 #include "api/aclgrph/option_utils.h"
+#include "graph/fusion/pass/pass_plugin_loader.h"
 #include "proto/ge_api.pb.h"
 #include "register/op_registry.h"
 #include "runtime/v2/core/debug/kernel_tracing.h"
@@ -241,7 +241,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     return FAILED;
   }
   gert::OppPackageUtils::LoadAllOppPackage();
-  GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
+  GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
 
   ge::GetContext().Init();
 
@@ -303,9 +303,9 @@ Status GEInitializeV2(const std::map<AscendString, AscendString> &options) {
   for (const auto &option_item : options) {
     if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "[Check][Param] GEInitializeV2 failed, option key is empty.");
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                                std::vector<const char *>({option_item.first.GetString(),
-                                                           option_item.second.GetString(), "parameter is empty"}));
+      (void)REPORT_PREDEFINED_ERR_MSG(
+          "E10059", std::vector<const char *>({"stage", "reason"}),
+          std::vector<const char *>({"GEInitializeV2", "an option key is empty"}));
       return FAILED;
     }
     const std::string &key = std::string(option_item.first.GetString(), option_item.first.GetLength());
@@ -347,7 +347,8 @@ Status GEFinalizeV2() {
 
   ShutDownProfiling();
 
-  (void)CustomPassHelper::Instance().Unload();
+  // 这里是 GE 的进程级 finalization，额外负责显式关闭 Python bridge so。
+  (void)fusion::ShutdownPassPluginsForProcess();
   // call Finalize
   (void)GeExecutor::FinalizeEx();
   Status ret = SUCCESS;
@@ -396,9 +397,9 @@ GeSession::GeSession(const std::map<AscendString, AscendString> &options) {
   for (auto &option_item : options) {
     if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "Construct session failed, option key is empty.");
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                                std::vector<const char *>({option_item.first.GetString(),
-                                                           option_item.second.GetString(), "parameter is empty"}));
+      (void)REPORT_PREDEFINED_ERR_MSG(
+          "E10059", std::vector<const char *>({"stage", "reason"}),
+          std::vector<const char *>({"GeSession", "an option key is empty"}));
       return;
     }
     const std::string &key = option_item.first.GetString();
@@ -463,9 +464,9 @@ Status GeSession::AddGraph(uint32_t graph_id, const Graph &graph, const std::map
   for (auto &option_item : options) {
     if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "Add graph failed, option key is empty.");
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                                std::vector<const char *>({option_item.first.GetString(),
-                                                           option_item.second.GetString(), "parameter is empty"}));
+      (void)REPORT_PREDEFINED_ERR_MSG(
+          "E10059", std::vector<const char *>({"stage", "reason"}),
+          std::vector<const char *>({"AddGraph", "an option key is empty"}));
       return FAILED;
     }
 
@@ -720,6 +721,21 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
                          "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, GetSessionId(), graph_id);
   return ret;
+}
+
+Status GeSession::GraphDebugJSONPrint(const uint32_t graph_id, uint32_t flags, AscendString &json_result) const {
+  if (!g_ge_initialized) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][GeSession]Failed because lack GEInitializeV2 call before.");
+    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitializeV2 call before.");
+    return FAILED;
+  }
+
+  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "GeSession construction incomplete (null impl pointer)");
+  const auto ret = impl_->DumpDebugJSONPrint(graph_id, flags, json_result);
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
+                         "Dump debug json print failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         ret, GetSessionId(), graph_id);
+  return SUCCESS;
 }
 
 // Run Graph Asynchronously
