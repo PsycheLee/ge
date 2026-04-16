@@ -17,6 +17,10 @@
 #include "graph_metadef/common/ge_common/util.h"
 
 namespace ge {
+void SetFakeCurEnvPackageOsAndCpuType(const std::string &host_env_os,
+                                      const std::string &host_env_cpu);
+void ClearFakeCurEnvPackageOsAndCpuType();
+
 namespace {
 size_t g_lib_register_cnt = 1;
 std::vector<size_t> init_func_vec;
@@ -43,6 +47,15 @@ void ClearCache() {
 void CreateVendorSoPath(const std::string &vendor_dir) {
   system(("mkdir -p " + vendor_dir).c_str());
   system(("touch " + vendor_dir + custom_op_name).c_str());
+}
+
+void CreateVendorGraphSoPath(const std::string &vendor_dir,
+                             const std::string &host_os,
+                             const std::string &host_cpu,
+                             const std::string &so_name) {
+  const std::string graph_so_dir = vendor_dir + "/op_graph/lib/" + host_os + "/" + host_cpu + "/";
+  system(("mkdir -p " + graph_so_dir).c_str());
+  system(("touch " + graph_so_dir + so_name).c_str());
 }
 
 void CreateVendorOldRunbagDir(const std::string &vendor_dir) {
@@ -75,6 +88,7 @@ class OpLibRegisterUT : public testing::Test {
   void TearDown() {
     system(("rm -rf " + tmp_test_lib_dir).c_str());
     unsetenv("ASCEND_CUSTOM_OPP_PATH");
+    ClearFakeCurEnvPackageOsAndCpuType();
     ClearCache();
     ge::MmpaStub::GetInstance().Reset();
   }
@@ -117,24 +131,29 @@ TEST_F(OpLibRegisterUT, register_direct_link) {
 }
 
 TEST_F(OpLibRegisterUT, register_direct_link_and_env_priority) {
+  constexpr char kFakeHostOs[] = "linux";
+  constexpr char kFakeHostCpu[] = "x86_64";
   ClearCache();
+  SetFakeCurEnvPackageOsAndCpuType(kFakeHostOs, kFakeHostCpu);
   REGISTER_OP_LIB(vendor_1).RegOpLibInit(FakeFunc);
   EXPECT_EQ(OpLibRegistry::GetInstance().vendor_funcs_.size(), 1);
 
   ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForOpLib>());
   std::string vendor_2_dir = tmp_test_lib_dir + "/vendor_2/";
   CreateVendorSoPath(vendor_2_dir);
+  CreateVendorGraphSoPath(vendor_2_dir, kFakeHostOs, kFakeHostCpu, "libgraph2.so");
   std::string vendor_3_dir = tmp_test_lib_dir + "/vendor_3/";
   CreateVendorSoPath(vendor_3_dir);
+  CreateVendorGraphSoPath(vendor_3_dir, kFakeHostOs, kFakeHostCpu, "libgraph3.so");
   std::string env_val = vendor_2_dir + ":" + vendor_3_dir;
   mmSetEnv("ASCEND_CUSTOM_OPP_PATH", env_val.c_str(), 1);
 
   auto ret = OpLibRegistry::GetInstance().PreProcessForCustomOp();
   EXPECT_EQ(ret, GRAPH_SUCCESS);
-  EXPECT_EQ(OpLibRegistry::GetInstance().vendor_funcs_.size(), 3);
-  std::vector<size_t> expect_vec{1, 2, 3};
+  EXPECT_EQ(OpLibRegistry::GetInstance().vendor_funcs_.size(), 5);
+  std::vector<size_t> expect_vec{1, 2, 3, 4, 5};
   EXPECT_EQ(init_func_vec, expect_vec);
-  EXPECT_EQ(OpLibRegistry::GetInstance().handles_.size(), 2);
+  EXPECT_EQ(OpLibRegistry::GetInstance().handles_.size(), 4);
   EXPECT_EQ(OpLibRegistry::GetInstance().is_init_, true);
   ret = OpLibRegistry::GetInstance().PreProcessForCustomOp();
   EXPECT_EQ(ret, GRAPH_SUCCESS);
@@ -144,7 +163,10 @@ TEST_F(OpLibRegisterUT, register_direct_link_and_env_priority) {
 }
 
 TEST_F(OpLibRegisterUT, register_coexistence_direct_link) {
+  constexpr char kFakeHostOs[] = "linux";
+  constexpr char kFakeHostCpu[] = "x86_64";
   ClearCache();
+  SetFakeCurEnvPackageOsAndCpuType(kFakeHostOs, kFakeHostCpu);
   REGISTER_OP_LIB(vendor_1).RegOpLibInit(FakeFunc);
   EXPECT_EQ(OpLibRegistry::GetInstance().vendor_funcs_.size(), 1);
   std::string old_dir = tmp_test_lib_dir + "/vendor_2/";
@@ -159,7 +181,10 @@ TEST_F(OpLibRegisterUT, register_coexistence_direct_link) {
 }
 
 TEST_F(OpLibRegisterUT, register_coexistence_env) {
+  constexpr char kFakeHostOs[] = "linux";
+  constexpr char kFakeHostCpu[] = "x86_64";
   ClearCache();
+  SetFakeCurEnvPackageOsAndCpuType(kFakeHostOs, kFakeHostCpu);
   std::string old_dir = tmp_test_lib_dir + "/vendor_old/";
   CreateVendorOldRunbagDir(old_dir);
 
