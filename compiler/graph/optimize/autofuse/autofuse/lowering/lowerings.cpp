@@ -221,6 +221,7 @@ std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, con
     }
     return realized_kernel_boxes;
   }
+  // view op also lowering to ascbc
   return realized_kernel_boxes;
 }
 
@@ -266,83 +267,51 @@ void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
   }
 }
 
-bool CheckSuperKernelScope(const NodePtr &node) {
+bool IsNodeShouldLowering(const NodePtr &node) {
   std::string super_kernel_scope;
   if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
-    GELOGE(FAILED, "Node %s is in super kernel scope", node->GetName().c_str());
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "it is in super kernel scope" + super_kernel_scope,
                                                     GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
     return false;
   }
-  return true;
-}
-
-bool CheckDisableAutofuseScope(const NodePtr &node) {
-  bool disable_autofuse_scope = false;
+  bool disable_autofuse_scope;
   if ((AttrUtils::GetBool(node->GetOpDesc(), "_disable_autofuse_scope", disable_autofuse_scope))
       && disable_autofuse_scope) {
-    GELOGE(FAILED, "Node %s is in disable autofuse scope", node->GetName().c_str());
-    GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "disable autofuse scope",
+    GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "it is in disable autofuse scope",
                                                     GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
     return false;
   }
-  return true;
-}
 
-bool CheckSkipList(const NodePtr &node) {
   const auto &skip_node_types = AutoFuseConfig::LoweringConfig().skip_node_types;
   const auto &skip_node_names = AutoFuseConfig::LoweringConfig().skip_node_names;
-
+  
   if (!skip_node_types.empty() && skip_node_types.find(node->GetType()) != skip_node_types.end()) {
-    GELOGE(FAILED, "Node %s type %s is in skip list", node->GetName().c_str(), node->GetType().c_str());
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), node->GetType() + " is in skip list",
                                                     GraphFusionReasonStore::FailReasonCategory::TEMPORARILY_NOT_SUPPORTED);
     return false;
   }
-
+  
   if (!skip_node_names.empty() && skip_node_names.find(node->GetName()) != skip_node_names.end()) {
-    GELOGE(FAILED, "Node %s is in skip list", node->GetName().c_str());
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), node->GetName() + " is in skip list",
                                                     GraphFusionReasonStore::FailReasonCategory::TEMPORARILY_NOT_SUPPORTED);
     return false;
   }
-  return true;
-}
 
-bool CheckEmptyTensor(const NodePtr &node) {
   auto in_anchors = node->GetAllInDataAnchors();
   auto out_anchors = node->GetAllOutDataAnchors();
-  bool is_indata_empty = std::any_of(in_anchors.begin(), in_anchors.end(), [](const InDataAnchorPtr &in_anchor) -> bool {
+  bool is_indata_empty = std::any_of(in_anchors.begin(), in_anchors.end(), [](const InDataAnchorPtr& in_anchor) -> bool {
     return (in_anchor != nullptr && IsInputAnchorEmptyTensor(in_anchor));
   });
-  bool is_outdata_empty = std::any_of(out_anchors.begin(), out_anchors.end(),
-                                       [](const OutDataAnchorPtr &out_anchor) -> bool {
-                                         return (out_anchor != nullptr && IsOutputAnchorEmptyTensor(out_anchor.get()));
-                                       });
+  bool is_outdata_empty = std::any_of(out_anchors.begin(), out_anchors.end(), [](const OutDataAnchorPtr& out_anchor) -> bool {
+    return (out_anchor != nullptr && IsOutputAnchorEmptyTensor(out_anchor.get()));
+  });
+  // 空 -> 非空 不lowering
   if (is_indata_empty && !is_outdata_empty) {
-    GELOGE(FAILED, "Node %s is empty tensor to nonempty tensor", node->GetName().c_str());
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "it is in empty tensor to nonempty tensor",
                                                     GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
     return false;
   }
-  return true;
-}
-
-bool IsNodeShouldLowering(const NodePtr &node) {
-  if (!CheckSuperKernelScope(node)) {
-    return false;
-  }
-  if (!CheckDisableAutofuseScope(node)) {
-    return false;
-  }
-  if (!CheckSkipList(node)) {
-    return false;
-  }
-  if (!CheckEmptyTensor(node)) {
-    return false;
-  }
   if ((node->GetType() != NETOUTPUT) && !CheckIrSpec(node->GetOpDesc())) {
-    GELOGE(FAILED, "Node %s failed to check IR compatibility", node->GetName().c_str());
     GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), "failed to check IR compatibility",
                                                     GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
     return false;
@@ -419,27 +388,32 @@ graphStatus LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &att
   return GRAPH_SUCCESS;
 }
 
-namespace {
-graphStatus RealizeAscGraph(loop::KernelBox &kernel_box, const std::string &graph_name,
-                             std::shared_ptr<ge::loop::AscOverrides> &asc_graph) {
+OpDescPtr LoweringManager::BuildOpDescForKernelBox(
+  loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs, CounterPtr counter) {
+  auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
+  GE_ASSERT_NOTNULL(anchor);
+  std::string graph_name = loop::BufferName(anchor) + "_graph";
   GELOGI("Realize AscendC IR graph %s for kernel box %s, loop graph:\n%s", graph_name.c_str(),
          kernel_box.DebugString().c_str(), kernel_box.Readable().c_str());
-  asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
+  auto asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
   GE_WARN_ASSERT(asc_graph != nullptr,
                  "Fall back lowering for node scope: %s. As Realize AscendC IR graph for kernel box %s failed",
                  kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
-    GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::CheckSpecialFuseType(kernel_box, asc_graph),
+  
+  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::CheckSpecialFuseType(kernel_box, asc_graph),
                                "Fall back lowering, reason is showed above.");
-  return GRAPH_SUCCESS;
-}
+  LoweringUtils::PrintReadableAscGraph(*asc_graph->SharedGraph());
+  origin_inputs = asc_graph->GetInputs();
+  Operator asc_op;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildOpForKernelBox(kernel_box, counter, asc_graph, asc_op));
+  auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
+  GE_ASSERT_NOTNULL(asc_desc);
+  GE_ASSERT_SUCCESS(AutofuseUtils::AddOperatorPrototypeAttrs(asc_desc));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::SetStreamLabelForOpDesc(kernel_box, asc_desc),
+                               "Fall back lowering, reason is showed above.");
 
-graphStatus SetFuseAttrsAndUpdateDesc(loop::KernelBox &kernel_box, OpDescPtr &asc_desc,
-                                       const std::shared_ptr<ge::loop::AscOverrides> &asc_graph,
-                                       const std::string &graph_name,
-                                       const std::vector<const ge::OutDataAnchor *> &origin_inputs) {
   auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
-  auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
   GE_ASSERT_NOTNULL(asc_graph->SharedGraph());
   fuse_attrs->SetAscGraph(asc_graph->SharedGraph(), kernel_box.Type());
   fuse_attrs->SetOriginOutputBuffers({anchor});
@@ -459,33 +433,10 @@ graphStatus SetFuseAttrsAndUpdateDesc(loop::KernelBox &kernel_box, OpDescPtr &as
   GE_ASSERT_NOTNULL(asc_desc->MutableOutputDesc(0));
   const auto sym_attr = asc_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
   GE_ASSERT_NOTNULL(sym_attr);
-  return loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims());
-}
-}  // namespace
+  GE_ASSERT_GRAPH_SUCCESS(
+      loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
 
-OpDescPtr LoweringManager::BuildOpDescForKernelBox(
-  loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs, CounterPtr counter) {
-  auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
-  GE_ASSERT_NOTNULL(anchor);
-  std::string graph_name = loop::BufferName(anchor) + "_graph";
-
-  std::shared_ptr<ge::loop::AscOverrides> asc_graph = nullptr;
-  if (RealizeAscGraph(kernel_box, graph_name, asc_graph) != GRAPH_SUCCESS) {
-    return nullptr;
-  }
-
-  LoweringUtils::PrintReadableAscGraph(*asc_graph->SharedGraph());
-  origin_inputs = asc_graph->GetInputs();
-  Operator asc_op;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildOpForKernelBox(kernel_box, counter, asc_graph, asc_op));
-  auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
-  GE_ASSERT_NOTNULL(asc_desc);
-  GE_ASSERT_SUCCESS(AutofuseUtils::AddOperatorPrototypeAttrs(asc_desc));
-  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::SetStreamLabelForOpDesc(kernel_box, asc_desc),
-                               "Fall back lowering, reason is showed above.");
-
-  GE_ASSERT_GRAPH_SUCCESS(SetFuseAttrsAndUpdateDesc(kernel_box, asc_desc, asc_graph, graph_name, origin_inputs) != GRAPH_SUCCESS);
-  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::AssembleConcreteEdges(kernel_box, *asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>(), origin_inputs),
+  GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::AssembleConcreteEdges(kernel_box, *fuse_attrs, origin_inputs),
                                "Fall back lowering for node scope: %s. As failed to assemble concrete edges.",
                                kernel_box.DebugString().c_str());
   return asc_desc;
