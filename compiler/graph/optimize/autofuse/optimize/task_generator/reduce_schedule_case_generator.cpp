@@ -834,7 +834,7 @@ Status ReplaceArgMaxInPhase1(ascir::ImplGraph &phase_graph,
   (void)SetupArgMaxPhase1OutputAttrs(new_argmax_phase1_node, saved_input_attr, saved_output_attr);
 
   // 将ArgMax节点的所有输入边重定向到ArgMaxMultiRPhase1节点
-  for (const auto &in_anchor : argmax_node->GetAllInDataAnchors()) {
+  for (const auto &in_anchor : argmax_node->GetAllInDataAnchorsPtr()) {
     GE_ASSERT_NOTNULL(in_anchor);
     auto src_anchor = in_anchor->GetPeerOutAnchor();
     if (src_anchor == nullptr) {
@@ -1055,7 +1055,7 @@ static Status HandleArgMaxPartition(const ge::AscNodePtr &reduce_node,
   ge::OutDataAnchorPtr argmax_out_anchor = reduce_node->GetOutDataAnchor(0UL);
   std::vector<ge::InDataAnchorPtr> argmax_out_edges;
   if (argmax_out_anchor != nullptr) {
-    for (const auto &peer_in_anchor : argmax_out_anchor->GetPeerInDataAnchors()) {
+    for (const auto &peer_in_anchor : argmax_out_anchor->GetPeerInDataAnchorsPtr()) {
       GE_ASSERT_NOTNULL(peer_in_anchor);
       argmax_out_edges.push_back(peer_in_anchor);
     }
