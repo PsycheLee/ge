@@ -482,17 +482,6 @@ bool ValidateAndLoadInputs(const ge::OutDataAnchorPtr &dst,
   return true;
 }
 
-bool ValidateConv2DInputDims(const ge::OutDataAnchorPtr &dst,
-                             const std::vector<std::vector<Expression>> &input_dims) {
-  for (size_t i = 0U; i < input_dims.size(); i++) {
-    if (input_dims[i].size() != 4U && input_dims[i].size() != 1U && input_dims[i].size() != 0U) {
-      GELOGI("Drop lower result of %s as input %zu dim=%zu not support", BufferName(dst).c_str(), i, input_dims[i].size());
-      return false;
-    }
-  }
-  return true;
-}
-
 void PadDimsToMax(std::vector<std::vector<Expression>> &input_dims, size_t max_dim) {
   for (size_t i = 0U; i < input_dims.size(); i++) {
     if (input_dims[i].size() < max_dim) {
@@ -561,9 +550,6 @@ KernelBox StoreConv2D(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
   std::vector<std::vector<Expression>> input_dims;
   size_t max_dim = 0U;
   if (!ValidateAndLoadInputs(dst, inputs, input_buffers, input_dims, max_dim)) {
-    return StoreExtern(dst);
-  }
-  if (!ValidateConv2DInputDims(dst, input_dims)) {
     return StoreExtern(dst);
   }
   PadDimsToMax(input_dims, max_dim);

@@ -425,19 +425,11 @@ graphStatus RealizeAscGraph(loop::KernelBox &kernel_box, const std::string &grap
   GELOGI("Realize AscendC IR graph %s for kernel box %s, loop graph:\n%s", graph_name.c_str(),
          kernel_box.DebugString().c_str(), kernel_box.Readable().c_str());
   asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
-  if (asc_graph == nullptr) {
-    GELOGE(FAILED, "asc_graph is nullptr for: %s", graph_name.c_str());
-    return FAILED;
-  }
   GE_WARN_ASSERT(asc_graph != nullptr,
                  "Fall back lowering for node scope: %s. As Realize AscendC IR graph for kernel box %s failed",
                  kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
-  auto check_result = LoweringUtils::CheckSpecialFuseType(kernel_box, asc_graph);
-  GE_WARN_ASSERT_GRAPH_SUCCESS(check_result, "Fall back lowering, reason is showed above.");
-  if (check_result != GRAPH_SUCCESS) {
-    GELOGE(FAILED, "CheckSpecialFuseType failed for graph %s", graph_name.c_str());
-    return FAILED;
-  }
+    GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::CheckSpecialFuseType(kernel_box, asc_graph),
+                               "Fall back lowering, reason is showed above.");
   return GRAPH_SUCCESS;
 }
 
@@ -492,11 +484,7 @@ OpDescPtr LoweringManager::BuildOpDescForKernelBox(
   GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::SetStreamLabelForOpDesc(kernel_box, asc_desc),
                                "Fall back lowering, reason is showed above.");
 
-  if (SetFuseAttrsAndUpdateDesc(kernel_box, asc_desc, asc_graph, graph_name, origin_inputs) != GRAPH_SUCCESS) {
-    GELOGE(FAILED, "SetFuseAttrsAndUpdateDesc failed for graph %s", graph_name.c_str());
-    return nullptr;
-  }
-
+  GE_ASSERT_GRAPH_SUCCESS(SetFuseAttrsAndUpdateDesc(kernel_box, asc_desc, asc_graph, graph_name, origin_inputs) != GRAPH_SUCCESS);
   GE_WARN_ASSERT_GRAPH_SUCCESS(LoweringUtils::AssembleConcreteEdges(kernel_box, *asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>(), origin_inputs),
                                "Fall back lowering for node scope: %s. As failed to assemble concrete edges.",
                                kernel_box.DebugString().c_str());
@@ -509,9 +497,6 @@ graphStatus LoweringManager::FusedSubgraphLoopToAscBackendOp(
   for (auto &node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
-    if (kernel_boxes.empty()) {
-      continue;
-    }
     NodePtr expect_position = node;  // Start position for Asc op
     for (auto &kernel_box : kernel_boxes) {
       auto *target_buffer = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
@@ -614,17 +599,10 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_NOTNULL(node->GetOpDesc());
     GraphFusionReasonStore::AddCurrentGraphNode(node->GetName(), node->GetType());
-    bool should_lower = IsNodeShouldLowering(node);
-    if (!should_lower) {
+    if (!IsNodeShouldLowering(node) || Lowering(node) != GRAPH_SUCCESS) {
       GELOGD("Fallback lowering for node %s, type %s, as: This node should not lowering, "
              "or not register lowering func, or unable to imply lowering",
              node->GetName().c_str(), node->GetType().c_str());
-      (void)FallbackLowering(node);
-      continue;
-    }
-    auto lower_ret = Lowering(node);
-    if (lower_ret != GRAPH_SUCCESS) {
-      GELOGE(FAILED, "Lowering failed for node %s", node->GetName().c_str());
       (void)FallbackLowering(node);
       continue;
     }
@@ -635,8 +613,8 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
 
 graphStatus LoweringManager::PostPrecessAfterLoweringNode(const NodePtr &node, const LoweringConfig &config) {
   std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
+  // Fallback just like realize all output kernel box persistent if any kernel box is invalid
   if (IsAnyKernelBoxIsExtern(kernel_boxes)) {
-    GELOGE(FAILED, "IsAnyKernelBoxIsExtern for node %s", node->GetName().c_str());
     GELOGI("Fallback lowering for node %s, type %s as has external kernel box",
            node->GetName().c_str(), node->GetType().c_str());
     FallbackLowering(node);
