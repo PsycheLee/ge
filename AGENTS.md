@@ -143,4 +143,4 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/
 - 第三方库：protobuf、grpc、boost、gtest 等
 
 ## 语言
-使用中文
+使用中文回答问题
