@@ -36,6 +36,7 @@ namespace {
 constexpr int gather_mode_two = 2;
 constexpr int gather_data_num_two = 2;
 constexpr int gather_data_num_three = 3;
+constexpr int len_of_num_to_str = 20;
 
 // 检查是否因为尾轴太小而跳过lowering
 // 返回true表示应该跳过，false表示继续lowering
@@ -135,7 +136,8 @@ graphStatus CollectConcatInputs(const NodePtr &node, int64_t concat_dim_tensor_i
   int64_t input_index = 0;
   for (const auto &in_anchor : node->GetAllInDataAnchors()) {
     GE_ASSERT_NOTNULL(in_anchor);
-    if ((concat_dim_tensor_index != -1L) && (input_index++ == concat_dim_tensor_index)) {
+    const auto cur_index = input_index++;
+    if ((concat_dim_tensor_index != -1L) && (cur_index == concat_dim_tensor_index)) {
       continue;
     }
     std::vector<Expression> input_dims;
@@ -2076,7 +2078,7 @@ REGISTER_LOWERING(ApplyAdagradD) {
 template <typename T>
 string FloatToStringWithPrecision(T value) {
   std::ostringstream oss;
-  oss << std::setprecision(20) << value;
+  oss << std::setprecision(len_of_num_to_str) << value;
   return oss.str();
 }
 

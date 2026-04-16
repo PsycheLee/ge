@@ -17,6 +17,7 @@
 #include "common/sgt_slice_type.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "runtime_stub.h"
+#include "stub/gert_runtime_stub.h"
 
 using namespace std;
 
@@ -52,9 +53,12 @@ class UtestDataDumper : public testing::Test {
  protected:
   void SetUp() {
     RTS_STUB_SETUP();
+    auto mock_acl_runtime = std::make_shared<AclRuntimeStub>();
+    ge::AclRuntimeStub::SetInstance(mock_acl_runtime);
   }
 
   void TearDown() {
+    ge::AclRuntimeStub::Reset();
     RTS_STUB_TEARDOWN();
   }
 };
@@ -96,6 +100,18 @@ TEST_F(UtestDataDumper, LoadDumpInfo_success) {
 }
 
 TEST_F(UtestDataDumper, ExecuteDumpInfo_failure) {
+  class MockAclRuntime : public ge::AclRuntimeStub {
+   public:
+    aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) override {
+      return ACL_ERROR_RT_INTERNAL_ERROR;
+    }
+
+    aclError aclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind) override {
+      return ACL_ERROR_RT_INTERNAL_ERROR;
+    }
+  };
+  auto mock_acl_runtime = std::make_shared<MockAclRuntime>();
+  ge::AclRuntimeStub::SetInstance(mock_acl_runtime);
   RuntimeParam param;
   DataDumper dumper(&param);
   toolkit::aicpu::dump::OpMappingInfo mapping;
@@ -1251,6 +1267,162 @@ TEST_F(UtestDataDumper, DumpOpWithAdump_StreamNull_Fail) {
   EXPECT_EQ(ret, FAILED);
   // 不应调用 Adump
   EXPECT_EQ(g_adump_call.call_count, 0);
+}
+
+TEST_F(UtestDataDumper, SetRootGraphName_Ok) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetRootGraphName("test_root_graph");
+}
+
+TEST_F(UtestDataDumper, IsInInputOpBlacklist_ModelName) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("model1");
+  data_dumper.SetOmName("om1");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["test_op"].input_indices = {0, 1};
+  bl.dump_optype_blacklist["TestType"].input_indices = {2};
+  blacklist["model1"] = bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc1 = CreateOpDesc("test_op", "TestType");
+  OpDescPtr op_desc2 = CreateOpDesc("other_op", "OtherType");
+
+  // Check op name blacklist
+  EXPECT_TRUE(data_dumper.IsInInputOpBlacklist(op_desc1, 0));
+  EXPECT_TRUE(data_dumper.IsInInputOpBlacklist(op_desc1, 1));
+
+  // Check op type blacklist
+  EXPECT_TRUE(data_dumper.IsInInputOpBlacklist(op_desc1, 2));
+  EXPECT_FALSE(data_dumper.IsInInputOpBlacklist(op_desc1, 3));
+
+  // Op not in blacklist
+  EXPECT_FALSE(data_dumper.IsInInputOpBlacklist(op_desc2, 0));
+}
+
+TEST_F(UtestDataDumper, IsInInputOpBlacklist_OmName) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("model1");
+  data_dumper.SetOmName("om1");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["test_op"].input_indices = {0};
+  blacklist["om1"] = bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc = CreateOpDesc("test_op", "TestType");
+
+  // Check om name blacklist
+  EXPECT_TRUE(data_dumper.IsInInputOpBlacklist(op_desc, 0));
+  EXPECT_FALSE(data_dumper.IsInInputOpBlacklist(op_desc, 1));
+}
+
+TEST_F(UtestDataDumper, IsInInputOpBlacklist_Global) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("model1");
+  data_dumper.SetOmName("om1");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["test_op"].input_indices = {0};
+  blacklist[DUMP_LAYER_OP_MODEL] = bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc = CreateOpDesc("test_op", "TestType");
+
+  // Check global blacklist
+  EXPECT_TRUE(data_dumper.IsInInputOpBlacklist(op_desc, 0));
+  EXPECT_FALSE(data_dumper.IsInInputOpBlacklist(op_desc, 1));
+}
+
+TEST_F(UtestDataDumper, IsInOutputOpBlacklist_ModelName) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("model1");
+  data_dumper.SetOmName("om1");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["test_op"].output_indices = {0, 1};
+  bl.dump_optype_blacklist["TestType"].output_indices = {2};
+  blacklist["model1"] = bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc1 = CreateOpDesc("test_op", "TestType");
+  OpDescPtr op_desc2 = CreateOpDesc("other_op", "OtherType");
+
+  // Check op name blacklist
+  EXPECT_TRUE(data_dumper.IsInOutputOpBlacklist(op_desc1, 0));
+  EXPECT_TRUE(data_dumper.IsInOutputOpBlacklist(op_desc1, 1));
+
+  // Check op type blacklist
+  EXPECT_TRUE(data_dumper.IsInOutputOpBlacklist(op_desc1, 2));
+  EXPECT_FALSE(data_dumper.IsInOutputOpBlacklist(op_desc1, 3));
+
+  // Op not in blacklist
+  EXPECT_FALSE(data_dumper.IsInOutputOpBlacklist(op_desc2, 0));
+}
+
+TEST_F(UtestDataDumper, IsInOutputOpBlacklist_OmName) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("model1");
+  data_dumper.SetOmName("om1");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["test_op"].output_indices = {0};
+  blacklist["om1"] = bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc = CreateOpDesc("test_op", "TestType");
+
+  // Check om name blacklist
+  EXPECT_TRUE(data_dumper.IsInOutputOpBlacklist(op_desc, 0));
+  EXPECT_FALSE(data_dumper.IsInOutputOpBlacklist(op_desc, 1));
+}
+
+TEST_F(UtestDataDumper, IsInOutputOpBlacklist_Global) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("model1");
+  data_dumper.SetOmName("om1");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["test_op"].output_indices = {0};
+  blacklist[DUMP_LAYER_OP_MODEL] = bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc = CreateOpDesc("test_op", "TestType");
+
+  // Check global blacklist
+  EXPECT_TRUE(data_dumper.IsInOutputOpBlacklist(op_desc, 0));
+  EXPECT_FALSE(data_dumper.IsInOutputOpBlacklist(op_desc, 1));
+}
+
+TEST_F(UtestDataDumper, IsInOutputOpBlacklist_KDataTypeOutput) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("model1");
+  data_dumper.SetOmName("om1");
+
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_optype_blacklist["TestType"].output_indices = {0};
+  blacklist["model1"] = bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+
+  OpDescPtr op_desc = CreateOpDesc("test_op", "TestType");
+
+  // Check kDataTypeOutput index
+  EXPECT_TRUE(data_dumper.IsInOutputOpBlacklist(op_desc, 0));
 }
 
 }  // namespace ge

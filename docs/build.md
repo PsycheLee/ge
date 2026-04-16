@@ -41,7 +41,9 @@ cat /usr/local/Ascend/cann/<arch>-linux/ascend_ops_install.info
 
 #### 安装依赖
 
-   以下所列为GE源码编译用到的依赖，请注意版本要求。
+  以下所列为GE源码编译用到的依赖，请注意版本要求（如果遇到安装问题，请尝试切换镜像源）。
+  > [!NOTE] 注意
+  > 如使用镜像方式进行项目体验，所有依赖已包含在[init_env.sh](../scripts/init_env.sh)中，可跳过此安装依赖步骤。
 
 - GCC >= 7.3.x
 
@@ -59,12 +61,13 @@ cat /usr/local/Ascend/cann/<arch>-linux/ascend_ops_install.info
 
 - bash >= 5.1.16 
 
-- ccache/asan/autoconf/automake/libtool/gperf/lcov/libasan/patch/graph-easy(其中graph-easy可选)
+- ccache/asan/autoconf/automake/libtool/gperf/lcov/libasan/patch/perl/graph-easy(其中graph-easy可选)
 
   ```bash
   # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
   # asan以gcc 7.5.0版本为例安装的是libasan4，其他版本请安装对应版本asan
-  sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf libgraph-easy-perl patch
+  sudo apt-get update
+  sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf libgraph-easy-perl patch perl
   ```
 
 - 安装Python其他依赖
@@ -158,6 +161,23 @@ bash scripts/check_env.sh
   ```
 
   **输出位置**：生成的覆盖率文件位于代码根目录下的 `cov/` 目录中。
+
+- 执行指定用例：
+  
+  执行完成UT/ST后，可以通过直接执行测试可执行文件进行单独测试。
+
+  **前置条件**：
+  - 已经执行了UT/ST对应的测试命令，并正确生成了测试可执行文件。
+
+  **使用方法**：
+  - 示例：已经执行了 `bash tests/run_test.sh --ut=ge_common` ，并希望单独执行验证 `ut_libge_multiparts_utest` ：
+  
+  ```bash
+  # 测试UT/ST会对部分依赖so进行打桩处理，需要清除LD_LIBRARY_PATH和ASCEND_OPP_PATH环境变量，避免宿主机已安装的 CANN/Ascend 环境干扰测试
+  unset LD_LIBRARY_PATH
+  unset ASCEND_OPP_PATH
+  ./tests/ge/ut/ge/ut_libge_multiparts_utest # 可以通过 --gtest_list_tests 查看包含的单用例，并通过 --gtest_filter 参数执行单用例
+  ```
 
 - 清理产物：
 

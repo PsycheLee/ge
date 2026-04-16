@@ -2751,7 +2751,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_fail) {
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   model.need_report_status_ = true;
-  g_runtime_stub_mock = "rtMalloc";
+  AclRuntimeStub::SetErrorResultApiName("aclrtMalloc");
   ModelQueueParam queue_param;
   queue_param.need_check_inputs = true;
   queue_param.need_model_config = true;
@@ -2843,6 +2843,34 @@ TEST_F(UtestDavinciModel, LoadWithQueue_HWQ_ReportStatus_succ) {
   queue_param.io_with_tensor_desc = true;
   queue_param.copy_inputs_for_non_zero_copy = true;
   model.SetModelQueueParam(queue_param);
+  EXPECT_EQ(model.LoadWithHardwareQueue(), SUCCESS);
+  rtStreamDestroy(active_stream);
+}
+
+// 覆盖 input_queue_attrs_.size() > 1 分支：多路输入时应发射 RT_DQS_TASK_FRAME_ALIGN
+TEST_F(UtestDavinciModel, LoadWithHardwareQueue_MultiInputQueues_FrameAlignLaunched) {
+  DavinciModel model(0, nullptr);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.is_hw_q_ = true;
+  // 添加两个输入队列，使 size() > 1，触发帧对齐路径
+  QueueAttrs inputQueue1 = {0, 0, 0, 0U};
+  QueueAttrs inputQueue2 = {1, 0, 0, 0U};
+  QueueAttrs outputQueue1 = {2, 0, 0, 0U};
+  model.input_queue_attrs_.emplace_back(inputQueue1);
+  model.input_queue_attrs_.emplace_back(inputQueue2);
+  model.output_queue_attrs_.emplace_back(outputQueue1);
+  rtStream_t active_stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  rtStreamCreate(&active_stream, 0);
+  model.active_stream_list_ = {active_stream};
+  ZeroCopyOffset zero_copy_offset;
+  std::map<uintptr_t, std::vector<uintptr_t>> virtual_addr_out_data;
+  virtual_addr_out_data[0x1111].emplace_back(0x1111111);
+  zero_copy_offset.outside_addrs_.emplace_back(virtual_addr_out_data);
+  // input_data_info_ 索引需小于 input_queue_attrs_.size()（即 < 2）
+  model.input_data_info_[0] = zero_copy_offset;
+  model.input_data_info_[1] = zero_copy_offset;
+  model.output_data_info_[0] = zero_copy_offset;
   EXPECT_EQ(model.LoadWithHardwareQueue(), SUCCESS);
   rtStreamDestroy(active_stream);
 }
@@ -10541,7 +10569,14 @@ TEST_F(UtestDavinciModel, InputBatchCopyH2DEnbledButOneInputWithMergeH2DDisabled
 }
 
 TEST_F(UtestDavinciModel, InputBatchCopyFallbackFailedWithMergeH2DDisabled) {
-  RTS_STUB_RETURN_VALUE(rtMemcpy, rtError_t, -1);
+  class MockAclRuntime : public ge::AclRuntimeStub {
+   public:
+    aclError aclrtMemcpy(void *dst, size_t dest_max, const void *src, size_t count, aclrtMemcpyKind kind) {
+      return -1;
+    }
+  };
+  auto mock_runtime = std::make_shared<MockAclRuntime>();
+  ge::AclRuntimeStub::SetInstance(mock_runtime);
   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
   const uint64_t input_size = 25600U;
   const uint64_t start_logic_addr = 30902000U;  // random value for test
@@ -11060,22 +11095,25 @@ TEST_F(UtestDavinciModel, ShouldSkipInput_Blacklist) {
   dumper.SetModelName("test_model");
   dumper.SetOmName("test_om");
 
+  DumpProperties dump_properties;
   std::map<std::string, ModelOpBlacklist> blacklist;
   ModelOpBlacklist bl;
   bl.dump_opname_blacklist["conv"].input_indices = {0};
   blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+  dumper.SetDumpProperties(dump_properties);
 
   auto op_desc = CreateOpDesc("conv", "conv");
-  EXPECT_TRUE(dumper.IsInInputOpBlackIist(op_desc, 0));
-  EXPECT_FALSE(dumper.IsInInputOpBlackIist(op_desc, 1));
+  EXPECT_TRUE(dumper.IsInInputOpBlacklist(op_desc, 0));
+  EXPECT_FALSE(dumper.IsInInputOpBlacklist(op_desc, 1));
 
   ModelOpBlacklist bl_type;
   bl_type.dump_optype_blacklist["conv"].input_indices = {1};
   blacklist["test_model"] = bl_type;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
-  EXPECT_TRUE(dumper.IsInInputOpBlackIist(op_desc, 1));
-  EXPECT_FALSE(dumper.IsInInputOpBlackIist(op_desc, 0));
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+  dumper.SetDumpProperties(dump_properties);
+  EXPECT_TRUE(dumper.IsInInputOpBlacklist(op_desc, 1));
+  EXPECT_FALSE(dumper.IsInInputOpBlacklist(op_desc, 0));
 }
 
 TEST_F(UtestDavinciModel, ShouldSkipOutput_Blacklist) {
@@ -11084,23 +11122,26 @@ TEST_F(UtestDavinciModel, ShouldSkipOutput_Blacklist) {
   dumper.SetModelName("test_model");
   dumper.SetOmName("test_om");
 
+  DumpProperties dump_properties;
   std::map<std::string, ModelOpBlacklist> blacklist;
   ModelOpBlacklist bl;
   bl.dump_opname_blacklist["conv"].output_indices = {0, 2};
   blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+  dumper.SetDumpProperties(dump_properties);
 
   auto op_desc = CreateOpDesc("conv", "conv");
-  EXPECT_TRUE(dumper.IsInOutputOpBlackIist(op_desc, 0));
-  EXPECT_TRUE(dumper.IsInOutputOpBlackIist(op_desc, 2));
-  EXPECT_FALSE(dumper.IsInOutputOpBlackIist(op_desc, 1));
+  EXPECT_TRUE(dumper.IsInOutputOpBlacklist(op_desc, 0));
+  EXPECT_TRUE(dumper.IsInOutputOpBlacklist(op_desc, 2));
+  EXPECT_FALSE(dumper.IsInOutputOpBlacklist(op_desc, 1));
 
   ModelOpBlacklist bl_type;
   bl_type.dump_optype_blacklist["conv"].output_indices = {1};
   blacklist["test_model"] = bl_type;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
-  EXPECT_TRUE(dumper.IsInOutputOpBlackIist(op_desc, 1));
-  EXPECT_FALSE(dumper.IsInOutputOpBlackIist(op_desc, 0));
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+  dumper.SetDumpProperties(dump_properties);
+  EXPECT_TRUE(dumper.IsInOutputOpBlacklist(op_desc, 1));
+  EXPECT_FALSE(dumper.IsInOutputOpBlacklist(op_desc, 0));
 }
 
 TEST_F(UtestDavinciModel, FillInputTensorInfos_WithBlacklist) {
@@ -11110,11 +11151,13 @@ TEST_F(UtestDavinciModel, FillInputTensorInfos_WithBlacklist) {
   dumper.SetOmName("test_om");
 
   // 设置黑名单：跳过 conv 的第一个输入
+  DumpProperties dump_properties;
   std::map<std::string, ModelOpBlacklist> blacklist;
   ModelOpBlacklist bl;
   bl.dump_opname_blacklist["conv"].input_indices = {0};
   blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+  dumper.SetDumpProperties(dump_properties);
 
   auto op_desc = CreateOpDesc("conv", "conv");
   GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
@@ -11139,11 +11182,13 @@ TEST_F(UtestDavinciModel, FillOutputTensorInfos_WithBlacklist) {
   dumper.SetOmName("test_om");
 
   // 设置黑名单：跳过 conv 的第一个输出
+  DumpProperties dump_properties;
   std::map<std::string, ModelOpBlacklist> blacklist;
   ModelOpBlacklist bl;
   bl.dump_opname_blacklist["conv"].output_indices = {0};
   blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+  dumper.SetDumpProperties(dump_properties);
 
   auto op_desc = CreateOpDesc("conv", "conv");
   GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
@@ -11236,6 +11281,97 @@ TEST_F(UtestDavinciModel, DumpOpWithAdump_AllTensorsFiltered) {
   Status ret = dumper.DumpOpWithAdump(dump_info);
   // 所有张量被过滤，tensors 为空，函数应直接返回 SUCCESS
   EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestDavinciModel, GetRootGraphName_RootGraphOnly) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("root_graph");
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  model.ge_model_ = ge_model;
+
+  std::string root_name = model.GetRootGraphName();
+  EXPECT_EQ(root_name, "root_graph");
+}
+
+TEST_F(UtestDavinciModel, GetRootGraphName_WithSubgraph) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr root_graph = MakeShared<ComputeGraph>("root_graph");
+  ComputeGraphPtr subgraph = MakeShared<ComputeGraph>("subgraph");
+  subgraph->SetParentGraph(root_graph);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  model.ge_model_ = ge_model;
+
+  std::string root_name = model.GetRootGraphName();
+  EXPECT_EQ(root_name, "root_graph");
+}
+
+TEST_F(UtestDavinciModel, GetRootGraphName_NoGeModel) {
+  DavinciModel model(0, nullptr);
+  model.ge_model_ = nullptr;
+
+  std::string root_name = model.GetRootGraphName();
+  EXPECT_TRUE(root_name.empty());
+}
+
+TEST_F(UtestDavinciModel, IsRootGraphNeedDump_True) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr root_graph = MakeShared<ComputeGraph>("root_graph");
+  ComputeGraphPtr subgraph = MakeShared<ComputeGraph>("subgraph");
+  subgraph->SetParentGraph(root_graph);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  model.ge_model_ = ge_model;
+  model.dump_model_name_ = "subgraph";
+  model.om_name_ = "test_om";
+
+  // Configure dump for root graph using SetDumpProperties
+  DumpProperties dump_properties;
+  (void)dump_properties.InitByOptions(); // Initialize from context options
+  std::set<std::string> dump_ops = {"test_op"};
+  dump_properties.AddPropertyValue("root_graph", dump_ops);
+  model.SetDumpProperties(dump_properties);
+
+  EXPECT_TRUE(model.IsRootGraphNeedDump("test_op"));
+  EXPECT_FALSE(model.IsRootGraphNeedDump("other_op"));
+}
+
+TEST_F(UtestDavinciModel, IsRootGraphNeedDump_False_NoRootGraph) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("test_graph");
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  model.ge_model_ = ge_model;
+  model.dump_model_name_ = "test_graph";
+
+  // No parent graph, so no root graph
+  EXPECT_FALSE(model.IsRootGraphNeedDump("test_op"));
+}
+
+TEST_F(UtestDavinciModel, OpNeedDump_WithRootGraphConfig) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr root_graph = MakeShared<ComputeGraph>("root_graph");
+  ComputeGraphPtr subgraph = MakeShared<ComputeGraph>("subgraph");
+  subgraph->SetParentGraph(root_graph);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  model.ge_model_ = ge_model;
+  model.dump_model_name_ = "subgraph";
+  model.om_name_ = "test_om";
+
+  // Configure dump for root graph only using SetDumpProperties
+  DumpProperties dump_properties;
+  (void)dump_properties.InitByOptions(); // Initialize from context options
+  std::set<std::string> dump_ops = {"test_op"};
+  dump_properties.AddPropertyValue("root_graph", dump_ops);
+  model.SetDumpProperties(dump_properties);
+
+  EXPECT_TRUE(model.OpNeedDump("test_op"));
+  EXPECT_FALSE(model.OpNeedDump("other_op"));
 }
 
 }  // namespace ge
