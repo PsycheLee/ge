@@ -9302,14 +9302,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
   std::vector<int64_t> const_dim = {4};
   auto sizes = builder_->CreateConst(const_data0, const_dim);
 
-  auto strides = builder_->CreateInput(2, "strides");
+  auto strides = builder_->CreateInput(1, "strides");
   ASSERT_NE(strides.GetCTensorHolder(), nullptr);
   strides.SetOriginSymbolShape(std::vector<const char *>({"4"}));
 
-  auto indices0 = builder_->CreateInput(3, "indices0");
+  auto indices0 = builder_->CreateInput(2, "indices0");
   ASSERT_NE(indices0.GetCTensorHolder(), nullptr);
   indices0.SetOriginSymbolShape(std::vector<const char *>({"s4", "s5"}));
-  auto indices1 = builder_->CreateInput(4, "indices1");
+  auto indices1 = builder_->CreateInput(3, "indices1");
   ASSERT_NE(indices1.GetCTensorHolder(), nullptr);
   indices1.SetOriginSymbolShape(std::vector<const char *>({"s4", "s5"}));
 
