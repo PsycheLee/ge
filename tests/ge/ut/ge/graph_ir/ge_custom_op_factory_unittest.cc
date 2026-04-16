@@ -38,7 +38,7 @@ TEST(UtestCustomOpFactory, get_all_ops) {
   std::vector<AscendString> all_registered_ops;
   const auto ret = CustomOpFactory::GetAllRegisteredOps(all_registered_ops);
   EXPECT_EQ(ge::SUCCESS, ret);
-  EXPECT_EQ(2, all_registered_ops.size());
+  EXPECT_EQ(3, all_registered_ops.size());
 }
 
 TEST(UtestCustomOpFactory, register_custom_op_creator) {
@@ -51,10 +51,11 @@ TEST(UtestCustomOpFactory, register_custom_op_creator) {
 
 TEST(UtestCustomOpFactory, creator_register) {
   CustomOpCreatorRegister(
-      "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyCustomOp>(); });
+      "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return nullptr; });
   CustomOpCreatorRegister(
-    "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyCustomOp>(); });
+    "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return nullptr; });
   EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyCustomOp5"));
+  EXPECT_EQ(nullptr, CustomOpFactory::CreateOrGetCustomOp("MyCustomOp5"));
 }
 
 TEST(UtestCustomOpFactory, test_compilable_op) {
