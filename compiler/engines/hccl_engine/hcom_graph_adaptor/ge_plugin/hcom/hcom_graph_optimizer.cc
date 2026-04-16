@@ -117,7 +117,15 @@ ge::Status HcomGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph &graph) {
       // 若节点没有group
       bool bRet = ge::AttrUtils::HasAttr(opDescPtr, "group");
       if (!bRet) {
-        group = "hccl_world_group";
+        string clusterConfig;
+        if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG, clusterConfig) == ge::GRAPH_SUCCESS) {
+          nlohmann::json clusterConfigJson;
+          CHK_RET(SalParseInformation(clusterConfigJson, clusterConfig));
+          auto &commConfig = clusterConfigJson["HcclCommConfig"];
+          group = commConfig["hcclCommName"].get<std::string>();
+        } else {
+          group = "hccl_world_group";
+        }
       } else {
         bRet = ge::AttrUtils::GetStr(opDescPtr, "group", group);
         CHK_PRT_RET(!bRet,
@@ -911,7 +919,8 @@ HcclResult HcomGraphOptimizer::SetOpMemAttr(ge::Node &node, const std::string &s
 
   bool withoutImplCompile =
       IsOfflineCompilation() ||
-      (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST, groupListString) == ge::GRAPH_SUCCESS);
+      (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST, groupListString) == ge::GRAPH_SUCCESS) ||
+      (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST_V2, groupListString) == ge::GRAPH_SUCCESS);
 
   // 针对310p duo卡 2p场景申请内存为普通内存，不需要单独设置，其余场景需要设置申请为p2p内存
   // 板卡推理不需要设置申请内存为p2p
@@ -1336,6 +1345,29 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
     }
     hcomOpParam->groupList = static_cast<u32 *>(curRanks.data());
     hcomOpParam->groupListSize = curRanks.size();
+  } else if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST_V2, groupListString) == ge::GRAPH_SUCCESS) {
+    try {
+      nlohmann::json groupListConf;
+      CHK_RET(SalParseInformation(groupListConf, groupListString));
+      if (groupListConf.contains("GroupList") && groupListConf["GroupList"].is_array()) {
+        const auto &groupList = groupListConf["GroupList"].get<std::vector<nlohmann::json>>();
+        for (const auto &groupInfo : groupList) {
+          const auto &config = groupInfo["HcclCommConfig"];
+          HCCL_DEBUG("hcclCommConfig:%s", config.dump().c_str());
+          std::string curGroupName = groupInfo["hcclCommName"];
+          HCCL_DEBUG("curGroupName:%s", curGroupName.c_str());
+          if (curGroupName == sGroup) {
+            curRanks = groupInfo["RankIds"].get<std::vector<u32>>();
+            break;
+          }
+        }
+      }
+    } catch (const std::exception &e) {
+      HCCL_ERROR("[HcomCalcOpRunningParam] exception caught. err[%s]", e.what());
+      return HCCL_E_INTERNAL;
+    }
+    hcomOpParam->groupList = static_cast<u32 *>(curRanks.data());
+    hcomOpParam->groupListSize = curRanks.size();    
   } else {
     HCCL_INFO("get groupListString failed");
   }
