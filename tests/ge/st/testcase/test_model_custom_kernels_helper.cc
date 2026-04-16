@@ -116,7 +116,7 @@ class PortableOpForSerializeFail : public PortableOp {
   }
 };
 
-class NonPortableCustomOp : public BaseCustomOp {
+class NonPortableCustomOp : public EagerExecuteOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
