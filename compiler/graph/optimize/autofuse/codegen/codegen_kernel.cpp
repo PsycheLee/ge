@@ -4852,14 +4852,18 @@ class AutoFusionVector {
   stringstream ss;
   GE_ASSERT_SUCCESS(this->GenerateSubGraphFuncDef(&(this->root_loop), ss));
   result << ss.str() << std::endl;
-    if (is_conv2d) {
-        result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t offsetH, int64_t offsetW, int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
-            "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
-    }
-    else {
-  result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, "
-            "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
-    }
+  if (is_conv2d) {
+    result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t offsetH, int64_t offsetW, "
+              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
+    result << "}" << std::endl;
+    result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t offsetH, int64_t offsetW, "
+              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
+  } else {
+    result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, "
+              "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
+  }
   result << std::endl;
   result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
   result << "int64_t load_block_len = curAlignN;" << std::endl;
@@ -4876,7 +4880,7 @@ class AutoFusionVector {
   result << "}" << std::endl;
 
   if (is_conv2d) {
-    result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t offsetH, int64_t offsetW, "
+    result << "inline __aicore__ void auto_fusion_vector_stage3(int64_t offset, int64_t offsetH, int64_t offsetW, "
               "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
               "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
   } else {
@@ -4913,11 +4917,18 @@ class AutoFusionVector {
            << "  auto_fusion_vector_stage2(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
               "shapeM, curAlignN, stageSize);"
            << std::endl
+           << "} else if (stage == 3) {" << std::endl
+           << "  auto_fusion_vector_stage3(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+              "shapeM, curAlignN, stageSize);"
+           << std::endl
            << "} else {" << std::endl
            << "  auto_fusion_vector_stage1(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
               "shapeM, curAlignN, stageSize);"
            << std::endl
            << "  auto_fusion_vector_stage2(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+              "shapeM, curAlignN, stageSize);"
+           << std::endl
+           << "  auto_fusion_vector_stage3(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
               "shapeM, curAlignN, stageSize);"
            << std::endl
            << "}" << std::endl
