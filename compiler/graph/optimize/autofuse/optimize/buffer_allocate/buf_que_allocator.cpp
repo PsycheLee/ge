@@ -804,4 +804,26 @@ Status BufQueAllocator::TopoSortByLoadPriority(ge::AscGraph &graph) {
 
   return ge::SUCCESS;
 }
+
+Status BufQueAllocator::MarkUnreusableTensors(const ge::AscGraph &graph) {
+  for (const auto &node : graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    bool input_is_unreusable = false;
+    (void)ge::AttrUtils::GetBool(node->GetOpDesc(), kAttrNameNoReuseInputs, input_is_unreusable);
+    if (!input_is_unreusable) {
+      continue;
+    }
+    GELOGD("node: %s, input is unreusable", node->GetName().c_str());
+    std::map<ge::NodePtr, std::vector<int64_t>> node_to_indices;
+    for (const auto &[in_node, out_anchor] : node->GetInDataNodesAndAnchors()) {
+      node_to_indices[in_node].push_back(out_anchor->GetIdx());
+    }
+    for (const auto &[in_node, indices] : node_to_indices) {
+      (void)ge::AttrUtils::SetListInt(in_node->GetOpDesc(), kAttrNameNoReuseOutputIndices, indices);
+      GELOGD("mark unreusable output indices, node = %s, indices = %s", in_node->GetName().c_str(),
+             ge::ToString(indices).c_str());
+    }
+  }
+  return ge::SUCCESS;
+}
 }  // namespace optimize
