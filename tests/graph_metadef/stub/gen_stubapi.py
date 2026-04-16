@@ -981,6 +981,13 @@ class H2CC(object):
         if type_only in RETURN_STATEMENTS:
             logging.info('type_only:[%s] matched!', type_only)
             return RETURN_STATEMENTS[type_only]
+        normalized_type = re.sub(r'\s+', '', type_only)
+        if normalized_type.endswith('*'):
+            logging.info('type_only:[%s] fallback to nullptr for pointer type', type_only)
+            return '    return nullptr;'
+        if normalized_type.startswith('std::unique_ptr<') or normalized_type.startswith('std::shared_ptr<'):
+            logging.info('type_only:[%s] fallback to nullptr for smart pointer type', type_only)
+            return '    return nullptr;'
         return None
 
     @staticmethod
