@@ -451,7 +451,7 @@ class ModelHelperPortableOpSerializeFailForUt : public PortableOp {
   }
 };
 
-class ModelHelperNonPortableOpForUt : public BaseCustomOp {
+class ModelHelperNonPortableOpForUt : public EagerExecuteOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
