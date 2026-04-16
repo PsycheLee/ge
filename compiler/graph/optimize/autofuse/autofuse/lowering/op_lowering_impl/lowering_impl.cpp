@@ -533,7 +533,7 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
   vector<Expression> start;
   vector<Expression> stride;
   vector<Expression> size_splits;
-  for (size_t i = 0U; i < x_dims.size(); ++i) {
+  for (size_t i = 0; i < x_dims.size(); ++i) {
     stride.push_back(Symbol(1));
     start.push_back(Symbol(0));
   }
