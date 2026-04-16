@@ -190,7 +190,6 @@ Status ReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
       // ArgMaxMultiRPhase1有两个输出：
       //   - outputs[0]: value
       //   - outputs[1]: index
-      GE_ASSERT_TRUE(outputs.size() >= 2, "ArgMaxMultiRPhase1 requires at least 2 outputs.");
       auto y_value = outputs[0].get();
       auto y_index = outputs[1].get();
 
@@ -226,8 +225,6 @@ Status ReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
       //   - outputs[0]: 最终的index输出
       // 注意：Phase2也是R轴分核，需要调用ArgmaxExtend和ReduceMax
 
-      GE_ASSERT_TRUE(inputs.size() >= 2, "ArgMaxMultiRPhase2 requires at least 2 inputs.");
-      GE_ASSERT_TRUE(outputs.size() >= 1, "ArgMaxMultiRPhase2 requires at least 1 output.");
       auto x_value = inputs[0].get();
       auto x_index = inputs[1].get();
 
