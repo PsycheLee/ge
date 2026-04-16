@@ -200,8 +200,14 @@ else ()
 endif ()
 
 include(version.cmake)
-if(BUILD_COMPONENT)
-    check_pkg_build_deps(${BUILD_COMPONENT})
+if("${BUILD_COMPONENT}" MATCHES "ge-compiler")
+    check_pkg_build_deps(ge-compiler)
+endif()
+if("${BUILD_COMPONENT}" MATCHES "ge-executor")
+    check_pkg_build_deps(ge-executor)
+endif()
+if("${BUILD_COMPONENT}" MATCHES "dflow-executor")
+    check_pkg_build_deps(dflow-executor)
 endif()
 add_version_info_targets()
 
@@ -503,82 +509,6 @@ endif()
 
 if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     message(STATUS "In test mode, skip installing")
-else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
-    if(BUILD_PKG_COMPONENT)
-        if (NOT MDC_COMPILE_RUNTIME)
-            add_custom_target(ge-compiler)
-            add_dependencies(ge-compiler parser_common aicore_utils fusion_pass op_compile_adapter aicpu_engine_common fmk_parser ge_compiler
-                    fmk_onnx_parser opskernel ge_runner slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion
-                    dflow_runner eager_style_graph_builder_base eager_style_graph_builder_base_static gen_esb aihac_ir aihac_ir_register
-                    aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1 dataflow_python ge_python_pass_bridge)
-            add_dependencies(ge-compiler hcom_gradient_split_tune hcom_graph_adaptor hcom_opskernel_builder hcom_gradtune_opskernel_builder)
-            add_dependencies(ge-compiler aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ffts ge_local_engine ge_local_opskernel_builder
-                    host_cpu_opskernel_builder host_cpu_engine engine)
-            add_dependencies(ge-compiler cpu_compiler udf_compiler)
-            add_dependencies(ge-compiler atc_atc.bin fwk_atc.bin)
-            add_dependencies(ge-compiler compress compress_static compressweight compressweight_static rts_engine)
-            add_dependencies(ge-compiler acl_op_compiler)
-            add_dependencies(ge-compiler fmk_onnx_parser_stub fmk_parser_stub atc_stub_ge_compiler fwk_stub_ge_runner fwk_stub_ge_runner_v2
-                    stub_acl_op_compiler)
-
-            add_custom_target(ge-executor)
-            add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert om2_executor register
-                    graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base hcom_executor)
-            add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas)
-            add_dependencies(ge-executor ge_common_stub stub_lowering atc_stub_graph gert_stub hybrid_executor_stub stub_register stub_acl_mdl
-                    stub_acl_cblas stub_acl_op_executor)
-            if(ENABLE_BUILD_DEVICE) # 交叉编译
-                add_dependencies(ge-executor runtime_update_model_param_dav_2201)
-                add_dependencies(ge-compiler switch_by_index)
-            endif()
-        else()
-            # MDC 运行态编译
-            message("[MDC compile] MDC compile target set.")
-            add_custom_target(ge-compiler)
-            add_dependencies(ge-compiler flow_graph)
-
-            add_custom_target(ge-executor)
-            add_dependencies(ge-executor ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas)
-            add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl om2_executor ge_executor_shared lowering)
-        endif ()
-
-        add_dependencies(ge-compiler version_ge-compiler_info)
-        add_dependencies(ge-executor version_ge-executor_info)
-
-        add_custom_target(dflow-executor)	 
-        add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump	 
-                reader_writer udf_profiling flow_func built_in_flowfunc udf_executor) 
-        add_dependencies(dflow-executor version_dflow-executor_info)
-        if (ENABLE_BUILD_DEVICE)
-            set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
-            cmake_print_variables(ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
-            if (NOT DEFINED TOP_DIR)
-                set(TOP_DIR ${CMAKE_SOURCE_DIR})
-                message(STATUS "TOP_DIR is not exists, set it to ${CMAKE_SOURCE_DIR}")
-            endif ()
-            include(ExternalProject)
-            ExternalProject_Add(udf_device
-                    SOURCE_DIR ${CMAKE_SOURCE_DIR}/dflow/udf/cmake/device
-                    BINARY_DIR ${CMAKE_BINARY_DIR}/device_build
-                    CMAKE_ARGS
-                    -DTOP_DIR=${TOP_DIR}
-                    -DTOOLCHAIN_DIR=${ASCEND_INSTALL_PATH}/toolkit/toolchain/hcc
-                    -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
-                    -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
-                    -DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}
-                    -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
-                    -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
-                    -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
-                    -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
-                    -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-                    -DHI_PYTHON=${HI_PYTHON}
-                    -DENABLE_SIGN=${ENABLE_SIGN}
-                    -DCUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT}
-                    -DVERSION_INFO=${VERSION_INFO}
-                    BUILD_ALWAYS TRUE)
-            add_dependencies(dflow-executor udf_device)
-        endif ()
-        
-        include(cmake/package.cmake)
-    endif()
+elseif (DEFINED BUILD_COMPONENT AND (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
+    include(cmake/package.cmake)
 endif()
