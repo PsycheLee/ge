@@ -21,6 +21,21 @@
 extern "C" __attribute__((weak)) void SetMetadefPluginCustomOpLibPathForC(const char* custom_op_Lib_path);
 namespace {
   const std::string custom_so_name = "libcust_opapi.so";
+
+  void FallbackHostEnvByCompileTime(std::string &host_os, std::string &host_cpu) {
+    if (host_os.empty()) {
+#if defined(__linux__)
+      host_os = "linux";
+#endif
+    }
+    if (host_cpu.empty()) {
+#if defined(__aarch64__) || defined(__arm64__)
+      host_cpu = "aarch64";
+#elif defined(__x86_64__) || defined(__amd64__)
+      host_cpu = "x86_64";
+#endif
+    }
+  }
 }
 
 namespace ge {
@@ -134,9 +149,14 @@ graphStatus OpLibRegistry::GetAllCustomOpApiSoPaths(const std::string &custom_op
   std::string host_os;
   std::string host_cpu;
   PluginManager::GetCurEnvPackageOsAndCpuType(host_os, host_cpu);
+  if (host_os.empty() || host_cpu.empty()) {
+    GELOGW("Failed to get current environment os or cpu type, fallback to compile-time os/cpu. host_os: %s, "
+           "host_cpu: %s.", host_os.c_str(), host_cpu.c_str());
+    FallbackHostEnvByCompileTime(host_os, host_cpu);
+  }
   GELOGI("Current host os is %s, cpu is %s.", host_os.c_str(), host_cpu.c_str());
   if (host_os.empty() || host_cpu.empty()) {
-    GELOGW("Failed to get current environment os or cpu type, host_os: %s, host_cpu: %s.", host_os.c_str(),
+    GELOGW("Failed to get fallback environment os or cpu type, host_os: %s, host_cpu: %s.", host_os.c_str(),
            host_cpu.c_str());
     return GRAPH_FAILED;
   }
