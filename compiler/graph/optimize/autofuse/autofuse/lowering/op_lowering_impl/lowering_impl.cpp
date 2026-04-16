@@ -504,17 +504,15 @@ graphStatus ParseSplitNodeAndValidate(const NodePtr &split_node, InDataAnchorPtr
 
 graphStatus ComputeSplitSplits(const NodePtr &node, const Expression &x_dim, vector<Expression> &size_splits) {
   vector<int64_t> num_split_list = {};
-  LOWERING_WARN_RECORD_REASON(
-    AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS,
-    node, "Failed to get num_split.");
-  LOWERING_WARN_RECORD_REASON(!num_split_list.empty(), node, "num_split_list is empty");
+GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get num_split.", node->GetNamePtr());
+  GE_ASSERT(!num_split_list.empty());
 
   vector<int64_t> size_splits_list = {};
   if (node->GetType() == AF_SPLITVD || node->GetType() == AF_SPLITV) {
-    LOWERING_WARN_RECORD_REASON(
-      AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
-      node, "Failed to get size_splits .");
-    LOWERING_WARN_RECORD_REASON(!size_splits_list.empty(), node, "size_splits_list is empty");
+    GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
+                   "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
+    GE_ASSERT(!size_splits_list.empty());
     for (size_t i = 0U; i < size_splits_list.size(); ++i) {
       size_splits.push_back(Symbol(size_splits_list[i]));
     }
