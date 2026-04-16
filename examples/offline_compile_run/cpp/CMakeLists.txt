@@ -12,6 +12,7 @@ add_compile_definitions(
 )
 
 include_directories(${ASCEND_INSTALL_PATH})
+include_directories(${ASCEND_INSTALL_PATH}/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 set(CMAKE_PREFIX_PATH ${ASCEND_LIB_DIR} ${CMAKE_PREFIX_PATH})
@@ -26,9 +27,7 @@ find_library(GE_RUNNER NAMES ge_runner REQUIRED)
 find_library(ACL_RT NAMES acl_rt REQUIRED)
 find_library(ACL_MDL NAMES acl_mdl REQUIRED)
 
-include_directories(${ASCEND_INSTALL_PATH}/include)
-
 add_subdirectory(src)
-add_executable(sample main.cpp)
-target_link_options(sample PRIVATE -Wl,--no-as-needed)
-target_link_libraries(sample PRIVATE offline_graph_showcase ${ES_MATH} ${GE_RUNNER} ${GE_COMPILE} ${ACL_RT} ${ACL_MDL})
+add_executable(offline_compile_sample main.cpp)
+target_link_options(offline_compile_sample PRIVATE -Wl,--no-as-needed)
+target_link_libraries(offline_compile_sample PRIVATE offline_graph_showcase ${ES_MATH} ${GE_RUNNER} ${GE_COMPILE} ${ACL_RT} ${ACL_MDL})

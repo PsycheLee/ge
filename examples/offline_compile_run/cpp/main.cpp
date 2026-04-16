@@ -21,7 +21,7 @@ bool ParseSocVersion(int argc, char **argv, int start_index, std::string *soc_ve
   for (int i = start_index; i < argc; ++i) {
     if (std::strcmp(argv[i], "--soc-version") == 0) {
       if (i + 1 >= argc) {
-        std::cerr << "[Error] --soc-version 需要参数\n";
+        std::cerr << "[Error] --soc-version 参数为空\n";
         return false;
       }
       *soc_version = argv[i + 1];

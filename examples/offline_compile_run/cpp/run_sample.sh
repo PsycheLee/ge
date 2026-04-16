@@ -90,7 +90,6 @@ BIN="${BUILD_DIR}/offline_compile_sample"
 
 build_cpp() {
     echo "[Info] 配置并编译 offline_compile_sample"
-    [[ -n "${BUILD_DIR}" ]] && rm -rf "${BUILD_DIR}"
     mkdir -p "${BUILD_DIR}"
     export LD_LIBRARY_PATH="${ASCEND_HOME_PATH}/lib64:${LD_LIBRARY_PATH:-}"
     cmake -S . -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
@@ -124,12 +123,12 @@ warn_soc_ignored() {
 }
 
 run_infer_add() {
-    echo "[Info] 单模型推理 (ACL C++)"
+    echo "[Info] 单模型推理"
     "${BIN}" run-infer
 }
 
 run_infer_bundle() {
-    echo "[Info] Bundle 推理 (ACL C++)"
+    echo "[Info] Bundle 推理"
     "${BIN}" run-bundle-infer
 }
 
@@ -140,23 +139,12 @@ case "${TARGET}" in
         ;;
     run_infer)
         warn_soc_ignored
-        if [[ ! -x "${BIN}" ]]; then
-            echo "ERROR: 请先执行 ${TARGET} 前构建，或运行 build_model / sample_and_run" >&2
-            exit 1
-        fi
+        build_cpp
         run_infer_add
         ;;
     sample_and_run)
         build_cpp
         run_build_add
-        warn_soc_ignored
-        SETENV_FILE="${ASCEND_HOME_PATH}/set_env.sh"
-        if [[ -f "${SETENV_FILE}" ]]; then
-            set +e
-            # shellcheck source=/dev/null
-            source "${SETENV_FILE}"
-            set -e
-        fi
         run_infer_add
         ;;
     build_bundle_model)
@@ -165,23 +153,12 @@ case "${TARGET}" in
         ;;
     run_bundle_infer)
         warn_soc_ignored
-        if [[ ! -x "${BIN}" ]]; then
-            echo "ERROR: 请先构建或运行 build_bundle_model / sample_and_run_bundle" >&2
-            exit 1
-        fi
+        build_cpp
         run_infer_bundle
         ;;
     sample_and_run_bundle)
         build_cpp
         run_build_bundle
-        warn_soc_ignored
-        SETENV_FILE="${ASCEND_HOME_PATH}/set_env.sh"
-        if [[ -f "${SETENV_FILE}" ]]; then
-            set +e
-            # shellcheck source=/dev/null
-            source "${SETENV_FILE}"
-            set -e
-        fi
         run_infer_bundle
         ;;
 esac
