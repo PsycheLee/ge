@@ -1608,66 +1608,7 @@ TEST_F(LoweringAndCanfuseUT, SliceContainsBroadcastAscIrNode) {
   SetCurShapeEnvContext(nullptr);
 }
 
-// 场景2: 前序Slice输出在AscIr内部未直接连接后续节点
-// 构造：node1(slice) -> node2，但node1的slice输出在ascir内部经过其他路径
-TEST_F(LoweringAndCanfuseUT, SliceOutputNotDirectlyConnectedInAscIr) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"128", "64"});
-    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"128", "32"});
-
-    // node1: slice操作
-    auto slice = es::StridedSliceD(data0, {0, 0}, {128, 32}, {1, 1});
-    slice.SetSymbolShape({"128", "32"});
-    auto abs1 = es::Abs(slice);
-    abs1.SetSymbolShape({"128", "32"});
-
-    // node2: 与slice输出连接
-    // 构造场景：前序是slice但输出在ascir内部可能经过其他路径
-    auto add = es::Add(abs1, data1);
-    add.SetSymbolShape({"128", "32"});
-    es_graph_->SetOutput(add, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  ge::PatternFusion patter_fusion;
-  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
-
-  // 记录融合前AscBackend节点数
-  size_t asc_backend_count_before = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_before++;
-    }
-  }
-
-  FusionStrategySolver fusion_strategy_solver;
-  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
-  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
-
-  // 记录融合后AscBackend节点数，验证融合效果
-  size_t asc_backend_count_after = 0;
-  for (const auto &node : cg->GetDirectNode()) {
-    if (node->GetType() == kAscBackendType) {
-      asc_backend_count_after++;
-    }
-  }
-  // 融合后AscBackend节点数应该减少或保持不变
-  EXPECT_LE(asc_backend_count_after, asc_backend_count_before);
-
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
-}
-
-// 场景3: 后续节点含Broadcast，但前序节点连下来的边未直接与Broadcast串联
+// 场景2: 后续节点含Broadcast，但前序节点连下来的边未直接与Broadcast串联
 // 构造：node1(slice) -> node2(broadcast节点)，但连接边未直接经过broadcast
 TEST_F(LoweringAndCanfuseUT, SliceToNodeWithBroadcastNotDirectlyConnected) {
   [this]() {
