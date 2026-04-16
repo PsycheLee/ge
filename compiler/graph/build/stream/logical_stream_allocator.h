@@ -202,8 +202,6 @@ class DevideOpToDifferentStreamPass : public OptimizeByTopoPass {
 public:
   OPTIMIZE_BY_STRUCTURE_PASS_DEFAULT_FUNC(DevideOpToDifferentStreamPass);
   Status Run(const ComputeGraphPtr &graph, LogicalStreamPass::Context &context) override;
-private:
-  std::map<NodePtr, std::set<NodePtr>> ExtractCVConnection(const ComputeGraphPtr &graph);
 };
 
 // Assign logical streams which is not limited by the number of tasks.
