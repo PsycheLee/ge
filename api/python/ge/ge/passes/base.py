@@ -49,9 +49,6 @@ class FusionBasePass:
     def run(self, graph: Any, context: PassContext) -> Any:
         raise NotImplementedError("FusionBasePass.run must be implemented")
 
-    def Run(self, graph: Any, context: PassContext) -> Any:  # noqa: N802
-        return self.run(graph, context)
-
 
 class PatternFusionPass(FusionBasePass):
     """Python PatternFusionPass contract."""
