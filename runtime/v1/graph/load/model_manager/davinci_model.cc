@@ -7886,9 +7886,9 @@ Status DavinciModel::AddHeadStream() {
 
   // Create entry stream active head stream. AICPU stream.
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
-                                                                    RT_STREAM_AICPU));
-  GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_entry_stream_,
-      static_cast<uint32_t>(RT_HEAD_STREAM)));
+                                                                    RT_STREAM_AICPU | RT_STREAM_PERSISTENT));
+  GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_entry_stream_,
+        static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_HEAD)));
   return SUCCESS;
 }
 
