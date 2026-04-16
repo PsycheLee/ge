@@ -64,11 +64,6 @@ class TestableModelHelper : public ModelHelper {
 
 class PortableOpForSerializeSuccess : public PortableOp {
  public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return GRAPH_SUCCESS;
-  }
-
   graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     buffer = kPortableKernelBin;
     return GRAPH_SUCCESS;
@@ -82,11 +77,6 @@ class PortableOpForSerializeSuccess : public PortableOp {
 
 class PortableOpForSerializeEmpty : public PortableOp {
  public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return GRAPH_SUCCESS;
-  }
-
   graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     buffer.clear();
     return GRAPH_SUCCESS;
@@ -100,11 +90,6 @@ class PortableOpForSerializeEmpty : public PortableOp {
 
 class PortableOpForSerializeFail : public PortableOp {
  public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return GRAPH_SUCCESS;
-  }
-
   graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     (void)buffer;
     return GRAPH_FAILED;
@@ -126,11 +111,6 @@ class NonPortableCustomOp : public EagerExecuteOp {
 
 class PortableOpForDeserializeRecord : public PortableOp {
  public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return GRAPH_SUCCESS;
-  }
-
   graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     buffer = kPortableKernelBin;
     return GRAPH_SUCCESS;

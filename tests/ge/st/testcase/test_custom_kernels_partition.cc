@@ -24,11 +24,6 @@ namespace ge {
 namespace {
 class TestPortableOpForPartition : public PortableOp {
  public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  }
-
   ge::graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     (void)buffer;
     return ge::GRAPH_SUCCESS;
@@ -50,11 +45,6 @@ class TestNonPortableOpForPartition : public EagerExecuteOp {
 
 class TestPortableDeserializeFailOpForPartition : public PortableOp {
  public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  }
-
   ge::graphStatus Serialize(std::vector<uint8_t> &buffer) override {
     (void)buffer;
     return ge::GRAPH_SUCCESS;
