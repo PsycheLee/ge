@@ -36,7 +36,7 @@ const char *const kMatmulSubgraph = "matmul_subgraph";
 const char *const kConvSubgraph = "conv_subgraph";
 const char *const kMMV3Type = "MatMulV3";
 const char *const kBMMV3Type = "BatchMatMulV3";
-const char *const kConv2DType = "Conv2D";
+const char *const kConv2DType = "Conv2DV2";
 
 graphStatus CreateConvSubgraphAttr(const NodePtr &node, vector<const Node *> &compute_ops,
                                    size_t &cube_real_inputs) {
