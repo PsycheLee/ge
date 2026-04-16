@@ -39,9 +39,7 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult SetHcclOpParam(const ge::Node &node, HcomOpParam *hcomOpParam, OpParamGraphModePtr opParam, std::string &sCollectiveType,
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls, const char* group);
-  HcclResult GetAivParam(const ge::Node &node, std::string &sCollectiveType, const char* group,
-                        u64 &count, HcclDataType &dataType, HcclReduceOp &reduction, HcclCMDType &opType,
-                        u32 &aivCoreLimit, bool ifAiv);
+  HcclResult GetAivParam(const ge::Node &node, std::string &sCollectiveType, u32 &aivCoreLimit);
   HcclResult SetOpWorkerSpaceForKnowShape(ge::Node &node, u64 &opMemSize);
   HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const override;
   HcclResult SetOpMemAttr(ge::Node &node, const std::string &sCollectiveType, const u64 &opMemSize) override;

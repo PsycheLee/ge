@@ -1869,9 +1869,9 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   bool ifAiv = false;
   
   // 计算Aiv参数
- 	CHK_RET(GetAivParam(node, sCollectiveType, group, count, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv));
+ 	CHK_RET(GetAivParam(node, sCollectiveType, aivCoreLimit));
   // 设置aiv参数
-  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, group, count, counts, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv);
+  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, aivCoreLimit);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", HCOM_ERROR_CODE(ret)),
@@ -2012,36 +2012,8 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::GetAivParam(const ge::Node &node, std::string &sCollectiveType, const char* group,
-                                          u64 &count, HcclDataType &dataType, HcclReduceOp &reduction, HcclCMDType &opType,
-                                          u32 &aivCoreLimit, bool ifAiv) {
+HcclResult HcomOpsKernelBuilder::GetAivParam(const ge::Node &node, std::string &sCollectiveType, u32 &aivCoreLimit) {
   CHK_RET(HcomOpUtils::GetAivCoreLimit(node.GetOpDesc(), sCollectiveType, aivCoreLimit));
-  (void)ifAiv;
-  HcclResult ret;
-  u32 rankSize = 0;
-  CHK_RET(HcomGetRankSize(group, &rankSize));
-
-  ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret),
-      ret);
-
-  ret = HcomOpUtils::GetCountFromOpDescSuperkernel(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
-      ret);
-
-  auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
-  if (iter != HCCL_OPTYPE_NAME_MAP.end()) {
-    opType = iter->second;
-  }
-
-  if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
-    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
-  }
-
   return HCCL_SUCCESS;
 }
 
