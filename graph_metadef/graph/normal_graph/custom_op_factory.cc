@@ -8,32 +8,158 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <map>
+#include <memory>
+#include <mutex>
+
 #include "graph/custom_op_factory.h"
-#include "graph/custom_op.h"
-#include "graph/custom_op_factory_impl.h"
 #include "debug/ge_log.h"
+#include "framework/common/types.h"
 
 namespace ge {
-graphStatus CustomOpFactory::RegisterCustomOpCreator(const AscendString &op_type, const BaseOpCreator &op_creator) {
-  return CustomOpFactoryImpl::GetInstance().RegisterCustomOpCreator(op_type, op_creator);
+namespace {
+std::map<AscendString, BaseOpCreator> &GetCustomOpCreators() {
+  static std::map<AscendString, BaseOpCreator> custom_op_creators;
+  return custom_op_creators;
 }
 
-std::unique_ptr<BaseCustomOp> CustomOpFactory::CreateCustomOp(const AscendString &op_type) {
-  return CustomOpFactoryImpl::GetInstance().CreateCustomOp(op_type);
+std::map<AscendString, std::unique_ptr<BaseCustomOp>> &GetCustomOps() {
+  static std::map<AscendString, std::unique_ptr<BaseCustomOp>> custom_ops;
+  return custom_ops;
+}
+
+std::mutex &GetCustomOpFactoryMutex() {
+  static std::mutex mu;
+  return mu;
+}
+}  // namespace
+
+graphStatus CustomOpFactory::RegisterCustomOpCreator(const AscendString &op_type, const BaseOpCreator &op_creator) {
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
+  auto &custom_op_creators = GetCustomOpCreators();
+  const auto it = custom_op_creators.find(op_type);
+  if (it != custom_op_creators.cend()) {
+    GELOGW("[CUSTOM OP] custom op creator for %s already exist.", op_type.GetString());
+    return GRAPH_FAILED;
+  }
+  (void)custom_op_creators.emplace(op_type, op_creator);
+  GELOGI("[CUSTOM OP] register custom operator creator for %s.", op_type.GetString());
+  return GRAPH_SUCCESS;
+}
+
+BaseCustomOp *CustomOpFactory::CreateOrGetCustomOp(const AscendString &op_type) {
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
+  auto &custom_ops = GetCustomOps();
+  if (const auto it = custom_ops.find(op_type); it != custom_ops.cend()) {
+    GELOGD("[CUSTOM OP] custom_op %s already created .", op_type.GetString());
+    return it->second.get();
+  }
+  auto &custom_op_creators = GetCustomOpCreators();
+  if (const auto op_creator_it = custom_op_creators.find(op_type); op_creator_it != custom_op_creators.cend()) {
+    if (op_creator_it->second == nullptr) {
+      GELOGE(GRAPH_PARAM_INVALID, "[Check][Param] custom op creator for %s is null.", op_type.GetString());
+      return nullptr;
+    }
+    auto base_custom_op = op_creator_it->second();
+    auto [ops_it, success] = custom_ops.emplace(op_type, std::move(base_custom_op));
+    if (success) {
+      return ops_it->second.get();
+    }
+    GELOGW("[CUSTOM OP] custom op instance found, get failed for %s.", op_type.GetString());
+  }
+  GELOGW("[CUSTOM OP] get custom operator creator failed for %s.", op_type.GetString());
+  return nullptr;
 }
 
 graphStatus CustomOpFactory::GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops) {
-  return CustomOpFactoryImpl::GetInstance().GetAllRegisteredOps(all_registered_ops);
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
+  for (const auto &op_creator : GetCustomOpCreators()) {
+    all_registered_ops.push_back(op_creator.first);
+  }
+  return GRAPH_SUCCESS;
 }
+
 bool CustomOpFactory::IsExistOp(const AscendString &op_type) {
-  return CustomOpFactoryImpl::GetInstance().IsExistOp(op_type);
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
+  return GetCustomOpCreators().find(op_type) != GetCustomOpCreators().end();
 }
 
 graphStatus CustomOpFactory::LoadCustomOpsPartition(const uint8_t *data, size_t len) {
-  return CustomOpFactoryImpl::GetInstance().LoadCustomOpsPartition(data, len);
+  if ((data == nullptr) || (len == 0U)) {
+    GELOGE(GRAPH_PARAM_INVALID, "[CUSTOM OP] custom ops partition data is invalid, data %p, len %zu.", data, len);
+    return GRAPH_PARAM_INVALID;
+  }
+
+  size_t offset = 0U;
+  while (offset < len) {
+    // 1. 检查剩余空间是否足够读取 header
+    if (offset + sizeof(CustomKernelItemHeader) > len) {
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Insufficient data for CustomKernelItemHeader at offset %zu", offset);
+      return GRAPH_FAILED;
+    }
+
+    // 2. 解析 header
+    const auto *header = reinterpret_cast<const CustomKernelItemHeader *>(data + offset);
+    if (header->magic != kCustomKernelItemMagic) {
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Invalid magic in CustomKernelItemHeader: 0x%X, expected 0x%X",
+             header->magic, kCustomKernelItemMagic);
+      return GRAPH_FAILED;
+    }
+
+    // 3. 检查剩余空间是否足够读取 name + bin
+    const size_t entry_size = sizeof(CustomKernelItemHeader) + static_cast<size_t>(header->name_len) +
+                              static_cast<size_t>(header->bin_len);
+    if (offset + entry_size > len) {
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Insufficient data for kernel entry at offset %zu, need %zu bytes", offset, entry_size);
+      return GRAPH_FAILED;
+    }
+
+    // 4. 读取 op_type
+    const char *op_type_ptr = reinterpret_cast<const char *>(data + offset + sizeof(CustomKernelItemHeader));
+    const std::string op_type(op_type_ptr, header->name_len);
+
+    // 5. 创建算子实例
+    auto op = CreateOrGetCustomOp(AscendString(op_type.c_str()));
+    if (op == nullptr) {
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Custom op '%s' not found in registry, "
+             "environment mismatch detected", op_type.c_str());
+      return GRAPH_FAILED;
+    }
+
+    // 6. 能力检测
+    auto *serializable_op = dynamic_cast<PortableOp *>(op);
+    if (serializable_op == nullptr) {
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Custom op '%s' is not PortableOp, "
+             "type mismatch or version inconsistency detected", op_type.c_str());
+      return GRAPH_FAILED;
+    }
+
+    // 7. 调用反序列化
+    const uint8_t *kernel_bin = data + offset + sizeof(CustomKernelItemHeader) + header->name_len;
+    const std::vector<uint8_t> kernel_bin_buffer(kernel_bin, kernel_bin + header->bin_len);
+    const auto ret = serializable_op->Deserialize(kernel_bin_buffer);
+    if (ret != GRAPH_SUCCESS) {
+      GELOGE(ret, "[CUSTOM OP] Failed to deserialize custom op '%s'", op_type.c_str());
+      return ret;
+    }
+
+    GELOGI("[CUSTOM OP] Successfully deserialized custom op '%s'", op_type.c_str());
+
+    // 8. 推进 offset
+    offset += entry_size;
+  }
+
+  GELOGI("[CUSTOM OP] load custom ops partition success.");
+  return GRAPH_SUCCESS;
+}
+
+void CustomOpFactory::Clear() {
+  const std::lock_guard<std::mutex> lk(GetCustomOpFactoryMutex());
+  GetCustomOps().clear();
+  GetCustomOpCreators().clear();
 }
 
 CustomOpCreatorRegister::CustomOpCreatorRegister(const AscendString &operator_type, BaseOpCreator const &op_creator) {
-  CustomOpFactoryImpl::GetInstance().RegisterCustomOpCreator(operator_type, op_creator);
+  (void)CustomOpFactory::RegisterCustomOpCreator(operator_type, op_creator);
 }
 }  // namespace ge
