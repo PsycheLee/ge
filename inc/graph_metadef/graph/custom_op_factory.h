@@ -28,6 +28,8 @@ public:
   static graphStatus GetAllRegisteredOps(std::vector<AscendString> &all_registered_ops);
 
   static bool IsExistOp(const AscendString &op_type);
+
+  static void Clear();
 };
 } // namespace ge
 #endif  // CANN_GRAPH_ENGINE_CUSTOM_OP_REGISTRY_H
