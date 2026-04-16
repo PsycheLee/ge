@@ -115,7 +115,7 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 
 ## 架构文档加载
 
-**重要**： 在探索仓库、回答问题、修改代码、输出设计文档、需求Spec或做代码检视时，根据下表加载对应文档。每个文档只需加载一次，匹配触发词、涉及目录或场景中任意一条即加载。
+**重要**： 在探索仓库/项目、回答问题、修改代码、输出设计文档、需求Spec或做代码检视时，根据下表加载对应文档。每个文档只需加载一次，匹配触发词、涉及目录或场景中任意一条即加载。
 
 | 文档 | 触发词 | 涉及目录 |
 |------|----------------|----------|
@@ -135,9 +135,16 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 | [`stream_allocator.md`](docs/architecture/constraints/stream_allocator.md) | 流分配、stream、多流、流复用、event同步、流激活 | `compiler/graph/build/stream/` |
 | [`graph_metadef.md`](docs/architecture/constraints/graph_metadef.md) | 图基础结构 | `graph_metadef/` |
 
+
 ## 开发规范
-### gitcode pr/issue 操作
+**gitcode pr/issue 操作**
 @.claude/skills/default-skills/SKILL.md
+
+**修改代码或代码检视必须要遵守的规范**
+(编码红线.md)[docs/guidelines/编码红线.md]
+
+**设计文档模板**
+按照(设计文档模板)[docs/guidelines/design_document_template.md]输出设计文档，即是superpower或其他skill，也要遵守这个要求
 
 ### 代码风格
 - 遵循 Google 开源代码规范
