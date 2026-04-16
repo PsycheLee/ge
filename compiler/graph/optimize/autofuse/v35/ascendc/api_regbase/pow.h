@@ -30,15 +30,15 @@ inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::Lo
     Duplicate(dst, static_cast<T>(1.0), calCount);
   } else if (static_cast<float>(src2) == 1.0f) {
     DataCopy(dst, src1, calCount);
-  } else if (static_cast<float>(src2) == -1.0f) {
+  } else if (static_cast<float>(src2) == -1.0f && (std::is_same_v<T, float> || std::is_same_v<T, bfloat16_t>)) {
     Reciprocal(dst, src1, calCount);
-  } else if (static_cast<float>(src2) == 2.0f) {
+  } else if (static_cast<float>(src2) == 2.0f && (!std::is_same_v<T, int8_t> && !std::is_same_v<T, uint8_t>)) {
     Mul(dst, src1, src1, calCount);
-  } else if (static_cast<float>(src2) == 0.5f) {
+  } else if (static_cast<float>(src2) == 0.5f && (std::is_same_v<T, float> || std::is_same_v<T, bfloat16_t>)) {
     Sqrt(dst, src1, calCount);
-  } else if (static_cast<float>(src2) == -0.5f) {
+  } else if (static_cast<float>(src2) == -0.5f && (std::is_same_v<T, float> || std::is_same_v<T, bfloat16_t>)) {
     Rsqrt(dst, src1, calCount);
-  } else if (static_cast<float>(src2) == 3.0f) {
+  } else if (static_cast<float>(src2) == 3.0f && (!std::is_same_v<T, int8_t> && !std::is_same_v<T, uint8_t>)) {
     Mul(dst, src1, src1, calCount);
     Mul(dst, dst, src1, calCount);
   } else if constexpr (std::is_same_v<T, float> || std::is_same_v<T, bfloat16_t>) {
