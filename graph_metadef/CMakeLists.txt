@@ -18,6 +18,7 @@ if (NOT ENABLE_OPEN_SRC)
     set(AIR_CODE_DIR ${TOP_DIR}/air)
 endif()
 
+
 message(STATUS "Variables in graph metadef project:")
 include(${AIR_CODE_DIR}/cmake/intf_pub_linux.cmake)
 include(${AIR_CODE_DIR}/cmake/function.cmake)
