@@ -141,10 +141,10 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 @.claude/skills/default-skills/SKILL.md
 
 **修改代码或代码检视必须要遵守的规范**
-(编码红线.md)[docs/guidelines/编码红线.md]
+[编码红线.md](docs/guidelines/编码红线.md)
 
 **设计文档模板**
-按照(设计文档模板)[docs/guidelines/design_document_template.md]输出设计文档，即是superpower或其他skill，也要遵守这个要求
+按照[设计文档模板](docs/guidelines/design_document_template.md)输出设计文档，即是superpower或其他skill，也要遵守这个要求
 
 ### 代码风格
 - 遵循 Google 开源代码规范
