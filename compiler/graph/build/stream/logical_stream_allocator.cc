@@ -911,7 +911,7 @@ bool IsCVNode(const NodePtr &node) {
       is_cv = true;
     }
   }
-  return is_aiv;
+  return is_cv;
 }
 
 // 判断节点是否是Aiv和Aic节点 
