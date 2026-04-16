@@ -724,10 +724,11 @@ HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::stri
     // 根据算子类型计算 blockSize
     u64 blockSize = 0;
     if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) {
-      u64 reduceSize = inputSize / rankSize;
-      blockSize = is_continuous_input ? (reduceSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE : reduceSize;
-    } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER) {
-      // ALLGATHER算子判断是否连续内存，连续内存需要对齐，非连续内存不需要对齐
+      blockSize = is_continuous_input ? 
+                  (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE / rankSize : 
+                  inputSize / rankSize;
+    } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER || sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCE) {
+      // ALLGATHER和REDUCE算子判断是否连续内存，连续内存需要对齐，非连续内存不需要对齐
       blockSize = is_continuous_input ? (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE : inputSize;
     } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLTOALL) {
       // ALLTOALL 类型算子默认不对齐
