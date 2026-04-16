@@ -1992,24 +1992,21 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormV3) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormV4) {
+  dlog_setlevel(0, 0, 0);
   auto data0 = builder_->CreateInput(0, "data0");
-  auto data1 = builder_->CreateInput(1, "data1");
-  auto data2 = builder_->CreateInput(2, "data2");
-  auto data3 = builder_->CreateInput(3, "data3");
   data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
-  data1.SetOriginSymbolShape(std::vector<const char *>({"s2"}));
-  data2.SetOriginSymbolShape(std::vector<const char *>({"s2"}));
-  data3.SetOriginSymbolShape(std::vector<const char *>({"s2"}));
   ASSERT_NE(data0.GetCTensorHolder(), nullptr);
-  ASSERT_NE(data1.GetCTensorHolder(), nullptr);
-  ASSERT_NE(data2.GetCTensorHolder(), nullptr);
-  ASSERT_NE(data3.GetCTensorHolder(), nullptr);
+
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
   auto s2 = ge::Symbol("s2");
   auto kone = ge::Symbol(1);
 
-  auto layernormv4 = es::LayerNormV4(data0, data1, data2, data3, 1e-5);
+  std::vector<ge::Symbol> const_data0 = {s1, s2};
+  std::vector<int64_t> const_dim = {2};
+  auto normalized_shape = builder_->CreateConst(const_data0, const_dim);
+
+  auto layernormv4 = es::LayerNormV4(data0, normalized_shape, nullptr, nullptr, 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(layernormv4.y, 0), 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(layernormv4.mean, 1), 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(layernormv4.rstd, 2), 0);
@@ -2034,6 +2031,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormV4) {
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s0, s1, s2}).GetDims());
   EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s0, s1, kone}).GetDims());
   EXPECT_EQ(attr2->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s0, s1, kone}).GetDims());
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV3) {
