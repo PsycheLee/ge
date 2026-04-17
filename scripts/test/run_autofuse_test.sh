@@ -771,7 +771,8 @@ build_backend() {
                       ceil2int_bf16_test_e2e_v2 \
                       copysign_bf16_test_e2e_v2 \
                       erfcx_test_e2e_v2 \
-                      expm_test_e2e_v2"
+                      expm_test_e2e_v2 \
+                      mask_reg_bitwidth_test_e2e_v2"
   fi
   MAKE_TARGET_LIST_CODEGEN=$(echo "${MAKE_TARGET_LIST}" | sed 's/e2e/codegen/g')
   echo "MAKE_TARGET_LIST_CODEGEN"

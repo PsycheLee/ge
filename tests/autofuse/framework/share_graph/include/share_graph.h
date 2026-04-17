@@ -152,6 +152,12 @@ struct ShareGraph {
   static ge::ComputeGraphPtr TruncToIntBf16ToInt32FusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr RemainderBf16FusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr ArgMaxFusedGraph(size_t dims_size);
+  // MaskReg位宽处理综合测试图（单链路串行版本）
+  // 阶段1: Compare(INT16) -> Where(INT32) [MaskUnPack]
+  // 阶段2: Compare(INT32) -> Where(INT16) [MaskPack]
+  // 阶段3: Cast->Compare(INT8) -> Where(INT8)
+  // 输入10个，输出1个
+  static ge::ComputeGraphPtr MaskRegBitwidthFusedGraph();
 };
 }  // namespace ascir
 #endif
