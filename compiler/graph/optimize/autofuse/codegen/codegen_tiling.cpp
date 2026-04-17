@@ -2187,6 +2187,29 @@ std::string TilingLib::GenGetTilingReprFuncForInductor(const ascir::FusedSchedul
   ss << "  repr << \",.corenum=\" << tiling_data->get_corenum();" << std::endl;
   ss << "  repr << \",.ub_size=\" << tiling_data->get_ub_size();" << std::endl;
   ss << "  repr << \",.hbm_size=\" << tiling_data->get_hbm_size();" << std::endl;
+  if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    ss << "  repr << \",.tiling_key=\" << tiling_data->get_tiling_key();" << std::endl;
+  } else {
+    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
+      ss << "  repr << \",.graph" << i << "_tiling_key=\" << tiling_data->get_graph" << i << "_tiling_key();"
+         << std::endl;
+    }
+  }
+  for (auto workspace_id : ascgen_utils::GetWorkspaceTensorIdListInOneScheduleResult(fused_schedule_result)) {
+    ss << "  repr << \",.workspace" << workspace_id << "=\" << tiling_data->get_workspace" << workspace_id
+       << "();" << std::endl;
+  }
+  for (const auto &var : fused_schedule_result.origin_vars) {
+    if (!var.IsConstExpr()) {
+      std::string var_name = std::string(var.Str().get());
+      ss << "  repr << \",." << var_name << "=\" << tiling_data->get_" << var_name << "();" << std::endl;
+    }
+  }
+  ss << "  repr << \"}\";" << std::endl;
+  ss << "  return repr.str();" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
 
 bool TilingLib::IsMixKernelTaskType(const ascir::FusedScheduledResult &fused_schedule_result) const {
   return fused_schedule_result.workspace_nodes.size() != 0;
