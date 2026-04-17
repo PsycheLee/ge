@@ -1667,7 +1667,10 @@ TEST_F(VfPartition, CompareWhereForceMerge) {
 
   auto cast_node = graph.FindNode("cast");
   ASSERT_TRUE(cast_node != nullptr);
-  EXPECT_EQ(cast_node->GetInDataNodes().at(0)->GetType(), "Abs");
+  // Abs被融合进VectorFunc（包含Abs+Gt），所以Cast的输入变成VectorFunc
+  EXPECT_EQ(cast_node->GetInDataNodes().at(0)->GetType(), "VectorFunc");
+  // 因为Where的检查要求Gt的输入Abs的输出节点只能是Where/Select/Store
+  // 但Abs有另一个输出Cast（不支持VF），所以Where不能和Gt-Abs融合
   EXPECT_FALSE(found_gt_where_in_same_graph);
 }
 } // namespace optimize
