@@ -33,6 +33,7 @@ target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
     tikicpulib_ascend950pr_9599
     depends
+    Boost::boost
     GTest::gtest)
 
 target_include_directories(test_regbase_ascendc PUBLIC
