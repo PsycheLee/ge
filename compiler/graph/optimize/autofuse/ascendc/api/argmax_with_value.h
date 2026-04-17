@@ -16,6 +16,7 @@
 #endif
 
 #include <climits>
+#include "where.h"
 
 namespace AscendC {
 
@@ -32,7 +33,7 @@ namespace AscendC {
  *
  * @note maxIndexTemp 会被原地修改为 maxIndexTemp + offset，调用后不应再使用原始值
  * @note 仅支持 cal_cnt > 1 的 tensor 情况
- 
+ */
 
 template <typename T>
 inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxIndexTemp,
@@ -81,7 +82,6 @@ inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxInd
     // 9. 使用 Where 更新 maxIndexSaved（复用 common_tmp_buf）
     Where(maxIndexSaved, mask, maxIndexTemp, maxIndexSaved, cal_cnt, common_tmp_buf);
 }
-*/
 
 template <typename T>
 inline __aicore__ void ScalarReduceMax64(float &dstindex, T &dstvalue, const LocalTensor<T> &src) {
