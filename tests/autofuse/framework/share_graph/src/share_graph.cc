@@ -10921,4 +10921,271 @@ ge::ComputeGraphPtr ShareGraph::ArgMaxFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+/**
+ *              output
+ *                |
+ *              store
+ *                |
+ *               ge2
+ *              /    \
+ *            cast   load6
+ *             |       |
+ *          where1   data6
+ *          /    \
+ *        ge1   load4/load5
+ *        /    \      |
+ *     where0  load3 data4/data5
+ *    /    \     |
+ *   ge0  load1/load2 data3
+ *  /    \
+ * load0  load0
+ *   |
+ * data0
+ */
+static void CreateMaskRegChainAscGraph(ge::AscGraph &graph) {
+  auto s0 = Symbol("s0");
+  auto s1 = Symbol("s1");
+  auto z0 = graph.CreateAxis("z0", Symbol("s0"));
+  auto z1 = graph.CreateAxis("z1", Symbol("s1"));
+
+  // ========== Data0: Input A (UINT8) - mask来源 ==========
+  ge::ascir_op::Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_UINT8;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data0.y.repeats = {s0, s1};
+  *data0.y.strides = {s1, ge::ops::One};
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_UINT8;
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, ge::ops::One};
+
+  // ========== Data1: Input B (INT32) - Where0 x2 ==========
+  ge::ascir_op::Data data1("data1", graph);
+  data1.attr.sched.axis = {z0.id, z1.id};
+  data1.y.dtype = ge::DT_INT32;
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data1.y.repeats = {s0, s1};
+  *data1.y.strides = {s1, ge::ops::One};
+  data1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_INT32;
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, ge::ops::One};
+
+  // ========== Data2: Input C (INT32) - Where0 x3 ==========
+  ge::ascir_op::Data data2("data2", graph);
+  data2.attr.sched.axis = {z0.id, z1.id};
+  data2.y.dtype = ge::DT_INT32;
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data2.y.repeats = {s0, s1};
+  *data2.y.strides = {s1, ge::ops::One};
+  data2.ir_attr.SetIndex(2);
+
+  ge::ascir_op::Load load2("load2");
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_INT32;
+  load2.x = data2.y;
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {s0, s1};
+  *load2.y.strides = {s1, ge::ops::One};
+
+  // ========== Ge0: UINT8 Compare (mask来源) ==========
+  ge::ascir_op::Ge ge0("ge0");
+  ge0.x1 = load0.y;
+  ge0.x2 = load0.y;  // 自比较
+  ge0.attr.sched.axis = {z0.id, z1.id};
+  ge0.y.dtype = ge::DT_UINT8;
+  *ge0.y.axis = {z0.id, z1.id};
+  *ge0.y.repeats = {s0, s1};
+  *ge0.y.strides = {s1, ge::ops::One};
+
+  // ========== Where0: UINT8→INT32 [MaskUnPack] ==========
+  ge::ascir_op::Where where0("where0");
+  where0.x1 = ge0.y;
+  where0.x2 = load1.y;
+  where0.x3 = load2.y;
+  where0.attr.sched.axis = {z0.id, z1.id};
+  where0.y.dtype = ge::DT_INT32;
+  *where0.y.axis = {z0.id, z1.id};
+  *where0.y.repeats = {s0, s1};
+  *where0.y.strides = {s1, ge::ops::One};
+
+  // ========== Data3: Input D (INT32) - Ge1 x2 ==========
+  ge::ascir_op::Data data3("data3", graph);
+  data3.attr.sched.axis = {z0.id, z1.id};
+  data3.y.dtype = ge::DT_INT32;
+  *data3.y.axis = {z0.id, z1.id};
+  data3.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data3.y.repeats = {s0, s1};
+  *data3.y.strides = {s1, ge::ops::One};
+  data3.ir_attr.SetIndex(3);
+
+  ge::ascir_op::Load load3("load3");
+  load3.attr.sched.axis = {z0.id, z1.id};
+  load3.y.dtype = ge::DT_INT32;
+  load3.x = data3.y;
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {s0, s1};
+  *load3.y.strides = {s1, ge::ops::One};
+
+  // ========== Ge1: INT32 Compare → UINT8 ==========
+  ge::ascir_op::Ge ge1("ge1");
+  ge1.x1 = where0.y;
+  ge1.x2 = load3.y;
+  ge1.attr.sched.axis = {z0.id, z1.id};
+  ge1.y.dtype = ge::DT_UINT8;
+  *ge1.y.axis = {z0.id, z1.id};
+  *ge1.y.repeats = {s0, s1};
+  *ge1.y.strides = {s1, ge::ops::One};
+
+  // ========== Data4: Input E (INT16) - Where1 x2 ==========
+  ge::ascir_op::Data data4("data4", graph);
+  data4.attr.sched.axis = {z0.id, z1.id};
+  data4.y.dtype = ge::DT_INT16;
+  *data4.y.axis = {z0.id, z1.id};
+  data4.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data4.y.repeats = {s0, s1};
+  *data4.y.strides = {s1, ge::ops::One};
+  data4.ir_attr.SetIndex(4);
+
+  ge::ascir_op::Load load4("load4");
+  load4.attr.sched.axis = {z0.id, z1.id};
+  load4.y.dtype = ge::DT_INT16;
+  load4.x = data4.y;
+  *load4.y.axis = {z0.id, z1.id};
+  *load4.y.repeats = {s0, s1};
+  *load4.y.strides = {s1, ge::ops::One};
+
+  // ========== Data5: Input F (INT16) - Where1 x3 ==========
+  ge::ascir_op::Data data5("data5", graph);
+  data5.attr.sched.axis = {z0.id, z1.id};
+  data5.y.dtype = ge::DT_INT16;
+  *data5.y.axis = {z0.id, z1.id};
+  data5.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data5.y.repeats = {s0, s1};
+  *data5.y.strides = {s1, ge::ops::One};
+  data5.ir_attr.SetIndex(5);
+
+  ge::ascir_op::Load load5("load5");
+  load5.attr.sched.axis = {z0.id, z1.id};
+  load5.y.dtype = ge::DT_INT16;
+  load5.x = data5.y;
+  *load5.y.axis = {z0.id, z1.id};
+  *load5.y.repeats = {s0, s1};
+  *load5.y.strides = {s1, ge::ops::One};
+
+  // ========== Where1: UINT8→INT16 [MaskPack] ==========
+  ge::ascir_op::Where where1("where1");
+  where1.x1 = ge1.y;
+  where1.x2 = load4.y;
+  where1.x3 = load5.y;
+  where1.attr.sched.axis = {z0.id, z1.id};
+  where1.y.dtype = ge::DT_INT16;
+  *where1.y.axis = {z0.id, z1.id};
+  *where1.y.repeats = {s0, s1};
+  *where1.y.strides = {s1, ge::ops::One};
+
+  // ========== Cast: INT16→INT8 ==========
+  ge::ascir_op::Cast cast0("cast0");
+  cast0.x = where1.y;
+  cast0.attr.sched.axis = {z0.id, z1.id};
+  cast0.y.dtype = ge::DT_INT8;
+  *cast0.y.axis = {z0.id, z1.id};
+  *cast0.y.repeats = {s0, s1};
+  *cast0.y.strides = {s1, ge::ops::One};
+
+  // ========== Data6: Input G (INT8) - Ge2 x2 ==========
+  ge::ascir_op::Data data6("data6", graph);
+  data6.attr.sched.axis = {z0.id, z1.id};
+  data6.y.dtype = ge::DT_INT8;
+  *data6.y.axis = {z0.id, z1.id};
+  data6.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data6.y.repeats = {s0, s1};
+  *data6.y.strides = {s1, ge::ops::One};
+  data6.ir_attr.SetIndex(6);
+
+  ge::ascir_op::Load load6("load6");
+  load6.attr.sched.axis = {z0.id, z1.id};
+  load6.y.dtype = ge::DT_INT8;
+  load6.x = data6.y;
+  *load6.y.axis = {z0.id, z1.id};
+  *load6.y.repeats = {s0, s1};
+  *load6.y.strides = {s1, ge::ops::One};
+
+  // ========== Ge2: INT8 Compare → UINT8 ==========
+  ge::ascir_op::Ge ge2("ge2");
+  ge2.x1 = cast0.y;
+  ge2.x2 = load6.y;
+  ge2.attr.sched.axis = {z0.id, z1.id};
+  ge2.y.dtype = ge::DT_UINT8;
+  *ge2.y.axis = {z0.id, z1.id};
+  *ge2.y.repeats = {s0, s1};
+  *ge2.y.strides = {s1, ge::ops::One};
+
+  // ========== Store + Output ==========
+  ge::ascir_op::Store store0("store0");
+  store0.x = ge2.y;
+  store0.attr.sched.axis = {z0.id, z1.id};
+  store0.y.dtype = ge::DT_UINT8;
+  *store0.y.axis = {z0.id, z1.id};
+  *store0.y.repeats = {s0, s1};
+  *store0.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Output output0("output0");
+  output0.x = store0.y;
+  output0.y.dtype = ge::DT_UINT8;
+  output0.ir_attr.SetIndex(0);
+}
+
+ge::ComputeGraphPtr ShareGraph::MaskRegChainFusedGraph() {
+  auto builder = GraphBuilder("mask_reg_chain_test");
+
+  // 创建7个Data节点作为输入
+  for (int i = 0; i < 7; i++) {
+    auto data = builder.AddNode("data" + std::to_string(i), "Data", 0, 1);
+    ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", i);
+  }
+
+  // 创建AscGraph节点，7个输入，1个输出
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 7, 1);
+
+  // 创建1个NetOutput节点
+  auto netoutput = builder.AddNode("netoutput0", ge::NETOUTPUT, 1, 0);
+
+  // 连接边：Data -> AscGraph
+  for (int i = 0; i < 7; i++) {
+    builder.AddDataEdge(builder.GetGraph()->FindNode("data" + std::to_string(i)), 0, ascbc, i);
+  }
+
+  // 连接边：AscGraph -> NetOutput
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("mask_reg_chain");
+  CreateMaskRegChainAscGraph(sub_graph);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 }  // namespace ascir
