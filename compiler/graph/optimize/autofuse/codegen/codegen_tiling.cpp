@@ -2130,6 +2130,19 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  auto canonical_repr = GetTilingRepr(&tiling_data);" << std::endl;
   ss << "  auto default_candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
         "static_cast<int64_t>(block_dim), canonical_repr);" << std::endl;
+  ss << "  default_candidate.group_case_ids.clear();" << std::endl;
+  if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    ss << "  default_candidate.group_case_ids.push_back(static_cast<int64_t>(tiling_data.get_tiling_key()));" << std::endl;
+  } else {
+    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
+      for (size_t j = 0; j < fused_schedule_result.node_idx_to_scheduled_results[i].size(); ++j) {
+        for (size_t k = 0; k < fused_schedule_result.node_idx_to_scheduled_results[i][j].schedule_groups.size(); ++k) {
+          ss << "  default_candidate.group_case_ids.push_back(static_cast<int64_t>(tiling_data.graph" << i
+             << "_result" << j << "_g" << k << "_tiling_data.get_tiling_key()));" << std::endl;
+        }
+      }
+    }
+  }
   ss << "  AppendCandidateSolution(candidate_solutions, default_candidate);" << std::endl;
   ss << "  if (topn > 1) {" << std::endl;
   ss << "    auto tiling_key_count = static_cast<int64_t>(GetTilingKeyCount());" << std::endl;
@@ -2146,6 +2159,20 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "      }" << std::endl;
   ss << "      CollectCandidateSolution(candidate_solutions, candidate_tiling, static_cast<int64_t>(candidate_workspace), "
         "static_cast<int64_t>(candidate_block_dim), 0.0, 0.0, 0U, 0U, tiling_case_id, GetTilingRepr(&candidate_tiling));" << std::endl;
+  ss << "      auto &latest_candidate = candidate_solutions.back();" << std::endl;
+  ss << "      latest_candidate.group_case_ids.clear();" << std::endl;
+  if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    ss << "      latest_candidate.group_case_ids.push_back(static_cast<int64_t>(candidate_tiling.get_tiling_key()));" << std::endl;
+  } else {
+    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
+      for (size_t j = 0; j < fused_schedule_result.node_idx_to_scheduled_results[i].size(); ++j) {
+        for (size_t k = 0; k < fused_schedule_result.node_idx_to_scheduled_results[i][j].schedule_groups.size(); ++k) {
+          ss << "      latest_candidate.group_case_ids.push_back(static_cast<int64_t>(candidate_tiling.graph" << i
+             << "_result" << j << "_g" << k << "_tiling_data.get_tiling_key()));" << std::endl;
+        }
+      }
+    }
+  }
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
   ss << "  SelectTopnCandidateSolutions(candidate_solutions, topn);" << std::endl;
@@ -2166,7 +2193,9 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "      solution_config[\"tiling_key\"] = std::to_string(candidate.tiling_data.get_tiling_key());" << std::endl;
   ss << "    }" << std::endl;
   ss << "    if (!candidate.group_case_ids.empty()) {" << std::endl;
-  ss << "      solution_config[\"group_case_id_0\"] = std::to_string(candidate.group_case_ids[0]);" << std::endl;
+  ss << "      for (size_t i = 0; i < candidate.group_case_ids.size(); ++i) {" << std::endl;
+  ss << "        solution_config[std::string(\"group_case_id_\") + std::to_string(i)] = std::to_string(candidate.group_case_ids[i]);" << std::endl;
+  ss << "      }" << std::endl;
   ss << "    }" << std::endl;
   ss << "    configs.push_back(solution_config);" << std::endl;
   ss << "  }" << std::endl;
