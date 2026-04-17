@@ -1,3 +1,13 @@
+/**
+* Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
 #include <cmath>
 #include <random>
 #include <algorithm>
@@ -30,7 +40,7 @@ protected:
         LocalTensor<T> l_src = srcBuf.Get<T>();
         LocalTensor<T> l_dst = dstBuf.Get<T>();
 
-        GmToUb(l_src, param.src0, param.size);
+        GmToUb(l_src, param.src, param.size);
         AscendC::Erfinv<T>(l_dst, l_src, param.size);
         UbToGm(param.dst, l_dst, param.size);
     }
@@ -51,8 +61,6 @@ protected:
                 return std::uniform_real_distribution<float>(-1.0f, 1.0f);
             }
         }();
-        // std::uniform_int_distribution distr(0, input_range);  // Define the range
-        // std::uniform_real_distribution<float> distr(-10.0f, static_cast<float>(input_range));
 
         for (int i = 0; i < param.size; i++) {
             T input = static_cast<T>(distr(eng));
