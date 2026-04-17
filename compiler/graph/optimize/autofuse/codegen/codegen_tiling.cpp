@@ -2156,6 +2156,13 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "    std::map<std::string, std::string> solution_config;" << std::endl;
   ss << "    solution_config[\"is_default\"] = candidate.is_default ? \"true\" : \"false\";" << std::endl;
   ss << "    solution_config[\"canonical_repr\"] = candidate.canonical_repr;" << std::endl;
+  ss << "    solution_config[\"asc_graph_id\"] = std::to_string(candidate.asc_graph_id);" << std::endl;
+  ss << "    solution_config[\"impl_graph_id\"] = std::to_string(candidate.impl_graph_id);" << std::endl;
+  ss << "    solution_config[\"schedule_result_score\"] = std::to_string(candidate.schedule_result_score);" << std::endl;
+  ss << "    solution_config[\"modeled_perf\"] = std::to_string(candidate.modeled_perf);" << std::endl;
+  ss << "    if (!candidate.group_case_ids.empty()) {" << std::endl;
+  ss << "      solution_config[\"group_case_id_0\"] = std::to_string(candidate.group_case_ids[0]);" << std::endl;
+  ss << "    }" << std::endl;
   ss << "    configs.push_back(solution_config);" << std::endl;
   ss << "  }" << std::endl;
   ss << "  if (topn > 1) {" << std::endl;
