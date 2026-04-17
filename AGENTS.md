@@ -144,7 +144,10 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 [编码红线.md](docs/guidelines/编码红线.md)
 
 **设计文档模板**
-按照[设计文档模板](docs/guidelines/design_document_template.md)输出设计文档，即是superpower或其他skill，也要遵守这个要求
+
+> 触发词：设计文档、设计spec、spec输出、design document、设计方案输出、brainstorming 输出文档、写入设计文档、写spec、写设计、保存spec、save spec、save design、写入 docs/superpowers/specs
+
+任何输出设计文档/spec的场景（包括但不限于 superpowers brainstorming skill、用户直接要求写设计文档、输出设计方案），**必须**先读取模板文件 [docs/guidelines/design_document_template.md]，然后按照模板格式输出。模板中的每个章节都必须覆盖。即使 superpowers skill 有自己的格式要求，也要以本模板为准。
 
 ### 代码风格
 - 遵循 Google 开源代码规范
