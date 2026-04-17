@@ -7604,7 +7604,7 @@ Status DavinciModel::InitModelStream(aclrtStream const stream) {
   }
 
   if (rt_model_stream_ == nullptr) {
-    uint32_t stream_flags = RT_STREAM_FORBIDDEN_DEFAULT;
+    uint32_t stream_flags = 0;
     GELOGI("@@@@@@@@ davinci_model.cc:7566 flag delete: RT_STREAM_FORBIDDEN_DEFAULT and RT_STREAM_OVERFLOW");
     // only static model need to create model stream, rt2 is certain to pass stream
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
