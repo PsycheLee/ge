@@ -892,6 +892,19 @@ TEST_F(TestCodegenTiling, TestGenExternTilingFunc) {
   ge::PlatformContext::GetInstance().Reset();
 }
 
+TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldContainStableFields) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("std::string GetTilingRepr(const AutofuseTilingData *tiling_data)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \".block_dim=\""), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.corenum=\""), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.ub_size=\""), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.hbm_size=\""), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.tiling_key=\""), std::string::npos);
+}
+
 TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnAndReprAbi) {
   const std::vector<ge::Expression> origin_vars{ge::Symbol("s0"), ge::Symbol("s1")};
   auto fused_schedule_result = this->GenBasicFusedScheduleResult(origin_vars);
