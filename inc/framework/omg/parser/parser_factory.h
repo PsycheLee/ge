@@ -17,7 +17,6 @@
 #include <string>
 #include "framework/omg/omg_inner_types.h"
 #include "framework/omg/parser/parser_types.h"
-#include "graph_metadef/register/graph_register.h"
 
 namespace domi {
 class WeightsParser;
