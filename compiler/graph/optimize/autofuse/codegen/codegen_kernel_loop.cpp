@@ -864,11 +864,8 @@ Status ApiCall::Init(const ascir::NodeView &node) {
     }
   }
   GE_CHK_STATUS_RET(ParseAttr(node));
-  return ge::SUCCESS;
-}
-
-Status ApiCall::ParseAttr(const ascir::NodeView &node) {
-  (void) node;
+  this->graph_name_ = node->GetOwnerComputeGraph()->GetName();
+  this->node_name_ = node->GetNamePtr();
   return ge::SUCCESS;
 }
 
@@ -1428,14 +1425,25 @@ bool ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const
   }
   return true;
 }
+
+Status ApiCall::BuildApiCallIr(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                const std::vector<std::reference_wrapper<const Tensor>> &input,
+                                const std::vector<std::reference_wrapper<const Tensor>> &output) const {
+  (void)tpipe;
+  (void)current_axis;
+  (void)input;
+  (void)output;
+  ApiCallIr api_call_ir;
+  ApiCallIrRegistry::GetInstance().Register(graph_name_, node_name_, api_call_ir);
+  return ge::SUCCESS;
+}
+
 Status ApiCall::Generate(const TPipe &tpipe, const vector<ascir::AxisId> &current_axis,
                          const vector<std::reference_wrapper<const Tensor>> &input,
                          const vector<std::reference_wrapper<const Tensor>> &output, string &result) const {
-  (void) tpipe;
-  (void) current_axis;
-  (void) input;
-  (void) output;
-  (void) result;
+  BuildApiCallIr(tpipe, current_axis, input, output);
+  GE_CHK_STATUS_RET(GenerateApiCallString(result), "GenerateApiCallString failed, graph name: %s, node name: %s",
+                    graph_name_.c_str(), node_name_.c_str());
   return ge::SUCCESS;
 }
 
@@ -1446,4 +1454,75 @@ bool ApiCall::IsUnitLastRead(const ApiTensor &tensor) const {
     }
   }
   return false;
+}
+
+static void GenTemplateParams(const ApiCallIr* api_call_ir, stringstream &ss) {
+  if (api_call_ir->template_params_.empty()) {
+    return;
+  }
+  ss << "<";
+  bool first = true;
+  for (const auto &template_param : api_call_ir->template_params_) {
+    if (first) {
+      first = false;
+    } else {
+      ss << ", ";
+    }
+    ss << template_param;
+  }
+  ss << ">";
+}
+
+static void GenOuterLoopAxesPreProcess(const ApiCallIr* api_call_ir, stringstream &ss) {
+  if (api_call_ir->outer_loop_axes_.empty()) {
+    return;
+  }
+  for (size_t i = 0; i < api_call_ir->outer_loop_axes_.size(); i++) {
+    std::string loop_iter = "outer_for_" + std::to_string(i);
+    ss << "for(int " << loop_iter << " = 0; " << loop_iter << " < " << api_call_ir->outer_loop_axes_[i] << "; "
+       << loop_iter << "++) {" << std::endl;
+  }
+}
+
+static void GenOuterLoopAxesPostProcess(const ApiCallIr* api_call_ir, stringstream &ss) {
+  if (api_call_ir->outer_loop_axes_.empty()) {
+    return;
+  }
+  for (size_t i = 0; i < api_call_ir->outer_loop_axes_.size(); i++) {
+    std::string loop_iter = "outer_for_" + std::to_string(i);
+    ss << "}" << std::endl;
+  }
+}
+
+static void GenApiCallCommon(const ApiCallIr* api_call_ir, stringstream &ss) {
+  ss << api_call_ir->api_name_;
+  GenTemplateParams(api_call_ir, ss);
+  ss << "(";
+  for (const auto &output : api_call_ir->output_params_) {
+    ss << output.name_ << (output.is_tensor_ ? "[" + output.offset_ + "]" : "") << ", ";
+  }
+  for (const auto &input : api_call_ir->input_params_) {
+    ss << input.name_ << (input.is_tensor_ ? "[" + input.offset_ + "]" : "") << ", ";
+  }
+  if (!api_call_ir->tmp_buf_name_.empty()) {
+    ss << api_call_ir->tmp_buf_name_ << ", ";
+  }
+}
+
+Status ApiCall::GenDimensionDesc(const ApiCallIr* api_call_ir, stringstream &ss) const {
+  ss << api_call_ir->cal_count_ << ");" << std::endl;
+  return ge::SUCCESS;
+}
+
+Status ApiCall::GenerateApiCallString(std::string &result) const {
+  auto api_call_ir = ApiCallIrRegistry::GetInstance().GetApiCallIr(graph_name_, node_name_);
+  GE_ASSERT_NOTNULL(api_call_ir, "ApiCallIr of graph %s node %s is null", graph_name_.c_str(), node_name_.c_str());
+  stringstream ss;
+  GenOuterLoopAxesPreProcess(api_call_ir, ss);
+  GenApiCallCommon(api_call_ir, ss);
+  GE_CHK_STATUS_RET(GenDimensionDesc(api_call_ir, ss), "GenDimensionDesc failed, graph name: %s, node name: %s",
+                    graph_name_.c_str(), node_name_.c_str());
+  GenOuterLoopAxesPostProcess(api_call_ir, ss);
+  result = ss.str();
+  return ge::SUCCESS;
 }

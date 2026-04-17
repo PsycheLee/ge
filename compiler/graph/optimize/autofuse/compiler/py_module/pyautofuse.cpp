@@ -460,6 +460,8 @@ PyTypeObject CodeGen::type = {
 void CodeGen::Dealloc(PyObject *self_pyobject) {
   auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
 
+  self->codegen->UnRegister();
+
   delete self->codegen;
 
   Py_TYPE(self_pyobject)->tp_free(self_pyobject);
@@ -681,6 +683,8 @@ PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args
   ge::Status ret = ge::FAILED;
 
   try {
+    // 从ScheduleResult中收集每个graph_name
+    self->codegen->CollectGraphName(fused_schedule_result->fused_schedule_result);
     // 如果是cv融合，需要过滤ub、兜底融合结果分别生成代码
     if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result->fused_schedule_result)) {
       ret =
