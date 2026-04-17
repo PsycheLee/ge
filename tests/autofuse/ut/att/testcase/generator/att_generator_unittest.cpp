@@ -27,14 +27,63 @@
 #include <symengine/add.h>
 #include <symengine/mul.h>
 #include <symengine/integer.h>
+#include <cctype>
+#include <sstream>
+#include <vector>
 #include "solver_pass_manager/stub_model_info.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "base/base_types.h"
+#include "util/ternary_op.h"
 
 const std::string op_name = "OpTest";
 
 namespace att {
+namespace {
+bool EndsWith(const std::string &text, const std::string &suffix) {
+  return text.size() >= suffix.size() && text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+std::vector<std::string> SplitLines(const std::string &text) {
+  std::vector<std::string> lines;
+  std::istringstream stream(text);
+  std::string line;
+  while (std::getline(stream, line)) {
+    lines.emplace_back(line);
+  }
+  return lines;
+}
+
+bool IsNumberedTopLevelContribLine(const std::string &line) {
+  if (line.size() < 5 || line[0] != ' ' || line[1] != ' ') {
+    return false;
+  }
+  size_t pos = 2;
+  bool has_digit = false;
+  while (pos < line.size() && std::isdigit(static_cast<unsigned char>(line[pos])) != 0) {
+    has_digit = true;
+    ++pos;
+  }
+  if (!has_digit || pos >= line.size() || line[pos] != '.') {
+    return false;
+  }
+  ++pos;
+  return EndsWith(line.substr(pos), "_contrib:");
+}
+
+bool IsSecondLevelPerfOrExeTimeLine(const std::string &line) {
+  if (line.rfind("    ", 0) != 0) {
+    return false;
+  }
+  return !EndsWith(line, "_contrib:") && line.back() == ':';
+}
+
+bool IsTopLevelOldFlatPerfOrExeTimeLine(const std::string &line) {
+  return line.rfind("  ", 0) == 0 && line.rfind("    ", 0) != 0 &&
+         (EndsWith(line, "_perf:") || EndsWith(line, "_exe_time:"));
+}
+}
+
 class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
  public:
   MockHighPerfTilingCodeGenImpl(const std::string &mock_op_name, const TilingCodeGenConfig &config,
@@ -263,6 +312,150 @@ TEST(GeneratorUT, CreateAxesReorderTilingCodeGenImplSuccess) {
   TilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
+}
+
+TEST(GeneratorUT, AxesReorderActivePath_RestoresPerfAnnotations) {
+  TilingModelInfo model_infos;
+  ModelInfo model_info = CreateModelInfo();
+  model_info.variable_name_map[CreateExpr("tensor_expr")] = "tensor_0";
+
+  TernaryOp group1_contrib_op(CreateExpr("demo_perf + demo_exe_time"));
+  group1_contrib_op.SetVariable(CreateExpr("demo_contrib"));
+  group1_contrib_op.SetDescription("demo_contrib");
+  model_info.ternary_op_map[CreateExpr("demo_contrib")] = group1_contrib_op;
+
+  TernaryOp group1_perf_op(CreateExpr("block_dim + 1"));
+  group1_perf_op.SetVariable(CreateExpr("demo_perf"));
+  group1_perf_op.SetDescription("demo_perf");
+  model_info.ternary_op_map[CreateExpr("demo_perf")] = group1_perf_op;
+
+  TernaryOp group1_exe_time_op(CreateExpr("block_dim"));
+  group1_exe_time_op.SetVariable(CreateExpr("demo_exe_time"));
+  group1_exe_time_op.SetDescription("demo_exe_time");
+  model_info.ternary_op_map[CreateExpr("demo_exe_time")] = group1_exe_time_op;
+
+  TernaryOp group2_contrib_op(CreateExpr("demo_tail_perf + demo_tail_exe_time"));
+  group2_contrib_op.SetVariable(CreateExpr("demo_tail_contrib"));
+  group2_contrib_op.SetDescription("demo_tail_contrib");
+  model_info.ternary_op_map[CreateExpr("demo_tail_contrib")] = group2_contrib_op;
+
+  TernaryOp group2_perf_op(CreateExpr("block_dim + 2"));
+  group2_perf_op.SetVariable(CreateExpr("demo_tail_perf"));
+  group2_perf_op.SetDescription("demo_tail_perf");
+  model_info.ternary_op_map[CreateExpr("demo_tail_perf")] = group2_perf_op;
+
+  TernaryOp group2_exe_time_op(CreateExpr("block_dim + 3"));
+  group2_exe_time_op.SetVariable(CreateExpr("demo_tail_exe_time"));
+  group2_exe_time_op.SetDescription("demo_tail_exe_time");
+  model_info.ternary_op_map[CreateExpr("demo_tail_exe_time")] = group2_exe_time_op;
+  model_infos.emplace_back(model_info);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::AXES_REORDER;
+  config.gen_extra_infos = true;
+  config.gen_tiling_data = false;
+  TilingCodeGenerator generator;
+  std::map<std::string, std::string> tiling_res;
+
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config, tiling_res), ge::SUCCESS);
+
+  std::string output;
+  for (const auto &[file_name, code] : tiling_res) {
+    (void)file_name;
+    output += code;
+  }
+
+  const size_t tensor_title_pos = output.find("Tensor used for tiling case 0 is:");
+  const size_t perf_title_pos = output.find("Exe time & Perf time used for tiling case 0 is:");
+  ASSERT_NE(tensor_title_pos, std::string::npos);
+  ASSERT_NE(perf_title_pos, std::string::npos);
+  const size_t get_perf_pos = output.find("double GetPerf(", perf_title_pos);
+
+  ASSERT_NE(get_perf_pos, std::string::npos);
+  EXPECT_LT(tensor_title_pos, perf_title_pos);
+  EXPECT_LT(perf_title_pos, get_perf_pos);
+  EXPECT_EQ(output.find("Tensor used for tiling case 0 is:", tensor_title_pos + 1), std::string::npos);
+  EXPECT_EQ(output.find("Exe time & Perf time used for tiling case 0 is:", perf_title_pos + 1), std::string::npos);
+
+  const std::string annotations_block = output.substr(tensor_title_pos, get_perf_pos - tensor_title_pos);
+  const auto annotation_lines = SplitLines(annotations_block);
+  bool has_tensor_detail = false;
+  bool has_tensor_placeholder_without_name = false;
+  int contrib_group_count = 0;
+  int current_group_second_level_count = 0;
+  bool current_group_has_perf_before_exe_time = false;
+  bool has_group_with_perf_before_exe_time = false;
+  bool seen_group1 = false;
+  bool seen_group2 = false;
+  bool group_order_correct = false;
+
+  for (const auto &line : annotation_lines) {
+    if (line.find("tensor_0:tensor_expr(后续需要补充Tensor计算方法)") != std::string::npos) {
+      has_tensor_detail = true;
+    }
+    if (line.find("tensor_0:(后续需要补充Tensor计算方法)") != std::string::npos) {
+      has_tensor_placeholder_without_name = true;
+    }
+  }
+
+  const std::string perf_block = output.substr(perf_title_pos, get_perf_pos - perf_title_pos);
+  const auto perf_lines = SplitLines(perf_block);
+  for (const auto &line : perf_lines) {
+    if (line == "Exe time & Perf time used for tiling case 0 is:" || line == "  */") {
+      continue;
+    }
+    if (line.find_first_not_of(' ') == std::string::npos) {
+      continue;
+    }
+
+    if (IsTopLevelOldFlatPerfOrExeTimeLine(line)) {
+      ADD_FAILURE() << "Found old flat top-level perf annotation line: " << line;
+      continue;
+    }
+
+    if (line.rfind("  ", 0) == 0 && line.rfind("    ", 0) != 0) {
+      ASSERT_TRUE(IsNumberedTopLevelContribLine(line)) << "Unexpected top-level annotation line: " << line;
+      if (contrib_group_count > 0) {
+        EXPECT_GT(current_group_second_level_count, 0) << "Previous contrib group should not be empty";
+      }
+      ++contrib_group_count;
+      current_group_second_level_count = 0;
+      current_group_has_perf_before_exe_time = false;
+      if (line.find("1.demo_contrib:") != std::string::npos) {
+        seen_group1 = true;
+      }
+      if (line.find("2.demo_tail_contrib:") != std::string::npos) {
+        seen_group2 = true;
+        group_order_correct = seen_group1;
+      }
+      continue;
+    }
+
+    if (IsSecondLevelPerfOrExeTimeLine(line)) {
+      ++current_group_second_level_count;
+      if (line.find("_exe_time:") == std::string::npos) {
+        current_group_has_perf_before_exe_time = true;
+      }
+      if (line.find("_exe_time:") != std::string::npos && current_group_has_perf_before_exe_time) {
+        has_group_with_perf_before_exe_time = true;
+      }
+    }
+  }
+
+  if (contrib_group_count > 0) {
+    EXPECT_GT(current_group_second_level_count, 0) << "Last contrib group should not be empty";
+    has_group_with_perf_before_exe_time = has_group_with_perf_before_exe_time || current_group_has_perf_before_exe_time;
+  }
+
+  EXPECT_TRUE(has_tensor_detail);
+  EXPECT_FALSE(has_tensor_placeholder_without_name);
+  EXPECT_EQ(annotations_block.find("tensor_0:(后续需要补充Tensor计算方法)"), std::string::npos);
+  EXPECT_GE(contrib_group_count, 2);
+  EXPECT_TRUE(seen_group1);
+  EXPECT_TRUE(seen_group2);
+  EXPECT_TRUE(group_order_correct);
+  EXPECT_TRUE(has_group_with_perf_before_exe_time);
 }
 
 TEST(GeneratorUT, TilingCodeGenImplConstruct) {

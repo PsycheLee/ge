@@ -8,6 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <iostream>
+#include <cctype>
+#include <sstream>
+#include <vector>
 #include "gtest/gtest.h"
 #include "base/att_const_values.h"
 #include "gen_model_info.h"
@@ -43,6 +46,49 @@ bool IsFileContainsString(const std::string& filename, const std::string& search
   }
   file.close();
   return false;
+}
+
+bool EndsWith(const std::string &text, const std::string &suffix) {
+  return text.size() >= suffix.size() && text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+std::vector<std::string> SplitLines(const std::string &text) {
+  std::vector<std::string> lines;
+  std::istringstream stream(text);
+  std::string line;
+  while (std::getline(stream, line)) {
+    lines.emplace_back(line);
+  }
+  return lines;
+}
+
+bool IsNumberedTopLevelContribLine(const std::string &line) {
+  if (line.size() < 5 || line[0] != ' ' || line[1] != ' ') {
+    return false;
+  }
+  size_t pos = 2;
+  bool has_digit = false;
+  while (pos < line.size() && std::isdigit(static_cast<unsigned char>(line[pos])) != 0) {
+    has_digit = true;
+    ++pos;
+  }
+  if (!has_digit || pos >= line.size() || line[pos] != '.') {
+    return false;
+  }
+  ++pos;
+  return EndsWith(line.substr(pos), "_contrib:");
+}
+
+bool IsSecondLevelPerfOrExeTimeLine(const std::string &line) {
+  if (line.rfind("    ", 0) != 0) {
+    return false;
+  }
+  return !EndsWith(line, "_contrib:") && line.back() == ':';
+}
+
+bool IsTopLevelOldFlatPerfOrExeTimeLine(const std::string &line) {
+  return line.rfind("  ", 0) == 0 && line.rfind("    ", 0) != 0 &&
+         (EndsWith(line, "_perf:") || EndsWith(line, "_exe_time:"));
 }
 }
 using namespace att;
@@ -1934,8 +1980,92 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
+  options.emplace(kGenExtraInfo, kIsTrue);
 
   auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs, true);
+  EXPECT_EQ(res, true);
+  std::string combined_tiling_funcs;
+  att::test::CombineTilings(tiling_funcs, combined_tiling_funcs);
+  EXPECT_NE(combined_tiling_funcs.find("Tensor used for tiling case"), std::string::npos);
+  EXPECT_NE(combined_tiling_funcs.find("Exe time & Perf time used for tiling case"), std::string::npos);
+
+  const size_t case_1151_tensor_title_pos = combined_tiling_funcs.find("Tensor used for tiling case 1151 is:");
+  ASSERT_NE(case_1151_tensor_title_pos, std::string::npos);
+  const size_t case_1151_perf_title_pos =
+      combined_tiling_funcs.find("Exe time & Perf time used for tiling case 1151 is:", case_1151_tensor_title_pos);
+  ASSERT_NE(case_1151_perf_title_pos, std::string::npos);
+  const size_t case_1151_block_end_pos = combined_tiling_funcs.find("double GetPerf(", case_1151_perf_title_pos);
+  ASSERT_NE(case_1151_block_end_pos, std::string::npos);
+  EXPECT_LT(case_1151_tensor_title_pos, case_1151_perf_title_pos);
+  EXPECT_LT(case_1151_perf_title_pos, case_1151_block_end_pos);
+
+  const std::string case_1151_annotations_block =
+      combined_tiling_funcs.substr(case_1151_tensor_title_pos, case_1151_block_end_pos - case_1151_tensor_title_pos);
+  const std::string case_1151_perf_block =
+      combined_tiling_funcs.substr(case_1151_perf_title_pos, case_1151_block_end_pos - case_1151_perf_title_pos);
+
+  const auto annotation_lines = SplitLines(case_1151_annotations_block);
+  int contrib_group_count = 0;
+  int current_group_second_level_count = 0;
+  bool seen_beta_group = false;
+  bool seen_bias_group = false;
+  bool beta_before_bias = false;
+
+  for (const auto &line : annotation_lines) {
+    if (line.find("betaLocal:(后续需要补充Tensor计算方法)") != std::string::npos) {
+      ADD_FAILURE() << "Found old tensor placeholder without expression name: " << line;
+    }
+    if (line.find("biasLocal:(后续需要补充Tensor计算方法)") != std::string::npos) {
+      ADD_FAILURE() << "Found old tensor placeholder without expression name: " << line;
+    }
+  }
+
+  const auto perf_lines = SplitLines(case_1151_perf_block);
+  for (const auto &line : perf_lines) {
+    if (line == "Exe time & Perf time used for tiling case 1151 is:" || line == "  */") {
+      continue;
+    }
+    if (line.find_first_not_of(' ') == std::string::npos) {
+      continue;
+    }
+
+    if (IsTopLevelOldFlatPerfOrExeTimeLine(line)) {
+      ADD_FAILURE() << "Found old flat top-level perf annotation line: " << line;
+      continue;
+    }
+
+    if (line.rfind("  ", 0) == 0 && line.rfind("    ", 0) != 0) {
+      ASSERT_TRUE(IsNumberedTopLevelContribLine(line)) << "Unexpected top-level annotation line: " << line;
+      if (contrib_group_count > 0) {
+        EXPECT_GT(current_group_second_level_count, 0) << "Previous contrib group should not be empty";
+      }
+      ++contrib_group_count;
+      current_group_second_level_count = 0;
+      if (line.find("betaLocal_Load_AIV_MTE2_contrib:") != std::string::npos) {
+        seen_beta_group = true;
+      }
+      if (line.find("biasLocal_Load_AIV_MTE2_contrib:") != std::string::npos) {
+        seen_bias_group = true;
+        beta_before_bias = seen_beta_group;
+      }
+      continue;
+    }
+
+    if (IsSecondLevelPerfOrExeTimeLine(line)) {
+      ++current_group_second_level_count;
+    }
+  }
+
+  if (contrib_group_count > 0) {
+    EXPECT_GT(current_group_second_level_count, 0) << "Last contrib group should not be empty";
+  }
+
+  EXPECT_TRUE(seen_beta_group);
+  EXPECT_TRUE(seen_bias_group);
+  EXPECT_TRUE(beta_before_bias);
+  EXPECT_GE(contrib_group_count, 2);
+  EXPECT_GT(current_group_second_level_count + (contrib_group_count > 0 ? 1 : 0), 0)
+      << "At least one contrib group should have second-level detail lines";
   for (auto & [key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;

@@ -12,11 +12,14 @@
 #include "args_manager.h"
 #include "solver_pass_manager.h"
 #include "common/checker.h"
+#include <functional>
 #include <map>
+#include <set>
 #include <sstream>
 #include <vector>
 #include "base/model_info.h"
 #include "att_utils.h"
+#include "base_types_printer.h"
 
 namespace att {
 namespace  {
@@ -64,11 +67,168 @@ size_t GetGroupNumAndSetToSolver(
   const auto key = std::make_pair(model_info.schedule_group_ident.asc_graph_id,
                                   model_info.schedule_group_ident.impl_graph_id);
   size_t group_num = 1UL; // 默认值为1
-  if (const auto it = schedule_result_group_nums.find(key); it != schedule_result_group_nums.end()) {
+  auto it = schedule_result_group_nums.find(key);
+  if (it != schedule_result_group_nums.end()) {
     group_num = it->second;
   }
   solver_pass_manager.SetGroupNum(group_num);
   return group_num;
+}
+
+bool EndsWith(const std::string &value, const std::string &suffix) {
+  if (value.length() < suffix.length()) {
+    return false;
+  }
+  return value.compare(value.length() - suffix.length(), suffix.length(), suffix) == 0;
+}
+
+bool IsContribAnnotationVar(const std::string &var_name) {
+  return EndsWith(var_name, "_contrib");
+}
+
+bool IsPerfDetailAnnotationVar(const std::string &var_name) {
+  return EndsWith(var_name, "_perf");
+}
+
+bool IsExeTimeAnnotationVar(const std::string &var_name) {
+  return EndsWith(var_name, "_exe_time");
+}
+
+bool IsPerfDetailLineVar(const std::string &var_name) {
+  return !IsContribAnnotationVar(var_name) && !IsExeTimeAnnotationVar(var_name);
+}
+
+bool IsPerfAnnotationVar(const std::string &var_name) {
+  return IsContribAnnotationVar(var_name) || IsPerfDetailAnnotationVar(var_name) || IsExeTimeAnnotationVar(var_name);
+}
+
+std::vector<std::string> GetRelatedPerfDetailLines(const ArgsManager &args_manager, const Expr &contrib_var) {
+  std::vector<std::string> perf_lines;
+  std::vector<std::string> exe_time_lines;
+  std::set<std::string> seen_names;
+  std::set<std::string> visited_exprs;
+  const auto related_vars_map = args_manager.GetTernaryOpRelatedVars();
+  const auto &ternary_ops = args_manager.GetTernaryOps();
+  auto append_detail_line = [&](const std::string &related_name) {
+    if (!seen_names.insert(related_name).second) {
+      return;
+    }
+    if (IsExeTimeAnnotationVar(related_name)) {
+      exe_time_lines.emplace_back(related_name + ":");
+      return;
+    }
+    if (IsPerfDetailLineVar(related_name)) {
+      perf_lines.emplace_back(related_name + ":");
+    }
+  };
+  std::function<void(const Expr &)> collect_related_vars = [&](const Expr &expr) {
+    const std::string expr_name = Str(expr);
+    if (!visited_exprs.insert(expr_name).second) {
+      return;
+    }
+    if (related_vars_map.find(expr) != related_vars_map.end() || ternary_ops.find(expr) != ternary_ops.end()) {
+      for (const auto &free_symbol : expr.FreeSymbols()) {
+        append_detail_line(Str(free_symbol));
+      }
+    }
+    const auto related_it = related_vars_map.find(expr);
+    if (related_it == related_vars_map.end()) {
+      return;
+    }
+    for (const auto &related_var : related_it->second) {
+      collect_related_vars(related_var);
+    }
+  };
+  collect_related_vars(contrib_var);
+  if (perf_lines.empty() && exe_time_lines.empty()) {
+    const auto contrib_it = ternary_ops.find(contrib_var);
+    if (contrib_it == ternary_ops.end()) {
+      return {};
+    }
+    std::vector<Expr> pending_exprs{contrib_var};
+    while (!pending_exprs.empty()) {
+      const Expr current_expr = pending_exprs.back();
+      pending_exprs.pop_back();
+      const auto current_it = ternary_ops.find(current_expr);
+      if (current_it == ternary_ops.end()) {
+        continue;
+      }
+      const std::string current_expr_str = current_it->second.GetTernaryOpStr();
+      for (const auto &[detail_expr, detail_op] : ternary_ops) {
+        (void)detail_op;
+        const std::string detail_name = Str(detail_expr);
+        if (!IsPerfDetailAnnotationVar(detail_name) && !IsExeTimeAnnotationVar(detail_name)) {
+          continue;
+        }
+        if (detail_expr == current_expr || current_expr_str.find(detail_name) == std::string::npos) {
+          continue;
+        }
+        const bool is_new_name = seen_names.insert(detail_name).second;
+        if (IsPerfDetailAnnotationVar(detail_name)) {
+          perf_lines.emplace_back(detail_name + ":");
+          continue;
+        }
+        if (!is_new_name) {
+          continue;
+        }
+        exe_time_lines.emplace_back(detail_name + ":");
+        pending_exprs.emplace_back(detail_expr);
+      }
+    }
+  }
+  perf_lines.insert(perf_lines.end(), exe_time_lines.begin(), exe_time_lines.end());
+  return perf_lines;
+}
+
+std::string GenTensorAnnotation(const ArgsManager &args_manager) {
+  std::stringstream ss;
+  ss << "  Tensor used for tiling case " << args_manager.GetTilingCaseId() << " is:\n";
+  size_t tensor_index = 0UL;
+  for (const auto &[expr, name] : args_manager.GetContainerNames()) {
+    (void)name;
+    ss << "  tensor_" << tensor_index++ << ":" << Str(expr) << "(后续需要补充Tensor计算方法)\n";
+  }
+  return ss.str();
+}
+
+std::string TrimTrailingNewline(std::string text) {
+  while (!text.empty() && text.back() == '\n') {
+    text.pop_back();
+  }
+  return text;
+}
+
+std::string GenPerfAnnotation(const ArgsManager &args_manager) {
+  std::vector<std::pair<std::string, std::vector<std::string>>> grouped_annotations;
+  for (const auto &[expr, ternary_op] : args_manager.GetTernaryOps()) {
+    (void)ternary_op;
+    const std::string var_name = Str(expr);
+    if (!IsContribAnnotationVar(var_name)) {
+      continue;
+    }
+    std::vector<std::string> detail_lines = GetRelatedPerfDetailLines(args_manager, expr);
+    if (detail_lines.empty()) {
+      continue;
+    }
+    grouped_annotations.emplace_back(var_name + ":", std::move(detail_lines));
+  }
+
+  std::stringstream ss;
+  ss << "  Exe time & Perf time used for tiling case " << args_manager.GetTilingCaseId() << " is:\n";
+  size_t group_index = 0UL;
+  for (const auto &grouped_annotation : grouped_annotations) {
+    ++group_index;
+    ss << "  " << group_index << "." << grouped_annotation.first << "\n";
+    for (const auto &detail_line : grouped_annotation.second) {
+      ss << "    " << detail_line << "\n";
+    }
+  }
+  return TrimTrailingNewline(ss.str());
+}
+
+std::string GenGetPerfAnnotationBlock(const ArgsManager &args_manager) {
+  const std::string annotation = TrimTrailingNewline(GenTensorAnnotation(args_manager) + GenPerfAnnotation(args_manager));
+  return TrimTrailingNewline(AddAnotationBlock(annotation + "\n", "  "));
 }
 }
 
@@ -187,6 +347,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_i
 ge::Status AxesReorderTilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+  tiling_func_.AddLine(GenGetPerfAnnotationBlock(args_manager));
   tiling_func_.AddLine("  double GetPerf(" + config_.tiling_data_type_name + "& tiling_data) {");
   tiling_func_.AddLine("    return AxesReorderSolvercase" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) +
       "::GetTilingDataPerfStatic(PipeType::ALL, tiling_data);");
