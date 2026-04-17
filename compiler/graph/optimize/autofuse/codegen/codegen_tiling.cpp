@@ -2185,13 +2185,12 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "    solution_config[\"canonical_repr\"] = candidate.canonical_repr;" << std::endl;
   ss << "    solution_config[\"asc_graph_id\"] = std::to_string(candidate.asc_graph_id);" << std::endl;
   ss << "    solution_config[\"impl_graph_id\"] = std::to_string(candidate.impl_graph_id);" << std::endl;
+  ss << "    solution_config[\"tiling_case_score\"] = std::to_string(candidate.tiling_case_score);" << std::endl;
   ss << "    solution_config[\"schedule_result_score\"] = std::to_string(candidate.schedule_result_score);" << std::endl;
   ss << "    solution_config[\"modeled_perf\"] = std::to_string(candidate.modeled_perf);" << std::endl;
   ss << "    solution_config[\"block_dim\"] = std::to_string(candidate.block_dim);" << std::endl;
   ss << "    solution_config[\"workspace\"] = std::to_string(candidate.workspace);" << std::endl;
-  ss << "    if constexpr (requires { candidate.tiling_data.get_tiling_key(); }) {" << std::endl;
-  ss << "      solution_config[\"tiling_key\"] = std::to_string(candidate.tiling_data.get_tiling_key());" << std::endl;
-  ss << "    }" << std::endl;
+  ss << "    solution_config[\"tiling_key\"] = std::to_string(candidate.tiling_data.get_tiling_key());" << std::endl;
   ss << "    if (!candidate.group_case_ids.empty()) {" << std::endl;
   ss << "      for (size_t i = 0; i < candidate.group_case_ids.size(); ++i) {" << std::endl;
   ss << "        solution_config[std::string(\"group_case_id_\") + std::to_string(i)] = std::to_string(candidate.group_case_ids[i]);" << std::endl;

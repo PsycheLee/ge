@@ -902,7 +902,7 @@ TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldContainStableFie
   EXPECT_NE(tiling_impl.find("repr << \",.corenum=\""), std::string::npos);
   EXPECT_NE(tiling_impl.find("repr << \",.ub_size=\""), std::string::npos);
   EXPECT_NE(tiling_impl.find("repr << \",.hbm_size=\""), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.tiling_key=\""), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.graph0_tiling_key=\""), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMetadataOutput) {
@@ -912,8 +912,10 @@ TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMetadataOutput) {
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("solution_config[\"asc_graph_id\"]"), std::string::npos);
   EXPECT_NE(tiling_impl.find("solution_config[\"impl_graph_id\"]"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("solution_config[\"tiling_case_score\"]"), std::string::npos);
   EXPECT_NE(tiling_impl.find("solution_config[\"schedule_result_score\"]"), std::string::npos);
   EXPECT_NE(tiling_impl.find("solution_config[\"modeled_perf\"]"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("solution_config[\"tiling_key\"]"), std::string::npos);
   EXPECT_NE(tiling_impl.find("group_case_id_"), std::string::npos);
 }
 

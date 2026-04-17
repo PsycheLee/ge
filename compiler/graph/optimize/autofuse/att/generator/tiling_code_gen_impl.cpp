@@ -3409,7 +3409,8 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    tiling_func_.AddLine(ident + "  }");
  }
 
- ge::Status TilingCodeGenImpl::GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map) {
+ ge::Status TilingCodeGenImpl::GenGetAllSchedulesResults(size_t asc_graph_id,
+                                                        const AscGraphNamepspaceMap &namespace_map) {
    std::string chosen_index = (config_.force_schedule_result < 0) ? "max_index" : std::to_string(config_.force_schedule_result);
    if (NeedGenScoreFunc(score_funcs_)) {
      GenScheduleResultGetTilingCalling(chosen_index);
@@ -3684,7 +3685,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      GenGetScoreFuncsCalling(asc_graph_id, asc_graph_map);
      GenGetMaxScoreIndex(asc_graph_map);
    }
-   GE_ASSERT_SUCCESS(GenGetAllSchedulesResults(asc_graph_map));
+   GE_ASSERT_SUCCESS(GenGetAllSchedulesResults(asc_graph_id, asc_graph_map));
    tiling_func_.AddLine("  GetResultSummary(best_perf, tiling_data);");
    GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
                      "Generate end code!");
