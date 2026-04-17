@@ -1,0 +1,123 @@
+{
+  "fail": 4,
+  "name": "",
+  "op": [
+    {
+      "cause": [
+        {
+          "code": 1,
+          "message": "The type is not supported."
+        }
+      ],
+      "name": "TM1",
+      "result": "failed",
+      "type": "ai.onnx::1::TensorMove"
+    },
+    {
+      "cause": [
+        {
+          "code": 1,
+          "message": "The type is not supported."
+        }
+      ],
+      "name": "MlaPrologV3",
+      "result": "failed",
+      "type": "ai.onnx::1::MlaPrologV3"
+    },
+    {
+      "cause": [
+        {
+          "code": 1,
+          "message": "The type is not supported."
+        }
+      ],
+      "name": "TM2",
+      "result": "failed",
+      "type": "ai.onnx::1::TensorMove"
+    },
+    {
+      "cause": [
+        {
+          "code": 1,
+          "message": "The type is not supported."
+        }
+      ],
+      "name": "ScatterNdUpdate",
+      "result": "failed",
+      "type": "ai.onnx::1::ScatterNdUpdate"
+    },
+    {
+      "name": "token_x",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "weight_dq",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "weight_uq_qr",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "weight_uk",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "weight_dkv_kr",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "rmsnorm_gamma_cq",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "rmsnorm_gamma_ckv",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "rope_sin",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "rope_cos",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "kv_cache_raw",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "kr_cache",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "cache_index",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "scatter_indices",
+      "result": "success",
+      "type": "Input"
+    },
+    {
+      "name": "scatter_updates",
+      "result": "success",
+      "type": "Input"
+    }
+  ],
+  "pass": 14,
+  "result": "failed",
+  "total": 18
+}
