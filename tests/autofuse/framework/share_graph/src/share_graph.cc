@@ -10921,4 +10921,240 @@ ge::ComputeGraphPtr ShareGraph::ArgMaxFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+/**
+ * MaskReg位宽处理综合测试图 - 单链路串行版本
+ *
+ * 一条完整的串行链路，测试所有MaskReg位宽处理场景：
+ *
+ * 链路结构：
+ * 阶段1: Compare(INT16) -> Where(INT32) [MaskUnPack: INT16<INT32]
+ *        data0, data1 -> Ge(INT16) -> mask1
+ *        mask1 -> Where(data2, data3, INT32) -> result1(INT32)
+ *
+ * 阶段2: Compare(INT32) -> Where(INT16) [MaskPack: INT32>INT16]
+ *        result1, data4 -> Ge(INT32) -> mask2
+ *        mask2 -> Where(data5, data6, INT16) -> result2(INT16)
+ *
+ * 阶段3: Compare(INT8) -> Where(INT8) [MaskUnPack: INT8<INT8(相等)]
+ *        result2_cast(INT8), data7 -> Ge(INT8) -> mask3
+ *        mask3 -> Where(data8, data9, INT8) -> result3(INT8)
+ *
+ * 输入: 10个Data (data0-data9)
+ * 输出: 1个Output (result3)
+ */
+static void CreateMaskRegBitwidthAscGraph(ge::AscGraph &graph) {
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+  auto One = Symbol(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  // ========== 阶段1: Compare(INT16) -> Where(INT32) [MaskUnPack] ==========
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.y.dtype = ge::DataType::DT_INT16;
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+  data1.y.dtype = ge::DataType::DT_INT16;
+
+  ge::ascir_op::Ge ge0("ge0");
+  ge0.x1 = data0.y;
+  ge0.x2 = data1.y;
+  ge0.attr.sched.axis = {z0.id, z1.id};
+  *ge0.y.axis = {z0.id, z1.id};
+  *ge0.y.repeats = {s0, s1};
+  *ge0.y.strides = {s1, One};
+  ge0.y.dtype = ge::DataType::DT_BOOL;
+
+  ge::ascir_op::Data data2("data2", graph);
+  data2.ir_attr.SetIndex(2);
+  data2.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Data data3("data3", graph);
+  data3.ir_attr.SetIndex(3);
+  data3.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Where where0("where0");
+  where0.x1 = ge0.y;  // 串行链接
+  where0.x2 = data2.y;
+  where0.x3 = data3.y;
+  where0.attr.sched.axis = {z0.id, z1.id};
+  *where0.y.axis = {z0.id, z1.id};
+  *where0.y.repeats = {s0, s1};
+  *where0.y.strides = {s1, One};
+  where0.y.dtype = ge::DataType::DT_INT32;
+
+  // ========== 阶段2: Compare(INT32) -> Where(INT16) [MaskPack] ==========
+  ge::ascir_op::Data data4("data4", graph);
+  data4.ir_attr.SetIndex(4);
+  data4.y.dtype = ge::DataType::DT_INT32;
+
+  ge::ascir_op::Ge ge1("ge1");
+  ge1.x1 = where0.y;  // 串行链接：使用where0输出
+  ge1.x2 = data4.y;
+  ge1.attr.sched.axis = {z0.id, z1.id};
+  *ge1.y.axis = {z0.id, z1.id};
+  *ge1.y.repeats = {s0, s1};
+  *ge1.y.strides = {s1, One};
+  ge1.y.dtype = ge::DataType::DT_BOOL;
+
+  ge::ascir_op::Data data5("data5", graph);
+  data5.ir_attr.SetIndex(5);
+  data5.y.dtype = ge::DataType::DT_INT16;
+
+  ge::ascir_op::Data data6("data6", graph);
+  data6.ir_attr.SetIndex(6);
+  data6.y.dtype = ge::DataType::DT_INT16;
+
+  ge::ascir_op::Where where1("where1");
+  where1.x1 = ge1.y;  // 串行链接
+  where1.x2 = data5.y;
+  where1.x3 = data6.y;
+  where1.attr.sched.axis = {z0.id, z1.id};
+  *where1.y.axis = {z0.id, z1.id};
+  *where1.y.repeats = {s0, s1};
+  *where1.y.strides = {s1, One};
+  where1.y.dtype = ge::DataType::DT_INT16;
+
+  // ========== 阶段3: Cast + Compare(INT8) -> Where(INT8) ==========
+  ge::ascir_op::Cast cast0("cast0");
+  cast0.x = where1.y;  // 串行链接：INT16 -> INT8
+  cast0.attr.sched.axis = {z0.id, z1.id};
+  *cast0.y.axis = {z0.id, z1.id};
+  *cast0.y.repeats = {s0, s1};
+  *cast0.y.strides = {s1, One};
+  cast0.y.dtype = ge::DataType::DT_INT8;
+
+  ge::ascir_op::Data data7("data7", graph);
+  data7.ir_attr.SetIndex(7);
+  data7.y.dtype = ge::DataType::DT_INT8;
+
+  ge::ascir_op::Ge ge2("ge2");
+  ge2.x1 = cast0.y;  // 串行链接
+  ge2.x2 = data7.y;
+  ge2.attr.sched.axis = {z0.id, z1.id};
+  *ge2.y.axis = {z0.id, z1.id};
+  *ge2.y.repeats = {s0, s1};
+  *ge2.y.strides = {s1, One};
+  ge2.y.dtype = ge::DataType::DT_BOOL;
+
+  ge::ascir_op::Data data8("data8", graph);
+  data8.ir_attr.SetIndex(8);
+  data8.y.dtype = ge::DataType::DT_INT8;
+
+  ge::ascir_op::Data data9("data9", graph);
+  data9.ir_attr.SetIndex(9);
+  data9.y.dtype = ge::DataType::DT_INT8;
+
+  ge::ascir_op::Where where2("where2");
+  where2.x1 = ge2.y;  // 串行链接
+  where2.x2 = data8.y;
+  where2.x3 = data9.y;
+  where2.attr.sched.axis = {z0.id, z1.id};
+  *where2.y.axis = {z0.id, z1.id};
+  *where2.y.repeats = {s0, s1};
+  *where2.y.strides = {s1, One};
+  where2.y.dtype = ge::DataType::DT_INT8;
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = where2.y;
+  store0.ir_attr.SetOffset(Symbol(0));
+  *store0.y.axis = {z0.id, z1.id};
+  *store0.y.repeats = {s0, s1};
+  *store0.y.strides = {s1, One};
+  store0.y.dtype = ge::DataType::DT_INT8;
+
+  ge::ascir_op::Output output0("output0");
+  output0.x = store0.y;
+  output0.ir_attr.SetIndex(0);
+  output0.y.dtype = ge::DataType::DT_INT8;
+
+  // 设置API属性
+  for (auto node : graph.GetAllNodes()) {
+    if (node->GetType() == "Ge") {
+      node->attr.api.compute_type = ComputeType::kComputeElewise;
+      node->attr.api.type = ApiType::kAPITypeCompute;
+      node->attr.api.unit = ComputeUnit::kUnitVector;
+      node->attr.sched.loop_axis = z0.id;
+      node->outputs[0].attr.vectorized_axis = {z1.id};
+      node->outputs[0].attr.vectorized_strides = {One};
+      // 设置Ge输入的dtype，用于MaskReg位宽处理
+      if (node->GetName() == "ge0") {
+        // ge0: Compare(INT16)
+        node->inputs[0].attr.dtype = ge::DataType::DT_INT16;
+        node->inputs[1].attr.dtype = ge::DataType::DT_INT16;
+      } else if (node->GetName() == "ge1") {
+        // ge1: Compare(INT32)
+        node->inputs[0].attr.dtype = ge::DataType::DT_INT32;
+        node->inputs[1].attr.dtype = ge::DataType::DT_INT32;
+      } else if (node->GetName() == "ge2") {
+        // ge2: Compare(INT8)
+        node->inputs[0].attr.dtype = ge::DataType::DT_INT8;
+        node->inputs[1].attr.dtype = ge::DataType::DT_INT8;
+      }
+    }
+    if (node->GetType() == "Cast") {
+      node->attr.api.compute_type = ComputeType::kComputeElewise;
+      node->attr.api.type = ApiType::kAPITypeCompute;
+      node->attr.api.unit = ComputeUnit::kUnitVector;
+      node->attr.sched.loop_axis = z0.id;
+      node->outputs[0].attr.vectorized_axis = {z1.id};
+      node->outputs[0].attr.vectorized_strides = {One};
+    }
+    if (node->GetType() == "Where") {
+      node->attr.api.compute_type = ComputeType::kComputeElewise;
+      node->attr.api.type = ApiType::kAPITypeCompute;
+      node->attr.api.unit = ComputeUnit::kUnitVector;
+      node->attr.sched.loop_axis = z0.id;
+      node->outputs[0].attr.vectorized_axis = {z1.id};
+      node->outputs[0].attr.vectorized_strides = {One};
+    }
+    if (node->GetType() == "Store") {
+      node->attr.api.compute_type = ComputeType::kComputeStore;
+      node->attr.api.type = ApiType::kAPITypeCompute;
+      node->attr.api.unit = ComputeUnit::kUnitMTE3;
+      node->attr.sched.loop_axis = z0.id;
+    }
+  }
+}
+
+ge::ComputeGraphPtr ShareGraph::MaskRegBitwidthFusedGraph() {
+  auto builder = GraphBuilder("mask_reg_bitwidth_test");
+
+  // 创建10个Data节点作为输入
+  for (int i = 0; i < 10; i++) {
+    auto data = builder.AddNode("data" + std::to_string(i), "Data", 0, 1);
+    ge::AttrUtils::SetInt(data->GetOpDescBarePtr(), "_parent_node_index", i);
+  }
+
+  // 创建AscGraph节点，10个输入，1个输出
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 10, 1);
+
+  // 创建1个NetOutput节点
+  auto netoutput = builder.AddNode("netoutput0", ge::NETOUTPUT, 1, 0);
+
+  // 连接边：Data -> AscGraph
+  for (int i = 0; i < 10; i++) {
+    builder.AddDataEdge(builder.GetGraph()->FindNode("data" + std::to_string(i)), 0, ascbc, i);
+  }
+
+  // 连接边：AscGraph -> NetOutput
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("mask_reg_bitwidth");
+  CreateMaskRegBitwidthAscGraph(sub_graph);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 }  // namespace ascir
