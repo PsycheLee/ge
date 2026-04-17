@@ -53,19 +53,11 @@ bash build_third_party.sh
 
 **使用技能**: `ge-dt-developer`
 **适用场景**: 编写、新增 UT/ST 测试用例。
-**指令格式**:
-```
-/skill ge-dt-developer
-```
 
 ### GE 单元测试 / 系统测试
 
 **使用技能**: `ge-dt-runner`
 **适用场景**: 编译和运行 GE 项目的单元测试(UT)和系统测试(ST)。
-**指令格式**:
-```
-/skill ge-dt-runner <目标或参数>
-```
 
 ### 清理构建产物
 **非必要，不清理。尽量使用增量编译，能省90%编译时间**
@@ -75,7 +67,7 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 
 ## 架构文档加载
 
-**重要**： 在探索仓库/项目、回答问题、修改代码、输出设计文档、需求Spec或做代码检视时，根据下表加载对应文档。每个文档只需加载一次，匹配触发词、涉及目录或场景中任意一条即加载。
+**重要**： 在探索仓库/项目、回答问题、修改代码、输出设计文档、需求Spec或做代码检视时，根据下表加载对应文档。每个文档只需加载一次，匹配触发词、涉及目录或场景中任意一条即加载。同时，修改了代码后，要更新`docs/architecture/features/`和`docs/architecture/modules`下的对应文档。
 
 | 文档 | 触发词 | 涉及目录 |
 |------|----------------|----------|
@@ -84,7 +76,16 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 | [`compiler.md`](docs/architecture/modules/compiler/compiler.md) | 编译器、优化pass、融合、引擎分区、算子编译 | `compiler/`（非 memory/split/stream 子目录） |
 | [`runtime.md`](docs/architecture/modules/runtime/runtime.md) | 动态运行执行器、模型加载、模型执行、Hybrid、v2架构 | `runtime/`（整体架构层面） |
 | [`datadump.md`](docs/architecture/features/datadump.md) | dump、溢出、落盘、datadump、异常dump | `common/dump/`、`runtime/*/dump/` |
-| [`external_weight.md`](docs/architecture/features/external_weight.md) | 外置权重、external weight、FileConstant、权重分离、权重落盘 | `base/common/file_constant_utils/`、`base/graph/manager/graph_external_weight_manager.cc`、`runtime/v2/engine/gelocal/file_constant_converter.cc`、`runtime/v2/kernel/ge_local_kernel/file_constant_kernel.cc` |
+| [`external_weight.md`](docs/architecture/features/external_weight.md) | 外置权重、external weight、FileConstant、权重分离、权重落盘 | 仅使用触发词 |
+| [`constant_folding.md`](docs/architecture/features/constant_folding.md) | 常量折叠、constant folding、常量折叠优化、常量表达式求值 | `*constant_folding*` |
+| [`dynamic_gear.md`](docs/architecture/features/dynamic_gear.md) | 动态分档、dynamic gear、档位、动态batch、动态分辨率、dynamic_dims | `compiler/graph/preprocess/`、`compiler/graph/passes/multi_batch/`、`runtime/v1/executor/` |
+| [`memory_conflict.md`](docs/architecture/features/memory_conflict.md) | 内存冲突、内存排布冲突、读写冲突、Inplace冲突、子图地址隔离 | `compiler/graph/passes/memory_conflict/`、`mem_rw_conflict_optimize.cc`、`compiler/graph/optimize/mem_layout_conflict_optimize/`、`mem_inplace.cc` |
+| [`model_cache.md`](docs/architecture/features/model_cache.md) | 模型缓存、model cache、编译缓存、OM缓存、JIT缓存 | `*model_cache*` |
+| [`profiling.md`](docs/architecture/features/profiling.md) | profiling、性能分析、性能采集、msprof、性能调优 | `*profiling*` |
+| [`so_in_om.md`](docs/architecture/features/so_in_om.md) | SO in OM、算子打包、so打包、自包含模型、算子依赖 | `*op_so_store*` |
+| [`tensormove_delete.md`](docs/architecture/features/tensormove_delete.md) | TensorMove消除、TensorMove删除、冗余拷贝消除 | `*tensor_move_delete*` |
+| [`variable_manager.md`](docs/architecture/features/variable_manager.md) | 变量管理、Variable、变量内存、VarRef、变量生命周期、常量、FileConstant、外置权重 | `*var_manager*`、`*variable_optimize*` |
+| [`zero_copy.md`](docs/architecture/features/zero_copy.md) | 零拷贝、zero copy、模型输入/输出、用户输入/输出、用户内存/地址 | `*zero_copy*` |
 
 | 关键特性设计原则和软件约束 | 触发词 | 涉及目录 |
 |------|----------------|----------|
