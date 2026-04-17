@@ -230,8 +230,6 @@ class TilingCodeGenImpl {
   //该函数用于构造tiling data的set与get内容
   virtual ge::Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);
   virtual ge::Status GenGetSetTilingImpl(const ModelInfo &model_info);
-  // 在tiling data头文件中生成外部函数的定义
-  virtual ge::Status GenExternFuncDef();
   // 生成宏函数与include信息
   virtual ge::Status GenMacroInclude();
   // 生成工具函数
@@ -288,7 +286,6 @@ class TilingCodeGenImpl {
                              const std::vector<std::string> &assign_max_block_num,
                              const std::string &indent);
 
-  ge::CodePrinter tiling_data_;
   ge::CodePrinter tiling_func_;
   ge::CodePrinter tiling_head_;
   std::string op_name_;
@@ -337,12 +334,6 @@ class TilingCodeGenImpl {
   // -----------------------以下函数生成tilingdata------------------------
   ge::Status GenProtectedVars();
   ge::Status GenBaseTilingData(std::map<std::string, std::string> &type_name_to_definition);
-  ge::Status GenHeaderCodesHead();
-  ge::Status GenHeaderCodesTail();
-  ge::Status GenHeaderCodesBody();
-  ge::Status GenHeaderCodesSummaryBody();
-  ge::Status GenHeaderInclude();
-  ge::Status GenHeaderVarsDef();
   ge::Status GenScheduleGroupTilingHead();
   ge::Status GenScheduleGroupTilingTail();
 

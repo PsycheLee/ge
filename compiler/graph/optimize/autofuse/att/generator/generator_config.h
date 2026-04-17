@@ -29,7 +29,6 @@ struct TilingCodeGenConfig {
     std::string op_name;
     std::string tiling_data_type_name{"TilingData"};
     bool gen_extra_infos{false};
-    bool gen_tiling_data{true};
     bool high_precision{true};
     bool enable_small_shape_strategy{false};
     bool enable_multicore_ub_tradeoff{false};
@@ -54,7 +53,6 @@ struct TilingCodeGenConfig {
          << ", path(" << path << ")"
          << ", tiling_data_type_name(" << tiling_data_type_name << ")"
          << ", gen_extra_infos(" << gen_extra_infos << ")"
-         << ", gen_tiling_data(" << gen_tiling_data << ")"
          << ", high_precision(" << high_precision << ")"
          << ", ub_threshold(" << ub_threshold << ")"
          << ", corenum_threshold(" << corenum_threshold << ")"

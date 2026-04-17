@@ -236,7 +236,6 @@ TEST_F(TestAutoFuse, casev2) {
     }
   }
   EXPECT_EQ(res, true);
-  options.emplace(kGenTilingDataDef, "1");
   res = GenTilingImpl(op_name, {graph}, options);
   EXPECT_EQ(res, true);
   ret = std::system(std::string("cp ").append(TILING_DATA_DIR).append("/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
