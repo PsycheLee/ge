@@ -36,7 +36,16 @@ std::string TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResul
   ss << "  if (lhs.schedule_result_score != rhs.schedule_result_score) {" << std::endl;
   ss << "    return lhs.schedule_result_score > rhs.schedule_result_score;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  return lhs.modeled_perf < rhs.modeled_perf;" << std::endl;
+  ss << "  if (lhs.modeled_perf != rhs.modeled_perf) {" << std::endl;
+  ss << "    return lhs.modeled_perf < rhs.modeled_perf;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  if (lhs.asc_graph_id != rhs.asc_graph_id) {" << std::endl;
+  ss << "    return lhs.asc_graph_id < rhs.asc_graph_id;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  if (lhs.impl_graph_id != rhs.impl_graph_id) {" << std::endl;
+  ss << "    return lhs.impl_graph_id < rhs.impl_graph_id;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return lhs.canonical_repr < rhs.canonical_repr;" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }

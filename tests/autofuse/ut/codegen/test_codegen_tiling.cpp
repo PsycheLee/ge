@@ -905,6 +905,18 @@ TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldContainStableFie
   EXPECT_NE(tiling_impl.find("repr << \",.tiling_key=\""), std::string::npos);
 }
 
+TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMetadataOutput) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("solution_config[\"asc_graph_id\"]"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("solution_config[\"impl_graph_id\"]"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("solution_config[\"schedule_result_score\"]"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("solution_config[\"modeled_perf\"]"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("group_case_id_"), std::string::npos);
+}
+
 TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnAndReprAbi) {
   const std::vector<ge::Expression> origin_vars{ge::Symbol("s0"), ge::Symbol("s1")};
   auto fused_schedule_result = this->GenBasicFusedScheduleResult(origin_vars);
