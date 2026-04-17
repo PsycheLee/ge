@@ -74,6 +74,7 @@ std::string TopnSolutionGenerator::GenCollectCandidateSolutionFunc() {
   ss << "  candidate.modeled_perf = modeled_perf;" << std::endl;
   ss << "  candidate.asc_graph_id = asc_graph_id;" << std::endl;
   ss << "  candidate.impl_graph_id = impl_graph_id;" << std::endl;
+  ss << "  candidate.group_case_ids.push_back(-1);" << std::endl;
   ss << "  candidate.canonical_repr = canonical_repr;" << std::endl;
   ss << "  AppendCandidateSolution(candidate_solutions, candidate);" << std::endl;
   ss << "}" << std::endl;
