@@ -214,7 +214,11 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   AppendCommonTilingHeaders(ss);
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
   // 生成GenConstTilingData方法
-  ss << TilingData("Autofuse").GenerateConst(fused_schedule_result) << std::endl;
+  {
+    TilingData tiling_data_obj("Autofuse");
+    tiling_data_obj.SetOriginVarNames(fused_schedule_result.origin_vars);
+    ss << tiling_data_obj.GenerateConst(fused_schedule_result) << std::endl;
+  }
   ss << GenAscirTilingAndLaunchFunc(fused_schedule_result) << std::endl;
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
 
@@ -243,7 +247,7 @@ std::string GenAscirCompileAndLaunchHead(const ascir::FusedScheduledResult &fuse
   for (const auto& vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_name = std::string(vars.Str().get());
-      ss << "uint32_t " << var_name << ", ";
+      ss << "uint64_t " << var_name << ", ";
     }
   }
   for (size_t i = 0U; i < fused_schedule_result.input_nodes.size(); i++) {
@@ -1430,7 +1434,11 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   ss << kTilingHeadEndGuard << std::endl;
   ss << TilingFuncDef(elemwise_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
   // 生成GenConstTilingData方法
-  ss << TilingData("Autofuse").GenerateConst(elemwise_schedule_result, false) << std::endl;
+  {
+    TilingData tiling_data_obj("Autofuse");
+    tiling_data_obj.SetOriginVarNames(elemwise_schedule_result.origin_vars);
+    ss << tiling_data_obj.GenerateConst(elemwise_schedule_result, false) << std::endl;
+  }
 
   bool is_static = IsStaticSchedResult(elemwise_schedule_result);
   if (is_static) {
@@ -1477,7 +1485,11 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   AppendCommonTilingHeaders(ss);
   ss << TilingFuncDef(fused_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
   // 生成GenConstTilingData方法
-  ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
+  {
+    TilingData tiling_data_obj("Autofuse");
+    tiling_data_obj.SetOriginVarNames(fused_schedule_result.origin_vars);
+    ss << tiling_data_obj.GenerateConst(fused_schedule_result, false) << std::endl;
+  }
 
   ss << kTilingHeadCceKtTestGuard << std::endl;
   if (!ascgen_utils::IsJustCubeFixpip(fused_schedule_result) && CanUseTilingKey(fused_schedule_result) &&
@@ -2102,7 +2114,7 @@ std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResul
   for (auto vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_define = std::string(vars.Str().get());
-      pgo_shape_dim.shape_dim_def << "uint32_t " << var_define << ", ";
+      pgo_shape_dim.shape_dim_def << "uint64_t " << var_define << ", ";
       pgo_shape_dim.shape_dim_use << var_define << ", ";
       TilingSetShapeDim(pgo_shape_dim.tiling_set_shape_dim, var_define, fused_schedule_result);
     }
@@ -2263,7 +2275,7 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
       auto it = shape_info.find(var_define);
       if (it != shape_info.end()) {
         // shape dim参数和tiling set shape dim匹配
-        pgo_shape_dim.shape_dim_def << "uint32_t " << var_define << ", ";
+        pgo_shape_dim.shape_dim_def << "uint64_t " << var_define << ", ";
         pgo_shape_dim.shape_dim_use << var_define << ", ";
         TilingSetShapeDim(pgo_shape_dim.tiling_set_shape_dim, var_define, fused_schedule_result);
       }

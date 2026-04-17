@@ -19,6 +19,14 @@ using namespace ascgen_utils;
 codegen::TilingData::TilingData(const std::string &kernel, const std::string &name_class)
     : class_name(name_class), kernel_name(kernel){}
 
+void codegen::TilingData::SetOriginVarNames(const std::vector<ge::Expression> &origin_vars) {
+  for (const auto &var : origin_vars) {
+    if (!var.IsConstExpr()) {
+      origin_var_names_.emplace(std::string(var.Str().get()));
+    }
+  }
+}
+
 std::string codegen::TilingData::macros_and_includes = { // 不却分是否const
     "#include <stdint.h>\n"
     "#include \"kernel_tiling/kernel_tiling.h\"\n"
@@ -53,6 +61,29 @@ std::string codegen::TilingData::GenGenTilingDataFieldConstDefFunc() const {
 std::string codegen::TilingData::GenGenTilingDataFieldConstValueFunc() const {
   std::stringstream ss;
   ss << "std::string GenTilingDataFieldConstValueFunc(uint32_t value) {" << std::endl;
+  ss << "  std::stringstream ss_mid;" << std::endl;
+  ss << "  ss_mid << std::to_string(value) << std::endl;" << std::endl;
+  ss << "  return ss_mid.str();" <<  std::endl;
+  ss << "}" << std::endl;
+
+  return ss.str();
+}
+
+std::string codegen::TilingData::GenGenTilingDataFieldConstDefFunc64() const {
+  std::stringstream ss;
+  ss << "std::string GenTilingDataFieldConstDefFunc64(const std::string &f_name, uint64_t value) {" << std::endl;
+  ss << "  std::stringstream ss_mid;" << std::endl;
+  ss << "  ss_mid << \"const uint64_t \";" << std::endl;
+  ss << "  ss_mid << f_name << \" = \" << std::to_string(0ULL) << \";\" << std::endl;" << std::endl;
+  ss << "  return ss_mid.str();" <<  std::endl;
+  ss << "}" << std::endl;
+
+  return ss.str();
+}
+
+std::string codegen::TilingData::GenGenTilingDataFieldConstValueFunc64() const {
+  std::stringstream ss;
+  ss << "std::string GenTilingDataFieldConstValueFunc64(uint64_t value) {" << std::endl;
   ss << "  std::stringstream ss_mid;" << std::endl;
   ss << "  ss_mid << std::to_string(value) << std::endl;" << std::endl;
   ss << "  return ss_mid.str();" <<  std::endl;
@@ -196,18 +227,23 @@ std::string codegen::TilingData::ClassBegin(
   return ss.str();
 }
 
-std::string codegen::TilingData::DataFieldDefine(ascir::SizeVar &size) const {
+std::string codegen::TilingData::DataFieldDefine(ascir::SizeVar &size, bool is_origin_var) const {
   std::stringstream ss;
-  ss << "TILING_DATA_FIELD_DEF_T(uint32_t, " << std::string(size.expr.Str().get()) << ");";
+  std::string type_str = is_origin_var ? "uint64_t" : "uint32_t";
+  ss << "TILING_DATA_FIELD_DEF_T(" << type_str << ", " << std::string(size.expr.Str().get()) << ");";
   return ss.str();
 }
 
-std::string codegen::TilingData::DataFieldConstDefine(ascir::SizeVar &size) {
+std::string codegen::TilingData::DataFieldConstDefine(ascir::SizeVar &size, bool is_origin_var) {
   std::stringstream ss;
 
   std::string field = std::string(size.expr.Str().get());
   std::string field_func_str = GetNameOfGenTilingDataFieldConstDefFunc(field);
   std::string field_func_str_simple = GetNameOfGenTilingDataFieldConstDefFuncSimple(field);
+  if (is_origin_var) {
+    field_func_str += "_64";
+    field_func_str_simple = GetNameOfGenTilingDataFieldConstDefFuncSimple64(field);
+  }
   std::string field_def = field_func_str + "_def";
   pre_var_ss << "  std::string " << field_def << " = " << field_func_str_simple << ";" << std::endl;
   ss << field_def;
@@ -368,9 +404,12 @@ void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedul
         continue;
       }
       if (size_var_names.find(std::string(size->expr.Str().get())) == size_var_names.end()) {
-        std::string field_def = const_mode_ ? this->DataFieldConstDefine(*size) : this->DataFieldDefine(*size);
+        std::string var_name = std::string(size->expr.Str().get());
+        bool is_origin_var = origin_var_names_.count(var_name) > 0;
+        std::string field_def = const_mode_ ? this->DataFieldConstDefine(*size, is_origin_var)
+                                            : this->DataFieldDefine(*size, is_origin_var);
         ss << "  " << field_def << std::endl;
-        size_var_names.emplace(std::string(size->expr.Str().get()));
+        size_var_names.emplace(var_name);
       }
     }
     GetTqueAndTbufId(graph, q_ids, b_ids);
@@ -407,9 +446,12 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const int graph_id,
           continue;
         }
         if (size_var_names.find(std::string(size->expr.Str().get())) == size_var_names.end()) {
-          std::string field_def = const_mode_ ? this->DataFieldConstDefine(*size) : this->DataFieldDefine(*size);
+          std::string var_name = std::string(size->expr.Str().get());
+          bool is_origin_var = origin_var_names_.count(var_name) > 0;
+          std::string field_def = const_mode_ ? this->DataFieldConstDefine(*size, is_origin_var)
+                                              : this->DataFieldDefine(*size, is_origin_var);
           ss2 << "  " << field_def << std::endl;
-          size_var_names.emplace(std::string(size->expr.Str().get()));
+          size_var_names.emplace(var_name);
         }
       }
       GetTqueAndTbufId(graph, q_ids, b_ids);
@@ -521,6 +563,8 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
 
   pre_func_ss << GenGenTilingDataFieldConstDefFunc() << std::endl;
   pre_func_ss << GenGenTilingDataFieldConstValueFunc() << std::endl;
+  pre_func_ss << GenGenTilingDataFieldConstDefFunc64() << std::endl;
+  pre_func_ss << GenGenTilingDataFieldConstValueFunc64() << std::endl;
   std::string g_str = Generate(fused_schedule_result);
   global_pre_def_ss << pre_func_ss.str() << std::endl;   // 一些前置函数定义放在前面,
 
@@ -586,6 +630,28 @@ std::string codegen::TilingData::GetNameOfGenTilingDataFieldConstValueFuncSimple
   std::string complete_fields = GenTingDataField(field_name);
   std::stringstream ss;
   ss << "GenTilingDataFieldConstValueFunc(" << complete_fields << ")";
+  return ss.str();
+}
+
+std::string codegen::TilingData::GetNameOfGenTilingDataFieldConstDefFuncSimple64(const std::string field_name) {
+  if (!const_mode_) {
+    return "";
+  }
+
+  std::string complete_fields = GenTingDataField(field_name);
+  std::stringstream ss;
+  ss << "GenTilingDataFieldConstDefFunc64(\"" << field_name << "\", " << complete_fields << ")";
+  return ss.str();
+}
+
+std::string codegen::TilingData::GetNameOfGenTilingDataFieldConstValueFuncSimple64(const std::string field_name) {
+  if (!const_mode_) {
+    return "";
+  }
+
+  std::string complete_fields = GenTingDataField(field_name);
+  std::stringstream ss;
+  ss << "GenTilingDataFieldConstValueFunc64(" << complete_fields << ")";
   return ss.str();
 }
 

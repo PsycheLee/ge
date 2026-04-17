@@ -34,6 +34,40 @@ TEST_F(TestCodegenTilingData, DataFieldDefine) {
   EXPECT_EQ(this->DataFieldDefine(s0), "TILING_DATA_FIELD_DEF_T(uint32_t, s0);");
 }
 
+TEST_F(TestCodegenTilingData, DataFieldDefineWithOriginVar) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  EXPECT_EQ(this->DataFieldDefine(s0, true), "TILING_DATA_FIELD_DEF_T(uint64_t, s0);");
+  EXPECT_EQ(this->DataFieldDefine(s1, false), "TILING_DATA_FIELD_DEF_T(uint32_t, s1);");
+}
+
+TEST_F(TestCodegenTilingData, SingleGroupGenerateWithOriginVars) {
+  ge::AscGraph graph0("test_graph0");
+  graph0.CreateSizeVar("s0");
+  graph0.CreateSizeVar("s1");
+
+  std::vector<ascir::ImplGraph> impl_graphs;
+  impl_graphs.push_back(graph0);
+
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  schedule_group.impl_graphs = impl_graphs;
+  schedule_result.schedule_groups.push_back(schedule_group);
+  schedule_results.push_back(schedule_result);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  // s0 作为 origin_var 应生成 uint64_t
+  fused_schedule_result.origin_vars.push_back(ge::Symbol("s0"));
+
+  this->SetOriginVarNames(fused_schedule_result.origin_vars);
+  std::string result = this->Generate(fused_schedule_result);
+  // 验证 s0 是 uint64_t，s1 仍是 uint32_t
+  EXPECT_NE(result.find("TILING_DATA_FIELD_DEF_T(uint64_t, s0);"), std::string::npos);
+  EXPECT_NE(result.find("TILING_DATA_FIELD_DEF_T(uint32_t, s1);"), std::string::npos);
+}
+
 TEST_F(TestCodegenTilingData, ClassRegister) {
   EXPECT_EQ(this->ClassRegister(), "REGISTER_TILING_DATA_CLASS(TestKernel, TilingData)");
 }
@@ -202,6 +236,19 @@ std::string GenTilingDataFieldConstValueFunc(uint32_t value) {
   return ss_mid.str();
 }
 
+std::string GenTilingDataFieldConstDefFunc64(const std::string &f_name, uint64_t value) {
+  std::stringstream ss_mid;
+  ss_mid << "const uint64_t ";
+  ss_mid << f_name << " = " << std::to_string(0ULL) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataFieldConstValueFunc64(uint64_t value) {
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(value) << std::endl;
+  return ss_mid.str();
+}
+
 
 extern "C" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {
   uint32_t workspace_size;
@@ -351,6 +398,19 @@ std::string GenTilingDataFieldConstDefFunc(const std::string &f_name, uint32_t v
 }
 
 std::string GenTilingDataFieldConstValueFunc(uint32_t value) {
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(value) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataFieldConstDefFunc64(const std::string &f_name, uint64_t value) {
+  std::stringstream ss_mid;
+  ss_mid << "const uint64_t ";
+  ss_mid << f_name << " = " << std::to_string(0ULL) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataFieldConstValueFunc64(uint64_t value) {
   std::stringstream ss_mid;
   ss_mid << std::to_string(value) << std::endl;
   return ss_mid.str();
