@@ -27,6 +27,7 @@ class TilingData {
   static void GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& q_ids, std::set<int64_t>& b_ids);
   static void GetTmpBufName(const ge::AscGraph& graph, std::set<int64_t>& b_ids);
   static ge::Status GetApiTilingDataName(const ascir::NodeView& node, std::vector<std::string>& api_tiling_data_names);
+  void SetOriginVarNames(const std::vector<ge::Expression> &origin_vars);
  protected:
   std::string class_name;
   std::string kernel_name;
@@ -48,9 +49,7 @@ class TilingData {
                          std::stringstream &ss1, std::stringstream &ss2);
   void AddApiTilingData(const ge::AscGraph &graph, std::stringstream &ss, uint32_t tiling_case_id);
 
-  void SetOriginVarNames(const std::vector<ge::Expression> &origin_vars);
-
-  private:
+ private:
   std::unordered_set<std::string> origin_var_names_;
   std::string ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
                                             const ascir::NodeView& node);

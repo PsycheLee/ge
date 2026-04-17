@@ -443,6 +443,19 @@ std::string GenTilingDataFieldConstValueFunc(uint32_t value) {
   return ss_mid.str();
 }
 
+std::string GenTilingDataFieldConstDefFunc64(const std::string &f_name, uint64_t value) {
+  std::stringstream ss_mid;
+  ss_mid << "const uint64_t ";
+  ss_mid << f_name << " = " << std::to_string(0ULL) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataFieldConstValueFunc64(uint64_t value) {
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(value) << std::endl;
+  return ss_mid.str();
+}
+
 
 extern "C" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {
   uint32_t workspace_size;
@@ -1846,6 +1859,19 @@ std::string GenTilingDataFieldConstDefFunc(const std::string &f_name, uint32_t v
 }
 
 std::string GenTilingDataFieldConstValueFunc(uint32_t value) {
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(value) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataFieldConstDefFunc64(const std::string &f_name, uint64_t value) {
+  std::stringstream ss_mid;
+  ss_mid << "const uint64_t ";
+  ss_mid << f_name << " = " << std::to_string(0ULL) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataFieldConstValueFunc64(uint64_t value) {
   std::stringstream ss_mid;
   ss_mid << std::to_string(value) << std::endl;
   return ss_mid.str();
