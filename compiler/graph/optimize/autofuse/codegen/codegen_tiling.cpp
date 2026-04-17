@@ -214,7 +214,7 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   AppendCommonTilingHeaders(ss);
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
-  ss << this->GenGetTilingReprFuncForInductor("AutofuseTilingData") << std::endl;
+  ss << this->GenGetTilingReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result) << std::endl;
   ss << GenAscirTilingAndLaunchFunc(fused_schedule_result) << std::endl;
@@ -2173,7 +2173,8 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   return ss.str();
 }
 
-std::string TilingLib::GenGetTilingReprFuncForInductor(const std::string &tiling) const {
+std::string TilingLib::GenGetTilingReprFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                        const std::string &tiling) const {
   std::stringstream ss;
   ss << "std::string GetTilingRepr(const " << tiling << " *tiling_data)" << std::endl;
   ss << "{" << std::endl;
@@ -2186,11 +2187,6 @@ std::string TilingLib::GenGetTilingReprFuncForInductor(const std::string &tiling
   ss << "  repr << \",.corenum=\" << tiling_data->get_corenum();" << std::endl;
   ss << "  repr << \",.ub_size=\" << tiling_data->get_ub_size();" << std::endl;
   ss << "  repr << \",.hbm_size=\" << tiling_data->get_hbm_size();" << std::endl;
-  ss << "  repr << \"}\";" << std::endl;
-  ss << "  return repr.str();" << std::endl;
-  ss << "}" << std::endl;
-  return ss.str();
-}
 
 bool TilingLib::IsMixKernelTaskType(const ascir::FusedScheduledResult &fused_schedule_result) const {
   return fused_schedule_result.workspace_nodes.size() != 0;
