@@ -3113,6 +3113,17 @@ Status TensorFlowModelParser::GetFormatTranspose(const NodeDef *transpose_node, 
   GE_IF_BOOL_EXEC(tensor_shape.dim_size() != 1 || tensor_shape.dim(0).size() != parser::DIM_DEFAULT_SIZE,
                   return SUCCESS);
   GE_IF_BOOL_EXEC(tensor.tensor_content().empty(), return SUCCESS);
+  // 校验 tensor_content 大小是否足够
+  size_t required_size = 0;
+  if (type == domi::tensorflow::DT_INT32) {
+    required_size = parser::DIM_DEFAULT_SIZE * sizeof(int32_t);
+  } else if (type == domi::tensorflow::DT_INT64) {
+    required_size = parser::DIM_DEFAULT_SIZE * sizeof(int64_t);
+  }
+  GE_IF_BOOL_EXEC(tensor.tensor_content().size() < required_size,
+                  GELOGE(PARAM_INVALID, "tensor_content size %zu is less than required %zu",
+                         tensor.tensor_content().size(), required_size);
+                  return FAILED);
 
   vector<int64_t> perm_value;
 
