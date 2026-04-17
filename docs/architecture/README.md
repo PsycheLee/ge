@@ -46,6 +46,7 @@
 | [TensorMove 消除](features/tensormove_delete.md) | TensorMove 冗余节点消除优化：识别并删除冗余内存拷贝节点、O3 优化级别 |
 | [变量管理](features/variable_manager.md) | 变量生命周期管理：注册、内存分配、格式转换、逻辑地址映射、序列化/反序列化全流程 |
 | [零拷贝](features/zero_copy.md) | 零拷贝特性：输入零拷贝（消除 H2D）、输出零拷贝（消除 D2H/D2D）、编译期规划与运行时执行 |
+| [Concat No Task](features/concat_no_task.md) | Concat 连续内存优化：编译期识别输入连续的 Concat 算子，标记为虚拟算子跳过 Task 生成和内存搬运 |
 
 ## 模块关键设计原则与软件约束
 
