@@ -6,6 +6,20 @@
 
 GE (Graph Engine) 是华为 CANN (Compute Architecture for Neural Networks) 的图引擎 - 面向昇腾 AI 处理器的高性能图编译器和执行器。GE 提供图优化、多流并行执行、内存复用优化和模型下沉等能力。
 
+### 关键目录
+
+| 目录 | 用途 |
+|------|------|
+| `api/` | 公共 API 接口（ACL、ATC、session、Python 绑定） |
+| `base/` | 基础组件（图结构、工具、主机 CPU 引擎） |
+| `compiler/` | 图编译（分析器、引擎、图编译器、算子编译器） |
+| `runtime/` | 运行时执行（C API、算子实现） |
+| `dflow/` | 分布式流框架（LLM 数据分发、UDF） |
+| `parser/` | 模型格式解析器（ONNX、PB、Caffe、MindSpore） |
+| `graph_metadef/` | 图元数据定义和算子注册 |
+| `tests/` | 综合测试套件（UT、ST、基准测试） |
+| `examples/` | 使用示例和样例 |
+
 ## 构建命令
 ### 基础构建
 ```bash
@@ -35,83 +49,29 @@ bash build_third_party.sh
 
 ## 测试
 
+### DT 测试开发
+
+**使用技能**: `ge-dt-developer`
+**适用场景**: 编写、新增 UT/ST 测试用例。
+**指令格式**:
+```
+/skill ge-dt-developer
+```
+
 ### GE 单元测试 / 系统测试
+
 **使用技能**: `ge-dt-runner`
-
 **适用场景**: 编译和运行 GE 项目的单元测试(UT)和系统测试(ST)。
-
 **指令格式**:
 ```
 /skill ge-dt-runner <目标或参数>
 ```
 
-**支持操作**:
-- 编译特定测试目标
-- 运行特定测试用例
-- 处理测试相关依赖和环境配置
-
-**示例**:
-- "编译并运行测试" → 使用 `/skill ge-dt-runner`
-- "运行某个特定用例" → 使用 `/skill ge-dt-runner <测试名称>`
-
-### DT 测试开发经验
-
-开发 UT/ST 用例前，务必先阅读 `docs/guidelines/dt_guide/` 下的三份指导文档。
-
-#### 1. 在文件末尾追加代码时必须搞清 namespace 边界
-
-C++ 测试文件通常有多层 namespace，文件末尾的 `}` 分别关闭不同的作用域。例如：
-
-```cpp
-TEST_F(FooTest, LastTest) {
-  // ...
-}               // <-- 关闭测试函数
-}               // <-- 关闭 namespace inner
-}               // <-- 关闭 namespace outer
-```
-
-新增测试必须放在**最后一个 `TEST_F` 的 `}` 之后、namespace 的 `}` 之前**。如果误插入到测试函数体内，编译会报 `local class shall not have static data member` 等错误。
-
-**操作方法**：追加代码前，先用 Read 工具读取文件末尾 30-50 行，识别每个 `}` 的含义，确认插入点。
-
-#### 2. 写完代码后立即编译验证
-
-在大型 C++ 项目中，目视检查不可靠。编译器报错信息通常非常清晰，能快速定位问题。推荐流程：
-
-1. 编辑代码
-2. 立即编译（使用 `ge-dt-runner` skill）
-3. 编译失败则根据报错修复，再次编译
-4. 编译成功后运行测试验证逻辑正确性
-
-不要在"看代码觉得没问题"后跳过编译。
-
-#### 3. 先找到可复制的同类用例，再动手写
-
-大型代码库中 80% 的测试工作来自复制已有模式。写新用例前：
-
-1. 在 `tests/` 目录下搜索与被测代码相关的关键词（函数名、类名、特性名）
-2. 优先找同目录下的 ST 文件（ST 参考 ST，UT 参考 UT）
-3. 阅读已有用例的：includes、fixture 结构、构造数据的方式、校验手段
-4. 在已有用例模式基础上组合新的测试场景
-
 ### 清理构建产物
+**非必要，不清理。尽量使用增量编译，能省90%编译时间**
 ```bash
 rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 ```
-
-### 关键目录
-
-| 目录 | 用途 |
-|------|------|
-| `api/` | 公共 API 接口（ACL、ATC、session、Python 绑定） |
-| `base/` | 基础组件（图结构、工具、主机 CPU 引擎） |
-| `compiler/` | 图编译（分析器、引擎、图编译器、算子编译器） |
-| `runtime/` | 运行时执行（C API、算子实现） |
-| `dflow/` | 分布式流框架（LLM 数据分发、UDF） |
-| `parser/` | 模型格式解析器（ONNX、PB、Caffe、MindSpore） |
-| `graph_metadef/` | 图元数据定义和算子注册 |
-| `tests/` | 综合测试套件（UT、ST、基准测试） |
-| `examples/` | 使用示例和样例 |
 
 ## 架构文档加载
 
@@ -128,7 +88,7 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 
 | 关键特性设计原则和软件约束 | 触发词 | 涉及目录 |
 |------|----------------|----------|
-| [`memory-constraints.md`](docs/architecture/constraints/memory-constraints.md) | 显存、内存、复用、block_mem、allocator、零拷贝、连续内存、内存排布冲突、内存释放 | `compiler/graph/build/memory/`、`compiler/graph/optimize/mem_layout_conflict_optimize/` |
+| [`memory-constraints.md`](docs/architecture/constraints/memory-constraints.md) | 显存、内存复用、block_mem、allocator、零拷贝、连续内存、内存排布冲突、内存释放 | `compiler/graph/build/memory/`、`compiler/graph/optimize/mem_layout_conflict_optimize/` |
 | [`rt2_runtime.md`](docs/architecture/constraints/rt2_runtime.md) | RT2、动态shape、rt2 executor、hybrid执行 | `runtime/v2/` |
 | [`known_shape_runtime.md`](docs/architecture/constraints/known_shape_runtime.md) | 静态shape、known shape、davinci model、sink模式、地址刷新 | `runtime/v1/` |
 | [`graph_split.md`](docs/architecture/constraints/graph_split.md) | 图拆分、切图、cluster、动态图拆分、执行器选择 | `compiler/graph/split/` |
@@ -140,14 +100,51 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 **gitcode pr/issue 操作**
 @.claude/skills/default-skills/SKILL.md
 
-**修改代码或代码检视必须要遵守的规范**
-[编码红线.md](docs/guidelines/编码红线.md)
+### 代码检视检查项（Code Review Checklist）
 
-**设计文档模板**
+> **触发词**：代码检视、代码审查、code review、review 代码、检视代码、PR 审查、CR、代码走查、检视意见、review comment
 
-> 触发词：设计文档、设计spec、spec输出、design document、设计方案输出、brainstorming 输出文档、写入设计文档、写spec、写设计、保存spec、save spec、save design、写入 docs/superpowers/specs
+进行代码检视时，**必须**逐项检查以下内容，并输出检查结果：
+
+- [ ] **编码红线**：读取 [编码红线.md](docs/guidelines/编码红线.md)，逐条核对修改是否违反红线规则
+- [ ] **关键特性设计原则和软件约束**：根据修改涉及的目录，加载上表"关键特性设计原则和软件约束"中对应的架构文档，确认修改不违反已有设计约束（如内存模型、流分配规则、图拆分策略等），也不要一次性加载全部文档，避免占用过多context，而是匹配触发词、涉及目录或场景中任意一条即加载。。
+- [ ] **跨特性交叉影响（cross-feature-check）**：检查本次修改是否影响其他特性的行为。**必须**先读取 [cross_feature_check.md](docs/guidelines/cross_feature_check.md)，按其指引逐场景分析。具体步骤：
+  1. 识别本次修改涉及的所有模块/目录
+  2. 在"关键特性设计原则和软件约束"文档表中查找与这些模块相关的**其他特性文档**
+  3. 按 cross_feature_check.md 中的场景表逐项评估适用性和影响
+  4. 输出评估结论，如有风险需明确标注
+
+**示例输出格式**：
+```
+### 代码检视检查结果
+- [x] 编码红线：已检查，无违反
+- [x] 关键特性设计原则：已加载 memory-constraints.md，修改符合内存复用约束
+- [x] 跨特性交叉影响：已按 cross_feature_check.md 逐场景分析，
+      修改涉及 compiler/graph/build/memory/，已检查 stream_allocator.md，
+      确认本次内存分配改动不影响流分配逻辑
+```
+
+### 设计文档检查项（Design Document Checklist）
+
+> **触发词**：设计文档、设计spec、spec输出、design document、设计方案输出、brainstorming 输出文档、写入设计文档、写spec、写设计、保存spec、save spec、save design、写入 docs/superpowers/specs、设计方案、架构设计、技术方案
 
 任何输出设计文档/spec的场景（包括但不限于 superpowers brainstorming skill、用户直接要求写设计文档、输出设计方案），**必须**先读取模板文件 [docs/guidelines/design_document_template.md]，然后按照模板格式输出。模板中的每个章节都必须覆盖。即使 superpowers skill 有自己的格式要求，也要以本模板为准。
+
+同时，**必须**逐项检查以下内容：
+
+- [ ] **跨特性交叉影响（cross-feature-check）**：设计方案涉及的所有模块/目录，**必须**先读取 [cross_feature_check.md](docs/guidelines/cross_feature_check.md)，按其指引逐场景分析。按 cross_feature_check.md 中的场景表逐项评估是否存在遗漏特性/场景，并在设计文档中明确说明
+- [ ] **关键特性设计原则和软件约束**：根据设计方案涉及的目录，加载上表"关键特性设计原则和软件约束"中对应的架构文档，确保设计方案与已有约束一致。如需突破已有约束，必须明确说明原因和影响范围
+
+**示例输出格式**：
+```
+### 设计文档检查结果
+- [x] 跨特性交叉影响：已按 cross_feature_check.md 逐场景分析，
+      方案涉及 runtime/v2/ 和 compiler/graph/build/memory/，
+      已检查 rt2_runtime.md 和 memory-constraints.md，方案与现有内存模型兼容，
+      不影响 RT2 动态 shape 执行流程
+- [x] 关键特性设计原则：已加载 rt2_runtime.md，方案遵循 hybrid 执行约束，
+      无突破已有设计原则
+```
 
 ### 代码风格
 - 遵循 Google 开源代码规范
