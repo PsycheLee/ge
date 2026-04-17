@@ -55,6 +55,16 @@ static constexpr const char *kProtoFile70 =
     "/home/hugo/code/ge_open/examples/fusion_pass/4_tensor_move_remove_pass"
     "/test/ge_proto_00000070_graph_2_RunCustomPassBeforeInfershape_left_tm.txt";
 
+// Path to the ctrl-edge variant used by Test8.
+static constexpr const char *kProtoFile46_ctrl =
+    "/home/hugo/code/ge_open/examples/fusion_pass/4_tensor_move_remove_pass"
+    "/test/ge_proto_00000046_graph_0_RunCustomPassBeforeInfershape_ctrl.txt";
+
+// Path to the 58-series ctrl-edge graph used by Test9.
+static constexpr const char *kProtoFile58_ctrl =
+    "/home/hugo/code/ge_open/examples/fusion_pass/4_tensor_move_remove_pass"
+    "/test/ge_proto_00000058_graph_1_RunCustomPassBeforeInfershape_ctrl.txt";
+
 static int CountOpType(const ge::GraphPtr &graph, const std::string &want) {
   int cnt = 0;
   for (auto &node : graph->GetAllNodes()) {
@@ -67,7 +77,7 @@ static int CountOpType(const ge::GraphPtr &graph, const std::string &want) {
 
 // ---------------------------------------------------------------------------
 // Test4: RunCustomPassBeforeInfershape 阶段真实图
-//   加载含完整边的真实图，运行 pass，验证 TensorMove 节点数量减少（after < before）。
+//   before=304, after=0
 // ---------------------------------------------------------------------------
 static bool TestRunCustomPassProtoGraph() {
   std::cout << "[Test4] TestRunCustomPassProtoGraph ...\n";
@@ -93,21 +103,22 @@ static bool TestRunCustomPassProtoGraph() {
 
   int after = CountOpType(graph, "TensorMove");
   std::cout << "  after  pass: " << after << " TensorMove node(s)\n";
+  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
 
-  if (after >= before) {
-    std::cerr << "  [FAIL] expected fewer TensorMove nodes after pass (before="
-              << before << " after=" << after << ")\n";
+  constexpr int kExpectedBefore = 304;
+  constexpr int kExpectedAfter  = 0;
+  if (before != kExpectedBefore || after != kExpectedAfter) {
+    std::cerr << "  [FAIL] expected before=" << kExpectedBefore << " after=" << kExpectedAfter
+              << ", got before=" << before << " after=" << after << "\n";
     return false;
   }
-
-  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
   std::cout << "  [PASS]\n";
   return true;
 }
 
 // ---------------------------------------------------------------------------
 // Test5: RunCustomPassBeforeInfershape _331 variant
-//   加载 _331 变体图，运行 pass，验证 TensorMove 节点数量减少（after < before）。
+//   before=304, after=0
 // ---------------------------------------------------------------------------
 static bool TestRunCustomPassProtoGraph331() {
   std::cout << "[Test5] TestRunCustomPassProtoGraph331 ...\n";
@@ -133,21 +144,22 @@ static bool TestRunCustomPassProtoGraph331() {
 
   int after = CountOpType(graph, "TensorMove");
   std::cout << "  after  pass: " << after << " TensorMove node(s)\n";
+  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
 
-  if (after >= before) {
-    std::cerr << "  [FAIL] expected fewer TensorMove nodes after pass (before="
-              << before << " after=" << after << ")\n";
+  constexpr int kExpectedBefore = 304;
+  constexpr int kExpectedAfter  = 0;
+  if (before != kExpectedBefore || after != kExpectedAfter) {
+    std::cerr << "  [FAIL] expected before=" << kExpectedBefore << " after=" << kExpectedAfter
+              << ", got before=" << before << " after=" << after << "\n";
     return false;
   }
-
-  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
   std::cout << "  [PASS]\n";
   return true;
 }
 
 // ---------------------------------------------------------------------------
 // Test6: PreRunBegin _331 variant
-//   加载 PreRunBegin 阶段真实图，运行 pass，验证 TensorMove 节点数量减少（after < before）。
+//   before=304, after=0
 // ---------------------------------------------------------------------------
 static bool TestPreRunBeginProtoGraph331() {
   std::cout << "[Test6] TestPreRunBeginProtoGraph331 ...\n";
@@ -173,22 +185,24 @@ static bool TestPreRunBeginProtoGraph331() {
 
   int after = CountOpType(graph, "TensorMove");
   std::cout << "  after  pass: " << after << " TensorMove node(s)\n";
+  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
 
-  if (after >= before) {
-    std::cerr << "  [FAIL] expected fewer TensorMove nodes after pass (before="
-              << before << " after=" << after << ")\n";
+  constexpr int kExpectedBefore = 304;
+  constexpr int kExpectedAfter  = 0;
+  if (before != kExpectedBefore || after != kExpectedAfter) {
+    std::cerr << "  [FAIL] expected before=" << kExpectedBefore << " after=" << kExpectedAfter
+              << ", got before=" << before << " after=" << after << "\n";
     return false;
   }
-
-  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
   std::cout << "  [PASS]\n";
   return true;
 }
 
 // ---------------------------------------------------------------------------
-// Test7: RunCustomPassBeforeInfershape — leftover TM graph (Pattern 3)
-//   加载含 Pattern 3 场景的图（MlaPrologV3:3 → Squeeze → Reshape → ScatterNdUpdate，
-//   无 TM2，但 MlaPrologV3[10] 有 TM1），运行 pass，验证 TensorMove 数量减少。
+// Test7: RunCustomPassBeforeInfershape — leftover TM graph (Pattern 3 + Pattern 4)
+//   MlaPrologV3:3→Squeeze→Reshape→ScatterNdUpdate (P3 removes TM1),
+//   MlaPrologV3:2→Reshape→TM2→ScatterNdUpdate (P4 removes TM2).
+//   before=2, after=0
 // ---------------------------------------------------------------------------
 static bool TestLeftTmProtoGraph70() {
   std::cout << "[Test7] TestLeftTmProtoGraph70 ...\n";
@@ -214,14 +228,101 @@ static bool TestLeftTmProtoGraph70() {
 
   int after = CountOpType(graph, "TensorMove");
   std::cout << "  after  pass: " << after << " TensorMove node(s)\n";
+  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
 
-  if (after >= before) {
-    std::cerr << "  [FAIL] expected fewer TensorMove nodes after pass (before="
-              << before << " after=" << after << ")\n";
+  constexpr int kExpectedBefore = 2;
+  constexpr int kExpectedAfter  = 0;
+  if (before != kExpectedBefore || after != kExpectedAfter) {
+    std::cerr << "  [FAIL] expected before=" << kExpectedBefore << " after=" << kExpectedAfter
+              << ", got before=" << before << " after=" << after << "\n";
+    return false;
+  }
+  std::cout << "  [PASS]\n";
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Test8: RunCustomPassBeforeInfershape — ctrl-edge variant
+//   Identity 节点携带控制边插在 TM2 与上游 Reshape 之间，pass 需穿透 Identity。
+//   before=304, after=0
+// ---------------------------------------------------------------------------
+static bool TestCtrlEdgeProtoGraph46() {
+  std::cout << "[Test8] TestCtrlEdgeProtoGraph46 ...\n";
+  std::cout << "  proto: " << kProtoFile46_ctrl << "\n";
+
+  ge::GraphPtr graph;
+  try {
+    graph = test_util::LoadGraphFromProtoFile(kProtoFile46_ctrl);
+  } catch (const std::exception &e) {
+    std::cerr << "  [SKIP] cannot load proto: " << e.what() << "\n";
+    return true;
+  }
+
+  int before = CountOpType(graph, "TensorMove");
+  std::cout << "  before pass: " << before << " TensorMove node(s)\n";
+
+  ge::CustomPassContext ctx;
+  ge::graphStatus ret = TensorMoveRemovePass(graph, ctx);
+  if (ret != 0) {
+    std::cerr << "  [FAIL] TensorMoveRemovePass() returned " << ret << "\n";
     return false;
   }
 
+  int after = CountOpType(graph, "TensorMove");
+  std::cout << "  after  pass: " << after << " TensorMove node(s)\n";
   std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
+
+  constexpr int kExpectedBefore = 304;
+  constexpr int kExpectedAfter  = 0;
+  if (before != kExpectedBefore || after != kExpectedAfter) {
+    std::cerr << "  [FAIL] expected before=" << kExpectedBefore << " after=" << kExpectedAfter
+              << ", got before=" << before << " after=" << after << "\n";
+    return false;
+  }
+  std::cout << "  [PASS]\n";
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Test9: ge_proto_00000058 — ctrl-edge graph
+//   图中 TM2 上游经由 Identity（携带控制边）连接 Reshape。
+//   验证精确的 before/after TensorMove 计数。
+// ---------------------------------------------------------------------------
+static bool TestCtrlEdgeProtoGraph58() {
+  std::cout << "[Test9] TestCtrlEdgeProtoGraph58 ...\n";
+  std::cout << "  proto: " << kProtoFile58_ctrl << "\n";
+
+  ge::GraphPtr graph;
+  try {
+    graph = test_util::LoadGraphFromProtoFile(kProtoFile58_ctrl);
+  } catch (const std::exception &e) {
+    std::cerr << "  [SKIP] cannot load proto: " << e.what() << "\n";
+    return true;
+  }
+
+  int before = CountOpType(graph, "TensorMove");
+  std::cout << "  before pass: " << before << " TensorMove node(s)\n";
+
+  ge::CustomPassContext ctx;
+  ge::graphStatus ret = TensorMoveRemovePass(graph, ctx);
+  if (ret != 0) {
+    std::cerr << "  [FAIL] TensorMoveRemovePass() returned " << ret << "\n";
+    return false;
+  }
+
+  int after = CountOpType(graph, "TensorMove");
+  std::cout << "  after  pass: " << after << " TensorMove node(s)\n";
+  std::cout << "  eliminated: " << (before - after) << " TensorMove node(s)\n";
+
+  constexpr int kExpectedBefore = 4;
+  constexpr int kExpectedAfter  = 0;
+  if (before != kExpectedBefore || after != kExpectedAfter) {
+    std::cerr << "  [FAIL] expected before=" << kExpectedBefore
+              << " after=" << kExpectedAfter
+              << ", got before=" << before << " after=" << after << "\n";
+    return false;
+  }
+
   std::cout << "  [PASS]\n";
   return true;
 }
@@ -235,6 +336,8 @@ int main() {
   ok &= TestRunCustomPassProtoGraph331();
   ok &= TestPreRunBeginProtoGraph331();
   ok &= TestLeftTmProtoGraph70();
+  ok &= TestCtrlEdgeProtoGraph46();
+  ok &= TestCtrlEdgeProtoGraph58();
 
   std::cout << "\n";
   if (ok) {
