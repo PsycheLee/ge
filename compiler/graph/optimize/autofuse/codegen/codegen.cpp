@@ -19,18 +19,15 @@
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "codegen_infershape.h"
+#include "codegen_kernel_api_call_ir.h"
 
 using namespace codegen;
+using namespace ascgen_utils;
 
 namespace {
 constexpr uint32_t ELEMENTS_PER_LINE = 20;
 constexpr size_t kMaxUnfoldedIoNum = 64U;
 constexpr size_t kKernelMaxIoNum = 190U;
-
-const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
-const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
-const std::string kKernelTaskTypeAICOnly = "KERNEL_TYPE_AIC_ONLY";
-const std::string kKernelTaskTypeMixAICOneTwo = "KERNEL_TYPE_MIX_AIC_1_2";
 
 // Include path prefixes to be removed
 const std::string kBasicApiInclude = "#include \"basic_api/";
@@ -275,4 +272,27 @@ std::string Codegen::GenGetKernelAndJson(const std::string &kernel_path, const s
   }
   ss << "}";
   return ss.str();
+}
+
+void Codegen::CollectGraphName(const ascir::FusedScheduledResult &fused_schedule_result) {
+  for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+    for (size_t i = 0; i < scheduled_results.size(); i++) {
+      auto schedule_groups = scheduled_results[i].schedule_groups;
+      for (size_t j = 0; j < schedule_groups.size(); j++) {
+        auto schedule_graphs = schedule_groups[j].impl_graphs;
+        for (size_t k = 0; k < schedule_graphs.size(); k++) {
+          graph_names_.push_back(schedule_graphs[k].GetName());
+        }
+      }
+    }
+  }
+  return;
+}
+
+void Codegen::UnRegister() {
+  auto& api_call_ir_registry = ApiCallIrRegistry::GetInstance();
+  for (auto &graph_name : graph_names_) {
+    api_call_ir_registry.UnRegister(graph_name);
+  }
 }
