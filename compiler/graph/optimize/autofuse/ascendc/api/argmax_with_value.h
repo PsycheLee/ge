@@ -32,7 +32,8 @@ namespace AscendC {
  *
  * @note maxIndexTemp 会被原地修改为 maxIndexTemp + offset，调用后不应再使用原始值
  * @note 仅支持 cal_cnt > 1 的 tensor 情况
- 
+ */
+
 template <typename T>
 inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxIndexTemp,
                                              const LocalTensor<T> &maxValueTemp,
@@ -41,47 +42,46 @@ inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxInd
                                              const int64_t offset,
                                              LocalTensor<uint8_t> &tmp_buf,
                                              const uint32_t cal_cnt) {
-  // cal_cnt 是元素个数，已经32B对齐
+    // cal_cnt 是元素个数，已经32B对齐
 
-  // 计算 mask 需要的空间（按位，转换为字节数，并对齐到32字节）
-  uint32_t mask_size = ((cal_cnt + 7) / 8 + 31) / 32 * 32;
+    // 计算 mask 需要的空间（按位，转换为字节数，并对齐到32字节）
+    uint32_t mask_size = ((cal_cnt + 7) / 8 + 31) / 32 * 32;
 
-  // 计算 int32 临时索引需要的空间（按字节）
-  uint32_t index32_size = cal_cnt * sizeof(int32_t);
+    // 计算 int32 临时索引需要的空间（按字节）
+    uint32_t index32_size = cal_cnt * sizeof(int32_t);
 
-  // 1. 分配 int32 临时索引空间（用于计算 offset，因为 Adds 不支持 int64）
-  LocalTensor<uint8_t> index32_tmp_uint8 = tmp_buf[0];
-  index32_tmp_uint8.SetSize(index32_size);
-  LocalTensor<int32_t> index32_tmp = index32_tmp_uint8.ReinterpretCast<int32_t>();
+    // 1. 分配 int32 临时索引空间（用于计算 offset，因为 Adds 不支持 int64）
+    LocalTensor<uint8_t> index32_tmp_uint8 = tmp_buf[0];
+    index32_tmp_uint8.SetSize(index32_size);
+    LocalTensor<int32_t> index32_tmp = index32_tmp_uint8.ReinterpretCast<int32_t>();
 
-  // 2. 分配 mask 空间（必须独立，不能被复用）
-  LocalTensor<uint8_t> mask = tmp_buf[index32_size];
-  mask.SetSize(mask_size);
+    // 2. 分配 mask 空间（必须独立，不能被复用）
+    LocalTensor<uint8_t> mask = tmp_buf[index32_size];
+    mask.SetSize(mask_size);
 
-  // 3. 分配 CompareExtend 和 Where 共用的临时空间
-  LocalTensor<uint8_t> common_tmp_buf = tmp_buf[index32_size + mask_size];
+    // 3. 分配 CompareExtend 和 Where 共用的临时空间
+    LocalTensor<uint8_t> common_tmp_buf = tmp_buf[index32_size + mask_size];
 
-  // 4. 将 maxIndexTemp 从 int64_t cast 为 int32_t（临时存储）
-  // 注意：假设索引值在 int32 范围内
-  Cast(index32_tmp, maxIndexTemp, RoundMode::CAST_NONE, cal_cnt);
+    // 4. 将 maxIndexTemp 从 int64_t cast 为 int32_t（临时存储）
+    // 注意：假设索引值在 int32 范围内
+    Cast(index32_tmp, maxIndexTemp, RoundMode::CAST_NONE, cal_cnt);
 
-  // 5. 对 int32_t 临时索引加上 offset（标量加到 tensor）
-  Adds(index32_tmp, index32_tmp, static_cast<int32_t>(offset), cal_cnt);
+    // 5. 对 int32_t 临时索引加上 offset（标量加到 tensor）
+    Adds(index32_tmp, index32_tmp, static_cast<int32_t>(offset), cal_cnt);
 
-  // 6. 将计算结果 cast 回 int64_t，并原地修改 maxIndexTemp
-  Cast(maxIndexTemp, index32_tmp, RoundMode::CAST_NONE, cal_cnt);
+    // 6. 将计算结果 cast 回 int64_t，并原地修改 maxIndexTemp
+    Cast(maxIndexTemp, index32_tmp, RoundMode::CAST_NONE, cal_cnt);
 
-  // 7. 使用 CompareExtend 比较 (maxValueTemp > maxValueSaved)，生成 mask
-  CompareExtend(mask, maxValueTemp, maxValueSaved, CMPMODE::GT, cal_cnt, common_tmp_buf);
+    // 7. 使用 CompareExtend 比较 (maxValueTemp > maxValueSaved)，生成 mask
+    CompareExtend(mask, maxValueTemp, maxValueSaved, CMPMODE::GT, cal_cnt, common_tmp_buf);
 
-  // 8. 使用 Where 更新 maxValueSaved（复用 common_tmp_buf）
-  Where(maxValueSaved, mask, maxValueTemp, maxValueSaved, cal_cnt, common_tmp_buf);
+    // 8. 使用 Where 更新 maxValueSaved（复用 common_tmp_buf）
+    Where(maxValueSaved, mask, maxValueTemp, maxValueSaved, cal_cnt, common_tmp_buf);
 
-  // 9. 使用 Where 更新 maxIndexSaved（复用 common_tmp_buf）
-  Where(maxIndexSaved, mask, maxIndexTemp, maxIndexSaved, cal_cnt, common_tmp_buf);
+    // 9. 使用 Where 更新 maxIndexSaved（复用 common_tmp_buf）
+    Where(maxIndexSaved, mask, maxIndexTemp, maxIndexSaved, cal_cnt, common_tmp_buf);
+
 }
- */
-
 template <typename T>
 inline __aicore__ void ScalarReduceMax64(float &dstindex, T &dstvalue, const LocalTensor<T> &src) {
     T maxVal = src(0);
@@ -393,7 +393,7 @@ __aicore__ void ArgmaxRAWithValue(const LocalTensor<int64_t>& dstindex, const Lo
                 AscendC::PipeBarrier<PIPE_V>();
                 DataCopy(maxBefore, maxAfter, 64);
                 AscendC::PipeBarrier<PIPE_V>();
-                Cast<int64_t, float>(dstindex[tailOffset], tmpdstTensor, AscendC::RoundMode::CAST_RINT, 64);
+                Cast<int64_t, float>(dstindex[tailOffset], tmpdstTensor, AscendC::RoundMode::CAST_RINT, tailNum);
                 AscendC::PipeBarrier<PIPE_V>();
             }
             AscendC::PipeBarrier<PIPE_V>();
@@ -419,7 +419,6 @@ __aicore__ inline void ArgMaxWithValueExtend(const LocalTensor<T> &dstindex,
     static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(), "failed to check Reduce pattern, only support AR/RA pattern!");
     uint32_t first = srcShape[0];
     uint32_t last = srcShape[1];
-
     if constexpr (SupportType<pattern, Pattern::Reduce::AR>()) {
         if (last <= 64) {
             uint32_t repeatTimes = first;
