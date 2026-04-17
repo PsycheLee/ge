@@ -16,6 +16,7 @@
 #include "graph/symbolizer/symbolic_utils.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "ge/ge_error_codes.h"
+#include "lowering/op_lowering_impl/lowering_impl.h"
 
 namespace ge {
 namespace {
@@ -106,11 +107,11 @@ bool CanReshapeNextNodeFuse(const NodePtr &reshape_node) {
 // 获取节点的符号shape
 graphStatus GetNodeSymbolicOutputShape(const NodePtr &node, std::vector<ge::Expression> &shape) {
   const auto op_desc = node->GetOpDesc();
-  GE_ASSERT_NOTNULL(op_desc);
+  LOWERING_WARN_RECORD_REASON(op_desc != nullptr, node, "op_desc is nullptr");
   const auto output_desc = op_desc->GetOutputDescPtr(0);
-  GE_ASSERT_NOTNULL(output_desc);
+  LOWERING_WARN_RECORD_REASON(output_desc != nullptr, node, "output_desc is nullptr");
   const auto sym_attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
-  GE_ASSERT_NOTNULL(sym_attr);
+  LOWERING_WARN_RECORD_REASON(sym_attr != nullptr, node, "sym_attr is nullptr");
   shape = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
   return GRAPH_SUCCESS;
 }
