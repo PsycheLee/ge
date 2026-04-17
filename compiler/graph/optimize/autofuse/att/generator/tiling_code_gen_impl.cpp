@@ -1375,6 +1375,18 @@ enum class PipeType : uint8_t {
    return ge::SUCCESS;
  }
 
+ge::Status TilingCodeGenImpl::GenCollectDefaultCandidateSolution() {
+  tiling_head_.AddLine("void CollectDefaultCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
+                      + config_.tiling_data_type_name + " &tiling_data, uint32_t workspace_size, uint32_t block_dim);");
+  tiling_func_.AddLine("void CollectDefaultCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
+                      + config_.tiling_data_type_name + " &tiling_data, uint32_t workspace_size, uint32_t block_dim) {");
+  tiling_func_.AddLine("  auto candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
+                      "static_cast<int64_t>(block_dim), std::string());");
+  tiling_func_.AddLine("  AppendCandidateSolution(candidate_solutions, candidate);");
+  tiling_func_.AddLine("}");
+  return ge::SUCCESS;
+}
+
  ge::Status TilingCodeGenImpl::GenExpressionMacro() {
    tiling_head_.AddLine("#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))");
    tiling_head_.AddLine("#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))");
@@ -2617,6 +2629,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine("uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data);");
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");
+   GE_ASSERT_SUCCESS(GenCollectDefaultCandidateSolution(), "Generate default candidate collection helper failed.");
    // 支持二次Tiling：在第一个namespace optiling中extern声明全局变量（定义在GenTilingTail中）
    // PGO场景不需要此全局变量声明
    if (!config_.enable_autofuse_pgo) {
@@ -3489,6 +3502,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
        cache::OperatorLevelCacheGen::GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
        "Generate init and query cache code failed.");
    tiling_func_.AddLine("  bool ret = true;");  // 声明ret变量用于缓存保存操作
+   tiling_func_.AddLine("  std::vector<CandidateSolution> candidate_solutions;");
 
    size_t asc_graph_id = 0UL;
    for (const auto &asc_graph_namespace_map : namespace_map) {
@@ -3508,6 +3522,8 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      asc_graph_id++;
     }
     tiling_func_.AddLine("  tiling_data.set_block_dim(max_block_dim);");
+    tiling_func_.AddLine("  CollectDefaultCandidateSolution(candidate_solutions, tiling_data, "
+                         "static_cast<uint32_t>(GetWorkspaceSize(tiling_data)), tiling_data.get_block_dim());");
 
     // 保存算子级缓存
     GE_ASSERT_SUCCESS(cache::OperatorLevelCacheGen::GenSaveCacheCalls(tiling_func_, tiling_model_info_, config_),

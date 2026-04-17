@@ -232,6 +232,7 @@ class TilingCodeGenImpl {
   virtual ge::Status GenGetSetTilingImpl(const ModelInfo &model_info);
   // 在tiling data头文件中生成外部函数的定义
   virtual ge::Status GenExternFuncDef();
+  ge::Status GenCollectDefaultCandidateSolution();
   // 生成宏函数与include信息
   virtual ge::Status GenMacroInclude();
   // 生成工具函数
