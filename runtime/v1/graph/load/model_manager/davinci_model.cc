@@ -1446,9 +1446,6 @@ Status DavinciModel::InitRuntimeResource() {
       GELOGI("Stream %u is huge stream.", i);
       stream_flags |= ACL_STREAM_HUGE;
     }
-    if (hcom_streams_.count(i) > 0U || hcom_attach_streams_.count(i) > 0U) {
-      stream_flags |= RT_STREAM_FORCE_COPY;
-    }
     GELOGI("@@@@@@@@ davinci_model.cc:1449 flag delete: RT_STREAM_FORCE_COPY and RT_STREAM_OVERFLOW");
 
     aclrtStream stream = nullptr;
