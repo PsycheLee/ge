@@ -1,0 +1,75 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#include "generator_utils/topn_solution_generator.h"
+
+#include <sstream>
+
+namespace att {
+std::string TopnSolutionGenerator::GenCandidateSolutionStruct() {
+  std::stringstream ss;
+  ss << "struct CandidateSolution {" << std::endl;
+  ss << "  AutofuseTilingData tiling_data;" << std::endl;
+  ss << "  int64_t workspace = 0;" << std::endl;
+  ss << "  int64_t block_dim = 0;" << std::endl;
+  ss << "  double tiling_case_score = 0;" << std::endl;
+  ss << "  double schedule_result_score = 0;" << std::endl;
+  ss << "  double modeled_perf = 0;" << std::endl;
+  ss << "  bool is_default = false;" << std::endl;
+  ss << "  uint32_t asc_graph_id = 0;" << std::endl;
+  ss << "  uint32_t impl_graph_id = 0;" << std::endl;
+  ss << "  std::vector<int64_t> group_case_ids;" << std::endl;
+  ss << "  std::string canonical_repr;" << std::endl;
+  ss << "};" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenCandidateSolutionVectorDef(const std::string &var_name) {
+  std::stringstream ss;
+  ss << "std::vector<CandidateSolution> " << var_name << ";" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenAppendCandidateSolutionFunc() {
+  std::stringstream ss;
+  ss << "inline void AppendCandidateSolution(std::vector<CandidateSolution> &solutions, "
+        "const CandidateSolution &candidate) {" << std::endl;
+  ss << "  solutions.emplace_back(candidate);" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenBuildDefaultCandidateSolutionFunc() {
+  std::stringstream ss;
+  ss << "inline CandidateSolution BuildDefaultCandidateSolution(const AutofuseTilingData &tiling_data, "
+        "int64_t workspace, int64_t block_dim, const std::string &canonical_repr) {" << std::endl;
+  ss << "  CandidateSolution candidate;" << std::endl;
+  ss << "  candidate.tiling_data = tiling_data;" << std::endl;
+  ss << "  candidate.workspace = workspace;" << std::endl;
+  ss << "  candidate.block_dim = block_dim;" << std::endl;
+  ss << "  candidate.is_default = true;" << std::endl;
+  ss << "  candidate.canonical_repr = canonical_repr;" << std::endl;
+  ss << "  return candidate;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenBuildDefaultCandidateCode(const std::string &tiling_var,
+                                                                const std::string &workspace_var,
+                                                                const std::string &block_dim_var,
+                                                                const std::string &candidate_var) {
+  std::stringstream ss;
+  ss << "  CandidateSolution " << candidate_var << ";" << std::endl;
+  ss << "  " << candidate_var << ".tiling_data = " << tiling_var << ";" << std::endl;
+  ss << "  " << candidate_var << ".workspace = static_cast<int64_t>(" << workspace_var << ");" << std::endl;
+  ss << "  " << candidate_var << ".block_dim = static_cast<int64_t>(" << block_dim_var << ");" << std::endl;
+  ss << "  " << candidate_var << ".is_default = true;" << std::endl;
+  return ss.str();
+}
+}  // namespace att

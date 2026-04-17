@@ -21,6 +21,8 @@
 #include "base_types_printer.h"
 #include "base/att_const_values.h"
 #include "generator_utils/tilingdata_gen_utils.h"
+#include "generator_utils/topn_solution_generator.h"
+#include "generator_utils/topn_solution_selector.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "symbolizer/symbolic_utils.h"
@@ -596,6 +598,13 @@ struct ScoreTilingCase {
       "  double best_perf;\n"
       "};\n"};
       tiling_data_.AddLine(pgo_perf_struct);
+      tiling_data_.AddLine(TopnSolutionGenerator::GenCandidateSolutionStruct());
+      tiling_data_.AddLine(TopnSolutionGenerator::GenAppendCandidateSolutionFunc());
+      tiling_data_.AddLine(TopnSolutionGenerator::GenBuildDefaultCandidateSolutionFunc());
+      tiling_data_.AddLine(TopnSolutionSelector::GenCompareCandidateSolutionInGroup());
+      tiling_data_.AddLine(TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults());
+      tiling_data_.AddLine(TopnSolutionSelector::GenDeduplicateCandidateSolutions());
+      tiling_data_.AddLine(TopnSolutionSelector::GenSelectTopnCandidateSolutions());
       tiling_data_.AddLine("typedef long int (*ProfilingCallback)(" + GenLaunchLikeInputOutputDef());
       tiling_data_.AddLine("void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);");
       tiling_data_.AddLine("typedef long int (*ProfilingBatchCallback)(" + GenLaunchLikeInputOutputDef());

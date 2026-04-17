@@ -76,8 +76,7 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
   }
   void TearDown() override {
   }
-  std::map<std::string, std::string> GenTilingCode(const std::vector<ge::Expression> &origin_vars = {},
-                                                   const std::map<std::string, std::string> &shape_info = {}) {
+  ascir::FusedScheduledResult GenBasicFusedScheduleResult(const std::vector<ge::Expression> &origin_vars = {}) {
     ge::AscGraph graph("test_graph");
     auto s0 = graph.CreateSizeVar("s0");
     auto z0 = graph.CreateAxis("z0", ge::ops::Zero);
@@ -144,7 +143,18 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
     fused_schedule_result.output_nodes.push_back(y);
     fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
     fused_schedule_result.origin_vars = origin_vars;
+    return fused_schedule_result;
+  }
+
+  std::map<std::string, std::string> GenTilingCode(const std::vector<ge::Expression> &origin_vars = {},
+                                                   const std::map<std::string, std::string> &shape_info = {}) {
+    auto fused_schedule_result = GenBasicFusedScheduleResult(origin_vars);
     return this->Generate(fused_schedule_result, shape_info, "", "0");
+  }
+
+  std::map<std::string, std::string> GenTilingCodeForInductor(const std::vector<ge::Expression> &origin_vars = {}) {
+    auto fused_schedule_result = GenBasicFusedScheduleResult(origin_vars);
+    return this->GenerateForInductor(fused_schedule_result);
   }
 
   protected:
@@ -880,6 +890,19 @@ TEST_F(TestCodegenTiling, TestGenExternTilingFunc) {
   ASSERT_EQ(pos, std::string::npos);
   ge::RuntimeStub::Reset();
   ge::PlatformContext::GetInstance().Reset();
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnAndReprAbi) {
+  const std::vector<ge::Expression> origin_vars{ge::Symbol("s0"), ge::Symbol("s1")};
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult(origin_vars);
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  std::ofstream dump("/tmp/generate_for_inductor_topn_repr_dump.txt", std::ios::out);
+  dump << tiling_impl;
+  dump.close();
+  EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::string GetTilingRepr(const AutofuseTilingData *tiling_data)"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, TestPGOSearchTensorMallocDef) {

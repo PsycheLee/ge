@@ -213,6 +213,8 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   std::stringstream ss;
   AppendCommonTilingHeaders(ss);
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
+  ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
+  ss << this->GenGetTilingReprFuncForInductor("AutofuseTilingData") << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result) << std::endl;
   ss << GenAscirTilingAndLaunchFunc(fused_schedule_result) << std::endl;
@@ -2084,9 +2086,71 @@ std::string TilingLib::GenGetResLimitStru(void) const {
   ss << "  uint32_t ub_size = 0;" << std::endl;
   ss << "  uint32_t resv[10];" << std::endl;
   ss << "};" << std::endl;
-
+  ss << std::endl;
   ss << "constexpr ResLimit g_no_limit_res = {1, 48, 0, 192 * 1024, {}};" << std::endl;
+  ss << std::endl;
+  return ss.str();
+}
 
+std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                          const std::string &tiling) const {
+  std::stringstream ss;
+  codegen::PgoShapeStringStream pgo_shape_dim;
+  for (auto vars : fused_schedule_result.origin_vars) {
+    if (!(vars.IsConstExpr())) {
+      std::string var_define = std::string(vars.Str().get());
+      pgo_shape_dim.shape_dim_def << "int64_t " << var_define << ", ";
+      pgo_shape_dim.shape_dim_use << var_define << ", ";
+      TilingSetShapeDim(pgo_shape_dim.tiling_set_shape_dim, var_define, fused_schedule_result);
+    }
+  }
+
+  ss << "extern \"C\" int64_t GenerateTopnSolutions(";
+  ss << pgo_shape_dim.shape_dim_def.str();
+  ss << "std::vector<std::map<std::string, std::string>> &configs, int64_t topn, ";
+  ss << "std::vector<" << tiling << "> &tiling_datas, std::vector<int64_t> &workspaces, ";
+  ss << "std::vector<int64_t> &block_dims, ResLimit *res_limit = nullptr)" << std::endl;
+  ss << "{" << std::endl;
+  ss << "  configs.clear();" << std::endl;
+  ss << "  tiling_datas.clear();" << std::endl;
+  ss << "  workspaces.clear();" << std::endl;
+  ss << "  block_dims.clear();" << std::endl;
+  ss << "  if (topn <= 0) {" << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  " << tiling << " tiling_data;" << std::endl;
+  ss << "  uint32_t workspace_size = 0;" << std::endl;
+  ss << "  uint32_t block_dim = 0;" << std::endl;
+  ss << "  if (AutofuseTiling(" << pgo_shape_dim.shape_dim_use.str()
+     << "&tiling_data, &workspace_size, &block_dim, res_limit) != 0) {" << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  tiling_datas.push_back(tiling_data);" << std::endl;
+  ss << "  workspaces.push_back(static_cast<int64_t>(workspace_size));" << std::endl;
+  ss << "  block_dims.push_back(static_cast<int64_t>(block_dim));" << std::endl;
+  ss << "  std::map<std::string, std::string> default_config;" << std::endl;
+  ss << "  default_config[\"is_default\"] = \"true\";" << std::endl;
+  ss << "  default_config[\"canonical_repr\"] = GetTilingRepr(&tiling_data);" << std::endl;
+  ss << "  configs.push_back(default_config);" << std::endl;
+  ss << "  if (topn == 1) {" << std::endl;
+  ss << "    return 0;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  default_config[\"topn_status\"] = \"not_implemented_yet\";" << std::endl;
+  ss << "  configs[0] = default_config;" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TilingLib::GenGetTilingReprFuncForInductor(const std::string &tiling) const {
+  std::stringstream ss;
+  ss << "std::string GetTilingRepr(const " << tiling << " *tiling_data)" << std::endl;
+  ss << "{" << std::endl;
+  ss << "  if (tiling_data == nullptr) {" << std::endl;
+  ss << "    return std::string();" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return std::string(\"AutofuseTilingData{}\");" << std::endl;
+  ss << "}" << std::endl;
   return ss.str();
 }
 

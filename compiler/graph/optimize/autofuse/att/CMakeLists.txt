@@ -18,6 +18,7 @@ generate_raw_string_header(
 
 file(GLOB_RECURSE ATT_SRCS CONFIGURE_DEPENDS
         "${CODE_ROOT_DIR}/att/generator/*.cpp"
+        "${CODE_ROOT_DIR}/att/generator/generator_utils/*.cpp"
         "${CODE_ROOT_DIR}/att/dtree/*.cpp"
         "${CODE_ROOT_DIR}/att/util/*.cpp"
         "${CODE_ROOT_DIR}/att/gen_model_info/*.cpp"
