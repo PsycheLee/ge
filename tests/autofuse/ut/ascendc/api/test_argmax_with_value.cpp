@@ -9,6 +9,10 @@
  */
 
 #include "gtest/gtest.h"
+<<<<<<< HEAD
+=======
+#include <cmath>
+>>>>>>> aeb3e0e8 (改进argmax_with_value.cpp，并增加ut代码)
 
 #include "tikicpulib.h"
 #include "kernel_operator.h"
@@ -17,7 +21,10 @@ using namespace AscendC;
 #include "utils.h"
 #include "test_api_utils.h"
 #include "argmax_with_value.h"
+<<<<<<< HEAD
 #include "where.h"
+=======
+>>>>>>> aeb3e0e8 (改进argmax_with_value.cpp，并增加ut代码)
 
 class TestApiArgmaxWithValue : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };

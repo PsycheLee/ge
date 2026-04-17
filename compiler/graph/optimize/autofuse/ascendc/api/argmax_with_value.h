@@ -32,7 +32,8 @@ namespace AscendC {
  *
  * @note maxIndexTemp 会被原地修改为 maxIndexTemp + offset，调用后不应再使用原始值
  * @note 仅支持 cal_cnt > 1 的 tensor 情况
- 
+ */
+
 template <typename T>
 inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxIndexTemp,
                                              const LocalTensor<T> &maxValueTemp,
@@ -79,6 +80,7 @@ inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxInd
 
     // 9. 使用 Where 更新 maxIndexSaved（复用 common_tmp_buf）
     Where(maxIndexSaved, mask, maxIndexTemp, maxIndexSaved, cal_cnt, common_tmp_buf);
+<<<<<<< HEAD
 }
 
 template <typename T>
@@ -431,7 +433,10 @@ __aicore__ inline void ArgMaxWithValueExtend(const LocalTensor<T> &dstindex,
     }
 }
  */
+=======
+>>>>>>> aeb3e0e8 (改进argmax_with_value.cpp，并增加ut代码)
 
+}
 template <typename T>
 inline __aicore__ void ScalarReduceMax64(float &dstindex, T &dstvalue, const LocalTensor<T> &src) {
     T maxVal = src(0);
@@ -743,7 +748,7 @@ __aicore__ void ArgmaxRAWithValue(const LocalTensor<int64_t>& dstindex, const Lo
                 AscendC::PipeBarrier<PIPE_V>();
                 DataCopy(maxBefore, maxAfter, 64);
                 AscendC::PipeBarrier<PIPE_V>();
-                Cast<int64_t, float>(dstindex[tailOffset], tmpdstTensor, AscendC::RoundMode::CAST_RINT, 64);
+                Cast<int64_t, float>(dstindex[tailOffset], tmpdstTensor, AscendC::RoundMode::CAST_RINT, tailNum);
                 AscendC::PipeBarrier<PIPE_V>();
             }
             AscendC::PipeBarrier<PIPE_V>();
@@ -769,7 +774,6 @@ __aicore__ inline void ArgMaxWithValueExtend(const LocalTensor<T> &dstindex,
     static_assert(SupportType<pattern, Pattern::Reduce::AR, Pattern::Reduce::RA>(), "failed to check Reduce pattern, only support AR/RA pattern!");
     uint32_t first = srcShape[0];
     uint32_t last = srcShape[1];
-
     if constexpr (SupportType<pattern, Pattern::Reduce::AR>()) {
         if (last <= 64) {
             uint32_t repeatTimes = first;
