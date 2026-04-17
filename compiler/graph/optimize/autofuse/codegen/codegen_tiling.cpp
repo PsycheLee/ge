@@ -1625,6 +1625,7 @@ std::string TilingLib::TilingFuncDefForInductor(const ascir::FusedScheduledResul
   ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
   ss << this->GenGetWorkspaceSizeFunc(tiling_data_name, fused_schedule_result) << std::endl;
   ss << this->GenTilingFuncForInductor(fused_schedule_result, tiling_func_name, tiling_data_name) << std::endl;
+  ss << this->GenGetTilingKeyCount(fused_schedule_result) << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << this->ExternFunctionDeclare(fused_schedule_result, tiling_data_name) << std::endl;
   ss << "#endif" << std::endl;
@@ -2130,6 +2131,23 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  auto default_candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
         "static_cast<int64_t>(block_dim), canonical_repr);" << std::endl;
   ss << "  AppendCandidateSolution(candidate_solutions, default_candidate);" << std::endl;
+  ss << "  if (topn > 1) {" << std::endl;
+  ss << "    auto tiling_key_count = static_cast<int64_t>(GetTilingKeyCount());" << std::endl;
+  ss << "    for (int64_t tiling_case_id = 0; tiling_case_id < tiling_key_count; ++tiling_case_id) {" << std::endl;
+  ss << "      if (tiling_case_id == static_cast<int64_t>(tiling_data.get_tiling_key())) {" << std::endl;
+  ss << "        continue;" << std::endl;
+  ss << "      }" << std::endl;
+  ss << "      " << tiling << " candidate_tiling;" << std::endl;
+  ss << "      uint32_t candidate_workspace = 0;" << std::endl;
+  ss << "      uint32_t candidate_block_dim = 0;" << std::endl;
+  ss << "      if (AutofuseTilingWithConfig(nullptr, " << pgo_shape_dim.shape_dim_use.str()
+     << "&candidate_tiling, &candidate_workspace, &candidate_block_dim, res_limit, static_cast<int32_t>(tiling_case_id)) != 0) {" << std::endl;
+  ss << "        continue;" << std::endl;
+  ss << "      }" << std::endl;
+  ss << "      CollectCandidateSolution(candidate_solutions, candidate_tiling, static_cast<int64_t>(candidate_workspace), "
+        "static_cast<int64_t>(candidate_block_dim), 0.0, 0.0, 0U, 0U, tiling_case_id, GetTilingRepr(&candidate_tiling));" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  SelectTopnCandidateSolutions(candidate_solutions, topn);" << std::endl;
   ss << "  for (const auto &candidate : candidate_solutions) {" << std::endl;
   ss << "    tiling_datas.push_back(candidate.tiling_data);" << std::endl;
