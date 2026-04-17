@@ -16,6 +16,7 @@
 #endif
 
 #include <climits>
+#include "where"
 
 namespace AscendC {
 
