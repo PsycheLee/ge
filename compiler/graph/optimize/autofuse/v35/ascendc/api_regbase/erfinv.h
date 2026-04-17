@@ -1,6 +1,12 @@
-//
-// Created by mhd on 2026/4/16.
-//
+/**
+* Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 #ifndef CANN_GRAPH_ENGINE_ERFINV_H
 #define CANN_GRAPH_ENGINE_ERFINV_H
@@ -17,11 +23,11 @@ constexpr Reg::CastTrait castTraitF322F16 = {
 constexpr float ERFINV_LOG2_THRESHOLD = -8.2f;
 
 // Polynomial coefficients for near-±1 approximation (using rsqrtNegLog)
-// poly = ((((0.83535343 * rsqrtNegLog - 0.09522479) * rsqrtNegLog - 0.67521554) * rsqrtNegLog + 1.5970111) * rsqrtNegLog - 0.6630042) * rsqrtNegLog - 0.5899144
+// poly = ((((- 0.5899144 * rsqrtNegLog - 0.6630042) * rsqrtNegLog + 1.5970111) * rsqrtNegLog - 0.67521554) * rsqrtNegLog - 0.09522479) * rsqrtNegLog + 0.83535343
 __simd_callee__ inline void ErfinvComputeNearOne(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& negLog2Reg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
 {
-    Reg::RegTensor<float> sqrtNegLogReg, rsqrtNegLogReg, oneReg, zeroReg, denominatorReg, finalTerm, absFinalReg, tempNegReg;
+    Reg::RegTensor<float> sqrtNegLogReg, rsqrtNegLogReg, oneReg, zeroReg, denominatorReg, finalTerm, absFinalReg, negFinalReg;
     Reg::MaskReg signBitReg;
 
     Reg::Sqrt(sqrtNegLogReg, negLog2Reg, mask);
@@ -55,9 +61,9 @@ __simd_callee__ inline void ErfinvComputeNearOne(
     Reg::Duplicate(zeroReg, 0.0f, mask);
     Reg::Compare<float, CMPMODE::LT>(signBitReg, srcReg, zeroReg, mask);
     Reg::Abs(absFinalReg, finalTerm, mask);
-    Reg::Neg(tempNegReg, absFinalReg, signBitReg);
+    Reg::Neg(negFinalReg, absFinalReg, signBitReg);
     // Apply sign bit to near-±1 result
-    Reg::Copy(dstReg, tempNegReg, signBitReg);
+    Reg::Select(dstReg, negFinalReg, absFinalReg, signBitReg);
 }
 
 // Polynomial coefficients for middle range approximation (using negLog2)
