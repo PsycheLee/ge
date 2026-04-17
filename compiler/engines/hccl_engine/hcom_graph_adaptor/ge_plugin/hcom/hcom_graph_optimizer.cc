@@ -96,16 +96,10 @@ ge::Status HcomGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph &graph) {
   int label = 0;
   ge::TraceManager::GetInstance().SetTraceOwner("HCCL", "OptimizeGraphPrepare", graph.GetName());
   for (auto nodePtr : graph.GetAllNodes()) {
-    if (!nodePtr) {
-      HCCL_WARNING("OptimizeGraphPrepare: null node exists.");
+    ge::OpDescPtr opDescPtr;
+    if (!ValidateNode(nodePtr, opDescPtr)) {
       continue;
     }
-    auto opDescPtr = nodePtr->GetOpDesc();
-    if (!opDescPtr) {
-      HCCL_WARNING("OptimizeGraphPrepare: desc of node[%s] is null.", nodePtr->GetName().c_str());
-      continue;
-    }
-
     // 集合通信的算子，设定format_Agnostic属性, 均设置成格式不敏感
     if (CheckSupportedOP(opDescPtr->GetType()) == HCCL_SUCCESS) {
       // 设置其他相关属性
@@ -114,22 +108,10 @@ ge::Status HcomGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph &graph) {
                   HCCL_ERROR("[Optimize][Graph]node[%s] set hcom op attrs failed, op type[%s]",
                              opDescPtr->GetName().c_str(), opDescPtr->GetType().c_str()),
                   ge::INTERNAL_ERROR);
+                  
       // 若节点没有group
-      bool bRet = ge::AttrUtils::HasAttr(opDescPtr, "group");
-      if (!bRet) {
-        CHK_RET(hccl::HcomOpUtils::GetHcclCommNameFromConfig(group));
-        if (group.empty()) {
-          group = "hccl_world_group";
-        }
-      } else {
-        bRet = ge::AttrUtils::GetStr(opDescPtr, "group", group);
-        CHK_PRT_RET(!bRet,
-                    HCCL_ERROR("[Optimize][Graph]node[%s] get attr \"group\" failed. ", nodePtr->GetName().c_str()),
-                    ge::INTERNAL_ERROR);
-        CHK_PRT_RET(group.empty(),
-                    HCCL_ERROR("[Optimize][Graph]node[%s] get group is empty.", nodePtr->GetName().c_str()),
-                    ge::INTERNAL_ERROR);
-      }
+      CHK_RET(GetGroupName(opDescPtr, group));
+      
       std::string setLabel = "hcom_op_";
       auto iterNodeLabel = groupLabels.find(group);
       if (iterNodeLabel == groupLabels.end()) {
@@ -1356,6 +1338,38 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
       hcomOpParam->opType, GetDataTypeEnumStr(hcomOpParam->dataType).c_str(), hcomOpParam->count, hcomOpParam->group,
       GetReduceOpEnumStr(hcomOpParam->reduceOp).c_str(), hcomOpParam->geDeterministic, hcomOpParam->socVersion,
       hcomOpParam->groupList, hcomOpParam->groupListSize, hcomOpParam->rankTable);
+  return HCCL_SUCCESS;
+}
+
+bool HcomGraphOptimizer::ValidateNode(const ge::NodePtr &nodePtr, ge::OpDescPtr &opDescPtr) {
+  if (!nodePtr) {
+    HCCL_WARNING("OptimizeGraphPrepare: null node exists.");
+    return false;
+  }
+  opDescPtr = nodePtr->GetOpDesc();
+  if (!opDescPtr) {
+    HCCL_WARNING("OptimizeGraphPrepare: desc of node[%s] is null.", nodePtr->GetName().c_str());
+    return false;
+  }
+  return true;
+}
+
+HcclResult HcomGraphOptimizer::GetGroupName(const ge::OpDescPtr &opDescPtr, std::string &group) {
+  bool bRet = ge::AttrUtils::HasAttr(opDescPtr, "group");
+  if (!bRet) {
+    CHK_RET(hccl::HcomOpUtils::GetHcclCommNameFromConfig(group));
+    if (group.empty()) {
+      group = "hccl_world_group";
+    }
+  } else {
+    bRet = ge::AttrUtils::GetStr(opDescPtr, "group", group);
+    CHK_PRT_RET(!bRet,
+                HCCL_ERROR("[Optimize][Graph]node[%s] get attr \"group\" failed. ", opDescPtr->GetName().c_str()),
+                HCCL_E_INTERNAL);
+    CHK_PRT_RET(group.empty(),
+                HCCL_ERROR("[Optimize][Graph]node[%s] get group is empty.", opDescPtr->GetName().c_str()),
+                HCCL_E_INTERNAL);
+  }
   return HCCL_SUCCESS;
 }
 }  // namespace hccl

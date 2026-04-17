@@ -866,50 +866,40 @@ HcclResult HcomOpUtils::GetHcclCommNameFromConfig(std::string &commName) {
 }
 HcclResult GetRankIdsFromGroupListV1(const std::string &groupName, const std::string &groupListString, std::vector<u32> &rankIds) {
   nlohmann::json groupListConf;
-  HcclResult ret = SalParseInformation(groupListConf, groupListString);
-  if (ret != HCCL_SUCCESS) {
-    HCCL_ERROR("[GetRankIdsFromGroupList] parse old config failed, ret[%d]", ret);
-    return ret;
-  }
-  if (groupListConf.is_array()) {
-    const auto &groupList = groupListConf.get<std::vector<nlohmann::json>>();
-    for (const auto &groupInfo : groupList) {
-      HCCL_DEBUG("groupInfo:%s", groupInfo.dump().c_str());
-      if (groupInfo.contains("group_name") && groupInfo.contains("group_rank_list")) {
-        std::string curGroupName = groupInfo["group_name"].get<std::string>();
-        HCCL_DEBUG("curGroupName:%s", curGroupName.c_str());
-        if (curGroupName == groupName) {
-          rankIds = groupInfo["group_rank_list"].get<std::vector<u32>>();
-          HCCL_DEBUG("found group[%s] in old format, rankIds size[%zu]", groupName.c_str(), rankIds.size());
-          return HCCL_SUCCESS;
-        }
-      }
+  CHK_RET(SalParseInformation(groupListConf, groupListString));
+  std::vector<nlohmann::json> groupList = groupListConf.get<std::vector<nlohmann::json>>();
+  for (const auto &groupInfo : groupList) {
+    HCCL_DEBUG("groupInfo:%s", groupInfo.dump().c_str()); 
+    std::string curGroupName = groupInfo["group_name"]; 
+    HCCL_DEBUG("curGroupName:%s", curGroupName.c_str());
+    if (curGroupName == sGroup) { 
+      curRanks = groupInfo["group_rank_list"].get<std::vector<u32>>(); 
+      break; 
     }
   }
+  return HCCL_SUCCESS;
 }
 
 HcclResult GetRankIdsFromGroupListV2(const std::string &groupName, const std::string &groupListString, std::vector<u32> &rankIds) {
   nlohmann::json groupListConf;
-  HcclResult ret = SalParseInformation(groupListConf, groupListString);
-  if (ret != HCCL_SUCCESS) {
-    HCCL_ERROR("[GetRankIdsFromGroupList] parse v2 config failed, ret[%d]", ret);
-    return ret;
-  }
+  CHK_RET(SalParseInformation(groupListConf, groupListString));
   if (groupListConf.contains("GroupList") && groupListConf["GroupList"].is_array()) {
     const auto &groupList = groupListConf["GroupList"].get<std::vector<nlohmann::json>>();
     for (const auto &groupInfo : groupList) {
       HCCL_DEBUG("groupInfo:%s", groupInfo.dump().c_str());
-      if (groupInfo.contains("hcclCommName") && groupInfo.contains("RankIds")) {
-        std::string curGroupName = groupInfo["hcclCommName"].get<std::string>();
+      if (groupInfo.contains("HcclCommconfig") && groupInfo.contains("RankIds")) {
+        const auto &commConfig = groupInfo["HcclCommconfig"];
+        std::string curGroupName = commConfig["hcclCommName"].get<std::string>();
         HCCL_DEBUG("curGroupName:%s", curGroupName.c_str());
         if (curGroupName == groupName) {
           rankIds = groupInfo["RankIds"].get<std::vector<u32>>();
           HCCL_DEBUG("found group[%s] in v2 format, rankIds size[%zu]", groupName.c_str(), rankIds.size());
-          return HCCL_SUCCESS;
+          break;
         }
       }
     }
   }
+  return HCCL_SUCCESS;
 }
 HcclResult HcomOpUtils::GetRankIdsFromGroupList(const std::string &groupName, std::vector<u32> &rankIds) {
   std::string groupListString;
