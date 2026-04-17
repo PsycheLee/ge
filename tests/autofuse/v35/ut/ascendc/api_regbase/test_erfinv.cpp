@@ -30,7 +30,7 @@ protected:
         LocalTensor<T> l_src = srcBuf.Get<T>();
         LocalTensor<T> l_dst = dstBuf.Get<T>();
 
-        GmToUb(l_src, param.src0, param.size);
+        GmToUb(l_src, param.src, param.size);
         AscendC::Erfinv<T>(l_dst, l_src, param.size);
         UbToGm(param.dst, l_dst, param.size);
     }
