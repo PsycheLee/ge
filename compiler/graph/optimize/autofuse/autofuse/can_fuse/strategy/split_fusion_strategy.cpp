@@ -15,7 +15,6 @@
 #include "utils/not_fuse_reason_code.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
-#include "ge/ge_error_codes.h"
 
 namespace ge {
 namespace {
@@ -106,17 +105,11 @@ bool CanReshapeNextNodeFuse(const NodePtr &reshape_node) {
 // 获取节点的符号shape
 graphStatus GetNodeSymbolicOutputShape(const NodePtr &node, std::vector<ge::Expression> &shape) {
   const auto op_desc = node->GetOpDesc();
-  if (op_desc == nullptr) {
-    return GRAPH_FAILED;
-  }
+  GE_WARN_ASSERT(op_desc != nullptr, "node %s op_desc is nullptr", node->GetName().c_str());
   const auto output_desc = op_desc->GetOutputDescPtr(0);
-  if (output_desc == nullptr) {
-    return GRAPH_FAILED;
-  }
+  GE_WARN_ASSERT(output_desc != nullptr, "node %s output_desc is nullptr", node->GetName().c_str());
   const auto sym_attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
-  if (sym_attr == nullptr) {
-    return GRAPH_FAILED;
-  }
+  GE_WARN_ASSERT(sym_attr != nullptr, "node %s sym_attr is nullptr", node->GetName().c_str());
   shape = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
   return GRAPH_SUCCESS;
 }
@@ -130,23 +123,13 @@ bool CheckSplitReshapeFusion(const NodePtr &split_node, const NodePtr &reshape_n
     return true; // 不是纯Reshape节点，允许融合
   }
 
-  // 获取Split的输出shape（作为Reshape的输入shape）
+  // 获取Split和Reshape的输出shape
   std::vector<ge::Expression> split_output_shape;
-  auto split_result = GetNodeSymbolicOutputShape(split_node, split_output_shape);
-  GE_WARN_ASSERT(split_result == GRAPH_SUCCESS);
-  if (split_result != GRAPH_SUCCESS) {
-    GELOGI("Cannot get Split node %s output shape, allow fusion.", split_node->GetName().c_str());
-    return true;
-  }
-
-  // 获取Reshape的输出shape
   std::vector<ge::Expression> reshape_output_shape;
-  auto reshape_result = GetNodeSymbolicOutputShape(reshape_node, reshape_output_shape);
-  GE_WARN_ASSERT(reshape_result == GRAPH_SUCCESS);
-  if (reshape_result != GRAPH_SUCCESS) {
-    GELOGI("Cannot get Reshape node %s output shape, allow fusion.", reshape_node->GetName().c_str());
-    return true;
-  }
+  GE_ASSERT_SUCCESS(GetNodeSymbolicOutputShape(split_node, split_output_shape),
+                          "Cannot get Split node %s output shape", split_node->GetName().c_str());
+  GE_ASSERT_SUCCESS(GetNodeSymbolicOutputShape(reshape_node, reshape_output_shape),
+                          "Cannot get Reshape node %s output shape", reshape_node->GetName().c_str());
 
   GELOGI("Checking Split %s and Reshape %s for squeeze fusion.",
          split_node->GetName().c_str(), reshape_node->GetName().c_str());
