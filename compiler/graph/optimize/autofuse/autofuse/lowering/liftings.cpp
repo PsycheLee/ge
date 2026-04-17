@@ -47,6 +47,8 @@ graphStatus CreateConvSubgraphAttr(const NodePtr &node, vector<const Node *> &co
       const auto &op_desc = GraphUtils::CopyOpDesc(org_node->GetOpDesc(), nullptr);
       GE_ASSERT_NOTNULL(op_desc);
       op_desc->SetName(org_node->GetName());
+      auto ori_output_desc = op_desc->MutableOutputDesc(0);
+      const auto data_format = ori_output_desc->GetFormat();
       auto conv_node = sub_graph->AddNode(op_desc);
       GE_ASSERT_NOTNULL(conv_node);
       for (auto i = 0U; i < cube_real_inputs; i++) {
@@ -59,6 +61,11 @@ graphStatus CreateConvSubgraphAttr(const NodePtr &node, vector<const Node *> &co
         const auto &peer_op_desc = GraphUtils::CopyOpDesc(peer_node->GetOpDesc(), nullptr);
         GE_ASSERT_NOTNULL(peer_op_desc);
         peer_op_desc->SetName(peer_node->GetName());
+        auto input_desc = peer_op_desc->MutableOutputDesc(0);
+        GE_ASSERT_NOTNULL(input_desc);
+        input_desc->SetFormat(data_format);
+        auto ori_input_desc = op_desc->MutableInputDesc(i);
+        ori_input_desc->SetFormat(data_format);
         auto conv_peer_node = sub_graph->AddNode(peer_op_desc);
         GE_ASSERT_NOTNULL(conv_peer_node);
         const auto &peer_node_out_anchor = conv_peer_node->GetOutDataAnchor(peer_anchor->GetIdx());
