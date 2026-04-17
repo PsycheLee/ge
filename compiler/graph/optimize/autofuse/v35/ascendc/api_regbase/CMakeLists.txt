@@ -31,6 +31,7 @@ set(ascendc_api_regbase_extend_src
         trunc_div.h
         remainder.h
         laguerre_polynomial_l.h
+        legendre_polynomial_p.h
 )
 
 set(generated_regbase_files)

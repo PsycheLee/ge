@@ -28,6 +28,7 @@ add_library(test_regbase_ascendc OBJECT
     ./test_xor.cpp
     ./test_remainder.cpp
     ./test_laguerre_polynomial_l.cpp
+    ./test_legendre_polynomial_p.cpp
     )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
