@@ -32,7 +32,7 @@ namespace AscendC {
  *
  * @note maxIndexTemp 会被原地修改为 maxIndexTemp + offset，调用后不应再使用原始值
  * @note 仅支持 cal_cnt > 1 的 tensor 情况
- */
+ 
 
 template <typename T>
 inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxIndexTemp,
@@ -80,6 +80,7 @@ inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxInd
 
     // 9. 使用 Where 更新 maxIndexSaved（复用 common_tmp_buf）
     Where(maxIndexSaved, mask, maxIndexTemp, maxIndexSaved, cal_cnt, common_tmp_buf);
+<<<<<<< HEAD
 <<<<<<< HEAD
 }
 
@@ -436,7 +437,11 @@ __aicore__ inline void ArgMaxWithValueExtend(const LocalTensor<T> &dstindex,
 =======
 >>>>>>> aeb3e0e8 (改进argmax_with_value.cpp，并增加ut代码)
 
+=======
+>>>>>>> 0aab13b9 (注释部分代码)
 }
+    */
+
 template <typename T>
 inline __aicore__ void ScalarReduceMax64(float &dstindex, T &dstvalue, const LocalTensor<T> &src) {
     T maxVal = src(0);
