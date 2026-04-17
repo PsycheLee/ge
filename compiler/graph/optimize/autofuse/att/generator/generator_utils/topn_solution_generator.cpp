@@ -64,12 +64,14 @@ std::string TopnSolutionGenerator::GenCollectCandidateSolutionFunc() {
   std::stringstream ss;
   ss << "inline void CollectCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
         "const AutofuseTilingData &tiling_data, int64_t workspace, int64_t block_dim, "
-        "double schedule_result_score, double modeled_perf, uint32_t asc_graph_id, uint32_t impl_graph_id, "
-        "int64_t group_case_id, const std::string &canonical_repr) {" << std::endl;
+        "double tiling_case_score, double schedule_result_score, double modeled_perf, "
+        "uint32_t asc_graph_id, uint32_t impl_graph_id, int64_t group_case_id, "
+        "const std::string &canonical_repr) {" << std::endl;
   ss << "  CandidateSolution candidate;" << std::endl;
   ss << "  candidate.tiling_data = tiling_data;" << std::endl;
   ss << "  candidate.workspace = workspace;" << std::endl;
   ss << "  candidate.block_dim = block_dim;" << std::endl;
+  ss << "  candidate.tiling_case_score = tiling_case_score;" << std::endl;
   ss << "  candidate.schedule_result_score = schedule_result_score;" << std::endl;
   ss << "  candidate.modeled_perf = modeled_perf;" << std::endl;
   ss << "  candidate.asc_graph_id = asc_graph_id;" << std::endl;
