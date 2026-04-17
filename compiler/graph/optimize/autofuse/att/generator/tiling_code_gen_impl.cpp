@@ -3440,16 +3440,16 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
        "    if (kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, "
        "best_perf, cur_block_dim)) {");
    if (NeedGenScoreFunc(score_funcs_)) {
-     tiling_func_.AddLine(
-         "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
-         "static_cast<int64_t>(tiling_data.get_block_dim()), static_cast<double>(scores[index]), cur_perf, " +
-         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), GetTilingRepr(&tiling_data));");
-   } else {
-     tiling_func_.AddLine(
-         "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
-         "static_cast<int64_t>(tiling_data.get_block_dim()), 0.0, cur_perf, " +
-         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), GetTilingRepr(&tiling_data));");
-   }
+    tiling_func_.AddLine(
+        "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
+        "static_cast<int64_t>(tiling_data.get_block_dim()), static_cast<double>(scores[index]), cur_perf, " +
+        std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
+  } else {
+    tiling_func_.AddLine(
+        "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
+        "static_cast<int64_t>(tiling_data.get_block_dim()), 0.0, cur_perf, " +
+        std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
+  }
    tiling_func_.AddLine("    }");
    tiling_func_.AddLine("  }");
    return ge::SUCCESS;
