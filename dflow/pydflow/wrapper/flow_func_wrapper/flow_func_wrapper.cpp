@@ -889,7 +889,7 @@ void BindRuntimeTensorDesc(py::module &m) {
                     },
                     [](RuntimeTensorDesc &s, const std::vector<int64_t> &v) {
                       s.shape[0] = v.size() > kMaxDimSize ? kMaxDimSize : v.size();
-                      for (size_t i = 0; i < v.size(); ++i) {
+                      for (size_t i = 0; i < s.shape[0]; ++i) {
                         s.shape[i + 1] = v[i];
                       }
                     })
