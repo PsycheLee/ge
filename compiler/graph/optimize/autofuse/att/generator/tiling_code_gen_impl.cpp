@@ -1383,6 +1383,8 @@ ge::Status TilingCodeGenImpl::GenCollectDefaultCandidateSolution() {
                       + config_.tiling_data_type_name + " &tiling_data, uint32_t workspace_size, uint32_t block_dim) {");
   tiling_func_.AddLine("  auto candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
                       "static_cast<int64_t>(block_dim), GetTilingRepr(&tiling_data));");
+  tiling_func_.AddLine("  candidate.asc_graph_id = 0;" );
+  tiling_func_.AddLine("  candidate.impl_graph_id = 0;" );
   tiling_func_.AddLine("  AppendCandidateSolution(candidate_solutions, candidate);");
   tiling_func_.AddLine("}");
   return ge::SUCCESS;
