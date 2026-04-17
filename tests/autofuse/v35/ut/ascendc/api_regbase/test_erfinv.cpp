@@ -1,7 +1,18 @@
+/**
+* Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
 #include <cmath>
 #include <random>
 #include <algorithm>
 #include "gtest/gtest.h"
+#include "boost/math/special_functions/erf.hpp"
 #include "tikicpulib.h"
 #include "test_api_utils.h"
 #include "api_regbase/erfinv.h"
@@ -30,7 +41,7 @@ protected:
         LocalTensor<T> l_src = srcBuf.Get<T>();
         LocalTensor<T> l_dst = dstBuf.Get<T>();
 
-        GmToUb(l_src, param.src0, param.size);
+        GmToUb(l_src, param.src, param.size);
         AscendC::Erfinv<T>(l_dst, l_src, param.size);
         UbToGm(param.dst, l_dst, param.size);
     }
@@ -45,27 +56,34 @@ protected:
         std::mt19937 eng(1);
 
         auto distr = []() {
-            if constexpr (std::is_integral_v<T>) {
-                return std::uniform_int_distribution<int32_t>(-1, 1);
-            } else {
+            if constexpr (std::is_same_v<T, float>) {
                 return std::uniform_real_distribution<float>(-1.0f, 1.0f);
             }
         }();
-        // std::uniform_int_distribution distr(0, input_range);  // Define the range
-        // std::uniform_real_distribution<float> distr(-10.0f, static_cast<float>(input_range));
 
-        for (int i = 0; i < param.size; i++) {
-            T input = static_cast<T>(distr(eng));
-            param.src[i] = input;
-            param.exp[i] = 0;
+        param.exp[0] = 0;
+        param.exp[1] = -2.326758;
+        param.exp[2] = 2.326758;
+        param.exp[3] = 0.47693628;
+        param.src[0] = 0;
+        param.src[1] = -0.999;
+        param.src[2] = 0.999;
+        param.src[3] = 0.5;
+
+        for (int i = 4; i < param.size; i++) {
+            T input0 = static_cast<T>(distr(eng));
+            param.src[i] = input0;
+            param.exp[i] = boost::math::erf_inv(param.src[i]);
         }
+
     }
 
     template <typename T>
     static uint32_t Valid(T *dst, T *exp, size_t comp_size) {
         uint32_t diff_count = 0;
         for (uint32_t i = 0; i < comp_size; i++) {
-            if (dst[i] != exp[i]) {
+            std::cout << "Test_Erfinv result, dst[" << i << "] result : " << dst[i] << std::endl;
+            if (std::abs(dst[i] - exp[i]) > 1e-4) {
                 diff_count++;
             }
         }
@@ -92,11 +110,11 @@ protected:
 };
 
 TEST_F(TestApiErfinv, Erfinv_Float_Success) {
-    MainTest<float>(10);
+    MainTest<float>(4);
 }
 
-TEST_F(TestApiErfinv, Erfinv_Half_Success) {
-    MainTest<half>(10);
+TEST_F(TestApiErfinv, Erfinv_Float_256_Success) {
+    MainTest<float>(256);
 }
 
 }  // namespace ge
