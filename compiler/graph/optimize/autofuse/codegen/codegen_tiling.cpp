@@ -2155,7 +2155,14 @@ std::string TilingLib::GenGetTilingReprFuncForInductor(const std::string &tiling
   ss << "  if (tiling_data == nullptr) {" << std::endl;
   ss << "    return std::string();" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  return std::string(\"AutofuseTilingData{}\");" << std::endl;
+  ss << "  std::stringstream repr;" << std::endl;
+  ss << "  repr << \"AutofuseTilingData{\";" << std::endl;
+  ss << "  repr << \".block_dim=\" << tiling_data->get_block_dim();" << std::endl;
+  ss << "  repr << \",.corenum=\" << tiling_data->get_corenum();" << std::endl;
+  ss << "  repr << \",.ub_size=\" << tiling_data->get_ub_size();" << std::endl;
+  ss << "  repr << \",.hbm_size=\" << tiling_data->get_hbm_size();" << std::endl;
+  ss << "  repr << \"}\";" << std::endl;
+  ss << "  return repr.str();" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }

@@ -601,6 +601,7 @@ struct ScoreTilingCase {
       tiling_data_.AddLine(TopnSolutionGenerator::GenCandidateSolutionStruct());
       tiling_data_.AddLine(TopnSolutionGenerator::GenAppendCandidateSolutionFunc());
       tiling_data_.AddLine(TopnSolutionGenerator::GenBuildDefaultCandidateSolutionFunc());
+      tiling_data_.AddLine(TopnSolutionGenerator::GenCollectCandidateSolutionFunc());
       tiling_data_.AddLine(TopnSolutionSelector::GenCompareCandidateSolutionInGroup());
       tiling_data_.AddLine(TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults());
       tiling_data_.AddLine(TopnSolutionSelector::GenDeduplicateCandidateSolutions());
@@ -1381,7 +1382,7 @@ ge::Status TilingCodeGenImpl::GenCollectDefaultCandidateSolution() {
   tiling_func_.AddLine("void CollectDefaultCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
                       + config_.tiling_data_type_name + " &tiling_data, uint32_t workspace_size, uint32_t block_dim) {");
   tiling_func_.AddLine("  auto candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
-                      "static_cast<int64_t>(block_dim), std::string());");
+                      "static_cast<int64_t>(block_dim), GetTilingRepr(&tiling_data));");
   tiling_func_.AddLine("  AppendCandidateSolution(candidate_solutions, candidate);");
   tiling_func_.AddLine("}");
   return ge::SUCCESS;
@@ -3432,8 +3433,18 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      tiling_func_.AddLine("    }");
    }
    tiling_func_.AddLine(
-       "    (void)kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, "
-       "best_perf, cur_block_dim);");
+       "    if (kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, "
+       "best_perf, cur_block_dim)) {");
+   if (NeedGenScoreFunc(score_funcs_)) {
+     tiling_func_.AddLine(
+         "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
+         "static_cast<int64_t>(tiling_data.get_block_dim()), static_cast<double>(scores[index]), cur_perf, GetTilingRepr(&tiling_data));");
+   } else {
+     tiling_func_.AddLine(
+         "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
+         "static_cast<int64_t>(tiling_data.get_block_dim()), 0.0, cur_perf, GetTilingRepr(&tiling_data));");
+   }
+   tiling_func_.AddLine("    }");
    tiling_func_.AddLine("  }");
    return ge::SUCCESS;
  }
