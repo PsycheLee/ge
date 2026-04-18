@@ -1001,6 +1001,14 @@ TEST_F(TestCodegenTiling, GenerateForInductorTopnShouldUseRealMetadataInsteadOfZ
   EXPECT_NE(tiling_impl.find("AppendCandidateSolution(candidate_solutions, candidate);"), std::string::npos);
 }
 
+TEST_F(TestCodegenTiling, GenerateForInductorTopnShouldIterateInputConfigs) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("for (const auto &input_config : input_configs)"), std::string::npos);
+}
+
 TEST_F(TestCodegenTiling, TestPGOSearchTensorMallocDef) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
@@ -1474,4 +1482,23 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldDeduplicateByCanonicalRepr) {
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("GetTilingRepr(&tiling_data)"), std::string::npos);
   EXPECT_NE(tiling_impl.find("BuildDefaultCandidateSolution(tiling_data"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldMergeCandidatesFromInputConfigsIntoSinglePool) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("for (const auto &input_config : input_configs)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("solve_one_config"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(candidate_solutions, topn);"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldKeepDefaultSolutionAtIndexZeroAfterInputConfigsMerge) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("if (candidate.is_default) {"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("ordered_solutions.push_back(candidate);"), std::string::npos);
 }

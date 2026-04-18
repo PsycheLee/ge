@@ -2113,7 +2113,6 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "std::vector<" << tiling << "> &tiling_datas, std::vector<int64_t> &workspaces, ";
   ss << "std::vector<int64_t> &block_dims, ResLimit *res_limit = nullptr)" << std::endl;
   ss << "{" << std::endl;
-  ss << "  (void)input_configs;" << std::endl;
   ss << "  tiling_datas.clear();" << std::endl;
   ss << "  workspaces.clear();" << std::endl;
   ss << "  block_dims.clear();" << std::endl;
@@ -2121,53 +2120,68 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  std::vector<CandidateSolution> candidate_solutions;" << std::endl;
-  ss << "  " << tiling << " tiling_data;" << std::endl;
-  ss << "  uint32_t workspace_size = 0;" << std::endl;
-  ss << "  uint32_t block_dim = 0;" << std::endl;
-  ss << "  if (AutofuseTiling(" << pgo_shape_dim.shape_dim_use.str()
+  ss << "  auto solve_one_config = [&](const std::map<std::string, std::string> &input_config) -> int64_t {" << std::endl;
+  ss << "    (void)input_config;" << std::endl;
+  ss << "    " << tiling << " tiling_data;" << std::endl;
+  ss << "    uint32_t workspace_size = 0;" << std::endl;
+  ss << "    uint32_t block_dim = 0;" << std::endl;
+  ss << "    if (AutofuseTiling(" << pgo_shape_dim.shape_dim_use.str()
      << "&tiling_data, &workspace_size, &block_dim, res_limit) != 0) {" << std::endl;
-  ss << "    return -1;" << std::endl;
-  ss << "  }" << std::endl;
-  ss << "  auto canonical_repr = GetTilingRepr(&tiling_data);" << std::endl;
-  ss << "  auto default_candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
-        "static_cast<int64_t>(block_dim), canonical_repr);" << std::endl;
-  ss << "  default_candidate.group_case_ids.clear();" << std::endl;
-  if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
-    ss << "  default_candidate.group_case_ids.push_back(static_cast<int64_t>(tiling_data.get_tiling_key()));" << std::endl;
-  } else {
-    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
-      for (size_t j = 0; j < fused_schedule_result.node_idx_to_scheduled_results[i].size(); ++j) {
-        for (size_t k = 0; k < fused_schedule_result.node_idx_to_scheduled_results[i][j].schedule_groups.size(); ++k) {
-          ss << "  default_candidate.group_case_ids.push_back(static_cast<int64_t>(tiling_data.graph" << i
-             << "_result" << j << "_g" << k << "_tiling_data.get_tiling_key()));" << std::endl;
-        }
-      }
-    }
-  }
-  ss << "  AppendCandidateSolution(candidate_solutions, default_candidate);" << std::endl;
-  ss << "  if (topn > 1) {" << std::endl;
-  ss << "    std::vector<CandidateSolution> enumerated_candidate_solutions;" << std::endl;
-  ss << "    if (!optiling::GetTiling(tiling_data, -1, nullptr, &enumerated_candidate_solutions)) {" << std::endl;
   ss << "      return -1;" << std::endl;
   ss << "    }" << std::endl;
-  ss << "    for (auto &candidate : enumerated_candidate_solutions) {" << std::endl;
-  ss << "      if (candidate.is_default) {" << std::endl;
-  ss << "        continue;" << std::endl;
-  ss << "      }" << std::endl;
-  ss << "      candidate.group_case_ids.clear();" << std::endl;
+  ss << "    auto canonical_repr = GetTilingRepr(&tiling_data);" << std::endl;
+  ss << "    auto default_candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
+        "static_cast<int64_t>(block_dim), canonical_repr);" << std::endl;
+  ss << "    default_candidate.group_case_ids.clear();" << std::endl;
   if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
-    ss << "      candidate.group_case_ids.push_back(static_cast<int64_t>(candidate.tiling_data.get_tiling_key()));" << std::endl;
+    ss << "    default_candidate.group_case_ids.push_back(static_cast<int64_t>(tiling_data.get_tiling_key()));" << std::endl;
   } else {
     for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
       for (size_t j = 0; j < fused_schedule_result.node_idx_to_scheduled_results[i].size(); ++j) {
         for (size_t k = 0; k < fused_schedule_result.node_idx_to_scheduled_results[i][j].schedule_groups.size(); ++k) {
-          ss << "      candidate.group_case_ids.push_back(static_cast<int64_t>(candidate.tiling_data.graph" << i
+          ss << "    default_candidate.group_case_ids.push_back(static_cast<int64_t>(tiling_data.graph" << i
              << "_result" << j << "_g" << k << "_tiling_data.get_tiling_key()));" << std::endl;
         }
       }
     }
   }
-  ss << "      AppendCandidateSolution(candidate_solutions, candidate);" << std::endl;
+  ss << "    AppendCandidateSolution(candidate_solutions, default_candidate);" << std::endl;
+  ss << "    if (topn > 1) {" << std::endl;
+  ss << "      std::vector<CandidateSolution> enumerated_candidate_solutions;" << std::endl;
+  ss << "      if (!optiling::GetTiling(tiling_data, -1, nullptr, &enumerated_candidate_solutions)) {" << std::endl;
+  ss << "        return -1;" << std::endl;
+  ss << "      }" << std::endl;
+  ss << "      for (auto &candidate : enumerated_candidate_solutions) {" << std::endl;
+  ss << "        if (candidate.is_default) {" << std::endl;
+  ss << "          continue;" << std::endl;
+  ss << "        }" << std::endl;
+  ss << "        candidate.group_case_ids.clear();" << std::endl;
+  if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    ss << "        candidate.group_case_ids.push_back(static_cast<int64_t>(candidate.tiling_data.get_tiling_key()));" << std::endl;
+  } else {
+    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
+      for (size_t j = 0; j < fused_schedule_result.node_idx_to_scheduled_results[i].size(); ++j) {
+        for (size_t k = 0; k < fused_schedule_result.node_idx_to_scheduled_results[i][j].schedule_groups.size(); ++k) {
+          ss << "        candidate.group_case_ids.push_back(static_cast<int64_t>(candidate.tiling_data.graph" << i
+             << "_result" << j << "_g" << k << "_tiling_data.get_tiling_key()));" << std::endl;
+        }
+      }
+    }
+  }
+  ss << "        AppendCandidateSolution(candidate_solutions, candidate);" << std::endl;
+  ss << "      }" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    return 0;" << std::endl;
+  ss << "  };" << std::endl;
+  ss << "  if (input_configs.empty()) {" << std::endl;
+  ss << "    if (solve_one_config(std::map<std::string, std::string>()) != 0) {" << std::endl;
+  ss << "      return -1;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  } else {" << std::endl;
+  ss << "    for (const auto &input_config : input_configs) {" << std::endl;
+  ss << "      if (solve_one_config(input_config) != 0) {" << std::endl;
+  ss << "        return -1;" << std::endl;
+  ss << "      }" << std::endl;
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
   ss << "  SelectTopnCandidateSolutions(candidate_solutions, topn);" << std::endl;
