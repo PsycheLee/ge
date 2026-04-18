@@ -166,7 +166,7 @@ namespace att {
    std::string schedule_result_func_define =
        "using ScheduleResultFunction = std::function<bool(const uint32_t ori_block_dim, const int32_t tiling_case_id, ";
    return schedule_result_func_define.append(tiling_data_name)
-       .append(" &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim)>;");
+       .append(" &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim, double &group_score)>;");
  }
 
  inline const std::string GenPGOScheduleResultFuncTypeDefine(const std::string &tiling_data_name,
@@ -1372,7 +1372,7 @@ enum class PipeType : uint8_t {
  
  ge::Status TilingCodeGenImpl::GenExternFuncDef() {
    tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                        " &tiling_data, int32_t tiling_case_id = -1);");
+                        " &tiling_data, int32_t tiling_case_id = -1, int32_t *out_best_score = nullptr);");
    return ge::SUCCESS;
  }
 
@@ -1948,7 +1948,7 @@ void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
       "bool GetTilingCaseScoreFunc(const std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> "
       "&score_map, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, bool &sub_case_flag, " +
       config_.tiling_data_type_name + " &tiling_data" + (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map") +
-      ", uint32_t core_num";
+      ", uint32_t core_num, int32_t &out_best_score";
   const char_t *cache_args =
       with_reuse_info_ ? ", std::array<uint32_t, kInputShapeSize> &input_shapes, GroupLevelCache *cache = nullptr" : "";
   tiling_func_.AddLine(function_signature.append(cache_args).append(") {"));
@@ -1962,6 +1962,7 @@ void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
   tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]The score_map[%d] has been processed, tiling case %s%u of " +
                        tiling_model_info_[0].schedule_group_ident.GetItemPrefix() + " is the best choice.\",");
   tiling_func_.AddLine(R"(        s.first, sub_case_flag ? "R" : "", tiling_data.get_tiling_key());
+      out_best_score = s.first;
       break;
     }
   }
@@ -2011,7 +2012,7 @@ ge::Status TilingCodeGenImpl::GenAllSameScoreTilingCases(
     std::string workspace_str = is_uniq_group_ ? "" : ", workspace_map";
     // 始终传递 corenum 参数给 GetTilingCaseScoreFunc（用于保持签名一致）
     std::string cache_str = with_reuse_info_ ? ", input_shapes, cache" : "";
-    tiling_func_.AddLine(call_str.append(workspace_str).append(", corenum").append(cache_str).append(");"));
+    tiling_func_.AddLine(call_str.append(workspace_str).append(", corenum, out_best_score").append(cache_str).append(");"));
   }
   return ge::SUCCESS;
 }
@@ -2455,7 +2456,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
                         ", int32_t tiling_case_id = -1";
    const ge::char_t *cache_str = (with_reuse_info_) ? ", GroupLevelCache *cache = nullptr" : "";
    GenCalcScoreVarsDefine();
-   tiling_func_.AddLine("bool GetTilingKey(" + params + cache_str + ") {");
+   tiling_func_.AddLine("bool GetTilingKey(" + params + cache_str + ", int32_t &out_best_score) {");
    GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
                        "Generate begin code!");
    tiling_func_.AddLine("  bool ret = false;");
@@ -2464,6 +2465,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_func_.AddLine("  double ub_ratio = -1;");
    auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
    tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
+   tiling_func_.AddLine("  out_best_score = 0;");
    GE_ASSERT_SUCCESS(GenGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
    GE_ASSERT_SUCCESS(ValidateSingleResultAndGroup(), "Gen ValidateSingleResultAndGroup failed.");
    return ge::SUCCESS;
@@ -3054,7 +3056,7 @@ ge::Status TilingCodeGenImpl::GenScheduleGroupDoTiling(std::string &check_cond, 
     workspace_param = "workspace_map, ";
   }
   std::string tiling = "(" + schedule_result_prefix + "::GetTiling(" + first_param + workspace_param +
-                       "tiling_case_id" + cache_param + "))";
+                       "tiling_case_id" + cache_param + ", &group_score_val))";
   check_cond += (tiling_hyphens + tiling);
   return ge::SUCCESS;
 }
@@ -3117,6 +3119,7 @@ ge::Status TilingCodeGenImpl::GenSingleGroupScheduleResult(
                  asc_graph_id, impl_graph_id);
   GE_ASSERT_EQ(groups_block_num.size(), groups_perf.size());
   tiling_func_.AddLine("  if (" + (check_cond.empty() ? "true" : check_cond) + ") {");
+  tiling_func_.AddLine("    group_score = static_cast<double>(group_score_val);");
   GE_ASSERT_SUCCESS(GenUpdatePerf(asc_graph_id, impl_graph_id, groups_perf, groups_block_num, assign_max_block_num),
                     "Gen update perf failed, asc_graph_id %zu impl_graph_id %zu", asc_graph_id, impl_graph_id);
   GenGetScheduleResultTail(graph_info);
@@ -3135,9 +3138,10 @@ ge::Status TilingCodeGenImpl::GenGetScheduleResult(
       .append(std::to_string(impl_graph_id))
       .append("(const uint32_t ori_block_dim, const int32_t tiling_case_id,")
       .append(config_.tiling_data_type_name)
-      .append(" &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim) {");
+      .append(" &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim, double &group_score) {");
   tiling_func_.AddLine(func_define);
   tiling_func_.AddLine("  std::unordered_map<int64_t, uint64_t> workspace_map{};");
+  tiling_func_.AddLine("  int32_t group_score_val = 0;");
   GenCacheInit();
 
   if (is_group_parallel) {
@@ -3183,6 +3187,7 @@ ge::Status TilingCodeGenImpl::GenGetScheduleResult(
     tiling_func_.AddLine(GenPerfUpdateCode(groups_perf, groups_block_num, "  "));
     // 使用公共函数生成best perf更新代码
     GenBestPerfUpdateCode(asc_graph_id, impl_graph_id, assign_max_block_num, "  ");
+    tiling_func_.AddLine("  group_score = static_cast<double>(group_score_val);");
     tiling_func_.AddLine("}");  // 闭合 GetScheduleResult 函数
 
     return ge::SUCCESS;
@@ -3398,9 +3403,10 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
  }
  
  void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident) {
+   tiling_func_.AddLine(ident + "  double dummy_group_score = 0.0;");
    tiling_func_.AddLine(ident + "  if (kScheduleResultFunctions[" + index +
                         "](ori_block_dim, tiling_case_id, tiling_data, cur_perf, best_perf, "
-                        "cur_block_dim)) {");
+                        "cur_block_dim, dummy_group_score)) {");
    tiling_func_.AddLine(ident + "    auto res = GetResultSummary(best_perf, tiling_data);");
    GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, ident + "    ");
    GenDurationPrintCode(ident + "    ");
@@ -3421,9 +3427,10 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      GE_ASSERT_TRUE(config_.force_schedule_result < static_cast<int32_t>(namespace_map.size()), "Force schedule "
                     "result[%ld] should less than result size[%zu]", config_.force_schedule_result,
                     namespace_map.size());
+     tiling_func_.AddLine("  double force_group_score = 0.0;");
      tiling_func_.AddLine("  auto got_result = kScheduleResultFunctions[" + chosen_index +
        "](ori_block_dim, tiling_case_id, tiling_data, cur_perf, "
-                          "best_perf, cur_block_dim);");
+                          "best_perf, cur_block_dim, force_group_score);");
      tiling_func_.AddLine("  if (!got_result) {");
      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"Schedule result" + std::to_string(config_.force_schedule_result) +
                           " can not found for op\");");
@@ -3431,24 +3438,26 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      tiling_func_.AddLine("  }");
      return ge::SUCCESS;
    }
+   tiling_func_.AddLine("  double group_score = 0.0;");
    tiling_func_.AddLine("  for (int32_t index = 0; index < " + std::to_string(namespace_map.size()) + "; index++) {");
    if (NeedGenScoreFunc(score_funcs_)) {
      tiling_func_.AddLine("    if (max_index == index) {");
      tiling_func_.AddLine("      continue;");
      tiling_func_.AddLine("    }");
    }
+   tiling_func_.AddLine("    group_score = 0.0;");
    tiling_func_.AddLine(
        "    if (kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, "
-       "best_perf, cur_block_dim)) {");
+       "best_perf, cur_block_dim, group_score)) {");
    if (NeedGenScoreFunc(score_funcs_)) {
     tiling_func_.AddLine(
         "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
-        "static_cast<int64_t>(tiling_data.get_block_dim()), 0.0, static_cast<double>(scores[index]), cur_perf, " +
+        "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, static_cast<double>(scores[index]), cur_perf, " +
         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
   } else {
     tiling_func_.AddLine(
         "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
-        "static_cast<int64_t>(tiling_data.get_block_dim()), 0.0, 0.0, cur_perf, " +
+        "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, 0.0, cur_perf, " +
         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
   }
    tiling_func_.AddLine("    }");
@@ -3839,9 +3848,9 @@ void TilingCodeGenImpl::GenGetTilingFunctionSignature(const std::string &workspa
     return;
   }
   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                       " &tiling_data" + workspace_define + ", int32_t tiling_case_id" + cache_define_func + ") {");
+                       " &tiling_data" + workspace_define + ", int32_t tiling_case_id" + cache_define_func + ", int32_t *out_best_score) {");
   tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                       " &tiling_data" + workspace_define + ", int32_t tiling_case_id" + cache_define_head + ");");
+                       " &tiling_data" + workspace_define + ", int32_t tiling_case_id" + cache_define_head + ", int32_t *out_best_score = nullptr);");
 }
 
 ge::Status TilingCodeGenImpl::GenGetTilingFunctionBody(bool use_cache, bool is_tail, const std::string &cache_used) {
@@ -3861,6 +3870,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingFunctionBody(bool use_cache, bool is_t
         "Generate init and query cache code failed.");
   }
 
+  // 声明 best_score 变量，用于接收 GetTilingKey 传出的 group 级 CalcScore
+  tiling_func_.AddLine("  int32_t best_score = 0;");
+
   // 生成日志和GetTilingKey调用
   GE_ASSERT_SUCCESS(GenGetTilingKeyCall(cache_used), "Generate GetTilingKey call failed.");
 
@@ -3870,6 +3882,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingFunctionBody(bool use_cache, bool is_t
   // 生成duration end代码
   GE_ASSERT_SUCCESS(GenDurationCode(false), "Generate duration end code failed.");
 
+  tiling_func_.AddLine("  if (out_best_score != nullptr) { *out_best_score = best_score; }");
   tiling_func_.AddLine("  return ret;");
   tiling_func_.AddLine("}");
   return ge::SUCCESS;
@@ -3883,7 +3896,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKeyCall(const std::string &cache_used)
   int32_t force_case_id = config_.force_tiling_case.GetCase(tiling_model_info_[0].schedule_group_ident.group_id).first;
   std::string tiling_case = (force_case_id < 0) ? "tiling_case_id" : std::to_string(force_case_id);
   tiling_func_.AddLine(std::string("  if (!GetTilingKey(tiling_data, ") +
-                       (is_uniq_group_ ? "" : "workspace_map, ") + tiling_case + cache_used + ")) {");
+                       (is_uniq_group_ ? "" : "workspace_map, ") + tiling_case + cache_used + ", best_score)) {");
   GE_ASSERT_SUCCESS(GenOpLog("    ", "GetTiling Failed."));
   tiling_func_.AddLine("    ret = false;");
   tiling_func_.AddLine("  }");
