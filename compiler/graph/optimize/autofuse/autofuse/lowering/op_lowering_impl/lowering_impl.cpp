@@ -25,6 +25,7 @@
 #include "utils/auto_fuse_config.h"
 #include "lowering/asc_lowerer/asc_overrides.h"
 #include "lowering/asc_lowerer/loop_common.h"
+#include "lowering/lowering_utils.h"
 #include "lowering/op_helper/stridedslice.h"
 #include "backend/backend_spec.h"
 #include "can_fuse/backend/backend_utils.h"
