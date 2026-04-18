@@ -297,6 +297,11 @@ class ScheduleUtils {
 
   static bool IsStaticShape(const ascir::NodeView &node);
 
+  // 检查AscGraph是否满足norm-like reduce条件
+  // 参数: graph - 要检查的图（HintGraph或ImplGraph）
+  // 返回: true-满足norm-like reduce条件(R轴<=65536且A轴>=16), false-不满足
+  static bool IsNormLikeReduceGraph(const ge::AscGraph &graph);
+
   static bool IsStaticGraph(const ge::AscGraph &graph);
 
   static Status GetNonBrcInputTensor(const ascir::NodeView &node, const size_t index,
