@@ -297,6 +297,8 @@ class ScheduleUtils {
 
   static bool IsStaticShape(const ascir::NodeView &node);
 
+  static bool IfNormLikeReduce(const ge::NodePtr &node);
+
   static bool IsStaticGraph(const ge::AscGraph &graph);
 
   static Status GetNonBrcInputTensor(const ascir::NodeView &node, const size_t index,
