@@ -267,7 +267,6 @@ bool ScheduleUtils::IsStaticGraph(const ge::AscGraph &graph) {
   return true;
 }
 
-
 Status ScheduleUtils::GetNonBrcInputTensor(const ascir::NodeView &node, const size_t index,
                                            std::unique_ptr<ge::AscTensor> &tensor) {
   GE_WARN_ASSERT(node != nullptr);
