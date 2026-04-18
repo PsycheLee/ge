@@ -20,6 +20,11 @@
 #include "ascir_ops.h"
 #include "common/platform_context.h"
 
+// 前向声明
+namespace ge {
+class NodePtr;
+}
+
 namespace optimize {
 class ScheduleUtils {
  public:
@@ -296,6 +301,11 @@ class ScheduleUtils {
   static bool IsTailAxisAlignedBy(const ge::AscNodePtr &node, const uint32_t align_bytes=32);
 
   static bool IsStaticShape(const ascir::NodeView &node);
+
+  // 检查AscGraph是否满足norm-like reduce条件
+  // 参数: graph - 要检查的图（HintGraph或ImplGraph）
+  // 返回: true-满足norm-like reduce条件(R轴<=65536且A轴>=16), false-不满足
+  static bool IsNormLikeReduceGraph(const ge::AscGraph &graph);
 
   static bool IsStaticGraph(const ge::AscGraph &graph);
 
