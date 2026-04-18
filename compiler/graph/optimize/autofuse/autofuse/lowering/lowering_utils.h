@@ -17,12 +17,37 @@
 #include <utility>
 #include "graph/node.h"
 #include "graph/utils/op_desc_utils.h"
+#include "common/checker.h"
 #include "asc_lowerer/asc_overrides.h"
 #include "asc_lowerer/kernel_box.h"
 #include "utils/auto_fuse_config.h"
 
 
 namespace ge {
+/**
+ * @brief 新增融合原因记录断言宏
+ * 功能：
+ * 1. 当断言失败时，先存储 node_name + 不能融合原因
+ * 2. 再调用原有GE_WARN_ASSERT执行断言逻辑
+ * 
+ * @param exp 断言表达式（同GE_WARN_ASSERT）
+ * @param node 节点指针（必须是ge::Node*类型，用于获取node_name）
+ * @param reason 不能融合原因（字符串常量/变量）
+ */
+#define LOWERING_WARN_RECORD_REASON(exp, node, fmt, ...)                                      \
+  do {                                                                                        \
+    if (!(exp)) {                                                                             \
+      std::string node_name = (node != nullptr) ? node->GetName() : "unknown_node";           \
+      char reason_buf[256] = {0};                                                             \
+      auto ret = snprintf_s(reason_buf, sizeof(reason_buf), sizeof(reason_buf) - 1U, fmt, ##__VA_ARGS__);\
+      GE_ASSERT_TRUE(ret >= 0, "snprintf_s failed, ret: %d", ret);                            \
+      std::string reason = reason_buf;                                                        \
+      GraphFusionReasonStore::CountNodeFuseFailReason(node_name, reason, GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR); \
+      GE_WARN_ASSERT(exp);                                                                    \
+    }                                                                                         \
+  } while (false)
+
+
 struct LoweringConfig {
   uint64_t max_loop_ops = 64U;
   size_t max_loop_loads = 4U;
@@ -72,15 +97,15 @@ class GraphFusionReasonStore {
       TEMPORARILY_NOT_SUPPORTED = 2
     };
 
-    static void StartProcessGraph(const std::string& graph_name);
+    static void StartProcessGraph(const std::string &graph_name);
 
-    static void AddCurrentGraphNode(const std::string& node_name, const std::string& node_type);
+    static void AddCurrentGraphNode(const std::string &node_name, const std::string &node_type);
 
-    static void CountNodeFuseFailReason(const std::string& node_name, const std::string& reason, FailReasonCategory category);
+    static void CountNodeFuseFailReason(const std::string &node_name, const std::string &reason, FailReasonCategory category);
 
-    static void ShowGraphFusionFailReasons(const std::string& graph_name);
+    static void ShowGraphFusionFailReasons(const std::string &graph_name);
 
-    static void ClearGraphData(const std::string& graph_name);
+    static void ClearGraphData(const std::string &graph_name);
 
   private:
     struct NodeInfo {
