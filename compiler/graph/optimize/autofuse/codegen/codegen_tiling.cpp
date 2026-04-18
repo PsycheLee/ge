@@ -1538,7 +1538,7 @@ std::string TilingLib::GetStubTilingHeaders(const ascir::FusedScheduledResult &f
     ss << "  return true;" << std::endl;
     ss << "}" << std::endl;
     ss << "bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
-       << "AutofuseTilingData* tiling_data, uint32_t max_block_dim=48) {" << std::endl;
+       << "AutofuseTilingData* tiling_data, uint32_t max_block_dim=56) {" << std::endl;
     ss << "  return true;" << std::endl;
     ss << "}" << std::endl;
   }
@@ -2085,7 +2085,7 @@ std::string TilingLib::GenGetResLimitStru(void) const {
   ss << "  uint32_t resv[10];" << std::endl;
   ss << "};" << std::endl;
 
-  ss << "constexpr ResLimit g_no_limit_res = {1, 48, 0, 192 * 1024, {}};" << std::endl;
+  ss << "constexpr ResLimit g_no_limit_res = {1, 56, 0, 248 * 1024, {}};" << std::endl;
 
   return ss.str();
 }
