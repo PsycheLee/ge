@@ -216,12 +216,16 @@ Status ReducePartitionCaseGenerator::GeneratorRCoreTask(ascir::HintGraph &optimi
 
 Status ReducePartitionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
                                                    const OptimizerOptions &options) {
-  GE_CHK_STATUS_RET(GeneratorGeneralTask(optimize_graph, tasks));
-  // inductor 流程后融合场景存在workspace计算问题，暂不增加多核模板
+  // GE_CHK_STATUS_RET(GeneratorGeneralTask(optimize_graph, tasks));
+  // // inductor 流程后融合场景存在workspace计算问题，暂不增加多核模板
+  // if (options.graph_type != GraphType::kFusedAscBackend) {
+  //   GE_CHK_STATUS_RET(GeneratorRCoreTask(optimize_graph, tasks));
+  // }
   if (options.graph_type != GraphType::kFusedAscBackend) {
-    GE_CHK_STATUS_RET(GeneratorRCoreTask(optimize_graph, tasks));
+    GE_CHK_STATUS_RET(GeneratorAllLoadTask(optimize_graph, tasks));
+  } else {
+    GE_CHK_STATUS_RET(GeneratorAllLoadTask(optimize_graph, tasks));
   }
-  GE_CHK_STATUS_RET(GeneratorAllLoadTask(optimize_graph, tasks));
   return ge::GRAPH_SUCCESS;
 }
 

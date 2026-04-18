@@ -185,7 +185,7 @@ static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool i
 static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
   (void)is_ge_call;
   if (is_ge_call && is_canfuse_call) {
-    return false;
+    return true;
   }
   // y0 == y1, r0 == r1，可以做融合
   if (is_canfuse_call) {
