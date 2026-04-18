@@ -32,6 +32,7 @@
 #include "can_fuse/graph_manager.h"
 #include "utils/not_fuse_reason_code.h"
 #include "lowering/asc_lowerer/loop_common.h"
+#include "optimize/schedule_utils.h"
 
 namespace ge {
 using namespace autofuse;
@@ -3242,4 +3243,27 @@ Status BackendUtils::GetTransposeInfos(
   has_only_one_transpose = (swap_count_tal == 1);
   return SUCCESS;
 }
+
+bool BackendUtils::IfNormLikeReduce(const NodePtr &node) {
+  GE_CHECK_NOTNULL(node);
+
+  // 获取节点的AscGraph
+  auto asc_graph = BackendUtils::GetNodeFusedAscGraph(node);
+  if (!asc_graph) {
+    GELOGD("Failed to get AscGraph for node %s", node->GetName().c_str());
+    return true;
+  }
+
+  // 根据图类型调用schedule层的检查函数
+  // HintGraph和ImplGraph都是AscGraph的类型别名，通过AscGraphType枚举区分
+  if (asc_graph->GetGraphType() == ge::AscGraphType::kHintGraph) {
+    return optimize::ScheduleUtils::IsNormLikeReduceGraph(static_cast<const ascir::HintGraph&>(*asc_graph));
+  } else if (asc_graph->GetGraphType() == ge::AscGraphType::kImplGraph) {
+    return optimize::ScheduleUtils::IsNormLikeReduceGraph(static_cast<const ascir::ImplGraph&>(*asc_graph));
+  } else {
+    GELOGW("Unknown AscGraph type for node %s", node->GetName().c_str());
+    return true;
+  }
+}
+
 }  // namespace ge
