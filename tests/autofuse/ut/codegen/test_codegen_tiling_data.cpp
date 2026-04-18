@@ -16,204 +16,7 @@
 #include "codegen_tiling_data.h"
 
 
-class TestCodegenTilingData : public testing::Test, public codegen::TilingData {
- protected:
-  TestCodegenTilingData() : codegen::TilingData("TestKernel", "TilingData") {}
-};
-
-TEST_F(TestCodegenTilingData, ClassBegin) {
-  EXPECT_EQ(this->ClassBegin("TestKernelTilingData", ""), "BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)");
-}
-
-TEST_F(TestCodegenTilingData, ClassEnd) {
-  EXPECT_EQ(this->ClassEnd(), "END_TILING_DATA_DEF_T;");
-}
-
-TEST_F(TestCodegenTilingData, DataFieldDefine) {
-  ge::SizeVar s0(ge::Symbol("s0"));
-  EXPECT_EQ(this->DataFieldDefine(s0), "TILING_DATA_FIELD_DEF_T(uint32_t, s0);");
-}
-
-TEST_F(TestCodegenTilingData, DataFieldDefineWithOriginVar) {
-  ge::SizeVar s0(ge::Symbol("s0"));
-  ge::SizeVar s1(ge::Symbol("s1"));
-  EXPECT_EQ(this->DataFieldDefine(s0, true), "TILING_DATA_FIELD_DEF_T(uint64_t, s0);");
-  EXPECT_EQ(this->DataFieldDefine(s1, false), "TILING_DATA_FIELD_DEF_T(uint32_t, s1);");
-}
-
-TEST_F(TestCodegenTilingData, SingleGroupGenerateWithOriginVars) {
-  ge::AscGraph graph0("test_graph0");
-  graph0.CreateSizeVar("s0");
-  graph0.CreateSizeVar("s1");
-
-  std::vector<ascir::ImplGraph> impl_graphs;
-  impl_graphs.push_back(graph0);
-
-  std::vector<ascir::ScheduledResult> schedule_results;
-  ascir::ScheduledResult schedule_result;
-  ascir::ScheduleGroup schedule_group;
-  schedule_group.impl_graphs = impl_graphs;
-  schedule_result.schedule_groups.push_back(schedule_group);
-  schedule_results.push_back(schedule_result);
-
-  ascir::FusedScheduledResult fused_schedule_result;
-  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  // s0 作为 origin_var 应生成 uint64_t
-  fused_schedule_result.origin_vars.push_back(ge::Symbol("s0"));
-
-  this->SetOriginVarNames(fused_schedule_result.origin_vars);
-  std::string result = this->Generate(fused_schedule_result);
-  // 验证 s0 是 uint64_t，s1 仍是 uint32_t
-  EXPECT_NE(result.find("TILING_DATA_FIELD_DEF_T(uint64_t, s0);"), std::string::npos);
-  EXPECT_NE(result.find("TILING_DATA_FIELD_DEF_T(uint32_t, s1);"), std::string::npos);
-}
-
-TEST_F(TestCodegenTilingData, ClassRegister) {
-  EXPECT_EQ(this->ClassRegister(), "REGISTER_TILING_DATA_CLASS(TestKernel, TilingData)");
-}
-
-TEST_F(TestCodegenTilingData, SingleGroupGenerateTilingData) {
-  ge::AscGraph graph0("test_graph0");
-  graph0.CreateSizeVar("s0");
-  graph0.CreateSizeVar("s1");
-
-  ge::AscGraph graph1("test_graph1");
-  graph1.CreateSizeVar("s1");
-  graph1.CreateSizeVar("s2");
-
-  std::vector<ascir::ImplGraph> impl_graphs;
-  impl_graphs.push_back(graph0);
-  impl_graphs.push_back(graph1);
-
-  std::vector<ascir::ScheduledResult> schedule_results;
-  ascir::ScheduledResult schedule_result;
-  ascir::ScheduleGroup schedule_group;
-  schedule_group.impl_graphs = impl_graphs;
-  schedule_result.schedule_groups.push_back(schedule_group);
-  schedule_results.push_back(schedule_result);
-
-  ascir::FusedScheduledResult fused_schedule_result;
-  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  const std::string test_res = R"rawliteral(#ifndef __TestKernel_Tiling_Data_H__
-#define __TestKernel_Tiling_Data_H__
-#include <stdint.h>
-#include "kernel_tiling/kernel_tiling.h"
-#define BEGIN_TILING_DATA_DEF_T(name) struct name {
-#define TILING_DATA_FIELD_DEF_T(type, name) \
-  type name; \
-  inline void set_##name(type value) { name = value; } \
-  inline type get_##name() { return name; } \
-  inline type* get_addr_##name() {return &name;}
-#define END_TILING_DATA_DEF_T };
-#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
-  struct_type filed_name;
-
-BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
-  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
-  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
-  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
-  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
-  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
-  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
-  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
-  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
-END_TILING_DATA_DEF_T;
-
-using AutofuseTilingData = TestKernelTilingData;
-struct AutofuseTilingDataPerf {
-  AutofuseTilingData tiling_data;
-  double best_perf;
-};
-#endif
-)rawliteral";
-  EXPECT_EQ(this->Generate(fused_schedule_result), test_res);
-}
-
-TEST_F(TestCodegenTilingData, SingleGroupGenerateTilingDataWithTranspose) {
-  ge::AscGraph graph0("test_graph0");
-  graph0.CreateSizeVar("s0");
-  graph0.CreateSizeVar("s1");
-
-  ge::AscGraph graph1("test_graph1");
-  graph1.CreateSizeVar("s1");
-  graph1.CreateSizeVar("s2");
-
-  ge::ascir_op::Transpose transpose_op("Transpose");
-  graph1.AddNode(transpose_op);
-
-  std::vector<ascir::ImplGraph> impl_graphs;
-  impl_graphs.push_back(graph0);
-  impl_graphs.push_back(graph1);
-
-  std::vector<ascir::ScheduledResult> schedule_results;
-  ascir::ScheduledResult schedule_result;
-  ascir::ScheduleGroup schedule_group;
-  schedule_group.impl_graphs = impl_graphs;
-  schedule_result.schedule_groups.push_back(schedule_group);
-  schedule_results.push_back(schedule_result);
-  ascir::FusedScheduledResult fused_schedule_result;
-  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  const std::string test_res = R"rawliteral(#ifndef __TestKernel_Tiling_Data_H__
-#define __TestKernel_Tiling_Data_H__
-#include <stdint.h>
-#include "kernel_tiling/kernel_tiling.h"
-#define BEGIN_TILING_DATA_DEF_T(name) struct name {
-#define TILING_DATA_FIELD_DEF_T(type, name) \
-  type name; \
-  inline void set_##name(type value) { name = value; } \
-  inline type get_##name() { return name; } \
-  inline type* get_addr_##name() {return &name;}
-#define END_TILING_DATA_DEF_T };
-#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
-  struct_type filed_name;
-
-BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
-  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
-  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
-  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
-  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
-  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
-  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
-  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
-  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
-  TILING_DATA_FIELD_DEF_T_STRUCT(ConfusionTransposeTiling, Transpose_tilingData_1);
-END_TILING_DATA_DEF_T;
-
-using AutofuseTilingData = TestKernelTilingData;
-struct AutofuseTilingDataPerf {
-  AutofuseTilingData tiling_data;
-  double best_perf;
-};
-#endif
-)rawliteral";
-  EXPECT_EQ(this->Generate(fused_schedule_result), test_res);
-}
-
-TEST_F(TestCodegenTilingData, SingleGroupGenerateConstTilingDataWithTranspose) {
-  ge::AscGraph graph0("test_graph0");
-  graph0.CreateSizeVar("s0");
-  graph0.CreateSizeVar("s1");
-
-  ge::AscGraph graph1("test_graph1");
-  graph1.CreateSizeVar("s1");
-  graph1.CreateSizeVar("s2");
-
-  ge::ascir_op::Transpose transpose_op("Transpose");
-  graph1.AddNode(transpose_op);
-
-  std::vector<ascir::ImplGraph> impl_graphs;
-  impl_graphs.push_back(graph0);
-  impl_graphs.push_back(graph1);
-
-  std::vector<ascir::ScheduledResult> schedule_results;
-  ascir::ScheduledResult schedule_result;
-  ascir::ScheduleGroup schedule_group;
-  schedule_group.impl_graphs = impl_graphs;
-  schedule_result.schedule_groups.push_back(schedule_group);
-  schedule_results.push_back(schedule_result);
-  ascir::FusedScheduledResult fused_schedule_result;
-  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  const std::string test_res = R"rawliteral(std::string tiling_data_const_gen_result;
+static const std::string kExpectedSingleGroupConstWithTranspose = R"rawliteral(std::string tiling_data_const_gen_result;
 AutofuseTilingData TilingDataValue;
 
 void replaceSubstring(std::string& ori_str, const std::string& old_sub_str, const std::string& new_sub_str) {
@@ -349,38 +152,8 @@ struct AutofuseTilingDataPerf {
 }
 
 )rawliteral";
-  EXPECT_EQ(this->GenerateConst(fused_schedule_result), test_res);
-}
 
-
-TEST_F(TestCodegenTilingData, multiGroupGenerateConstTilingDataWithTranspose) {
-  ge::AscGraph graph0("test_graph0");
-  graph0.CreateSizeVar("s0");
-  graph0.CreateSizeVar("s1");
-
-  ge::AscGraph graph1("test_graph1");
-  graph1.CreateSizeVar("s1");
-  graph1.CreateSizeVar("s2");
-
-  ge::ascir_op::Transpose transpose_op("Transpose");
-  graph1.AddNode(transpose_op);
-
-  std::vector<ascir::ImplGraph> impl_graphs;
-  impl_graphs.push_back(graph0);
-  impl_graphs.push_back(graph1);
-
-  std::vector<ascir::ScheduledResult> schedule_results;
-  ascir::ScheduledResult schedule_result;
-  ascir::ScheduleGroup schedule_group;
-  schedule_group.impl_graphs = impl_graphs;
-  schedule_result.schedule_groups.push_back(schedule_group);
-  schedule_result.schedule_groups.push_back(schedule_group);
-
-  schedule_results.push_back(schedule_result);
-  ascir::FusedScheduledResult fused_schedule_result;
-  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-
-  const std::string test_res = R"rawliteral(std::string tiling_data_const_gen_result;
+static const std::string kExpectedMultiGroupConstWithTranspose = R"rawliteral(std::string tiling_data_const_gen_result;
 AutofuseTilingData TilingDataValue;
 
 void replaceSubstring(std::string& ori_str, const std::string& old_sub_str, const std::string& new_sub_str) {
@@ -601,6 +374,238 @@ struct AutofuseTilingDataPerf {
 }
 
 )rawliteral";
+
+
+class TestCodegenTilingData : public testing::Test, public codegen::TilingData {
+ protected:
+  TestCodegenTilingData() : codegen::TilingData("TestKernel", "TilingData") {}
+};
+
+TEST_F(TestCodegenTilingData, ClassBegin) {
+  EXPECT_EQ(this->ClassBegin("TestKernelTilingData", ""), "BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)");
+}
+
+TEST_F(TestCodegenTilingData, ClassEnd) {
+  EXPECT_EQ(this->ClassEnd(), "END_TILING_DATA_DEF_T;");
+}
+
+TEST_F(TestCodegenTilingData, DataFieldDefine) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  EXPECT_EQ(this->DataFieldDefine(s0), "TILING_DATA_FIELD_DEF_T(uint32_t, s0);");
+}
+
+TEST_F(TestCodegenTilingData, DataFieldDefineWithOriginVar) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  EXPECT_EQ(this->DataFieldDefine(s0, true), "TILING_DATA_FIELD_DEF_T(uint64_t, s0);");
+  EXPECT_EQ(this->DataFieldDefine(s1, false), "TILING_DATA_FIELD_DEF_T(uint32_t, s1);");
+}
+
+TEST_F(TestCodegenTilingData, SingleGroupGenerateWithOriginVars) {
+  ge::AscGraph graph0("test_graph0");
+  graph0.CreateSizeVar("s0");
+  graph0.CreateSizeVar("s1");
+
+  std::vector<ascir::ImplGraph> impl_graphs;
+  impl_graphs.push_back(graph0);
+
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  schedule_group.impl_graphs = impl_graphs;
+  schedule_result.schedule_groups.push_back(schedule_group);
+  schedule_results.push_back(schedule_result);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  // s0 作为 origin_var 应生成 uint64_t
+  fused_schedule_result.origin_vars.push_back(ge::Symbol("s0"));
+
+  this->SetOriginVarNames(fused_schedule_result.origin_vars);
+  std::string result = this->Generate(fused_schedule_result);
+  // 验证 s0 是 uint64_t，s1 仍是 uint32_t
+  EXPECT_NE(result.find("TILING_DATA_FIELD_DEF_T(uint64_t, s0);"), std::string::npos);
+  EXPECT_NE(result.find("TILING_DATA_FIELD_DEF_T(uint32_t, s1);"), std::string::npos);
+}
+
+TEST_F(TestCodegenTilingData, ClassRegister) {
+  EXPECT_EQ(this->ClassRegister(), "REGISTER_TILING_DATA_CLASS(TestKernel, TilingData)");
+}
+
+TEST_F(TestCodegenTilingData, SingleGroupGenerateTilingData) {
+  ge::AscGraph graph0("test_graph0");
+  graph0.CreateSizeVar("s0");
+  graph0.CreateSizeVar("s1");
+
+  ge::AscGraph graph1("test_graph1");
+  graph1.CreateSizeVar("s1");
+  graph1.CreateSizeVar("s2");
+
+  std::vector<ascir::ImplGraph> impl_graphs;
+  impl_graphs.push_back(graph0);
+  impl_graphs.push_back(graph1);
+
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  schedule_group.impl_graphs = impl_graphs;
+  schedule_result.schedule_groups.push_back(schedule_group);
+  schedule_results.push_back(schedule_result);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  const std::string test_res = R"rawliteral(#ifndef __TestKernel_Tiling_Data_H__
+#define __TestKernel_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
+END_TILING_DATA_DEF_T;
+
+using AutofuseTilingData = TestKernelTilingData;
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
+)rawliteral";
+  EXPECT_EQ(this->Generate(fused_schedule_result), test_res);
+}
+
+TEST_F(TestCodegenTilingData, SingleGroupGenerateTilingDataWithTranspose) {
+  ge::AscGraph graph0("test_graph0");
+  graph0.CreateSizeVar("s0");
+  graph0.CreateSizeVar("s1");
+
+  ge::AscGraph graph1("test_graph1");
+  graph1.CreateSizeVar("s1");
+  graph1.CreateSizeVar("s2");
+
+  ge::ascir_op::Transpose transpose_op("Transpose");
+  graph1.AddNode(transpose_op);
+
+  std::vector<ascir::ImplGraph> impl_graphs;
+  impl_graphs.push_back(graph0);
+  impl_graphs.push_back(graph1);
+
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  schedule_group.impl_graphs = impl_graphs;
+  schedule_result.schedule_groups.push_back(schedule_group);
+  schedule_results.push_back(schedule_result);
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  const std::string test_res = R"rawliteral(#ifndef __TestKernel_Tiling_Data_H__
+#define __TestKernel_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
+  TILING_DATA_FIELD_DEF_T_STRUCT(ConfusionTransposeTiling, Transpose_tilingData_1);
+END_TILING_DATA_DEF_T;
+
+using AutofuseTilingData = TestKernelTilingData;
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
+)rawliteral";
+  EXPECT_EQ(this->Generate(fused_schedule_result), test_res);
+}
+
+TEST_F(TestCodegenTilingData, SingleGroupGenerateConstTilingDataWithTranspose) {
+  ge::AscGraph graph0("test_graph0");
+  graph0.CreateSizeVar("s0");
+  graph0.CreateSizeVar("s1");
+
+  ge::AscGraph graph1("test_graph1");
+  graph1.CreateSizeVar("s1");
+  graph1.CreateSizeVar("s2");
+
+  ge::ascir_op::Transpose transpose_op("Transpose");
+  graph1.AddNode(transpose_op);
+
+  std::vector<ascir::ImplGraph> impl_graphs;
+  impl_graphs.push_back(graph0);
+  impl_graphs.push_back(graph1);
+
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  schedule_group.impl_graphs = impl_graphs;
+  schedule_result.schedule_groups.push_back(schedule_group);
+  schedule_results.push_back(schedule_result);
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  const std::string test_res = kExpectedSingleGroupConstWithTranspose;
+  EXPECT_EQ(this->GenerateConst(fused_schedule_result), test_res);
+}
+
+
+TEST_F(TestCodegenTilingData, multiGroupGenerateConstTilingDataWithTranspose) {
+  ge::AscGraph graph0("test_graph0");
+  graph0.CreateSizeVar("s0");
+  graph0.CreateSizeVar("s1");
+
+  ge::AscGraph graph1("test_graph1");
+  graph1.CreateSizeVar("s1");
+  graph1.CreateSizeVar("s2");
+
+  ge::ascir_op::Transpose transpose_op("Transpose");
+  graph1.AddNode(transpose_op);
+
+  std::vector<ascir::ImplGraph> impl_graphs;
+  impl_graphs.push_back(graph0);
+  impl_graphs.push_back(graph1);
+
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  schedule_group.impl_graphs = impl_graphs;
+  schedule_result.schedule_groups.push_back(schedule_group);
+  schedule_result.schedule_groups.push_back(schedule_group);
+
+  schedule_results.push_back(schedule_result);
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+
+  const std::string test_res = kExpectedMultiGroupConstWithTranspose;
   EXPECT_EQ(this->GenerateConst(fused_schedule_result), test_res);
 }
 
