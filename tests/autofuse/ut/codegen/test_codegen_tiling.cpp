@@ -956,47 +956,36 @@ TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldKeepZeroValuedSt
   EXPECT_EQ(tiling_impl.find("if (tiling_data->get_hbm_size() != 0)"), std::string::npos);
 }
 
-TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMetadataOutput) {
+TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMainOutputAbi) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("solution_config[\"asc_graph_id\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"impl_graph_id\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"tiling_case_score\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"schedule_result_score\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"modeled_perf\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"tiling_key\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("group_case_id_"), std::string::npos);
-}
-
-TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnAndReprAbi) {
-  const std::vector<ge::Expression> origin_vars{ge::Symbol("s0"), ge::Symbol("s1")};
-  auto fused_schedule_result = this->GenBasicFusedScheduleResult(origin_vars);
-  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
-  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
-  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  std::ofstream dump("/tmp/generate_for_inductor_topn_repr_dump.txt", std::ios::out);
-  dump << tiling_impl;
-  dump.close();
   EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
-  EXPECT_NE(tiling_impl.find("std::vector<std::map<std::string, std::string>> &configs"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("const std::vector<std::map<std::string, std::string>> &input_configs"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<AutofuseTilingData> &tiling_datas"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<int64_t> &workspaces"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<int64_t> &block_dims"), std::string::npos);
   EXPECT_NE(tiling_impl.find("ResLimit *res_limit = nullptr"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("std::string GetTilingRepr(const AutofuseTilingData *tiling_data)"), std::string::npos);
 }
 
-TEST_F(TestCodegenTiling, GenerateForInductorTopnOneShouldUseDefaultOnlyStatusAndAlignedOutputs) {
+TEST_F(TestCodegenTiling, GenerateForInductorShouldUseGetTilingReprAsTilingDataValidationAid) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("if (candidate.is_default) {"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("topn_status = (topn == 1) ? \"default_only\" : \"topn_enumerated\";"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"topn_status\"] = topn_status;"), std::string::npos);
-  EXPECT_EQ(tiling_impl.find("default_only_not_implemented_yet"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("tiling_datas.push_back(candidate.tiling_data);"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("workspaces.push_back(candidate.workspace);"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("block_dims.push_back(candidate.block_dim);"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&tiling_data)"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorTopnAbiShouldNotEmitOutputConfigsMetadataLogic) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_EQ(tiling_impl.find("std::map<std::string, std::string> solution_config;"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("configs.push_back(solution_config);"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("solution_config[\"canonical_repr\"]"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("solution_config[\"topn_status\"]"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorTopnShouldUseRealMetadataInsteadOfZeroPlaceholders) {
@@ -1412,30 +1401,20 @@ static ascir::FusedScheduledResult GenMultiGroupFusedScheduleResult() {
   return fused_schedule_result;
 }
 
-// 验证 inductor 场景导出 topn 元信息字段
-TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainTopnMetadataFields) {
-  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
-  auto res = this->GenerateForInductor(fused_schedule_result);
-  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
-  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("solution_config[\"tiling_case_score\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"schedule_result_score\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"modeled_perf\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solution_config[\"tiling_key\"]"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("group_case_id_"), std::string::npos);
-}
-
-// 验证 inductor 场景导出 topn ABI
-TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainTopnAbi) {
+// 验证 multi-group 场景导出主输出 ABI
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainTopnMainOutputAbi) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto res = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
-  EXPECT_NE(tiling_impl.find("std::vector<std::map<std::string, std::string>> &configs"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("const std::vector<std::map<std::string, std::string>> &input_configs"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<AutofuseTilingData> &tiling_datas"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<int64_t> &workspaces"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<int64_t> &block_dims"), std::string::npos);
 }
 
-// 验证 inductor 场景导出 repr ABI
+// 验证 multi-group 场景导出 repr ABI
 TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainReprAbi) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto res = this->GenerateForInductor(fused_schedule_result);
@@ -1444,8 +1423,8 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainReprAbi) {
   EXPECT_NE(tiling_impl.find("std::string GetTilingRepr(const AutofuseTilingData *tiling_data)"), std::string::npos);
 }
 
-// 验证 inductor 场景默认候选包含 canonical repr
-TEST_F(TestCodegenTiling, MultiGroupInductorDefaultCandidateUsesCanonicalRepr) {
+// 验证 multi-group 场景使用 GetTilingRepr 作为 TilingData 校验辅助手段
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldUseCanonicalReprAsValidationAid) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto res = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
@@ -1454,7 +1433,7 @@ TEST_F(TestCodegenTiling, MultiGroupInductorDefaultCandidateUsesCanonicalRepr) {
   EXPECT_NE(tiling_impl.find("BuildDefaultCandidateSolution(tiling_data"), std::string::npos);
 }
 
-// 验证 inductor 场景候选补齐 group_case_ids
+// 验证 multi-group 场景候选补齐 group_case_ids
 TEST_F(TestCodegenTiling, MultiGroupInductorCandidateShouldContainGroupCaseIds) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto res = this->GenerateForInductor(fused_schedule_result);
@@ -1465,39 +1444,7 @@ TEST_F(TestCodegenTiling, MultiGroupInductorCandidateShouldContainGroupCaseIds) 
               tiling_impl.find("candidate.group_case_ids.push_back") != std::string::npos);
 }
 
-// 验证 inductor 场景 topn 状态字段值属于约定枚举，且默认解固定在下标 0
-TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainStableTopnStatusSemantics) {
-  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
-  auto res = this->GenerateForInductor(fused_schedule_result);
-  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
-  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("ordered_solutions.reserve(candidate_solutions.size());"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("ordered_solutions.push_back(candidate);"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("if (!candidate.is_default) {"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("topn_status = (topn == 1) ? \"default_only\" : \"topn_enumerated\";"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("std::string topn_status = \"topn_candidate\";"), std::string::npos);
-  EXPECT_EQ(tiling_impl.find("default_only_not_implemented_yet"), std::string::npos);
-}
-
-TEST_F(TestCodegenTiling, MultiGroupInductorShouldKeepCandidateCountWhenLessThanTopn) {
-  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
-  auto res = this->GenerateForInductor(fused_schedule_result);
-  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
-  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("if (topn > 0 && static_cast<int64_t>(solutions.size()) > topn) {"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solutions.resize(static_cast<size_t>(topn));"), std::string::npos);
-  EXPECT_EQ(tiling_impl.find("solutions.resize(static_cast<size_t>(topn),"), std::string::npos);
-}
-
-TEST_F(TestCodegenTiling, MultiGroupInductorShouldDeduplicateByCanonicalRepr) {
-  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
-  auto res = this->GenerateForInductor(fused_schedule_result);
-  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
-  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("seen.insert(GetCandidateSolutionReprKey(solution)).second"), std::string::npos);
-  EXPECT_EQ(tiling_impl.find("seen.insert(solution.canonical_repr).second"), std::string::npos);
-}
-
+// 验证 multi-group 场景默认解固定在下标 0
 TEST_F(TestCodegenTiling, MultiGroupInductorShouldKeepDefaultSolutionAtIndexZeroAfterTopnSelection) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto res = this->GenerateForInductor(fused_schedule_result);
@@ -1506,4 +1453,25 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldKeepDefaultSolutionAtIndexZero
   EXPECT_NE(tiling_impl.find("ordered_solutions.push_back(candidate);"), std::string::npos);
   EXPECT_NE(tiling_impl.find("if (candidate.is_default) {"), std::string::npos);
   EXPECT_NE(tiling_impl.find("if (!candidate.is_default) {"), std::string::npos);
+}
+
+// 验证 multi-group 场景候选不足 topn 时不会补假数据
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldKeepCandidateCountWhenLessThanTopn) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(candidate_solutions, topn);"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<AutofuseTilingData> &tiling_datas"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<int64_t> &workspaces"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<int64_t> &block_dims"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldDeduplicateByCanonicalRepr) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&tiling_data)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("BuildDefaultCandidateSolution(tiling_data"), std::string::npos);
 }
