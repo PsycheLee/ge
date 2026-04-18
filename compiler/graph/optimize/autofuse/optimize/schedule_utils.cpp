@@ -13,6 +13,7 @@
 #include <stack>
 #include <queue>
 #include <optional>
+#include <sstream>
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
@@ -264,6 +265,223 @@ bool ScheduleUtils::IsStaticGraph(const ge::AscGraph &graph) {
     }
   }
   GELOGD("Graph[%s] is static", graph.GetName().c_str());
+  return true;
+}
+
+namespace {
+// 公共逻辑：检查单个reduce节点是否满足norm-like条件
+bool CheckReduceNodeNormLike(const ge::AscNodePtr &asc_node) {
+  constexpr int64_t kThresholdTR = 2048;  // R轴大小阈值
+  constexpr int64_t kThresholdTA = 128;     // A轴大小阈值
+
+  GELOGD("Found reduce node: %s", asc_node->GetNamePtr());
+
+  // 检查reduce节点的输入tensor是否为空
+  if (asc_node->inputs().empty()) {
+    GELOGW("Reduce node %s has no inputs (inputs.Size()=%u)",
+           asc_node->GetNamePtr(), asc_node->inputs.Size());
+    return false;
+  }
+
+  // 检查reduce节点是否有输出
+  if (asc_node->outputs().empty()) {
+    GELOGW("Reduce node %s has no outputs", asc_node->GetNamePtr());
+    return false;
+  }
+
+  // 获取reduce节点的输出tensor属性
+  const auto &output = asc_node->outputs[0];
+
+  // 先检查原始inputs的信息（用于调试）
+  GELOGD("Reduce node %s: inputs.Size()=%u, inputs[0].attr.repeats.size()=%zu, outputs[0].attr.repeats.size()=%zu",
+         asc_node->GetNamePtr(),
+         asc_node->inputs.Size(),
+         asc_node->inputs[0].attr.repeats.size(),
+         output.attr.repeats.size());
+
+  // 声明属性指针，用于存储找到的输入tensor属性
+  const ge::AscTensorAttr *input_attr_ptr = nullptr;
+
+  // 向前遍历，直到找到Load节点或有有效tensor属性的节点
+  // 停止条件: 找到有效属性 OR 找到Load节点（满足任一即停止）
+  ge::OutDataAnchor *current_out_anchor = nullptr;
+
+  if (asc_node->GetAllInDataAnchorsSize() > 0) {
+    auto in_data_anchor = asc_node->GetInDataAnchor(0);
+    GE_CHECK_NOTNULL(in_data_anchor);
+    current_out_anchor = in_data_anchor->GetPeerOutAnchor();
+  }
+
+  int traverse_depth = 0;
+  const int max_traverse_depth = 100;  // 防止无限循环
+
+  while (current_out_anchor != nullptr && traverse_depth < max_traverse_depth) {
+    traverse_depth++;
+
+    // 尝试从当前OutDataAnchor获取tensor属性
+    auto current_tensor_attr = ge::AscTensorAttr::GetTensorAttrPtr(*current_out_anchor);
+
+    // 检查当前节点类型
+    auto current_node = std::dynamic_pointer_cast<ge::AscNode>(current_out_anchor->GetOwnerNode());
+    bool is_load = (current_node != nullptr && optimize::ScheduleUtils::IsLoad(current_node));
+    bool has_valid_attr = (current_tensor_attr != nullptr && !current_tensor_attr->repeats.empty());
+
+    if (current_node != nullptr) {
+      auto current_out_index = static_cast<uint32_t>(current_out_anchor->GetIdx());
+      GELOGD("Reduce node %s: traverse to pre_node %s (depth=%d, output_index=%u), is_load=%d, has_valid_attr=%d",
+             asc_node->GetNamePtr(),
+             current_node->GetNamePtr(), traverse_depth, current_out_index,
+             is_load, has_valid_attr);
+    }
+
+    // 判断是否停止遍历：找到有效属性 OR 找到Load节点
+    if (has_valid_attr || is_load) {
+      if (has_valid_attr) {
+        // 找到有效属性，使用它
+        GELOGI("Reduce node %s: found valid tensor attr at %s (depth=%d, is_load=%d, repeats.size=%zu)",
+               asc_node->GetNamePtr(), current_node->GetNamePtr(),
+               traverse_depth, is_load, current_tensor_attr->repeats.size());
+        input_attr_ptr = current_tensor_attr;
+      } else {
+        // 找到Load节点但属性无效
+        GELOGW("Reduce node %s: found Load node %s but attr is invalid (depth=%d)",
+               asc_node->GetNamePtr(), current_node->GetNamePtr(), traverse_depth);
+      }
+      break;  // 满足任一条件即停止
+    }
+
+    // 继续向前遍历
+    if (current_node != nullptr && current_node->GetAllInDataAnchorsSize() > 0) {
+      auto next_in_anchor = current_node->GetInDataAnchor(0);
+      if (next_in_anchor != nullptr) {
+        current_out_anchor = next_in_anchor->GetPeerOutAnchor();
+      } else {
+        GELOGD("Reduce node %s: cannot go further back from %s (depth=%d)",
+               asc_node->GetNamePtr(), current_node->GetNamePtr(), traverse_depth);
+        break;
+      }
+    } else {
+      GELOGD("Reduce node %s: reached start of graph at depth=%d",
+             asc_node->GetNamePtr(), traverse_depth);
+      break;
+    }
+  }
+
+  // 如果没有找到Load节点，使用当前节点的inputs的属性
+  if (input_attr_ptr == nullptr) {
+    if (asc_node->inputs[0].attr.repeats.empty()) {
+      GELOGE("Reduce node %s: cannot find Load node after traversing %d nodes, and node->inputs[0].attr.repeats is also empty",
+             asc_node->GetNamePtr(), traverse_depth);
+      return false;
+    }
+    GELOGW("Reduce node %s: fallback to use node->inputs[0] attr (repeats.size=%zu)",
+           asc_node->GetNamePtr(), asc_node->inputs[0].attr.repeats.size());
+    input_attr_ptr = &(asc_node->inputs[0].attr);
+  }
+
+  // 再次检查input属性是否为空
+  if (input_attr_ptr->repeats.empty()) {
+    GELOGE("Reduce node %s: input_attr_ptr->repeats is empty", asc_node->GetNamePtr());
+    return false;
+  }
+
+  // 检查repeats大小是否匹配
+  if (input_attr_ptr->repeats.size() != output.attr.repeats.size()) {
+    // 打印input和output的repeats详细信息
+    std::stringstream input_ss;
+    input_ss << "[";
+    for (size_t i = 0; i < input_attr_ptr->repeats.size(); ++i) {
+      if (i > 0) input_ss << ", ";
+      input_ss << input_attr_ptr->repeats[i].Str().get();
+    }
+    input_ss << "]";
+
+    std::stringstream output_ss;
+    output_ss << "[";
+    for (size_t i = 0; i < output.attr.repeats.size(); ++i) {
+      if (i > 0) output_ss << ", ";
+      output_ss << output.attr.repeats[i].Str().get();
+    }
+    output_ss << "]";
+
+    GELOGI("Reduce node %s: input repeats size(%zu) != output repeats size(%zu), not norm-like reduce. "
+           "Input repeats: %s, Output repeats: %s",
+           asc_node->GetNamePtr(),
+           input_attr_ptr->repeats.size(), output.attr.repeats.size(),
+           input_ss.str().c_str(), output_ss.str().c_str());
+    return false;  // 维度不匹配，不满足 norm-like 条件
+  }
+
+  // 计算R轴和A轴的大小
+  int64_t r_axis_total_size = 1;  // R轴总大小（所有reduce轴大小的乘积）
+  int64_t a_axis_total_size = 1;  // A轴总大小（所有保留轴大小的乘积）
+
+  for (size_t i = 0; i < input_attr_ptr->repeats.size(); ++i) {
+    // 获取输入和输出对应轴的大小
+    if (!input_attr_ptr->repeats[i].IsConstExpr() || !output.attr.repeats[i].IsConstExpr()) {
+      GELOGW("Non-const expression found in repeats, skip");
+      continue;
+    }
+
+    int64_t input_size = 0;
+    int64_t output_size = 0;
+    if (!input_attr_ptr->repeats[i].GetConstValue(input_size) || !output.attr.repeats[i].GetConstValue(output_size)) {
+      GELOGW("Failed to get const value from repeats, skip axis %zu", i);
+      continue;
+    }
+
+    // 判断是否为R轴：输入大小 > 输出大小（被reduce了）
+    if (input_size > output_size) {
+      // 这是R轴，累乘R轴大小
+      r_axis_total_size *= input_size;
+      GELOGD("Axis %zu is reduce axis: input_size=%ld, output_size=%ld, r_total=%ld",
+             i, input_size, output_size, r_axis_total_size);
+    } else {
+      // 这是A轴（保留轴），累乘输出大小
+      a_axis_total_size *= output_size;
+      GELOGD("Axis %zu is keep axis: input_size=%ld, output_size=%ld, a_total=%ld",
+             i, input_size, output_size, a_axis_total_size);
+    }
+  }
+
+  // 检查R轴和A轴大小条件
+  if (r_axis_total_size > kThresholdTR) {
+    GELOGI("Reduce node %s: R axis total size %ld exceeds threshold %ld, return false",
+           asc_node->GetNamePtr(), r_axis_total_size, kThresholdTR);
+    return false;
+  }
+
+  if (a_axis_total_size < kThresholdTA) {
+    GELOGI("Reduce node %s: A axis total size %ld is less than threshold %ld, return false",
+           asc_node->GetNamePtr(), a_axis_total_size, kThresholdTA);
+    return false;
+  }
+
+  GELOGI("Reduce node %s passed check: R_axis=%ld (threshold=%ld), A_axis=%ld (threshold=%ld)",
+         asc_node->GetNamePtr(), r_axis_total_size, kThresholdTR, a_axis_total_size, kThresholdTA);
+  return true;
+}
+}  // namespace
+
+bool ScheduleUtils::IsNormLikeReduceGraph(const ge::AscGraph &graph) {
+  // 检查是否是静态shape
+  if (!IsStaticGraph(graph)) {
+    GELOGI("AscGraph is not static shape, return false for IsNormLikeReduceGraph");
+    return false;
+  }
+
+  // 遍历图查找reduce节点
+  for (const auto &asc_node : graph.GetAllNodes()) {
+    if (!IsReduce(asc_node)) {
+      continue;
+    }
+
+    if (!CheckReduceNodeNormLike(asc_node)) {
+      return false;
+    }
+  }
+
+  GELOGD("AscGraph passed IsNormLikeReduceGraph check");
   return true;
 }
 
