@@ -629,8 +629,7 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
     if (pre_node_is_reduction_ &&
       !CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.graph_axis,
                   cur_axis_info.graph_size, node1_map_, node2_map_, temp_node1_map, temp_node2_map)) {
-        GELOGI_IF(open_log_, "pre node is reduction, graph sched axis can't map, can't fuse.");
-        return FAILED;
+        GELOGI_IF(open_log_, "pre node is reduction, only allow norm like fuse.");
     }
   } else {
     // 2. graph1 store节点和graph2轴能直接映射
