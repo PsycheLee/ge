@@ -267,6 +267,113 @@ bool ScheduleUtils::IsStaticGraph(const ge::AscGraph &graph) {
   return true;
 }
 
+bool ScheduleUtils::IfNormLikeReduce(const ge::NodePtr &node) {
+  // 定义阈值
+  constexpr int64_t kThresholdTR = 65536;  // R轴大小阈值
+  constexpr int64_t kThresholdTA = 16;     // A轴大小阈值
+
+  // 检查node是否是AscBackend类型
+  if (!ge::ops::IsOps<ge::ascir_op::FusedAscBackend>(node)) {
+    GELOGD("Node is not FusedAscBackend type");
+    return true;
+  }
+
+  // 获取节点的AscGraph
+  auto asc_graph = ge::BackendUtils::GetNodeFusedAscGraph(node);
+
+  if (!asc_graph) {
+    GELOGD("Failed to get AscGraph for node");
+    return true;
+  }
+
+  // 检查是否是静态shape
+  if (!IsStaticGraph(*asc_graph)) {
+    GELOGI("Node is not static shape, return false for IfNormLikeReduce");
+    return false;
+  }
+
+  // 遍历AscGraph查找reduce节点
+  for (const auto &asc_node : asc_graph->GetAllNodes()) {
+    if (!IsReduce(asc_node)) {
+      continue;
+    }
+
+    GELOGD("Found reduce node: %s", asc_node->GetNamePtr());
+
+    // 检查reduce节点是否有输入
+    if (asc_node->inputs().empty()) {
+      GELOGW("Reduce node %s has no inputs", asc_node->GetNamePtr());
+      continue;
+    }
+
+    // 获取reduce节点的输入tensor属性
+    const auto &input = asc_node->inputs[0];
+
+    // 检查输入是否有output（reduce节点的输出）
+    if (asc_node->outputs().empty()) {
+      GELOGW("Reduce node %s has no outputs", asc_node->GetNamePtr());
+      continue;
+    }
+
+    // 获取reduce节点的输出tensor属性
+    const auto &output = asc_node->outputs[0];
+
+    // 检查repeats大小是否匹配
+    if (input.attr.repeats.size() != output.attr.repeats.size()) {
+      GELOGW("Input and output repeat sizes do not match for reduce node %s",
+             asc_node->GetNamePtr());
+      continue;
+    }
+
+    // 计算R轴和A轴的大小
+    int64_t r_axis_total_size = 1;  // R轴总大小（所有reduce轴大小的乘积）
+    int64_t a_axis_total_size = 1;  // A轴总大小（所有保留轴大小的乘积）
+
+    for (size_t i = 0; i < input.attr.repeats.size(); ++i) {
+      // 获取输入和输出对应轴的大小
+      if (!input.attr.repeats[i].IsConstExpr() || !output.attr.repeats[i].IsConstExpr()) {
+        GELOGW("Non-const expression found in repeats, skip");
+        continue;
+      }
+
+      int64_t input_size = input.attr.repeats[i].GetConstIntValue();
+      int64_t output_size = output.attr.repeats[i].GetConstIntValue();
+
+      // 判断是否为R轴：输入大小 > 输出大小（被reduce了）
+      if (input_size > output_size) {
+        // 这是R轴，累乘R轴大小
+        r_axis_total_size *= input_size;
+        GELOGD("Axis %zu is reduce axis: input_size=%ld, output_size=%ld, r_total=%ld",
+               i, input_size, output_size, r_axis_total_size);
+      } else {
+        // 这是A轴（保留轴），累乘输出大小
+        a_axis_total_size *= output_size;
+        GELOGD("Axis %zu is keep axis: input_size=%ld, output_size=%ld, a_total=%ld",
+               i, input_size, output_size, a_axis_total_size);
+      }
+    }
+
+    // 检查R轴和A轴大小条件
+    if (r_axis_total_size > kThresholdTR) {
+      GELOGI("Reduce node %s: R axis total size %ld exceeds threshold %ld, return false",
+             asc_node->GetNamePtr(), r_axis_total_size, kThresholdTR);
+      return false;
+    }
+
+    if (a_axis_total_size < kThresholdTA) {
+      GELOGI("Reduce node %s: A axis total size %ld is less than threshold %ld, return false",
+             asc_node->GetNamePtr(), a_axis_total_size, kThresholdTA);
+      return false;
+    }
+
+    GELOGI("Reduce node %s passed check: R_axis=%ld (threshold=%ld), A_axis=%ld (threshold=%ld)",
+           asc_node->GetNamePtr(), r_axis_total_size, kThresholdTR, a_axis_total_size, kThresholdTA);
+  }
+
+  GELOGD("Node passed IfNormLikeReduce check");
+  return true;
+}
+
 
 Status ScheduleUtils::GetNonBrcInputTensor(const ascir::NodeView &node, const size_t index,
                                            std::unique_ptr<ge::AscTensor> &tensor) {
