@@ -97,6 +97,28 @@ TEST_F(E2EBackendInductorTopnCode, GenerateTopnSolutionsTopnOneShouldKeepDefault
   EXPECT_NE(configs[0].at("topn_status"), "default_only_not_implemented_yet");
 }
 
+TEST_F(E2EBackendInductorTopnCode, GenerateTopnSolutionsShouldKeepDefaultAtIndexZeroAndNotPadCandidates) {
+  ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
+  std::vector<std::map<std::string, std::string>> configs;
+  std::vector<AutofuseTilingData> tiling_datas;
+  std::vector<int64_t> workspaces;
+  std::vector<int64_t> block_dims;
+
+  constexpr int64_t requested_topn = 8;
+  EXPECT_EQ(GenerateTopnSolutions(32, 16, 16, configs, requested_topn, tiling_datas, workspaces, block_dims, &res_limit), 0);
+  ASSERT_FALSE(configs.empty());
+  ASSERT_EQ(configs.size(), tiling_datas.size());
+  ASSERT_EQ(configs.size(), workspaces.size());
+  ASSERT_EQ(configs.size(), block_dims.size());
+  EXPECT_LE(static_cast<int64_t>(configs.size()), requested_topn);
+  EXPECT_EQ(configs[0].at("is_default"), "true");
+  EXPECT_EQ(configs[0].at("topn_status"), "topn_enumerated");
+  EXPECT_TRUE(configs[0].count("group_case_id_0") > 0);
+  for (size_t i = 1; i < configs.size(); ++i) {
+    EXPECT_EQ(configs[i].at("is_default"), "false");
+  }
+}
+
 TEST_F(E2EBackendInductorTopnCode, AutofuseTilingReturnsBlockDimAndWorkspace) {
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
   AutofuseTilingData tiling_data;

@@ -1479,16 +1479,31 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainStableTopnStatusSemanti
   EXPECT_EQ(tiling_impl.find("default_only_not_implemented_yet"), std::string::npos);
 }
 
-TEST_F(TestCodegenTiling, MultiGroupInductorTopnShouldDisableEarlyStopAndUseRealCandidateSemantics) {
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldKeepCandidateCountWhenLessThanTopn) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto res = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("std::vector<CandidateSolution> enumerated_candidate_solutions;"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("optiling::GetTiling(tiling_data, -1, nullptr, &enumerated_candidate_solutions)"),
-            std::string::npos);
-  EXPECT_EQ(tiling_impl.find("for (int64_t tiling_case_id = 0; tiling_case_id < tiling_key_count; ++tiling_case_id)"),
-            std::string::npos);
-  EXPECT_EQ(tiling_impl.find("CollectCandidateSolution(candidate_solutions, candidate_tiling, static_cast<int64_t>(candidate_workspace), static_cast<int64_t>(candidate_block_dim), 0.0, 0.0, 0.0"),
-            std::string::npos);
+  EXPECT_NE(tiling_impl.find("if (topn > 0 && static_cast<int64_t>(solutions.size()) > topn) {"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("solutions.resize(static_cast<size_t>(topn));"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("solutions.resize(static_cast<size_t>(topn),"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldDeduplicateByCanonicalRepr) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("seen.insert(GetCandidateSolutionReprKey(solution)).second"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("seen.insert(solution.canonical_repr).second"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldKeepDefaultSolutionAtIndexZeroAfterTopnSelection) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("ordered_solutions.push_back(candidate);"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("if (candidate.is_default) {"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("if (!candidate.is_default) {"), std::string::npos);
 }
