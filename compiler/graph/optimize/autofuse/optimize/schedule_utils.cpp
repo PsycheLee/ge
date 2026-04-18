@@ -13,6 +13,7 @@
 #include <stack>
 #include <queue>
 #include <optional>
+#include <sstream>
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
@@ -264,6 +265,135 @@ bool ScheduleUtils::IsStaticGraph(const ge::AscGraph &graph) {
     }
   }
   GELOGD("Graph[%s] is static", graph.GetName().c_str());
+  return true;
+}
+
+namespace {
+// 计算R轴和A轴的总大小
+// 参数: input_attr - 输入tensor属性, output_attr - 输出tensor属性
+//       r_axis_total_size - 输出参数，R轴总大小（所有reduce轴大小的乘积）
+//       a_axis_total_size - 输出参数，A轴总大小（所有保留轴大小的乘积）
+// 返回: true-计算成功, false-计算失败（非静态shape）
+static bool CalculateRAxisTotalSize(const ge::AscTensorAttr &input_attr,
+                                     const ge::AscTensorAttr &output_attr,
+                                     int64_t &r_axis_total_size,
+                                     int64_t &a_axis_total_size) {
+  r_axis_total_size = 1;
+  a_axis_total_size = 1;
+
+  for (size_t i = 0; i < input_attr.repeats.size(); ++i) {
+    // 获取输入和输出对应轴的大小
+    if (!input_attr.repeats[i].IsConstExpr() || !output_attr.repeats[i].IsConstExpr()) {
+      return false;
+    }
+
+    int64_t input_size = 0;
+    int64_t output_size = 0;
+    if (!input_attr.repeats[i].GetConstValue(input_size) || !output_attr.repeats[i].GetConstValue(output_size)) {
+      return false;
+    }
+
+    if (input_size > output_size) {
+      r_axis_total_size *= input_size;
+    } else {
+      a_axis_total_size *= output_size;
+    }
+  }
+
+  return true;
+}
+
+// 公共逻辑：检查单个reduce节点是否满足norm-like条件
+bool CheckReduceNodeNormLike(const ge::AscNodePtr &asc_node) {
+  constexpr int64_t kThresholdTR = 2048;  // R轴大小阈值
+  constexpr int64_t kThresholdTA = 128;     // A轴大小阈值
+
+  GELOGD("Found reduce node: %s", asc_node->GetNamePtr());
+
+  if (asc_node->inputs().empty() || asc_node->outputs().empty()) {
+    GELOGW("Reduce node %s has no inputs or outputs", asc_node->GetNamePtr());
+    return false;
+  }
+
+  const ge::AscTensorAttr *input_attr_ptr = nullptr;
+
+  ge::OutDataAnchorPtr current_out_anchor = nullptr;
+  if (asc_node->GetAllInDataAnchorsSize() > 0) {
+    auto in_data_anchor = asc_node->GetInDataAnchor(0);
+    GE_CHECK_NOTNULL(in_data_anchor);
+    current_out_anchor = in_data_anchor->GetPeerOutAnchor();
+  }
+
+  int traverse_depth = 0;
+  const int max_traverse_depth = 100;  // 防止无限循环
+
+  while (current_out_anchor != nullptr && traverse_depth++ < max_traverse_depth) {
+    // 尝试从当前OutDataAnchor获取tensor属性
+    auto current_tensor_attr = ge::AscTensorAttr::GetTensorAttrPtr(*current_out_anchor);
+
+    auto current_node = std::dynamic_pointer_cast<ge::AscNode>(current_out_anchor->GetOwnerNode());
+  
+    bool is_load = (current_node != nullptr && optimize::ScheduleUtils::IsLoad(current_node));
+    bool has_valid_attr = (current_tensor_attr != nullptr && !current_tensor_attr->repeats.empty());
+    if (has_valid_attr || is_load) {
+      if (has_valid_attr) {
+        input_attr_ptr = current_tensor_attr;
+      }
+      break;
+    }
+
+    // 继续向前遍历
+    if (current_node == nullptr || current_node->GetAllInDataAnchorsSize() <= 0 || current_node->GetInDataAnchor(0) == nullptr) {
+      return false;
+    }
+
+    auto next_in_anchor = current_node->GetInDataAnchor(0);
+    current_out_anchor = next_in_anchor->GetPeerOutAnchor();
+  }
+
+  const auto &output = asc_node->outputs[0];
+  if (input_attr_ptr == nullptr || input_attr_ptr->repeats.empty() || input_attr_ptr->repeats.size() != output.attr.repeats.size()) {
+    return false;  // 维度不匹配，不满足 norm-like 条件
+  }
+
+  // 计算R轴和A轴的大小
+  int64_t r_axis_total_size = 1;  // R轴总大小（所有reduce轴大小的乘积）
+  int64_t a_axis_total_size = 1;  // A轴总大小（所有保留轴大小的乘积）
+  if (!CalculateRAxisTotalSize(*input_attr_ptr, output.attr, r_axis_total_size, a_axis_total_size)) {
+    GELOGD("Reduce node %s: failed to calculate R/A axis size (non-const shape)", asc_node->GetNamePtr());
+    return false;
+  }
+
+  // 检查R轴和A轴大小条件
+  if (r_axis_total_size > kThresholdTR || a_axis_total_size < kThresholdTA) {
+    return false;
+  }
+
+  GELOGI("Reduce node %s passed check: R_axis=%ld (threshold=%ld), A_axis=%ld (threshold=%ld)",
+         asc_node->GetNamePtr(), r_axis_total_size, kThresholdTR, a_axis_total_size, kThresholdTA);
+  return true;
+}
+}  // namespace
+
+bool ScheduleUtils::IsNormLikeReduceGraph(const ge::AscGraph &graph) {
+  // 检查是否是静态shape
+  if (!IsStaticGraph(graph)) {
+    GELOGI("AscGraph is not static shape, return false for IsNormLikeReduceGraph");
+    return false;
+  }
+
+  // 遍历图查找reduce节点
+  for (const auto &asc_node : graph.GetAllNodes()) {
+    if (!IsReduce(asc_node)) {
+      continue;
+    }
+
+    if (!CheckReduceNodeNormLike(asc_node)) {
+      return false;
+    }
+  }
+
+  GELOGD("AscGraph passed IsNormLikeReduceGraph check");
   return true;
 }
 
