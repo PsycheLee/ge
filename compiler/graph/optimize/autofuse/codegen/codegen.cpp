@@ -153,7 +153,9 @@ Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
 
 std::string Codegen::GenerateTilingData(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
-  ss << TilingData("Autofuse").Generate(fused_schedule_result);
+  TilingData tiling_data("Autofuse");
+  tiling_data.SetOriginVarNames(fused_schedule_result.origin_vars);
+  ss << tiling_data.Generate(fused_schedule_result);
   return ss.str();
 }
 

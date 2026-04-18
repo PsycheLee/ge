@@ -12,6 +12,7 @@
 #define __CODEGEN_TILING_DATA_H__
 
 #include <string>
+#include <unordered_set>
 
 #include "ascir.h"
 #include "schedule_result.h"
@@ -26,6 +27,7 @@ class TilingData {
   static void GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& q_ids, std::set<int64_t>& b_ids);
   static void GetTmpBufName(const ge::AscGraph& graph, std::set<int64_t>& b_ids);
   static ge::Status GetApiTilingDataName(const ascir::NodeView& node, std::vector<std::string>& api_tiling_data_names);
+  void SetOriginVarNames(const std::vector<ge::Expression> &origin_vars);
  protected:
   std::string class_name;
   std::string kernel_name;
@@ -37,8 +39,8 @@ class TilingData {
   static std::string pgo_perf_struct;
 
   std::string ClassBegin(const std::string& begin_kernel_name, const std::string& begin_class_name) const;
-  std::string DataFieldDefine(ascir::SizeVar &size) const;
-  std::string DataFieldConstDefine(ascir::SizeVar &size);
+  std::string DataFieldDefine(ascir::SizeVar &size, bool is_origin_var = false) const;
+  std::string DataFieldConstDefine(ascir::SizeVar &size, bool is_origin_var = false);
   std::string StructDataFiledDefine(const std::string& type_name, const std::string& filed_name) const;
   std::string ClassEnd() const;
   std::string ClassRegister();
@@ -47,19 +49,24 @@ class TilingData {
                          std::stringstream &ss1, std::stringstream &ss2);
   void AddApiTilingData(const ge::AscGraph &graph, std::stringstream &ss, uint32_t tiling_case_id);
 
-  private:
+ private:
+  std::unordered_set<std::string> origin_var_names_;
   std::string ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
                                             const ascir::NodeView& node);
   void ConstTilingDataFieldPopBack();
 
   std::string GenGenTilingDataFieldConstDefFunc() const;
   std::string GenGenTilingDataFieldConstValueFunc() const;
+  std::string GenGenTilingDataFieldConstDefFunc64() const;
+  std::string GenGenTilingDataFieldConstValueFunc64() const;
   ge::Status ProcessCubeFusionResult(ascir::FusedScheduledResult &schedule_result);
 
    std::string GenTingDataField(std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstDefFunc(const std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstDefFuncSimple(const std::string field_name);
+   std::string GetNameOfGenTilingDataFieldConstDefFuncSimple64(const std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstValueFuncSimple(const std::string field_name);
+   std::string GetNameOfGenTilingDataFieldConstValueFuncSimple64(const std::string field_name);
 
    std::string GenStringReplaceFunc() const;
    std::string GenConstGenResultReplace();
