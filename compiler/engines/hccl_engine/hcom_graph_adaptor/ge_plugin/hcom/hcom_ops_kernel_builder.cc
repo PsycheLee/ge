@@ -452,6 +452,7 @@ HcclResult HcomOpsKernelBuilder::SetSuperKernelScopeAttr(ge::Node &node) {
 }
 
 // 获取SuperKernel算法路径以AIV SuperKernel二进制文件的存放路径
+__attribute__((optimize("O0")))
 HcclResult HcomOpsKernelBuilder::SKGetAlgPath(HcclCMDType opType, std::string &binaryPath) const {
   HCCL_DEBUG("[AIV][SKGetAlgPath] opType[%d] binaryPath[%s]", opType, binaryPath.c_str());
   std::string libPath;
