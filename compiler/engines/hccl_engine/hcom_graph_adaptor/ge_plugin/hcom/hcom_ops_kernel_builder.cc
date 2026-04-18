@@ -248,6 +248,7 @@ HcclCMDType HcomOpsKernelBuilder::GetOpType(const std::string &sCollectiveType) 
 }
 
 // 检查SuperKernel资格以验证算子是否满足SuperKernel处理条件
+__attribute__((optimize("O0")))
 HcclResult HcomOpsKernelBuilder::CheckSuperKernelEligibility(ge::Node &node, const ge::OpDescPtr &opDescPtr,
                                                             std::string &sCollectiveType,
                                                             std::string &superKernelScope, HcclCMDType &opType,
@@ -298,6 +299,7 @@ HcclResult HcomOpsKernelBuilder::CheckSuperKernelEligibility(ge::Node &node, con
   return HCCL_SUCCESS;
 }
 
+__attribute__((optimize("O0")))
 HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrFor950(const ge::OpDescPtr &opDescPtr, HcclCMDType opType,
                                                               HcclDataType dataType, const std::string &algName,
                                                               std::string &funcName, const std::string & binPath) const {
@@ -316,6 +318,7 @@ HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrFor950(const ge::OpD
   return HCCL_SUCCESS;
 }
 
+__attribute__((optimize("O0")))
 HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrForDeter(const ge::OpDescPtr &opDescPtr, HcclCMDType opType,
                                                               const std::string &algName, std::string &funcName,
                                                               const std::string & binPath) const {
@@ -335,6 +338,7 @@ HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrForDeter(const ge::O
 }
 
 // 设置AIV SuperKernel二进制属性
+__attribute__((optimize("O0")))
 HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrs(const ge::OpDescPtr &opDescPtr, HcclCMDType opType,
                                                               HcclDataType dataType, const std::string &algName,
                                                               std::string &funcName) {
@@ -388,6 +392,7 @@ HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrs(const ge::OpDescPt
 }
 
 // 设置SuperKernel Block维度以计算并设置AIV核数（block维度）
+__attribute__((optimize("O0")))
 HcclResult HcomOpsKernelBuilder::SetSuperKernelBlockDim(const ge::OpDescPtr &opDescPtr, const std::string &group,
                                                         HcclCMDType opType, u64 count, void *counts, HcclDataType dataType,
                                                         u32 aivCoreLimit, char *algName, u32 rankSize) const {
@@ -403,6 +408,7 @@ HcclResult HcomOpsKernelBuilder::SetSuperKernelBlockDim(const ge::OpDescPtr &opD
 }
 
 // 设置SuperKernel Scope属性（主入口函数）为支持SuperKernel的算子设置相关属性，包括二进制文件路径、函数名和block维度
+__attribute__((optimize("O0")))
 HcclResult HcomOpsKernelBuilder::SetSuperKernelScopeAttr(ge::Node &node) {
   HCCL_INFO("SPK, start set SuperKernelScopeAttr.");
   std::string superKernelScope;
@@ -452,6 +458,7 @@ HcclResult HcomOpsKernelBuilder::SetSuperKernelScopeAttr(ge::Node &node) {
 }
 
 // 获取SuperKernel算法路径以AIV SuperKernel二进制文件的存放路径
+__attribute__((optimize("O0")))
 HcclResult HcomOpsKernelBuilder::SKGetAlgPath(HcclCMDType opType, std::string &binaryPath) const {
   HCCL_DEBUG("[AIV][SKGetAlgPath] opType[%d] binaryPath[%s]", opType, binaryPath.c_str());
   std::string libPath;
