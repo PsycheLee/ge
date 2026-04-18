@@ -11,6 +11,7 @@
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "common/scope_tracing_recorder.h"
 #include "backend/backend_spec.h"
+#include "backend/backend_utils.h"
 
 namespace optimize {
 std::unique_ptr<BackendSpec> BackendSpec::GetInstance() {
@@ -51,6 +52,10 @@ namespace ge {
   ScopeTracingRecorder::ScopeTracingRecorder([[maybe_unused]] const TracingModule stage,
                                              [[maybe_unused]] const std::vector<std::string> &msgs) {}
   ScopeTracingRecorder::~ScopeTracingRecorder() {}
+  
+  bool BackendUtils::IfNormLikeReduce([[maybe_unused]] const NodePtr &node) {
+    return false;
+  }
 }
 
 extern "C" {
