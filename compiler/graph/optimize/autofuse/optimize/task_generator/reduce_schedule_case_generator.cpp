@@ -216,12 +216,25 @@ Status ReducePartitionCaseGenerator::GeneratorRCoreTask(ascir::HintGraph &optimi
 
 Status ReducePartitionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
                                                    const OptimizerOptions &options) {
-  GE_CHK_STATUS_RET(GeneratorGeneralTask(optimize_graph, tasks));
-  // inductor 流程后融合场景存在workspace计算问题，暂不增加多核模板
-  if (options.graph_type != GraphType::kFusedAscBackend) {
-    GE_CHK_STATUS_RET(GeneratorRCoreTask(optimize_graph, tasks));
+  // 检查optimize_graph是否满足norm-like reduce条件
+  bool is_norm_like_reduce = optimize::ScheduleUtils::IsNormLikeReduceGraph(optimize_graph);
+
+  if (is_norm_like_reduce) {
+    // 满足norm-like reduce条件（R轴<=65536且A轴>=16），仅执行GeneratorAllLoadTask分支
+    GELOGI("Graph %s satisfies norm-like reduce conditions (R_axis<=65536, A_axis>=16), only generate AllLoad tasks",
+           optimize_graph.GetName().c_str());
+    GE_CHK_STATUS_RET(GeneratorAllLoadTask(optimize_graph, tasks));
+  } else {
+    // 不满足norm-like reduce条件，使用通用任务生成策略
+    GELOGI("Graph %s does not satisfy norm-like reduce conditions, use general task generation strategy",
+           optimize_graph.GetName().c_str());
+    GE_CHK_STATUS_RET(GeneratorGeneralTask(optimize_graph, tasks));
+
+    // inductor 流程后融合场景存在workspace计算问题，暂不增加多核模板
+    if (options.graph_type != GraphType::kFusedAscBackend) {
+      GE_CHK_STATUS_RET(GeneratorRCoreTask(optimize_graph, tasks));
+    }
   }
-  GE_CHK_STATUS_RET(GeneratorAllLoadTask(optimize_graph, tasks));
   return ge::GRAPH_SUCCESS;
 }
 
