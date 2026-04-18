@@ -62,7 +62,22 @@ TEST_F(E2EBackendInductorTopnCode, GenerateTopnSolutionsReturnsConfigs) {
   EXPECT_TRUE(configs[0].count("workspace") > 0);
   EXPECT_TRUE(configs[0].count("tiling_key") > 0);
   EXPECT_EQ(configs[0].at("group_case_id_0"), configs[0].at("tiling_key"));
-  EXPECT_FALSE(GetTilingRepr(&tiling_datas[0]).empty());
+  const auto repr = GetTilingRepr(&tiling_datas[0]);
+  EXPECT_FALSE(repr.empty());
+  EXPECT_EQ(configs[0].at("canonical_repr"), repr);
+  EXPECT_EQ(configs[0].at("canonical_repr"), std::string("AutofuseTilingData{") +
+                                                   ".block_dim=" + configs[0].at("block_dim") +
+                                                   ",.corenum=48,.ub_size=196608,.hbm_size=0,.workspace1=" +
+                                                   configs[0].at("workspace") + ",.tiling_key=" +
+                                                   configs[0].at("tiling_key") + "}");
+  EXPECT_EQ(configs[0].at("topn_status"), "topn_enumerated");
+  EXPECT_EQ(configs[0].at("tiling_case_score"), "0.000000");
+  EXPECT_EQ(configs[0].at("schedule_result_score"), "0.000000");
+  EXPECT_EQ(configs[0].at("modeled_perf"), "0.000000");
+  ASSERT_GE(configs.size(), 2U);
+  EXPECT_EQ(configs[1].at("is_default"), "false");
+  EXPECT_NE(configs[1].at("tiling_case_score"), "0.000000");
+  EXPECT_NE(configs[1].at("modeled_perf"), "0.000000");
 }
 
 TEST_F(E2EBackendInductorTopnCode, GenerateTopnSolutionsTopnOneShouldKeepDefaultOnlyConfig) {

@@ -16,6 +16,7 @@ std::string TopnSolutionGenerator::GenCandidateSolutionStruct() {
   std::stringstream ss;
   ss << "struct CandidateSolution {" << std::endl;
   ss << "  AutofuseTilingData tiling_data;" << std::endl;
+  ss << "  std::string canonical_repr;" << std::endl;
   ss << "  int64_t workspace = 0;" << std::endl;
   ss << "  int64_t block_dim = 0;" << std::endl;
   ss << "  double tiling_case_score = 0;" << std::endl;
@@ -25,7 +26,6 @@ std::string TopnSolutionGenerator::GenCandidateSolutionStruct() {
   ss << "  uint32_t asc_graph_id = 0;" << std::endl;
   ss << "  uint32_t impl_graph_id = 0;" << std::endl;
   ss << "  std::vector<int64_t> group_case_ids;" << std::endl;
-  ss << "  std::string canonical_repr;" << std::endl;
   ss << "};" << std::endl;
   return ss.str();
 }

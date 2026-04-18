@@ -69,6 +69,8 @@ bool CompileCode(const std::string &code){
 }
 }
 
+static ascir::FusedScheduledResult GenMultiGroupFusedScheduleResult();
+
 class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
   public:
   void SetUp() override {
@@ -897,12 +899,61 @@ TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldContainStableFie
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("std::string GetTilingRepr(const AutofuseTilingData *tiling_data)"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \".block_dim=\""), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.corenum=\""), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.ub_size=\""), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.hbm_size=\""), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.graph0_tiling_key=\""), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr is the only canonical repr export of AutofuseTilingData in the whole system."),
+            std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \".block_dim=\" << tiling_data->get_block_dim();"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.corenum=\" << tiling_data->get_corenum();"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.ub_size=\" << tiling_data->get_ub_size();"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.hbm_size=\" << tiling_data->get_hbm_size();"), std::string::npos);
+  EXPECT_TRUE(tiling_impl.find("repr << \",.tiling_key=\" << tiling_data->get_tiling_key();") != std::string::npos ||
+              tiling_impl.find("repr << \",.graph0_tiling_key=\" << tiling_data->get_graph0_tiling_key();") != std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldKeepWorkspaceBeforeSymbols) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s1"), ge::Symbol("s0")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  size_t tiling_key_pos = tiling_impl.find("repr << \",.tiling_key=\" << tiling_data->get_tiling_key();");
+  if (tiling_key_pos == std::string::npos) {
+    tiling_key_pos = tiling_impl.find("repr << \",.graph0_tiling_key=\" << tiling_data->get_graph0_tiling_key();");
+  }
+  const auto workspace_pos = tiling_impl.find("repr << \",.workspace");
+  const auto symbol_block_pos = tiling_impl.find("std::vector<std::string> symbol_names;");
+  ASSERT_NE(tiling_key_pos, std::string::npos);
+  ASSERT_NE(symbol_block_pos, std::string::npos);
+  if (workspace_pos != std::string::npos) {
+    EXPECT_LT(tiling_key_pos, workspace_pos);
+    EXPECT_LT(workspace_pos, symbol_block_pos);
+  } else {
+    EXPECT_LT(tiling_key_pos, symbol_block_pos);
+  }
+  EXPECT_NE(tiling_impl.find("std::sort(symbol_names.begin(), symbol_names.end());"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldUseGraphLevelTilingKeysForMultiGroup) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("repr << \",.graph0_tiling_key=\" << tiling_data->get_graph0_tiling_key();"),
+            std::string::npos);
+  EXPECT_EQ(tiling_impl.find("repr << \",.tiling_key=\" << tiling_data->get_tiling_key();"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldKeepZeroValuedStableFields) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("repr << \".block_dim=\" << tiling_data->get_block_dim();"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.corenum=\" << tiling_data->get_corenum();"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.ub_size=\" << tiling_data->get_ub_size();"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("repr << \",.hbm_size=\" << tiling_data->get_hbm_size();"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (tiling_data->get_block_dim() != 0)"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (tiling_data->get_corenum() != 0)"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (tiling_data->get_ub_size() != 0)"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (tiling_data->get_hbm_size() != 0)"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMetadataOutput) {
@@ -946,6 +997,19 @@ TEST_F(TestCodegenTiling, GenerateForInductorTopnOneShouldUseDefaultOnlyStatusAn
   EXPECT_NE(tiling_impl.find("tiling_datas.push_back(candidate.tiling_data);"), std::string::npos);
   EXPECT_NE(tiling_impl.find("workspaces.push_back(candidate.workspace);"), std::string::npos);
   EXPECT_NE(tiling_impl.find("block_dims.push_back(candidate.block_dim);"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorTopnShouldUseRealMetadataInsteadOfZeroPlaceholders) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_EQ(tiling_impl.find("CollectCandidateSolution(candidate_solutions, candidate_tiling, static_cast<int64_t>(candidate_workspace), static_cast<int64_t>(candidate_block_dim), 0.0, 0.0, 0.0"),
+            std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<CandidateSolution> enumerated_candidate_solutions;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("optiling::GetTiling(tiling_data, -1, nullptr, &enumerated_candidate_solutions)"),
+            std::string::npos);
+  EXPECT_NE(tiling_impl.find("AppendCandidateSolution(candidate_solutions, candidate);"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, TestPGOSearchTensorMallocDef) {
@@ -1397,7 +1461,8 @@ TEST_F(TestCodegenTiling, MultiGroupInductorCandidateShouldContainGroupCaseIds) 
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("default_candidate.group_case_ids.push_back"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("latest_candidate.group_case_ids.push_back"), std::string::npos);
+  EXPECT_TRUE(tiling_impl.find("latest_candidate.group_case_ids.push_back") != std::string::npos ||
+              tiling_impl.find("candidate.group_case_ids.push_back") != std::string::npos);
 }
 
 // 验证 inductor 场景 topn 状态字段值属于约定枚举，且默认解固定在下标 0
@@ -1412,4 +1477,18 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainStableTopnStatusSemanti
   EXPECT_NE(tiling_impl.find("topn_status = (topn == 1) ? \"default_only\" : \"topn_enumerated\";"), std::string::npos);
   EXPECT_NE(tiling_impl.find("std::string topn_status = \"topn_candidate\";"), std::string::npos);
   EXPECT_EQ(tiling_impl.find("default_only_not_implemented_yet"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupInductorTopnShouldDisableEarlyStopAndUseRealCandidateSemantics) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("std::vector<CandidateSolution> enumerated_candidate_solutions;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("optiling::GetTiling(tiling_data, -1, nullptr, &enumerated_candidate_solutions)"),
+            std::string::npos);
+  EXPECT_EQ(tiling_impl.find("for (int64_t tiling_case_id = 0; tiling_case_id < tiling_key_count; ++tiling_case_id)"),
+            std::string::npos);
+  EXPECT_EQ(tiling_impl.find("CollectCandidateSolution(candidate_solutions, candidate_tiling, static_cast<int64_t>(candidate_workspace), static_cast<int64_t>(candidate_block_dim), 0.0, 0.0, 0.0"),
+            std::string::npos);
 }

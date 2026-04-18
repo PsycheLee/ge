@@ -1372,7 +1372,7 @@ enum class PipeType : uint8_t {
  
  ge::Status TilingCodeGenImpl::GenExternFuncDef() {
    tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                        " &tiling_data, int32_t tiling_case_id = -1, int32_t *out_best_score = nullptr);");
+                        " &tiling_data, int32_t tiling_case_id = -1, int32_t *out_best_score = nullptr, std::vector<CandidateSolution> *candidate_solutions = nullptr);");
    return ge::SUCCESS;
  }
 
@@ -2637,6 +2637,8 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");
    GE_ASSERT_SUCCESS(GenCollectDefaultCandidateSolution(), "Generate default candidate collection helper failed.");
+   tiling_func_.AddLine("thread_local bool g_enable_topn_search = false;");
+   tiling_func_.AddLine("thread_local std::vector<CandidateSolution> *g_topn_candidate_solutions = nullptr;");
    // 支持二次Tiling：在第一个namespace optiling中extern声明全局变量（定义在GenTilingTail中）
    // PGO场景不需要此全局变量声明
    if (!config_.enable_autofuse_pgo) {
@@ -3438,6 +3440,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      tiling_func_.AddLine("  }");
      return ge::SUCCESS;
    }
+   tiling_func_.AddLine("  bool enable_topn_search = g_enable_topn_search && (g_topn_candidate_solutions != nullptr);");
    tiling_func_.AddLine("  double group_score = 0.0;");
    tiling_func_.AddLine("  for (int32_t index = 0; index < " + std::to_string(namespace_map.size()) + "; index++) {");
    if (NeedGenScoreFunc(score_funcs_)) {
@@ -3446,20 +3449,21 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      tiling_func_.AddLine("    }");
    }
    tiling_func_.AddLine("    group_score = 0.0;");
-   tiling_func_.AddLine(
-       "    if (kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, "
-       "best_perf, cur_block_dim, group_score)) {");
+   tiling_func_.AddLine("    if (!enable_topn_search && kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, best_perf, cur_block_dim, group_score)) {");
+   tiling_func_.AddLine("      continue;");
+   tiling_func_.AddLine("    }");
+   tiling_func_.AddLine("    if (enable_topn_search && kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, best_perf, cur_block_dim, group_score)) {");
    if (NeedGenScoreFunc(score_funcs_)) {
-    tiling_func_.AddLine(
-        "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
-        "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, static_cast<double>(scores[index]), cur_perf, " +
-        std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
-  } else {
-    tiling_func_.AddLine(
-        "      CollectCandidateSolution(candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
-        "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, 0.0, cur_perf, " +
-        std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
-  }
+     tiling_func_.AddLine(
+         "      CollectCandidateSolution(*g_topn_candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
+         "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, static_cast<double>(scores[index]), cur_perf, " +
+         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
+   } else {
+     tiling_func_.AddLine(
+         "      CollectCandidateSolution(*g_topn_candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
+         "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, 0.0, cur_perf, " +
+         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
+   }
    tiling_func_.AddLine("    }");
    tiling_func_.AddLine("  }");
    return ge::SUCCESS;
@@ -3848,9 +3852,11 @@ void TilingCodeGenImpl::GenGetTilingFunctionSignature(const std::string &workspa
     return;
   }
   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                       " &tiling_data" + workspace_define + ", int32_t tiling_case_id" + cache_define_func + ", int32_t *out_best_score) {");
+                       " &tiling_data" + workspace_define + ", int32_t tiling_case_id" + cache_define_func +
+                       ", int32_t *out_best_score, std::vector<CandidateSolution> *candidate_solutions) {");
   tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                       " &tiling_data" + workspace_define + ", int32_t tiling_case_id" + cache_define_head + ", int32_t *out_best_score = nullptr);");
+                       " &tiling_data" + workspace_define + ", int32_t tiling_case_id" + cache_define_head +
+                       ", int32_t *out_best_score = nullptr, std::vector<CandidateSolution> *candidate_solutions = nullptr);");
 }
 
 ge::Status TilingCodeGenImpl::GenGetTilingFunctionBody(bool use_cache, bool is_tail, const std::string &cache_used) {
@@ -3859,6 +3865,10 @@ ge::Status TilingCodeGenImpl::GenGetTilingFunctionBody(bool use_cache, bool is_t
 
   // 初始化返回值
   tiling_func_.AddLine("  bool ret = true;");
+  tiling_func_.AddLine("  auto *prev_candidate_solutions = g_topn_candidate_solutions;");
+  tiling_func_.AddLine("  bool prev_enable_topn_search = g_enable_topn_search;");
+  tiling_func_.AddLine("  g_topn_candidate_solutions = candidate_solutions;");
+  tiling_func_.AddLine("  g_enable_topn_search = (candidate_solutions != nullptr);");
 
   // 生成duration begin代码
   GE_ASSERT_SUCCESS(GenDurationCode(true), "Generate duration begin code failed.");
@@ -3882,6 +3892,8 @@ ge::Status TilingCodeGenImpl::GenGetTilingFunctionBody(bool use_cache, bool is_t
   // 生成duration end代码
   GE_ASSERT_SUCCESS(GenDurationCode(false), "Generate duration end code failed.");
 
+  tiling_func_.AddLine("  g_topn_candidate_solutions = prev_candidate_solutions;");
+  tiling_func_.AddLine("  g_enable_topn_search = prev_enable_topn_search;");
   tiling_func_.AddLine("  if (out_best_score != nullptr) { *out_best_score = best_score; }");
   tiling_func_.AddLine("  return ret;");
   tiling_func_.AddLine("}");

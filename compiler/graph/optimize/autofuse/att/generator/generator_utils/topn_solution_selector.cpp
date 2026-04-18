@@ -28,6 +28,10 @@ std::string TopnSolutionSelector::GenCompareCandidateSolutionInGroup() {
 
 std::string TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults() {
   std::stringstream ss;
+  ss << "inline const std::string &GetCandidateSolutionReprKey(const CandidateSolution &candidate) {" << std::endl;
+  ss << "  return candidate.canonical_repr;" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
   ss << "inline bool CompareCandidateSolutionAcrossScheduleResults(const CandidateSolution &lhs, "
         "const CandidateSolution &rhs) {" << std::endl;
   ss << "  if (lhs.is_default != rhs.is_default) {" << std::endl;
@@ -45,7 +49,7 @@ std::string TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResul
   ss << "  if (lhs.impl_graph_id != rhs.impl_graph_id) {" << std::endl;
   ss << "    return lhs.impl_graph_id < rhs.impl_graph_id;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  return lhs.canonical_repr < rhs.canonical_repr;" << std::endl;
+  ss << "  return GetCandidateSolutionReprKey(lhs) < GetCandidateSolutionReprKey(rhs);" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }
@@ -56,7 +60,7 @@ std::string TopnSolutionSelector::GenDeduplicateCandidateSolutions() {
   ss << "  std::unordered_set<std::string> seen;" << std::endl;
   ss << "  std::vector<CandidateSolution> deduplicated;" << std::endl;
   ss << "  for (const auto &solution : solutions) {" << std::endl;
-  ss << "    if (seen.insert(solution.canonical_repr).second) {" << std::endl;
+  ss << "    if (seen.insert(GetCandidateSolutionReprKey(solution)).second) {" << std::endl;
   ss << "      deduplicated.emplace_back(solution);" << std::endl;
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;

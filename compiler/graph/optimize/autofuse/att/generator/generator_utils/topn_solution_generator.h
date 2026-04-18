@@ -18,7 +18,7 @@
 #include "code_printer.h"
 
 namespace att {
-struct CandidateSolution {
+struct CandidateSolutionView {
   std::string tiling_data_expr;
   std::string workspace_expr;
   std::string block_dim_expr;

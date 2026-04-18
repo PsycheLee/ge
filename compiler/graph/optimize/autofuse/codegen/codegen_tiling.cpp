@@ -11,6 +11,7 @@
 #include "codegen_tiling.h"
 #include "codegen_tiling_data.h"
 
+#include <algorithm>
 #include <string>
 #include <cstdlib>
 #include <fstream>
@@ -2145,34 +2146,28 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   }
   ss << "  AppendCandidateSolution(candidate_solutions, default_candidate);" << std::endl;
   ss << "  if (topn > 1) {" << std::endl;
-  ss << "    auto tiling_key_count = static_cast<int64_t>(GetTilingKeyCount());" << std::endl;
-  ss << "    for (int64_t tiling_case_id = 0; tiling_case_id < tiling_key_count; ++tiling_case_id) {" << std::endl;
-  ss << "      if (tiling_case_id == static_cast<int64_t>(tiling_data.get_tiling_key())) {" << std::endl;
+  ss << "    std::vector<CandidateSolution> enumerated_candidate_solutions;" << std::endl;
+  ss << "    if (!optiling::GetTiling(tiling_data, -1, nullptr, &enumerated_candidate_solutions)) {" << std::endl;
+  ss << "      return -1;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    for (auto &candidate : enumerated_candidate_solutions) {" << std::endl;
+  ss << "      if (candidate.is_default) {" << std::endl;
   ss << "        continue;" << std::endl;
   ss << "      }" << std::endl;
-  ss << "      " << tiling << " candidate_tiling;" << std::endl;
-  ss << "      uint32_t candidate_workspace = 0;" << std::endl;
-  ss << "      uint32_t candidate_block_dim = 0;" << std::endl;
-  ss << "      if (AutofuseTilingWithConfig(nullptr, " << pgo_shape_dim.shape_dim_use.str()
-     << "&candidate_tiling, &candidate_workspace, &candidate_block_dim, res_limit, static_cast<int32_t>(tiling_case_id)) != 0) {" << std::endl;
-  ss << "        continue;" << std::endl;
-  ss << "      }" << std::endl;
-  ss << "      CollectCandidateSolution(candidate_solutions, candidate_tiling, static_cast<int64_t>(candidate_workspace), "
-        "static_cast<int64_t>(candidate_block_dim), 0.0, 0.0, 0.0, 0U, 0U, tiling_case_id, GetTilingRepr(&candidate_tiling));" << std::endl;
-  ss << "      auto &latest_candidate = candidate_solutions.back();" << std::endl;
-  ss << "      latest_candidate.group_case_ids.clear();" << std::endl;
+  ss << "      candidate.group_case_ids.clear();" << std::endl;
   if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
-    ss << "      latest_candidate.group_case_ids.push_back(static_cast<int64_t>(candidate_tiling.get_tiling_key()));" << std::endl;
+    ss << "      candidate.group_case_ids.push_back(static_cast<int64_t>(candidate.tiling_data.get_tiling_key()));" << std::endl;
   } else {
     for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
       for (size_t j = 0; j < fused_schedule_result.node_idx_to_scheduled_results[i].size(); ++j) {
         for (size_t k = 0; k < fused_schedule_result.node_idx_to_scheduled_results[i][j].schedule_groups.size(); ++k) {
-          ss << "      latest_candidate.group_case_ids.push_back(static_cast<int64_t>(candidate_tiling.graph" << i
+          ss << "      candidate.group_case_ids.push_back(static_cast<int64_t>(candidate.tiling_data.graph" << i
              << "_result" << j << "_g" << k << "_tiling_data.get_tiling_key()));" << std::endl;
         }
       }
     }
   }
+  ss << "      AppendCandidateSolution(candidate_solutions, candidate);" << std::endl;
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
   ss << "  SelectTopnCandidateSolutions(candidate_solutions, topn);" << std::endl;
@@ -2226,6 +2221,9 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
 std::string TilingLib::GenGetTilingReprFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
                                                         const std::string &tiling) const {
   std::stringstream ss;
+  ss << "// GetTilingRepr is the only canonical repr export of AutofuseTilingData in the whole system." << std::endl;
+  ss << "// All internal dedup, external compile and cache consumers must share this exact protocol." << std::endl;
+  ss << "// Compatibility rule: only append new fields at the tail; never change existing field names, order, delimiters or semantics." << std::endl;
   ss << "std::string GetTilingRepr(const " << tiling << " *tiling_data)" << std::endl;
   ss << "{" << std::endl;
   ss << "  if (tiling_data == nullptr) {" << std::endl;
@@ -2233,10 +2231,20 @@ std::string TilingLib::GenGetTilingReprFuncForInductor(const ascir::FusedSchedul
   ss << "  }" << std::endl;
   ss << "  std::stringstream repr;" << std::endl;
   ss << "  repr << \"AutofuseTilingData{\";" << std::endl;
+  ss << "  // Stable fields." << std::endl;
   ss << "  repr << \".block_dim=\" << tiling_data->get_block_dim();" << std::endl;
   ss << "  repr << \",.corenum=\" << tiling_data->get_corenum();" << std::endl;
   ss << "  repr << \",.ub_size=\" << tiling_data->get_ub_size();" << std::endl;
   ss << "  repr << \",.hbm_size=\" << tiling_data->get_hbm_size();" << std::endl;
+  ss << "  // Workspace fields in ascending tensor id order." << std::endl;
+  std::vector<ascir::TensorId> workspace_ids =
+      ascgen_utils::GetWorkspaceTensorIdListInOneScheduleResult(fused_schedule_result);
+  std::sort(workspace_ids.begin(), workspace_ids.end());
+  for (auto workspace_id : workspace_ids) {
+    ss << "  repr << \",.workspace" << workspace_id << "=\" << tiling_data->get_workspace" << workspace_id
+       << "();" << std::endl;
+  }
+  ss << "  // Graph-level tiling_key fields." << std::endl;
   if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
     ss << "  repr << \",.tiling_key=\" << tiling_data->get_tiling_key();" << std::endl;
   } else {
@@ -2245,16 +2253,28 @@ std::string TilingLib::GenGetTilingReprFuncForInductor(const ascir::FusedSchedul
          << std::endl;
     }
   }
-  for (auto workspace_id : ascgen_utils::GetWorkspaceTensorIdListInOneScheduleResult(fused_schedule_result)) {
-    ss << "  repr << \",.workspace" << workspace_id << "=\" << tiling_data->get_workspace" << workspace_id
-       << "();" << std::endl;
-  }
+  ss << "  // Dynamic shape symbols in lexicographical order." << std::endl;
+  ss << "  std::vector<std::string> symbol_names;" << std::endl;
+  ss << "  symbol_names.reserve(" << fused_schedule_result.origin_vars.size() << ");" << std::endl;
   for (const auto &var : fused_schedule_result.origin_vars) {
     if (!var.IsConstExpr()) {
       std::string var_name = std::string(var.Str().get());
-      ss << "  repr << \",." << var_name << "=\" << tiling_data->get_" << var_name << "();" << std::endl;
+      ss << "  symbol_names.push_back(\"" << var_name << "\");" << std::endl;
     }
   }
+  ss << "  std::sort(symbol_names.begin(), symbol_names.end());" << std::endl;
+  ss << "  for (const auto &symbol_name : symbol_names) {" << std::endl;
+  ss << "    repr << \",.\" << symbol_name << \"=\";" << std::endl;
+  for (const auto &var : fused_schedule_result.origin_vars) {
+    if (!var.IsConstExpr()) {
+      const std::string var_name = std::string(var.Str().get());
+      ss << "    if (symbol_name == \"" << var_name << "\") {" << std::endl;
+      ss << "      repr << tiling_data->get_" << var_name << "();" << std::endl;
+      ss << "      continue;" << std::endl;
+      ss << "    }" << std::endl;
+    }
+  }
+  ss << "  }" << std::endl;
   ss << "  repr << \"}\";" << std::endl;
   ss << "  return repr.str();" << std::endl;
   ss << "}" << std::endl;
