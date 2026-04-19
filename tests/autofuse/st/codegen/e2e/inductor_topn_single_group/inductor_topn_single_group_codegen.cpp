@@ -89,5 +89,7 @@ TEST_F(InductorTopnSingleGroupTest, CodegenContainsGenerateTopnSolutionsAndGetTi
   EXPECT_NE(tiling_impl.find("AutofuseTilingData default_tiling_data;"), std::string::npos);
   EXPECT_NE(tiling_impl.find("std::string default_repr = GetTilingRepr(&default_tiling_data);"), std::string::npos);
   EXPECT_NE(tiling_impl.find("GetTilingRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
+  // ATT search semantics visible in generated code
+  EXPECT_NE(tiling_impl.find("CollectCandidateSolution("), std::string::npos);
 }
 }  // namespace
