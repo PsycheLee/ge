@@ -32,6 +32,8 @@
 #include "graph/utils/type_utils.h"
 #include "backend/backend_spec.h"
 #include "common/ascgraph_info_complete.h"
+#include "att/generator/generator_utils/topn_solution_generator.h"
+#include "att/generator/generator_utils/topn_solution_selector.h"
 
 namespace codegen {
 using optimize::AscGraphInfoComplete;
@@ -214,6 +216,13 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   std::stringstream ss;
   AppendCommonTilingHeaders(ss);
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
+  ss << att::TopnSolutionGenerator::GenCandidateSolutionStruct();
+  ss << att::TopnSolutionGenerator::GenAppendCandidateSolutionFunc();
+  ss << att::TopnSolutionGenerator::GenBuildDefaultCandidateSolutionFunc();
+  ss << att::TopnSolutionSelector::GenCompareCandidateSolutionInGroup();
+  ss << att::TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults();
+  ss << att::TopnSolutionSelector::GenDeduplicateCandidateSolutions();
+  ss << att::TopnSolutionSelector::GenSelectTopnCandidateSolutions();
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   ss << this->GenGetTilingReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   // 生成GenConstTilingData方法

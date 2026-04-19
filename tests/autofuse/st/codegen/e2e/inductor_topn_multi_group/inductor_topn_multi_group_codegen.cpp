@@ -10,10 +10,22 @@ constexpr size_t kKernelFileIndex = 0;
 constexpr size_t kTilingFileIndex = 1;
 constexpr size_t kTilingDataFileIndex = 2;
 constexpr size_t kExpectedKernelSrcCount = 3;
+const char *kTilingHeadFileName = "autofuse_tiling_func_common.h";
 
 const char *kTilingStub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
 #define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
+)";
+
+const char *kOptilingGetTiling4ArgStub = R"(
+namespace optiling {
+static bool GetTiling(AutofuseTilingData &tiling_data, int32_t tilingCaseId, void *, std::vector<CandidateSolution> *candidates) {
+  (void)tiling_data;
+  (void)tilingCaseId;
+  (void)candidates;
+  return true;
+}
+}
 )";
 
 std::vector<std::string> SplitString(const std::string &input, char delimiter) {
@@ -60,12 +72,19 @@ TEST_F(InductorTopnMultiGroupTest, CodegenContainsGenerateTopnSolutionsWithMulti
   std::fstream tiling_file(parts[kTilingFileIndex], std::ios::out);
   std::fstream tiling_data_file(parts[kTilingDataFileIndex], std::ios::out);
   std::fstream kernel_file(parts[kKernelFileIndex], std::ios::out);
+  std::fstream tiling_head_file(kTilingHeadFileName, std::ios::out);
   ASSERT_TRUE(tiling_file.is_open());
   ASSERT_TRUE(tiling_data_file.is_open());
   ASSERT_TRUE(kernel_file.is_open());
-  tiling_file << tiling_impl;
+  ASSERT_TRUE(tiling_head_file.is_open());
+  tiling_file << tiling_impl << std::endl;
+  tiling_file << kOptilingGetTiling4ArgStub;
   tiling_data_file << tiling_files.begin()->second;
   kernel_file << kTilingStub;
+  auto it = tiling_files.find("TilingHead");
+  if (it != tiling_files.end()) {
+    tiling_head_file << it->second;
+  }
 
   EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
   EXPECT_NE(tiling_impl.find("const std::vector<std::map<std::string, std::string>> &input_configs"), std::string::npos);
