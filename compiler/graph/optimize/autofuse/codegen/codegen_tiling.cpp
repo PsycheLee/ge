@@ -2138,9 +2138,8 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
      << "&tiling_data, &workspace_size, &block_dim, res_limit) != 0) {" << std::endl;
   ss << "      return -1;" << std::endl;
   ss << "    }" << std::endl;
-  ss << "    auto canonical_repr = GetTilingRepr(&tiling_data);" << std::endl;
   ss << "    auto default_candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
-        "static_cast<int64_t>(block_dim), canonical_repr);" << std::endl;
+        "static_cast<int64_t>(block_dim));" << std::endl;
   ss << "    default_candidate.group_case_ids.clear();" << std::endl;
   if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
     ss << "    default_candidate.group_case_ids.push_back(static_cast<int64_t>(tiling_data.get_tiling_key()));" << std::endl;

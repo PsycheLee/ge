@@ -1382,7 +1382,7 @@ ge::Status TilingCodeGenImpl::GenCollectDefaultCandidateSolution() {
   tiling_func_.AddLine("void CollectDefaultCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
                       + config_.tiling_data_type_name + " &tiling_data, uint32_t workspace_size, uint32_t block_dim) {");
   tiling_func_.AddLine("  auto candidate = BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
-                      "static_cast<int64_t>(block_dim), GetTilingRepr(&tiling_data));");
+                      "static_cast<int64_t>(block_dim));");
   tiling_func_.AddLine("  candidate.asc_graph_id = 0;");
   tiling_func_.AddLine("  candidate.impl_graph_id = 0;");
   tiling_func_.AddLine("  candidate.group_case_ids.clear();");
@@ -3457,12 +3457,12 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      tiling_func_.AddLine(
          "      CollectCandidateSolution(*g_topn_candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
          "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, static_cast<double>(scores[index]), cur_perf, " +
-         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
+         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id));");
    } else {
      tiling_func_.AddLine(
          "      CollectCandidateSolution(*g_topn_candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
          "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, 0.0, cur_perf, " +
-         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id), GetTilingRepr(&tiling_data));");
+         std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id));");
    }
    tiling_func_.AddLine("    }");
    tiling_func_.AddLine("  }");

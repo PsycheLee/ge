@@ -974,7 +974,7 @@ TEST_F(TestCodegenTiling, GenerateForInductorShouldUseGetTilingReprAsTilingDataV
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("GetTilingRepr(&tiling_data)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorTopnAbiShouldNotEmitOutputConfigsMetadataLogic) {
@@ -1431,14 +1431,15 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainReprAbi) {
   EXPECT_NE(tiling_impl.find("std::string GetTilingRepr(const AutofuseTilingData *tiling_data)"), std::string::npos);
 }
 
-// 验证 multi-group 场景使用 GetTilingRepr 作为 TilingData 校验辅助手段
-TEST_F(TestCodegenTiling, MultiGroupInductorShouldUseCanonicalReprAsValidationAid) {
+// 验证 multi-group 场景 BuildDefaultCandidateSolution 不传 canonical_repr
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldBuildDefaultWithoutCanonicalRepr) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto res = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("auto canonical_repr = GetTilingRepr(&tiling_data);"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("BuildDefaultCandidateSolution(tiling_data"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
+                             "static_cast<int64_t>(block_dim))"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("auto canonical_repr = GetTilingRepr(&tiling_data);"), std::string::npos);
 }
 
 // 验证 multi-group 场景候选补齐 group_case_ids
@@ -1480,7 +1481,7 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldDeduplicateByCanonicalRepr) {
   auto res = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("GetTilingRepr(&tiling_data)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&solution.tiling_data)"), std::string::npos);
   EXPECT_NE(tiling_impl.find("BuildDefaultCandidateSolution(tiling_data"), std::string::npos);
 }
 

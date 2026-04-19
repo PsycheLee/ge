@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
- * CANN Open Software License Agreement Version 2.0 (the "License").
+ * CANN Open Source License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
@@ -28,10 +28,6 @@ std::string TopnSolutionSelector::GenCompareCandidateSolutionInGroup() {
 
 std::string TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults() {
   std::stringstream ss;
-  ss << "inline const std::string &GetCandidateSolutionReprKey(const CandidateSolution &candidate) {" << std::endl;
-  ss << "  return candidate.canonical_repr;" << std::endl;
-  ss << "}" << std::endl;
-  ss << std::endl;
   ss << "inline bool CompareCandidateSolutionAcrossScheduleResults(const CandidateSolution &lhs, "
         "const CandidateSolution &rhs) {" << std::endl;
   ss << "  if (lhs.is_default != rhs.is_default) {" << std::endl;
@@ -49,7 +45,7 @@ std::string TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResul
   ss << "  if (lhs.impl_graph_id != rhs.impl_graph_id) {" << std::endl;
   ss << "    return lhs.impl_graph_id < rhs.impl_graph_id;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  return GetCandidateSolutionReprKey(lhs) < GetCandidateSolutionReprKey(rhs);" << std::endl;
+  ss << "  return GetTilingRepr(&lhs.tiling_data) < GetTilingRepr(&rhs.tiling_data);" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }
@@ -60,9 +56,9 @@ std::string TopnSolutionSelector::GenDeduplicateCandidateSolutions() {
   ss << "  std::unordered_set<std::string> seen;" << std::endl;
   ss << "  std::vector<CandidateSolution> deduplicated;" << std::endl;
   ss << "  for (const auto &solution : solutions) {" << std::endl;
-  ss << "    if (seen.insert(GetCandidateSolutionReprKey(solution)).second) {" << std::endl;
+  ss << "    if (seen.insert(GetTilingRepr(&solution.tiling_data)).second) {" << std::endl;
   ss << "      deduplicated.emplace_back(solution);" << std::endl;
-  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  }" << std::endl;
   ss << "  solutions.swap(deduplicated);" << std::endl;
   ss << "}" << std::endl;

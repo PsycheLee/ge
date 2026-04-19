@@ -16,7 +16,6 @@ std::string TopnSolutionGenerator::GenCandidateSolutionStruct() {
   std::stringstream ss;
   ss << "struct CandidateSolution {" << std::endl;
   ss << "  AutofuseTilingData tiling_data;" << std::endl;
-  ss << "  std::string canonical_repr;" << std::endl;
   ss << "  int64_t workspace = 0;" << std::endl;
   ss << "  int64_t block_dim = 0;" << std::endl;
   ss << "  double tiling_case_score = 0;" << std::endl;
@@ -48,13 +47,12 @@ std::string TopnSolutionGenerator::GenAppendCandidateSolutionFunc() {
 std::string TopnSolutionGenerator::GenBuildDefaultCandidateSolutionFunc() {
   std::stringstream ss;
   ss << "inline CandidateSolution BuildDefaultCandidateSolution(const AutofuseTilingData &tiling_data, "
-        "int64_t workspace, int64_t block_dim, const std::string &canonical_repr) {" << std::endl;
+        "int64_t workspace, int64_t block_dim) {" << std::endl;
   ss << "  CandidateSolution candidate;" << std::endl;
   ss << "  candidate.tiling_data = tiling_data;" << std::endl;
   ss << "  candidate.workspace = workspace;" << std::endl;
   ss << "  candidate.block_dim = block_dim;" << std::endl;
   ss << "  candidate.is_default = true;" << std::endl;
-  ss << "  candidate.canonical_repr = canonical_repr;" << std::endl;
   ss << "  return candidate;" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
@@ -65,8 +63,7 @@ std::string TopnSolutionGenerator::GenCollectCandidateSolutionFunc() {
   ss << "inline void CollectCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
         "const AutofuseTilingData &tiling_data, int64_t workspace, int64_t block_dim, "
         "double tiling_case_score, double schedule_result_score, double modeled_perf, "
-        "uint32_t asc_graph_id, uint32_t impl_graph_id, int64_t group_case_id, "
-        "const std::string &canonical_repr) {" << std::endl;
+        "uint32_t asc_graph_id, uint32_t impl_graph_id, int64_t group_case_id) {" << std::endl;
   ss << "  CandidateSolution candidate;" << std::endl;
   ss << "  candidate.tiling_data = tiling_data;" << std::endl;
   ss << "  candidate.workspace = workspace;" << std::endl;
@@ -78,7 +75,6 @@ std::string TopnSolutionGenerator::GenCollectCandidateSolutionFunc() {
   ss << "  candidate.impl_graph_id = impl_graph_id;" << std::endl;
   ss << "  candidate.group_case_ids.clear();" << std::endl;
   ss << "  candidate.group_case_ids.push_back(group_case_id);" << std::endl;
-  ss << "  candidate.canonical_repr = canonical_repr;" << std::endl;
   ss << "  AppendCandidateSolution(candidate_solutions, candidate);" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
