@@ -92,5 +92,8 @@ TEST_F(InductorTopnMultiGroupTest, CodegenContainsGenerateTopnSolutionsWithMulti
   EXPECT_NE(tiling_impl.find("graph0_result0_g0_tiling_data.get_tiling_key()"), std::string::npos);
   EXPECT_NE(tiling_impl.find("graph0_result0_g1"), std::string::npos);
   EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(candidate_solutions, topn);"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseCollectCandidateSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("candidate.group_case_ids.push_back"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
 }
 }  // namespace

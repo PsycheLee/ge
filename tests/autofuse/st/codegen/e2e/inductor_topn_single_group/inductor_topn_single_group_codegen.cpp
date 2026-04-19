@@ -83,7 +83,11 @@ TEST_F(InductorTopnSingleGroupTest, CodegenContainsGenerateTopnSolutionsAndGetTi
   EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
   EXPECT_NE(tiling_impl.find("const std::vector<std::map<std::string, std::string>> &input_configs"), std::string::npos);
   EXPECT_NE(tiling_impl.find("std::string GetTilingRepr("), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solve_one_config"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("collect_one_config"), std::string::npos);
   EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(candidate_solutions, topn);"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseCollectCandidateSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseTilingData default_tiling_data;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::string default_repr = GetTilingRepr(&default_tiling_data);"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
 }
 }  // namespace

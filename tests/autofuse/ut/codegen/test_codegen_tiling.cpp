@@ -1431,14 +1431,14 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainReprAbi) {
   EXPECT_NE(tiling_impl.find("std::string GetTilingRepr(const AutofuseTilingData *tiling_data)"), std::string::npos);
 }
 
-// 验证 multi-group 场景 BuildDefaultCandidateSolution 不传 canonical_repr
+// 验证 multi-group 场景 AutofuseCollectCandidateSolutions 通过 repr 绑定 default
 TEST_F(TestCodegenTiling, MultiGroupInductorShouldBuildDefaultWithoutCanonicalRepr) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto res = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("BuildDefaultCandidateSolution(tiling_data, static_cast<int64_t>(workspace_size), "
-                             "static_cast<int64_t>(block_dim))"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseCollectCandidateSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
   EXPECT_EQ(tiling_impl.find("auto canonical_repr = GetTilingRepr(&tiling_data);"), std::string::npos);
 }
 
@@ -1448,9 +1448,7 @@ TEST_F(TestCodegenTiling, MultiGroupInductorCandidateShouldContainGroupCaseIds) 
   auto res = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("default_candidate.group_case_ids.push_back"), std::string::npos);
-  EXPECT_TRUE(tiling_impl.find("latest_candidate.group_case_ids.push_back") != std::string::npos ||
-              tiling_impl.find("candidate.group_case_ids.push_back") != std::string::npos);
+  EXPECT_NE(tiling_impl.find("candidate.group_case_ids.push_back"), std::string::npos);
 }
 
 // 验证 multi-group 场景默认解固定在下标 0
@@ -1491,7 +1489,7 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldMergeCandidatesFromInputConfig
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("for (const auto &input_config : input_configs)"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("solve_one_config"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("collect_one_config"), std::string::npos);
   EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(candidate_solutions, topn);"), std::string::npos);
 }
 
@@ -1502,4 +1500,34 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldKeepDefaultSolutionAtIndexZero
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("if (candidate.is_default) {"), std::string::npos);
   EXPECT_NE(tiling_impl.find("ordered_solutions.push_back(candidate);"), std::string::npos);
+}
+
+// ===== Task 1: 固化 score collection 期望 — 新增私有 helper + default repr 绑定 + score 来源 =====
+
+TEST_F(TestCodegenTiling, GenerateForInductorShouldContainPrivateCandidateCollectionHelper) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("int64_t AutofuseCollectCandidateSolutions("), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorShouldBindDefaultCandidateByRepr) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("AutofuseTilingData default_tiling_data;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::string default_repr = GetTilingRepr(&default_tiling_data);"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&tiling_data) == default_repr"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorShouldRecordScoreFieldsFromSearchPath) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("group_score"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("scores[index]"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("cur_perf"), std::string::npos);
 }

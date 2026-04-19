@@ -38,6 +38,7 @@ class TopnSolutionGenerator {
   static std::string GenAppendCandidateSolutionFunc();
   static std::string GenBuildDefaultCandidateSolutionFunc();
   static std::string GenCollectCandidateSolutionFunc();
+  static std::string GenAppendCurrentCandidateSolutionFunc();
   static std::string GenBuildDefaultCandidateCode(const std::string &tiling_var, const std::string &workspace_var,
                                                   const std::string &block_dim_var,
                                                   const std::string &candidate_var);
