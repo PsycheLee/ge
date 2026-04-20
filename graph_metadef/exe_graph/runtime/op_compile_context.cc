@@ -19,7 +19,8 @@ ge::graphStatus OpCompileContext::GetOption(const ge::AscendString &option_key, 
   option = ge::AscendString(option_str.c_str());
   return ret;
 }
-ge::graphStatus OpCompileContext::GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const {
+ge::graphStatus OpCompileContext::GetPlatformInfos(fe::PlatFormInfos &platform_info,
+                                                   fe::OptionalInfos &optional_infos) const {
   const auto res =
       fe::PlatformInfoManager::GeInstance().GetPlatformInfoWithOutSocVersion(platform_info, optional_infos);
   return res;
