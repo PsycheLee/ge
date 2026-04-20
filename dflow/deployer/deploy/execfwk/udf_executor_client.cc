@@ -696,64 +696,24 @@ Status UdfExecutorClient::PreprocessUdfTarPackage(const std::set<std::string> &l
                            "Invalid source tar file path: %s", saved_file.c_str());
     source_tar_list += saved_file + " ";
   }
-  source_tar_list = "(" + source_tar_list.substr(0, source_tar_list.length() - 1UL) + ")";
+  source_tar_list.pop_back();
   GELOGD("Get local udf load path is [%s]", local_udf_load_path.c_str());
 
-  std::string untar_cmd = R"(
-tar_list=)";
-  untar_cmd.append(source_tar_list);
-
-  std::string tar_num_var = R"(
-tar_num=)";
-  untar_cmd.append(tar_num_var);
-  untar_cmd.append(std::to_string(local_udf_saved_path.size()));
-
-  std::string max_size_var = R"(
-max_size=)";
-  untar_cmd.append(max_size_var);
-  untar_cmd.append(std::to_string(kUdfReleasePkgUnpackLimitSize));
-
-  std::string target_path_var = R"(
-target_path=")";
-  untar_cmd.append(target_path_var);
-  untar_cmd.append(model_dir);
-
-  untar_cmd.append(R"("
-function untar() {
-  tar_file=$1
-  dst_path=$2
-  size=`tar -tvf $tar_file | awk '{sum += $3} END {print sum}'`
-  if [ $size -le 0 ]; then
-    return 100
-  elif [ $size -gt $max_size ]; then
-    return 101
-  else
-    tar -zxf $tar_file -C $dst_path > /dev/null 2>&1
-    if [ $? -ne 0 ]; then
-      return 103
-    else
-      return 0
-    fi
-  fi
+  std::string untar_cmd = "files=\"" + source_tar_list + "\"\nmax_size=" +
+                          std::to_string(kUdfReleasePkgUnpackLimitSize) +
+                          "\ntarget_path=\"" + model_dir + "\"\n" + R"(mkdir -p "$target_path"
+untar() {
+  size=$(tar -tvf "$1" | awk '{s+=$3}END{print s}')
+  [ "$size" -le 0 ] && return 100
+  [ "$size" -gt "$max_size" ] && return 101
+  tar -zxf "$1" -C "$2" 2>/dev/null || return 103
 }
-pid_idx=0
-mkdir -p $target_path
-for ((i=0; i<"$tar_num"; i++))
-do
-  untar ${tar_list[i]} $target_path &
-  pids[pid_idx]=$!
-  ((pid_idx++))
-done
-for ((i=0; i<pid_idx; i++))
-do
-  wait ${pids[$i]}
-  ret=$?
-  if [ $ret -ne 0 ];then
-    exit $ret
-  fi
-done
+for f in $files; do untar "$f" "$target_path" & done
+ret=0
+for job in $(jobs -p); do wait $job || ret=$?; done
+[ $ret -ne 0 ] && exit $ret
 chmod -R 750 "$target_path"
-)");
+)";
 
   GE_CHK_STATUS_RET(ProcessUtils::System("/bin/bash << 'EOF'\n" + untar_cmd + "\nEOF"), "Failed to execute cmd[%s].",
                     untar_cmd.c_str());
