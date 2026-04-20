@@ -394,15 +394,6 @@ class PythonFusionPassPybindBridge {
     return callbacks;
   }
 
-  // TTODO: GetPatterns / CallMeetRequirements / CallReplacement 三个方法为
-  // PatternFusionPass 桥接的占位实现，当前代码可编译但尚不可运行，原因：
-  // 1. _bridge.py 尚未提供 get_pass_patterns / call_meet_requirements /
-  //    call_replacement 三个函数，桥接协议待协同设计后实现
-  // 2. Pattern 的 native binding 未就绪，cast<Pattern*> 获取裸指针后交给
-  //    unique_ptr 的所有权语义尚未确定
-  // 3. MatchResult / Graph 跨语言传递使用 uintptr_t，需 native binding
-  //    提供类型安全的 wrapper 后才能确立生命周期约定
-  // 待 Pattern / MatchResult 的 native binding 就绪后完成最终实现。
   Status GetPatterns(PythonBridgeHolder *holder, std::vector<PatternUniqPtr> &patterns) {
     if (holder == nullptr) {
       return FAILED;
@@ -416,10 +407,14 @@ class PythonFusionPassPybindBridge {
     try {
       py::list pattern_list = bridge_module_.attr("get_pass_patterns")(holder->instance_id);
       for (const auto &item : pattern_list) {
-        auto *pattern_ptr = item.cast<Pattern *>();
-        if (pattern_ptr != nullptr) {
-          patterns.emplace_back(pattern_ptr);
+        const auto pattern_handle = item.cast<uintptr_t>();
+        auto *pattern_ptr = reinterpret_cast<Pattern *>(pattern_handle);
+        if (pattern_ptr == nullptr) {
+          GELOGE(FAILED, "Python pattern fusion pass returned empty pattern handle, instance id[%s].",
+                 holder->instance_id.c_str());
+          return FAILED;
         }
+        patterns.emplace_back(pattern_ptr);
       }
       return SUCCESS;
     } catch (const py::error_already_set &err) {
@@ -471,7 +466,8 @@ class PythonFusionPassPybindBridge {
       if (result.is_none()) {
         return FAILED;
       }
-      auto *graph_ptr = result.cast<Graph *>();
+      const auto graph_handle = result.cast<uintptr_t>();
+      auto *graph_ptr = reinterpret_cast<Graph *>(graph_handle);
       if (graph_ptr == nullptr) {
         return FAILED;
       }
