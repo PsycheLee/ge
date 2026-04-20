@@ -993,8 +993,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_EQ(model.Init(), SUCCESS);
     EXPECT_EQ(model.stream_to_task_index_list_.size(), 1); // 单条流
     uint64_t stream = model.stream_to_task_index_list_.begin()->first;
-    EXPECT_EQ(model.stream_to_task_index_list_[stream].size(), 7);
-    // 单条流，hccl所在流上有7个task
+    EXPECT_EQ(model.stream_to_task_index_list_[stream].size(), 7); // 单条流，hccl所在流上有7个task
     model.main_follow_stream_mapping_[stream].push_back(ge::ValueToPtr((2))); // hccl从流
     EXPECT_EQ(model.RecoverModel(), SUCCESS); // 单条流，hccl所在流上有7个task
     runtime_stub.Clear();
@@ -1078,7 +1077,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     model.Assign(ge_model);
     model.SetAiCpuCustFlag(true);
     EXPECT_EQ(model.Init(), SUCCESS);
-    const auto model_bind_streams = RuntimeStub::GetInstance()->model_bind_streams_;
+    const auto model_bind_streams = AclRuntimeStub::GetInstance()->model_bind_streams_;
     EXPECT_EQ(model_bind_streams.size(), model.stream_to_first_task_id_.size());
     ASSERT_TRUE(model_bind_streams.size() > 0U);
     auto pre_stream = model_bind_streams[0];
@@ -2843,6 +2842,34 @@ TEST_F(UtestDavinciModel, LoadWithQueue_HWQ_ReportStatus_succ) {
   queue_param.io_with_tensor_desc = true;
   queue_param.copy_inputs_for_non_zero_copy = true;
   model.SetModelQueueParam(queue_param);
+  EXPECT_EQ(model.LoadWithHardwareQueue(), SUCCESS);
+  rtStreamDestroy(active_stream);
+}
+
+// 覆盖 input_queue_attrs_.size() > 1 分支：多路输入时应发射 RT_DQS_TASK_FRAME_ALIGN
+TEST_F(UtestDavinciModel, LoadWithHardwareQueue_MultiInputQueues_FrameAlignLaunched) {
+  DavinciModel model(0, nullptr);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.is_hw_q_ = true;
+  // 添加两个输入队列，使 size() > 1，触发帧对齐路径
+  QueueAttrs inputQueue1 = {0, 0, 0, 0U};
+  QueueAttrs inputQueue2 = {1, 0, 0, 0U};
+  QueueAttrs outputQueue1 = {2, 0, 0, 0U};
+  model.input_queue_attrs_.emplace_back(inputQueue1);
+  model.input_queue_attrs_.emplace_back(inputQueue2);
+  model.output_queue_attrs_.emplace_back(outputQueue1);
+  rtStream_t active_stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  rtStreamCreate(&active_stream, 0);
+  model.active_stream_list_ = {active_stream};
+  ZeroCopyOffset zero_copy_offset;
+  std::map<uintptr_t, std::vector<uintptr_t>> virtual_addr_out_data;
+  virtual_addr_out_data[0x1111].emplace_back(0x1111111);
+  zero_copy_offset.outside_addrs_.emplace_back(virtual_addr_out_data);
+  // input_data_info_ 索引需小于 input_queue_attrs_.size()（即 < 2）
+  model.input_data_info_[0] = zero_copy_offset;
+  model.input_data_info_[1] = zero_copy_offset;
+  model.output_data_info_[0] = zero_copy_offset;
   EXPECT_EQ(model.LoadWithHardwareQueue(), SUCCESS);
   rtStreamDestroy(active_stream);
 }

@@ -14,8 +14,8 @@ GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关�
 ├── node.py          # Node 类定义
 ├── types.py         # 数据类型定义
 ├── tensor.py        # Tensor 类定义
-|── _attr.py         # 內部属性值类定义
-└── _numeric.py      # 內部数值转换类定义
+├── _attr.py         # 内部属性值类定义
+└── _numeric.py      # 内部数值转换类定义
 ```
 注：下划线开头的为 Python 风格下的对内模块
 
@@ -29,6 +29,7 @@ graph TB
         Tensor[Tensor<br/>张量类]
         DataType[DataType<br/>数据类型枚举]
         Format[Format<br/>格式枚举]
+        Placement[Placement<br/>数据存储位置枚举]
         AttrValue[_AttrValue<br/>属性值类]
     end
     
@@ -53,6 +54,7 @@ graph TB
     Graph -->|"使用"| AttrValue
     Tensor -->|"包含"| DataType
     Tensor -->|"包含"| Format
+    Tensor -->|"包含"| Placement
     Node -->|"使用"| AttrValue
     
     %% Python到C API
@@ -154,6 +156,15 @@ graph TB
 - 与 C++ 中的 `ge::Format` 对应
 - 用于张量形状和格式描述
 
+##### 5. Placement 枚举
+
+**文件位置**: `types.py`
+
+**功能**: 定义 Tensor 数据的存储位置
+
+**关系**:
+- 与 C++ 中的 `ge::Placement` 对应
+- 用于描述数据存放的存储位置
 
 #### 依赖关系
 
@@ -164,7 +175,7 @@ graph TB
 - **外部依赖**:
   - ctypes库
 
-##### 5. Tensor 类
+##### 6. Tensor 类
 
 **文件位置**: `tensor.py`
 
@@ -175,6 +186,11 @@ graph TB
 - `get_format()` - 获取格式
 - `set_data_type(data_type)` - 设置数据类型
 - `get_data_type()` - 获取数据类型
+- `get_shape()` - 获取形状
+- `get_data()` - 获取数据
+- `get_placement()` - 获取数据所在存储位置
+- `to_device()` - 将当前 Tensor 从 Host 移动到 Device
+- `to_host()` - 将当前 Tensor 从 Device 移动到 Host
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄
@@ -183,6 +199,40 @@ graph TB
 **关系**:
 - 通过 `graph_lib` 和 `esb_lib` 调用底层C API
 - 与 `Session` 对象关联
+
+### allocator 模块
+
+#### 目录结构
+```
+allocator/
+├── __init__.py           # 模块初始化文件
+└── allocator.py          # Allocator、MemBlock 定义
+```
+
+#### 类详细说明
+
+##### 1. MemBlock 类
+
+**文件位置**: `allocator.py`
+
+**功能**: 描述由 allocator 管理的一段 Device 内存。
+
+**主要属性**:
+- `addr` - Device 侧地址
+- `size` - 内存大小（字节）
+
+##### 2. Allocator 类
+
+**文件位置**: `allocator.py`
+
+**功能**: 内存分配器抽象基类
+
+**主要方法**:
+- `malloc(size)` - 申请一段 Device 内存，返回 `MemBlock`
+- `free(block)` - 释放 `malloc()` 返回的 `MemBlock`
+
+**关系**:
+- 由 `Session.register_external_allocator()` 注册到指定 stream，在 `Session.run_graph_with_stream_async()` 时使用该 allocator
 
 ### ge_global模块
 #### 目录结构
@@ -262,7 +312,11 @@ save_model("sample", model)
 build_finalize()
 ```
 
+<<<<<<< HEAD
 ### Session模块
+=======
+### Session 模块
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 
 #### 目录结构
 ```
@@ -275,12 +329,16 @@ build_finalize()
 
 **文件位置**: `session.py`
 
-**功能**: 张量数据类
+**功能**: 图编译执行操作接口类
 
 **主要方法**:
 - `__init__()` - 初始化session
 - `add_graph(graph_id, add_graph, options)` - 添加图
+- `remove_graph(graph_id)` - 移除图
 - `run_graph(graph_id, inputs)` - 运行图
+- `register_external_allocator(stream, allocator)` - 为指定 stream 注册外置 allocator
+- `unregister_external_allocator(stream)` - 注销指定 stream 的外置 allocator
+- `run_graph_with_stream_async(graph_id, stream, inputs)` - 在指定 stream 上异步执行图
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄
@@ -300,11 +358,11 @@ from ge.graph.types import DataType, Format
 config = {"ge.exec.deviceId":"2", "ge.graphRunMode":"0"}
 GeApi.ge_initialize(config)
 # 创建session
-session = Session();
+session = Session()
 # 创建Graph
 graph = Graph("test_graph")
 # 设置Graph_id
-graph_id = 0;
+graph_id = 0
 # 添加Graph
 session.add_graph(graph_id,graph)
 # 创建input_tensor_list
@@ -317,6 +375,175 @@ output_tensor_list = session.run_graph(graph_id,input_tensor_list)
 GeApi.ge_finalize()
 ```
 
+
+### passes 模块
+
+#### 目录结构
+```
+
+├── __init__.py      # 模块初始化，导出公共 API
+├── base.py          # Pass 基类定义（FusionBasePass、PatternFusionPass、DecomposePass 等）
+├── registry.py      # Pass 注册中心与装饰器
+├── bootstrap.py     # 插件发现与加载
+└── _bridge.py       # Bridge 运行时辅助（Pass 实例管理，供 C++ bridge .so 回调）
+```
+注：下划线开头的为 Python 风格下的对内模块
+
+#### 类详细说明
+
+##### 1. PassStage 枚举
+
+**文件位置**: `base.py`
+
+**功能**: 定义 Pass 执行阶段
+
+**枚举值**:
+- `BEFORE_INFER_SHAPE` - 在 InferShape 之前执行
+- `AFTER_INFER_SHAPE` - 在 InferShape 之后执行
+- `AFTER_ASSIGN_LOGIC_STREAM` - 在逻辑流分配之后执行
+- `AFTER_BUILTIN_FUSION_PASS` - 在内置融合 Pass 之后执行
+- `AFTER_ORIGIN_GRAPH_OPTIMIZE` - 在原始图优化之后执行
+
+##### 2. PassContext 数据类
+
+**文件位置**: `base.py`
+
+**功能**: Python 侧的 Pass 上下文视图
+
+**属性**:
+- `pass_name` - Pass 名称
+- `options` - Pass 选项字典
+
+##### 3. MatchResult 数据类
+
+**文件位置**: `base.py`
+
+**功能**: 模式匹配结果
+
+**属性**:
+- `captured_nodes` - 捕获的节点字典
+- `captured_tensors` - 捕获的张量字典
+
+##### 4. FusionBasePass 类
+
+**文件位置**: `base.py`
+
+**功能**: 基础融合 Pass 基类，直接操作图结构
+
+**主要方法**:
+- `run(graph, context)` - 执行 Pass，接收图对象和 PassContext，返回修改后的图
+
+**关系**:
+- `PatternFusionPass` 和 `DecomposePass` 的父类
+- 通过 `register_fusion_pass` 装饰器注册到全局 Pass 注册中心
+
+##### 5. PatternFusionPass 类
+
+**文件位置**: `base.py`
+
+**功能**: 基于模式匹配的融合 Pass 基类
+
+**主要方法**:
+- `patterns()` - 定义匹配模式，返回模式列表
+- `meet_requirements(match_result)` - 判断匹配结果是否满足融合条件，默认返回 True
+- `replacement(match_result)` - 根据匹配结果生成替换子图
+
+**设计约束**:
+- **不支持用户自定义 `run()` 方法**：`PatternFusionPass` 复用 C++ 的 `Run()` 实现来执行标准的 pattern-match-replacement 流程。Python 侧只需实现 `patterns()`、`meet_requirements()` 和 `replacement()` 三个 hook 即可。
+- **需要完全自定义 `run()` 逻辑的场景**：请直接使用 `FusionBasePass` 基类。
+
+**关系**:
+- 继承自 `FusionBasePass`
+- 通过 `register_fusion_pass` 装饰器注册
+
+##### 6. DecomposePass 类
+
+**文件位置**: `base.py`
+
+**功能**: 算子分解 Pass 基类
+
+**类属性**:
+- `op_types` - 需要分解的算子类型列表
+
+**主要方法**:
+- `meet_requirements(node)` - 判断节点是否满足分解条件，默认返回 True
+- `replacement(node)` - 将节点分解为多个子节点
+
+**关系**:
+- 继承自 `FusionBasePass`
+- 通过 `register_decompose_pass` 装饰器注册
+
+##### 7. PassDescriptor 数据类
+
+**文件位置**: `registry.py`
+
+**功能**: 规范化的 Python Pass 描述符
+
+**属性**:
+- `descriptor_key` - 描述符唯一键（格式：`模块名:类名:Pass名`）
+- `pass_name` - Pass 名称
+- `module_name` - 所属模块名
+- `class_name` - 类名
+- `stage` - 执行阶段（PassStage）
+- `kind` - Pass 类型（`fusion_base`、`pattern_fusion`、`decompose`）
+- `cls` - Pass 类引用
+- `op_types` - 关联的算子类型列表
+
+#### 注册与发现
+
+**装饰器**:
+- `register_fusion_pass(name, stage, kind=None)` - 注册 FusionBasePass 或 PatternFusionPass
+- `register_decompose_pass(name, stage, op_types)` - 注册 DecomposePass
+
+**发现机制**:
+- 通过环境变量 `ASCEND_GE_PY_PASS_PATH` 指定 Pass 文件或目录路径
+- `bootstrap.py` 负责扫描路径并动态加载 Python 模块
+- 支持单个 `.py` 文件和包含 `__init__.py` 的 Python 包
+
+**使用示例**:
+```python
+from ge.passes import (
+    FusionBasePass, PatternFusionPass, DecomposePass,
+    PassStage, PassContext,
+    register_fusion_pass, register_decompose_pass
+)
+
+# 1. FusionBasePass 示例
+@register_fusion_pass(name="MyFusionPass", stage=PassStage.AFTER_INFER_SHAPE)
+class MyFusionPass(FusionBasePass):
+    def run(self, graph, context: PassContext):
+        # 实现图融合逻辑
+        return graph
+
+# 2. PatternFusionPass 示例
+@register_fusion_pass(name="MyPatternPass", stage=PassStage.BEFORE_INFER_SHAPE)
+class MyPatternPass(PatternFusionPass):
+    def patterns(self):
+        return [...]
+
+    def meet_requirements(self, match_result):
+        return True
+
+    def replacement(self, match_result):
+        pass
+
+# 3. DecomposePass 示例
+@register_decompose_pass(
+    name="MyDecomposePass",
+    stage=PassStage.BEFORE_INFER_SHAPE,
+    op_types=["MyOp"]
+)
+class MyDecomposePass(DecomposePass):
+    def replacement(self, node):
+        pass
+```
+
+加载自定义 Pass：
+```bash
+export ASCEND_GE_PY_PASS_PATH=/path/to/my_pass.py:/path/to/pass_dir/
+```
+
+更多设计细节请参考 [Python Pass 设计文档](ge_python_pass_design.md)。
 
 ## ES 模块
 

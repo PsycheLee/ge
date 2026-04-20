@@ -10,6 +10,11 @@
 
 #include "graph/option/optimization_option_info.h"
 
+#include <unordered_set>
+#include "common/ge_common/debug/ge_log.h"
+#include "graph/ge_local_context.h"
+#include "external/ge_common/ge_api_types.h"
+
 namespace {
 const std::map<ge::OoLevel, std::string> kOoLevelStr = {{ge::OoLevel::kO1, "O1"}, {ge::OoLevel::kO3, "O3"}};
 }  // namespace
@@ -74,7 +79,7 @@ bool OoInfoUtils::IsSwitchOptValueValid(const std::string &opt_value, std::strin
   if (opt_value.empty() || (opt_value == "true") || (opt_value == "false")) {
     return true;
   }
-  reason = "The value must be true or false.";
+  reason = "The value must be true, false or empty.";
   return false;
 }
 }  // namespace ge

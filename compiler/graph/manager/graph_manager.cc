@@ -129,6 +129,7 @@
 #include "graph/build/model_cache.h"
 #include "generator/ge_generator.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
+#include "graph/passes/memory_optimize/pack_notask_pass.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "graph/passes/standard_optimize/tensor_move_delete_pass.h"
@@ -3533,6 +3534,12 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   GE_CHK_STATUS_RET(concat_no_task_manager.AddPass("OptimizeStage2::ConcatNotaskPass",
                                                            new (std::nothrow) ConcatNotaskPass));
   GE_RUN_PERF(ConcatNotaskPass, concat_no_task_manager.Run, compute_graph);
+
+  // PackNotaskPass放在ConcatNotaskPass之后
+  PassManager pack_no_task_manager;
+  GE_CHK_STATUS_RET(pack_no_task_manager.AddPass("OptimizeStage2::PackNotaskPass",
+                                                         new (std::nothrow) PackNotaskPass));
+  GE_RUN_PERF(PackNotaskPass, pack_no_task_manager.Run, compute_graph);
   GELOGI("End optimize after merge sub graph.");
   return SUCCESS;
 }
@@ -3879,6 +3886,21 @@ Status GraphManager::GetCompiledFlag(uint32_t graph_id, bool &flag) const {
   GE_ASSERT_NOTNULL(graph_node, nullptr);
   flag = graph_node->GetCompiledFlag();
   return SUCCESS;
+}
+
+Status GraphManager::DumpDebugJSONPrint(uint32_t graph_id, uint32_t flags, AscendString &json_result) {
+  GraphNodePtr graph_node = nullptr;
+  GE_CHK_STATUS_RET(GetGraphNode(graph_id, graph_node), "Get graph node failed, graph_id:%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(graph_node != nullptr, GE_GRAPH_GRAPH_NODE_NULL,
+                         "graph node is NULL, graph_id:%u.", graph_id);
+  GE_CHK_BOOL_RET_STATUS(graph_node->GetCompiledFlag(), GE_GRAPH_NOT_BUILT,
+                         "Graph needs to be compiled first, graph_id=%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(graph_node->GetLoadFlag(), GE_RTI_MODEL_NOT_LOADED,
+                         "Graph needs to be loaded first, graph_id=%u", graph_id);
+  const auto ge_root_model = graph_node->GetGeRootModel();
+  GE_CHK_BOOL_RET_STATUS(ge_root_model != nullptr, PARAM_INVALID,
+                         "Get ge root model failed, graph_id:%u", graph_id);
+  return executor_->DumpDebugJSONPrint(ge_root_model->GetModelId(), graph_id, flags, json_result);
 }
 
 Status GraphManager::SetCompiledFlag(uint32_t graph_id, bool flag) {

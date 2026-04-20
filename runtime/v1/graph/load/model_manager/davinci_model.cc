@@ -471,7 +471,7 @@ void DavinciModel::ClearTaskAddrs() {
 
 void DavinciModel::UnbindHcomStream() {
   for (size_t i = 0U; i < all_hccl_stream_list_.size(); ++i) {
-    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, all_hccl_stream_list_[i]) != RT_ERROR_NONE,
+    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, all_hccl_stream_list_[i]) != ACL_SUCCESS,
                "Unbind hccl stream from model failed, Index: %zu", i);
   }
 }
@@ -732,10 +732,10 @@ Status DavinciModel::BindModelStream() {
     auto stream_id = pair.second;
     const auto bind_flag =
         (active_stream_indication_.count(stream_id) == 0U) ?
-        RT_HEAD_STREAM : RT_INVALID_FLAG;
-    GELOGI("rtModelBindStream[%zu] stream: %p, flag: %#x",
+        ACL_MODEL_STREAM_FLAG_HEAD : ACL_MODEL_STREAM_FLAG_DEFAULT;
+    GELOGI("aclmdlRIBindStream[%zu] stream: %p, flag: %#x",
         stream_id, stream_list_[stream_id], static_cast<uint32_t>(bind_flag));
-    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_,
+    GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_,
         stream_list_[stream_id], static_cast<uint32_t>(bind_flag)));
   }
   is_stream_list_bind_ = true;
@@ -1235,9 +1235,9 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
                              : static_cast<int32_t>(std::strtol(stream_sync_timeout.c_str(), nullptr, kBase));
 
   // Parse output reuse input memory indexes from model attribute
-  std::string reuse_indexes_str;
-  if (ge::AttrUtils::GetStr(ge_model_, ATTR_MODEL_OUTPUT_REUSE_INPUT_MEM_INDEXES, reuse_indexes_str)) {
-    ge::ParseOutputReuseInputMemIndexes(reuse_indexes_str, io_same_addr_pairs_);
+  auto reuse_indexes_str = AttrUtils::GetStr(ge_model_, ATTR_MODEL_OUTPUT_REUSE_INPUT_MEM_INDEXES);
+  if (reuse_indexes_str != nullptr && !reuse_indexes_str->empty()) {
+    ge::ParseOutputReuseInputMemIndexes(reuse_indexes_str->c_str(), io_same_addr_pairs_);
     GELOGI("Parsed output reuse input mem indexes, pairs count: %zu", io_same_addr_pairs_.size());
   }
 
@@ -1757,7 +1757,9 @@ Status DavinciModel::MapNodeAddressesToCombinedWeight(const std::map<NodePtr, st
                           "Weight offset[%" PRId64 "], size[%" PRId64 "] exceeds the file size[%" PRId64 "] for file: %s.",
                           weights_offset, weights_size, file_size, file_path.c_str());
     runtime_param_.fileconstant_addr_mapping[v_output_offset[0]] = reinterpret_cast<uintptr_t>(base_addr) + weights_offset;
-    VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
+    auto var_manager = VarManager::Instance(session_id_);
+    GE_CHECK_NOTNULL(var_manager);
+    var_manager->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
     GELOGI("FileConstant node %s malloc device memory (addr: %p, offset: %" PRId64 ")",
            op_desc->GetNamePtr(), runtime_param_.fileconstant_addr_mapping[v_output_offset[0]], v_output_offset[0]);
   }
@@ -1837,7 +1839,9 @@ Status DavinciModel::HandleIndividualWeights(const std::map<NodePtr, std::pair<s
 
     if (user_device_mem != nullptr) {
       runtime_param_.fileconstant_addr_mapping[v_output_offset[0]] = reinterpret_cast<uintptr_t>(user_device_mem);
-      VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
+      auto var_manager = VarManager::Instance(session_id_);
+      GE_CHECK_NOTNULL(var_manager);
+      var_manager->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
       GELOGI("FileConstant node %s found user device memory (addr:%p, logic addr:%" PRId64 "), no need to copy weight,"
              " set var ready", op_desc->GetNamePtr(), user_device_mem, v_output_offset[0]);
       continue;
@@ -3472,6 +3476,11 @@ Status DavinciModel::LoadWithHardwareQueue() {
   GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_SCHED_CONFIG, &cfg));
   GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_NOTIFY_WAIT));
   GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_DEQUEUE));
+
+  if (input_queue_attrs_.size() > 1) {
+    GELOGI("there are %zu input queues, need frame align", input_queue_attrs_.size());
+    GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_FRAME_ALIGN));
+  }
 
   GE_ASSERT_SUCCESS(LaunchInputZeroCpyCfg());
   GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_PREPARE_OUT));
@@ -5721,23 +5730,23 @@ void DavinciModel::UnbindTaskSinkStream() {
       // unbind rt_model_handle and streams
       auto stream_id = iter.first;
       GE_LOGE_IF(static_cast<size_t>(stream_id) >= stream_list_.size(), "stream id %zu is invalid", stream_id);
-      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, stream_list_[stream_id]) != RT_ERROR_NONE,
+      GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, stream_list_[stream_id]) != ACL_SUCCESS,
                  "Unbind stream from model failed! Index: %zu", stream_id);
     }
   }
 
   if (is_inner_model_stream_) {
     if ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty()) || is_stream_sync_timeout_) {
-      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_model_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
+      GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_model_stream_) != ACL_SUCCESS, "Unbind stream failed!");
     }
   }
 
   if (is_pure_head_stream_ && (rt_head_stream_ != nullptr)) {
-    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_head_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
+    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_head_stream_) != ACL_SUCCESS, "Unbind stream failed!");
   }
 
   if (rt_entry_stream_ != nullptr) {
-    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_entry_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
+    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_entry_stream_) != ACL_SUCCESS, "Unbind stream failed!");
   }
   GELOGD("Npu model: %u success to unbind streams.", model_id_);
 }
@@ -7867,8 +7876,8 @@ Status DavinciModel::AddHeadStream() {
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_head_stream_, runtime_model_id_, priority_,
                                                                       RT_STREAM_PERSISTENT));
-    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_head_stream_,
-        static_cast<uint32_t>(RT_INVALID_FLAG)));
+    GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_head_stream_,
+        static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_DEFAULT)));
     is_pure_head_stream_ = true;
 
     for (const auto &s : active_stream_list_) {
@@ -7886,9 +7895,9 @@ Status DavinciModel::AddHeadStream() {
 
   // Create entry stream active head stream. AICPU stream.
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
-                                                                    RT_STREAM_AICPU));
-  GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_entry_stream_,
-      static_cast<uint32_t>(RT_HEAD_STREAM)));
+                                                                    RT_STREAM_AICPU | RT_STREAM_PERSISTENT));
+  GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_entry_stream_,
+        static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_HEAD)));
   return SUCCESS;
 }
 
