@@ -6493,7 +6493,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlashAttentionScoreExcepti
   // Test 3: Mismatched shapes (query and key)
   // Input: query shape = [s0, s1, s2], key shape = [s0, s1, s2+1], value shape = [s0, s1, s2], head_num = 8, input_layout = "BSH"
   // Expected output: GRAPH_FAILED
-  auto mismatched_key_shape = gert::SymbolShape({s0, s1, s2 + 1}); // Different hidden dimension
+  auto mismatched_key_shape = gert::SymbolShape({s0, s1, s2 + ge::Symbol(1)}); // Different hidden dimension
   TestFlashAttentionScoreException(builder, query_shape, mismatched_key_shape, value_shape, head_num, "BSH");
 }
 
