@@ -372,6 +372,11 @@ class PythonFusionPassPybindBridge {
         };
         break;
       case PythonPassKind::kPatternFusion:
+        callbacks.get_matcher_config = [](void *holder,
+                                          std::unique_ptr<PatternMatcherConfig> &matcher_config) -> Status {
+          return PythonFusionPassPybindBridge::GetInstance().GetPatternMatcherConfig(
+              static_cast<PythonBridgeHolder *>(holder), matcher_config);
+        };
         callbacks.patterns = [](void *holder, std::vector<PatternUniqPtr> &patterns) -> Status {
           return PythonFusionPassPybindBridge::GetInstance().GetPatterns(
               static_cast<PythonBridgeHolder *>(holder), patterns);
@@ -392,6 +397,39 @@ class PythonFusionPassPybindBridge {
         break;
     }
     return callbacks;
+  }
+
+  Status GetPatternMatcherConfig(PythonBridgeHolder *holder,
+                                 std::unique_ptr<PatternMatcherConfig> &matcher_config) {
+    matcher_config.reset();
+    if (holder == nullptr) {
+      return FAILED;
+    }
+    const auto prepare_ret = EnsureBridgeReady();
+    if (prepare_ret != SUCCESS) {
+      GELOGE(prepare_ret, "Prepare python bridge failed for GetPatternMatcherConfig.");
+      return prepare_ret;
+    }
+    py::gil_scoped_acquire gil;
+    try {
+      py::object result = bridge_module_.attr("get_pattern_matcher_config")(holder->instance_id);
+      if (result.is_none()) {
+        return SUCCESS;
+      }
+      const auto config_handle = result.cast<uintptr_t>();
+      auto *config_ptr = reinterpret_cast<PatternMatcherConfig *>(config_handle);
+      if (config_ptr == nullptr) {
+        GELOGE(FAILED, "Python pattern fusion pass returned empty matcher config handle, instance id[%s].",
+               holder->instance_id.c_str());
+        return FAILED;
+      }
+      matcher_config.reset(config_ptr);
+      return SUCCESS;
+    } catch (const py::error_already_set &err) {
+      GELOGE(FAILED, "Get python pass matcher config failed, instance id[%s]: %s",
+             holder->instance_id.c_str(), err.what());
+      return FAILED;
+    }
   }
 
   Status GetPatterns(PythonBridgeHolder *holder, std::vector<PatternUniqPtr> &patterns) {

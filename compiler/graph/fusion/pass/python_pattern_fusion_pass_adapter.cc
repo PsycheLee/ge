@@ -18,8 +18,41 @@
 
 namespace ge {
 namespace fusion {
+namespace {
+std::unique_ptr<PatternMatcherConfig> BuildDefaultPatternMatcherConfig() {
+  return PatternMatcherConfigBuilder().Build();
+}
+
+std::pair<std::unique_ptr<PythonPassHolder>, std::unique_ptr<PatternMatcherConfig>>
+PreparePythonPatternPassAdapterInit(const PythonPassDescriptor &pass_desc) {
+  std::unique_ptr<PatternMatcherConfig> match_config;
+  auto holder = std::make_unique<PythonPassHolder>(pass_desc);
+  if ((holder == nullptr) || (!holder->IsValid())) {
+    return std::make_pair(std::move(holder), std::move(match_config));
+  }
+
+  const auto &callbacks = holder->GetCallbacks();
+  if (callbacks.get_matcher_config == nullptr) {
+    return std::make_pair(std::move(holder), std::move(match_config));
+  }
+
+  const auto ret = callbacks.get_matcher_config(holder->GetHolder(), match_config);
+  if (ret == SUCCESS) {
+    return std::make_pair(std::move(holder), std::move(match_config));
+  }
+
+  GELOGW("Python pattern fusion adapter failed to get matcher config, ret[%u].", static_cast<uint32_t>(ret));
+  return std::make_pair(std::unique_ptr<PythonPassHolder>(), std::unique_ptr<PatternMatcherConfig>());
+}
+}  // namespace
+
 PythonPatternFusionPassAdapter::PythonPatternFusionPassAdapter(const PythonPassDescriptor &pass_desc)
-    : holder_(new (std::nothrow) PythonPassHolder(pass_desc)) {}
+    : PythonPatternFusionPassAdapter(PreparePythonPatternPassAdapterInit(pass_desc)) {}
+
+PythonPatternFusionPassAdapter::PythonPatternFusionPassAdapter(
+    std::pair<std::unique_ptr<PythonPassHolder>, std::unique_ptr<PatternMatcherConfig>> init)
+    : PatternFusionPass(init.second == nullptr ? BuildDefaultPatternMatcherConfig() : std::move(init.second)),
+      holder_(std::move(init.first)) {}
 
 PythonPatternFusionPassAdapter::~PythonPatternFusionPassAdapter() = default;
 

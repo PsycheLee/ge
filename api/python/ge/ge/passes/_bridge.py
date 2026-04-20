@@ -20,11 +20,12 @@ from typing import Any, Dict, Optional
 
 from ge.graph import Graph
 
-from .base import PassContext
+from .base import PassContext, PatternMatcherConfig
 from .bootstrap import get_registered_passes, load_pass_plugins
 from .pattern import ensure_pattern
 from .registry import get_registered_pass_by_descriptor_key
 from ._ge_pass_native import borrow_match_result
+from ._ge_pass_native import clone_pattern_matcher_config
 from ._ge_pass_native import release_graph
 
 
@@ -92,6 +93,16 @@ def get_pass_patterns(instance_id: str) -> list[int]:
         pattern = ensure_pattern(item)
         released_patterns.append(pattern.release())
     return released_patterns
+
+
+def get_pattern_matcher_config(instance_id: str) -> Optional[int]:
+    holder = _get_holder(instance_id)
+    matcher_config = holder.instance.matcher_config
+    if matcher_config is None:
+        return None
+    if not isinstance(matcher_config, PatternMatcherConfig):
+        raise TypeError("PatternFusionPass.matcher_config must be PatternMatcherConfig or None")
+    return clone_pattern_matcher_config(matcher_config)
 
 
 def call_meet_requirements(instance_id: str, match_result_handle: int) -> bool:

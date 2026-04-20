@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 
@@ -30,6 +31,13 @@ class NativePatternMatcherConfig {
 
   bool IsEnableIrAttrMatch() const {
     return (config_ != nullptr) && config_->IsEnableIrAttrMatch();
+  }
+
+  std::unique_ptr<PatternMatcherConfig> Clone() const {
+    if (config_ == nullptr) {
+      return nullptr;
+    }
+    return std::make_unique<PatternMatcherConfig>(*config_);
   }
 
  private:
@@ -59,6 +67,11 @@ class NativePatternMatcherConfigBuilder {
  private:
   PatternMatcherConfigBuilder builder_;
 };
+
+uintptr_t ClonePatternMatcherConfigHandle(const NativePatternMatcherConfig &config) {
+  auto config_copy = config.Clone();
+  return reinterpret_cast<uintptr_t>(config_copy.release());
+}
 }  // namespace
 
 void BindPatternMatcherConfig(py::module_ &m) {
@@ -73,6 +86,8 @@ void BindPatternMatcherConfig(py::module_ &m) {
       .def("enable_ir_attr_match", &NativePatternMatcherConfigBuilder::EnableIrAttrMatch,
            py::return_value_policy::reference_internal)
       .def("build", &NativePatternMatcherConfigBuilder::Build);
+
+  m.def("clone_pattern_matcher_config", &ClonePatternMatcherConfigHandle, py::arg("config"));
 }
 
 }  // namespace python_pass_native

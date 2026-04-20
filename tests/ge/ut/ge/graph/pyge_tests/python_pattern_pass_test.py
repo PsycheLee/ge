@@ -53,6 +53,36 @@ def _write_pattern_pass_module(dir_path: Path, module_name: str, pass_name: str)
     return file_path
 
 
+def _write_pattern_matcher_config_pass_module(dir_path: Path, module_name: str, pass_name: str) -> Path:
+    file_path = dir_path / f"{module_name}.py"
+    file_path.write_text(textwrap.dedent(f"""
+        from ge.graph import Graph
+        from ge.passes import (
+            PassStage,
+            PatternFusionPass,
+            PatternMatcherConfigBuilder,
+            register_fusion_pass,
+        )
+
+        @register_fusion_pass(name="{pass_name}", stage=PassStage.AFTER_INFER_SHAPE)
+        class {pass_name}(PatternFusionPass):
+            def __init__(self):
+                super().__init__(
+                    PatternMatcherConfigBuilder()
+                    .enable_const_value_match()
+                    .enable_ir_attr_match()
+                    .build()
+                )
+
+            def patterns(self):
+                return [Graph("pattern_graph")]
+
+            def replacement(self, match_result):
+                return Graph("replacement_graph")
+    """).strip() + "\n", encoding="utf-8")
+    return file_path
+
+
 @pytest.fixture(autouse=True)
 def clear_python_pattern_runtime(monkeypatch):
     monkeypatch.delenv(bootstrap.ENV_PY_PASS_PATH, raising=False)
@@ -75,6 +105,26 @@ def test_pattern_matcher_config_builder_flags():
 
     assert config.is_enable_const_value_match() is True
     assert config.is_enable_ir_attr_match() is True
+
+
+def test_bridge_get_pattern_matcher_config_returns_native_handle(tmp_path, monkeypatch):
+    module_path = _write_pattern_matcher_config_pass_module(
+        tmp_path, "bridge_pattern_config_pass", "BridgePatternConfigPass"
+    )
+    monkeypatch.setenv(bootstrap.ENV_PY_PASS_PATH, str(module_path))
+
+    descriptors = bridge.load_and_get_pass_descriptors()
+    assert len(descriptors) == 1
+
+    instance_id = "BridgePatternConfigPass#1"
+    descriptor_key = descriptors[0]["descriptor_key"]
+    assert bridge.create_pass_holder(instance_id, descriptor_key)
+
+    matcher_config_handle = bridge.get_pattern_matcher_config(instance_id)
+    assert isinstance(matcher_config_handle, int)
+    assert matcher_config_handle != 0
+
+    assert bridge.destroy_pass_holder(instance_id) is True
 
 
 def test_native_pattern_capture_tensor_and_release():
