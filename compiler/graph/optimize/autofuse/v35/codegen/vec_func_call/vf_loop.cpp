@@ -260,7 +260,7 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
         GetUbStorePreg(ub_tensor_ptr, preg_name);
       }
       std::string micro_api_call_str;
-      CallParam param = {preg_name, ub_offset};
+      CallParam param = {preg_name, ub_offset, this->max_dtype_size_};
       body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
       ss << micro_api_call_str;
       has_call = true;
