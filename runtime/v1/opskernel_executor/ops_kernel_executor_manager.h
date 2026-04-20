@@ -23,7 +23,13 @@ using OpsKernelExecutorPtr = std::shared_ptr<OpsKernelExecutor>;
 
 class OpsKernelExecutorManager {
  public:
-  ~OpsKernelExecutorManager() = default;
+  ~OpsKernelExecutorManager() = {
+    // 按正确顺序清理资源
+    GELOGII("OpsKernelExecutorManager::~OpsKernelExecutorManager() ZHIWEIHAI");
+    executors_.clear();           // 1. 先清理执行器
+    // hccl_executor_plugin_.reset(); // 2. 再重置HCCL插件
+    // executor_plugin_ 会自动析构
+  };
   static OpsKernelExecutorManager &GetInstance();
 
   Status Initialize(const std::map<std::string, std::string> &options);
