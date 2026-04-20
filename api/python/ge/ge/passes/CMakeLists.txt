@@ -23,6 +23,8 @@ target_link_libraries(_ge_pass_native PRIVATE
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:pybind_options>
+        graph
+        ge_compiler
         register
 )
 

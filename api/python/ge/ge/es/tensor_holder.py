@@ -366,3 +366,8 @@ class TensorHolder:
             raise RuntimeError("Failed to get producer node")
 
         return Node._create_from(ctypes.c_void_p(node_ptr), owns_handle=False)
+
+    def get_producer(self) -> 'Node':
+        """Get the producer node of this tensor."""
+
+        return self._get_node_snapshot()
