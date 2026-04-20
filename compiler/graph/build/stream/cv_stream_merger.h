@@ -25,7 +25,7 @@ enum class CvStreamMergeStrategy {
 
 struct CvStreamMergeOptions {
   CvStreamMergeStrategy strategy = CvStreamMergeStrategy::kStrategy4;
-  int32_t physical_stream_limit = 4;
+  int32_t physical_stream_limit = 6;
   int32_t window_width = 6;
   int32_t candidate_limit = 6;
   int32_t low_conflict_limit = 3;
