@@ -705,7 +705,7 @@ Status ExecutorContext::ModelHandle::DoUnloadModel(uint32_t model_id) {
     (void) aclmdlDestroyConfigHandle(handle_);
     handle_ = nullptr;
   } else {
-    GE_CHK_STATUS_RET(GeExecutor().UnloadModel(model_id), "Unload model[%u] faield.", model_id);
+    GE_CHK_STATUS_RET(GeExecutor().UnloadModel(model_id), "Unload model[%u] failed.", model_id);
   }
   return SUCCESS;
 }
