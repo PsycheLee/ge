@@ -21,6 +21,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "proto/op_mapping.pb.h"
 
 namespace ge {
 namespace {
@@ -227,7 +228,9 @@ Status Om2PackageHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::st
   GE_ASSERT_SUCCESS(SaveTbeKernels(zip_writer, ge_model));
   // 4. Save meta infos of the compiled model
   GE_ASSERT_SUCCESS(SaveModelInfo(zip_writer, ge_model, 0UL));
-  // 5. Save archive manifest
+  // 5. Save dump op mapping info if exists
+  GE_ASSERT_SUCCESS(SaveDumpOpMappingInfo(zip_writer, ge_model, 0UL));
+  // 6. Save archive manifest
   GE_ASSERT_SUCCESS(SaveManifest(zip_writer, ge_root_model));
 
   // Complete packaging
@@ -363,6 +366,96 @@ Status Om2PackageHelper::SaveCodegenArtifacts(std::shared_ptr<ZipArchiveWriter> 
                    src_file_path.c_str());
   }
   GELOGI("[OM2] Successfully saved all codegen artifacts");
+  return SUCCESS;
+}
+
+Status Om2PackageHelper::SaveDumpOpMappingInfo(std::shared_ptr<ZipArchiveWriter> &zip_writer,
+                                                const GeModelPtr &ge_model, const size_t model_index) {
+  GELOGI("[OM2] Begin to save dump op mapping info");
+  bool has_dump = false;
+  const auto &graph = ge_model->GetGraph();
+  for (const auto &node : graph->GetDirectNode()) {
+    const OpDescPtr &op_desc = node->GetOpDesc();
+    if (AttrUtils::GetBool(op_desc, ATTR_NAME_DUMP_NEED_DUMP, false)) {
+      has_dump = true;
+      break;
+    }
+  }
+
+  if (!has_dump) {
+    return SUCCESS;
+  }
+
+  toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
+  op_mapping_info.set_model_name(ge_model->GetName());
+
+  std::string dump_path;
+  (void)AttrUtils::GetStr(ge_model, ATTR_NAME_DUMP_PATH, dump_path);
+  op_mapping_info.set_dump_path(dump_path);
+
+  uint32_t task_id = 0U;
+  for (const auto &node : graph->GetDirectNode()) {
+    const OpDescPtr &op_desc = node->GetOpDesc();
+    if (!AttrUtils::GetBool(op_desc, ATTR_NAME_DUMP_NEED_DUMP, false)) {
+      continue;
+    }
+    toolkit::aicpu::dump::Task task;
+    task.set_task_id(task_id++);
+    task.set_stream_id(0U);
+    task.mutable_op()->set_op_name(op_desc->GetName());
+    task.mutable_op()->set_op_type(op_desc->GetType());
+
+    // Add inputs
+    for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) {
+      if (!AttrUtils::GetBool(op_desc->GetInputDescPtr(i), ATTR_NAME_DUMP_NEED_DUMP, false)) {
+        continue;
+      }
+      const ConstGeTensorDescPtr &tensor_desc = op_desc->GetInputDescPtr(i);
+      toolkit::aicpu::dump::Input input;
+      int64_t tensor_size = 0;
+      (void)TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size);
+      input.set_size(static_cast<uint64_t>(tensor_size));
+      for (int64_t dim : tensor_desc->GetShape().GetDims()) {
+        input.add_shape(dim);
+      }
+      input.set_data_type(TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()));
+      input.set_format(TypeUtils::FormatToSerialString(tensor_desc->GetFormat()));
+      task.mutable_op()->add_inputs(input);
+    }
+
+    // Add outputs
+    for (size_t i = 0; i < op_desc->GetOutputsSize(); ++i) {
+      if (!AttrUtils::GetBool(op_desc->GetOutputDescPtr(i), ATTR_NAME_DUMP_NEED_DUMP, false)) {
+        continue;
+      }
+      const ConstGeTensorDescPtr &tensor_desc = op_desc->GetOutputDescPtr(i);
+      toolkit::aicpu::dump::Output output;
+      int64_t tensor_size = 0;
+      (void)TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size);
+      output.set_size(static_cast<uint64_t>(tensor_size));
+      for (int64_t dim : tensor_desc->GetShape().GetDims()) {
+        output.add_shape(dim);
+      }
+      output.set_data_type(TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()));
+      output.set_format(TypeUtils::FormatToSerialString(tensor_desc->GetFormat()));
+      task.mutable_op()->add_outputs(output);
+    }
+
+    op_mapping_info.mutable_task()->Add(std::move(task));
+  }
+
+  std::string proto_str;
+  if (!op_mapping_info.SerializeToString(&proto_str)) {
+    GELOGE(FAILED, "Serialize OpMappingInfo failed.");
+    return FAILED;
+  }
+
+  const std::string op_mapping_path = FormatOm2Path(OM2_DUMP_OP_MAPPING_PATH, std::to_string(model_index).c_str());
+  if (!zip_writer->WriteBytes(op_mapping_path, proto_str.data(), proto_str.size(), true)) {
+    GELOGE(FAILED, "Write op_mapping.bin to zip failed.");
+    return FAILED;
+  }
+  GELOGI("[OM2] Successfully saved dump op_mapping.bin, size = %zu bytes", proto_str.size());
   return SUCCESS;
 }
 
