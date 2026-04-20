@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "graph/build/dag/types.h"
+#include "graph/build/dag/dag_types.h"
 #include "graph/build/dag/dag_node.h"
 #include "graph/build/dag/dag_edge.h"
 
