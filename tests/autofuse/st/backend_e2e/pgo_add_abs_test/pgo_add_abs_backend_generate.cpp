@@ -74,7 +74,8 @@ TEST_F(TestBackendPgoAddAbsE2e, PgoAddAbsE2eCodegen) {
     fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
     EXPECT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
     std::string kernel;
-    EXPECT_EQ(codegen.GenerateKernel(fused_schedule_result, kernel), 0);
+    std::map<std::string, std::string> headers;
+    EXPECT_EQ(codegen.GenerateKernel(fused_schedule_result, kernel, headers), 0);
     std::string tiling_data;
     tiling_data = codegen.GenerateTilingData(fused_schedule_result);
     std::string pgo_src;

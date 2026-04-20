@@ -574,8 +574,8 @@ class Kernel {
                   const ascir::ImplGraph &graph);
   static std::string GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &fused_schedule_result);
   static std::string IncludeAndDefines(const ascir::FusedScheduledResult &fused_schedule_result,
-                                       const std::string &kernel_task_type, bool use_tensor_desc = false,
-                                       bool is_inductor = false);
+                                       const std::string &kernel_task_type, std::map<std::string, std::string>& headers,
+                                       bool use_tensor_desc = false, bool is_inductor = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data, uint32_t index,
                                 bool enable_group_parallel = false, bool need_sync_all = false) const;
@@ -593,7 +593,8 @@ class Kernel {
   Status GlobalTensorDefine(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
   static Status GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused_schedule_result,
-                                         std::stringstream &ss, bool use_list_tensor = false,
+                                         std::stringstream &ss, std::map<std::string, std::string> &headers,
+                                         bool use_list_tensor = false,
                                          const CodegenConfig& config = {false, true},
                                          const std::string &kernel_task_type = "");
   void SetUseListTensor(bool use_list_tensor);
@@ -601,6 +602,7 @@ class Kernel {
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
   Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream &ss,
+                              std::map<std::string, std::string> &headers,
                               std::unordered_set<const std::string *> &kernel_file_ptr);
   Status GenerateMacro(std::stringstream &ss);
   Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
@@ -636,53 +638,53 @@ class Kernel {
                               const std::map<size_t, std::string> output_index_to_name);
   static Status GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
                                                      const CodegenConfig& config, std::stringstream &ss,
-                                                     std::stringstream &ss1, bool use_list_tensor);
+                                                     std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor);
   static Status GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
                                                   const CodegenConfig& config, std::stringstream &ss,
-                                                  std::stringstream &ss1, bool use_list_tensor);
+                                                  std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor);
   static Status GenKernelFuncWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
                                               const CodegenConfig& config, std::stringstream &ss,
-                                              std::stringstream &ss1, bool use_list_tensor);
+                                              std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor);
   static Status GenSingleGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
                                                         const std::vector<ge::AscGraph> &schedule_graphs,
                                                         const CodegenConfig& config, std::stringstream &ss,
-                                                        std::stringstream &ss1, bool use_list_tensor,
+                                                        std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor,
                                                         std::unordered_set<const std::string *> &kernel_file_ptr);
   static Status GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
                                                      const size_t graph_id, const CodegenConfig& config,
-                                                     std::stringstream &ss, std::stringstream &ss1, bool use_list_tensor,
+                                                     std::stringstream &ss, std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor,
                                                      std::unordered_set<const std::string *> &kernel_file_ptr);
   static Status GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
                                                  const CodegenConfig& config, std::stringstream &ss,
-                                                 std::stringstream &ss1, bool use_list_tensor);
+                                                 std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor);
   static int64_t GetMaxGroupPerCompileUnit(bool enable_parallel_compile);
   static Status GenCubeCommonFuncOfCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
                                             const size_t graph_id, const size_t common_index,
-                                            const CodegenConfig &config, std::stringstream &ss, std::stringstream &ss1,
+                                            const CodegenConfig &config, std::stringstream &ss, std::stringstream &ss1, std::map<std::string, std::string> &headers,
                                             const bool use_list_tensor,
                                             std::unordered_set<const std::string *> &kernel_file_ptr);
   static Status GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResult &fused_schedule_result,
                                                   const size_t graph_id, const size_t common_index,
                                                   const size_t group_index, const CodegenConfig &config,
-                                                  std::stringstream &ss, std::stringstream &res_ss,
+                                                  std::stringstream &ss, std::stringstream &res_ss, std::map<std::string, std::string> &headers,
                                                   const bool use_list_tensor,
                                                   std::unordered_set<const std::string *> &kernel_file_ptr);
 
  private:
   static Status GenCubeCommonFuncForAIV(const ascir::FusedScheduledResult &fused_schedule_result, size_t graph_id,
                                         const size_t common_index, const size_t group_index,
-                                        const CodegenConfig &config, std::stringstream &ss, std::stringstream &vec_ss,
+                                        const CodegenConfig &config, std::stringstream &ss, std::stringstream &vec_ss, std::map<std::string, std::string> &headers,
                                         const bool use_list_tensor,
                                         std::unordered_set<const std::string *> &kernel_file_ptr);
   static Status GenCubeCommonFuncForAIC(const ascir::FusedScheduledResult &fused_schedule_result, size_t graph_id,
                                         const size_t common_index, const size_t group_index,
-                                        const CodegenConfig &config, std::stringstream &ss, std::stringstream &cube_ss,
+                                        const CodegenConfig &config, std::stringstream &ss, std::stringstream &cube_ss, std::map<std::string, std::string> &headers,
                                         const bool use_list_tensor,
                                         std::unordered_set<const std::string *> &kernel_file_ptr);
   static Status GenCubeCommonFuncForAICMix(const ascir::FusedScheduledResult &fused_schedule_result,
                                                    const size_t graph_id, const size_t common_index,
                                                    const size_t group_index, const CodegenConfig &config,
-                                                   std::stringstream &ss, std::stringstream &cube_ss,
+                                                   std::stringstream &ss, std::stringstream &cube_ss, std::map<std::string, std::string> &headers,
                                                    const bool use_list_tensor,
                                                    std::unordered_set<const std::string *> &kernel_file_ptr);
   std::map<std::string, size_t> input_name_to_index_;

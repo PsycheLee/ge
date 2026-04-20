@@ -3497,7 +3497,8 @@ std::string Kernel::GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &
 }
 
 std::string Kernel::IncludeAndDefines(const ascir::FusedScheduledResult &fused_schedule_result,
-                                      const std::string &kernel_task_type, bool use_tensor_desc, bool is_inductor) {
+                                       const std::string &kernel_task_type, std::map<std::string, std::string>& headers,
+                                       bool use_tensor_desc, bool is_inductor) {
   std::stringstream ss;
 
   ss << Kernel::GetIncludeApiHeaderFiles(fused_schedule_result);
@@ -3514,14 +3515,17 @@ std::string Kernel::IncludeAndDefines(const ascir::FusedScheduledResult &fused_s
   ss << std::endl;
 
   const static string kAscendcUtilsExtend = {
-#include "utils_str.h"
+    #include "utils_str.h"
   };
-
   const static string kAscendcBrcInline = {
     #include "brc_inline_api_str.h"
   };
+  headers["new_include/utils.h"] = kAscendcUtilsExtend;
+  headers["new_include/brc_inline_api.h"] = kAscendcBrcInline;
+  // 添加头文件引用到kernel代码中
+  ss << "#include \"new_include/utils.h\"" << std::endl;
+  ss << "#include \"new_include/brc_inline_api.h\"" << std::endl;
 
-  ss << kAscendcUtilsExtend << kAscendcBrcInline << std::endl;
 
   return ss.str();
 }
@@ -3626,7 +3630,7 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
 
 Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
                                                     const CodegenConfig& config, std::stringstream &ss,
-                                                    std::stringstream &ss1, bool use_list_tensor) {
+                                                    std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor) {
   std::string tiling_data_type = "AutofuseTilingData";
   std::unordered_set<const std::string *> kernel_file_ptr;
   auto schedule_graphs = fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
@@ -3639,7 +3643,7 @@ Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledR
     kernel.SetUseListTensor(use_list_tensor);
     GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
                       "Codegen parse graph failed");
-    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr));
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, headers, kernel_file_ptr));
     std::string tmp;
     GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, schedule_graphs[i]),
                       "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
@@ -3661,7 +3665,7 @@ Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledR
 
 Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
                                                  const CodegenConfig& config, std::stringstream &ss,
-                                                 std::stringstream &ss1, bool use_list_tensor) {
+                                                 std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor) {
   std::string tiling_data_type = "AutofuseTilingData";
   std::unordered_set<const std::string *> kernel_file_ptr;
   uint32_t tiling_key = 0U;
@@ -3690,7 +3694,7 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
           kernel.tpipe.cv_fusion_type = cv_fusion_type;
           GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                             "Codegen parse graph failed");
-          GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
+          GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, headers, kernel_file_ptr));
           if (IsCVFusionUBGraph(schedule_graphs[k], cv_fusion_type)) {
             GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss, vector_no_db_flag), "Gen CV fusion Func failed");
           } else {
@@ -3727,11 +3731,11 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
 
 Status Kernel::GenKernelFuncWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
                                              const CodegenConfig& config, std::stringstream &ss, std::stringstream &ss1,
-                                             bool use_list_tensor) {
+                                             std::map<std::string, std::string> &headers, bool use_list_tensor) {
   if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
-    GE_ASSERT_SUCCESS(GenSingleGroupKernelWithRegTilingKey(fused_schedule_result, config, ss, ss1, use_list_tensor));
+    GE_ASSERT_SUCCESS(GenSingleGroupKernelWithRegTilingKey(fused_schedule_result, config, ss, ss1, headers, use_list_tensor));
   } else {
-    GE_ASSERT_SUCCESS(GenMulGroupKernelWithRegTilingKey(fused_schedule_result, config, ss, ss1, use_list_tensor));
+    GE_ASSERT_SUCCESS(GenMulGroupKernelWithRegTilingKey(fused_schedule_result, config, ss, ss1, headers, use_list_tensor));
   }
   return ge::SUCCESS;
 }
@@ -3739,7 +3743,7 @@ Status Kernel::GenKernelFuncWithRegTilingKey(const ascir::FusedScheduledResult &
 Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
                                                        const std::vector<ge::AscGraph> &schedule_graphs,
                                                        const CodegenConfig& config, std::stringstream &ss,
-                                                       std::stringstream &ss1, bool use_list_tensor,
+                                                       std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor,
                                                        std::unordered_set<const std::string *> &kernel_file_ptr) {
   for (size_t i = 0; i < schedule_graphs.size(); i++) {
     Kernel kernel(schedule_graphs[i].GetName());
@@ -3748,7 +3752,7 @@ Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedSchedul
     kernel.tiler.SetTilingCaseId(i);
     GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
                       "Codegen parse graph failed");
-    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr));
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, headers, kernel_file_ptr));
     std::string tmp;
     GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), "AutofuseTilingData", tmp, schedule_graphs[i]),
                       "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
@@ -3765,7 +3769,7 @@ Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedSchedul
 Status Kernel::GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResult &fused_schedule_result,
                                                  const size_t graph_id, const size_t common_index,
                                                  const size_t group_index, const CodegenConfig &config,
-                                                 std::stringstream &ss, std::stringstream &res_ss, const bool use_list_tensor,
+                                                 std::stringstream &ss, std::stringstream &res_ss, std::map<std::string, std::string> &headers, const bool use_list_tensor,
                                                  std::unordered_set<const std::string *> &kernel_file_ptr) {
   const auto &scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
   const auto &schedule_groups = scheduled_results[common_index].schedule_groups;
@@ -3782,7 +3786,7 @@ Status Kernel::GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResu
     kernel.tpipe.cv_fusion_type = cv_fusion_type;
     GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                       "Codegen parse graph failed");
-    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr), "Gen api headers failed");
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, headers, kernel_file_ptr), "Gen api headers failed");
 
     if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
       res_ss << kernel.GenCubeCommonTilingSingleFuncCall(schedule_graphs[k]);
@@ -3801,7 +3805,7 @@ Status Kernel::GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResu
 
 Status Kernel::GenCubeCommonFuncForAIV(const ascir::FusedScheduledResult &fused_schedule_result, const size_t graph_id,
                                        const size_t common_index, const size_t group_index, const CodegenConfig &config,
-                                       std::stringstream &ss, std::stringstream &vec_ss, const bool use_list_tensor,
+                                       std::stringstream &ss, std::stringstream &vec_ss, std::map<std::string, std::string> &headers, const bool use_list_tensor,
                                        std::unordered_set<const std::string *> &kernel_file_ptr) {
   vec_ss << "if ASCEND_IS_AIV {" << std::endl;
   vec_ss << "    SyncAll<false>();" << std::endl;
@@ -3813,7 +3817,7 @@ Status Kernel::GenCubeCommonFuncForAIV(const ascir::FusedScheduledResult &fused_
   if (!IsEmptyTensorSence(fused_schedule_result)) {
     vec_ss << "    GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
     GE_ASSERT_SUCCESS(GenCubeCommonFuncForScheduleGroup(fused_schedule_result, graph_id, common_index, group_index,
-                                                        config, ss, vec_ss, use_list_tensor, kernel_file_ptr));
+                                                        config, ss, vec_ss, headers, use_list_tensor, kernel_file_ptr));
   }
   vec_ss << "}" << std::endl;
   return ge::SUCCESS;
@@ -3822,7 +3826,7 @@ Status Kernel::GenCubeCommonFuncForAIV(const ascir::FusedScheduledResult &fused_
 Status Kernel::GenCubeCommonFuncForAICMix(const ascir::FusedScheduledResult &fused_schedule_result,
                                           const size_t graph_id, const size_t common_index, const size_t group_index,
                                           const CodegenConfig &config, std::stringstream &ss,
-                                          std::stringstream &cube_ss, const bool use_list_tensor,
+                                          std::stringstream &cube_ss, std::map<std::string, std::string> &headers, const bool use_list_tensor,
                                           std::unordered_set<const std::string *> &kernel_file_ptr) {
   cube_ss << "    #ifdef CV_AIC_NUM" << std::endl;
   cube_ss << "      if ASCEND_IS_AIC {" << std::endl;
@@ -3837,7 +3841,7 @@ Status Kernel::GenCubeCommonFuncForAICMix(const ascir::FusedScheduledResult &fus
   cube_ss << "        vec_wss =  CV_VEC_WSS;" << std::endl;
   cube_ss << "    #endif" << std::endl;
   GE_ASSERT_SUCCESS(GenCubeCommonFuncForScheduleGroup(fused_schedule_result, graph_id, common_index, group_index,
-                                                      config, ss, cube_ss, use_list_tensor, kernel_file_ptr));
+                                                      config, ss, cube_ss, headers, use_list_tensor, kernel_file_ptr));
   cube_ss << "    if ASCEND_IS_AIC {" << std::endl;
   cube_ss << "      SyncAll<false>();" << std::endl;
   cube_ss << "    }" << std::endl;
@@ -3846,7 +3850,7 @@ Status Kernel::GenCubeCommonFuncForAICMix(const ascir::FusedScheduledResult &fus
 
 Status Kernel::GenCubeCommonFuncForAIC(const ascir::FusedScheduledResult &fused_schedule_result, const size_t graph_id,
                                        const size_t common_index, const size_t group_index, const CodegenConfig &config,
-                                       std::stringstream &ss, std::stringstream &cube_ss, const bool use_list_tensor,
+                                       std::stringstream &ss, std::stringstream &cube_ss, std::map<std::string, std::string> &headers, const bool use_list_tensor,
                                        std::unordered_set<const std::string *> &kernel_file_ptr) {
   cube_ss << "if ASCEND_IS_AIC {" << std::endl;
   cube_ss << "    #ifdef CV_AIC_NUM" << std::endl;
@@ -3860,7 +3864,7 @@ Status Kernel::GenCubeCommonFuncForAIC(const ascir::FusedScheduledResult &fused_
   cube_ss << "        vec_wss =  CV_VEC_WSS;" << std::endl;
   cube_ss << "    #endif" << std::endl;
   GE_ASSERT_SUCCESS(GenCubeCommonFuncForScheduleGroup(fused_schedule_result, graph_id, common_index, group_index,
-                                                      config, ss, cube_ss, use_list_tensor, kernel_file_ptr));
+                                                      config, ss, cube_ss, headers, use_list_tensor, kernel_file_ptr));
   cube_ss << "    SyncAll<false>();" << std::endl;
   cube_ss << "}" << std::endl;
   return ge::SUCCESS;
@@ -3868,7 +3872,7 @@ Status Kernel::GenCubeCommonFuncForAIC(const ascir::FusedScheduledResult &fused_
 
 Status Kernel::GenCubeCommonFuncOfCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
                                            const size_t graph_id, const size_t common_index,
-                                           const CodegenConfig &config, std::stringstream &ss, std::stringstream &ss1,
+                                           const CodegenConfig &config, std::stringstream &ss, std::stringstream &ss1, std::map<std::string, std::string> &headers,
                                            const bool use_list_tensor,
                                            std::unordered_set<const std::string *> &kernel_file_ptr) {
   const auto &scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
@@ -3884,15 +3888,15 @@ Status Kernel::GenCubeCommonFuncOfCVFusion(const ascir::FusedScheduledResult &fu
       std::stringstream cube_ss;
       cube_ss << "#ifdef CV_SAFETY_FUSION_MIX_MODE" << std::endl;
       GE_ASSERT_SUCCESS(GenCubeCommonFuncForAICMix(fused_schedule_result, graph_id, common_index, j, config, ss,
-                                                   cube_ss, use_list_tensor, kernel_file_ptr));
+                                                   cube_ss, headers, use_list_tensor, kernel_file_ptr));
       cube_ss << "#else" << std::endl;
-      GE_ASSERT_SUCCESS(GenCubeCommonFuncForAIC(fused_schedule_result, graph_id, common_index, j, config, ss, cube_ss,
+      GE_ASSERT_SUCCESS(GenCubeCommonFuncForAIC(fused_schedule_result, graph_id, common_index, j, config, ss, cube_ss, headers,
                                                 use_list_tensor, kernel_file_ptr));
       cube_ss << "#endif" << std::endl;
       func_calls.emplace_back(cube_ss.str());
     } else {
       std::stringstream vec_ss;
-      GE_ASSERT_SUCCESS(GenCubeCommonFuncForAIV(fused_schedule_result, graph_id, common_index, j, config, ss, vec_ss,
+      GE_ASSERT_SUCCESS(GenCubeCommonFuncForAIV(fused_schedule_result, graph_id, common_index, j, config, ss, vec_ss, headers,
                                                 use_list_tensor, kernel_file_ptr));
       func_calls.emplace_back(vec_ss.str());
     }
@@ -3911,7 +3915,7 @@ Status Kernel::GenCubeCommonFuncOfCVFusion(const ascir::FusedScheduledResult &fu
 
 Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
                                                     const size_t graph_id, const CodegenConfig &config,
-                                                    std::stringstream &ss, std::stringstream &ss1, bool use_list_tensor,
+                                                    std::stringstream &ss, std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor,
                                                     std::unordered_set<const std::string *> &kernel_file_ptr) {
   auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
   uint32_t function_id = kFuncIdBegin;
@@ -3920,7 +3924,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
     auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
     ascir::CubeTemplateType cv_fusion_type = scheduled_results[i].cube_type;
     if (cv_fusion_type == ascir::CubeTemplateType::kCommon) {
-      GE_ASSERT_SUCCESS(GenCubeCommonFuncOfCVFusion(fused_schedule_result, graph_id, i, config, ss, ss1,
+      GE_ASSERT_SUCCESS(GenCubeCommonFuncOfCVFusion(fused_schedule_result, graph_id, i, config, ss, ss1, headers,
                                                     use_list_tensor, kernel_file_ptr));
       continue;
     } else if (cv_fusion_type == ascir::CubeTemplateType::kDefault) {
@@ -3944,7 +3948,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
         kernel.tpipe.cv_fusion_type = cv_fusion_type;
         GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                           "Codegen parse graph failed");
-        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr),
+        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, headers, kernel_file_ptr),
                           "Gen api headers failed");
 
         std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
@@ -3990,7 +3994,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
 
 Status Kernel::GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
                                                 const CodegenConfig& config, std::stringstream &ss,
-                                                std::stringstream &ss1, bool use_list_tensor) {
+                                                std::stringstream &ss1, std::map<std::string, std::string> &headers, bool use_list_tensor) {
   std::unordered_set<const std::string *> kernel_file_ptr;
   for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
     auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
@@ -3998,10 +4002,10 @@ Status Kernel::GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResul
         (scheduled_results[0].schedule_groups.size() == 1)) {
       auto schedule_graphs = scheduled_results[0].schedule_groups[0].impl_graphs;
       GE_ASSERT_SUCCESS(GenSingleGroupKernelWithParseTilingData(fused_schedule_result, schedule_graphs, config, ss,
-                                                                ss1, use_list_tensor, kernel_file_ptr));
+                                                                ss1, headers, use_list_tensor, kernel_file_ptr));
     } else {
       GE_ASSERT_SUCCESS(GenMulGroupKernelWithParseTilingData(fused_schedule_result, graph_id, config, ss,
-                                                             ss1, use_list_tensor, kernel_file_ptr));
+                                                             ss1, headers, use_list_tensor, kernel_file_ptr));
     }
   }
   return ge::SUCCESS;
@@ -4113,7 +4117,7 @@ std::string Kernel::GenCubeTilingFuncCall(const ascir::ImplGraph &impl_graph) co
 }
 
 Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss,
-                                        bool use_list_tensor, const CodegenConfig& config,
+                                        std::map<std::string, std::string> &headers, bool use_list_tensor, const CodegenConfig& config,
                                         const std::string &kernel_task_type) {
   std::stringstream ss1;
   std::string graph_name = GenValidName(fused_schedule_result.fused_graph_name.GetString());
@@ -4146,9 +4150,9 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
   // cv 兜底模板当前没有区分c、v的tiling_key，默认都走tiling_data解析
   if (ascgen_utils::CanUseTilingKey(fused_schedule_result) && !config.is_inductor &&
       !ascgen_utils::IsCubeCommonFusedScheduled(fused_schedule_result)) {
-    GE_ASSERT_SUCCESS(GenKernelFuncWithRegTilingKey(fused_schedule_result, config, ss, ss1, use_list_tensor));
+    GE_ASSERT_SUCCESS(GenKernelFuncWithRegTilingKey(fused_schedule_result, config, ss, ss1, headers, use_list_tensor));
   } else {
-    GE_ASSERT_SUCCESS(GenKernelFuncWithParseTilingData(fused_schedule_result, config, ss, ss1, use_list_tensor));
+    GE_ASSERT_SUCCESS(GenKernelFuncWithParseTilingData(fused_schedule_result, config, ss, ss1, headers, use_list_tensor));
   }
   ss1 << std::endl << "}" << std::endl;
   ss << ss1.str();
@@ -4326,15 +4330,12 @@ Status Kernel::GenerateMacro(stringstream &ss) {
 }
 
 Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream &ss,
+                                    std::map<std::string, std::string> &headers,
                                     std::unordered_set<const std::string *> &kernel_file_ptr) {
   GE_CHK_STATUS_RET(GenerateMacro(ss), "Generate Macro failed");
   std::string npu_arch;
   GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
   const bool need_marco = (npu_arch == "3510");
-  if (need_marco) {
-    ss << "#if defined(__DAV_C310__) || (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 5102 || __NPU_ARCH__ == 3510))"
-       << std::endl;
-  }
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
@@ -4343,13 +4344,23 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       if (!file.empty()) {
         if (kernel_file_ptr.find(&(file)) == kernel_file_ptr.end()) {
           kernel_file_ptr.insert(&(file));
-          ss << file;
+          // 生成独立头文件逻辑
+          std::string header_name = "new_include/" + header_str;
+          // 拼接头文件内容（带保护宏和架构判断）
+          std::string header_content = "#pragma once\n";
+          if (need_marco) {
+            header_content += "#if defined(__DAV_C310__) || (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 5102 || __NPU_ARCH__ == 3510))\n";
+          }
+          header_content += file;
+          if (need_marco) {
+            header_content += "#endif\n";
+          }
+          headers[header_name] = header_content;
+          // 主内核文件自动添加include引用
+          ss << "#include \"" << header_name << "\"\n";
         }
       }
     }
-  }
-  if (need_marco) {
-    ss << "#endif" << std::endl;
   }
   return ge::SUCCESS;
 }
