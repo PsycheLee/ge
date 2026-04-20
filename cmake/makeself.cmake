@@ -42,7 +42,7 @@ endif()
 # 生成安装配置文件
 set(CSV_OUTPUT ${CPACK_CMAKE_BINARY_DIR}/filelist.csv)
 
-message(STATUS "CPACK_BUILD_COMPONENT: ${component}")
+message(STATUS "CPACK_COMPONENT: ${component}")
 execute_process(
     COMMAND python3 ${CPACK_CMAKE_SOURCE_DIR}/scripts/package/package.py --pkg_name ${component} --pkg_dir ${STAGING_DIR} --os_arch linux-${CPACK_ARCH}
     WORKING_DIRECTORY ${CPACK_CMAKE_BINARY_DIR}
@@ -108,12 +108,12 @@ if(NOT EXEC_RESULT EQUAL 0)
 endif()
 endmacro()
 
-if("${CPACK_BUILD_COMPONENT}" MATCHES "ge-compiler")
+if("${BUILD_COMPONENT}" MATCHES "ge-compiler")
     cpack_component(ge-compiler)
 endif()
-if("${CPACK_BUILD_COMPONENT}" MATCHES "ge-executor")
+if("${BUILD_COMPONENT}" MATCHES "ge-executor")
     cpack_component(ge-executor)
 endif()
-if("${CPACK_BUILD_COMPONENT}" MATCHES "dflow-executor")
+if("${BUILD_COMPONENT}" MATCHES "dflow-executor")
     cpack_component(dflow-executor)
 endif()

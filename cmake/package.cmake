@@ -495,7 +495,6 @@ foreach(target IN LISTS all_targets)
 endforeach()
 
 # ============= CPack =============
-set(CPACK_BUILD_COMPONENT "${BUILD_COMPONENT}")
 # The 'nonexistent_comonent' is to avoid the installation of CPack(by 'CPACK_COMPONENTS_ALL').
 # The actual installation is done by 'CPACK_EXTERNAL_PACKAGE_SCRIPT'.
 set(CPACK_COMPONENTS_ALL "nonexistent_comonent")
