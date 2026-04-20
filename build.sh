@@ -121,7 +121,11 @@ parse_cmake_extra_args() {
 }
 
 append_build_component() {
-  BUILD_COMPONENT=$(echo "${BUILD_COMPONENT} $1" | xargs)
+  if [ -z "${BUILD_COMPONENT}" ]; then
+    BUILD_COMPONENT="$1"
+  else
+    BUILD_COMPONENT+=";$1"
+  fi
 }
 
 # parse and set options
@@ -263,7 +267,6 @@ checkopts() {
     ENABLE_GE_COMPILER_PKG="on"
     ENABLE_GE_EXECUTOR_PKG="on"
     ENABLE_DFLOW_EXECUTOR_PKG="on"
-    BUILD_COMPONENT="${BUILD_COMPONENT_COMPILER} ${BUILD_COMPONENT_EXECUTOR} ${BUILD_COMPONENT_DFLOW}"
   fi
 
   set +e
@@ -392,7 +395,7 @@ build_pkg() {
         -D CANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH} \
         -D HI_PYTHON=${PYTHON_PATH} \
         -D FORCE_REBUILD_CANN_3RD=False \
-        -D BUILD_COMPONENT=\"${BUILD_COMPONENT}\" \
+        -D CANN_PACKAGES=\"${BUILD_COMPONENT}\" \
         -D CMAKE_FIND_DEBUG_MODE=OFF \
         -D ENABLE_SIGN=${ENABLE_SIGN} \
         -D CUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT} \
