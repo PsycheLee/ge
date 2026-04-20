@@ -476,6 +476,7 @@ set(MULTI_PARTS_TEST_FILES
     "graph/build/label_allocator_unittest.cc"
     "graph/build/run_context_unittest.cc"
     "graph/build/model_cache_unittest.cc"
+    "graph/build/dag/dag_test.cc"
     "graph/execute/graph_execute_unittest.cc"
     "graph/execute/model_executor_unittest.cc"
     "graph/preprocess/graph_preprocess_unittest.cc"
