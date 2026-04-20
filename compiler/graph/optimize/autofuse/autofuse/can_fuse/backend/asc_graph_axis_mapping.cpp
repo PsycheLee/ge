@@ -733,9 +733,12 @@ Status AscGraphAxisMapping::FlushAscSubGraphAxisInfo(const ComputeGraphPtr &grap
       GE_ASSERT_NOTNULL(output_desc);
       auto output_desc_tensor_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
       GE_ASSERT_NOTNULL(output_desc_tensor_attr);
+      auto axis_before_Flush = output_desc_tensor_attr->axis;
       if (BackendUtils::ConvertAxis(node_map, output_desc_tensor_attr->axis, need_flash) != SUCCESS) {
         return FAILED;
       }
+      GE_ASSERT_SUCCESS(BackendUtils::FlushReduceOriginalAxisIfIsReduceNode(asc_node, axis_before_Flush,
+                                                                            output_desc_tensor_attr->axis));
     }
   }
   auto graph_attr = graph->GetAttrsGroup<AscGraphAttr>();
