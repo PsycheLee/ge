@@ -189,9 +189,11 @@ ge::graphStatus InferShape4FlashAttentionScore(gert::InferSymbolShapeContext *co
     c = toupper(c);
   }
   // Validate input layout
-  GE_ASSERT_TRUE(input_layout == kLayoutBSH || input_layout == kLayoutSBH || input_layout == kLayoutBSND ||
-                     input_layout == kLayoutBNSD || input_layout == kLayoutTND,
-                 "Unsupported input layout: %s", input_layout.c_str());
+  if (input_layout != kLayoutBSH && input_layout != kLayoutSBH && input_layout != kLayoutBSND &&
+      input_layout != kLayoutBNSD && input_layout != kLayoutTND) {
+    GELOGE(GRAPH_FAILED, "Input layout %s is not in [BSH, SBH, BSND, BNSD, TND]", input_layout.c_str());
+    return GRAPH_FAILED;
+  }
 
   // Get input data type
   const gert::CompileTimeTensorDesc *query_desc = context->GetInputDesc(kQueryIdx);
