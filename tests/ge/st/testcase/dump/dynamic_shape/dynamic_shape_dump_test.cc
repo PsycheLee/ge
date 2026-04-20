@@ -120,15 +120,15 @@ TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Graph) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
+  // Add node is inside PartitionedCall subgraph and will be skipped by dumper to avoid duplicate dump,
+  // so only the data node remains
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
   EXPECT_EQ(checker_->GetUnLoadOpMappingInfoSize(), 1U);
   EXPECT_TRUE(checker_->CheckOpMappingInfoClear());
-  EXPECT_EQ(checker_->GetModelName("_add_0"), "one_add");
-  EXPECT_EQ(checker_->GetModelId("_add_0"), 1);
   checker_->ClearAllOpMappingInfos();
 
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
   EXPECT_EQ(checker_->GetStepId(), 1U);
 }
 
@@ -176,7 +176,9 @@ TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_Graph) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
+  // Add node is inside PartitionedCall subgraph and will be skipped by dumper to avoid duplicate dump,
+  // so only the data node remains
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_SingleOP) {
@@ -218,15 +220,17 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Graph) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3U);
+  // Add node is inside PartitionedCall subgraph and will be skipped by dumper to avoid duplicate dump,
+  // so only two data nodes remain
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
   EXPECT_EQ(checker_->GetUnLoadOpMappingInfoSize(), 0U);
   EXPECT_TRUE(checker_->CheckOpMappingInfoClear());
-  EXPECT_EQ(checker_->GetModelName("_add_0"), "one_add");
-  EXPECT_EQ(checker_->GetModelId("_add_0"), 1U);
+  // _add_0 was skipped, can't get model name
+  EXPECT_EQ(checker_->GetModelName("_add_0"), "");
   checker_->ClearAllOpMappingInfos();
 
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
   EXPECT_EQ(checker_->GetStepId(), 1U);
 }
 

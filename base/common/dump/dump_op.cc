@@ -378,22 +378,36 @@ Status DumpOp::SetDumpModelName() {
   }
   op_mapping_info_.set_model_id(dynamic_model_id_);
   std::set<std::string> model_list = dump_properties_.GetAllDumpModel();
-  const bool not_find_by_omname = model_list.find(dynamic_om_name_) == model_list.end();
-  const bool not_find_by_modelname = model_list.find(dynamic_model_name_) == model_list.cend();
-  const std::string dump_model_name = not_find_by_omname ? dynamic_model_name_ : dynamic_om_name_;
-  if ((!dump_model_name.empty()) && (dump_properties_.IsOpDebugOpen())) {
+
+  const bool find_by_omname = model_list.find(dynamic_om_name_) != model_list.end();
+  const bool find_by_modelname = model_list.find(dynamic_model_name_) != model_list.end();
+  const bool find_by_rootgraphname = !root_graph_name_.empty() && (model_list.find(root_graph_name_) != model_list.end());
+
+  std::string dump_model_name;
+  if (find_by_omname) {
+    dump_model_name = dynamic_om_name_;
+  } else if (find_by_modelname || find_by_rootgraphname) {
+    dump_model_name = dynamic_model_name_;
+  } else {
+    dump_model_name = "";
+  }
+
+  if ((!dump_model_name.empty()) && dump_properties_.IsOpDebugOpen()) {
     GELOGI("Dump model name is %s", dump_model_name.c_str());
     op_mapping_info_.set_model_name(dump_model_name);
     return SUCCESS;
   }
-  if ((model_list.find(DUMP_ALL_MODEL) == model_list.end()) &&
-      (model_list.find(DUMP_LAYER_OP_MODEL) == model_list.end())) {
-    if (not_find_by_omname && not_find_by_modelname) {
+
+  const bool no_all_model = (model_list.find(DUMP_ALL_MODEL) == model_list.end());
+  const bool no_layer_op_model = (model_list.find(DUMP_LAYER_OP_MODEL) == model_list.end());
+  if (no_all_model && no_layer_op_model) {
+    if (!find_by_omname && !find_by_modelname && !find_by_rootgraphname) {
       std::string model_list_str;
       for (auto &model : model_list) {
         model_list_str += "[" + model + "].";
       }
-      GELOGW("Model %s will not be set to dump, dump list: %s", dump_model_name.c_str(), model_list_str.c_str());
+      GELOGW("Model %s (or root_graph %s) will not be set to dump, dump list: %s",
+             dynamic_model_name_.c_str(), root_graph_name_.c_str(), model_list_str.c_str());
       return FAILED;
     }
   }
