@@ -15,11 +15,11 @@
 ### 代码文件（版权年份 2025 → 2026）
 | 文件 | 修改内容 |
 |-----|---------|
-| `compiler/graph/build/dag/types.h` | 第2行版权年份 |
+| `compiler/graph/build/dag/dag_types.h` | 第2行版权年份 |
 | `compiler/graph/build/dag/dag_edge.h` | 第2行版权年份 |
 | `compiler/graph/build/dag/dag_node.h` | 第2行版权年份 |
 | `compiler/graph/build/dag/dag_graph.h` | 第2行版权年份 |
-| `compiler/graph/build/dag/stream_allocator.h` | 第2行版权年份 + 第25、35行类名 |
+| `compiler/graph/build/dag/dag_stream_allocator.h` | 第2行版权年份 + 第25、35行类名 |
 | `compiler/graph/build/stream/dag_adapter.h` | 第2行版权年份 |
 
 ### 文档文件（类名 StreamAllocator → DagStreamAllocator）
@@ -37,10 +37,10 @@
 
 ---
 
-### 任务 1：更新 types.h 版权年份
+### 任务 1：更新 dag_types.h 版权年份
 
 **文件：**
-- 修改：`compiler/graph/build/dag/types.h:2`
+- 修改：`compiler/graph/build/dag/dag_types.h:2`
 
 - [ ] **步骤 1：替换版权年份**
 
@@ -109,10 +109,10 @@
 
 ---
 
-### 任务 5：更新 stream_allocator.h 版权年份和类名
+### 任务 5：更新 dag_stream_allocator.h 版权年份和类名
 
 **文件：**
-- 修改：`compiler/graph/build/dag/stream_allocator.h:2,25,35`
+- 修改：`compiler/graph/build/dag/dag_stream_allocator.h:2,25,35`
 
 - [ ] **步骤 1：替换版权年份**
 

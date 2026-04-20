@@ -20,7 +20,7 @@ PR #2082 (dev_dag 分支) 收到 2 条检视意见：
 ### 1. 命名变更：`StreamAllocator` → `DagStreamAllocator`
 
 **代码文件**：
-- `compiler/graph/build/dag/stream_allocator.h` - 第25行类定义 + 第35行构造函数
+- `compiler/graph/build/dag/dag_stream_allocator.h` - 第25行类定义 + 第35行构造函数
 
 **文档文件**：
 - `docs/superpowers/plans/2026-04-20-minidag-implementation.md` - 多处引用
@@ -30,16 +30,16 @@ PR #2082 (dev_dag 分支) 收到 2 条检视意见：
 ### 2. 版权年份变更：2025 → 2026
 
 **代码文件（6个）**：
-- `compiler/graph/build/dag/types.h` (第2行)
+- `compiler/graph/build/dag/dag_types.h` (第2行)
 - `compiler/graph/build/dag/dag_edge.h` (第2行)
 - `compiler/graph/build/dag/dag_node.h` (第2行)
 - `compiler/graph/build/dag/dag_graph.h` (第2行)
-- `compiler/graph/build/dag/stream_allocator.h` (第2行)
+- `compiler/graph/build/dag/dag_stream_allocator.h` (第2行)
 - `compiler/graph/build/stream/dag_adapter.h` (第2行)
 
 ## 实现步骤
 
-1. 更新 `stream_allocator.h` 类名
+1. 更新 `dag_stream_allocator.h` 类名
 2. 更新所有代码文件版权年份
 3. 更新文档文件中的类名引用
 4. 验证变更完整性

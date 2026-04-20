@@ -16,11 +16,11 @@
 
 | 文件 | 职责 |
 |-----|------|
-| `types.h` | 类型定义：graphStatus枚举、INVALID_STREAM_ID/INVALID_TOPO_ID常量 |
+| `dag_types.h` | 类型定义：graphStatus枚举、INVALID_STREAM_ID/INVALID_TOPO_ID常量 |
 | `dag_edge.h` | DAGEdge类：边数据结构，存储src/dst节点weak_ptr引用和端口信息 |
 | `dag_node.h` | DAGNode类：节点数据结构，存储名称/类型/stream_id/topo_id/边引用 |
 | `dag_graph.h` | DAGGraph类：图容器，管理节点（unordered_map）和边（vector）生命周期 |
-| `stream_allocator.h` | DagStreamAllocator类：静态流分配算法（ByTopological、Apply） |
+| `dag_stream_allocator.h` | DagStreamAllocator类：静态流分配算法（ByTopological、Apply） |
 
 ### Adapter层（依赖GE）- compiler/graph/build/stream/
 
@@ -79,14 +79,14 @@ git commit -m "chore: create minidag directory structure"
 
 ---
 
-### 任务 2：实现 types.h
+### 任务 2：实现 dag_types.h
 
 **目标：** 定义核心类型和常量，完全独立于GE
 
 **文件：**
-- 创建：`compiler/graph/build/dag/types.h`
+- 创建：`compiler/graph/build/dag/dag_types.h`
 
-- [ ] **步骤 1：编写 types.h**
+- [ ] **步骤 1：编写 dag_types.h**
 
 ```cpp
 /**
@@ -128,7 +128,7 @@ constexpr int64_t INVALID_TOPO_ID = -1;
 - [ ] **步骤 2：验证文件创建**
 
 ```bash
-cat compiler/graph/build/dag/types.h
+cat compiler/graph/build/dag/dag_types.h
 ```
 
 预期：文件内容正确显示
@@ -136,8 +136,8 @@ cat compiler/graph/build/dag/types.h
 - [ ] **步骤 3：Commit**
 
 ```bash
-git add compiler/graph/build/dag/types.h
-git commit -m "feat(minidag): add types.h with graphStatus and constants"
+git add compiler/graph/build/dag/dag_types.h
+git commit -m "feat(minidag): add dag_types.h with graphStatus and constants"
 ```
 
 ---
@@ -146,7 +146,7 @@ git commit -m "feat(minidag): add types.h with graphStatus and constants"
 
 **目标：** 定义边数据结构，使用weak_ptr引用节点避免循环引用
 
-**依赖：** types.h, dag_node.h（前置声明）
+**依赖：** dag_types.h, dag_node.h（前置声明）
 
 **文件：**
 - 创建：`compiler/graph/build/dag/dag_edge.h`
@@ -171,7 +171,7 @@ git commit -m "feat(minidag): add types.h with graphStatus and constants"
 #include <memory>
 #include <string>
 
-#include "graph/build/dag/types.h"
+#include "graph/build/dag/dag_types.h"
 
 namespace minidag {
 
@@ -225,7 +225,7 @@ git commit -m "feat(minidag): add dag_edge.h with DAGEdge class"
 
 **目标：** 定义节点数据结构，支持stream_id、topo_id、成本信息、边访问
 
-**依赖：** types.h, dag_edge.h
+**依赖：** dag_types.h, dag_edge.h
 
 **文件：**
 - 创建：`compiler/graph/build/dag/dag_node.h`
@@ -252,7 +252,7 @@ git commit -m "feat(minidag): add dag_edge.h with DAGEdge class"
 #include <vector>
 #include <functional>
 
-#include "graph/build/dag/types.h"
+#include "graph/build/dag/dag_types.h"
 #include "graph/build/dag/dag_edge.h"
 
 namespace minidag {
@@ -336,7 +336,7 @@ git commit -m "feat(minidag): add dag_node.h with DAGNode class"
 
 **目标：** 定义图容器，管理节点和边生命周期
 
-**依赖：** types.h, dag_node.h, dag_edge.h
+**依赖：** dag_types.h, dag_node.h, dag_edge.h
 
 **文件：**
 - 创建：`compiler/graph/build/dag/dag_graph.h`
@@ -363,7 +363,7 @@ git commit -m "feat(minidag): add dag_node.h with DAGNode class"
 #include <unordered_map>
 #include <vector>
 
-#include "graph/build/dag/types.h"
+#include "graph/build/dag/dag_types.h"
 #include "graph/build/dag/dag_node.h"
 #include "graph/build/dag/dag_edge.h"
 
@@ -425,16 +425,16 @@ git commit -m "feat(minidag): add dag_graph.h with DAGGraph class"
 
 ---
 
-### 任务 6：实现 stream_allocator.h
+### 任务 6：实现 dag_stream_allocator.h
 
 **目标：** 定义流分配器静态方法
 
 **依赖：** dag_graph.h
 
 **文件：**
-- 创建：`compiler/graph/build/dag/stream_allocator.h`
+- 创建：`compiler/graph/build/dag/dag_stream_allocator.h`
 
-- [ ] **步骤 1：编写 stream_allocator.h**
+- [ ] **步骤 1：编写 dag_stream_allocator.h**
 
 ```cpp
 /**
@@ -486,7 +486,7 @@ class DagStreamAllocator {
 - [ ] **步骤 2：验证文件创建**
 
 ```bash
-cat compiler/graph/build/dag/stream_allocator.h
+cat compiler/graph/build/dag/dag_stream_allocator.h
 ```
 
 预期：文件内容正确显示
@@ -494,8 +494,8 @@ cat compiler/graph/build/dag/stream_allocator.h
 - [ ] **步骤 3：Commit**
 
 ```bash
-git add compiler/graph/build/dag/stream_allocator.h
-git commit -m "feat(minidag): add stream_allocator.h with DagStreamAllocator class"
+git add compiler/graph/build/dag/dag_stream_allocator.h
+git commit -m "feat(minidag): add dag_stream_allocator.h with DagStreamAllocator class"
 ```
 
 ---
@@ -938,7 +938,7 @@ git commit -m "feat(minidag): implement dag_graph.cc"
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "graph/build/dag/stream_allocator.h"
+#include "graph/build/dag/dag_stream_allocator.h"
 
 namespace minidag {
 
@@ -1221,8 +1221,8 @@ git commit -m "feat(minidag): add minidag sources to COMPILER_SRC_LIST"
 #include "graph/build/dag/dag_graph.h"
 #include "graph/build/dag/dag_node.h"
 #include "graph/build/dag/dag_edge.h"
-#include "graph/build/dag/stream_allocator.h"
-#include "graph/build/dag/types.h"
+#include "graph/build/dag/dag_stream_allocator.h"
+#include "graph/build/dag/dag_types.h"
 
 namespace minidag {
 
@@ -1500,11 +1500,11 @@ git commit -m "feat(minidag): complete MiniDAG MVP implementation"
 ## 自检清单
 
 **1. 规格覆盖度：**
-- ✓ types.h（任务2）
+- ✓ dag_types.h（任务2）
 - ✓ dag_edge.h（任务3）
 - ✓ dag_node.h（任务4）
 - ✓ dag_graph.h（任务5）
-- ✓ stream_allocator.h（任务6）
+- ✓ dag_stream_allocator.h（任务6）
 - ✓ dag_adapter.h（任务7）
 - ✓ dag_edge.cc（任务8）
 - ✓ dag_node.cc（任务9）
@@ -1519,11 +1519,11 @@ git commit -m "feat(minidag): complete MiniDAG MVP implementation"
 - 所有代码块都有完整实现
 
 **3. 类型一致性：**
-- `graphStatus` 在 types.h 定义，在 dag_graph.h 使用
-- `INVALID_STREAM_ID` 在 types.h 定义，在 dag_node.h/stream_allocator.cc/dag_adapter.cc 使用
+- `graphStatus` 在 dag_types.h 定义，在 dag_graph.h 使用
+- `INVALID_STREAM_ID` 在 dag_types.h 定义，在 dag_node.h/stream_allocator.cc/dag_adapter.cc 使用
 - `DAGEdge` 在 dag_edge.h 定义，在 dag_node.h 使用
-- `DAGNode` 在 dag_node.h 定义，在 dag_edge.h（前置声明）、dag_graph.h、stream_allocator.h 使用
-- `DAGGraph` 在 dag_graph.h 定义，在 stream_allocator.h、dag_adapter.h 使用
+- `DAGNode` 在 dag_node.h 定义，在 dag_edge.h（前置声明）、dag_graph.h、dag_stream_allocator.h 使用
+- `DAGGraph` 在 dag_graph.h 定义，在 dag_stream_allocator.h、dag_adapter.h 使用
 
 ---
 
