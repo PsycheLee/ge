@@ -22,6 +22,9 @@
 #include "optimize/optimize.h"
 #include <fstream>
 #include <filesystem>
+#include <sstream>
+#include <dlfcn.h>
+#include "codegen/codegen.h"
 
 namespace {
 std::pair<int, std::string> execute_command(const std::string& command) {
@@ -1569,4 +1572,318 @@ TEST_F(TestCodegenTiling, GenerateForInductorShouldContainVisibleAttSearchScorin
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("CollectCandidateSolution("), std::string::npos);
+}
+
+namespace {
+class TestCodegenTilingBuiltInAtt : public testing::Test {
+ public:
+  void SetUp() override { dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0); }
+  void TearDown() override {}
+  ascir::FusedScheduledResult GenBasicFusedScheduleResult() {
+    ge::AscGraph graph("test_graph");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto z0 = graph.CreateAxis("z0", s0);
+    ge::ascir_op::Data x_op("x", graph);
+    x_op.ir_attr.SetIndex(0);
+    ge::ascir_op::Load load_op("load");
+    ge::ascir_op::Store store_op("store");
+    ge::ascir_op::Output y_op("y");
+    y_op.ir_attr.SetIndex(0);
+    graph.AddNode(load_op);
+    graph.AddNode(store_op);
+    graph.AddNode(y_op);
+    load_op.x = x_op.y;
+    load_op.y.dtype = ge::DT_FLOAT16;
+    store_op.x = load_op.y;
+    y_op.x = store_op.y;
+    auto x = graph.FindNode("x");
+    auto load = graph.FindNode("load");
+    auto store = graph.FindNode("store");
+    auto y = graph.FindNode("y");
+    x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+    x->outputs[0].attr.mem.tensor_id = 0;
+    x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+    y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+    load->outputs[0].attr.axis = {z0.id};
+    load->outputs[0].attr.vectorized_axis = {z0.id};
+    load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+    load->outputs[0].attr.repeats = {z0.size};
+    load->outputs[0].attr.strides = {ge::ops::One};
+    load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load->outputs[0].attr.mem.tensor_id = 1;
+    load->outputs[0].attr.que.id = 0;
+    load->outputs[0].attr.mem.reuse_id = 0;
+    load->outputs[0].attr.que.depth = 2;
+    load->outputs[0].attr.que.buf_num = 2;
+    load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+    store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+    store->outputs[0].attr.mem.tensor_id = 2;
+    store->outputs[0].attr.axis = {z0.id};
+    store->outputs[0].attr.vectorized_axis = {z0.id};
+    store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+    store->outputs[0].attr.repeats = {z0.size};
+    store->outputs[0].attr.strides = {ge::ops::One};
+    ::ascir::ScheduledResult schedule_result;
+    schedule_result.schedule_groups.resize(1);
+    for (auto &schedule_group : schedule_result.schedule_groups) {
+      schedule_group.impl_graphs.emplace_back(graph);
+    }
+    std::vector<ascir::ScheduledResult> schedule_results;
+    schedule_results.push_back(schedule_result);
+    schedule_results.push_back(schedule_result);
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+    fused_schedule_result.input_nodes.push_back(x);
+    fused_schedule_result.output_nodes.push_back(y);
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    return fused_schedule_result;
+  }
+};
+}  // namespace
+
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateForInductorContainsAttSearchCodeFromBuiltIn) {
+  codegen::TilingLib tiling_lib("", "");
+  auto fused_schedule_result = GenBasicFusedScheduleResult();
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("GenerateTopnSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseCollectCandidateSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("CollectCandidateSolution("), std::string::npos);
+  const std::string kSolverFunc = "solver_func";
+  ASSERT_TRUE(tiling_files.find(kSolverFunc) != tiling_files.end());
+  const auto &solver_func = tiling_files.at(kSolverFunc);
+  EXPECT_NE(solver_func.find("namespace optiling"), std::string::npos);
+}
+
+// Common stub header content for autofuse_tiling_func_common.h
+const char *kAutofuseTilingCommonStub = R"(
+#pragma once
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <map>
+#include <sstream>
+#include <algorithm>
+#include <functional>
+#include <unordered_map>
+#include <unordered_set>
+#include <array>
+#include <cmath>
+#define AUTOFUSE_LOGI(...)
+#define AUTOFUSE_LOGW(...)
+#define AUTOFUSE_LOGD(...)
+#define AUTOFUSE_LOGE(...)
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling) t t = *(t*)tiling;
+typedef uint32_t char_t;
+#define OP_NAME "stub"
+#define OP_LOGD(...)
+#define OP_LOGI(...)
+#define OP_LOGW(...)
+#define OP_LOGE(...)
+// Stub ACL runtime types/functions for tiling test
+typedef void* aclrtStream;
+typedef int aclError;
+#define ACL_ERROR_REPEAT_INITIALIZE 100000
+#define ACL_MEM_MALLOC_HUGE_FIRST 0
+inline aclError aclInit(const void*) { return 0; }
+inline aclError aclrtSetDevice(uint32_t) { return 0; }
+inline aclError aclrtCreateStream(aclrtStream *s) { *s = nullptr; return 0; }
+inline aclError aclrtMalloc(void **p, size_t, uint32_t) { *p = nullptr; return 0; }
+inline aclError aclrtFree(void*) { return 0; }
+inline aclError aclrtSynchronizeStream(aclrtStream) { return 0; }
+inline aclError aclrtDestroyStream(aclrtStream) { return 0; }
+inline aclError aclrtResetDevice(uint32_t) { return 0; }
+inline aclError aclFinalize() { return 0; }
+// Forward declarations for types defined in generated tiling code
+struct CandidateSolution;
+struct GroupLevelCache;
+)";
+
+// Minimal wrapper: compile only tiling_data header + GetTilingDataSize + GetTilingRepr
+// GetTilingRepr implementation is dynamically generated based on tiling_data header content
+const char *kGetTilingReprWrapper = R"(
+static std::string GetTilingReprImpl(AutofuseTilingData *td) {
+  if (td == nullptr) return "";
+  std::stringstream repr;
+  repr << "AutofuseTilingData{";
+  repr << ".block_dim=" << td->get_block_dim();
+  repr << ",.corenum=" << td->get_corenum();
+  repr << ",.ub_size=" << td->get_ub_size();
+  repr << ",.hbm_size=" << td->get_hbm_size();
+  repr << "}";
+  return repr.str();
+}
+extern "C" const char *GetTilingReprStr(void *tiling_data) {
+  auto *td = static_cast<AutofuseTilingData *>(tiling_data);
+  std::string repr = GetTilingReprImpl(td);
+  return strdup(repr.c_str());
+}
+extern "C" size_t GetTilingDataSize() {
+  return sizeof(AutofuseTilingData);
+}
+)";
+
+// Helper: compile tiling_data header into .so with GetTilingRepr/GetTilingDataSize, then dlopen
+static bool CompileAndDlopenTilingData(const std::string &tiling_data_header,
+                                       const std::string &temp_dir, void **out_handle) {
+  // Write stub autofuse_tiling_func_common.h
+  std::ofstream(temp_dir + "/autofuse_tiling_func_common.h") << kAutofuseTilingCommonStub;
+
+  // Write stub kernel_tiling/kernel_tiling.h (empty, just satisfy include)
+  std::filesystem::create_directories(temp_dir + "/kernel_tiling");
+  std::ofstream(temp_dir + "/kernel_tiling/kernel_tiling.h") << "#pragma once\n#include <cstdint>\n";
+
+  // Write tiling_data header
+  std::ofstream(temp_dir + "/autofuse_tiling_data.h") << tiling_data_header;
+
+  // Write minimal cpp: stub includes + tiling_data + GetTilingRepr wrapper
+  std::ofstream combined(temp_dir + "/tiling_test.cpp");
+  combined << "#define __CCE_KT_TEST__\n";
+  combined << "#include \"autofuse_tiling_func_common.h\"\n";
+  combined << "#include \"autofuse_tiling_data.h\"\n";
+  combined << kGetTilingReprWrapper;
+  combined.close();
+
+  std::string cmd = "g++ -std=gnu++17 -shared -fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
+                    " -I" + temp_dir + " " + temp_dir +
+                    "/tiling_test.cpp -o " + temp_dir + "/libtiling_test.so 2>&1";
+  auto [ret, output] = execute_command(cmd);
+  if (ret != 0) {
+    std::cerr << "Compile failed:\n" << output << std::endl;
+    return false;
+  }
+  *out_handle = dlopen((temp_dir + "/libtiling_test.so").c_str(), RTLD_NOW);
+  if (*out_handle == nullptr) {
+    std::cerr << "dlopen failed: " << dlerror() << std::endl;
+    return false;
+  }
+  return true;
+}
+
+TEST_F(TestCodegenTilingBuiltInAtt, TilingDataNoShapeViaDlopen) {
+  auto fused_schedule_result = GenBasicFusedScheduleResult();
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_no_shape";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenTilingData(tiling_data, temp_dir, &handle));
+
+  auto *get_size = (size_t(*)())dlsym(handle, "GetTilingDataSize");
+  ASSERT_TRUE(get_size != nullptr);
+  size_t tiling_size = get_size();
+  EXPECT_GT(tiling_size, 0u);
+
+  // Fill tiling_data with zeros, call GetTilingRepr on it
+  std::vector<char> tiling_buf(tiling_size, 0);
+  auto *get_repr = (const char *(*)(void *))dlsym(handle, "GetTilingReprStr");
+  ASSERT_TRUE(get_repr != nullptr);
+  const char *repr = get_repr(tiling_buf.data());
+  EXPECT_TRUE(repr != nullptr && strlen(repr) > 0);
+  EXPECT_NE(std::string(repr).find("AutofuseTilingData{"), std::string::npos);
+  free((void *)repr);
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+TEST_F(TestCodegenTilingBuiltInAtt, FullTilingWithShapeViaDlopen) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {ge::ops::One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.axis = {z0.id};
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  store->outputs[0].attr.repeats = {z0.size};
+  store->outputs[0].attr.strides = {ge::ops::One};
+
+  ::ascir::ScheduledResult schedule_result;
+  schedule_result.schedule_groups.resize(1);
+  for (auto &sg : schedule_result.schedule_groups) {
+    sg.impl_graphs.emplace_back(graph);
+  }
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_results.push_back(schedule_result);
+  schedule_results.push_back(schedule_result);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.origin_vars = {s0};
+
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+  // With shape var s0, tiling_data should contain a field named s0
+  EXPECT_NE(tiling_data.find("s0"), std::string::npos);
+
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_with_shape";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenTilingData(tiling_data, temp_dir, &handle));
+
+  auto *get_size = (size_t(*)())dlsym(handle, "GetTilingDataSize");
+  ASSERT_TRUE(get_size != nullptr);
+  size_t tiling_size = get_size();
+  EXPECT_GT(tiling_size, 0u);
+
+  std::vector<char> tiling_buf(tiling_size, 0);
+  auto *get_repr = (const char *(*)(void *))dlsym(handle, "GetTilingReprStr");
+  ASSERT_TRUE(get_repr != nullptr);
+  const char *repr = get_repr(tiling_buf.data());
+  EXPECT_TRUE(repr != nullptr && strlen(repr) > 0);
+  std::string repr_str(repr);
+  EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos);
+  free((void *)repr);
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
 }
