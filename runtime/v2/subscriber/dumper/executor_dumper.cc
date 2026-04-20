@@ -596,7 +596,7 @@ ge::Status ExecutorDumper::InitDumpUnits() {
     if (IsOutputType(node->GetTypePtr())) {
       continue;
     }
-
+    
     // init exception dump unit for computer node
     auto &extra_dump_unit = node_names_to_extra_units_[node->GetName()];
     (void)extra_dump_unit;
