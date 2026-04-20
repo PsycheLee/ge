@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "framework/common/debug/ge_log.h"
+#include "graph_metadef/graph/debug/ge_util.h"
 
 namespace ge {
 namespace fusion {
@@ -26,7 +27,7 @@ std::unique_ptr<PatternMatcherConfig> BuildDefaultPatternMatcherConfig() {
 std::pair<std::unique_ptr<PythonPassHolder>, std::unique_ptr<PatternMatcherConfig>>
 PreparePythonPatternPassAdapterInit(const PythonPassDescriptor &pass_desc) {
   std::unique_ptr<PatternMatcherConfig> match_config;
-  auto holder = std::make_unique<PythonPassHolder>(pass_desc);
+  auto holder = ComGraphMakeUnique<PythonPassHolder>(pass_desc);
   if ((holder == nullptr) || (!holder->IsValid())) {
     return std::make_pair(std::move(holder), std::move(match_config));
   }

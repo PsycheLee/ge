@@ -11,12 +11,12 @@
 #include "python_pass_pybind_bridge.h"
 
 #include <dlfcn.h>
-#include <unistd.h>
 
 #include <mutex>
 #include <string>
 #include <vector>
 
+#include "ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "pass_registry.h"
 #include "python_pass_adapter.h"

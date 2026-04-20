@@ -37,6 +37,7 @@ class NativePatternMatcherConfig {
     if (config_ == nullptr) {
       return nullptr;
     }
+    // make失败should throw exception, python会捕获异常
     return std::make_unique<PatternMatcherConfig>(*config_);
   }
 

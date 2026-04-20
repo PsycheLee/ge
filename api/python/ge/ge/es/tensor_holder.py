@@ -349,6 +349,10 @@ class TensorHolder:
     def get_owner_builder(self):
         return self._builder
 
+    def get_producer(self) -> 'Node':
+        """Get the producer node of this tensor."""
+        return self._get_node_snapshot()
+
     def _get_node_snapshot(self) -> 'Node':
         """Get a snapshot of the producer node of this tensor. (internal use by internal api)
         
@@ -367,7 +371,4 @@ class TensorHolder:
 
         return Node._create_from(ctypes.c_void_p(node_ptr), owns_handle=False)
 
-    def get_producer(self) -> 'Node':
-        """Get the producer node of this tensor."""
 
-        return self._get_node_snapshot()
