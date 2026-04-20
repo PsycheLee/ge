@@ -12,6 +12,7 @@
 #include <fstream>
 #include <regex>
 #include "acl/acl_rt.h"
+#include "rt/rt_datadump.h"
 #include "registry/op_impl_space_registry_v2.h"
 #include "framework/runtime/rt_session.h"
 #include "runtime/om2_model_executor.h"
@@ -309,6 +310,15 @@ class Om2ModelExecutor::Impl {
         GE_ASSERT_TRUE(archive.ExtractToFile(file_name, ws_dir_));
         run_model_info_.so_file = ws_dir_ + file_name;
       }
+      if (file_name.find("/dump/op_mapping.bin") != std::string::npos) {
+        size_t buff_size = 0UL;
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        if (buff_data != nullptr && buff_size > 0) {
+          dump_mapping_data_ = std::move(buff_data);
+          dump_mapping_size_ = buff_size;
+        }
+        continue;
+      }
     }
     return ge::SUCCESS;
   }
@@ -369,6 +379,19 @@ class Om2ModelExecutor::Impl {
                                                   &session_id_));
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
+
+    // Load dump mapping info if exists
+    if (dump_mapping_data_ != nullptr && dump_mapping_size_ > 0) {
+      void *dev_mem = nullptr;
+      aclError rt_ret = aclrtMalloc(&dev_mem, dump_mapping_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+      if (rt_ret == ACL_SUCCESS && dev_mem != nullptr) {
+        (void)aclrtMemcpy(dev_mem, dump_mapping_size_, dump_mapping_data_.get(),
+                         dump_mapping_size_, ACL_MEMCPY_HOST_TO_DEVICE);
+        // rtDatadumpInfoLoad accepts already serialized binary data directly
+        (void)rtDatadumpInfoLoad(dev_mem, static_cast<uint32_t>(dump_mapping_size_));
+      }
+    }
+
     return ge::GRAPH_SUCCESS;
   }
 
@@ -573,6 +596,8 @@ class Om2ModelExecutor::Impl {
   int32_t device_id_ = -1;
   uint64_t session_id_ = 0U;
   bool has_model_ = false;
+  ge::UniqueByteBuffer dump_mapping_data_;
+  size_t dump_mapping_size_ = 0U;
 };
 
 Om2ModelExecutor::Om2ModelExecutor() : impl_(std::make_unique<Impl>()) {}
