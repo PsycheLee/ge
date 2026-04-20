@@ -14,7 +14,7 @@
 #include <memory>
 
 #include "graph/build/dag/dag_graph.h"
-#include "graph/compute_graph.h"
+#include "external/register/register_custom_pass.h"
 
 namespace minidag {
 
@@ -26,7 +26,7 @@ class DAGAdapter {
 
   // 将DAGGraph的stream ID刷新到GE Graph
   // 通过FindNodeByName查找GNode，设置stream ID
-  static ge::Status RefreshStreamIdsToGE(
+  static ge::graphStatus RefreshStreamIdsToGE(
       const DAGGraph& dag,
       const ge::ConstGraphPtr& ge_graph,
       ge::StreamPassContext& context);

@@ -32,7 +32,7 @@ std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_gr
 }
 
 void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
-  auto gnodes = ge_graph->GetAllNodes();  // GE已按拓扑序返回
+  auto gnodes = ge_graph->GetAllNodes();  // GE已按拓扑序返回，返回 std::vector<GNode>
   int64_t topo_id = 0;
 
   for (const auto& gnode : gnodes) {
@@ -63,6 +63,9 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
     for (size_t i = 0; i < gnode.GetOutputsSize(); ++i) {
       auto dst_pairs = gnode.GetOutDataNodesAndPortIndexs(static_cast<int32_t>(i));
       for (const auto& [dst_gnode, dst_port] : dst_pairs) {
+        if (dst_gnode == nullptr) {
+          continue;
+        }
         ge::AscendString dst_name;
         (void)dst_gnode->GetName(dst_name);
         auto dst_node = dag.FindNode(dst_name.GetString());
@@ -76,6 +79,9 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
 
     // 转换控制边
     for (const auto& dst_gnode : gnode.GetOutControlNodes()) {
+      if (dst_gnode == nullptr) {
+        continue;
+      }
       ge::AscendString dst_name;
       (void)dst_gnode->GetName(dst_name);
       auto dst_node = dag.FindNode(dst_name.GetString());
@@ -89,13 +95,13 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
   }
 }
 
-ge::Status DAGAdapter::RefreshStreamIdsToGE(
+ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
     const DAGGraph& dag,
     const ge::ConstGraphPtr& ge_graph,
     ge::StreamPassContext& context) {
 
   if (ge_graph == nullptr) {
-    return ge::FAILED;
+    return ge::GRAPH_FAILED;
   }
 
   for (const auto& dag_node : dag.GetAllNodes()) {
@@ -119,7 +125,7 @@ ge::Status DAGAdapter::RefreshStreamIdsToGE(
     }
   }
 
-  return ge::SUCCESS;
+  return ge::GRAPH_SUCCESS;
 }
 
 }  // namespace minidag
