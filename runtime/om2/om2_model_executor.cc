@@ -12,6 +12,7 @@
 #include <fstream>
 #include <regex>
 #include "acl/acl_rt.h"
+#include "runtime/rt.h"
 #include "registry/op_impl_space_registry_v2.h"
 #include "framework/runtime/rt_session.h"
 #include "runtime/om2_model_executor.h"
@@ -29,6 +30,34 @@
 #include "om2_file_utils.h"
 #include "om2_var_manager.h"
 #include "zip_archive_reader.h"
+#include "common/dump/exception_dumper.h"
+#include "proto/op_mapping.pb.h"
+#include "adump_api.h"
+#include "runtime/kernel.h"
+
+namespace {
+constexpr uint64_t kBit8Shift = 56UL;
+constexpr uint8_t kCustomLevel2AddrFlag = 0x1U;
+constexpr uint8_t kShapeLevel2AddrFlag = 0x2U;
+constexpr uint8_t kTilingDataAddrFlag = 0x3U;
+constexpr size_t kAtomicIndex = 0UL;
+constexpr size_t kSizeNumIndex = 1UL;
+constexpr uint64_t kAssertWorkFlag = 4U;
+constexpr uint16_t kDumpTypeBitNum = 56U;
+
+void FormatArgsExceptionForOm2(uint64_t *host_addr, const std::vector<uint64_t> &args_size,
+                               const std::vector<uint64_t> &shape_size, uint64_t atomic_index) {
+  uint64_t *addr = host_addr;
+  for (size_t index = 0UL; index < args_size.size(); index++) {
+    *addr = args_size[index];
+    addr++;
+  }
+  for (size_t index = 0UL; index < shape_size.size(); index++) {
+    *addr = shape_size[index];
+    addr++;
+  }
+}
+}  // namespace
 
 namespace gert {
 namespace {
@@ -309,6 +338,24 @@ class Om2ModelExecutor::Impl {
         GE_ASSERT_TRUE(archive.ExtractToFile(file_name, ws_dir_));
         run_model_info_.so_file = ws_dir_ + file_name;
       }
+      if (file_name.find("/dump/op_mapping.bin") != std::string::npos) {
+        size_t buff_size = 0UL;
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        if (buff_data != nullptr && buff_size > 0) {
+          dump_mapping_data_ = std::move(buff_data);
+          dump_mapping_size_ = buff_size;
+        }
+        continue;
+      }
+      if (file_name.find("/dump/exception_meta.bin") != std::string::npos) {
+        size_t buff_size = 0UL;
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        if (buff_data != nullptr && buff_size > 0) {
+          exception_meta_data_ = std::move(buff_data);
+          exception_meta_size_ = buff_size;
+        }
+        continue;
+      }
     }
     return ge::SUCCESS;
   }
@@ -369,6 +416,24 @@ class Om2ModelExecutor::Impl {
                                                   &session_id_));
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
+
+    // Load dump mapping info if exists
+    if (dump_mapping_data_ != nullptr && dump_mapping_size_ > 0) {
+      void *dev_mem = nullptr;
+      aclError rt_ret = aclrtMalloc(&dev_mem, dump_mapping_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+      if (rt_ret == ACL_SUCCESS && dev_mem != nullptr) {
+        (void)aclrtMemcpy(dev_mem, dump_mapping_size_, dump_mapping_data_.get(),
+                         dump_mapping_size_, ACL_MEMCPY_HOST_TO_DEVICE);
+        // rtDatadumpInfoLoad accepts already serialized binary data directly
+        (void)rtDatadumpInfoLoad(dev_mem, static_cast<uint32_t>(dump_mapping_size_));
+      }
+    }
+
+    // Load exception dump meta info if exists
+    if (exception_meta_data_ != nullptr && exception_meta_size_ > 0) {
+      (void)LoadExceptionDumpMeta();
+    }
+
     return ge::GRAPH_SUCCESS;
   }
 
@@ -567,12 +632,222 @@ class Om2ModelExecutor::Impl {
     owned_buffers_.clear();
   }
 
+  ge::Status LoadExceptionDumpMeta() {
+    if (exception_meta_data_ == nullptr || exception_meta_size_ == 0) {
+      return ge::SUCCESS;
+    }
+
+    toolkit::aicpu::dump::ExceptionMappingInfo exception_info;
+    if (!exception_info.ParseFromArray(exception_meta_data_.get(),
+                                        static_cast<int>(exception_meta_size_))) {
+      GELOGW("[OM2] Parse exception_meta.bin failed, exception dump will not work");
+      return ge::SUCCESS;
+    }
+
+    for (const auto &op_meta : exception_info.op_desc_infos()) {
+      ge::ExtraOpInfo extra_info;
+
+      // Note: actual device addresses will be filled by the ExceptionDumper
+      // when the exception occurs or through adump registration.
+      // Here we only need to save the sizes from compile time.
+      extra_info.node_info = op_meta.op_name() + ":" + op_meta.op_type();
+
+      // Input sizes
+      for (const auto &input : op_meta.inputs()) {
+        extra_info.input_sizes.push_back(static_cast<size_t>(input.size()));
+      }
+
+      // Output sizes
+      for (const auto &output : op_meta.outputs()) {
+        extra_info.output_sizes.push_back(static_cast<size_t>(output.size()));
+      }
+
+      // tiling key
+      extra_info.tiling_key = op_meta.tiling_key();
+
+      // Workspace sizes
+      for (const auto &ws : op_meta.workspace()) {
+        extra_info.workspace_info.emplace_back(nullptr, static_cast<int64_t>(ws.size()));
+      }
+
+      // Save to ExceptionDumper
+      OpDescInfoId id(op_meta.task_id(), op_meta.stream_id(), device_id_);
+      exception_dumper_.SaveDumpOpInfo(nullptr, extra_info, id, false);
+
+      // ===== OM2 Exception Dump Interface Calls =====
+
+      // 1. Build args_size_list and shape_size_list from op_meta
+      std::vector<uint64_t> args_size_list;
+      std::vector<uint64_t> shape_size_list;
+
+      // Input tensors: args size + shape
+      for (const auto &input : op_meta.inputs()) {
+        args_size_list.push_back(input.size());
+        for (int dim_idx = 0; dim_idx < input.shape().dim_size(); dim_idx++) {
+          shape_size_list.push_back(input.shape().dim(dim_idx));
+        }
+      }
+
+      // Output tensors: args size
+      for (const auto &output : op_meta.outputs()) {
+        args_size_list.push_back(output.size());
+      }
+
+      // Workspace sizes
+      for (const auto &ws : op_meta.workspace()) {
+        args_size_list.push_back(ws.size());
+      }
+
+      // 2. Call FormatArgsExceptionForOm2WithAlloc
+      uint64_t atomic_index = 0UL;
+      (void)FormatArgsExceptionForOm2WithAlloc(op_meta.op_name(), args_size_list,
+                                                shape_size_list, atomic_index);
+
+      // 3. Build l0_size_list (index mapping)
+      std::vector<uint64_t> l0_size_list;
+      l0_size_list.reserve(op_meta.inputs_size() + op_meta.outputs_size() +
+                            op_meta.workspace_size());
+      for (size_t i = 0; i < static_cast<size_t>(op_meta.inputs_size()); i++) {
+        l0_size_list.push_back(static_cast<uint64_t>(i));
+      }
+      for (size_t i = 0; i < static_cast<size_t>(op_meta.outputs_size()); i++) {
+        l0_size_list.push_back(static_cast<uint64_t>(op_meta.inputs_size() + i));
+      }
+      for (size_t i = 0; i < static_cast<size_t>(op_meta.workspace_size()); i++) {
+        l0_size_list.push_back(static_cast<uint64_t>(op_meta.inputs_size() +
+                                                     op_meta.outputs_size() + i));
+      }
+
+      // 4. Build tensor_size_list for ReportL0ExceptionDumpInfo
+      std::vector<uint64_t> tensor_size_list;
+      GetL0TensorSizeListForOm2(op_meta, tensor_size_list);
+
+      // 5. Call ReportL0ExceptionDumpInfoForOm2
+      (void)ReportL0ExceptionDumpInfoForOm2(op_meta.op_name(), l0_size_list, tensor_size_list);
+    }
+
+    GELOGI("[OM2] Successfully loaded exception dump meta info, ops count: %zu",
+           exception_info.op_desc_infos_size());
+    return ge::SUCCESS;
+  }
+
+  // ===== OM2 Exception Dump Public Interfaces =====
+
+  ge::Status GetOpDescInfoForOm2(uint32_t task_id, uint32_t stream_id, ge::OpDescInfo &op_desc_info) {
+    ge::OpDescInfoId id(task_id, stream_id, device_id_);
+    if (!exception_dumper_.GetOpDescInfo(id, op_desc_info)) {
+      GELOGW("[OM2] GetOpDescInfo failed, task_id=%u, stream_id=%u, device_id=%d",
+             task_id, stream_id, device_id_);
+      return ge::FAILED;
+    }
+    return ge::SUCCESS;
+  }
+
+  ge::Status ReportL0ExceptionDumpInfoForOm2(const std::string &op_name,
+                                              const std::vector<uint64_t> &l0_size_list,
+                                              const std::vector<uint64_t> &tensor_size_list) {
+    if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump)) {
+      return ge::SUCCESS;
+    }
+
+    rtArgsSizeInfo_t rt_args_size{};
+    const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
+    size_t io_nums = (l0_size_list.size() > limit_adx_size) ? limit_adx_size : l0_size_list.size();
+
+    rt_args_size.infoAddr = Adx::AdumpGetSizeInfoAddr(static_cast<uint32_t>(io_nums + Adx::ADUMP_ARGS_EXCEPTION_HEAD),
+                                                      rt_args_size.atomicIndex);
+    if (rt_args_size.infoAddr == nullptr) {
+      GELOGE(ge::FAILED, "[OM2] AdumpGetSizeInfoAddr failed, op_name=%s", op_name.c_str());
+      return ge::FAILED;
+    }
+
+    uint64_t *adump_addr = ge::PtrToPtr<void, uint64_t>(rt_args_size.infoAddr);
+    adump_addr[kAtomicIndex] = static_cast<uint64_t>(rt_args_size.atomicIndex);
+    adump_addr[kSizeNumIndex] = static_cast<uint64_t>(io_nums);
+
+    for (size_t i = 0UL; i < io_nums; ++i) {
+      const uint64_t cur_size = l0_size_list[i];
+      const uint8_t bit_flag = static_cast<uint8_t>((cur_size >> kBit8Shift)) & 0xFFU;
+      if (cur_size == std::numeric_limits<uint64_t>::max()) {
+        adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = 0UL;
+      } else if ((bit_flag == kCustomLevel2AddrFlag) || (bit_flag == kShapeLevel2AddrFlag) ||
+                 (bit_flag == kTilingDataAddrFlag)) {
+        adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = l0_size_list[i];
+      } else {
+        if (cur_size >= tensor_size_list.size()) {
+          GELOGW("[OM2] relevant io idx [%zu] is greater than iow size:[%zu], op_name=%s",
+                 cur_size, tensor_size_list.size(), op_name.c_str());
+          adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = 0UL;
+          continue;
+        }
+        adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = tensor_size_list[cur_size];
+      }
+    }
+
+    rtError_t rt_ret = rtSetExceptionExtInfo(&rt_args_size);
+    if (rt_ret != RT_ERROR_NONE) {
+      GELOGE(ge::FAILED, "[OM2] rtSetExceptionExtInfo failed, ret=0x%X, op_name=%s", rt_ret, op_name.c_str());
+      return ge::FAILED;
+    }
+
+    GELOGI("[OM2] ReportL0ExceptionDumpInfo success, op_name=%s, atomicIndex=%u",
+           op_name.c_str(), rt_args_size.atomicIndex);
+    return ge::SUCCESS;
+  }
+
+  ge::Status FormatArgsExceptionForOm2WithAlloc(const std::string &op_name,
+                                                 const std::vector<uint64_t> &args_size_vec,
+                                                 const std::vector<uint64_t> &shape_size_vec,
+                                                 uint64_t &out_atomic_index) {
+    if (!Adx::AdumpGetDumpSwitch(Adx::DumpType::ARGS_EXCEPTION)) {
+      return ge::SUCCESS;
+    }
+
+    if (args_size_vec.empty() && shape_size_vec.empty()) {
+      return ge::SUCCESS;
+    }
+
+    size_t total_size = args_size_vec.size() + shape_size_vec.size();
+    uint64_t atomic_index = 0UL;
+    uint64_t *host_addr = ge::PtrToPtr<void, uint64_t>(Adx::AdumpGetDFXInfoAddrForStatic(total_size, atomic_index));
+    if (host_addr == nullptr) {
+      GELOGE(ge::FAILED, "[OM2] AdumpGetDFXInfoAddrForStatic failed, op_name=%s", op_name.c_str());
+      return ge::FAILED;
+    }
+
+    FormatArgsExceptionForOm2(host_addr, args_size_vec, shape_size_vec, atomic_index);
+    out_atomic_index = atomic_index;
+
+    GELOGI("[OM2] FormatArgsException success, op_name=%s, total_size=%zu, atomic_index=%llu",
+           op_name.c_str(), total_size, atomic_index);
+    return ge::SUCCESS;
+  }
+
+  void GetL0TensorSizeListForOm2(const toolkit::aicpu::dump::OpDescInfo &op_meta,
+                                  std::vector<uint64_t> &tensor_size_list) {
+    tensor_size_list.clear();
+    for (const auto &input : op_meta.inputs()) {
+      tensor_size_list.push_back(input.size());
+    }
+    for (const auto &output : op_meta.outputs()) {
+      tensor_size_list.push_back(output.size());
+    }
+    for (const auto &ws : op_meta.workspace()) {
+      tensor_size_list.push_back(ws.size());
+    }
+  }
+
   std::string ws_dir_;
   RunModelInfo run_model_info_;
   std::vector<void *> owned_buffers_;
   int32_t device_id_ = -1;
   uint64_t session_id_ = 0U;
   bool has_model_ = false;
+  ge::UniqueByteBuffer dump_mapping_data_;
+  size_t dump_mapping_size_ = 0U;
+  ge::UniqueByteBuffer exception_meta_data_;
+  size_t exception_meta_size_ = 0U;
+  ge::ExceptionDumper exception_dumper_{true};
 };
 
 Om2ModelExecutor::Om2ModelExecutor() : impl_(std::make_unique<Impl>()) {}
@@ -620,6 +895,24 @@ ge::Status Om2ModelExecutor::GetDynamicBatchInfo(std::vector<std::vector<int64_t
 
 ge::Status Om2ModelExecutor::GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const {
   return impl_->GetUserDesignateShapeOrder(user_designate_shape_order);
+}
+
+ge::Status Om2ModelExecutor::GetOpDescInfoForOm2(uint32_t task_id, uint32_t stream_id,
+                                                  ge::OpDescInfo &op_desc_info) const {
+  return impl_->GetOpDescInfoForOm2(task_id, stream_id, op_desc_info);
+}
+
+ge::Status Om2ModelExecutor::ReportL0ExceptionDumpInfoForOm2(const std::string &op_name,
+                                                               const std::vector<uint64_t> &l0_size_list,
+                                                               const std::vector<uint64_t> &tensor_size_list) const {
+  return impl_->ReportL0ExceptionDumpInfoForOm2(op_name, l0_size_list, tensor_size_list);
+}
+
+ge::Status Om2ModelExecutor::FormatArgsExceptionForOm2WithAlloc(const std::string &op_name,
+                                                                 const std::vector<uint64_t> &args_size_vec,
+                                                                 const std::vector<uint64_t> &shape_size_vec,
+                                                                 uint64_t &out_atomic_index) const {
+  return impl_->FormatArgsExceptionForOm2WithAlloc(op_name, args_size_vec, shape_size_vec, out_atomic_index);
 }
 
 ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &model_data) {

@@ -17,6 +17,10 @@
 #include "common/ge_common/ge_types.h"
 #include "graph/ge_tensor.h"
 
+namespace ge {
+struct OpDescInfo;
+}  // namespace ge
+
 namespace gert {
 class RtSession;
 
@@ -48,6 +52,14 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
   ge::Status GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const;
   ge::Status GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info, int32_t &dynamic_type) const;
   ge::Status GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const;
+
+  // ===== OM2 Exception Dump Public Interfaces =====
+  ge::Status GetOpDescInfoForOm2(uint32_t task_id, uint32_t stream_id, ge::OpDescInfo &op_desc_info) const;
+  ge::Status ReportL0ExceptionDumpInfoForOm2(const std::string &op_name, const std::vector<uint64_t> &l0_size_list,
+                                             const std::vector<uint64_t> &tensor_size_list) const;
+  ge::Status FormatArgsExceptionForOm2WithAlloc(const std::string &op_name, const std::vector<uint64_t> &args_size_vec,
+                                                const std::vector<uint64_t> &shape_size_vec,
+                                                uint64_t &out_atomic_index) const;
 
  private:
   class Impl;
