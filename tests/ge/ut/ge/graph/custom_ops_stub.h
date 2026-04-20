@@ -10,77 +10,32 @@
 
 #ifndef GE_CUSTOM_OPS_STUB_H
 #define GE_CUSTOM_OPS_STUB_H
-#include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "graph/custom_op.h"
 
-class MyCustomOp : public ge::BaseCustomOp {
- public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
 using namespace ge;
-class MyCustomOp : public EagerExecuteOp {
- public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  };
-};
-class MyCustomOp2 : public EagerExecuteOp {
+
+class MyEagerExecuteOp : public EagerExecuteOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  };
-};
-
-class MyPortableOp : public ge::PortableOp {
- public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-
-class MyCustomOp3 : public EagerExecuteOp, public CompilableOp {
- public:
-  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  }
-
-  ge::graphStatus Serialize(std::vector<uint8_t> &out) override {
-    out = {1U, 2U, 3U};
-    return ge::GRAPH_SUCCESS;
-  }
-
-  ge::graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
-    (void)buffer;
-    return ge::GRAPH_SUCCESS;
-  }
-};
-
-class MyPortableOpFailed : public ge::PortableOp {
- public:
-  ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    (void)ctx;
-    return ge::GRAPH_SUCCESS;
-  }
-
-  ge::graphStatus Serialize(std::vector<uint8_t> &out) override {
-    out = {9U};
-    return ge::GRAPH_SUCCESS;
-  }
-
-  ge::graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
-    (void)buffer;
-    return ge::GRAPH_FAILED;
-  }
     return GRAPH_SUCCESS;
-  };
+  }
+};
+
+class MyCompilableOp: public EagerExecuteOp, public CompilableOp {
+ public:
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    (void)ctx;
+    return GRAPH_SUCCESS;
+  }
   graphStatus Compile(gert::OpCompileContext *ctx) override {
     (void)ctx;
     stub_compiled_path = "stub_compiled_path";
     return GRAPH_SUCCESS;
   }
-  graphStatus GetStubCompiledPath(std::string &path) {
+  graphStatus GetStubCompiledPath(std::string &path) const {
     path = stub_compiled_path;
     return GRAPH_SUCCESS;
   }
@@ -89,7 +44,42 @@ class MyPortableOpFailed : public ge::PortableOp {
   std::string stub_compiled_path;
 };
 
-REG_AUTO_MAPPING_OP(MyCustomOp);
+class MyPortableOp : public EagerExecuteOp, public PortableOp {
+ public:
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    return GRAPH_SUCCESS;
+  }
+  graphStatus Serialize(std::vector<uint8_t> &out) override {
+    out = {1U, 2U, 3U};
+    return ge::GRAPH_SUCCESS;
+  }
+
+  graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    (void)buffer;
+    return GRAPH_SUCCESS;
+  }
+};
+
+class MyPortableOpFailed : public EagerExecuteOp, public PortableOp {
+ public:
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    (void)ctx;
+    return ge::GRAPH_SUCCESS;
+  }
+
+  graphStatus Serialize(std::vector<uint8_t> &out) override {
+    out = {9U};
+    return GRAPH_SUCCESS;
+  }
+
+  graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
+    (void)buffer;
+    return GRAPH_FAILED;
+  }
+};
+
+REG_AUTO_MAPPING_OP(MyEagerExecuteOp);
+REG_AUTO_MAPPING_OP(MyCompilableOp);
 REG_AUTO_MAPPING_OP(MyPortableOp);
-REG_AUTO_MAPPING_OP(MyCustomOp2);
+REG_AUTO_MAPPING_OP(MyPortableOpFailed);
 #endif
