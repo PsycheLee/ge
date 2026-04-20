@@ -18,7 +18,6 @@ OUTPUT_DIR="${PROJECT_DIR}/output"
 AIR_PATH="${OUTPUT_DIR}/single_add.air"
 OM_PATH="${OUTPUT_DIR}/single_add.om"
 ATC_BIN="atc"
-RUN_MODE="full"
 CUSTOM_OP_DIR=""
 CUSTOM_OP_LIBRARY_PATH=""
 CUSTOM_OP_SOURCE_PATH=""
@@ -80,10 +79,9 @@ usage() {
   cat <<'EOF'
 Usage:
   bash run.sh
-  bash run.sh --atc-only
 
 Options:
-  --atc-only    仅执行 AIR -> OM 转换
+  -h, --help    显示帮助信息
 EOF
 }
 
@@ -122,9 +120,6 @@ run_atc() {
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --atc-only)
-      RUN_MODE="atc_only"
-      ;;
     -h|--help)
       usage
       exit 0
@@ -149,16 +144,9 @@ CUSTOM_OP_SOURCE_PATH="${CUSTOM_OP_DIR}/add_custom_kernel.asc"
 
 mkdir -p "${BUILD_DIR}" "${OUTPUT_DIR}" "${CUSTOM_OP_DIR}"
 
-if [[ "${RUN_MODE}" == "atc_only" ]]; then
-  info "Run mode: ATC only"
-  rm -f "${OM_PATH}"
-  run_atc
-  exit 0
-fi
-
 JOBS="$(detect_jobs)"
 
-info "Step 1/5: configure and build sample targets"
+info "Step 1/4: configure and build sample targets"
 cmake -S "${PROJECT_DIR}" -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
 cmake --build "${BUILD_DIR}" -j"${JOBS}"
 cmake --install "${BUILD_DIR}"
@@ -174,7 +162,7 @@ if [[ ! -f "${CUSTOM_OP_SOURCE_PATH}" ]]; then
   exit 1
 fi
 
-info "Step 2/5: run graph_build exporter"
+info "Step 2/4: run graph_build exporter"
 rm -f "${AIR_PATH}"
 (
   cd "${OUTPUT_DIR}"
@@ -186,7 +174,7 @@ if [[ ! -f "${AIR_PATH}" ]]; then
   exit 1
 fi
 
-info "Step 3/5: convert AIR to OM by ATC"
+info "Step 3/4: convert AIR to OM by ATC"
 rm -f "${OM_PATH}"
 run_atc
 

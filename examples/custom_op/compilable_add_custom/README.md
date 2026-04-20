@@ -67,7 +67,11 @@ cd output
 ../build/compilable_add_graph_build
 cd ..
 
-bash run.sh --atc-only
+atc \
+  --model="$(pwd)/output/single_add.air" \
+  --framework=1 \
+  --output="$(pwd)/output/single_add" \
+  --soc_version=Ascend910B1
 
 cd build
 ./compilable_add_model_exec ../output/single_add.om
