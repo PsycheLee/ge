@@ -9357,15 +9357,15 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   ASSERT_NE(value.GetCTensorHolder(), nullptr);
 
   // Create optional tensors with empty EsbTensor
-  es::Tensor real_shift;
-  es::Tensor drop_mask;
-  es::Tensor padding_mask;
-  es::Tensor atten_mask;
-  es::Tensor prefix;
-  es::Tensor actual_seq_qlen;
-  es::Tensor actual_seq_kvlen;
-  es::Tensor q_start_idx;
-  es::Tensor kv_start_idx;
+  auto real_shift = builder_->CreateInput(3, "real_shift");
+  auto drop_mask = builder_->CreateInput(4, "drop_mask");
+  auto padding_mask = builder_->CreateInput(5, "padding_mask");
+  auto atten_mask = builder_->CreateInput(6, "atten_mask");
+  auto prefix = builder_->CreateInput(7, "prefix");
+  auto actual_seq_qlen = builder_->CreateInput(8, "actual_seq_qlen");
+  auto actual_seq_kvlen = builder_->CreateInput(9, "actual_seq_kvlen");
+  auto q_start_idx = builder_->CreateInput(10, "q_start_idx");
+  auto kv_start_idx = builder_->CreateInput(11, "kv_start_idx");
   
   // Create FlashAttentionScore operator with BSH layout
   auto flash_attention = es::FlashAttentionScore(
