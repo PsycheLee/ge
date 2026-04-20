@@ -82,15 +82,15 @@ ge::Status HcomPlugin::Finalize() {
     return ge::SUCCESS;
   }
   HcclResult ret;
-  hcomFusionOptimizerPtr_ = nullptr;
-  hcomOpsKernelInfoStoreInfoPtr_ = nullptr;
-  hcomGraphOptimizerPtr_ = nullptr;
+  // hcomFusionOptimizerPtr_ = nullptr;
+  // hcomOpsKernelInfoStoreInfoPtr_ = nullptr;
+  // hcomGraphOptimizerPtr_ = nullptr;
   ret = HcomDestroy();
   if (ret != HCCL_SUCCESS) {
     HCCL_ERROR("[Finalize][Plugin]errNo[0x%016llx] Finalize: HcomDestroy failed.", HCOM_ERROR_CODE(ret));
     return ge::INTERNAL_ERROR;
   } else {
-    HCCL_INFO("Finalize: HcomDestroy success.");
+    HCCL_INFO("zhiweihai Finalize: HcomDestroy success.");
     return ge::SUCCESS;
   }
 }
