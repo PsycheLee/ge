@@ -572,7 +572,9 @@ const char_t *const OPTION_EXEC_FORMAT_MODEL = "ge.exec.formatMode";
 
 // 8: config build graph mode(online or offline)
 const char_t *const OPTION_BUILD_GRAPH_MODE = "ge.buildGraphMode";
-
+ // 临时放一下，编译
+ 	 const char_t *const OPTION_EXEC_HCOM_GROUPLIST_V2 = "ge.exec.hcomGrouplistV2";
+ 	 const char_t *const OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG = "ge.exec.globalHcclCommConfig";
 // Configure Attribute Compression flag(true or false, default true for backward compatibility)
 const std::string ENABLE_ATTR_COMPRESSION = "ge.enableAttrCompression";
 
