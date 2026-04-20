@@ -90,6 +90,9 @@ class HcomGraphOptimizer : public ge::GraphOptimizer {
 
   bool IsSubgraphMultiBatch(ge::ComputeGraph &graph);
 
+  bool ValidateNode(const ge::NodePtr &nodePtr, ge::OpDescPtr &opDescPtr);
+  HcclResult GetGroupName(const ge::OpDescPtr &opDescPtr, std::string &group);
+
   uint64_t fusionTensorSizeLimit_;
   int32_t hcomMultiMode_;
   int32_t optionFeatureBaseRefreshable_;
