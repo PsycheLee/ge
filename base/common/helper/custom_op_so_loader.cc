@@ -193,7 +193,7 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
 void CustomOpSoLoader::Cleanup() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!loaded_states_.empty()) {
-    CustomOpFactory::Clear();
+    CustomOpFactory::ReleaseRegInfo();
   }
   for (const auto &loaded_state : loaded_states_) {
     if ((loaded_state.second.handle != nullptr) && (mmDlclose(loaded_state.second.handle) != 0)) {
