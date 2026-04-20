@@ -13,17 +13,16 @@
 """Base definitions for Python GE passes."""
 
 from __future__ import annotations
-
 from enum import Enum
 from typing import TYPE_CHECKING, Any, List, Optional
-
-if TYPE_CHECKING:
-    from ge.graph.graph import Graph
 
 from ._ge_pass_native import MatchResult
 from ._ge_pass_native import PassContext
 from ._ge_pass_native import PatternMatcherConfig
 from ._ge_pass_native import PatternMatcherConfigBuilder
+
+if TYPE_CHECKING:
+    from ge.graph.graph import Graph
 
 
 class PassStage(str, Enum):
