@@ -61,11 +61,13 @@ __simd_vf__ inline void LaguerrePolynomialLImplVF(__ubuf__ T *dst, __ubuf__ T *s
   MicroAPI::RegTensor<T> prevReg;
   MicroAPI::RegTensor<T> currReg;
   MicroAPI::RegTensor<T> nextReg;
+  MicroAPI::RegTensor<T> candidateReg;
   MicroAPI::RegTensor<T> coefReg;
   MicroAPI::RegTensor<T> denReg;
   MicroAPI::RegTensor<T> kReg;
   MicroAPI::RegTensor<T> tmpReg;
   MicroAPI::RegTensor<T> oneReg;
+  MicroAPI::RegTensor<T> zeroReg;
   MicroAPI::RegTensor<T> twoReg;
   MicroAPI::MaskReg mask;
 
@@ -77,6 +79,7 @@ __simd_vf__ inline void LaguerrePolynomialLImplVF(__ubuf__ T *dst, __ubuf__ T *s
 
     MicroAPI::LoadAlign(xReg, src + offset);
     MicroAPI::Duplicate(oneReg, static_cast<T>(1.0f), mask);
+    MicroAPI::Duplicate(zeroReg, static_cast<T>(0.0f), mask);
     MicroAPI::Duplicate(twoReg, static_cast<T>(2.0f), mask);
 
     MicroAPI::Duplicate(prevReg, static_cast<T>(1.0f), mask);
@@ -86,11 +89,11 @@ __simd_vf__ inline void LaguerrePolynomialLImplVF(__ubuf__ T *dst, __ubuf__ T *s
     MicroAPI::Duplicate(denReg, static_cast<T>(2.0f), mask);
 
     for (int32_t k = 1; k < n; ++k) {
-      MicroAPI::Sub(tmpReg, coefReg, xReg, mask);
-      MicroAPI::Mul(nextReg, tmpReg, currReg, mask);
+      MicroAPI::Sub(candidateReg, coefReg, xReg, mask);
       MicroAPI::Mul(tmpReg, kReg, prevReg, mask);
-      MicroAPI::Sub(nextReg, nextReg, tmpReg, mask);
-      MicroAPI::Div(nextReg, nextReg, denReg, mask);
+      MicroAPI::Sub(tmpReg, zeroReg, tmpReg, mask);
+      MicroAPI::MulAddDst(tmpReg, candidateReg, currReg, mask);
+      MicroAPI::Div(nextReg, tmpReg, denReg, mask);
 
       MicroAPI::Adds(prevReg, currReg, static_cast<T>(0.0f), mask);
       MicroAPI::Adds(currReg, nextReg, static_cast<T>(0.0f), mask);
