@@ -22,6 +22,7 @@
 #include "optimize/optimize.h"
 #include <fstream>
 #include <filesystem>
+#include <iostream>
 #include <sstream>
 #include <dlfcn.h>
 #include "codegen/codegen.h"
@@ -1483,7 +1484,7 @@ TEST_F(TestCodegenTiling, MultiGroupInductorShouldDeduplicateByCanonicalRepr) {
   ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
   const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("GetTilingRepr(&solution.tiling_data)"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("BuildDefaultCandidateSolution(tiling_data"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("inline CandidateSolution BuildDefaultCandidateSolution("), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, MultiGroupInductorShouldMergeCandidatesFromInputConfigsIntoSinglePool) {
@@ -1522,7 +1523,7 @@ TEST_F(TestCodegenTiling, GenerateForInductorShouldBindDefaultCandidateByRepr) {
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("AutofuseTilingData default_tiling_data;"), std::string::npos);
   EXPECT_NE(tiling_impl.find("std::string default_repr = GetTilingRepr(&default_tiling_data);"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("GetTilingRepr(&tiling_data) == default_repr"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorShouldRecordScoreFieldsFromSearchPath) {
@@ -1531,7 +1532,7 @@ TEST_F(TestCodegenTiling, GenerateForInductorShouldRecordScoreFieldsFromSearchPa
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("group_score"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("scores[index]"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("scores_index"), std::string::npos);
   EXPECT_NE(tiling_impl.find("cur_perf"), std::string::npos);
 }
 
@@ -1561,9 +1562,9 @@ TEST_F(TestCodegenTiling, GenerateForInductorCollectHelperShouldNotRecomputeDefa
   const auto helper_end = tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions(", helper_pos);
   ASSERT_NE(helper_end, std::string::npos);
   const auto helper_body = tiling_impl.substr(helper_pos, helper_end - helper_pos);
+  // helper 接收 default_repr 作为参数（由外层 GenerateTopnSolutions 传入）
+  // helper 内调 AutofuseTiling 枚举候选，但不创建独立的 default_tiling_data
   EXPECT_EQ(helper_body.find("default_tiling_data"), std::string::npos);
-  EXPECT_EQ(helper_body.find("default_repr"), std::string::npos);
-  EXPECT_EQ(helper_body.find("AutofuseTiling("), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorShouldContainVisibleAttSearchScoringCore) {
@@ -1656,6 +1657,201 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateForInductorContainsAttSearchCodeFrom
   const auto &solver_func = tiling_files.at(kSolverFunc);
   EXPECT_NE(solver_func.find("namespace optiling"), std::string::npos);
 }
+
+// Helper: extract the "topn layer" code from tiling_def_and_tiling_const.
+// Returns: CandidateSolution struct + helpers + GenerateTopnSolutions + GetTilingRepr.
+// Excludes: GenConstTilingData, AscirCompileAndLaunch, AutofuseLaunch (need ACL runtime).
+static std::string ExtractTopnLayerCode(const std::string &tiling_impl) {
+  auto start = tiling_impl.find("struct CandidateSolution {");
+  if (start == std::string::npos) return "";
+  // End markers — search for first one that appears after start
+  std::vector<std::string> end_markers = {
+      "\nstd::string tiling_data_const_gen_result;",
+      "\nextern \"C\" const char* GenConstTilingData(",
+      "\nextern \"C\" int64_t AutofuseLaunch(",
+      "\nint AscirCompileAndLaunch(",
+  };
+  size_t end = std::string::npos;
+  for (const auto &marker : end_markers) {
+    auto pos = tiling_impl.find(marker, start);
+    if (pos != std::string::npos && (end == std::string::npos || pos < end)) {
+      end = pos;
+    }
+  }
+  return tiling_impl.substr(start, (end == std::string::npos) ? std::string::npos : end - start);
+}
+
+// Stub for AutofuseTiling: fills tiling_data with zeros, returns success
+static std::string GetAutofuseTilingStub(bool has_shape_vars) {
+  std::stringstream ss;
+  ss << "extern \"C\" int64_t AutofuseTiling(";
+  if (has_shape_vars) {
+    ss << "int64_t s0, ";
+  }
+  ss << "AutofuseTilingData *tiling_data, uint32_t *workspace, uint32_t *block_dim, ResLimit *res_limit) {" << std::endl;
+  ss << "  (void)res_limit;" << std::endl;
+  ss << "  memset(tiling_data, 0, sizeof(AutofuseTilingData));" << std::endl;
+  ss << "  tiling_data->set_block_dim(1);" << std::endl;
+  ss << "  tiling_data->set_corenum(1);" << std::endl;
+  ss << "  *workspace = 0;" << std::endl;
+  ss << "  *block_dim = 1;" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+// Stub for optiling::GetTiling: two overloads needed
+//   2-param:  GetTiling(tiling_data, tiling_case_id) — called inside AutofuseTiling
+//   4-param:  GetTiling(tiling_data, tiling_case_id, cache, candidate_solutions) — called in AutofuseCollectCandidateSolutions
+static std::string GetOptilingGetTilingStub() {
+  std::stringstream ss;
+  ss << "namespace optiling {" << std::endl;
+  // 2-param overload (called by AutofuseTiling stub)
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t) {" << std::endl;
+  ss << "  (void)tiling_data;" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  // 4-param overload (called by AutofuseCollectCandidateSolutions)
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+     << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
+  ss << "  CandidateSolution cs;" << std::endl;
+  ss << "  cs.tiling_data = tiling_data;" << std::endl;
+  ss << "  cs.workspace = 0;" << std::endl;
+  ss << "  cs.block_dim = 1;" << std::endl;
+  ss << "  cs.tiling_case_score = 1.0;" << std::endl;
+  ss << "  cs.schedule_result_score = 1.0;" << std::endl;
+  ss << "  cs.modeled_perf = 0.0;" << std::endl;
+  ss << "  cs.is_default = false;" << std::endl;
+  ss << "  cs.asc_graph_id = 0;" << std::endl;
+  ss << "  cs.impl_graph_id = 0;" << std::endl;
+  ss << "  cs.group_case_ids = {0};" << std::endl;
+  ss << "  candidate_solutions->push_back(cs);" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << "} // namespace optiling" << std::endl;
+  return ss.str();
+}
+
+// Multi-candidate GetTiling stub: returns num_unique candidates with distinct tiling_key,
+// then duplicates the last candidate num_dup times. Used to test dedup logic.
+static std::string GetOptilingGetTilingMultiStub(int num_unique, int num_dup) {
+  std::stringstream ss;
+  ss << "namespace optiling {" << std::endl;
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t) {" << std::endl;
+  ss << "  (void)tiling_data;" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+     << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
+  // Generate unique candidates — each with different tiling_key
+  for (int i = 0; i < num_unique; ++i) {
+    ss << "  {" << std::endl;
+    ss << "    CandidateSolution cs;" << std::endl;
+    ss << "    cs.tiling_data = tiling_data;" << std::endl;
+    ss << "    cs.tiling_data.set_graph0_tiling_key(" << (i + 1) << ");" << std::endl;
+    ss << "    cs.workspace = " << (i * 100) << ";" << std::endl;
+    ss << "    cs.block_dim = 1;" << std::endl;
+    ss << "    cs.tiling_case_score = " << (10.0 - i) << ";" << std::endl;
+    ss << "    cs.schedule_result_score = " << (10.0 - i) << ";" << std::endl;
+    ss << "    cs.modeled_perf = " << static_cast<double>(i) << ";" << std::endl;
+    ss << "    cs.is_default = false;" << std::endl;
+    ss << "    cs.asc_graph_id = 0;" << std::endl;
+    ss << "    cs.impl_graph_id = 0;" << std::endl;
+    ss << "    cs.group_case_ids = {" << i << "};" << std::endl;
+    ss << "    candidate_solutions->push_back(cs);" << std::endl;
+    ss << "  }" << std::endl;
+  }
+  // Generate duplicates of the last unique candidate
+  for (int d = 0; d < num_dup; ++d) {
+    ss << "  {" << std::endl;
+    ss << "    CandidateSolution cs;" << std::endl;
+    ss << "    cs.tiling_data = tiling_data;" << std::endl;
+    ss << "    cs.tiling_data.set_graph0_tiling_key(" << num_unique << ");" << std::endl;
+    ss << "    cs.workspace = " << ((num_unique - 1) * 100) << ";" << std::endl;
+    ss << "    cs.block_dim = 1;" << std::endl;
+    ss << "    cs.tiling_case_score = " << (10.0 - (num_unique - 1)) << ";" << std::endl;
+    ss << "    cs.schedule_result_score = " << (10.0 - (num_unique - 1)) << ";" << std::endl;
+    ss << "    cs.modeled_perf = " << static_cast<double>(num_unique - 1) << ";" << std::endl;
+    ss << "    cs.is_default = false;" << std::endl;
+    ss << "    cs.asc_graph_id = 0;" << std::endl;
+    ss << "    cs.impl_graph_id = 0;" << std::endl;
+    ss << "    cs.group_case_ids = {" << (num_unique - 1) << "};" << std::endl;
+    ss << "    candidate_solutions->push_back(cs);" << std::endl;
+    ss << "  }" << std::endl;
+  }
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << "} // namespace optiling" << std::endl;
+  return ss.str();
+}
+
+// Stub for GetWorkspaceSize
+static std::string GetWorkspaceSizeStub() {
+  return "uint32_t GetWorkspaceSize(const AutofuseTilingData &) { return 0; }\n";
+}
+
+// Extended stub header: includes everything needed for topn layer compilation
+const char *kAutofuseTilingCommonStubExtended = R"(
+#pragma once
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <map>
+#include <sstream>
+#include <algorithm>
+#include <functional>
+#include <unordered_map>
+#include <unordered_set>
+#include <array>
+#include <cmath>
+#define AUTOFUSE_LOGI(...)
+#define AUTOFUSE_LOGW(...)
+#define AUTOFUSE_LOGD(...)
+#define AUTOFUSE_LOGE(...)
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling) t t = *(t*)tiling;
+typedef uint32_t char_t;
+#define OP_NAME "stub"
+#define OP_LOGD(...)
+#define OP_LOGI(...)
+#define OP_LOGW(...)
+#define OP_LOGE(...)
+typedef void* aclrtStream;
+typedef int aclError;
+#define ACL_ERROR_REPEAT_INITIALIZE 100000
+#define ACL_MEM_MALLOC_HUGE_FIRST 0
+inline aclError aclInit(const void*) { return 0; }
+inline aclError aclrtSetDevice(uint32_t) { return 0; }
+inline aclError aclrtCreateStream(aclrtStream *s) { *s = nullptr; return 0; }
+inline aclError aclrtMalloc(void **p, size_t, uint32_t) { *p = nullptr; return 0; }
+inline aclError aclrtFree(void*) { return 0; }
+inline aclError aclrtSynchronizeStream(aclrtStream) { return 0; }
+inline aclError aclrtDestroyStream(aclrtStream) { return 0; }
+inline aclError aclrtResetDevice(uint32_t) { return 0; }
+inline aclError aclFinalize() { return 0; }
+struct ResLimit {
+  uint32_t aiv_num = 1;
+  uint32_t core_num = 48;
+  uint32_t block_dim = 0;
+  uint32_t ub_size = 0;
+  uint32_t resv[10] = {};
+};
+constexpr ResLimit g_no_limit_res = {1, 48, 0, 192 * 1024, {}};
+struct GroupLevelCache;
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() const { return name; } \
+  inline type* get_addr_##name() { return &name; }
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+)";
 
 // Common stub header content for autofuse_tiling_func_common.h
 const char *kAutofuseTilingCommonStub = R"(
@@ -1883,6 +2079,496 @@ TEST_F(TestCodegenTilingBuiltInAtt, FullTilingWithShapeViaDlopen) {
   std::string repr_str(repr);
   EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos);
   free((void *)repr);
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+// Wrapper code that exposes extern "C" functions for dlsym access.
+// All types are raw C — the test itself never references AutofuseTilingData.
+// TopnWrapper: calls GenerateTopnSolutions, writes results to raw arrays.
+// GetTopnRepr: calls GetTilingRepr on the solution at given index, returns strdup'd string.
+static std::string GetTopnWrapperCode(bool has_shape_vars) {
+  std::stringstream ss;
+  // TopnWrapper: invoke GenerateTopnSolutions and extract scalar results
+  ss << "extern \"C\" int64_t TopnWrapper(";
+  if (has_shape_vars) {
+    ss << "int64_t s0, ";
+  }
+  ss << "int64_t topn, int64_t *out_count, "
+     << "int64_t *out_workspaces, int64_t *out_block_dims) {" << std::endl;
+  ss << "  std::vector<std::map<std::string, std::string>> input_configs;" << std::endl;
+  ss << "  std::vector<AutofuseTilingData> tiling_datas;" << std::endl;
+  ss << "  std::vector<int64_t> workspaces;" << std::endl;
+  ss << "  std::vector<int64_t> block_dims;" << std::endl;
+  ss << "  int64_t ret = GenerateTopnSolutions(";
+  if (has_shape_vars) {
+    ss << "s0, ";
+  }
+  ss << "input_configs, topn, tiling_datas, workspaces, block_dims, nullptr);" << std::endl;
+  ss << "  if (ret != 0) return ret;" << std::endl;
+  ss << "  *out_count = static_cast<int64_t>(tiling_datas.size());" << std::endl;
+  ss << "  for (size_t i = 0; i < tiling_datas.size() && i < 64; ++i) {" << std::endl;
+  ss << "    out_workspaces[i] = workspaces[i];" << std::endl;
+  ss << "    out_block_dims[i] = block_dims[i];" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+
+  // GetTopnRepr: call GetTilingRepr on solution[index], return strdup'd C string
+  ss << "static std::vector<AutofuseTilingData> g_last_tiling_datas;" << std::endl;
+  ss << "extern \"C\" int64_t TopnWrapperWithRepr(";
+  if (has_shape_vars) {
+    ss << "int64_t s0, ";
+  }
+  ss << "int64_t topn, int64_t *out_count, "
+     << "int64_t *out_workspaces, int64_t *out_block_dims, "
+     << "const char **out_reprs) {" << std::endl;
+  ss << "  g_last_tiling_datas.clear();" << std::endl;
+  ss << "  std::vector<std::map<std::string, std::string>> input_configs;" << std::endl;
+  ss << "  std::vector<int64_t> workspaces;" << std::endl;
+  ss << "  std::vector<int64_t> block_dims;" << std::endl;
+  ss << "  int64_t ret = GenerateTopnSolutions(";
+  if (has_shape_vars) {
+    ss << "s0, ";
+  }
+  ss << "input_configs, topn, g_last_tiling_datas, workspaces, block_dims, nullptr);" << std::endl;
+  ss << "  if (ret != 0) return ret;" << std::endl;
+  ss << "  *out_count = static_cast<int64_t>(g_last_tiling_datas.size());" << std::endl;
+  ss << "  for (size_t i = 0; i < g_last_tiling_datas.size() && i < 64; ++i) {" << std::endl;
+  ss << "    out_workspaces[i] = workspaces[i];" << std::endl;
+  ss << "    out_block_dims[i] = block_dims[i];" << std::endl;
+  ss << "    std::string repr = GetTilingRepr(&g_last_tiling_datas[i]);" << std::endl;
+  ss << "    out_reprs[i] = strdup(repr.c_str());" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+// Helper: compile full topn layer (CandidateSolution + helpers + GenerateTopnSolutions + GetTilingRepr)
+// with stubs for AutofuseTiling / optiling::GetTiling / GetWorkspaceSize
+static bool CompileAndDlopenFullTopn(const std::string &tiling_data_header,
+                                     const std::string &topn_layer_code,
+                                     bool has_shape_vars,
+                                     const std::string &temp_dir, void **out_handle,
+                                     const std::string &get_tiling_stub = "") {
+  std::ofstream(temp_dir + "/autofuse_tiling_func_common.h") << kAutofuseTilingCommonStubExtended;
+  std::filesystem::create_directories(temp_dir + "/kernel_tiling");
+  std::ofstream(temp_dir + "/kernel_tiling/kernel_tiling.h") << "#pragma once\n#include <cstdint>\n";
+  // Patch tiling_data_header: inject shape-field getters into AutofuseTilingData.
+  // GetTilingRepr calls tiling_data->get_<var>() for shape vars, but those fields
+  // live in sub-structs. We add delegating getters to AutofuseTilingData.
+  std::string patched_header = tiling_data_header;
+  if (has_shape_vars) {
+    // 1) Collect shape var names from topn_layer_code: look for tiling_data->get_<name>()
+    std::unordered_set<std::string> shape_vars;
+    {
+      std::string needle = "tiling_data->get_";
+      size_t pos = 0;
+      while ((pos = topn_layer_code.find(needle, pos)) != std::string::npos) {
+        size_t fn_start = pos + needle.length();
+        size_t fn_end = topn_layer_code.find("(", fn_start);
+        if (fn_end != std::string::npos) {
+          std::string var_name = topn_layer_code.substr(fn_start, fn_end - fn_start);
+          shape_vars.insert(var_name);
+        }
+        pos = fn_start;
+      }
+    }
+    // 2) Find AutofuseTilingData struct boundaries (nested BEGIN/END counting)
+    auto struct_start = patched_header.find("BEGIN_TILING_DATA_DEF_T(AutofuseTilingData)");
+    if (struct_start != std::string::npos) {
+      // Skip past our own BEGIN, then count: each BEGIN increments, each END decrements.
+      // When depth reaches 0 after the first END, we found the matching END.
+      size_t search_pos = struct_start + 1;
+      int depth = 0;
+      size_t struct_end = std::string::npos;
+      while (search_pos < patched_header.size()) {
+        auto next_begin = patched_header.find("BEGIN_TILING_DATA_DEF_T(", search_pos);
+        auto next_end = patched_header.find("END_TILING_DATA_DEF_T;", search_pos);
+        if (next_begin != std::string::npos && next_begin < next_end) {
+          depth++;
+          search_pos = next_begin + 1;
+        } else if (next_end != std::string::npos) {
+          if (depth == 0) {
+            struct_end = next_end;
+            break;
+          }
+          depth--;
+          search_pos = next_end + 1;
+        } else {
+          break;
+        }
+      }
+      if (struct_end != std::string::npos) {
+        std::string top_body = patched_header.substr(struct_start, struct_end - struct_start);
+        // Remove vars already at top level
+        for (auto it = shape_vars.begin(); it != shape_vars.end();) {
+          if (top_body.find(", " + *it + ")") != std::string::npos ||
+              top_body.find(",\t" + *it + ")") != std::string::npos) {
+            it = shape_vars.erase(it);
+          } else {
+            ++it;
+          }
+        }
+        // Find sub-struct field names (TILING_DATA_FIELD_DEF_T_STRUCT lines)
+        std::vector<std::string> sub_field_names;
+        std::istringstream stream(top_body);
+        std::string line;
+        while (std::getline(stream, line)) {
+          auto p = line.find("TILING_DATA_FIELD_DEF_T_STRUCT(");
+          if (p != std::string::npos) {
+            auto comma_pos = line.find(",", p);
+            auto paren_end = line.find(")", comma_pos + 1);
+            std::string field = line.substr(comma_pos + 1, paren_end - comma_pos - 1);
+            field.erase(0, field.find_first_not_of(" \t"));
+            field.erase(field.find_last_not_of(" \t") + 1);
+            sub_field_names.push_back(field);
+          }
+        }
+        // Inject delegating getters using the first sub-struct field
+        if (!shape_vars.empty() && !sub_field_names.empty()) {
+          std::string getter_injects;
+          const std::string &sub_field = sub_field_names.front();
+          for (const auto &var : shape_vars) {
+            getter_injects += "  inline uint32_t get_" + var + "() const { return " + sub_field + "." + var + "; }\n";
+          }
+          patched_header.insert(struct_end, getter_injects);
+        }
+      }
+    }
+  }
+  std::ofstream(temp_dir + "/autofuse_tiling_data.h") << patched_header;
+
+  std::ofstream combined(temp_dir + "/tiling_topn_test.cpp");
+  combined << "#define __CCE_KT_TEST__\n";
+  combined << "#include \"autofuse_tiling_func_common.h\"\n";
+  combined << "#include \"autofuse_tiling_data.h\"\n";
+  // AutofuseTiling stub + GetWorkspaceSize (no CandidateSolution dependency)
+  combined << "struct GroupLevelCache;\n";
+  combined << GetWorkspaceSizeStub();
+  combined << GetAutofuseTilingStub(has_shape_vars);
+  // Forward declarations for functions used in topn_code but defined after
+  combined << "struct CandidateSolution;\n";
+  combined << "namespace optiling {\n";
+  combined << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t);\n";
+  combined << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *,\n";
+  combined << "               std::vector<CandidateSolution> *candidate_solutions);\n";
+  combined << "} // namespace optiling\n";
+  combined << "std::string GetTilingRepr(const AutofuseTilingData *tiling_data);\n";
+  // Forward declare inline helpers used across function boundaries in topn_code
+  combined << "inline void AppendCurrentCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
+           << "const AutofuseTilingData &tiling_data, int64_t workspace, int64_t block_dim, "
+           << "double tiling_case_score, double schedule_result_score, double modeled_perf, "
+           << "bool is_default, uint32_t asc_graph_id, uint32_t impl_graph_id, "
+           << "const std::vector<int64_t> &group_case_ids);\n";
+  // topn_code: defines CandidateSolution, GetTilingRepr, GenerateTopnSolutions
+  combined << topn_layer_code;
+  // GetTiling stubs (need CandidateSolution from topn_code)
+  combined << (get_tiling_stub.empty() ? GetOptilingGetTilingStub() : get_tiling_stub);
+  // Wrapper (need all above)
+  combined << GetTopnWrapperCode(has_shape_vars);
+  combined.close();
+
+  std::string cmd = "g++ -std=gnu++17 -shared -fPIC -fpermissive -D_GLIBCXX_USE_CXX11_ABI=0"
+                    " -I" + temp_dir + " " + temp_dir +
+                    "/tiling_topn_test.cpp -o " + temp_dir + "/libtiling_topn_test.so 2>&1";
+  auto [ret, output] = execute_command(cmd);
+  if (ret != 0) {
+    std::cerr << "FullTopn compile failed:\n" << output << std::endl;
+    return false;
+  }
+  *out_handle = dlopen((temp_dir + "/libtiling_topn_test.so").c_str(), RTLD_NOW);
+  if (*out_handle == nullptr) {
+    std::cerr << "dlopen failed: " << dlerror() << std::endl;
+    return false;
+  }
+  return true;
+}
+
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsEndToEnd) {
+  codegen::TilingLib tiling_lib("", "");
+  auto fused_schedule_result = GenBasicFusedScheduleResult();
+
+  // Step 1: codegen generates tiling_data class definition
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+
+  // Step 2: ATT generates full tiling code (solver + topn layer)
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+
+  // Step 3: Extract topn layer (CandidateSolution + helpers + GenerateTopnSolutions + GetTilingRepr)
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+  ASSERT_FALSE(topn_code.empty()) << "Failed to extract topn layer from tiling_impl";
+  ASSERT_NE(topn_code.find("GenerateTopnSolutions"), std::string::npos);
+  ASSERT_NE(topn_code.find("GetTilingRepr"), std::string::npos);
+
+  // Step 4: Compile into .so with stubs, dlopen
+  bool has_shape_vars = !fused_schedule_result.origin_vars.empty();
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, has_shape_vars, temp_dir, &handle))
+      << "Failed to compile/dlopen full topn layer";
+
+  // Step 5: dlsym and call TopnWrapperWithRepr (extern "C", no shape params)
+  //   Signature: int64_t TopnWrapperWithRepr(int64_t topn, int64_t *out_count,
+  //              int64_t *out_workspaces, int64_t *out_block_dims, const char **out_reprs)
+  using TopnWithReprFn = int64_t(*)(int64_t, int64_t *, int64_t *, int64_t *, const char **);
+  auto *topn_fn = (TopnWithReprFn)dlsym(handle, "TopnWrapperWithRepr");
+  ASSERT_TRUE(topn_fn != nullptr) << "dlsym TopnWrapperWithRepr failed: " << dlerror();
+
+  int64_t count = 0;
+  std::vector<int64_t> workspaces(64, -1);
+  std::vector<int64_t> block_dims(64, -1);
+  std::vector<const char *> reprs(64, nullptr);
+  int64_t ret = topn_fn(3, &count, workspaces.data(), block_dims.data(), reprs.data());
+  EXPECT_EQ(ret, 0) << "GenerateTopnSolutions returned error";
+
+  // Step 6: Validate results — AutofuseTiling is called once for all schedule results;
+  // stub returns identical tiling_data, so after dedup expect exactly 1 default solution.
+  EXPECT_EQ(count, 1) << "Single AutofuseTiling call produces 1 default solution";
+  for (int64_t i = 0; i < count; ++i) {
+    EXPECT_NE(workspaces[i], -1) << "workspace[" << i << "] should be set";
+    EXPECT_GE(block_dims[i], 0) << "block_dim[" << i << "] should be non-negative";
+    ASSERT_TRUE(reprs[i] != nullptr) << "repr[" << i << "] should not be null";
+    std::string repr_str(reprs[i]);
+    std::cout << "[GetTilingRepr][" << i << "] " << repr_str << std::endl;
+    EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos)
+        << "GetTilingRepr should contain class name, got: " << repr_str;
+    free((void *)reprs[i]);
+  }
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsWithShapeEndToEnd) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {ge::ops::One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.axis = {z0.id};
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  store->outputs[0].attr.repeats = {z0.size};
+  store->outputs[0].attr.strides = {ge::ops::One};
+
+  ::ascir::ScheduledResult schedule_result;
+  schedule_result.schedule_groups.resize(1);
+  for (auto &sg : schedule_result.schedule_groups) {
+    sg.impl_graphs.emplace_back(graph);
+  }
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_results.push_back(schedule_result);
+  schedule_results.push_back(schedule_result);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.origin_vars = {s0};
+
+  // Step 1: codegen tiling_data
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+  EXPECT_NE(tiling_data.find("s0"), std::string::npos);
+
+  // Step 2: ATT tiling code
+  codegen::TilingLib tiling_lib("", "");
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+
+  // Step 3: Extract topn layer
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+  ASSERT_FALSE(topn_code.empty());
+
+  // Step 4: Compile + dlopen
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn_shape";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, true, temp_dir, &handle));
+
+  // Step 5: dlsym TopnWrapperWithRepr (includes GetTilingRepr validation)
+  //   Signature: int64_t TopnWrapperWithRepr(int64_t s0, int64_t topn, int64_t *out_count,
+  //              int64_t *out_workspaces, int64_t *out_block_dims, const char **out_reprs)
+  using TopnShapeFn = int64_t(*)(int64_t, int64_t, int64_t *, int64_t *, int64_t *, const char **);
+  auto *topn_fn = (TopnShapeFn)dlsym(handle, "TopnWrapperWithRepr");
+  ASSERT_TRUE(topn_fn != nullptr) << "dlsym failed: " << dlerror();
+
+  int64_t count = 0;
+  std::vector<int64_t> workspaces(64, -1);
+  std::vector<int64_t> block_dims(64, -1);
+  std::vector<const char *> reprs(64, nullptr);
+  int64_t ret = topn_fn(1024, 3, &count, workspaces.data(), block_dims.data(), reprs.data());
+  EXPECT_EQ(ret, 0) << "GenerateTopnSolutions with s0=1024 returned error";
+
+  // Step 6: Validate — AutofuseTiling called once, stub returns same result => 1 default solution
+  EXPECT_EQ(count, 1) << "Single AutofuseTiling call produces 1 default solution";
+  for (int64_t i = 0; i < count; ++i) {
+    EXPECT_NE(workspaces[i], -1) << "workspace[" << i << "] should be set";
+    EXPECT_GE(block_dims[i], 0) << "block_dim[" << i << "] should be non-negative";
+    ASSERT_TRUE(reprs[i] != nullptr) << "repr[" << i << "] should not be null";
+    std::string repr_str(reprs[i]);
+    std::cout << "[GetTilingRepr][" << i << "] " << repr_str << std::endl;
+    EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos)
+        << "GetTilingRepr should contain class name, got: " << repr_str;
+    free((void *)reprs[i]);
+  }
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+
+// Test dedup: stub returns 3 candidates — 2 with same tiling_key + 1 different.
+// After dedup, expect 2 distinct solutions.
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsDedupEndToEnd) {
+  auto fused_schedule_result = GenBasicFusedScheduleResult();
+
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+
+  codegen::TilingLib tiling_lib("", "");
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+  ASSERT_FALSE(topn_code.empty());
+
+  // Compile with multi-candidate stub: 2 unique + 1 dup of last = 3 total
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn_dedup";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, false, temp_dir, &handle,
+                                       GetOptilingGetTilingMultiStub(2, 1)));
+
+  using TopnWithReprFn = int64_t(*)(int64_t, int64_t *, int64_t *, int64_t *, const char **);
+  auto *topn_fn = (TopnWithReprFn)dlsym(handle, "TopnWrapperWithRepr");
+  ASSERT_TRUE(topn_fn != nullptr) << "dlsym failed: " << dlerror();
+
+  int64_t count = 0;
+  std::vector<int64_t> workspaces(64, -1);
+  std::vector<int64_t> block_dims(64, -1);
+  std::vector<const char *> reprs(64, nullptr);
+  int64_t ret = topn_fn(10, &count, workspaces.data(), block_dims.data(), reprs.data());
+  EXPECT_EQ(ret, 0) << "GenerateTopnSolutions returned error";
+
+  // 3 candidates (2 unique + 1 dup) → dedup to 2
+  EXPECT_EQ(count, 2) << "2 unique + 1 dup should dedup to 2";
+  std::unordered_set<std::string> unique_reprs;
+  for (int64_t i = 0; i < count; ++i) {
+    ASSERT_TRUE(reprs[i] != nullptr) << "repr[" << i << "] should not be null";
+    std::string repr_str(reprs[i]);
+    std::cout << "[GetTilingRepr][" << i << "] " << repr_str << std::endl;
+    EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos)
+        << "GetTilingRepr should contain class name, got: " << repr_str;
+    unique_reprs.insert(repr_str);
+    free((void *)reprs[i]);
+  }
+  EXPECT_EQ(unique_reprs.size(), static_cast<size_t>(count)) << "Dedup should leave only distinct reprs";
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+// Test no-dedup: stub returns 3 candidates with distinct tiling_key.
+// All 3 should survive dedup.
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsNoDedupEndToEnd) {
+  auto fused_schedule_result = GenBasicFusedScheduleResult();
+
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+
+  codegen::TilingLib tiling_lib("", "");
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+  ASSERT_FALSE(topn_code.empty());
+
+  // Compile with multi-candidate stub: 3 unique, 0 dup
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn_no_dedup";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, false, temp_dir, &handle,
+                                       GetOptilingGetTilingMultiStub(3, 0)));
+
+  using TopnWithReprFn = int64_t(*)(int64_t, int64_t *, int64_t *, int64_t *, const char **);
+  auto *topn_fn = (TopnWithReprFn)dlsym(handle, "TopnWrapperWithRepr");
+  ASSERT_TRUE(topn_fn != nullptr) << "dlsym failed: " << dlerror();
+
+  int64_t count = 0;
+  std::vector<int64_t> workspaces(64, -1);
+  std::vector<int64_t> block_dims(64, -1);
+  std::vector<const char *> reprs(64, nullptr);
+  int64_t ret = topn_fn(10, &count, workspaces.data(), block_dims.data(), reprs.data());
+  EXPECT_EQ(ret, 0) << "GenerateTopnSolutions returned error";
+
+  // 3 distinct candidates → all survive dedup
+  EXPECT_EQ(count, 3) << "3 distinct candidates should all survive dedup";
+  std::unordered_set<std::string> unique_reprs;
+  for (int64_t i = 0; i < count; ++i) {
+    ASSERT_TRUE(reprs[i] != nullptr) << "repr[" << i << "] should not be null";
+    std::string repr_str(reprs[i]);
+    std::cout << "[GetTilingRepr][" << i << "] " << repr_str << std::endl;
+    EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos)
+        << "GetTilingRepr should contain class name, got: " << repr_str;
+    unique_reprs.insert(repr_str);
+    free((void *)reprs[i]);
+  }
+  EXPECT_EQ(unique_reprs.size(), static_cast<size_t>(count)) << "All reprs should be distinct";
 
   dlclose(handle);
   std::filesystem::remove_all(temp_dir);
