@@ -134,6 +134,7 @@
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "graph/passes/standard_optimize/tensor_move_delete_pass.h"
 #include "acl/acl_rt.h"
+#include "graph/preprocess/hccl_offline_option_builder.h"
 
 namespace ge {
 namespace {
@@ -1419,6 +1420,7 @@ Status GraphManager::VerifyCommNodesOrderAfterBuild(const ComputeGraphPtr &compu
 Status GraphManager::DoBuildModel(ComputeGraphPtr &compute_graph,
                                   const std::vector<GeTensor> &input_tensors,
                                   GeRootModelPtr &ge_root_model) {
+  GE_CHK_STATUS_RET(SetDefaultHcclOptions());
   GE_ASSERT_SUCCESS(SaveOriginCommunicationNodes(compute_graph));
   GE_CHK_STATUS_RET(OptimizeGraph(input_tensors, compute_graph),
                     "[Optimize][Graph] failed, graph = %s", compute_graph->GetName().c_str());
@@ -5213,6 +5215,27 @@ Status GraphManager::DoSubgraphPartitionWithMode(const GraphNodePtr &graph_node,
   GE_COMPILE_TRACE_TIMESTAMP_END(SubgraphPartitionAndOptimization_Mode, timestamp_name.c_str());
   std::string dump_name = std::string("MergedComputeGraphAfter") + mode_name + "Partition";
   GE_DUMP(compute_graph, dump_name.c_str());
+  return SUCCESS;
+}
+
+Status GraphManager::SetDefaultHcclOptions() const {
+  if (!HcclOfflineOptionBuilder::Instance().GetIsOffline()) {
+    GELOGI("Online mode need not to set these option before generate hccl task");
+    return SUCCESS;
+  }
+  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[OPTION_EXEC_RANK_TABLE] = HcclOfflineOptionBuilder::Instance().GetLogicRankTable();
+  GEEVENT("Get rank table:%s", graph_options[OPTION_EXEC_RANK_TABLE].c_str());
+  graph_options[OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG] = HcclOfflineOptionBuilder::Instance().GetHcclCommConfig();
+  GEEVENT("Get hccl comm config:%s", graph_options[OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG].c_str());
+
+  graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2] = HcclOfflineOptionBuilder::Instance().GetHcomGrouplist();
+  GEEVENT("Get hcom grouplist:%s", graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2].c_str());
+  graph_options[OPTION_HCCL_COMPILER_OFFLINE] = HcclOfflineOptionBuilder::Instance().GetIsOffline() ? "1" : "0";
+  if (graph_options[SOC_VERSION].empty()) {
+    graph_options[SOC_VERSION] = HcclOfflineOptionBuilder::Instance().GetSocVersion();
+  }
+  GetThreadLocalContext().SetGraphOption(graph_options);
   return SUCCESS;
 }
 }  // namespace ge
