@@ -65,7 +65,7 @@ TEST_F(TestBackendInductorTopnE2e, InductorTopnE2eCodegen) {
     EXPECT_FALSE(result.tiling.empty());
     EXPECT_NE(result.tiling.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
     // topn_status removed: input_configs is now pure input, no output metadata
-    EXPECT_NE(result.tiling.find("std::string GetTilingRepr("), std::string::npos);
+    EXPECT_NE(result.tiling.find("std::string GetTilingDataRepr("), std::string::npos);
     EXPECT_NE(result.tiling.find("extern \"C\" int AscirCompileAndLaunch("), std::string::npos);
   } catch (const std::exception &e) {
     FAIL() << e.what();

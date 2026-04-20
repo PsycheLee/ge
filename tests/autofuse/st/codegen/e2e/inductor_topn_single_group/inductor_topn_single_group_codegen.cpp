@@ -41,7 +41,7 @@ std::vector<std::string> SplitString(const std::string &input, char delimiter) {
 class InductorTopnSingleGroupTest : public testing::Test {
 };
 
-TEST_F(InductorTopnSingleGroupTest, CodegenContainsGenerateTopnSolutionsAndGetTilingRepr) {
+TEST_F(InductorTopnSingleGroupTest, CodegenContainsGenerateTopnSolutionsAndGetTilingDataRepr) {
   auto parts = SplitString(KERNEL_SRC_LIST, ':');
   ASSERT_EQ(parts.size(), kExpectedKernelSrcCount);
 
@@ -82,13 +82,13 @@ TEST_F(InductorTopnSingleGroupTest, CodegenContainsGenerateTopnSolutionsAndGetTi
 
   EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
   EXPECT_NE(tiling_impl.find("const std::vector<std::map<std::string, std::string>> &input_configs"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("std::string GetTilingRepr("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::string GetTilingDataRepr("), std::string::npos);
   EXPECT_NE(tiling_impl.find("collect_one_config"), std::string::npos);
   EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(candidate_solutions, topn);"), std::string::npos);
   EXPECT_NE(tiling_impl.find("AutofuseCollectCandidateSolutions("), std::string::npos);
   EXPECT_NE(tiling_impl.find("AutofuseTilingData default_tiling_data;"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("std::string default_repr = GetTilingRepr(&default_tiling_data);"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("GetTilingRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::string default_repr = GetTilingDataRepr(&default_tiling_data);"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingDataRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
   // ATT search semantics visible in generated code
   EXPECT_NE(tiling_impl.find("CollectCandidateSolution("), std::string::npos);
 }

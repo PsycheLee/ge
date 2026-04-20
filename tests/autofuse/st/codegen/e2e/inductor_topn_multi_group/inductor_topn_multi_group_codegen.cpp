@@ -88,13 +88,13 @@ TEST_F(InductorTopnMultiGroupTest, CodegenContainsGenerateTopnSolutionsWithMulti
 
   EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
   EXPECT_NE(tiling_impl.find("const std::vector<std::map<std::string, std::string>> &input_configs"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("std::string GetTilingRepr("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::string GetTilingDataRepr("), std::string::npos);
   EXPECT_NE(tiling_impl.find("graph0_result0_g0_tiling_data.get_tiling_key()"), std::string::npos);
   EXPECT_NE(tiling_impl.find("graph0_result0_g1"), std::string::npos);
   EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(candidate_solutions, topn);"), std::string::npos);
   EXPECT_NE(tiling_impl.find("AutofuseCollectCandidateSolutions("), std::string::npos);
   EXPECT_NE(tiling_impl.find("group_case_ids.push_back"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("GetTilingRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingDataRepr(&candidate.tiling_data) == default_repr"), std::string::npos);
   // ATT search semantics visible in generated code
   EXPECT_NE(tiling_impl.find("CollectCandidateSolution("), std::string::npos);
 }
