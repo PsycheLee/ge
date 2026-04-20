@@ -133,6 +133,7 @@ __simd_callee__ inline void ErfinvHandleSpecialCases(
     Reg::Compare<float, CMPMODE::EQ>(isEqOneMask, srcReg, oneReg, mask);
     Reg::Compare<float, CMPMODE::EQ>(isEqNegOneMask, srcReg, negOneReg, mask);
 
+    // Combine masks for special cases
     Reg::Or(specialCaseMask, isNanMask, isPosInfMask, mask);
     Reg::Or(specialCaseMask, specialCaseMask, isNegInfMask, mask);
     Reg::Or(specialCaseMask, specialCaseMask, isGtOneMask, mask);
@@ -153,7 +154,10 @@ __simd_callee__ inline void ErfinvHandleSpecialCases(
 __simd_callee__ inline void ErfinvCoreCompute(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
 {
-    ErfinvHandleSpecialCases(dstReg, srcReg, mask);
+    Reg::MaskReg copyMask;
+    Reg::Move(copyMask, mask);
+    // solve special cases
+    ErfinvHandleSpecialCases(dstReg, srcReg, copyMask);
 
     Reg::RegTensor<float> oppositeXReg, temp1Reg, log2TempReg, negLog2Reg;
     Reg::RegTensor<float> sqrtNegLogReg, rsqrtNegLogReg, nearOneResult, middleResult, tempDstReg;
@@ -161,22 +165,22 @@ __simd_callee__ inline void ErfinvCoreCompute(
     Reg::MaskReg nearOneMask, middleMask;
 
     // oppositeX = -x
-    Reg::Neg(oppositeXReg, srcReg, mask);
+    Reg::Neg(oppositeXReg, srcReg, copyMask);
 
     // temp1 = 1 - x^2
-    Reg::Mul(temp1Reg, srcReg, oppositeXReg, mask);
-    Reg::Adds(temp1Reg, temp1Reg, 1.0f, mask);
+    Reg::Mul(temp1Reg, srcReg, oppositeXReg, copyMask);
+    Reg::Adds(temp1Reg, temp1Reg, 1.0f, copyMask);
 
     // log2Temp = log2(temp1)
-    Reg::Log2(log2TempReg, temp1Reg, mask);
+    Reg::Log2(log2TempReg, temp1Reg, copyMask);
 
     // negLog2 = -log2Temp
-    Reg::Neg(negLog2Reg, log2TempReg, mask);
+    Reg::Neg(negLog2Reg, log2TempReg, copyMask);
 
     // Check if log2Temp < -8.2f (near ±1 case)
-    Reg::Duplicate(oppositeXReg, ERFINV_LOG2_THRESHOLD, mask);
-    Reg::Compare<float, CMPMODE::LT>(nearOneMask, log2TempReg, oppositeXReg, mask);
-    Reg::Compare<float, CMPMODE::GE>(middleMask, log2TempReg, oppositeXReg, mask);
+    Reg::Duplicate(oppositeXReg, ERFINV_LOG2_THRESHOLD, copyMask);
+    Reg::Compare<float, CMPMODE::LT>(nearOneMask, log2TempReg, oppositeXReg, copyMask);
+    Reg::Compare<float, CMPMODE::GE>(middleMask, log2TempReg, oppositeXReg, copyMask);
 
     // Compute near-±1 approximation
     ErfinvComputeNearOne(nearOneResult, negLog2Reg, srcReg, nearOneMask);
@@ -186,20 +190,19 @@ __simd_callee__ inline void ErfinvCoreCompute(
 
     // Select result based on threshold
     Reg::Select(tempDstReg, nearOneResult, middleResult, nearOneMask);
-    Reg::Select(dstReg, tempDstReg, dstReg, mask);
+    Reg::Select(dstReg, tempDstReg, dstReg, copyMask);
 }
 
 template <typename T, bool isReuseSource = false>
 __simd_vf__ inline void ErfinvCoreImpl(__ubuf__ T* dstUb, __ubuf__ T* srcUb, uint32_t calCount, uint16_t repeatTimes)
 {
-    Reg::MaskReg mask, copyMask;
+    Reg::MaskReg mask;
     Reg::RegTensor<T> srcReg;
     Reg::RegTensor<float> castReg;
     Reg::RegTensor<float> dstReg;
 
     for (uint16_t i = 0; i < repeatTimes; ++i) {
         mask = Reg::UpdateMask<float>(calCount);
-        Reg::Move(copyMask, mask);
         if constexpr (sizeof(T) == sizeof(half)) {
             Reg::LoadAlign<T, Reg::LoadDist::DIST_UNPACK_B16>(srcReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
             Reg::Cast<float, T, castTraitF162F32>(castReg, srcReg, mask);
@@ -210,10 +213,10 @@ __simd_vf__ inline void ErfinvCoreImpl(__ubuf__ T* dstUb, __ubuf__ T* srcUb, uin
         ErfinvCoreCompute(dstReg, castReg, mask);
 
         if constexpr (sizeof(T) == sizeof(half)) {
-            Reg::Cast<T, float, castTraitF322F16>(srcReg, dstReg, copyMask);
-            Reg::StoreAlign<T, Reg::StoreDist::DIST_PACK_B32>(dstUb + i * B32_DATA_NUM_PER_REPEAT, srcReg, copyMask);
+            Reg::Cast<T, float, castTraitF322F16>(srcReg, dstReg, mask);
+            Reg::StoreAlign<T, Reg::StoreDist::DIST_PACK_B32>(dstUb + i * B32_DATA_NUM_PER_REPEAT, srcReg, mask);
         } else {
-            Reg::StoreAlign(dstUb + i * B32_DATA_NUM_PER_REPEAT, dstReg, copyMask);
+            Reg::StoreAlign(dstUb + i * B32_DATA_NUM_PER_REPEAT, dstReg, mask);
         }
     }
 }
