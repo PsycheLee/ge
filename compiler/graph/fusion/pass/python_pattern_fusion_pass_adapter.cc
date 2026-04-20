@@ -66,12 +66,17 @@ std::vector<PatternUniqPtr> PythonPatternFusionPassAdapter::Patterns() {
     GELOGW("PythonPatternFusionPassAdapter::Patterns() is invalid.");
     return {};
   }
+  GELOGI("PythonPatternFusionPassAdapter::Patterns begin for pass[%s].",
+         holder_->GetPassDescriptor().pass_name.c_str());
   std::vector<PatternUniqPtr> patterns;
   const auto ret = holder_->GetCallbacks().patterns(holder_->GetHolder(), patterns);
   if (ret != SUCCESS) {
     GELOGW("Python pattern fusion adapter Patterns callback failed, ret[%u].", static_cast<uint32_t>(ret));
     return {};
   }
+  GELOGI("PythonPatternFusionPassAdapter::Patterns end for pass[%s], pattern_count[%zu].",
+         holder_->GetPassDescriptor().pass_name.c_str(),
+         patterns.size());
   return patterns;
 }
 
@@ -82,7 +87,11 @@ bool PythonPatternFusionPassAdapter::MeetRequirements(const std::unique_ptr<Matc
   if (holder_->GetCallbacks().meet_requirements == nullptr) {
     return PatternFusionPass::MeetRequirements(match_result);
   }
-  return holder_->GetCallbacks().meet_requirements(holder_->GetHolder(), match_result);
+  const bool ret = holder_->GetCallbacks().meet_requirements(holder_->GetHolder(), match_result);
+  GELOGI("PythonPatternFusionPassAdapter::MeetRequirements for pass[%s] returned[%d].",
+         holder_->GetPassDescriptor().pass_name.c_str(),
+         ret ? 1 : 0);
+  return ret;
 }
 
 GraphUniqPtr PythonPatternFusionPassAdapter::Replacement(const std::unique_ptr<MatchResult> &match_result) {
@@ -97,6 +106,9 @@ GraphUniqPtr PythonPatternFusionPassAdapter::Replacement(const std::unique_ptr<M
     GELOGW("Python pattern fusion adapter Replacement callback failed, ret[%u].", static_cast<uint32_t>(ret));
     return nullptr;
   }
+  GELOGI("PythonPatternFusionPassAdapter::Replacement succeeded for pass[%s], graph[%p].",
+         holder_->GetPassDescriptor().pass_name.c_str(),
+         replacement_graph.get());
   return replacement_graph;
 }
 }  // namespace fusion
