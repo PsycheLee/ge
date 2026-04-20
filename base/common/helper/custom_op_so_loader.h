@@ -26,6 +26,7 @@ class CustomOpSoLoader {
  public:
   static CustomOpSoLoader &GetInstance();
   Status LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custom_so_bins);
+  void Cleanup();
 
  private:
   CustomOpSoLoader() = default;
@@ -53,7 +54,6 @@ class CustomOpSoLoader {
   Status CreateSoMemFd(const std::string &so_key, int32_t &mem_fd) const;
   Status WriteSoBinToFd(const OpSoBinPtr &op_so_bin, const int32_t mem_fd) const;
   Status DlopenSoByFd(const int32_t mem_fd, void *&handle) const;
-  void Cleanup();
 
   mutable std::mutex mutex_;
   std::unordered_map<std::string, LoadedSoState> loaded_states_;

@@ -28,6 +28,8 @@
 #include "graph_metadef/common/plugin/plugin_manager.h"
 #include "graph/opsproto_manager.h"
 #include "base/registry/opp_package_utils.h"
+#include "common/helper/custom_op_so_loader.h"
+#include "graph/operator_factory_impl.h"
 #include "register/op_lib_register_impl.h"
 #include "host_cpu_engine/host_cpu_engine.h"
 #include "runtime/base.h"
@@ -344,6 +346,9 @@ Status GeExecutor::FinalizeEx() {
 
   MemManager::Instance().Finalize();
   DumpManager::GetInstance().Finalize();
+
+  OperatorFactoryImpl::ReleaseRegInfo();
+  CustomOpSoLoader::GetInstance().Cleanup();
 
   GELOGI("Uninit GeExecutor begin.");
   is_inited_.store(false);

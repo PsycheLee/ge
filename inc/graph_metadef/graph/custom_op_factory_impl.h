@@ -28,6 +28,8 @@ public:
 
   graphStatus LoadCustomOpsPartition(const uint8_t *data, size_t len);
 
+  void ReleaseRegInfo();
+
   static CustomOpFactoryImpl &GetInstance() {
     static CustomOpFactoryImpl instance;
     return instance;
