@@ -32,8 +32,7 @@ namespace AscendC {
  *
  * @note maxIndexTemp 会被原地修改为 maxIndexTemp + offset，调用后不应再使用原始值
  * @note 仅支持 cal_cnt > 1 的 tensor 情况
- 
-
+ */
 template <typename T>
 inline __aicore__ void UpdateMaxIndexAndValue(const LocalTensor<int64_t> &maxIndexTemp,
                                              const LocalTensor<T> &maxValueTemp,
@@ -440,7 +439,6 @@ __aicore__ inline void ArgMaxWithValueExtend(const LocalTensor<T> &dstindex,
 =======
 >>>>>>> 0aab13b9 (注释部分代码)
 }
-    */
 
 template <typename T>
 inline __aicore__ void ScalarReduceMax64(float &dstindex, T &dstvalue, const LocalTensor<T> &src) {
@@ -654,7 +652,6 @@ template <typename T, class pattern, bool isReuseSource = false>
 __aicore__ void ArgmaxRAWithValue(const LocalTensor<int64_t>& dstindex, const LocalTensor<T>& dstvalue, const LocalTensor<T>& src, 
     const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t first, const uint32_t last, const uint32_t repeatTimesOneRow) 
 {
-    
     LocalTensor<float> tmpdstTensor = sharedTmpBuffer.ReinterpretCast<float>();
     LocalTensor<float> dupIndexTensor = sharedTmpBuffer[256].ReinterpretCast<float>();
     LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[512].ReinterpretCast<uint8_t>();

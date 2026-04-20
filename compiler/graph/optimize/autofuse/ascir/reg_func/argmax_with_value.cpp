@@ -1,6 +1,7 @@
 /**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
 <<<<<<< HEAD
+<<<<<<< HEAD
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -10,19 +11,26 @@
  */
 =======
  * This program is free software, you can redistribute it and/or modify it under terms and conditions of 
+=======
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+>>>>>>> 4915f5b4 (纠正编译错误和语法错误)
  * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to License for details. You may not use this file except in compliance with License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in root of the software repository for the full text of the License.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
+<<<<<<< HEAD
 
 #include "ascendc_ir.h"
 >>>>>>> 87da0ee6 (【Enhancement】为ArgmaxWithValue添加tmpbuffer分配函数)
+=======
+>>>>>>> 4915f5b4 (纠正编译错误和语法错误)
 #include "defalut_reg_func.h"
 
 namespace ge {
 namespace ascir {
+<<<<<<< HEAD
 <<<<<<< HEAD
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcArgmaxWithValueTmpSize(const ge::AscNode &node)
 {
@@ -53,5 +61,11 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcArgmaxWithValueTmpSize(const ge
 }
 
 >>>>>>> 87da0ee6 (【Enhancement】为ArgmaxWithValue添加tmpbuffer分配函数)
+=======
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcArgmaxWithValueTmpSize(const ge::AscNode &node)
+{
+    return CalcDefaultTmpSize(node);
+}
+>>>>>>> 4915f5b4 (纠正编译错误和语法错误)
 }  // namespace ascir
 }  // namespace ge

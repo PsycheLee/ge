@@ -19,10 +19,12 @@
 
 #include "tikicpulib.h"
 #include "kernel_operator.h"
+using namespace AscendC;
 
 #include "utils.h"
 #include "test_api_utils.h"
 #include "argmax_with_value.h"
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 #include "where.h"
@@ -31,6 +33,9 @@
 =======
 using namespace AscendC;
 >>>>>>> 02032517 (纠错ut代码)
+=======
+#include "where.h"
+>>>>>>> 4915f5b4 (纠正编译错误和语法错误)
 
 class TestApiArgmaxWithValue : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
