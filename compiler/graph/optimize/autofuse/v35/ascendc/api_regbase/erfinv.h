@@ -21,7 +21,8 @@ constexpr Reg::CastTrait castTraitF322F16 = {
 
 // Threshold for selecting approximation method
 constexpr float ERFINV_LOG2_THRESHOLD = -8.2f;
-constexpr uint32_t MODIFIED_BESSEL_K0_FLOAT_NAN = 0x7fc00000;
+// nan
+constexpr uint32_t FLOAT_NAN = 0x7fc00000;
 
 #ifndef INFINITY
 #define INFINITY (1.0f / 0.0f)
@@ -115,15 +116,13 @@ __simd_callee__ inline void ErfinvHandleSpecialCases(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
 {
     Reg::RegTensor<float> absSrcReg, oneReg, negOneReg, nanReg, infReg, negInfReg;
-    Reg::RegTensor<uint32_t> nanBitsReg;
     Reg::MaskReg isNanMask, isPosInfMask, isNegInfMask, isGtOneMask, isEqOneMask, isEqNegOneMask, specialCaseMask;
 
     Reg::Duplicate(oneReg, 1.0f, mask);
     Reg::Neg(negOneReg, oneReg, mask);
     Reg::Duplicate(infReg, INFINITY, mask);
     Reg::Neg(negInfReg, infReg, mask);
-    Reg::Duplicate(nanBitsReg, MODIFIED_BESSEL_K0_FLOAT_NAN, mask);
-    Reg::Cast<float, uint32_t>(nanReg, nanBitsReg, mask);
+    Reg::Duplicate(nanReg, (float&)FLOAT_NAN, mask);
 
     Reg::Abs(absSrcReg, srcReg, mask);
 
@@ -193,13 +192,14 @@ __simd_callee__ inline void ErfinvCoreCompute(
 template <typename T, bool isReuseSource = false>
 __simd_vf__ inline void ErfinvCoreImpl(__ubuf__ T* dstUb, __ubuf__ T* srcUb, uint32_t calCount, uint16_t repeatTimes)
 {
-    Reg::MaskReg mask;
+    Reg::MaskReg mask, copyMask;
     Reg::RegTensor<T> srcReg;
     Reg::RegTensor<float> castReg;
     Reg::RegTensor<float> dstReg;
 
     for (uint16_t i = 0; i < repeatTimes; ++i) {
         mask = Reg::UpdateMask<float>(calCount);
+        Reg::Move(copyMask, mask);
         if constexpr (sizeof(T) == sizeof(half)) {
             Reg::LoadAlign<T, Reg::LoadDist::DIST_UNPACK_B16>(srcReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
             Reg::Cast<float, T, castTraitF162F32>(castReg, srcReg, mask);
@@ -210,10 +210,10 @@ __simd_vf__ inline void ErfinvCoreImpl(__ubuf__ T* dstUb, __ubuf__ T* srcUb, uin
         ErfinvCoreCompute(dstReg, castReg, mask);
 
         if constexpr (sizeof(T) == sizeof(half)) {
-            Reg::Cast<T, float, castTraitF322F16>(srcReg, dstReg, mask);
-            Reg::StoreAlign<T, Reg::StoreDist::DIST_PACK_B32>(dstUb + i * B32_DATA_NUM_PER_REPEAT, srcReg, mask);
+            Reg::Cast<T, float, castTraitF322F16>(srcReg, dstReg, copyMask);
+            Reg::StoreAlign<T, Reg::StoreDist::DIST_PACK_B32>(dstUb + i * B32_DATA_NUM_PER_REPEAT, srcReg, copyMask);
         } else {
-            Reg::StoreAlign(dstUb + i * B32_DATA_NUM_PER_REPEAT, dstReg, mask);
+            Reg::StoreAlign(dstUb + i * B32_DATA_NUM_PER_REPEAT, dstReg, copyMask);
         }
     }
 }
