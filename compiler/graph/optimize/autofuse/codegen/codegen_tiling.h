@@ -82,7 +82,7 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
                                                             const std::string &tiling) const;
     std::string GenGetTopnSolutionsFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                    const std::string &tiling) const;
-    std::string GenGetTilingReprFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
+    std::string GenGetTilingDataReprFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                 const std::string &tiling) const;
     bool IsMixKernelTaskType(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
    private:

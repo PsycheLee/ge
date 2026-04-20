@@ -227,7 +227,7 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   ss << att::TopnSolutionSelector::GenSelectTopnCandidateSolutions();
   ss << this->GenCollectCandidateSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
-  ss << this->GenGetTilingReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
+  ss << this->GenGetTilingDataReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result) << std::endl;
   ss << GenAscirTilingAndLaunchFunc(fused_schedule_result) << std::endl;
@@ -2144,7 +2144,7 @@ std::string TilingLib::GenCollectCandidateSolutionsFuncForInductor(
 
   // 遍历候选，用 CollectCandidateSolution 逐字段传入 score
   ss << "  for (auto &candidate : enumerated_candidate_solutions) {" << std::endl;
-  ss << "    bool is_default = (GetTilingRepr(&candidate.tiling_data) == default_repr);" << std::endl;
+  ss << "    bool is_default = (GetTilingDataRepr(&candidate.tiling_data) == default_repr);" << std::endl;
   ss << "    double group_score = candidate.tiling_case_score;" << std::endl;
   ss << "    double scores_index = candidate.schedule_result_score;" << std::endl;
   ss << "    double cur_perf = candidate.modeled_perf;" << std::endl;
@@ -2224,7 +2224,7 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
      << "&default_tiling_data, &default_workspace, &default_block_dim, res_limit) != 0) {" << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  std::string default_repr = GetTilingRepr(&default_tiling_data);" << std::endl;
+  ss << "  std::string default_repr = GetTilingDataRepr(&default_tiling_data);" << std::endl;
 
   ss << "  std::vector<CandidateSolution> candidate_solutions;" << std::endl;
   ss << "  auto collect_one_config = [&](const std::map<std::string, std::string> &input_config) -> int64_t {" << std::endl;
@@ -2269,12 +2269,12 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   return ss.str();
 }
 
-std::string TilingLib::GenGetTilingReprFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
+std::string TilingLib::GenGetTilingDataReprFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
                                                         const std::string &tiling) const {
   std::stringstream ss;
-  ss << "// GetTilingRepr returns a valid C++ designated initializer string for " << tiling << "." << std::endl;
+  ss << "// GetTilingDataRepr returns a valid C++ designated initializer string for " << tiling << "." << std::endl;
   ss << "// The output can directly construct: constexpr AutofuseTilingData t = <repr>;" << std::endl;
-  ss << "std::string GetTilingRepr(const " << tiling << " *tiling_data)" << std::endl;
+  ss << "std::string GetTilingDataRepr(const " << tiling << " *tiling_data)" << std::endl;
   ss << "{" << std::endl;
   ss << "  if (tiling_data == nullptr) {" << std::endl;
   ss << "    return std::string();" << std::endl;

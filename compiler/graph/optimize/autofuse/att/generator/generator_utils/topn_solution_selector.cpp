@@ -45,7 +45,7 @@ std::string TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResul
   ss << "  if (lhs.impl_graph_id != rhs.impl_graph_id) {" << std::endl;
   ss << "    return lhs.impl_graph_id < rhs.impl_graph_id;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  return GetTilingRepr(&lhs.tiling_data) < GetTilingRepr(&rhs.tiling_data);" << std::endl;
+  ss << "  return GetTilingDataRepr(&lhs.tiling_data) < GetTilingDataRepr(&rhs.tiling_data);" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }
@@ -56,7 +56,7 @@ std::string TopnSolutionSelector::GenDeduplicateCandidateSolutions() {
   ss << "  std::unordered_set<std::string> seen;" << std::endl;
   ss << "  std::vector<CandidateSolution> deduplicated;" << std::endl;
   ss << "  for (const auto &solution : solutions) {" << std::endl;
-  ss << "    if (seen.insert(GetTilingRepr(&solution.tiling_data)).second) {" << std::endl;
+  ss << "    if (seen.insert(GetTilingDataRepr(&solution.tiling_data)).second) {" << std::endl;
   ss << "      deduplicated.emplace_back(solution);" << std::endl;
   ss << "  }" << std::endl;
   ss << "  }" << std::endl;
