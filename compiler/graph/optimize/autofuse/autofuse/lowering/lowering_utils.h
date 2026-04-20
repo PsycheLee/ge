@@ -23,6 +23,7 @@
 
 
 namespace ge {
+using af::AutoFuseAttrs;
 struct LoweringConfig {
   uint64_t max_loop_ops = 64U;
   size_t max_loop_loads = 4U;

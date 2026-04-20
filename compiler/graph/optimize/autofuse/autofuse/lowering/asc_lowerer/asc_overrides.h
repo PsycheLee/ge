@@ -30,6 +30,8 @@
 #include "utils/autofuse_utils.h"
 
 namespace ge {
+namespace ascir_op = af::ascir_op;
+using af::AscIRException;
 namespace loop {
 #define GET_IR_ATTR_UNIQUE_(C, T, obj)                                                        \
   auto ir_attr_##C = dynamic_cast<ascir_op::T::Asc##T##IrAttrDef *>(obj->attr.ir_attr.get()); \

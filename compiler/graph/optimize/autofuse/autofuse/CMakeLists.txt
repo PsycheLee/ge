@@ -17,11 +17,12 @@ add_library(aihac_autofusion SHARED
         ${SOURCES}
 )
 
-add_dependencies(aihac_autofusion metadef_graph_protos_obj ascir_ops_headers)
+add_dependencies(aihac_autofusion metadef_graph_protos_obj)
 
 target_compile_definitions(aihac_autofusion PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
     google=ascend_private
+    AUTOFUSE_USE_GE_METADEF
 )
 if (ENABLE_OPEN_SRC)
         target_include_directories(aihac_autofusion PUBLIC
@@ -61,7 +62,6 @@ if (ENABLE_OPEN_SRC)
                graph_base
                mmpa_headers
                metadef_headers
-               ascir_ops_headers
                error_manager
                ascend_protobuf
                c_sec
@@ -77,7 +77,6 @@ else ()
                graph_base
                mmpa_headers
                metadef_headers
-               ascir_ops_headers
                atrace_headers
                error_manager
                ascend_protobuf
