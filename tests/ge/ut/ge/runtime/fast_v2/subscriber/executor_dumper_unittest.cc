@@ -2829,4 +2829,72 @@ TEST_F(ExecutorDumperUT, IsOpInDumpList_CurrentGraphDump) {
   EXPECT_FALSE(dumper.IsOpInDumpList(dump_properties, "test_op"));
   EXPECT_FALSE(dumper.IsOpInDumpList(dump_properties, "other_op"));
 }
+
+TEST_F(ExecutorDumperUT, InitDumpUnits_SkipPartitionedCallChild) {
+  auto graph = std::make_shared<ge::ComputeGraph>("test_graph");
+
+  // Create parent node of type PartitionedCall
+  auto parent_node = graph->AddNode(std::make_shared<ge::Node>(std::make_shared<ge::OpDesc>("parent", "PartitionedCall")));
+  // Create child node inside the PartitionedCall
+  auto child_node = graph->AddNode(std::make_shared<ge::Node>(std::make_shared<ge::OpDesc>("child", "Add")));
+  // Set parent node
+  child_node->SetOwnerComputeGraph(graph);
+  child_node->GetOwnerComputeGraph()->SetParentNode(parent_node.get());
+
+  auto exe_graph = std::make_shared<ge::ExecuteGraph>("");
+  auto node_info = make_shared<ExeNodeInfo>();
+  node_info->SetNode(child_node);
+  node_info->SetNodeId(0);
+  exe_graph->AddNode(node_info);
+
+  const auto &extend_info = ge::MakeShared<const SubscriberExtendInfo>(
+      nullptr, exe_graph, graph, ge::ModelData(), nullptr, SymbolsToValue{}, 0, "", nullptr,
+      std::unordered_map<std::string, TraceAttr>{});
+
+  ExecutorDumper dumper(extend_info);
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+
+  ge::DumpProperties dump_properties;
+  dump_properties.AddPropertyValue("test_graph", {"child"});
+  dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance()->AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  // Child under PartitionedCall should be skipped
+  ge::Status ret = dumper.InitDumpUnits();
+  EXPECT_EQ(ret, ge::SUCCESS);
+  // Check node was not added to node_names_to_extra_units_
+  EXPECT_TRUE(dumper.node_names_to_extra_units_.find("child") == dumper.node_names_to_extra_units_.end());
+}
+
+TEST_F(ExecutorDumperUT, InitDumpUnits_NotSkipWithoutPartitionedCall) {
+  auto graph = std::make_shared<ge::ComputeGraph>("test_graph");
+
+  // Create node without PartitionedCall parent
+  auto node = graph->AddNode(std::make_shared<ge::Node>(std::make_shared<ge::OpDesc>("add_node", "Add")));
+  node->SetOwnerComputeGraph(graph);
+
+  auto exe_graph = std::make_shared<ge::ExecuteGraph>("");
+  auto node_info = make_shared<ExeNodeInfo>();
+  node_info->SetNode(node);
+  node_info->SetNodeId(0);
+  exe_graph->AddNode(node_info);
+
+  const auto &extend_info = ge::MakeShared<const SubscriberExtendInfo>(
+      nullptr, exe_graph, graph, ge::ModelData(), nullptr, SymbolsToValue{}, 0, "", nullptr,
+      std::unordered_map<std::string, TraceAttr>{});
+
+  ExecutorDumper dumper(extend_info);
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+
+  ge::DumpProperties dump_properties;
+  dump_properties.AddPropertyValue("test_graph", {"add_node"});
+  dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance()->AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  // Normal node without PartitionedCall parent should not be skipped
+  ge::Status ret = dumper.InitDumpUnits();
+  EXPECT_EQ(ret, ge::SUCCESS);
+  // Check node was added to node_names_to_extra_units_
+  EXPECT_TRUE(dumper.node_names_to_extra_units_.find("add_node") != dumper.node_names_to_extra_units_.end());
+}
 }  // namespace gert

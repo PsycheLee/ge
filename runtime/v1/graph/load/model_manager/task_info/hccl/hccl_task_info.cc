@@ -327,6 +327,7 @@ Status HcclTaskInfo::InsertDumpOp(const std::string &dump_mode) {
   dump_op->SetDynamicModelInfo(davinci_model_->GetDumpModelName(),
                                davinci_model_->GetOmName(),
                                davinci_model_->GetDumpModelId());
+  dump_op->SetRootGraphName(davinci_model_->GetRootGraphName());
   return dump_op->LaunchDumpOp(false, (stream_flag_ & RT_STREAM_FORCE_COPY) == 0U);
 }
 
