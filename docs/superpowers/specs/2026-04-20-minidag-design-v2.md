@@ -94,21 +94,21 @@ REGISTER_CUSTOM_PASS("MyDagStreamAllocator")
 ```
 compiler/graph/build/
 ├── stream/                              # 现有目录，新增 Adapter
-│   ├── stream_allocator.h/cc            # 现有 GE 流分配
-│   ├── logical_stream_allocator.h/cc    # 现有
+│   ├── dag_stream_allocator.h/cc            # 现有 GE 流分配
+│   ├── logical_dag_stream_allocator.h/cc    # 现有
 │   ├── ...                               # 其他现有文件
 │   ├── dag_adapter.h                    # 【新增】minidag::DAGAdapter
 │   └── dag_adapter.cc                   # 【新增】FromGEGraph, RefreshStreamIdsToGE
 │
 ├── dag/                                 # 【新增】核心层目录（扁平结构）
-│   ├── types.h                          # graphStatus, INVALID_STREAM_ID
+│   ├── dag_types.h                          # graphStatus, INVALID_STREAM_ID
 │   ├── dag_node.h                       # DAGNode 类声明
 │   ├── dag_node.cc                      # DAGNode 类实现
 │   ├── dag_edge.h                       # DAGEdge 类声明
 │   ├── dag_edge.cc                      # DAGEdge 类实现
 │   ├── dag_graph.h                      # DAGGraph 类声明
 │   ├── dag_graph.cc                     # DAGGraph 类实现
-│   ├── stream_allocator.h               # minidag::DagStreamAllocator 声明
+│   ├── dag_stream_allocator.h               # minidag::DagStreamAllocator 声明
 │   └── stream_allocator.cc              # minidag::DagStreamAllocator 实现
 │
 ├── memory/                              # 现有目录
@@ -130,7 +130,7 @@ tests/ge/
 
 ## 3. 核心层详细设计
 
-### 3.1 类型定义 (types.h)
+### 3.1 类型定义 (dag_types.h)
 
 ```cpp
 namespace minidag {
@@ -292,7 +292,7 @@ private:
 - `vector` 存储边，图持有边生命周期
 - `GetAllNodes()` 按添加顺序返回，FromGEGraph时按GE拓扑序添加
 
-### 3.5 DagStreamAllocator (stream_allocator.h)
+### 3.5 DagStreamAllocator (dag_stream_allocator.h)
 
 ```cpp
 namespace minidag {
@@ -495,7 +495,7 @@ ge::Status DAGAdapter::RefreshStreamIdsToGE(
 
 ```cpp
 #include "graph/build/stream/dag_adapter.h"
-#include "graph/build/dag/stream_allocator.h"
+#include "graph/build/dag/dag_stream_allocator.h"
 #include "register/register_custom_pass.h"
 
 // 内置策略使用示例
