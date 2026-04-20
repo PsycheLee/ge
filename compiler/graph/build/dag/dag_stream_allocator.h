@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef MINIDAG_STREAM_ALLOCATOR_H_
-#define MINIDAG_STREAM_ALLOCATOR_H_
+#ifndef MINIDAG_DAG_STREAM_ALLOCATOR_H_
+#define MINIDAG_DAG_STREAM_ALLOCATOR_H_
 
 #include <cstdint>
 #include <functional>
@@ -41,4 +41,4 @@ class DagStreamAllocator {
 
 }  // namespace minidag
 
-#endif  // MINIDAG_STREAM_ALLOCATOR_H_
+#endif  // MINIDAG_DAG_STREAM_ALLOCATOR_H_
