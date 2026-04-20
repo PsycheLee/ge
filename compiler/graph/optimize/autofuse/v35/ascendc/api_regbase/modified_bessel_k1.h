@@ -55,21 +55,13 @@ __aicore__ inline void ModifiedBesselK1ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
     uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, vlSize));
 
     AscendC::Reg::RegTensor<T> srcReg, absXReg, xFactorReg, constReg, iterReg;
-    AscendC::Reg::RegTensor<T> pReg, qReg, smallDstReg, bigDstReg, dstReg;
+    AscendC::Reg::RegTensor<T> pReg, qReg, smallDstReg, bigDstReg, dstReg, nanReg, infReg;
     AscendC::Reg::RegTensor<T> i1Reg, factorReg;
     AscendC::Reg::MaskReg mask, branchMask;
 
     for (uint16_t i = 0U; i < repeatTime; ++i) {
         mask = AscendC::Reg::UpdateMask<T>(calCount);
         AscendC::Reg::LoadAlign(srcReg, src + i * vlSize);
-
-        // ===== x <= 0: NaN for x < 0=====
-        AscendC::Reg::Compares<T, CMPMODE::LT>(branchMask, srcReg, (T)0.0, mask);
-        AscendC::Reg::Duplicate(dstReg, MODIFIED_BESSEL_K1_FLOAT_NAN, branchMask);
-
-        // ===== Inf for x == 0 =====
-        AscendC::Reg::Compares<T, CMPMODE::EQ>(branchMask, srcReg, (T)0.0, mask);
-        AscendC::Reg::Duplicate(dstReg, INFINITY, branchMask);
 
         // ===== 0 < x <= 2.0 branch =====
         AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, srcReg, (T)0.0, mask);
@@ -132,6 +124,16 @@ __aicore__ inline void ModifiedBesselK1ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
         AscendC::Reg::Div(bigDstReg, bigDstReg, factorReg, branchMask);
 
         AscendC::Reg::Select(dstReg, bigDstReg, smallDstReg, branchMask);
+
+        // ===== x <= 0: NaN for x < 0=====
+        AscendC::Reg::Compares<T, CMPMODE::LT>(branchMask, srcReg, (T)0.0, mask);
+        AscendC::Reg::Duplicate(nanReg, MODIFIED_BESSEL_K1_FLOAT_NAN, branchMask);
+        AscendC::Reg::Select(dstReg, nanReg, dstReg, branchMask);
+
+        // ===== Inf for x == 0 =====
+        AscendC::Reg::Compares<T, CMPMODE::EQ>(branchMask, srcReg, (T)0.0, mask);
+        AscendC::Reg::Duplicate(infReg, INFINITY, branchMask);
+        AscendC::Reg::Select(dstReg, infReg, dstReg, branchMask);
 
         // // Store output
         AscendC::Reg::StoreAlign(dst + i * vlSize, dstReg, mask);
