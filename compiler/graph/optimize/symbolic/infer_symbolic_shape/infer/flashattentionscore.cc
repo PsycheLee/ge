@@ -121,7 +121,7 @@ ge::graphStatus SetSoftmaxShapes(gert::InferSymbolShapeContext *context, const s
 
 // Set attention_out shape
 ge::graphStatus SetAttentionOutShape(gert::InferSymbolShapeContext *context, const std::string &input_layout,
-                                     int64_t head_num, const FlashAttentionDims &dims) {
+                                     int64_t head_num) {
   auto query_shape = context->GetInputSymbolShape(kQueryIdx);
   auto key_shape = context->GetInputSymbolShape(kKeyIdx);
   auto value_shape = context->GetInputSymbolShape(kValueIdx);
@@ -207,7 +207,7 @@ ge::graphStatus InferShape4FlashAttentionScore(gert::InferSymbolShapeContext *co
   GE_ASSERT_GRAPH_SUCCESS(SetSoftmaxShapes(context, input_layout, is_hifloat8, head_num, dims));
 
   // Set attention_out shape
-  GE_ASSERT_GRAPH_SUCCESS(SetAttentionOutShape(context, input_layout, head_num, dims));
+  GE_ASSERT_GRAPH_SUCCESS(SetAttentionOutShape(context, input_layout, head_num));
 
   return ge::GRAPH_SUCCESS;
 }
