@@ -98,6 +98,7 @@ graphStatus CreateConvSubgraphAttr(const NodePtr &node, vector<const Node *> &co
         const auto new_shape = TransferShapeBetweenHwcnNchw(conv_input_desc->GetShape(), old_format, data_format);
 
         conv_input_desc->SetShape(new_shape);
+        conv_input_desc->SetOriginShape(new_shape);
 
         const auto &src_anchor = node->GetInDataAnchor(i);
 
