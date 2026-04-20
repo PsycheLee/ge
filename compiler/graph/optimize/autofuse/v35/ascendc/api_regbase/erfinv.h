@@ -21,6 +21,11 @@ constexpr Reg::CastTrait castTraitF322F16 = {
 
 // Threshold for selecting approximation method
 constexpr float ERFINV_LOG2_THRESHOLD = -8.2f;
+constexpr uint32_t MODIFIED_BESSEL_K0_FLOAT_NAN = 0x7fc00000;
+
+#ifndef INFINITY
+#define INFINITY (1.0f / 0.0f)
+#endif
 
 // Polynomial coefficients for near-±1 approximation (using rsqrtNegLog)
 // poly = ((((- 0.5899144 * rsqrtNegLog - 0.6630042) * rsqrtNegLog + 1.5970111) * rsqrtNegLog - 0.67521554) * rsqrtNegLog - 0.09522479) * rsqrtNegLog + 0.83535343
@@ -105,12 +110,54 @@ __simd_callee__ inline void ErfinvComputeMiddle(
     Reg::Mul(dstReg, tmpReg, srcReg, mask);
 }
 
+// Handle special cases: NaN, Inf, |x| > 1, |x| == 1
+__simd_callee__ inline void ErfinvHandleSpecialCases(
+    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
+{
+    Reg::RegTensor<float> absSrcReg, oneReg, negOneReg, nanReg, infReg, negInfReg;
+    Reg::RegTensor<uint32_t> nanBitsReg;
+    Reg::MaskReg isNanMask, isPosInfMask, isNegInfMask, isGtOneMask, isEqOneMask, isEqNegOneMask, specialCaseMask;
+
+    Reg::Duplicate(oneReg, 1.0f, mask);
+    Reg::Neg(negOneReg, oneReg, mask);
+    Reg::Duplicate(infReg, INFINITY, mask);
+    Reg::Neg(negInfReg, infReg, mask);
+    Reg::Duplicate(nanBitsReg, MODIFIED_BESSEL_K0_FLOAT_NAN, mask);
+    Reg::Cast<float, uint32_t>(nanReg, nanBitsReg, mask);
+
+    Reg::Abs(absSrcReg, srcReg, mask);
+
+    Reg::Compare<float, CMPMODE::NE>(isNanMask, srcReg, srcReg, mask);
+    Reg::Compare<float, CMPMODE::EQ>(isPosInfMask, srcReg, infReg, mask);
+    Reg::Compare<float, CMPMODE::EQ>(isNegInfMask, srcReg, negInfReg, mask);
+    Reg::Compare<float, CMPMODE::GT>(isGtOneMask, absSrcReg, oneReg, mask);
+    Reg::Compare<float, CMPMODE::EQ>(isEqOneMask, srcReg, oneReg, mask);
+    Reg::Compare<float, CMPMODE::EQ>(isEqNegOneMask, srcReg, negOneReg, mask);
+
+    Reg::Or(specialCaseMask, isNanMask, isPosInfMask, mask);
+    Reg::Or(specialCaseMask, specialCaseMask, isNegInfMask, mask);
+    Reg::Or(specialCaseMask, specialCaseMask, isGtOneMask, mask);
+
+    Reg::Select(dstReg, nanReg, dstReg, specialCaseMask);
+    Reg::Select(dstReg, infReg, dstReg, isEqOneMask);
+    Reg::Select(dstReg, negInfReg, dstReg, isEqNegOneMask);
+
+    // Update mask to exclude processed special cases
+    Reg::MaskReg excludeMask;
+    Reg::Or(excludeMask, specialCaseMask, isEqOneMask, mask);
+    Reg::Or(excludeMask, excludeMask, isEqNegOneMask, mask);
+    Reg::Not(excludeMask, excludeMask, mask);
+    Reg::And(mask, mask, excludeMask, mask);
+}
+
 // Core computation for erfinv
 __simd_callee__ inline void ErfinvCoreCompute(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
 {
+    ErfinvHandleSpecialCases(dstReg, srcReg, mask);
+
     Reg::RegTensor<float> oppositeXReg, temp1Reg, log2TempReg, negLog2Reg;
-    Reg::RegTensor<float> sqrtNegLogReg, rsqrtNegLogReg, nearOneResult, middleResult;
+    Reg::RegTensor<float> sqrtNegLogReg, rsqrtNegLogReg, nearOneResult, middleResult, tempDstReg;
     Reg::RegTensor<uint32_t> signBitReg, resultBitsReg;
     Reg::MaskReg nearOneMask, middleMask;
 
@@ -139,7 +186,8 @@ __simd_callee__ inline void ErfinvCoreCompute(
     ErfinvComputeMiddle(middleResult, negLog2Reg, srcReg, middleMask);
 
     // Select result based on threshold
-    Reg::Select(dstReg, nearOneResult, middleResult, nearOneMask);
+    Reg::Select(tempDstReg, nearOneResult, middleResult, nearOneMask);
+    Reg::Select(dstReg, tempDstReg, dstReg, mask);
 }
 
 template <typename T, bool isReuseSource = false>
