@@ -210,6 +210,19 @@ ge::graphStatus GeApiWrapper_GNode_SetOutputAttr(ge::GNode *node, const char *at
 void GeApiWrapper_GNode_FreeIntArray(int32_t *arrs);
 ge::Status GeApiWrapper_GEFinalize();
 ge::Status GeApiWrapper_GEInitialize(char **keys, char **values, int size);
+<<<<<<< HEAD
+ge::graphStatus GeApiWrapper_OfflineCompile_BuildInitialize(char **keys, char **values, int size);
+void GeApiWrapper_OfflineCompile_BuildFinalize();
+ge::graphStatus GeApiWrapper_OfflineCompile_BuildModel(ge::Graph *graph, char **keys, char **values, int size,
+                                                              ge::ModelBufferData **model);
+ge::graphStatus GeApiWrapper_OfflineCompile_SaveModel(const char_t *output_file,
+                                                             const ge::ModelBufferData *model);
+ge::graphStatus GeApiWrapper_OfflineCompile_BundleBuildModel(ge::Graph **graphs, char ***keys, char ***values,
+                                                                    int *sizes, int graph_count,
+                                                                    ge::ModelBufferData **model);
+ge::graphStatus GeApiWrapper_OfflineCompile_BundleSaveModel(const char_t *output_file,
+                                                                   const ge::ModelBufferData *model);
+=======
 bool GeApiWrapper_IsGEInitialized();
 ge::graphStatus GeApiWrapper_OfflineCompile_BuildInitialize(const char **keys, const char **values, int size);
 void GeApiWrapper_OfflineCompile_BuildFinalize();
@@ -221,6 +234,7 @@ ge::graphStatus GeApiWrapper_OfflineCompile_BundleBuildModel(const ge::Graph **g
                                                              ge::ModelBufferData **model);
 ge::graphStatus GeApiWrapper_OfflineCompile_BundleSaveModel(const char_t *output_file,
                                                             const ge::ModelBufferData *model);
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 void GeApiWrapper_ModelBuffer_Destroy(const ge::ModelBufferData *model);
 uint64_t GeApiWrapper_ModelBuffer_GetLength(const ge::ModelBufferData *model);
 ge::graphStatus GeApiWrapper_Graph_LoadFromAir(ge::Graph *graph, const char_t *file_name);

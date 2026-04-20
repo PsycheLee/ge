@@ -19,7 +19,11 @@
 using namespace ge;
 using namespace ge::c_wrapper;
 namespace {
+<<<<<<< HEAD
+graphStatus BuildOptionMapFromArrays(char **keys, char **values, const int size,
+=======
 graphStatus BuildOptionMapFromArrays(const char **keys, const char **values, const int size,
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
                                      std::map<AscendString, AscendString> &options) {
   if (size == 0) {
     return GRAPH_SUCCESS;
@@ -39,7 +43,11 @@ graphStatus BuildOptionMapFromArrays(const char **keys, const char **values, con
 extern "C" {
 #endif
 
+<<<<<<< HEAD
+graphStatus GeApiWrapper_OfflineCompile_BuildInitialize(char **keys, char **values, int size) {
+=======
 graphStatus GeApiWrapper_OfflineCompile_BuildInitialize(const char **keys, const char **values, int size) {
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
   std::map<AscendString, AscendString> options;
   const auto ret = BuildOptionMapFromArrays(keys, values, size, options);
   if (ret != GRAPH_SUCCESS) {
@@ -53,7 +61,11 @@ void GeApiWrapper_OfflineCompile_BuildFinalize() {
   aclgrphBuildFinalize();
 }
 
+<<<<<<< HEAD
+graphStatus GeApiWrapper_OfflineCompile_BuildModel(Graph *graph, char **keys, char **values, int size,
+=======
 graphStatus GeApiWrapper_OfflineCompile_BuildModel(const Graph *graph, const char **keys, const char **values, int size,
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
                                                           ModelBufferData **model) {
   GE_ASSERT_NOTNULL(graph);
   GE_ASSERT_NOTNULL(model);
@@ -84,8 +96,13 @@ graphStatus GeApiWrapper_OfflineCompile_SaveModel(const char_t *output_file, con
   return aclgrphSaveModel(output_file, *model);
 }
 
+<<<<<<< HEAD
+graphStatus GeApiWrapper_OfflineCompile_BundleBuildModel(Graph **graphs, char ***keys, char ***values,
+                                                                int *sizes, int graph_count, ModelBufferData **model) {
+=======
 graphStatus GeApiWrapper_OfflineCompile_BundleBuildModel(const Graph **graphs, const char ***keys, const char ***values,
                                                          const int *sizes, int graph_count, ModelBufferData **model) {
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
   GE_ASSERT_NOTNULL(graphs);
   GE_ASSERT_NOTNULL(keys);
   GE_ASSERT_NOTNULL(values);

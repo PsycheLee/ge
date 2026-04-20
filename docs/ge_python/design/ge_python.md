@@ -312,7 +312,11 @@ save_model("sample", model)
 build_finalize()
 ```
 
+<<<<<<< HEAD
+### Session模块
+=======
 ### Session 模块
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 
 #### 目录结构
 ```

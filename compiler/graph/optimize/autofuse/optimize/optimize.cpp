@@ -748,11 +748,14 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(hint_graph), "CompleteApiInfo failed");
   GE_ASSERT_SUCCESS(CheckGraphValidity(hint_graph),
                 "Check graph validity failed, graph:[%s].", hint_graph.GetName().c_str());
+<<<<<<< HEAD
+=======
   // 预处理：当前仅针对kFusedAscBackend流程生效，后续会全部放开
   if (options_.graph_type == GraphType::kFusedAscBackend) {
     GE_CHK_STATUS_RET(pre_process::PreProcess::Run(hint_graph), "Pre process failed");
     ascir::utils::DumpGraph(hint_graph, "AfterPreProcess");
   }
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
   // 截断 graph name
   std::string base_graph_name = TruncateGraphName(hint_graph.GetName());
   ascir::ImplGraph optimize_graph(base_graph_name.c_str());

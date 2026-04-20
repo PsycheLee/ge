@@ -11,7 +11,12 @@
 #ifndef INC_GRAPH_REGISTER_REGISTRY_H_
 #define INC_GRAPH_REGISTER_REGISTRY_H_
 
+<<<<<<< HEAD
+#include "include/register/register.h"
+=======
+<<<<<<<< HEAD:inc/graph_metadef/register/graph_register.h
 #include "register/register.h"
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 #include "graph/types.h"
 
 namespace ge {
@@ -49,5 +54,11 @@ class FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY HostCpuOpRegistrar {
           ::ge::HostCpuOpRegistrar((name), []()->::ge::HostCpuOp* {   \
             return new (std::nothrow) (op)();                         \
           })
+<<<<<<< HEAD
+=======
+========
+#include "./graph_register.h"
+>>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31:inc/graph_metadef/register/register.h
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 
 #endif // INC_GRAPH_REGISTER_REGISTRY_H_

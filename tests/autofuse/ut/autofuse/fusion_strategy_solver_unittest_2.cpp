@@ -17,7 +17,11 @@
 #include "can_fuse/fusion_strategy_solver.h"
 #include "can_fuse/backend/fusion_decider_registry.h"
 #include "can_fuse/backend/asc_backend_fusion_decider.h"
+<<<<<<< HEAD
+#include "utils/autofuse_attrs.h"
+=======
 #include "fusion/autofuse_attrs.h"
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 #include "utils/autofuse_utils.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascir_ops.h"

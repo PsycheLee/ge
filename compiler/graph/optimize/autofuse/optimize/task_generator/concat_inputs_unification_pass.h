@@ -30,8 +30,11 @@ class ConcatInputUnificationPass {
   static ge::Status GetQueInputIndices(const ge::AscNodePtr &concat_node, std::set<int32_t> &input_indices_need_copy);
   static bool IsSrcColSizeAlignedToB4(const ge::AscNodePtr &concat_node, size_t concat_dim, int32_t dtype_size);
   static bool IsSrcColSizeOverLimit(const ge::AscNodePtr &concat_node, size_t concat_dim, int32_t dtype_size);
+<<<<<<< HEAD
+=======
   static ge::Status CollectSharedInputs(const ge::AscNodePtr &concat_node,
                                         std::set<int32_t> &input_indices_need_copy);
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 };
 
 }  // optimize

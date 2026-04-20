@@ -49,15 +49,33 @@ bash build_third_party.sh
 
 ## 测试
 
+<<<<<<< HEAD
+### GE 单元测试 / 系统测试
+**使用技能**: `ge-dt-runner`
+
+**适用场景**: 编译和运行 GE 项目的单元测试(UT)和系统测试(ST)。
+
+**指令格式**:
+```
+/skill ge-dt-runner <目标或参数>
+```
+=======
 ### DT 测试开发
 
 **使用技能**: `ge-dt-developer`
 **适用场景**: 编写、新增 UT/ST 测试用例。
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 
 ### GE 单元测试 / 系统测试
 
+<<<<<<< HEAD
+**示例**:
+- "编译并运行测试" → 使用 `/skill ge-dt-runner`
+- "运行某个特定用例" → 使用 `/skill ge-dt-runner <测试名称>`
+=======
 **使用技能**: `ge-dt-runner`
 **适用场景**: 编译和运行 GE 项目的单元测试(UT)和系统测试(ST)。
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 
 ### 清理构建产物
 **非必要，不清理。尽量使用增量编译，能省90%编译时间**

@@ -172,6 +172,8 @@ bool ConcatInputUnificationPass::IsSrcColSizeOverLimit(const ge::AscNodePtr &con
   constexpr int64_t kSrcColSizeLimit = (256 / 2);
   GELOGI("dst_col_size = %ld", src_col_size);
   return (src_col_size * dtype_size) > kSrcColSizeLimit;
+<<<<<<< HEAD
+=======
 }
 
 ge::Status ConcatInputUnificationPass::CollectSharedInputs(const ge::AscNodePtr &concat_node,
@@ -197,5 +199,6 @@ ge::Status ConcatInputUnificationPass::CollectSharedInputs(const ge::AscNodePtr 
     }
   }
   return ge::SUCCESS;
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 }
 }  // optimize

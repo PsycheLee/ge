@@ -1,6 +1,10 @@
 /**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+<<<<<<< HEAD:tests/autofuse/st/att/testcase/source_mirror/generator/generator_utils/tiling_func/include/stub_info.h
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+=======
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31:examples/offline_compile_run/cpp/src/single_model/run_add_model.h
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
