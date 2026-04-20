@@ -597,6 +597,12 @@ ge::Status ExecutorDumper::InitDumpUnits() {
       continue;
     }
 
+    if (auto parent_node = node->GetOwnerComputeGraph()->GetParentNode()) {
+      if (parent_node->GetType() == "PartitionedCall") {
+        GELOGD("[Dumper][InitDumpUnits] skip node[%s], type[%s]", node->GetName().c_str(), node->GetTypePtr());
+        continue;
+      }
+    }
     // init exception dump unit for computer node
     auto &extra_dump_unit = node_names_to_extra_units_[node->GetName()];
     (void)extra_dump_unit;
