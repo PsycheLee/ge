@@ -9400,26 +9400,22 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   // Output 0: softmax_max
   auto softmax_max_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(softmax_max_attr, nullptr);
-  EXPECT_EQ(softmax_max_attr->symbolic_tensor.GetOriginSymbolShape(), 
-            gert::SymbolShape({Symbol("s0"), Symbol(8), Symbol("s1"), Symbol(8)}));
+  EXPECT_EQ(softmax_max_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), Symbol(8), Symbol("s1"), Symbol(8)}));
   
   // Output 1: softmax_sum
   auto softmax_sum_attr = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(softmax_sum_attr, nullptr);
-  EXPECT_EQ(softmax_sum_attr->symbolic_tensor.GetOriginSymbolShape(), 
-            gert::SymbolShape({Symbol("s0"), Symbol(8), Symbol("s1"), Symbol(8)}));
+  EXPECT_EQ(softmax_sum_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), Symbol(8), Symbol("s1"), Symbol(8)}));
   
   // Output 2: softmax_out (should be [0, 0, 0, 0])
   auto softmax_out_attr = op_desc->GetOutputDesc(2).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(softmax_out_attr, nullptr);
-  EXPECT_EQ(softmax_out_attr->symbolic_tensor.GetOriginSymbolShape(), 
-            gert::SymbolShape({Symbol(0), Symbol(0), Symbol(0), Symbol(0)}));
+  EXPECT_EQ(softmax_out_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(0), Symbol(0), Symbol(0), Symbol(0)}));
   
   // Output 3: attention_out
   auto attention_out_attr = op_desc->GetOutputDesc(3).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attention_out_attr, nullptr);
-  EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(), 
-            gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}));
+  EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}));
   dlog_setlevel(0, 3, 0);
 }
 
