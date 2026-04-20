@@ -19,6 +19,7 @@
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "codegen_infershape.h"
+#include "common/platform_context.h"
 
 using namespace codegen;
 
@@ -31,6 +32,7 @@ const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
 const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
 const std::string kKernelTaskTypeAICOnly = "KERNEL_TYPE_AIC_ONLY";
 const std::string kKernelTaskTypeMixAICOneTwo = "KERNEL_TYPE_MIX_AIC_1_2";
+const std::string kKernelTaskTypeMixAICOneOne = "KERNEL_TYPE_MIX_AIC_1_1";
 
 // Include path prefixes to be removed
 const std::string kBasicApiInclude = "#include \"basic_api/";
@@ -43,7 +45,17 @@ std::string GetKernelTaskType(const ascir::FusedScheduledResult &schedule_result
   if (ascgen_utils::IsJustCubeFixpip(schedule_results)) {
     return kKernelTaskTypeAICOnly;
   } else if (ascgen_utils::IsCubeFusedScheduled(schedule_results)) {
-    return kKernelTaskTypeMixAICOneTwo;
+    if (ascgen_utils::IsConc2DFusedScheduled(schedule_results)) {
+      std::string npu_arch;
+      GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
+      if (npu_arch == "5102") {
+        return kKernelTaskTypeMixAICOneOne;
+      } else {
+        return kKernelTaskTypeMixAICOneTwo;
+      }
+    } else {
+      return kKernelTaskTypeMixAICOneTwo;
+    }
   }
   return schedule_results.workspace_nodes.size() != 0 ? kKernelTaskTypeMixAIVOneZero : kKernelTaskTypeAIVOnly;
 }

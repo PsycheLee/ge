@@ -12,6 +12,7 @@
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_COMMON_H_
 #include <functional>
 #include <memory>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -204,6 +205,18 @@ inline std::string ReduceTypeToString(ReduceType type) {
 inline std::ostream& operator<<(std::ostream& os, ReduceType type) {
   os << ReduceTypeToString(type);
   return os;
+}
+
+
+inline std::string StrJoin(const std::vector<int64_t> &vec, const std::string &sep) {
+  return StrJoin(vec, [](const int64_t &s) { return std::to_string(s); }, sep);
+}
+
+template <typename T>
+inline typename std::enable_if<std::is_integral<T>::value && !std::is_same<T, bool>::value,
+                               std::string>::type
+StrJoin(const std::vector<T> &vec, const std::string &sep = ", ") {
+  return StrJoin(vec, [](const T &s) { return std::to_string(s); }, sep);
 }
 
 std::string BufferName(const AnchorPtr &buffer);
