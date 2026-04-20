@@ -12,6 +12,7 @@
 #include <fstream>
 #include <regex>
 #include "acl/acl_rt.h"
+#include "runtime/rt.h"
 #include "registry/op_impl_space_registry_v2.h"
 #include "framework/runtime/rt_session.h"
 #include "runtime/om2_model_executor.h"
@@ -29,6 +30,8 @@
 #include "om2_file_utils.h"
 #include "om2_var_manager.h"
 #include "zip_archive_reader.h"
+#include "common/dump/exception_dumper.h"
+#include "proto/op_mapping.pb.h"
 
 namespace gert {
 namespace {
@@ -309,6 +312,24 @@ class Om2ModelExecutor::Impl {
         GE_ASSERT_TRUE(archive.ExtractToFile(file_name, ws_dir_));
         run_model_info_.so_file = ws_dir_ + file_name;
       }
+      if (file_name.find("/dump/op_mapping.bin") != std::string::npos) {
+        size_t buff_size = 0UL;
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        if (buff_data != nullptr && buff_size > 0) {
+          dump_mapping_data_ = std::move(buff_data);
+          dump_mapping_size_ = buff_size;
+        }
+        continue;
+      }
+      if (file_name.find("/dump/exception_meta.bin") != std::string::npos) {
+        size_t buff_size = 0UL;
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        if (buff_data != nullptr && buff_size > 0) {
+          exception_meta_data_ = std::move(buff_data);
+          exception_meta_size_ = buff_size;
+        }
+        continue;
+      }
     }
     return ge::SUCCESS;
   }
@@ -369,6 +390,24 @@ class Om2ModelExecutor::Impl {
                                                   &session_id_));
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
+
+    // Load dump mapping info if exists
+    if (dump_mapping_data_ != nullptr && dump_mapping_size_ > 0) {
+      void *dev_mem = nullptr;
+      aclError rt_ret = aclrtMalloc(&dev_mem, dump_mapping_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+      if (rt_ret == ACL_SUCCESS && dev_mem != nullptr) {
+        (void)aclrtMemcpy(dev_mem, dump_mapping_size_, dump_mapping_data_.get(),
+                         dump_mapping_size_, ACL_MEMCPY_HOST_TO_DEVICE);
+        // rtDatadumpInfoLoad accepts already serialized binary data directly
+        (void)rtDatadumpInfoLoad(dev_mem, static_cast<uint32_t>(dump_mapping_size_));
+      }
+    }
+
+    // Load exception dump meta info if exists
+    if (exception_meta_data_ != nullptr && exception_meta_size_ > 0) {
+      (void)LoadExceptionDumpMeta();
+    }
+
     return ge::GRAPH_SUCCESS;
   }
 
@@ -567,12 +606,65 @@ class Om2ModelExecutor::Impl {
     owned_buffers_.clear();
   }
 
+  ge::Status LoadExceptionDumpMeta() {
+    if (exception_meta_data_ == nullptr || exception_meta_size_ == 0) {
+      return ge::SUCCESS;
+    }
+
+    toolkit::aicpu::dump::ExceptionMappingInfo exception_info;
+    if (!exception_info.ParseFromArray(exception_meta_data_.get(),
+                                        static_cast<int>(exception_meta_size_))) {
+      GELOGW("[OM2] Parse exception_meta.bin failed, exception dump will not work");
+      return ge::SUCCESS;
+    }
+
+    for (const auto &op_meta : exception_info.op_desc_infos()) {
+      ge::ExtraOpInfo extra_info;
+
+      // Note: actual device addresses will be filled by the ExceptionDumper
+      // when the exception occurs or through adump registration.
+      // Here we only need to save the sizes from compile time.
+      extra_info.node_info = op_meta.op_name() + ":" + op_meta.op_type();
+
+      // Input sizes
+      for (const auto &input : op_meta.inputs()) {
+        extra_info.input_sizes.push_back(static_cast<size_t>(input.size()));
+      }
+
+      // Output sizes
+      for (const auto &output : op_meta.outputs()) {
+        extra_info.output_sizes.push_back(static_cast<size_t>(output.size()));
+      }
+
+      // tiling key
+      extra_info.tiling_key = op_meta.tiling_key();
+
+      // Workspace sizes
+      for (const auto &ws : op_meta.workspace()) {
+        extra_info.workspace_info.emplace_back(nullptr, static_cast<int64_t>(ws.size()));
+      }
+
+      // Save to ExceptionDumper
+      OpDescInfoId id(op_meta.task_id(), op_meta.stream_id(), device_id_);
+      exception_dumper_.SaveDumpOpInfo(nullptr, extra_info, id, false);
+    }
+
+    GELOGI("[OM2] Successfully loaded exception dump meta info, ops count: %zu",
+           exception_info.op_desc_infos_size());
+    return ge::SUCCESS;
+  }
+
   std::string ws_dir_;
   RunModelInfo run_model_info_;
   std::vector<void *> owned_buffers_;
   int32_t device_id_ = -1;
   uint64_t session_id_ = 0U;
   bool has_model_ = false;
+  ge::UniqueByteBuffer dump_mapping_data_;
+  size_t dump_mapping_size_ = 0U;
+  ge::UniqueByteBuffer exception_meta_data_;
+  size_t exception_meta_size_ = 0U;
+  ge::ExceptionDumper exception_dumper_{true};
 };
 
 Om2ModelExecutor::Om2ModelExecutor() : impl_(std::make_unique<Impl>()) {}

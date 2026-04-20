@@ -29,7 +29,10 @@ namespace ge {
   DO(OM2_KERNELS_DIR_FORMAT, "data/kernels_%s/");                  \
   DO(OM2_CONSTANTS_DIR, "data/constants/");                        \
   DO(OM2_CONSTANTS_FILE_PREFIX, "constant_");                      \
-  DO(OM2_CONSTANTS_CONFIG_PATH_FORMAT, "data/constants/model_%s_constants_config.json";)
+  DO(OM2_CONSTANTS_CONFIG_PATH_FORMAT, "data/constants/model_%s_constants_config.json";) \
+  DO(OM2_DUMP_DIR, "data/model_%s/dump/");                        \
+  DO(OM2_DUMP_OP_MAPPING_PATH, "data/model_%s/dump/op_mapping.bin"); \
+  DO(OM2_DUMP_EXCEPTION_META_PATH, "data/model_%s/dump/exception_meta.bin");
 
 #define DEFINE_OM2_CONST(name, value) inline constexpr const char *name = value
 FORALL_OM2_CONSTANTS(DEFINE_OM2_CONST)
