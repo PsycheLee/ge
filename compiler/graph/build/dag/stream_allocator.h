@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@ namespace minidag {
 // 流分配回调类型（用于自定义算法验证）
 using StreamAllocFunc = std::function<void(DAGGraph&)>;
 
-class StreamAllocator {
+class DagStreamAllocator {
  public:
   // 内置策略：拓扑序轮询分配
   // max_streams: 最大流数量（Data/NetOutput固定stream 0，其他节点循环分配1..max_streams）
@@ -32,7 +32,7 @@ class StreamAllocator {
   static void Apply(DAGGraph& graph, StreamAllocFunc func);
 
   // 禁止实例化
-  StreamAllocator() = delete;
+  DagStreamAllocator() = delete;
 
  private:
   // 判断是否为Data或NetOutput节点（固定分配stream 0）
