@@ -174,7 +174,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_Graph) {
   config.Commit();
   SessionWrapper wrapper(BuildGraph_OneAdd(true) | MarkLoweringAsAclnn);
 
-  // check dump task
+  // check dump
   wrapper.Run();
   EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
 }
