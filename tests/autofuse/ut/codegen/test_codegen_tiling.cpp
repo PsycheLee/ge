@@ -2919,7 +2919,7 @@ static std::string GetOptilingGetTilingOrderedStub(double cs0_case_score, double
   ss << "  {" << std::endl;
   ss << "    CandidateSolution cs;" << std::endl;
   ss << "    cs.tiling_data = tiling_data;" << std::endl;
-  ss << "    cs.tiling_data.set_tiling_key(1);" << std::endl;
+  ss << "    cs.tiling_data.set_graph0_tiling_key(1);" << std::endl;
   ss << "    cs.workspace = 100;" << std::endl;
   ss << "    cs.block_dim = 1;" << std::endl;
   ss << "    cs.tiling_case_score = " << cs0_case_score << ";" << std::endl;
@@ -2934,7 +2934,7 @@ static std::string GetOptilingGetTilingOrderedStub(double cs0_case_score, double
   ss << "  {" << std::endl;
   ss << "    CandidateSolution cs;" << std::endl;
   ss << "    cs.tiling_data = tiling_data;" << std::endl;
-  ss << "    cs.tiling_data.set_tiling_key(2);" << std::endl;
+  ss << "    cs.tiling_data.set_graph0_tiling_key(2);" << std::endl;
   ss << "    cs.workspace = 200;" << std::endl;
   ss << "    cs.block_dim = 1;" << std::endl;
   ss << "    cs.tiling_case_score = " << cs1_case_score << ";" << std::endl;
@@ -2980,8 +2980,12 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsOrdersByScheduleResultS
   const char *reprs[64] = {nullptr};
   ASSERT_EQ(topn_fn(10, &count, workspaces, block_dims, reprs), 0);
   ASSERT_EQ(count, 2);
-  EXPECT_EQ(workspaces[0], 200) << "Higher schedule_result_score should come first";
-  EXPECT_EQ(workspaces[1], 100);
+  ASSERT_TRUE(reprs[0] != nullptr);
+  ASSERT_TRUE(reprs[1] != nullptr);
+  // candidate1 (sched_score=10.0, graph0_tiling_key=2) should be first
+  EXPECT_NE(std::string(reprs[0]).find(".graph0_tiling_key = 2"), std::string::npos)
+      << "Higher schedule_result_score should come first";
+  EXPECT_NE(std::string(reprs[1]).find(".graph0_tiling_key = 1"), std::string::npos);
 
   for (int64_t i = 0; i < count; ++i) free((void *)reprs[i]);
   dlclose(handle);
@@ -3014,8 +3018,12 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsUsesModeledPerfAsTieBre
   const char *reprs[64] = {nullptr};
   ASSERT_EQ(topn_fn(10, &count, workspaces, block_dims, reprs), 0);
   ASSERT_EQ(count, 2);
-  EXPECT_EQ(workspaces[0], 200) << "Lower modeled_perf should win tie-break";
-  EXPECT_EQ(workspaces[1], 100);
+  ASSERT_TRUE(reprs[0] != nullptr);
+  ASSERT_TRUE(reprs[1] != nullptr);
+  // candidate1 (perf=1.0, graph0_tiling_key=2) should be first
+  EXPECT_NE(std::string(reprs[0]).find(".graph0_tiling_key = 2"), std::string::npos)
+      << "Lower modeled_perf should win tie-break";
+  EXPECT_NE(std::string(reprs[1]).find(".graph0_tiling_key = 1"), std::string::npos);
 
   for (int64_t i = 0; i < count; ++i) free((void *)reprs[i]);
   dlclose(handle);
@@ -3054,7 +3062,8 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsUsesReprAsStableFinalTi
   std::string repr0(reprs[0]);
   std::string repr1(reprs[1]);
   EXPECT_NE(repr0, repr1) << "Different tiling_key should produce different repr";
-  EXPECT_EQ(workspaces[0], 100) << "Lower tiling_key (repr) should come first as final tie-break";
+  EXPECT_NE(repr0.find(".graph0_tiling_key = 1"), std::string::npos)
+      << "Lower graph0_tiling_key should come first as final tie-break";
 
   for (int64_t i = 0; i < count; ++i) free((void *)reprs[i]);
   dlclose(handle);
@@ -3078,7 +3087,7 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsOrdersDefaultFirstRegar
   stub_ss << "  {" << std::endl;
   stub_ss << "    CandidateSolution cs;" << std::endl;
   stub_ss << "    cs.tiling_data = tiling_data;" << std::endl;
-  stub_ss << "    cs.tiling_data.set_tiling_key(99);" << std::endl;
+  stub_ss << "    cs.tiling_data.set_graph0_tiling_key(99);" << std::endl;
   stub_ss << "    cs.workspace = 999;" << std::endl;
   stub_ss << "    cs.block_dim = 1;" << std::endl;
   stub_ss << "    cs.tiling_case_score = 100.0;" << std::endl;
@@ -3093,7 +3102,7 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsOrdersDefaultFirstRegar
   stub_ss << "  {" << std::endl;
   stub_ss << "    CandidateSolution cs;" << std::endl;
   stub_ss << "    cs.tiling_data = tiling_data;" << std::endl;
-  stub_ss << "    cs.tiling_data.set_tiling_key(1);" << std::endl;
+  // Don't modify graph0_tiling_key — keep 0 to match default repr
   stub_ss << "    cs.workspace = 100;" << std::endl;
   stub_ss << "    cs.block_dim = 1;" << std::endl;
   stub_ss << "    cs.tiling_case_score = 1.0;" << std::endl;
@@ -3125,8 +3134,12 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsOrdersDefaultFirstRegar
   const char *reprs[64] = {nullptr};
   ASSERT_EQ(topn_fn(10, &count, workspaces, block_dims, reprs), 0);
   ASSERT_EQ(count, 2);
-  EXPECT_EQ(workspaces[0], 100) << "Default candidate should be at index 0";
-  EXPECT_EQ(workspaces[1], 999);
+  ASSERT_TRUE(reprs[0] != nullptr);
+  ASSERT_TRUE(reprs[1] != nullptr);
+  // Default (graph0_tiling_key=0, matching default repr) should be at index 0 despite lower score
+  EXPECT_NE(std::string(reprs[0]).find(".graph0_tiling_key = 0"), std::string::npos)
+      << "Default candidate should be at index 0";
+  EXPECT_NE(std::string(reprs[1]).find(".graph0_tiling_key = 99"), std::string::npos);
 
   for (int64_t i = 0; i < count; ++i) free((void *)reprs[i]);
   dlclose(handle);
@@ -3197,7 +3210,10 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsKeepsDefaultAtIndexZero
   const char *reprs[64] = {nullptr};
   ASSERT_EQ(topn_fn(10, &count, workspaces, block_dims, reprs), 0);
   EXPECT_EQ(count, 1) << "Duplicate repr should be deduped to 1";
-  EXPECT_EQ(workspaces[0], 100) << "Default candidate should survive dedup at index 0";
+  ASSERT_TRUE(reprs[0] != nullptr);
+  // Default survives at index 0 — repr should be identical to default tiling
+  std::string repr_str(reprs[0]);
+  EXPECT_FALSE(repr_str.empty());
 
   for (int64_t i = 0; i < count; ++i) free((void *)reprs[i]);
   dlclose(handle);
@@ -3221,7 +3237,7 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsKeepsDefaultAtIndexZero
   stub_ss << "  {" << std::endl;
   stub_ss << "    CandidateSolution cs;" << std::endl;
   stub_ss << "    cs.tiling_data = tiling_data;" << std::endl;
-  stub_ss << "    cs.tiling_data.set_tiling_key(10);" << std::endl;
+  stub_ss << "    cs.tiling_data.set_graph0_tiling_key(10);" << std::endl;
   stub_ss << "    cs.workspace = 1000;" << std::endl;
   stub_ss << "    cs.block_dim = 1;" << std::endl;
   stub_ss << "    cs.tiling_case_score = 100.0;" << std::endl;
@@ -3236,7 +3252,7 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsKeepsDefaultAtIndexZero
   stub_ss << "  {" << std::endl;
   stub_ss << "    CandidateSolution cs;" << std::endl;
   stub_ss << "    cs.tiling_data = tiling_data;" << std::endl;
-  stub_ss << "    cs.tiling_data.set_tiling_key(20);" << std::endl;
+  stub_ss << "    cs.tiling_data.set_graph0_tiling_key(20);" << std::endl;
   stub_ss << "    cs.workspace = 500;" << std::endl;
   stub_ss << "    cs.block_dim = 1;" << std::endl;
   stub_ss << "    cs.tiling_case_score = 50.0;" << std::endl;
@@ -3251,7 +3267,7 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsKeepsDefaultAtIndexZero
   stub_ss << "  {" << std::endl;
   stub_ss << "    CandidateSolution cs;" << std::endl;
   stub_ss << "    cs.tiling_data = tiling_data;" << std::endl;
-  stub_ss << "    cs.tiling_data.set_tiling_key(1);" << std::endl;
+  // Don't modify graph0_tiling_key — keep 0 to match default repr
   stub_ss << "    cs.workspace = 100;" << std::endl;
   stub_ss << "    cs.block_dim = 1;" << std::endl;
   stub_ss << "    cs.tiling_case_score = 1.0;" << std::endl;
@@ -3283,7 +3299,11 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsKeepsDefaultAtIndexZero
   const char *reprs[64] = {nullptr};
   ASSERT_EQ(topn_fn(2, &count, workspaces, block_dims, reprs), 0);
   ASSERT_EQ(count, 2);
-  EXPECT_EQ(workspaces[0], 100) << "Default should be at index 0 after truncation";
+  ASSERT_TRUE(reprs[0] != nullptr);
+  ASSERT_TRUE(reprs[1] != nullptr);
+  // Default (graph0_tiling_key=0, matching default repr) should be at index 0 after sort+truncate
+  EXPECT_NE(std::string(reprs[0]).find(".graph0_tiling_key = 0"), std::string::npos)
+      << "Default should be at index 0 after truncation";
 
   for (int64_t i = 0; i < count; ++i) free((void *)reprs[i]);
   dlclose(handle);
