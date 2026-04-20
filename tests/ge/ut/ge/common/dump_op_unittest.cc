@@ -844,4 +844,39 @@ TEST_F(UTEST_dump_op, SetWorkspaceAddrs) {
   EXPECT_EQ(dump_op.space_addrs_[2].first, 0x3000UL);
   EXPECT_EQ(dump_op.space_addrs_[2].second, 4096);
 }
+
+TEST_F(UTEST_dump_op, SetDumpModelName_MatchRootGraphName_Success) {
+  DumpOp dump_op;
+  DumpProperties dump_properties;
+  dump_properties.enable_dump_debug_ = "1";
+  dump_properties.is_train_op_debug_ = true;
+
+  std::set<std::string> temp;
+  temp.insert("root_graph");
+  dump_properties.model_dump_properties_map_.emplace("root_graph", temp);
+  dump_op.SetDynamicModelInfo("model_name", "om_name", 1);
+  dump_op.SetRootGraphName("root_graph");
+  dump_op.SetDumpInfo(dump_properties, std::make_shared<OpDesc>("test", "Test"), {}, {}, nullptr);
+
+  Status ret = dump_op.SetDumpModelName();
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(dump_op.op_mapping_info_.model_name(), "model_name");
+}
+
+TEST_F(UTEST_dump_op, SetDumpModelName_NoMatch_Failed) {
+  DumpOp dump_op;
+  DumpProperties dump_properties;
+  dump_properties.enable_dump_debug_ = "1";
+  dump_properties.is_train_op_debug_ = true;
+
+  std::set<std::string> temp;
+  temp.insert("other_model");
+  dump_properties.model_dump_properties_map_.emplace("other_model", temp);
+  dump_op.SetDynamicModelInfo("model_name", "om_name", 1);
+  dump_op.SetRootGraphName("root_graph");
+  dump_op.SetDumpInfo(dump_properties, std::make_shared<OpDesc>("test", "Test"), {}, {}, nullptr);
+
+  Status ret = dump_op.SetDumpModelName();
+  EXPECT_EQ(ret, FAILED);
+}
 }  // namespace ge
