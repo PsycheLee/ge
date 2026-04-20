@@ -1662,9 +1662,9 @@ std::string TilingLib::ProcessCubeKernelTilingFromFusedResult(
   code_ss << "TilingResult result = wrapper.DoMatMulTiling(compile_info, inputs, outputs, attrs, "
           << (cube_info.is_batch ? "true" : "false") << ");\n";
   code_ss << "ws_size = result.workspace_size;\n";
-  code_ss << "cube_block_dim = result.matmul_tiling_data.usedCoreNum;\n";
-  code_ss << "basem = result.matmul_tiling_data.baseM;\n";
-  code_ss << "basen = result.matmul_tiling_data.baseN;\n";
+  code_ss << "cube_block_dim = result.matmul_basic_tiling_data.usedCoreNum;\n";
+  code_ss << "basem = result.matmul_basic_tiling_data.baseM;\n";
+  code_ss << "basen = result.matmul_basic_tiling_data.baseN;\n";
 
   code_ss << "std::cout << \"ws_size=\" << ws_size << \"cube_block_dim=\" << cube_block_dim << \"basem=\" << basem << "
              "\"basen=\" << basen << std::endl;\n";
@@ -1737,7 +1737,8 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
       }
     }
     shape_symbol << "int64_t &ws_size, uint32_t &cube_block_dim, uint32_t &basem, uint32_t &basen";
-    call_cube_tiling << "extern \"C\" const void CallCubeTiling(" << shape_symbol.str() << ") {" << std::endl;
+    call_cube_tiling << "using namespace ge::autofuse;" << std::endl;
+    call_cube_tiling << "extern \"C\" void CallCubeTiling(" << shape_symbol.str() << ") {" << std::endl;
     call_cube_tiling << ProcessCubeKernelTilingFromFusedResult(fused_schedule_result) << std::endl;
     call_cube_tiling << "}" << std::endl;
     ss << call_cube_tiling.str();

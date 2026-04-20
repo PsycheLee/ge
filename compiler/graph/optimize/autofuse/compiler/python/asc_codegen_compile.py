@@ -1203,6 +1203,33 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
     generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
                   device_tiling_content)
 
+def create_matmul_dynamic_tiling_data(temp_dir, cube_info):
+    _, _, _, has_relu, origin_inputs, origin_outputs = cube_info[:7]
+    # 生成host端tiling数据
+    host_tiling_data = f"""
+#include "arch35/mat_mul_tiling_data.h"
+"""
+
+    # 写入host端文件
+    host_tiling_content = host_tiling_data
+    generate_file(os.path.join(temp_dir, "host"), "autofuse_cube_tiling_data.h", host_tiling_content)
+    generate_file(os.path.join(temp_dir, "host", "cv_common"), "autofuse_cube_tiling_data.h", host_tiling_content)
+
+    # 写入device端文件
+    device_tiling_data = f"""\n#include "arch35/mat_mul_tiling_data.h"
+#define IS_ENABLE_RELU {str(has_relu).lower()}
+#define OP_TYPE_RELU_VALUE {5 if has_relu else 0}UL // 自动融合新增
+#define DTYPE_X1 {map_dtype_to_string(origin_inputs[-1]["dtype"])}
+#define DTYPE_X2 {map_dtype_to_string(origin_inputs[-1]["dtype"])}
+#define DTYPE_Y {map_dtype_to_string(origin_outputs[-1]["dtype"])}
+#define DTYPE_BIAS {map_dtype_to_string(origin_outputs[-1]["dtype"])}
+"""
+
+    device_tiling_content = device_tiling_data
+    generate_file(os.path.join(temp_dir, "device"), "autofuse_cube_tiling_data.h", device_tiling_content)
+    generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
+                  device_tiling_content)
+
 def create_conv_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info, cube_attributes):
     cube_output_type_size, cube_block_dim, use_cv_common, is_bias, is_offset_w, origin_inputs, origin_outputs = cube_info[:7]
     struct_name = "Conv2DTilingData"
@@ -1404,6 +1431,48 @@ def ascbc_matmul_kernel_tiling_pro(
                  _origin_outputs_]
     create_matmul_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
 
+def ascbc_matmul_kernel_dynamic_tiling_pro(
+    *args,
+    temp_dir,
+    graph_name,
+    kernel_name,
+    input_num,
+    output_num,
+    use_list_tensor_desc,
+    cube_attrs,
+    use_cv_common=None
+):
+    graph_name = camel_to_snake(graph_name)
+    args_list = args[0]
+    if use_list_tensor_desc:
+        inputs = args_list[:input_num]
+        outputs = args_list[input_num: input_num + output_num]
+        args_list = [inputs, outputs]
+        input_num = 1
+        output_num = 1
+
+    if cube_attrs is None:
+        logger.error("kernel_name=[%s] can't find cube attrs", kernel_name)
+        return
+    cube_attributes = cube_attrs.get("cube_attributes", {})
+    if not cube_attributes:
+        logger.error("kernel_name=[%s] can't find cube attributes", kernel_name)
+        return None
+
+    is_batch = cube_attributes.get("is_batch", False)
+    has_relu = cube_attributes.get("has_relu", False)
+
+    mm_attr1 = {"name" : "transpose_x1", "dtype" : "bool", "value" : cube_attributes.get("transpose_x1", False)}
+    mm_attr2 = {"name" : "transpose_x2", "dtype" : "bool", "value" : cube_attributes.get("transpose_x2", False)}
+
+    mm_input_num = cube_attributes.get("input_num", 0)
+    _origin_inputs_, _origin_outputs_, _ = \
+        _build_mm_args(args_list, input_num=mm_input_num, mm_attr1=mm_attr1, mm_attr2=mm_attr2)
+
+    cube_output_type_size = cube_attributes.get("type_size", 4)
+    cube_info = [cube_output_type_size, is_batch, use_cv_common, has_relu, _origin_inputs_,
+                 _origin_outputs_]
+    create_matmul_dynamic_tiling_data(temp_dir, cube_info)
 
 def asc_graph_compile_post(
     host_build_dir,
@@ -1486,21 +1555,29 @@ def asc_graph_compile(*args, temp_dir, params):
     replace_root = get_replace_kernel_root()
 
     if is_cube and static_compile_flag:
-        if (is_conv):
-            ascbc_conv_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
-                                         input_num=input_num, output_num=output_num,
-                                         use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
-                                         tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
+        if (static_compile_flag):
+            if (is_conv):
+                ascbc_conv_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
+                                             input_num=input_num, output_num=output_num,
+                                             use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
+                                             tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
+            else:
+                ascbc_matmul_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
+                                               input_num=input_num, output_num=output_num,
+                                               use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
+                                               tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
+            replace_host_files_if_needed(
+                replace_root, temp_dir, use_cv_common, graph_name)
+            static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
+                                 tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list,
+                                 use_cv_common=use_cv_common, is_cube=is_cube)
         else:
-            ascbc_matmul_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
-                                           input_num=input_num, output_num=output_num,
-                                           use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
-                                           tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
-        replace_host_files_if_needed(
-            replace_root, temp_dir, use_cv_common, graph_name)
-        static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
-                             tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list,
-                             use_cv_common=use_cv_common, is_cube=is_cube)
+            if (not is_conv):
+                ascbc_matmul_kernel_dynamic_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
+                                                       input_num=input_num, output_num=output_num,
+                                                       use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
+                                                       use_cv_common=use_cv_common)
+
     elif static_compile_flag:
         pgo_env = get_pgo_env_flag()
         if pgo_env and not enable_parallel_compile and not use_list_tensor_desc:

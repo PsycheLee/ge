@@ -1429,5 +1429,4 @@ TilingResult CubeKernelTilingWrapper::DoMatMulTiling(const CompileInfo& compile_
 } // namespace autofuse
 } // namespace ge
 
-
-})";
+)";
