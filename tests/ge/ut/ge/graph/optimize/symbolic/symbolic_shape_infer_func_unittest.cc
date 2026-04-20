@@ -6181,7 +6181,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexNormalCases) {
   auto indices_shape2 = gert::SymbolShape({Symbol(1), s5});
   auto indices_shape3 = gert::SymbolShape({s4, s5});
 
-  InferSymbolShapeContextTestBuilder builder("index", "Index");
+  InferSymbolShapeContextTestBuilder builder("Index", "index");
 
   // 正常场景1：无索引张量，输出形状与输入相同
   // x_shape={s0, s1, s2, s3, s4, s5} sizes=[0, 0, 0, 0, 0, 0] 无索引张量
@@ -6244,7 +6244,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexExceptionCases) {
   // 异常场景1：sizes包含非常量值
   // x_shape={s0, s1, s2, s3} sizes=[s0, 0, 0, 0] 包含非常量值
   // 期望返回UNSUPPORTED
-  InferSymbolShapeContextTestBuilder builder("index", "Index");
+  InferSymbolShapeContextTestBuilder builder("Index", "index");
   std::vector<ge::Expression> sizes_value4 = {s0, Symbol(0), Symbol(0), Symbol(0)};
   auto strides_shape4 = gert::SymbolShape({Symbol(4)});
   auto infer_context = builder.AppendInputSymbolTensor(x_shape)
@@ -6283,6 +6283,128 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIndexExceptionCases) {
                          .OutputNum(1)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_FAILED);
+}
+
+// Helper function to test FlashAttentionScore with different layouts
+void TestFlashAttentionScoreLayout(InferSymbolShapeContextTestBuilder &builder, 
+                                  const gert::SymbolShape &query_shape, 
+                                  const gert::SymbolShape &key_shape, 
+                                  const gert::SymbolShape &value_shape, 
+                                  int64_t head_num, 
+                                  const std::string &input_layout, 
+                                  const gert::SymbolShape &expected_softmax_shape,
+                                  const gert::SymbolShape &expected_attention_out_shape) {
+  builder.Destroy();
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("head_num");
+  AttrUtils::SetInt(op_desc, "head_num", head_num);
+  op_desc->AppendIrAttrName("input_layout");
+  AttrUtils::SetStr(op_desc, "input_layout", input_layout);
+  
+  auto infer_context = builder.AppendInputSymbolTensor(query_shape)
+                              .AppendInputSymbolTensor(key_shape)
+                              .AppendInputSymbolTensor(value_shape)
+                              .OutputNum(4).Build();
+  
+  const auto func = GetInferFunc("FlashAttentionScore");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  
+  // Check output shapes
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expected_softmax_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expected_softmax_shape.GetDims());
+  
+  auto expected_softmax_out_shape = gert::SymbolShape({Symbol(0), Symbol(0), Symbol(0), Symbol(0)});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(2)->GetDims(), expected_softmax_out_shape.GetDims());
+  
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(3)->GetDims(), expected_attention_out_shape.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlashAttentionScore) {
+  InferSymbolShapeContextTestBuilder builder("FlashAttentionScore", "flashAttentionScore");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  
+  // Create symbols for dimensions
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0)); // batch size
+  auto s1 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 1)); // sequence length
+  auto s2 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 2)); // hidden dimension
+  auto s3 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 3)); // head number
+  auto s4 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 4)); // dimension per head
+  auto s5 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 5)); // time dimension
+
+  // Create head_num variable
+  const int64_t head_num = 8;
+  
+  // Test BSH layout
+  // Input: query/key/value shape = [s0, s1, s2], head_num = 8, input_layout = "BSH"
+  // Expected output:
+  //   softmax_max: [s0, Symbol(head_num), s1, Symbol(8)]
+  //   softmax_sum: [s0, Symbol(head_num), s1, Symbol(8)]
+  //   softmax_out: [0, 0, 0, 0]
+  //   attention_out: [s0, s1, s2]
+  auto query_shape_bsh = gert::SymbolShape({s0, s1, s2});
+  auto key_shape_bsh = gert::SymbolShape({s0, s1, s2});
+  auto value_shape_bsh = gert::SymbolShape({s0, s1, s2});
+  auto expected_softmax_shape_bsh = gert::SymbolShape({s0, Symbol(head_num), s1, Symbol(8)});
+  auto expected_attention_out_bsh = gert::SymbolShape({s0, s1, s2});
+  TestFlashAttentionScoreLayout(builder, query_shape_bsh, key_shape_bsh, value_shape_bsh, head_num, "BSH", expected_softmax_shape_bsh, expected_attention_out_bsh);
+  
+  // Test SBH layout
+  // Input: query/key/value shape = [s1, s0, s2], head_num = 8, input_layout = "SBH"
+  // Expected output:
+  //   softmax_max: [s0, s3, s1, 8]
+  //   softmax_sum: [s0, s3, s1, 8]
+  //   softmax_out: [0, 0, 0, 0]
+  //   attention_out: [s1, s0, s2]
+  auto query_shape_sbh = gert::SymbolShape({s1, s0, s2});
+  auto key_shape_sbh = gert::SymbolShape({s1, s0, s2});
+  auto value_shape_sbh = gert::SymbolShape({s1, s0, s2});
+  auto expected_softmax_shape_sbh = gert::SymbolShape({s0, s3, s1, Symbol(8)});
+  auto expected_attention_out_sbh = gert::SymbolShape({s1, s0, s2});
+  TestFlashAttentionScoreLayout(builder, query_shape_sbh, key_shape_sbh, value_shape_sbh, head_num, "SBH", expected_softmax_shape_sbh, expected_attention_out_sbh);
+  
+  // Test BSND layout
+  // Input: query/key/value shape = [s0, s1, s3, s4], head_num = 8, input_layout = "BSND"
+  // Expected output:
+  //   softmax_max: [s0, s3, s1, 8]
+  //   softmax_sum: [s0, s3, s1, 8]
+  //   softmax_out: [0, 0, 0, 0]
+  //   attention_out: [s0, s1, s3, s4]
+  auto query_shape_bsnd = gert::SymbolShape({s0, s1, s3, s4});
+  auto key_shape_bsnd = gert::SymbolShape({s0, s1, s3, s4});
+  auto value_shape_bsnd = gert::SymbolShape({s0, s1, s3, s4});
+  auto expected_softmax_shape_bsnd = gert::SymbolShape({s0, s3, s1, Symbol(8)});
+  auto expected_attention_out_bsnd = gert::SymbolShape({s0, s1, s3, s4});
+  TestFlashAttentionScoreLayout(builder, query_shape_bsnd, key_shape_bsnd, value_shape_bsnd, head_num, "BSND", expected_softmax_shape_bsnd, expected_attention_out_bsnd);
+  
+  // Test BNSD layout
+  // Input: query/key/value shape = [s0, s3, s1, s4], head_num = 8, input_layout = "BNSD"
+  // Expected output:
+  //   softmax_max: [s0, s3, s1, 8]
+  //   softmax_sum: [s0, s3, s1, 8]
+  //   softmax_out: [0, 0, 0, 0]
+  //   attention_out: [s0, s3, s1, s4]
+  auto query_shape_bnsd = gert::SymbolShape({s0, s3, s1, s4});
+  auto key_shape_bnsd = gert::SymbolShape({s0, s3, s1, s4});
+  auto value_shape_bnsd = gert::SymbolShape({s0, s3, s1, s4});
+  auto expected_softmax_shape_bnsd = gert::SymbolShape({s0, s3, s1, Symbol(8)});
+  auto expected_attention_out_bnsd = gert::SymbolShape({s0, s3, s1, s4});
+  TestFlashAttentionScoreLayout(builder, query_shape_bnsd, key_shape_bnsd, value_shape_bnsd, head_num, "BNSD", expected_softmax_shape_bnsd, expected_attention_out_bnsd);
+  
+  // Test TND layout
+  // Input: query/key/value shape = [s5, s3, s4], head_num = 8, input_layout = "TND"
+  // Expected output:
+  //   softmax_max: [s5, s3, 8]
+  //   softmax_sum: [s5, s3, 8]
+  //   softmax_out: [0, 0, 0, 0]
+  //   attention_out: [s5, s3, s4]
+  auto query_shape_tnd = gert::SymbolShape({s5, s3, s4});
+  auto key_shape_tnd = gert::SymbolShape({s5, s3, s4});
+  auto value_shape_tnd = gert::SymbolShape({s5, s3, s4});
+  auto expected_softmax_shape_tnd = gert::SymbolShape({s5, s3, Symbol(8)});
+  auto expected_attention_out_tnd = gert::SymbolShape({s5, s3, s4});
+  TestFlashAttentionScoreLayout(builder, query_shape_tnd, key_shape_tnd, value_shape_tnd, head_num, "TND", expected_softmax_shape_tnd, expected_attention_out_tnd);
 }
 
 } // namespace ge
