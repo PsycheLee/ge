@@ -42,11 +42,11 @@ GE Graph ──(FromGEGraph)──> DAGGraph ──(流分配算法)──> DAGG
 
 用户在CustomPass回调中完成完整流程：
 ```cpp
-REGISTER_CUSTOM_PASS("MyStreamAllocator")
+REGISTER_CUSTOM_PASS("MyDagStreamAllocator")
     .CustomAllocateStreamPassFn([](const ge::ConstGraphPtr& graph,
                                     ge::StreamPassContext& context) {
         auto dag = DAGAdapter::FromGEGraph(graph);
-        StreamAllocator::ByTopological(*dag, 4);
+        DagStreamAllocator::ByTopological(*dag, 4);
         return DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
     })
     .Stage(ge::CustomPassStage::kAfterAssignLogicStream);
@@ -76,7 +76,7 @@ REGISTER_CUSTOM_PASS("MyStreamAllocator")
 ┌─────────────────────────────────────────────────────────┐
 │                    核心层 (无GE依赖)                     │
 │  DAGGraph/DAGNode/DAGEdge        ← 纯数据结构           │
-│  StreamAllocator::ByTopological  ← 内置策略              │
+│  DagStreamAllocator::ByTopological  ← 内置策略              │
 │  位置: compiler/graph/build/dag/                        │
 │  命名空间: minidag                                       │
 └─────────────────────────────────────────────────────────┘
@@ -108,8 +108,8 @@ compiler/graph/build/
 │   ├── dag_edge.cc                      # DAGEdge 类实现
 │   ├── dag_graph.h                      # DAGGraph 类声明
 │   ├── dag_graph.cc                     # DAGGraph 类实现
-│   ├── stream_allocator.h               # minidag::StreamAllocator 声明
-│   └── stream_allocator.cc              # minidag::StreamAllocator 实现
+│   ├── stream_allocator.h               # minidag::DagStreamAllocator 声明
+│   └── stream_allocator.cc              # minidag::DagStreamAllocator 实现
 │
 ├── memory/                              # 现有目录
 │   └── ...
@@ -292,7 +292,7 @@ private:
 - `vector` 存储边，图持有边生命周期
 - `GetAllNodes()` 按添加顺序返回，FromGEGraph时按GE拓扑序添加
 
-### 3.5 StreamAllocator (stream_allocator.h)
+### 3.5 DagStreamAllocator (stream_allocator.h)
 
 ```cpp
 namespace minidag {
@@ -300,7 +300,7 @@ namespace minidag {
 // 流分配回调类型（用于自定义算法验证）
 using StreamAllocFunc = std::function<void(DAGGraph&)>;
 
-class StreamAllocator {
+class DagStreamAllocator {
 public:
     // 内置策略：拓扑序轮询分配
     static void ByTopological(DAGGraph& graph, int32_t max_streams);
@@ -309,7 +309,7 @@ public:
     static void Apply(DAGGraph& graph, StreamAllocFunc func);
 
     // 禁止实例化
-    StreamAllocator() = delete;
+    DagStreamAllocator() = delete;
 
 private:
     static bool IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node);
@@ -321,7 +321,7 @@ private:
 **ByTopological算法实现**：
 
 ```cpp
-void StreamAllocator::ByTopological(DAGGraph& graph, int32_t max_streams) {
+void DagStreamAllocator::ByTopological(DAGGraph& graph, int32_t max_streams) {
     // GetAllNodes() 已按拓扑序排列（FromGEGraph时设置）
     auto all_nodes = graph.GetAllNodes();
     int64_t stream_counter = 0;
@@ -339,7 +339,7 @@ void StreamAllocator::ByTopological(DAGGraph& graph, int32_t max_streams) {
     }
 }
 
-bool StreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node) {
+bool DagStreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node) {
     auto type = node->GetType();
     return (type == "Data" || type == "NetOutput");
 }
@@ -499,22 +499,22 @@ ge::Status DAGAdapter::RefreshStreamIdsToGE(
 #include "register/register_custom_pass.h"
 
 // 内置策略使用示例
-REGISTER_CUSTOM_PASS("MiniDAGStreamAllocator")
+REGISTER_CUSTOM_PASS("MiniDAGDagStreamAllocator")
     .CustomAllocateStreamPassFn([](const ge::ConstGraphPtr& graph,
                                     ge::StreamPassContext& context) -> ge::Status {
         auto dag = minidag::DAGAdapter::FromGEGraph(graph);
-        minidag::StreamAllocator::ByTopological(*dag, 4);
+        minidag::DagStreamAllocator::ByTopological(*dag, 4);
         return minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
     })
     .Stage(ge::CustomPassStage::kAfterAssignLogicStream);
 
 // 自定义算法验证示例
-REGISTER_CUSTOM_PASS("CustomStreamAllocator")
+REGISTER_CUSTOM_PASS("CustomDagStreamAllocator")
     .CustomAllocateStreamPassFn([](const ge::ConstGraphPtr& graph,
                                     ge::StreamPassContext& context) -> ge::Status {
         auto dag = minidag::DAGAdapter::FromGEGraph(graph);
 
-        minidag::StreamAllocator::Apply(*dag, [](minidag::DAGGraph& g) {
+        minidag::DagStreamAllocator::Apply(*dag, [](minidag::DAGGraph& g) {
             int64_t stream1_count = 0;
             int64_t stream2_count = 0;
 
@@ -552,8 +552,8 @@ REGISTER_CUSTOM_PASS("CustomStreamAllocator")
 | `DAGGraphTest.AddEdgeBasic` | 边添加、连接验证 | P0 |
 | `DAGGraphTest.NodeConnection` | 输入输出节点访问 | P0 |
 | `DAGGraphTest.ControlEdge` | 控制边（port=-1）处理 | P0 |
-| `StreamAllocatorTest.ByTopological` | 拓扑序分配验证 | P0 |
-| `StreamAllocatorTest.CustomCallback` | 自定义回调验证 | P0 |
+| `DagStreamAllocatorTest.ByTopological` | 拓扑序分配验证 | P0 |
+| `DagStreamAllocatorTest.CustomCallback` | 自定义回调验证 | P0 |
 
 **示例测试代码**：
 
@@ -575,7 +575,7 @@ TEST(DAGGraphTest, AddEdgeBasic) {
     ASSERT_EQ(graph.GetEdgeCount(), 2);
 }
 
-TEST(StreamAllocatorTest, ByTopological) {
+TEST(DagStreamAllocatorTest, ByTopological) {
     minidag::DAGGraph graph("test");
     auto data = graph.AddNode("data", "Data");
     auto relu1 = graph.AddNode("relu1", "Relu");
@@ -586,7 +586,7 @@ TEST(StreamAllocatorTest, ByTopological) {
     graph.AddEdge(relu1, 0, relu2, 0);
     graph.AddEdge(relu2, 0, output, 0);
 
-    minidag::StreamAllocator::ByTopological(graph, 2);
+    minidag::DagStreamAllocator::ByTopological(graph, 2);
 
     ASSERT_EQ(data->GetStreamId(), 0);
     ASSERT_EQ(output->GetStreamId(), 0);

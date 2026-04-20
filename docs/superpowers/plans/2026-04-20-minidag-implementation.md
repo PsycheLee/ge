@@ -20,7 +20,7 @@
 | `dag_edge.h` | DAGEdge类：边数据结构，存储src/dst节点weak_ptr引用和端口信息 |
 | `dag_node.h` | DAGNode类：节点数据结构，存储名称/类型/stream_id/topo_id/边引用 |
 | `dag_graph.h` | DAGGraph类：图容器，管理节点（unordered_map）和边（vector）生命周期 |
-| `stream_allocator.h` | StreamAllocator类：静态流分配算法（ByTopological、Apply） |
+| `stream_allocator.h` | DagStreamAllocator类：静态流分配算法（ByTopological、Apply） |
 
 ### Adapter层（依赖GE）- compiler/graph/build/stream/
 
@@ -461,7 +461,7 @@ namespace minidag {
 // 流分配回调类型（用于自定义算法验证）
 using StreamAllocFunc = std::function<void(DAGGraph&)>;
 
-class StreamAllocator {
+class DagStreamAllocator {
  public:
   // 内置策略：拓扑序轮询分配
   // max_streams: 最大流数量（Data/NetOutput固定stream 0，其他节点循环分配1..max_streams）
@@ -471,7 +471,7 @@ class StreamAllocator {
   static void Apply(DAGGraph& graph, StreamAllocFunc func);
 
   // 禁止实例化
-  StreamAllocator() = delete;
+  DagStreamAllocator() = delete;
 
  private:
   // 判断是否为Data或NetOutput节点（固定分配stream 0）
@@ -495,7 +495,7 @@ cat compiler/graph/build/dag/stream_allocator.h
 
 ```bash
 git add compiler/graph/build/dag/stream_allocator.h
-git commit -m "feat(minidag): add stream_allocator.h with StreamAllocator class"
+git commit -m "feat(minidag): add stream_allocator.h with DagStreamAllocator class"
 ```
 
 ---
@@ -942,7 +942,7 @@ git commit -m "feat(minidag): implement dag_graph.cc"
 
 namespace minidag {
 
-void StreamAllocator::ByTopological(DAGGraph& graph, int32_t max_streams) {
+void DagStreamAllocator::ByTopological(DAGGraph& graph, int32_t max_streams) {
   // GetAllNodes() 已按拓扑序排列（FromGEGraph时按GE拓扑序添加）
   auto all_nodes = graph.GetAllNodes();
   int64_t stream_counter = 0;
@@ -960,13 +960,13 @@ void StreamAllocator::ByTopological(DAGGraph& graph, int32_t max_streams) {
   }
 }
 
-void StreamAllocator::Apply(DAGGraph& graph, StreamAllocFunc func) {
+void DagStreamAllocator::Apply(DAGGraph& graph, StreamAllocFunc func) {
   if (func != nullptr) {
     func(graph);
   }
 }
 
-bool StreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node) {
+bool DagStreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node) {
   if (node == nullptr) {
     return false;
   }
@@ -1377,14 +1377,14 @@ TEST_F(DAGGraphTest, GetInputOutputNodes) {
   EXPECT_EQ(outputs[0]->GetName(), "output");
 }
 
-class StreamAllocatorTest : public testing::Test {
+class DagStreamAllocatorTest : public testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
 };
 
 // 测试拓扑序流分配
-TEST_F(StreamAllocatorTest, ByTopological) {
+TEST_F(DagStreamAllocatorTest, ByTopological) {
   DAGGraph graph("test_graph");
 
   auto data = graph.AddNode("data", "Data");
@@ -1399,7 +1399,7 @@ TEST_F(StreamAllocatorTest, ByTopological) {
   graph.AddEdge(relu3, 0, output, 0);
 
   // 使用2个流
-  StreamAllocator::ByTopological(graph, 2);
+  DagStreamAllocator::ByTopological(graph, 2);
 
   // Data和NetOutput固定stream 0
   EXPECT_EQ(data->GetStreamId(), 0);
@@ -1412,14 +1412,14 @@ TEST_F(StreamAllocatorTest, ByTopological) {
 }
 
 // 测试拓扑序流分配（单个流）
-TEST_F(StreamAllocatorTest, ByTopologicalSingleStream) {
+TEST_F(DagStreamAllocatorTest, ByTopologicalSingleStream) {
   DAGGraph graph("test_graph");
 
   auto data = graph.AddNode("data", "Data");
   auto relu = graph.AddNode("relu", "Relu");
   auto output = graph.AddNode("output", "NetOutput");
 
-  StreamAllocator::ByTopological(graph, 1);
+  DagStreamAllocator::ByTopological(graph, 1);
 
   EXPECT_EQ(data->GetStreamId(), 0);
   EXPECT_EQ(relu->GetStreamId(), 1);  // 只有一个非Data/NetOutput节点
@@ -1427,7 +1427,7 @@ TEST_F(StreamAllocatorTest, ByTopologicalSingleStream) {
 }
 
 // 测试自定义回调流分配
-TEST_F(StreamAllocatorTest, CustomCallback) {
+TEST_F(DagStreamAllocatorTest, CustomCallback) {
   DAGGraph graph("test_graph");
 
   auto data = graph.AddNode("data", "Data");
@@ -1436,7 +1436,7 @@ TEST_F(StreamAllocatorTest, CustomCallback) {
   auto output = graph.AddNode("output", "NetOutput");
 
   // 自定义分配：所有节点分配到stream 5
-  StreamAllocator::Apply(graph, [](DAGGraph& g) {
+  DagStreamAllocator::Apply(graph, [](DAGGraph& g) {
     for (auto& node : g.GetAllNodes()) {
       node->SetStreamId(5);
     }
