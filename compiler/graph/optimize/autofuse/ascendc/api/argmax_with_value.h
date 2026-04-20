@@ -293,7 +293,6 @@ template <typename T, class pattern, bool isReuseSource = false>
 __aicore__ void ArgmaxRAWithValue(const LocalTensor<int64_t>& dstindex, const LocalTensor<T>& dstvalue, const LocalTensor<T>& src, 
     const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t first, const uint32_t last, const uint32_t repeatTimesOneRow) 
 {
-    
     LocalTensor<float> tmpdstTensor = sharedTmpBuffer.ReinterpretCast<float>();
     LocalTensor<float> dupIndexTensor = sharedTmpBuffer[256].ReinterpretCast<float>();
     LocalTensor<uint8_t> tmpMask = sharedTmpBuffer[512].ReinterpretCast<uint8_t>();
