@@ -127,14 +127,19 @@ class PythonFusionPassPybindBridge {
   void ResetBridgeState() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (Py_IsInitialized() == 0) {
+      GELOGI("Skip resetting python pybind bridge state because interpreter is not initialized.");
       return;
     }
     py::gil_scoped_acquire gil;
+    GELOGI("Resetting python pybind bridge state with existing interpreter.");
     ResetBridgeStateUnlocked();
   }
 
   void Shutdown() {
     std::lock_guard<std::mutex> lock(mutex_);
+    GELOGI("Shutting down python pybind bridge, owns_interpreter[%d], py_initialized[%d].",
+           owns_interpreter_ ? 1 : 0,
+           Py_IsInitialized() != 0 ? 1 : 0);
     if (Py_IsInitialized() != 0) {
       py::gil_scoped_acquire gil;
       ResetBridgeStateUnlocked();
@@ -247,10 +252,12 @@ class PythonFusionPassPybindBridge {
 
   void EnsureBridgeModuleUnlocked() {
     if (bridge_module_ && (!bridge_module_.is_none())) {
+      GELOGI("Reusing cached python bridge module.");
       return;
     }
     py::module_ pass_native_module = py::module_::import(kPassNativeModuleName);
     bridge_module_ = py::module_::import(kBridgeModuleName);
+    GELOGI("Imported python bridge modules [%s] and [%s].", kPassNativeModuleName, kBridgeModuleName);
   }
 
   void ResetBridgeStateUnlocked() {
@@ -444,6 +451,9 @@ class PythonFusionPassPybindBridge {
     py::gil_scoped_acquire gil;
     try {
       py::list pattern_list = bridge_module_.attr("get_pass_patterns")(holder->instance_id);
+      GELOGI("Python pattern fusion pass instance[%s] returned [%zu] patterns.",
+             holder->instance_id.c_str(),
+             static_cast<size_t>(py::len(pattern_list)));
       for (const auto &item : pattern_list) {
         const auto pattern_handle = item.cast<uintptr_t>();
         auto *pattern_ptr = reinterpret_cast<Pattern *>(pattern_handle);
@@ -502,6 +512,7 @@ class PythonFusionPassPybindBridge {
           holder->instance_id,
           py::int_(reinterpret_cast<uintptr_t>(match_result.get())));
       if (result.is_none()) {
+        GELOGW("Python pattern fusion pass instance[%s] returned None replacement.", holder->instance_id.c_str());
         return FAILED;
       }
       const auto graph_handle = result.cast<uintptr_t>();
@@ -510,6 +521,9 @@ class PythonFusionPassPybindBridge {
         return FAILED;
       }
       replacement_graph = GraphUniqPtr(graph_ptr);
+      GELOGI("Python pattern fusion pass instance[%s] returned replacement graph handle[%p].",
+             holder->instance_id.c_str(),
+             graph_ptr);
       return SUCCESS;
     } catch (const py::error_already_set &err) {
       GELOGE(FAILED, "Call python replacement failed, instance id[%s]: %s",
