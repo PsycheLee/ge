@@ -17,6 +17,7 @@ using namespace AscendC;
 #include "utils.h"
 #include "test_api_utils.h"
 #include "argmax_with_value.h"
+#include "where.h"
 
 class TestApiArgmaxWithValue : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
