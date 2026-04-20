@@ -6301,7 +6301,7 @@ void TestFlashAttentionScoreLayout(InferSymbolShapeContextTestBuilder &builder,
   op_desc->AppendIrAttrName("input_layout");
   AttrUtils::SetStr(op_desc, "input_layout", input_layout);
 
-  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_FLOAT32));
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_FLOAT));
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc());
   
