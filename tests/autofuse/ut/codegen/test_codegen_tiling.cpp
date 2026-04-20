@@ -903,14 +903,14 @@ TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldContainStableFie
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("GetTilingRepr is the only canonical repr export of AutofuseTilingData in the whole system."),
+  EXPECT_NE(tiling_impl.find("GetTilingRepr returns a valid C++ designated initializer string"),
             std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \".block_dim=\" << tiling_data->get_block_dim();"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.corenum=\" << tiling_data->get_corenum();"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.ub_size=\" << tiling_data->get_ub_size();"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.hbm_size=\" << tiling_data->get_hbm_size();"), std::string::npos);
-  EXPECT_TRUE(tiling_impl.find("repr << \",.tiling_key=\" << tiling_data->get_tiling_key();") != std::string::npos ||
-              tiling_impl.find("repr << \",.graph0_tiling_key=\" << tiling_data->get_graph0_tiling_key();") != std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"block_dim\", tiling_data->get_block_dim()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"corenum\", tiling_data->get_corenum()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"ub_size\", tiling_data->get_ub_size()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"hbm_size\", tiling_data->get_hbm_size()"), std::string::npos);
+  EXPECT_TRUE(tiling_impl.find("emit_field(\"tiling_key\"") != std::string::npos ||
+              tiling_impl.find("emit_field(\"graph0_tiling_key\"") != std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldKeepWorkspaceBeforeSymbols) {
@@ -918,21 +918,21 @@ TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldKeepWorkspaceBef
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  size_t tiling_key_pos = tiling_impl.find("repr << \",.tiling_key=\" << tiling_data->get_tiling_key();");
+  size_t tiling_key_pos = tiling_impl.find("emit_field(\"tiling_key\"");
   if (tiling_key_pos == std::string::npos) {
-    tiling_key_pos = tiling_impl.find("repr << \",.graph0_tiling_key=\" << tiling_data->get_graph0_tiling_key();");
+    tiling_key_pos = tiling_impl.find("emit_field(\"graph0_tiling_key\"");
   }
-  const auto workspace_pos = tiling_impl.find("repr << \",.workspace");
-  const auto symbol_block_pos = tiling_impl.find("std::vector<std::string> symbol_names;");
+  // Shape vars are emitted directly via emit_field in struct definition order
+  const auto s0_pos = tiling_impl.find("emit_field(\"s0\"");
+  const auto s1_pos = tiling_impl.find("emit_field(\"s1\"");
   ASSERT_NE(tiling_key_pos, std::string::npos);
-  ASSERT_NE(symbol_block_pos, std::string::npos);
-  if (workspace_pos != std::string::npos) {
-    EXPECT_LT(tiling_key_pos, workspace_pos);
-    EXPECT_LT(workspace_pos, symbol_block_pos);
-  } else {
-    EXPECT_LT(tiling_key_pos, symbol_block_pos);
+  // Shape vars should appear after tiling_key
+  if (s0_pos != std::string::npos) {
+    EXPECT_LT(tiling_key_pos, s0_pos);
   }
-  EXPECT_NE(tiling_impl.find("std::sort(symbol_names.begin(), symbol_names.end());"), std::string::npos);
+  if (s1_pos != std::string::npos) {
+    EXPECT_LT(tiling_key_pos, s1_pos);
+  }
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldUseGraphLevelTilingKeysForMultiGroup) {
@@ -940,9 +940,9 @@ TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldUseGraphLevelTil
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("repr << \",.graph0_tiling_key=\" << tiling_data->get_graph0_tiling_key();"),
+  EXPECT_NE(tiling_impl.find("emit_field(\"graph0_tiling_key\""),
             std::string::npos);
-  EXPECT_EQ(tiling_impl.find("repr << \",.tiling_key=\" << tiling_data->get_tiling_key();"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("emit_field(\"tiling_key\""), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldKeepZeroValuedStableFields) {
@@ -950,10 +950,10 @@ TEST_F(TestCodegenTiling, GenerateForInductorGetTilingReprShouldKeepZeroValuedSt
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("repr << \".block_dim=\" << tiling_data->get_block_dim();"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.corenum=\" << tiling_data->get_corenum();"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.ub_size=\" << tiling_data->get_ub_size();"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("repr << \",.hbm_size=\" << tiling_data->get_hbm_size();"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"block_dim\", tiling_data->get_block_dim()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"corenum\", tiling_data->get_corenum()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"ub_size\", tiling_data->get_ub_size()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"hbm_size\", tiling_data->get_hbm_size()"), std::string::npos);
   EXPECT_EQ(tiling_impl.find("if (tiling_data->get_block_dim() != 0)"), std::string::npos);
   EXPECT_EQ(tiling_impl.find("if (tiling_data->get_corenum() != 0)"), std::string::npos);
   EXPECT_EQ(tiling_impl.find("if (tiling_data->get_ub_size() != 0)"), std::string::npos);
@@ -2663,9 +2663,9 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsMultiGroupReprEndToEnd)
   // GetTilingRepr in multi-group should reference graph0_tiling_key (not tiling_key)
   EXPECT_NE(topn_code.find("graph0_tiling_key"), std::string::npos)
       << "Multi-group GetTilingRepr should use graph{i}_tiling_key";
-  // GetTilingRepr should also print shape var s0
-  EXPECT_NE(topn_code.find("get_s0()"), std::string::npos)
-      << "GetTilingRepr should include shape var s0";
+  // GetTilingRepr should also print shape var s0 in sub-structs
+  EXPECT_NE(topn_code.find(".get_s0()"), std::string::npos)
+      << "GetTilingRepr should include shape var s0 via sub-struct getter";
 
   // Step 4: Compile with multi-candidate stub (2 unique, 0 dup)
   std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn_multi_group";
@@ -2688,41 +2688,213 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsMultiGroupReprEndToEnd)
   int64_t ret = topn_fn(1024, 10, &count, workspaces.data(), block_dims.data(), reprs.data());
   EXPECT_EQ(ret, 0) << "GenerateTopnSolutions returned error";
 
-  // Step 6: Validate repr — currently GetTilingRepr only prints top-level fields:
-  //   block_dim, corenum, ub_size, hbm_size, graph{i}_tiling_key, shape vars.
-  // Sub-struct fields (graph{i}_result{j}_g{k}_tiling_data.{tiling_key, s0, q0_size, ...})
-  // are NOT printed. This is a known limitation in ATT codegen (GenGetTilingReprFuncForInductor).
-  // TODO: GetTilingRepr should include per-group sub-struct fields for complete dedup.
+  // Step 6: Validate repr — GetTilingRepr returns valid C++ designated initializer with nested sub-structs.
   EXPECT_EQ(count, 2) << "2 unique candidates should survive dedup";
   for (int64_t i = 0; i < count; ++i) {
     ASSERT_TRUE(reprs[i] != nullptr) << "repr[" << i << "] should not be null";
     std::string repr_str(reprs[i]);
     std::cout << "[GetTilingRepr][multi_group][" << i << "] " << repr_str << std::endl;
 
-    // Top-level fields that GetTilingRepr currently prints
+    // Top-level fields
     EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos)
         << "Should start with class name";
-    EXPECT_NE(repr_str.find(".block_dim="), std::string::npos)
+    EXPECT_NE(repr_str.find(".block_dim = "), std::string::npos)
         << "Should contain block_dim";
-    EXPECT_NE(repr_str.find(".corenum="), std::string::npos)
+    EXPECT_NE(repr_str.find(".corenum = "), std::string::npos)
         << "Should contain corenum";
-    EXPECT_NE(repr_str.find(".ub_size="), std::string::npos)
+    EXPECT_NE(repr_str.find(".ub_size = "), std::string::npos)
         << "Should contain ub_size";
-    EXPECT_NE(repr_str.find(".hbm_size="), std::string::npos)
+    EXPECT_NE(repr_str.find(".hbm_size = "), std::string::npos)
         << "Should contain hbm_size";
-    EXPECT_NE(repr_str.find(".graph0_tiling_key="), std::string::npos)
+    EXPECT_NE(repr_str.find(".graph0_tiling_key = "), std::string::npos)
         << "Multi-group should contain graph0_tiling_key";
-    EXPECT_NE(repr_str.find(".s0="), std::string::npos)
-        << "Shape var s0 should be present";
 
-    // Sub-struct fields that GetTilingRepr currently does NOT print:
-    // graph0_result0_g0_tiling_data.tiling_key, graph0_result0_g0_tiling_data.s0, etc.
-    // Verify the omission is reproducible (these should be absent in current impl).
-    EXPECT_EQ(repr_str.find("graph0_result0_g0_tiling_data"), std::string::npos)
-        << "Current GetTilingRepr does not print sub-struct fields";
-    EXPECT_EQ(repr_str.find("q0_size"), std::string::npos)
-        << "Current GetTilingRepr does not print per-group q0_size";
+    // Sub-struct fields — recursive nested initializer
+    EXPECT_NE(repr_str.find(".graph0_result0_g0_tiling_data = {"), std::string::npos)
+        << "Should contain nested sub-struct initializer";
+    EXPECT_NE(repr_str.find(".graph0_result0_g1_tiling_data = {"), std::string::npos)
+        << "Should contain second group sub-struct";
+    EXPECT_NE(repr_str.find(".graph0_result1_g0_tiling_data = {"), std::string::npos)
+        << "Should contain second schedule_result sub-struct";
+
+    // Sub-struct inner fields
+    EXPECT_NE(repr_str.find(".tiling_key = "), std::string::npos)
+        << "Sub-struct should contain tiling_key";
+    EXPECT_NE(repr_str.find(".s0 = "), std::string::npos)
+        << "Sub-struct should contain shape var s0";
+    EXPECT_NE(repr_str.find(".q0_size = "), std::string::npos)
+        << "Sub-struct should contain q0_size";
+
+    // No illegal flat key-path (e.g., .graph0_result0_g0_tiling_data.s0=)
+    EXPECT_EQ(repr_str.find(".graph0_result0_g0_tiling_data.s0="), std::string::npos)
+        << "Should not contain illegal flat key-path";
+
     free((void *)reprs[i]);
+  }
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+// Stub that creates candidates with same top-level graph0_tiling_key but different sub-struct tiling_key
+static std::string GetOptilingGetTilingSubStructDiffStub() {
+  std::stringstream ss;
+  ss << "namespace optiling {" << std::endl;
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t) {" << std::endl;
+  ss << "  (void)tiling_data;" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+     << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
+  // Candidate 0: graph0_tiling_key=1, sub-struct tiling_key=11
+  ss << "  {" << std::endl;
+  ss << "    CandidateSolution cs;" << std::endl;
+  ss << "    cs.tiling_data = tiling_data;" << std::endl;
+  ss << "    cs.tiling_data.set_graph0_tiling_key(1);" << std::endl;
+  ss << "    cs.tiling_data.graph0_result0_g0_tiling_data.set_tiling_key(11);" << std::endl;
+  ss << "    cs.workspace = 100;" << std::endl;
+  ss << "    cs.block_dim = 1;" << std::endl;
+  ss << "    cs.tiling_case_score = 10.0;" << std::endl;
+  ss << "    cs.schedule_result_score = 10.0;" << std::endl;
+  ss << "    cs.modeled_perf = 0.0;" << std::endl;
+  ss << "    cs.is_default = false;" << std::endl;
+  ss << "    cs.asc_graph_id = 0;" << std::endl;
+  ss << "    cs.impl_graph_id = 0;" << std::endl;
+  ss << "    cs.group_case_ids = {0};" << std::endl;
+  ss << "    candidate_solutions->push_back(cs);" << std::endl;
+  ss << "  }" << std::endl;
+  // Candidate 1: graph0_tiling_key=1, sub-struct tiling_key=22
+  ss << "  {" << std::endl;
+  ss << "    CandidateSolution cs;" << std::endl;
+  ss << "    cs.tiling_data = tiling_data;" << std::endl;
+  ss << "    cs.tiling_data.set_graph0_tiling_key(1);" << std::endl;
+  ss << "    cs.tiling_data.graph0_result0_g0_tiling_data.set_tiling_key(22);" << std::endl;
+  ss << "    cs.workspace = 200;" << std::endl;
+  ss << "    cs.block_dim = 1;" << std::endl;
+  ss << "    cs.tiling_case_score = 9.0;" << std::endl;
+  ss << "    cs.schedule_result_score = 9.0;" << std::endl;
+  ss << "    cs.modeled_perf = 1.0;" << std::endl;
+  ss << "    cs.is_default = false;" << std::endl;
+  ss << "    cs.asc_graph_id = 0;" << std::endl;
+  ss << "    cs.impl_graph_id = 0;" << std::endl;
+  ss << "    cs.group_case_ids = {1};" << std::endl;
+  ss << "    candidate_solutions->push_back(cs);" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << "} // namespace optiling" << std::endl;
+  return ss.str();
+}
+
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsMultiGroupNestedFieldAffectsDedupEndToEnd) {
+  // Reuse multi-group setup: 1 node_idx, 2 schedule_results, each with 2 groups
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {ge::ops::One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.axis = {z0.id};
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  store->outputs[0].attr.repeats = {z0.size};
+  store->outputs[0].attr.strides = {ge::ops::One};
+
+  // 2 schedule_results, each with 2 groups -> generates graph0_result0_g0_tiling_data sub-structs
+  ::ascir::ScheduledResult schedule_result;
+  for (int g = 0; g < 2; ++g) {
+    ascir::ScheduleGroup sg;
+    sg.impl_graphs.emplace_back(graph);
+    schedule_result.schedule_groups.push_back(sg);
+  }
+  std::vector<ascir::ScheduledResult> schedule_results = {schedule_result, schedule_result};
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.origin_vars = {s0};
+
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+  codegen::TilingLib tiling_lib("", "");
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+  ASSERT_FALSE(topn_code.empty());
+
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn_substruct_dedup";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, true, temp_dir, &handle,
+                                       GetOptilingGetTilingSubStructDiffStub()));
+
+  using TopnShapeFn = int64_t(*)(int64_t, int64_t, int64_t *, int64_t *, int64_t *, const char **);
+  auto *topn_fn = (TopnShapeFn)dlsym(handle, "TopnWrapperWithRepr");
+  ASSERT_TRUE(topn_fn != nullptr) << "dlsym failed: " << dlerror();
+
+  int64_t count = 0;
+  std::vector<int64_t> workspaces(64, -1);
+  std::vector<int64_t> block_dims(64, -1);
+  std::vector<const char *> reprs(64, nullptr);
+  int64_t ret = topn_fn(1024, 10, &count, workspaces.data(), block_dims.data(), reprs.data());
+  EXPECT_EQ(ret, 0);
+
+  // Both should survive dedup — sub-struct tiling_key differs
+  EXPECT_EQ(count, 2) << "Different sub-struct tiling_key should prevent dedup";
+  for (int64_t i = 0; i < count; ++i) {
+    ASSERT_TRUE(reprs[i] != nullptr);
+    std::string repr_str(reprs[i]);
+    std::cout << "[GetTilingRepr][substruct_dedup][" << i << "] " << repr_str << std::endl;
+    EXPECT_NE(repr_str.find(".graph0_tiling_key = 1"), std::string::npos);
+    free((void *)reprs[i]);
+  }
+
+  if (count >= 2) {
+    std::vector<const char *> reprs2(64, nullptr);
+    topn_fn(1024, 10, &count, workspaces.data(), block_dims.data(), reprs2.data());
+    std::string repr0(reprs2[0]);
+    std::string repr1(reprs2[1]);
+    EXPECT_NE(repr0, repr1) << "Reprs should differ in sub-struct tiling_key";
+    for (int64_t i = 0; i < count; ++i) free((void *)reprs2[i]);
   }
 
   dlclose(handle);
