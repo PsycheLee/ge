@@ -934,9 +934,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   }
 
   GELOGI("merge logical streams to physical streams.");
-  CvStreamMergeOptions merge_options;
-  merge_options.strategy = CvStreamMergeStrategy::kStrategy3;
-  CvStreamMerger stream_merger(merge_options);
+  CvStreamMerger stream_merger;
   std::vector<int32_t> logical_to_physical_stream;
   GE_ASSERT_SUCCESS(stream_merger.Merge(graph, routes, logical_to_physical_stream));
   GE_ASSERT_TRUE(logical_to_physical_stream.size() == routes.size(),
