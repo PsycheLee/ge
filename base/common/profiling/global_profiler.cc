@@ -590,7 +590,7 @@ ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t step_id, cons
   rtProfTraceUserData userData = {
     .id = step_id,
     .model_id = static_cast<uint64_t>(model_id),
-    .tagId = tag_id
+    .tag_id = tag_id
   };
 
   const auto rt_ret = aclrtProfTrace(&userData, sizeof(rtProfTraceUserData), stream);

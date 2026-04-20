@@ -179,7 +179,7 @@ Status ProfilingTraceNodeTask::ExecuteAsync(TaskContext &context, const std::fun
     gert::rtProfTraceUserData userData = {
       .id = index_id,
       .model_id = static_cast<uint64_t>(model_id_),
-      .tagId = static_cast<uint16_t>(log_time_stamp_id)
+      .tag_id = static_cast<uint16_t>(log_time_stamp_id)
     };
     const auto rt_ret = aclrtProfTrace(&userData, sizeof(gert::rtProfTraceUserData),
       context.GetStream());
@@ -211,7 +211,7 @@ Status StartOfSequenceTask::ExecuteAsync(TaskContext &context, const std::functi
   gert::rtProfTraceUserData userData = {
     .id = index_id,
     .model_id = static_cast<uint64_t>(model_id_),
-    .tagId = static_cast<uint16_t>(kProfilingIterStartLogid)
+    .tag_id = static_cast<uint16_t>(kProfilingIterStartLogid)
   };
   const auto rt_ret = aclrtProfTrace(&userData, sizeof(gert::rtProfTraceUserData), context.GetStream());
   if (rt_ret != ACL_SUCCESS) {

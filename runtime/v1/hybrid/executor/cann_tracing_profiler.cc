@@ -19,7 +19,7 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "subscriber/subscriber_utils.h"
 #include "engine/aicore/launch_kernel/ai_core_launch_kernel.h"
-  #include "runtime/subscriber/global_profiler.h"
+#include "runtime/subscriber/global_profiler.h"
 
 namespace gert {
 namespace {
@@ -90,7 +90,7 @@ ge::Status CannTracingProfiler::ReportTraceInfo(uint16_t tag_id, const Node *nod
   rtProfTraceUserData userData = {
     .id = iteration_num_,
     .model_id = static_cast<uint64_t>(extend_info_.model_id),
-    .tagId = tag_id
+    .tag_id = tag_id
   };
   GE_ASSERT_RT_OK(aclrtProfTrace(&userData, sizeof(rtProfTraceUserData), cur_stream));
   GELOGD(

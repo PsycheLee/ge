@@ -60,7 +60,7 @@ Status ProfilerTraceTaskInfo::Distribute() {
   gert::rtProfTraceUserData userData = {
     .id = 1UL,
     .model_id = static_cast<uint64_t>(model_id_),
-    .tagId = static_cast<uint16_t>(log_id_)
+    .tag_id = static_cast<uint16_t>(log_id_)
   };
   const auto rt_ret = aclrtProfTrace(&userData, sizeof(gert::rtProfTraceUserData), stream_);
   if (rt_ret != ACL_SUCCESS) {

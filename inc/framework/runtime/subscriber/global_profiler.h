@@ -43,7 +43,7 @@ struct ProfilingData {
 struct rtProfTraceUserData {
   uint64_t id;
   uint64_t model_id;
-  uint16_t tagId;
+  uint16_t tag_id;
 };
 #pragma pack(pop)
 enum class GeProfInfoType {
