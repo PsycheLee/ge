@@ -10,7 +10,11 @@
 
 #include "reshape_fusion_strategy.h"
 #include "can_fuse/backend/backend_utils.h"
+<<<<<<< HEAD
 #include "utils/autofuse_attrs.h"
+=======
+#include "fusion/autofuse_attrs.h"
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 
 namespace ge {

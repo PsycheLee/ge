@@ -266,8 +266,8 @@ Status HcclTaskInfo::CreateStream(const int64_t stream_num, const int64_t main_s
     davinci_model_->PushHcclStream(stream);
 
     // Create slave stream, inactive by default, activated by hccl
-    GE_CHK_RT_RET(rtModelBindStream(davinci_model_->GetRtModelHandle(), stream,
-                                     static_cast<uint32_t>(RT_MODEL_WAIT_ACTIVE_STREAM)));
+    GE_CHK_RT_RET(aclmdlRIBindStream(davinci_model_->GetRtModelHandle(), stream,
+                                     static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_DEFAULT)));
     GELOGD("hccl_stream addr is=%p", stream);
     davinci_model_->SaveHcclFollowStream(main_stream_id, stream);
   }
@@ -351,6 +351,7 @@ Status HcclTaskInfo::Distribute() {
   const auto result = ops_kernel_store_->LoadTask(ge_task);
   GE_CHK_BOOL_RET_STATUS((result == HCCL_SUCCESS), INTERNAL_ERROR, "call hccl op:%s(%s) load task fail",
       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
+  CacheLastTaskExtendInfoIfCollective(hccl_op_desc_->GetName(), hccl_op_desc_->GetType());
   if (InsertDumpOp(kDumpOutput) != SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "Insert hccl output dump op fail");
     GELOGE(INTERNAL_ERROR, "Insert hccl input dump op fail");

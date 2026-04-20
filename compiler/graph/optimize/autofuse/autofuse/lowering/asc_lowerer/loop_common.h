@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "common/checker.h"
+#include "fusion/loop_types.h"
 #include "graph/node.h"
 #include "graph/ge_tensor.h"
 #include "graph/symbolizer/symbolic.h"
@@ -205,6 +206,7 @@ inline std::ostream& operator<<(std::ostream& os, ReduceType type) {
   return os;
 }
 
+<<<<<<< HEAD
 enum class FuseType : int32_t {
   kDefault = 0,
   kPointwise,
@@ -271,6 +273,8 @@ inline std::string StrJoin(const std::vector<ge::DataType> &vec, const std::stri
   return StrJoin(vec, [](const ge::DataType &s) { return TypeUtils::DataTypeToSerialString(s); }, sep);
 }
 
+=======
+>>>>>>> fcc75f938e009a341a2aad7ca2edccc4d06d1f31
 std::string BufferName(const AnchorPtr &buffer);
 std::string BufferName(const Anchor *anchor);
 graphStatus GetBufferShape(const OutDataAnchorPtr &buffer, std::vector<Expression> &dims);
