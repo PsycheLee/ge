@@ -9341,4 +9341,86 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
   dlog_setlevel(0, 3, 0);
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
+  dlog_setlevel(0, 0, 0);
+  // Create input tensors
+  auto query = builder_->CreateInput(0, "query");
+  query.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  ASSERT_NE(query.GetCTensorHolder(), nullptr);
+
+  auto key = builder_->CreateInput(1, "key");
+  key.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  ASSERT_NE(key.GetCTensorHolder(), nullptr);
+
+  auto value = builder_->CreateInput(2, "value");
+  value.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
+  ASSERT_NE(value.GetCTensorHolder(), nullptr);
+
+  // Create optional tensors with empty EsbTensor
+  es::Tensor real_shift;
+  es::Tensor drop_mask;
+  es::Tensor padding_mask;
+  es::Tensor atten_mask;
+  es::Tensor prefix;
+  es::Tensor actual_seq_qlen;
+  es::Tensor actual_seq_kvlen;
+  es::Tensor q_start_idx;
+  es::Tensor kv_start_idx;
+  
+  // Create FlashAttentionScore operator with BSH layout
+  auto flash_attention = es::FlashAttentionScore(
+      query, key, value, real_shift, drop_mask, padding_mask, atten_mask, 
+      prefix, actual_seq_qlen, actual_seq_kvlen, q_start_idx, kv_start_idx, 
+      8, "BSH");
+  
+  // Set output
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.attention_out, 0), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.softmax_max, 1), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.softmax_sum, 2), 0);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.softmax_out, 3), 0);
+  
+  // Build graph
+  auto graph = builder_->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  // Run symbolic shape inference
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  
+  // Get FlashAttentionScore node
+  auto flash_attention_node = cg->FindFirstNodeMatchType("FlashAttentionScore");
+  ASSERT_NE(flash_attention_node, nullptr);
+  
+  // Get op desc
+  auto op_desc = flash_attention_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  
+  // Check output shapes
+  // Output 0: softmax_max
+  auto softmax_max_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(softmax_max_attr, nullptr);
+  EXPECT_EQ(softmax_max_attr->symbolic_tensor.GetOriginSymbolShape(), 
+            gert::SymbolShape({Symbol("s0"), Symbol(8), Symbol("s1"), Symbol(8)}));
+  
+  // Output 1: softmax_sum
+  auto softmax_sum_attr = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(softmax_sum_attr, nullptr);
+  EXPECT_EQ(softmax_sum_attr->symbolic_tensor.GetOriginSymbolShape(), 
+            gert::SymbolShape({Symbol("s0"), Symbol(8), Symbol("s1"), Symbol(8)}));
+  
+  // Output 2: softmax_out (should be [0, 0, 0, 0])
+  auto softmax_out_attr = op_desc->GetOutputDesc(2).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(softmax_out_attr, nullptr);
+  EXPECT_EQ(softmax_out_attr->symbolic_tensor.GetOriginSymbolShape(), 
+            gert::SymbolShape({Symbol(0), Symbol(0), Symbol(0), Symbol(0)}));
+  
+  // Output 3: attention_out
+  auto attention_out_attr = op_desc->GetOutputDesc(3).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attention_out_attr, nullptr);
+  EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(), 
+            gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}));
+  dlog_setlevel(0, 3, 0);
+}
+
 }  // namespace ge
