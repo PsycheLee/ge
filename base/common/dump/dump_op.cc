@@ -371,37 +371,39 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
   return SUCCESS;
 }
 
-Status DumpOp::SetDumpModelName() {
-  if (dynamic_model_name_.empty() && dynamic_om_name_.empty()) {
-    GELOGI("Single op dump, no need set model name");
-    return SUCCESS;
-  }
-  op_mapping_info_.set_model_id(dynamic_model_id_);
-  std::set<std::string> model_list = dump_properties_.GetAllDumpModel();
-  const bool not_find_by_omname = model_list.find(dynamic_om_name_) == model_list.end();
+Status DumpOp::SetDumpModelName() {	 
+  if (dynamic_model_name_.empty() && dynamic_om_name_.empty()) {	 
+    GELOGI("Single op dump, no need set model name");	 
+    return SUCCESS;	 
+  }	 
+  op_mapping_info_.set_model_id(dynamic_model_id_);	 
+  std::set<std::string> model_list = dump_properties_.GetAllDumpModel();	 
+  const bool not_find_by_omname = model_list.find(dynamic_om_name_) == model_list.end();	 
   const bool not_find_by_modelname = model_list.find(dynamic_model_name_) == model_list.cend();
-  const std::string dump_model_name = not_find_by_omname ? dynamic_model_name_ : dynamic_om_name_;
-  if ((!dump_model_name.empty()) && (dump_properties_.IsOpDebugOpen())) {
-    GELOGI("Dump model name is %s", dump_model_name.c_str());
-    op_mapping_info_.set_model_name(dump_model_name);
-    return SUCCESS;
-  }
-  if ((model_list.find(DUMP_ALL_MODEL) == model_list.end()) &&
+  const bool find_by_rootgraphname = (!root_graph_name_.empty()) && 
+                                    (model_list.find(root_graph_name_) != model_list.end());
+  const std::string dump_model_name = not_find_by_omname ? dynamic_model_name_ : dynamic_om_name_;	 
+  if ((!dump_model_name.empty()) && (dump_properties_.IsOpDebugOpen())) {	 
+    GELOGI("Dump model name is %s", dump_model_name.c_str());	 
+    op_mapping_info_.set_model_name(dump_model_name);	 
+    return SUCCESS;	 
+  }	 
+  if ((model_list.find(DUMP_ALL_MODEL) == model_list.end()) &&	 
       (model_list.find(DUMP_LAYER_OP_MODEL) == model_list.end())) {
-    if (not_find_by_omname && not_find_by_modelname) {
-      std::string model_list_str;
-      for (auto &model : model_list) {
-        model_list_str += "[" + model + "].";
-      }
-      GELOGW("Model %s will not be set to dump, dump list: %s", dump_model_name.c_str(), model_list_str.c_str());
-      return FAILED;
-    }
+    if (not_find_by_omname && not_find_by_modelname && !find_by_rootgraphname) {	 
+      std::string model_list_str;	 
+      for (auto &model : model_list) {	 
+        model_list_str += "[" + model + "].";	 
+      }	 
+      GELOGW("Model %s will not be set to dump, dump list: %s", dump_model_name.c_str(), model_list_str.c_str());	 
+      return FAILED;	 
+    }	 
+  }	 
+  if ((!dump_model_name.empty()) && dump_properties_.IsDumpOpen()) {	 
+    GELOGI("Dump model name is %s", dump_model_name.c_str());	 
+    op_mapping_info_.set_model_name(dump_model_name);	 
   }
-  if ((!dump_model_name.empty()) && dump_properties_.IsDumpOpen()) {
-    GELOGI("Dump model name is %s", dump_model_name.c_str());
-    op_mapping_info_.set_model_name(dump_model_name);
-  }
-  return SUCCESS;
+  return SUCCESS;	 
 }
 
 Status DumpOp::UpdateAddrs(const std::vector<uintptr_t> &input_addrs,
