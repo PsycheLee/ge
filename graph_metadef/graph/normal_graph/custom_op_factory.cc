@@ -33,6 +33,10 @@ graphStatus CustomOpFactory::LoadCustomOpsPartition(const uint8_t *data, size_t 
   return CustomOpFactoryImpl::GetInstance().LoadCustomOpsPartition(data, len);
 }
 
+void CustomOpFactory::ReleaseRegInfo() {
+  return CustomOpFactoryImpl::GetInstance().ReleaseRegInfo();
+}
+
 CustomOpCreatorRegister::CustomOpCreatorRegister(const AscendString &operator_type, BaseOpCreator const &op_creator) {
   CustomOpFactoryImpl::GetInstance().RegisterCustomOpCreator(operator_type, op_creator);
 }
