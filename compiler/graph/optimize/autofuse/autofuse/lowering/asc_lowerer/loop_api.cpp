@@ -635,10 +635,10 @@ KernelBox StoreConv2D(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
     std::cout << std::endl;
   }
   
-  if (!IsStaticShape(dims)) {
-    GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
-    return StoreExtern(dst);
-  }
+  //if (!IsStaticShape(dims)) {
+  //  GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
+  //  return StoreExtern(dst);
+  //}
 
   auto loop_var = LoopVar(std::make_shared<StoreConv2DOp>(dst.get(), input_buffers, conv2d_attr, dims, input_dims));
   std::cout << "[StoreConv2D] SUCCESS for dst: " << BufferName(dst) << std::endl;
