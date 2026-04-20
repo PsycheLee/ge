@@ -19,7 +19,7 @@
 
 namespace ge {
 struct CvStreamMergeOptions {
-  int32_t physical_stream_limit = 6;
+  int32_t physical_stream_limit = 10;
   int32_t window_width = 6;
   int32_t candidate_limit = 6;
   int32_t low_conflict_limit = 3;
