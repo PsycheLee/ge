@@ -12,11 +12,12 @@
 
 #include "tikicpulib.h"
 #include "kernel_operator.h"
+using namespace AscendC;
 
 #include "utils.h"
 #include "test_api_utils.h"
 #include "argmax_with_value.h"
-using namespace AscendC;
+#include "where.h"
 
 class TestApiArgmaxWithValue : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
