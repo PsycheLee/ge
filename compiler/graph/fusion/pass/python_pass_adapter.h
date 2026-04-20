@@ -60,11 +60,11 @@ class PythonFusionPassRuntimeRegistry {
  public:
   static PythonFusionPassRuntimeRegistry &GetInstance();
 
-  bool Register(const PythonPassDescriptor &pass_desc, const PythonFusionPassCallbacks &callbacks);
-  bool Unregister(const std::string &descriptor_key);
-  bool Acquire(const PythonPassDescriptor &pass_desc, PythonFusionPassCallbacks &callbacks);
-  void Release(const PythonPassDescriptor &pass_desc);
-  void Clear();
+  static bool Register(const PythonPassDescriptor &pass_desc, const PythonFusionPassCallbacks &callbacks);
+  static bool Unregister(const std::string &descriptor_key);
+  static bool Acquire(const PythonPassDescriptor &pass_desc, PythonFusionPassCallbacks &callbacks);
+  static void Release(const PythonPassDescriptor &pass_desc);
+  static void Clear();
 
  private:
   PythonFusionPassRuntimeRegistry() = default;

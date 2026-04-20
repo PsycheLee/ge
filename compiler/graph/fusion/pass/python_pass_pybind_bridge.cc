@@ -31,7 +31,6 @@
 #include "pybind11/stl.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/ascend_string.h"
-#include "graph/node.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph_metadef/register/custom_pass_context_impl.h"
 #include "python_pass_adapter.h"
@@ -203,7 +202,7 @@ class PythonFusionPassPybindBridge {
     delete holder;
   }
 
-  Status Run(PythonBridgeHolder *holder, GraphPtr &graph, CustomPassContext &pass_context) {
+  Status Run(PythonBridgeHolder *holder, const GraphPtr &graph, CustomPassContext &pass_context) {
     if (holder == nullptr) {
       pass_context.SetErrorMessage("python bridge holder is null");
       return FAILED;
@@ -271,13 +270,13 @@ class PythonFusionPassPybindBridge {
     }
   }
 
-  void ClearPythonEnvVarUnlocked() {
+  static void ClearPythonEnvVarUnlocked() {
     py::module_ os = py::module_::import("os");
     py::dict environ = os.attr("environ");
     (void)environ.attr("pop")(py::str(kEnvPythonPassPath), py::none());
   }
 
-  void SyncProcessEnvToPythonUnlocked() {
+  static void SyncProcessEnvToPythonUnlocked() {
     const char *env_value = std::getenv(kEnvPythonPassPath);
     if (env_value == nullptr) {
       ClearPythonEnvVarUnlocked();
@@ -296,7 +295,7 @@ class PythonFusionPassPybindBridge {
     return oss.str();
   }
 
-  Status ParseDescriptor(const py::dict &descriptor_dict, PythonPassDescriptor &pass_desc) const {
+  static Status ParseDescriptor(const py::dict &descriptor_dict, PythonPassDescriptor &pass_desc) {
     try {
       pass_desc.descriptor_key = py::str(descriptor_dict["descriptor_key"]);
       pass_desc.pass_name = py::str(descriptor_dict["pass_name"]);
@@ -323,7 +322,7 @@ class PythonFusionPassPybindBridge {
     return pass_desc.IsValid() ? SUCCESS : FAILED;
   }
 
-  py::object BuildPythonGraph(GraphPtr &graph) const {
+  static py::object BuildPythonGraph(const GraphPtr &graph) {
     if (graph == nullptr) {
       return py::none();
     }
@@ -331,17 +330,17 @@ class PythonFusionPassPybindBridge {
     py::module_ graph_module = py::module_::import("ge.graph");
     py::object graph_type = graph_module.attr("Graph");
     py::object graph_handle = ctypes_module.attr("c_void_p")(py::int_(reinterpret_cast<uintptr_t>(graph.get())));
-    py::capsule graph_owner(new GraphPtr(graph), [](void *ptr) {
+    py::capsule graph_owner(new (std::nothrow) GraphPtr(graph), [](void *ptr) {
       delete static_cast<GraphPtr *>(ptr);
     });
     return graph_type.attr("_create_from")(graph_handle, py::bool_(false), graph_owner);
   }
 
-  py::object BuildPythonPassContext(CustomPassContext &pass_context) const {
+  static py::object BuildPythonPassContext(CustomPassContext &pass_context) {
     return py::cast(&pass_context, py::return_value_policy::reference);
   }
 
-  Status TranslateRunResult(const py::object &result, CustomPassContext &pass_context) const {
+  static Status TranslateRunResult(const py::object &result, CustomPassContext &pass_context) {
     if (result.is_none()) {
       return SUCCESS;
     }
@@ -358,7 +357,7 @@ class PythonFusionPassPybindBridge {
     return FAILED;
   }
 
-  PythonFusionPassCallbacks GetCallbacks(PythonPassKind kind) {
+  static PythonFusionPassCallbacks GetCallbacks(const PythonPassKind kind) {
     PythonFusionPassCallbacks callbacks;
     callbacks.create = [](const PythonPassDescriptor *pass_desc) -> void* {
       if (pass_desc == nullptr) {

@@ -11,7 +11,6 @@
 #ifndef API_PYTHON_GE_GE_PASSES_NATIVE_BINDINGS_BINDING_UTILS_H_
 #define API_PYTHON_GE_GE_PASSES_NATIVE_BINDINGS_BINDING_UTILS_H_
 
-#include <cstdint>
 #include <stdexcept>
 #include <string>
 
@@ -82,6 +81,7 @@ inline void InvalidatePythonGraph(py::object graph_obj) {
 }
 
 inline py::object BuildPythonNode(const GNode &node) {
+  // new 失败, python会捕获异常
   auto *node_copy = new GNode(node);
   py::module_ graph_module = py::module_::import("ge.graph");
   py::object node_type = graph_module.attr("Node");
