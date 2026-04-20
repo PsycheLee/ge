@@ -2573,3 +2573,145 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsNoDedupEndToEnd) {
   dlclose(handle);
   std::filesystem::remove_all(temp_dir);
 }
+
+// Multi-schedule-result + multi-group e2e test.
+// 2 schedule_results, each with 2 schedule_groups, with shape var s0.
+// Validates GetTilingRepr prints all top-level fields completely.
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsMultiGroupReprEndToEnd) {
+  // Construct: 1 node_idx, 2 schedule_results, each with 2 groups, shape var s0
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {ge::ops::One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.axis = {z0.id};
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  store->outputs[0].attr.repeats = {z0.size};
+  store->outputs[0].attr.strides = {ge::ops::One};
+
+  // Build schedule: 2 schedule_results, each with 2 groups
+  ::ascir::ScheduledResult schedule_result;
+  for (int g = 0; g < 2; ++g) {
+    ascir::ScheduleGroup sg;
+    sg.impl_graphs.emplace_back(graph);
+    schedule_result.schedule_groups.push_back(sg);
+  }
+  std::vector<ascir::ScheduledResult> schedule_results = {schedule_result, schedule_result};
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.origin_vars = {s0};
+
+  // Step 1: codegen tiling_data
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+  // Multi-group should have sub-struct fields like graph0_result0_g0_tiling_data
+  EXPECT_NE(tiling_data.find("graph0_result0_g0_tiling_data"), std::string::npos)
+      << "Multi-group should generate sub-struct fields";
+  EXPECT_NE(tiling_data.find("graph0_result1_g0_tiling_data"), std::string::npos)
+      << "Second schedule_result should have sub-struct";
+
+  // Step 2: ATT tiling code
+  codegen::TilingLib tiling_lib("", "");
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+
+  // Step 3: Extract topn layer
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+  ASSERT_FALSE(topn_code.empty());
+  // GetTilingRepr in multi-group should reference graph0_tiling_key (not tiling_key)
+  EXPECT_NE(topn_code.find("graph0_tiling_key"), std::string::npos)
+      << "Multi-group GetTilingRepr should use graph{i}_tiling_key";
+  // GetTilingRepr should also print shape var s0
+  EXPECT_NE(topn_code.find("get_s0()"), std::string::npos)
+      << "GetTilingRepr should include shape var s0";
+
+  // Step 4: Compile with multi-candidate stub (2 unique, 0 dup)
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn_multi_group";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, true, temp_dir, &handle,
+                                       GetOptilingGetTilingMultiStub(2, 0)));
+
+  // Step 5: dlsym and call (has shape param s0)
+  using TopnShapeFn = int64_t(*)(int64_t, int64_t, int64_t *, int64_t *, int64_t *, const char **);
+  auto *topn_fn = (TopnShapeFn)dlsym(handle, "TopnWrapperWithRepr");
+  ASSERT_TRUE(topn_fn != nullptr) << "dlsym failed: " << dlerror();
+
+  int64_t count = 0;
+  std::vector<int64_t> workspaces(64, -1);
+  std::vector<int64_t> block_dims(64, -1);
+  std::vector<const char *> reprs(64, nullptr);
+  int64_t ret = topn_fn(1024, 10, &count, workspaces.data(), block_dims.data(), reprs.data());
+  EXPECT_EQ(ret, 0) << "GenerateTopnSolutions returned error";
+
+  // Step 6: Validate repr completeness
+  EXPECT_EQ(count, 2) << "2 unique candidates should survive dedup";
+  for (int64_t i = 0; i < count; ++i) {
+    ASSERT_TRUE(reprs[i] != nullptr) << "repr[" << i << "] should not be null";
+    std::string repr_str(reprs[i]);
+    std::cout << "[GetTilingRepr][multi_group][" << i << "] " << repr_str << std::endl;
+
+    // Validate all expected fields are present
+    EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos)
+        << "Should start with class name";
+    EXPECT_NE(repr_str.find(".block_dim="), std::string::npos)
+        << "Should contain block_dim";
+    EXPECT_NE(repr_str.find(".corenum="), std::string::npos)
+        << "Should contain corenum";
+    EXPECT_NE(repr_str.find(".ub_size="), std::string::npos)
+        << "Should contain ub_size";
+    EXPECT_NE(repr_str.find(".hbm_size="), std::string::npos)
+        << "Should contain hbm_size";
+    EXPECT_NE(repr_str.find(".graph0_tiling_key="), std::string::npos)
+        << "Multi-group should contain graph0_tiling_key";
+    EXPECT_NE(repr_str.find(".s0="), std::string::npos)
+        << "Shape var s0 should be present";
+    free((void *)reprs[i]);
+  }
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
