@@ -601,7 +601,7 @@ target_compile_definitions(ge_common_stub PRIVATE
 )
 
 target_compile_options(ge_common_stub PRIVATE
-    -fvisibility=default -O2 -fno-common -Wfloat-equal
+    -fvisibility=default
     -Werror=return-type
     -Wno-unused-parameter
 )
