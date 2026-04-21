@@ -67,7 +67,10 @@ Status OpsKernelExecutorManager::GetExecutor(const std::string &name, OpsKernelE
 }
 
 void OpsKernelExecutorManager::Finalize() {
-  GELOGI("ge invoke ops kernel executor finalize.");
+  GELOGI("zhiweihai ge invoke ops kernel executor finalize.");
+  // 先清空 executors_
+  executors_.clear();
+  // 再卸载动态库
   (void) executor_plugin_.InvokeAll<Status>(kExecutorPluginFuncFinalize);
   if (hccl_executor_plugin_ != nullptr) {
     (void) hccl_executor_plugin_->InvokeAll<Status>(kExecutorPluginFuncFinalize);
