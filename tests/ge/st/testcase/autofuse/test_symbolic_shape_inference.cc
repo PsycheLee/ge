@@ -9534,8 +9534,15 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   auto actual_seq_kvlen = builder_->CreateInput(9, "actual_seq_kvlen");
   auto q_start_idx = builder_->CreateInput(10, "q_start_idx");
   auto kv_start_idx = builder_->CreateInput(11, "kv_start_idx");
+  auto d_scale_q = builder_->CreateInput(12, "d_scale_q");
+  auto d_scale_k = builder_->CreateInput(13, "d_scale_k");
+  auto d_scale_v = builder_->CreateInput(14, "d_scale_v");
+  auto query_rope = builder_->CreateInput(15, "query_rope");
+  auto key_rope = builder_->CreateInput(16, "key_rope");
+  auto sink = builder_->CreateInput(17, "sink");
+  auto p_scale = builder_->CreateInput(18, "p_scale");
   int64_t head_num = 8;
-  std::string input_layout = "BSH";
+  const char* input_layout = "BSH";
   float scale_value = 1.000000;
   float keep_prob = 1.000000;
   int64_t pre_tockens = 2147483647;
@@ -9543,12 +9550,18 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   int64_t inner_precise = 0;
   int64_t sparse_mode = 0;
   int64_t pse_type = 1;
+  int64_t seed = 0;
+  int64_t offset = 0;
+  int64_t out_dtype = 0;
+  const char* softmax_out_layout = "BSH";
 
   // Create FlashAttentionScore operator with BSH layout
   auto flash_attention = es::FlashAttentionScore(query, key, value, real_shift, drop_mask, padding_mask, atten_mask,
                                                  prefix, actual_seq_qlen, actual_seq_kvlen, q_start_idx, kv_start_idx,
-                                                 head_num, input_layout.c_str(), scale_value, keep_prob, pre_tockens,
-                                                 next_tockens, inner_precise, sparse_mode, pse_type);
+                                                 d_scale_q, d_scale_k, d_scale_v, query_rope, key_rope, sink, p_scale,
+                                                 head_num, input_layout, scale_value, keep_prob, pre_tockens,
+                                                 next_tockens, inner_precise, sparse_mode, pse_type, seed, offset,
+                                                 out_dtype, softmax_out_layout);
 
   // Set output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.attention_out, 0), 0);
