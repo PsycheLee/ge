@@ -23,6 +23,7 @@
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/custom_op_factory.h"
+#include "graph/operator_factory_impl.h"
 
 /*
  * 文件职责：
@@ -193,6 +194,7 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
 void CustomOpSoLoader::Cleanup() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!loaded_states_.empty()) {
+    OperatorFactoryImpl::ReleaseRegInfo();
     CustomOpFactory::ReleaseRegInfo();
   }
   for (const auto &loaded_state : loaded_states_) {
