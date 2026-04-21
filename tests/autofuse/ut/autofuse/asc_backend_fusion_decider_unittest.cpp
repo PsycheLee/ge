@@ -1092,15 +1092,18 @@ static std::shared_ptr<AscGraph> CreatStridedSliceAscGraph(ge::AscGraph &graph) 
   x.attr.sched.loop_axis = c.id;
   *x.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
   *x.y.repeats = {A + ONE, B + ONE, C, D, E, F};
-  *x.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+  *x.y.strides = {(B + ONE) * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
   x.ir_attr.SetIndex(0);
 
   ge::ascir_op::Load xLocal("xLocal_stridedSlice");
   xLocal.x = x.y;
   xLocal.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
   *xLocal.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  *xLocal.y.repeats = {A + ONE, B + ONE, C, D, E, F};
-  *xLocal.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+  *xLocal.y.repeats = {A, B, C, D, E, F};
+  *xLocal.y.strides = {(B + ONE) * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+  // slice: Load带offset和non-contiguous strides
+  // offset = start[0] * data_stride[0] = ONE * (B+1)*C*D*E*F
+  (void)xLocal.ir_attr.SetOffset(ONE * (B + ONE) * C * D * E * F);
 
   ge::ascir_op::Store x_store("x_store_stridedSlice");
   x_store.x = xLocal.y;
@@ -4383,17 +4386,6 @@ TEST_F(AscBackendFusionDeciderTest, SliceWithoutBroadcast_CanFuseWithPointwiseWi
   ASSERT_NE(add_attr, nullptr);
   add_attr->SetAscGraph(CreatBroadcastAddAscGraph(add_graph));
 
-  // 设置slice的Load为slice load（offset非0）
-  for (auto node : AscGraphUtils::GetComputeGraph(*(slice_attr->GetAscGraph()))->GetDirectNode()) {
-    if (node->GetType() == kLoadType) {
-      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-      ASSERT_NE(attr, nullptr);
-      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
-      ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
-    }
-  }
-
   // slice不含broadcast → 旁路broadcast不干扰slice与pointwise的融合
   EXPECT_EQ(decider.CanFuseVertical(slice_node, add_node), true);
 }
@@ -4438,17 +4430,6 @@ TEST_F(AscBackendFusionDeciderTest, SliceOutputToMultipleNodes_CanFuseWithPointw
   auto abs_attr = GetOrCreateAutoFuseAttrs(abs_node->GetOpDescBarePtr());
   ASSERT_NE(abs_attr, nullptr);
   abs_attr->SetAscGraph(CreatAddAscGraph(abs_graph), loop::FuseType::kPointwise);
-
-  // 设置slice的Load为slice load
-  for (auto node : AscGraphUtils::GetComputeGraph(*(slice_attr->GetAscGraph()))->GetDirectNode()) {
-    if (node->GetType() == kLoadType) {
-      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-      ASSERT_NE(attr, nullptr);
-      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
-      ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
-    }
-  }
 
   // 多输出分支场景：slice不含broadcast → 允许与abs融合
   EXPECT_EQ(decider.CanFuseVertical(slice_node, abs_node), true);
