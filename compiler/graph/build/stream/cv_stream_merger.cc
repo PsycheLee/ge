@@ -618,7 +618,7 @@ Status CvStreamMerger::Merge(const ComputeGraphPtr &graph,
                              std::vector<int32_t> &logical_to_physical_stream) const {
   logical_to_physical_stream.clear();
   const char* stream_num_str = std::getenv("stream");
-  if (path != nullptr) {
+  if (stream_num_str != nullptr) {
     options_.physical_stream_limit = atoi(stream_num_str);
   }
   GE_CHECK_NOTNULL(graph);
