@@ -6037,6 +6037,456 @@ TEST(CodegenKernel, CalculateVectorizedAixsMergeStatus) {
     GenerateVectorizedAxisMergeStatus(inputs, outputs, merge_info, tpipe);
     EXPECT_EQ(merge_info.merge_repeats_str.size(), 1);
     EXPECT_EQ(merge_info.merge_repeats_str[0], "t->s1 * t->s2");
+
+// ============================================================================
+// IsVectorFunctionSupported 测试：验证 v2_ascir_codegen_impl.h 的修改
+// ============================================================================
+
+TEST(CodegenKernel, IsVectorFunctionSupported_CompareToStore) {
+  // 测试 Compare 输出直接连接到 Store（生成 mask）的场景
+  ge::AscGraph graph("test_compare_to_store");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x1_op("x1", graph);
+  Data x2_op("x2", graph);
+  Load load1_op("load1");
+  Load load2_op("load2");
+  Eq eq_op("eq");
+  ge::ascir_op::Store store_op("store");
+
+  graph.AddNode(load1_op);
+  graph.AddNode(load2_op);
+  graph.AddNode(eq_op);
+  graph.AddNode(store_op);
+
+  load1_op.x = x1_op.y;
+  load1_op.attr.sched.axis = {z0.id, z1.id};
+  *load1_op.y.axis = {z0.id, z1.id};
+  *load1_op.y.repeats = {s0, s1};
+  *load1_op.y.strides = {s1, One};
+
+  load2_op.x = x2_op.y;
+  load2_op.attr.sched.axis = {z0.id, z1.id};
+  *load2_op.y.axis = {z0.id, z1.id};
+  *load2_op.y.repeats = {s0, s1};
+  *load2_op.y.strides = {s1, One};
+
+  eq_op.x1 = load1_op.y;
+  eq_op.x2 = load2_op.y;
+  eq_op.attr.sched.axis = {z0.id, z1.id};
+  *eq_op.y.axis = {z0.id, z1.id};
+  *eq_op.y.repeats = {s0, s1};
+  *eq_op.y.strides = {s1, One};
+
+  store_op.x = eq_op.y;
+  store_op.ir_attr.SetOffset(ge::Symbol(0));
+  *store_op.y.axis = {z0.id, z1.id};
+  *store_op.y.repeats = {s0, s1};
+  *store_op.y.strides = {s1, One};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load1->outputs[0].attr.vectorized_axis = {z1.id};
+  load1->outputs[0].attr.vectorized_strides = {One};
+
+  auto load2 = graph.FindNode("load2");
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load2->outputs[0].attr.vectorized_axis = {z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+
+  auto eq = graph.FindNode("eq");
+  eq->outputs[0].attr.dtype = ge::DT_UINT8;  // Compare 输出是 mask (uint8)
+  eq->outputs[0].attr.vectorized_axis = {z1.id};
+  eq->outputs[0].attr.vectorized_strides = {One};
+
+  auto store = graph.FindNode("store");
+  store->outputs[0].attr.dtype = ge::DT_UINT8;
+
+  // 获取 Eq 算子的 AscIrCodegen 实现
+  auto impl = ascgen_utils::GetAscIrCodegenImpl("Eq");
+  EXPECT_NE(impl, nullptr);
+
+  // 验证 IsVectorFunctionSupported：Eq → Store 应该返回 true
+  bool supported = impl->IsVectorFunctionSupported(*eq);
+  EXPECT_TRUE(supported);
+}
+
+TEST(CodegenKernel, IsVectorFunctionSupported_LoadToWhere) {
+  // 测试 Load 输出连接到 Where（mask_reg 广播场景）
+  ge::AscGraph graph("test_load_to_where");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x1_op("x1", graph);  // mask (uint8)
+  Data x2_op("x2", graph);  // data (float)
+  Data x3_op("x3", graph);  // data (float)
+  Load load1_op("load1");
+  Load load2_op("load2");
+  Load load3_op("load3");
+  ge::ascir_op::Where where_op("where");
+
+  graph.AddNode(load1_op);
+  graph.AddNode(load2_op);
+  graph.AddNode(load3_op);
+  graph.AddNode(where_op);
+
+  load1_op.x = x1_op.y;
+  load1_op.attr.sched.axis = {z0.id, z1.id};
+  *load1_op.y.axis = {z0.id, z1.id};
+  *load1_op.y.repeats = {s0, s1};
+  *load1_op.y.strides = {s1, One};
+
+  load2_op.x = x2_op.y;
+  load2_op.attr.sched.axis = {z0.id, z1.id};
+  *load2_op.y.axis = {z0.id, z1.id};
+  *load2_op.y.repeats = {s0, s1};
+  *load2_op.y.strides = {s1, One};
+
+  load3_op.x = x3_op.y;
+  load3_op.attr.sched.axis = {z0.id, z1.id};
+  *load3_op.y.axis = {z0.id, z1.id};
+  *load3_op.y.repeats = {s0, s1};
+  *load3_op.y.strides = {s1, One};
+
+  where_op.x1 = load1_op.y;  // mask from Load
+  where_op.x2 = load2_op.y;
+  where_op.x3 = load3_op.y;
+  where_op.attr.sched.axis = {z0.id, z1.id};
+  *where_op.y.axis = {z0.id, z1.id};
+  *where_op.y.repeats = {s0, s1};
+  *where_op.y.strides = {s1, One};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.dtype = ge::DT_UINT8;  // mask dtype
+  load1->outputs[0].attr.vectorized_axis = {z1.id};
+  load1->outputs[0].attr.vectorized_strides = {Zero};  // broadcast
+
+  auto load2 = graph.FindNode("load2");
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load2->outputs[0].attr.vectorized_axis = {z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+
+  auto load3 = graph.FindNode("load3");
+  load3->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load3->outputs[0].attr.vectorized_axis = {z1.id};
+  load3->outputs[0].attr.vectorized_strides = {One};
+
+  auto where = graph.FindNode("where");
+  where->outputs[0].attr.dtype = ge::DT_FLOAT;
+  where->outputs[0].attr.vectorized_axis = {z1.id};
+  where->outputs[0].attr.vectorized_strides = {One};
+
+  // 获取 Where 算子的 AscIrCodegen 实现
+  auto impl = ascgen_utils::GetAscIrCodegenImpl("Where");
+  EXPECT_NE(impl, nullptr);
+
+  // 验证 IsVectorFunctionSupported：Load → Where 应该返回 true
+  bool supported = impl->IsVectorFunctionSupported(*where);
+  EXPECT_TRUE(supported);
+}
+
+TEST(CodegenKernel, IsVectorFunctionSupported_CompareToWhere) {
+  // 测试 Compare 输出连接到 Where（原有场景，仍应支持）
+  ge::AscGraph graph("test_compare_to_where");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x1_op("x1", graph);
+  Data x2_op("x2", graph);
+  Data x3_op("x3", graph);
+  Data x4_op("x4", graph);
+  Load load1_op("load1");
+  Load load2_op("load2");
+  Load load3_op("load3");
+  Load load4_op("load4");
+  Gt gt_op("gt");
+  ge::ascir_op::Where where_op("where");
+
+  graph.AddNode(load1_op);
+  graph.AddNode(load2_op);
+  graph.AddNode(load3_op);
+  graph.AddNode(load4_op);
+  graph.AddNode(gt_op);
+  graph.AddNode(where_op);
+
+  load1_op.x = x1_op.y;
+  load1_op.attr.sched.axis = {z0.id, z1.id};
+  *load1_op.y.axis = {z0.id, z1.id};
+  *load1_op.y.repeats = {s0, s1};
+  *load1_op.y.strides = {s1, One};
+
+  load2_op.x = x2_op.y;
+  load2_op.attr.sched.axis = {z0.id, z1.id};
+  *load2_op.y.axis = {z0.id, z1.id};
+  *load2_op.y.repeats = {s0, s1};
+  *load2_op.y.strides = {s1, One};
+
+  load3_op.x = x3_op.y;
+  load3_op.attr.sched.axis = {z0.id, z1.id};
+  *load3_op.y.axis = {z0.id, z1.id};
+  *load3_op.y.repeats = {s0, s1};
+  *load3_op.y.strides = {s1, One};
+
+  load4_op.x = x4_op.y;
+  load4_op.attr.sched.axis = {z0.id, z1.id};
+  *load4_op.y.axis = {z0.id, z1.id};
+  *load4_op.y.repeats = {s0, s1};
+  *load4_op.y.strides = {s1, One};
+
+  gt_op.x1 = load1_op.y;
+  gt_op.x2 = load2_op.y;
+  gt_op.attr.sched.axis = {z0.id, z1.id};
+  *gt_op.y.axis = {z0.id, z1.id};
+  *gt_op.y.repeats = {s0, s1};
+  *gt_op.y.strides = {s1, One};
+
+  where_op.x1 = gt_op.y;  // mask from Compare
+  where_op.x2 = load3_op.y;
+  where_op.x3 = load4_op.y;
+  where_op.attr.sched.axis = {z0.id, z1.id};
+  *where_op.y.axis = {z0.id, z1.id};
+  *where_op.y.repeats = {s0, s1};
+  *where_op.y.strides = {s1, One};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load1->outputs[0].attr.vectorized_axis = {z1.id};
+  load1->outputs[0].attr.vectorized_strides = {One};
+
+  auto load2 = graph.FindNode("load2");
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load2->outputs[0].attr.vectorized_axis = {z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+
+  auto gt = graph.FindNode("gt");
+  gt->outputs[0].attr.dtype = ge::DT_UINT8;
+  gt->outputs[0].attr.vectorized_axis = {z1.id};
+  gt->outputs[0].attr.vectorized_strides = {One};
+
+  auto load3 = graph.FindNode("load3");
+  load3->outputs[0].attr.dtype = ge::DT_INT32;  // 不同 dtype
+  load3->outputs[0].attr.vectorized_axis = {z1.id};
+  load3->outputs[0].attr.vectorized_strides = {One};
+
+  auto where = graph.FindNode("where");
+  where->outputs[0].attr.dtype = ge::DT_INT32;
+  where->outputs[0].attr.vectorized_axis = {z1.id};
+  where->outputs[0].attr.vectorized_strides = {One};
+
+  // 获取 Gt 算子的 AscIrCodegen 实现
+  auto gt_impl = ascgen_utils::GetAscIrCodegenImpl("Gt");
+  EXPECT_NE(gt_impl, nullptr);
+
+  // 验证 IsVectorFunctionSupported：Gt → Where 应该返回 true（不再检查 dtype 一致性）
+  bool gt_supported = gt_impl->IsVectorFunctionSupported(*gt);
+  EXPECT_TRUE(gt_supported);
+
+  // 获取 Where 算子的 AscIrCodegen 实现
+  auto where_impl = ascgen_utils::GetAscIrCodegenImpl("Where");
+  EXPECT_NE(where_impl, nullptr);
+
+  // 验证 IsVectorFunctionSupported：Gt → Where 应该返回 true
+  bool where_supported = where_impl->IsVectorFunctionSupported(*where);
+  EXPECT_TRUE(where_supported);
+}
+
+TEST(CodegenKernel, IsVectorFunctionSupported_CompareMultiOutput) {
+  // 测试 Compare 输出连接到多个下游节点（Where + Store）
+  ge::AscGraph graph("test_compare_multi_output");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x1_op("x1", graph);
+  Data x2_op("x2", graph);
+  Data x3_op("x3", graph);
+  Data x4_op("x4", graph);
+  Load load1_op("load1");
+  Load load2_op("load2");
+  Load load3_op("load3");
+  Load load4_op("load4");
+  Le le_op("le");
+  ge::ascir_op::Where where_op("where");
+  ge::ascir_op::Store store_op("store");
+
+  graph.AddNode(load1_op);
+  graph.AddNode(load2_op);
+  graph.AddNode(load3_op);
+  graph.AddNode(load4_op);
+  graph.AddNode(le_op);
+  graph.AddNode(where_op);
+  graph.AddNode(store_op);
+
+  load1_op.x = x1_op.y;
+  load1_op.attr.sched.axis = {z0.id, z1.id};
+  *load1_op.y.axis = {z0.id, z1.id};
+  *load1_op.y.repeats = {s0, s1};
+  *load1_op.y.strides = {s1, One};
+
+  load2_op.x = x2_op.y;
+  load2_op.attr.sched.axis = {z0.id, z1.id};
+  *load2_op.y.axis = {z0.id, z1.id};
+  *load2_op.y.repeats = {s0, s1};
+  *load2_op.y.strides = {s1, One};
+
+  load3_op.x = x3_op.y;
+  load3_op.attr.sched.axis = {z0.id, z1.id};
+  *load3_op.y.axis = {z0.id, z1.id};
+  *load3_op.y.repeats = {s0, s1};
+  *load3_op.y.strides = {s1, One};
+
+  load4_op.x = x4_op.y;
+  load4_op.attr.sched.axis = {z0.id, z1.id};
+  *load4_op.y.axis = {z0.id, z1.id};
+  *load4_op.y.repeats = {s0, s1};
+  *load4_op.y.strides = {s1, One};
+
+  le_op.x1 = load1_op.y;
+  le_op.x2 = load2_op.y;
+  le_op.attr.sched.axis = {z0.id, z1.id};
+  *le_op.y.axis = {z0.id, z1.id};
+  *le_op.y.repeats = {s0, s1};
+  *le_op.y.strides = {s1, One};
+
+  where_op.x1 = le_op.y;
+  where_op.x2 = load3_op.y;
+  where_op.x3 = load4_op.y;
+  where_op.attr.sched.axis = {z0.id, z1.id};
+  *where_op.y.axis = {z0.id, z1.id};
+  *where_op.y.repeats = {s0, s1};
+  *where_op.y.strides = {s1, One};
+
+  store_op.x = le_op.y;  // Compare → Store
+  store_op.ir_attr.SetOffset(ge::Symbol(0));
+  *store_op.y.axis = {z0.id, z1.id};
+  *store_op.y.repeats = {s0, s1};
+  *store_op.y.strides = {s1, One};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load1->outputs[0].attr.vectorized_axis = {z1.id};
+  load1->outputs[0].attr.vectorized_strides = {One};
+
+  auto load2 = graph.FindNode("load2");
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load2->outputs[0].attr.vectorized_axis = {z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+
+  auto le = graph.FindNode("le");
+  le->outputs[0].attr.dtype = ge::DT_UINT8;
+  le->outputs[0].attr.vectorized_axis = {z1.id};
+  le->outputs[0].attr.vectorized_strides = {One};
+
+  auto load3 = graph.FindNode("load3");
+  load3->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load3->outputs[0].attr.vectorized_axis = {z1.id};
+  load3->outputs[0].attr.vectorized_strides = {One};
+
+  auto load4 = graph.FindNode("load4");
+  load4->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load4->outputs[0].attr.vectorized_axis = {z1.id};
+  load4->outputs[0].attr.vectorized_strides = {One};
+
+  auto store = graph.FindNode("store");
+  store->outputs[0].attr.dtype = ge::DT_UINT8;
+
+  // 获取 Le 算子的 AscIrCodegen 实现
+  auto impl = ascgen_utils::GetAscIrCodegenImpl("Le");
+  EXPECT_NE(impl, nullptr);
+
+  // 验证 IsVectorFunctionSupported：Le → Where + Store 应该返回 true
+  bool supported = impl->IsVectorFunctionSupported(*le);
+  EXPECT_TRUE(supported);
+}
+
+TEST(CodegenKernel, IsVectorFunctionSupported_SelectFromLoad) {
+  // 测试 Load 输出连接到 Select（mask_reg 广播场景）
+  ge::AscGraph graph("test_load_to_select");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x1_op("x1", graph);  // mask
+  Data x2_op("x2", graph);  // data
+  Data x3_op("x3", graph);  // data
+  Load load1_op("load1");
+  Load load2_op("load2");
+  Load load3_op("load3");
+  ge::ascir_op::Select select_op("select");
+
+  graph.AddNode(load1_op);
+  graph.AddNode(load2_op);
+  graph.AddNode(load3_op);
+  graph.AddNode(select_op);
+
+  load1_op.x = x1_op.y;
+  load1_op.attr.sched.axis = {z0.id, z1.id};
+  *load1_op.y.axis = {z0.id, z1.id};
+  *load1_op.y.repeats = {s0, s1};
+  *load1_op.y.strides = {s1, One};
+
+  load2_op.x = x2_op.y;
+  load2_op.attr.sched.axis = {z0.id, z1.id};
+  *load2_op.y.axis = {z0.id, z1.id};
+  *load2_op.y.repeats = {s0, s1};
+  *load2_op.y.strides = {s1, One};
+
+  load3_op.x = x3_op.y;
+  load3_op.attr.sched.axis = {z0.id, z1.id};
+  *load3_op.y.axis = {z0.id, z1.id};
+  *load3_op.y.repeats = {s0, s1};
+  *load3_op.y.strides = {s1, One};
+
+  select_op.x1 = load1_op.y;  // mask from Load
+  select_op.x2 = load2_op.y;
+  select_op.x3 = load3_op.y;
+  select_op.attr.sched.axis = {z0.id, z1.id};
+  *select_op.y.axis = {z0.id, z1.id};
+  *select_op.y.repeats = {s0, s1};
+  *select_op.y.strides = {s1, One};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.dtype = ge::DT_UINT8;  // mask dtype
+  load1->outputs[0].attr.vectorized_axis = {z1.id};
+  load1->outputs[0].attr.vectorized_strides = {Zero};  // broadcast
+
+  auto load2 = graph.FindNode("load2");
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load2->outputs[0].attr.vectorized_axis = {z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+
+  auto load3 = graph.FindNode("load3");
+  load3->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load3->outputs[0].attr.vectorized_axis = {z1.id};
+  load3->outputs[0].attr.vectorized_strides = {One};
+
+  auto select = graph.FindNode("select");
+  select->outputs[0].attr.dtype = ge::DT_FLOAT;
+  select->outputs[0].attr.vectorized_axis = {z1.id};
+  select->outputs[0].attr.vectorized_strides = {One};
+
+  // 获取 Select 算子的 AscIrCodegen 实现
+  auto impl = ascgen_utils::GetAscIrCodegenImpl("Select");
+  EXPECT_NE(impl, nullptr);
+
+  // 验证 IsVectorFunctionSupported：Load → Select 应该返回 true
+  bool supported = impl->IsVectorFunctionSupported(*select);
+  EXPECT_TRUE(supported);
+}
 }
 
 class CodegenKernelV2Test : public ::testing::Test {
