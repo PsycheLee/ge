@@ -611,7 +611,7 @@ class CvStreamMergeSolver {
 };
 }  // namespace
 
-CvStreamMerger::CvStreamMerger(CvStreamMergeOptions &options) : options_(options) {}
+CvStreamMerger::CvStreamMerger(CvStreamMergeOptions options) : options_(options) {}
 
 Status CvStreamMerger::Merge(const ComputeGraphPtr &graph,
                              const std::vector<std::vector<NodePtr>> &logical_stream_routes,
