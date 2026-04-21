@@ -109,7 +109,7 @@ compiler/graph/build/
 │   ├── dag_graph.h                      # DAGGraph 类声明
 │   ├── dag_graph.cc                     # DAGGraph 类实现
 │   ├── dag_stream_allocator.h               # minidag::DagStreamAllocator 声明
-│   └── stream_allocator.cc              # minidag::DagStreamAllocator 实现
+│   └── dag_stream_allocator.cc              # minidag::DagStreamAllocator 实现
 │
 ├── memory/                              # 现有目录
 │   └── ...
@@ -627,7 +627,7 @@ TEST(DagStreamAllocatorTest, ByTopological) {
 "graph/build/dag/dag_node.cc"
 "graph/build/dag/dag_edge.cc"
 "graph/build/dag/dag_graph.cc"
-"graph/build/dag/stream_allocator.cc"
+"graph/build/dag/dag_stream_allocator.cc"
 
 # DAG Adapter 层（依赖 GE）
 "graph/build/stream/dag_adapter.cc"

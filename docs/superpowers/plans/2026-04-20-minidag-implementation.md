@@ -918,14 +918,14 @@ git commit -m "feat(minidag): implement dag_graph.cc"
 
 ---
 
-### 任务 11：实现 stream_allocator.cc
+### 任务 11：实现 dag_stream_allocator.cc
 
 **目标：** 实现拓扑序流分配算法和自定义回调
 
 **文件：**
-- 创建：`compiler/graph/build/dag/stream_allocator.cc`
+- 创建：`compiler/graph/build/dag/dag_stream_allocator.cc`
 
-- [ ] **步骤 1：编写 stream_allocator.cc**
+- [ ] **步骤 1：编写 dag_stream_allocator.cc**
 
 ```cpp
 /**
@@ -980,7 +980,7 @@ bool DagStreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node
 - [ ] **步骤 2：验证文件创建**
 
 ```bash
-cat compiler/graph/build/dag/stream_allocator.cc
+cat compiler/graph/build/dag/dag_stream_allocator.cc
 ```
 
 预期：文件内容正确显示
@@ -988,8 +988,8 @@ cat compiler/graph/build/dag/stream_allocator.cc
 - [ ] **步骤 3：Commit**
 
 ```bash
-git add compiler/graph/build/dag/stream_allocator.cc
-git commit -m "feat(minidag): implement stream_allocator.cc"
+git add compiler/graph/build/dag/dag_stream_allocator.cc
+git commit -m "feat(minidag): implement dag_stream_allocator.cc"
 ```
 
 ---
@@ -1167,7 +1167,7 @@ git commit -m "feat(minidag): implement dag_adapter.cc"
     "graph/build/dag/dag_node.cc"
     "graph/build/dag/dag_edge.cc"
     "graph/build/dag/dag_graph.cc"
-    "graph/build/dag/stream_allocator.cc"
+    "graph/build/dag/dag_stream_allocator.cc"
     "graph/build/stream/dag_adapter.cc"
 ```
 
@@ -1509,7 +1509,7 @@ git commit -m "feat(minidag): complete MiniDAG MVP implementation"
 - ✓ dag_edge.cc（任务8）
 - ✓ dag_node.cc（任务9）
 - ✓ dag_graph.cc（任务10）
-- ✓ stream_allocator.cc（任务11）
+- ✓ dag_stream_allocator.cc（任务11）
 - ✓ dag_adapter.cc（任务12）
 - ✓ CMake配置（任务13）
 - ✓ UT测试（任务14）
@@ -1520,7 +1520,7 @@ git commit -m "feat(minidag): complete MiniDAG MVP implementation"
 
 **3. 类型一致性：**
 - `graphStatus` 在 dag_types.h 定义，在 dag_graph.h 使用
-- `INVALID_STREAM_ID` 在 dag_types.h 定义，在 dag_node.h/stream_allocator.cc/dag_adapter.cc 使用
+- `INVALID_STREAM_ID` 在 dag_types.h 定义，在 dag_node.h/dag_stream_allocator.cc/dag_adapter.cc 使用
 - `DAGEdge` 在 dag_edge.h 定义，在 dag_node.h 使用
 - `DAGNode` 在 dag_node.h 定义，在 dag_edge.h（前置声明）、dag_graph.h、dag_stream_allocator.h 使用
 - `DAGGraph` 在 dag_graph.h 定义，在 dag_stream_allocator.h、dag_adapter.h 使用

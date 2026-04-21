@@ -445,7 +445,7 @@ enum class CustomPassStage {
 
 **回复**:
 
-**GE 机制验证**（stream_allocator.cc:38-39）：
+**GE 机制验证**（dag_stream_allocator.cc:38-39）：
 ```cpp
 const char *const kSend = "SendTo";
 const char *const kRecv = "RecvFrom";
@@ -566,5 +566,5 @@ void DagStreamAllocator::ByTopological(DAGGraph& graph, int32_t max_streams) {
 | 5 | op_desc.h | 256-260 |
 | 6 | graph_utils.cc | 84 |
 | 15 | stream_utils.cc | 187-191 |
-| 14 | stream_allocator.cc | 38-39 |
+| 14 | dag_stream_allocator.cc | 38-39 |
 | 13 | pass_analysis.md | 247 |
