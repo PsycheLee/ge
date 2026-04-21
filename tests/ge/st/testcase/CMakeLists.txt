@@ -175,6 +175,7 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/ge/st/testcase/dump/static_shape/static_shape_dump_test.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/graph/optimize/graph_lint_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/common_setup.cc"
+        "${AIR_CODE_DIR}/tests/ge/common/operator_factory_registry_guard.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/jit_execution/jit_share_graph.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/graph/common/ge_utils_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_unittest.cc"

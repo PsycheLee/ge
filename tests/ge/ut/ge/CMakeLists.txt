@@ -1223,6 +1223,7 @@ add_executable(ut_jit_execution
         ${JIT_EXECUTION_SRC_FILES}
         ${JIT_EXECUTION_TEST_FILES}
         ${JIT_EXECUTION_UTIL_SRC_FILES}
+        "${AIR_CODE_DIR}/tests/ge/common/operator_factory_registry_guard.cc"
         "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/test.cc"
         "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"

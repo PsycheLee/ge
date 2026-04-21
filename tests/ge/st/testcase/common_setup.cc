@@ -10,6 +10,4 @@
 
 #include "common_setup.h"
 namespace ge {
-std::shared_ptr<std::map<std::string, ge::OpCreatorV2>> CommonSetupUtil::backup_operator_creators_v2_;
-std::shared_ptr<std::map<std::string, OpCreator>> CommonSetupUtil::backup_operator_creators_;
 }

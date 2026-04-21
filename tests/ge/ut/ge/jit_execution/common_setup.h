@@ -18,6 +18,7 @@
 #include "ge/framework/common/taskdown_common.h"
 #include "common/env_path.h"
 #include "graph/operator_factory_impl.h"
+#include "tests/ge/common/operator_factory_registry_guard.h"
 #include "graph/utils/op_desc_utils.h"
 #include "faker/space_registry_faker.h"
 #include "jit_share_graph.h"
@@ -237,8 +238,7 @@ class FakeAiCoreOpsKernelBuilder : public FakeOpsKernelBuilder {
 } // namespace
 struct CommonSetupUtil {
   static void inline CommonSetup() {
-    backup_operator_creators_v2_ = ge::OperatorFactoryImpl::operator_creators_v2_;
-    backup_operator_creators_ = ge::OperatorFactoryImpl::operator_creators_;
+    OperatorFactoryRegistryGuard::Save();
 
     // 2. fake engine and ops
     auto fe_optimizer = MakeShared<FakeAiCoreEngineOptimizer>();
@@ -293,12 +293,8 @@ struct CommonSetupUtil {
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("LD_LIBRARY_PATH");
     unsetenv("AUTOFUSE_FLAGS");
-    ge::OperatorFactoryImpl::operator_creators_v2_ = std::move(backup_operator_creators_v2_);
-    ge::OperatorFactoryImpl::operator_creators_ = std::move(backup_operator_creators_);
+    OperatorFactoryRegistryGuard::Restore();
   }
- private:
-  static std::shared_ptr<std::map<std::string, ge::OpCreatorV2>> backup_operator_creators_v2_;
-  static std::shared_ptr<std::map<std::string, OpCreator>> backup_operator_creators_;
 };
 }
 
