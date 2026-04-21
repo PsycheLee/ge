@@ -432,35 +432,56 @@ class CIAnalyzer:
                 max_val = max(durations)
                 min_val = min(durations)
                 
-                # 时间段分析
-                time_slots = {"0-5分钟": 0, "5-10分钟": 0, "10-15分钟": 0, "15-20分钟": 0, ">20分钟": 0}
-                for d in durations:
-                    if d < 5:
-                        time_slots["0-5分钟"] += 1
-                    elif d < 10:
-                        time_slots["5-10分钟"] += 1
-                    elif d < 15:
-                        time_slots["10-15分钟"] += 1
-                    elif d < 20:
-                        time_slots["15-20分钟"] += 1
-                    else:
-                        time_slots[">20分钟"] += 1
+                # 取最长耗时的3个PR分析提交时间点
+                top3_records = sorted(max_records, key=lambda x: x[1], reverse=True)[:3]
                 
-                main_time_slot = max(time_slots, key=time_slots.get)
+                # PR提交时间段分析（0-6点、6-12点、12-18点、18-24点）
+                submit_time_slots = {"凌晨(0-6点)": 0, "上午(6-12点)": 0, "下午(12-18点)": 0, "晚上(18-24点)": 0}
+                top3_times = []
+                
+                for r in top3_records:
+                    created_at = r[5]  # created_at字段
+                    if created_at:
+                        try:
+                            hour = int(created_at[11:13])
+                            top3_times.append(created_at[:16].replace('T', ' '))
+                            if hour < 6:
+                                submit_time_slots["凌晨(0-6点)"] += 1
+                            elif hour < 12:
+                                submit_time_slots["上午(6-12点)"] += 1
+                            elif hour < 18:
+                                submit_time_slots["下午(12-18点)"] += 1
+                            else:
+                                submit_time_slots["晚上(18-24点)"] += 1
+                        except:
+                            pass
+                
+                main_submit_slot = max(submit_time_slots, key=submit_time_slots.get)
                 
                 report_lines.extend([
-                f"- 平均耗时: **{avg:.1f}分钟**",
-                f"- 最长耗时: **{max_val:.1f}分钟**",
-                f"- 最短耗时: **{min_val:.1f}分钟**",
-                f"- 耗时最长时间段: **{main_time_slot}**（{time_slots[main_time_slot]}个PR）",
-                "",
-                "**时间段分布**:",
-                ""
-            ])
-            
-            for slot, count in time_slots.items():
-                if count > 0:
-                    report_lines.append(f"- {slot}: {count}个PR")
+                    f"- 平均耗时: **{avg:.1f}分钟**",
+                    f"- 最长耗时: **{max_val:.1f}分钟**",
+                    f"- 最短耗时: **{min_val:.1f}分钟**",
+                    "",
+                    "## 最长耗时3个PR提交时间分析",
+                    ""
+                ])
+                
+                if top3_times:
+                    report_lines.append("**最长耗时3个PR提交时间点**:")
+                    for t in top3_times:
+                        report_lines.append(f"- {t}")
+                    report_lines.extend([
+                        "",
+                        f"- 提交时间集中在: **{main_submit_slot}**",
+                        "",
+                        "**时间段分布**:",
+                        ""
+                    ])
+                    
+                    for slot, count in submit_time_slots.items():
+                        if count > 0:
+                            report_lines.append(f"- {slot}: {count}个PR")
         
         return "\n".join(report_lines)
     
