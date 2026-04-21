@@ -51,6 +51,7 @@ class CIAnalyzer:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 pr_number INTEGER,
                 ci_name TEXT,
+                category TEXT,
                 stage_name TEXT,
                 duration_seconds REAL,
                 start_time TIMESTAMP,
@@ -58,6 +59,10 @@ class CIAnalyzer:
                 fetch_time TIMESTAMP,
                 FOREIGN KEY (pr_number) REFERENCES pr_records(pr_number)
             )
+        """)
+        
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_ci_category ON ci_metrics(category)
         """)
         
         conn.commit()
@@ -91,6 +96,8 @@ class CIAnalyzer:
             
             tasks = re.findall(r"<td><strong>([^<]+)</strong></td>", body)
             
+            ci_category = self._get_ci_category(tasks)
+            
             end_time_match = re.search(r"\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] .*CI执行结束", body)
             end_time_str = end_time_match.group(1) if end_time_match else None
             
@@ -106,6 +113,7 @@ class CIAnalyzer:
                     ci_data.append({
                         'ci_name': ci_name,
                         'tasks': tasks,
+                        'category': ci_category,
                         'start_time': start_time.isoformat(),
                         'end_time': end_time.isoformat(),
                         'duration_seconds': duration_seconds
@@ -114,6 +122,22 @@ class CIAnalyzer:
                     logger.warning(f"解析时间失败: {e}")
         
         return ci_data
+    
+    def _get_ci_category(self, tasks: List[str]) -> str:
+        """根据任务列表判断CI类别"""
+        categories = []
+        
+        for task in tasks:
+            if 'Smoke' in task:
+                categories.append('Smoke')
+            elif 'Test' in task or 'UT_' in task or 'ST_' in task:
+                categories.append('Test')
+            elif 'codecheck' in task:
+                categories.append('codecheck')
+        
+        if categories:
+            return ','.join(sorted(set(categories)))
+        return 'Other'
     
     def wait_for_ci_links(self, pr_number: int, max_wait_minutes: int = 30, interval: int = 60) -> List[Dict]:
         """等待CI执行完成并获取数据"""
@@ -127,7 +151,7 @@ class CIAnalyzer:
             if ci_data:
                 logger.info(f"获取到CI数据: {len(ci_data)}个")
                 for ci in ci_data:
-                    logger.info(f"  - {ci['ci_name']}: {ci['duration_seconds']/60:.1f}分钟, 任务: {len(ci['tasks'])}个")
+                    logger.info(f"  - {ci['ci_name']}: {ci['duration_seconds']/60:.1f}分钟, 类别: {ci['category']}, 任务: {len(ci['tasks'])}个")
                 return ci_data
             
             logger.info(f"等待CI执行完成... ({waited}/{max_wait_seconds}秒)")
@@ -163,18 +187,18 @@ class CIAnalyzer:
         for ci in ci_data:
             cursor.execute("""
                 INSERT INTO ci_metrics
-                (pr_number, ci_name, stage_name, duration_seconds, start_time, end_time, fetch_time)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (pr_number, ci['ci_name'], 'total', ci['duration_seconds'], 
+                (pr_number, ci_name, category, stage_name, duration_seconds, start_time, end_time, fetch_time)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (pr_number, ci['ci_name'], ci['category'], 'total', ci['duration_seconds'], 
                   ci['start_time'], ci['end_time'], datetime.now().isoformat()))
             
             for task in ci['tasks']:
                 if any(stage in task for stage in self.TARGET_STAGES):
                     cursor.execute("""
                         INSERT INTO ci_metrics
-                        (pr_number, ci_name, stage_name, duration_seconds, fetch_time)
-                        VALUES (?, ?, ?, ?, ?)
-                    """, (pr_number, ci['ci_name'], task, 0, datetime.now().isoformat()))
+                        (pr_number, ci_name, category, stage_name, duration_seconds, fetch_time)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    """, (pr_number, ci['ci_name'], ci['category'], task, 0, datetime.now().isoformat()))
         
         conn.commit()
         conn.close()
@@ -331,6 +355,7 @@ class CIAnalyzer:
             SELECT pr.pr_number, 
                    MAX(cm.duration_seconds) as max_duration,
                    cm.ci_name,
+                   cm.category,
                    pr.created_at
             FROM pr_records pr
             JOIN ci_metrics cm ON pr.pr_number = cm.pr_number
@@ -350,18 +375,18 @@ class CIAnalyzer:
             "",
             "## 所有PR最长CI耗时",
             "",
-            "| PR编号 | PR链接 | 最长CI耗时 | CI名称 | 采集时间 |",
-            "|--------|--------|------------|--------|----------|"
+            "| PR编号 | PR链接 | 类别 | 最长CI耗时 | CI名称 |",
+            "|--------|--------|------|------------|--------|"
         ]
         
-        for pr_number, duration, ci_name, created_at in records:
+        for pr_number, duration, ci_name, category, created_at in records:
             pr_url = f"https://gitcode.com/cann/ge/merge_requests/{pr_number}"
             ci_short = ci_name[:16] if ci_name else ""
             duration_min = duration / 60 if duration else 0
-            created_short = created_at[:16] if created_at else ""
+            category_str = category or "Other"
             
             report_lines.append(
-                f"| #{pr_number} | [链接]({pr_url}) | {duration_min:.1f}分钟 | `{ci_short}` | {created_short} |"
+                f"| #{pr_number} | [链接]({pr_url}) | {category_str} | {duration_min:.1f}分钟 | `{ci_short}` |"
             )
         
         if len(records) >= 2:
