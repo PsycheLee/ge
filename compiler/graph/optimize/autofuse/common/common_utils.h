@@ -236,6 +236,7 @@ namespace ascgen_utils {
   bool IsConv2DGraphType(const ascir::ImplGraph &impl_graph);
   bool IsConv2DTypeWithBias(const ascir::ImplGraph &impl_graph);
   bool IsConv2DTypeWithOffsetW(const ascir::ImplGraph &impl_graph);
+  ge::Status DtypeName(ge::DataType dtype, std::string &dtype_name);
 }  // namespace ascgen_utils
 
 #endif

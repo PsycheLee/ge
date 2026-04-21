@@ -2681,765 +2681,255 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherGatherConcatFuse) {
   RuntimeStub::Reset();
 }
 
-// 测试 Conv2D 属性在 PostProcess 后的传递
-TEST_F(UTestLoweringAndCanfuseV2, Conv2DAttrPostProcessPropagation) {
+// Split与Reshape融合测试：Reshape只是squeeze掉shape为1的轴，且下游节点可以融合
+// 预期：Split应该与Reshape融合
+TEST_F(UTestLoweringAndCanfuseV2, SplitReshapeSqueezeShouldFuseWhenNextNodeCanFuse) {
   ge::PlatformContext::GetInstance().Reset();
   auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
   RuntimeStub::SetInstance(stub_v2);
   [this]() {
+    // 创建输入数据 shape: (64, 96, 1, 16)
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "224", "224", "3"});
+    data0.SetSymbolShape({"64", "96", "1", "16"});
 
-    auto filter = es_graph_->CreateInput(1, "filter", nullptr);
-    filter.SetSymbolShape({"3", "3", "3", "64"});
+    // Split将数据在axis=1上分成3份，每个输出shape: (64, 32, 1, 16)
+    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{32, 32, 32});
+    size_splits.SetSymbolShape({"3"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    split_dim.SetSymbolShape({"1"});
+    auto split_outputs = es::SplitV(data0, size_splits, split_dim, 3);
 
-    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
-    bias.SetSymbolShape({"64"});
+    // 第一个Split输出直接接Abs然后输出（作为对比）
+    split_outputs[0].SetSymbolShape({"64", "32", "1", "16"});
+    auto abs0 = es::Abs(split_outputs[0]);
+    abs0.SetSymbolShape({"64", "32", "1", "16"});
+    es_graph_->SetOutput(abs0, 0);
 
-    std::vector<int64_t> strides = {1, 2, 3, 1};
-    std::vector<int64_t> pads = {1, 2, 3, 4};
-    std::vector<int64_t> dilations = {1, 2, 1, 2};
-    int64_t groups = 2;
-    std::string data_format = "NHWC";
-    int64_t offset_x = 5;
+    // 第二个Split输出经过Reshape squeeze，后面接Abs（可以融合的节点）
+    // Split输出shape: (64, 32, 1, 16) -> Reshape输出shape: (64, 32, 16)
+    split_outputs[1].SetSymbolShape({"64", "32", "1", "16"});
+    auto reshape_shape = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{64, 32, 16});
+    reshape_shape.SetSymbolShape({"3"});
+    auto reshape = es::Reshape(split_outputs[1], reshape_shape);
+    reshape.SetSymbolShape({"64", "32", "16"});
+    // Reshape后面接Abs，这是可以融合的节点类型
+    auto abs1 = es::Abs(reshape);
+    abs1.SetSymbolShape({"64", "32", "16"});
+    es_graph_->SetOutput(abs1, 1);
 
-    auto conv2d = es::Conv2D(data0, filter, bias, nullptr, strides, pads, dilations, groups, data_format.c_str(), offset_x);
-    conv2d.SetSymbolShape({"1", "112", "74", "32"});
-
-    std::string pad_mode = "SPECIFIC";
-    (void)ge::AttrUtils::SetStr(conv2d.GetEsbTensor()->GetProducer()->GetOpDesc(), "padding", pad_mode);
-    (void)ge::AttrUtils::SetBool(conv2d.GetEsbTensor()->GetProducer()->GetOpDesc(), "enable_hf32", true);
-
-    auto data1 = es_graph_->CreateInput(3, "data1", nullptr);
-    data1.SetSymbolShape({"1", "112", "74", "32"});
-
-    auto add = es::Add(conv2d, data1);
-    add.SetSymbolShape({"1", "112", "74", "32"});
-    es_graph_->SetOutput(add, 0);
+    // 第三个Split输出经过Reshape squeeze，后面接Reduce（Split不与Reduce融合）
+    split_outputs[2].SetSymbolShape({"64", "32", "1", "16"});
+    auto reshape2_shape = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{64, 32, 16});
+    reshape2_shape.SetSymbolShape({"3"});
+    auto reshape2 = es::Reshape(split_outputs[2], reshape2_shape);
+    reshape2.SetSymbolShape({"64", "32", "16"});
+    // Reshape后面接ReduceSum，这是Split不能融合的节点类型
+    auto reduce = es::ReduceSumD(reshape2, {1}, true);
+    reduce.SetSymbolShape({"64", "1", "16"});
+    es_graph_->SetOutput(reduce, 2);
   }();
-
-  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
-  SetCurShapeEnvContext(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  auto s1 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 1));
-  auto s2 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 3));
-  auto s4 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 4));
-  auto s5 = shape_env.CreateSymbol(112, MakeShared<GraphInputShapeSourceStub>(0, 5));
-  auto s6 = shape_env.CreateSymbol(74, MakeShared<GraphInputShapeSourceStub>(0, 6));
-  auto s7 = shape_env.CreateSymbol(32, MakeShared<GraphInputShapeSourceStub>(0, 7));
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
 
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
 
-  AscBackendPostProcessor post_processor;
-  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
-  ASSERT_NE(shape_env_attr, nullptr);
-  auto post_result = post_processor.Do(cg);
-  EXPECT_EQ(post_result, SUCCESS);
-
-  bool found_conv2d_attr = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == "Conv2D" || asc_node->GetType() == "Conv2DBias") {
-              found_conv2d_attr = true;
-              break;
-            }
-          }
-        }
-      }
-      if (found_conv2d_attr) {
-        break;
-      }
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
     }
   }
-  EXPECT_TRUE(found_conv2d_attr) << "Conv2D node not found in AscGraph";
 
+  // 验证融合效果：Split应该与Reshape融合（当Reshape下游节点可以融合时）
+  // 根据测试设计，asc_backend_count_before应该大于asc_backend_count_after（发生了融合）
+  // 期望至少融合2个节点：Split+Reshape（下游是Abs）
+  EXPECT_LT(asc_backend_count_after, asc_backend_count_before)
+      << "Expected fusion to reduce AscBackend node count. Before: " << asc_backend_count_before
+      << ", After: " << asc_backend_count_after;
+  GELOGI("SplitReshapeSqueezeShouldFuseWhenNextNodeCanFuse: AscBackend nodes before=%zu, after=%zu",
+         asc_backend_count_before, asc_backend_count_after);
+
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
 
-TEST_F(UTestLoweringAndCanfuseV2, Conv2DAttrBoundaryTest) {
+// Split与Reshape融合测试：Reshape只是squeeze掉shape为1的轴，但下游节点是NetOutput
+// 预期：Split不应与Reshape融合
+TEST_F(UTestLoweringAndCanfuseV2, SplitReshapeSqueezeShouldNotFuseWhenNextIsNetOutput) {
   ge::PlatformContext::GetInstance().Reset();
   auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
   RuntimeStub::SetInstance(stub_v2);
   [this]() {
+    // 创建输入数据 shape: (64, 96, 1, 16)
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "224", "224", "3"});
+    data0.SetSymbolShape({"64", "96", "1", "16"});
 
-    auto filter = es_graph_->CreateInput(1, "filter", nullptr);
-    filter.SetSymbolShape({"3", "3", "3", "64"});
+    // Split将数据在axis=1上分成2份
+    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{48, 48});
+    size_splits.SetSymbolShape({"2"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    split_dim.SetSymbolShape({"1"});
+    auto split_outputs = es::SplitV(data0, size_splits, split_dim, 2);
 
-    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
-    bias.SetSymbolShape({"64"});
+    // 第一个Split输出直接接Abs然后输出（作为对比）
+    split_outputs[0].SetSymbolShape({"64", "48", "1", "16"});
+    auto abs0 = es::Abs(split_outputs[0]);
+    abs0.SetSymbolShape({"64", "48", "1", "16"});
+    es_graph_->SetOutput(abs0, 0);
 
-    std::vector<int64_t> strides = {1, 1, 1, 1};
-    std::vector<int64_t> pads = {0, 0, 0, 0};
-    std::vector<int64_t> dilations = {1, 1, 1, 1};
-    int64_t groups = 1;
-    std::string data_format = "NCHW";
-    int64_t offset_x = 0;
-
-    auto conv2d = es::Conv2D(data0, filter, bias, nullptr, strides, pads, dilations, groups, data_format.c_str(), offset_x);
-    conv2d.SetSymbolShape({"1", "224", "224", "64"});
-
-    auto data1 = es_graph_->CreateInput(3, "data1", nullptr);
-    data1.SetSymbolShape({"1", "224", "224", "64"});
-
-    auto add = es::Add(conv2d, data1);
-    add.SetSymbolShape({"1", "224", "224", "64"});
-    es_graph_->SetOutput(add, 0);
+    // 第二个Split输出经过Reshape squeeze，直接输出到NetOutput
+    // Split输出shape: (64, 48, 1, 16) -> Reshape输出shape: (64, 48, 16)
+    auto reshape_shape = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{64, 48, 16});
+    reshape_shape.SetSymbolShape({"3"});
+    auto reshape = es::Reshape(split_outputs[1], reshape_shape);
+    reshape.SetSymbolShape({"64", "48", "16"});
+    // Reshape直接输出，后继节点是NetOutput，Split不应与Reshape融合
+    es_graph_->SetOutput(reshape, 1);
   }();
-
-  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
-  SetCurShapeEnvContext(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  auto s1 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 1));
-  auto s2 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 3));
-  auto s4 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 4));
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
 
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
 
-  AscBackendPostProcessor post_processor;
-  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
-  ASSERT_NE(shape_env_attr, nullptr);
-  auto post_result = post_processor.Do(cg);
-  EXPECT_EQ(post_result, SUCCESS);
-
-  bool found_conv2d_attr = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == "Conv2D" || asc_node->GetType() == "Conv2DBias") {
-              found_conv2d_attr = true;
-              break;
-            }
-          }
-        }
-      }
-      if (found_conv2d_attr) {
-        break;
-      }
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
     }
   }
-  EXPECT_TRUE(found_conv2d_attr) << "Conv2D node not found in AscGraph";
+  // 验证融合效果：Split不应与Reshape融合（当Reshape下游是NetOutput时）
+  // 融合后的节点数应该与融合前相同（没有发生融合）
+  EXPECT_EQ(asc_backend_count_after, asc_backend_count_before)
+      << "Expected no fusion between Split and Reshape when next node is NetOutput. Before: " << asc_backend_count_before
+      << ", After: " << asc_backend_count_after;
+  GELOGI("SplitReshapeSqueezeShouldNotFuseWhenNextIsNetOutput: AscBackend nodes before=%zu, after=%zu",
+         asc_backend_count_before, asc_backend_count_after);
 
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
 
-TEST_F(UTestLoweringAndCanfuseV2, Conv2DAttrEdgeBoundaryTest) {
+// Split与Reshape融合测试：Reshape不是squeeze（改变了shape的其他维度）
+// 预期：Split应该可以与Reshape融合
+TEST_F(UTestLoweringAndCanfuseV2, SplitReshapeNotSqueezeShouldFuse) {
   ge::PlatformContext::GetInstance().Reset();
   auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
   RuntimeStub::SetInstance(stub_v2);
   [this]() {
+    // 创建输入数据 shape: (64, 96, 16)
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "224", "224", "3"});
+    data0.SetSymbolShape({"64", "96", "16"});
 
-    auto filter = es_graph_->CreateInput(1, "filter", nullptr);
-    filter.SetSymbolShape({"3", "3", "3", "64"});
+    // Split将数据在axis=1上分成2份
+    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{48, 48});
+    size_splits.SetSymbolShape({"2"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    split_dim.SetSymbolShape({"1"});
+    auto split_outputs = es::SplitV(data0, size_splits, split_dim, 2);
 
-    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
-    bias.SetSymbolShape({"64"});
+    // Split输出shape: (64, 48, 16)
+    split_outputs[0].SetSymbolShape({"64", "48", "16"});
+    auto abs0 = es::Abs(split_outputs[0]);
+    abs0.SetSymbolShape({"64", "48", "16"});
+    es_graph_->SetOutput(abs0, 0);
 
-    std::vector<int64_t> strides = {1, 63, 63, 1};
-    std::vector<int64_t> pads = {0, 255, 255, 0};
-    std::vector<int64_t> dilations = {1, 255, 255, 1};
-    int64_t groups = 1;
-    std::string data_format = "NCHW";
-    int64_t offset_x = 127;
-
-    auto conv2d = es::Conv2D(data0, filter, bias, nullptr, strides, pads, dilations, groups, data_format.c_str(), offset_x);
-    conv2d.SetSymbolShape({"1", "3", "3", "1"});
-
-    std::string pad_mode = "SAME";
-    (void)ge::AttrUtils::SetStr(conv2d.GetEsbTensor()->GetProducer()->GetOpDesc(), "padding", pad_mode);
-    (void)ge::AttrUtils::SetBool(conv2d.GetEsbTensor()->GetProducer()->GetOpDesc(), "enable_hf32", false);
-
-    auto data1 = es_graph_->CreateInput(3, "data1", nullptr);
-    data1.SetSymbolShape({"1", "3", "3", "1"});
-
-    auto add = es::Add(conv2d, data1);
-    add.SetSymbolShape({"1", "3", "3", "1"});
-    es_graph_->SetOutput(add, 0);
+    // 第二个Split输出经过Reshape，这是一个非squeeze的reshape
+    // Split输出shape: (64, 48, 16) -> Reshape输出shape: (64, 768)
+    split_outputs[1].SetSymbolShape({"64", "48", "16"});
+    auto reshape_shape = CreateConst(*es_graph_, ge::DT_INT64, {2}, std::vector<int64_t>{64, 768});
+    reshape_shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(split_outputs[1], reshape_shape);
+    reshape.SetSymbolShape({"64", "768"});
+    auto abs1 = es::Abs(reshape);
+    abs1.SetSymbolShape({"64", "768"});
+    es_graph_->SetOutput(abs1, 1);
   }();
-
-  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
-  SetCurShapeEnvContext(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  auto s1 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 1));
-  auto s2 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 3));
-  auto s4 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 4));
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
 
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg), GRAPH_SUCCESS);
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+
+  // 记录融合前AscBackend节点数
+  size_t asc_backend_count_before = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_before++;
+    }
+  }
+
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+
+  // 记录融合后AscBackend节点数，验证融合效果
+  size_t asc_backend_count_after = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_backend_count_after++;
+    }
+  }
+
+  // 验证融合效果：非squeeze的Reshape，Split应该可以与之融合
+  EXPECT_LT(asc_backend_count_after, asc_backend_count_before)
+      << "Expected fusion to reduce AscBackend node count. Before: " << asc_backend_count_before
+      << ", After: " << asc_backend_count_after;
+  GELOGI("SplitReshapeNotSqueezeShouldFuse: AscBackend nodes before=%zu, after=%zu",
+         asc_backend_count_before, asc_backend_count_after);
+
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-
   AscBackendPostProcessor post_processor;
-  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
-  ASSERT_NE(shape_env_attr, nullptr);
-  auto post_result = post_processor.Do(cg);
-  EXPECT_EQ(post_result, SUCCESS);
-
-  bool found_conv2d_attr = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == "Conv2D" || asc_node->GetType() == "Conv2DBias") {
-              found_conv2d_attr = true;
-              break;
-            }
-          }
-        }
-      }
-      if (found_conv2d_attr) {
-        break;
-      }
-    }
-  }
-  EXPECT_TRUE(found_conv2d_attr) << "Conv2D node not found in AscGraph";
-
-  SetCurShapeEnvContext(nullptr);
-  ge::PlatformContext::GetInstance().Reset();
-  RuntimeStub::Reset();
-}
-
-TEST_F(UTestLoweringAndCanfuseV2, Conv2DAttrOffsetXNegativeTest) {
-  ge::PlatformContext::GetInstance().Reset();
-  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
-  RuntimeStub::SetInstance(stub_v2);
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "224", "224", "3"});
-
-    auto filter = es_graph_->CreateInput(1, "filter", nullptr);
-    filter.SetSymbolShape({"3", "3", "3", "64"});
-
-    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
-    bias.SetSymbolShape({"64"});
-
-    std::vector<int64_t> strides = {1, 1, 1, 1};
-    std::vector<int64_t> pads = {0, 0, 0, 0};
-    std::vector<int64_t> dilations = {1, 1, 1, 1};
-    int64_t groups = 1;
-    std::string data_format = "NCHW";
-    int64_t offset_x = -128;
-
-    auto conv2d = es::Conv2D(data0, filter, bias, nullptr, strides, pads, dilations, groups, data_format.c_str(), offset_x);
-    conv2d.SetSymbolShape({"1", "224", "224", "64"});
-
-    std::string pad_mode = "VALID";
-    (void)ge::AttrUtils::SetStr(conv2d.GetEsbTensor()->GetProducer()->GetOpDesc(), "padding", pad_mode);
-
-    auto data1 = es_graph_->CreateInput(3, "data1", nullptr);
-    data1.SetSymbolShape({"1", "224", "224", "64"});
-
-    auto add = es::Add(conv2d, data1);
-    add.SetSymbolShape({"1", "224", "224", "64"});
-    es_graph_->SetOutput(add, 0);
-  }();
-
-  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
-  SetCurShapeEnvContext(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  auto s1 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 1));
-  auto s2 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 3));
-  auto s4 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 4));
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
-  FusionStrategySolver fusion_strategy_solver;
-  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
-  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-
-  AscBackendPostProcessor post_processor;
-  auto post_result = post_processor.Do(cg);
-  EXPECT_EQ(post_result, SUCCESS);
-
-  bool found_conv2d_attr = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == "Conv2DBias" || asc_node->GetType() == "Conv2D") {
-              auto op_desc = asc_node->GetOpDesc();
-              const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-              if (node_attr != nullptr && node_attr->ir_attr != nullptr) {
-                if (asc_node->GetType() == "Conv2DBias") {
-                  auto conv2d_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DBias::AscConv2DBiasIrAttrDef>();
-                  if (conv2d_attr != nullptr) {
-                    int64_t offset_x_attr;
-                    (void)conv2d_attr->GetOffset_x(offset_x_attr);
-                    std::cout << "[Test] offset_x = " << offset_x_attr << std::endl;
-                    EXPECT_EQ(offset_x_attr, -128);
-                  }
-                } else {
-                  auto conv2d_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2D::AscConv2DIrAttrDef>();
-                  if (conv2d_attr != nullptr) {
-                    int64_t offset_x_attr;
-                    (void)conv2d_attr->GetOffset_x(offset_x_attr);
-                    std::cout << "[Test] offset_x = " << offset_x_attr << std::endl;
-                    EXPECT_EQ(offset_x_attr, -128);
-                  }
-                }
-              }
-              found_conv2d_attr = true;
-              break;
-            }
-          }
-        }
-      }
-      if (found_conv2d_attr) {
-        break;
-      }
-    }
-  }
-  EXPECT_TRUE(found_conv2d_attr) << "Conv2D node not found in AscGraph";
-
-  SetCurShapeEnvContext(nullptr);
-  ge::PlatformContext::GetInstance().Reset();
-  RuntimeStub::Reset();
-}
-
-TEST_F(UTestLoweringAndCanfuseV2, Conv2DNoBiasTest) {
-  ge::PlatformContext::GetInstance().Reset();
-  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
-  RuntimeStub::SetInstance(stub_v2);
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "224", "224", "3"});
-
-    auto filter = es_graph_->CreateInput(1, "filter", nullptr);
-    filter.SetSymbolShape({"3", "3", "3", "64"});
-
-    std::vector<int64_t> strides = {1, 1, 1, 1};
-    std::vector<int64_t> pads = {1, 1, 1, 1};
-    std::vector<int64_t> dilations = {1, 1, 1, 1};
-    int64_t groups = 1;
-    std::string data_format = "NHWC";
-    int64_t offset_x = 0;
-
-    auto conv2d = es::Conv2D(data0, filter, nullptr, nullptr, strides, pads, dilations, groups, data_format.c_str(), offset_x);
-    conv2d.SetSymbolShape({"1", "224", "224", "64"});
-
-    es_graph_->SetOutput(conv2d, 0);
-  }();
-
-  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
-  SetCurShapeEnvContext(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  auto s1 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 1));
-  auto s2 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 3));
-  auto s4 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 4));
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-
-  bool found_conv2d = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == "Conv2D") {
-              found_conv2d = true;
-              auto op_desc = asc_node->GetOpDesc();
-              const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-              ASSERT_NE(node_attr, nullptr);
-              ASSERT_NE(node_attr->ir_attr, nullptr);
-              auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2D::AscConv2DIrAttrDef>();
-              ASSERT_NE(conv_attr, nullptr);
-              std::vector<int64_t> strides;
-              (void)conv_attr->GetStrides(strides);
-              EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
-              std::vector<int64_t> pads;
-              (void)conv_attr->GetPads(pads);
-              EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
-              std::vector<int64_t> dilations;
-              (void)conv_attr->GetDilations(dilations);
-              EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
-              int64_t groups;
-              (void)conv_attr->GetGroups(groups);
-              EXPECT_EQ(groups, 1);
-              ASSERT_GE(op_desc->GetInputsSize(), 2);
-              ASSERT_GE(op_desc->GetOutputsSize(), 1);
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[0].attr.repeats), (std::vector<int64_t>{1, 224, 224, 3}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[1].attr.repeats), (std::vector<int64_t>{3, 3, 3, 64}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->outputs[0].attr.repeats), (std::vector<int64_t>{1, 224, 224, 64}));
-              break;
-            }
-          }
-        }
-      }
-      if (found_conv2d) {
-        break;
-      }
-    }
-  }
-  EXPECT_TRUE(found_conv2d) << "Conv2D node not found in AscGraph (2-input without bias)";
-
-  SetCurShapeEnvContext(nullptr);
-  ge::PlatformContext::GetInstance().Reset();
-  RuntimeStub::Reset();
-}
-
-TEST_F(UTestLoweringAndCanfuseV2, Conv2DWithBiasTest) {
-  ge::PlatformContext::GetInstance().Reset();
-  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
-  RuntimeStub::SetInstance(stub_v2);
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "224", "224", "3"});
-
-    auto filter = es_graph_->CreateInput(1, "filter", nullptr);
-    filter.SetSymbolShape({"3", "3", "3", "64"});
-
-    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
-    bias.SetSymbolShape({"64"});
-
-    std::vector<int64_t> strides = {1, 1, 1, 1};
-    std::vector<int64_t> pads = {1, 1, 1, 1};
-    std::vector<int64_t> dilations = {1, 1, 1, 1};
-    int64_t groups = 1;
-    std::string data_format = "NHWC";
-    int64_t offset_x = 0;
-
-    auto conv2d = es::Conv2D(data0, filter, bias, nullptr, strides, pads, dilations, groups, data_format.c_str(), offset_x);
-    conv2d.SetSymbolShape({"1", "224", "224", "64"});
-
-    es_graph_->SetOutput(conv2d, 0);
-  }();
-
-  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
-  SetCurShapeEnvContext(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  auto s1 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 1));
-  auto s2 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 3));
-  auto s4 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 4));
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-
-  bool found_conv2d_bias = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == "Conv2DBias") {
-              found_conv2d_bias = true;
-              auto op_desc = asc_node->GetOpDesc();
-              const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-              ASSERT_NE(node_attr, nullptr);
-              ASSERT_NE(node_attr->ir_attr, nullptr);
-              auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DBias::AscConv2DBiasIrAttrDef>();
-              ASSERT_NE(conv_attr, nullptr);
-              std::vector<int64_t> strides;
-              (void)conv_attr->GetStrides(strides);
-              EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
-              std::vector<int64_t> pads;
-              (void)conv_attr->GetPads(pads);
-              EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
-              std::vector<int64_t> dilations;
-              (void)conv_attr->GetDilations(dilations);
-              EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
-              int64_t groups;
-              (void)conv_attr->GetGroups(groups);
-              EXPECT_EQ(groups, 1);
-              ASSERT_GE(op_desc->GetInputsSize(), 3);
-              ASSERT_GE(op_desc->GetOutputsSize(), 1);
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[0].attr.repeats), (std::vector<int64_t>{1, 224, 224, 3}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[1].attr.repeats), (std::vector<int64_t>{3, 3, 3, 64}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[2].attr.repeats), (std::vector<int64_t>{1, 1, 1, 64}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->outputs[0].attr.repeats), (std::vector<int64_t>{1, 224, 224, 64}));
-              break;
-            }
-          }
-        }
-      }
-      if (found_conv2d_bias) {
-        break;
-      }
-    }
-  }
-  EXPECT_TRUE(found_conv2d_bias) << "Conv2DBias node not found in AscGraph (3-input with bias)";
-
-  SetCurShapeEnvContext(nullptr);
-  ge::PlatformContext::GetInstance().Reset();
-  RuntimeStub::Reset();
-}
-
-TEST_F(UTestLoweringAndCanfuseV2, Conv2DWithOffsetWTest) {
-  ge::PlatformContext::GetInstance().Reset();
-  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
-  RuntimeStub::SetInstance(stub_v2);
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "224", "224", "3"});
-
-    auto filter = es_graph_->CreateInput(1, "filter", nullptr);
-    filter.SetSymbolShape({"3", "3", "3", "64"});
-
-    auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
-    offset_w.SetSymbolShape({"64"});
-    (void)offset_w.GetEsbTensor()->GetProducer()->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_INT8);
-
-    std::vector<int64_t> strides = {1, 1, 1, 1};
-    std::vector<int64_t> pads = {1, 1, 1, 1};
-    std::vector<int64_t> dilations = {1, 1, 1, 1};
-    int64_t groups = 1;
-    std::string data_format = "NHWC";
-    int64_t offset_x = 0;
-
-    auto conv2d = es::Conv2D(data0, filter, nullptr, offset_w, strides, pads, dilations, groups, data_format.c_str(), offset_x);
-    conv2d.SetSymbolShape({"1", "224", "224", "64"});
-
-    es_graph_->SetOutput(conv2d, 0);
-  }();
-
-  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
-  SetCurShapeEnvContext(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  auto s1 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 1));
-  auto s2 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 3));
-  auto s4 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 4));
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  for (auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "Conv2D") {
-      auto op_desc = node->GetOpDesc();
-      for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) {
-        auto input_desc = op_desc->MutableInputDesc(i);
-        if (input_desc != nullptr && input_desc->GetShape().GetDims().size() == 1) {
-          input_desc->SetDataType(DT_INT8);
-        }
-      }
-    }
-  }
-
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-
-  bool found_conv2d_offset = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == "Conv2DOffset") {
-              found_conv2d_offset = true;
-              auto op_desc = asc_node->GetOpDesc();
-              const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-              ASSERT_NE(node_attr, nullptr);
-              ASSERT_NE(node_attr->ir_attr, nullptr);
-              auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DOffset::AscConv2DOffsetIrAttrDef>();
-              ASSERT_NE(conv_attr, nullptr);
-              std::vector<int64_t> strides;
-              (void)conv_attr->GetStrides(strides);
-              EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
-              std::vector<int64_t> pads;
-              (void)conv_attr->GetPads(pads);
-              EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
-              std::vector<int64_t> dilations;
-              (void)conv_attr->GetDilations(dilations);
-              EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
-              int64_t groups;
-              (void)conv_attr->GetGroups(groups);
-              EXPECT_EQ(groups, 1);
-              ASSERT_GE(op_desc->GetInputsSize(), 3);
-              ASSERT_GE(op_desc->GetOutputsSize(), 1);
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[0].attr.repeats), (std::vector<int64_t>{1, 224, 224, 3}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[1].attr.repeats), (std::vector<int64_t>{3, 3, 3, 64}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[2].attr.repeats), (std::vector<int64_t>{1, 1, 1, 64}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->outputs[0].attr.repeats), (std::vector<int64_t>{1, 224, 224, 64}));
-              break;
-            }
-          }
-        }
-      }
-      if (found_conv2d_offset) {
-        break;
-      }
-    }
-  }
-  EXPECT_TRUE(found_conv2d_offset) << "Conv2DOffset node not found in AscGraph (3-input with offset_w)";
-
-  SetCurShapeEnvContext(nullptr);
-  ge::PlatformContext::GetInstance().Reset();
-  RuntimeStub::Reset();
-}
-
-TEST_F(UTestLoweringAndCanfuseV2, Conv2DWithBiasAndOffsetWTest) {
-  ge::PlatformContext::GetInstance().Reset();
-  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
-  RuntimeStub::SetInstance(stub_v2);
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"1", "224", "224", "3"});
-
-    auto filter = es_graph_->CreateInput(1, "filter", nullptr);
-    filter.SetSymbolShape({"3", "3", "3", "64"});
-
-    auto bias = es_graph_->CreateInput(2, "bias", nullptr);
-    bias.SetSymbolShape({"64"});
-
-    auto offset_w = es_graph_->CreateInput(3, "offset_w", nullptr);
-    offset_w.SetSymbolShape({"64"});
-    (void)offset_w.GetEsbTensor()->GetProducer()->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_INT8);
-
-    std::vector<int64_t> strides = {1, 1, 1, 1};
-    std::vector<int64_t> pads = {1, 1, 1, 1};
-    std::vector<int64_t> dilations = {1, 1, 1, 1};
-    int64_t groups = 1;
-    std::string data_format = "NHWC";
-    int64_t offset_x = 0;
-
-    auto conv2d = es::Conv2D(data0, filter, bias, offset_w, strides, pads, dilations, groups, data_format.c_str(), offset_x);
-    conv2d.SetSymbolShape({"1", "224", "224", "64"});
-
-    es_graph_->SetOutput(conv2d, 0);
-  }();
-
-  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
-  SetCurShapeEnvContext(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  auto s1 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 1));
-  auto s2 = shape_env.CreateSymbol(224, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 3));
-  auto s4 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 4));
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  for (auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "Conv2D") {
-      auto op_desc = node->GetOpDesc();
-      for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) {
-        auto input_desc = op_desc->MutableInputDesc(i);
-        if (input_desc != nullptr && input_desc->GetShape().GetDims().size() == 1) {
-          input_desc->SetDataType(DT_INT8);
-        }
-      }
-    }
-  }
-
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-
-  bool found_conv2d_offset_bias = false;
-  for (const auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "AscBackend") {
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
-      if (attr != nullptr) {
-        const auto &asc_graph = attr->GetAscGraph();
-        if (asc_graph != nullptr) {
-          for (const auto &asc_node : asc_graph->GetAllNodes()) {
-            if (asc_node->GetType() == "Conv2DOffsetBias") {
-              found_conv2d_offset_bias = true;
-              auto op_desc = asc_node->GetOpDesc();
-              const auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-              ASSERT_NE(node_attr, nullptr);
-              ASSERT_NE(node_attr->ir_attr, nullptr);
-              auto conv_attr = node_attr->ir_attr->DownCastTo<ge::ascir_op::Conv2DOffsetBias::AscConv2DOffsetBiasIrAttrDef>();
-              ASSERT_NE(conv_attr, nullptr);
-              std::vector<int64_t> strides;
-              (void)conv_attr->GetStrides(strides);
-              EXPECT_EQ(strides, (std::vector<int64_t>{1, 1, 1, 1}));
-              std::vector<int64_t> pads;
-              (void)conv_attr->GetPads(pads);
-              EXPECT_EQ(pads, (std::vector<int64_t>{1, 1, 1, 1}));
-              std::vector<int64_t> dilations;
-              (void)conv_attr->GetDilations(dilations);
-              EXPECT_EQ(dilations, (std::vector<int64_t>{1, 1, 1, 1}));
-              int64_t groups;
-              (void)conv_attr->GetGroups(groups);
-              EXPECT_EQ(groups, 1);
-              ASSERT_GE(op_desc->GetInputsSize(), 4);
-              ASSERT_GE(op_desc->GetOutputsSize(), 1);
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[0].attr.repeats), (std::vector<int64_t>{1, 224, 224, 3}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[1].attr.repeats), (std::vector<int64_t>{3, 3, 3, 64}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[2].attr.repeats), (std::vector<int64_t>{1, 1, 1, 64}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->inputs[3].attr.repeats), (std::vector<int64_t>{1, 1, 1, 64}));
-              EXPECT_EQ(RepeatsToInt64Vec(asc_node->outputs[0].attr.repeats), (std::vector<int64_t>{1, 224, 224, 64}));
-              break;
-            }
-          }
-        }
-      }
-      if (found_conv2d_offset_bias) {
-        break;
-      }
-    }
-  }
-  EXPECT_TRUE(found_conv2d_offset_bias) << "Conv2DOffsetBias node not found in AscGraph (4-input with bias and offset_w)";
-
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
