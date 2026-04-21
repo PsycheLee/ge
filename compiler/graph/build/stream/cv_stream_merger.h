@@ -33,7 +33,7 @@ struct CvStreamMergeOptions {
 
 class CvStreamMerger {
  public:
-  explicit CvStreamMerger(CvStreamMergeOptions options = CvStreamMergeOptions());
+  explicit CvStreamMerger(const CvStreamMergeOptions& options = CvStreamMergeOptions());
   ~CvStreamMerger() = default;
 
   Status Merge(const ComputeGraphPtr &graph, const std::vector<std::vector<NodePtr>> &logical_stream_routes,

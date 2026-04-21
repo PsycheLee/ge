@@ -9,6 +9,7 @@
  */
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "logical_stream_allocator.h"
 #include "assign_attached_stream_pass.h"
@@ -934,7 +935,12 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   }
 
   GELOGI("merge logical streams to physical streams.");
-  CvStreamMerger stream_merger;
+  struct CvStreamMergeOptions options;  
+  const char* stream_num_str = std::getenv("stream");
+  if (stream_num_str != nullptr) {
+    options.physical_stream_limit = atoi(stream_num_str);
+  }
+  CvStreamMerger stream_merger(options);
   std::vector<int32_t> logical_to_physical_stream;
   GE_ASSERT_SUCCESS(stream_merger.Merge(graph, routes, logical_to_physical_stream));
   GE_ASSERT_TRUE(logical_to_physical_stream.size() == routes.size(),
