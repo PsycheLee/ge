@@ -51,6 +51,7 @@ class CIAnalyzer:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 pr_number INTEGER,
                 ci_name TEXT,
+                ci_url TEXT,
                 category TEXT,
                 stage_name TEXT,
                 duration_seconds REAL,
@@ -94,6 +95,9 @@ class CIAnalyzer:
             ci_name_match = re.search(r"pipelineRunId=([a-f0-9]+)", body)
             ci_name = ci_name_match.group(1) if ci_name_match else "unknown"
             
+            ci_url_match = re.search(r"href='([^']+pipelineRunId=[a-f0-9]+[^']+)'", body)
+            ci_url = ci_url_match.group(1) if ci_url_match else ""
+            
             tasks = re.findall(r"<td><strong>([^<]+)</strong></td>", body)
             
             ci_category = self._get_ci_category(tasks)
@@ -112,6 +116,7 @@ class CIAnalyzer:
                     
                     ci_data.append({
                         'ci_name': ci_name,
+                        'ci_url': ci_url,
                         'tasks': tasks,
                         'category': ci_category,
                         'start_time': start_time.isoformat(),
@@ -187,18 +192,18 @@ class CIAnalyzer:
         for ci in ci_data:
             cursor.execute("""
                 INSERT INTO ci_metrics
-                (pr_number, ci_name, category, stage_name, duration_seconds, start_time, end_time, fetch_time)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (pr_number, ci['ci_name'], ci['category'], 'total', ci['duration_seconds'], 
+                (pr_number, ci_name, ci_url, category, stage_name, duration_seconds, start_time, end_time, fetch_time)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (pr_number, ci['ci_name'], ci['ci_url'], ci['category'], 'total', ci['duration_seconds'], 
                   ci['start_time'], ci['end_time'], datetime.now().isoformat()))
             
             for task in ci['tasks']:
                 if any(stage in task for stage in self.TARGET_STAGES):
                     cursor.execute("""
                         INSERT INTO ci_metrics
-                        (pr_number, ci_name, category, stage_name, duration_seconds, fetch_time)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                    """, (pr_number, ci['ci_name'], ci['category'], task, 0, datetime.now().isoformat()))
+                        (pr_number, ci_name, ci_url, category, stage_name, duration_seconds, fetch_time)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, (pr_number, ci['ci_name'], ci['ci_url'], ci['category'], task, 0, datetime.now().isoformat()))
         
         conn.commit()
         conn.close()
@@ -355,6 +360,7 @@ class CIAnalyzer:
             SELECT pr.pr_number, 
                    MAX(cm.duration_seconds) as max_duration,
                    cm.ci_name,
+                   cm.ci_url,
                    cm.category,
                    pr.created_at
             FROM pr_records pr
@@ -375,19 +381,24 @@ class CIAnalyzer:
             "",
             "## 所有PR最长CI耗时",
             "",
-            "| PR编号 | PR链接 | 类别 | 最长CI耗时 | CI名称 |",
+            "| PR编号 | PR链接 | 类别 | 最长CI耗时 | CI链接 |",
             "|--------|--------|------|------------|--------|"
         ]
         
-        for pr_number, duration, ci_name, category, created_at in records:
+        for pr_number, duration, ci_name, ci_url, category, created_at in records:
             pr_url = f"https://gitcode.com/cann/ge/merge_requests/{pr_number}"
-            ci_short = ci_name[:16] if ci_name else ""
             duration_min = duration / 60 if duration else 0
             category_str = category or "Other"
+            ci_link_text = "查看CI" if ci_url else "-"
             
-            report_lines.append(
-                f"| #{pr_number} | [链接]({pr_url}) | {category_str} | {duration_min:.1f}分钟 | `{ci_short}` |"
-            )
+            if ci_url:
+                report_lines.append(
+                    f"| #{pr_number} | [链接]({pr_url}) | {category_str} | {duration_min:.1f}分钟 | [CI链接]({ci_url}) |"
+                )
+            else:
+                report_lines.append(
+                    f"| #{pr_number} | [链接]({pr_url}) | {category_str} | {duration_min:.1f}分钟 | - |"
+                )
         
         if len(records) >= 2:
             latest = records[0]
