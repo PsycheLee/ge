@@ -35,7 +35,6 @@ struct TilingCodeGenConfig {
     bool enable_autofuse_pgo{false};
     int64_t pgo_step_max{16};
     bool enable_score_func{false};
-    bool is_autofuse{false};
     bool is_inductor_scene{false};
     bool is_cube{false};
     // ub多核权衡策略里ub和多核的阈值

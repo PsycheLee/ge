@@ -588,45 +588,41 @@ ge::Status TilingCodeGenImpl::GenHeaderCodesHead() {
 
 ge::Status TilingCodeGenImpl::GenHeaderCodesTail() {
   tiling_data_.AddLine("REGISTER_TILING_DATA_CLASS(" + op_name_ + ", " + config_.tiling_data_type_name + ")");
-  if(!config_.is_autofuse) {
-     tiling_data_.AddLine("using AutofuseTilingData =  " + config_.tiling_data_type_name + ";\n");
-     std::string pgo_perf_struct = {
-     "struct AutofuseTilingDataPerf {\n"
-     "  AutofuseTilingData tiling_data;\n"
-     "  double best_perf;\n"
-     "};\n"};
-     tiling_data_.AddLine(pgo_perf_struct);
-     tiling_data_.AddLine("typedef long int (*ProfilingCallback)(" + GenLaunchLikeInputOutputDef());
-     tiling_data_.AddLine("void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);");
-     tiling_data_.AddLine("typedef long int (*ProfilingBatchCallback)(" + GenLaunchLikeInputOutputDef());
-     tiling_data_.AddLine("void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);");
-     tiling_data_.AddLine("class PgoConfig {");
-     tiling_data_.AddLine("public:");
-     tiling_data_.AddLine("  static PgoConfig& Instance() {");
-     tiling_data_.AddLine("    static PgoConfig instance;");
-     tiling_data_.AddLine("    return instance;");
-     tiling_data_.AddLine("  }");
-     tiling_data_.AddLine("  ProfilingCallback single_callback;");
-     tiling_data_.AddLine("  ProfilingBatchCallback batch_callback;");
-     tiling_data_.AddLine("  int32_t pgo_algorithm = 1;");
-     tiling_data_.AddLine("  bool need_change_solver_run = false;");
-     tiling_data_.AddLine("  size_t pgo_threshold_index = 0;");
-     tiling_data_.AddLine("  constexpr static size_t pgo_threshold_list_size = 5;");
-     tiling_data_.AddLine("  std::array<double, pgo_threshold_list_size> pgo_ub_threshold_list{0.2, 0.1, 0, 0.05, 0.1};");
-     tiling_data_.AddLine("  std::array<double, pgo_threshold_list_size> pgo_corenum_threshold_list{0.4, 0.4, 1, 1, 0.8};");
-     tiling_data_.AddLine("private:");
-     tiling_data_.AddLine("  PgoConfig() = default;");
-     tiling_data_.AddLine("  ~PgoConfig() = default;");
-     tiling_data_.AddLine("  PgoConfig(const PgoConfig &) = delete;");
-     tiling_data_.AddLine("  PgoConfig &operator=(const PgoConfig &) = delete;");
-     tiling_data_.AddLine("};");
-  }
+  tiling_data_.AddLine("using AutofuseTilingData =  " + config_.tiling_data_type_name + ";\n");
+  std::string pgo_perf_struct = {
+  "struct AutofuseTilingDataPerf {\n"
+  "  AutofuseTilingData tiling_data;\n"
+  "  double best_perf;\n"
+  "};\n"};
+  tiling_data_.AddLine(pgo_perf_struct);
+  tiling_data_.AddLine("typedef long int (*ProfilingCallback)(" + GenLaunchLikeInputOutputDef());
+  tiling_data_.AddLine("void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);");
+  tiling_data_.AddLine("typedef long int (*ProfilingBatchCallback)(" + GenLaunchLikeInputOutputDef());
+  tiling_data_.AddLine("void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);");
+  tiling_data_.AddLine("class PgoConfig {");
+  tiling_data_.AddLine("public:");
+  tiling_data_.AddLine("  static PgoConfig& Instance() {");
+  tiling_data_.AddLine("    static PgoConfig instance;");
+  tiling_data_.AddLine("    return instance;");
+  tiling_data_.AddLine("  }");
+  tiling_data_.AddLine("  ProfilingCallback single_callback;");
+  tiling_data_.AddLine("  ProfilingBatchCallback batch_callback;");
+  tiling_data_.AddLine("  int32_t pgo_algorithm = 1;");
+  tiling_data_.AddLine("  bool need_change_solver_run = false;");
+  tiling_data_.AddLine("  size_t pgo_threshold_index = 0;");
+  tiling_data_.AddLine("  constexpr static size_t pgo_threshold_list_size = 5;");
+  tiling_data_.AddLine("  std::array<double, pgo_threshold_list_size> pgo_ub_threshold_list{0.2, 0.1, 0, 0.05, 0.1};");
+  tiling_data_.AddLine("  std::array<double, pgo_threshold_list_size> pgo_corenum_threshold_list{0.4, 0.4, 1, 1, 0.8};");
+  tiling_data_.AddLine("private:");
+  tiling_data_.AddLine("  PgoConfig() = default;");
+  tiling_data_.AddLine("  ~PgoConfig() = default;");
+  tiling_data_.AddLine("  PgoConfig(const PgoConfig &) = delete;");
+  tiling_data_.AddLine("  PgoConfig &operator=(const PgoConfig &) = delete;");
+  tiling_data_.AddLine("};");
   GE_ASSERT_SUCCESS(GenExternFuncDef(), "Generate extern func definition failed.");
   tiling_data_.AddLine("} // namespace optiling");
-  if (!config_.is_autofuse) {
-   tiling_data_.AddLine("using optiling::AutofuseTilingData;");
-   tiling_data_.AddLine("static uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data) {return 0;}");
-  }
+  tiling_data_.AddLine("using optiling::AutofuseTilingData;");
+  tiling_data_.AddLine("static uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data) {return 0;}");
   tiling_data_.AddLine("#endif");
   return ge::SUCCESS;
 }
