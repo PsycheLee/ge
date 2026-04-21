@@ -82,17 +82,34 @@ def generate_target_link_cmd(args: argparse.Namespace, temp_dir, base_kernel_fil
     return link_command
 
 
-def compile_autofuse_target(args: argparse.Namespace, temp_dir):
-    target_file = os.path.basename(args.output_file)
+def compile_host_only(args: argparse.Namespace, temp_dir):
     base_host_file = os.path.basename(args.host_files)
-    base_device_file = os.path.basename(args.device_files)
     soc_version = get_soc_type(args)
     host_compile_cmd = generate_host_compile_cmd(args, temp_dir, base_host_file, soc_version)
-    device_compile_cmd = generate_device_compile_cmd(args, temp_dir, base_device_file, soc_version)
-    link_cmd = generate_target_link_cmd(args, temp_dir, base_device_file, base_host_file, target_file)
     subprocess.run(host_compile_cmd)
+    return f"{temp_dir}/host/{base_host_file}.o"
+
+
+def compile_device_only(args: argparse.Namespace, temp_dir):
+    base_device_file = os.path.basename(args.device_files)
+    soc_version = get_soc_type(args)
+    device_compile_cmd = generate_device_compile_cmd(args, temp_dir, base_device_file, soc_version)
     subprocess.run(device_compile_cmd)
+    return f"{temp_dir}/device/{base_device_file}.o"
+
+
+def link_host_device(args: argparse.Namespace, temp_dir, host_obj_path, device_obj_path):
+    target_file = os.path.basename(args.output_file)
+    base_host_file = os.path.basename(host_obj_path).replace('.o', '')
+    base_device_file = os.path.basename(device_obj_path).replace('.o', '')
+    link_cmd = generate_target_link_cmd(args, temp_dir, base_device_file, base_host_file, target_file)
     subprocess.run(link_cmd)
+
+
+def compile_autofuse_target(args: argparse.Namespace, temp_dir):
+    host_obj_path = compile_host_only(args, temp_dir)
+    device_obj_path = compile_device_only(args, temp_dir)
+    link_host_device(args, temp_dir, host_obj_path, device_obj_path)
 
 
 def str2bool(v):
@@ -108,8 +125,8 @@ def str2bool(v):
 def parse_compile_args(argv: List[str]):
     parser = argparse.ArgumentParser()
     parser.add_argument('--lib_type', default='SHARED', type=str, help='Generate lib type.')
-    parser.add_argument('--host_files', type=str, required=True, help='Host file name.')
-    parser.add_argument('--device_files', type=str, required=True, help='Device file name.')
+    parser.add_argument('--host_files', type=str, default=None, help='Host file name.')
+    parser.add_argument('--device_files', type=str, default=None, help='Device file name.')
     parser.add_argument('--compile_options', default='', type=str, help='Compile options.')
     parser.add_argument('--job', type=str, help='Jobs num.')
     parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
