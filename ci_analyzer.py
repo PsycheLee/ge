@@ -380,8 +380,8 @@ class CIAnalyzer:
             "",
             "## 所有CI耗时详情",
             "",
-            "| PR | 类别 | 耗时 | CI链接 |",
-            "|----|------|------|--------|"
+            "| PR编号 | CI类别 | CI耗时 | CI链接 | PR链接 |",
+            "|--------|--------|--------|--------|--------|"
         ]
         
         for pr_number, duration, ci_name, ci_url, category, created_at in records:
@@ -389,11 +389,12 @@ class CIAnalyzer:
             duration_min = duration / 60 if duration else 0
             category_str = category or "Other"
             
-            pr_link = f"[#{pr_number}]({pr_url})"
+            pr_number_text = f"#{pr_number}"
             ci_link = f"[查看]({ci_url})" if ci_url else "-"
+            pr_link = f"[链接]({pr_url})"
             
             report_lines.append(
-                f"| {pr_link} | {category_str} | {duration_min:.1f}分钟 | {ci_link} |"
+                f"| {pr_number_text} | {category_str} | {duration_min:.1f}分钟 | {ci_link} | {pr_link} |"
             )
         
         if records:
