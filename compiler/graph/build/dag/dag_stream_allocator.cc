@@ -12,27 +12,39 @@
 
 namespace minidag {
 
-void DagStreamAllocator::ByTopological(DAGGraph& graph, int32_t max_streams) {
+void DagStreamAllocator::ByTopological(DAGGraph& graph, StreamAllocConfig& config) {
   // GetAllNodes() 已按拓扑序排列（FromGEGraph时按GE拓扑序添加）
   auto all_nodes = graph.GetAllNodes();
+  int64_t max_allowed = config.max_stream_id;
   int64_t stream_counter = 0;
+  int64_t max_used = 0;
 
   for (auto& node : all_nodes) {
     if (IsDataOrOutputNode(node)) {
       // Data和NetOutput固定分配到stream 0
       node->SetStreamId(0);
     } else {
-      // 其他节点循环分配到 1, 2, ..., max_streams
-      int64_t stream_id = (stream_counter % static_cast<int64_t>(max_streams)) + 1;
+      int64_t stream_id;
+      if (max_allowed < 0) {
+        // 无上限：自由分配 1, 2, 3, ...
+        stream_id = stream_counter + 1;
+      } else {
+        // 有上限：收敛到允许范围 0, 1, ..., max_allowed
+        stream_id = (stream_counter % (max_allowed + 1));
+      }
       node->SetStreamId(stream_id);
+      max_used = std::max(max_used, stream_id);
       stream_counter++;
     }
   }
+  config.required_streams = max_used + 1;  // stream id 从 0 开始计数
 }
 
-void DagStreamAllocator::Apply(DAGGraph& graph, StreamAllocFunc func) {
+void DagStreamAllocator::Apply(DAGGraph& graph,
+                                StreamAllocFunc func,
+                                StreamAllocConfig& config) {
   if (func != nullptr) {
-    func(graph);
+    func(graph, config);
   }
 }
 
