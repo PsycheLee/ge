@@ -6297,6 +6297,14 @@ void TestFlashAttentionScoreLayout(InferSymbolShapeContextTestBuilder &builder,
                                   int64_t head_num=8) {
   builder.Destroy();
   auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("scale_value");
+  AttrUtils::SetFloat(op_desc, "scale_value", 1.00);
+  op_desc->AppendIrAttrName("keep_prob");
+  AttrUtils::SetFloat(op_desc, "keep_prob", 1.0);
+  op_desc->AppendIrAttrName("pre_tokens");
+  AttrUtils::SetBool(op_desc, "pre_tokens", 1);
+  op_desc->AppendIrAttrName("next_tokens");
+  AttrUtils::SetBool(op_desc, "next_tokens", 1);
   op_desc->AppendIrAttrName("head_num");
   AttrUtils::SetInt(op_desc, "head_num", head_num);
   op_desc->AppendIrAttrName("input_layout");

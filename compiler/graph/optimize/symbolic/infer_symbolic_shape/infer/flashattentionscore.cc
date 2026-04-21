@@ -29,8 +29,8 @@ constexpr size_t kSoftmaxOutIdx = 2U;
 constexpr size_t kAttentionOutIdx = 3U;
 
 // Attribute indices
-constexpr size_t kHeadNumIdx = 0U;
-constexpr size_t kInputLayoutIdx = 1U;
+constexpr size_t kHeadNumIdx = 4U;
+constexpr size_t kInputLayoutIdx = 5U;
 
 // Layout constants
 constexpr char kLayoutBSH[] = "BSH";
