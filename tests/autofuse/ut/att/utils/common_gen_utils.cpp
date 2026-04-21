@@ -86,5 +86,33 @@ void AddHeaderGuardToFile(const std::string &file_name, const std::string &macro
   out_file.close();
 }
 
+void AddAliasToTilingData(const std::string &file_name, const std::string &tiling_data_type_name) {
+  std::string content;
+  std::ifstream in_file(file_name);
+  if (in_file.is_open()) {
+    std::string line;
+    while (std::getline(in_file, line)) {
+      content += line + "\n";
+    }
+    in_file.close();
+  }
+
+  auto endif_pos = content.rfind("#endif");
+  if (endif_pos == std::string::npos) {
+    return;
+  }
+
+  std::string alias_defs = "using AutofuseTilingData = optiling::" + tiling_data_type_name + ";\n";
+  alias_defs += "struct AutofuseTilingDataPerf {\n";
+  alias_defs += "  AutofuseTilingData tiling_data;\n";
+  alias_defs += "  double best_perf;\n";
+  alias_defs += "};\n";
+  content.insert(endif_pos, alias_defs);
+
+  std::ofstream out_file(file_name, std::ios::out);
+  out_file << content;
+  out_file.close();
+}
+
 }  // namespace test
 }  // namespace att

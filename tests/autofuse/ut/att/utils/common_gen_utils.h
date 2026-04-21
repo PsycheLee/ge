@@ -27,6 +27,9 @@ std::string RemoveAutoFuseTilingHeadGuards(const std::string &input);
 // 为文件添加头文件宏保护
 void AddHeaderGuardToFile(const std::string &file_name, const std::string &macro_name);
 
+// 向 tiling_data.h 文件的 #endif 前插入 AutofuseTilingData 别名和 AutofuseTilingDataPerf 结构体
+void AddAliasToTilingData(const std::string &file_name, const std::string &tiling_data_type_name);
+
 }  // namespace test
 }  // namespace att
 

@@ -36,7 +36,7 @@ void WriteTilingDataWithAlias(const std::string &file_name, const std::map<std::
   std::string tiling_data_content;
   for (const auto &[key, value] : tiling_funcs) {
     if (key.find("TilingData") != std::string::npos && key != "tiling_head") {
-      tiling_data_content = value;
+      tiling_data_content += value;
       if (tiling_data_type_name.empty()) {
         tiling_data_type_name = key;
       }

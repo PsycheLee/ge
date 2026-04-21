@@ -84,7 +84,6 @@ class TestGenConcat : public ::testing::Test {
   }
 
   void TearDown() override {
-    // 清理测试生成的临时文件
     autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
@@ -545,27 +544,70 @@ void WriteConcatTilingFunc(const std::string &tiling_func) {
 void GenerateConcatTilingData(const std::map<std::string, std::string> &tiling_funcs) {
   std::ofstream oss;
   oss.open("Concat_tiling_data.h", std::ios::out);
-  std::string tiling_data_type_name;
-  std::string tiling_data_content;
+  // 收集所有 TilingData key 的 value，按 map 排序
+  std::vector<std::pair<std::string, std::string>> tiling_data_entries;
   for (const auto &[key, value] : tiling_funcs) {
     if (key.find("TilingData") != std::string::npos && key != "tiling_head") {
-      tiling_data_content = value;
-      if (tiling_data_type_name.empty()) {
-        tiling_data_type_name = key;
+      tiling_data_entries.emplace_back(key, value);
+    }
+  }
+  if (tiling_data_entries.empty()) {
+    oss.close();
+    return;
+  }
+  // 最后一个 entry 是汇总 struct（map 按字母排序）
+  const auto &summary_struct_name = tiling_data_entries.back().first;
+  // 找到有 #ifndef guard 的 entry（通常是最后一个），用它作为基础框架
+  // 其他 entry（子 group struct）没有 guard，但自带 namespace optiling {} 包裹
+  // 需要剥离 namespace 包裹后再插入 guard entry 的 namespace optiling 内
+  std::string guard_entry_content;
+  std::string non_guard_content;
+  for (const auto &[key, value] : tiling_data_entries) {
+    if (value.find("#ifndef") == 0) {
+      guard_entry_content = value;
+    } else {
+      // 子 group struct 自带 namespace optiling {} 包裹，需要剥离
+      // 格式: "namespace optiling {\n...\n} // namespace optiling\n"
+      std::string stripped = value;
+      auto ns_begin = stripped.find("namespace optiling {");
+      auto ns_end = stripped.rfind("} // namespace optiling");
+      if (ns_begin != std::string::npos && ns_end != std::string::npos) {
+        auto content_start = ns_begin + std::string("namespace optiling {").length();
+        non_guard_content += stripped.substr(content_start, ns_end - content_start);
+      } else {
+        non_guard_content += stripped;
       }
     }
   }
-  // 在 #endif 之前插入类型别名和 PGO struct
-  auto endif_pos = tiling_data_content.rfind("#endif");
-  if (endif_pos != std::string::npos) {
-    std::string alias_defs = "using AutofuseTilingData = optiling::" + tiling_data_type_name + ";\n";
-    alias_defs += "struct AutofuseTilingDataPerf {\n";
-    alias_defs += "  AutofuseTilingData tiling_data;\n";
-    alias_defs += "  double best_perf;\n";
-    alias_defs += "};\n";
-    tiling_data_content.insert(endif_pos, alias_defs);
+  // 将剥离 namespace 后的内容插入到 guard entry 的 namespace optiling 内
+  // 同时在 #endif 前插入 AutofuseTilingData 别名
+  if (!guard_entry_content.empty()) {
+    auto ns_pos = guard_entry_content.find("namespace optiling {");
+    auto endif_pos = guard_entry_content.rfind("#endif");
+    if (ns_pos != std::string::npos && endif_pos != std::string::npos) {
+      guard_entry_content.insert(ns_pos + std::string("namespace optiling {").length(), non_guard_content);
+      endif_pos = guard_entry_content.rfind("#endif");
+      std::string alias_defs = "using AutofuseTilingData = optiling::" + summary_struct_name + ";\n";
+      alias_defs += "struct AutofuseTilingDataPerf {\n";
+      alias_defs += "  AutofuseTilingData tiling_data;\n";
+      alias_defs += "  double best_perf;\n";
+      alias_defs += "};\n";
+      guard_entry_content.insert(endif_pos, alias_defs);
+    }
+    oss << guard_entry_content;
+  } else {
+    // 没有 guard entry，手动构建
+    oss << "#ifndef CONCAT_TILING_DATA_H_\n#define CONCAT_TILING_DATA_H_\n";
+    oss << "#include <stdint.h>\n#include <vector>\n#include <unordered_map>\n#include <array>\n";
+    oss << "#include \"register/tilingdata_base.h\"\n";
+    oss << "namespace optiling {\n";
+    for (const auto &[key, value] : tiling_data_entries) {
+      oss << value;
+    }
+    oss << "using AutofuseTilingData = optiling::" << summary_struct_name << ";\n";
+    oss << "struct AutofuseTilingDataPerf {\n  AutofuseTilingData tiling_data;\n  double best_perf;\n};\n";
+    oss << "} // namespace optiling\n#endif\n";
   }
-  oss << tiling_data_content;
   oss.close();
 }
 
