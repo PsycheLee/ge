@@ -57,6 +57,7 @@ class CustomOpSoLoader {
   Status CreateSoMemFd(const std::string &so_key, int32_t &mem_fd) const;
   Status WriteSoBinToFd(const OpSoBinPtr &op_so_bin, const int32_t mem_fd) const;
   Status DlopenSoByFd(const int32_t mem_fd, void *&handle) const;
+  Status LoadSingleCustomOpSoBin(const OpSoBinPtr &so_bin);
   void CollectRegisteredOperatorTypes(std::set<std::string> &operator_types) const;
   void CollectRegisteredCustomOpTypes(std::set<std::string> &custom_op_types) const;
   std::vector<std::string> CalcRegisteredTypeDelta(const std::set<std::string> &before,

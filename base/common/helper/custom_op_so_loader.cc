@@ -154,55 +154,59 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
   }
   std::lock_guard<std::mutex> lock(mutex_);
   for (const auto &so_bin : custom_so_bins) {
-    std::string so_key;
-    GE_ASSERT_SUCCESS(GetSoKey(so_bin, so_key));
-    SoBinFingerprint current_fingerprint;
-    GE_ASSERT_SUCCESS(CalculateSoBinFingerprint(so_bin, current_fingerprint));
-    const auto loaded_state_it = loaded_states_.find(so_key);
-    if (loaded_state_it != loaded_states_.end()) {
-      if (loaded_state_it->second.fingerprint == current_fingerprint) {
-        GELOGI("[CustomOpSoLoader] custom op so key[%s] already loaded with same content, skip reload.",
-               so_key.c_str());
-        continue;
-      }
-      GELOGE(FAILED, "[CustomOpSoLoader] custom op so key[%s] already loaded with different content.",
-             so_key.c_str());
-      return FAILED;
-    }
-    std::set<std::string> operator_types_before;
-    CollectRegisteredOperatorTypes(operator_types_before);
-    std::set<std::string> custom_op_types_before;
-    CollectRegisteredCustomOpTypes(custom_op_types_before);
-    int32_t mem_fd = kInvalidFd;
-    GE_ASSERT_SUCCESS(CreateSoMemFd(so_key, mem_fd));
-    if (WriteSoBinToFd(so_bin, mem_fd) != SUCCESS) {
-      (void)mmClose(mem_fd);
-      return FAILED;
-    }
-    void *handle = nullptr;
-    if (DlopenSoByFd(mem_fd, handle) != SUCCESS) {
-      (void)mmClose(mem_fd);
-      return FAILED;
-    }
-    std::set<std::string> operator_types_after;
-    CollectRegisteredOperatorTypes(operator_types_after);
-    std::set<std::string> custom_op_types_after;
-    CollectRegisteredCustomOpTypes(custom_op_types_after);
-    const auto emplace_ret = loaded_states_.emplace(
-        so_key,
-        LoadedSoState{current_fingerprint, handle, mem_fd,
-                      CalcRegisteredTypeDelta(operator_types_before, operator_types_after),
-                      CalcRegisteredTypeDelta(custom_op_types_before, custom_op_types_after)});
-    if (!emplace_ret.second) {
-      if (handle != nullptr) {
-        (void)mmDlclose(handle);
-      }
-      (void)mmClose(mem_fd);
-      GELOGE(FAILED, "[CustomOpSoLoader] emplace loaded custom op so key[%s] failed.", so_key.c_str());
+    if (LoadSingleCustomOpSoBin(so_bin) != SUCCESS) {
       return FAILED;
     }
   }
   return SUCCESS;
+}
+
+Status CustomOpSoLoader::LoadSingleCustomOpSoBin(const OpSoBinPtr &so_bin) {
+  std::string so_key;
+  GE_ASSERT_SUCCESS(GetSoKey(so_bin, so_key));
+  SoBinFingerprint current_fingerprint;
+  GE_ASSERT_SUCCESS(CalculateSoBinFingerprint(so_bin, current_fingerprint));
+  const auto loaded_state_it = loaded_states_.find(so_key);
+  if (loaded_state_it != loaded_states_.end()) {
+    if (loaded_state_it->second.fingerprint == current_fingerprint) {
+      GELOGI("[CustomOpSoLoader] custom op so key[%s] already loaded with same content, skip reload.", so_key.c_str());
+      return SUCCESS;
+    }
+    GELOGE(FAILED, "[CustomOpSoLoader] custom op so key[%s] already loaded with different content.", so_key.c_str());
+    return FAILED;
+  }
+  std::set<std::string> operator_types_before;
+  CollectRegisteredOperatorTypes(operator_types_before);
+  std::set<std::string> custom_op_types_before;
+  CollectRegisteredCustomOpTypes(custom_op_types_before);
+  int32_t mem_fd = kInvalidFd;
+  GE_ASSERT_SUCCESS(CreateSoMemFd(so_key, mem_fd));
+  if (WriteSoBinToFd(so_bin, mem_fd) != SUCCESS) {
+    (void)mmClose(mem_fd);
+    return FAILED;
+  }
+  void *handle = nullptr;
+  if (DlopenSoByFd(mem_fd, handle) != SUCCESS) {
+    (void)mmClose(mem_fd);
+    return FAILED;
+  }
+  std::set<std::string> operator_types_after;
+  CollectRegisteredOperatorTypes(operator_types_after);
+  std::set<std::string> custom_op_types_after;
+  CollectRegisteredCustomOpTypes(custom_op_types_after);
+  const auto emplace_ret = loaded_states_.emplace(
+      so_key, LoadedSoState{current_fingerprint, handle, mem_fd,
+                            CalcRegisteredTypeDelta(operator_types_before, operator_types_after),
+                            CalcRegisteredTypeDelta(custom_op_types_before, custom_op_types_after)});
+  if (emplace_ret.second) {
+    return SUCCESS;
+  }
+  if (handle != nullptr) {
+    (void)mmDlclose(handle);
+  }
+  (void)mmClose(mem_fd);
+  GELOGE(FAILED, "[CustomOpSoLoader] emplace loaded custom op so key[%s] failed.", so_key.c_str());
+  return FAILED;
 }
 
 void CustomOpSoLoader::CollectRegisteredOperatorTypes(std::set<std::string> &operator_types) const {
