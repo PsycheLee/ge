@@ -148,19 +148,13 @@
 
 > - run包编译与执行sample的Python版本一致（临时要求）
 > - 已安装图编译流程的相关Python库（attrs、decorator、sympy、numpy、psutil、scipy）
-1. 确定whl包位置，例如`path_to_whl/ge_py-0.0.1-py3-none-any.whl`
+1. 设置 Python pass 插件路径
   ```bash
-   find ${INSTALL_PATH} -name ge_py-0.0.1-py3-none-any.whl
+   export ASCEND_GE_PY_PASS_PATH=$(pwd)/data/test_python_pass.py
   ```
-2. 安装whl包
-  ```bash
-   pip install path_to_whl/ge_py-0.0.1-py3-none-any.whl
-  ```
-
-3. 进入data目录下，执行`test_python_pass.py`
-  ```bash
-   python test_python_pass.py
-  ```
+2. 复用上文的 ATC 或在线推理步骤执行模型编译。
+该 sample 不是独立执行脚本，直接运行 `python test_python_pass.py` 不会触发 pass 执行；预期输出会在 GE 编译流程加载该 Python pass 插件后打印。
+run包已包含 GE Python 运行时所需的 ge-py wheel，本节不需要再单独安装 `ge_py-0.0.1-py3-none-any.whl`。
 运行结果预期有如下打印，打印Python Pass中设置的`PassContext`与`Graph`信息：
   ```
    --------PassContext as follow--------
@@ -179,7 +173,5 @@
     
     a test attr
   ```
-
-
 
 

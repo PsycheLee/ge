@@ -37,7 +37,7 @@ def capture_tensor(source: Union[NodeIo, Node, TensorHolder], index: int = 0) ->
     if isinstance(source, NodeIo):
         return source
     if isinstance(source, TensorHolder):
-        return NodeIo(source.get_producer(), index)
+        return NodeIo(source._get_node_snapshot(), index)
     if isinstance(source, Node):
         return NodeIo(source, index)
     raise TypeError("capture_tensor expects NodeIo, Node, or TensorHolder")
