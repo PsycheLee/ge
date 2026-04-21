@@ -542,22 +542,14 @@ void WriteConcatTilingFunc(const std::string &tiling_func) {
   oss.close();
 }
 
-void GenerateConcatTilingData(const ascir::FusedScheduledResult &fused_result,
-                               const std::map<std::string, std::string> &options,
-                               const std::string &graph_name) {
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options.at(ge::sym::kTilingDataTypeName);
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = false;
-  EXPECT_EQ(generator.GenTilingCode("Concat", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+void GenerateConcatTilingData(const std::map<std::string, std::string> &tiling_funcs) {
   std::ofstream oss;
   oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res.at(graph_name + "TilingData");
+  for (const auto &[key, value] : tiling_funcs) {
+    if (key.find("TilingData") != std::string::npos && key != "tiling_head") {
+      oss << value;
+    }
+  }
   oss.close();
 }
 
@@ -636,7 +628,7 @@ void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(res, true);
   WriteConcatTilingFunc(tiling_func);
-  GenerateConcatTilingData(fused_scheduled_result, options, kFirstGraphName);
+  GenerateConcatTilingData(tiling_funcs);
   PrepareStubAndCompile();
   WriteTqueTbufTestMain(reuse_temp_buffer);
   CompileAndRunConcat();
@@ -733,7 +725,7 @@ TEST_F(TestGenConcat, tque_tbuf_case1) {
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(res, true);
   WriteConcatTilingFunc(tiling_func);
-  GenerateConcatTilingData(fused_scheduled_result, options, kFirstGraphName);
+  GenerateConcatTilingData(tiling_funcs);
   PrepareStubAndCompile();
   WriteMultiCaseTestMain();
   CompileAndRunConcat();

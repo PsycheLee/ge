@@ -45,7 +45,8 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const 
         tiling_dumper.AddLine(value);
         tiling_dumper.SaveToFile(kDefaultTilingHeadFileName);
       } else if (key.find(kDefaultTilingDataTypeName) != std::string::npos) {
-        // doning nothing, tiling data 不再由 att 模块生成
+        tiling_dumper.AddLine(value);
+        tiling_dumper.SaveToFile(op_type + "_tiling_data.h");
       } else {
         tiling_dumper.AddLine(value);
         tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + key + "_" +

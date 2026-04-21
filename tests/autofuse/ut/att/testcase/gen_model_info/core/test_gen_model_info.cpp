@@ -24,6 +24,7 @@
 #include "transpose_base_type.h"
 #include "graph_construct_utils.h"
 
+
 using namespace att;
 using att::test::CombineTilings;
 using namespace ge::ascir_op;
@@ -1018,14 +1019,16 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r) {
   GetModelInfoMap(fused_schedule_result, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
   std::map<std::string, std::string> tiling_funcs;
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
+  for (const auto &[key, value] : tiling_funcs) {
+    if (key.find("TilingData") != std::string::npos && key != "tiling_head") {
+      oss << value;
+    }
+  }
+  oss.close();
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("tilingCaseImplPtr = &caseR1101"), std::string::npos);
   EXPECT_TRUE(tiling_func.find("solver.Run(false, ") != std::string::npos);
@@ -1066,14 +1069,16 @@ TEST_F(TestGenModelInfo, gen_tiling_with_heavy_op) {
   GetModelInfoMap(fused_schedule_result, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
   std::map<std::string, std::string> tiling_funcs;
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
+  for (const auto &[key, value] : tiling_funcs) {
+    if (key.find("TilingData") != std::string::npos && key != "tiling_head") {
+      oss << value;
+    }
+  }
+  oss.close();
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_TRUE(tiling_func.find("solver.Run(true, ") != std::string::npos);
 }
@@ -1111,19 +1116,21 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r) {
   GetModelInfoMap(fused_schedule_result, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
   EXPECT_EQ(att::AutoFuseConfig::MutableAttStrategyConfig().Init(), ge::SUCCESS);
   EXPECT_EQ(att::AutoFuseConfig::GetAttStrategyConfig().set_force_tiling_case, true);
   EXPECT_EQ(ge::AttStrategyConfigUtils::ParseForceTilingCase(
                 att::AutoFuseConfig::GetAttStrategyConfig().force_tiling_case, generator_config.force_tiling_case),
             ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
   std::map<std::string, std::string> tiling_funcs;
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
+  for (const auto &[key, value] : tiling_funcs) {
+    if (key.find("TilingData") != std::string::npos && key != "tiling_head") {
+      oss << value;
+    }
+  }
+  oss.close();
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("tilingCaseImplPtr = &caseR1101"), std::string::npos);
   unsetenv("AUTOFUSE_DFX_FLAGS");

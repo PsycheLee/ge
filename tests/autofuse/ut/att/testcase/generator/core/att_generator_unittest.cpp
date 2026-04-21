@@ -77,7 +77,6 @@ TEST(GeneratorUT, NormalStaticUint32Shape) {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = false;
-  config.gen_tiling_data = false;
   TilingCodeGenerator generator;
   std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
   model_infos_new[0][0] = model_infos;
@@ -95,7 +94,6 @@ TEST(GeneratorUT, NormalStaticRationShape) {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = false;
-  config.gen_tiling_data = false;
   TilingCodeGenerator generator;
   std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
   model_infos_new[0][0] = model_infos;
@@ -196,7 +194,6 @@ TEST(GeneratorUT, TestSchedGroup) {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.tiling_data_type_name = "OpTestTilingData";
-  config.gen_tiling_data = true;
   config.gen_extra_infos = true;
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
@@ -235,7 +232,6 @@ TEST(GeneratorUT, TestSchedGroupEnableGroupParallel) {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.tiling_data_type_name = "OpTestTilingData";
-  config.gen_tiling_data = true;
   config.gen_extra_infos = true;
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
@@ -360,7 +356,7 @@ TEST(GeneratorUT, GenScheduleGroupTilingTailPGOSuccess) {
 
   MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, false);
   genImpl.config_.enable_autofuse_pgo = true;
-  genImpl.config_.gen_tiling_data = false;
+  genImpl.config_.gen_extra_infos = false;
   genImpl.enable_group_parallels_ = enable_group_parallels;
   EXPECT_EQ(genImpl.GenScheduleGroupTilingTail(), ge::SUCCESS);
 
@@ -384,7 +380,7 @@ TEST(GeneratorUT, GenTilingPGOSuccess) {
 
   MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, true);
   genImpl.config_.enable_autofuse_pgo = true;
-  genImpl.config_.gen_tiling_data = false;
+  genImpl.config_.gen_extra_infos = false;
   EXPECT_EQ(genImpl.GenTiling(tiling_res, {}, 0, enable_group_parallels), ge::SUCCESS);
 
   EXPECT_EQ(genImpl.tiling_func_.GetOutputStr().empty(), false);
@@ -537,7 +533,6 @@ TEST(GeneratorUT, GenHardwareCheckCode_UseDoubleType) {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = false;
-  config.gen_tiling_data = false;
   MockTilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
