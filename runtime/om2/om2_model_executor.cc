@@ -18,6 +18,7 @@
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
 #include "ge/ge_error_codes.h"
+#include "../../inc/framework/runtime/om2_context.h"
 #include "graph/utils/type_utils.h"
 #include "graph_metadef/common/ge_common/util.h"
 #include "runtime/mem.h"
@@ -40,13 +41,14 @@ using Om2ModelHandle = void *;
 using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void **,
                                        void *, uint64_t *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
-using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **);
+using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **, int32_t streamSyncTimeout);
 using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, void **, int, void **);
 
 struct RunModelInfo {
   std::string so_file;
   ge::JsonFile model_meta_json;
   ge::JsonFile constants_json;
+  ge::JsonFile op_attr_json;
   void *so_handle = nullptr;
   std::string model_name;
   Om2ModelHandle model_handle = nullptr;
@@ -237,6 +239,65 @@ ge::Status ClassifyConstItems(const std::vector<Om2ConstItem> &const_items, Clas
   }
   return ge::SUCCESS;
 }
+
+void ParseOpAttrJsonToMapInternal(const ge::JsonFile &op_attr_json,
+                                   std::map<std::string, std::map<std::string, std::string>> &attr_map) {
+  attr_map.clear();
+  if (!op_attr_json.IsValid()) {
+    return;
+  }
+
+  const auto &json_data = op_attr_json.Raw();
+  if (!json_data.is_object()) {
+    GELOGW("[OM2] op_attr.json root is not an object");
+    return;
+  }
+
+  for (auto it_op = json_data.begin(); it_op != json_data.end(); ++it_op) {
+    const std::string op_name = it_op.key();
+    if (!it_op.value().is_object()) {
+      continue;
+    }
+
+    for (auto it_attr = it_op.value().begin(); it_attr != it_op.value().end(); ++it_attr) {
+      const std::string attr_name = it_attr.key();
+      if (!it_attr.value().is_object()) {
+        continue;
+      }
+
+      ge::JsonFile attr_obj(it_attr.value());
+
+      std::string type;
+      if (!attr_obj.Get("type", type)) {
+        continue;
+      }
+
+      // Get value field as JSON string
+      if (!attr_obj.Raw().contains("value")) {
+        continue;
+      }
+
+      try {
+        std::string value_str;
+        if (type == "LIST_STRING") {
+          // Serialize list as JSON array string
+          const auto &value_array = attr_obj.Raw()["value"];
+          if (value_array.is_array()) {
+            value_str = value_array.dump();
+          }
+        } else {
+          // For other types, serialize as JSON string
+          value_str = attr_obj.Raw()["value"].dump();
+        }
+
+        attr_map[op_name][attr_name] = value_str;
+      } catch (const std::exception &e) {
+        GELOGW("[OM2] Failed to serialize attr value for op[%s] attr[%s]: %s",
+               op_name.c_str(), attr_name.c_str(), e.what());
+      }
+    }
+  }
+}
 }  // namespace
 
 class Om2ModelExecutor::Impl {
@@ -296,6 +357,20 @@ class Om2ModelExecutor::Impl {
         GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
         run_model_info_.constants_json = ge::JsonFile(buff_data.get(), buff_size);
         GE_ASSERT_TRUE(run_model_info_.constants_json.IsValid());
+        continue;
+      }
+      if (IsFileNameEndsWith(file_name, "op_attr.json")) {
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        if (buff_data == nullptr || buff_size == 0U) {
+          GELOGW("[OM2] op_attr.json not found, using empty json content.");
+          run_model_info_.op_attr_json = ge::JsonFile(ge::JsonFile::json::object());
+        } else {
+          run_model_info_.op_attr_json = ge::JsonFile(buff_data.get(), buff_size);
+          if (!run_model_info_.op_attr_json.IsValid()) {
+            GELOGW("[OM2] op_attr.json is not valid, using empty json content.");
+            run_model_info_.op_attr_json = ge::JsonFile(ge::JsonFile::json::object());
+          }
+        }
         continue;
       }
       if (IsFileNameEndsWith(file_name, ".o")) {
@@ -376,9 +451,12 @@ class Om2ModelExecutor::Impl {
     GE_ASSERT_TRUE(has_model_);
     GE_ASSERT_NOTNULL(run_model_info_.run_func);
     GE_ASSERT_NOTNULL(run_model_info_.model_handle);
+    // 从 OM2Context 获取 timeout 值并传递给 run_func
+    int32_t timeout = GetOm2ThreadLocalContext().StreamSyncTimeout();
+    GELOGI("[OM2] streram synchronize timeout = %dms", timeout);
     GE_ASSERT_SUCCESS(run_model_info_.run_func(&run_model_info_.model_handle, inputs.size(),
                                                reinterpret_cast<void **>(inputs.data()), outputs.size(),
-                                               reinterpret_cast<void **>(outputs.data())));
+                                               reinterpret_cast<void **>(outputs.data()), timeout));
     return ge::GRAPH_SUCCESS;
   }
 
@@ -422,6 +500,18 @@ class Om2ModelExecutor::Impl {
     GE_ASSERT_TRUE(has_model_);
     GE_ASSERT_SUCCESS(
         GetModelJsonValue("user_designate_shape_order", user_designate_shape_order, run_model_info_.model_meta_json));
+    return ge::SUCCESS;
+  }
+
+  ge::Status GetOpAttr(std::map<std::string, std::map<std::string, std::string>> &op_attr_map) const {
+    GE_ASSERT_TRUE(has_model_);
+    op_attr_map.clear();
+
+    if (!run_model_info_.op_attr_json.IsValid()) {
+      return ge::SUCCESS;  // Empty map for invalid/missing JSON
+    }
+
+    ParseOpAttrJsonToMapInternal(run_model_info_.op_attr_json, op_attr_map);
     return ge::SUCCESS;
   }
 
@@ -620,6 +710,10 @@ ge::Status Om2ModelExecutor::GetDynamicBatchInfo(std::vector<std::vector<int64_t
 
 ge::Status Om2ModelExecutor::GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const {
   return impl_->GetUserDesignateShapeOrder(user_designate_shape_order);
+}
+
+ge::Status Om2ModelExecutor::GetOpAttr(std::map<std::string, std::map<std::string, std::string>> &op_attr_map) const {
+  return impl_->GetOpAttr(op_attr_map);
 }
 
 ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &model_data) {
