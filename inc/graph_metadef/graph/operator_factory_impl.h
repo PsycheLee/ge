@@ -125,6 +125,7 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OperatorFactoryImpl {
   static IsInferShapeV2RegisteredFunc GetIsInferShapeV2RegisteredFunc();
 
   static void ReleaseRegInfo();
+  static void ReleaseRegInfo(const std::vector<std::string> &operator_types);
 
   static std::shared_ptr<std::map<std::string, OpCreator>> operator_creators_;
   static std::shared_ptr<std::map<std::string, OpCreatorV2>> operator_creators_v2_;
