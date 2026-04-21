@@ -27,6 +27,7 @@ class LowerConcatHelper {
     kAllAligned = 1,
     kOther = 2,
     kNoLifting = 3,
+    kFirstDimNoTask = 4,
   };
   graphStatus LiftingPoorPerfFusedAscBackendOp();
   bool FindConcatAscBackendNode();
@@ -39,6 +40,8 @@ class LowerConcatHelper {
   bool CheckGraph() const;
   bool HasBackwardFusion() const;
   bool IsTile() const;
+  graphStatus IsPeerNodeValidForNoTask(const Node *node, bool &is_valid) const;
+  int64_t CalcConcatAxisStride(bool &is_unknown_shape) const;
 
   ComputeGraphPtr graph_;
   NodePtr fused_asc_backend_node_;
@@ -48,6 +51,7 @@ class LowerConcatHelper {
   std::vector<std::vector<ge::Expression>> input_shapes_;
   ConcatCase case_ = ConcatCase::kNoLifting;
   size_t concat_dim_ = 0;
+  bool is_first_dim_ = false;
   int64_t total_fused_dim_size_ = 0L;
   int64_t output_dim_size_ = -1L;
 };
