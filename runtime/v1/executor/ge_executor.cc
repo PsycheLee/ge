@@ -346,8 +346,6 @@ Status GeExecutor::FinalizeEx() {
 
   MemManager::Instance().Finalize();
   DumpManager::GetInstance().Finalize();
-  // 自定义算子 so/registry 需要在 GE 生命周期内显式清理，不能依赖退出期静态析构顺序。
-  CustomOpSoLoader::GetInstance().Cleanup();
 
   GELOGI("Uninit GeExecutor begin.");
   is_inited_.store(false);
