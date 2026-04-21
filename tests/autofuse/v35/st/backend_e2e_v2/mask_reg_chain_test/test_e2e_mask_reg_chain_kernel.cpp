@@ -18,14 +18,14 @@ extern "C" __global__ __aicore__ void mask_reg_chain_test(GM_ADDR x1, GM_ADDR x2
                                                           GM_ADDR x6, GM_ADDR x7, GM_ADDR y1, GM_ADDR workspace,
                                                           GM_ADDR tiling);
 extern "C" int64_t AutofuseTiling(uint32_t s0, uint32_t s1, AutofuseTilingData *tiling, uint32_t *workspaceSize,
-                                  uint32_t *blockDim, uint32_t aiv_num, uint32_t ub_size);
+                                  uint64_t *blockDim, uint32_t aiv_num, uint32_t ub_size);
 
 class E2E_BackendMaskRegChain_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
 
 TEST_P(E2E_BackendMaskRegChain_Code, CalculateCorrect) {
   auto test_shape = GetParam();
 
-  uint32_t block_dim = 48;
+  uint64_t block_dim = 48;
   int test_size = test_shape[0] * test_shape[1];
 
   AutofuseTilingData tiling_data;
@@ -88,9 +88,16 @@ TEST_P(E2E_BackendMaskRegChain_Code, CalculateCorrect) {
 
   // Count difference
   uint32_t diff_count = 0;
+  // 打印前20个元素用于调试
+  printf("Debug: test_size=%d\n", test_size);
+  printf("Debug: First 20 elements comparison:\n");
+  for (int i = 0; i < 20 && i < test_size; i++) {
+    printf("  i=%d: y1=%u, expect=%u, match=%s\n", i, y1[i], expect[i], y1[i] == expect[i] ? "yes" : "no");
+  }
   for (int i = 0; i < test_size; i++) {
     if (y1[i] != expect[i]) diff_count++;
   }
+  printf("Debug: diff_count=%u\n", diff_count);
 
   EXPECT_EQ(diff_count, 0) << " of " << test_size;
 
