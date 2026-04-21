@@ -47,7 +47,7 @@ target_compile_definitions(_ge_pass_native PRIVATE
 )
 
 target_compile_options(_ge_pass_native PRIVATE
-        -O2
+        $<$<CONFIG:Release>:-O2>
         -Xlinker -export-dynamic
 )
 
