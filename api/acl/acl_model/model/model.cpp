@@ -76,6 +76,7 @@ const std::unordered_set<aclmdlConfigAttr> kOm2SupportedLoadConfigOpts = {
     ACL_MDL_WEIGHT_ADDR_PTR,
     ACL_MDL_WEIGHT_SIZET,
     ACL_MDL_WORKSPACE_ADDR_PTR,
+    ACL_MDL_WEIGHT_PATH_PTR,
     ACL_MDL_WORKSPACE_SIZET
 };
 
