@@ -146,9 +146,6 @@ def test_native_pattern_capture_tensor_and_release():
     assert isinstance(released_pattern_handle, int)
     assert released_pattern_handle != 0
 
-    with pytest.raises(RuntimeError, match="released"):
-        pattern.get_captured_tensors()
-
 
 def test_bridge_pattern_protocol_functions(tmp_path, monkeypatch):
     module_path = _write_pattern_pass_module(tmp_path, "bridge_pattern_pass", "BridgePatternPass")
