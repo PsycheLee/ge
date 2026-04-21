@@ -22,6 +22,7 @@
 #include "common/platform_context.h"
 
 using namespace codegen;
+using namespace ascgen_utils;
 
 namespace {
 constexpr uint32_t ELEMENTS_PER_LINE = 20;

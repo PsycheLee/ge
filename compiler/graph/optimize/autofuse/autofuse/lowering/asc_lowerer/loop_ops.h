@@ -1041,8 +1041,8 @@ class StoreMatMulOp : public LoopOp {
     std::stringstream ss;
     ss << Type() << "(\"";
     ss << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
-    ss << loop::StrJoin(var_names) << ", transpose_x1=" << attrs_.transpose_x1
-       << ", transpose_x2=" << attrs_.transpose_x2 << ", offset_x=" << attrs_.offset_x
+    ss << loop::StrJoin(var_names) << ", transpose_x1=" << (attrs_.transpose_x1 || attrs_.adj_x1)
+       << ", transpose_x2=" << (attrs_.transpose_x2 || attrs_.adj_x2) << ", offset_x=" << attrs_.offset_x
        << ", enable_hf32=" << attrs_.enable_hf32 << ", has_bias=" << attrs_.has_bias
        << ", has_offset_w=" << attrs_.has_offset_w << ")";
     return ss.str();
@@ -1084,7 +1084,6 @@ class StoreConv2DOp : public LoopOp {
   }
 
   [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
-    std::cout << "[DEBUG StoreConv2DOp::Compute] START for dst: " << BufferName(dst_) << std::endl;
     std::vector<CseVar> conv_inputs;
     conv_inputs.reserve(inputs_.size());
     for (const auto &input : inputs_) {
@@ -1094,7 +1093,6 @@ class StoreConv2DOp : public LoopOp {
     Ops()->SetBufferSrc(target, dst_);
     auto result = Ops()->StoreConv2D(target, conv_inputs, TensorLoopDesc(dims_, ContiguousStrides(dims_)), attrs_,
                               {attrs_.output_dtype});
-    std::cout << "[DEBUG StoreConv2DOp::Compute] result.IsValid(): " << result.IsValid() << std::endl;
     return result;
   }
 
@@ -1112,21 +1110,23 @@ class StoreConv2DOp : public LoopOp {
   }
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
-    std::stringstream ss;
-    ss << Type() << "(\"";
-    ss << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
-    ss << loop::StrJoin(var_names) << ", strides=[" << loop::StrJoin(attrs_.strides) << "], "
-       << "pads=[" << loop::StrJoin(attrs_.pads) << "], dilations=[" << loop::StrJoin(attrs_.dilations) << "], "
-       << "groups=" << attrs_.groups << ", padding=" << attrs_.padding << ")";
-    return ss.str();
+    std::stringstream ss_conv;
+    ss_conv << Type() << "(\"";
+    ss_conv << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
+    ss_conv << loop::StrJoin(var_names) << ", strides=[" << loop::StrJoin(attrs_.strides) << "], "
+            << "pads=[" << loop::StrJoin(attrs_.pads) << "], dilations=[" << loop::StrJoin(attrs_.dilations) << "], "
+            << "groups=" << attrs_.groups << ", data_format=" << attrs_.data_format << ", offset_x=" << attrs_.offset_x
+            << ", pad_mode=" << attrs_.pad_mode << ", enable_hf32=" << attrs_.enable_hf32
+            << ", has_bias=" << attrs_.has_bias << ", has_offset_w=" << attrs_.has_offset_w << ")";
+    return ss_conv.str();
   }
 
   graphStatus RealizeImpl() override;
 
-  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
-                                   std::vector<DataType> &expect_output_dtypes) const override {
-    (void)input_dtypes;
-    expect_output_dtypes.emplace_back(attrs_.output_dtype);
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes_conv,
+                                   std::vector<DataType> &expect_output_dtypes_conv) const override {
+    (void)input_dtypes_conv;
+    expect_output_dtypes_conv.emplace_back(attrs_.output_dtype);
     return true;
   }
 

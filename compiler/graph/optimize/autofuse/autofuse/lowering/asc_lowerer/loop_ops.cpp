@@ -395,20 +395,27 @@ bool BroadcastOp::InferDataType(const std::vector<DataType> &input_dtypes,
   return AutofuseUtils::CallAscirInferDataType<ascir_op::Broadcast>(input_dtypes, expect_output_dtypes) == SUCCESS;
 }
 
-graphStatus StoreMatMulOp::RealizeImpl() {
-  LoopCtx loop_ctx(dims_);
-  // mm不考虑前融合，此处简化处理
-  Ops()->SetLoopAxis(loop_ctx.loop_axis);
-
+namespace {
+graphStatus BuildLoopCtx(const std::vector<LoopOpPtr> &inputs, const std::vector<std::vector<Expression>> &input_dims,
+                  LoopCtx &loop_ctx) {
   auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
   GE_ASSERT_NOTNULL(load_index);
-  GE_WARN_ASSERT(inputs_.size() == input_dims_.size());
-  for (size_t i = 0U; i < inputs_.size(); i++) {
-    auto input = inputs_[i].get();
+  GE_WARN_ASSERT(inputs.size() == input_dims.size());
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    auto input = inputs[i].get();
     loop_ctx.load_2_index[input] = load_index;
-    auto desc = TensorLoopDesc(input_dims_[i], ContiguousStrides(input_dims_[i]));
+    auto desc = TensorLoopDesc(input_dims[i], ContiguousStrides(input_dims[i]));
     loop_ctx.load_2_god_desc.emplace(input, LoopCtx::GodLoadSpec(desc, desc));
   }
+  return GRAPH_SUCCESS;
+}
+}  // anonymous namespace
+
+graphStatus StoreMatMulOp::RealizeImpl() {
+  LoopCtx loop_ctx(dims_);
+  Ops()->SetLoopAxis(loop_ctx.loop_axis);
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildLoopCtx(inputs_, input_dims_, loop_ctx), "Failed build loop ctx for %s",
+                               BufferName(dst_).c_str());
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
@@ -422,39 +429,22 @@ graphStatus StoreMatMulOp::RealizeImpl() {
 }
 
 graphStatus StoreConv2DOp::RealizeImpl() {
-  std::cout << "[DEBUG StoreConv2DOp::RealizeImpl] START for: " << BufferName(dst_) << std::endl;
   LoopCtx loop_ctx(dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
-
-  auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
-  GE_ASSERT_NOTNULL(load_index);
-  GE_WARN_ASSERT(inputs_.size() == input_dims_.size());
-  for (size_t i = 0U; i < inputs_.size(); i++) {
-    auto input = inputs_[i].get();
-    loop_ctx.load_2_index[input] = load_index;
-    auto desc = TensorLoopDesc(input_dims_[i], ContiguousStrides(input_dims_[i]));
-    loop_ctx.load_2_god_desc.emplace(input, LoopCtx::GodLoadSpec(desc, desc));
-  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildLoopCtx(inputs_, input_dims_, loop_ctx), "Failed build loop ctx for %s",
+                               BufferName(dst_).c_str());
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
-    std::cout << "[DEBUG StoreConv2DOp::RealizeImpl] Processing op: " << op->Type() << std::endl;
-    if (op->Type() == "ops.Load") {
-      auto *load_op = static_cast<const LoadOp *>(op);
-      std::cout << "[DEBUG StoreConv2DOp::RealizeImpl]   Load src: " << load_op->Buffer()->GetOwnerNode()->GetName() << std::endl;
-    }
     const auto result = op->Compute(loop_ctx);
-    std::cout << "[DEBUG StoreConv2DOp::RealizeImpl] op: " << op->Type() << ", result.IsValid(): " << result.IsValid() << std::endl;
     if (!result.IsValid()) {
-      std::cout << "[DEBUG StoreConv2DOp::RealizeImpl] FAILED: result is invalid for op: " << op->Type() << std::endl;
+      GELOGE(FAILED, "result is invalid for op: %s", op->Type().c_str());
     }
     GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;
   });
-  std::cout << "[DEBUG StoreConv2DOp::RealizeImpl] StrictTopoExecute status: " << status << std::endl;
   GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
   GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
-  std::cout << "[DEBUG StoreConv2DOp::RealizeImpl] DONE for: " << BufferName(dst_) << std::endl;
   return GRAPH_SUCCESS;
 }
 }  // namespace loop

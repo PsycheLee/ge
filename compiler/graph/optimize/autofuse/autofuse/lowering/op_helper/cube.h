@@ -31,18 +31,17 @@ struct MatMulAttr {
 };
 
 struct Conv2DAttr {
+  ge::DataType output_dtype = ge::DataType::DT_MAX;
   std::vector<int64_t> strides;
   std::vector<int64_t> pads;
   std::vector<int64_t> dilations;
   int64_t groups = 1;
-  std::string padding = "SPECIFIC";
-  bool has_bias = false;
-  bool has_offset_w = false;
-  int64_t activation = 0;
-  ge::DataType output_dtype = ge::DataType::DT_MAX;
   std::string data_format = "NCHW";
   int64_t offset_x = 0;
+  std::string pad_mode = "SPECIFIC";
   bool enable_hf32 = false;
+  bool has_bias = false;
+  bool has_offset_w = false;
 };
 }  // namespace ge
 
