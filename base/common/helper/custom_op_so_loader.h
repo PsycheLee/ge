@@ -29,7 +29,8 @@ class CustomOpSoLoader {
   void Cleanup();
 
  private:
-  CustomOpSoLoader() = default;
+  explicit CustomOpSoLoader(const bool need_release_custom_op_registry = false)
+      : need_release_custom_op_registry_(need_release_custom_op_registry) {}
   ~CustomOpSoLoader();
   CustomOpSoLoader(const CustomOpSoLoader &) = delete;
   CustomOpSoLoader &operator=(const CustomOpSoLoader &) = delete;
@@ -57,6 +58,7 @@ class CustomOpSoLoader {
 
   mutable std::mutex mutex_;
   std::unordered_map<std::string, LoadedSoState> loaded_states_;
+  bool need_release_custom_op_registry_ = false;
 };
 }  // namespace ge
 

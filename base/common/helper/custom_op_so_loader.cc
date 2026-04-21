@@ -23,8 +23,6 @@
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/custom_op_factory.h"
-#include "graph/operator_factory_impl.h"
-
 /*
  * 文件职责：
  *   本文件实现 CustomOpSoLoader，用于将 OM 中携带的自定义算子 so 二进制以“仅内存”方式加载到当前进程。
@@ -69,7 +67,7 @@ int32_t CreateMemFdBySyscall(const std::string &name) {
 }
 
 CustomOpSoLoader &CustomOpSoLoader::GetInstance() {
-  static CustomOpSoLoader instance;
+  static CustomOpSoLoader instance(true);
   return instance;
 }
 
@@ -194,8 +192,7 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
 
 void CustomOpSoLoader::Cleanup() {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (!loaded_states_.empty()) {
-    OperatorFactoryImpl::ReleaseRegInfo();
+  if (need_release_custom_op_registry_ && !loaded_states_.empty()) {
     CustomOpFactory::ReleaseRegInfo();
   }
   for (const auto &loaded_state : loaded_states_) {
