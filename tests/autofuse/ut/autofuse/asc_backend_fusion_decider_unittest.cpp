@@ -4342,4 +4342,116 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GraphAndLoad_AxisNum
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
 
+// 场景2: slice不含broadcast时，CanFuse允许与含broadcast的pointwise AscBackend垂直融合
+// 验证：CheckIfSliceNodeContainsBroadcast对不含broadcast的slice返回false → CanFuse不拦截
+TEST_F(AscBackendFusionDeciderTest, SliceWithoutBroadcast_CanFuseWithPointwiseWithBroadcast) {
+  AscBackendFusionDecider decider;
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data");
+  auto slice_desc = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("SliceNode");
+  auto add_desc = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x1","x2"})
+      .OutNames({"y"}).Build("AddWithBroadcast");
+  auto d_desc = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(slice_desc));
+    CHAIN(NODE(slice_desc)->EDGE(0, 0)->NODE(add_desc));
+    CHAIN(NODE(data)->EDGE(0, 1)->NODE(add_desc));
+    CHAIN(NODE(add_desc)->EDGE(0, 0)->NODE(d_desc));
+    CHAIN(NODE(d_desc)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  auto slice_node = compute_graph->FindNode("SliceNode");
+  ASSERT_NE(slice_node, nullptr);
+  auto add_node = compute_graph->FindNode("AddWithBroadcast");
+  ASSERT_NE(add_node, nullptr);
+
+  // slice_node: kSliceSplit，不含broadcast
+  ge::AscGraph slice_graph(slice_node->GetName().c_str());
+  auto slice_attr = GetOrCreateAutoFuseAttrs(slice_node->GetOpDescBarePtr());
+  ASSERT_NE(slice_attr, nullptr);
+  slice_attr->SetAscGraph(CreatStridedSliceAscGraph(slice_graph), loop::FuseType::kSliceSplit);
+
+  // add_node: 含broadcast
+  ge::AscGraph add_graph(add_node->GetName().c_str());
+  auto add_attr = GetOrCreateAutoFuseAttrs(add_node->GetOpDescBarePtr());
+  ASSERT_NE(add_attr, nullptr);
+  add_attr->SetAscGraph(CreatBroadcastAddAscGraph(add_graph));
+
+  // 设置slice的Load为slice load（offset非0）
+  for (auto node : AscGraphUtils::GetComputeGraph(*(slice_attr->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == kLoadType) {
+      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+      ASSERT_NE(attr, nullptr);
+      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+      ASSERT_NE(load_attr, nullptr);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
+    }
+  }
+
+  // slice不含broadcast → 旁路broadcast不干扰slice与pointwise的融合
+  EXPECT_EQ(decider.CanFuseVertical(slice_node, add_node), true);
+}
+
+// 场景5: slice输出连接多个后续节点时，IsSliceOnly()和多输出分支场景的融合判断
+// 验证：slice AscBackend不包含broadcast时，与后续pointwise AscBackend垂直融合允许
+TEST_F(AscBackendFusionDeciderTest, SliceOutputToMultipleNodes_CanFuseWithPointwise) {
+  AscBackendFusionDecider decider;
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data");
+  auto slice_desc = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("SliceNode");
+  auto abs_desc = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("AbsNode");
+  auto add_desc = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x1","x2"})
+      .OutNames({"y"}).Build("FinalAdd");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(slice_desc));
+    CHAIN(NODE(slice_desc)->EDGE(0, 0)->NODE(abs_desc));
+    CHAIN(NODE(slice_desc)->EDGE(0, 1)->NODE(add_desc));
+    CHAIN(NODE(abs_desc)->EDGE(0, 0)->NODE(add_desc));
+    CHAIN(NODE(add_desc)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  auto slice_node = compute_graph->FindNode("SliceNode");
+  ASSERT_NE(slice_node, nullptr);
+  auto abs_node = compute_graph->FindNode("AbsNode");
+  ASSERT_NE(abs_node, nullptr);
+
+  // slice_node: kSliceSplit，不含broadcast
+  ge::AscGraph slice_graph(slice_node->GetName().c_str());
+  auto slice_attr = GetOrCreateAutoFuseAttrs(slice_node->GetOpDescBarePtr());
+  ASSERT_NE(slice_attr, nullptr);
+  slice_attr->SetAscGraph(CreatStridedSliceAscGraph(slice_graph), loop::FuseType::kSliceSplit);
+
+  // abs_node: kPointwise
+  ge::AscGraph abs_graph(abs_node->GetName().c_str());
+  auto abs_attr = GetOrCreateAutoFuseAttrs(abs_node->GetOpDescBarePtr());
+  ASSERT_NE(abs_attr, nullptr);
+  abs_attr->SetAscGraph(CreatAddAscGraph(abs_graph), loop::FuseType::kPointwise);
+
+  // 设置slice的Load为slice load
+  for (auto node : AscGraphUtils::GetComputeGraph(*(slice_attr->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == kLoadType) {
+      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+      ASSERT_NE(attr, nullptr);
+      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+      ASSERT_NE(load_attr, nullptr);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
+    }
+  }
+
+  // 多输出分支场景：slice不含broadcast → 允许与abs融合
+  EXPECT_EQ(decider.CanFuseVertical(slice_node, abs_node), true);
+}
+
 }  // namespace ge
