@@ -135,5 +135,20 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
   return GRAPH_SUCCESS;
 }
 
+void CustomOpFactoryImpl::ReleaseRegInfo() {
+  const std::lock_guard<std::mutex> lock(mu_);
+  custom_op_creators_.clear();
+  custom_ops_.clear();
+}
+
+void CustomOpFactoryImpl::ReleaseRegInfo(const std::vector<std::string> &op_types) {
+  const std::lock_guard<std::mutex> lock(mu_);
+  for (const auto &op_type : op_types) {
+    const AscendString ascend_op_type(op_type.c_str());
+    custom_ops_.erase(ascend_op_type);
+    custom_op_creators_.erase(ascend_op_type);
+  }
+}
+
 CustomOpFactoryImpl::CustomOpFactoryImpl() = default;
 } // namespace ge

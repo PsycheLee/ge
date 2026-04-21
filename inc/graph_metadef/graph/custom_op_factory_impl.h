@@ -28,9 +28,15 @@ public:
 
   graphStatus LoadCustomOpsPartition(const uint8_t *data, size_t len);
 
+  void ReleaseRegInfo();
+  void ReleaseRegInfo(const std::vector<std::string> &op_types);
+
   static CustomOpFactoryImpl &GetInstance() {
-    static CustomOpFactoryImpl instance;
-    return instance;
+    // Keep the singleton alive until process exit. CustomOpSoLoader::~CustomOpSoLoader()
+    // performs final registry cleanup during atexit, so depending on static destruction
+    // order here would reintroduce the exit-time use-after-destruction.
+    static auto *instance = new CustomOpFactoryImpl();
+    return *instance;
   }
 
 private:
