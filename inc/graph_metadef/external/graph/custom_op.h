@@ -26,7 +26,7 @@ class BaseCustomOp {
   virtual ~BaseCustomOp() = default;
 };
 
-class PortableOp : public BaseCustomOp {
+class PortableOp : virtual public BaseCustomOp {
  public:
   /**
    * 序列化自定义算子的 kernel bin 数据

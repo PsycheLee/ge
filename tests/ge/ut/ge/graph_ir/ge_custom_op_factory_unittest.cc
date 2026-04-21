@@ -31,11 +31,11 @@ class UtestCustomOpFactory : public testing::Test {
 };
 
 
-TEST(UtestCustomOpFactory, create_custom_op) {
-  EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyCustomOp"));
+TEST(UtestCustomOpFactory, create_or_get_custom_op) {
+  EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyEagerExecuteOp"));
   EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyPortableOp"));
-  const auto op = CustomOpFactory::CreateCustomOp("MyCustomOp");
-  const auto op2 = CustomOpFactory::CreateCustomOp("NonExists");
+  const auto op = CustomOpFactory::CreateOrGetCustomOp("MyEagerExecuteOp");
+  const auto op2 = CustomOpFactory::CreateOrGetCustomOp("NonExists");
   EXPECT_EQ(true, op != nullptr);
   EXPECT_EQ(true, op2 == nullptr);
 }
@@ -45,16 +45,16 @@ TEST(UtestCustomOpFactory, get_all_ops) {
   const auto ret = CustomOpFactory::GetAllRegisteredOps(all_registered_ops);
   EXPECT_EQ(ge::SUCCESS, ret);
   const auto has_my_custom_op = std::any_of(all_registered_ops.begin(), all_registered_ops.end(),
-      [](const AscendString &op_name) { return op_name == "MyCustomOp"; });
+      [](const AscendString &op_name) { return op_name == "MyEagerExecuteOp"; });
   const auto has_my_serializable_custom_op = std::any_of(all_registered_ops.begin(), all_registered_ops.end(),
       [](const AscendString &op_name) { return op_name == "MyPortableOp"; });
   EXPECT_EQ(true, has_my_custom_op);
-  EXPECT_EQ(true, has_my_serializable_custom_op);
+  EXPECT_EQ(4, all_registered_ops.size());
 }
 
 TEST(UtestCustomOpFactory, register_custom_op_creator) {
   const auto reg_ret = CustomOpFactory::RegisterCustomOpCreator(
-      "MyCustomOp3", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyCustomOp>(); });
+      "MyCustomOp3", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyEagerExecuteOp>(); });
   const auto reg_null_ret = CustomOpFactory::RegisterCustomOpCreator("MyCustomOp4", nullptr);
   EXPECT_TRUE((reg_ret == ge::SUCCESS) || (reg_ret == ge::GRAPH_FAILED));
   EXPECT_EQ(ge::GRAPH_PARAM_INVALID, reg_null_ret);
@@ -64,10 +64,11 @@ TEST(UtestCustomOpFactory, register_custom_op_creator) {
 
 TEST(UtestCustomOpFactory, creator_register) {
   CustomOpCreatorRegister(
-      "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyCustomOp>(); });
+      "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return nullptr; });
   CustomOpCreatorRegister(
-      "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<MyCustomOp>(); });
+    "MyCustomOp5", []() -> std::unique_ptr<BaseCustomOp> { return nullptr; });
   EXPECT_EQ(true, CustomOpFactory::IsExistOp("MyCustomOp5"));
+  EXPECT_EQ(nullptr, CustomOpFactory::CreateOrGetCustomOp("MyCustomOp5"));
 }
 
 TEST(UtestCustomOpFactory, load_custom_kernels_partition_invalid_data) {
