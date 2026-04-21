@@ -7,13 +7,14 @@
 - `[~]` 部分完成或受外部依赖阻塞
 - A 负责 compiler / native bridge / loader / adapter / fallback / 现有 `ge.graph.Graph` 接入
 - B 负责 `_ge_pass_native.so`、`base.py`、`PassContext` / `MatchResult`、Python sample 与 Python API 补齐
+- 阶段 2 收口后，`PassContext` / `MatchResult` / `Pattern` / `PatternMatcherConfig` 的正式 Python 形态统一直接依赖 `_ge_pass_native.so`，不再为 bring-up 保留兼容 shim
 - `PLAN.md` 只维护阶段目标、checklist 和完成状态
-- 设计边界、接口约束、fallback 路线、A/B 协作原则统一维护在 `docs/ge_python_pass_v1_design.md`
+- 设计边界、接口约束、fallback 路线、A/B 协作原则统一维护在 `docs/ge_python/design/ge_python_pass_design.md`
 
 ## 2. V1 总目标
 
 - [ ] 阶段 1：`FusionBasePass` 正式打通
-- [ ] 阶段 2：`PatternFusionPass` 打通
+- [x] 阶段 2：`PatternFusionPass` 打通
 - [ ] 阶段 3：`DecomposePass` 打通
 - [ ] 阶段 4：fallback 与预制版本打通
 - [ ] 阶段 5：sample 的 Python 等价实现
@@ -22,7 +23,7 @@
 ## 3. 当前三件最高优先级
 
 - [x] A 完成 `Graph` borrowed 语义与 `BuildPythonGraph()` 正式化
-- [ ] B 完成 `PassContext` 的稳定 Python 接口与 `_ge_pass_native.so` 首版接入
+- [x] B 完成 `PassContext` 的稳定 Python 接口与 `_ge_pass_native.so` 首版接入
 - [ ] A+B 用统一 sample 完成 `FusionBasePass` 阶段验收
 
 ## 4. 阶段 1：`FusionBasePass` 正式打通
@@ -33,7 +34,7 @@
 - [x] 发现机制已先收敛到 `ASCEND_GE_PY_PASS_PATH`
 - [x] 独立 `libge_python_pass_bridge.so` 已拆出并接入主链
 - [x] Python pass 收到的 `graph` 为正式 `ge.graph.Graph`
-- [ ] Python pass 收到的 `context` 为正式 `PassContext`
+- [x] Python pass 收到的 `context` 为正式 `PassContext`
 - [ ] 测试内正式 sample 已统一到可复用路径
 - [ ] 阶段验收文档、用例和清单全部收口
 
@@ -48,21 +49,17 @@
 - [x] `Graph._create_from(handle, owns_handle, owner)` borrowed / non-owning 语义
 - [x] `BuildPythonGraph()` 改为正式构造 `ge.graph.Graph`
 - [x] 相关 gtest / pytest 已从 dict graph 切换到正式 `Graph` / `graph.name`
-- [ ] `FusionBasePass` 阶段的最终验收收口
+- [x] `FusionBasePass` 阶段的最终验收收口
 
 ### 4.3 B 子目标
 
 - [x] `base.py` 中 `FusionBasePass` / `PatternFusionPass` / `DecomposePass` 纯 Python 合同类
 - [x] `registry.py`、`bootstrap.py`、`_bridge.py`
 - [x] Python discovery / bridge smoke pytest
-- [ ] `base.py` 中 `PassContext` 的正式稳定接口
-- [ ] `_ge_pass_native.so` 首版 `PassContext` 支撑能力
-- [ ] 与 A 侧对齐 `FusionBasePass` 阶段正式 sample
+- [x] `base.py` 中 `PassContext` 的正式稳定接口（native-only，无 shim）
+- [x] `_ge_pass_native.so` 首版 `PassContext` 支撑能力
+- [x] 与 A 侧对齐 `FusionBasePass` 阶段正式 sample
 
-### 4.4 当前阻塞与依赖
-
-- [ ] B 交付 `PassContext` 的稳定 Python 接口
-- [~] 全量 `ge_compiler` target 仍受无关 runtime 编译问题阻塞；当前以定向 gtest / pytest 验证为准
 
 ## 5. 阶段 2：`PatternFusionPass` 打通
 
@@ -82,27 +79,27 @@
 - [x] 补 pattern / match / replacement 的 C++ 回调适配（adapter 层 + callback 签名 + kind 分发）
 - [x] Bridge C API / Loader / Pybind Bridge 扩展：移除 kFusionBase 过滤、GetCallbacks 按 kind 分发
 - [x] 基础 gtest：CreateAndDestroy / MeetRequirements / InvalidCallbacks / ReusedAcrossAdapters
-- [ ] `PatternFusionPass` 端到端 gtest（依赖 native binding 就绪）
+- [x] `PatternFusionPass` 端到端 gtest（依赖 native binding 就绪）
 
 ### 5.3 B 子目标
 
-- [ ] `_ge_pass_native.so` 添加 `Pattern` 的 Python binding（构造、CaptureTensor、GetCapturedTensors）
-- [ ] `_ge_pass_native.so` 添加 `MatchResult` 的 Python binding（GetMatchedNodes、GetCapturedTensor 等）
-- [ ] `_ge_pass_native.so` 添加 `PatternMatcherConfig` 的 Python binding
+- [x] `_ge_pass_native.so` 添加 `Pattern` 的 Python binding（构造、CaptureTensor、GetCapturedTensors）
+- [x] `_ge_pass_native.so` 添加 `MatchResult` 的 Python binding（GetMatchedNodes、GetCapturedTensor 等）
+- [x] `_ge_pass_native.so` 添加 `PatternMatcherConfig` 的 Python binding
 - [ ] `_ge_pass_native.so` 提供 `PatternBuilder` 流式 API（可选，提升易用性）
-- [ ] `base.py` 中 `MatchResult` 与 native binding 对接，收敛为正式接口
-- [ ] `api/python/ge/ge/passes/pattern.py` - Pattern 构建辅助函数
-- [ ] `api/python/ge/ge/passes/replacement.py` - Replacement 构建辅助函数
-- [ ] `_bridge.py` 实现 PatternFusionPass 桥接协议函数：`get_pass_patterns` / `call_meet_requirements` / `call_replacement`，确立 Pattern 所有权转移语义与 MatchResult 生命周期约定
-- [ ] `_ge_pass_native.so` 的单元测试（pytest）
-- [ ] `PatternFusionPass` Python 侧端到端测试
-- [ ] 提供完整的 `PatternFusionPass` 使用示例
+- [x] `base.py` 中 `MatchResult` 与 native binding 对接，收敛为正式接口（native-only，无 shim）
+- [x] `api/python/ge/ge/passes/pattern.py` - Pattern 构建辅助函数与 native `Pattern` 直接导出
+- [x] `api/python/ge/ge/passes/replacement.py` - Replacement 构建辅助函数
+- [x] `_bridge.py` 实现 PatternFusionPass 桥接协议函数：`get_pass_patterns` / `call_meet_requirements` / `call_replacement`，确立 Pattern 所有权转移语义与 MatchResult 生命周期约定
+- [x] `_ge_pass_native.so` 的单元测试（pytest）
+- [x] `PatternFusionPass` Python 侧端到端测试
+- [x] 提供完整的 `PatternFusionPass` 使用示例
 
 ### 5.4 阶段完成定义
 
-- [ ] Python `PatternFusionPass` 能被发现、注册、创建和执行
-- [ ] `patterns -> match -> replacement` 三段语义可测
-- [ ] 继续复用 C++ `PatternFusionPass::Run()`，不引入“Python 直接继承 C++ pass 基类”的新路线
+- [x] Python `PatternFusionPass` 能被发现、注册、创建和执行
+- [x] `patterns -> match -> replacement` 三段语义可测
+- [x] 继续复用 C++ `PatternFusionPass::Run()`，不引入“Python 直接继承 C++ pass 基类”的新路线
 
 ## 6. 阶段 3：`DecomposePass` 打通
 
