@@ -440,4 +440,36 @@ IsInferShapeV2RegisteredFunc OperatorFactoryImpl::GetIsInferShapeV2RegisteredFun
 void OperatorFactoryImpl::ReleaseRegInfo() {
   ReleaseOpsRegInfo();
 }
+
+void OperatorFactoryImpl::ReleaseRegInfo(const std::vector<std::string> &operator_types) {
+  for (const auto &operator_type : operator_types) {
+    if (operator_creators_ != nullptr) {
+      operator_creators_->erase(operator_type);
+    }
+    if (operator_creators_v2_ != nullptr) {
+      operator_creators_v2_->erase(operator_type);
+    }
+    if (operator_infershape_funcs_ != nullptr) {
+      operator_infershape_funcs_->erase(operator_type);
+    }
+    if (operator_inferformat_funcs_ != nullptr) {
+      operator_inferformat_funcs_->erase(operator_type);
+    }
+    if (operator_verify_funcs_ != nullptr) {
+      operator_verify_funcs_->erase(operator_type);
+    }
+    if (operator_infer_data_slice_funcs_ != nullptr) {
+      operator_infer_data_slice_funcs_->erase(operator_type);
+    }
+    if (operator_infer_value_range_paras_ != nullptr) {
+      operator_infer_value_range_paras_->erase(operator_type);
+    }
+    if (operator_infer_axis_slice_funcs_ != nullptr) {
+      operator_infer_axis_slice_funcs_->erase(operator_type);
+    }
+    if (operator_infer_axis_type_info_funcs_ != nullptr) {
+      operator_infer_axis_type_info_funcs_->erase(operator_type);
+    }
+  }
+}
 }  // namespace ge
