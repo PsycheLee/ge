@@ -3676,6 +3676,7 @@ UINT32 OpTilingStubOutputTensorWithNullOutput(gert::TilingContext *kernel_contex
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_ok_with_output_tensor_and_null_output) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   const nlohmann::json input = R"([
     {
       "name": "test_0",
@@ -3734,4 +3735,5 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_output_tensor_and_null_o
             1);
   EXPECT_EQ(expect_result, runinfo);
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
