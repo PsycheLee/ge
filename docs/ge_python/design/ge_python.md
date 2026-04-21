@@ -454,7 +454,7 @@ GeApi.ge_finalize()
 **功能**: 基础融合 Pass 基类，直接操作图结构
 
 **主要方法**:
-- `run(graph, context)` - 执行 Pass，接收图对象和 PassContext，返回修改后的图
+- `run(graph, context)` - 执行 Pass，接收图对象和 `PassContext`，返回 `None` / `bool` / `int` 状态值
 
 **关系**:
 - `PatternFusionPass` 和 `DecomposePass` 的父类
@@ -476,6 +476,7 @@ GeApi.ge_finalize()
 
 **设计约束**:
 - **不支持用户自定义 `run()` 方法**：`PatternFusionPass` 复用 C++ 的 `Run()` 实现来执行标准的 pattern-match-replacement 流程。Python 侧只需实现 `patterns()`、`meet_requirements()` 和 `replacement()` 三个 hook 即可。
+- **若子类覆写 `run()` 会在类定义阶段直接抛出 `TypeError`**：避免用户误以为 `run()` 会在 `PatternFusionPass` 路径中被调用。
 - **需要完全自定义 `run()` 逻辑的场景**：请直接使用 `FusionBasePass` 基类。
 
 **关系**:

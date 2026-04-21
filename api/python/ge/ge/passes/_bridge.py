@@ -20,7 +20,7 @@ from typing import Any, Dict, Optional
 
 from ge.graph import Graph
 
-from .base import PassContext, PatternMatcherConfig
+from .base import PassContext, PatternMatcherConfig, StatusLike
 from .bootstrap import get_registered_passes, load_pass_plugins
 from .pattern import ensure_pattern
 from .registry import get_registered_pass_by_descriptor_key
@@ -73,7 +73,7 @@ def destroy_pass_holder(instance_id: str) -> bool:
         return _PASS_HOLDERS.pop(instance_id, None) is not None
 
 
-def run_fusion_base_pass(instance_id: str, graph: Any, context: Optional[Any] = None) -> Any:
+def run_fusion_base_pass(instance_id: str, graph: Graph, context: Optional[PassContext] = None) -> StatusLike:
     holder = _get_holder(instance_id)
     if context is not None and not isinstance(context, PassContext):
         raise TypeError("context type error")

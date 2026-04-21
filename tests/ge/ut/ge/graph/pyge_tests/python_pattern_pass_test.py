@@ -53,6 +53,13 @@ def _write_pattern_pass_module(dir_path: Path, module_name: str, pass_name: str)
     return file_path
 
 
+def test_pattern_fusion_pass_rejects_run_override():
+    with pytest.raises(TypeError, match="overrides run\\(\\)"):
+        class InvalidPatternPass(passes.PatternFusionPass):
+            def run(self, graph, context):
+                return True
+
+
 def _write_pattern_matcher_config_pass_module(dir_path: Path, module_name: str, pass_name: str) -> Path:
     file_path = dir_path / f"{module_name}.py"
     file_path.write_text(textwrap.dedent(f"""

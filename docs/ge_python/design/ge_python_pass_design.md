@@ -352,6 +352,9 @@ Python 侧统一提供：
 最直接的类型，C++ adapter 调用 Python 对象：
 
 - `run(graph, context)`
+- 返回值约束为 `None` / `bool` / `int` 三类状态值
+- 正式 pass 合同中，`context` 始终为 `PassContext`
+- 仅 `_bridge.py` 的 direct bridge/pytest 辅助入口允许传 `None`
 
 该类型优先打通，作为整条链路的最小闭环。
 
@@ -374,6 +377,7 @@ Python 侧统一提供：
 - 不要求 Python 用户类直接继承一个通过 `PYBIND11_MODULE` 暴露出来的 C++ `PatternFusionPass`
 - 用户继续继承纯 Python 的 `ge.passes.base.PatternFusionPass`
 - 复用 C++ 基类公共 `Run()` 流程的职责放在 `PythonPatternFusionPassAdapter` 上，而不是放在 Python 用户类上
+- Python 子类禁止覆写 `run()`；若误覆写，基类在类定义阶段直接抛出 `TypeError`，避免“实现了但永远不会被调用”的歧义
 
 推荐形态是：
 
