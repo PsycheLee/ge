@@ -20,6 +20,7 @@ class OpCompileContext : public ExtendedKernelContext {
  public:
   ge::graphStatus GetOption(const ge::AscendString &option_key, ge::AscendString &option) const;
   ge::graphStatus GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const;
+  ge::Shape GetShape(size_t ir_input) const;
 };
 
 }  // namespace gert

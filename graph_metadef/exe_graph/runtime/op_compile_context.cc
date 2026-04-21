@@ -10,8 +10,28 @@
 
 #include "ge_context.h"
 #include "exe_graph/runtime/op_compile_context.h"
+
+#include "op_desc.h"
+#include "op_desc_utils.h"
+#include "tensor_adapter.h"
+#include "graph/operator_factory.h"
 #include "platform/platform_info.h"
 
+#include <debug/ge_log.h>
+
+namespace {
+ge::OpDescPtr GetOpDescPtr(const gert::OpCompileContext &ctx) {
+  const auto node_type = ctx.GetNodeType();
+  auto const node_op = ge::OperatorFactory::CreateOperator("_", node_type);
+  if (node_op.IsEmpty()) {
+    GELOGE(ge::FAILED, "get op from OperatorFactory fail. opType: %s", node_type);
+    return nullptr;
+  }
+  GELOGD("get op from OperatorFactory success. opType is %s", node_type);
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(node_op);
+  return op_desc;
+}
+}
 namespace gert {
 ge::graphStatus OpCompileContext::GetOption(const ge::AscendString &option_key, ge::AscendString &option) const {
   std::string option_str;
@@ -25,4 +45,10 @@ ge::graphStatus OpCompileContext::GetPlatformInfos(fe::PlatFormInfos &platform_i
       fe::PlatformInfoManager::GeInstance().GetPlatformInfoWithOutSocVersion(platform_info, optional_infos);
   return res;
 }
+ge::Shape OpCompileContext::GetShape(size_t ir_input) const {
+  auto op_desc_ptr = GetOpDescPtr(*this);
+  auto ge_shape = op_desc_ptr->GetInputDesc(ir_input).GetShape();
+  return ge::Shape(ge_shape.GetDims());
+}
+
 }  // namespace gert
