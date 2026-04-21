@@ -151,7 +151,7 @@ set(SRC_BASE_LIST
     "common/preload/model/nano_davinci_model.cc"
     "common/preload/model/pre_model_partition_utils.cc"
     "common/preload/elf/elf_data.cc"
-    "common/allocator/dag_stream_allocator.cc"
+    "common/allocator/stream_allocator.cc"
     "common/allocator/notify_allocator.cc"
     "common/allocator/event_allocator.cc"
     "common/memory/external_weight_desc_impl.cc"
