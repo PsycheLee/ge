@@ -9366,12 +9366,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   auto actual_seq_kvlen = builder_->CreateInput(9, "actual_seq_kvlen");
   auto q_start_idx = builder_->CreateInput(10, "q_start_idx");
   auto kv_start_idx = builder_->CreateInput(11, "kv_start_idx");
-  
+
+   int64_t head_num = 8;
+
   // Create FlashAttentionScore operator with BSH layout
   auto flash_attention = es::FlashAttentionScore(
       query, key, value, real_shift, drop_mask, padding_mask, atten_mask, 
       prefix, actual_seq_qlen, actual_seq_kvlen, q_start_idx, kv_start_idx, 
-      8, "BSH");
+      head_num, "BSH");
   
   // Set output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.attention_out, 0), 0);
