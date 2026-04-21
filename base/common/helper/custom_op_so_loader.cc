@@ -73,9 +73,8 @@ CustomOpSoLoader &CustomOpSoLoader::GetInstance() {
   return instance;
 }
 
-CustomOpSoLoader::~CustomOpSoLoader() {
-  Cleanup();
-}
+// Cleanup 必须走显式 Finalize 路径，避免退出期再跨单例访问 registry/factory。
+CustomOpSoLoader::~CustomOpSoLoader() = default;
 
 Status CustomOpSoLoader::GetSoKey(const OpSoBinPtr &op_so_bin, std::string &so_key) const {
   GE_ASSERT_NOTNULL(op_so_bin);
