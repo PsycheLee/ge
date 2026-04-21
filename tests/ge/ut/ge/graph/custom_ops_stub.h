@@ -17,14 +17,17 @@
 #include "graph/custom_op.h"
 
 class MyCustomOp : public ge::BaseCustomOp {
+};
+
+class MyEagerExecuteOp : public ge::EagerExecuteOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
     return ge::GRAPH_SUCCESS;
-  };
+  }
 };
 
-class MyPortableOp : public ge::PortableOp {
+class MyPortableOp : public ge::EagerExecuteOp, public ge::PortableOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -42,7 +45,7 @@ class MyPortableOp : public ge::PortableOp {
   }
 };
 
-class MyPortableOpFailed : public ge::PortableOp {
+class MyPortableOpFailed : public ge::EagerExecuteOp, public ge::PortableOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -61,5 +64,7 @@ class MyPortableOpFailed : public ge::PortableOp {
 };
 
 REG_AUTO_MAPPING_OP(MyCustomOp);
+REG_AUTO_MAPPING_OP(MyEagerExecuteOp);
 REG_AUTO_MAPPING_OP(MyPortableOp);
+REG_AUTO_MAPPING_OP(MyPortableOpFailed);
 #endif
