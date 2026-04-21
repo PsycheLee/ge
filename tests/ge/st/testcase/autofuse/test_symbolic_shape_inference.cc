@@ -9510,7 +9510,6 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIndex) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
-  dlog_setlevel(0, 0, 0);
   // Create input tensors
   auto query = builder_->CreateInput(0, "query");
   query.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
@@ -9537,29 +9536,12 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   auto d_scale_q = builder_->CreateInput(12, "d_scale_q");
   auto d_scale_k = builder_->CreateInput(13, "d_scale_k");
   auto d_scale_v = builder_->CreateInput(14, "d_scale_v");
-  auto query_rope = builder_->CreateInput(15, "query_rope");
-  auto key_rope = builder_->CreateInput(16, "key_rope");
-  auto sink = builder_->CreateInput(17, "sink");
-  auto p_scale = builder_->CreateInput(18, "p_scale");
-  int64_t head_num = 8;
-  const char* input_layout = "BSH";
-  float scale_value = 1.000000;
-  float keep_prob = 1.000000;
-  int64_t pre_tockens = 2147483647;
-  int64_t next_tockens = 2147483647;
-  int64_t inner_precise = 0;
-  int64_t sparse_mode = 0;
-  int64_t pse_type = 1;
-  int64_t seed = 0;
-  int64_t offset = 0;
-  int64_t out_dtype = 0;
-  const char* softmax_out_layout = "BSH";
 
   // Create FlashAttentionScore operator with BSH layout
-  auto flash_attention = es::FlashAttentionScore(query, key, value, real_shift, drop_mask, padding_mask, atten_mask,
-                                                 prefix, actual_seq_qlen, actual_seq_kvlen, q_start_idx, kv_start_idx,
-                                                 d_scale_q, d_scale_k, d_scale_v, query_rope, key_rope, sink, p_scale,
-                                                 8, "BSH", 1.0, 1.0, 1, 1, 0, 0, 1, 0, 0, 0, "");
+  auto flash_attention = es::FlashAttentionScore(
+      query, key, value, real_shift, drop_mask, padding_mask, atten_mask, prefix, actual_seq_qlen, actual_seq_kvlen,
+      q_start_idx, kv_start_idx, d_scale_q, d_scale_k, d_scale_v, builder_->CreateInput(15, "query_rope"), builder_->CreateInput(16, "key_rope"),
+      builder_->CreateInput(17, "sink"), builder_->CreateInput(18, "p_scale"), 8, "BSH", 1.0, 1.0, 1, 1, 0, 0, 1, 0, 0, 0, "");
 
   // Set output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.attention_out, 0), 0);
@@ -9604,7 +9586,6 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   auto attention_out_attr = op_desc->GetOutputDesc(3).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attention_out_attr, nullptr);
   EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}));
-  dlog_setlevel(0, 3, 0);
 }
 
 }  // namespace ge
