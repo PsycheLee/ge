@@ -94,9 +94,8 @@ ge::graphStatus GetTensorHolder(const ge::GeTensorDesc &input_desc, const gert::
 }
 
 ge::graphStatus ConstructCompileKernelContextInputs(const ge::Operator &op, const ge::OpDescPtr &op_desc,
-                                                     std::vector<std::unique_ptr<uint8_t[]>> &inputs,
-                                                     std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder) {
-  ge_tensors_holder.resize(op_desc->GetAllInputsSize());
+                                                    std::vector<std::unique_ptr<uint8_t[]>> &inputs,
+                                                    std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder) {
   size_t invalid_index_num = 0UL;
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
     if (!IsInputDescValid(op_desc->GetInputDesc(static_cast<uint32_t>(i)), invalid_index_num)) {

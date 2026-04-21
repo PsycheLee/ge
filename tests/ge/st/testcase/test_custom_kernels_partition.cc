@@ -22,7 +22,7 @@
 
 namespace ge {
 namespace {
-class TestPortableOpForPartition : public EagerExecuteOp, public PortableOp {
+class TestPortableOpForPartition : public PortableOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -40,7 +40,7 @@ class TestPortableOpForPartition : public EagerExecuteOp, public PortableOp {
   }
 };
 
-class TestNonPortableOpForPartition : public EagerExecuteOp, public BaseCustomOp {
+class TestNonPortableOpForPartition : public BaseCustomOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -48,7 +48,7 @@ class TestNonPortableOpForPartition : public EagerExecuteOp, public BaseCustomOp
   }
 };
 
-class TestPortableDeserializeFailOpForPartition : public EagerExecuteOp, public PortableOp {
+class TestPortableDeserializeFailOpForPartition : public PortableOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;

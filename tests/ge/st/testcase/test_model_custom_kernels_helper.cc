@@ -62,7 +62,7 @@ class TestableModelHelper : public ModelHelper {
   using ModelHelper::SerializeCustomOpKernel;
 };
 
-class PortableOpForSerializeSuccess : public EagerExecuteOp, public PortableOp {
+class PortableOpForSerializeSuccess : public PortableOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -80,7 +80,7 @@ class PortableOpForSerializeSuccess : public EagerExecuteOp, public PortableOp {
   }
 };
 
-class PortableOpForSerializeEmpty : public EagerExecuteOp, public PortableOp {
+class PortableOpForSerializeEmpty : public PortableOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -98,7 +98,7 @@ class PortableOpForSerializeEmpty : public EagerExecuteOp, public PortableOp {
   }
 };
 
-class PortableOpForSerializeFail : public EagerExecuteOp, public PortableOp {
+class PortableOpForSerializeFail : public PortableOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -116,7 +116,7 @@ class PortableOpForSerializeFail : public EagerExecuteOp, public PortableOp {
   }
 };
 
-class NonPortableCustomOp : public EagerExecuteOp {
+class NonPortableCustomOp : public BaseCustomOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
@@ -124,7 +124,7 @@ class NonPortableCustomOp : public EagerExecuteOp {
   }
 };
 
-class PortableOpForDeserializeRecord : public EagerExecuteOp, public PortableOp {
+class PortableOpForDeserializeRecord : public PortableOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
