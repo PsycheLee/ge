@@ -157,16 +157,13 @@
 
 使用方式如下：
 
-1. 安装 `ge_py-0.0.1-py3-none-any.whl`
-   ```bash
-   find ${INSTALL_PATH} -name ge_py-0.0.1-py3-none-any.whl
-   pip install path_to_whl/ge_py-0.0.1-py3-none-any.whl
-   ```
-2. 设置 Python pass 插件路径
+1. 设置 Python pass 插件路径
    ```bash
    export ASCEND_GE_PY_PASS_PATH=$(pwd)/data/test_python_pattern_pass.py
    ```
-3. 复用上文的 ATC 或在线推理步骤执行模型编译
+2. 复用上文的 ATC 或在线推理步骤执行模型编译
+
+run包已包含 GE Python 运行时所需的 ge-py wheel，本节不需要再单独安装 `ge_py-0.0.1-py3-none-any.whl`。
 
 预期日志中会出现类似输出：
 
