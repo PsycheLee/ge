@@ -3570,3 +3570,168 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_mixed_view_and_normal_tensors
   EXPECT_EQ(expect_result, runinfo);
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
+
+UINT32 OpTilingStubOutputTensor(gert::TilingContext *kernel_context) {
+  auto input_tensor = kernel_context->GetInputTensor(0);
+  EXPECT_EQ(input_tensor->GetStorageShape(), gert::Shape({4, 4, 4, 4}));
+  EXPECT_EQ(input_tensor->GetDataType(), DT_INT8);
+  EXPECT_EQ(input_tensor->GetFormat().GetStorageFormat(), FORMAT_ND);
+
+  auto output_tensor = kernel_context->GetInputTensor(1);
+  EXPECT_NE(output_tensor, nullptr);
+  EXPECT_EQ(output_tensor->GetStorageShape(), gert::Shape({9, 9, 9, 9}));
+  EXPECT_EQ(output_tensor->GetDataType(), DT_FLOAT16);
+  EXPECT_EQ(output_tensor->GetFormat().GetStorageFormat(), FORMAT_ND);
+
+  kernel_context->SetBlockDim(1);
+  kernel_context->SetAicpuBlockDim(1);
+  kernel_context->SetNeedAtomic(true);
+  kernel_context->SetTilingKey(0);
+  return ge::GRAPH_SUCCESS;
+}
+
+TEST_F(UtestRegister, new_optiling_py_interface_ok_with_output_tensor) {
+  const nlohmann::json input = R"([
+    {
+      "name": "test_0",
+      "dtype": "int8",
+      "const_value": [1, 2, 3, 4],
+      "shape": [4, 4, 4, 4],
+      "ori_shape": [4, 4, 4, 4],
+      "format": "ND",
+      "ori_format": "ND"
+    }
+  ])"_json;
+  std::string input_str = input.dump();
+
+  const nlohmann::json output = R"([
+    {
+      "name": "y_0",
+      "dtype": "float16",
+      "shape": [9, 9, 9, 9],
+      "ori_shape": [9, 9, 9, 9],
+      "format": "ND",
+      "ori_format": "ND"
+    }
+  ])"_json;
+  std::string output_str = output.dump();
+
+  const nlohmann::json attrs = R"([
+    {"name": "op_para_size", "dtype": "int", "value": 50}
+  ])"_json;
+  std::string attrs_str = attrs.dump();
+
+  const char *op_type = "TestReluV2";
+  const char *cmp_info = "";
+  const char *cmp_info_hash = "";
+  uint64_t *elapse = nullptr;
+
+  const std::string expect_result =
+      R"({"aicpu_block_dim":1,"block_dim":1,"clear_atomic":true,"local_memory_size":0,"schedule_mode":0,"tiling_cond":0,"tiling_data":"","tiling_key":0,"workspaces":[]})";
+  const size_t size = expect_result.length();
+  std::string runinfo(size, 'a');
+
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubOutputTensor;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
+
+  EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
+                                   attrs_str.c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
+            1);
+  EXPECT_EQ(expect_result, runinfo);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
+}
+
+UINT32 OpTilingStubOutputTensorWithNullOutput(gert::TilingContext *kernel_context) {
+  auto input_tensor = kernel_context->GetInputTensor(0);
+  EXPECT_EQ(input_tensor->GetStorageShape(), gert::Shape({4, 4, 4, 4}));
+  EXPECT_EQ(input_tensor->GetDataType(), DT_INT8);
+
+  auto output_tensor = kernel_context->GetInputTensor(1);
+  EXPECT_NE(output_tensor, nullptr);
+  EXPECT_EQ(output_tensor->GetStorageShape(), gert::Shape({9, 9, 9, 9}));
+  EXPECT_EQ(output_tensor->GetDataType(), DT_FLOAT16);
+
+  auto null_output_tensor = kernel_context->GetInputTensor(2);
+  EXPECT_NE(null_output_tensor, nullptr);
+  EXPECT_EQ(null_output_tensor->GetStorageShape(), gert::Shape({}));
+  EXPECT_EQ(null_output_tensor->GetDataType(), DT_FLOAT);
+
+  bool output_0_exist = kernel_context->GetComputeNodeInfo()->GetOutputTdInfo(0)->IsExist() ? 1 : 0;
+  bool output_1_exist = kernel_context->GetComputeNodeInfo()->GetOutputTdInfo(1)->IsExist() ? 1 : 0;
+  EXPECT_EQ(output_0_exist, 0);
+  EXPECT_EQ(output_1_exist, 0);
+
+  kernel_context->SetBlockDim(1);
+  kernel_context->SetAicpuBlockDim(1);
+  kernel_context->SetNeedAtomic(true);
+  kernel_context->SetTilingKey(0);
+  return ge::GRAPH_SUCCESS;
+}
+
+TEST_F(UtestRegister, new_optiling_py_interface_ok_with_output_tensor_and_null_output) {
+  const nlohmann::json input = R"([
+    {
+      "name": "test_0",
+      "dtype": "int8",
+      "const_value": [1, 2, 3, 4],
+      "shape": [4, 4, 4, 4],
+      "ori_shape": [4, 4, 4, 4],
+      "format": "ND",
+      "ori_format": "ND"
+    }
+  ])"_json;
+  std::string input_str = input.dump();
+
+  const nlohmann::json output = R"([
+    {
+      "name": "y_0",
+      "dtype": "float16",
+      "shape": [9, 9, 9, 9],
+      "ori_shape": [9, 9, 9, 9],
+      "format": "ND",
+      "ori_format": "ND",
+      "is_null_output": true
+    },
+    null
+  ])"_json;
+  std::string output_str = output.dump();
+
+  const nlohmann::json attrs = R"([
+    {"name": "op_para_size", "dtype": "int", "value": 50}
+  ])"_json;
+  std::string attrs_str = attrs.dump();
+
+  const char *op_type = "TestReluV2";
+  const char *cmp_info = "";
+  const char *cmp_info_hash = "";
+  uint64_t *elapse = nullptr;
+
+  const std::string expect_result =
+      R"({"aicpu_block_dim":1,"block_dim":1,"clear_atomic":true,"local_memory_size":0,"schedule_mode":0,"tiling_cond":0,"tiling_data":"","tiling_key":0,"workspaces":[]})";
+  const size_t size = expect_result.length();
+  std::string runinfo(size, 'a');
+
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubOutputTensorWithNullOutput;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
+  op_impl_func->NullableOutput(0);
+
+  EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
+                                   attrs_str.c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
+            1);
+  EXPECT_EQ(expect_result, runinfo);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
+}
