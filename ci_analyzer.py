@@ -399,8 +399,8 @@ class CIAnalyzer:
             "",
             "## 所有CI耗时详情",
             "",
-            "| PR编号 | CI类别 | CI耗时 | CI链接 | PR链接 |",
-            "|--------|--------|--------|--------|--------|"
+            "| PR编号 | PR提交时间 | CI类别 | CI耗时 | CI链接 | PR链接 |",
+            "|--------|------------|--------|--------|--------|--------|"
         ]
         
         for pr_number, duration, ci_name, ci_url, category, created_at in all_records:
@@ -409,11 +409,12 @@ class CIAnalyzer:
             category_str = category or "Other"
             
             pr_number_text = f"#{pr_number}"
+            created_time = created_at[:16] if created_at else "-"
             ci_link = f"[查看]({ci_url})" if ci_url else "-"
             pr_link = f"[链接]({pr_url})"
             
             report_lines.append(
-                f"| {pr_number_text} | {category_str} | {duration_min:.1f}分钟 | {ci_link} | {pr_link} |"
+                f"| {pr_number_text} | {created_time} | {category_str} | {duration_min:.1f}分钟 | {ci_link} | {pr_link} |"
             )
         
         # 分析部分：只分析每个PR最长耗时CI
