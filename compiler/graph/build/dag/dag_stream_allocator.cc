@@ -37,7 +37,9 @@ void DagStreamAllocator::ByTopological(DAGGraph& graph, StreamAllocConfig& confi
       stream_counter++;
     }
   }
-  config.required_streams = max_used + 1;  // stream id 从 0 开始计数
+  // 修复：空图时返回 0，否则返回 max_used + 1
+  // 注意：即使只有 Data/NetOutput 节点，max_used 为 0，required_streams 应返回 1（因为有节点需要 stream 0）
+  config.required_streams = all_nodes.empty() ? 0 : (max_used + 1);
 }
 
 void DagStreamAllocator::Apply(DAGGraph& graph,
