@@ -9559,9 +9559,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   auto flash_attention = es::FlashAttentionScore(query, key, value, real_shift, drop_mask, padding_mask, atten_mask,
                                                  prefix, actual_seq_qlen, actual_seq_kvlen, q_start_idx, kv_start_idx,
                                                  d_scale_q, d_scale_k, d_scale_v, query_rope, key_rope, sink, p_scale,
-                                                 head_num, input_layout, scale_value, keep_prob, pre_tockens,
-                                                 next_tockens, inner_precise, sparse_mode, pse_type, seed, offset,
-                                                 out_dtype, softmax_out_layout);
+                                                 8, "BSH", 1.0, 1.0, 1, 1, 0, 0, 1, 0, 0, 0, "");
 
   // Set output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.attention_out, 0), 0);
