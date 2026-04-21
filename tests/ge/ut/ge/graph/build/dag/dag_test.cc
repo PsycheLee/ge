@@ -243,44 +243,40 @@ class DagStreamAllocatorTest : public testing::Test {
   std::shared_ptr<DAGGraph> graph_;
 };
 
-// Test 1: ByTopological - 拓扑序流分配验证
+// Test 1: ByTopological - 拓扑序流分配验证（有上限）
 TEST_F(DagStreamAllocatorTest, ByTopological) {
-  // Data 固定 stream 0
   auto data_node = graph_->AddNode("Data", "Data");
-  // 3个计算节点
   auto conv_node = graph_->AddNode("Conv", "Conv");
   auto relu_node = graph_->AddNode("Relu", "Relu");
   auto pool_node = graph_->AddNode("Pool", "Pool");
-  // NetOutput 固定 stream 0
   auto output_node = graph_->AddNode("NetOutput", "NetOutput");
 
-  // 创建拓扑序: Data -> Conv -> Relu -> Pool -> NetOutput
   graph_->AddEdge(data_node, 0, conv_node, 0);
   graph_->AddEdge(conv_node, 0, relu_node, 0);
   graph_->AddEdge(relu_node, 0, pool_node, 0);
   graph_->AddEdge(pool_node, 0, output_node, 0);
 
-  // 设置拓扑序
   data_node->SetTopoId(0);
   conv_node->SetTopoId(1);
   relu_node->SetTopoId(2);
   pool_node->SetTopoId(3);
   output_node->SetTopoId(4);
 
-  // 分配流（max_streams = 2，计算节点分配 1 或 2）
-  DagStreamAllocator::ByTopological(*graph_, 2);
+  StreamAllocConfig config{2, 0};  // max_stream_id = 2
+  DagStreamAllocator::ByTopological(*graph_, config);
 
-  // Data 和 NetOutput 固定 stream 0
   EXPECT_EQ(data_node->GetStreamId(), 0);
   EXPECT_EQ(output_node->GetStreamId(), 0);
 
-  // 计算节点循环分配 1, 2, 1
-  EXPECT_EQ(conv_node->GetStreamId(), 1);
-  EXPECT_EQ(relu_node->GetStreamId(), 2);
-  EXPECT_EQ(pool_node->GetStreamId(), 1);
+  // 计算节点循环分配 0, 1, 2
+  EXPECT_EQ(conv_node->GetStreamId(), 0);
+  EXPECT_EQ(relu_node->GetStreamId(), 1);
+  EXPECT_EQ(pool_node->GetStreamId(), 2);
+
+  EXPECT_EQ(config.required_streams, 3);
 }
 
-// Test 2: ByTopologicalSingleStream - 单个流分配验证
+// Test 2: ByTopologicalSingleStream - 单个流分配验证（有上限）
 TEST_F(DagStreamAllocatorTest, ByTopologicalSingleStream) {
   auto data_node = graph_->AddNode("Data", "Data");
   auto conv_node = graph_->AddNode("Conv", "Conv");
@@ -293,15 +289,16 @@ TEST_F(DagStreamAllocatorTest, ByTopologicalSingleStream) {
   conv_node->SetTopoId(1);
   output_node->SetTopoId(2);
 
-  // max_streams = 1，所有计算节点分配 stream 1
-  DagStreamAllocator::ByTopological(*graph_, 1);
+  StreamAllocConfig config{0, 0};
+  DagStreamAllocator::ByTopological(*graph_, config);
 
   EXPECT_EQ(data_node->GetStreamId(), 0);
-  EXPECT_EQ(conv_node->GetStreamId(), 1);
+  EXPECT_EQ(conv_node->GetStreamId(), 0);
   EXPECT_EQ(output_node->GetStreamId(), 0);
+  EXPECT_EQ(config.required_streams, 1);
 }
 
-// Test 3: CustomCallback - 自定义回调验证
+// Test 3: CustomCallback - 自定义回调验证（使用 Apply）
 TEST_F(DagStreamAllocatorTest, CustomCallback) {
   auto node1 = graph_->AddNode("node1", "Conv");
   auto node2 = graph_->AddNode("node2", "Relu");
@@ -309,18 +306,46 @@ TEST_F(DagStreamAllocatorTest, CustomCallback) {
   node1->SetTopoId(0);
   node2->SetTopoId(1);
 
-  // 定义自定义回调函数，将所有节点分配到 stream 10
-  auto custom_alloc = [](DAGGraph& g) {
+  auto custom_alloc = [](DAGGraph& g, StreamAllocConfig& cfg) {
     auto nodes = g.GetAllNodes();
     for (auto& node : nodes) {
       node->SetStreamId(10);
     }
+    cfg.required_streams = 11;
   };
 
-  DagStreamAllocator::Apply(*graph_, custom_alloc);
+  StreamAllocConfig config{-1, 0};
+  DagStreamAllocator::Apply(*graph_, custom_alloc, config);
 
   EXPECT_EQ(node1->GetStreamId(), 10);
   EXPECT_EQ(node2->GetStreamId(), 10);
+  EXPECT_EQ(config.required_streams, 11);
+}
+
+// Test 4: ByTopologicalNoLimit - 无上限场景验证
+TEST_F(DagStreamAllocatorTest, ByTopologicalNoLimit) {
+  auto data_node = graph_->AddNode("Data", "Data");
+  auto conv_node = graph_->AddNode("Conv", "Conv");
+  auto relu_node = graph_->AddNode("Relu", "Relu");
+  auto pool_node = graph_->AddNode("Pool", "Pool");
+  auto output_node = graph_->AddNode("NetOutput", "NetOutput");
+
+  graph_->AddEdge(data_node, 0, conv_node, 0);
+  graph_->AddEdge(conv_node, 0, relu_node, 0);
+  graph_->AddEdge(relu_node, 0, pool_node, 0);
+  graph_->AddEdge(pool_node, 0, output_node, 0);
+
+  StreamAllocConfig config{-1, 0};
+  DagStreamAllocator::ByTopological(*graph_, config);
+
+  EXPECT_EQ(data_node->GetStreamId(), 0);
+  EXPECT_EQ(output_node->GetStreamId(), 0);
+
+  EXPECT_EQ(conv_node->GetStreamId(), 1);
+  EXPECT_EQ(relu_node->GetStreamId(), 2);
+  EXPECT_EQ(pool_node->GetStreamId(), 3);
+
+  EXPECT_EQ(config.required_streams, 4);
 }
 
 }  // namespace minidag
