@@ -19,6 +19,7 @@
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "codegen_infershape.h"
+#include "codegen_api_param/codegen_api_param.h"
 
 using namespace codegen;
 using namespace ascgen_utils;
