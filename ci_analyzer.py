@@ -409,7 +409,7 @@ class CIAnalyzer:
             category_str = category or "Other"
             
             pr_number_text = f"#{pr_number}"
-            created_time = created_at[:16] if created_at else "-"
+            created_time = created_at[:16].replace('T', ' ') if created_at else "-"
             ci_link = f"[查看]({ci_url})" if ci_url else "-"
             pr_link = f"[链接]({pr_url})"
             
