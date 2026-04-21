@@ -144,8 +144,8 @@ graphStatus CreateMMSubgraphAttr(const NodePtr &node, vector<const Node *> &comp
 bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes,
                        const AutoFuseAttrs *fuse_attrs, bool is_fuse_from_lowering) {
   auto origin_nodes = fuse_attrs->GetOriginNodes();
-  vector<const Node *> compute_ops = AutofuseUtils::GetComputeOps(origin_nodes); // GetComputeOps里面融合reshape等节点不会统计成compute节点
-  if ((compute_ops.size() < min_compute_nodes) && is_fuse_from_lowering) { // 需要is_fuse_from_lowering标记判断是否经过canfuse融合
+  vector<const Node *> compute_ops = AutofuseUtils::GetComputeOps(origin_nodes);
+  if ((compute_ops.size() < min_compute_nodes) && is_fuse_from_lowering) {
     return false;
   }
 

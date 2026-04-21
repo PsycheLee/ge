@@ -207,6 +207,7 @@ inline std::ostream& operator<<(std::ostream& os, ReduceType type) {
   return os;
 }
 
+
 std::string BufferName(const AnchorPtr &buffer);
 std::string BufferName(const Anchor *anchor);
 graphStatus GetBufferShape(const OutDataAnchorPtr &buffer, std::vector<Expression> &dims);

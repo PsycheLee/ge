@@ -1057,7 +1057,7 @@ class StoreMatMulOp : public LoopOp {
     return true;
   }
 
- private:
+  private:
   [[nodiscard]] std::string Buffer() const {
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
   }
