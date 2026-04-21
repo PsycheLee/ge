@@ -26,8 +26,8 @@ class BaseCustomOp {
   virtual ~BaseCustomOp() = default;
 };
 
-class PortableOp : virtual public BaseCustomOp {
-public:
+class PortableOp : public BaseCustomOp {
+ public:
   /**
    * 序列化自定义算子的 kernel bin 数据
    * @param buffer 输出的二进制数据，由算子自定义格式，GE 不解析只透传
