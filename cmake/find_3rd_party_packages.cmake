@@ -9,7 +9,7 @@
 # -----------------------------------------------------------------------------------------------------------
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
-    if(DEFINED BUILD_COMPONENT)
+    if(BUILD_COMPONENT)
         message(STATUS "find third party packages in divided mode, component:${BUILD_COMPONENT}")
         if(BUILD_COMPONENT MATCHES "ge-compiler")
             find_package(json MODULE REQUIRED)

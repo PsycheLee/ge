@@ -103,7 +103,7 @@ include_directories(${ASCEND_ROOT}/include)
 include_directories(${ASCEND_INSTALL_PATH}/pkg_inc)
 include_directories(${ASCEND_INSTALL_PATH}/pkg_inc/base)
 
-if(DEFINED BUILD_COMPONENT)
+if(BUILD_COMPONENT)
     include_directories(${ASCEND_ROOT}/pkg_inc)
     include_directories(${ASCEND_ROOT}/pkg_inc/runtime)
     include_directories(${ASCEND_ROOT}/pkg_inc/profiling)
@@ -240,7 +240,7 @@ if (NOT ENABLE_OPEN_SRC)
     )
 endif ()
 
-if (NOT DEFINED BUILD_COMPONENT AND ENABLE_OPEN_SRC)
+if (NOT BUILD_COMPONENT AND ENABLE_OPEN_SRC)
     set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
 
     install(TARGETS aihac_autofusion
