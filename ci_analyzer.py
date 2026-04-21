@@ -358,7 +358,7 @@ class CIAnalyzer:
         
         cursor.execute("""
             SELECT pr.pr_number, 
-                   MAX(cm.duration_seconds) as max_duration,
+                   cm.duration_seconds,
                    cm.ci_name,
                    cm.ci_url,
                    cm.category,
@@ -366,9 +366,8 @@ class CIAnalyzer:
             FROM pr_records pr
             JOIN ci_metrics cm ON pr.pr_number = cm.pr_number
             WHERE cm.stage_name = 'total' AND pr.status = 'collected'
-            GROUP BY pr.pr_number
-            ORDER BY pr.pr_number DESC
-            LIMIT 20
+            ORDER BY pr.pr_number DESC, cm.duration_seconds DESC
+            LIMIT 60
         """)
         
         records = cursor.fetchall()
@@ -379,55 +378,59 @@ class CIAnalyzer:
             "",
             f"**更新时间**: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
             "",
-            "## 所有PR最长CI耗时",
+            "## 所有CI耗时详情",
             "",
-            "| PR编号 | PR链接 | 类别 | 最长CI耗时 | CI链接 |",
-            "|--------|--------|------|------------|--------|"
+            "| PR | 类别 | 耗时 | CI链接 |",
+            "|----|------|------|--------|"
         ]
         
         for pr_number, duration, ci_name, ci_url, category, created_at in records:
             pr_url = f"https://gitcode.com/cann/ge/merge_requests/{pr_number}"
             duration_min = duration / 60 if duration else 0
             category_str = category or "Other"
-            ci_link_text = "查看CI" if ci_url else "-"
             
-            if ci_url:
-                report_lines.append(
-                    f"| #{pr_number} | [链接]({pr_url}) | {category_str} | {duration_min:.1f}分钟 | [CI链接]({ci_url}) |"
-                )
-            else:
-                report_lines.append(
-                    f"| #{pr_number} | [链接]({pr_url}) | {category_str} | {duration_min:.1f}分钟 | - |"
-                )
+            pr_link = f"[#{pr_number}]({pr_url})"
+            ci_link = f"[查看]({ci_url})" if ci_url else "-"
+            
+            report_lines.append(
+                f"| {pr_link} | {category_str} | {duration_min:.1f}分钟 | {ci_link} |"
+            )
         
-        if len(records) >= 2:
-            latest = records[0]
-            previous = records[1]
-            change = (latest[1] - previous[1]) / 60
-            change_str = f"+{change:.1f}" if change > 0 else f"{change:.1f}"
-            
-            report_lines.extend([
-                "",
-                "## 最近对比",
-                "",
-                f"- 最新PR #{latest[0]}: {latest[1]/60:.1f}分钟",
-                f"- 上一个PR #{previous[0]}: {previous[1]/60:.1f}分钟",
-                f"- 变化: **{change_str}分钟**",
-                "",
-                "## 趋势分析",
-                ""
-            ])
-            
-            durations = [r[1]/60 for r in records[:10]]
-            avg = sum(durations) / len(durations)
-            max_val = max(durations)
-            min_val = min(durations)
-            
-            report_lines.extend([
-                f"- 最近10个PR平均耗时: **{avg:.1f}分钟**",
-                f"- 最长耗时: **{max_val:.1f}分钟**",
-                f"- 最短耗时: **{min_val:.1f}分钟**",
-            ])
+        if records:
+            pr_numbers = sorted(set(r[0] for r in records), reverse=True)
+            if len(pr_numbers) >= 2:
+                latest_pr = pr_numbers[0]
+                previous_pr = pr_numbers[1]
+                
+                latest_max = max(r[1] for r in records if r[0] == latest_pr)
+                previous_max = max(r[1] for r in records if r[0] == previous_pr)
+                
+                change = (latest_max - previous_max) / 60
+                change_str = f"+{change:.1f}" if change > 0 else f"{change:.1f}"
+                
+                report_lines.extend([
+                    "",
+                    "## 最近对比",
+                    "",
+                    f"- 最新PR #{latest_pr}: {latest_max/60:.1f}分钟",
+                    f"- 上一个PR #{previous_pr}: {previous_max/60:.1f}分钟",
+                    f"- 变化: **{change_str}分钟**",
+                    "",
+                    "## 趋势分析",
+                    ""
+                ])
+                
+                durations = [r[1]/60 for r in records[:10]]
+                if durations:
+                    avg = sum(durations) / len(durations)
+                    max_val = max(durations)
+                    min_val = min(durations)
+                    
+                    report_lines.extend([
+                        f"- 最近CI平均耗时: **{avg:.1f}分钟**",
+                        f"- 最长耗时: **{max_val:.1f}分钟**",
+                        f"- 最短耗时: **{min_val:.1f}分钟**",
+                    ])
         
         return "\n".join(report_lines)
     
