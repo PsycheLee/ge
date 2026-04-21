@@ -19,7 +19,6 @@
 #include <utility>
 #include <vector>
 #include <cstdlib>
-#include <stdlib>
 #include "graph/node.h"
 #include "graph/op_desc.h"
 #include "base/err_msg.h"
