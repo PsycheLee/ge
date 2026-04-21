@@ -141,7 +141,7 @@ int Om2ModelCreate(void **model_handle, const char **bin_files, const void **bin
                    void **constants, void *work_ptr, uint64_t *session_id);
 int Om2ModelRunAsync(void **model_handle, void *stream, int input_count, void **input_data, int output_count,
                      void **output_data);
-int Om2ModelRun(void **model_handle, int input_count, void **input_data, int output_count, void **output_data);
+int Om2ModelRun(void **model_handle, int input_count, void **input_data, int output_count, void **output_data, int32_t stream_sync_timeout);
 int Om2ModelDestroy(void **model_handle);
 }
 )";
@@ -284,10 +284,11 @@ extern "C" int Om2ModelRunAsync(void **model_handle, void *, int input_count, vo
 }
 
 extern "C" int Om2ModelRun(void **model_handle, int input_count, void **input_data, int output_count,
-                           void **output_data) {
+                           void **output_data, int32_t stream_sync_timeout) {
   if ((model_handle == nullptr) || (*model_handle == nullptr) || (input_data == nullptr) || (output_data == nullptr)) {
     return 1;
   }
+  (void)stream_sync_timeout;  // Mock 实现不使用该参数
   return (input_count == 2 && output_count == 1) ? 0 : 1;
 }
 
