@@ -23,6 +23,7 @@ constexpr int64_t kAlignment = 32;
 constexpr uint32_t kMaxInputNum = 63U;
 constexpr int32_t kAlgTranspose = 0;
 constexpr int32_t kAlgScatter = 1;
+const Expression kOne = Symbol(1);
 }  // namespace
 LowerConcatHelper::LowerConcatHelper(NodePtr fused_asc_backend_node) :
     fused_asc_backend_node_(std::move(fused_asc_backend_node)) {
@@ -91,11 +92,17 @@ graphStatus LowerConcatHelper::ParseConcatNode() {
   }
   output_shape_ = concat_node_->outputs[0].attr.repeats;
   GE_ASSERT_EQ(input_shapes_.front().size(), output_shape_.size());
+
+  size_t non_one_count = 0U;
   for (size_t i = 0U; i < output_shape_.size(); ++i) {
     if (input_shapes_.front()[i] != output_shape_[i]) {
       concat_dim_ = i;
+      is_first_dim_ = (non_one_count == 0);
       found = true;
       break;
+    }
+    if (ge::SymbolicUtils::StaticCheckEq(output_shape_[i], kOne) != ge::TriBool::kTrue) {
+      ++non_one_count;
     }
   }
   GE_ASSERT_TRUE(found,
@@ -107,6 +114,7 @@ graphStatus LowerConcatHelper::ParseConcatNode() {
 }
 
 graphStatus LowerConcatHelper::ParseConcatCase() {
+  bool is_unknown_shape = false;
   int64_t stride = ge::GetSizeByDataType(concat_node_->GetOpDesc()->GetOutputDesc(0).GetDataType());
   for (size_t i = concat_dim_ + 1U; i < output_shape_.size(); ++i) {
     auto &dim_expr = output_shape_[i];
@@ -116,10 +124,15 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
       if (dim_size >= 0) {
         stride *= dim_size;
       }
+    } else {
+      is_unknown_shape = true;
     }
   }
   size_t num_aligned = 0;
-  std::set<std::pair<ge::Node *, int32_t>> unique_srcs;
+  std::set<std::pair<Node *, int32_t>> unique_srcs;
+  bool can_be_no_task = is_first_dim_ && (!is_unknown_shape);
+  GELOGD("is first dim concat = %d, is unknown shape = %d", static_cast<int32_t>(is_first_dim_),
+         static_cast<int32_t>(is_unknown_shape));
   for (const auto in_anchor : concat_asc_backend_node_->GetAllInDataAnchorsPtr()) {
     if (in_anchor != nullptr) {
       GE_ASSERT_TRUE(static_cast<size_t>(in_anchor->GetIdx()) < input_shapes_.size());
@@ -142,37 +155,51 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
       if ((peer_node->GetType() == kAscBackendType) &&
           unique_srcs.emplace(peer_node, peer_out_anchor->GetIdx()).second) {
         total_fused_dim_size_ += dim_size_val;
+      } else {
+        if (can_be_no_task) {
+          GE_ASSERT_SUCCESS(IsPeerNodeValidForNoTask(peer_node, can_be_no_task));
+        }
       }
       num_aligned += static_cast<int64_t>(stride * dim_size_val % kAlignment == 0);
     }
   }
-  case_ = concat_dim_ == 0 ? ConcatCase::kFirstDim :
-          (num_aligned == concat_asc_backend_node_->GetInDataNodesSize() ? ConcatCase::kAllAligned
-                                                                         : ConcatCase::kOther);
+  const auto all_aligned = (num_aligned == concat_asc_backend_node_->GetInDataNodesSize());
+  if (can_be_no_task && all_aligned && (unique_srcs.size() != concat_asc_backend_node_->GetInDataNodesSize())) {
+    case_ = ConcatCase::kFirstDimNoTask;
+    return GRAPH_SUCCESS;
+  }
+  case_ = is_first_dim_ ? ConcatCase::kFirstDim :
+          (all_aligned ? ConcatCase::kAllAligned : ConcatCase::kOther);
   return GRAPH_SUCCESS;
 }
 graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
-  static const std::map<ConcatCase, std::string> kCaseToName{
-      {ConcatCase::kFirstDim, "first_dim"}, {ConcatCase::kAllAligned, "aligned"}, {ConcatCase::kOther, "other"}};
+  static const std::map<ConcatCase, std::string> kCaseToName{{ConcatCase::kFirstDim, "first_dim"},
+                                                             {ConcatCase::kAllAligned, "aligned"},
+                                                             {ConcatCase::kOther, "other"},
+                                                             {ConcatCase::kFirstDimNoTask, "may_be_no_task"}};
   static const std::map<int32_t, std::map<ConcatCase, ge::float64_t>> kAlgToCaseToRatio{
       {kAlgTranspose,
        std::map<ConcatCase, ge::float64_t>{
            {ConcatCase::kFirstDim, 0.0},
+           {ConcatCase::kFirstDimNoTask, 0.8},
            {ConcatCase::kAllAligned, 0.3333},
            {ConcatCase::kOther, 0.3333},
        }},
       {kAlgScatter,
        std::map<ConcatCase, ge::float64_t>{
            {ConcatCase::kFirstDim, 0.0},
+           {ConcatCase::kFirstDimNoTask, 0.8},
            {ConcatCase::kAllAligned, 0.1666},
            {ConcatCase::kOther, 0.1666},
        }},
   };
   GE_CHK_BOOL_RET_SPECIAL_STATUS(HasBackwardFusion(), GRAPH_SUCCESS, "has backward fusion, do not lifting");
+  auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
   if (!IsTile()) {
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetAllInDataAnchorsSize() > kMaxInputNum, GRAPH_SUCCESS,
-                                   "num_inputs = %zu, do not lifting",
-                                   concat_asc_backend_node_->GetAllInDataAnchorsSize());
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(
+        concat_asc_backend_node_->GetAllInDataAnchorsSize() > backend_spec->concat_max_input_num, GRAPH_SUCCESS,
+        "num_inputs = %zu, do not lifting", concat_asc_backend_node_->GetAllInDataAnchorsSize());
     GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetAllInDataAnchorsSize() == 1U, GRAPH_SUCCESS,
                                    "single input, do not lifting");
   }
@@ -188,8 +215,6 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
   GE_ASSERT_SUCCESS(ParseConcatCase());
   GE_CHK_BOOL_RET_SPECIAL_STATUS(case_ == ConcatCase::kNoLifting, GRAPH_SUCCESS, "No need for lifting");
   auto buffer_ratio = static_cast<float64_t>(total_fused_dim_size_) / static_cast<float64_t>(output_dim_size_);
-  auto backend_spec = optimize::BackendSpec::GetInstance();
-  GE_ASSERT_NOTNULL(backend_spec);
   auto threshold = kAlgToCaseToRatio.at(backend_spec->concat_alg).at(case_);
   need_lifting = buffer_ratio < threshold;
   GELOGI("FusedAscBackend: %s, concat: %s, case = %s, ratio = %ld/%ld = %.15f, threshold = %f, need_lifting = %d",
@@ -240,4 +265,25 @@ bool LowerConcatHelper::HasBackwardFusion() const {
 bool LowerConcatHelper::IsTile() const {
   return (concat_node_->GetInDataNodesSize() > 1UL) && (concat_asc_backend_node_->GetInDataNodesSize() == 1UL);
 }
+
+graphStatus LowerConcatHelper::IsPeerNodeValidForNoTask(const Node *node, bool &is_valid) const {
+  static std::set<std::string> kUnsupportedTypes = {"Data", "RefData", "Variable", "Constant", "Const"};
+  auto peer_node = node;
+  if (peer_node->GetType() == "Data") {
+    int32_t index = -1;
+    GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, index));
+    const auto in_anchor = fused_asc_backend_node_->GetInDataAnchor(index);
+    GE_ASSERT_NOTNULL(in_anchor);
+    const auto out_anchor = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(out_anchor);
+    peer_node = out_anchor->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(peer_node);
+  }
+  if (kUnsupportedTypes.find(peer_node->GetType()) != kUnsupportedTypes.cend()) {
+    is_valid = false;
+    GELOGI("peer node = %s(%s), do not support no task", peer_node->GetNamePtr(), peer_node->GetTypePtr());
+  }
+  return SUCCESS;
+}
+
 }  // namespace ge
