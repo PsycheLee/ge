@@ -23,6 +23,7 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "common/util/sanitizer_options.h"
+#include "graph/operator_factory_impl.h"
 
 using namespace std;
 using namespace ::testing;
@@ -385,7 +386,32 @@ TEST_F(EngineDaemonTest, TestEngineDaemonHost) {
   RuntimeStub::SetInstance(mock_runtime);
   EngineDaemon engine_daemon(true);
   EXPECT_EQ(engine_daemon.InitializeGeExecutor(), SUCCESS);
+
+  // Save OperatorFactoryImpl global state before Finalize().
+  // EngineDaemon::Finalize() -> GeExecutor::Finalize() -> ReleaseRegInfo() clears process-wide maps.
+  auto saved_creators = OperatorFactoryImpl::operator_creators_;
+  auto saved_creators_v2 = OperatorFactoryImpl::operator_creators_v2_;
+  auto saved_infershape = OperatorFactoryImpl::operator_infershape_funcs_;
+  auto saved_inferformat = OperatorFactoryImpl::operator_inferformat_funcs_;
+  auto saved_verify = OperatorFactoryImpl::operator_verify_funcs_;
+  auto saved_infer_data_slice = OperatorFactoryImpl::operator_infer_data_slice_funcs_;
+  auto saved_infer_value_range = OperatorFactoryImpl::operator_infer_value_range_paras_;
+  auto saved_infer_axis_slice = OperatorFactoryImpl::operator_infer_axis_slice_funcs_;
+  auto saved_infer_axis_type = OperatorFactoryImpl::operator_infer_axis_type_info_funcs_;
+
   engine_daemon.Finalize();
+
+  // Restore to prevent cross-test pollution.
+  OperatorFactoryImpl::operator_creators_ = saved_creators;
+  OperatorFactoryImpl::operator_creators_v2_ = saved_creators_v2;
+  OperatorFactoryImpl::operator_infershape_funcs_ = saved_infershape;
+  OperatorFactoryImpl::operator_inferformat_funcs_ = saved_inferformat;
+  OperatorFactoryImpl::operator_verify_funcs_ = saved_verify;
+  OperatorFactoryImpl::operator_infer_data_slice_funcs_ = saved_infer_data_slice;
+  OperatorFactoryImpl::operator_infer_value_range_paras_ = saved_infer_value_range;
+  OperatorFactoryImpl::operator_infer_axis_slice_funcs_ = saved_infer_axis_slice;
+  OperatorFactoryImpl::operator_infer_axis_type_info_funcs_ = saved_infer_axis_type;
+
   RuntimeStub::Reset();
   GetThreadLocalContext() = back_up_context;
 }
