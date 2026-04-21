@@ -255,6 +255,13 @@ bool ParseAndSetListListInt64Attr(ge::OpDescPtr &op_desc, const nlohmann::json &
   return true;
 }
 
+void* GetTensorData(gert::Tensor *tensor) {
+  if (tensor->GetVersion() == gert::kTensorV1) {
+     return tensor->GetData<uint8_t>();
+  }
+
+  return reinterpret_cast<gert::TensorV2 *>(tensor)->GetData<uint8_t>();
+}
 
 size_t GetTensorObjSize(const gert::Tensor *tensor) {
   if (tensor->GetVersion() == gert::kTensorV1) {
@@ -285,8 +292,7 @@ bool GetConstData(const nlohmann::json &json_array, const size_t total_size,
     }
   }
 
-  size_t tensor_obj_size = GetTensorObjSize(tensor);
-  if (memcpy_s(tensor->GetData<uint8_t>(), total_size - tensor_obj_size, value.data(), value.size() * sizeof(T)) !=
+  if (memcpy_s(GetTensorData(tensor), total_size - GetTensorObjSize(tensor), value.data(), value.size() * sizeof(T)) !=
       EOK) {
     GELOGE(ge::FAILED, "Call memcpy failed, total value size is %zu.", value.size() * sizeof(T));
     return false;
@@ -304,8 +310,7 @@ bool GetConstDataWithFloat16(const nlohmann::json &json_array, const size_t tota
   }
 
   auto tensor = reinterpret_cast<gert::Tensor *>(tensor_holder.get());
-  size_t tensor_obj_size = GetTensorObjSize(tensor);
-  if (memcpy_s(tensor->GetData<uint8_t>(), total_size - tensor_obj_size, const_data_vec.data(),
+  if (memcpy_s(GetTensorData(tensor), total_size - GetTensorObjSize(tensor), const_data_vec.data(),
                const_data_vec.size() * sizeof(uint16_t)) != EOK) {
     GELOGE(ge::FAILED, "Call memcpy failed, total value size is %zu.", const_data_vec.size() * sizeof(uint16_t));
     return false;
@@ -323,8 +328,7 @@ bool GetConstDataWithBF16(const nlohmann::json &json_array, const size_t total_s
   }
 
   auto tensor = reinterpret_cast<gert::Tensor *>(tensor_holder.get());
-  size_t tensor_obj_size = GetTensorObjSize(tensor);
-  GE_CHK_BOOL_RET_STATUS((memcpy_s(tensor->GetData<uint8_t>(), total_size - tensor_obj_size, const_data_vec.data(),
+  GE_CHK_BOOL_RET_STATUS((memcpy_s(GetTensorData(tensor), total_size - GetTensorObjSize(tensor), const_data_vec.data(),
                                    const_data_vec.size() * sizeof(uint16_t)) == EOK),
                          false, "Call memcpy failed, total value size is %zu.",
                          const_data_vec.size() * sizeof(uint16_t));
@@ -470,7 +474,7 @@ void ParseStride(const nlohmann::json &json, gert::Stride &stride) {
 
 void ParseOffset(const nlohmann::json &json, int64_t &offset) {
   if (json.contains("offset")) {
-    offset = json["stride"].get<int64_t>();
+    offset = json["offset"].get<int64_t>();
   }
 }
 
