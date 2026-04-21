@@ -22,7 +22,6 @@
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "ge/ge_api.h"
 #include "api/gelib/gelib.h"
-#include "graph/operator_factory_impl.h"
 
 using namespace std;
 using namespace ge;
@@ -80,39 +79,13 @@ class TestOpsKernelInfoStore : public OpsKernelInfoStore {
 
 class UtestCompileNodesPass : public testing::Test {
  protected:
-  void SaveOpRegistry() {
-    saved_creators_ = OperatorFactoryImpl::operator_creators_;
-    saved_creators_v2_ = OperatorFactoryImpl::operator_creators_v2_;
-    saved_infershape_ = OperatorFactoryImpl::operator_infershape_funcs_;
-    saved_inferformat_ = OperatorFactoryImpl::operator_inferformat_funcs_;
-    saved_verify_ = OperatorFactoryImpl::operator_verify_funcs_;
-    saved_infer_data_slice_ = OperatorFactoryImpl::operator_infer_data_slice_funcs_;
-    saved_infer_value_range_ = OperatorFactoryImpl::operator_infer_value_range_paras_;
-    saved_infer_axis_slice_ = OperatorFactoryImpl::operator_infer_axis_slice_funcs_;
-    saved_infer_axis_type_ = OperatorFactoryImpl::operator_infer_axis_type_info_funcs_;
-  }
-
-  void RestoreOpRegistry() {
-    OperatorFactoryImpl::operator_creators_ = saved_creators_;
-    OperatorFactoryImpl::operator_creators_v2_ = saved_creators_v2_;
-    OperatorFactoryImpl::operator_infershape_funcs_ = saved_infershape_;
-    OperatorFactoryImpl::operator_inferformat_funcs_ = saved_inferformat_;
-    OperatorFactoryImpl::operator_verify_funcs_ = saved_verify_;
-    OperatorFactoryImpl::operator_infer_data_slice_funcs_ = saved_infer_data_slice_;
-    OperatorFactoryImpl::operator_infer_value_range_paras_ = saved_infer_value_range_;
-    OperatorFactoryImpl::operator_infer_axis_slice_funcs_ = saved_infer_axis_slice_;
-    OperatorFactoryImpl::operator_infer_axis_type_info_funcs_ = saved_infer_axis_type_;
-  }
-
   void SetUp() {
     std::map<AscendString, AscendString> options;
     GEInitialize(options);
-    SaveOpRegistry();
     ge::GELib::GetInstance()->OpsKernelManagerObj().ops_kernel_store_.clear();
   }
   void TearDown() {
     GEFinalize();
-    RestoreOpRegistry();
   }
   void BuildGraph() {
     GeTensorDesc td(GeShape({2,2,2,2}), ge::FORMAT_NCHW, ge::DT_INT16);
@@ -142,15 +115,6 @@ class UtestCompileNodesPass : public testing::Test {
   NodePtr cur_node_;
   NodePtr pre_node_;
   NodePtr peer_node_;
-  std::shared_ptr<std::map<std::string, OpCreator>> saved_creators_;
-  std::shared_ptr<std::map<std::string, OpCreatorV2>> saved_creators_v2_;
-  std::shared_ptr<std::map<std::string, InferShapeFunc>> saved_infershape_;
-  std::shared_ptr<std::map<std::string, InferFormatFunc>> saved_inferformat_;
-  std::shared_ptr<std::map<std::string, VerifyFunc>> saved_verify_;
-  std::shared_ptr<std::map<std::string, InferDataSliceFunc>> saved_infer_data_slice_;
-  std::shared_ptr<std::map<std::string, InferValueRangePara>> saved_infer_value_range_;
-  std::shared_ptr<std::map<std::string, InferAxisSliceFunc>> saved_infer_axis_slice_;
-  std::shared_ptr<std::map<std::string, InferAxisTypeInfoFunc>> saved_infer_axis_type_;
 };
 
 TEST_F(UtestCompileNodesPass, null_graph_succ) {
@@ -165,12 +129,10 @@ TEST_F(UtestCompileNodesPass, not_init_fail) {
   EXPECT_NE(peer_node_, nullptr);
 
   GEFinalize();
-  RestoreOpRegistry();
   EXPECT_EQ(pass_.Run(graph_), GE_CLI_GE_NOT_INITIALIZED);
   EXPECT_EQ(graph_->GetDirectNodesSize(), 3);
   std::map<AscendString, AscendString> options;
   GEInitialize(options);
-  SaveOpRegistry();
 }
 
 TEST_F(UtestCompileNodesPass, no_kernel_fail) {
