@@ -907,9 +907,7 @@ private:
 } // namespace ge
 
 #endif // CUBE_KERNEL_TILING_WRAPPER_H
-
-
-})";
+)";
 
 inline const std::string kCubeKernelTilingWrapperCppValue = R"(
 #include "cube_kernel_tiling_wrapper.h"
@@ -1101,12 +1099,12 @@ void CubeKernelTilingWrapper::AttrsPreProcess(std::vector<AttrInfo>& attrs) {
             if (!attr.is_list) {
                 if (std::isinf(attr.value_float)) {
                     if (attr.value_float > 0) {
-                        attr.value_str = \"float(1.0 / 0.0)\";
+                        attr.value_str = "float(1.0 / 0.0) ";
                     } else {
-                        attr.value_str = \"float(-1.0 / 0.0)\";
+                        attr.value_str = "float(-1.0 / 0.0) ";
                     }
                 } else if (std::isnan(attr.value_float)) {
-                    attr.value_str = \"float(0.0 / 0.0)\";
+                    attr.value_str = "float(0.0 / 0.0) ";
                 }
             } else {
                 for (auto& val : attr.value_list_float) {
@@ -1180,11 +1178,11 @@ bool CubeKernelTilingWrapper::ParseTilingResult(const std::string& json_str, Til
             }
             
             if (result.tiling_data.size() >= sizeof(MatMulV3BasicTilingData)) {
-                memcpy(&result.batch_matmul_tiling_data, result.tiling_data.data(), sizeof(MatMulV3BasicTilingData));
+                memcpy(&result.matmul_basic_tiling_data, result.tiling_data.data(), sizeof(MatMulV3BasicTilingData));
             }
             
             if (result.tiling_data.size() >= sizeof(BatchMatMulV3BasicTilingData)) {
-                memcpy(&result.matmul_basic_tiling_data, result.tiling_data.data(), sizeof(BatchMatMulV3BasicTilingData));
+                memcpy(&result.batch_matmul_tiling_data, result.tiling_data.data(), sizeof(BatchMatMulV3BasicTilingData));
             }
         }
         if (j.contains("tiling_key")) {

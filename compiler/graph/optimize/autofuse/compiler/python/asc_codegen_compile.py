@@ -65,6 +65,8 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
     source += f"file(GLOB ALL_CPP_SRCS\n"
     source += f"    *tiling_func*.cpp\n"
     source += f"    *infershape*.cpp\n"
+    if not is_static_shape and is_cube:
+        source += f"    cube_kernel_tiling_wrapper.cpp\n"
     if is_last_compile:
         source += f"    *get_kernel*.cpp\n"
     source += ")\n\n"
@@ -1248,6 +1250,8 @@ def create_matmul_dynamic_tiling_data(temp_dir, cube_info):
 
     # 写入device端文件
     device_tiling_data = f"""\n#include "arch35/mat_mul_tiling_data.h"
+#define CV_UB_FUSION 1
+#define CV_UB_NO_DB 1
 #define IS_ENABLE_RELU {str(has_relu).lower()}
 #define OP_TYPE_RELU_VALUE {5 if has_relu else 0}UL // 自动融合新增
 #define DTYPE_X1 {map_dtype_to_string(origin_inputs[-1]["dtype"])}
@@ -1585,7 +1589,7 @@ def asc_graph_compile(*args, temp_dir, params):
     use_cv_common = [False]
     replace_root = get_replace_kernel_root()
 
-    if is_cube and static_compile_flag:
+    if is_cube:
         if (static_compile_flag):
             if (is_conv):
                 ascbc_conv_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
@@ -1604,6 +1608,8 @@ def asc_graph_compile(*args, temp_dir, params):
                                  use_cv_common=use_cv_common, is_cube=is_cube)
         else:
             if (not is_conv):
+                replace_host_files_if_needed(
+                    replace_root, temp_dir, use_cv_common, graph_name)
                 ascbc_matmul_kernel_dynamic_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
                                                        input_num=input_num, output_num=output_num,
                                                        use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,

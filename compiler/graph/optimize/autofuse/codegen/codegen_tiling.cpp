@@ -1738,6 +1738,18 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
     }
     shape_symbol << "int64_t &ws_size, uint32_t &cube_block_dim, uint32_t &basem, uint32_t &basen";
     call_cube_tiling << "using namespace ge::autofuse;" << std::endl;
+    std::string basenm_tiling_func = R"(
+static int32_t g_basen_basem_align = 0;
+
+int32_t get_g_basen_basem_align() {
+  return g_basen_basem_align;
+}
+
+void set_g_basen_basem_align(int32_t value) {
+  g_basen_basem_align = value;
+}
+)";
+    call_cube_tiling << basenm_tiling_func;
     call_cube_tiling << "extern \"C\" void CallCubeTiling(" << shape_symbol.str() << ") {" << std::endl;
     call_cube_tiling << ProcessCubeKernelTilingFromFusedResult(fused_schedule_result) << std::endl;
     call_cube_tiling << "}" << std::endl;
@@ -2752,11 +2764,19 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
     ss << "  static const char* config_file = nullptr;" << std::endl;
   }
   if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result) && !IsStaticSchedResult(fused_schedule_result)) {
+    MatMulCubeInfo cube_info;
+    GE_ASSERT_SUCCESS(ExtractMatMulCubeInfoFromFusedResult(fused_schedule_result, cube_info),
+                      "[Extract][MatMulCubeInfo]Failed to extract MatMul cube info from FusedScheduledResult");
+
     ss << "  int64_t ws_size = 0;" << std::endl;
     ss << "  uint32_t cube_block_dim = 0;" << std::endl;
     ss << "  uint32_t basem = 0;" << std::endl;
     ss << "  uint32_t basen = 0;" << std::endl;
     ss << "  CallCubeTiling(" << shape_dim_param.str() << "ws_size, cube_block_dim, basem, basen);" << std::endl;
+    ss << "  const int32_t ub_align_value = 32 / " << cube_info.type_size << ";" << std::endl;
+    ss << "  const int32_t basen_align = (basen + ub_align_value - 1) / ub_align_value * ub_align_value;" << std::endl;
+    ss << "  const int32_t basen_basem_align = basem * basen_align) / 2 + basen_align;" << std::endl;
+    ss << "  set_g_basen_basem_align(basen_basem_align);" << std::endl;
   }
   ss << "  ResLimit limit;" << std::endl << "  limit.aiv_num = parse->aiv_num;" << std::endl;
   ss << "  limit.ub_size = (uint32_t)parse->ub_size;" << std::endl;
