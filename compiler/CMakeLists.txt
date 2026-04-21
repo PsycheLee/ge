@@ -119,7 +119,7 @@ set(COMPILER_SRC_LIST
     "graph/build/stream/assign_attached_event_pass.cc"
     "graph/build/stream/attach_resource_assign_helper.cc"
     "graph/build/stream/logical_stream_allocator.cc"
-    "graph/build/stream/dag_stream_allocator.cc"
+    "graph/build/stream/stream_allocator.cc"
     "graph/build/stream/stream_info.cc"
     "graph/build/stream/dynamic_stream_allocator.cc"
     "graph/build/stream/stream_utils.cc"
