@@ -40,6 +40,10 @@
 #include "types/data_buffer_internal.h"
 #include "acl_model_impl.h"
 
+namespace ge {
+class JsonFile;
+}
+
 namespace {
 constexpr size_t MIN_OUTPUT_SHAPE_INFO_SIZE = 2U;
 constexpr size_t MAX_OUTPUT_SHAPE_INFO_SIZE = MIN_OUTPUT_SHAPE_INFO_SIZE + static_cast<size_t>(ACL_MAX_DIM_CNT);
@@ -1939,6 +1943,142 @@ static aclError GetDescFromMem(const ge::ModelData &modelData, const ge::GeExecu
     return ACL_SUCCESS;
 }
 
+static aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2_data)
+{
+    ACL_LOG_INFO("Populating aclmdlDesc from OM2 data");
+
+    // Create temporary executor to get model desc info
+    gert::Om2ModelLoadArg load_arg;
+    ge::graphStatus error_code;
+    // Create a copy since LoadOm2ExecutorFromData expects non-const reference
+    ge::ModelData model_data_copy;
+    model_data_copy.model_data = om2_data.model_data;
+    model_data_copy.model_len = om2_data.model_len;
+    model_data_copy.priority = om2_data.priority;
+    model_data_copy.key = om2_data.key;
+    model_data_copy.om_name = om2_data.om_name;
+    model_data_copy.om_path = om2_data.om_path;
+    model_data_copy.weight_path = om2_data.weight_path;
+
+    ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, load_arg));
+    std::unique_ptr<gert::Om2ModelExecutor> temp_executor = gert::LoadOm2ExecutorFromData(model_data_copy, load_arg, error_code);
+    if (temp_executor == nullptr || error_code != ge::SUCCESS) {
+        ACL_LOG_INNER_ERROR("[Create][Om2Executor]failed to create temp executor for desc parsing, result[%u]",
+                            error_code);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(error_code));
+    }
+
+    // Get input/output tensor desc
+    std::vector<ge::TensorDesc> input_descs;
+    std::vector<ge::TensorDesc> output_descs;
+    ge::Status ret = temp_executor->GetModelDescInfo(input_descs, output_descs);
+    if (ret != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Get][ModelDesc]failed to get OM2 model desc, result[%u]", ret);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+
+    // Get v2 tensor desc for dimsV2 field
+    std::vector<ge::TensorDesc> input_descs_v2;
+    std::vector<ge::TensorDesc> output_descs_v2;
+    ret = temp_executor->GetModelDescInfo(input_descs_v2, output_descs_v2, true);
+    if (ret != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Get][ModelDescV2]failed to get OM2 model desc v2, result[%u]", ret);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+
+    // Validate v2 desc sizes
+    if ((input_descs_v2.size() < input_descs.size()) || (output_descs_v2.size() < output_descs.size())) {
+        ACL_LOG_INNER_ERROR("[Check][DescSize]v2 desc size less than v1 desc size");
+        return ACL_ERROR_FAILURE;
+    }
+
+    // Convert ge::TensorDesc to aclmdlTensorDesc
+    for (size_t i = 0U; i < input_descs.size(); ++i) {
+        aclmdlTensorDesc tensor_desc;
+        ge::AscendString name;
+        if (input_descs[i].GetName(name) == ge::GRAPH_SUCCESS && name.GetString() != nullptr) {
+            tensor_desc.name = std::string(name.GetString());
+        }
+        tensor_desc.size = static_cast<size_t>(input_descs[i].GetSize());
+        tensor_desc.format = static_cast<aclFormat>(input_descs[i].GetFormat());
+        tensor_desc.dataType = static_cast<aclDataType>(input_descs[i].GetDataType());
+        tensor_desc.dims = input_descs[i].GetShape().GetDims();
+        tensor_desc.dimsV2 = input_descs_v2[i].GetShape().GetDims();
+        (void)input_descs[i].GetShapeRange(tensor_desc.shapeRanges);
+        modelDesc->inputDesc.push_back(tensor_desc);
+    }
+
+    for (size_t i = 0U; i < output_descs.size(); ++i) {
+        aclmdlTensorDesc tensor_desc;
+        ge::AscendString name;
+        if (output_descs[i].GetName(name) == ge::GRAPH_SUCCESS && name.GetString() != nullptr) {
+            tensor_desc.name = std::string(name.GetString());
+        }
+        tensor_desc.size = static_cast<size_t>(output_descs[i].GetSize());
+        tensor_desc.format = static_cast<aclFormat>(output_descs[i].GetFormat());
+        tensor_desc.dataType = static_cast<aclDataType>(output_descs[i].GetDataType());
+        tensor_desc.dims = output_descs[i].GetShape().GetDims();
+        tensor_desc.dimsV2 = output_descs_v2[i].GetShape().GetDims();
+        (void)output_descs[i].GetShapeRange(tensor_desc.shapeRanges);
+        modelDesc->outputDesc.push_back(tensor_desc);
+    }
+
+    // Get dynamic batch/dims info
+    std::vector<std::vector<int64_t>> dynamic_batch_info;
+    int32_t dynamic_type = 0;
+    ret = temp_executor->GetDynamicBatchInfo(dynamic_batch_info, dynamic_type);
+    if (ret == ge::SUCCESS) {
+        for (const auto &batch : dynamic_batch_info) {
+            modelDesc->dynamicBatch.emplace_back(static_cast<uint64_t>(batch[0]));
+        }
+    }
+
+    // Get user designate shape order (dataNameOrder)
+    std::vector<std::string> user_designate_shape_order;
+    ret = temp_executor->GetUserDesignateShapeOrder(user_designate_shape_order);
+    if (ret == ge::SUCCESS) {
+        modelDesc->dataNameOrder = user_designate_shape_order;
+    }
+
+    // Get dynamic output shape
+    std::vector<std::string> dynamic_output_shape;
+    ret = temp_executor->GetModelAttrs(dynamic_output_shape);
+    if (ret == ge::SUCCESS) {
+        ACL_REQUIRES_OK(acl::GetModelOutputShapeInfoHelp(modelDesc, dynamic_output_shape));
+    }
+
+    // Get operator attributes from OM2 executor
+    std::map<std::string, std::map<std::string, std::string>> op_attr_map;
+    ret = temp_executor->GetOpAttr(op_attr_map);
+    if (ret != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Get][OpAttr]failed to get OM2 op attributes, result[%u]", ret);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+    modelDesc->opAttrValueMap = op_attr_map;
+
+    ACL_LOG_INFO("Successfully populated aclmdlDesc from OM2 data");
+    return ACL_SUCCESS;
+}
+
+static aclError PopulateDescFromOm2File(aclmdlDesc *modelDesc, const char *modelPath)
+{
+    ACL_LOG_INFO("Populating aclmdlDesc from OM2 file: %s", modelPath);
+
+    // Load OM2 package from file
+    ge::ModelData om2_data;
+    ge::Status ret = gert::LoadOm2DataFromFile(std::string(modelPath), om2_data);
+    if (ret != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Load][Om2File]load OM2 from file[%s] failed, ge result[%u]", modelPath, ret);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+
+    // Populate desc from OM2 data
+    ACL_REQUIRES_OK(PopulateDescFromOm2Data(modelDesc, om2_data));
+
+    ACL_LOG_INFO("Successfully populated aclmdlDesc from OM2 file: %s", modelPath);
+    return ACL_SUCCESS;
+}
+
 aclError aclmdlGetDescFromFileImpl(aclmdlDesc *modelDesc, const char *modelPath)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlGetDesc);
@@ -1946,6 +2086,16 @@ aclError aclmdlGetDescFromFileImpl(aclmdlDesc *modelDesc, const char *modelPath)
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
     ACL_LOG_INFO("start to execute aclmdlGetDescFromFile, path is %s", modelPath);
     modelDesc->Clear();
+
+    // Check if this is OM2 model
+    bool is_om2 = false;
+    const ge::Status om2_check_ret = gert::IsOm2Model(modelPath, is_om2);
+    if (om2_check_ret == ge::SUCCESS && is_om2) {
+        ACL_LOG_INFO("Detected OM2 model, using OM2 parsing path");
+        return PopulateDescFromOm2File(modelDesc, modelPath);
+    }
+
+    // Existing non-OM2 logic
     ge::GeExecutor executor;
     ge::ModelData data;
     ACL_LOG_INFO("call ge interface executor.LoadDataFromFile, path is %s", modelPath);
@@ -1969,6 +2119,19 @@ aclError aclmdlGetDescFromMemImpl(aclmdlDesc *modelDesc, const void *model, size
     ACL_REQUIRES_POSITIVE_WITH_INPUT_REPORT(modelSize);
     ACL_LOG_INFO("start to execute aclmdlGetDescFromMem, modelSize is %zu", modelSize);
     modelDesc->Clear();
+
+    // Check if this is OM2 model
+    bool is_om2 = false;
+    const ge::Status om2_check_ret = gert::IsOm2Model(model, modelSize, is_om2);
+    if (om2_check_ret == ge::SUCCESS && is_om2) {
+        ACL_LOG_INFO("Detected OM2 model from memory, using OM2 parsing path");
+        ge::ModelData om2_data;
+        om2_data.model_data = const_cast<void *>(model);
+        om2_data.model_len = static_cast<uint64_t>(modelSize);
+        return PopulateDescFromOm2Data(modelDesc, om2_data);
+    }
+
+    // Existing non-OM2 logic
     ge::GeExecutor executor;
     ge::ModelData modelData;
     modelData.model_data = const_cast<void *>(model);
@@ -2783,7 +2946,9 @@ aclError aclmdlExecuteV2Impl(uint32_t modelId, const aclmdlDataset *input, aclmd
     }
 
     aclError ret = ACL_SUCCESS;
-    if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
+    if (acl::AclResourceManager::GetInstance().GetOm2Executor(modelId) != nullptr) {
+        ret = acl::Om2ModelExecute(modelId, input, output, false, stream);
+    } else if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelId) != nullptr)) {
         ret = acl::RuntimeV2ModelExecute(modelId, input, output, false, stream);
     } else {
@@ -3121,6 +3286,16 @@ aclError aclmdlGetInputDimsRangeImpl(const aclmdlDesc *modelDesc, size_t index, 
 aclError aclmdlGetCurOutputDimsImpl(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
 {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
+    // OM2 currently only supports static models, directly return static dims
+    if (acl::AclResourceManager::GetInstance().GetOm2Executor(modelDesc->modelId) != nullptr) {
+        ACL_LOG_DEBUG("OM2 model detected, using static dims, modelId[%u]", modelDesc->modelId);
+        aclError aclRet = acl::GetDims(modelDesc, TensorType::OUTPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V1, index, dims);
+        ACL_REQUIRES_OK_WITH_INNER_MESSAGE(aclRet,
+            "[Get][Dims]get output dims failed for OM2 model, result[%d], index[%zu], modelId[%u]",
+            aclRet, index, modelDesc->modelId);
+        return ACL_SUCCESS;
+    }
     if (acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelDesc->modelId) != nullptr)) {
         ACL_LOG_WARN("This api does not support dynamic model, please check.");
@@ -3194,6 +3369,8 @@ const char *aclmdlGetOpAttrImpl(aclmdlDesc *modelDesc, const char *opName, const
     }
 
     const std::unique_lock<std::mutex> lock(aclmdlGetOpAttrMutex);
+
+    // Lookup in opAttrValueMap only
     std::map<std::string, std::map<std::string, std::string>>::const_iterator itOpName =
         modelDesc->opAttrValueMap.find(opName);
     if (itOpName != modelDesc->opAttrValueMap.cend()) {
