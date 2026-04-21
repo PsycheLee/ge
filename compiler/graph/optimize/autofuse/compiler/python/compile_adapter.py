@@ -15,6 +15,7 @@ import sys
 import tempfile
 import argparse
 import subprocess
+import shutil
 from typing import List
 from autofuse import ascendc_compile
 from autofuse.ascendc_compile import str2bool
@@ -139,37 +140,94 @@ def get_pgo_env_flag():
         return False
 
 
-def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str]):
-    print("创建临时目录路径：", temp_dir)
-    args = parse_compile_args(argv)
+def _prepare_compile_args(args, host_file=None, device_file=None, output_file=None):
+    new_argv = []
+    if host_file:
+        new_argv.extend(["--host_files", host_file])
+    if device_file:
+        new_argv.extend(["--device_files", device_file])
+    if output_file:
+        new_argv.extend(["--output_file", output_file])
+    new_argv.extend(["--soc_version", args.soc_version])
+    new_argv.extend(["--compile_options", args.compile_options])
+    return new_argv
 
+
+def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str], stage='all', host_obj_path=None):
+    args = parse_compile_args(argv)  
     args.graph_name = camel_to_snake(gen_valid_name(args.graph_name))
-
-    generate_file(os.path.join(temp_dir, "host"), "autofuse_tiling_data.h", tiling_def)
-    generate_file(os.path.join(temp_dir, "host"), args.graph_name + "_tiling_func.cpp", host_tiling)
-    generate_file(os.path.join(temp_dir, "device"), "autofuse_tiling_data.h", tiling_def)
-    generate_file(os.path.join(temp_dir, "device"), args.graph_name + "_op_kernel.cpp", op_kernel)
-
-    argv.extend(["--host_files", os.path.join(temp_dir, "host") + "/" + args.graph_name + "_tiling_func.cpp"])
-    argv.extend(["--device_files", os.path.join(temp_dir, "device") + "/" + args.graph_name + "_op_kernel.cpp"])
-
-    ascendc_compile.main(argv, temp_dir)
-
-
-def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
-    args = parse_compile_args(argv)
-    if args.output_path != '':
-        compile_inner(tiling_def, host_tiling, op_kernel, args.output_path, argv)
-        return
-
-    # 使用上下文管理器确保临时目录在结束时被删除
     compile_debug = get_debug_flag()
-    if not compile_debug:
+    use_temp_dir = args.output_path == ''
+    if use_temp_dir and not compile_debug:
         with tempfile.TemporaryDirectory() as temp_dir:
-            compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
+            return _do_compile(tiling_def, host_tiling, op_kernel, args, temp_dir, stage, host_obj_path)
     else:
-        temp_dir = tempfile.mkdtemp()
-        compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
+        if use_temp_dir:
+            temp_dir = tempfile.mkdtemp()
+        else:
+            temp_dir = args.output_path
+        return _do_compile(tiling_def, host_tiling, op_kernel, args, temp_dir, stage, host_obj_path)
+
+
+def _do_compile(tiling_def, host_tiling, op_kernel, args, temp_dir, stage, host_obj_path):
+    if stage in ['all', 'host']:
+        generate_file(os.path.join(temp_dir, "host"), "autofuse_tiling_data.h", tiling_def)
+        generate_file(os.path.join(temp_dir, "host"), args.graph_name + "_tiling_func.cpp", host_tiling)
+
+    if stage in ['all', 'kernel']:
+        generate_file(os.path.join(temp_dir, "device"), "autofuse_tiling_data.h", tiling_def)
+        generate_file(os.path.join(temp_dir, "device"), args.graph_name + "_op_kernel.cpp", op_kernel)
+
+    if stage == 'all':
+        host_file = os.path.join(temp_dir, "host") + "/" + args.graph_name + "_tiling_func.cpp"
+        device_file = os.path.join(temp_dir, "device") + "/" + args.graph_name + "_op_kernel.cpp"
+        compile_argv = _prepare_compile_args(args, host_file=host_file, device_file=device_file,
+                                            output_file=args.output_file)
+        ascendc_compile.main(compile_argv, temp_dir)
+    elif stage == 'host':
+        host_file = os.path.join(temp_dir, "host") + "/" + args.graph_name + "_tiling_func.cpp"
+        compile_argv = _prepare_compile_args(args, host_file=host_file, device_file=None,
+                                            output_file=os.path.join(temp_dir, "dummy_output.so"))
+        from autofuse.ascendc_compile import compile_host_only, parse_compile_args as parse_ascend_args
+        ascend_args = parse_ascend_args(compile_argv)
+        host_obj_path = compile_host_only(ascend_args, temp_dir)
+        return temp_dir, host_obj_path
+    elif stage == 'kernel':
+        device_file = os.path.join(temp_dir, "device") + "/" + args.graph_name + "_op_kernel.cpp"
+        compile_argv = _prepare_compile_args(args, host_file=None, device_file=device_file,
+                                            output_file=args.output_file)
+        from autofuse.ascendc_compile import compile_device_only, link_host_device, parse_compile_args as parse_ascend_args
+        ascend_args = parse_ascend_args(compile_argv)
+        device_obj_path = compile_device_only(ascend_args, temp_dir)
+
+        if host_obj_path is None:
+            base_host_file = args.graph_name + "_tiling_func.cpp"
+            host_obj_path = f"{temp_dir}/host/{base_host_file}.o"
+
+        link_host_device(ascend_args, temp_dir, host_obj_path, device_obj_path)
+
+        so_file_name = os.path.basename(args.output_file)
+        src_file = os.path.join(temp_dir, so_file_name)
+
+        from autofuse.ascendc_compile import static_shape_compile
+        static_shape_compile(ascend_args, temp_dir, src_file)
+
+        dst_file = os.path.realpath(args.output_file)
+        dst_dir_path = os.path.dirname(dst_file)
+        if not os.path.exists(dst_dir_path):
+            os.makedirs(dst_dir_path)
+
+        shutil.copy(src_file, dst_file)
+
+    return temp_dir
+
+
+def host_jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
+    return jit_compile(tiling_def, host_tiling, op_kernel, argv, stage='host')
+
+
+def kernel_jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str], host_obj_path=None):
+    return jit_compile(tiling_def, host_tiling, op_kernel, argv, stage='kernel', host_obj_path=host_obj_path)
 
 
 def extract_time(line):
