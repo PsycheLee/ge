@@ -63,6 +63,12 @@ TEST_F(TestBackendAbsBf16E2e, AbsBf16E2eCodegen) {
     kernel_file << tilig_stub << RemoveSubDirInclude(result.kernel);
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
+    // 遍历写入所有独立头文件
+    system("mkdir -p new_include");
+    for (const auto &header_pair : result.headers) {
+      std::fstream header_file(header_pair.first, std::ios::out);
+      header_file << header_pair.second;
+    }
   }
   catch (...) {
     gen_success = false;

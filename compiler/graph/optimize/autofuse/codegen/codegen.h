@@ -22,6 +22,7 @@ struct CodegenResult {
   std::string tiling_data = "";
   std::string tiling = "";
   std::string kernel = "";
+  std::map<std::string, std::string> headers; // 每个头文件对应独立key-value
   std::string infer_shape = "";
 };
 
@@ -54,7 +55,7 @@ class Codegen {
       const ::ascir::FusedScheduledResult &fused_schedule_result) const;
 
   Status GenerateKernel(const ::ascir::FusedScheduledResult& fused_schedule_result, std::string &result,
-                        bool is_inductor = false) const;
+                        std::map<std::string, std::string> &headers, bool is_inductor = false) const;
   std::string GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const;
   std::string GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                  const std::map<std::string, std::string> &shape_info) const;

@@ -92,6 +92,106 @@ Status CombineTilings(const std::map<std::string, std::string> &tiling_file_name
   return ge::SUCCESS;
 }
 
+std::string FormatIndentation(const std::string &code) {
+  std::istringstream iss(code);
+  std::ostringstream oss;
+  std::string line; 
+  int indent_level = 0;
+  bool in_line_comment = false;
+  bool in_block_comment = false;
+  bool in_string = false;
+  char string_char = '\0';
+  
+  while (std::getline(iss, line)) {
+    if (line.empty() || line.find_first_not_of(" \t\r\n") == std::string::npos) {
+      oss << "\n";
+      continue;
+    }
+    
+    in_line_comment = false;
+    int open_braces = 0;
+    int close_braces = 0;
+    int line_starts_close_braces = 0;
+    bool has_preprocessor = false;
+    bool line_starts_with_close_brace = true;
+    
+    // 扫描：分别统计开括号和闭括号
+    for (size_t i = 0; i < line.length(); ++i) {
+      char c = line[i];
+      char next_c = (i + 1 < line.length()) ? line[i + 1] : '\0';
+      
+      if (!in_block_comment && !in_line_comment) {
+        if (!in_string && (c == '"' || c == '\'')) {
+          in_string = true;
+          string_char = c;
+        } else if (in_string && c == string_char && (i == 0 || line[i-1] != '\\')) {
+          in_string = false;
+        }
+      }
+      
+      if (!in_string && !in_block_comment && !in_line_comment) {
+        if (c == '/' && next_c == '/') {
+          in_line_comment = true;
+          break;
+        } else if (c == '/' && next_c == '*') {
+          in_block_comment = true;
+          i++;
+          continue;
+        }
+      } else if (in_block_comment && c == '*' && next_c == '/') {
+        in_block_comment = false;
+        i++;
+        continue;
+      }
+      
+      if (!in_string && !in_block_comment && !in_line_comment) {
+        if (line_starts_with_close_brace && !std::isspace(c) && (c != '}')) {
+          line_starts_with_close_brace = false;
+        }
+        if (c == '{') {
+          open_braces++;
+        }
+        else if (c == '}') {
+          close_braces++;
+          if (line_starts_with_close_brace) {
+              line_starts_close_braces++;
+          }
+        } 
+      }
+      
+      if (!in_string && !in_block_comment && !in_line_comment && 
+        i == line.find_first_not_of(" \t") && c == '#') {
+        has_preprocessor = true;
+      }
+    }
+    
+    std::string trimmed = line;
+    trimmed.erase(0, trimmed.find_first_not_of(" \t"));
+    
+    if (has_preprocessor) {
+      oss << trimmed << "\n";
+      continue;
+    }
+    
+    // 计算当前行的缩进
+    int current_indent = indent_level;
+    
+    // 如果行首有闭括号，先减少缩进（用于当前行）
+    if (line_starts_close_braces > 0) {
+      current_indent = std::max(0, indent_level - line_starts_close_braces);
+    }
+    
+    // 输出当前行
+    oss << std::string(current_indent * 4, ' ') << trimmed << "\n";
+    
+    // 更新下一行的缩进：先减去闭括号，再加上开括号
+    indent_level = indent_level - close_braces + open_braces;
+    indent_level = std::max(0, indent_level);
+  }
+  
+  return oss.str();
+}
+
 }  // namespace
 
 std::string RemoveSubDirInclude(const std::string& kernel_str) {
@@ -128,7 +228,7 @@ Status Codegen::Generate(const ascir::FusedScheduledResult &fused_schedule_resul
 // inductor路径不做tiling func文件拆分,把拆分的文件合一
 Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
                                     CodegenResult &result) const {
-  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, true), "Codegen generate kernel failed");
+  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, result.headers, true), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
   std::map<std::string, std::string> tiling_file_name_to_content;
   GE_CHK_STATUS_RET(GenerateTilingForInductor(fused_schedule_result, tiling_file_name_to_content));
@@ -138,7 +238,7 @@ Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_sch
 
 Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
                          const ascir::FusedScheduledResult &fused_schedule_result, CodegenResult &result) const {
-  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, false), "Codegen generate kernel failed");
+  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, result.headers, false), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
   std::map<std::string, std::string> tiling_file_name_to_content;
   GE_CHK_STATUS_RET(GenerateTiling(fused_schedule_result, shape_info, "", "0", tiling_file_name_to_content));
@@ -204,7 +304,7 @@ std::string Codegen::GeneratorPgo(const ascir::FusedScheduledResult &fused_sched
 }
 
 Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule_result, std::string &result,
-                               bool is_inductor) const {
+                               std::map<std::string, std::string> &headers, bool is_inductor) const {
   const auto io_num = fused_schedule_result.input_nodes.size() + fused_schedule_result.output_nodes.size();
   bool use_list_tensor = io_num >= kMaxUnfoldedIoNum;
   CodegenConfig config = {is_inductor, using_att_calc_qbt_size_};
@@ -218,13 +318,13 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule
          static_cast<int32_t>(use_list_tensor));
   std::stringstream ss;
   std::string kernel_task_type = GetKernelTaskType(fused_schedule_result);
-  ss << Kernel::IncludeAndDefines(fused_schedule_result, kernel_task_type, use_list_tensor, is_inductor);
-  GE_CHK_STATUS_RET(Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, use_list_tensor, config,
+  ss << Kernel::IncludeAndDefines(fused_schedule_result, kernel_task_type, headers, use_list_tensor, is_inductor);
+  GE_CHK_STATUS_RET(Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, headers, use_list_tensor, config,
                     kernel_task_type), "Generate kernel func by tiling_key failed.");
   if (is_inductor) {
     ss << Kernel::GenKernelFuncCallForInductor(fused_schedule_result);
   }
-  result = ss.str();
+  result = FormatIndentation(ss.str());
   return ge::SUCCESS;
 }
 

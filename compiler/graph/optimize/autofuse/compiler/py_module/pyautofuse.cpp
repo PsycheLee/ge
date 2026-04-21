@@ -515,9 +515,10 @@ ge::Status CodeGen::HandleDeviceCodeGenForCVFusion(CodeGen::Object *self,
   // 生成UB模板的代码，存在没有UB模板的场景
   std::string ub_tiling_data;
   std::string ub_kernel;
+  std::map<std::string, std::string> ub_headers;
   if (ascgen_utils::HasCubeUBFusedScheduled(ub_schedule_result)) {
     ub_tiling_data = self->codegen->GenerateTilingData(ub_schedule_result);
-    ge::Status ret = self->codegen->GenerateKernel(ub_schedule_result, ub_kernel, false);
+    ge::Status ret = self->codegen->GenerateKernel(ub_schedule_result, ub_kernel, ub_headers, false);
     GE_CHK_STATUS_RET(ret, "codegen generate ub kernel fail");
   } else {
     GELOGI("Has no cube ub fused shcedule result, no need to generate ub tiling data and kernel");
@@ -527,7 +528,8 @@ ge::Status CodeGen::HandleDeviceCodeGenForCVFusion(CodeGen::Object *self,
   GE_ASSERT_TRUE(ascgen_utils::HasCubeCommonFusedScheduled(common_schedule_result));
   std::string common_tiling_data = self->codegen->GenerateTilingData(common_schedule_result);
   std::string common_kernel;
-  ge::Status ret = self->codegen->GenerateKernel(common_schedule_result, common_kernel, false);
+  std::map<std::string, std::string> common_headers;
+  ge::Status ret = self->codegen->GenerateKernel(common_schedule_result, common_kernel, common_headers, false);
   GE_CHK_STATUS_RET(ret, "codegen generate common kernel fail");
 
   // 将结果添加到字典中
@@ -547,7 +549,8 @@ ge::Status CodeGen::HandleDeviceCodeGenForNonCVFusion(CodeGen::Object *self,
   // 非CV融合场景，生成一种结果，使用"default"
   std::string tiling_data = self->codegen->GenerateTilingData(fused_schedule_result);
   std::string kernel;
-  ge::Status ret = self->codegen->GenerateKernel(fused_schedule_result, kernel, false);
+  std::map<std::string, std::string> headers;
+  ge::Status ret = self->codegen->GenerateKernel(fused_schedule_result, kernel, headers, false);
   GE_CHK_STATUS_RET(ret, "codegen generate kernel fail");
 
   // 将结果添加到字典中，使用"default"键值
