@@ -29,6 +29,7 @@ public:
   graphStatus LoadCustomOpsPartition(const uint8_t *data, size_t len);
 
   void ReleaseRegInfo();
+  void ReleaseRegInfo(const std::vector<std::string> &op_types);
 
   static CustomOpFactoryImpl &GetInstance() {
     // Keep the singleton alive until process exit. CustomOpSoLoader::~CustomOpSoLoader()

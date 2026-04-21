@@ -13,6 +13,7 @@
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
+#include <set>
 #include <unistd.h>
 #include <sys/syscall.h>
 #include <utility>
@@ -20,6 +21,8 @@
 
 #include "common/checker.h"
 #include "framework/common/debug/log.h"
+#include "graph/custom_op_factory_impl.h"
+#include "graph/operator_factory_impl.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/custom_op_factory.h"
@@ -67,7 +70,7 @@ int32_t CreateMemFdBySyscall(const std::string &name) {
 }
 
 CustomOpSoLoader &CustomOpSoLoader::GetInstance() {
-  static CustomOpSoLoader instance(true);
+  static CustomOpSoLoader instance;
   return instance;
 }
 
@@ -166,6 +169,10 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
              so_key.c_str());
       return FAILED;
     }
+    std::set<std::string> operator_types_before;
+    CollectRegisteredOperatorTypes(operator_types_before);
+    std::set<std::string> custom_op_types_before;
+    CollectRegisteredCustomOpTypes(custom_op_types_before);
     int32_t mem_fd = kInvalidFd;
     GE_ASSERT_SUCCESS(CreateSoMemFd(so_key, mem_fd));
     if (WriteSoBinToFd(so_bin, mem_fd) != SUCCESS) {
@@ -177,7 +184,15 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
       (void)mmClose(mem_fd);
       return FAILED;
     }
-    const auto emplace_ret = loaded_states_.emplace(so_key, LoadedSoState{current_fingerprint, handle, mem_fd});
+    std::set<std::string> operator_types_after;
+    CollectRegisteredOperatorTypes(operator_types_after);
+    std::set<std::string> custom_op_types_after;
+    CollectRegisteredCustomOpTypes(custom_op_types_after);
+    const auto emplace_ret = loaded_states_.emplace(
+        so_key,
+        LoadedSoState{current_fingerprint, handle, mem_fd,
+                      CalcRegisteredTypeDelta(operator_types_before, operator_types_after),
+                      CalcRegisteredTypeDelta(custom_op_types_before, custom_op_types_after)});
     if (!emplace_ret.second) {
       if (handle != nullptr) {
         (void)mmDlclose(handle);
@@ -190,12 +205,48 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
   return SUCCESS;
 }
 
+void CustomOpSoLoader::CollectRegisteredOperatorTypes(std::set<std::string> &operator_types) const {
+  if (OperatorFactoryImpl::operator_creators_ != nullptr) {
+    for (const auto &operator_creator : *OperatorFactoryImpl::operator_creators_) {
+      operator_types.emplace(operator_creator.first);
+    }
+  }
+  if (OperatorFactoryImpl::operator_creators_v2_ != nullptr) {
+    for (const auto &operator_creator : *OperatorFactoryImpl::operator_creators_v2_) {
+      operator_types.emplace(operator_creator.first);
+    }
+  }
+}
+
+void CustomOpSoLoader::CollectRegisteredCustomOpTypes(std::set<std::string> &custom_op_types) const {
+  std::vector<AscendString> all_registered_ops;
+  if (CustomOpFactory::GetAllRegisteredOps(all_registered_ops) != GRAPH_SUCCESS) {
+    return;
+  }
+  for (const auto &registered_op : all_registered_ops) {
+    const auto *registered_op_str = registered_op.GetString();
+    if (registered_op_str != nullptr) {
+      custom_op_types.emplace(registered_op_str);
+    }
+  }
+}
+
+std::vector<std::string> CustomOpSoLoader::CalcRegisteredTypeDelta(const std::set<std::string> &before,
+                                                                   const std::set<std::string> &after) const {
+  std::vector<std::string> delta;
+  for (const auto &registered_type : after) {
+    if (before.find(registered_type) == before.end()) {
+      delta.emplace_back(registered_type);
+    }
+  }
+  return delta;
+}
+
 void CustomOpSoLoader::Cleanup() {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (need_release_custom_op_registry_ && !loaded_states_.empty()) {
-    CustomOpFactory::ReleaseRegInfo();
-  }
   for (const auto &loaded_state : loaded_states_) {
+    CustomOpFactoryImpl::GetInstance().ReleaseRegInfo(loaded_state.second.registered_custom_op_types);
+    OperatorFactoryImpl::ReleaseRegInfo(loaded_state.second.registered_operator_types);
     if ((loaded_state.second.handle != nullptr) && (mmDlclose(loaded_state.second.handle) != 0)) {
       GELOGW("[CustomOpSoLoader] dlclose custom op so key[%s] failed, errmsg:%s",
              loaded_state.first.c_str(), mmDlerror());

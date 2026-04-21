@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <cstddef>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -29,8 +30,7 @@ class CustomOpSoLoader {
   void Cleanup();
 
  private:
-  explicit CustomOpSoLoader(const bool need_release_custom_op_registry = false)
-      : need_release_custom_op_registry_(need_release_custom_op_registry) {}
+  CustomOpSoLoader() = default;
   ~CustomOpSoLoader();
   CustomOpSoLoader(const CustomOpSoLoader &) = delete;
   CustomOpSoLoader &operator=(const CustomOpSoLoader &) = delete;
@@ -48,6 +48,8 @@ class CustomOpSoLoader {
     SoBinFingerprint fingerprint;
     void *handle;
     int32_t mem_fd;
+    std::vector<std::string> registered_operator_types;
+    std::vector<std::string> registered_custom_op_types;
   };
 
   Status GetSoKey(const OpSoBinPtr &op_so_bin, std::string &so_key) const;
@@ -55,10 +57,13 @@ class CustomOpSoLoader {
   Status CreateSoMemFd(const std::string &so_key, int32_t &mem_fd) const;
   Status WriteSoBinToFd(const OpSoBinPtr &op_so_bin, const int32_t mem_fd) const;
   Status DlopenSoByFd(const int32_t mem_fd, void *&handle) const;
+  void CollectRegisteredOperatorTypes(std::set<std::string> &operator_types) const;
+  void CollectRegisteredCustomOpTypes(std::set<std::string> &custom_op_types) const;
+  std::vector<std::string> CalcRegisteredTypeDelta(const std::set<std::string> &before,
+                                                   const std::set<std::string> &after) const;
 
   mutable std::mutex mutex_;
   std::unordered_map<std::string, LoadedSoState> loaded_states_;
-  bool need_release_custom_op_registry_ = false;
 };
 }  // namespace ge
 
