@@ -14,10 +14,9 @@
 namespace AscendC {
 
 /**
- * @brief Updatemax_indexAndValue - 更新最大值及其索引（tensor版本）
+ * @brief UpdateMaxIndexAndValue - 更新最大值及其索引（tensor版本）
  * @note 使用CompareExtend和Where算子来更新保存的最大值和索引
- * @param max_index_temp
- * 当次计算的索引tensor（局部索引，会被修改为加上offset后的值）
+ * @param max_index_temp 当次计算的索引tensor（局部索引，会被修改为加上offset后的值）
  * @param max_value_temp 当次计算的值tensor
  * @param max_index_saved 之前保存的索引tensor（会被更新）
  * @param max_value_saved 之前保存的值tensor（会被更新）
@@ -25,8 +24,7 @@ namespace AscendC {
  * @param tmp_buf 临时buffer
  * @param cal_cnt 计算的数据量
  *
- * @note max_index_temp 会被原地修改为 max_index_temp +
- * offset，调用后不应再使用原始值
+ * @note max_index_temp 会被原地修改为 max_index_temp + offset，调用后不应再使用原始值
  * @note 仅支持 cal_cnt > 1 的 tensor 情况
  */
 template <typename T>
@@ -48,8 +46,7 @@ UpdateMaxIndexAndValue(const LocalTensor<int64_t> &max_index_temp,
   // 1. 分配 int32 临时索引空间（用于计算 offset，因为 Adds 不支持 int64）
   LocalTensor<uint8_t> index32_tmp_uint8 = tmp_buf[0];
   index32_tmp_uint8.SetSize(index32_size);
-  LocalTensor<int32_t> index32_tmp =
-      index32_tmp_uint8.ReinterpretCast<int32_t>();
+  LocalTensor<int32_t> index32_tmp = index32_tmp_uint8.ReinterpretCast<int32_t>();
 
   // 2. 分配 mask 空间（必须独立，不能被复用）
   LocalTensor<uint8_t> mask = tmp_buf[index32_size];
