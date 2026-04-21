@@ -379,7 +379,7 @@ __aicore__ void ArgmaxGTOneRepeatWithValue(
       uint8_t val2 = tmp_mask2.GetValue(k);
       tmp_mask2.SetValue(k, val2 | (~val1));
     }
-    uint64_t minMask[1] = {(static_cast<uint64_t>(tmp_mask2(0)) << 0) |
+    uint64_t min_mask[1] = {(static_cast<uint64_t>(tmp_mask2(0)) << 0) |
                            (static_cast<uint64_t>(tmp_mask2(1)) << 8) |
                            (static_cast<uint64_t>(tmp_mask2(2)) << 16) |
                            (static_cast<uint64_t>(tmp_mask2(3)) << 24) |
@@ -388,7 +388,7 @@ __aicore__ void ArgmaxGTOneRepeatWithValue(
                            (static_cast<uint64_t>(tmp_mask2(6)) << 48) |
                            (static_cast<uint64_t>(tmp_mask2(7)) << 56)};
     float tmp_index, tmp_value;
-    ScalarReduceMin64<float>(tmp_index, tmp_value, tmp_dst_tensor, minMask[0]);
+    ScalarReduceMin64<float>(tmp_index, tmp_value, tmp_dst_tensor, min_mask[0]);
     int32_t relative_index = static_cast<int32_t>(tmp_index);
     AscendC::SetFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
     AscendC::WaitFlag<AscendC::HardEvent::S_V>(EVENT_ID0);
