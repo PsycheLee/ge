@@ -101,6 +101,7 @@ target_link_libraries(acl_mdl_impl PRIVATE
     graph_base
     graph
     om2_executor
+    minizip_static
 
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
