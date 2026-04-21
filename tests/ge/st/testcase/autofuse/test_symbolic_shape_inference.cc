@@ -9523,25 +9523,16 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   value.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
   ASSERT_NE(value.GetCTensorHolder(), nullptr);
 
-  // Create optional tensors with empty EsbTensor
-  auto real_shift = builder_->CreateInput(3, "real_shift");
-  auto drop_mask = builder_->CreateInput(4, "drop_mask");
-  auto padding_mask = builder_->CreateInput(5, "padding_mask");
-  auto atten_mask = builder_->CreateInput(6, "atten_mask");
-  auto prefix = builder_->CreateInput(7, "prefix");
-  auto actual_seq_qlen = builder_->CreateInput(8, "actual_seq_qlen");
-  auto actual_seq_kvlen = builder_->CreateInput(9, "actual_seq_kvlen");
-  auto q_start_idx = builder_->CreateInput(10, "q_start_idx");
-  auto kv_start_idx = builder_->CreateInput(11, "kv_start_idx");
-  auto d_scale_q = builder_->CreateInput(12, "d_scale_q");
-  auto d_scale_k = builder_->CreateInput(13, "d_scale_k");
-  auto d_scale_v = builder_->CreateInput(14, "d_scale_v");
-
   // Create FlashAttentionScore operator with BSH layout
   auto flash_attention = es::FlashAttentionScore(
-      query, key, value, real_shift, drop_mask, padding_mask, atten_mask, prefix, actual_seq_qlen, actual_seq_kvlen,
-      q_start_idx, kv_start_idx, d_scale_q, d_scale_k, d_scale_v, builder_->CreateInput(15, "query_rope"), builder_->CreateInput(16, "key_rope"),
-      builder_->CreateInput(17, "sink"), builder_->CreateInput(18, "p_scale"), 8, "BSH", 1.0, 1.0, 1, 1, 0, 0, 1, 0, 0, 0, "");
+      query, key, value, builder_->CreateInput(3, "real_shift"), builder_->CreateInput(4, "drop_mask"),
+      builder_->CreateInput(5, "padding_mask"), builder_->CreateInput(6, "atten_mask"),
+      builder_->CreateInput(7, "prefix"), builder_->CreateInput(8, "actual_seq_qlen"),
+      builder_->CreateInput(9, "actual_seq_kvlen"), builder_->CreateInput(10, "q_start_idx"),
+      builder_->CreateInput(11, "kv_start_idx"), builder_->CreateInput(12, "d_scale_q"),
+      builder_->CreateInput(13, "d_scale_k"), builder_->CreateInput(14, "d_scale_v"),
+      builder_->CreateInput(15, "query_rope"), builder_->CreateInput(16, "key_rope"), builder_->CreateInput(17, "sink"),
+      builder_->CreateInput(18, "p_scale"), 8, "BSH", 1.0, 1.0, 1, 1, 0, 0, 1, 0, 0, 0, "");
 
   // Set output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.attention_out, 0), 0);
