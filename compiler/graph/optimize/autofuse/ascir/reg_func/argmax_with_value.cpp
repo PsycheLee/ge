@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "defalut_reg_func.h"
-#include "ascendc_ir.h"
 
 namespace ge {
 namespace ascir {
@@ -16,11 +15,8 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcArgmaxWithValueTmpSize(const ge
 {
   // 固定分配 2048 字节的临时buffer
   // 内存布局：8个临时tensor，每个256B，总计2048B
-  constexpr uint32_t kTmpBufSize = 2048;
-  ge::TmpBufDesc desc = {ge::Symbol(kTmpBufSize), -1};
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
-  tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
-  return tmp_buf_descs;
+  const Expression exp = ge::Symbol(2048);
+  return GetTmpBuffer(exp);
 }
 }
 }
