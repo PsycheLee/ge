@@ -545,11 +545,27 @@ void WriteConcatTilingFunc(const std::string &tiling_func) {
 void GenerateConcatTilingData(const std::map<std::string, std::string> &tiling_funcs) {
   std::ofstream oss;
   oss.open("Concat_tiling_data.h", std::ios::out);
+  std::string tiling_data_type_name;
+  std::string tiling_data_content;
   for (const auto &[key, value] : tiling_funcs) {
     if (key.find("TilingData") != std::string::npos && key != "tiling_head") {
-      oss << value;
+      tiling_data_content = value;
+      if (tiling_data_type_name.empty()) {
+        tiling_data_type_name = key;
+      }
     }
   }
+  // 在 #endif 之前插入类型别名和 PGO struct
+  auto endif_pos = tiling_data_content.rfind("#endif");
+  if (endif_pos != std::string::npos) {
+    std::string alias_defs = "using AutofuseTilingData = optiling::" + tiling_data_type_name + ";\n";
+    alias_defs += "struct AutofuseTilingDataPerf {\n";
+    alias_defs += "  AutofuseTilingData tiling_data;\n";
+    alias_defs += "  double best_perf;\n";
+    alias_defs += "};\n";
+    tiling_data_content.insert(endif_pos, alias_defs);
+  }
+  oss << tiling_data_content;
   oss.close();
 }
 
