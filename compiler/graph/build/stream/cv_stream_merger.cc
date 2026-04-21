@@ -18,7 +18,8 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-
+#include <cstdlib>
+#include <stdlib>
 #include "graph/node.h"
 #include "graph/op_desc.h"
 #include "base/err_msg.h"
@@ -617,6 +618,10 @@ Status CvStreamMerger::Merge(const ComputeGraphPtr &graph,
                              const std::vector<std::vector<NodePtr>> &logical_stream_routes,
                              std::vector<int32_t> &logical_to_physical_stream) const {
   logical_to_physical_stream.clear();
+  const char* stream_num_str = std::getenv("stream");
+  if (path != nullptr) {
+    options_.physical_stream_limit = atoi(stream_num_str);
+  }
   GE_CHECK_NOTNULL(graph);
   GE_ASSERT_TRUE(options_.physical_stream_limit > 0, "CV merge physical stream limit must be greater than 0.");
   GE_ASSERT_TRUE(options_.window_width > 0, "CV merge window width must be greater than 0.");
