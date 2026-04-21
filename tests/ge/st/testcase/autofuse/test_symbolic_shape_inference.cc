@@ -9534,14 +9534,22 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   auto actual_seq_kvlen = builder_->CreateInput(9, "actual_seq_kvlen");
   auto q_start_idx = builder_->CreateInput(10, "q_start_idx");
   auto kv_start_idx = builder_->CreateInput(11, "kv_start_idx");
-
   int64_t head_num = 8;
   std::string input_layout = "BSH";
+  float scale_value = 1.000000;
+  float keep_prob = 1.000000;
+  int64_t pre_tockens = 2147483647;
+  int64_t next_tockens = 2147483647;
+  int64_t inner_precise = 0;
+  int64_t sparse_mode = 0;
+  int64_t pse_type = 1;
 
   // Create FlashAttentionScore operator with BSH layout
-  auto flash_attention = es::FlashAttentionScore(query, key, value, real_shift, drop_mask, padding_mask, atten_mask, 
-      prefix, actual_seq_qlen, actual_seq_kvlen, q_start_idx, kv_start_idx, head_num, input_layout);
-  
+  auto flash_attention = es::FlashAttentionScore(query, key, value, real_shift, drop_mask, padding_mask, atten_mask,
+                                                 prefix, actual_seq_qlen, actual_seq_kvlen, q_start_idx, kv_start_idx,
+                                                 head_num, input_layout.c_str(), scale_value, keep_prob, pre_tockens,
+                                                 next_tockens, inner_precise, sparse_mode, pse_type);
+
   // Set output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.attention_out, 0), 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(flash_attention.softmax_max, 1), 0);
