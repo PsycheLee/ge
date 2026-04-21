@@ -347,8 +347,8 @@ Status GeExecutor::FinalizeEx() {
   MemManager::Instance().Finalize();
   DumpManager::GetInstance().Finalize();
 
-  OperatorFactoryImpl::ReleaseRegInfo();
-  CustomOpSoLoader::GetInstance().Cleanup();
+  // OperatorFactoryImpl::ReleaseRegInfo();
+  // CustomOpSoLoader::GetInstance().Cleanup();
 
   GELOGI("Uninit GeExecutor begin.");
   is_inited_.store(false);

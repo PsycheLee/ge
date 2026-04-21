@@ -24,7 +24,6 @@
 #include "graph/passes/pass_manager.h"
 #include "ge/ge_api.h"
 #include "api/gelib/gelib.h"
-#include "graph/operator_factory_impl.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "graph/debug/ge_attr_define.h"
@@ -55,38 +54,12 @@ class TestOpsKernelInfoStore : public OpsKernelInfoStore {
 }
 class UtestGraphPassesAtomicAddrCleanPass : public Test {
 public:
- void SaveOpRegistry() {
-   saved_creators_ = OperatorFactoryImpl::operator_creators_;
-   saved_creators_v2_ = OperatorFactoryImpl::operator_creators_v2_;
-   saved_infershape_ = OperatorFactoryImpl::operator_infershape_funcs_;
-   saved_inferformat_ = OperatorFactoryImpl::operator_inferformat_funcs_;
-   saved_verify_ = OperatorFactoryImpl::operator_verify_funcs_;
-   saved_infer_data_slice_ = OperatorFactoryImpl::operator_infer_data_slice_funcs_;
-   saved_infer_value_range_ = OperatorFactoryImpl::operator_infer_value_range_paras_;
-   saved_infer_axis_slice_ = OperatorFactoryImpl::operator_infer_axis_slice_funcs_;
-   saved_infer_axis_type_ = OperatorFactoryImpl::operator_infer_axis_type_info_funcs_;
- }
-
- void RestoreOpRegistry() {
-   OperatorFactoryImpl::operator_creators_ = saved_creators_;
-   OperatorFactoryImpl::operator_creators_v2_ = saved_creators_v2_;
-   OperatorFactoryImpl::operator_infershape_funcs_ = saved_infershape_;
-   OperatorFactoryImpl::operator_inferformat_funcs_ = saved_inferformat_;
-   OperatorFactoryImpl::operator_verify_funcs_ = saved_verify_;
-   OperatorFactoryImpl::operator_infer_data_slice_funcs_ = saved_infer_data_slice_;
-   OperatorFactoryImpl::operator_infer_value_range_paras_ = saved_infer_value_range_;
-   OperatorFactoryImpl::operator_infer_axis_slice_funcs_ = saved_infer_axis_slice_;
-   OperatorFactoryImpl::operator_infer_axis_type_info_funcs_ = saved_infer_axis_type_;
- }
-
  void SetUp() {
    std::map<AscendString, AscendString> options;
    GEInitialize(options);
-   SaveOpRegistry();
  }
  void TearDown() {
    GEFinalize();
-   RestoreOpRegistry();
  }
 
   UtestGraphPassesAtomicAddrCleanPass() {
@@ -165,15 +138,6 @@ public:
   GeTensorDescPtr default_tensor_desc_;
   AtomicAddrCleanPass atomic_clean_pass_;
   PassManager pass_manager_;
-  std::shared_ptr<std::map<std::string, OpCreator>> saved_creators_;
-  std::shared_ptr<std::map<std::string, OpCreatorV2>> saved_creators_v2_;
-  std::shared_ptr<std::map<std::string, InferShapeFunc>> saved_infershape_;
-  std::shared_ptr<std::map<std::string, InferFormatFunc>> saved_inferformat_;
-  std::shared_ptr<std::map<std::string, VerifyFunc>> saved_verify_;
-  std::shared_ptr<std::map<std::string, InferDataSliceFunc>> saved_infer_data_slice_;
-  std::shared_ptr<std::map<std::string, InferValueRangePara>> saved_infer_value_range_;
-  std::shared_ptr<std::map<std::string, InferAxisSliceFunc>> saved_infer_axis_slice_;
-  std::shared_ptr<std::map<std::string, InferAxisTypeInfoFunc>> saved_infer_axis_type_;
 };
 
 TEST_F(UtestGraphPassesAtomicAddrCleanPass, NullInput) {
@@ -804,12 +768,10 @@ TEST_F(UtestGraphPassesAtomicAddrCleanPass, test_ge_init_fail) {
   const std::vector<NodePtr> node_list = {const_node};
 
   GEFinalize();
-  RestoreOpRegistry();
   AtomicAddrCleanPass atomi_addr_clean_pass;
   EXPECT_EQ(atomi_addr_clean_pass.CallCompileOp(node_list), ge::GE_CLI_GE_NOT_INITIALIZED);
   std::map<AscendString, AscendString> options;
   GEInitialize(options);
-  SaveOpRegistry();
 }
 
 }  // namespace ge
