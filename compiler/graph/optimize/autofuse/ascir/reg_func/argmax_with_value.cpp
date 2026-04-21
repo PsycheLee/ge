@@ -15,6 +15,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcArgmaxWithValueTmpSize(const ge
 {
   // 固定分配 2048 字节的临时buffer
   // 内存布局：8个临时tensor，每个256B，总计2048B
+  (void)node;
   const Expression exp = ge::Symbol(2048);
   return GetTmpBuffer(exp);
 }
