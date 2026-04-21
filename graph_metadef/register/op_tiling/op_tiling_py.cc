@@ -611,12 +611,21 @@ ge::graphStatus ParseInputs(const char* inputs, ContextComponent& context_com) {
 }
 
 ge::graphStatus ProcNullOutput(const size_t ir_index, const ge::IrOutputType output_type,
-                                uint32_t &index, ContextComponent &context_com) {
+                               uint32_t &index, ContextComponent &context_com, uint32_t offset) {
   const gert::OpImplKernelRegistry::OpImplFunctionsV2 *funcs;
   if (FindImplFuncs(context_com.op_desc->GetType().c_str(), funcs) && funcs->IsNullableOutput(ir_index)) {
     ge::GeTensorDesc tensor_desc;
     gert::StorageShape storage_shape;
     context_com.storage_shapes.emplace_back(storage_shape);
+
+    auto tensor_holder = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[sizeof(gert::Tensor)]);
+    GE_ASSERT_NOTNULL(tensor_holder);
+    new (tensor_holder.get()) gert::Tensor({{}, {}}, {tensor_desc.GetOriginFormat(), tensor_desc.GetFormat(), {}},
+                                            gert::kOnHost, tensor_desc.GetDataType(), nullptr);
+    reinterpret_cast<gert::Tensor *>(tensor_holder.get())->MutableStorageShape() = storage_shape.GetStorageShape();
+    reinterpret_cast<gert::Tensor *>(tensor_holder.get())->MutableOriginShape() = storage_shape.GetOriginShape();
+    (void)context_com.index_to_tensors.emplace_back(index + offset, std::move(tensor_holder));
+
     (void)ge::AttrUtils::SetBool(tensor_desc, kIsNullOutput, true);
     if (output_type == ge::kIrOutputRequired) {
       context_com.op_desc->AppendIrOutput(std::to_string(index), ge::kIrOutputRequired);
@@ -642,14 +651,31 @@ void ParseIsNullableOutputExist(const nlohmann::json &json, ge::GeTensorDesc &te
   }
 }
 
+ge::graphStatus ParseOutputTensor(const gert::StorageShape &storage_shape,
+                                  const ge::GeTensorDesc &tensor_desc, const uint32_t index,
+                                  std::vector<std::pair<uint32_t, std::unique_ptr<uint8_t[]>>> &index_to_tensor) {
+  auto tensor_holder = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[sizeof(gert::Tensor)]);
+  GE_ASSERT_NOTNULL(tensor_holder);
+  new (tensor_holder.get()) gert::Tensor({{}, {}}, {tensor_desc.GetOriginFormat(), tensor_desc.GetFormat(), {}},
+                                          gert::kOnHost, tensor_desc.GetDataType(), nullptr);
+  reinterpret_cast<gert::Tensor *>(tensor_holder.get())->MutableStorageShape() = storage_shape.GetStorageShape();
+  reinterpret_cast<gert::Tensor *>(tensor_holder.get())->MutableOriginShape() = storage_shape.GetOriginShape();
+  (void)index_to_tensor.emplace_back(index, std::move(tensor_holder));
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus ParseOutput(const nlohmann::json &output, ge::IrOutputType output_type, const uint32_t index,
-                            ContextComponent &context_com) {
+                            ContextComponent &context_com, uint32_t offset) {
   ge::GeTensorDesc tensor_desc;
   gert::StorageShape storage_shape;
   ParseDtype(output, tensor_desc);
   ParseStorageShape(output, storage_shape, context_com.storage_shapes);
   ParseStorageFormat(output, tensor_desc);
   ParseIsNullableOutputExist(output, tensor_desc);
+  const auto ret = ParseOutputTensor(storage_shape, tensor_desc, index + offset, context_com.index_to_tensors);
+  if (ret != ge::GRAPH_SUCCESS) {
+    return ret;
+  }
 
   if (output_type == ge::kIrOutputRequired) {
     (void) context_com.op_desc->AddOutputDesc(std::to_string(index), tensor_desc);
@@ -760,6 +786,7 @@ ge::graphStatus ParseOutputs(const char *outputs, ContextComponent &context_com)
     return ge::GRAPH_FAILED;
   }
   uint32_t index = 0;
+  uint32_t offset = static_cast<uint32_t>(context_com.index_to_tensors.size());
   for (size_t ir_index = 0U; ir_index < desc_list.size(); ir_index++) {
     const auto &desc = desc_list[ir_index];
     if (desc.is_array()) {
@@ -774,16 +801,16 @@ ge::graphStatus ParseOutputs(const char *outputs, ContextComponent &context_com)
           GELOGW("Empty output, cur index %u", index);
           continue;
         }
-        GE_ASSERT_GRAPH_SUCCESS(ParseOutput(ele, ge::kIrOutputDynamic, index, context_com));
+        GE_ASSERT_GRAPH_SUCCESS(ParseOutput(ele, ge::kIrOutputDynamic, index, context_com, offset));
         ++index;
       }
     } else {
       if (desc.is_null()) {
-        GE_ASSERT_GRAPH_SUCCESS(ProcNullOutput(ir_index, ge::kIrOutputRequired, index, context_com));
+        GE_ASSERT_GRAPH_SUCCESS(ProcNullOutput(ir_index, ge::kIrOutputRequired, index, context_com, offset));
         continue;
       }
       context_com.op_desc->AppendIrOutput(std::to_string(index), ge::kIrOutputRequired);
-      GE_ASSERT_GRAPH_SUCCESS(ParseOutput(desc, ge::kIrOutputRequired, index, context_com));
+      GE_ASSERT_GRAPH_SUCCESS(ParseOutput(desc, ge::kIrOutputRequired, index, context_com, offset));
       ++index;
     }
   }
