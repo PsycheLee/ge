@@ -95,10 +95,62 @@ Status ReadFdToString(const int32_t fd, std::string &data) {
   return SUCCESS;
 }
 
-Status AppendSafePathArg(const std::string &arg_prefix, const std::string &path, std::ostringstream &command) {
+Status CheckSafePath(const std::string &path) {
   static const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)");
   GE_ASSERT_TRUE(std::regex_match(path, kSafePathRegex), "[OM2] Unsafe compile path: %s", path.c_str());
-  command << ' ' << arg_prefix << path;
+  return SUCCESS;
+}
+
+std::string JoinFdPaths(const std::vector<MemFdFile> &files) {
+  std::ostringstream oss;
+  bool is_first = true;
+  for (const auto &file : files) {
+    if (!is_first) {
+      oss << ' ';
+    }
+    oss << file.fd_path;
+    is_first = false;
+  }
+  return oss.str();
+}
+
+Status ReplaceMakefileVariable(std::string &makefile_data, const std::string &variable_name,
+                               const std::string &value) {
+  const std::string variable_prefix = variable_name + " :=";
+  size_t line_begin = 0U;
+  while (line_begin < makefile_data.size()) {
+    const bool is_target_line = (makefile_data.compare(line_begin, variable_prefix.size(), variable_prefix) == 0);
+    const size_t line_end = makefile_data.find('\n', line_begin);
+    if (is_target_line) {
+      const size_t value_begin = line_begin + variable_prefix.size();
+      const size_t value_size = (line_end == std::string::npos) ? std::string::npos : (line_end - value_begin);
+      makefile_data.replace(value_begin, value_size, " " + value);
+      return SUCCESS;
+    }
+    if (line_end == std::string::npos) {
+      break;
+    }
+    line_begin = line_end + 1U;
+  }
+  GELOGE(FAILED, "[OM2] Makefile variable %s not found", variable_name.c_str());
+  return FAILED;
+}
+
+Status BuildCompileMakefileData(const Om2CodegenArtifact &makefile_artifact, const std::string &so_fd_path,
+                                const std::vector<MemFdFile> &cpp_files, std::string &compile_makefile_data) {
+  GE_ASSERT_SUCCESS(CheckSafePath(so_fd_path));
+  for (const auto &cpp_file : cpp_files) {
+    GE_ASSERT_SUCCESS(CheckSafePath(cpp_file.fd_path));
+  }
+
+  compile_makefile_data = makefile_artifact.data;
+  GE_ASSERT_SUCCESS(ReplaceMakefileVariable(compile_makefile_data, "TARGET", so_fd_path));
+  GE_ASSERT_SUCCESS(ReplaceMakefileVariable(compile_makefile_data, "SRC_FILES", JoinFdPaths(cpp_files)));
+  // 仅用于内存编译：fd 路径没有 .cpp 后缀，且 so fd 在 make 前已经存在。
+  compile_makefile_data += "\nCXXFLAGS += -x c++\n";
+  compile_makefile_data += ".PHONY: $(TARGET)\n";
+  GE_ASSERT_TRUE(compile_makefile_data.find("TARGET := lib") == std::string::npos,
+                 "[OM2] Compile Makefile target still points to package so name");
   return SUCCESS;
 }
 
@@ -122,14 +174,18 @@ Status Om2Utils::CompileGeneratedCppToSo(const Om2CodegenArtifacts &artifacts, c
   const std::string interface_name = model_name + "_interface.h";
   const Om2CodegenArtifact *interface_artifact = nullptr;
   GE_ASSERT_SUCCESS(FindArtifact(artifacts, interface_name, interface_artifact));
+  const Om2CodegenArtifact *makefile_artifact = nullptr;
+  GE_ASSERT_SUCCESS(FindArtifact(artifacts, "Makefile", makefile_artifact));
 
   MemFdFile header_file;
   std::vector<MemFdFile> cpp_files;
   MemFdFile so_file;
+  MemFdFile makefile_file;
   GE_MAKE_GUARD(memfd_cleanup, [&]() {
     CloseMemFdFile(header_file);
     CloseMemFdFiles(cpp_files);
     CloseMemFdFile(so_file);
+    CloseMemFdFile(makefile_file);
   });
   GE_ASSERT_SUCCESS(CreateMemFdFile(interface_name, interface_artifact->data, header_file));
 
@@ -160,32 +216,16 @@ Status Om2Utils::CompileGeneratedCppToSo(const Om2CodegenArtifacts &artifacts, c
   so_artifact.file_name = "lib" + model_name + "_om2.so";
   GE_ASSERT_SUCCESS(CreateMemFdFile(so_artifact.file_name, "", so_file));
 
-  std::string ascend_home;
-  GE_ASSERT_SUCCESS(Om2Utils::GetAscendHomePath(ascend_home));
-  const std::string lib_path = ascend_home + (is_release ? "lib64" : "devlib");
-  const std::vector<std::string> include_paths = {
-      ascend_home + "include",
-      ascend_home + "pkg_inc",
-      ascend_home + "pkg_inc/runtime",
-      ascend_home + "pkg_inc/runtime/runtime",
-      ascend_home + "pkg_inc/profiling",
-  };
+  std::string compile_makefile_data;
+  GE_ASSERT_SUCCESS(BuildCompileMakefileData(*makefile_artifact, so_file.fd_path, cpp_files, compile_makefile_data));
+  GE_ASSERT_SUCCESS(CreateMemFdFile("Makefile", compile_makefile_data, makefile_file));
+  GE_ASSERT_SUCCESS(CheckSafePath(makefile_file.fd_path));
 
-  std::string command;
+  const char_t *const use_stub_lib = is_release ? "0" : "1";
   std::ostringstream oss;
-  oss << "g++ -std=c++17 -O2 -fPIC";
-  for (const auto &include_path : include_paths) {
-    GE_ASSERT_SUCCESS(AppendSafePathArg("-I", include_path, oss));
-  }
-  oss << " -shared -x c++";
-  for (const auto &cpp_file : cpp_files) {
-    GE_ASSERT_SUCCESS(AppendSafePathArg("", cpp_file.fd_path, oss));
-  }
-  GE_ASSERT_SUCCESS(AppendSafePathArg("-o ", so_file.fd_path, oss));
-  GE_ASSERT_SUCCESS(AppendSafePathArg("-L", lib_path, oss));
-  oss << " -Wl,--no-as-needed -lacl_rt -Wl,--as-needed";
-  command = oss.str();
-  GELOGI("[OM2] Compile generated cpp artifacts to so, command: %s", command.c_str());
+  oss << "make -f " << makefile_file.fd_path << " USE_STUB_LIB=" << use_stub_lib;
+  const std::string command = oss.str();
+  GELOGI("[OM2] Compile generated cpp artifacts to so by Makefile, command: %s", command.c_str());
   GE_CHK_BOOL_RET_STATUS(system(command.c_str()) == 0, FAILED, "[OM2] Failed to compile so artifact: %s",
                          so_artifact.file_name.c_str());
   GE_ASSERT_SUCCESS(ReadFdToString(so_file.fd, so_artifact.data));

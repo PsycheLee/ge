@@ -231,6 +231,14 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
     EXPECT_NE(cpp_content.find("#include \"g1_interface.h\""), std::string::npos) << cpp_entry;
     EXPECT_EQ(cpp_content.find("/proc/self/fd/"), std::string::npos) << cpp_entry;
   }
+  size_t makefile_size = 0;
+  const auto makefile_buf = archive.ExtractToMem("fake_test/data/model_0/runtime/Makefile", makefile_size);
+  ASSERT_NE(makefile_buf, nullptr);
+  const std::string makefile_content(reinterpret_cast<const char *>(makefile_buf.get()), makefile_size);
+  EXPECT_NE(makefile_content.find("TARGET := libg1_om2.so"), std::string::npos);
+  EXPECT_NE(makefile_content.find("SRC_FILES := g1_resources.cpp g1_kernel_reg.cpp"), std::string::npos);
+  EXPECT_EQ(makefile_content.find("/proc/self/fd/"), std::string::npos);
+  EXPECT_EQ(makefile_content.find("CXXFLAGS += -x c++"), std::string::npos);
 
   size_t manifest_size = 0;
   const auto manifest_buf = archive.ExtractToMem("fake_test/manifest.json", manifest_size);
