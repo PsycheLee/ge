@@ -221,6 +221,9 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   GE_TIMESTAMP_EVENT_END(CheckOptionsValid, "GEInitialize::CheckOptionsValid");
 
   // 4. init OpsProto lib plugin
+  GELOGI("---[jk_test]----------------------1111111111---------------------");
+  gert::OppPackageUtils::LoadAllOppPackage();
+  GELOGI("---[jk_test]----------------------2222222222---------------------");
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   std::string opsproto_path;
   ret = PluginManager::GetOpsProtoPath(opsproto_path);
@@ -240,12 +243,13 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
                          opsproto_path.c_str());
     return FAILED;
   }
-  gert::OppPackageUtils::LoadAllOppPackage();
+  GELOGI("---[jk_test]----------------------3333333333---------------------");
   GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
-
+  GELOGI("---[jk_test]----------------------4444444444---------------------");
   ge::GetContext().Init();
 
   // 5. init profiling
+  GELOGI("---[jk_test]----------------------5555555555---------------------");
   GE_TIMESTAMP_START(InitProfiling);
   ret = InitProfiling(options);
   if (ret != SUCCESS) {
@@ -255,11 +259,13 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   GE_TIMESTAMP_EVENT_END(InitProfiling, "GEInitialize::InitProfiling");
 
   // 6. init tbe PluginManager
+  GELOGI("---[jk_test]----------------------6666666666---------------------");
   GE_TIMESTAMP_START(InitPreparation);
   TBEPluginManager::Instance().InitPreparation(options);
   GE_TIMESTAMP_EVENT_END(InitPreparation, "GEInitialize::InitPreparation");
 
   // 7. gelib Initialize
+  GELOGI("---[jk_test]----------------------77777777777---------------------");
   GE_TIMESTAMP_START(GELibInitialize);
   ret = ge::GELib::Initialize(options);
   GE_TIMESTAMP_EVENT_END(GELibInitialize, "GEInitialize::GELibInitialize");
