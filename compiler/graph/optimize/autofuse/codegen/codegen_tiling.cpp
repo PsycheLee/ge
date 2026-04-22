@@ -1863,6 +1863,7 @@ std::string TilingLib::GenPgoTilingFunc(const ascir::FusedScheduledResult& fused
 std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &fused_schedule_result,
                                             codegen::PgoShapeStringStream &pgo_shape_dim,
                                             const std::string &tiling, bool is_inductor_scene) const {
+  (void)is_inductor_scene;
   std::stringstream ss;
   const auto &shape_def = pgo_shape_dim.shape_dim_def.str();
   const auto &shape_set = pgo_shape_dim.tiling_set_shape_dim.str();

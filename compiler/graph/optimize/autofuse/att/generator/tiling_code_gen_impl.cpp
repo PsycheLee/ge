@@ -2632,10 +2632,17 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine("namespace optiling{};");
    tiling_head_.AddLine("using namespace optiling;");
    tiling_head_.AddLine("uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data);");
-   tiling_head_.AddLine("std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);");
+   tiling_head_.AddLine("extern \"C\" std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);");
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");
    tiling_head_.AddLine(TopnSolutionGenerator::GenCandidateSolutionStruct());
+   tiling_head_.AddLine(TopnSolutionGenerator::GenGroupCandidateStruct());
+   tiling_head_.AddLine(TopnSolutionGenerator::GenTopnSearchContextStruct());
+   tiling_head_.AddLine(TopnSolutionGenerator::GenInputConfigToStringFunc());
+   tiling_head_.AddLine(TopnSolutionGenerator::GenAppendGroupCandidateFunc());
+   tiling_head_.AddLine(TopnSolutionGenerator::GenSortGroupCandidatesFunc());
+   tiling_head_.AddLine(TopnSolutionGenerator::GenBuildCandidatesFromSingleGroupFunc());
+   tiling_head_.AddLine(TopnSolutionGenerator::GenBuildCandidatesFromMultiGroupFunc());
    tiling_head_.AddLine(TopnSolutionGenerator::GenAppendCandidateSolutionFunc());
    tiling_head_.AddLine(TopnSolutionGenerator::GenBuildDefaultCandidateSolutionFunc());
    tiling_head_.AddLine(TopnSolutionGenerator::GenAppendCurrentCandidateSolutionFunc());
@@ -2644,10 +2651,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine(TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults());
    tiling_head_.AddLine(TopnSolutionSelector::GenDeduplicateCandidateSolutions());
    tiling_head_.AddLine(TopnSolutionSelector::GenSelectTopnCandidateSolutions());
-   tiling_func_.AddLine("thread_local bool g_enable_topn_search = false;");
-   tiling_func_.AddLine("thread_local std::vector<CandidateSolution> *g_topn_candidate_solutions = nullptr;");
-   tiling_head_.AddLine("extern thread_local bool g_enable_topn_search;");
-   tiling_head_.AddLine("extern thread_local std::vector<CandidateSolution> *g_topn_candidate_solutions;");
    GE_ASSERT_SUCCESS(GenCollectDefaultCandidateSolution(), "Generate default candidate collection helper failed.");
    // 支持二次Tiling：在第一个namespace optiling中extern声明全局变量（定义在GenTilingTail中）
    // PGO场景不需要此全局变量声明
