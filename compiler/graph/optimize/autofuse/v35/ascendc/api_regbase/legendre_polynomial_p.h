@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under terms and conditions of
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to License for details. You may not use this file except in compliance with License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -24,9 +24,7 @@ __simd_vf__ inline void LegendrePolynomialPFillVF(__ubuf__ T *dst, uint32_t calc
   AscendC::Reg::MaskReg mask;
   for (uint16_t i = 0U; i < repeatTime; ++i) {
     const uint32_t offset = i * vlSize;
-    const uint32_t curCount = calcCnt > offset ? calcCnt - offset : 0U;
-    uint32_t maskCount = curCount > vlSize ? vlSize : curCount;
-    mask = AscendC::Reg::UpdateMask<T>(maskCount);
+    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
     AscendC::Reg::Duplicate(dstReg, value, mask);
     AscendC::Reg::StoreAlign(dst + offset, dstReg, mask);
   }
@@ -41,9 +39,7 @@ __simd_vf__ inline void LegendrePolynomialPLinearVF(__ubuf__ T *dst, __ubuf__ T 
   AscendC::Reg::MaskReg mask;
   for (uint16_t i = 0U; i < repeatTime; ++i) {
     const uint32_t offset = i * vlSize;
-    const uint32_t curCount = calcCnt > offset ? calcCnt - offset : 0U;
-    uint32_t maskCount = curCount > vlSize ? vlSize : curCount;
-    mask = AscendC::Reg::UpdateMask<T>(maskCount);
+    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
     AscendC::Reg::LoadAlign(srcReg, src + offset);
     AscendC::Reg::StoreAlign(dst + offset, srcReg, mask);
   }
@@ -74,9 +70,7 @@ __simd_vf__ inline void LegendrePolynomialPImplVF(__ubuf__ T *dst, __ubuf__ T *s
 
   for (uint16_t i = 0U; i < repeatTime; ++i) {
     const uint32_t offset = i * vlSize;
-    const uint32_t curCount = calcCnt > offset ? calcCnt - offset : 0U;
-    uint32_t maskCount = curCount > vlSize ? vlSize : curCount;
-    mask = AscendC::Reg::UpdateMask<T>(maskCount);
+    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
 
     AscendC::Reg::LoadAlign(xReg, src + offset);
     AscendC::Reg::Duplicate(oneReg, static_cast<T>(1.0f), mask);
@@ -89,18 +83,16 @@ __simd_vf__ inline void LegendrePolynomialPImplVF(__ubuf__ T *dst, __ubuf__ T *s
     AscendC::Reg::Duplicate(kReg, static_cast<T>(1.0f), mask);
     AscendC::Reg::Duplicate(coefReg, static_cast<T>(3.0f), mask);
     AscendC::Reg::Duplicate(denReg, static_cast<T>(2.0f), mask);
+    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(validMask, currReg, currReg, mask);
 
     for (int32_t k = 1; k < n; ++k) {
-      AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(validMask, currReg, currReg, mask);
       AscendC::Reg::Mul(candidateReg, coefReg, xReg, validMask);
       AscendC::Reg::Mul(tmpReg, prevReg, kReg, validMask);
       AscendC::Reg::Sub(tmpReg, zeroReg, tmpReg, validMask);
       AscendC::Reg::MulAddDst(tmpReg, candidateReg, currReg, validMask);
       AscendC::Reg::Div<T, &kLegendreHighPrecisionDivMode>(nextReg, tmpReg, denReg, validMask);
-      AscendC::Reg::Select(candidateReg, currReg, prevReg, validMask);
-      AscendC::Reg::Select(tmpReg, nextReg, currReg, validMask);
-      AscendC::Reg::Add(prevReg, candidateReg, zeroReg, mask);
-      AscendC::Reg::Add(currReg, tmpReg, zeroReg, mask);
+      AscendC::Reg::Select(prevReg, currReg, prevReg, validMask);
+      AscendC::Reg::Select(currReg, nextReg, currReg, validMask);
       AscendC::Reg::Add(kReg, kReg, oneReg, mask);
       AscendC::Reg::Add(coefReg, coefReg, twoReg, mask);
       AscendC::Reg::Add(denReg, denReg, oneReg, mask);
