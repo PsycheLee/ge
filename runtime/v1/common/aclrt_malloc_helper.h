@@ -20,7 +20,7 @@ inline aclrtMemMallocPolicy ConvertMemTypeToPolicy(rtMemType_t mem_type) {
 
 // Helper inline function for aclrtMalloc with module ID
 // Accepts original rtMemType_t and converts internally
-inline rtError_t AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint16_t module_id) {
+inline aclError AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint16_t module_id) {
   *ptr = nullptr;
   aclrtMallocAttribute attr;
   attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
@@ -32,13 +32,13 @@ inline rtError_t AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint
   const aclError ret = aclrtMallocWithCfg(ptr, size, policy, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
-    return static_cast<rtError_t>(ret);
+    return ret;
   }
-  return RT_ERROR_NONE;
+  return ACL_SUCCESS;
 }
 
 // Helper inline function for aclrtMallocHost with module ID
-inline rtError_t AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
+inline aclError AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
   *ptr = nullptr;
   aclrtMallocAttribute attr;
   attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
@@ -49,9 +49,9 @@ inline rtError_t AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
   const aclError ret = aclrtMallocHostWithCfg(ptr, size, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
-    return static_cast<rtError_t>(ret);
+    return ret;
   }
-  return RT_ERROR_NONE;
+  return ACL_SUCCESS;
 }
 
 }  // namespace ge
