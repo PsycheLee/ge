@@ -196,7 +196,7 @@ uint8_t *StreamResource::MallocWeight(const std::string &purpose, const size_t s
     return nullptr;
   }
 
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, purpose.c_str(), size);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, purpose.c_str(), size);
   weight_list_.emplace_back(buffer);
   return buffer;
 }
