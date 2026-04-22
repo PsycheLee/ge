@@ -54,6 +54,7 @@
 #include "exec_runtime/execution_runtime_utils.h"
 #include "base/err_msg.h"
 #include "common/memory/tensor_trans_utils.h"
+#include "graph/operator_factory_impl.h"
 
 namespace {
 constexpr int32_t kMaxStrLen = 128;
@@ -205,9 +206,9 @@ bool AreOptionsEqual(const std::map<std::string, std::string>& map1,
 // Initialize GE, prepare for execution, call GELib::Initialize
 static Status GEInitializeImpl(const std::map<std::string, std::string> &options) {
   GE_TIMESTAMP_START(GEInitializeAll);
+  GELOGI("[jikai] GEInitializeImpl initial.");
   GELOGT(TRACE_INIT, "GEInitialize start");
   PrintOptionsWithLengthLimit(options, "GEInit option");
-
   {
     std::lock_guard<std::mutex> lock(g_init_options_mutex);
     // 0.check init status
@@ -219,6 +220,12 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     }
     g_last_init_options = options;
   }
+  GELOGI("[jikai] GEInitializeImpl clear start.");
+  if (OperatorFactoryImpl::operator_creators_v2_ != nullptr) {
+    OperatorFactoryImpl::operator_creators_v2_->clear();
+    GELOGI("[jikai] GEInitializeImpl clear finish11.");
+  }
+  GELOGI("[jikai] GEInitializeImpl clear finish22.");
   GE_TIMESTAMP_START(GEAPICheckSupportedGlobalOptions);
   if (GEAPICheckSupportedGlobalOptions(options) != SUCCESS) {
     GELOGW("[Check][Param] Check supported options failed.");
@@ -238,6 +245,12 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
 
   // 4. init OpsProto lib plugin
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
+  // 先加载RT2的so
+  GELOGI("[jikai] GEInitializeImpl load RT2 so start.");
+  gert::OppPackageUtils::LoadAllOppPackage();
+  GELOGI("[jikai] GEInitializeImpl load RT2 so finish.");
+  // 再加载RT1的so
+  GELOGI("[jikai] GEInitializeImpl load RT1 so start.");
   std::string opsproto_path;
   ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {
@@ -256,7 +269,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
                          opsproto_path.c_str());
     return FAILED;
   }
-  gert::OppPackageUtils::LoadAllOppPackage();
+  GELOGI("[jikai] GEInitializeImpl load RT1 so finish.");
   GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
 
   ge::GetContext().Init();
@@ -311,6 +324,18 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
 
   GELOGT(TRACE_STOP, "GEInitialize finished");
   GE_TIMESTAMP_EVENT_END(GEInitializeAll, "GEInitialize::All");
+  const auto op = ge::OperatorFactory::CreateOperator("_", "Add");
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  std::stringstream ss;
+  ss << op_desc->GetTypePtr() << "-IRINPUT:";
+  for (const auto &ir_input : op_desc->GetIrInputs()) {
+    ss << "[" << ir_input.first << "-" << ir_input.second << "]";
+  }
+  ss << "-IRATTR:";
+  for (const auto &ir_attr : op_desc->GetIrAttrNames()) {
+    ss << "[" << ir_attr << "]";
+  }
+  GELOGI("[jikai] GEInitializeImpl REG_OP: %s", ss.str().c_str());
   return ret;
 }
 
