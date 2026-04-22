@@ -3419,10 +3419,27 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
  }
  
  void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident) {
+   GenScheduleResultGetTilingCalling(index, ident, false, 0U);
+ }
+
+ void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident,
+                                                            bool with_topn_collect, size_t asc_graph_id) {
    tiling_func_.AddLine(ident + "  double dummy_group_score = 0.0;");
    tiling_func_.AddLine(ident + "  if (kScheduleResultFunctions[" + index +
                         "](ori_block_dim, tiling_case_id, tiling_data, cur_perf, best_perf, "
                         "cur_block_dim, dummy_group_score)) {");
+   if (with_topn_collect) {
+     tiling_func_.AddLine(ident + "    if (g_enable_topn_search && g_topn_candidate_solutions != nullptr) {");
+     std::string schedule_result_score = NeedGenScoreFunc(score_funcs_)
+         ? "static_cast<double>(scores[" + index + "])" : "0.0";
+     tiling_func_.AddLine(
+         ident + "      CollectCandidateSolution(*g_topn_candidate_solutions, tiling_data, "
+         "static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
+         "static_cast<int64_t>(tiling_data.get_block_dim()), dummy_group_score, " +
+         schedule_result_score + ", cur_perf, " + std::to_string(asc_graph_id) +
+         "U, static_cast<uint32_t>(" + index + "), static_cast<int64_t>(tiling_case_id));");
+     tiling_func_.AddLine(ident + "    }");
+   }
    tiling_func_.AddLine(ident + "    auto res = GetResultSummary(best_perf, tiling_data);");
    GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, ident + "    ");
    GenDurationPrintCode(ident + "    ");
@@ -3435,7 +3452,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
                                                         const AscGraphNamepspaceMap &namespace_map) {
    std::string chosen_index = (config_.force_schedule_result < 0) ? "max_index" : std::to_string(config_.force_schedule_result);
    if (NeedGenScoreFunc(score_funcs_)) {
-     GenScheduleResultGetTilingCalling(chosen_index);
+     GenScheduleResultGetTilingCalling(chosen_index, "", true, asc_graph_id);
    }
    if (config_.force_schedule_result >= 0) {
      GELOGI("Force schedule result %ld for op %s", config_.force_schedule_result,
