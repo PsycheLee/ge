@@ -95,6 +95,32 @@ bool GetTensorElementCount(const Tensor &tensor, size_t &data_cnt) {
 }
 
 /**
+ * @brief 准备 tensor 数据，处理空/无效等边界情况
+ * @tparam T 原始数据类型
+ * @param tensor tensor 对象
+ * @param[out] data_cnt 输出的元素个数
+ * @param[out] data_begin 输出的数据起始指针
+ * @param[out] tensor_value_ss 输出的字符串流
+ * @return true 表示数据准备成功，false 表示已输出边界结果到 tensor_value_ss
+ */
+template <typename T>
+bool PrepareTensorData(const Tensor &tensor, size_t &data_cnt,
+                       const T *&data_begin, std::stringstream &tensor_value_ss) {
+  if (tensor.GetSize() == 0) {
+    tensor_value_ss << "<empty>";
+    return false;
+  }
+
+  data_cnt = 0U;
+  if (!GetTensorElementCount<T>(tensor, data_cnt)) {
+    tensor_value_ss << "<invalid>";
+    return false;
+  }
+  data_begin = reinterpret_cast<const T *>(tensor.GetData());
+  return true;
+}
+
+/**
  * @brief 通用的 tensor 值转换实现，支持自定义转换函数
  * @tparam T 原始数据类型
  * @tparam ConvertFunc 转换函数类型，将 T 转换为可打印类型
@@ -108,17 +134,11 @@ std::string ConvertTensorValueImplWithConverterSkipped(const Tensor &tensor, con
                                                  ConvertFunc convert_func) {
   std::stringstream tensor_value_ss;
 
-  if (tensor.GetSize() == 0) {
-    tensor_value_ss << "<empty>";
-    return tensor_value_ss.str();
-  }
-
   size_t data_cnt = 0U;
-  if (!GetTensorElementCount<T>(tensor, data_cnt)) {
-    tensor_value_ss << "<invalid>";
+  const T *data_begin = nullptr;
+  if (!PrepareTensorData<T>(tensor, data_cnt, data_begin, tensor_value_ss)) {
     return tensor_value_ss.str();
   }
-  const auto data_begin = reinterpret_cast<const T *>(tensor.GetData());
 
   tensor_value_ss << "[";
   if (data_cnt == 1U) {
@@ -166,17 +186,11 @@ std::string ConvertTensorValueImplWithConverterNoSkip(const Tensor &tensor, cons
                                                  ConvertFunc convert_func) {
   std::stringstream tensor_value_ss;
 
-  if (tensor.GetSize() == 0) {
-    tensor_value_ss << "<empty>";
-    return tensor_value_ss.str();
-  }
-
   size_t data_cnt = 0U;
-  if (!GetTensorElementCount<T>(tensor, data_cnt)) {
-    tensor_value_ss << "<invalid>";
+  const T *data_begin = nullptr;
+  if (!PrepareTensorData<T>(tensor, data_cnt, data_begin, tensor_value_ss)) {
     return tensor_value_ss.str();
   }
-  const auto data_begin = reinterpret_cast<const T *>(tensor.GetData());
 
   tensor_value_ss << "[";
   auto first_converted_val = convert_func(*data_begin);
