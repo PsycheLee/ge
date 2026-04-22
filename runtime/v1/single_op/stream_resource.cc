@@ -99,7 +99,7 @@ StreamResource::~StreamResource() noexcept {
 }
 
 Status StreamResource::Init() {
-  const auto rt_ret = ge::AclrtMalloc(&device_buffer_, kFuzzDeviceBufferSize, ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16);
+  const auto rt_ret = ge::AclrtMalloc(&device_buffer_, kFuzzDeviceBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   GE_IF_BOOL_EXEC(rt_ret != ACL_SUCCESS, GELOGE(RT_FAILED, "[Malloc][Rt] failed."));
   return SUCCESS;
 }
