@@ -273,7 +273,7 @@ TEST(GeneratorUT, TilingCodeGenImplConstruct) {
   config.force_schedule_result = 0L;
   MockHighPerfTilingCodeGenImpl impl("test", config, tiling_model_info, score_funcs, true);
   EXPECT_EQ(config.force_template_op_name, "test");
-  impl.GenGetAllSchedulesResults({});
+  impl.GenGetAllSchedulesResults(0, {});
   EXPECT_EQ(impl.tiling_func_.GetOutputStr().empty(), true);
 }
 

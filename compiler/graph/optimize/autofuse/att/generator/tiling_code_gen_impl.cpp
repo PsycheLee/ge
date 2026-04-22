@@ -1365,7 +1365,7 @@ enum class PipeType : uint8_t {
  ge::Status TilingCodeGenImpl::GenExternFuncDef() {
    tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                         " &tiling_data, int32_t tiling_case_id = -1);");
-   tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
+   tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                         " &tiling_data, int32_t tiling_case_id, "
                         "const std::map<std::string, std::string> &input_config, "
                         "std::vector<CandidateSolution> *candidate_solutions);");
