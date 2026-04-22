@@ -1382,13 +1382,14 @@ ge::Status TilingCodeGenImpl::GenCollectDefaultCandidateSolution() {
   tiling_func_.AddLine("  candidate.asc_graph_id = 0;");
   tiling_func_.AddLine("  candidate.impl_graph_id = 0;");
   tiling_func_.AddLine("  candidate.group_case_ids.clear();");
-  tiling_func_.AddLine("  candidate.group_case_ids.push_back(static_cast<int64_t>(tiling_data.get_tiling_key()));");
+  const std::string tiling_key_accessor = is_uniq_group_ ? "tiling_data.get_tiling_key()" : "tiling_data.get_graph0_tiling_key()";
+  tiling_func_.AddLine("  candidate.group_case_ids.push_back(static_cast<int64_t>(" + tiling_key_accessor + "));");
   tiling_func_.AddLine("  AppendCandidateSolution(candidate_solutions, candidate);");
   tiling_func_.AddLine("}");
   return ge::SUCCESS;
 }
 
- ge::Status TilingCodeGenImpl::GenExpressionMacro() {
+ge::Status TilingCodeGenImpl::GenExpressionMacro() {
    tiling_head_.AddLine("#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))");
    tiling_head_.AddLine("#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))");
    tiling_head_.AddLine("#define Log(a) (log((double)(a)))");
@@ -3062,12 +3063,16 @@ ge::Status TilingCodeGenImpl::GenScheduleGroupDoTiling(std::string &check_cond, 
       break;
     }
   }
+  if (with_reuse_info_ && cache_param.empty()) {
+    cache_param = ", nullptr";
+  }
   std::string workspace_param;
   if (!is_uniq_group_) {
     workspace_param = "workspace_map, ";
   }
+  std::string tail_params = cache_param + ", &group_score_val, nullptr";
   std::string tiling = "(" + schedule_result_prefix + "::GetTiling(" + first_param + workspace_param +
-                       "tiling_case_id" + cache_param + ", &group_score_val))";
+                       "tiling_case_id" + tail_params + "))";
   check_cond += (tiling_hyphens + tiling);
   return ge::SUCCESS;
 }
@@ -3196,9 +3201,9 @@ ge::Status TilingCodeGenImpl::GenGetScheduleResult(
 
     // 使用公共函数生成perf更新代码
     tiling_func_.AddLine(GenPerfUpdateCode(groups_perf, groups_block_num, "  "));
+    tiling_func_.AddLine("  group_score = static_cast<double>(group_score_val);");
     // 使用公共函数生成best perf更新代码
     GenBestPerfUpdateCode(asc_graph_id, impl_graph_id, assign_max_block_num, "  ");
-    tiling_func_.AddLine("  group_score = static_cast<double>(group_score_val);");
     tiling_func_.AddLine("}");  // 闭合 GetScheduleResult 函数
 
     return ge::SUCCESS;
@@ -3919,7 +3924,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingFunctionBody(bool use_cache, bool is_t
   GE_ASSERT_SUCCESS(GenDurationCode(false), "Generate duration end code failed.");
 
   tiling_func_.AddLine("  if (ret && candidate_solutions != nullptr && candidate_solutions->empty()) {");
-  tiling_func_.AddLine("    CollectDefaultCandidateSolution(*candidate_solutions, tiling_data, static_cast<uint32_t>(GetWorkspaceSize(tiling_data)), tiling_data.get_block_dim());");
+  if (is_uniq_group_ || is_tail) {
+    tiling_func_.AddLine("    CollectDefaultCandidateSolution(*candidate_solutions, tiling_data, static_cast<uint32_t>(GetWorkspaceSize(tiling_data)), tiling_data.get_block_dim());");
+  }
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  g_topn_candidate_solutions = prev_candidate_solutions;");
   tiling_func_.AddLine("  g_enable_topn_search = prev_enable_topn_search;");

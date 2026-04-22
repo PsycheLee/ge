@@ -643,7 +643,7 @@ build_backend() {
   cmake $CMAKE_ARGS ../
 
   # st用例可执行文件的列表
-  MAKE_TARGET_LIST="inductor_topn_test_e2e"
+  MAKE_TARGET_LIST="inductor_topn_test_e2e inductor_topn_concat_test_e2e"
   if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST}"
   fi
