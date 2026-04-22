@@ -57,7 +57,7 @@ target_link_options(intf_pub_base INTERFACE
     $<$<CONFIG:Release>:-Wl,--build-id=none>
     $<$<CONFIG:Release>:-s>
     $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-pie>
-    $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address>
+    $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address -static-libasan>
     $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
 
