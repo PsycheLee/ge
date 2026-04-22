@@ -853,17 +853,39 @@ HcclResult HcomOpUtils::GetTaskNumFromCrackSize(const ge::Node &node, u32 tensor
 HcclResult HcomOpUtils::GetHcclCommNameFromConfig(std::string &commName) {
   commName.clear();
   string clusterConfig;
-  if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG, clusterConfig) == ge::GRAPH_SUCCESS) {
+  
+  if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG, clusterConfig) != ge::GRAPH_SUCCESS) {
+    HCCL_DEBUG("[GetHcclCommNameFromConfig] no cluster config option found");
+    return HCCL_SUCCESS;
+  }
+  
+  try {
     nlohmann::json clusterConfigJson;
     HcclResult ret = SalParseInformation(clusterConfigJson, clusterConfig);
     if (ret != HCCL_SUCCESS) {
       HCCL_ERROR("[GetHcclCommNameFromConfig] parse cluster config failed, ret[%d]", ret);
       return ret;
     }
-    auto &commConfig = clusterConfigJson["HcclCommConfig"];
+    
+    if (!clusterConfigJson.contains("HcclCommConfig")) {
+      HCCL_ERROR("[GetHcclCommNameFromConfig] HcclCommConfig not found in cluster config");
+      return HCCL_E_PARA;
+    }
+    
+    const auto &commConfig = clusterConfigJson["HcclCommConfig"];
+    
+    if (!commConfig.contains("hcclCommName") || !commConfig["hcclCommName"].is_string()) {
+      HCCL_ERROR("[GetHcclCommNameFromConfig] hcclCommName not found or not string");
+      return HCCL_E_PARA;
+    }
+    
     commName = commConfig["hcclCommName"].get<std::string>();
     HCCL_DEBUG("get hccl comm name from config: %s", commName.c_str());
+  } catch (const std::exception &e) {
+    HCCL_ERROR("[GetHcclCommNameFromConfig] exception: %s", e.what());
+    return HCCL_E_PARA;
   }
+  
   return HCCL_SUCCESS;
 }
 
