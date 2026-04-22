@@ -25,6 +25,7 @@ std::string TopnSolutionGenerator::GenCandidateSolutionStruct() {
   ss << "  uint32_t asc_graph_id = 0;" << std::endl;
   ss << "  uint32_t impl_graph_id = 0;" << std::endl;
   ss << "  std::vector<int64_t> group_case_ids;" << std::endl;
+  ss << "  std::map<std::string, std::string> input_config;" << std::endl;
   ss << "};" << std::endl;
   return ss.str();
 }
@@ -105,6 +106,163 @@ std::string TopnSolutionGenerator::GenBuildDefaultCandidateCode(const std::strin
   ss << "  " << candidate_var << ".workspace = static_cast<int64_t>(" << workspace_var << ");" << std::endl;
   ss << "  " << candidate_var << ".block_dim = static_cast<int64_t>(" << block_dim_var << ");" << std::endl;
   ss << "  " << candidate_var << ".is_default = true;" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenGroupCandidateStruct() {
+  std::stringstream ss;
+  ss << "struct GroupCandidate {" << std::endl;
+  ss << "  int64_t tiling_case_id = 0;" << std::endl;
+  ss << "  double tiling_case_score = 0;" << std::endl;
+  ss << "  double modeled_perf = 0;" << std::endl;
+  ss << "  AutofuseTilingData group_tiling_data;" << std::endl;
+  ss << "  int64_t workspace = 0;" << std::endl;
+  ss << "  int64_t block_dim = 0;" << std::endl;
+  ss << "  std::map<std::string, std::string> input_config;" << std::endl;
+  ss << "};" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenTopnSearchContextStruct() {
+  std::stringstream ss;
+  ss << "struct TopnSearchContext {" << std::endl;
+  ss << "  int64_t requested_topn = 1;" << std::endl;
+  ss << "  std::map<std::string, std::string> input_config;" << std::endl;
+  ss << "  std::vector<GroupCandidate> group_candidates;" << std::endl;
+  ss << "  std::string default_repr;" << std::endl;
+  ss << "};" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenAppendGroupCandidateFunc() {
+  std::stringstream ss;
+  ss << "inline void AppendGroupCandidate(TopnSearchContext *ctx, int64_t tiling_case_id, "
+        "double tiling_case_score, double modeled_perf, "
+        "const AutofuseTilingData &group_tiling_data, int64_t workspace, int64_t block_dim, "
+        "const std::map<std::string, std::string> &input_config) {" << std::endl;
+  ss << "  if (ctx == nullptr) { return; }" << std::endl;
+  ss << "  GroupCandidate gc;" << std::endl;
+  ss << "  gc.tiling_case_id = tiling_case_id;" << std::endl;
+  ss << "  gc.tiling_case_score = tiling_case_score;" << std::endl;
+  ss << "  gc.modeled_perf = modeled_perf;" << std::endl;
+  ss << "  gc.group_tiling_data = group_tiling_data;" << std::endl;
+  ss << "  gc.workspace = workspace;" << std::endl;
+  ss << "  gc.block_dim = block_dim;" << std::endl;
+  ss << "  gc.input_config = input_config;" << std::endl;
+  ss << "  OP_LOGD(OP_NAME, \"[TOPN] group_candidate: case_id=%ld, score=%.2f, perf=%.2f, ws=%ld, bd=%ld, \""
+        " \"input_config=%s\", gc.tiling_case_id, gc.tiling_case_score, gc.modeled_perf, "
+        "gc.workspace, gc.block_dim, InputConfigToString(gc.input_config).c_str());" << std::endl;
+  ss << "  ctx->group_candidates.emplace_back(gc);" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenSortGroupCandidatesFunc() {
+  std::stringstream ss;
+  ss << "inline void SortGroupCandidates(std::vector<GroupCandidate> &candidates) {" << std::endl;
+  ss << "  std::sort(candidates.begin(), candidates.end(), "
+        "[](const GroupCandidate &a, const GroupCandidate &b) {" << std::endl;
+  ss << "    if (a.tiling_case_score != b.tiling_case_score) {" << std::endl;
+  ss << "      return a.tiling_case_score > b.tiling_case_score;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    return a.modeled_perf < b.modeled_perf;" << std::endl;
+  ss << "  });" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenInputConfigToStringFunc() {
+  std::stringstream ss;
+  ss << "inline std::string InputConfigToString(const std::map<std::string, std::string> &config) {" << std::endl;
+  ss << "  if (config.empty()) { return \"{}\"; }" << std::endl;
+  ss << "  std::string result = \"{\";" << std::endl;
+  ss << "  for (auto it = config.begin(); it != config.end(); ++it) {" << std::endl;
+  ss << "    if (it != config.begin()) { result += \",\"; }" << std::endl;
+  ss << "    result += it->first + \"=\" + it->second;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  result += \"}\";" << std::endl;
+  ss << "  return result;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenBuildCandidatesFromSingleGroupFunc() {
+  std::stringstream ss;
+  ss << "inline std::vector<CandidateSolution> BuildCandidatesFromSingleGroup("
+        "const std::vector<GroupCandidate> &group_candidates, "
+        "const std::string &default_repr) {" << std::endl;
+  ss << "  std::vector<CandidateSolution> solutions;" << std::endl;
+  ss << "  for (const auto &gc : group_candidates) {" << std::endl;
+  ss << "    CandidateSolution sol;" << std::endl;
+  ss << "    sol.tiling_data = gc.group_tiling_data;" << std::endl;
+  ss << "    sol.workspace = gc.workspace;" << std::endl;
+  ss << "    sol.block_dim = gc.block_dim;" << std::endl;
+  ss << "    sol.tiling_case_score = gc.tiling_case_score;" << std::endl;
+  ss << "    sol.modeled_perf = gc.modeled_perf;" << std::endl;
+  ss << "    sol.is_default = (GetTilingDataRepr(&gc.group_tiling_data) == default_repr);" << std::endl;
+  ss << "    sol.group_case_ids.push_back(gc.tiling_case_id);" << std::endl;
+  ss << "    sol.input_config = gc.input_config;" << std::endl;
+  ss << "    solutions.emplace_back(sol);" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return solutions;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenBuildCandidatesFromMultiGroupFunc() {
+  std::stringstream ss;
+  ss << "inline std::vector<CandidateSolution> BuildCandidatesFromMultiGroup("
+        "const std::vector<std::vector<GroupCandidate>> &per_group_candidates, "
+        "const std::vector<std::pair<size_t, size_t>> &reuse_group_pairs, "
+        "const std::string &default_repr) {" << std::endl;
+  ss << "  if (per_group_candidates.empty()) { return {}; }" << std::endl;
+  ss << "  if (per_group_candidates.size() == 1) { "
+        "return BuildCandidatesFromSingleGroup(per_group_candidates[0], default_repr); }" << std::endl;
+  ss << "  std::map<size_t, size_t> reuse_map;" << std::endl;
+  ss << "  for (const auto &p : reuse_group_pairs) { reuse_map[p.first] = p.second; }" << std::endl;
+  ss << "  auto combine_groups = [&](const std::vector<size_t> &indices) -> CandidateSolution {" << std::endl;
+  ss << "    CandidateSolution sol;" << std::endl;
+  ss << "    AutofuseTilingData combined_td;" << std::endl;
+  ss << "    for (size_t g = 0; g < per_group_candidates.size(); ++g) {" << std::endl;
+  ss << "      size_t actual_idx = indices[g];" << std::endl;
+  ss << "      auto it = reuse_map.find(g);" << std::endl;
+  ss << "      if (it != reuse_map.end()) { actual_idx = indices[it->second]; }" << std::endl;
+  ss << "      const auto &gc = per_group_candidates[g][actual_idx];" << std::endl;
+  ss << "      sol.group_case_ids.push_back(gc.tiling_case_id);" << std::endl;
+  ss << "      sol.tiling_case_score = std::max(sol.tiling_case_score, gc.tiling_case_score);" << std::endl;
+  ss << "      sol.modeled_perf = std::max(sol.modeled_perf, gc.modeled_perf);" << std::endl;
+  ss << "      combined_td = gc.group_tiling_data;" << std::endl;
+  ss << "      sol.workspace += gc.workspace;" << std::endl;
+  ss << "      sol.input_config = gc.input_config;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    sol.tiling_data = combined_td;" << std::endl;
+  ss << "    sol.block_dim = combined_td.get_block_dim();" << std::endl;
+  ss << "    sol.is_default = (GetTilingDataRepr(&combined_td) == default_repr);" << std::endl;
+  ss << "    return sol;" << std::endl;
+  ss << "  };" << std::endl;
+  ss << "  std::vector<size_t> default_indices(per_group_candidates.size(), 0);" << std::endl;
+  ss << "  std::vector<CandidateSolution> solutions;" << std::endl;
+  ss << "  solutions.push_back(combine_groups(default_indices));" << std::endl;
+  ss << "  for (size_t g = 0; g < per_group_candidates.size(); ++g) {" << std::endl;
+  ss << "    if (reuse_map.count(g) > 0) { continue; }" << std::endl;
+  ss << "    for (size_t ci = 1; ci < per_group_candidates[g].size(); ++ci) {" << std::endl;
+  ss << "      std::vector<size_t> indices(per_group_candidates.size(), 0);" << std::endl;
+  ss << "      indices[g] = ci;" << std::endl;
+  ss << "      solutions.push_back(combine_groups(indices));" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  for (const auto &sol : solutions) {" << std::endl;
+  ss << "    std::string group_case_ids_str;" << std::endl;
+  ss << "    for (size_t i = 0; i < sol.group_case_ids.size(); ++i) {" << std::endl;
+  ss << "      if (i > 0) group_case_ids_str += \",\";" << std::endl;
+  ss << "      group_case_ids_str += std::to_string(sol.group_case_ids[i]);" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    OP_LOGD(OP_NAME, \"[TOPN] combine: groups=%s, aggregated_perf=%.2f, is_default=%d, \""
+        " \"input_config=%s\", group_case_ids_str.c_str(), sol.modeled_perf, sol.is_default, "
+        "InputConfigToString(sol.input_config).c_str());" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return solutions;" << std::endl;
+  ss << "}" << std::endl;
   return ss.str();
 }
 }  // namespace att
