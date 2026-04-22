@@ -61,7 +61,7 @@ Status CpuTaskModelDequeue::Init(const uint32_t queue_id, uintptr_t &in_mbuf) {
   args_size_ = sizeof(MbufQueueInfo) + sizeof(uintptr_t);  // sizeof(uintptr_t) for save in_mbuf.
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
   in_mbuf = PtrToValue(args_) + sizeof(MbufQueueInfo);
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
 
   MbufQueueInfo queue_info;
   queue_info.queue_id = queue_id;
@@ -240,7 +240,7 @@ Status CpuTaskZeroCopy::Init(std::vector<uintptr_t> &mbuf_list,
   }
 
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   GE_CHK_RT_RET(aclrtMemcpy(args_, static_cast<uint64_t>(args_size_), args, static_cast<uint64_t>(args_size_),
       ACL_MEMCPY_HOST_TO_DEVICE));
   return SUCCESS;
@@ -313,7 +313,7 @@ Status CpuTaskProcessOutput::Init(const uintptr_t addr, const uint32_t size, con
   } else {
     GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
     out_mbuf = PtrToValue(args_) + sizeof(ProcessOutputInfo);
-    GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+    GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   }
 
   // Get NetOutput Input address and bind to queue.
@@ -372,7 +372,7 @@ Status CpuTaskModelEnqueue::Init(const uint32_t queue_id, const uintptr_t out_mb
   // Get NetOutput Input address and bind to queue.
   args_size_ = sizeof(MbufQueueInfo);
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
 
   MbufQueueInfo queue_info;
   queue_info.queue_id = queue_id;
@@ -436,7 +436,7 @@ Status CpuTaskMarkStep::Init(const GroupInfo &group_info, const std::string &dum
 
   args_size_ = static_cast<uint32_t>(sizeof(MarkStepInfo));
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
 
   MarkStepInfo mark_step_info{};
   mark_step_info.group_total_count = group_info.group_total_count;
@@ -490,7 +490,7 @@ Status CpuTaskWaitEndGraph::Init(const uint32_t model_id) {
 
   args_size_ = sizeof(model_id);
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
 
   GE_CHK_RT_RET(aclrtMemcpy(args_, static_cast<uint64_t>(args_size_), &model_id, static_cast<uint64_t>(args_size_),
       ACL_MEMCPY_HOST_TO_DEVICE));
@@ -520,7 +520,7 @@ Status CpuTaskModelReportStatus::Init(const uint32_t model_uuid,
   }
   args_size_ = static_cast<uint32_t>(sizeof(ReportStatusInfo) + (sizeof(QueueAttrs) * input_queues.size()));
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
 
   ReportStatusInfo report_status_info;
   report_status_info.model_uuid = model_uuid;
@@ -562,7 +562,7 @@ Status CpuTaskModelRepeat::Init(const uint32_t model_id) {
 
   args_size_ = sizeof(model_id);
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
 
   GE_CHK_RT_RET(aclrtMemcpy(args_, static_cast<uint64_t>(args_size_), &model_id, static_cast<uint64_t>(args_size_),
       ACL_MEMCPY_HOST_TO_DEVICE));
@@ -613,7 +613,7 @@ Status CpuTaskModelBatchDequeue::Init(const uint32_t align_interval,
     in_mbufs.emplace_back(kernel_args.mbuf_addrs_addr + sizeof(uintptr_t) * i);
   }
 
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   GE_CHK_RT_RET(aclrtMemcpy(args_, args_size_,
       &kernel_args, sizeof(kernel_args), ACL_MEMCPY_HOST_TO_DEVICE));
   GE_CHK_RT_RET(aclrtMemcpy(ValueToPtr(kernel_args.align_offsets_addr), align_offsets_size,
@@ -668,7 +668,7 @@ Status CpuTaskModelGatherDequeue::Init(const std::vector<QueueAttrs> &queues,
   args_size_ += static_cast<uint32_t>(mbuff_size);
 
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   kernel_args.queue_ids_addr = PtrToValue(args_) + queue_ids_offset;
   kernel_args.mbuf_addrs_addr = PtrToValue(args_) + mbuf_addrs_offset;
   kernel_args.queue_device_ids_addr = PtrToValue(args_) + device_ids_offset;
@@ -754,7 +754,7 @@ Status CpuTaskProcessInputsMemCopy::Init(const std::vector<uintptr_t> &mbuf_list
   GELOGI("src_addr_list is 0x%" PRIx64 ", dst_addr_list is 0x%" PRIx64 ", data_len_addr is 0x%" PRIx64,
          addr_map_info.src_addr_list, addr_map_info.dst_addr_list, addr_map_info.data_len_list);
   GE_CHK_RT_RET(ge::AclrtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   GE_CHK_RT_RET(aclrtMemcpy(args_, static_cast<uint64_t>(args_size_), &addr_map_info,
       static_cast<uint64_t>(args_size_), ACL_MEMCPY_HOST_TO_DEVICE));
   return SUCCESS;
