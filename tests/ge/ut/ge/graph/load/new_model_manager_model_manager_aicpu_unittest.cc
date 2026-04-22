@@ -73,7 +73,7 @@ TEST_F(UtestModelManagerModelManagerAicpu, SetStaticModelShapeConfig_AclrtMalloc
 
   class MockAclRuntime : public ge::AclRuntimeStub {
   public:
-    aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) override {
+    aclError ge::AclrtMalloc(reinterpret_cast<void **>(void **devPtr), size_t size, aclrtMemMallocPolicy policy, GE_MODULE_NAME_U16) override {
       static void* mock_addr = reinterpret_cast<void*>(0x3000);
       *devPtr = mock_addr;
       return ACL_SUCCESS;

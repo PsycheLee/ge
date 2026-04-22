@@ -173,7 +173,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskInfo_Init_args_valid) {
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelDequeue_Init_failed) {
   class MockAclRuntime : public ge::AclRuntimeStub {
    public:
-    aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) override {
+    aclError ge::AclrtMalloc(reinterpret_cast<void **>(void **devPtr), size_t size, aclrtMemMallocPolicy policy, GE_MODULE_NAME_U16) override {
       return ACL_ERROR_RT_INTERNAL_ERROR;
     }
 
