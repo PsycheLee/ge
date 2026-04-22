@@ -30,11 +30,13 @@ if [ ! -d "$TEMP_DIR/skills/skills" ]; then
     exit 1
 fi
 
-# 拷贝技能到 .claude/skills/_remote/ 目录
+# 拷贝技能到 .claude/skills/_remote/ 目录，并在 skills 根目录创建符号链接
 echo "Installing skills..."
 for skill in "${DEFAULT_SKILLS[@]}"; do
     if [ -d "$TEMP_DIR/skills/skills/$skill" ]; then
         cp -r "$TEMP_DIR/skills/skills/$skill" "$REMOTE_DIR/"
+        # 创建符号链接使 Claude Code 能发现 _remote 下的 skill（仅扫描一级目录）
+        ln -sfn "_remote/$skill" "$SKILLS_DIR/$skill"
         echo "Installed skill: $skill"
     else
         echo "Warning: Skill '$skill' not found in repository"
