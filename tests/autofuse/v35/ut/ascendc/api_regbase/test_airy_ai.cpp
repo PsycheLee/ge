@@ -40,7 +40,7 @@ class TestRegbaseApiAiryAiUT : public testing::Test {
 
     LocalTensor<T> l_x = xbuf.Get<T>();
     LocalTensor<T> l_y = ybuf.Get<T>();
-    LocalTensor<uint8_t> l_tmp = tmp.Get<uint8_t>();
+    LocalTensor<uint8_t> l_tmp = temp.Get<uint8_t>();
 
     GmToUb(l_x, param.x1, param.size);
     AiryAiExtend(l_y, l_x, l_tmp, param.size);
