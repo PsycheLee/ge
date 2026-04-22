@@ -8,19 +8,28 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <dlfcn.h>
+#include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include <vector>
 #include <sstream>
 #include <string>
 #include "graph/custom_op.h"
 #include "acl/acl_rt.h"
 // 使用aclrtc接口需要包含的头文件
 #include "acl/acl_rt_compile.h"
-
-
 #include <cmath>
 
 using namespace ge;
+using KernelBinary = std::vector<uint8_t>;
+using KernelBinaryMap = std::map<std::string, KernelBinary>;
+
+namespace kernel_binary_map_utils {
+graphStatus Serialize(const KernelBinaryMap &kernel_binary_map, std::vector<uint8_t> &buffer);
+graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &kernel_binary_map);
+}  // namespace kernel_binary_map_utils
+
 #define CHECK_ACL(x)                                                                  \
   do {                                                                                \
     aclError __ret = x;                                                               \
@@ -80,18 +89,6 @@ graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::s
   return GRAPH_SUCCESS;
 }
 
-void DumpCompileTimeTensorDesc(const char *tag, size_t index, const gert::CompileTimeTensorDesc *td) {
-  if (td == nullptr) {
-    std::cout << __FILE__ << ":" << __LINE__ << " " << tag << "[" << index << "] tensor desc is null" << std::endl;
-    return;
-  }
-  std::cout << __FILE__ << ":" << __LINE__ << " " << tag << "[" << index << "]"
-            << " exist: " << td->IsExist()
-            << ", data_type: " << td->GetDataType()
-            << ", storage_format: " << td->GetStorageFormat()
-            << ", origin_format: " << td->GetOriginFormat() << std::endl;
-}
-
 void DumpComputeNodeInfo(gert::OpCompileContext *ctx) {
   if (ctx == nullptr) {
     std::cout << __FILE__ << ":" << __LINE__ << " skip GetComputeNodeInfo because ctx is null" << std::endl;
@@ -112,13 +109,6 @@ void DumpComputeNodeInfo(gert::OpCompileContext *ctx) {
             << ", ir_inputs_num: " << compute_node_info->GetIrInputsNum()
             << ", inputs_num: " << inputs_num
             << ", outputs_num: " << outputs_num << std::endl;
-
-  for (size_t i = 0; i < inputs_num; ++i) {
-    DumpCompileTimeTensorDesc("input", i, compute_node_info->GetInputTdInfo(i));
-  }
-  for (size_t i = 0; i < outputs_num; ++i) {
-    DumpCompileTimeTensorDesc("output", i, compute_node_info->GetOutputTdInfo(i));
-  }
 }
 
 void DumpCompileOption(gert::OpCompileContext *ctx, const char *option_key) {
@@ -201,16 +191,83 @@ std::string GetKernelSourcePath() {
   }
   return library_dir + "/" + kKernelSourceFileName;
 }
+
+template <typename ShapeT>
+std::string BuildShapeKey(const ShapeT &shape) {
+  std::ostringstream builder;
+  builder << "[";
+  for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
+    if (i != 0U) {
+      builder << ",";
+    }
+    builder << shape.GetDim(i);
+  }
+  builder << "]";
+  return builder.str();
+}
+
+std::string BuildCompileBinaryKey(gert::OpCompileContext *ctx) {
+  if (ctx == nullptr) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " compile context is null when building compile key" << std::endl;
+    return {};
+  }
+  const auto *const input_x_shape = ctx->GetInputShape(0);
+  if (input_x_shape == nullptr) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " input_x shape is null when building compile key" << std::endl;
+    return {};
+  }
+  return BuildShapeKey(input_x_shape->GetStorageShape());
+}
+
+std::string BuildRuntimeBinaryKey(const gert::Tensor *input_x) {
+  if (input_x == nullptr) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " input_x tensor is null when building runtime key" << std::endl;
+    return {};
+  }
+  return BuildShapeKey(input_x->GetShape().GetStorageShape());
+}
 }  // namespace
 
 class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    std::cout << __FILE__ << ":" << __LINE__ << " Execute started, deviceELF_ size: " << deviceELF_.size() << std::endl;
-    if (deviceELF_.empty()) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " deviceELF_ is empty " << std::endl;
+    std::cout << __FILE__ << ":" << __LINE__ << " Execute started, kernel binary count: " << device_elves_.size()
+              << std::endl;
+    if (device_elves_.empty()) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " device_elves_ is empty " << std::endl;
       return GRAPH_FAILED;
     }
+    // 获取算子输入 Tensor
+    const gert::Tensor *input_x = ctx->GetInputTensor(0);
+    const gert::Tensor *input_y = ctx->GetInputTensor(1);
+    if ((input_x == nullptr) || (input_y == nullptr)) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " input tensor is null, input_x: " << input_x
+                << ", input_y: " << input_y << std::endl;
+      return GRAPH_FAILED;
+    }
+    std::cout << __FILE__ << ":" << __LINE__ << " input tensors obtained, input_x addr: " << input_x->GetAddr()
+              << ", input_y addr: " << input_y->GetAddr() << std::endl;
+
+    // 申请输出内存
+    const gert::StorageShape &output_shape = input_x->GetShape();
+
+    DataType data_type = input_x->GetDataType();
+    const gert::StorageFormat &format = input_x->GetFormat();
+    gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
+    const auto key = BuildRuntimeBinaryKey(input_x);
+    if (key.empty()) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to build runtime binary key" << std::endl;
+      return GRAPH_FAILED;
+    }
+    const auto binary_it = device_elves_.find(key);
+    if (binary_it == device_elves_.end()) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to find kernel binary for key: " << key
+                << std::endl;
+      return GRAPH_FAILED;
+    }
+    const auto &device_elf = binary_it->second;
+    std::cout << __FILE__ << ":" << __LINE__ << " selected kernel binary key: " << key
+              << ", bin size: " << device_elf.size() << std::endl;
     // 从二进制数据中获取 Kernel 句柄
     aclrtBinHandle bin_handle = nullptr;
     aclrtFuncHandle func_handle = nullptr;
@@ -223,24 +280,12 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     binary_load_options.numOpt = 1;
     binary_load_options.options = &binary_load_option;
 
-    CHECK_ACL(aclrtBinaryLoadFromData(deviceELF_.data(), deviceELF_.size(), &binary_load_options, &bin_handle));
-    std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << deviceELF_.size() << std::endl;
+    CHECK_ACL(aclrtBinaryLoadFromData(device_elf.data(), device_elf.size(), &binary_load_options, &bin_handle));
+    std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << device_elf.size()
+              << std::endl;
 
     CHECK_ACL(aclrtBinaryGetFunction(bin_handle, "add_custom", &func_handle));
     std::cout << __FILE__ << ":" << __LINE__ << " function add_custom obtained successfully" << std::endl;
-
-    // 获取算子输入 Tensor
-    const gert::Tensor *input_x = ctx->GetInputTensor(0);
-    const gert::Tensor *input_y = ctx->GetInputTensor(1);
-    std::cout << __FILE__ << ":" << __LINE__ << " input tensors obtained, input_x addr: " << input_x->GetAddr()
-              << ", input_y addr: " << input_y->GetAddr() << std::endl;
-
-    // 申请输出内存
-    const gert::StorageShape &output_shape = input_x->GetShape();
-
-    DataType data_type = input_x->GetDataType();
-    const gert::StorageFormat &format = input_x->GetFormat();
-    gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
 
     // 拼装 args
     struct __attribute__((packed)) {
@@ -281,6 +326,11 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     DumpCompileOption(ctx, kCompileOptionJitCompile);
     DumpComputeNodeInfo(ctx);
     DumpPlatformInfos(ctx);
+    const auto key = BuildCompileBinaryKey(ctx);
+    if (key.empty()) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to build compile binary key" << std::endl;
+      return GRAPH_FAILED;
+    }
     const auto source_path = GetKernelSourcePath();
     const auto source = LoadTextFromFile(source_path);
     if (source.empty()) {
@@ -295,7 +345,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
                 << build_option_ret << std::endl;
       return build_option_ret;
     }
-    aclrtcProg prog;
+    aclrtcProg prog = nullptr;
     CHECK_ACL(aclrtcCreateProg(&prog, source.c_str(), "add_custom", 0, nullptr, nullptr));
     std::cout << __FILE__ << ":" << __LINE__ << " aclrtcCreateProg succeeded" << std::endl;
 
@@ -311,33 +361,52 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     size_t binDataSizeRet;
     CHECK_ACL(aclrtcGetBinDataSize(prog, &binDataSizeRet));
     std::cout << __FILE__ << ":" << __LINE__ << " binary data size: " << binDataSizeRet << std::endl;
-    std::vector<uint8_t> deviceELF(binDataSizeRet);
-    CHECK_ACL(aclrtcGetBinData(prog, reinterpret_cast<char *>(deviceELF.data())));
-    deviceELF_ = std::move(deviceELF);
-    std::cout << __FILE__ << ":" << __LINE__ << " deviceELF_ size: " << deviceELF_.size() << std::endl;
+    KernelBinary device_elf(binDataSizeRet);
+    CHECK_ACL(aclrtcGetBinData(prog, reinterpret_cast<char *>(device_elf.data())));
+    const auto existing_binary = device_elves_.find(key);
+    if (existing_binary == device_elves_.end()) {
+      device_elves_.emplace(key, std::move(device_elf));
+      std::cout << __FILE__ << ":" << __LINE__ << " stored new kernel binary, key: " << key
+                << ", kernel binary count: " << device_elves_.size() << std::endl;
+    } else if (existing_binary->second == device_elf) {
+      std::cout << __FILE__ << ":" << __LINE__ << " duplicated compile result for key: " << key
+                << ", keep existing kernel binary" << std::endl;
+    } else {
+      std::cerr << __FILE__ << ":" << __LINE__ << " compile binary key collision, key: " << key
+                << ". Current sample only uses the first input shape as key."
+                << std::endl;
+      aclrtcDestroyProg(&prog);
+      return GRAPH_FAILED;
+    }
     aclrtcDestroyProg(&prog);
     std::cout << __FILE__ << ":" << __LINE__ << " Compile completed successfully" << std::endl;
     return GRAPH_SUCCESS;
   };
 
   graphStatus Serialize(std::vector<uint8_t> &buffer) override {
-    std::cout << __FILE__ << ":" << __LINE__ << " Serialize started, deviceELF_ size: " << deviceELF_.size()
+    std::cout << __FILE__ << ":" << __LINE__ << " Serialize started, kernel binary count: " << device_elves_.size()
               << std::endl;
-    buffer = std::move(deviceELF_);
+    const auto ret = kernel_binary_map_utils::Serialize(device_elves_, buffer);
+    if (ret != GRAPH_SUCCESS) {
+      return ret;
+    }
     std::cout << __FILE__ << ":" << __LINE__ << " Serialize completed, buffer size: " << buffer.size() << std::endl;
-    return GRAPH_SUCCESS;
+    return ret;
   }
 
   graphStatus Deserialize(const std::vector<uint8_t> &buffer) override {
     std::cout << __FILE__ << ":" << __LINE__ << " Deserialize started, buffer size: " << buffer.size() << std::endl;
-    deviceELF_ = std::move(buffer);
-    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize completed, deviceELF_ size: " << deviceELF_.size()
-              << std::endl;
-    return GRAPH_SUCCESS;
+    const auto ret = kernel_binary_map_utils::Deserialize(buffer, device_elves_);
+    if (ret != GRAPH_SUCCESS) {
+      return ret;
+    }
+    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize completed, kernel binary count: "
+              << device_elves_.size() << std::endl;
+    return ret;
   }
 
  private:
-  std::vector<uint8_t> deviceELF_;
+  KernelBinaryMap device_elves_;
 };
 
 REG_AUTO_MAPPING_OP(AddCustom);
