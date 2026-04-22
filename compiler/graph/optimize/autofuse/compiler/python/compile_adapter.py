@@ -62,6 +62,7 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
     parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
     parser.add_argument('--compile_options', default='', type=str, help='Compile options of tiling and kernel.')
+    parser.add_argument('--host_files_path', default=None, type=str, help='Specify the directory of host outputs when compiling kernel.')
     return parser.parse_args(argv)
 
 
@@ -138,38 +139,50 @@ def get_pgo_env_flag():
     else:
         return False
 
-
-def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str]):
-    print("创建临时目录路径：", temp_dir)
+def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, stage, tiling_repr, argv: List[str]):
     args = parse_compile_args(argv)
-
-    args.graph_name = camel_to_snake(gen_valid_name(args.graph_name))
-
-    generate_file(os.path.join(temp_dir, "host"), "autofuse_tiling_data.h", tiling_def)
-    generate_file(os.path.join(temp_dir, "host"), args.graph_name + "_tiling_func.cpp", host_tiling)
-    generate_file(os.path.join(temp_dir, "device"), "autofuse_tiling_data.h", tiling_def)
-    generate_file(os.path.join(temp_dir, "device"), args.graph_name + "_op_kernel.cpp", op_kernel)
-
-    argv.extend(["--host_files", os.path.join(temp_dir, "host") + "/" + args.graph_name + "_tiling_func.cpp"])
-    argv.extend(["--device_files", os.path.join(temp_dir, "device") + "/" + args.graph_name + "_op_kernel.cpp"])
-
-    ascendc_compile.main(argv, temp_dir)
-
-
-def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
-    args = parse_compile_args(argv)
-    if args.output_path != '':
-        compile_inner(tiling_def, host_tiling, op_kernel, args.output_path, argv)
-        return
-
-    # 使用上下文管理器确保临时目录在结束时被删除
-    compile_debug = get_debug_flag()
-    if not compile_debug:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
+    tiling_def_file = "autofuse_tiling_data.h"
+    base_host_file = args.graph_name + "_tiling_func.cpp"
+    base_device_file = args.graph_name + "_op_kernel.cpp"
+    if stage in ['all', 'host']:
+        host_file_path = os.path.join(temp_dir, "host")
+        generate_file(host_file_path, tiling_def_file, tiling_def)
+        generate_file(host_file_path, base_host_file, host_tiling)
+        argv.extend(['--host_files', os.path.join(host_file_path, base_host_file)])
     else:
-        temp_dir = tempfile.mkdtemp()
-        compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
+        argv.extend(['--host_files', os.path.join(os.path.join(args.host_files_path, "host"), base_host_file)])
+    if stage in ['all', 'kernel']:
+        device_file_path = os.path.join(temp_dir, "device")
+        generate_file(device_file_path, tiling_def_file, tiling_def)
+        generate_file(device_file_path, base_device_file, op_kernel)
+        argv.extend(['--device_files', os.path.join(device_file_path, base_device_file)])
+
+    ascendc_compile.main(argv, temp_dir, stage, tiling_repr)
+    return temp_dir
+
+
+def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str], stage='all', tiling_repr=None):
+    args = parse_compile_args(argv)
+    args.graph_name = camel_to_snake(gen_valid_name(args.graph_name))
+    compile_debug = get_debug_flag()
+    use_temp_dir = args.output_path == ''
+    if use_temp_dir and not compile_debug and stage != 'host':
+        with tempfile.TemporaryDirectory() as temp_dir:
+            return compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, stage, tiling_repr, argv)
+    else:
+        if use_temp_dir:
+            temp_dir = tempfile.mkdtemp()
+        else:
+            temp_dir = args.output_path
+        return compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, stage, tiling_repr, argv)
+
+
+def host_jit_compile(tiling_def, host_tiling, argv: List[str]):
+    return jit_compile(tiling_def, host_tiling, None, argv, 'host')
+
+
+def kernel_jit_compile(tiling_def, op_kernel, argv: List[str], tiling_repr=None):
+    return jit_compile(tiling_def, None, op_kernel, argv, 'kernel', tiling_repr)
 
 
 def extract_time(line):
