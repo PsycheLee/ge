@@ -18,6 +18,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "common/utils/executor_utils.h"
 #include "common/runtime_api_wrapper.h"
+#include "common/aclrt_malloc_helper.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "rt_error_codes.h"
 #include "common/file_constant_utils/file_constant_utils.h"
@@ -2735,16 +2736,16 @@ void DavinciModel::InitModelInputsMergeCopyHostMem() {
   // init host buff for merge copy, if fail just return and run with no merge copy
   input_merge_copy_mem_size_ = last_input.second + last_input_size - first_input.second;
   void *host_mem = nullptr;
-  const rtError_t rt_ret = rtMallocHost(&host_mem, input_merge_copy_mem_size_, GE_MODULE_NAME_U16);
+  const rtError_t rt_ret = ge::AclrtMallocHost(&host_mem, input_merge_copy_mem_size_, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
     input_merge_copy_mem_base_.reset();
-    GELOGW("[InputMergeCopy][rtMallocHost] host buffer alloc failed, size:%" PRIu64 ", ret:%d",
+    GELOGW("[InputMergeCopy][AclrtMallocHost] host buffer alloc failed, size:%" PRIu64 ", ret:%d",
            input_merge_copy_mem_size_, static_cast<int32_t>(rt_ret));
     return;
   }
   if (host_mem == nullptr) {
     input_merge_copy_mem_base_.reset();
-    GELOGW("[InputMergeCopy][rtMallocHost] host buffer is nullptr, size:%" PRIu64 ", ret:%d",
+    GELOGW("[InputMergeCopy][AclrtMallocHost] host buffer is nullptr, size:%" PRIu64 ", ret:%d",
            input_merge_copy_mem_size_, static_cast<int32_t>(rt_ret));
     return;
   }
@@ -2752,9 +2753,9 @@ void DavinciModel::InitModelInputsMergeCopyHostMem() {
     if (ptr == nullptr) {
       return;
     }
-    const rtError_t free_ret = rtFreeHost(ptr);
+    const rtError_t free_ret = aclrtFreeHost(ptr);
     if (free_ret != RT_ERROR_NONE) {
-      GELOGW("[InputMergeCopy][rtFreeHost] host buffer free failed, ptr:%p, ret:%d", ptr,
+      GELOGW("[InputMergeCopy][aclrtFreeHost] host buffer free failed, ptr:%p, ret:%d", ptr,
              static_cast<int32_t>(free_ret));
     }
   });
