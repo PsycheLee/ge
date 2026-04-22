@@ -9,12 +9,16 @@
  */
 
 #include "graph/build/dag/dag_stream_allocator.h"
+#include "graph/build/dag/dag_log.h"
 
 namespace minidag {
 
 void DagStreamAllocator::ByTopological(DAGGraph& graph, StreamAllocConfig& config) {
   // GetAllNodes() 已按拓扑序排列（FromGEGraph时按GE拓扑序添加）
   auto all_nodes = graph.GetAllNodes();
+  MINIDAG_LOG_INFO("ByTopological start: graph=%s, nodes=%zu, max_stream_id=%ld",
+                   graph.GetName().c_str(), all_nodes.size(), config.max_stream_id);
+
   int64_t max_allowed = config.max_stream_id;
   int64_t stream_counter = 0;
   int64_t max_used = 0;
@@ -23,6 +27,7 @@ void DagStreamAllocator::ByTopological(DAGGraph& graph, StreamAllocConfig& confi
     if (IsDataOrOutputNode(node)) {
       // Data和NetOutput固定分配到stream 0
       node->SetStreamId(0);
+      MINIDAG_LOG_DEBUG("Data/Output node %s -> stream 0", node->GetName().c_str());
     } else {
       int64_t stream_id;
       if (max_allowed < 0) {
@@ -35,19 +40,26 @@ void DagStreamAllocator::ByTopological(DAGGraph& graph, StreamAllocConfig& confi
       node->SetStreamId(stream_id);
       max_used = std::max(max_used, stream_id);
       stream_counter++;
+      MINIDAG_LOG_DEBUG("Node %s -> stream %ld", node->GetName().c_str(), stream_id);
     }
   }
   // 修复：空图时返回 0，否则返回 max_used + 1
   // 注意：即使只有 Data/NetOutput 节点，max_used 为 0，required_streams 应返回 1（因为有节点需要 stream 0）
   config.required_streams = all_nodes.empty() ? 0 : (max_used + 1);
+  MINIDAG_LOG_INFO("ByTopological done: required_streams=%ld", config.required_streams);
 }
 
 void DagStreamAllocator::Apply(DAGGraph& graph,
                                 StreamAllocFunc func,
                                 StreamAllocConfig& config) {
-  if (func != nullptr) {
-    func(graph, config);
+  if (func == nullptr) {
+    MINIDAG_LOG_WARN("Apply callback is null, skip stream allocation");
+    return;
   }
+  MINIDAG_LOG_INFO("Apply custom stream allocation start");
+  func(graph, config);
+  MINIDAG_LOG_INFO("Apply custom stream allocation done: required_streams=%ld",
+                   config.required_streams);
 }
 
 bool DagStreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node) {
