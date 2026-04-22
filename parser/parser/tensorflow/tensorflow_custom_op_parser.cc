@@ -479,7 +479,9 @@ Status TensorFlowCustomOpParser::RegisteredTfaOps() {
 
 Status TensorFlowCustomOpParser::LoadCustomOpsLibrary(const std::string &so_path) {
   ge::OpsProtoManager* const protoManager = ge::OpsProtoManager::Instance();
+  OperatorFactoryImpl::SetRegisterOverridable(true);
   protoManager->LoadOpsProtoPluginSo(so_path);
+  OperatorFactoryImpl::SetRegisterOverridable(false);
   GE_ASSERT_SUCCESS(RegisteredTfaOps());
   return SUCCESS;
 }
