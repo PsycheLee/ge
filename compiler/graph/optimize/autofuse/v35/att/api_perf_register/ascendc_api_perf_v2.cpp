@@ -87,9 +87,10 @@ ge::Status InitBlockLenExpand(const NodeDetail &node_info, std::vector<Expr> &di
 }
 
 // 非连续且block_len较小(字节<cache_line)时，扩展block_len到cache line大小
-// tag: 用于动态分支TernaryOp变量名; compare_expr: 动态分支的block_len比较Expr(元素数或字节数)
+// tag: 用于动态分支TernaryOp变量名
+// compare_expr/threshold_expr: 动态分支的比较对，MTE2用元素数，MTE3用字节数
 ge::Status ExpandBlockLenImpl(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims,
-                              const std::string &tag, const Expr &compare_expr) {
+                              const std::string &tag, const Expr &compare_expr, const Expr &threshold_expr) {
   Expr block_len;
   Expr cache_line_ele_num;
   Expr block_len_ref;
@@ -111,7 +112,7 @@ ge::Status ExpandBlockLenImpl(const NodeDetail &node_info, PerfOutputInfo &perf,
   } else {
     auto &block_len_ref_actual = dims[dims.size() - 1UL];
     auto need_expand_checker =
-        ge::sym::LogicalAnd({ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(compare_expr, cache_line_ele_num)});
+        ge::sym::LogicalAnd({ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(compare_expr, threshold_expr)});
     bool need_expand{false};
     if (need_expand_checker.IsConstExpr()) {
       need_expand_checker.GetConstValue(need_expand);
@@ -135,13 +136,16 @@ ge::Status ExpandBlockLenImpl(const NodeDetail &node_info, PerfOutputInfo &perf,
 }
 
 ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
-  return ExpandBlockLenImpl(node_info, perf, dims, "load", dims[dims.size() - 1UL]);
+  const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
+  Expr cache_line_ele_num = CreateExpr(static_cast<int32_t>(GetCacheLineSize())) / data_type_size->second;
+  return ExpandBlockLenImpl(node_info, perf, dims, "load", dims[dims.size() - 1UL], cache_line_ele_num);
 }
 
 ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
   const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
   Expr block_len_bytes = ge::sym::Mul(dims[dims.size() - 1UL], data_type_size->second);
-  return ExpandBlockLenImpl(node_info, perf, dims, "mte3", block_len_bytes);
+  Expr cache_line_size_expr = CreateExpr(static_cast<int32_t>(GetCacheLineSize()));
+  return ExpandBlockLenImpl(node_info, perf, dims, "mte3", block_len_bytes, cache_line_size_expr);
 }
 
 ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
