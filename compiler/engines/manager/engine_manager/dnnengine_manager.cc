@@ -9,6 +9,7 @@
  */
 
 #include "engines/manager/engine_manager/dnnengine_manager.h"
+#include <cinttypes>
 
 #include <cstdio>
 #include <map>
@@ -126,7 +127,7 @@ Status DNNEngineManager::Initialize(const std::map<std::string, std::string> &op
     const uint64_t start = ge::GetCurrentTimestamp();
     status = iter->second->Initialize(options);
     const uint64_t end = ge::GetCurrentTimestamp();
-    GEEVENT("[GEPERFTRACE] The time cost of DNNEngineManager::Initialize[%s] is [%lu] micro seconds.",
+    GEEVENT("[GEPERFTRACE] The time cost of DNNEngineManager::Initialize[%s] is [%" PRIu64 "] micro seconds.",
             (iter->first).c_str(), (end - start));
     if (status != SUCCESS) {
       GELOGE(status, "[Init][Engine]Failed, engine %s", (iter->first).c_str());
@@ -142,8 +143,8 @@ Status DNNEngineManager::Initialize(const std::map<std::string, std::string> &op
       if ((attrs.mem_type.size()) != 1 ||
           ((attrs.mem_type.size() > 1) && (attrs.mem_type[0] != GE_ENGINE_ATTR_MEM_TYPE_HBM))) {
         GELOGE(GE_ENG_MEMTYPE_ERROR, "[Check][Param]Engine %s in aicore, but the memory type is "
-               "not HBM, mem_type_size %lu", (iter->first).c_str(), attrs.mem_type.size());
-        REPORT_INNER_ERR_MSG("E19999", "Engine %s in aicore, but the memory type is not HBM, mem_type_size %lu",
+               "not HBM, mem_type_size %" PRIu64 "", (iter->first).c_str(), attrs.mem_type.size());
+        REPORT_INNER_ERR_MSG("E19999", "Engine %s in aicore, but the memory type is not HBM, mem_type_size %" PRIu64 "",
                            (iter->first).c_str(), attrs.mem_type.size());
         return GE_ENG_MEMTYPE_ERROR;
       }
@@ -222,7 +223,7 @@ void DNNEngineManager::InitPerformanceStatistic() {
 void DNNEngineManager::LogCheckSupportCost() const {
   std::lock_guard<std::mutex> lock(mutex_);
   for (auto &it : checksupport_cost_) {
-    GEEVENT("The time cost of %s::CheckSupported is [%lu] micro seconds.", it.first.c_str(), it.second);
+    GEEVENT("The time cost of %s::CheckSupported is [%" PRIu64 "] micro seconds.", it.first.c_str(), it.second);
   }
 }
 

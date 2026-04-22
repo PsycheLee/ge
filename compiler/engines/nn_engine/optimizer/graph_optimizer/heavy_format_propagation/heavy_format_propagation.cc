@@ -1261,15 +1261,15 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
 
     int peer_out_idx = peer_out_anchor->GetIdx();
     // get peer out anchor format & shape of other way op
-    auto ouput_desc = owner_node->GetOpDesc()->MutableOutputDesc(peer_out_idx);
-    if (ouput_desc == nullptr) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Ouput_desc %u of %s's out anchor is nullptr!",
+    auto output_desc = owner_node->GetOpDesc()->MutableOutputDesc(peer_out_idx);
+    if (output_desc == nullptr) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Output_desc %u of %s's out anchor is nullptr!",
                       in_anchor_index, node_name.c_str());
       continue;
     }
-    ge::Format curr_peer_out_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(ouput_desc->GetFormat()));
-    ge::Format curr_peer_out_sub_format = static_cast<ge::Format>(ge::GetSubFormat(ouput_desc->GetFormat()));
-    int32_t curr_peer_out_c0_format = static_cast<int32_t>(ge::GetC0Value(ouput_desc->GetFormat()));
+    ge::Format curr_peer_out_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(output_desc->GetFormat()));
+    ge::Format curr_peer_out_sub_format = static_cast<ge::Format>(ge::GetSubFormat(output_desc->GetFormat()));
+    int32_t curr_peer_out_c0_format = static_cast<int32_t>(ge::GetC0Value(output_desc->GetFormat()));
     if (!CheckFormatCompatible(curr_peer_out_primary_format, input_desc_ptr->GetOriginFormat())) {
       FE_LOGD("The original format [%s] of input[%u] node[%s, %s] is not compatible with the peer output format [%s].",
               FormatToStr(input_desc_ptr->GetOriginFormat()).c_str(), in_anchor_index, op_desc_ptr->GetName().c_str(),
@@ -1277,7 +1277,7 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
       return NOT_CHANGED;
     }
 
-    peer_out_format_and_shape.peer_shape = ouput_desc->MutableShape();
+    peer_out_format_and_shape.peer_shape = output_desc->MutableShape();
     if (peer_out_format_and_shape.peer_primary_format == ge::FORMAT_RESERVED) {
       peer_out_format_and_shape.peer_primary_format = curr_peer_out_primary_format;
       peer_out_format_and_shape.peer_sub_format = curr_peer_out_sub_format;
