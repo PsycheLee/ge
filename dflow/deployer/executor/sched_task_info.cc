@@ -61,7 +61,7 @@ Status SchedTaskModelDequeue::Init(const uint32_t queue_id, uint64_t &mbuf_addr)
                          "Task:%s has already initialized, size:%lu.", kSchedTaskModelDequeue, args_size_);
   args_size_ = sizeof(QueueInfoKernelArgs) + sizeof(uint64_t);
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   mbuf_addr = PtrToValue(args_) + sizeof(QueueInfoKernelArgs);
   QueueInfoKernelArgs queue_info;
   queue_info.queue_id = queue_id;
@@ -83,7 +83,7 @@ Status SchedTaskModelEnqueue::Init(const uint32_t queue_id, const uint64_t mbuf_
                          "Task:%s has already initialized, size:%lu.", kSchedTaskModelEnqueue, args_size_);
   args_size_ = sizeof(QueueInfoKernelArgs);
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   QueueInfoKernelArgs queue_info{};
   queue_info.queue_id = queue_id;
   queue_info.mbuf_addr = mbuf_addr;
@@ -128,7 +128,7 @@ Status SchedTaskModelBatchDequeue::Init(const std::vector<uint32_t> &queue_ids,
   const size_t align_offsets_size = align_offsets.empty() ? 0UL : sizeof(uint32_t) * queue_num;
   args_size_ += align_offsets_size;
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   kernel_args.align_offsets_addr = align_offsets.empty() ? 0UL : PtrToValue(args_) + align_offsets_offset;
   kernel_args.queue_ids_addr = PtrToValue(args_) + queue_ids_offset;
   kernel_args.mbuf_addrs_addr = PtrToValue(args_) + mbuf_addrs_offset;
@@ -194,7 +194,7 @@ Status SchedTaskModelGatherDequeue::Init(const std::vector<QueueAttrs> &queues,
   args_size_ += mbuff_size;
 
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   kernel_args.queue_ids_addr = PtrToValue(args_) + queue_ids_offset;
   kernel_args.mbuf_addrs_addr = PtrToValue(args_) + mbuf_addrs_offset;
   kernel_args.queue_device_ids_addr = PtrToValue(args_) + device_ids_offset;
@@ -277,7 +277,7 @@ Status SchedTaskPrepareDynamicInputOutput::Init(const std::vector<uint32_t> &inp
   const size_t req_msg_mbuf_size = sizeof(uint64_t);
   args_size_ += req_msg_mbuf_size;
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   kernel_args.input_dynamic_flags_addr = PtrToValue(args_) + input_dynamic_flags_offset;
   kernel_args.output_tensor_sizes_addr = PtrToValue(args_) + output_tensor_sizes_offset;
   kernel_args.input_mbuf_addrs_addr = PtrToValue(args_) + input_mbuf_addrs_offset;
@@ -335,7 +335,7 @@ Status SchedTaskModelBatchEnqueue::Init(const std::vector<uint32_t> &queue_ids,
   const size_t mbuf_addrs_size = sizeof(uint64_t) * outputs_num;
   args_size_ += mbuf_addrs_size;
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   kernel_args.queue_ids_addr = PtrToValue(args_) + queue_ids_offset;
   kernel_args.mbuf_addrs_addr = PtrToValue(args_) + mbuf_addrs_offset;
   DF_CHK_ACL_RET(aclrtMemcpy(args_, args_size_,
@@ -401,7 +401,7 @@ Status SchedTaskPostprocessDynamicOutput::Init(const uint64_t resp_msg_mbuf_addr
   const size_t output_static_tensor_descs_size = sizeof(RuntimeTensorDesc) * output_static_tensor_num;
   args_size_ += output_static_tensor_descs_size;
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   kernel_args.input_mbuf_addrs_addr = PtrToValue(args_) + input_mbuf_addrs_offset;
   kernel_args.output_mbuf_addrs_addr = PtrToValue(args_) + output_mbuf_addrs_offset;
   kernel_args.output_dynamic_flags_addr = PtrToValue(args_) + output_dynamic_flags_offset;
@@ -437,7 +437,7 @@ Status SchedTaskNotifyWait::Init(const uint32_t notify_id) {
                          "Task:%s has already initialized, size:%lu.", kSchedTaskNotifyWait, args_size_);
   args_size_ = sizeof(AicpuNotifyKernelArgs);
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   AicpuNotifyKernelArgs notify_param{};
   notify_param.notify_id = notify_id;
   GE_CHK_RT_RET(aclrtMemcpy(args_, args_size_, &notify_param, sizeof(notify_param), ACL_MEMCPY_HOST_TO_DEVICE));
@@ -479,7 +479,7 @@ Status SchedTaskZeroCopy::Init(const std::vector<uint64_t> &src_addrs, std::vect
   const size_t dsts_size = sizeof(uint64_t) * addrs_num;
   args_size_ += dsts_size;
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   kernel_args.src_addr_list = PtrToValue(args_) + src_addrs_offset;
   kernel_args.dst_addr_list = PtrToValue(args_) + dst_addrs_offset;
   const uint64_t dsts_addr = PtrToValue(args_) + dsts_offset;
@@ -513,7 +513,7 @@ Status SchedTaskStreamRepeat::Init(const uint32_t model_id) {
   };
   args_size_ = sizeof(kernel_args);
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   DF_CHK_ACL_RET(aclrtMemcpy(args_, args_size_, &kernel_args, sizeof(kernel_args), ACL_MEMCPY_HOST_TO_DEVICE));
   return SUCCESS;
 }
@@ -534,7 +534,7 @@ Status SchedTaskMarkStep::Init(const uint32_t group_total_count, const uint32_t 
                          "Task:%s has already initialized, size:%lu.", kSchedTaskMarkStep, args_size_);
   args_size_ = sizeof(MarkStepKernelArgs);
   DF_CHK_ACL_RET(aclrtMalloc(&args_, args_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "args data.", args_size_);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
   MarkStepKernelArgs kernel_args{};
   kernel_args.group_total_count = group_total_count;
   kernel_args.group_index = group_index;

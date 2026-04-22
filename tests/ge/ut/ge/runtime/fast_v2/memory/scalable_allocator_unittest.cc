@@ -48,6 +48,13 @@ public:
     *total = PAGE_MEM_SIZE_THRESHOLD_DEFAULT[1U];
     return ACL_SUCCESS;
   }
+  aclError aclrtMalloc(void **dev_ptr, size_t size, aclrtMemMallocPolicy policy) override {
+    *dev_ptr = nullptr;
+    return ACL_SUCCESS;
+  }
+  aclError aclrtFree(void *dev_ptr) override {
+    return ACL_SUCCESS;
+  }
 };
 class MockRtsCachingMemAllocator : public gert::memory::RtsCachingMemAllocator {
    public:
@@ -59,12 +66,12 @@ class MockRtsCachingMemAllocator : public gert::memory::RtsCachingMemAllocator {
     }
 };
 
-// stub rtMalloc, always return failed
-class RuntimeMock : public ge::RuntimeStub {
+// stub aclrtMalloc, always return failed
+class RuntimeMock : public ge::AclRuntimeStub {
  public:
-  rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) override {
+  aclError aclrtMalloc(void **dev_ptr, size_t size, aclrtMemMallocPolicy policy) override {
     *dev_ptr = nullptr;
-    return -1;
+    return ACL_ERROR_RT_MEMORY_ALLOCATION;
   }
 };
 
@@ -979,19 +986,20 @@ TEST_F(ScaleAllocatorTest, rts_caching_allocator_alloc_multiple_times_by_same_si
 }
 
 TEST_F(ScaleAllocatorTest, rts_caching_allocator_alloc_fail) {
-  class MockRuntime : public ge::RuntimeStub {
+  class MockAclRuntime : public ge::AclRuntimeStub {
    public:
-    rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) {
-      return -1;
+    aclError aclrtMalloc(void **dev_ptr, size_t size, aclrtMemMallocPolicy policy) override {
+      *dev_ptr = nullptr;
+      return ACL_ERROR_RT_MEMORY_ALLOCATION;
     }
   };
-  auto mock_runtime = std::make_shared<MockRuntime>();
-  ge::RuntimeStub::SetInstance(mock_runtime);
+  auto mock_acl_runtime = std::make_shared<MockAclRuntime>();
+  ge::AclRuntimeStub::SetInstance(mock_acl_runtime);
   gert::memory::RtsCachingMemAllocator allocator(0U, RT_MEMORY_HBM);
   auto span = allocator.Malloc(1024U);
   ASSERT_TRUE(span == nullptr);
   ASSERT_EQ(ge::GRAPH_SUCCESS, allocator.Finalize());
-  ge::RuntimeStub::Reset();
+  ge::AclRuntimeStub::Reset();
 }
 
 TEST_F(ScaleAllocatorTest, rts_caching_allocator_block_alloc_fail) {

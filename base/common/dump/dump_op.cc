@@ -626,7 +626,7 @@ Status DumpOp::BuildUnLoadFftsDumpInfo(void *&unload_dump_info, uint32_t &unload
   }
 
   GE_CHK_RT_RET(aclrtMalloc(&dev_mem_unload_, proto_size, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "unload dump information.", proto_size);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "unload dump information.", proto_size);
   GE_CHK_RT_RET(aclrtMemcpy(dev_mem_unload_, proto_size, proto_str.c_str(), proto_size, ACL_MEMCPY_HOST_TO_DEVICE));
 
   unload_dump_info = dev_mem_unload_;
