@@ -23,6 +23,7 @@
 #include "ge/ge_error_codes.h"
 #include "om2_external_weight_manager.h"
 #include "om2_var_manager.h"
+#include "common/aclrt_malloc_helper.h"
 #include "om2_file_utils.h"
 #include "om2_thread_pool.h"
 #include "runtime/mem.h"
