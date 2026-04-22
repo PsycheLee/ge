@@ -1100,7 +1100,7 @@ class NodeDummy : public ge::Node {
     {
         HCCL_INFO("add Node start");
         if (impl_ == nullptr) {
-            HCCL_ERROR("add Node failde, impl is nullptr");
+            HCCL_ERROR("add Node failed, impl is nullptr.");
         }
         ComputeGraphPtr graph = std::make_shared<ComputeGraph>("name");
         return impl_->AddNode(op, graph);
