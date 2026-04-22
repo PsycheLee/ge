@@ -226,6 +226,8 @@ std::string TensorValueUtils::ConvertTensorValue(const Tensor &tensor, DataType 
       return ge::ConvertTensorValueImpl<uint16_t>(tensor, sep, is_mid_skipped);
     case DT_FLOAT16:
       return ge::ConvertTensorValueFp16(tensor, sep, is_mid_skipped);
+    case DT_DOUBLE:
+      return ge::ConvertTensorValueImpl<double>(tensor, sep, is_mid_skipped);
     case DT_UINT32:
       return ge::ConvertTensorValueImpl<uint32_t>(tensor, sep, is_mid_skipped);
     case DT_UINT64:

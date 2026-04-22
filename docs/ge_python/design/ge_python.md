@@ -117,7 +117,7 @@ graph TB
 **功能**: 图节点操作接口类
 
 **主要方法**:
-- `get_attr(key)` - 获取节点属性
+- `get_attr(key)` - 获取节点属性（可返回 string / number / list / `Tensor` 等 Python 值）
 - `set_attr(key, value)` - 设置节点属性
 - `get_in_data_nodes_and_port_indexes(in_index)` - 获取输入节点和端口
 - `get_out_data_nodes_and_port_indexes(out_index)` - 获取输出节点和端口
