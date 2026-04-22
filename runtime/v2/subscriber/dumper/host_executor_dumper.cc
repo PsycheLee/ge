@@ -136,7 +136,7 @@ ge::Status HostExecutorDumper::DoHostDataDump(NodeDumpUnit &dump_unit, const ge:
   }
 
   void *step_id = nullptr;
-  GE_ASSERT_RT_OK(aclrtMalloc(&step_id, sizeof(uint64_t), ACL_MEM_TYPE_HIGH_BAND_WIDTH));
+  GE_ASSERT_RT_OK(ge::AclrtMalloc(reinterpret_cast<void **>(&step_id), sizeof(uint64_t), ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16));
   const auto callback = [&dump_unit, &step_id]() {
     GE_CHK_RT(aclrtFree(step_id));
     dump_unit.Clear();
