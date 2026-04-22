@@ -32,6 +32,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 #include "common/checker.h"
+#include "common/aclrt_malloc_helper.h"
 #include "base/err_msg.h"
 
 namespace {
@@ -289,7 +290,7 @@ void DumpOp::SetDumpInfo(const DumpProperties &dump_properties, const OpDescPtr 
 
 Status DumpOp::ProtoMallocAndMemcpy(const size_t proto_size, const std::string &proto_msg) {
   GE_FREE_RT_LOG(proto_dev_mem_);
-  aclError rt_ret = aclrtMalloc(&proto_dev_mem_, proto_size, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+  aclError rt_ret = ge::AclrtMalloc(reinterpret_cast<void **>(&proto_dev_mem_), proto_size, ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16);
   if (rt_ret != ACL_SUCCESS) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][aclrtMalloc]Failed, ret: %d", rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "Call aclrtMalloc failed, ret: %d", rt_ret);
@@ -304,7 +305,7 @@ Status DumpOp::ProtoMallocAndMemcpy(const size_t proto_size, const std::string &
   }
 
   GE_FREE_RT_LOG(proto_size_dev_mem_);
-  rt_ret = aclrtMalloc(&proto_size_dev_mem_, sizeof(size_t), ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+  rt_ret = ge::AclrtMalloc(reinterpret_cast<void **>(&proto_size_dev_mem_), sizeof(size_t), ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16);
   if (rt_ret != ACL_SUCCESS) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][aclrtMalloc]Failed, ret: %d", rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "Call aclrtMalloc failed, ret: %d", rt_ret);
