@@ -554,6 +554,12 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
     }
     case AddrValueKind::kShapeInfoBuffer:
       return BuildAddrGenInfoForShapeInfoBuffer(semantic, addr_gen_info);
+    case AddrValueKind::kFftsAddr: {
+      auto ffts_addr_op = ast_.Var("void *", semantic.symbol_hint);
+      addr_gen_info.nodes.emplace_back(ast_.VarDecl(ffts_addr_op, nullptr));
+      addr_gen_info.nodes.emplace_back(ChkStatus(AclrtGetHardwareSyncAddr(ffts_addr_op.Addr())));
+      return SUCCESS;
+    }
     default:
       REPORT_INNER_ERR_MSG("E19999", "Unsupported addr semantic kind %d in render stage.",
                            static_cast<int32_t>(semantic.kind));
@@ -1098,6 +1104,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
     std::vector<ArgDesc> &dynamic_args_desc) {
   place_holder_var_index_ = 0;
   cust_value_var_index_ = 0;
+  uint32_t ffts_addr_index = 0;
   for (const auto &arg_format : args_format_holder.arg_descs) {
     switch (arg_format.addr_type) {
       case AddrType::INPUT_INSTANCE:
@@ -1126,6 +1133,15 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
         level1_desc_ptr.symbol_hint =
             "op" + std::to_string(context.op_index) + "_io_desc" + std::to_string(dynamic_idx);
         AppendOrderedArgValue(level1_desc_ptr);
+        break;
+      }
+      case AddrType::FFTS_ADDR: {
+        AddrSemantic ffts_addr_semantic;
+        ffts_addr_semantic.kind = AddrValueKind::kFftsAddr;
+        ffts_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_ffts_desc" +
+                                      std::to_string(ffts_addr_index);
+        ffts_addr_index++;
+        AppendOrderedArgValue(ffts_addr_semantic);
         break;
       }
       default:

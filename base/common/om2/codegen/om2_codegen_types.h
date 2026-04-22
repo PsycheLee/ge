@@ -138,6 +138,7 @@ enum class AddrValueKind : int32_t {
   kLevel1DescPtr,
   kShapeInfoBuffer,
   kOptionalEmpty,
+  kFftsAddr,
 };
 
 enum class MemoryAppType : int32_t {
