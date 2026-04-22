@@ -25,9 +25,7 @@ __simd_vf__ inline void LaguerrePolynomialLFillVF(__ubuf__ T *dst, uint32_t calc
   AscendC::Reg::MaskReg mask;
   for (uint16_t i = 0U; i < repeatTime; ++i) {
     const uint32_t offset = i * vlSize;
-    const uint32_t curCount = calcCnt > offset ? calcCnt - offset : 0U;
-    uint32_t maskCount = curCount > vlSize ? vlSize : curCount;
-    mask = AscendC::Reg::UpdateMask<T>(maskCount);
+    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
     AscendC::Reg::Duplicate(dstReg, value, mask);
     AscendC::Reg::StoreAlign(dst + offset, dstReg, mask);
   }
@@ -44,9 +42,7 @@ __simd_vf__ inline void LaguerrePolynomialLLinearVF(__ubuf__ T *dst, __ubuf__ T 
   AscendC::Reg::MaskReg mask;
   for (uint16_t i = 0U; i < repeatTime; ++i) {
     const uint32_t offset = i * vlSize;
-    const uint32_t curCount = calcCnt > offset ? calcCnt - offset : 0U;
-    uint32_t maskCount = curCount > vlSize ? vlSize : curCount;
-    mask = AscendC::Reg::UpdateMask<T>(maskCount);
+    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
     AscendC::Reg::LoadAlign(srcReg, src + offset);
     AscendC::Reg::Duplicate(oneReg, static_cast<T>(1.0f), mask);
     AscendC::Reg::Sub(dstReg, oneReg, srcReg, mask);
@@ -76,9 +72,7 @@ __simd_vf__ inline void LaguerrePolynomialLImplVF(__ubuf__ T *dst, __ubuf__ T *s
 
   for (uint16_t i = 0U; i < repeatTime; ++i) {
     const uint32_t offset = i * vlSize;
-    const uint32_t curCount = calcCnt > offset ? calcCnt - offset : 0U;
-    uint32_t maskCount = curCount > vlSize ? vlSize : curCount;
-    mask = AscendC::Reg::UpdateMask<T>(maskCount);
+    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
 
     AscendC::Reg::LoadAlign(xReg, src + offset);
     AscendC::Reg::Duplicate(oneReg, static_cast<T>(1.0f), mask);
