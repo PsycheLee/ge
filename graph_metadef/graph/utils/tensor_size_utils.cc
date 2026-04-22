@@ -139,6 +139,11 @@ TensorUtilsEx::GetTensorMemorySizeInBytesWithAutoPadding(const GeTensorDesc &des
     return GRAPH_FAILED;
   }
 
+  if (size_temp == 0) {
+    size_temp = kDataMemAlignSize;
+    return GRAPH_SUCCESS;
+  }
+
   const int64_t padding_size = TensorUtilsEx::GetPaddingSize();
   const int64_t append_size = kDataMemAlignSize + padding_size;
   if (size_temp > (std::numeric_limits<int64_t>::max() - append_size)) {
