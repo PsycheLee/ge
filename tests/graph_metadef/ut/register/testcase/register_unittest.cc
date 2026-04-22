@@ -2965,7 +2965,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_view_tensor) {
       "ori_shape": [4, 4, 4, 4],
       "format": "ND",
       "ori_format": "ND",
-      "isview": true,
+      "is_view": true,
       "stride": [1, 1, 1, 1],
       "offset": 0
     },
@@ -3043,7 +3043,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_view_tensor_without_cons
       "ori_shape": [4, 4, 4, 4],
       "format": "ND",
       "ori_format": "ND",
-      "isview": true,
+      "is_view": true,
       "stride": [1, 1, 1, 1],
       "offset": 100
     },
@@ -3224,7 +3224,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_when_isview_false) {
       "ori_shape": [4, 4, 4, 4],
       "format": "ND",
       "ori_format": "ND",
-      "isview": false
+      "is_view": false
     },
     {
       "dtype": "int32",
@@ -3290,7 +3290,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_e2e_with_view_tensor_and_float16
       "ori_shape": [416, 4, 4, 4],
       "format": "ND",
       "ori_format": "ND",
-      "isview": true,
+      "is_view": true,
       "stride": [1, 16, 4, 1],
       "offset": 0
     },
@@ -3357,7 +3357,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_view_with_bf16_data) {
       "ori_shape": [4, 4, 4, 4],
       "format": "ND",
       "ori_format": "ND",
-      "isview": true,
+      "is_view": true,
       "stride": [1, 1, 1, 1],
       "offset": 0
     },
@@ -3424,7 +3424,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_multiple_view_tensors) {
       "ori_shape": [4, 4, 4, 4],
       "format": "ND",
       "ori_format": "ND",
-      "isview": true,
+      "is_view": true,
       "stride": [1, 1, 1, 1],
       "offset": 0
     },
@@ -3436,7 +3436,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_multiple_view_tensors) {
       "ori_shape": [5, 5, 5, 5],
       "format": "ND",
       "ori_format": "ND",
-      "isview": true,
+      "is_view": true,
       "stride": [2, 1, 1, 1],
       "offset": 50
     },
@@ -3513,7 +3513,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_mixed_view_and_normal_tensors
       "ori_shape": [5, 5, 5, 5],
       "format": "ND",
       "ori_format": "ND",
-      "isview": true,
+      "is_view": true,
       "stride": [1, 1, 1, 1],
       "offset": 0
     },

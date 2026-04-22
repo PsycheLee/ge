@@ -528,8 +528,8 @@ ge::graphStatus ParseInputTensor(const nlohmann::json &input, const gert::Storag
                                  const ge::GeTensorDesc &tensor_desc, const uint32_t index,
                                  std::vector<std::pair<uint32_t, std::unique_ptr<uint8_t[]>>> &index_to_tensor) {
   bool is_view = false;
-  if (input.contains("isview")) {
-    is_view = input["isview"].get<bool>();
+  if (input.contains("is_view")) {
+    is_view = input["is_view"].get<bool>();
   }
 
   if (is_view) {
