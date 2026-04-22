@@ -161,6 +161,7 @@ target_compile_definitions(graph_base PRIVATE
 
 target_include_directories(graph_base PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
@@ -235,6 +236,7 @@ target_include_directories(graph PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc/graph_metadef
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${ASCEND_INSTALL_PATH}/include/graph
     ${ASCEND_INSTALL_PATH}/include
     ${TOP_DIR}/runtime/include/external

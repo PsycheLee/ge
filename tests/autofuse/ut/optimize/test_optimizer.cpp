@@ -7566,3 +7566,99 @@ TEST_F(TestOptimizer, AbsAbsAbsAbsTransposeCast) {
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
 }
+
+// 测试 slice+slice 融合后 RemoveAllZeroStrideLoopAxis 能正确删除 zero-stride 轴
+// 场景: (80,80,80,80) -> slice(60,60,60,60) -> strided_slice(1,10,1,14)
+// Load 节点的轴0和轴2 strides=0，应该被 RemoveAllZeroStrideLoopAxis 删除
+TEST_F(TestOptimizer, RemoveZeroStrideAxisAfterSliceSliceFusion) {
+  ge::AscGraph graph("slice_slice_zero_stride_axis");
+
+  // Output shape: (1, 10, 1, 14) after second slice
+  auto out_s0 = One;  // repeats=1 用 One
+  auto out_s1 = graph.CreateSizeVar(10);
+  auto out_s2 = One;  // repeats=1 用 One
+  auto out_s3 = graph.CreateSizeVar(14);
+
+  auto z0 = graph.CreateAxis("z0", out_s0);
+  auto z1 = graph.CreateAxis("z1", out_s1);
+  auto z2 = graph.CreateAxis("z2", out_s2);
+  auto z3 = graph.CreateAxis("z3", out_s3);
+
+  // stride1 用简单的表达式，stride3 用 One
+  auto stride1 = out_s1;
+  auto stride3 = One;
+
+  // Data节点设置 sched.axis 和 compute_type (参考 ReOrderMergeAxisGraph_scheduler 测试)
+  ge::ascir_op::Data data("data", graph);
+  data.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+  *data.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *data.y.repeats = {out_s0, out_s1, out_s2, out_s3};
+  *data.y.strides = {Zero, stride1, Zero, stride3};
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  // Load strides: zero-stride 轴0和轴2
+  ge::ascir_op::Load load("load");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.repeats = {out_s0, out_s1, out_s2, out_s3};
+  *load.y.strides = {Zero, stride1, Zero, stride3};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  // Abs 继承 Load 的 strides
+  ge::ascir_op::Abs abs("abs");
+  graph.AddNode(abs);
+  abs.x = load.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {out_s0, out_s1, out_s2, out_s3};
+  *abs.y.strides = {Zero, stride1, Zero, stride3};
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  // Store 继承 Load 的 strides
+  ge::ascir_op::Store store("store");
+  store.x = abs.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.repeats = {out_s0, out_s1, out_s2, out_s3};
+  *store.y.strides = {Zero, stride1, Zero, stride3};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+
+  // Output 继承 Load 的 strides
+  ge::ascir_op::Output output("output");
+  output.x = store.y;
+  output.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  output.y.dtype = ge::DT_FLOAT;
+  output.ir_attr.SetIndex(0);
+  *output.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *output.y.repeats = {out_s0, out_s1, out_s2, out_s3};
+  *output.y.strides = {Zero, stride1, Zero, stride3};
+
+  // Before optimization: 4 axes
+  auto load_node_before = graph.FindNode("load");
+  ASSERT_NE(load_node_before, nullptr);
+  EXPECT_EQ(load_node_before->attr.sched.axis.size(), 4UL);
+  EXPECT_EQ(load_node_before->outputs[0].attr.axis.size(), 4UL);
+
+  // Call RemoveAllZeroStrideLoopAxis
+  ASSERT_EQ(optimize::Optimizer::RemoveAllZeroStrideLoopAxis(graph), SUCCESS);
+
+  // After optimization: Load 节点轴0和轴2被删除，只剩2轴(z1, z3)
+  auto load_node = graph.FindNode("load");
+  ASSERT_NE(load_node, nullptr);
+  EXPECT_EQ(load_node->attr.sched.axis.size(), 2UL);
+  EXPECT_EQ(load_node->outputs[0].attr.axis.size(), 2UL);
+
+  // 验证删除的轴是 z0 和 z2（strides==0 的轴）
+  auto remaining_axes = load_node->attr.sched.axis;
+  EXPECT_EQ(remaining_axes.size(), 2UL);
+  EXPECT_NE(std::find(remaining_axes.begin(), remaining_axes.end(), z1.id), remaining_axes.end());
+  EXPECT_NE(std::find(remaining_axes.begin(), remaining_axes.end(), z3.id), remaining_axes.end());
+  EXPECT_EQ(std::find(remaining_axes.begin(), remaining_axes.end(), z0.id), remaining_axes.end());
+  EXPECT_EQ(std::find(remaining_axes.begin(), remaining_axes.end(), z2.id), remaining_axes.end());
+}
