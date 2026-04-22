@@ -9,17 +9,21 @@
  */
 
 #include "graph/build/stream/dag_adapter.h"
+#include "framework/common/debug/ge_log.h"
 
 namespace minidag {
 
 std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_graph) {
   if (ge_graph == nullptr) {
+    GE_LOGE("FromGEGraph failed: ge_graph is null");
     return nullptr;
   }
 
   // 1. 获取图名称
   ge::AscendString name;
   (void)ge_graph->GetName(name);
+  GELOGI("FromGEGraph start: graph name=%s", name.GetString());
+
   auto dag = std::make_shared<DAGGraph>(name.GetString());
 
   // 2. 转换节点（并设置topo_id）
@@ -28,12 +32,15 @@ std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_gr
   // 3. 转换边（数据边和控制边）
   ConvertEdges(ge_graph, *dag);
 
+  GELOGI("FromGEGraph done: nodes=%zu, edges=%zu",
+          dag->GetNodeCount(), dag->GetEdgeCount());
   return dag;
 }
 
 void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
   auto gnodes = ge_graph->GetAllNodes();  // GE已按拓扑序返回，返回 std::vector<GNode>
   int64_t topo_id = 0;
+  int64_t skip_count = 0;
 
   for (const auto& gnode : gnodes) {
     ge::AscendString name, type;
@@ -42,15 +49,21 @@ void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
 
     auto dag_node = dag.AddNode(name.GetString(), type.GetString());
     if (dag_node == nullptr) {
-      continue;  // 跳过重复节点
+      ++skip_count;  // 跳过重复节点
+      continue;
     }
 
     // 直接使用GE的拓扑序作为topo_id
     dag_node->SetTopoId(topo_id++);
   }
+
+  GELOGD("ConvertNodes done: topo_count=%ld, skip_count=%ld", topo_id, skip_count);
 }
 
 void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
+  int64_t data_edge_count = 0;
+  int64_t control_edge_count = 0;
+
   for (const auto& gnode : ge_graph->GetAllNodes()) {
     ge::AscendString src_name;
     (void)gnode.GetName(src_name);
@@ -74,6 +87,7 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
         }
 
         (void)dag.AddEdge(src_node, static_cast<int32_t>(i), dst_node, dst_port);
+        ++data_edge_count;
       }
     }
 
@@ -91,8 +105,12 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
 
       // 控制边：src_port = -1, dst_port = -1
       (void)dag.AddEdge(src_node, -1, dst_node, -1);
+      ++control_edge_count;
     }
   }
+
+  GELOGD("ConvertEdges done: data_edges=%ld, control_edges=%ld",
+          data_edge_count, control_edge_count);
 }
 
 ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
@@ -101,8 +119,12 @@ ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
     ge::StreamPassContext& context) {
 
   if (ge_graph == nullptr) {
+    GE_LOGE("RefreshStreamIdsToGE failed: ge_graph is null");
     return ge::GRAPH_FAILED;
   }
+
+  int64_t success_count = 0;
+  int64_t skip_count = 0;
 
   for (const auto& dag_node : dag.GetAllNodes()) {
     // 通过节点名称查找GE GNode
@@ -110,21 +132,30 @@ ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
     auto gnode = ge_graph->FindNodeByName(node_name);
 
     if (gnode == nullptr) {
+      GELOGD("Node not found in GE graph: %s", dag_node->GetName().c_str());
+      ++skip_count;
       continue;  // 节点未找到，可能被优化删除
     }
 
     int64_t stream_id = dag_node->GetStreamId();
     if (stream_id == INVALID_STREAM_ID) {
+      GELOGD("Node %s has invalid stream_id, skip", dag_node->GetName().c_str());
+      ++skip_count;
       continue;  // 未分配stream
     }
 
     // 设置到GE
     auto ret = context.SetStreamId(*gnode, stream_id);
     if (ret != ge::GRAPH_SUCCESS) {
+      GE_LOGE("SetStreamId failed for node %s, stream_id=%ld, ret=%d",
+              dag_node->GetName().c_str(), stream_id, ret);
       return ret;
     }
+    ++success_count;
   }
 
+  GELOGI("RefreshStreamIdsToGE done: success=%ld, skip=%ld",
+          success_count, skip_count);
   return ge::GRAPH_SUCCESS;
 }
 
