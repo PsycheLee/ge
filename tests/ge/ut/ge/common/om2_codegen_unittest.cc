@@ -13,6 +13,7 @@
 #include "common/om2/codegen/ast/ast_build_context.h"
 #include "common/om2/codegen/ast/ast_nodes.h"
 #include "common/om2/codegen/emitter/stable_parts/stable_part_provider.h"
+#include "common/helper/om2/om2_utils.h"
 
 #include <gtest/gtest.h>
 
@@ -620,6 +621,44 @@ TEST_F(Om2CodegenUt, Arg_AutoPromoteInitList_Ok) {
       "void Build() {\n",
       "value = {{1, 2, 3}, {4, 5, 6}};\n",
   });
+}
+
+TEST_F(Om2CodegenUt, CompileGeneratedCppToSo_MakefileVariableContinuation_Ok) {
+  const std::string model_name = "continuation_test";
+  const std::string interface_name = model_name + "_interface.h";
+  const std::string include_line = "#include \"" + interface_name + "\"\n";
+  Om2CodegenArtifacts artifacts = {
+      {interface_name, "#pragma once\n#define CONTINUATION_TEST_VALUE 7\n"},
+      {model_name + "_resources.cpp",
+       include_line + "extern \"C\" int ContinuationTestResources() { return CONTINUATION_TEST_VALUE; }\n"},
+      {model_name + "_kernel_reg.cpp",
+       include_line + "extern \"C\" int ContinuationTestKernelReg() { return CONTINUATION_TEST_VALUE; }\n"},
+      {model_name + "_load_and_run.cpp",
+       include_line + "extern \"C\" int ContinuationTestLoadAndRun() { return CONTINUATION_TEST_VALUE; }\n"},
+      {model_name + "_args_manager.cpp",
+       include_line + "extern \"C\" int ContinuationTestArgsManager() { return CONTINUATION_TEST_VALUE; }\n"},
+      {"Makefile", R"(CXX := g++
+TARGET := libcontinuation_test_om2.so
+SRC_FILES := continuation_test_resources.cpp \
+  \
+  continuation_test_kernel_reg.cpp \
+  continuation_test_load_and_run.cpp \
+  continuation_test_args_manager.cpp
+
+CXXFLAGS := -std=c++17 -fPIC
+LDFLAGS := -shared
+
+all: $(TARGET)
+
+$(TARGET): $(SRC_FILES)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+)"},
+  };
+
+  Om2CodegenArtifact so_artifact;
+  ASSERT_EQ(Om2Utils::CompileGeneratedCppToSo(artifacts, model_name, so_artifact, false), SUCCESS);
+  EXPECT_EQ(so_artifact.file_name, "lib" + model_name + "_om2.so");
+  EXPECT_FALSE(so_artifact.data.empty());
 }
 
 TEST_F(Om2CodegenUt, StablePartProvider_AllIds_Ok) {
