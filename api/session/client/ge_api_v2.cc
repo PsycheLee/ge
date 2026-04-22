@@ -222,6 +222,9 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
 
   // 4. init OpsProto lib plugin
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
+  // 先加载RT2的so
+  gert::OppPackageUtils::LoadAllOppPackage();
+  // 再加载RT1的so
   std::string opsproto_path;
   ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {
@@ -240,7 +243,6 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
                          opsproto_path.c_str());
     return FAILED;
   }
-  gert::OppPackageUtils::LoadAllOppPackage();
   GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
 
   ge::GetContext().Init();
