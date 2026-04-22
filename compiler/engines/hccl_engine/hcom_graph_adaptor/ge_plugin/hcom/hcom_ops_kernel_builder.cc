@@ -1183,7 +1183,7 @@ HcclResult HcomOpsKernelBuilder::SetOpMemAttr(ge::Node &node, const std::string 
                 HCCL_E_PARA);
     HCCL_INFO("node[%s] set attr [reference]: %u", node.GetName().c_str(), true);
 
-    // 算子属性为reference时，为减少GE的内存分配，设置 ouput 复用 input 内存
+    // 算子属性为reference时，为减少GE的内存分配，设置 output 复用 input 内存
     for (uint32_t i = 0; i < static_cast<uint32_t>(node.GetOpDesc()->GetOutputsSize()); i++) {
       auto outDescPtr = node.GetOpDesc()->MutableOutputDesc(i);
       CHK_SMART_PTR_NULL(outDescPtr);

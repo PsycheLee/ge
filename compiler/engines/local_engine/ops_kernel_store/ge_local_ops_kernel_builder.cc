@@ -9,6 +9,7 @@
  */
 
 #include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
+#include <cinttypes>
 #include <memory>
 #include "common/checker.h"
 #include "framework/common/ge_inner_error_codes.h"
@@ -162,7 +163,7 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
     graphStatus graph_status = TensorUtils::GetSize(output_tensor, mem_size);
     // If mem size has been set, no need reset.
     if ((graph_status == GRAPH_SUCCESS) && (mem_size > 0) && (data_type != DT_STRING)) {
-      GELOGD("Op[%s:%s] out[%zu] mem size has been set, no need calc again, format=%s, data_type=%s, mem_size=%ld.",
+      GELOGD("Op[%s:%s] out[%zu] mem size has been set, no need calc again, format=%s, data_type=%s, mem_size=%" PRId64 ".",
              node_name.c_str(), node_type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
              TypeUtils::DataTypeToSerialString(data_type).c_str(), mem_size);
       continue;
@@ -182,16 +183,16 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
 
     if (output_mem_size < 0) {
       REPORT_INNER_ERR_MSG("E19999", "Calc op[%s:%s] out[%zu] mem size is negative(not support),"
-                         " format=%s, data_type=%s, mem_size=%ld.",
+                         " format=%s, data_type=%s, mem_size=%" PRId64 ".",
                          node_name.c_str(), node_type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
                          TypeUtils::DataTypeToSerialString(data_type).c_str(), output_mem_size);
       GELOGE(FAILED, "[Calc][MemSize] op[%s:%s] out[%zu] mem size is negative(not support),"
-             " format=%s, data_type=%s, mem_size=%ld.",
+             " format=%s, data_type=%s, mem_size=%" PRId64 ".",
              node_name.c_str(), node_type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
              TypeUtils::DataTypeToSerialString(data_type).c_str(), output_mem_size);
       return FAILED;
     }
-    GELOGD("Calc op[%s:%s] out[%zu] mem size is %ld, format=%s, data_type=%s.", node_name.c_str(), node_type.c_str(), i,
+    GELOGD("Calc op[%s:%s] out[%zu] mem size is %" PRId64 ", format=%s, data_type=%s.", node_name.c_str(), node_type.c_str(), i,
            output_mem_size, TypeUtils::FormatToSerialString(format).c_str(),
            TypeUtils::DataTypeToSerialString(data_type).c_str());
 
@@ -213,7 +214,7 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
 
   if (calc_op_param_call.find(node_type) != calc_op_param_call.end()) {
     GE_ASSERT_SUCCESS(calc_op_param_call[node_type](node),
-                      "[Call]calc_op_param_call faild, node name: %s, node type: %s.",
+                      "[Call]calc_op_param_call failed, node name: %s, node type: %s.",
                       node_name.c_str(), node_type.c_str());
   }
 
