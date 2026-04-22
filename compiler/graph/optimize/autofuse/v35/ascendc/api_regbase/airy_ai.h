@@ -293,8 +293,7 @@ __aicore__ inline void AiryAiImplVF(__ubuf__ T* dst,
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(CeilDivision(calCount, vlSize));
 
-    Reg::RegTensor<T> srcReg, dstReg, constReg, invSqrtPi;
-    Reg::Duplicate(invSqrtPi, INV_SQRT_PI);
+    Reg::RegTensor<T> srcReg, dstReg, constReg;
     
     Reg::MaskReg maskNeg, maskMid, maskPos, mask;
     maskNeg = Reg::CreateMask<uint8_t, Reg::MaskPattern::ALL>();
