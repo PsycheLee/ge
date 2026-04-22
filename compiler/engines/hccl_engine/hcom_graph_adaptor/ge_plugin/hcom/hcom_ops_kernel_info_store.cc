@@ -3031,7 +3031,7 @@ HcclResult HcomOpsKernelInfoStore::GetDataTypeFromTaskInfo(const ge::GETaskInfo 
   if ((privateDefBuf->dataType >= HCCL_DATA_TYPE_INT8) && (privateDefBuf->dataType < HCCL_DATA_TYPE_RESERVED)) {
     dataType = HcclDataType(privateDefBuf->dataType);
   } else {
-    HCCL_ERROR("[Get][DataType]errNo[0x%016llx] get date type from task info failed. dataType[%s] is invalid.",
+    HCCL_ERROR("[Get][DataType]errNo[0x%016llx] get data type from task info failed. dataType[%s] is invalid.",
                HCOM_ERROR_CODE(HCCL_E_PARA), GetDataTypeEnumStr(privateDefBuf->dataType).c_str());
     return HCCL_E_PARA;
   }

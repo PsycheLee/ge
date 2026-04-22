@@ -185,7 +185,7 @@ void FindFusionNodesOuterOutput(const ge::OutDataAnchorPtr &anchor, const ge::No
       for (auto indx_list : inplace) {
         // current output anchor satisfies tbe outputInplace output
         if (static_cast<uint32_t>(indx_list[0]) == idx) {
-          // Save the outer ouput tensorptr, for fusionOp index map
+          // Save the outer output tensorptr, for fusionOp index map
           ge::ConstGeTensorDescPtr dst_tenor_ptr = node->GetOpDesc()->GetOutputDescPtr(idx);
           vector<ge::ConstGeTensorDescPtr> inplace_tensor = {dst_tenor_ptr};
           // To find outer input from curren node
