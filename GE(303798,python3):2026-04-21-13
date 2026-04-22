@@ -1,0 +1,25 @@
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.414 [node_checker_utils.cc:196]304110 AlignMemSize: ErrorNo: 4294967295(failed)size: 0
+[INFO] GE(303798,python3):2026-04-21-13:12:00.383.432 [error_manager.cc:399]304110 ReportInterErrMessage:report error_message, error_code:E19999, work_stream_id:30380104110, error_mode:0
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.439 [node_checker_utils.cc:262]304110 GetStrideForContinuousInput: ErrorNo: 4294967295(failed)size: 0 < 0, node: HcomReduce_1_HcclMemcpyPass_Identity0, out_index: 0
+[INFO] GE(303798,python3):2026-04-21-13:12:00.383.452 [error_manager.cc:399]304110 ReportInterErrMessage:report error_message, error_code:E19999, work_stream_id:30380104110, error_mode:0
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.457 [continuous_input_node_checker.cc:38]304110 ContinuousInputNodeChecker: ErrorNo: 4294967295(failed)peer_node: HcomReduce_1_HcclMemcpyPass_Identity0, topo_id: 2, out_index: 0
+[INFO] GE(303798,python3):2026-04-21-13:12:00.383.473 [error_manager.cc:399]304110 ReportInterErrMessage:report error_message, error_code:E19999, work_stream_id:30380104110, error_mode:0
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.478 [special_node_checker.cc:41]304110 Check: ErrorNo: 4294967295(failed)special node memory check failed. type: ContinuousInput, graph: ge_default_20260421131200, node: HcomReduce_1, topo_id: 4(HcomReduce)
+[INFO] GE(303798,python3):2026-04-21-13:12:00.383.488 [error_manager.cc:399]304110 ReportInterErrMessage:report error_message, error_code:E19999, work_stream_id:30380104110, error_mode:0
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.494 [graph_mem_assigner.cc:2349]304110 CheckOffset: ErrorNo: 4294967295(failed)special node memory check failed.
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.499 [memory_assigner.cc:75]304110 AssignMemory: ErrorNo: 4294967295(failed)[Check][Offset] Fail! graph:ge_default_20260421131200
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.504 [model_builder.cc:1130]304110 BuildModelForGetTask: ErrorNo: 4294967295(failed)[Assign][Memory] Failed! graph:ge_default_20260421131200
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.539 [graph_builder.cc:342]304110 BuildForKnownShapeGraph: ErrorNo: 4294967295(failed)[Build][Model] ForGetTask fail, Graph[ge_default_20260421131200].
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.550 [graph_builder.cc:307]304110 Build: ErrorNo: 4294967295(failed)[Build][KnownShapeGraph] failed, graph:ge_default_20260421131200, session id:0.
+[INFO] GE(303798,python3):2026-04-21-13:12:00.383.560 [ge_call_wrapper.h:111]304110 ~FuncPerfScope:[GEPERFTRACE] The time cost of GraphBuilder::Build is [5264] micro seconds.
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.565 [graph_manager.cc:4197]304110 Build: ErrorNo: 4294967295(failed)[Call][Build] failed, session_id:0.
+[INFO] GE(303798,python3):2026-04-21-13:12:00.383.575 [graph_manager.cc:1228]304110 PreRunAfterOptimizeSubGraph:[GEPERFTRACE] The time cost of GraphManager::Build is [5630] micro seconds.
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.582 [graph_manager.cc:1228]304110 PreRunAfterOptimizeSubGraph: ErrorNo: 4294967295(failed)[Process][GraphManager_Build] failed
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.588 [graph_manager.cc:1432]304110 DoBuildModel: ErrorNo: 4294967295(failed)[Build][Graph] failed, graph = ge_default_20260421131200
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.594 [graph_manager.cc:1337]304110 PreRun: ErrorNo: 4294967295(failed)[Build][Model] failed, session_id:0, graph_id:41.
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.598 [graph_manager.cc:1598]304110 StartForRunGraph: ErrorNo: 4294967295(failed)[Call][PreRun] Failed, graph_id:41, session_id:0.
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.604 [graph_manager.cc:2194]304110 BuildGraph: ErrorNo: 4294967295(failed)[Call][StartForRunGraph] failed! graph_id:41.
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.627 [inner_session.cc:627]304110 BuildGraph: ErrorNo: 4294967295(failed)[Build][Graph] failed, InnerSession:0 graph_id=41.
+[INFO] GE(303798,python3):2026-04-21-13:12:00.383.640 [error_manager.cc:399]304110 ReportInterErrMessage:report error_message, error_code:E19999, work_stream_id:30380104110, error_mode:0
+[INFO] GE(303798,python3):2026-04-21-13:12:00.383.651 [error_manager.cc:399]304110 ReportInterErrMessage:report error_message, error_code:E19999, work_stream_id:30380104110, error_mode:0
+[ERROR] GE(303798,python3):2026-04-21-13:12:00.383.656 [ge_api.cc:794]304110 BuildGraph: ErrorNo: 4294967295(failed)Build graph failed, error code:4294967295, session_id:0, graph_id:41.
