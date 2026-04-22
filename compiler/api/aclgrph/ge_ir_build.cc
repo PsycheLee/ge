@@ -284,6 +284,9 @@ static graphStatus CheckGlobalOptions(std::map<std::string, std::string> &global
 }
 
 static void LoadOpsProto() {
+  // 先加载RT2的so
+  gert::OppPackageUtils::LoadAllOppPackage();
+  // 再加载RT1的so
   std::string opsproto_path;
   Status ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {
@@ -294,7 +297,6 @@ static void LoadOpsProto() {
   std::map<std::string, std::string> option_tmp;
   option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
   (void)manager->Initialize(option_tmp);
-  gert::OppPackageUtils::LoadAllOppPackage();
 }
 
 static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string> &global_options) {

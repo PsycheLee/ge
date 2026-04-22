@@ -39,6 +39,7 @@
 #include "common/op_registration_tbe.h"
 #include "graph/custom_op_factory.h"
 #include "graph/opsproto_manager.h"
+#include "graph/operator_factory_impl.h"
 #include "common/types_map.h"
 #include "utils/file_utils.h"
 
@@ -479,7 +480,9 @@ Status TensorFlowCustomOpParser::RegisteredTfaOps() {
 
 Status TensorFlowCustomOpParser::LoadCustomOpsLibrary(const std::string &so_path) {
   ge::OpsProtoManager* const protoManager = ge::OpsProtoManager::Instance();
+  ge::OperatorFactoryImpl::SetRegisterOverridable(true);
   protoManager->LoadOpsProtoPluginSo(so_path);
+  ge::OperatorFactoryImpl::SetRegisterOverridable(false);
   GE_ASSERT_SUCCESS(RegisteredTfaOps());
   return SUCCESS;
 }
