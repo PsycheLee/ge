@@ -1902,15 +1902,14 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
   ss << shape_def << tiling << " *tiling, uint32_t *workspaceSize, uint32_t *blockDim,";
   ss << " const std::map<std::string, std::string> &input_config, ";
   ss << "std::vector<CandidateSolution> *enumerated_candidate_solutions, ";
-  ss << "ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)" << std::endl;
+  ss << "ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1, int64_t topn = 1)" << std::endl;
   ss << "{" << std::endl;
-  ss << " (void)input_config;" << std::endl;
   ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
   ss << shape_set;
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
   ss << "  tiling->set_ub_size(limit->ub_size);" << std::endl;
   if (!ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
-    ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, nullptr, enumerated_candidate_solutions)) {" << std::endl;
+    ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, nullptr, enumerated_candidate_solutions, topn, input_config)) {" << std::endl;
     ss << "    return -1;" << std::endl;
     ss << "  }" << std::endl;
     ss << "  *blockDim = tiling->get_block_dim();" << std::endl;
@@ -2142,7 +2141,7 @@ std::string TilingLib::GenCollectCandidateSolutionsFuncForInductor(
   ss << "const " << tiling << " &tiling_data, ";
   ss << "const std::map<std::string, std::string> &input_config, ";
   ss << "const std::string &default_repr, ";
-  ss << "std::vector<CandidateSolution> &candidate_solutions, ResLimit *res_limit = nullptr)" << std::endl;
+  ss << "std::vector<CandidateSolution> &candidate_solutions, int64_t topn, ResLimit *res_limit = nullptr)" << std::endl;
   ss << "{" << std::endl;
   ss << "  " << tiling << " config_tiling_data = tiling_data;" << std::endl;
   ss << "  uint32_t workspace = 0;" << std::endl;
@@ -2152,7 +2151,7 @@ std::string TilingLib::GenCollectCandidateSolutionsFuncForInductor(
   ss << "  std::vector<CandidateSolution> enumerated_candidate_solutions;" << std::endl;
   ss << "  if (AutofuseTilingWithConfig(" << pgo_shape_dim.shape_dim_use.str()
      << "&config_tiling_data, &workspace, &block_dim, input_config, &enumerated_candidate_solutions, "
-     << "res_limit, -1) != 0) {" << std::endl;
+     << "res_limit, -1, topn) != 0) {" << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
 
@@ -2229,6 +2228,19 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  if (topn <= 0) {" << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
+  ss << "  if (topn == 1) {" << std::endl;
+  ss << "    " << tiling << " default_tiling_data;" << std::endl;
+  ss << "    uint32_t default_workspace = 0;" << std::endl;
+  ss << "    uint32_t default_block_dim = 0;" << std::endl;
+  ss << "    if (AutofuseTiling(" << pgo_shape_dim.shape_dim_use.str()
+     << "&default_tiling_data, &default_workspace, &default_block_dim, res_limit) != 0) {" << std::endl;
+  ss << "      return -1;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    tiling_datas.push_back(default_tiling_data);" << std::endl;
+  ss << "    workspaces.push_back(static_cast<int64_t>(default_workspace));" << std::endl;
+  ss << "    block_dims.push_back(static_cast<int64_t>(default_block_dim));" << std::endl;
+  ss << "    return 0;" << std::endl;
+  ss << "  }" << std::endl;
 
   // Compute default anchor once in outer layer
   ss << "  " << tiling << " default_tiling_data;" << std::endl;
@@ -2243,7 +2255,7 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  std::vector<CandidateSolution> candidate_solutions;" << std::endl;
   ss << "  auto collect_one_config = [&](const std::map<std::string, std::string> &input_config) -> int64_t {" << std::endl;
   ss << "    return AutofuseCollectCandidateSolutions(" << pgo_shape_dim.shape_dim_use.str()
-     << "default_tiling_data, input_config, default_repr, candidate_solutions, res_limit);" << std::endl;
+     << "default_tiling_data, input_config, default_repr, candidate_solutions, topn, res_limit);" << std::endl;
   ss << "  };" << std::endl;
   ss << "  if (input_configs.empty()) {" << std::endl;
   ss << "    if (collect_one_config(std::map<std::string, std::string>()) != 0) {" << std::endl;
@@ -2273,6 +2285,18 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
   ss << "  candidate_solutions.swap(ordered_solutions);" << std::endl;
+  ss << "  for (size_t i = 0; i < candidate_solutions.size(); ++i) {" << std::endl;
+  ss << "    const auto &c = candidate_solutions[i];" << std::endl;
+  ss << "    std::string group_ids_str;" << std::endl;
+  ss << "    for (size_t gi = 0; gi < c.group_case_ids.size(); ++gi) {" << std::endl;
+  ss << "      if (gi > 0) group_ids_str += \",\";" << std::endl;
+  ss << "      group_ids_str += std::to_string(c.group_case_ids[gi]);" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    OP_LOGI(OP_NAME, \"[TOPN] final[%zu]: is_default=%d, input_config=%s, score=%.2f, \""
+     << " \"sched_score=%.2f, perf=%.2f, ws=%ld, bd=%ld, groups=%s\","
+     << " i, c.is_default, InputConfigToString(c.input_config).c_str(), c.tiling_case_score,"
+     << " c.schedule_result_score, c.modeled_perf, c.workspace, c.block_dim, group_ids_str.c_str());" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  for (const auto &candidate : candidate_solutions) {" << std::endl;
   ss << "    tiling_datas.push_back(candidate.tiling_data);" << std::endl;
   ss << "    workspaces.push_back(candidate.workspace);" << std::endl;
