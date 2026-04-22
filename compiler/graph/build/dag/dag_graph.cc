@@ -9,6 +9,7 @@
  */
 
 #include "graph/build/dag/dag_graph.h"
+#include "graph/build/dag/dag_log.h"
 
 namespace minidag {
 
@@ -28,13 +29,15 @@ size_t DAGGraph::GetEdgeCount() const {
 
 std::shared_ptr<DAGNode> DAGGraph::AddNode(const std::string& name, const std::string& type) {
   if (nodes_.find(name) != nodes_.end()) {
-    // 节点已存在，返回nullptr
-    return nullptr;
+    MINIDAG_LOG_WARN("Node already exists: %s, type: %s", name.c_str(), type.c_str());
+    return nullptr;  // 节点已存在，返回nullptr
   }
 
   auto node = std::make_shared<DAGNode>(name, type);
   nodes_[name] = node;
   node_order_.push_back(name);
+  MINIDAG_LOG_DEBUG("Add node success: %s, type: %s, total nodes: %zu",
+                    name.c_str(), type.c_str(), nodes_.size());
   return node;
 }
 
@@ -60,16 +63,19 @@ std::vector<std::shared_ptr<DAGNode>> DAGGraph::GetAllNodes() const {
 graphStatus DAGGraph::AddEdge(std::shared_ptr<DAGNode> src, int32_t src_port,
                                std::shared_ptr<DAGNode> dst, int32_t dst_port) {
   if (src == nullptr || dst == nullptr) {
+    MINIDAG_LOG_WARN("Add edge failed: src or dst is null");
     return graphStatus::INVALID_NODE;
   }
 
   auto edge = std::make_shared<DAGEdge>(src, src_port, dst, dst_port);
   edges_.push_back(edge);
 
-  // 更新节点的边引用
   src->AddOutputEdge(edge);
   dst->AddInputEdge(edge);
 
+  MINIDAG_LOG_DEBUG("Add edge: %s[port %d] -> %s[port %d], total edges: %zu",
+                    src->GetName().c_str(), src_port,
+                    dst->GetName().c_str(), dst_port, edges_.size());
   return graphStatus::SUCCESS;
 }
 
