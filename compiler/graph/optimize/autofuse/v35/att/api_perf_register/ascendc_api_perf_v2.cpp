@@ -86,8 +86,10 @@ ge::Status InitBlockLenExpand(const NodeDetail &node_info, std::vector<Expr> &di
   return ge::FAILED;
 }
 
-ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
-  // 满足gm非连续且搬运小于cache line，扩展每次搬运数据量到cache line
+// 非连续且block_len较小(字节<cache_line)时，扩展block_len到cache line大小
+// tag: 用于动态分支TernaryOp变量名; compare_expr: 动态分支的block_len比较Expr(元素数或字节数)
+ge::Status ExpandBlockLenImpl(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims,
+                              const std::string &tag, const Expr &compare_expr) {
   Expr block_len;
   Expr cache_line_ele_num;
   Expr block_len_ref;
@@ -97,38 +99,49 @@ ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std
 
   if (InitBlockLenExpand(node_info, dims, block_len, cache_line_ele_num,
                          block_len_ref, kCacheLineSize, blk_len_val, stride_val) == ge::SUCCESS) {
-    // 存在非连续并且block_len较小，无法并包，考虑将block_len对齐到cache line大小
     const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
     int32_t data_type_size_val = 0;
     data_type_size->second.GetConstValue(data_type_size_val);
     int32_t block_len_bytes = blk_len_val * data_type_size_val;
     if ((block_len_bytes < kCacheLineSize) && (stride_val > 0)) {
       dims[dims.size() - 1UL] = cache_line_ele_num;
+      GELOGD("%s: block_len padded from %d to %d elements (%d bytes)", tag.c_str(), blk_len_val,
+             kCacheLineSize / data_type_size_val, kCacheLineSize);
     }
   } else {
     auto &block_len_ref_actual = dims[dims.size() - 1UL];
-    auto is_small_block_len_checker =
-        ge::sym::LogicalAnd({ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(block_len_ref_actual, cache_line_ele_num)});
-    bool is_small_block_len{false};
-    if (is_small_block_len_checker.IsConstExpr()) {
-      is_small_block_len_checker.GetConstValue(is_small_block_len);
-      block_len_ref_actual = is_small_block_len ? std::move(cache_line_ele_num) : std::move(block_len_ref_actual);
+    auto need_expand_checker =
+        ge::sym::LogicalAnd({ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(compare_expr, cache_line_ele_num)});
+    bool need_expand{false};
+    if (need_expand_checker.IsConstExpr()) {
+      need_expand_checker.GetConstValue(need_expand);
+      block_len_ref_actual = need_expand ? std::move(cache_line_ele_num) : std::move(block_len_ref_actual);
     } else {
-      Expr res = CreateExpr("block_len");
+      Expr res = CreateExpr((tag + "_block_len").c_str());
       auto normal_case = std::make_shared<IfCase>(block_len_ref_actual);
       GE_ASSERT_NOTNULL(normal_case);
-      auto small_block_len_case = std::make_shared<IfCase>(cache_line_ele_num);
-      GE_ASSERT_NOTNULL(small_block_len_case);
-      TernaryOp ternary_op = TernaryOp(CondType::K_EQ, is_small_block_len_checker, CreateExpr(false),
-                                    std::move(normal_case), std::move(small_block_len_case));
+      auto expand_case = std::make_shared<IfCase>(cache_line_ele_num);
+      GE_ASSERT_NOTNULL(expand_case);
+      TernaryOp ternary_op =
+          TernaryOp(CondType::K_EQ, need_expand_checker, CreateExpr(false), std::move(normal_case), std::move(expand_case));
       ternary_op.SetVariable(res);
       perf.ternary_ops[res] = ternary_op;
       block_len_ref_actual = res;
     }
-    GELOGD("Block len checker[%s], is_small_block_len[%d], block_len[%s]", is_small_block_len_checker.Serialize().get(),
-           is_small_block_len, block_len_ref_actual.Serialize().get());
+    GELOGD("%s: checker[%s], need_expand[%d], block_len[%s]", tag.c_str(), need_expand_checker.Serialize().get(),
+           need_expand, block_len_ref_actual.Serialize().get());
   }
   return ge::SUCCESS;
+}
+
+ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
+  return ExpandBlockLenImpl(node_info, perf, dims, "load", dims[dims.size() - 1UL]);
+}
+
+ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
+  const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
+  Expr block_len_bytes = ge::sym::Mul(dims[dims.size() - 1UL], data_type_size->second);
+  return ExpandBlockLenImpl(node_info, perf, dims, "mte3", block_len_bytes);
 }
 
 ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
@@ -169,8 +182,6 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   return ge::SUCCESS;
 }
 
-ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims);
-
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_normal;
   Expr res_stride;
@@ -185,58 +196,6 @@ ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
                              node_info.repeats, node_info.gm_stride, node_info.block_count_idx}, res_stride));
   GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
   perf.pipe_res[PipeType::AIV_MTE3] = res_normal + res_stride;
-  return ge::SUCCESS;
-}
-
-ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
-  // 满足GM非连续且搬运小于cache line，扩展每次搬运数据量到cache line大小
-  Expr block_len;
-  Expr cache_line_ele_num;
-  Expr block_len_ref;
-  int32_t kCacheLineSize = 0;
-  int32_t blk_len_val = 1;
-  int32_t stride_val = 0;
-
-  if (InitBlockLenExpand(node_info, dims, block_len, cache_line_ele_num,
-                         block_len_ref, kCacheLineSize, blk_len_val, stride_val) == ge::SUCCESS) {
-    // 计算实际字节数
-    const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
-    int32_t data_type_size_val = 0;
-    data_type_size->second.GetConstValue(data_type_size_val);
-    int32_t block_len_bytes = blk_len_val * data_type_size_val;
-    // 仅在有stride且block_len_bytes小于cache line时padding
-    if ((block_len_bytes < kCacheLineSize) && (stride_val > 0)) {
-      dims[dims.size() - 1UL] = cache_line_ele_num;
-      GELOGD("MTE3 Store: block_len padded from %d to %d elements (%d bytes)", blk_len_val,
-             kCacheLineSize / data_type_size_val, kCacheLineSize);
-    }
-  } else {
-    // 动态shape处理 - 创建三元表达式
-    auto &block_len_ref_actual = dims[dims.size() - 1UL];
-    const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
-    Expr block_len_bytes = ge::sym::Mul(block_len_ref_actual, data_type_size->second);
-    auto need_padding_checker = ge::sym::LogicalAnd(
-        {ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(block_len_bytes, CreateExpr(kCacheLineSize))});
-    bool need_padding{false};
-    if (need_padding_checker.IsConstExpr()) {
-      need_padding_checker.GetConstValue(need_padding);
-      block_len_ref_actual = need_padding ? std::move(cache_line_ele_num) : std::move(block_len_ref_actual);
-    } else {
-      // 动态分支：生成三元表达式
-      Expr res = CreateExpr("mte3_block_len");
-      auto normal_case = std::make_shared<IfCase>(block_len_ref_actual);
-      GE_ASSERT_NOTNULL(normal_case);
-      auto padding_case = std::make_shared<IfCase>(cache_line_ele_num);
-      GE_ASSERT_NOTNULL(padding_case);
-      TernaryOp ternary_op = TernaryOp(CondType::K_EQ, need_padding_checker, CreateExpr(false),
-                                     std::move(normal_case), std::move(padding_case));
-      ternary_op.SetVariable(res);
-      perf.ternary_ops[res] = ternary_op;
-      block_len_ref_actual = res;
-    }
-    GELOGD("MTE3 Block len padding checker[%s], need_padding[%d], block_len[%s]",
-           need_padding_checker.Serialize().get(), need_padding, block_len_ref.Serialize().get());
-  }
   return ge::SUCCESS;
 }
 
