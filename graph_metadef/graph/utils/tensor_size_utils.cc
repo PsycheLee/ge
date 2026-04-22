@@ -139,6 +139,12 @@ TensorUtilsEx::GetTensorMemorySizeInBytesWithAutoPadding(const GeTensorDesc &des
     return GRAPH_FAILED;
   }
 
+  // 修复：保留旧接口对 size = 0 的保护机制，最小返回 32 字节
+  if (size_temp == 0) {
+    size_temp = kDataMemAlignSize;  // 32 字节
+    return GRAPH_SUCCESS;
+  }
+
   const int64_t padding_size = TensorUtilsEx::GetPaddingSize();
   const int64_t append_size = kDataMemAlignSize + padding_size;
   if (size_temp > (std::numeric_limits<int64_t>::max() - append_size)) {
