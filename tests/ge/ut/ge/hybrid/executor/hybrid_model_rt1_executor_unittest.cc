@@ -85,7 +85,7 @@ class MockMalloc : public RuntimeStub {
 
 class MockAclMalloc : public AclRuntimeStub {
  public:
-  aclError ge::AclrtMalloc(reinterpret_cast<void **>(void **devPtr), size_t size, aclrtMemMallocPolicy policy, GE_MODULE_NAME_U16) override {
+  aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) override {
     malloc_flag += 1;
     *devPtr = new uint8_t[size];
     memset_s(*devPtr, size, 0, size);

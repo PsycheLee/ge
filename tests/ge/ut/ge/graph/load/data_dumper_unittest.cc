@@ -102,7 +102,7 @@ TEST_F(UtestDataDumper, LoadDumpInfo_success) {
 TEST_F(UtestDataDumper, ExecuteDumpInfo_failure) {
   class MockAclRuntime : public ge::AclRuntimeStub {
    public:
-    aclError ge::AclrtMalloc(reinterpret_cast<void **>(void **devPtr), size_t size, aclrtMemMallocPolicy policy, GE_MODULE_NAME_U16) override {
+    aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) override {
       return ACL_ERROR_RT_INTERNAL_ERROR;
     }
 

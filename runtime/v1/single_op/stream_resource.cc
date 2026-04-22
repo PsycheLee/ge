@@ -53,7 +53,7 @@ MemBlock *InternalAllocator::Malloc(size_t size) {
   }
 
   uint8_t *buffer = nullptr;
-  auto ret = ge::AclrtMalloc(reinterpret_cast<void **>(PtrToPtr<uint8_t *), void *>(&buffer), size, ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16);
+  auto ret = ge::AclrtMalloc(reinterpret_cast<void **>(PtrToPtr<uint8_t *, void *>(&buffer)), size, ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16);
   if (ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[RtMalloc][Memory] failed, size = %zu, ret = %d", size, ret);
     REPORT_INNER_ERR_MSG("E19999", "aclrtMalloc failed, size = %zu, ret = %d.", size, ret);
