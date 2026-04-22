@@ -25,6 +25,7 @@
 #include "ascgraph_info_complete.h"
 #include "runtime_stub.h"
 #include "optimize.h"
+#include "asc_graph_builder.h"
 
 using namespace std;
 using namespace ascir;
@@ -1044,6 +1045,39 @@ TEST_F(VfPartition, ScalarInputSupportVf) {
   ASSERT_NE(scalar_node, nullptr);
 
   auto maximum_node = sub_graphs[0].FindNode("maximum");
+  ASSERT_NE(maximum_node, nullptr);
+
+  auto abs_node = sub_graphs[0].FindNode("abs");
+  ASSERT_NE(abs_node, nullptr);
+
+  auto abs1_node = sub_graphs[0].FindNode("abs1");
+  ASSERT_NE(abs1_node, nullptr);
+}
+
+TEST_F(VfPartition, ScalarDataInputDisableVf) {
+  auto graph = ge::testing::AscGraphBuilder("scalardata_disable_vf")
+    .Loops({10, 2})
+    .Data("data0", 1)
+    .Load("load0", "data0")
+    .Abs("abs", "load0")
+    .Abs("abs1", "abs")
+    .ScalarData("scalar_data0", 0)
+    .Maximum("maximum", "abs1", "scalar_data0")
+    .Store("store", "maximum")
+    .Output("out", "store", 0)
+    .Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
+
+  auto scalardata_node = graph.FindNode("scalar_data0");
+  ASSERT_NE(scalardata_node, nullptr);
+
+  auto maximum_node = graph.FindNode("maximum");
   ASSERT_NE(maximum_node, nullptr);
 
   auto abs_node = sub_graphs[0].FindNode("abs");
