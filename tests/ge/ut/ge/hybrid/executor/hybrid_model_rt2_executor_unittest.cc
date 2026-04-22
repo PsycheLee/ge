@@ -1395,6 +1395,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
 }
 
 TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId0) {
+  LoadDefaultSpaceRegistry();
   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
 
   auto graph = ShareGraph::AicoreGraph();
@@ -1452,6 +1453,7 @@ TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId0) {
 }
 
 TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId1) {
+  LoadDefaultSpaceRegistry();
   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
   int32_t cur_rtGetDevice_is_mock_new_way = GetMockRtGetDeviceWay();
   SetMockRtGetDeviceWay(1);
@@ -1530,6 +1532,7 @@ TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId1) {
  * 3. 使用外置allocator进行内存释放成功
  */
 TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynamic_shape_with_external_allocator) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1649,6 +1652,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
  * 2. 不会使用外置Allocator申请内存
  */
 TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynamic_shape_with_external_allocator_gived_output) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1696,6 +1700,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
 }
 
 TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_host_exec) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1732,6 +1737,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_host_
 }
 
 TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_host_input) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1794,6 +1800,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_host_
 }
 
 TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute_GertTensor) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1826,6 +1833,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute_GertTensor
 }
 
 TEST_F(UtestHybridRt2Executor, Execute_Success_SkipBatchMemcpyWhenSizeIsZero) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1870,6 +1878,7 @@ TEST_F(UtestHybridRt2Executor, Execute_Success_SkipBatchMemcpyWhenSizeIsZero) {
 }
 
 TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenEOS) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1923,6 +1932,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenEOS) {
 }
 
 TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2d_RecycleWhenEOS) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1985,6 +1995,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2d_RecycleWhenEOS) {
 }
 
 TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2dButNotSupport_RecycleWhenEOS) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -2049,6 +2060,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2dButNotSupport_RecycleWhenEOS
 }
 
 TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2dButFailed_RecycleWhenEOS) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -2107,6 +2119,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2dButFailed_RecycleWhenEOS) {
 }
 
 TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2dFallbackButFailed_RecycleWhenEOS) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -2260,6 +2273,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_BatchH2dOneInputFallbackFailed_Recyc
 }
 
 TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenError) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -2312,6 +2326,7 @@ TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenError) {
 }
 
 TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenCopyOutputsError) {
+  LoadDefaultSpaceRegistry();
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
