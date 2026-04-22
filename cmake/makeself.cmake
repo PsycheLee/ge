@@ -18,7 +18,8 @@ endif()
 
 macro(cpack_component component)
 # 创建临时安装目录
-set(STAGING_DIR "${CPACK_CMAKE_BINARY_DIR}/_CPack_Packages/makeself_staging")
+set(CPACK_DIR "${CPACK_CMAKE_BINARY_DIR}/_CPack_Packages")
+set(STAGING_DIR "${CPACK_DIR}/makeself_staging")
 file(REMOVE_RECURSE ${STAGING_DIR})
 file(MAKE_DIRECTORY ${STAGING_DIR})
 
@@ -98,6 +99,7 @@ execute_process(COMMAND bash ${MAKESELF_EXE}
         --header ${MAKESELF_HEADER_EXE}
         --help-header share/info/${component}/script/help.info
         ${makeself_param_string} share/info/${component}/script/install.sh
+        COMMAND mv *.run ${CPACK_DIR}
         WORKING_DIRECTORY ${STAGING_DIR}
         RESULT_VARIABLE EXEC_RESULT
         ERROR_VARIABLE  EXEC_ERROR

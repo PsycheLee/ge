@@ -355,18 +355,18 @@ mk_dir() {
 
 copy_pkg() {
   if [ "${ENABLE_BUILD_DEVICE}" = "ON" ]; then
-    mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${BUILD_OUT_PATH}/
+    mv ${BUILD_PATH}_CPack_Packages/cann-*.run ${BUILD_OUT_PATH}/
   elif [ -z "${CMAKE_TOOLCHAIN_FILE}" ]; then
     if [ -f "/etc/lsb-release" ]; then
       ubuntu_version=$(grep -E '^DISTRIB_RELEASE=' /etc/lsb-release | cut -d'=' -f2 | xargs)
       ubuntu_version="ubuntu${ubuntu_version}"
-      mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${BUILD_OUT_PATH}/cann-${MDC_BUILD_COMPONENT}-${VERSION_INFO}-${ubuntu_version}.x86_64.run
+      mv ${BUILD_PATH}_CPack_Packages/cann-*.run ${BUILD_OUT_PATH}/cann-${MDC_BUILD_COMPONENT}-${VERSION_INFO}-${ubuntu_version}.x86_64.run
     else
       echo "Error: operate enviroment is not ubuntu."
       exit 1
     fi
   else
-    mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${BUILD_OUT_PATH}/cann-${MDC_BUILD_COMPONENT}-${VERSION_INFO}-aoskernel.aarch64.run
+    mv ${BUILD_PATH}_CPack_Packages/cann-*.run ${BUILD_OUT_PATH}/cann-${MDC_BUILD_COMPONENT}-${VERSION_INFO}-aoskernel.aarch64.run
   fi
 }
 
