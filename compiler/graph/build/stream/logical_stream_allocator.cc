@@ -935,12 +935,13 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
   }
 
   GELOGI("merge logical streams to physical streams.");
-  struct CvStreamMergeOptions options;  
+  CvStreamMergeOptions merge_options;
+  merge_options.strategy = CvStreamMergeStrategy::kStrategy3;
   const char* stream_num_str = std::getenv("stream");
   if (stream_num_str != nullptr) {
-    options.physical_stream_limit = atoi(stream_num_str);
+    merge_options.physical_stream_limit = atoi(stream_num_str);
   }
-  CvStreamMerger stream_merger(options);
+  CvStreamMerger stream_merger(merge_options);
   std::vector<int32_t> logical_to_physical_stream;
   GE_ASSERT_SUCCESS(stream_merger.Merge(graph, routes, logical_to_physical_stream));
   GE_ASSERT_TRUE(logical_to_physical_stream.size() == routes.size(),

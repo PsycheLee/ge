@@ -18,13 +18,22 @@
 #include "graph/ge_error_codes.h"
 
 namespace ge {
+enum class CvStreamMergeStrategy {
+  kStrategy3 = 3,
+  kStrategy4 = 4
+};
+
 struct CvStreamMergeOptions {
-  int32_t physical_stream_limit = 12;
+  CvStreamMergeStrategy strategy = CvStreamMergeStrategy::kStrategy4;
+  int32_t physical_stream_limit = 8;
   int32_t window_width = 6;
   int32_t candidate_limit = 6;
   int32_t low_conflict_limit = 3;
+  int32_t light_stream_limit = 3;
   int32_t repair_moves = 0;
   double event_local_weight = 3.0;
+  double window_balance_weight = 4.0;
+  double total_load_weight = 1.0;
   double parallel_conflict_weight = 4.0;
   double new_flow_penalty_weight = 2.0;
   double main_stream_bonus_weight = 4.0;
@@ -33,7 +42,7 @@ struct CvStreamMergeOptions {
 
 class CvStreamMerger {
  public:
-  explicit CvStreamMerger(const CvStreamMergeOptions& options = CvStreamMergeOptions());
+  explicit CvStreamMerger(const CvStreamMergeOptions &options = CvStreamMergeOptions());
   ~CvStreamMerger() = default;
 
   Status Merge(const ComputeGraphPtr &graph, const std::vector<std::vector<NodePtr>> &logical_stream_routes,

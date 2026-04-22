@@ -25,6 +25,16 @@
 
 namespace ge {
 namespace {
+constexpr double kCvMergeImproveEps = 1e-9;
+
+int32_t CompareDouble(const double lhs, const double rhs) {
+  const auto diff = lhs - rhs;
+  if (std::fabs(diff) <= kCvMergeImproveEps) {
+    return 0;
+  }
+  return (diff < 0.0) ? -1 : 1;
+}
+
 struct CvUnitProfile {
   int32_t unit_id = -1;
   std::vector<int32_t> node_indices;
@@ -45,7 +55,8 @@ struct CvConcurrentScore {
 };
 
 bool operator<(const CvConcurrentScore &lhs, const CvConcurrentScore &rhs) {
-  if (std::abs(lhs.total - rhs.total) > 1e-6) {
+  const auto total_cmp = CompareDouble(lhs.total, rhs.total);
+  if (total_cmp != 0) {
     return lhs.total < rhs.total;
   }
   if (lhs.event_local != rhs.event_local) {
@@ -60,7 +71,31 @@ bool operator<(const CvConcurrentScore &lhs, const CvConcurrentScore &rhs) {
   return lhs.main_stream_bonus < rhs.main_stream_bonus;
 }
 
-constexpr double kCvMergeImproveEps = 1e-9;
+struct CvLiteScore {
+  double total = 0.0;
+  int32_t event_local = 0;
+  double window_balance = 0.0;
+  int32_t total_load = 0;
+  int32_t candidate_stream = 0;
+};
+
+bool operator<(const CvLiteScore &lhs, const CvLiteScore &rhs) {
+  const auto total_cmp = CompareDouble(lhs.total, rhs.total);
+  if (total_cmp != 0) {
+    return lhs.total < rhs.total;
+  }
+  if (lhs.event_local != rhs.event_local) {
+    return lhs.event_local < rhs.event_local;
+  }
+  const auto window_balance_cmp = CompareDouble(lhs.window_balance, rhs.window_balance);
+  if (window_balance_cmp != 0) {
+    return lhs.window_balance < rhs.window_balance;
+  }
+  if (lhs.total_load != rhs.total_load) {
+    return lhs.total_load < rhs.total_load;
+  }
+  return lhs.candidate_stream < rhs.candidate_stream;
+}
 
 class CvStreamMergeSolver {
  public:
@@ -77,11 +112,69 @@ class CvStreamMergeSolver {
       logical_to_physical_stream.clear();
       return SUCCESS;
     }
-    BuildGlobalLevelLoads();
-    BuildUnitSoloMass();
     BuildUnitDependencyGraph();
     BuildUnitsByEarliestLevel();
+    if (options_.strategy == CvStreamMergeStrategy::kStrategy3) {
+      return SolveStrategy3(logical_to_physical_stream);
+    }
+    BuildGlobalLevelLoads();
+    BuildUnitSoloMass();
+    return SolveStrategy4(logical_to_physical_stream);
+  }
 
+ private:
+  struct BestRepairMove {
+    int32_t unit_id = -1;
+    int32_t from_stream = -1;
+    int32_t to_stream = -1;
+    double improvement = 0.0;
+  };
+
+  Status SolveStrategy3(std::vector<int32_t> &logical_to_physical_stream) const {
+    std::vector<int32_t> assignment(static_cast<size_t>(unit_count_), -1);
+    std::vector<int32_t> stream_sizes;
+    std::vector<std::vector<int32_t>> stream_level_loads;
+    int32_t active_stream_count = 0;
+    for (int32_t level = 0; level <= max_level_; ++level) {
+      const auto level_iter = units_by_earliest_level_.find(level);
+      if (level_iter == units_by_earliest_level_.end()) {
+        continue;
+      }
+
+      std::vector<int32_t> recent_unit_ids;
+      for (const auto unit_id : level_iter->second) {
+        const auto candidate_flows = Strategy3CandidateFlows(unit_id, level, assignment, stream_sizes,
+                                                             stream_level_loads, active_stream_count, true);
+        GE_ASSERT_TRUE(!candidate_flows.empty(), "No candidate physical stream for CV unit %d.", unit_id);
+
+        int32_t best_stream = candidate_flows.front();
+        auto best_score = EvaluateLiteScore(unit_id, best_stream, level, assignment, stream_sizes, stream_level_loads,
+                                            active_stream_count);
+        for (size_t idx = 1UL; idx < candidate_flows.size(); ++idx) {
+          const auto candidate_stream = candidate_flows[idx];
+          const auto score = EvaluateLiteScore(unit_id, candidate_stream, level, assignment, stream_sizes,
+                                               stream_level_loads, active_stream_count);
+          if (score < best_score) {
+            best_score = score;
+            best_stream = candidate_stream;
+          }
+        }
+        active_stream_count = ApplyUnitToStrategy3Stream(unit_id, best_stream, assignment, stream_sizes,
+                                                         stream_level_loads, active_stream_count);
+        recent_unit_ids.emplace_back(unit_id);
+      }
+
+      if ((options_.repair_moves > 0) && (!recent_unit_ids.empty())) {
+        RepairStrategy3RecentUnits(level, recent_unit_ids, assignment, stream_sizes, stream_level_loads,
+                                   active_stream_count);
+      }
+    }
+
+    logical_to_physical_stream = CompactAssignment(assignment);
+    return SUCCESS;
+  }
+
+  Status SolveStrategy4(std::vector<int32_t> &logical_to_physical_stream) const {
     std::vector<int32_t> assignment(static_cast<size_t>(unit_count_), -1);
     std::vector<std::vector<int32_t>> stream_level_loads;
     int32_t active_stream_count = 0;
@@ -94,42 +187,35 @@ class CvStreamMergeSolver {
       std::vector<int32_t> recent_unit_ids;
       for (const auto unit_id : level_iter->second) {
         const auto candidate_flows =
-            CandidateFlows(unit_id, level, assignment, stream_level_loads, active_stream_count, true);
+            Strategy4CandidateFlows(unit_id, level, assignment, stream_level_loads, active_stream_count, true);
         GE_ASSERT_TRUE(!candidate_flows.empty(), "No candidate physical stream for CV unit %d.", unit_id);
 
         int32_t best_stream = candidate_flows.front();
-        auto best_score =
-            EvaluateConcurrentScore(unit_id, best_stream, level, assignment, stream_level_loads, active_stream_count);
+        auto best_score = EvaluateConcurrentScore(unit_id, best_stream, level, assignment, stream_level_loads,
+                                                  active_stream_count);
         for (size_t idx = 1UL; idx < candidate_flows.size(); ++idx) {
           const auto candidate_stream = candidate_flows[idx];
-          const auto score = EvaluateConcurrentScore(unit_id, candidate_stream, level, assignment,
-                                                     stream_level_loads, active_stream_count);
+          const auto score =
+              EvaluateConcurrentScore(unit_id, candidate_stream, level, assignment, stream_level_loads,
+                                      active_stream_count);
           if (score < best_score) {
             best_score = score;
             best_stream = candidate_stream;
           }
         }
-        active_stream_count =
-            ApplyUnitToStream(unit_id, best_stream, assignment, stream_level_loads, active_stream_count);
+        active_stream_count = ApplyUnitToStrategy4Stream(unit_id, best_stream, assignment, stream_level_loads,
+                                                         active_stream_count);
         recent_unit_ids.emplace_back(unit_id);
       }
 
       if ((options_.repair_moves > 0) && (!recent_unit_ids.empty())) {
-        RepairRecentUnits(level, recent_unit_ids, assignment, stream_level_loads, active_stream_count);
+        RepairStrategy4RecentUnits(level, recent_unit_ids, assignment, stream_level_loads, active_stream_count);
       }
     }
 
     logical_to_physical_stream = CompactAssignment(assignment);
     return SUCCESS;
   }
-
- private:
-  struct BestRepairMove {
-    int32_t unit_id = -1;
-    int32_t from_stream = -1;
-    int32_t to_stream = -1;
-    double improvement = 0.0;
-  };
 
   Status BuildNodeOrder() {
     topo_nodes_.clear();
@@ -342,6 +428,20 @@ class CvStreamMergeSolver {
     return std::min(max_level_, start_level + options_.window_width - 1);
   }
 
+  int32_t WindowMass(const std::vector<int32_t> &hist, const int32_t start_level) const {
+    int32_t mass = 0;
+    const auto end_level = WindowEnd(start_level);
+    for (int32_t level = start_level; level <= end_level; ++level) {
+      mass += hist[level];
+    }
+    return mass;
+  }
+
+  int32_t StreamWindowLoad(const std::vector<std::vector<int32_t>> &stream_level_loads, const int32_t physical_stream,
+                           const int32_t start_level) const {
+    return WindowMass(stream_level_loads[physical_stream], start_level);
+  }
+
   bool MustAssignToMainStream(const int32_t unit_id, const int32_t level) const {
     return (global_level_loads_[level] == 1) || (unit_solo_mass_[unit_id] == unit_profiles_[unit_id].size);
   }
@@ -374,10 +474,89 @@ class CvStreamMergeSolver {
     return conflict;
   }
 
-  std::vector<int32_t> CandidateFlows(const int32_t unit_id, const int32_t level,
-                                      const std::vector<int32_t> &assignment,
-                                      const std::vector<std::vector<int32_t>> &stream_level_loads,
-                                      const int32_t active_stream_count, const bool include_new_flow) const {
+  std::vector<int32_t> Strategy3CandidateFlows(const int32_t unit_id, const int32_t level,
+                                               const std::vector<int32_t> &assignment,
+                                               const std::vector<int32_t> &stream_sizes,
+                                               const std::vector<std::vector<int32_t>> &stream_level_loads,
+                                               const int32_t active_stream_count,
+                                               const bool include_new_flow) const {
+    std::vector<int32_t> candidates;
+    const auto adjacent_flow_weights = AdjacentAssignedFlows(unit_id, assignment);
+    std::vector<std::pair<int32_t, int32_t>> weighted_flows(adjacent_flow_weights.begin(), adjacent_flow_weights.end());
+    std::sort(weighted_flows.begin(), weighted_flows.end(),
+              [&stream_sizes](const std::pair<int32_t, int32_t> &lhs, const std::pair<int32_t, int32_t> &rhs) {
+                if (lhs.second != rhs.second) {
+                  return lhs.second > rhs.second;
+                }
+                const auto lhs_size = stream_sizes[lhs.first];
+                const auto rhs_size = stream_sizes[rhs.first];
+                if (lhs_size != rhs_size) {
+                  return lhs_size < rhs_size;
+                }
+                return lhs.first < rhs.first;
+              });
+    for (const auto &flow_and_weight : weighted_flows) {
+      candidates.emplace_back(flow_and_weight.first);
+    }
+
+    std::vector<std::pair<std::pair<int32_t, int32_t>, int32_t>> light_flows;
+    light_flows.reserve(static_cast<size_t>(active_stream_count));
+    for (int32_t physical_stream = 0; physical_stream < active_stream_count; ++physical_stream) {
+      light_flows.emplace_back(std::make_pair(StreamWindowLoad(stream_level_loads, physical_stream, level),
+                                              stream_sizes[physical_stream]),
+                               physical_stream);
+    }
+    std::sort(light_flows.begin(), light_flows.end(),
+              [](const std::pair<std::pair<int32_t, int32_t>, int32_t> &lhs,
+                 const std::pair<std::pair<int32_t, int32_t>, int32_t> &rhs) {
+                if (lhs.first.first != rhs.first.first) {
+                  return lhs.first.first < rhs.first.first;
+                }
+                if (lhs.first.second != rhs.first.second) {
+                  return lhs.first.second < rhs.first.second;
+                }
+                return lhs.second < rhs.second;
+              });
+    for (int32_t idx = 0; (idx < options_.light_stream_limit) && (idx < static_cast<int32_t>(light_flows.size()));
+         ++idx) {
+      candidates.emplace_back(light_flows[idx].second);
+    }
+
+    if (include_new_flow && (active_stream_count < options_.physical_stream_limit)) {
+      candidates.emplace_back(active_stream_count);
+    }
+
+    std::vector<int32_t> unique_candidates;
+    unique_candidates.reserve(candidates.size());
+    std::set<int32_t> seen;
+    for (const auto candidate_stream : candidates) {
+      if (seen.insert(candidate_stream).second) {
+        unique_candidates.emplace_back(candidate_stream);
+      }
+      if (static_cast<int32_t>(unique_candidates.size()) >= options_.candidate_limit) {
+        break;
+      }
+    }
+
+    if (!unique_candidates.empty()) {
+      return unique_candidates;
+    }
+    if (include_new_flow && (active_stream_count < options_.physical_stream_limit)) {
+      return {active_stream_count};
+    }
+
+    std::vector<int32_t> fallback_candidates;
+    for (int32_t stream = 0; (stream < active_stream_count) && (stream < options_.candidate_limit); ++stream) {
+      fallback_candidates.emplace_back(stream);
+    }
+    return fallback_candidates;
+  }
+
+  std::vector<int32_t> Strategy4CandidateFlows(const int32_t unit_id, const int32_t level,
+                                               const std::vector<int32_t> &assignment,
+                                               const std::vector<std::vector<int32_t>> &stream_level_loads,
+                                               const int32_t active_stream_count,
+                                               const bool include_new_flow) const {
     if (MustAssignToMainStream(unit_id, level)) {
       return {options_.main_stream};
     }
@@ -451,8 +630,65 @@ class CvStreamMergeSolver {
     return fallback_candidates;
   }
 
-  CvConcurrentScore EvaluateConcurrentScore(const int32_t unit_id, const int32_t candidate_stream, const int32_t level,
-                                            const std::vector<int32_t> &assignment,
+  CvLiteScore EvaluateLiteScore(const int32_t unit_id, const int32_t candidate_stream, const int32_t level,
+                                const std::vector<int32_t> &assignment, const std::vector<int32_t> &stream_sizes,
+                                const std::vector<std::vector<int32_t>> &stream_level_loads,
+                                const int32_t active_stream_count) const {
+    CvLiteScore score;
+    const auto &unit = unit_profiles_[unit_id];
+    const bool opens_new_stream = (candidate_stream == active_stream_count);
+    const auto projected_stream_count = active_stream_count + (opens_new_stream ? 1 : 0);
+
+    for (const auto &pred_edge : unit_pred_edges_[unit_id]) {
+      const auto neighbor_stream = assignment[pred_edge.first];
+      if ((neighbor_stream >= 0) && (neighbor_stream != candidate_stream)) {
+        score.event_local += pred_edge.second;
+      }
+    }
+    for (const auto &succ_edge : unit_succ_edges_[unit_id]) {
+      const auto neighbor_stream = assignment[succ_edge.first];
+      if ((neighbor_stream >= 0) && (neighbor_stream != candidate_stream)) {
+        score.event_local += succ_edge.second;
+      }
+    }
+
+    std::vector<int32_t> window_loads;
+    window_loads.reserve(static_cast<size_t>(projected_stream_count));
+    for (int32_t physical_stream = 0; physical_stream < active_stream_count; ++physical_stream) {
+      window_loads.emplace_back(StreamWindowLoad(stream_level_loads, physical_stream, level));
+    }
+    if (opens_new_stream) {
+      window_loads.emplace_back(0);
+    }
+    window_loads[candidate_stream] += WindowMass(unit.level_hist, level);
+
+    double window_mean = 0.0;
+    int32_t window_peak = 0;
+    for (const auto load : window_loads) {
+      window_mean += static_cast<double>(load);
+      window_peak = std::max(window_peak, load);
+    }
+    window_mean /= static_cast<double>(projected_stream_count);
+
+    double window_var = 0.0;
+    for (const auto load : window_loads) {
+      const auto diff = static_cast<double>(load) - window_mean;
+      window_var += diff * diff;
+    }
+    window_var /= static_cast<double>(projected_stream_count);
+
+    score.window_balance = static_cast<double>(window_peak) + window_var;
+    score.total_load = (opens_new_stream ? 0 : stream_sizes[candidate_stream]) + unit.size;
+    score.candidate_stream = candidate_stream;
+    score.total = options_.event_local_weight * static_cast<double>(score.event_local) +
+                  options_.window_balance_weight * score.window_balance +
+                  options_.total_load_weight * static_cast<double>(score.total_load) +
+                  options_.new_flow_penalty_weight * static_cast<double>(opens_new_stream ? 1 : 0);
+    return score;
+  }
+
+  CvConcurrentScore EvaluateConcurrentScore(const int32_t unit_id, const int32_t candidate_stream,
+                                            const int32_t level, const std::vector<int32_t> &assignment,
                                             const std::vector<std::vector<int32_t>> &stream_level_loads,
                                             const int32_t active_stream_count) const {
     CvConcurrentScore score;
@@ -482,9 +718,30 @@ class CvStreamMergeSolver {
     return score;
   }
 
-  int32_t ApplyUnitToStream(const int32_t unit_id, const int32_t candidate_stream, std::vector<int32_t> &assignment,
-                            std::vector<std::vector<int32_t>> &stream_level_loads,
-                            int32_t active_stream_count) const {
+  int32_t ApplyUnitToStrategy3Stream(const int32_t unit_id, const int32_t candidate_stream,
+                                     std::vector<int32_t> &assignment, std::vector<int32_t> &stream_sizes,
+                                     std::vector<std::vector<int32_t>> &stream_level_loads,
+                                     int32_t active_stream_count) const {
+    if (candidate_stream == active_stream_count) {
+      stream_sizes.emplace_back(0);
+      stream_level_loads.emplace_back(static_cast<size_t>(max_level_ + 1), 0);
+      ++active_stream_count;
+    }
+    assignment[unit_id] = candidate_stream;
+    const auto &unit = unit_profiles_[unit_id];
+    stream_sizes[candidate_stream] += unit.size;
+    for (size_t level = 0UL; level < unit.level_hist.size(); ++level) {
+      if (unit.level_hist[level] != 0) {
+        stream_level_loads[candidate_stream][level] += unit.level_hist[level];
+      }
+    }
+    return active_stream_count;
+  }
+
+  int32_t ApplyUnitToStrategy4Stream(const int32_t unit_id, const int32_t candidate_stream,
+                                     std::vector<int32_t> &assignment,
+                                     std::vector<std::vector<int32_t>> &stream_level_loads,
+                                     int32_t active_stream_count) const {
     if (candidate_stream == active_stream_count) {
       stream_level_loads.emplace_back(static_cast<size_t>(max_level_ + 1), 0);
       ++active_stream_count;
@@ -499,8 +756,25 @@ class CvStreamMergeSolver {
     return active_stream_count;
   }
 
-  int32_t RemoveUnitFromStream(const int32_t unit_id, std::vector<int32_t> &assignment,
-                               std::vector<std::vector<int32_t>> &stream_level_loads) const {
+  int32_t RemoveUnitFromStrategy3Stream(const int32_t unit_id, std::vector<int32_t> &assignment,
+                                        std::vector<int32_t> &stream_sizes,
+                                        std::vector<std::vector<int32_t>> &stream_level_loads) const {
+    const auto physical_stream = assignment[unit_id];
+    GE_ASSERT_TRUE(physical_stream >= 0, "Try to remove unassigned CV unit %d.", unit_id);
+
+    assignment[unit_id] = -1;
+    const auto &unit = unit_profiles_[unit_id];
+    stream_sizes[physical_stream] -= unit.size;
+    for (size_t level = 0UL; level < unit.level_hist.size(); ++level) {
+      if (unit.level_hist[level] != 0) {
+        stream_level_loads[physical_stream][level] -= unit.level_hist[level];
+      }
+    }
+    return physical_stream;
+  }
+
+  int32_t RemoveUnitFromStrategy4Stream(const int32_t unit_id, std::vector<int32_t> &assignment,
+                                        std::vector<std::vector<int32_t>> &stream_level_loads) const {
     const auto physical_stream = assignment[unit_id];
     GE_ASSERT_TRUE(physical_stream >= 0, "Try to remove unassigned CV unit %d.", unit_id);
 
@@ -514,38 +788,38 @@ class CvStreamMergeSolver {
     return physical_stream;
   }
 
-  void RepairRecentUnits(const int32_t level, const std::vector<int32_t> &recent_unit_ids,
-                         std::vector<int32_t> &assignment, std::vector<std::vector<int32_t>> &stream_level_loads,
-                         const int32_t active_stream_count) const {
+  void RepairStrategy3RecentUnits(const int32_t level, const std::vector<int32_t> &recent_unit_ids,
+                                  std::vector<int32_t> &assignment, std::vector<int32_t> &stream_sizes,
+                                  std::vector<std::vector<int32_t>> &stream_level_loads,
+                                  const int32_t active_stream_count) const {
     int32_t move_count = 0;
     while (move_count < options_.repair_moves) {
       BestRepairMove best_move;
       for (const auto unit_id : recent_unit_ids) {
-        if (MustAssignToMainStream(unit_id, level)) {
-          continue;
-        }
-        const auto current_stream = RemoveUnitFromStream(unit_id, assignment, stream_level_loads);
-        const auto current_score =
-            EvaluateConcurrentScore(unit_id, current_stream, level, assignment, stream_level_loads, active_stream_count);
+        const auto current_stream =
+            RemoveUnitFromStrategy3Stream(unit_id, assignment, stream_sizes, stream_level_loads);
+        const auto current_score = EvaluateLiteScore(unit_id, current_stream, level, assignment, stream_sizes,
+                                                     stream_level_loads, active_stream_count);
 
-        auto candidate_flows =
-            CandidateFlows(unit_id, level, assignment, stream_level_loads, active_stream_count, false);
+        auto candidate_flows = Strategy3CandidateFlows(unit_id, level, assignment, stream_sizes, stream_level_loads,
+                                                       active_stream_count, false);
         if (std::find(candidate_flows.begin(), candidate_flows.end(), current_stream) == candidate_flows.end()) {
           candidate_flows.emplace_back(current_stream);
         }
 
         int32_t best_candidate = current_stream;
-        auto best_score =
-            EvaluateConcurrentScore(unit_id, current_stream, level, assignment, stream_level_loads, active_stream_count);
+        auto best_score = EvaluateLiteScore(unit_id, current_stream, level, assignment, stream_sizes,
+                                            stream_level_loads, active_stream_count);
         for (const auto candidate_stream : candidate_flows) {
-          const auto score =
-              EvaluateConcurrentScore(unit_id, candidate_stream, level, assignment, stream_level_loads, active_stream_count);
+          const auto score = EvaluateLiteScore(unit_id, candidate_stream, level, assignment, stream_sizes,
+                                               stream_level_loads, active_stream_count);
           if (score < best_score) {
             best_score = score;
             best_candidate = candidate_stream;
           }
         }
-        (void)ApplyUnitToStream(unit_id, current_stream, assignment, stream_level_loads, active_stream_count);
+        (void)ApplyUnitToStrategy3Stream(unit_id, current_stream, assignment, stream_sizes, stream_level_loads,
+                                         active_stream_count);
 
         const auto improvement = current_score.total - best_score.total;
         if ((best_candidate != current_stream) && (improvement > kCvMergeImproveEps) &&
@@ -557,9 +831,61 @@ class CvStreamMergeSolver {
       if (best_move.unit_id < 0) {
         return;
       }
-      (void)RemoveUnitFromStream(best_move.unit_id, assignment, stream_level_loads);
-      (void)ApplyUnitToStream(best_move.unit_id, best_move.to_stream, assignment, stream_level_loads,
-                              active_stream_count);
+      (void)RemoveUnitFromStrategy3Stream(best_move.unit_id, assignment, stream_sizes, stream_level_loads);
+      (void)ApplyUnitToStrategy3Stream(best_move.unit_id, best_move.to_stream, assignment, stream_sizes,
+                                       stream_level_loads, active_stream_count);
+      ++move_count;
+    }
+  }
+
+  void RepairStrategy4RecentUnits(const int32_t level, const std::vector<int32_t> &recent_unit_ids,
+                                  std::vector<int32_t> &assignment,
+                                  std::vector<std::vector<int32_t>> &stream_level_loads,
+                                  const int32_t active_stream_count) const {
+    int32_t move_count = 0;
+    while (move_count < options_.repair_moves) {
+      BestRepairMove best_move;
+      for (const auto unit_id : recent_unit_ids) {
+        if (MustAssignToMainStream(unit_id, level)) {
+          continue;
+        }
+        const auto current_stream = RemoveUnitFromStrategy4Stream(unit_id, assignment, stream_level_loads);
+        const auto current_score =
+            EvaluateConcurrentScore(unit_id, current_stream, level, assignment, stream_level_loads, active_stream_count);
+
+        auto candidate_flows =
+            Strategy4CandidateFlows(unit_id, level, assignment, stream_level_loads, active_stream_count, false);
+        if (std::find(candidate_flows.begin(), candidate_flows.end(), current_stream) == candidate_flows.end()) {
+          candidate_flows.emplace_back(current_stream);
+        }
+
+        int32_t best_candidate = current_stream;
+        auto best_score =
+            EvaluateConcurrentScore(unit_id, current_stream, level, assignment, stream_level_loads, active_stream_count);
+        for (const auto candidate_stream : candidate_flows) {
+          const auto score =
+              EvaluateConcurrentScore(unit_id, candidate_stream, level, assignment, stream_level_loads,
+                                      active_stream_count);
+          if (score < best_score) {
+            best_score = score;
+            best_candidate = candidate_stream;
+          }
+        }
+        (void)ApplyUnitToStrategy4Stream(unit_id, current_stream, assignment, stream_level_loads, active_stream_count);
+
+        const auto improvement = current_score.total - best_score.total;
+        if ((best_candidate != current_stream) && (improvement > kCvMergeImproveEps) &&
+            (improvement > best_move.improvement)) {
+          best_move = {unit_id, current_stream, best_candidate, improvement};
+        }
+      }
+
+      if (best_move.unit_id < 0) {
+        return;
+      }
+      (void)RemoveUnitFromStrategy4Stream(best_move.unit_id, assignment, stream_level_loads);
+      (void)ApplyUnitToStrategy4Stream(best_move.unit_id, best_move.to_stream, assignment, stream_level_loads,
+                                       active_stream_count);
       ++move_count;
     }
   }
@@ -611,7 +937,7 @@ class CvStreamMergeSolver {
 };
 }  // namespace
 
-CvStreamMerger::CvStreamMerger(const CvStreamMergeOptions& options) : options_(options) {}
+CvStreamMerger::CvStreamMerger(const CvStreamMergeOptions &options) : options_(options) {}
 
 Status CvStreamMerger::Merge(const ComputeGraphPtr &graph,
                              const std::vector<std::vector<NodePtr>> &logical_stream_routes,
@@ -621,9 +947,13 @@ Status CvStreamMerger::Merge(const ComputeGraphPtr &graph,
   GE_ASSERT_TRUE(options_.physical_stream_limit > 0, "CV merge physical stream limit must be greater than 0.");
   GE_ASSERT_TRUE(options_.window_width > 0, "CV merge window width must be greater than 0.");
   GE_ASSERT_TRUE(options_.candidate_limit > 0, "CV merge candidate limit must be greater than 0.");
-  GE_ASSERT_TRUE(options_.low_conflict_limit > 0, "CV merge low conflict limit must be greater than 0.");
   GE_ASSERT_TRUE(options_.repair_moves >= 0, "CV merge repair moves must be greater than or equal to 0.");
-  GE_ASSERT_TRUE(options_.main_stream >= 0, "CV merge main stream must be greater than or equal to 0.");
+  if (options_.strategy == CvStreamMergeStrategy::kStrategy3) {
+    GE_ASSERT_TRUE(options_.light_stream_limit > 0, "CV strategy3 light stream limit must be greater than 0.");
+  } else {
+    GE_ASSERT_TRUE(options_.low_conflict_limit > 0, "CV strategy4 low conflict limit must be greater than 0.");
+    GE_ASSERT_TRUE(options_.main_stream >= 0, "CV strategy4 main stream must be greater than or equal to 0.");
+  }
   if (logical_stream_routes.empty()) {
     return SUCCESS;
   }
