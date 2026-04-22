@@ -16,8 +16,6 @@ from __future__ import annotations
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Union
 
-StatusLike = Optional[Union[bool, int]]
-
 from ._ge_pass_native import MatchResult
 from ._ge_pass_native import PassContext
 from ._ge_pass_native import PatternMatcherConfig
@@ -29,7 +27,7 @@ if TYPE_CHECKING:
 
 
 PatternOrGraph = Union["Pattern", "Graph"]
-
+StatusLike = Optional[Union[bool, int]]
 
 class PassStage(str, Enum):
     """Python-facing pass stage names."""
@@ -57,6 +55,9 @@ class PatternFusionPass(FusionBasePass):
     methods above instead.
     """
 
+    def __init__(self, matcher_config: Optional[PatternMatcherConfig] = None) -> None:
+        self._matcher_config = matcher_config
+
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         if "run" in cls.__dict__:
@@ -65,9 +66,6 @@ class PatternFusionPass(FusionBasePass):
                 f"by the PatternFusionPass execution path. "
                 f"Implement patterns()/replacement() instead."
             )
-
-    def __init__(self, matcher_config: Optional[PatternMatcherConfig] = None) -> None:
-        self._matcher_config = matcher_config
 
     @property
     def matcher_config(self) -> Optional[PatternMatcherConfig]:
