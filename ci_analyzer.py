@@ -432,19 +432,17 @@ class CIAnalyzer:
                 max_val = max(durations)
                 min_val = min(durations)
                 
-                # 取最长耗时的3个PR分析提交时间点
-                top3_records = sorted(max_records, key=lambda x: x[1], reverse=True)[:3]
+                # 取最长耗时的10个PR分析提交时间点
+                top10_records = sorted(max_records, key=lambda x: x[1], reverse=True)[:10]
                 
                 # PR提交时间段分析（0-6点、6-12点、12-18点、18-24点）
                 submit_time_slots = {"凌晨(0-6点)": 0, "上午(6-12点)": 0, "下午(12-18点)": 0, "晚上(18-24点)": 0}
-                top3_times = []
                 
-                for r in top3_records:
+                for r in top10_records:
                     created_at = r[5]  # created_at字段
                     if created_at:
                         try:
                             hour = int(created_at[11:13])
-                            top3_times.append(created_at[:16].replace('T', ' '))
                             if hour < 6:
                                 submit_time_slots["凌晨(0-6点)"] += 1
                             elif hour < 12:
@@ -463,25 +461,40 @@ class CIAnalyzer:
                     f"- 最长耗时: **{max_val:.1f}分钟**",
                     f"- 最短耗时: **{min_val:.1f}分钟**",
                     "",
-                    "## 最长耗时3个PR提交时间分析",
+                    "## 最长耗时10个PR详情",
+                    "",
+                    "| PR编号 | PR提交时间 | CI类别 | CI耗时 | CI链接 | PR链接 |",
+                    "|--------|------------|--------|--------|--------|--------|"
+                ])
+                
+                for r in top10_records:
+                    pr_number = r[0]
+                    duration = r[1]
+                    ci_url = r[3]
+                    category = r[4] or "Other"
+                    created_at = r[5]
+                    
+                    pr_url = f"https://gitcode.com/cann/ge/merge_requests/{pr_number}"
+                    duration_min = duration / 60 if duration else 0
+                    created_time = created_at[:16].replace('T', ' ') if created_at else "-"
+                    ci_link = f"[查看]({ci_url})" if ci_url else "-"
+                    pr_link = f"[链接]({pr_url})"
+                    
+                    report_lines.append(
+                        f"| #{pr_number} | {created_time} | {category} | {duration_min:.1f}分钟 | {ci_link} | {pr_link} |"
+                    )
+                
+                report_lines.extend([
+                    "",
+                    f"- 提交时间集中在: **{main_submit_slot}**",
+                    "",
+                    "**时间段分布**:",
                     ""
                 ])
                 
-                if top3_times:
-                    report_lines.append("**最长耗时3个PR提交时间点**:")
-                    for t in top3_times:
-                        report_lines.append(f"- {t}")
-                    report_lines.extend([
-                        "",
-                        f"- 提交时间集中在: **{main_submit_slot}**",
-                        "",
-                        "**时间段分布**:",
-                        ""
-                    ])
-                    
-                    for slot, count in submit_time_slots.items():
-                        if count > 0:
-                            report_lines.append(f"- {slot}: {count}个PR")
+                for slot, count in submit_time_slots.items():
+                    if count > 0:
+                        report_lines.append(f"- {slot}: {count}个PR")
         
         return "\n".join(report_lines)
     
