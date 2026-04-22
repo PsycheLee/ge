@@ -499,15 +499,24 @@ class CIAnalyzer:
         return "\n".join(report_lines)
     
     def save_summary_report(self) -> str:
-        """保存汇总报告"""
+        """保存汇总报告（带时间戳，不覆盖历史报告）"""
         os.makedirs("reports", exist_ok=True)
         
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        report_file = f"reports/ci_summary_{timestamp}.md"
+        
         content = self.generate_summary_report()
-        with open(self.SUMMARY_REPORT_FILE, 'w', encoding='utf-8') as f:
+        with open(report_file, 'w', encoding='utf-8') as f:
             f.write(content)
         
-        logger.info(f"汇总报告已更新: {self.SUMMARY_REPORT_FILE}")
-        return self.SUMMARY_REPORT_FILE
+        # 同时保存一份latest版本，方便快速查看最新报告
+        latest_file = "reports/ci_summary_latest.md"
+        with open(latest_file, 'w', encoding='utf-8') as f:
+            f.write(content)
+        
+        logger.info(f"汇总报告已保存: {report_file}")
+        logger.info(f"最新报告链接: {latest_file}")
+        return report_file
     
     def analyze_and_report(self, pr_number: int) -> Optional[str]:
         """分析并更新汇总报告"""
