@@ -71,60 +71,6 @@ ge::Status GetLoadCase(const NodeDetail &node_info, Expr &blk, int32_t &use_case
   return ge::SUCCESS;
 }
 
-ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  Expr res_normal;
-  Expr res_small_blk;
-  Expr blk;
-  Expr res_stride;
-  int32_t use_case;
-  GELOGD("Dma with Load: %s", node_info.ToString().c_str());
-  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0],node_info.output_dtype[0],
-                             node_info.input_dims, CreateExpr(0)}, res_normal));
-  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
-                             node_info.input_dims, CreateExpr(0)}, res_small_blk));
-  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
-                             node_info.input_dims, node_info.gm_stride, node_info.block_count_idx}, res_stride));
-  GE_ASSERT_SUCCESS(GetLoadCase(node_info, blk, use_case));
-  GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
-  if (use_case == kCaseOne) {
-    perf.pipe_res[PipeType::AIV_MTE2] = res_normal + res_stride;
-  } else if (use_case == kCaseTwo) {
-    perf.pipe_res[PipeType::AIV_MTE2] = res_small_blk + res_stride;
-  } else {
-    Expr res = CreateExpr("load_node");
-    std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(res_normal + res_stride);
-    GE_ASSERT_NOTNULL(branch_a);
-    std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(res_small_blk + res_stride);
-    GE_ASSERT_NOTNULL(branch_b);
-    // blocklen < 512B时走branch_b；否则走branch_a
-    TernaryOp ternary_op = TernaryOp(CondType::K_LT, blk, CreateExpr(0), std::move(branch_b), std::move(branch_a));
-    ternary_op.SetVariable(res);
-    perf.ternary_ops[res] = ternary_op;
-    perf.pipe_res[PipeType::AIV_MTE2] = res;
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims);
-
-ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  Expr res_normal;
-  Expr res_stride;
-  GELOGD("Dma with Store: %s", node_info.ToString().c_str());
-  std::vector<Expr> padded_dims{node_info.input_dims};
-  // 应用MTE3场景的block_len padding（cache line大小128字节）
-  GE_ASSERT_SUCCESS(ExpandMTE3BlockLen(node_info, perf, padded_dims),
-                    "Expand MTE3 block len failed, node[%s]", node_info.ToString().c_str());
-  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm, node_info.input_dtype[0],node_info.output_dtype[0],
-                             padded_dims, CreateExpr(0)}, res_normal));
-  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
-                             node_info.repeats, node_info.gm_stride, node_info.block_count_idx}, res_stride));
-  GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
-  perf.pipe_res[PipeType::AIV_MTE3] = res_normal + res_stride;
-  return ge::SUCCESS;
-}
-
-namespace {
 ge::Status InitBlockLenExpand(const NodeDetail &node_info, std::vector<Expr> &dims,
                               Expr &block_len, Expr &cache_line_ele_num,
                               Expr &block_len_ref, int32_t &kCacheLineSize,
@@ -139,7 +85,6 @@ ge::Status InitBlockLenExpand(const NodeDetail &node_info, std::vector<Expr> &di
   }
   return ge::FAILED;
 }
-}
 
 ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
   // 满足gm非连续且搬运小于cache line，扩展每次搬运数据量到cache line
@@ -153,8 +98,12 @@ ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std
   if (InitBlockLenExpand(node_info, dims, block_len, cache_line_ele_num,
                          block_len_ref, kCacheLineSize, blk_len_val, stride_val) == ge::SUCCESS) {
     // 存在非连续并且block_len较小，无法并包，考虑将block_len对齐到cache line大小
-    if ((blk_len_val < kCacheLineSize) && (stride_val > 0)) {
-      block_len_ref = CreateExpr(kCacheLineSize);
+    const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
+    int32_t data_type_size_val = 0;
+    data_type_size->second.GetConstValue(data_type_size_val);
+    int32_t block_len_bytes = blk_len_val * data_type_size_val;
+    if ((block_len_bytes < kCacheLineSize) && (stride_val > 0)) {
+      dims[dims.size() - 1UL] = cache_line_ele_num;
     }
   } else {
     auto &block_len_ref_actual = dims[dims.size() - 1UL];
@@ -182,6 +131,63 @@ ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std
   return ge::SUCCESS;
 }
 
+ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
+  Expr res_normal;
+  Expr res_small_blk;
+  Expr blk;
+  Expr res_stride;
+  int32_t use_case;
+  GELOGD("Dma with Load: %s", node_info.ToString().c_str());
+  // 非连续且block_len小于cache line时，扩展block_len到cache line大小
+  std::vector<Expr> expanded_dims{node_info.input_dims};
+  GE_ASSERT_SUCCESS(ExpandBlockLen(node_info, perf, expanded_dims), "Expand block len failed, node[%s]",
+                    node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0],node_info.output_dtype[0],
+                             expanded_dims, CreateExpr(0)}, res_normal));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
+                             expanded_dims, CreateExpr(0)}, res_small_blk));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
+                             expanded_dims, node_info.gm_stride, node_info.block_count_idx}, res_stride));
+  GE_ASSERT_SUCCESS(GetLoadCase(node_info, blk, use_case));
+  GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
+  if (use_case == kCaseOne) {
+    perf.pipe_res[PipeType::AIV_MTE2] = res_normal + res_stride;
+  } else if (use_case == kCaseTwo) {
+    perf.pipe_res[PipeType::AIV_MTE2] = res_small_blk + res_stride;
+  } else {
+    Expr res = CreateExpr("load_node");
+    std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(res_normal + res_stride);
+    GE_ASSERT_NOTNULL(branch_a);
+    std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(res_small_blk + res_stride);
+    GE_ASSERT_NOTNULL(branch_b);
+    // blocklen < 256B时走branch_b；否则走branch_a
+    TernaryOp ternary_op = TernaryOp(CondType::K_LT, blk, CreateExpr(0), std::move(branch_b), std::move(branch_a));
+    ternary_op.SetVariable(res);
+    perf.ternary_ops[res] = ternary_op;
+    perf.pipe_res[PipeType::AIV_MTE2] = res;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims);
+
+ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
+  Expr res_normal;
+  Expr res_stride;
+  GELOGD("Dma with Store: %s", node_info.ToString().c_str());
+  std::vector<Expr> padded_dims{node_info.input_dims};
+  // 应用MTE3场景的block_len padding（cache line大小128字节）
+  GE_ASSERT_SUCCESS(ExpandMTE3BlockLen(node_info, perf, padded_dims),
+                    "Expand MTE3 block len failed, node[%s]", node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm, node_info.input_dtype[0],node_info.output_dtype[0],
+                             padded_dims, CreateExpr(0)}, res_normal));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.repeats, node_info.gm_stride, node_info.block_count_idx}, res_stride));
+  GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
+  perf.pipe_res[PipeType::AIV_MTE3] = res_normal + res_stride;
+  return ge::SUCCESS;
+}
+
 ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
   // 满足GM非连续且搬运小于cache line，扩展每次搬运数据量到cache line大小
   Expr block_len;
@@ -200,7 +206,7 @@ ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf,
     int32_t block_len_bytes = blk_len_val * data_type_size_val;
     // 仅在有stride且block_len_bytes小于cache line时padding
     if ((block_len_bytes < kCacheLineSize) && (stride_val > 0)) {
-      block_len_ref = cache_line_ele_num;
+      dims[dims.size() - 1UL] = cache_line_ele_num;
       GELOGD("MTE3 Store: block_len padded from %d to %d elements (%d bytes)", blk_len_val,
              kCacheLineSize / data_type_size_val, kCacheLineSize);
     }
