@@ -26,7 +26,7 @@ struct ResLimit {
   uint32_t resv[10];
 };
 
-extern "C" int64_t GenerateTopnSolutions(int64_t s0, int64_t s1,
+extern "C" int64_t GenerateTopnSolutions(
                                           const std::vector<std::map<std::string, std::string>> &input_configs,
                                           int64_t topn,
                                           std::vector<AutofuseTilingData> &tiling_datas,
@@ -47,7 +47,7 @@ TEST_F(E2EBackendInductorTopnConcatCode, GenerateTopnSolutionsMultiGroupReturnsA
 
   EXPECT_GE(GetTilingKeyCount(), 1);
   constexpr int64_t topn = 5;
-  EXPECT_EQ(GenerateTopnSolutions(100, 51, input_configs, topn, tiling_datas, workspaces, block_dims, &res_limit), 0);
+  EXPECT_EQ(GenerateTopnSolutions(input_configs, topn, tiling_datas, workspaces, block_dims, &res_limit), 0);
 
   ASSERT_GE(tiling_datas.size(), 1U);
   ASSERT_LE(static_cast<int64_t>(tiling_datas.size()), topn);
