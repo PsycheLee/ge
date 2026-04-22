@@ -21,7 +21,6 @@
 #include "lowering/lowering_utils.h"
 
 namespace ge {
-
 graphStatus Broadcast(const std::vector<loop::Index> &indices, loop::Index &broadcasted);
 graphStatus LowerPointwise(const NodePtr &node,
                            const std::function<loop::LoopVar(const std::vector<loop::LoopVar> &)> &kernel);
