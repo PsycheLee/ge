@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 PatternOrGraph = Union["Pattern", "Graph"]
 StatusLike = Optional[Union[bool, int]]
 
+
 class PassStage(str, Enum):
     """Python-facing pass stage names."""
 
