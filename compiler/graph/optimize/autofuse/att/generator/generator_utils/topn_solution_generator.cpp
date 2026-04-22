@@ -58,20 +58,6 @@ std::string TopnSolutionGenerator::GenBuildDefaultCandidateSolutionFunc() {
   return ss.str();
 }
 
-std::string TopnSolutionGenerator::GenCollectCandidateSolutionFunc() {
-  std::stringstream ss;
-  ss << "inline void CollectCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
-        "const AutofuseTilingData &tiling_data, int64_t workspace, int64_t block_dim, "
-        "double tiling_case_score, double schedule_result_score, double modeled_perf, "
-        "uint32_t asc_graph_id, uint32_t impl_graph_id, int64_t group_case_id) {" << std::endl;
-  ss << "  std::vector<int64_t> group_case_ids = {group_case_id};" << std::endl;
-  ss << "  AppendCurrentCandidateSolution(candidate_solutions, tiling_data, workspace, block_dim, "
-        "tiling_case_score, schedule_result_score, modeled_perf, false, asc_graph_id, impl_graph_id, group_case_ids);"
-     << std::endl;
-  ss << "}" << std::endl;
-  return ss.str();
-}
-
 std::string TopnSolutionGenerator::GenAppendCurrentCandidateSolutionFunc() {
   std::stringstream ss;
   ss << "inline void AppendCurrentCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
@@ -91,6 +77,20 @@ std::string TopnSolutionGenerator::GenAppendCurrentCandidateSolutionFunc() {
   ss << "  candidate.impl_graph_id = impl_graph_id;" << std::endl;
   ss << "  candidate.group_case_ids = group_case_ids;" << std::endl;
   ss << "  AppendCandidateSolution(candidate_solutions, candidate);" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TopnSolutionGenerator::GenCollectCandidateSolutionFunc() {
+  std::stringstream ss;
+  ss << "inline void CollectCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
+        "const AutofuseTilingData &tiling_data, int64_t workspace, int64_t block_dim, "
+        "double tiling_case_score, double schedule_result_score, double modeled_perf, "
+        "uint32_t asc_graph_id, uint32_t impl_graph_id, int64_t group_case_id) {" << std::endl;
+  ss << "  std::vector<int64_t> group_case_ids = {group_case_id};" << std::endl;
+  ss << "  AppendCurrentCandidateSolution(candidate_solutions, tiling_data, workspace, block_dim, "
+        "tiling_case_score, schedule_result_score, modeled_perf, false, asc_graph_id, impl_graph_id, group_case_ids);"
+     << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }

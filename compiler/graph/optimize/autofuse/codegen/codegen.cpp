@@ -68,29 +68,33 @@ Status CombineTilings(const std::map<std::string, std::string> &tiling_file_name
                          "tiling_file_name_to_content has no tiling head");
   result += RemoveAutoFuseTilingHeadGuards(tiling_file_name_to_content.at(kTilingHeadIdentify));  // 删除头文件的宏保护，cpp文件不需要
 
-  // 遍历所有非 TilingHead 和 TilingData 的条目，去掉第一行后拼接
-  for (const auto &[key, value] : tiling_file_name_to_content) {
-    if (key == kTilingHeadIdentify || key.find(kTilingDataIdentify) != std::string::npos) {
-      continue;
-    }
-
-    // 查找并跳过第一行头文件行
+  auto append_tiling_content = [&](const std::string &value) {
     size_t include_pos = value.find(kTilingHeadInclude);
     if (include_pos != std::string::npos) {
-      // 找到 include 行，跳过它，并去掉后面的换行符
       size_t content_start = include_pos + kTilingHeadInclude.length();
       while (content_start < value.size() && (value[content_start] == '\n' || value[content_start] == '\r')) {
         content_start++;
       }
       result += value.substr(content_start);
     } else {
-      // 如果没有 include 行，直接拼接整个内容
       result += value;
     }
-
     if (!result.empty() && result.back() != '\n') {
       result += '\n';
     }
+  };
+
+  auto def_and_const_iter = tiling_file_name_to_content.find(kTilingDefAndConstIdentify);
+  if (def_and_const_iter != tiling_file_name_to_content.end()) {
+    append_tiling_content(def_and_const_iter->second);
+  }
+
+  // 遍历所有非 TilingHead / TilingData / tiling_def_and_tiling_const 的条目继续拼接
+  for (const auto &[key, value] : tiling_file_name_to_content) {
+    if (key == kTilingHeadIdentify || key == kTilingDefAndConstIdentify || key.find(kTilingDataIdentify) != std::string::npos) {
+      continue;
+    }
+    append_tiling_content(value);
   }
 
   return ge::SUCCESS;
