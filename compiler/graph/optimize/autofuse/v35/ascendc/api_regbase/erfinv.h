@@ -31,14 +31,17 @@ constexpr uint32_t FLOAT_NAN = 0x7fc00000;
 // Polynomial coefficients for near-±1 approximation (using rsqrtNegLog)
 // poly = ((((- 0.5899144 * rsqrtNegLog - 0.6630042) * rsqrtNegLog + 1.5970111) * rsqrtNegLog - 0.67521554) * rsqrtNegLog - 0.09522479) * rsqrtNegLog + 0.83535343
 __simd_callee__ inline void ErfinvComputeNearOne(
-    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& negLog2Reg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
+    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& negLog2Reg,
+    Reg::RegTensor<float>& tempReg, Reg::RegTensor<float>& constTempReg, Reg::MaskReg& mask)
 {
-    Reg::RegTensor<float> sqrtNegLogReg, rsqrtNegLogReg, oneReg, zeroReg, denominatorReg, finalTerm, absFinalReg, negFinalReg;
+    Reg::RegTensor<float> rsqrtNegLogReg, absFinalReg;
     Reg::MaskReg signBitReg;
 
-    Reg::Sqrt(sqrtNegLogReg, negLog2Reg, mask);
-    Reg::Duplicate(oneReg, 1.0f, mask);
-    Reg::Div(rsqrtNegLogReg, oneReg, sqrtNegLogReg, mask);
+    // tempReg <== sqrt(negLog2Reg)
+    Reg::Sqrt(tempReg, negLog2Reg, mask);
+    // rsqrtNegLogReg = 1 / sqrt(negLog2Reg)
+    Reg::Duplicate(constTempReg, 1.0f, mask);
+    Reg::Div(rsqrtNegLogReg, constTempReg, tempReg, mask);
 
     constexpr float COEF0 = -0.5899144f;
     constexpr float COEF1 = -0.6630042f;
@@ -47,35 +50,37 @@ __simd_callee__ inline void ErfinvComputeNearOne(
     constexpr float COEF4 = -0.09522479f;
     constexpr float COEF5 = 0.83535343f;
 
-    Reg::RegTensor<float> tmpReg;
-    Reg::Muls(tmpReg, rsqrtNegLogReg, COEF0, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF1, mask);
-    Reg::Mul(tmpReg, tmpReg, rsqrtNegLogReg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF2, mask);
-    Reg::Mul(tmpReg, tmpReg, rsqrtNegLogReg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF3, mask);
-    Reg::Mul(tmpReg, tmpReg, rsqrtNegLogReg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF4, mask);
-    Reg::Mul(tmpReg, tmpReg, rsqrtNegLogReg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF5, mask);
+    Reg::Muls(tempReg, rsqrtNegLogReg, COEF0, mask);
+    Reg::Adds(tempReg, tempReg, COEF1, mask);
+    Reg::Mul(tempReg, tempReg, rsqrtNegLogReg, mask);
+    Reg::Adds(tempReg, tempReg, COEF2, mask);
+    Reg::Mul(tempReg, tempReg, rsqrtNegLogReg, mask);
+    Reg::Adds(tempReg, tempReg, COEF3, mask);
+    Reg::Mul(tempReg, tempReg, rsqrtNegLogReg, mask);
+    Reg::Adds(tempReg, tempReg, COEF4, mask);
+    Reg::Mul(tempReg, tempReg, rsqrtNegLogReg, mask);
+    Reg::Adds(tempReg, tempReg, COEF5, mask);
 
-    Reg::Div(denominatorReg, oneReg, rsqrtNegLogReg, mask);
-    // finalTerm = tmpReg / rsqrtNegLog
-    Reg::Mul(finalTerm, denominatorReg, tmpReg, mask);
+    // rsqrtNegLogReg = 1.0f / rsqrtNegLogReg
+    Reg::Div(rsqrtNegLogReg, constTempReg, rsqrtNegLogReg, mask);
+    // tempReg <== tempReg / rsqrtNegLog
+    Reg::Mul(tempReg, tempReg, rsqrtNegLogReg, mask);
 
     // Extract sign bit from original x
-    Reg::Duplicate(zeroReg, 0.0f, mask);
-    Reg::Compare<float, CMPMODE::LT>(signBitReg, srcReg, zeroReg, mask);
-    Reg::Abs(absFinalReg, finalTerm, mask);
-    Reg::Neg(negFinalReg, absFinalReg, signBitReg);
+    Reg::Duplicate(constTempReg, 0.0f, mask);
+    Reg::Compare<float, CMPMODE::LT>(signBitReg, srcReg, constTempReg, mask);
+    Reg::Abs(absFinalReg, tempReg, mask);
+    // Negate result if sign bit was set
+    Reg::Neg(tempReg, absFinalReg, signBitReg);
     // Apply sign bit to near-±1 result
-    Reg::Select(dstReg, negFinalReg, absFinalReg, signBitReg);
+    Reg::Select(dstReg, tempReg, absFinalReg, signBitReg);
 }
 
 // Polynomial coefficients for middle range approximation (using negLog2)
 // poly = (((((((-2.5172708e-10 * negLog2 + 9.427429e-9) * negLog2 - 1.2054752e-7) * negLog2 + 2.1697005e-7) * negLog2 + 8.0621484e-6) * negLog2 - 3.1675492e-5) * negLog2 - 0.0007743631) * negLog2 + 0.005546588) * negLog2 + 0.16082023) * negLog2 + 0.8862269
 __simd_callee__ inline void ErfinvComputeMiddle(
-    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& negLog2Reg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
+    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& negLog2Reg,
+    Reg::RegTensor<float>& tempReg, Reg::MaskReg& mask)
 {
     constexpr float COEF0 = -2.5172708e-10f;
     constexpr float COEF1 = 9.427429e-9f;
@@ -88,27 +93,26 @@ __simd_callee__ inline void ErfinvComputeMiddle(
     constexpr float COEF8 = 0.16082023f;
     constexpr float COEF9 = 0.8862269f;
 
-    Reg::RegTensor<float> tmpReg;
-    Reg::Muls(tmpReg, negLog2Reg, COEF0, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF1, mask);
-    Reg::Mul(tmpReg, tmpReg, negLog2Reg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF2, mask);
-    Reg::Mul(tmpReg, tmpReg, negLog2Reg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF3, mask);
-    Reg::Mul(tmpReg, tmpReg, negLog2Reg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF4, mask);
-    Reg::Mul(tmpReg, tmpReg, negLog2Reg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF5, mask);
-    Reg::Mul(tmpReg, tmpReg, negLog2Reg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF6, mask);
-    Reg::Mul(tmpReg, tmpReg, negLog2Reg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF7, mask);
-    Reg::Mul(tmpReg, tmpReg, negLog2Reg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF8, mask);
-    Reg::Mul(tmpReg, tmpReg, negLog2Reg, mask);
-    Reg::Adds(tmpReg, tmpReg, COEF9, mask);
+    Reg::Muls(tempReg, negLog2Reg, COEF0, mask);
+    Reg::Adds(tempReg, tempReg, COEF1, mask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
+    Reg::Adds(tempReg, tempReg, COEF2, mask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
+    Reg::Adds(tempReg, tempReg, COEF3, mask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
+    Reg::Adds(tempReg, tempReg, COEF4, mask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
+    Reg::Adds(tempReg, tempReg, COEF5, mask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
+    Reg::Adds(tempReg, tempReg, COEF6, mask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
+    Reg::Adds(tempReg, tempReg, COEF7, mask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
+    Reg::Adds(tempReg, tempReg, COEF8, mask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
+    Reg::Adds(tempReg, tempReg, COEF9, mask);
 
-    Reg::Mul(dstReg, tmpReg, srcReg, mask);
+    Reg::Mul(dstReg, tempReg, srcReg, mask);
 }
 
 // Handle special cases: NaN, Inf, |x| > 1, |x| == 1
@@ -159,38 +163,38 @@ __simd_callee__ inline void ErfinvCoreCompute(
     // solve special cases
     ErfinvHandleSpecialCases(dstReg, srcReg, copyMask);
 
-    Reg::RegTensor<float> oppositeXReg, temp1Reg, log2TempReg, negLog2Reg;
-    Reg::RegTensor<float> sqrtNegLogReg, rsqrtNegLogReg, nearOneResult, middleResult, tempDstReg;
-    Reg::RegTensor<uint32_t> signBitReg, resultBitsReg;
+    Reg::RegTensor<float> tempReg, constTempReg, negLog2Reg;
+    Reg::RegTensor<float> nearOneResult, middleResult;
     Reg::MaskReg nearOneMask, middleMask;
 
-    // oppositeX = -x
-    Reg::Neg(oppositeXReg, srcReg, copyMask);
+    // tempReg <== -x
+    Reg::Neg(tempReg, srcReg, copyMask);
 
-    // temp1 = 1 - x^2
-    Reg::Mul(temp1Reg, srcReg, oppositeXReg, copyMask);
-    Reg::Adds(temp1Reg, temp1Reg, 1.0f, copyMask);
+    // tempReg <== 1 + x * (-x) = 1 - x^2
+    Reg::Mul(tempReg, srcReg, tempReg, copyMask);
+    Reg::Adds(tempReg, tempReg, 1.0f, copyMask);
 
-    // log2Temp = log2(temp1)
-    Reg::Log2(log2TempReg, temp1Reg, copyMask);
+    // tempReg <== log2Result = log2(tempReg)
+    Reg::Log2(tempReg, tempReg, copyMask);
 
-    // negLog2 = -log2Temp
-    Reg::Neg(negLog2Reg, log2TempReg, copyMask);
+    // negLog2Reg = -log2Result
+    Reg::Neg(negLog2Reg, tempReg, copyMask);
 
     // Check if log2Temp < -8.2f (near ±1 case)
-    Reg::Duplicate(oppositeXReg, ERFINV_LOG2_THRESHOLD, copyMask);
-    Reg::Compare<float, CMPMODE::LT>(nearOneMask, log2TempReg, oppositeXReg, copyMask);
-    Reg::Compare<float, CMPMODE::GE>(middleMask, log2TempReg, oppositeXReg, copyMask);
+    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, copyMask);
+    Reg::Compare<float, CMPMODE::LT>(nearOneMask, tempReg, constTempReg, copyMask);
+    Reg::Compare<float, CMPMODE::GE>(middleMask, tempReg, constTempReg, copyMask);
 
     // Compute near-±1 approximation
-    ErfinvComputeNearOne(nearOneResult, negLog2Reg, srcReg, nearOneMask);
+    ErfinvComputeNearOne(nearOneResult, srcReg, negLog2Reg, tempReg, constTempReg, nearOneMask);
 
     // Compute middle range approximation
-    ErfinvComputeMiddle(middleResult, negLog2Reg, srcReg, middleMask);
+    ErfinvComputeMiddle(middleResult, srcReg, negLog2Reg, tempReg, middleMask);
 
     // Select result based on threshold
-    Reg::Select(tempDstReg, nearOneResult, middleResult, nearOneMask);
-    Reg::Select(dstReg, tempDstReg, dstReg, copyMask);
+    Reg::Select(tempReg, nearOneResult, middleResult, nearOneMask);
+    // Select result based on special cases
+    Reg::Select(dstReg, tempReg, dstReg, copyMask);
 }
 
 template <typename T, bool isReuseSource = false>
