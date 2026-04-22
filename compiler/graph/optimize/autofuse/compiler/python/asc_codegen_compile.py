@@ -1079,11 +1079,11 @@ def _build_conv_args(args_list, input_num, data_format):
             _inputs_.append(arg)
         _inputs_[-1]["param_name"] = "input" + str(i)
         shape = _inputs_[-1]["shape"]
-        ori_format = _inputs_[-1]["ori_format"]
+        src_format = _inputs_[-1]["format"]
         # 如果输入格式与目标格式不匹配，需要进行转换
-        if ori_format.upper() != data_format.upper():
+        if src_format.upper() != data_format.upper():
             # 根据 format 转换规则重排 shape 维度
-            new_shape = transfer_shape_between_formats(shape, ori_format, data_format)
+            new_shape = transfer_shape_between_formats(shape, src_format, data_format)
             _inputs_[-1]["shape"] = new_shape
             _inputs_[-1]["ori_shape"] = new_shape
         else:
