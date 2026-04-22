@@ -273,7 +273,6 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
 
   GELOGI("Init GeExecutor begin.");
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
-  OpTilingManager::GetInstance().LoadSo();
 
   const std::string path_base = GetModelPath();
   const Status init_hostcpu_engine_status = HostCpuEngine::GetInstance().Initialize(path_base);
@@ -289,9 +288,11 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   }
 
   GE_CHK_STATUS_RET_NOLOG(OpsKernelExecutorManager::GetInstance().Initialize(options));
-  InitOpsProtoManager();
+  // 先加载RT2的so
   gert::OppPackageUtils::LoadAllOppPackage();
-
+  OpTilingManager::GetInstance().LoadSo();
+  // 再加载RT1的so
+  InitOpsProtoManager();
   GE_CHK_STATUS_RET(HostMemManager::Instance().Initialize());
 
   const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};
