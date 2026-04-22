@@ -3578,11 +3578,15 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     tiling_func_.AddLine("}");
 
    // 生成顶层 4参 topn-aware GetTiling
+   tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
+                        " &tiling_data, int32_t tiling_case_id, "
+                        "int32_t *out_best_score, "
+                        "std::vector<CandidateSolution> *candidate_solutions);");
    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                         " &tiling_data, int32_t tiling_case_id, "
-                        "const std::map<std::string, std::string> &input_config, "
+                        "int32_t *out_best_score, "
                         "std::vector<CandidateSolution> *candidate_solutions) {");
-   tiling_func_.AddLine("  (void)input_config;");
+   tiling_func_.AddLine("  (void)out_best_score;");
    tiling_func_.AddLine("  auto *prev_candidate_solutions = g_topn_candidate_solutions;");
    tiling_func_.AddLine("  bool prev_enable_topn_search = g_enable_topn_search;");
    tiling_func_.AddLine("  g_topn_candidate_solutions = candidate_solutions;");

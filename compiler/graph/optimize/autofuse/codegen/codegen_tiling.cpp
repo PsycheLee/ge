@@ -1222,7 +1222,7 @@ void TilingLib::GenPgoProfiling(const ascir::FusedScheduledResult &fused_schedul
      << "workspace_size, uint32_t *blockDim, ResLimit *res_limit);"
      << std::endl;
   ss << "static AutofuseTilingWithConfigType autofuse_tiling_with_config_fn = "
-     << "reinterpret_cast<AutofuseTilingWithConfigType>(GetFunc(\"AutofuseTilingWithConfig\"));"
+     << "reinterpret_cast<AutofuseTilingWithConfigType>(GetFunc(\"AutofuseTilingWithConfigFile\"));"
      << std::endl;
   GenPgoStaticFunc(fused_schedule_result, ss);
 }
@@ -1378,14 +1378,14 @@ extern "C" int64_t GenCVFusionTilingKey(char* config_file, int aiv_num, int ub_s
   set_g_basen_basem_align(basen_basem_align);
   OP_LOGI(OP_NAME, "basen_basem_align=%d, basen_align=%d, set_g_basen_basem_align=%d",
           basen_basem_align, basen_align, get_g_basen_basem_align());
-  auto ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit, 0);
+  auto ret = AutofuseTilingWithConfigFile(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit, 0);
   if (ret == -1) {
     uint32_t basen_basem_align_tmp = (uint32_t)basen_basem_align;
     // ub_size必大于 basen_basem_align_tmp
     limit.ub_size = limit.ub_size - basen_basem_align_tmp * cube_output_type_size; // 元素个数 * type_size
     set_g_basen_basem_align(basen_align);
     OP_LOGI(OP_NAME, "set_g_basen_basem_align=%d, ub_size=%u", get_g_basen_basem_align(), ub_size);
-    ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit, 1);
+    ret = AutofuseTilingWithConfigFile(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit, 1);
     if (ret == -1) {
       return -1;
     } else {
@@ -1405,7 +1405,7 @@ extern "C" int GenTilingDataValueBlockDimAndWss(char* config_file, uint32_t aiv_
     ResLimit limit;
     limit.aiv_num = aiv_num;
     limit.ub_size = ub_size - 256;
-    auto ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, workspace_size, block_dim, &limit);
+    auto ret = AutofuseTilingWithConfigFile(config_file, &TilingDataValue, workspace_size, block_dim, &limit);
     if (ret == -1) {
         OP_LOGI(OP_NAME, "get_block_dim_and_wss return -1");
         return -1;
@@ -1864,45 +1864,27 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
                                             codegen::PgoShapeStringStream &pgo_shape_dim,
                                             const std::string &tiling, bool is_inductor_scene) const {
   std::stringstream ss;
+  const auto &shape_def = pgo_shape_dim.shape_dim_def.str();
+  const auto &shape_set = pgo_shape_dim.tiling_set_shape_dim.str();
 
-  if (is_inductor_scene) {
-    ss << "extern \"C\" int64_t AutofuseTilingWithConfig(";
-    ss << pgo_shape_dim.shape_dim_def.str();
-    ss << tiling << " *tiling, uint32_t *workspaceSize, uint32_t *blockDim,";
-    ss << " const std::map<std::string, std::string> &input_config, ";
-    ss << "std::vector<CandidateSolution> *enumerated_candidate_solutions, ";
-    ss << "ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)" << std::endl;
-  } else {
-    ss << "extern \"C\" int64_t AutofuseTilingWithConfig(const char *config_file, ";
-    ss << pgo_shape_dim.shape_dim_def.str();
-    ss << tiling << " *tiling, uint32_t *workspaceSize, uint32_t *blockDim,";
-    ss << " ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)" << std::endl;
-  }
+  // AutofuseTilingWithConfigFile: 接收 char* config_file（非 inductor 用）
+  ss << "extern \"C\" int64_t AutofuseTilingWithConfigFile(const char *config_file, ";
+  ss << shape_def << tiling << " *tiling, uint32_t *workspaceSize, uint32_t *blockDim,";
+  ss << " ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)" << std::endl;
   ss << "{" << std::endl;
-
   ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
-  ss << pgo_shape_dim.tiling_set_shape_dim.str();
+  ss << shape_set;
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
   ss << "  tiling->set_ub_size(limit->ub_size);" << std::endl;
   if (!ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
     if (enable_autofuse_pgo_) {
-      if (is_inductor_scene) {
-        ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, nullptr, enumerated_candidate_solutions)) {" << std::endl;
-        ss << "    return -1;" << std::endl;
-        ss << "  }" << std::endl;
-      } else {
-        ss << "  if (!PGOGetTilingKey(config_file, *tiling)) {" << std::endl;
-        ss << "    if (!optiling::GetTiling(*tiling, tiling_case_id)) {" << std::endl;
-        ss << "      return -1;" << std::endl;
-        ss << "    }" << std::endl;
-        ss << "  }" << std::endl;
-      }
+      ss << "  if (!PGOGetTilingKey(config_file, *tiling)) {" << std::endl;
+      ss << "    if (!optiling::GetTiling(*tiling, tiling_case_id)) {" << std::endl;
+      ss << "      return -1;" << std::endl;
+      ss << "    }" << std::endl;
+      ss << "  }" << std::endl;
     } else {
-      if (is_inductor_scene) {
-        ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, nullptr, enumerated_candidate_solutions)) {" << std::endl;
-      } else {
-        ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id)) {" << std::endl;
-      }
+      ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id)) {" << std::endl;
       ss << "    return -1;" << std::endl;
       ss << "  }" << std::endl;
     }
@@ -1910,11 +1892,30 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
     ss << "  using namespace optiling;" << std::endl;
   }
   ss << "  *workspaceSize = GetWorkspaceSize(*tiling);" << std::endl;
-  if (!is_inductor_scene) {
-    ss << "  *workspaceSize += 16 * 1024 * 1024;" << std::endl;
-  }
-  ss << std::endl;
+  ss << "  *workspaceSize += 16 * 1024 * 1024;" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
 
+  // AutofuseTilingWithConfig: 接收 input_config + candidates（inductor 用）
+  ss << "extern \"C\" int64_t AutofuseTilingWithConfig(";
+  ss << shape_def << tiling << " *tiling, uint32_t *workspaceSize, uint32_t *blockDim,";
+  ss << " const std::map<std::string, std::string> &input_config, ";
+  ss << "std::vector<CandidateSolution> *enumerated_candidate_solutions, ";
+  ss << "ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)" << std::endl;
+  ss << "{" << std::endl;
+  ss << " (void)input_config;" << std::endl;
+  ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
+  ss << shape_set;
+  ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
+  ss << "  tiling->set_ub_size(limit->ub_size);" << std::endl;
+  if (!ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
+    ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, nullptr, enumerated_candidate_solutions)) {" << std::endl;
+    ss << "    return -1;" << std::endl;
+    ss << "  }" << std::endl;
+    ss << "  *blockDim = tiling->get_block_dim();" << std::endl;
+    ss << "  using namespace optiling;" << std::endl;
+  }
+  ss << "  *workspaceSize = GetWorkspaceSize(*tiling);" << std::endl;
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
 
@@ -2877,7 +2878,7 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   }
   ss << "  ResLimit limit;" << std::endl << "  limit.aiv_num = parse->aiv_num;" << std::endl;
   ss << "  limit.ub_size = (uint32_t)parse->ub_size;" << std::endl;
-  ss << "  auto ret = AutofuseTilingWithConfig(config_file, ";
+  ss << "  auto ret = AutofuseTilingWithConfigFile(config_file, ";
   ss << shape_dim_param.str();
   ss << "tiling_data, &workspace_size, &block_dim, &limit);" << std::endl;
   ss << "  context->SetBlockDim(block_dim);" << std::endl;
