@@ -15,6 +15,7 @@
 #include "kernel_operator.h"
 using namespace AscendC;
 #include "utils.h"
+#include "igamma_cpu.h"
 
 template<class T>
 void GmToUbNormal(LocalTensor<T>& local, T* gm, uint32_t first_axis, uint32_t last_axis, uint32_t inputStride) 

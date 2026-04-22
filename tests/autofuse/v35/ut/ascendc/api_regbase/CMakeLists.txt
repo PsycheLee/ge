@@ -32,6 +32,7 @@ add_library(test_regbase_ascendc OBJECT
     ./test_modified_bessel_k0.cpp
     ./test_modified_bessel_k1.cpp
     ./test_erfinv.cpp
+    ./test_igamma.cpp
     )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
