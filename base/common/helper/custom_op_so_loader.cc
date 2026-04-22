@@ -10,6 +10,8 @@
 
 #include "common/helper/custom_op_so_loader.h"
 
+#include "operator_factory_impl.h"
+
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +24,7 @@
 #include "framework/common/debug/log.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
+#include "graph/operator_factory.h"
 
 /*
  * 文件职责：
@@ -191,6 +194,9 @@ Status CustomOpSoLoader::LoadCustomOpSoBins(const std::vector<OpSoBinPtr> &custo
 
 void CustomOpSoLoader::Cleanup() {
   std::lock_guard<std::mutex> lock(mutex_);
+  if (!loaded_states_.empty()) {
+    OperatorFactoryImpl::ReleaseRegInfo();
+  }
   for (const auto &loaded_state : loaded_states_) {
     if ((loaded_state.second.handle != nullptr) && (mmDlclose(loaded_state.second.handle) != 0)) {
       GELOGW("[CustomOpSoLoader] dlclose custom op so key[%s] failed, errmsg:%s",
