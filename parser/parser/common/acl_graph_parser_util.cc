@@ -175,6 +175,10 @@ static Status CheckOutNode(ge::OpDescPtr op_desc, int32_t index) {
 }
 
 domi::Status AclGraphParserUtil::LoadOpsProtoLib() {
+  // 先加载RT2的so
+  gert::OppPackageUtils::LoadAllOppPackage();
+  GELOGI("Load Ops proto v2 success.");
+  // 再加载RT1的so
   string opsproto_path;
   ge::Status ret = ge::TBEPluginLoader::GetOpsProtoPath(opsproto_path);
   if (ret != ge::SUCCESS) {
@@ -193,9 +197,6 @@ domi::Status AclGraphParserUtil::LoadOpsProtoLib() {
     return FAILED;
   }
   GELOGI("Load Ops proto v1 success.");
-
-  gert::OppPackageUtils::LoadAllOppPackage();
-  GELOGI("Load Ops proto v2 success.");
   return SUCCESS;
 }
 
