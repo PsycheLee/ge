@@ -310,7 +310,8 @@ class DecomposeGroupedConv(DecomposePass):
 - `run` 返回 `StatusLike`
 - `meet_requirements` 返回 `bool`
 - `patterns` 返回 `list[Pattern | Graph]`
-- `replacement` 返回 `Graph | None`
+- `replacement` 返回 `Graph`
+- 若希望跳过当前匹配，必须在 `meet_requirements` 返回 `False`，不支持通过 `replacement` 返回 `None` 表达“放弃替换”
 
 其中 `StatusLike` 在 Python 层统一转换为 GE `Status`。
 
@@ -934,11 +935,13 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
    - 调用 Python pass 实例的 `meet_requirements()` 方法
    - 返回是否满足条件
 
-3. **`call_replacement(instance_id: str, match_result_handle: int) -> object | None`**
+3. **`call_replacement(instance_id: str, match_result_handle: int) -> int`**
    - 由 C++ 侧 `PythonPatternFusionPassAdapter::Replacement()` 通过 bridge 回调
    - `match_result_handle` 同上
    - 调用 Python pass 实例的 `replacement()` 方法
-   - 返回 replacement Graph 对象或 `None`（表示失败）
+   - 要求 Python pass 必须返回 replacement Graph
+   - 若当前匹配不应继续，必须在 `meet_requirements()` 阶段返回 `False`
+   - `_bridge.py` 负责校验返回值类型，并将 Graph 所有权转交给 C++
 
 #### 8.13.2 所有权与生命周期约定
 

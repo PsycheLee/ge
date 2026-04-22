@@ -114,7 +114,7 @@ def call_meet_requirements(instance_id: str, match_result_handle: int) -> bool:
         match_result._invalidate()
 
 
-def call_replacement(instance_id: str, match_result_handle: int) -> Optional[int]:
+def call_replacement(instance_id: str, match_result_handle: int) -> int:
     holder = _get_holder(instance_id)
     match_result = borrow_match_result(match_result_handle)
     try:
@@ -122,10 +122,8 @@ def call_replacement(instance_id: str, match_result_handle: int) -> Optional[int
     finally:
         match_result._invalidate()
 
-    if replacement is None:
-        return None
     if not isinstance(replacement, Graph):
-        raise TypeError("PatternFusionPass.replacement must return ge.graph.Graph or None")
+        raise TypeError("PatternFusionPass.replacement must return ge.graph.Graph")
     return release_graph(replacement)
 
 

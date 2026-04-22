@@ -77,7 +77,7 @@ class PatternFusionPass(FusionBasePass):
     def meet_requirements(self, match_result: MatchResult) -> bool:
         return True
 
-    def replacement(self, match_result: MatchResult) -> Optional["Graph"]:
+    def replacement(self, match_result: MatchResult) -> "Graph":
         raise NotImplementedError("PatternFusionPass.replacement must be implemented")
 
 
