@@ -486,7 +486,7 @@ Status MixL2TaskBuilder::BuildMixL2Task(MixL2OpTask &task, SingleOpModelParam &p
   task.arg_size_ = kernel_def_arg_size + task.max_tiling_size_ + len;
   if (task.arg_size_ > 0UL) {
     task.host_args_.resize(task.arg_size_ / sizeof(uintptr_t));
-    GE_CHK_RT_RET(ge::AclrtMalloc(reinterpret_cast<void **>(&task.device_args_), task.arg_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(ge::AclrtMalloc(&task.device_args_, task.arg_size_, ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16));
   }
 
   // Init Mode addr

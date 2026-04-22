@@ -149,7 +149,7 @@ Status OpdebugRegister::MallocMemForOpdebug() {
 
   const uint64_t debug_addrs_tmp = PtrToValue(op_debug_addr_);
   // For data dump, aicpu needs the pointer to pointer that save the real debug address.
-  rt_ret = ge::AclrtMalloc(reinterpret_cast<void **>(&p2p_debug_addr_), kDebugP2pSize, ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16);
+  rt_ret = ge::AclrtMalloc(&p2p_debug_addr_, kDebugP2pSize, ACL_MEM_TYPE_HIGH_BAND_WIDTH, GE_MODULE_NAME_U16);
   if (rt_ret != ACL_SUCCESS) {
     GELOGE(RT_FAILED, "[Call][aclrtMalloc]Failed, ret %d", rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "Call aclrtMalloc failed, ret %d", rt_ret);
