@@ -164,6 +164,28 @@ void DumpPlatformInfos(gert::OpCompileContext *ctx) {
             << ", ai_core_num: " << optional_infos.GetAICoreNum() << std::endl;
 }
 
+void DumpShape(const char *tag, const ge::Shape &shape) {
+  std::cout << __FILE__ << ":" << __LINE__ << " " << tag << " dim_num: " << shape.GetDimNum() << ", dims: [";
+  const auto dims = shape.GetDims();
+  for (size_t i = 0; i < dims.size(); ++i) {
+    if (i != 0U) {
+      std::cout << ", ";
+    }
+    std::cout << dims[i];
+  }
+  std::cout << "]" << std::endl;
+}
+
+void DumpCompileInputShape(gert::OpCompileContext *ctx, size_t ir_input) {
+  if (ctx == nullptr) {
+    std::cout << __FILE__ << ":" << __LINE__ << " skip GetShape because ctx is null" << std::endl;
+    return;
+  }
+  const auto shape = ctx->GetShape(ir_input);
+  const std::string tag = std::string("ctx->GetShape(") + std::to_string(ir_input) + ")";
+  DumpShape(tag.c_str(), shape);
+}
+
 std::string LoadTextFromFile(const std::string &filePath) {
   std::ifstream file(filePath, std::ios::in);
   if (!file) {
@@ -281,6 +303,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     DumpCompileOption(ctx, kCompileOptionJitCompile);
     DumpComputeNodeInfo(ctx);
     DumpPlatformInfos(ctx);
+    DumpCompileInputShape(ctx, 0);
+    DumpCompileInputShape(ctx, 1);
     const auto source_path = GetKernelSourcePath();
     const auto source = LoadTextFromFile(source_path);
     if (source.empty()) {
