@@ -39,6 +39,7 @@ class TestApiIgamma :public testing::Test {
         UbToGm(param.y, dstTensor, param.size);
     }
 
+    template <typename T>
     static void InvokeIgammacKernel(BinaryInputParam<T> &param) {
         TPipe tpipe;
         TBuf<TPosition::VECCALC> aBuf, xBuf, dstBuf;
