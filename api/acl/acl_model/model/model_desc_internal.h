@@ -20,6 +20,7 @@
 #include "common/dynamic_aipp.h"
 #include "mmpa/mmpa_api.h"
 #include "common/ge_common/ge_types.h"
+#include "types/tensor_desc_internal.h"
 
 struct aclmdlTensorDesc {
     aclmdlTensorDesc() : name(""), size(0U), format(ACL_FORMAT_UNDEFINED), dataType(ACL_DT_UNDEFINED) {}
