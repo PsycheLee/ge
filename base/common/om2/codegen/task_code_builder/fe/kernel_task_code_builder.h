@@ -107,6 +107,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   Status BuildOrderedArgValuesForAicore(const TaskSemanticContributeContext &context,
                                         ArgsFormatInfo &args_format_holder);
   Status BuildOrderedArgValuesForAicpu(const TaskSemanticContributeContext &context);
+  Status BuildOrderedArgValuesWithoutArgsFormat(const TaskSemanticContributeContext &context);
   Status BuildAicpuArgsSemantic(const TaskSemanticContributeContext &context);
   Status BuildAicpuExtInfoSemantic(const TaskSemanticContributeContext &context);
   Status BuildAddrGenInfoFromSemantic(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
@@ -128,7 +129,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
     int32_t &session_info_offset, const uint32_t num_inputs, const uint32_t num_outputs, const std::string &node_name,
     const bool all_shape);
   Status AppendDistributionForAicpu(const std::vector<Arg> &args_vars, std::vector<BodyItem> &items);
-  void AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset);
+  void AppendOrderedArgValueForCommon(const AddrSemantic &semantic, const uint64_t addr_offset);
  private:
   std::vector<RenderedAddrInfo> args_addr_nodes_;
   int32_t cust_value_var_index_;
