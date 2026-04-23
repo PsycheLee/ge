@@ -20,8 +20,6 @@ import argparse
 import subprocess
 import platform
 from typing import List
-from asc_op_compile_base.common.platform.platform_info import get_soc_spec
-
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 machine = platform.machine()
@@ -29,27 +27,11 @@ if not os.path.exists(ASCEND_PATH):
     ASCEND_PATH = os.getenv("ASCEND_HOME_PATH", ASCEND_PATH)
 
 
-class CompileError(Exception):
-    """编译失败异常"""
-    pass
-
-
 class ExtractError(Exception):
     """Extract host stub base exception."""
 
-
 class ArgumentError(ExtractError):
     """Argument error."""
-
-
-def str2bool(v):
-    v_lower = v.lower()
-    if v_lower in ['true', '1', 'yes', 'y']:
-        return True
-    elif v_lower in ['false', '0', 'no', 'n']:
-        return False
-    else:
-        raise ValueError(f"Invalid boolean value: '{v}'")
 
 
 def get_soc_type(args):
@@ -214,7 +196,7 @@ def try_static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
 
 
 def main(args):
-    print(args)
+    print("compile args:", args)
     src_directory = os.getcwd()
     print("current work dir: ", src_directory)
     print("temp dir: ", args.temp_dir)
@@ -227,13 +209,13 @@ def main(args):
     print("compile stage:", args.stage)
     if args.stage == 'host':
         compile_host_only(args, args.temp_dir)
-        return True
+        return
 
     if args.stage == 'device':
         if args.tiling_repr is not None:
             static_shape_kernel_proc(args, args.temp_dir, args.tiling_repr)
         host_obj_path = f"{args.host_files}.o"
-    else:
+    else: # all
         host_obj_path = compile_host_only(args, args.temp_dir)
 
     so_file = compile_kernel_and_target(args, host_obj_path, args.temp_dir)
@@ -251,8 +233,7 @@ def main(args):
     shutil.copy(so_file, dst_file)
     print(f'copy file {so_file} to {dst_dir_path}')
     os.chdir(src_directory)
-
-    return True
+    return
 
 def main_with_except(argv: List[str]):
     """Main process with except exceptions."""

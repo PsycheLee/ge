@@ -11,9 +11,7 @@
 # ----------------------------------------------------------------------------
 
 import os
-import sys
 import tempfile
-import subprocess
 import argparse
 from typing import List
 from autofuse import ascendc_compile
@@ -28,19 +26,6 @@ def str2bool(v):
         return False
     else:
         raise ValueError(f"Invalid boolean value: '{v}'")
-
-
-def parse_compile_adapter_args(argv):
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
-    parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
-    parser.add_argument('--output_path', default='', type=str, help='Output directory.')
-    parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
-    parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
-    parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
-    parser.add_argument('--compile_options', default='', type=str, help='Compile options of tiling and kernel.')
-    parser.add_argument('--host_files_path', default=None, type=str, help='Specify the directory of host outputs.')
-    return parser.parse_args(argv)
 
 
 def camel_to_snake(camel_str):
@@ -74,6 +59,19 @@ def gen_valid_name(t_name):
         ret_name = "t_" + ret_name
 
     return ret_name
+
+
+def parse_compile_args(argv):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
+    parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
+    parser.add_argument('--output_path', default='', type=str, help='Output directory.')
+    parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
+    parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
+    parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
+    parser.add_argument('--compile_options', default='', type=str, help='Compile options of tiling and kernel.')
+    parser.add_argument('--host_files_path', default=None, type=str, help='Specify the directory of host outputs.')
+    return parser.parse_args(argv)
 
 
 def generate_file(dst_dir, file_name, text):
@@ -125,7 +123,7 @@ def get_pgo_env_flag():
 
 
 def prepare_compile_context(argv: List[str], stage: str, tiling_repr=None):
-    args = parse_compile_adapter_args(argv)
+    args = parse_compile_args(argv)
     args.stage = stage
     args.tiling_repr = tiling_repr
     if stage == 'host' and not args.output_path:
