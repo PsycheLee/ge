@@ -60,12 +60,15 @@ class PatternFusionPass : public FusionBasePass {
    */
   virtual bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result);
 
+  virtual bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result, CustomPassContext &pass_context);
   /**
    * 定义替换结构，入参中传入的match_result可以用于获取输入shape，子类可对replacement进行shape推导或checksupport
    * @param match_result
    * @return
    */
-  virtual GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) = 0;
+  virtual GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result);
+
+  virtual GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result, CustomPassContext &pass_context);
 
  private:
   std::unique_ptr<PatternMatcherConfig> match_config_;
