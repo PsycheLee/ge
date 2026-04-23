@@ -2659,7 +2659,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine(TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults());
    tiling_head_.AddLine(TopnSolutionSelector::GenDeduplicateCandidateSolutions());
    tiling_head_.AddLine(TopnSolutionSelector::GenSelectTopnCandidateSolutions());
-   GE_ASSERT_SUCCESS(GenCollectDefaultCandidateSolution(), "Generate default candidate collection helper failed.");
+   if (!config_.enable_autofuse_pgo) {
+     GE_ASSERT_SUCCESS(GenCollectDefaultCandidateSolution(), "Generate default candidate collection helper failed.");
+   }
    // 支持二次Tiling：在第一个namespace optiling中extern声明全局变量（定义在GenTilingTail中）
    // PGO场景不需要此全局变量声明
    if (!config_.enable_autofuse_pgo) {
