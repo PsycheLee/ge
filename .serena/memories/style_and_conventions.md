@@ -1,0 +1,1 @@
+Follow AGENTS.md instructions: answer in Chinese, prefer minimal precise changes, match existing style, avoid speculative abstractions, and state assumptions explicitly. Code style follows Google open source conventions.

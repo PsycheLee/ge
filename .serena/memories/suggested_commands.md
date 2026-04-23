@@ -1,0 +1,1 @@
+Common commands: bash build.sh; bash build.sh --ge_compiler; bash build.sh --ge_executor; bash build.sh --dflow; bash build.sh -j16; bash build.sh --build_type=Debug; bash build_third_party.sh; use ge-dt-runner skill for GE UT/ST; optional cleanup rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/ (only when necessary).

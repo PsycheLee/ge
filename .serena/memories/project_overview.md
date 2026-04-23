@@ -1,0 +1,1 @@
+GE (Graph Engine) is Huawei CANN's graph compiler/executor for Ascend AI processors. Main areas: api/, base/, compiler/, runtime/, parser/, graph_metadef/, tests/, examples/. Build via bash build.sh with component flags like --ge_compiler/--ge_executor/--dflow. Requires Linux, GCC>=7.3, Python>=3.9, CMake>=3.16, CANN Toolkit and common third-party libs.

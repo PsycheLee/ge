@@ -1,0 +1,1 @@
+When finishing a task, verify only the requested scope, avoid unrelated cleanup/refactors, and use relevant build/test flow from build.sh or ge-dt-runner when code changes require validation. Load architecture docs only when triggered by directories/scenarios in AGENTS.md.
