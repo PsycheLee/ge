@@ -177,13 +177,18 @@ Status ProgramGenerator::GenerateLoadAndRunSource(Om2CodePrinter &code_printer) 
 Status ProgramGenerator::GenerateMakeFile(Om2CodePrinter &code_printer) {
   const std::string model_name = codegen_model_.model_name;
   const std::string lib_name = model_name + "_om2";
-  std::string cmakelists_content = R"(CANN_ROOT ?= $(ASCEND_HOME_PATH)
+  std::string cmakelists_content = R"OM2MK(CANN_ROOT ?= $(ASCEND_HOME_PATH)
 USE_STUB_LIB ?= 0
 
 CXX := g++
-TARGET := lib)" + lib_name + R"(.so
-SRC_FILES := )" + model_name + R"(_resources.cpp )" + model_name + R"(_kernel_reg.cpp )" + model_name +
-                                     R"(_load_and_run.cpp )" + model_name + R"(_args_manager.cpp
+TARGET := lib)OM2MK" + lib_name + R"OM2MK(.so
+SRC_FILES := )OM2MK" + model_name + R"OM2MK(_resources.cpp )OM2MK" + model_name + R"OM2MK(_kernel_reg.cpp )OM2MK" + model_name +
+                                     R"OM2MK(_load_and_run.cpp )OM2MK" + model_name + R"OM2MK(_args_manager.cpp
+
+$(info [OM2][Compile] CXX=$(CXX))
+$(info [OM2][Compile] CXX_PATH=$(shell command -v $(CXX) 2>/dev/null || true))
+$(info [OM2][Compile] CXX_VERSION=$(shell $(CXX) --version 2>/dev/null | head -n 1 || true))
+$(info [OM2][Compile] CXX_LIBSTDCXX=$(shell $(CXX) -print-file-name=libstdc++.so.6 2>/dev/null || true))
 
 CXXFLAGS := -std=c++17 -O2 -fPIC \
   -I$(CANN_ROOT)/include \
@@ -207,10 +212,11 @@ all: $(TARGET)
 
 $(TARGET): $(SRC_FILES)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+	@echo "[OM2][Compile] LINKED_LIBSTDCXX=$$(ldd $@ 2>/dev/null | grep 'libstdc++' || true)"
 
   clean:
 	rm -f $(TARGET)
-)";
+)OM2MK";
   code_printer.AddContent(GeneratedFileIndex::kCMakeListsFile, cmakelists_content + "\n");
   GELOGD("[OM2] Makefile code is generated.");
   return SUCCESS;
