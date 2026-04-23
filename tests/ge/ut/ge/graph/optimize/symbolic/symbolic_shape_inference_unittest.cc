@@ -4567,7 +4567,19 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Create FusedInferAttentionScore node with BSH_BNSD layout
   EsCTensorHolder *key_array[] = {key};
   EsCTensorHolder *value_array[] = {value};
-  auto fused_attention = EsFusedInferAttentionScore(query, key_array, 1, value_array, 1, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 8, 1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, true, 0, 0);
+  bool softmax_lse_flag = true;
+  auto fused_attention = EsFusedInferAttentionScore(
+      query, key_array, 1, value_array, 1, 
+      nullptr, nullptr, nullptr, nullptr,  // pse_shift, atten_mask, actual_seq_lengths, actual_seq_lengths_kv
+      nullptr, nullptr, nullptr, nullptr, nullptr,  // dequant_scale1, quant_scale1, dequant_scale2, quant_scale2, quant_offset2
+      nullptr, nullptr,  // antiquant_scale, antiquant_offset
+      nullptr, nullptr, nullptr,  // block_table, query_padding_size, kv_padding_size
+      nullptr, nullptr,  // key_antiquant_scale, key_antiquant_offset
+      nullptr, nullptr,  // value_antiquant_scale, value_antiquant_offset
+      nullptr, nullptr, nullptr,  // key_shared_prefix, value_shared_prefix, actual_shared_prefix_len
+      8, 1.0f, 0, 0, "BSH_BNSD",  // num_heads, scale, pre_tokens, next_tokens, input_layout
+      8, 0, 0, 128, 0,  // num_key_value_heads, sparse_mode, inner_precise, block_size, antiquant_mode
+      softmax_lse_flag, 0, 0);  // softmax_lse_flag, key_antiquant_mode, value_antiquant_mode
   
   // Set graph output
   ASSERT_EQ(EsSetGraphOutput(fused_attention.y, 0), 0);

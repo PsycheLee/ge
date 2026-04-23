@@ -9593,10 +9593,11 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
   // Create FusedInferAttentionScore node with BSH_BNSD layout
   std::vector<ge::es::EsTensorHolder> key_array = {key};
   std::vector<ge::es::EsTensorHolder> value_array = {value};
+  bool softmax_lse_flag = true;
   auto fused_attention =
       es::FusedInferAttentionScore(query, key_array, value_array, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                   nullptr, nullptr, static_cast<int64_t>(8), 1.0f, static_cast<int64_t>(0), static_cast<int64_t>(0), "BSH_BNSD", static_cast<int64_t>(8), static_cast<int64_t>(0), static_cast<int64_t>(0), static_cast<int64_t>(128), static_cast<int64_t>(0), true, static_cast<int64_t>(0), static_cast<int64_t>(0));
+                                   nullptr, nullptr, static_cast<int64_t>(8), 1.0f, static_cast<int64_t>(0), static_cast<int64_t>(0), "BSH_BNSD", static_cast<int64_t>(8), static_cast<int64_t>(0), static_cast<int64_t>(0), static_cast<int64_t>(128), static_cast<int64_t>(0), softmax_lse_flag, static_cast<int64_t>(0), static_cast<int64_t>(0));
 
   // Set graph output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.y, 0), 0);
