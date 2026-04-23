@@ -19,6 +19,15 @@ add_library(aihac_autofusion SHARED
 
 add_dependencies(aihac_autofusion metadef_graph_protos_obj)
 
+target_include_directories(aihac_autofusion BEFORE PRIVATE
+       ${AIR_CODE_DIR}/inc
+       ${AIR_CODE_DIR}/inc/graph_metadef
+       ${AIR_CODE_DIR}/inc/graph_metadef/graph
+       ${AIR_CODE_DIR}/inc/graph_metadef/external
+       ${AIR_CODE_DIR}/inc/graph_metadef/external/graph
+       ${AIR_CODE_DIR}/inc/graph_metadef/external/exe_graph
+)
+
 target_compile_definitions(aihac_autofusion PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
     google=ascend_private
@@ -67,7 +76,7 @@ if (ENABLE_OPEN_SRC)
                c_sec
                json
                aihac_symbolizer
-               aihac_codegen
+               aihac_codegen_toolkit
         )
 else ()
         target_link_libraries(aihac_autofusion PRIVATE
@@ -83,6 +92,6 @@ else ()
                c_sec
                json
                aihac_symbolizer
-               aihac_codegen
+               aihac_codegen_toolkit
         )
 endif ()

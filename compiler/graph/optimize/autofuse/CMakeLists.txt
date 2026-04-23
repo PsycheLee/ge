@@ -85,24 +85,28 @@ endif()
 
 
 link_directories(${ASCEND_ROOT}/lib64)
-# CANN autofuse ascendc_ir_core must come before GE metadef graph paths so that
-# bare includes like "attr_store.h" resolve to the af-namespace version in the package.
+# Keep the dedicated autofuse ascendc_ir directories ahead of GE metadef paths so
+# bare includes like "attr_store.h" resolve to the af-namespace package headers.
+# Keep generic "graph/..." lookups on GE metadef first under AUTOFUSE_USE_GE_METADEF.
 include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/graph_metadef/graph/ascendc_ir/ascendc_ir_core)
 include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/graph_metadef/graph/ascendc_ir)
-include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/graph_metadef/graph)
-include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/graph_metadef)
+include_directories(${ASCEND_INSTALL_PATH}/include/autofuse)
+include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/ascir)
+include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/ascir/meta)
+include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/ascir/utils)
 include_directories(${GE_METADEF_INC_DIR}/external)
 include_directories(${GE_METADEF_INC_DIR}/external/graph)
+include_directories(${GE_METADEF_INC_DIR})
 include_directories(${GE_METADEF_INC_DIR}/graph)
 include_directories(${GE_METADEF_INC_DIR}/graph/utils)
 include_directories(${GE_METADEF_DIR}/graph)
+include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/graph_metadef/graph)
+include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/graph_metadef)
 include_directories(${CODE_ROOT_DIR}/inc)
 include_directories(${AIR_CODE_DIR}/inc)
 include_directories(${ASCEND_ROOT}/include)
 include_directories(${ASCEND_INSTALL_PATH}/pkg_inc)
 include_directories(${ASCEND_INSTALL_PATH}/pkg_inc/base)
-include_directories(${ASCEND_INSTALL_PATH}/include/autofuse)
-include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/ascir)
 include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/common)
 include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/utils)
 
@@ -129,6 +133,10 @@ endif ()
 add_library(depends INTERFACE)
 target_link_directories(depends INTERFACE
     ${ASCEND_ROOT}/x86_64-linux/devlib)
+
+add_library(aihac_codegen_toolkit SHARED IMPORTED)
+set_target_properties(aihac_codegen_toolkit PROPERTIES
+    IMPORTED_LOCATION "${ASCEND_INSTALL_PATH}/lib64/libaihac_codegen.so")
 
 if (DEFINED RUN_TEST)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fprofile-arcs -ftest-coverage")

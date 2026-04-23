@@ -8,11 +8,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef AUTOFUSE_CG_UTILS_H
-#define AUTOFUSE_CG_UTILS_H
+#ifndef GE_GRAPH_METADEF_GRAPH_UTILS_CG_UTILS_H_
+#define GE_GRAPH_METADEF_GRAPH_UTILS_CG_UTILS_H_
 
 // ascir/cg 定义属于 graph-autofusion 仓 namespace af::ascir::cg，GE 通过 using 引入
-#include "autofuse/graph_metadef/graph/utils/cg_utils.h"
+#include "autofuse/ascir/utils/cg_utils.h"
 
 namespace ge {
 namespace ascir {
@@ -28,4 +28,4 @@ namespace cg = af::ascir::cg;
 }  // namespace ascir
 }  // namespace ge
 
-#endif  // AUTOFUSE_CG_UTILS_H
+#endif  // GE_GRAPH_METADEF_GRAPH_UTILS_CG_UTILS_H_
