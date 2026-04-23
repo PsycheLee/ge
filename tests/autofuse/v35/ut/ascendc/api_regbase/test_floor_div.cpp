@@ -14,7 +14,7 @@
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
 #include "test_api_utils.h"
-#include "floor_div.h"
+#include "compiler/graph/optimize/autofuse/v35/ascendc/api_regbase/floor_div.h"
 
 using namespace AscendC;
 
