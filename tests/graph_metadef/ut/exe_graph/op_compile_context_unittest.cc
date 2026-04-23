@@ -10,8 +10,10 @@
 
 #include <gtest/gtest.h>
 #include "exe_graph/runtime/op_compile_context.h"
+#include "lowering/kernel_run_context_builder.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
+#include "graph/op_desc.h"
 #include "platform/platform_infos_def.h"
 
 namespace {
@@ -20,6 +22,12 @@ const char *kTestOptionValue1 = "test_value_1";
 const char *kTestOptionKey2 = "test.option.key2";
 const char *kTestOptionValue2 = "test_value_2";
 const char *kTestOptionKey3 = "test.option.key3";
+
+std::pair<void *, gert::Chain::Deleter> MakeOpDescInput(const ge::OpDescPtr &op_desc) {
+  return {new ge::OpDescPtr(op_desc), [](void *ptr) {
+    delete reinterpret_cast<ge::OpDescPtr *>(ptr);
+  }};
+}
 }  // namespace
 using namespace ge;
 namespace gert {
@@ -267,5 +275,39 @@ TEST_F(OpCompileContextUT, GetPlatformInfosVerifyOptionalInfos) {
 
   optional_infos.SetSocVersion("Ascend910B");
   optional_infos.SetAICoreNum(32);
+}
+
+TEST_F(OpCompileContextUT, GetOpDescPtrSuccess) {
+  auto op_desc = std::make_shared<ge::OpDesc>("test_compile", "AddCustom");
+  ASSERT_EQ(op_desc->AddInputDesc("x1",
+                                  ge::GeTensorDesc(ge::GeShape(std::vector<int64_t>({4, 4})),
+                                                   ge::FORMAT_ND,
+                                                   ge::DT_FLOAT16)),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(op_desc->AddInputDesc("x2",
+                                  ge::GeTensorDesc(ge::GeShape(std::vector<int64_t>({4, 4})),
+                                                   ge::FORMAT_ND,
+                                                   ge::DT_FLOAT16)),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(op_desc->AddOutputDesc("y",
+                                   ge::GeTensorDesc(ge::GeShape(std::vector<int64_t>({4, 4})),
+                                                    ge::FORMAT_ND,
+                                                    ge::DT_FLOAT16)),
+            ge::GRAPH_SUCCESS);
+
+  ge::graphStatus ret = ge::GRAPH_FAILED;
+  auto holder = KernelRunContextBuilder().Inputs({MakeOpDescInput(op_desc)}).Build(op_desc, ret);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  auto *context = reinterpret_cast<OpCompileContext *>(holder.GetKernelContext());
+  ASSERT_NE(context, nullptr);
+
+  const auto compile_op_desc = context->GetOpDescPtr();
+  ASSERT_NE(compile_op_desc, nullptr);
+  EXPECT_EQ(compile_op_desc, op_desc);
+  EXPECT_EQ(compile_op_desc->GetInputDesc(0).GetShape().GetDim(0), 4);
+  EXPECT_EQ(compile_op_desc->GetInputDesc(0).GetShape().GetDim(1), 4);
+  EXPECT_EQ(compile_op_desc->GetOutputDesc(0).GetShape().GetDim(0), 4);
+  EXPECT_EQ(compile_op_desc->GetOutputDesc(0).GetShape().GetDim(1), 4);
 }
 }  // namespace gert

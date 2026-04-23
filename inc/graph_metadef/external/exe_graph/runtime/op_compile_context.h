@@ -12,6 +12,7 @@
 #define CANN_GRAPH_ENGINE_OP_COMPILE_CONTEXT_H
 
 #include "exe_graph/runtime/extended_kernel_context.h"
+#include "graph/gnode.h"
 #include "platform/platform_infos_def.h"
 
 namespace gert {
@@ -20,6 +21,12 @@ class OpCompileContext : public ExtendedKernelContext {
  public:
   ge::graphStatus GetOption(const ge::AscendString &option_key, ge::AscendString &option) const;
   ge::graphStatus GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const;
+  ge::OpDescPtr GetOpDescPtr() const;
+
+ private:
+  enum class AdditionalInputIndex : uint32_t {
+    kOpDesc = 0,
+  };
 };
 
 }  // namespace gert

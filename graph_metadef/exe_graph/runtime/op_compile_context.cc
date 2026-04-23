@@ -25,4 +25,9 @@ ge::graphStatus OpCompileContext::GetPlatformInfos(fe::PlatFormInfos &platform_i
       fe::PlatformInfoManager::GeInstance().GetPlatformInfoWithOutSocVersion(platform_info, optional_infos);
   return res;
 }
+
+ge::OpDescPtr OpCompileContext::GetOpDescPtr() const {
+  const auto op_desc_holder = GetInputPointer<ge::OpDescPtr>(static_cast<uint32_t>(AdditionalInputIndex::kOpDesc));
+  return (op_desc_holder == nullptr) ? nullptr : *op_desc_holder;
+}
 }  // namespace gert
