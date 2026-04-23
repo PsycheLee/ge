@@ -408,6 +408,12 @@ ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::asci
     auto it = std::find_if(vectorized_strides.rbegin(), vectorized_strides.rend(), [](const ge::Expression &val) {
       return ge::SymbolicUtils::StaticCheckNe(val, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
     });
+    if (it != vectorized_strides.rend()) {
+      size_t axis_id = vectorized_strides.size() - 1 - std::distance(vectorized_strides.rbegin(), it);
+      cluster->meta_data_.last_stride_repeats.push_back(output->attr.repeats[axis_id]);
+    } else {
+      cluster->meta_data_.last_stride_repeats.push_back(ge::ops::Zero);
+    }
     if ((it != vectorized_strides.rend()) &&
         (ge::SymbolicUtils::StaticCheckNe(*it, ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
       GELOGD("The stride of the node[%s]'s tail axis is not 1, which is not supported in vf.", node->GetNamePtr());
@@ -701,6 +707,10 @@ bool VectorFuncPartitioner::CanMergeClusters(const Cluster &from, const Cluster 
   // 最大指令数30条
   if (from_meta.ins_num + to_meta.ins_num > kMaxInsNum) {
     GELOGD("the total ins num after fusion exceeds the threshold, skip to fuse [%zu] to [%zu].", from.Id(), to.Id());
+    return false;
+  }
+  // 尾轴大小需要相同
+  if (from_meta.last_stride_repeats != to_meta.last_stride_repeats) {
     return false;
   }
 
