@@ -111,7 +111,6 @@ template <typename T>
 __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calCount) {
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, vlSize));
-    uint32_t backCount = calCount;
 
     AscendC::Reg::RegTensor<T> srcReg, absXReg, smallDstReg, bigDstReg, dstReg;
     AscendC::Reg::MaskReg mask, branchMask;
