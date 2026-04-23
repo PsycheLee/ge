@@ -21,18 +21,35 @@ import subprocess
 import platform
 from typing import List
 from asc_op_compile_base.common.platform.platform_info import get_soc_spec
-from autofuse.compile_args import parse_ascendc_compile_args, str2bool, CompileError
+
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 machine = platform.machine()
 if not os.path.exists(ASCEND_PATH):
     ASCEND_PATH = os.getenv("ASCEND_HOME_PATH", ASCEND_PATH)
 
+
+class CompileError(Exception):
+    """编译失败异常"""
+    pass
+
+
 class ExtractError(Exception):
     """Extract host stub base exception."""
 
+
 class ArgumentError(ExtractError):
     """Argument error."""
+
+
+def str2bool(v):
+    v_lower = v.lower()
+    if v_lower in ['true', '1', 'yes', 'y']:
+        return True
+    elif v_lower in ['false', '0', 'no', 'n']:
+        return False
+    else:
+        raise ValueError(f"Invalid boolean value: '{v}'")
 
 
 def get_soc_type(args):
@@ -196,37 +213,34 @@ def try_static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
     return True
 
 
-def main(argv: List[str], temp_dir, compile_stage, tiling_repr):
-    print(argv)
-    args = parse_ascendc_compile_args(argv)
-    args.lib_type = str.upper(args.lib_type)
-
+def main(args):
+    print(args)
     src_directory = os.getcwd()
     print("current work dir: ", src_directory)
-    print("temp dir: ", temp_dir)
+    print("temp dir: ", args.temp_dir)
 
     # 切换到临时工作目录
-    os.chdir(temp_dir)
+    os.chdir(args.temp_dir)
     current_directory = os.getcwd()
     print("change work dir:", current_directory)
 
-    print("compile stage:", compile_stage)
-    if compile_stage == 'host':
-        compile_host_only(args, temp_dir)
+    print("compile stage:", args.stage)
+    if args.stage == 'host':
+        compile_host_only(args, args.temp_dir)
         return True
 
-    if compile_stage == 'device':
-        if tiling_repr is not None:
-            static_shape_kernel_proc(args, temp_dir, tiling_repr)
+    if args.stage == 'device':
+        if args.tiling_repr is not None:
+            static_shape_kernel_proc(args, args.temp_dir, args.tiling_repr)
         host_obj_path = f"{args.host_files}.o"
     else:
-        host_obj_path = compile_host_only(args, temp_dir)
+        host_obj_path = compile_host_only(args, args.temp_dir)
 
-    so_file = compile_kernel_and_target(args, host_obj_path, temp_dir)
-    if tiling_repr is None:
-        re_compile = try_static_shape_compile(args, temp_dir, so_file)
+    so_file = compile_kernel_and_target(args, host_obj_path, args.temp_dir)
+    if args.tiling_repr is None:
+        re_compile = try_static_shape_compile(args, args.temp_dir, so_file)
         if re_compile:
-            compile_kernel_and_target(args, host_obj_path, temp_dir)
+            compile_kernel_and_target(args, host_obj_path, args.temp_dir)
 
     # 拷贝so到目标目录
     dst_file = os.path.realpath(args.output_file)

@@ -14,10 +14,34 @@ import os
 import sys
 import tempfile
 import subprocess
+import argparse
 from typing import List
 from autofuse import ascendc_compile
-from autofuse.compile_args import parse_compile_adapter_args, str2bool
 import re
+
+
+def str2bool(v):
+    v_lower = v.lower()
+    if v_lower in ['true', '1', 'yes', 'y']:
+        return True
+    elif v_lower in ['false', '0', 'no', 'n']:
+        return False
+    else:
+        raise ValueError(f"Invalid boolean value: '{v}'")
+
+
+def parse_compile_adapter_args(argv):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
+    parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
+    parser.add_argument('--output_path', default='', type=str, help='Output directory.')
+    parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
+    parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
+    parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
+    parser.add_argument('--compile_options', default='', type=str, help='Compile options of tiling and kernel.')
+    parser.add_argument('--host_files_path', default=None, type=str, help='Specify the directory of host outputs.')
+    return parser.parse_args(argv)
+
 
 def camel_to_snake(camel_str):
     # 使用正则表达式匹配大写字母
@@ -100,8 +124,10 @@ def get_pgo_env_flag():
     return result.get('autofuse_enable_pgo', "false").lower() == 'true'
 
 
-def prepare_compile_context(argv: List[str], stage: str):
+def prepare_compile_context(argv: List[str], stage: str, tiling_repr=None):
     args = parse_compile_adapter_args(argv)
+    args.stage = stage
+    args.tiling_repr = tiling_repr
     if stage == 'host' and not args.output_path:
         raise ValueError("host_compile requires --output_path argument")
     if stage == 'device' and not args.host_files_path:
@@ -111,39 +137,40 @@ def prepare_compile_context(argv: List[str], stage: str):
     auto_cleanup = not args.output_path and not get_debug_flag() and stage != 'host'
 
     if auto_cleanup:
-        temp_dir = tempfile.TemporaryDirectory()
-        return args, temp_dir, True
-    temp_dir = args.output_path if args.output_path else tempfile.mkdtemp()
-    return args, temp_dir, False
+        temp_dir_ctx = tempfile.TemporaryDirectory()
+        args.temp_dir = temp_dir_ctx.name
+        return args, temp_dir_ctx, True
+    args.temp_dir = args.output_path if args.output_path else tempfile.mkdtemp()
+    return args, None, False
 
 
-def execute_compile(sources, args, temp_dir, stage, tiling_repr, argv: List[str]):
+def execute_compile(sources, args):
     tiling_def_file = "autofuse_tiling_data.h"
     base_host_file = args.graph_name + "_tiling_func.cpp"
     base_device_file = args.graph_name + "_op_kernel.cpp"
-    if stage in ['all', 'host']:
-        host_file_path = os.path.join(temp_dir, "host")
+    if args.stage in ['all', 'host']:
+        host_file_path = os.path.join(args.temp_dir, "host")
         generate_file(host_file_path, tiling_def_file, sources['tiling_struct_code'])
         generate_file(host_file_path, base_host_file, sources['host_impl_code'])
-        argv.extend(['--host_files', os.path.join(host_file_path, base_host_file)])
+        args.host_files = os.path.join(host_file_path, base_host_file)
     else:
-        argv.extend(['--host_files', os.path.join(args.host_files_path, "host", base_host_file)])
-    if stage in ['all', 'device']:
-        device_file_path = os.path.join(temp_dir, "device")
+        args.host_files = os.path.join(args.host_files_path, "host", base_host_file)
+    if args.stage in ['all', 'device']:
+        device_file_path = os.path.join(args.temp_dir, "device")
         generate_file(device_file_path, tiling_def_file, sources['tiling_struct_code'])
         generate_file(device_file_path, base_device_file, sources['kernel_impl_code'])
-        argv.extend(['--device_files', os.path.join(device_file_path, base_device_file)])
+        args.device_files = os.path.join(device_file_path, base_device_file)
 
-    ascendc_compile.main(argv, temp_dir, stage, tiling_repr)
-    return temp_dir
+    ascendc_compile.main(args)
+    return args.temp_dir
 
 
 def compile_core(sources, argv: List[str], stage='all', tiling_repr=None):
-    args, temp_dir, auto_cleanup = prepare_compile_context(argv, stage)
+    args, temp_dir_ctx, auto_cleanup = prepare_compile_context(argv, stage, tiling_repr)
     if not auto_cleanup:
-        return execute_compile(sources, args, temp_dir, stage, tiling_repr, argv)
-    with temp_dir:
-        return execute_compile(sources, args, temp_dir.name, stage, tiling_repr, argv)
+        return execute_compile(sources, args)
+    with temp_dir_ctx:
+        return execute_compile(sources, args)
 
 
 def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
