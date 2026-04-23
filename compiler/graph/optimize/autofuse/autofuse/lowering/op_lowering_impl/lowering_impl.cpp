@@ -545,7 +545,7 @@ bool CheckEndDimHasOne(const NodePtr &node) {
 
 graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expression> &x_dims,
                                      int64_t &split_dim, const InDataAnchorPtr &x_anchor) {
-  GELOGI("lowering split node %s as StridedSlices", node->GetName().c_str());
+  GELOGI("Start lowering split node %s as StridedSlices", node->GetName().c_str());
   vector<Expression> start;
   vector<Expression> stride;
   vector<Expression> size_splits;
@@ -566,10 +566,10 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
   string not_lowering_reason;
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     start[split_dim] = offset;
-    // LOWERING_WARN_RECORD_REASON 兼容
     auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
     if (!not_lowering_reason.empty()) {
-      GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
+      GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), not_lowering_reason,
+                                                      GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
       loop::StoreExtern(out_anchor);
       continue;
     }
@@ -593,17 +593,16 @@ bool InputIsConditionNode(const NodePtr &node) {
 }
 
 graphStatus LowerSplitToNormalSplit(const NodePtr &node, std::vector<ge::Expression> &x_dims, int64_t split_dim, const InDataAnchorPtr &x_anchor) {
-  GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
-  // TODO: LOWERING_WARN_RECORD_REASON
-  bool input_is_condition_node = InputIsConditionNode(node);
-  if ((input_is_condition_node)
-      || (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
-      || ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
-          && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput))) {
-    GELOGI("Skip lowering node %s(%s), as: Conditions: input_is_condition_node(%s); split node %s has output size %zu > %zu",
-           node->GetName().c_str(), node->GetType().c_str(), input_is_condition_node ? "true" : "false",
-           node->GetName().c_str(), node->GetAllOutDataAnchorsSize(), loop::StoreSplitOp::kSplitCanFuseMaxOutput);
-    return GRAPH_FAILED;
+  GELOGI("Start lowering split node %s as normal split.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(InputIsConditionNode(node), node, "Input is condition node.");
+  LOWERING_WARN_RECORD_REASON((node->GetAllOutDataAnchorsSize() < loop::StoreSplitOp::kSplitCanFuseMaxOutput),
+                              node, "Split node outdata anchors size exceed kSplitCanFuseMaxOutput %zu", loop::StoreSplitOp::kSplitCanFuseMaxOutput);
+  
+  if ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
+      && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput)) {
+    LOWERING_WARN_RECORD_REASON(false, node, "Split node meet (1) x_dims size is not 1,(2) end dim has one,"
+                                "(3) node outdata anchors size exceed kSplitCanLowerEndDimMaxOutput %zu",
+                                loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput);
   }
 
   vector<OutDataAnchorPtr> outputs;
@@ -1810,7 +1809,7 @@ REGISTER_LOWERING(Unsqueeze) {
   for (const auto vec_axe : vec_axes) {
     x = loop::Unsqueeze(x, vec_axe);
   }
-  loop::Store(node->GetOutDataAnchor(0), x);
+  loop::StoreReshape(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
 }
 
@@ -2061,7 +2060,7 @@ REGISTER_LOWERING(ExpandDims) {
   }
 
   x = loop::Unsqueeze(x, dim);
-  loop::Store(node->GetOutDataAnchor(0), x);
+  loop::StoreReshape(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
 }
 
