@@ -115,8 +115,8 @@ __simd_callee__ inline void ErfinvComputeMiddle(
     Reg::Mul(dstReg, tempReg, srcReg, mask);
 }
 
-// Handle special cases: NaN, Inf, |x| > 1, |x| == 1
-__simd_callee__ inline void ErfinvHandleSpecialCases(
+// Handle special cases: NaN, Inf, |x| > 1
+__simd_callee__ inline void ErfinvHandleNanCases(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& tempReg,
     Reg::RegTensor<float>& constTempReg, Reg::MaskReg& mask)
 {
@@ -133,13 +133,13 @@ __simd_callee__ inline void ErfinvHandleSpecialCases(
     // less than 1.0f
     Reg::Duplicate(constTempReg, 1.0f, mask);
     Reg::Abs(tempReg, srcReg, mask);
-    Reg::Compare<float, CMPMODE::LF>(notNanMask, tempReg, constTempReg, notNanMask);
+    Reg::Compare<float, CMPMODE::LE>(notNanMask, tempReg, constTempReg, notNanMask);
     // notNanMask: 合法输入的mask为1,不合法输入为0
     Reg::Duplicate(tempReg, (float&)FLOAT_NAN, mask);
     Reg::Select(dstReg, dstReg, tempReg, notNanMask);
-    Reg::And(mask, notNanMask, mask, mask);
 }
 
+// Handle special cases: |x| == 1
 __simd_callee__ inline void ErfinvHandleOneCases(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& tempReg,
     Reg::RegTensor<float>& constTempReg, Reg::MaskReg& mask)
@@ -148,57 +148,49 @@ __simd_callee__ inline void ErfinvHandleOneCases(
     // not equal 1.0f
     Reg::Duplicate(constTempReg, 1.0f, mask);
     Reg::Compare<float, CMPMODE::NE>(notOneMask, srcReg, constTempReg, mask);
-    Reg::Duplicate(tempReg, (float&)FLOAT_NAN, mask);
+    Reg::Duplicate(tempReg, INFINITY, mask);
     Reg::Select(dstReg, dstReg, tempReg, notOneMask);
-    Reg::And(mask, notOneMask, mask, mask);
     // not equal -1.0f
     Reg::Neg(constTempReg, constTempReg, mask);
     Reg::Compare<float, CMPMODE::NE>(notOneMask, srcReg, constTempReg, mask);
     Reg::Neg(tempReg, tempReg, mask);
     Reg::Select(dstReg, dstReg, tempReg, notOneMask);
-    Reg::And(mask, notOneMask, mask, mask);
 }
 
 // Core computation for erfinv
 __simd_callee__ inline void ErfinvCoreCompute(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
 {
-    Reg::RegTensor<float> tempReg, constTempReg, negLog2Reg;
-    Reg::RegTensor<float> nearOneResult, middleResult;
-    Reg::MaskReg nearOneMask, middleMask, copyMask;
-
-    // solve special cases
-    Reg::Move(copyMask, mask);
-    ErfinvHandleSpecialCases(dstReg, srcReg, tempReg, constTempReg, copyMask);
+    Reg::RegTensor<float> tempReg, constTempReg, Log2Reg, negLog2Reg, tempResultReg;
+    Reg::MaskReg thresholdMask;
 
     // tempReg <== -x
-    Reg::Neg(tempReg, srcReg, copyMask);
+    Reg::Neg(tempReg, srcReg, mask);
 
     // tempReg <== 1 + x * (-x) = 1 - x^2
-    Reg::Mul(tempReg, srcReg, tempReg, copyMask);
-    Reg::Adds(tempReg, tempReg, 1.0f, copyMask);
+    Reg::Mul(tempReg, srcReg, tempReg, mask);
+    Reg::Adds(tempReg, tempReg, 1.0f, mask);
 
     // tempReg <== log2Result = log2(tempReg)
-    Reg::Log2(tempReg, tempReg, copyMask);
+    Reg::Log2(Log2Reg, tempReg, mask);
 
     // negLog2Reg = -log2Result
-    Reg::Neg(negLog2Reg, tempReg, copyMask);
+    Reg::Neg(negLog2Reg, Log2Reg, mask);
 
     // Check if log2Temp < -8.2f (near ±1 case)
-    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, copyMask);
-    Reg::Compare<float, CMPMODE::LT>(nearOneMask, tempReg, constTempReg, copyMask);
-    Reg::Compare<float, CMPMODE::GE>(middleMask, tempReg, constTempReg, copyMask);
+    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
+    Reg::Compare<float, CMPMODE::LT>(thresholdMask, Log2Reg, constTempReg, mask);
+    ErfinvComputeNearOne(tempResultReg, srcReg, negLog2Reg, tempReg, constTempReg, thresholdMask);
+    Reg::Select(dstReg, tempResultReg, dstReg, thresholdMask);
+    // Check if log2Temp >= -8.2f (middle range case)
+    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
+    Reg::Compare<float, CMPMODE::GE>(thresholdMask, Log2Reg, constTempReg, mask);
+    ErfinvComputeMiddle(tempResultReg, srcReg, negLog2Reg, tempReg, thresholdMask);
+    Reg::Select(dstReg, tempResultReg, dstReg, thresholdMask);
 
-    // Compute near-±1 approximation
-    ErfinvComputeNearOne(nearOneResult, srcReg, negLog2Reg, tempReg, constTempReg, nearOneMask);
-
-    // Compute middle range approximation
-    ErfinvComputeMiddle(middleResult, srcReg, negLog2Reg, tempReg, middleMask);
-
-    // Select result based on threshold
-    Reg::Select(tempReg, nearOneResult, middleResult, nearOneMask);
-    // Select result based on special cases
-    Reg::Select(dstReg, tempReg, dstReg, copyMask);
+    // solve special cases
+    ErfinvHandleNanCases(dstReg, srcReg, tempReg, constTempReg, mask);
+    ErfinvHandleOneCases(dstReg, srcReg, tempReg, constTempReg, mask);
 }
 
 template <typename T, bool isReuseSource = false>
