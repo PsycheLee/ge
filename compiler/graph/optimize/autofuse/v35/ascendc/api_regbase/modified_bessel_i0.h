@@ -74,6 +74,9 @@ __simd_callee__ inline void ModifiedBesselI0BigCompute(AscendC::Reg::RegTensor<T
                                                     AscendC::Reg::MaskReg& branchMask) {
     // x_factor = 32/|x| - 2
     AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, factorReg;
+    AscendC::Reg::Duplicate(pReg, (T)0.0, branchMask);
+    AscendC::Reg::Duplicate(qReg, (T)0.0, branchMask);
+
     AscendC::Reg::Duplicate(xFactorReg, (T)32.0, branchMask);
     AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
@@ -95,7 +98,7 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, vlSize));
 
-    AscendC::Reg::RegTensor<T> srcReg, smallDstReg, bigDstReg, dstReg;
+    AscendC::Reg::RegTensor<T> srcReg, absXReg, smallDstReg, bigDstReg, dstReg;
     AscendC::Reg::MaskReg mask, branchMask;
     
     for (uint16_t i = 0U; i < repeatTime; ++i) {
