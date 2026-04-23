@@ -55,7 +55,7 @@ inline aclError AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
 }
 
 // Helper inline function for aclrtMallocForTaskScheduler with module ID
-inline aclError AclrtMallocForTaskScheduler(void **ptr, size_t size, rtMemType_t mem_type, uint16_t module_id) {
+inline aclError AclrtMallocForTaskScheduler(void **ptr, size_t size, aclrtMemMallocPolicy policy, uint16_t module_id) {
   *ptr = nullptr;
   aclrtMallocAttribute attr;
   attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
@@ -63,7 +63,6 @@ inline aclError AclrtMallocForTaskScheduler(void **ptr, size_t size, rtMemType_t
   aclrtMallocConfig cfg;
   cfg.attrs = &attr;
   cfg.numAttrs = 1;
-  const aclrtMemMallocPolicy policy = ConvertMemTypeToPolicy(mem_type);
   const aclError ret = aclrtMallocForTaskScheduler(ptr, size, policy, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
