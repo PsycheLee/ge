@@ -11,6 +11,7 @@
 # -----------------------------------------------------------------------------------------------------------
 
 import os
+import re
 import sys
 import shutil
 import tempfile
@@ -130,10 +131,8 @@ def ascendc_clean(temp_dir):
 
 def static_shape_kernel_proc(args: argparse.Namespace, temp_dir, tiling_repr=None):
     ascendc_clean(temp_dir)
-    import re
     base_device_files = os.path.basename(args.device_files)
     kernel_file = os.path.join(temp_dir, "device", base_device_files)
-    # 定义正则表达式模式
     pattern = re.compile(r'^extern\s+"C"\s+__global__\s+__aicore__\s+void\s+(\w+)\s*\(([^)]*)\)\s*{')
 
     with open(kernel_file, 'r') as f:
@@ -145,31 +144,32 @@ def static_shape_kernel_proc(args: argparse.Namespace, temp_dir, tiling_repr=Non
         if not match:
             result.append(line)
             continue
+
         func_name = match.group(1)
         params_str = match.group(2).strip()
         if not params_str:
             result.append(line)
             continue
+
         params = [p.strip() for p in params_str.split(',')]
         if not params or params[-1] != 'AutofuseTilingData t':
             result.append(line)
             continue
 
-        # 修改最后一个参数
+        # 匹配到 AutofuseTilingData t 参数的 kernel 函数，进行静态 shape 优化：
+        # 1. 将参数名 t 改为 param，避免与后续声明的 t 变量冲突
+        # 2. 在函数体内插入 t 变量声明，用于存储静态 tiling 数据
         params[-1] = 'AutofuseTilingData param'
         new_params = ', '.join(params)
-        new_line = f'extern "C" __global__ __aicore__ void {func_name}({new_params}) '
-        new_line += '{\n'
+        new_line = f'extern "C" __global__ __aicore__ void {func_name}({new_params}) {{\n'
         result.append(new_line)
-        # 插入新声明
         if tiling_repr is None:
             result.append('  const AutofuseTilingData t;\n')
         else:
-            result.append("  constexpr AutofuseTilingData t = %s;\n" % tiling_repr)
+            result.append(f'  constexpr AutofuseTilingData t = {tiling_repr};\n')
 
-        # 写入处理后的内容到新文件
-        with open(kernel_file, 'w') as f:
-            f.writelines(result)
+    with open(kernel_file, 'w') as f:
+        f.writelines(result)
 
 
 def try_static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
