@@ -203,6 +203,7 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &o
   auto attr = input_desc.GetAttrsGroup<SymbolicDescAttr>();
   // 1. 第一步，先从op上获取const值，调用op.GetConstInputData接口获取常量值
   // 2. 第一步失败，从当前的tensor_desc获取symbolic_value
+  GELOGE(1, "OP %s input %u flag %u.", op_desc->GetNamePtr(), idx, (size_t)is_data_dependency);
   if (is_data_dependency) {
     const auto index_name = op_desc->GetInputNameByIndex(static_cast<uint32_t>(idx));
     auto symbolic_shape = gert::SymbolShape();
