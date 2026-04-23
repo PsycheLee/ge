@@ -9,6 +9,8 @@
  */
 
 #include "attribute_group/attr_group_base.h"
+// AscTensorAttr/AscNodeAttr/AscGraphAttr/AutoFuseAttrs 属于 ascir，定义在 graph-autofusion 仓 namespace af 里
+#include "autofuse/graph_metadef/graph/attribute_group/attr_group_base.h"
 
 namespace ge {
 template<>
@@ -17,17 +19,17 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<AttrGroupsBase>(
 }
 
 template<>
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<AscTensorAttr>() {
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<af::AscTensorAttr>() {
   return reinterpret_cast<TypeId>(11);
 }
 
 template<>
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<AscNodeAttr>() {
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<af::AscNodeAttr>() {
   return reinterpret_cast<TypeId>(12);
 }
 
 template<>
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<AscGraphAttr>() {
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<af::AscGraphAttr>() {
   return reinterpret_cast<TypeId>(13);
 }
 
@@ -42,12 +44,12 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<ShapeEnvAttr>() 
 }
 
 template <>
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<AutoFuseAttrs>() {
-  return reinterpret_cast<TypeId>(16); // 16表示唯一ID
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<af::AutoFuseAttrs>() {
+  return reinterpret_cast<TypeId>(16);
 }
 
 template <>
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<AutoFuseGraphAttrs>() {
-  return reinterpret_cast<TypeId>(17); // 17表示唯一ID
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY TypeId GetTypeId<af::AutoFuseGraphAttrs>() {
+  return reinterpret_cast<TypeId>(17);
 }
 } // namespace ge
