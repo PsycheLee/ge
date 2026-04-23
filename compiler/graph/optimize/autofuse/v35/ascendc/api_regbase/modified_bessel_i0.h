@@ -48,12 +48,54 @@ constexpr float I0_B[25] = {
 };
 
 template <typename T>
+__simd_callee__ inline void ModifiedBesselI0SmallCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& smallDstReg,
+                                                    AscendC::Reg::MaskReg& branchMask) {
+    AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, factorReg;
+    AscendC::Reg::Duplicate(pReg, (T)0.0, branchMask);
+    AscendC::Reg::Duplicate(qReg, (T)0.0, branchMask);
+
+    // ===== Small branch: |x| <= 8.0 =====
+    // x_factor = |x|/2 - 2
+    AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
+    AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
+
+    AscendC::Reg::Duplicate(constReg, I0_A[0], branchMask);
+    mainIter<T, 30, 30, I0_A>(pReg, qReg, constReg, xFactorReg, branchMask);
+
+    // result_small *= exp(|x|)
+    AscendC::Reg::Exp(factorReg, absXReg, branchMask);
+    AscendC::Reg::Sub(smallDstReg, constReg, pReg, branchMask);
+    AscendC::Reg::Muls(smallDstReg, smallDstReg, (T)0.5, branchMask);
+    AscendC::Reg::Mul(smallDstReg, smallDstReg, factorReg, branchMask);
+}
+
+template <typename T>
+__simd_callee__ inline void ModifiedBesselI0BigCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& bigDstReg,
+                                                    AscendC::Reg::MaskReg& branchMask) {
+    // x_factor = 32/|x| - 2
+    AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, factorReg;
+    AscendC::Reg::Duplicate(xFactorReg, (T)32.0, branchMask);
+    AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
+    AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
+
+    AscendC::Reg::Duplicate(constReg, (T)I0_B[0], branchMask);
+    mainIter<T, 25, 25, I0_B>(pReg, qReg, constReg, xFactorReg, branchMask);
+
+    // result_small *= exp(|x|) / sqrt(abs(x))
+    AscendC::Reg::Exp(factorReg, absXReg, branchMask);
+    AscendC::Reg::Sub(bigDstReg, constReg, pReg, branchMask);
+    AscendC::Reg::Muls(bigDstReg, bigDstReg, (T)0.5, branchMask);
+    AscendC::Reg::Mul(bigDstReg, bigDstReg, factorReg, branchMask);
+    AscendC::Reg::Sqrt(factorReg, absXReg, branchMask);
+    AscendC::Reg::Div(bigDstReg, bigDstReg, factorReg, branchMask);
+}
+
+template <typename T>
 __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calCount) {
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, vlSize));
 
-    AscendC::Reg::RegTensor<T> srcReg, absXReg, factorReg, xFactorReg, constReg;
-    AscendC::Reg::RegTensor<T> pReg, qReg, smallDstReg, bigDstReg, dstReg;
+    AscendC::Reg::RegTensor<T> srcReg, smallDstReg, bigDstReg, dstReg;
     AscendC::Reg::MaskReg mask, branchMask;
     
     for (uint16_t i = 0U; i < repeatTime; ++i) {
@@ -62,41 +104,11 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
 
         AscendC::Reg::Abs(absXReg, srcReg, mask);
         AscendC::Reg::Compares<T, CMPMODE::LE>(branchMask, absXReg, (T)8.0, mask);
-        AscendC::Reg::Duplicate(pReg, (T)0.0, mask);
-        AscendC::Reg::Duplicate(qReg, (T)0.0, mask);
-
-        // ===== Small branch: |x| <= 8.0 =====
-        // x_factor = |x|/2 - 2
-        AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
-        AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
-
-        AscendC::Reg::Duplicate(constReg, I0_A[0], branchMask);
-        mainIter<T, 30, 30, I0_A>(pReg, qReg, constReg, xFactorReg, branchMask);
-
-        // result_small *= exp(|x|)
-        AscendC::Reg::Exp(factorReg, absXReg, branchMask);
-        AscendC::Reg::Sub(smallDstReg, constReg, pReg, branchMask);
-        AscendC::Reg::Muls(smallDstReg, smallDstReg, (T)0.5, branchMask);
-        AscendC::Reg::Mul(smallDstReg, smallDstReg, factorReg, branchMask);
+        ModifiedBesselI0SmallCompute<T>(absXReg, smallDstReg, branchMask);   
 
         // ===== Large branch: |x| > 8.0 =====
         AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, absXReg, (T)8.0, mask);
-
-        // x_factor = 32/|x| - 2
-        AscendC::Reg::Duplicate(xFactorReg, (T)32.0, branchMask);
-        AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
-        AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
-
-        AscendC::Reg::Duplicate(constReg, (T)I0_B[0], branchMask);
-        mainIter<T, 25, 25, I0_B>(pReg, qReg, constReg, xFactorReg, branchMask);
-
-        // result_small *= exp(|x|) / sqrt(abs(x))
-        AscendC::Reg::Exp(factorReg, absXReg, branchMask);
-        AscendC::Reg::Sub(bigDstReg, constReg, pReg, branchMask);
-        AscendC::Reg::Muls(bigDstReg, bigDstReg, (T)0.5, branchMask);
-        AscendC::Reg::Mul(bigDstReg, bigDstReg, factorReg, branchMask);
-        AscendC::Reg::Sqrt(factorReg, absXReg, branchMask);
-        AscendC::Reg::Div(bigDstReg, bigDstReg, factorReg, branchMask);
+        ModifiedBesselI0BigCompute<T>(absXReg, bigDstReg, branchMask);   
 
         AscendC::Reg::Select(dstReg, bigDstReg, smallDstReg, branchMask);
         // Store output
