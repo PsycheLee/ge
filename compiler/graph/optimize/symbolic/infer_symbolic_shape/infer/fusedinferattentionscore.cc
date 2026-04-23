@@ -76,44 +76,36 @@ ge::graphStatus GetQueryAndOutLayout(std::string &queryLayout, std::string &atte
   };
 
   const std::map<std::string, ParserLayout> LAYOUT_MAP = {
-    {kLayoutBSH,              {kLayoutBSH, kLayoutBSH}},
-    {kLayoutBSND,             {kLayoutBSND, kLayoutBSND}},
-    {kLayoutBNSD,             {kLayoutBNSD, kLayoutBNSD}},
-    {kLayoutTND,              {kLayoutTND, kLayoutTND}},
-    {kLayoutNTD,              {kLayoutNTD, kLayoutNTD}},
-    {kLayoutBNSDBSND,         {kLayoutBNSD, kLayoutBSND}},
-    {kLayoutBSHBNSD,          {kLayoutBSH, kLayoutBNSD}},
-    {kLayoutBSNDBSND,         {kLayoutBSND, kLayoutBSND}},
-    {kLayoutNTDTND,           {kLayoutNTD, kLayoutTND}},
-    {kLayoutBSHNBSD,          {kLayoutBSH, kLayoutNBSD}},
-    {kLayoutBSNDNBSD,         {kLayoutBSND, kLayoutNBSD}},
-    {kLayoutBNSDNBSD,         {kLayoutBNSD, kLayoutNBSD}},
-    {kLayoutTNT_NTD,          {kLayoutTND, kLayoutNTD}},
-    {kLayoutNSD,              {kLayoutNSD, kLayoutNSD}}
-  };
+      {kLayoutBSH, {kLayoutBSH, kLayoutBSH}},        {kLayoutBSND, {kLayoutBSND, kLayoutBSND}},
+      {kLayoutBNSD, {kLayoutBNSD, kLayoutBNSD}},     {kLayoutTND, {kLayoutTND, kLayoutTND}},
+      {kLayoutNTD, {kLayoutNTD, kLayoutNTD}},        {kLayoutBNSDBSND, {kLayoutBNSD, kLayoutBSND}},
+      {kLayoutBSHBNSD, {kLayoutBSH, kLayoutBNSD}},   {kLayoutBSNDBSND, {kLayoutBSND, kLayoutBSND}},
+      {kLayoutNTDTND, {kLayoutNTD, kLayoutTND}},     {kLayoutBSHNBSD, {kLayoutBSH, kLayoutNBSD}},
+      {kLayoutBSNDNBSD, {kLayoutBSND, kLayoutNBSD}}, {kLayoutBNSDNBSD, {kLayoutBNSD, kLayoutNBSD}},
+      {kLayoutTNT_NTD, {kLayoutTND, kLayoutNTD}},    {kLayoutNSD, {kLayoutNSD, kLayoutNSD}}};
 
   auto it = LAYOUT_MAP.find(inputLayout);
   if (it != LAYOUT_MAP.end()) {
     queryLayout = it->second.qLayout;
     attentionOutLayout = it->second.outLayout;
     if (queryShape->GetDimNum() != queryLayout.size()) {
-      GELOGE(GRAPH_FAILED, "Query shape dim num %d is not equal to layout dim num %d. node %s[%s] ",
-             queryShape->GetDimNum(), queryLayout.size(), context->GetNodeName(), context->GetNodeType());
+      GELOGE(GRAPH_FAILED, "Query shape dim num %d is not equal to layout dim num %d.", queryShape->GetDimNum(),
+             queryLayout.size());
       return ge::GRAPH_FAILED;
     }
   } else {
     GELOGE(GRAPH_FAILED,
            "Only support layout BSH, BSND, BNSD, TND, NTD, BNSD_BSND, BSH_BNSD, "
-           "BSND_BSND, NTD_TND, BSH_NBSD, BSND_NBSD, BNSD_NBSD, TND_NTD, NSD, but got %s. node %s[%s] ",
-           inputLayout.c_str(), context->GetNodeName(), context->GetNodeType());
+           "BSND_BSND, NTD_TND, BSH_NBSD, BSND_NBSD, BNSD_NBSD, TND_NTD, NSD, but got %s.",
+           inputLayout.c_str());
     return ge::GRAPH_FAILED;
   }
   return ge::GRAPH_SUCCESS;
 }
 
 // Get query dimensions for BSH, BSND, BNSD, NSD layouts
-ge::graphStatus GetQueryBSND(const gert::SymbolShape *queryShape, const std::string &queryLayout, 
-                            int64_t numHeads, FusedInferAttentionDims &dims) {
+ge::graphStatus GetQueryBSND(const gert::SymbolShape *queryShape, const std::string &queryLayout, int64_t numHeads,
+                             FusedInferAttentionDims &dims) {
   if (queryLayout == kLayoutBSH) {
     dims.shape_b = queryShape->GetDim(kZero);
     dims.shape_s1 = queryShape->GetDim(kOne);
@@ -135,15 +127,15 @@ ge::graphStatus GetQueryBSND(const gert::SymbolShape *queryShape, const std::str
     dims.shape_n1 = queryShape->GetDim(kZero);
     dims.shape_d1 = queryShape->GetDim(kTwo);
   } else {
-    GELOGE(GRAPH_FAILED, "Layout %s is not supported in GetQueryBSND function! node %s[%s] ", queryLayout.c_str(), context->GetNodeName(), context->GetNodeType());
+    GELOGE(GRAPH_FAILED, "Layout %s is not supported in GetQueryBSND function!", queryLayout.c_str());
     return ge::GRAPH_FAILED;
   }
   return ge::GRAPH_SUCCESS;
 }
 
 // Get query dimensions for TND, NTD layouts
-ge::graphStatus GetQueryTND(const gert::SymbolShape *queryShape, const std::string &queryLayout, 
-                           FusedInferAttentionDims &dims) {
+ge::graphStatus GetQueryTND(const gert::SymbolShape *queryShape, const std::string &queryLayout,
+                            FusedInferAttentionDims &dims) {
   if (queryLayout == kLayoutTND) {
     dims.shape_t = queryShape->GetDim(kZero);
     dims.shape_n1 = queryShape->GetDim(kOne);
@@ -163,7 +155,7 @@ ge::graphStatus GetQueryTND(const gert::SymbolShape *queryShape, const std::stri
 ge::graphStatus GetValueD(bool isPageAttention, Expression &valueD, const gert::SymbolShape *valueShape,
                           const gert::SymbolShape *queryShape, const std::string &queryLayout,
                           int64_t numKeyValueHeads) {
-  if (isPageAttention) { // PA场景
+  if (isPageAttention) {  // PA场景
     if (valueShape->GetDimNum() == 3) {
       valueD = valueShape->GetDim(kTwo) / Symbol(numKeyValueHeads);
     } else if (valueShape->GetDimNum() == 4) {
@@ -171,14 +163,14 @@ ge::graphStatus GetValueD(bool isPageAttention, Expression &valueD, const gert::
     } else if (valueShape->GetDimNum() == 5) {
       valueD = valueShape->GetDim(kTwo) * valueShape->GetDim(kFour);
     } else {
-      GELOGE(GRAPH_FAILED, "when Page Attention enabled, value's dim should be 3/4/5, but got %zu. node %s[%s] ",
-             valueShape->GetDimNum(), context->GetNodeName(), context->GetNodeType());
+      GELOGE(GRAPH_FAILED, "when Page Attention enabled, value's dim should be 3/4/5, but got %zu.",
+             valueShape->GetDimNum());
       return ge::GRAPH_FAILED;
     }
-  } else { // 非PA场景
+  } else {  // 非PA场景
     if (valueShape->GetDimNum() != queryShape->GetDimNum()) {
-      GELOGE(GRAPH_FAILED, "Value shape dim num %d is not equal to query shape dim num %d. node %s[%s] ",
-             valueShape->GetDimNum(), queryShape->GetDimNum(), context->GetNodeName(), context->GetNodeType());
+      GELOGE(GRAPH_FAILED, "Value shape dim num %d is not equal to query shape dim num %d.", valueShape->GetDimNum(),
+             queryShape->GetDimNum());
       return ge::GRAPH_FAILED;
     }
 
@@ -194,20 +186,17 @@ ge::graphStatus GetValueD(bool isPageAttention, Expression &valueD, const gert::
 }
 
 // Infer attention output shape
-ge::graphStatus InferAttentionOutShape(std::string attentionOutLayout, 
-                                      gert::SymbolShape *attentionOutShape, 
-                                      const gert::SymbolShape *queryShape, 
-                                      const gert::SymbolShape *valueShape, 
-                                      const std::string &queryLayout, 
-                                      int64_t numHeads, Expression valueD) {
+ge::graphStatus InferAttentionOutShape(std::string attentionOutLayout, gert::SymbolShape *attentionOutShape,
+                                       const gert::SymbolShape *queryShape, const std::string &queryLayout,
+                                       int64_t numHeads, Expression valueD) {
   FusedInferAttentionDims dims;
   attentionOutShape->Clear();
-  
+
   // Helper function to calculate output dimension
   auto calculateOutD = [&]() -> Expression {
     return (valueD == kSymbolZero || dims.shape_d1 == kSymbolZero) ? dims.shape_d1 : valueD;
   };
-  
+
   if (attentionOutLayout == kLayoutBSH) {
     GetQueryBSND(queryShape, queryLayout, numHeads, dims);
     Expression outH = Symbol(numHeads) * valueD;
@@ -243,16 +232,14 @@ ge::graphStatus InferAttentionOutShape(std::string attentionOutLayout,
 }
 
 // Infer softmax LSE output shape
-ge::graphStatus InferLseOutShape(const std::string &inputLayout, 
-                                gert::SymbolShape *softmaxLseShape, 
-                                const gert::SymbolShape *queryShape, 
-                                const std::string &queryLayout, 
-                                int64_t numHeads) {
+ge::graphStatus InferLseOutShape(const std::string &inputLayout, gert::SymbolShape *softmaxLseShape,
+                                 const gert::SymbolShape *queryShape, const std::string &queryLayout,
+                                 int64_t numHeads) {
   FusedInferAttentionDims dims;
   softmaxLseShape->Clear();
-  
-  if (inputLayout == kLayoutTND || inputLayout == kLayoutNTD ||
-      inputLayout == kLayoutTNT_NTD || inputLayout == kLayoutNTDTND) {
+
+  if (inputLayout == kLayoutTND || inputLayout == kLayoutNTD || inputLayout == kLayoutTNT_NTD ||
+      inputLayout == kLayoutNTDTND) {
     GetQueryTND(queryShape, queryLayout, dims);
     softmaxLseShape->MutableDims() = {dims.shape_t, dims.shape_n1, Symbol(1)};
   } else {
@@ -266,7 +253,7 @@ ge::graphStatus InferShape4FusedInferAttentionScore(gert::InferSymbolShapeContex
   // Get input symbol shapes
   auto query_shape = context->GetInputSymbolShape(kQueryIdx);
   GE_UNSUPPORTED_IF_NULL(query_shape);
-  
+
   // Get value shape (dynamic input)
   auto value_shape = context->GetDynamicInputSymbolShape(kValueIdx, kDynamicValueIdx);
   GE_UNSUPPORTED_IF_NULL(value_shape);
@@ -307,16 +294,17 @@ ge::graphStatus InferShape4FusedInferAttentionScore(gert::InferSymbolShapeContex
   // Get query and output layout
   std::string query_layout = kLayoutBSH;
   std::string attention_out_layout = kLayoutBSH;
-  GE_ASSERT_GRAPH_SUCCESS(GetQueryAndOutLayout(query_layout, attention_out_layout, std::string(input_layout_ptr), query_shape));
+  GE_ASSERT_GRAPH_SUCCESS(
+      GetQueryAndOutLayout(query_layout, attention_out_layout, std::string(input_layout_ptr), query_shape));
 
   // Calculate value depth dimension
   Expression value_d;
-  GE_ASSERT_GRAPH_SUCCESS(GetValueD(isPageAttention, value_d, value_shape, query_shape, query_layout, num_key_value_heads));
+  GE_ASSERT_GRAPH_SUCCESS(
+      GetValueD(isPageAttention, value_d, value_shape, query_shape, query_layout, num_key_value_heads));
 
   // Infer attention_out shape
-  GE_ASSERT_GRAPH_SUCCESS(InferAttentionOutShape(attention_out_layout, attention_out_shape, 
-                                                query_shape, value_shape, query_layout, 
-                                                num_heads, value_d));
+  GE_ASSERT_GRAPH_SUCCESS(
+      InferAttentionOutShape(attention_out_layout, attention_out_shape, query_shape, query_layout, num_heads, value_d));
 
   // Get softmax_lse_flag
   const bool *softmax_lse_ptr = attrs->GetAttrPointer<bool>(kSoftmaxLseFlagIdx);
@@ -324,8 +312,8 @@ ge::graphStatus InferShape4FusedInferAttentionScore(gert::InferSymbolShapeContex
 
   // Infer softmax_lse shape
   if (softmax_lse_flag) {
-    GE_ASSERT_GRAPH_SUCCESS(InferLseOutShape(std::string(input_layout_ptr), softmax_lse_shape, 
-                                            query_shape, query_layout, num_heads));
+    GE_ASSERT_GRAPH_SUCCESS(
+        InferLseOutShape(std::string(input_layout_ptr), softmax_lse_shape, query_shape, query_layout, num_heads));
   } else {
     softmax_lse_shape->Clear();
     softmax_lse_shape->AppendDim(Symbol(0));
