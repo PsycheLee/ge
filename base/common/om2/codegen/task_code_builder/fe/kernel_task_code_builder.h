@@ -63,6 +63,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   FunctionDef *BuildAssembleAicpuExtInfo() const;
   FunctionDef *BuildAssembleAicpuArgs() const;
   FunctionDef *BuildAicpuKernelTaskDistribute() const;
+  FunctionDef *BuildGetEventIdAddr() const;
   Status AppendAicpuArgsCode(Arg iow_addr, const VarRef &args_var, std::vector<BodyItem> &items);
   Status GenArgsCode();
   Status InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc,
