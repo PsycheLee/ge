@@ -253,6 +253,10 @@ ge::graphStatus InferShape4FusedInferAttentionScore(gert::InferSymbolShapeContex
   // Get input symbol shapes
   auto query_shape = context->GetInputSymbolShape(kQueryIdx);
   GE_UNSUPPORTED_IF_NULL(query_shape);
+  auto key_shape = context->GetInputSymbolShape(1);
+  GE_UNSUPPORTED_IF_NULL(key_shape);
+  auto value_shape = context->GetInputSymbolShape(2);
+  GE_UNSUPPORTED_IF_NULL(value_shape);
 
   // Get value shape (dynamic input)
   auto value_shape = context->GetDynamicInputSymbolShape(kValueIdx, kDynamicValueIdx);
