@@ -1261,12 +1261,3 @@ TEST_F(UtestFusionPassExecutor, PythonPassHolder_ReusedAcrossAdapters) {
 }
 } // namespace fusion
 } // namespace ge
-
-// CPython 内部分配器（_PyObject_Malloc / PyThread_allocate_lock）在 Py_Finalize()
-// 后仍有残余内存不被回收，这是 CPython 的已知行为，不是业务代码的泄漏。
-// 通过 LSan 抑制规则让 ut_fusion_pass_executor_utest 不因此失败。
-extern "C" const char *__lsan_default_suppressions() {
-  return "leak:_PyObject_Malloc\n"
-         "leak:PyThread_allocate_lock\n"
-         "leak:_PyObject_Realloc\n";
-}
