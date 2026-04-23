@@ -40,6 +40,9 @@ class OpsKernelInfoStore {
   // close opsKernelInfoStore
   virtual Status Finalize() = 0; /*lint -e148*/
 
+  // refresh opsKernelInfo, default empty implementation
+  virtual Status Refresh() { return SUCCESS; }
+
   virtual Status CreateSession(const std::map<std::string, std::string> &session_options) {
     (void)session_options;
     return SUCCESS;

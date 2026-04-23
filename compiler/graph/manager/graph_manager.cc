@@ -1314,6 +1314,13 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
   GE_CHECK_NOTNULL(graph_node->GetGraph());
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
   GE_CHECK_NOTNULL(compute_graph);
+
+  auto instance_ptr = GELib::GetInstance();
+  if (instance_ptr != nullptr) {
+    GE_CHK_STATUS_RET(instance_ptr->OpsKernelManagerObj().RefreshOpsKernelInfo(),
+                      "[Refresh][OpsKernelInfo] failed.");
+  }
+
   compute_graph->SetSessionID(session_id);
   GEEVENT("PreRun start: graph node size %zu, session id %lu, graph id %u, graph name %s.",
           compute_graph->GetDirectNodesSize(), session_id, compute_graph->GetGraphID(),
