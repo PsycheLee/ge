@@ -121,4 +121,26 @@ NodePtr SymbolicInferUtil::GetCondInput(const NodePtr &node) {
   return parent_input == nullptr ? cond_input : parent_input;
 }
 
+int64_t SymbolicInferUtil::NormalizeAxis(int64_t axis, int64_t dim_num) {
+  return axis >= 0 ? axis : axis + dim_num;
+}
+
+graphStatus SymbolicInferUtil::GetAxesFromTensor(const std::vector<Expression> *axes,
+                                                   std::vector<int64_t> &axes_vec) {
+  axes_vec.clear();
+  if (axes == nullptr) {
+    return GRAPH_SUCCESS;
+  }
+  axes_vec.reserve(axes->size());
+  for (size_t i = 0; i < axes->size(); i++) {
+    int64_t raw_axis;
+    if (!axes->at(i).GetConstValue<int64_t>(raw_axis)) {
+      GELOGW("GetAxesFromTensor failed, axis[%zu] is not const value", i);
+      return UNSUPPORTED;
+    }
+    axes_vec.push_back(raw_axis);
+  }
+  return GRAPH_SUCCESS;
+}
+
 }  // namespace ge

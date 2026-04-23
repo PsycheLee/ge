@@ -1,5 +1,5 @@
-  /**
- * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -13,13 +13,13 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/utils/type_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
+
 graphStatus ExpandShapeInference(const gert::SymbolShape *input_shape,
-                const gert::SymbolTensor *target_tensor, gert::SymbolShape *output_shape) {
+                                 const gert::SymbolTensor *target_tensor, gert::SymbolShape *output_shape) {
   size_t input_dim = input_shape->GetDimNum();
   auto target_dim = target_tensor->GetSymbolicValue()->size();
   auto diff = (target_dim > input_dim) ? (target_dim - input_dim) : (input_dim - target_dim);
@@ -93,7 +93,51 @@ graphStatus InferShape4Expand(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Expand).InferSymbolShape(InferShape4Expand);
+graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
+  auto in_shape = context->GetInputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
+  auto shape_tensor = context->GetInputSymbolTensor(1);
+  GE_UNSUPPORTED_IF_NULL(shape_tensor);
+  if (shape_tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
+    return UNSUPPORTED;
+  }
+  auto out_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_shape);
+
+  auto &shape_value = *shape_tensor->GetSymbolicValue();
+  size_t in_dim_num = in_shape->GetDimNum();
+  size_t out_dim_num = shape_value.size();
+  if (out_dim_num < in_dim_num) {
+    GELOGE(PARAM_INVALID, "BroadcastTo output dim num %zu is less than input dim num %zu", out_dim_num, in_dim_num);
+    return PARAM_INVALID;
+  }
+  size_t diff = out_dim_num - in_dim_num;
+  out_shape->Clear();
+  for (size_t i = 0; i < diff; ++i) {
+    out_shape->AppendDim(shape_value[i]);
+  }
+  for (size_t i = diff; i < out_dim_num; ++i) {
+    auto in_dim = in_shape->GetDim(i - diff);
+    auto out_dim = shape_value[i];
+    if (EXPECT_SYMBOL_EQ(in_dim, Symbol(1))) {
+      out_shape->AppendDim(out_dim);
+    } else if (EXPECT_SYMBOL_EQ(out_dim, Symbol(1))) {
+      out_shape->AppendDim(in_dim);
+    } else if (EXPECT_SYMBOL_EQ(in_dim, out_dim)) {
+      out_shape->AppendDim(out_dim);
+    } else {
+      GELOGE(PARAM_INVALID, "BroadcastTo failed, input dim %s and output dim %s cannot broadcast",
+             in_dim.Serialize().get(), out_dim.Serialize().get());
+      return PARAM_INVALID;
+    }
+  }
+  return GRAPH_SUCCESS;
 }
 
-}
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Expand).InferSymbolShape(InferShape4Expand);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BroadcastTo).InferSymbolShape(InferShape4BroadcastTo);
+
+}  // namespace
+}  // namespace ge

@@ -18,27 +18,13 @@
 namespace ge {
 namespace {
 
-/**
- * Pack算子 算子的符号化shape推导
- * 【算子功能】将一系列张量沿着一个制定的新维度堆叠起来生成一个新的张量
- * 【算子约束】
- *      1. 每个输入的轴数(或维度dim_num)相同
- *      2. 输入数必须等于设置在Attr中的N值
- *      3. 沿着制定维度拼接的轴数必须合法（在已有轴数范围内）
- *      举例：
- * 输入1=(3,8,10)，输入2=(3,8,10)，拼接轴=1，则上述输入的所有轴需要一致，且拼接轴范围在【-3，2】。输出=(3,2，8,10)
- * 【推导逻辑】
- *      1. 按照算子约束校验各个输入shape
- *      2. 以第一个输入的shape为基础，校验其他输入合法
- *      3. 设置拼接轴所在维度的值为输入个数（代表以该轴合并输入的所有张量）
- */
 graphStatus InferShape4Pack(gert::InferSymbolShapeContext *context) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  const auto *axis_ptr = attrs->GetAttrPointer<int64_t>(0);  // 拼接维度
+  const auto *axis_ptr = attrs->GetAttrPointer<int64_t>(0);
   GE_ASSERT_NOTNULL(axis_ptr);
   auto axis = *axis_ptr;
-  const auto *N = attrs->GetAttrPointer<int64_t>(1);  // 几个输入拼接
+  const auto *N = attrs->GetAttrPointer<int64_t>(1);
   GE_ASSERT_NOTNULL(N);
   const auto num = context->GetComputeNodeInputNum();
   GE_ASSERT(*N == static_cast<long int>(num) || *N == 1, "The N should be equal to input_size or default value 1.");
@@ -50,18 +36,14 @@ graphStatus InferShape4Pack(gert::InferSymbolShapeContext *context) {
   for (size_t relative_index = 1; relative_index < num; ++relative_index) {
     auto input_i_shape = context->GetInputSymbolShape(relative_index);
     GE_UNSUPPORTED_IF_NULL(input_i_shape);
-    // input shape i is not equal input shape 0
-    // 如果输入和输出(第一个输入)的维度不同，直接报错
     GE_ASSERT_TRUE(input_i_shape->GetDimNum() == fst_in_shape->GetDimNum(),
         "input_%d_dim_num(%d) != first_input_dim_num(%d)",
         relative_index, input_i_shape->GetDimNum(), fst_in_shape->GetDimNum());
-      // 若输入和输出的维度相同时，还需要校验轴的维数需要一致，否则没法拼接。
     for (size_t i = 0UL; i < input_i_shape->GetDimNum(); i++) {
       ASSERT_SYMBOL_EQ(input_i_shape->GetDim(i), fst_in_shape->GetDim(i));
     }
   }
   if (out_shape->IsScalar()) {
-    // scalar to shape[1]
     out_shape->AppendDim(Symbol(num));
     return GRAPH_SUCCESS;
   }
@@ -78,6 +60,41 @@ graphStatus InferShape4Pack(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus InferShape4Unpack(gert::InferSymbolShapeContext *context) {
+  auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+  const auto *num = attrs->GetAttrPointer<int64_t>(0);
+  GE_ASSERT_NOTNULL(num);
+  const auto *axis_ptr = attrs->GetAttrPointer<int64_t>(1);
+  GE_ASSERT_NOTNULL(axis_ptr);
+  if (!context->GetOutputSymbolShape(*num - 1) || context->GetOutputSymbolShape(*num)) {
+    GELOGE(PARAM_INVALID, "invalid num or out_shape_size");
+    return GRAPH_FAILED;
+  }
+  auto input_x_shape = context->GetInputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(input_x_shape);
+  size_t input_x_dim_size = input_x_shape->GetDimNum();
+  int64_t real_axis = SymbolicInferUtil::NormalizeAxis(*axis_ptr, static_cast<int64_t>(input_x_dim_size));
+  if (real_axis < 0 || real_axis >= static_cast<int64_t>(input_x_dim_size)) {
+    GELOGE(PARAM_INVALID, "invalid axis=%d  but input_x_shape is %d", *axis_ptr, input_x_shape);
+    return PARAM_INVALID;
+  }
+  for (size_t i = 0; i < static_cast<size_t>(*num); ++i) {
+    auto out_y_i_shape = context->GetOutputSymbolShape(i);
+    GE_ASSERT_NOTNULL(out_y_i_shape);
+    for (size_t j = 0; j < input_x_dim_size; ++j) {
+      if (static_cast<int64_t>(j) < real_axis) {
+        out_y_i_shape->AppendDim(input_x_shape->GetDim(j));
+      } else if (static_cast<int64_t>(j) > real_axis) {
+        out_y_i_shape->AppendDim(input_x_shape->GetDim(j));
+      }
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Pack).InferSymbolShape(InferShape4Pack);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Unpack).InferSymbolShape(InferShape4Unpack);
+
 }  // namespace
 }  // namespace ge

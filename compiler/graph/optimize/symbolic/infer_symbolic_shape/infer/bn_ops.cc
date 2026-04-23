@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+
 #include <cstdlib>
 #include "graph/compute_graph.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
@@ -16,6 +17,7 @@
 
 namespace ge {
 namespace {
+
 const size_t kFormatNHWCDimSize = 4U;
 const size_t kFormatNHWCCDimIdx = 3U;
 const size_t kFormatNCHWDimMinSize = 2U;
@@ -33,29 +35,29 @@ graphStatus GetOutputShapeFromOriginFormat(size_t dim_num, ge::Format origin_for
                                            gert::SymbolShape *sum_shape, gert::SymbolShape *squaresum_shape) {
   if (origin_format == FORMAT_NHWC) {
     GE_ASSERT(dim_num == kFormatNHWCDimSize, "Input x rank[%zu] can only support 4 when NHWC", dim_num);
-    sum_shape->AppendDim(x_shape->GetDim(kFormatNHWCCDimIdx));  // index of C is 3
+    sum_shape->AppendDim(x_shape->GetDim(kFormatNHWCCDimIdx));
     squaresum_shape->MutableDims() = sum_shape->GetDims();
   } else if (origin_format == FORMAT_NCHW) {
     GE_ASSERT(dim_num >= kFormatNCHWDimMinSize && dim_num <= kFormatNCHWDimMaxSize,
               "Input x rank[%zu] can only support 2 3 4 when NCHW", dim_num);
-    sum_shape->AppendDim(x_shape->GetDim(kFormatNCHWCDimIdx));  // index of C is 1
+    sum_shape->AppendDim(x_shape->GetDim(kFormatNCHWCDimIdx));
     squaresum_shape->MutableDims() = sum_shape->GetDims();
   } else if (origin_format == FORMAT_NDHWC) {
     GE_ASSERT(dim_num == kFormatNDHWCDimSize, "Input x rank[%zu] can only support 5 when NDHWC", dim_num);
-    sum_shape->AppendDim(x_shape->GetDim(kFormatNDHWCCDimIdx));  // index of C is 4
+    sum_shape->AppendDim(x_shape->GetDim(kFormatNDHWCCDimIdx));
     squaresum_shape->MutableDims() = sum_shape->GetDims();
   } else if (origin_format == FORMAT_NDC1HWC0) {
     GE_ASSERT(dim_num == kFormatNDC1HWC0DimSize, "Input x rank[%zu] can only support 6 when NDC1HWC0", dim_num);
     sum_shape->AppendDim(ge::kSymbolOne);
     sum_shape->AppendDim(ge::kSymbolOne);
-    sum_shape->AppendDim(x_shape->GetDim(kFormatNDC1HWC0C1DimIdx));  // index of C1 is 2
+    sum_shape->AppendDim(x_shape->GetDim(kFormatNDC1HWC0C1DimIdx));
     sum_shape->AppendDim(ge::kSymbolOne);
     sum_shape->AppendDim(ge::kSymbolOne);
-    sum_shape->AppendDim(x_shape->GetDim(kFormatNDC1HWC0C0DimIdx));  // index of C0 is 5
+    sum_shape->AppendDim(x_shape->GetDim(kFormatNDC1HWC0C0DimIdx));
     squaresum_shape->MutableDims() = sum_shape->GetDims();
   } else if (origin_format == FORMAT_NCDHW) {
     GE_ASSERT(dim_num == kFormatNCDHWDimSize, "Input x rank[%zu] can only support 5 when NCDHW", dim_num);
-    sum_shape->AppendDim(x_shape->GetDim(kFormatNCDHWCDimIdx));  // index of C is 1
+    sum_shape->AppendDim(x_shape->GetDim(kFormatNCDHWCDimIdx));
     squaresum_shape->MutableDims() = sum_shape->GetDims();
   } else {
     GELOGE(GRAPH_FAILED, "origin_format only support NCHW, NHWC, NDHWC, NCDHW, NDC1HWC0, current origin_format %d", origin_format);
@@ -81,6 +83,29 @@ graphStatus InferShape4BNTrainingReduce(gert::InferSymbolShapeContext *context) 
   return GetOutputShapeFromOriginFormat(dim_num, origin_format, x_shape, sum_shape, squaresum_shape);
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingReduce).InferSymbolShape(InferShape4BNTrainingReduce);
+graphStatus InferShape4BNTrainingUpdate(gert::InferSymbolShapeContext *context) {
+  auto x_shape = context->GetInputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
+  auto scale_shape = context->GetInputSymbolShape(3);
+  GE_UNSUPPORTED_IF_NULL(scale_shape);
+
+  constexpr size_t output_num = 5U;
+  for (size_t i = 0U; i < output_num; ++i) {
+    auto output_shape = context->GetOutputSymbolShape(i);
+    GE_ASSERT(output_shape != nullptr, "BNTrainingUpdate output shape is null, idx %zu", i);
+    if (i == 0U) {
+      *output_shape = *x_shape;
+    } else {
+      *output_shape = *scale_shape;
+    }
+  }
+
+  return ge::GRAPH_SUCCESS;
 }
-} // namespace ge
+
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingReduce).InferSymbolShape(InferShape4BNTrainingReduce);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingUpdate).InferSymbolShape(InferShape4BNTrainingUpdate);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingUpdateV3).InferSymbolShape(InferShape4BNTrainingUpdate);
+
+}  // namespace
+}  // namespace ge

@@ -140,6 +140,10 @@ class SymbolicInferUtil {
   static std::string DumpSymbolTensor(const gert::SymbolTensor &symbolic_tensor);
   static bool IsSupportCondNode(const NodePtr &node);
   static NodePtr GetCondInput(const NodePtr &node);
+
+  static int64_t NormalizeAxis(int64_t axis, int64_t dim_num);
+  static graphStatus GetAxesFromTensor(const std::vector<Expression> *axes,
+                                        std::vector<int64_t> &axes_vec);
 };
 }  // namespace ge
 

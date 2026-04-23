@@ -9,19 +9,52 @@
  */
 
 #include <cstdlib>
+#include "graph/compute_graph.h"
+#include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/compute_graph.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
-#include "exe_graph/runtime/infer_symbol_shape_context.h"
 
 namespace ge {
 namespace {
 
 constexpr size_t kMatmulDimNum = 2U;
+constexpr size_t kZero = 0U;
+constexpr size_t kOne = 1U;
 const size_t kBatchMatMulMaxDimNum = 8;
 const size_t kMatMulMIdx = 2;
 const size_t kMatMulNIdx = 1;
+
+graphStatus InferShape4MatMul(gert::InferSymbolShapeContext *context) {
+  auto in_shape1 = context->GetInputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(in_shape1);
+  auto in_shape2 = context->GetInputSymbolShape(1);
+  GE_UNSUPPORTED_IF_NULL(in_shape2);
+  auto out_shape = context->GetOutputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(out_shape);
+
+  auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+  const auto *transpose_a = attrs->GetAttrPointer<bool>(0);
+  GE_ASSERT_NOTNULL(transpose_a);
+  const auto *transpose_b = attrs->GetAttrPointer<bool>(1);
+  GE_ASSERT_NOTNULL(transpose_b);
+
+  GE_ASSERT_EQ(in_shape1->GetDimNum(), kMatmulDimNum);
+  GE_ASSERT_EQ(in_shape2->GetDimNum(), kMatmulDimNum);
+
+  size_t m_idx = *transpose_a ? kOne : kZero;
+  size_t k1_idx = *transpose_a ? kZero : kOne;
+  size_t k2_idx = *transpose_b ? kOne : kZero;
+  size_t n_idx = *transpose_b ? kZero : kOne;
+
+  ASSERT_SYMBOL_EQ(in_shape1->GetDim(k1_idx), in_shape2->GetDim(k2_idx));
+
+  out_shape->AppendDim(in_shape1->GetDim(m_idx));
+  out_shape->AppendDim(in_shape2->GetDim(n_idx));
+
+  return ge::GRAPH_SUCCESS;
+}
 
 void GetMatMulDim(size_t dim_num, bool adj, size_t &dim_m, size_t &dim_n) {
   if (!adj) {
@@ -34,7 +67,7 @@ void GetMatMulDim(size_t dim_num, bool adj, size_t &dim_m, size_t &dim_n) {
 }
 
 Status CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &shape_long,
-                      const gert::SymbolShape &shape_short) {
+                        const gert::SymbolShape &shape_short) {
   auto valid_offset = shape_long.GetDimNum() - shape_short.GetDimNum();
 
   for (size_t i = 0U; i < valid_offset; ++i) {
@@ -45,7 +78,6 @@ Status CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &s
   for (size_t i = valid_offset; i < shape_long.GetDimNum() - kMatmulDimNum; ++i) {
     const auto &dim_long = shape_long.GetDim(i);
     const auto &dim_short = shape_short.GetDim(i - valid_offset);
-    // 添加guard 如果dim_long和dim_short需要相等或者为1
     if (EXPECT_SYMBOL_EQ(dim_long, dim_short)) {
       auto dim_out = dim_long.IsConstExpr() ? dim_long : dim_short;
       out_shape->AppendDim(dim_out);
@@ -61,7 +93,7 @@ Status CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &s
   }
   return SUCCESS;
 }
-// todo tensorflow只有x1, x2, adj_x1, adj_x2四个入参，没有bias参数，因此暂不考虑
+
 graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   auto shape_x1 = context->GetInputSymbolShape(0);
   GE_UNSUPPORTED_IF_NULL(shape_x1);
@@ -105,7 +137,6 @@ graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   size_t idx_n;
   GetMatMulDim(shape_x2_new.GetDimNum(), *adj_x2, idx_k_b, idx_n);
 
-  // 添加guard idx_k_a和idx_k_b应相等
   ASSERT_SYMBOL_EQ(shape_x1_new.GetDim(idx_k_a), shape_x2_new.GetDim(idx_k_b));
   if (shape_x1_new.GetDimNum() > shape_x2_new.GetDimNum()) {
     GE_ASSERT_SUCCESS(CalBatchOutShape(shape_out, shape_x1_new, shape_x2_new));
@@ -118,6 +149,9 @@ graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   return GRAPH_SUCCESS;
 }
 
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(MatMul).InferSymbolShape(InferShape4MatMul);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(MatMulV2).InferSymbolShape(InferShape4MatMul);
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BatchMatMulV2).InferSymbolShape(InferShape4BatchMatMulV2);
+
 }  // namespace
 }  // namespace ge
