@@ -19,6 +19,14 @@
 # Auto-downloaded remote skills
 .claude/skills/_remote/
 
+# Local tool/cache directories
+.cache/
+.claude/
+.gitcode/
+.opencode/
+.serena/
+docs/superpowers/
+
 # IDE
 .vscode
 .idea
