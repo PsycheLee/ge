@@ -151,59 +151,46 @@ constexpr float COS_PI_DOWN = 1.57079637050628662109375;
 constexpr float COS_PI_RESDOWN_ADDS_NEG = -0.00000004371139000189375;
 
 template<typename T>
+__simd_callee__ inline void CommonCalInTri(
+    Reg::RegTensor<T>& dstReg, Reg::RegTensor<T>& x, Reg::RegTensor<T>& round,
+    Reg::RegTensor<T>& kpi, Reg::MaskReg mask)
+{
+    Reg::Mul(kpi, x, x, mask);
+    Reg::Muls(dstReg, round, POINT_FIVE, mask);
+    Reg::Truncate<float, RoundMode::CAST_FLOOR, Reg::MaskMergeMode::ZEROING>(dstReg, dstReg, mask);
+    Reg::Muls(dstReg, dstReg, M4_SCA, mask);
+    Reg::Muls(round, round, K2_SCA, mask);
+    Reg::Add(dstReg, dstReg, round, mask);
+    Reg::Adds(dstReg, dstReg, SCALAR_ONE, mask);
+    Reg::Muls(round, kpi, RES_MULTI_SCA, mask);
+    Reg::Adds(round, round, RES_ADDICT_UP, mask);
+    Reg::Mul(round, round, kpi, mask);
+    Reg::Adds(round, round, SEC_ADDS, mask);
+    Reg::Mul(round, round, kpi, mask);
+    Reg::Adds(round, round, THI_ADDS, mask);
+    Reg::Mul(round, round, kpi, mask);
+    Reg::Adds(round, round, SCALAR_ONE, mask);
+    Reg::Mul(round, round, x, mask);
+    Reg::Mul(dstReg, round, dstReg, mask);
+}
+
+template<typename T>
 __simd_callee__ inline void SinForAiryAi(
     Reg::RegTensor<T>& dstReg, Reg::RegTensor<T>& srcReg, Reg::RegTensor<T>& x,
     Reg::RegTensor<T>& round, Reg::RegTensor<T>& kpi, Reg::MaskReg mask)
 {
-    // normalized x to [-π/2, π/2] using x = x-round(x/π)*π
-    // k = round(x * invpi)
     Reg::Muls(round, srcReg, PI_FOR_X_TODIV, mask);
     Reg::Truncate<float, RoundMode::CAST_RINT, Reg::MaskMergeMode::ZEROING>(round, round, mask);
-    // x -= k * pi_0
     Reg::Muls(kpi, round, PI_0, mask);
     Reg::Sub(x, srcReg, kpi, mask);
-    // x -= k * pi_1
     Reg::Muls(kpi, round, KPI_FIRS_PI_MULS, mask);
     Reg::Sub(x, x, kpi, mask);
-    // x -= k * pi_2
     Reg::Muls(kpi, round, KPI_TWI_PI_MULS, mask);
     Reg::Sub(x, x, kpi, mask);
-    // x -= k * pi_3
     Reg::Muls(kpi, round, KPI_THIR_PI_MULS, mask);
     Reg::Sub(x, x, kpi, mask);
 
-    /*
-    sin(x) = (-1)^k*sin(x0)
-    Finally, use sin(x) = xP(x) to calculate sin(x).
-    P(x) = (((x^2 * R0 + R1) * x^2 + R2) * x^2 + R3) * x^2 + 1.0
-    */
-    // x^2 = mul(input_x, input_x)
-    Reg::Mul(kpi, x, x, mask);
-    // kover2
-    Reg::Muls(dstReg, round, POINT_FIVE, mask);
-    Reg::Truncate<float, RoundMode::CAST_FLOOR, Reg::MaskMergeMode::ZEROING>(dstReg, dstReg, mask);
-    // kover2floorm4
-    Reg::Muls(dstReg, dstReg, M4_SCA, mask);
-    // k2
-    Reg::Muls(round, round, K2_SCA, mask);
-    // sign
-    Reg::Add(dstReg, dstReg, round, mask);
-    Reg::Adds(dstReg, dstReg, SCALAR_ONE, mask);
-    // res_up = mul(x^2, 2.604926501e-6)
-    Reg::Muls(round, kpi, RES_MULTI_SCA, mask);
-    Reg::Adds(round, round, RES_ADDICT_UP, mask);
-    // res_up = mul(res_up, x^2)
-    Reg::Mul(round, round, kpi, mask);
-    Reg::Adds(round, round, SEC_ADDS, mask);
-    // res_up = mul(res_up, x^2)
-    Reg::Mul(round, round, kpi, mask);
-    Reg::Adds(round, round, THI_ADDS, mask);
-    // res_up = mul(res_up, x^2)
-    Reg::Mul(round, round, kpi, mask);
-    Reg::Adds(round, round, SCALAR_ONE, mask);
-    // res_up = mul(res_up, input_x)
-    Reg::Mul(round, round, x, mask);
-    Reg::Mul(dstReg, round, dstReg, mask);
+    CommonCalInTri<T>(dstReg, x, round, kpi, mask);
 }
 
 template<typename T>
@@ -211,89 +198,151 @@ __simd_callee__ inline void CosForAiryAi(
     Reg::RegTensor<T>& dstReg, Reg::RegTensor<T>& srcReg, Reg::RegTensor<T>& x,
     Reg::RegTensor<T>& round, Reg::RegTensor<T>& kpi, Reg::MaskReg mask)
 {
-    // k = round(x * invpi + 1/2)
     Reg::Muls(round, srcReg, PI_FOR_X_TODIV, mask);
     Reg::Adds(round, round, POINT_FIVE, mask);
-    // tie to even
     Reg::Truncate<float, RoundMode::CAST_RINT, Reg::MaskMergeMode::ZEROING>(round, round, mask);
-    // x -= k * pi_0
     Reg::Muls(kpi, round, PI_0, mask);
     Reg::Sub(x, srcReg, kpi, mask);
-
-    // x -= k * pi_1
     Reg::Muls(kpi, round, KPI_FIRS_PI_MULS, mask);
     Reg::Sub(x, x, kpi, mask);
-
-    // x = x + COS_PI_DOWN
     Reg::Adds(x, x, COS_PI_DOWN, mask);
-
-    // x -= k * pi_2
     Reg::Muls(kpi, round, KPI_TWI_PI_MULS, mask);
     Reg::Sub(x, x, kpi, mask);
-
-    // x -= k * pi_3
     Reg::Muls(kpi, round, KPI_THIR_PI_MULS, mask);
     Reg::Sub(x, x, kpi, mask);
-
-    // x -= k * pi_4
     Reg::Muls(kpi, round, COS_KPI_FOR_PI_MULS, mask);
     Reg::Sub(x, x, kpi, mask);
-
-    // x = x + COS_PI_RESDOWN_ADDS_NEG
     Reg::Adds(x, x, COS_PI_RESDOWN_ADDS_NEG, mask);
 
-    // x^2 = mul(input_x, input_x)
-    Reg::Mul(kpi, x, x, mask);
-    // kover2
-    Reg::Muls(dstReg, round, POINT_FIVE, mask);
-    Reg::Truncate<float, RoundMode::CAST_FLOOR, Reg::MaskMergeMode::ZEROING>(dstReg, dstReg, mask);
+    CommonCalInTri<T>(dstReg, x, round, kpi, mask);
 
-    // kover2floorm4
-    Reg::Muls(dstReg, dstReg, M4_SCA, mask);
-    // k2
-    Reg::Muls(round, round, K2_SCA, mask);
-    // sign
-    Reg::Add(dstReg, dstReg, round, mask);
-    Reg::Adds(dstReg, dstReg, SCALAR_ONE, mask);
-
-    // res_up = mul(x^2, 2.604926501e-6)
-    Reg::Muls(round, kpi, RES_MULTI_SCA, mask);
-    Reg::Adds(round, round, RES_ADDICT_UP, mask);
-    // res_up = mul(res_up, x^2)
-    Reg::Mul(round, round, kpi, mask);
-    Reg::Adds(round, round, SEC_ADDS, mask);
-    // res_up = mul(res_up, x^2)
-    Reg::Mul(round, round, kpi, mask);
-    Reg::Adds(round, round, THI_ADDS, mask);
-    // res_up = mul(res_up, x^2)
-    Reg::Mul(round, round, kpi, mask);
-    Reg::Adds(round, round, SCALAR_ONE, mask);
-    // sin(x) = xP(x)
-    Reg::Mul(round, round, x, mask);
-    Reg::Mul(dstReg, round, dstReg, mask);
     Reg::Mins(dstReg, dstReg, SCALAR_ONE, mask);
     Reg::Maxs(dstReg, dstReg, -SCALAR_ONE, mask);
 }
 
 template<typename T, int32_t iterationNum, int32_t factorLen, const float* factorList>
-__simd_callee__ inline void mainIterForAiryAi(Reg::RegTensor<T>& iterReg, Reg::RegTensor<T>& xReg, Reg::MaskReg& mask) {
-    
+__simd_callee__ inline void mainIterForAiryAi(
+    Reg::RegTensor<T>& iterReg, Reg::RegTensor<T>& xReg, Reg::MaskReg& mask)
+{    
     Reg::Mul(iterReg, iterReg, xReg, mask);
     Reg::Adds(iterReg, iterReg, (T)factorList[iterationNum], mask);
     if constexpr (iterationNum < factorLen - 1) {
-        mainIterForAiryAi<T, iterationNum+1, factorLen, factorList>(iterReg, xReg, mask);
+        mainIterForAiryAi<T, iterationNum + 1, factorLen, factorList>(iterReg, xReg, mask);
     }
 }
 
+template<typename T>
+__simd_callee__ inline void AiryAiNeg(
+    Reg::RegTensor<T>& srcReg, Reg::RegTensor<T>& constReg,
+    Reg::RegTensor<T>& tempRes, Reg::MaskReg& mask)
+{
+    Reg::RegTensor<T> z, z2, t, temp, tempX, afn, afd, agn, agd, sinT, cosT;
+    Reg::RegTensor<T> triX, triRound, triKpi;
+    Reg::Abs(temp, srcReg, mask);
+    Reg::Sqrt(tempX, temp, mask);
+    Reg::Mul(temp, temp, tempX, mask); //temp = (-x)^(3/2)
+    Reg::Move(z, temp, mask);
+    Reg::Move(t, temp, mask);
+    Reg::Duplicate(constReg, (T)1.5, mask);
+    Reg::Div(z, constReg, z, mask); // z = 1.5 * (-x)^(-3/2)
+    Reg::Mul(z2, z, z, mask); // z^2
+    Reg::Muls(t, t, (T)2.0, mask);
+    Reg::Duplicate(constReg, (T)3.0, mask);
+    Reg::Div(t, t, constReg, mask);
+    Reg::Adds(t, t, PI_OVER_4, mask); // t = 2/3 * (-x)^(3/2) + pi/4
+
+    Reg::Duplicate(afn, (T)0.0, mask);
+    mainIterForAiryAi<T, 0, 9, AFN>(afn, z2, mask);
+
+    Reg::Duplicate(afd, (T)0.0, mask);
+    mainIterForAiryAi<T, 0, 9, AFD>(afd, z2, mask);
+
+    Reg::Duplicate(agn, (T)0.0, mask);
+    mainIterForAiryAi<T, 0, 11, AGN>(agn, z2, mask);
+
+    Reg::Duplicate(agd, (T)0.0, mask);
+    mainIterForAiryAi<T, 0, 10, AGD>(agd, z2, mask);
+
+    Reg::Div(afn, afn, afd, mask);
+    Reg::Mul(afn, afn, z2, mask);
+    Reg::Adds(afn, afn, (T)1.0, mask);
+    
+    SinForAiryAi<T>(sinT, t, triX, triRound, triKpi, mask);
+    Reg::Mul(sinT, sinT, afn, mask);
+
+    Reg::Div(agn, agn, agd, mask);
+    Reg::Mul(agn, z, agn, mask);
+
+    CosForAiryAi<T>(cosT, t, triX, triRound, triKpi, mask);
+    Reg::Mul(cosT, cosT, agn, mask);
+
+    Reg::Sub(tempRes, sinT, cosT, mask);
+    Reg::Sqrt(tempX, tempX, mask);
+    Reg::Div(tempRes, tempRes, tempX, mask);
+    Reg::Muls(tempRes, tempRes, INV_SQRT_PI, mask);
+}
+
 template <typename T>
-__aicore__ inline void AiryAiImplVF(__ubuf__ T* dst,
-                                    __ubuf__ T* src, 
-                                    uint32_t calCount)
+__simd_callee__ inline void AiryAiMid(
+    Reg::RegTensor<T>& srcReg, Reg::RegTensor<T>& tempRes, Reg::MaskReg& mask)
+{
+    Reg::RegTensor<T> x3, fx, gx;
+    Reg::Move(x3, srcReg, mask);
+    Reg::Mul(x3, x3, srcReg, mask);
+    Reg::Mul(x3, x3, srcReg, mask);
+
+    Reg::Duplicate(fx, (T)0.0, mask);
+    mainIterForAiryAi<T, 0, 19, FX>(fx, x3, mask);
+
+    Reg::Duplicate(gx, (T)0.0, mask);
+    mainIterForAiryAi<T, 0, 19, GX>(gx, x3, mask);
+    Reg::Mul(gx, gx, srcReg, mask);
+
+    Reg::Muls(fx, fx, AIRY_AI_0, mask);
+    Reg::Muls(gx, gx, AIRY_AI_PRIME_0, mask);
+
+    Reg::Add(tempRes, fx, gx, mask);
+}
+
+template <typename T>
+__simd_callee__ inline void AiryAiPos(
+    Reg::RegTensor<T>& srcReg, Reg::RegTensor<T>& constReg,
+    Reg::RegTensor<T>& tempRes, Reg::MaskReg& mask)
+{
+    Reg::RegTensor<T> y, zeta, tempX, temp, an, af;
+    Reg::Abs(temp, srcReg, mask);
+    Reg::Sqrt(tempX, temp, mask); // tempX = x ^ (1/2)
+    Reg::Mul(zeta, tempX, srcReg, mask);
+    Reg::Muls(zeta, zeta, (T)2.0, mask);
+    Reg::Duplicate(constReg, (T)3.0, mask);
+    Reg::Div(zeta, zeta, constReg, mask);
+    Reg::Duplicate(constReg, (T)1.0, mask);
+    Reg::Div(y, constReg, zeta, mask);
+
+    Reg::Duplicate(an, (T)0.0, mask);
+    mainIterForAiryAi<T, 0, 8, AN>(an, y, mask);
+
+    Reg::Duplicate(af, (T)0.0, mask);
+    mainIterForAiryAi<T, 0, 8, AD>(af, y, mask);
+
+    Reg::Div(tempRes, an, af, mask);
+    Reg::Muls(tempRes, tempRes, INV_SQRT_PI, mask);
+
+    Reg::Sqrt(tempX, tempX, mask);
+    Reg::Exp(temp, zeta, mask);
+    Reg::Div(tempRes, tempRes, tempX, mask);
+    Reg::Div(tempRes, tempRes, temp, mask);
+    Reg::Duplicate(temp, (T)2.0, mask);
+    Reg::Div(tempRes, tempRes, temp, mask);
+}
+
+template <typename T>
+__aicore__ inline void AiryAiImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calCount)
 {
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(CeilDivision(calCount, vlSize));
 
-    Reg::RegTensor<T> srcReg, dstReg, constReg;
+    Reg::RegTensor<T> srcReg, dstReg, constReg, tempRes;
     
     Reg::MaskReg maskNeg, maskMid, maskPos, mask;
     maskNeg = Reg::CreateMask<uint8_t, Reg::MaskPattern::ALL>();
@@ -310,123 +359,32 @@ __aicore__ inline void AiryAiImplVF(__ubuf__ T* dst,
         Reg::Not(maskMid, maskMid, mask);
 
         //负半轴计算
-        {
-            Reg::RegTensor<T> z, z2, t, temp, tempX, afn, afd, agn, agd, sinT, cosT, tempRes;
-            Reg::RegTensor<T> triX, triRound, triKpi;
-            Reg::Abs(temp, srcReg, mask);
-            Reg::Sqrt(tempX, temp, mask);
-            Reg::Mul(temp, temp, tempX, mask); //temp = (-x)^(3/2)
-            Reg::Move(z, temp, mask);
-            Reg::Move(t, temp, mask);
-            Reg::Duplicate(constReg, (T)1.5, mask);
-            Reg::Div(z, constReg, z, mask); // z = 1.5 * (-x)^(-3/2)
-            Reg::Mul(z2, z, z, mask); // z^2
-            Reg::Muls(t, t, (T)2.0, mask);
-            Reg::Duplicate(constReg, (T)3.0, mask);
-            Reg::Div(t, t, constReg, mask);
-            Reg::Adds(t, t, PI_OVER_4, mask); // t = 2/3 * (-x)^(3/2) + pi/4
-
-            Reg::Duplicate(afn, (T)0.0, mask);
-            mainIterForAiryAi<T, 0, 9, AFN>(afn, z2, mask);
-
-            Reg::Duplicate(afd, (T)0.0, mask);
-            mainIterForAiryAi<T, 0, 9, AFD>(afd, z2, mask);
-
-            Reg::Duplicate(agn, (T)0.0, mask);
-            mainIterForAiryAi<T, 0, 11, AGN>(agn, z2, mask);
-
-            Reg::Duplicate(agd, (T)0.0, mask);
-            mainIterForAiryAi<T, 0, 10, AGD>(agd, z2, mask);
-
-            Reg::Div(afn, afn, afd, mask);
-            Reg::Mul(afn, afn, z2, mask);
-            Reg::Adds(afn, afn, (T)1.0, mask);
-            
-            SinForAiryAi<T>(sinT, t, triX, triRound, triKpi, mask);
-            Reg::Mul(sinT, sinT, afn, mask);
-
-            Reg::Div(agn, agn, agd, mask);
-            Reg::Mul(agn, z, agn, mask);
-
-            CosForAiryAi<T>(cosT, t, triX, triRound, triKpi, mask);
-            Reg::Mul(cosT, cosT, agn, mask);
-
-            Reg::Sub(tempRes, sinT, cosT, mask);
-            Reg::Sqrt(tempX, tempX, mask);
-            Reg::Div(tempRes, tempRes, tempX, mask);
-            Reg::Muls(tempRes, tempRes, INV_SQRT_PI, mask);
-
-            Reg::Select(dstReg, tempRes, dstReg, maskNeg);
-        }
+        AiryAiNeg<T>(srcReg, constReg, tempRes, mask);
+        Reg::Select(dstReg, tempRes, dstReg, maskNeg);
+        
 
         //中间区域计算
-        {
-            Reg::RegTensor<T> x3, fx, gx, tempRes;
-            Reg::Move(x3, srcReg, mask);
-            Reg::Mul(x3, x3, srcReg, mask);
-            Reg::Mul(x3, x3, srcReg, mask);
-
-            Reg::Duplicate(fx, (T)0.0, mask);
-            mainIterForAiryAi<T, 0, 19, FX>(fx, x3, mask);
-
-            Reg::Duplicate(gx, (T)0.0, mask);
-            mainIterForAiryAi<T, 0, 19, GX>(gx, x3, mask);
-            Reg::Mul(gx, gx, srcReg, mask);
-
-            Reg::Muls(fx, fx, AIRY_AI_0, mask);
-            Reg::Muls(gx, gx, AIRY_AI_PRIME_0, mask);
-
-            Reg::Add(tempRes, fx, gx, mask);
-
-            Reg::Select(dstReg, tempRes, dstReg, maskMid);
-        }
+        AiryAiMid<T>(srcReg, tempRes, mask);
+        Reg::Select(dstReg, tempRes, dstReg, maskMid);
+        
 
         //正半轴区域计算
-        {
-            Reg::RegTensor<T> y, zeta, tempX, temp, an, af, tempRes;
-            Reg::Abs(temp, srcReg, mask);
-            Reg::Sqrt(tempX, temp, mask); // tempX = x ^ (1/2)
-            Reg::Mul(zeta, tempX, srcReg, mask);
-            Reg::Muls(zeta, zeta, (T)2.0, mask);
-            Reg::Duplicate(constReg, (T)3.0, mask);
-            Reg::Div(zeta, zeta, constReg, mask);
-            Reg::Duplicate(constReg, (T)1.0, mask);
-            Reg::Div(y, constReg, zeta, mask);
-
-            Reg::Duplicate(an, (T)0.0, mask);
-            mainIterForAiryAi<T, 0, 8, AN>(an, y, mask);
-
-            Reg::Duplicate(af, (T)0.0, mask);
-            mainIterForAiryAi<T, 0, 8, AD>(af, y, mask);
-
-            Reg::Div(tempRes, an, af, mask);
-            Reg::Muls(tempRes, tempRes, INV_SQRT_PI, mask);
-
-            Reg::Sqrt(tempX, tempX, mask);
-            Reg::Exp(temp, zeta, mask);
-            Reg::Div(tempRes, tempRes, tempX, mask);
-            Reg::Div(tempRes, tempRes, temp, mask);
-            Reg::Duplicate(temp, (T)2.0, mask);
-            Reg::Div(tempRes, tempRes, temp, mask);
-
-            Reg::Select(dstReg, tempRes, dstReg, maskPos);
-        }
+        AiryAiPos<T>(srcReg, constReg, tempRes, mask);
+        Reg::Select(dstReg, tempRes, dstReg, maskPos);
 
         Reg::StoreAlign(dst + i * vlSize, dstReg, mask);
     }
 }
 
 template<typename T>
-__aicore__ inline void AiryAiExtend(const LocalTensor<T>& dstLocal,
-                                    const LocalTensor<T>& srcLocal,
-                                    const LocalTensor<uint8_t>& sharedTmpBuffer,
-                                    const uint32_t calCount)
+__aicore__ inline void AiryAiExtend(
+    const LocalTensor<T>& dstLocal, const LocalTensor<T>& srcLocal,
+    const LocalTensor<uint8_t>& sharedTmpBuffer, const uint32_t calCount)
 {
     static_assert(SupportType<T, float>(), "Current data type is not support on current device!");
     
-    VF_CALL<AiryAiImplVF<T>>((__ubuf__ T*)dstLocal.GetPhyAddr(),
-                             (__ubuf__ T*)srcLocal.GetPhyAddr(),
-                             calCount);
+    VF_CALL<AiryAiImplVF<T>>(
+        (__ubuf__ T*)dstLocal.GetPhyAddr(), (__ubuf__ T*)srcLocal.GetPhyAddr(), calCount);
 }
 
 #endif
