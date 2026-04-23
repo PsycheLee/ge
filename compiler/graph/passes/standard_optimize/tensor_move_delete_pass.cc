@@ -336,10 +336,11 @@ bool HasInplaceWriteFromInput(const NodePtr &node, const int32_t input_idx) {
  *        的语义和普通节点不同。
  *      - 旁路是 If / Case / While 等多分支控制流算子：是否真的会读 source 要到运行期才
  *        确定，"旁路先读完再让 TM 后继读"这个假设不一定成立。
- *   3. 旁路消费者的输出是源节点内存的别名（ref output）。
- *      这种情况下，源内存不仅被旁路消费者自己用，还会通过它的输出继续被它的下游节点使用。
- *      即使后面让旁路消费者等 TensorMove 的下游先读完再执行，也管不到别名被进一步传下去的
- *      那段生命周期；内存规划器照样可能提前回收源内存，旁路消费者的下游就会读到被覆盖的脏数据。
+ *   3. 旁路消费者是输出复用输入算子。
+ *      这种情况下，源内存不仅被旁路消费者自己用，还会通过它的输出继续被下游节点使用。
+ *      即使后面让旁路消费者等 TensorMove 的下游先读完再执行，也管不到输出复用输入关系
+ *      继续传下去的那段生命周期；内存规划器照样可能提前回收源内存，旁路消费者的下游
+ *      就会读到被覆盖的脏数据。
  *
  * @return true 结构上允许删；false 结构上不能删，外部已有的控制边也救不回来。
  */
@@ -365,7 +366,7 @@ bool IsSiblingConsumerDeletable(const NodePtr &tensor_move_node, const InDataAnc
 
   const auto sibling_input_idx = sibling_in_anchor->GetIdx();
   if (HasRefOutputFromInput(sibling_node, sibling_input_idx)) {
-    GELOGI("Sibling consumer %s(type %s) has ref output aliased from input %d (alias escapes to its "
+    GELOGI("Sibling consumer %s(type %s) reuses input %d on output (source memory reaches its "
            "downstream), keep tensor move %s.",
            sibling_node->GetName().c_str(), sibling_node->GetType().c_str(), sibling_input_idx,
            tensor_move_node->GetName().c_str());
@@ -419,6 +420,43 @@ bool HasDirectControlOrdering(const NodePtr &from, const NodePtr &to) {
   return from_out_ctrl->IsLinkedWith(to_in_ctrl);
 }
 
+bool IsReachableThroughDataOrControlEdges(const NodePtr &from, const NodePtr &to) {
+  if ((from == nullptr) || (to == nullptr)) {
+    return false;
+  }
+  if (from == to) {
+    return true;
+  }
+
+  std::queue<NodePtr> pending_nodes;
+  std::unordered_set<Node *> visited_nodes;
+  pending_nodes.push(from);
+  visited_nodes.emplace(from.get());
+  while (!pending_nodes.empty()) {
+    const auto cur_node = pending_nodes.front();
+    pending_nodes.pop();
+    for (const auto &out_node : cur_node->GetOutAllNodes()) {
+      if (out_node == nullptr) {
+        continue;
+      }
+      if (out_node == to) {
+        return true;
+      }
+      if (visited_nodes.emplace(out_node.get()).second) {
+        pending_nodes.push(out_node);
+      }
+    }
+  }
+  return false;
+}
+
+bool WouldCreateControlCycle(const NodePtr &from, const NodePtr &to) {
+  if ((from == nullptr) || (to == nullptr)) {
+    return false;
+  }
+  return IsReachableThroughDataOrControlEdges(to, from);
+}
+
 void AddPendingControlEdge(const NodePtr &from_node, const NodePtr &to_node, TensorMoveDeleteContext &ctx) {
   if ((from_node == nullptr) || (to_node == nullptr)) {
     GELOGW("Pending control edge has null endpoint, skip.");
@@ -449,6 +487,17 @@ bool TryHandleBasicMultiRefBranch(const NodePtr &tensor_move_node, const OutData
     sibling_in_anchors.emplace_back(peer_in_anchor);
   }
   if ((!tensor_move_is_direct_consumer) || sibling_in_anchors.empty()) {
+    // 当前规则只处理最基础的多消费者形态：
+    //   source -> sibling
+    //   source -> TensorMove -> tm_succ
+    //
+    // 如果 TensorMove 挂在输出复用输入算子后面：
+    //   source -> ref_op -> TensorMove
+    //   source -> sibling
+    // 那么 source 的直接消费者是 ref_op，不是 TensorMove。要删除 TensorMove，必须额外证明
+    // ref_op -> TensorMove 整条链透明、独占、同图，且不会把 source 内存生命周期继续传给
+    // 其他下游。
+    // 本 pass 不做这类生命周期分析，所以保守保留 TensorMove。
     GELOGI("Skip multi-consumer check: TM %s is not a direct consumer of %s out:%d, or has no sibling.",
            tensor_move_node->GetName().c_str(), out_data_anchor->GetOwnerNode()->GetName().c_str(),
            out_data_anchor->GetIdx());
@@ -499,6 +548,12 @@ bool TryHandleBasicMultiRefBranch(const NodePtr &tensor_move_node, const OutData
         return false;
       }
 
+      if (WouldCreateControlCycle(sibling_node, tensor_move_succ)) {
+        GELOGI("Keep TM %s: adding ctrl %s -> %s would create a cycle.",
+               tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
+               tensor_move_succ->GetName().c_str());
+        return false;
+      }
       AddPendingControlEdge(sibling_node, tensor_move_succ, ctx);
     }
   }

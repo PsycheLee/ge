@@ -200,6 +200,134 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromComputeNode_WithBasicMultiRefBra
 }
 
 /**
+ *         Relu
+ *        /    \
+ *      Add   RefOp1
+ *       |      |
+ *       |   TensorMove
+ *       |      |
+ *       |    RefOp2
+ *       |      |
+ *       +--- NetOutput
+ *
+ * 说明：
+ * - Relu 单输出被 Add 和 RefOp1 同时引用
+ * - TensorMove 不是 Relu 的直接消费者，而是挂在输出复用输入算子 RefOp1 之后
+ * - 当前 basic multi-ref 规则不证明 RefOp1 -> TensorMove 这段间接链的完整生命周期
+ *
+ * 预期：
+ * - 不删除 TensorMove
+ * - 不添加 Add 到 RefOp2 的控制边
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveBehindRefConsumer_WithBasicMultiRefBranch_Kept) {
+  auto builder = ut::GraphBuilder("g1");
+  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
+  auto add_node = builder.AddNode("Add", ADD, 1, 1);
+  auto ref1_node = builder.AddNode("RefOp1", ADD, 1, 1);
+  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
+  auto ref2_node = builder.AddNode("RefOp2", ADD, 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 2, 1);
+
+  SetRefOutput(ref1_node, 0, 0);
+  SetRefOutput(ref2_node, 0, 0);
+
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), add_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(add_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), ref1_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(ref1_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), ref2_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(ref2_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+  EXPECT_FALSE(add_node->GetOutControlAnchor()->IsLinkedWith(ref2_node->GetInControlAnchor()));
+}
+
+/**
+ *        Relu
+ *       /    \
+ *      |   TensorMove
+ *       \    /
+ *      ConsumerB
+ *         |
+ *      NetOutput
+ *
+ * 说明：
+ * - ConsumerB 同时作为旁路消费者和 TensorMove 后继
+ * - 若补 ConsumerB -> ConsumerB 控制边会形成自环
+ *
+ * 预期：
+ * - 不删除 TensorMove
+ * - 不添加 ConsumerB 到自身的控制边
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveFromComputeNode_SiblingEqualsSuccessor_Kept) {
+  auto builder = ut::GraphBuilder("g1");
+  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
+  auto consumer_node = builder.AddNode("ConsumerB", ADD, 2, 1);
+  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), consumer_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), consumer_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(consumer_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+  EXPECT_FALSE(consumer_node->GetOutControlAnchor()->IsLinkedWith(consumer_node->GetInControlAnchor()));
+}
+
+/**
+ *        Relu
+ *       /    \
+ *  TensorMove Sibling
+ *      |       ^
+ *    Succ -----|
+ *
+ * 说明：
+ * - Sibling 是 Relu 的旁路消费者
+ * - TensorMove 后继 Succ 已经通过数据边到达 Sibling
+ * - 若再补 Sibling -> Succ 控制边会形成环
+ *
+ * 预期：
+ * - 不删除 TensorMove
+ * - 不添加 Sibling 到 Succ 的控制边
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveFromComputeNode_SuccessorReachesSiblingViaDataPath_Kept) {
+  auto builder = ut::GraphBuilder("g1");
+  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
+  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
+  auto succ_node = builder.AddNode("Succ", ADD, 1, 1);
+  auto sibling_node = builder.AddNode("Sibling", ADD, 2, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), succ_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(succ_node->GetOutDataAnchor(0), sibling_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), sibling_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(sibling_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+  EXPECT_FALSE(sibling_node->GetOutControlAnchor()->IsLinkedWith(succ_node->GetInControlAnchor()));
+}
+
+/**
  *           Relu
  *      /      |      \
  *   Add0     Add1   TensorMove
