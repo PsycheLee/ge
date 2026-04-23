@@ -190,7 +190,7 @@ ge::Status ResolveFileConstFilePath(const std::string &weight_dir, const std::st
   }
   file_path += file_name;
   const auto real_file_path = ge::om2::RealPath(file_path.c_str());
-  GE_ASSERT_TRUE(!real_file_path.empty(), "[OM2][Check] Invalid file const file path.");
+  GE_ASSERT_TRUE(!real_file_path.empty(), "[OM2][Check] Invalid const file path %s failed.", file_path.c_str());
   file_path = real_file_path;
   return ge::SUCCESS;
 }
