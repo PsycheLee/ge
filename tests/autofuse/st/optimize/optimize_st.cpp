@@ -4537,3 +4537,183 @@ TEST_F(OptimizerSt, SliceSliceConcatD) {
   unsetenv("AUTOFUSE_DFX_FLAGS");
   ::ascir::utils::ResetDumpConfig();
 }
+
+// ============================================================================
+// Multi-Transpose ST Tests (covering the multi-transpose-to-load feature)
+// ============================================================================
+
+// 两个Load各接一个Transpose，汇聚到Add，走完整Optimizer管线
+TEST_F(OptimizerSt, multi_transpose_two_branch_add) {
+  AscGraph graph("multi_transpose_two_branch");
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  // branch 0: Data0 → Load0 → Transpose0 ─┐
+  Data data_0("data_0", graph);
+  data_0.ir_attr.SetIndex(0);
+  data_0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data_0.y.dtype = ge::DT_FLOAT16;
+  *data_0.y.axis = {z1.id, z0.id, z2.id};
+
+  Load load_0("load_0");
+  load_0.x = data_0.y;
+  load_0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_0.y.axis = {z1.id, z0.id, z2.id};
+  *load_0.y.repeats = {s1, s0, s2};
+  *load_0.y.strides = {s0 * s2, s2, ge::ops::One};
+
+  Transpose transpose_0("transpose_0");
+  transpose_0.x = {load_0.y};
+  transpose_0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  transpose_0.y.dtype = ge::DT_FLOAT16;
+  *transpose_0.y.axis = {z0.id, z1.id, z2.id};
+  *transpose_0.y.repeats = {s0, s1, s2};
+  *transpose_0.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // branch 1: Data1 → Load1 → Transpose1 ─┤
+  Data data_1("data_1", graph);
+  data_1.ir_attr.SetIndex(1);
+  data_1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data_1.y.dtype = ge::DT_FLOAT16;
+  *data_1.y.axis = {z2.id, z1.id, z0.id};
+
+  Load load_1("load_1");
+  load_1.x = data_1.y;
+  load_1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_1.y.axis = {z2.id, z1.id, z0.id};
+  *load_1.y.repeats = {s2, s1, s0};
+  *load_1.y.strides = {s1 * s0, s0, ge::ops::One};
+
+  Transpose transpose_1("transpose_1");
+  transpose_1.x = {load_1.y};
+  transpose_1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  transpose_1.y.dtype = ge::DT_FLOAT16;
+  *transpose_1.y.axis = {z0.id, z1.id, z2.id};
+  *transpose_1.y.repeats = {s0, s1, s2};
+  *transpose_1.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  // Merge: Add → Store → Output
+  Mul mul("mul");
+  mul.x1 = {transpose_0.y};
+  mul.x2 = {transpose_1.y};
+  mul.attr.sched.axis = {z0.id, z1.id, z2.id};
+  mul.y.dtype = ge::DT_FLOAT16;
+  *mul.y.axis = {z0.id, z1.id, z2.id};
+  *mul.y.repeats = {s0, s1, s2};
+  *mul.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Store store("store");
+  store.x = mul.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Output y("y");
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z1.id, z2.id};
+  y.attr.api.type = ge::ApiType::kAPITypeCompute;
+  y.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, 0);
+  // Multi-transpose: only 1 schedule result (eliminate all template)
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+}
+
+// 静态shape，两个Load各接一个Transpose，汇聚到Mul
+TEST_F(OptimizerSt, multi_transpose_two_branch_static) {
+  AscGraph graph("multi_transpose_two_branch_static");
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
+  auto s0 = graph.CreateSizeVar(16);
+  auto s1 = graph.CreateSizeVar(86);
+  auto s2 = graph.CreateSizeVar(36);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data data_0("data_0", graph);
+  data_0.ir_attr.SetIndex(0);
+  data_0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data_0.y.dtype = ge::DT_FLOAT16;
+  *data_0.y.axis = {z0.id, z1.id, z2.id};
+
+  Load load_0("load_0");
+  load_0.x = data_0.y;
+  load_0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_0.y.axis = {z0.id, z1.id, z2.id};
+  *load_0.y.repeats = {s0, s1, s2};
+  *load_0.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Data data_1("data_1", graph);
+  data_1.ir_attr.SetIndex(1);
+  data_1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data_1.y.dtype = ge::DT_FLOAT16;
+  *data_1.y.axis = {z1.id, z0.id, z2.id};
+
+  Load load_1("load_1");
+  load_1.x = data_1.y;
+  load_1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_1.y.axis = {z1.id, z0.id, z2.id};
+  *load_1.y.repeats = {s1, s0, s2};
+  *load_1.y.strides = {s0 * s2, s2, ge::ops::One};
+
+  Transpose transpose_0("transpose_0");
+  transpose_0.x = {load_0.y};
+  transpose_0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  transpose_0.y.dtype = ge::DT_FLOAT16;
+  *transpose_0.y.axis = {z1.id, z0.id, z2.id};
+  *transpose_0.y.repeats = {s1, s0, s2};
+  *transpose_0.y.strides = {s0 * s2, s2, ge::ops::One};
+
+  Transpose transpose_1("transpose_1");
+  transpose_1.x = {load_1.y};
+  transpose_1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  transpose_1.y.dtype = ge::DT_FLOAT16;
+  *transpose_1.y.axis = {z0.id, z1.id, z2.id};
+  *transpose_1.y.repeats = {s0, s1, s2};
+  *transpose_1.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Mul mul("mul");
+  mul.x1 = {transpose_0.y};
+  mul.x2 = {transpose_1.y};
+  mul.attr.sched.axis = {z0.id, z1.id, z2.id};
+  mul.y.dtype = ge::DT_FLOAT16;
+  *mul.y.axis = {z0.id, z1.id, z2.id};
+  *mul.y.repeats = {s0, s1, s2};
+  *mul.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Store store("store");
+  store.x = mul.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Output y("y");
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z1.id, z2.id};
+  y.attr.api.type = ge::ApiType::kAPITypeCompute;
+  y.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, 0);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+}
