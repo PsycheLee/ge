@@ -120,41 +120,43 @@ __simd_callee__ inline void ErfinvHandleSpecialCases(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& tempReg,
     Reg::RegTensor<float>& constTempReg, Reg::MaskReg& mask)
 {
-    Reg::MaskReg isNanMask, isEqOneMask, isEqNegOneMask, allNanCaseMask;
+    Reg::MaskReg notNanMask;
 
-    // is equal nan: nan case
-    Reg::Compare<float, CMPMODE::NE>(isNanMask, srcReg, srcReg, mask);
-    Reg::Move(allNanCaseMask, isNanMask, mask);
-    // is equal +INFINITY: nan case
+    // not equal nan
+    Reg::Compare<float, CMPMODE::EQ>(notNanMask, srcReg, srcReg, mask);
+    // not equal +INFINITY
     Reg::Duplicate(constTempReg, INFINITY, mask);
-    Reg::Compare<float, CMPMODE::EQ>(isNanMask, srcReg, constTempReg, mask);
-    Reg::Or(allNanCaseMask, allNanCaseMask, isNanMask, mask);
-    // is equal -INFINITY: nan case
+    Reg::Compare<float, CMPMODE::NE>(notNanMask, srcReg, constTempReg, notNanMask);
+    // not equal -INFINITY
     Reg::Neg(constTempReg, constTempReg, mask);
-    Reg::Compare<float, CMPMODE::EQ>(isNanMask, srcReg, constTempReg, mask);
-    Reg::Or(allNanCaseMask, allNanCaseMask, isNanMask, mask);
-    // is greater than 1.0f: nan case
+    Reg::Compare<float, CMPMODE::NE>(notNanMask, srcReg, constTempReg, notNanMask);
+    // less than 1.0f
     Reg::Duplicate(constTempReg, 1.0f, mask);
     Reg::Abs(tempReg, srcReg, mask);
-    Reg::Compare<float, CMPMODE::GT>(isNanMask, tempReg, constTempReg, mask);
-    Reg::Or(allNanCaseMask, allNanCaseMask, isNanMask, mask);
-    // is equal 1.0f or -1.0f
-    Reg::Compare<float, CMPMODE::EQ>(isEqOneMask, srcReg, constTempReg, mask);
-    Reg::Neg(constTempReg, constTempReg, mask);
-    Reg::Compare<float, CMPMODE::EQ>(isEqNegOneMask, srcReg, constTempReg, mask);
-
+    Reg::Compare<float, CMPMODE::LF>(notNanMask, tempReg, constTempReg, notNanMask);
+    // notNanMask: 合法输入的mask为1,不合法输入为0
     Reg::Duplicate(tempReg, (float&)FLOAT_NAN, mask);
-    Reg::Select(dstReg, tempReg, dstReg, allNanCaseMask);
-    Reg::Duplicate(tempReg, INFINITY, mask);
-    Reg::Select(dstReg, tempReg, dstReg, isEqOneMask);
-    Reg::Neg(tempReg, tempReg, mask);
-    Reg::Select(dstReg, tempReg, dstReg, isEqNegOneMask);
+    Reg::Select(dstReg, dstReg, tempReg, notNanMask);
+    Reg::And(mask, notNanMask, mask, mask);
+}
 
-    // Update mask to exclude processed special cases
-    Reg::Or(allNanCaseMask, allNanCaseMask, isEqOneMask, mask);
-    Reg::Or(allNanCaseMask, allNanCaseMask, isEqNegOneMask, mask);
-    Reg::Not(allNanCaseMask, allNanCaseMask, mask);
-    Reg::And(mask, mask, allNanCaseMask, mask);
+__simd_callee__ inline void ErfinvHandleOneCases(
+    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& tempReg,
+    Reg::RegTensor<float>& constTempReg, Reg::MaskReg& mask)
+{
+    Reg::MaskReg notOneMask;
+    // not equal 1.0f
+    Reg::Duplicate(constTempReg, 1.0f, mask);
+    Reg::Compare<float, CMPMODE::NE>(notOneMask, srcReg, constTempReg, mask);
+    Reg::Duplicate(tempReg, (float&)FLOAT_NAN, mask);
+    Reg::Select(dstReg, dstReg, tempReg, notOneMask);
+    Reg::And(mask, notOneMask, mask, mask);
+    // not equal -1.0f
+    Reg::Neg(constTempReg, constTempReg, mask);
+    Reg::Compare<float, CMPMODE::NE>(notOneMask, srcReg, constTempReg, mask);
+    Reg::Neg(tempReg, tempReg, mask);
+    Reg::Select(dstReg, dstReg, tempReg, notOneMask);
+    Reg::And(mask, notOneMask, mask, mask);
 }
 
 // Core computation for erfinv
