@@ -21,8 +21,10 @@ namespace ge {
 namespace {
 graphStatus ExpandShapeInference(const gert::SymbolShape *input_shape,
                 const gert::SymbolTensor *target_tensor, gert::SymbolShape *output_shape) {
+  const auto target_value = target_tensor->GetSymbolicValue();
+  GE_UNSUPPORTED_IF_NULL(target_value);
+  auto target_dim = target_value->size();
   size_t input_dim = input_shape->GetDimNum();
-  auto target_dim = target_tensor->GetSymbolicValue()->size();
   auto diff = (target_dim > input_dim) ? (target_dim - input_dim) : (input_dim - target_dim);
 
   if (target_dim < input_dim) {
