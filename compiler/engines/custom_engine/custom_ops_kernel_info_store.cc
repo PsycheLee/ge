@@ -10,6 +10,7 @@
 
 #include "engines/custom_engine/custom_ops_kernel_info_store.h"
 #include <memory>
+#include <mutex>
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/ge_common/ge_types.h"
@@ -22,35 +23,64 @@ namespace custom {
 Status CustomOpsKernelInfoStore::Initialize(const std::map<std::string, std::string> &options) {
   (void)options;
   OpInfo default_op_info = {.engine = kEngineNameCustom,
-                            .opKernelLib = kCustomOpKernelLibName,
-                            .computeCost = 0,
-                            .flagPartial = false,
-                            .flagAsync = false,
-                            .isAtomic = false,
-                            .opFileName = "",
-                            .opFuncName = ""};
+                             .opKernelLib = kCustomOpKernelLibName,
+                             .computeCost = 0,
+                             .flagPartial = false,
+                             .flagAsync = false,
+                             .isAtomic = false,
+                             .opFileName = "",
+                             .opFuncName = ""};
   std::vector<AscendString> all_ops_types;
   GE_ASSERT_SUCCESS(CustomOpFactory::GetAllRegisteredOps(all_ops_types));
-  for (auto &op_types : all_ops_types) {
-    GELOGI("Generate custom op info, op type: %s", op_types.GetString());
-    op_info_map_[std::string(op_types.GetString())] = default_op_info;
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    for (auto &op_types : all_ops_types) {
+      GELOGI("Generate custom op info, op type: %s", op_types.GetString());
+      op_info_map_[std::string(op_types.GetString())] = default_op_info;
+    }
   }
   GELOGI("CustomOpsKernelInfoStore inited success. op info num: %zu", op_info_map_.size());
   return SUCCESS;
 }
 
 Status CustomOpsKernelInfoStore::Finalize() {
+  std::lock_guard<std::mutex> lock(mu_);
   op_info_map_.clear();
   return SUCCESS;
 }
 
+Status CustomOpsKernelInfoStore::Refresh() {
+  OpInfo default_op_info = {.engine = kEngineNameCustom,
+                             .opKernelLib = kCustomOpKernelLibName,
+                             .computeCost = 0,
+                             .flagPartial = false,
+                             .flagAsync = false,
+                             .isAtomic = false,
+                             .opFileName = "",
+                             .opFuncName = ""};
+  std::vector<AscendString> all_ops_types;
+  GE_ASSERT_SUCCESS(CustomOpFactory::GetAllRegisteredOps(all_ops_types));
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    op_info_map_.clear();
+    for (auto &op_types : all_ops_types) {
+      GELOGI("Refresh custom op info, op type: %s", op_types.GetString());
+      op_info_map_[std::string(op_types.GetString())] = default_op_info;
+    }
+  }
+  GELOGI("CustomOpsKernelInfoStore refreshed, op info num: %zu", op_info_map_.size());
+  return SUCCESS;
+}
+
 void CustomOpsKernelInfoStore::GetAllOpsKernelInfo(std::map<std::string, OpInfo> &infos) const {
+  std::lock_guard<std::mutex> lock(mu_);
   infos = op_info_map_;
 }
 
 bool CustomOpsKernelInfoStore::CheckSupported(const OpDescPtr &op_desc, std::string &reason) const {
   (void)reason;
   GE_ASSERT_NOTNULL(op_desc);
+  std::lock_guard<std::mutex> lock(mu_);
   return op_info_map_.count(op_desc->GetType()) > 0;
 }
 }  // namespace custom
