@@ -6494,20 +6494,20 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFlashAttentionScoreExcepti
   InferSymbolShapeContextTestBuilder builder("FlashAttentionScore", "flashAttentionScore");
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  
+
   // Create symbols for dimensions
-  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0)); // batch size
-  auto s1 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 1)); // sequence length
-  auto s2 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 2)); // hidden dimension
-  
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));   // batch size
+  auto s1 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 1));  // sequence length
+  auto s2 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 2));  // hidden dimension
+
   // Create head_num variable
   const int64_t head_num = 8;
-  
+
   // Create input shapes
   auto query_shape = gert::SymbolShape({s0, s1, s2});
   auto key_shape = gert::SymbolShape({s0, s1, s2});
   auto value_shape = gert::SymbolShape({s0, s1, s2});
-  
+
   // Test 1: Invalid input layout
   // Input: query/key/value shape = [s0, s1, s2], head_num = 8, input_layout = "INVALID_LAYOUT"
   // Expected output: GRAPH_FAILED
@@ -6594,11 +6594,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [batch, seq_len, hidden]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bsh = SymbolShape({batch, seq_len, hidden});
-  auto key_shape_bsh = SymbolShape({batch, seq_len, hidden});
-  auto value_shape_bsh = SymbolShape({batch, seq_len, hidden});
-  auto expected_output_bsh = SymbolShape({batch, seq_len, hidden});
-  auto expected_lse_bsh = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bsh = gert::SymbolShape({batch, seq_len, hidden});
+  auto key_shape_bsh = gert::SymbolShape({batch, seq_len, hidden});
+  auto value_shape_bsh = gert::SymbolShape({batch, seq_len, hidden});
+  auto expected_output_bsh = gert::SymbolShape({batch, seq_len, hidden});
+  auto expected_lse_bsh = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bsh, key_shape_bsh, value_shape_bsh, expected_output_bsh,
                                      expected_lse_bsh, "BSH");
 
@@ -6611,11 +6611,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [batch, seq_len, num_heads, head_dim_v]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim});
-  auto key_shape_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim});
-  auto value_shape_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim_v});
-  auto expected_output_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim_v});
-  auto expected_lse_bsnd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim});
+  auto key_shape_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim});
+  auto value_shape_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim_v});
+  auto expected_output_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim_v});
+  auto expected_lse_bsnd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bsnd, key_shape_bsnd, value_shape_bsnd, expected_output_bsnd,
                                      expected_lse_bsnd, "BSND");
 
@@ -6628,11 +6628,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [batch, num_heads, seq_len, head_dim_v]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bnsd = SymbolShape({batch, num_heads, seq_len, head_dim});
-  auto key_shape_bnsd = SymbolShape({batch, num_heads, seq_len, head_dim});
-  auto value_shape_bnsd = SymbolShape({batch, num_heads, seq_len, head_dim_v});
-  auto expected_output_bnsd = SymbolShape({batch, num_heads, seq_len, head_dim_v});
-  auto expected_lse_bnsd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bnsd = gert::SymbolShape({batch, num_heads, seq_len, head_dim});
+  auto key_shape_bnsd = gert::SymbolShape({batch, num_heads, seq_len, head_dim});
+  auto value_shape_bnsd = gert::SymbolShape({batch, num_heads, seq_len, head_dim_v});
+  auto expected_output_bnsd = gert::SymbolShape({batch, num_heads, seq_len, head_dim_v});
+  auto expected_lse_bnsd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bnsd, key_shape_bnsd, value_shape_bnsd, expected_output_bnsd,
                                      expected_lse_bnsd, "BNSD");
 
@@ -6645,11 +6645,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [num_heads, batch, seq_len, head_dim_v]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim});
-  auto key_shape_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim});
-  auto value_shape_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim_v});
-  auto expected_output_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim_v});
-  auto expected_lse_nbsd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim});
+  auto key_shape_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim});
+  auto value_shape_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim_v});
+  auto expected_output_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim_v});
+  auto expected_lse_nbsd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_nbsd, key_shape_nbsd, value_shape_nbsd, expected_output_nbsd,
                                      expected_lse_nbsd, "NBSD");
 
@@ -6662,11 +6662,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [seq_len, num_heads, head_dim_v]
   //   softmax_lse: [seq_len, num_heads, 1]
-  auto query_shape_tnd = SymbolShape({seq_len, num_heads, head_dim});
-  auto key_shape_tnd = SymbolShape({seq_len, num_heads, head_dim});
-  auto value_shape_tnd = SymbolShape({seq_len, num_heads, head_dim_v});
-  auto expected_output_tnd = SymbolShape({seq_len, num_heads, head_dim_v});
-  auto expected_lse_tnd = SymbolShape({seq_len, num_heads, Symbol(1)});
+  auto query_shape_tnd = gert::SymbolShape({seq_len, num_heads, head_dim});
+  auto key_shape_tnd = gert::SymbolShape({seq_len, num_heads, head_dim});
+  auto value_shape_tnd = gert::SymbolShape({seq_len, num_heads, head_dim_v});
+  auto expected_output_tnd = gert::SymbolShape({seq_len, num_heads, head_dim_v});
+  auto expected_lse_tnd = gert::SymbolShape({seq_len, num_heads, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_tnd, key_shape_tnd, value_shape_tnd, expected_output_tnd,
                                      expected_lse_tnd, "TND");
 
@@ -6679,11 +6679,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [num_heads, seq_len, head_dim_v]
   //   softmax_lse: [seq_len, num_heads, 1]
-  auto query_shape_ntd = SymbolShape({num_heads, seq_len, head_dim});
-  auto key_shape_ntd = SymbolShape({num_heads, seq_len, head_dim});
-  auto value_shape_ntd = SymbolShape({num_heads, seq_len, head_dim_v});
-  auto expected_output_ntd = SymbolShape({num_heads, seq_len, head_dim_v});
-  auto expected_lse_ntd = SymbolShape({seq_len, num_heads, Symbol(1)});
+  auto query_shape_ntd = gert::SymbolShape({num_heads, seq_len, head_dim});
+  auto key_shape_ntd = gert::SymbolShape({num_heads, seq_len, head_dim});
+  auto value_shape_ntd = gert::SymbolShape({num_heads, seq_len, head_dim_v});
+  auto expected_output_ntd = gert::SymbolShape({num_heads, seq_len, head_dim_v});
+  auto expected_lse_ntd = gert::SymbolShape({seq_len, num_heads, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_ntd, key_shape_ntd, value_shape_ntd, expected_output_ntd,
                                      expected_lse_ntd, "NTD");
 
@@ -6696,11 +6696,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [num_heads, seq_len, head_dim_v]
   //   softmax_lse: [Symbol(1), num_heads, seq_len, Symbol(1)]
-  auto query_shape_nsd = SymbolShape({num_heads, seq_len, head_dim});
-  auto key_shape_nsd = SymbolShape({num_heads, seq_len, head_dim});
-  auto value_shape_nsd = SymbolShape({num_heads, seq_len, head_dim});
-  auto expected_output_nsd = SymbolShape({num_heads, seq_len, head_dim_v});
-  auto expected_lse_nsd = SymbolShape({Symbol(1), num_heads, seq_len, Symbol(1)});
+  auto query_shape_nsd = gert::SymbolShape({num_heads, seq_len, head_dim});
+  auto key_shape_nsd = gert::SymbolShape({num_heads, seq_len, head_dim});
+  auto value_shape_nsd = gert::SymbolShape({num_heads, seq_len, head_dim});
+  auto expected_output_nsd = gert::SymbolShape({num_heads, seq_len, head_dim_v});
+  auto expected_lse_nsd = gert::SymbolShape({Symbol(1), num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_nsd, key_shape_nsd, value_shape_nsd, expected_output_nsd,
                                      expected_lse_nsd, "NSD");
 
@@ -6713,11 +6713,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [batch, seq_len, num_heads, head_dim_v]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bnsd_bsnd = SymbolShape({batch, num_heads, seq_len, head_dim});
-  auto key_shape_bnsd_bsnd = SymbolShape({batch, num_heads, seq_len, head_dim});
-  auto value_shape_bnsd_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim_v});
-  auto expected_output_bnsd_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim_v});
-  auto expected_lse_bnsd_bsnd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bnsd_bsnd = gert::SymbolShape({batch, num_heads, seq_len, head_dim});
+  auto key_shape_bnsd_bsnd = gert::SymbolShape({batch, num_heads, seq_len, head_dim});
+  auto value_shape_bnsd_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim_v});
+  auto expected_output_bnsd_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim_v});
+  auto expected_lse_bnsd_bsnd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bnsd_bsnd, key_shape_bnsd_bsnd, value_shape_bnsd_bsnd,
                                      expected_output_bnsd_bsnd, expected_lse_bnsd_bsnd, "BNSD_BSND");
 
@@ -6730,11 +6730,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [batch, num_heads, seq_len, head_dim]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bsh_bnsd = SymbolShape({batch, seq_len, hidden});
-  auto key_shape_bsh_bnsd = SymbolShape({batch, seq_len, hidden});
-  auto value_shape_bsh_bnsd = SymbolShape({batch, num_heads, seq_len, head_dim});
-  auto expected_output_bsh_bnsd = SymbolShape({batch, num_heads, seq_len, head_dim});
-  auto expected_lse_bsh_bnsd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bsh_bnsd = gert::SymbolShape({batch, seq_len, hidden});
+  auto key_shape_bsh_bnsd = gert::SymbolShape({batch, seq_len, hidden});
+  auto value_shape_bsh_bnsd = gert::SymbolShape({batch, num_heads, seq_len, head_dim});
+  auto expected_output_bsh_bnsd = gert::SymbolShape({batch, num_heads, seq_len, head_dim});
+  auto expected_lse_bsh_bnsd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bsh_bnsd, key_shape_bsh_bnsd, value_shape_bsh_bnsd,
                                      expected_output_bsh_bnsd, expected_lse_bsh_bnsd, "BSH_BNSD");
 
@@ -6747,11 +6747,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [batch, seq_len, num_heads, head_dim_v]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bsnd_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim});
-  auto key_shape_bsnd_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim});
-  auto value_shape_bsnd_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim_v});
-  auto expected_output_bsnd_bsnd = SymbolShape({batch, seq_len, num_heads, head_dim_v});
-  auto expected_lse_bsnd_bsnd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bsnd_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim});
+  auto key_shape_bsnd_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim});
+  auto value_shape_bsnd_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim_v});
+  auto expected_output_bsnd_bsnd = gert::SymbolShape({batch, seq_len, num_heads, head_dim_v});
+  auto expected_lse_bsnd_bsnd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bsnd_bsnd, key_shape_bsnd_bsnd, value_shape_bsnd_bsnd,
                                      expected_output_bsnd_bsnd, expected_lse_bsnd_bsnd, "BSND_BSND");
 
@@ -6764,11 +6764,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [seq_len, num_heads, head_dim]
   //   softmax_lse: [seq_len, num_heads, Symbol(1)]
-  auto query_shape_ntd_tnd = SymbolShape({num_heads, seq_len, head_dim});
-  auto key_shape_ntd_tnd = SymbolShape({num_heads, seq_len, head_dim});
-  auto value_shape_ntd_tnd = SymbolShape({seq_len, num_heads, head_dim_v});
-  auto expected_output_ntd_tnd = SymbolShape({seq_len, num_heads, head_dim_v});
-  auto expected_lse_ntd_tnd = SymbolShape({seq_len, num_heads, Symbol(1)});
+  auto query_shape_ntd_tnd = gert::SymbolShape({num_heads, seq_len, head_dim});
+  auto key_shape_ntd_tnd = gert::SymbolShape({num_heads, seq_len, head_dim});
+  auto value_shape_ntd_tnd = gert::SymbolShape({seq_len, num_heads, head_dim_v});
+  auto expected_output_ntd_tnd = gert::SymbolShape({seq_len, num_heads, head_dim_v});
+  auto expected_lse_ntd_tnd = gert::SymbolShape({seq_len, num_heads, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_ntd_tnd, key_shape_ntd_tnd, value_shape_ntd_tnd,
                                      expected_output_ntd_tnd, expected_lse_ntd_tnd, "NTD_TND");
 
@@ -6781,11 +6781,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [num_heads, batch, seq_len, head_dim]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bsh_nbsd = SymbolShape({batch, seq_len, hidden});
-  auto key_shape_bsh_nbsd = SymbolShape({batch, seq_len, hidden});
-  auto value_shape_bsh_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim});
-  auto expected_output_bsh_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim});
-  auto expected_lse_bsh_nbsd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bsh_nbsd = gert::SymbolShape({batch, seq_len, hidden});
+  auto key_shape_bsh_nbsd = gert::SymbolShape({batch, seq_len, hidden});
+  auto value_shape_bsh_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim});
+  auto expected_output_bsh_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim});
+  auto expected_lse_bsh_nbsd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bsh_nbsd, key_shape_bsh_nbsd, value_shape_bsh_nbsd,
                                      expected_output_bsh_nbsd, expected_lse_bsh_nbsd, "BSH_NBSD");
 
@@ -6798,11 +6798,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [num_heads, batch, seq_len, head_dim_v]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bsnd_nbsd = SymbolShape({batch, seq_len, num_heads, head_dim});
-  auto key_shape_bsnd_nbsd = SymbolShape({batch, seq_len, head_dim});
-  auto value_shape_bsnd_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim_v});
-  auto expected_output_bsnd_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim_v});
-  auto expected_lse_bsnd_nbsd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bsnd_nbsd = gert::SymbolShape({batch, seq_len, num_heads, head_dim});
+  auto key_shape_bsnd_nbsd = gert::SymbolShape({batch, seq_len, head_dim});
+  auto value_shape_bsnd_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim_v});
+  auto expected_output_bsnd_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim_v});
+  auto expected_lse_bsnd_nbsd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bsnd_nbsd, key_shape_bsnd_nbsd, value_shape_bsnd_nbsd,
                                      expected_output_bsnd_nbsd, expected_lse_bsnd_nbsd, "BSND_NBSD");
 
@@ -6815,11 +6815,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [num_heads, batch, seq_len, head_dim_v]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  auto query_shape_bnsd_nbsd = SymbolShape({batch, num_heads, seq_len, head_dim});
-  auto key_shape_bnsd_nbsd = SymbolShape({batch, seq_len, head_dim});
-  auto value_shape_bnsd_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim_v});
-  auto expected_output_bnsd_nbsd = SymbolShape({num_heads, batch, seq_len, head_dim_v});
-  auto expected_lse_bnsd_nbsd = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_bnsd_nbsd = gert::SymbolShape({batch, num_heads, seq_len, head_dim});
+  auto key_shape_bnsd_nbsd = gert::SymbolShape({batch, seq_len, head_dim});
+  auto value_shape_bnsd_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim_v});
+  auto expected_output_bnsd_nbsd = gert::SymbolShape({num_heads, batch, seq_len, head_dim_v});
+  auto expected_lse_bnsd_nbsd = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_bnsd_nbsd, key_shape_bnsd_nbsd, value_shape_bnsd_nbsd,
                                      expected_output_bnsd_nbsd, expected_lse_bnsd_nbsd, "BNSD_NBSD");
 
@@ -6832,11 +6832,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [num_heads, seq_len, head_dim]
   //   softmax_lse: [seq_len, num_heads, Symbol(1)]
-  auto query_shape_tnd_ntd = SymbolShape({seq_len, num_heads, head_dim});
-  auto key_shape_tnd_ntd = SymbolShape({seq_len, num_heads, head_dim});
-  auto value_shape_tnd_ntd = SymbolShape({num_heads, seq_len, head_dim_v});
-  auto expected_output_tnd_ntd = SymbolShape({num_heads, seq_len, head_dim_v});
-  auto expected_lse_tnd_ntd = SymbolShape({seq_len, num_heads, Symbol(1)});
+  auto query_shape_tnd_ntd = gert::SymbolShape({seq_len, num_heads, head_dim});
+  auto key_shape_tnd_ntd = gert::SymbolShape({seq_len, num_heads, head_dim});
+  auto value_shape_tnd_ntd = gert::SymbolShape({num_heads, seq_len, head_dim_v});
+  auto expected_output_tnd_ntd = gert::SymbolShape({num_heads, seq_len, head_dim_v});
+  auto expected_lse_tnd_ntd = gert::SymbolShape({seq_len, num_heads, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_tnd_ntd, key_shape_tnd_ntd, value_shape_tnd_ntd,
                                      expected_output_tnd_ntd, expected_lse_tnd_ntd, "TND_NTD");
 
@@ -6850,11 +6850,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [batch, seq_len, hidden]
   //   softmax_lse: [batch, seq_len, num_heads]
-  auto query_shape_kv = SymbolShape({batch, seq_len, hidden});
-  auto key_shape_kv = SymbolShape({batch, seq_len, hidden / Symbol(4)});
-  auto value_shape_kv = SymbolShape({batch, seq_len, hidden / Symbol(4)});
-  auto expected_output_kv = SymbolShape({batch, seq_len, hidden});
-  auto expected_lse_kv = SymbolShape({batch, num_heads, seq_len, Symbol(1)});
+  auto query_shape_kv = gert::SymbolShape({batch, seq_len, hidden});
+  auto key_shape_kv = gert::SymbolShape({batch, seq_len, hidden / Symbol(4)});
+  auto value_shape_kv = gert::SymbolShape({batch, seq_len, hidden / Symbol(4)});
+  auto expected_output_kv = gert::SymbolShape({batch, seq_len, hidden});
+  auto expected_lse_kv = gert::SymbolShape({batch, num_heads, seq_len, Symbol(1)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_kv, key_shape_kv, value_shape_kv, expected_output_kv,
                                      expected_lse_kv, "BSH", 8, 2);
 
@@ -6867,11 +6867,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Expected output:
   //   attention_out: [batch, seq_len, hidden]
   //   softmax_lse: [Symbol(0)]
-  auto query_shape_no_lse = SymbolShape({batch, seq_len, hidden});
-  auto key_shape_no_lse = SymbolShape({batch, seq_len, hidden});
-  auto value_shape_no_lse = SymbolShape({batch, seq_len, hidden});
-  auto expected_output_no_lse = SymbolShape({batch, seq_len, hidden});
-  auto expected_lse_no_lse = SymbolShape({Symbol(0)});
+  auto query_shape_no_lse = gert::SymbolShape({batch, seq_len, hidden});
+  auto key_shape_no_lse = gert::SymbolShape({batch, seq_len, hidden});
+  auto value_shape_no_lse = gert::SymbolShape({batch, seq_len, hidden});
+  auto expected_output_no_lse = gert::SymbolShape({batch, seq_len, hidden});
+  auto expected_lse_no_lse = gert::SymbolShape({Symbol(0)});
   TestFusedInferAttentionScoreLayout(builder, query_shape_no_lse, key_shape_no_lse, value_shape_no_lse,
                                      expected_output_no_lse, expected_lse_no_lse, "BSH", 8, 0, false);
 }
@@ -6907,10 +6907,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScorePa
   op_desc->AddInputDesc(GeTensorDesc());           // block_table
 
   // Create input shapes
-  auto query_shape = SymbolShape({batch, seq_len, hidden});
-  auto key_shape = SymbolShape({batch, seq_len, hidden});
-  auto value_shape = SymbolShape({batch, seq_len, hidden});
-  auto block_table_shape = SymbolShape({batch, seq_len});
+  auto query_shape = gert::SymbolShape({batch, seq_len, hidden});
+  auto key_shape = gert::SymbolShape({batch, seq_len, hidden});
+  auto value_shape = gert::SymbolShape({batch, seq_len, hidden});
+  auto block_table_shape = gert::SymbolShape({batch, seq_len});
 
   // Build inference context
   auto infer_context = builder.AppendInputSymbolTensor(query_shape)
@@ -6977,8 +6977,6 @@ void TestFusedInferAttentionScoreException(InferSymbolShapeContextTestBuilder &b
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScoreException) {
-  TestForFusedInferAttentionScoreException("fusedInferAttentionScore", "FusedInferAttentionScore");
-
   using namespace gert;
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
@@ -6993,9 +6991,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScoreEx
   InferSymbolShapeContextTestBuilder builder("FusedInferAttentionScore", "fusedInferAttentionScore");
 
   // Create input shapes
-  auto query_shape = SymbolShape({batch, seq_len, hidden});
-  auto key_shape = SymbolShape({batch, seq_len, hidden});
-  auto value_shape = SymbolShape({batch, seq_len, hidden});
+  auto query_shape = gert::SymbolShape({batch, seq_len, hidden});
+  auto key_shape = gert::SymbolShape({batch, seq_len, hidden});
+  auto value_shape = gert::SymbolShape({batch, seq_len, hidden});
 
   // Test 1: Invalid input layout
   // Input:
@@ -7019,9 +7017,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScoreEx
   //   num_heads = 8
   //   input_layout = "BSND"
   // Expected output: GRAPH_FAILED
-  auto query_shape_mismatch = SymbolShape({batch, seq_len, hidden});
-  auto key_shape_mismatch = SymbolShape({batch, seq_len + 1, hidden});
-  auto value_shape_mismatch = SymbolShape({batch, seq_len, hidden});
+  auto query_shape_mismatch = gert::SymbolShape({batch, seq_len, hidden});
+  auto key_shape_mismatch = gert::SymbolShape({batch, seq_len + Symbol(1), hidden});
+  auto value_shape_mismatch = gert::SymbolShape({batch, seq_len, hidden});
   TestFusedInferAttentionScoreException(builder, query_shape_mismatch, key_shape_mismatch, value_shape_mismatch, 8,
                                         "BSND");
 
@@ -7032,11 +7030,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedInferAttentionScoreEx
   //   num_heads = 8
   //   input_layout = "BSND"
   // Expected output: GRAPH_FAILED
-  auto query_shape_mismatch = SymbolShape({batch, seq_len, hidden, num_heads});
-  auto key_shape_mismatch = SymbolShape({batch, seq_len, hidden});
-  auto value_shape_mismatch = SymbolShape({batch, seq_len, hidden});
-  TestFusedInferAttentionScoreException(builder, query_shape_mismatch, key_shape_mismatch, value_shape_mismatch, 8,
-                                        "BSND");
+  auto query_shape_not_equals = gert::SymbolShape({batch, seq_len, hidden, num_heads});
+  auto key_shape_not_equals = gert::SymbolShape({batch, seq_len, hidden});
+  auto value_shape_not_equals = gert::SymbolShape({batch, seq_len, hidden});
+  TestFusedInferAttentionScoreException(builder, query_shape_not_equals, key_shape_not_equals, value_shape_not_equals,
+                                        8, "BSND");
 }
 
 } // namespace ge
