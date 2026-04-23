@@ -19,6 +19,7 @@ import subprocess
 import platform
 from typing import List
 from asc_op_compile_base.common.platform.platform_info import get_soc_spec
+from autofuse.compile_args import parse_ascendc_compile_args, str2bool, CompileError
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 machine = platform.machine()
@@ -44,6 +45,18 @@ def get_soc_type(args):
         raise ValueError(f"Unsupported soc_version: {args.soc_version}")
 
 
+def run_compile_command(cmd: List[str], stage_name: str) -> None:
+    """执行编译命令并检查结果"""
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        error_msg = f"{stage_name} compile failed with code {result.returncode}"
+        if result.stderr:
+            error_msg += f"\nstderr: {result.stderr}"
+        raise CompileError(error_msg)
+    if result.stdout:
+        print(f"[{stage_name}] {result.stdout}")
+
+
 def compile_host_only(args: argparse.Namespace, temp_dir):
     base_host_file = os.path.basename(args.host_files)
     soc_version = get_soc_type(args)
@@ -61,7 +74,7 @@ def compile_host_only(args: argparse.Namespace, temp_dir):
         "-D", "LOG_CPP", "-o",
         f"{temp_dir}/host/{base_host_file}.o", "-c", "-x", "asc",
         f"{temp_dir}/host/{base_host_file}"]
-    subprocess.run(host_compile_cmd)
+    run_compile_command(host_compile_cmd, "Host")
     return f"{temp_dir}/host/{base_host_file}.o"
 
 
@@ -74,7 +87,7 @@ def compile_device_only(args: argparse.Namespace, temp_dir):
         "-fPIC", "-D", "HAVE_TILING", "-D", "AUTO_FUSE_DEVICE=1", f"--npu-arch={soc_version}",
         "-o", f"{temp_dir}/device/{base_device_file}.o",
         "-c", "-x", "asc", f"{temp_dir}/device/{base_device_file}"]
-    subprocess.run(device_compile_cmd)
+    run_compile_command(device_compile_cmd, "Device")
     return f"{temp_dir}/device/{base_device_file}.o"
 
 
@@ -87,40 +100,13 @@ def link_host_device(args: argparse.Namespace, host_obj_path, device_obj_path):
         device_obj_path,
         "-fPIC", "--shared",
         "-o", f"{target_file}"]
-    subprocess.run(link_command)
+    run_compile_command(link_command, "Link")
     return f"{target_file}"
 
 
 def compile_kernel_and_target(args: argparse.Namespace, host_obj_path, temp_dir):
     device_obj_path = compile_device_only(args, temp_dir)
     return link_host_device(args, host_obj_path, device_obj_path)
-
-
-def str2bool(v):
-    v_lower = v.lower()
-    if v_lower in ['true', '1', 'yes', 'y']:
-        return True
-    elif v_lower in ['false', '0', 'no', 'n']:
-        return False
-    else:
-        raise ValueError("Invalid boolean value: '{}'".format(v))
-
-
-def parse_compile_args(argv: List[str]):
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--lib_type', default='SHARED', type=str, help='Generate lib type.')
-    parser.add_argument('--host_files', type=str, required=True, help='Host file name.')
-    parser.add_argument('--device_files', type=str, default=None, help='Device file name.')
-    parser.add_argument('--compile_options', default='', type=str, help='Compile options.')
-    parser.add_argument('--job', type=str, help='Jobs num.')
-    parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
-    parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
-    parser.add_argument('--output_path', default='', type=str, help='Output directory.')
-    parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
-    parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
-    parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
-    parser.add_argument('--host_files_path', default=None, type=str, help='Specify the directory of host outputs when compiling kernel.')
-    return parser.parse_args(argv)
 
 
 def ascendc_clean(temp_dir):
@@ -156,32 +142,30 @@ def static_shape_kernel_proc(args: argparse.Namespace, temp_dir, tiling_repr=Non
     result = []
     for line in lines:
         match = pattern.match(line)
-        if match:
-            func_name = match.group(1)
-            params_str = match.group(2).strip()
-            if not params_str:
-                # 无参数的情况，直接添加原行
-                result.append(line)
-                continue
-
-            params = [p.strip() for p in params_str.split(',')]
-            if params and params[-1] == 'AutofuseTilingData t':
-                # 修改最后一个参数
-                params[-1] = 'AutofuseTilingData param'
-                new_params = ', '.join(params)
-                new_line = f'extern "C" __global__ __aicore__ void {func_name}({new_params}) '
-                new_line += '{\n'
-                result.append(new_line)
-                # 插入新声明
-                if tiling_repr is None:
-                    result.append('  const AutofuseTilingData t;\n')
-                else:
-                    result.append("  constexpr AutofuseTilingData t = %s;\n" % tiling_repr)
-            else:
-                # 不处理，直接添加原行
-                result.append(line)
-        else:
+        if not match:
             result.append(line)
+            continue
+        func_name = match.group(1)
+        params_str = match.group(2).strip()
+        if not params_str:
+            result.append(line)
+            continue
+        params = [p.strip() for p in params_str.split(',')]
+        if not params or params[-1] != 'AutofuseTilingData t':
+            result.append(line)
+            continue
+
+        # 修改最后一个参数
+        params[-1] = 'AutofuseTilingData param'
+        new_params = ', '.join(params)
+        new_line = f'extern "C" __global__ __aicore__ void {func_name}({new_params}) '
+        new_line += '{\n'
+        result.append(new_line)
+        # 插入新声明
+        if tiling_repr is None:
+            result.append('  const AutofuseTilingData t;\n')
+        else:
+            result.append("  constexpr AutofuseTilingData t = %s;\n" % tiling_repr)
 
         # 写入处理后的内容到新文件
         with open(kernel_file, 'w') as f:
@@ -215,7 +199,7 @@ def try_static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
 
 def main(argv: List[str], temp_dir, compile_stage, tiling_repr):
     print(argv)
-    args = parse_compile_args(argv)
+    args = parse_ascendc_compile_args(argv)
     args.lib_type = str.upper(args.lib_type)
 
     src_directory = os.getcwd()
@@ -243,7 +227,6 @@ def main(argv: List[str], temp_dir, compile_stage, tiling_repr):
     if tiling_repr is None:
         re_compile = try_static_shape_compile(args, temp_dir, so_file)
         if re_compile:
-            # host_obj_path = compile_host_only(args, temp_dir) # ???
             compile_kernel_and_target(args, host_obj_path, temp_dir)
 
     # 拷贝so到目标目录
