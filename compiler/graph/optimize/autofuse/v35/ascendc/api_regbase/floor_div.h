@@ -83,21 +83,42 @@ __aicore__ inline void FloorDivIntImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ub
 }
 
 template <typename T>
+__aicore__ inline void FloorDivUintImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ubuf__ T* src2, uint32_t count, uint16_t repeat_time)
+{
+    constexpr uint32_t oneRepElm = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
+    AscendC::MicroAPI::RegTensor<T> srcVreg1;
+    AscendC::MicroAPI::RegTensor<T> srcVreg2;
+    AscendC::MicroAPI::RegTensor<T> dstVreg;
+    AscendC::MicroAPI::RegTensor<T> subVreg;
+    AscendC::MicroAPI::MaskReg mask;
+    AscendC::MicroAPI::MaskReg fullMask = AscendC::MicroAPI::CreateMask<uint8, AscendC::MicroAPI::MaskPattern::ALL>();
+    AscendC::MicroAPI::Duplicate(subVreg, -1);
+
+    for (uint16_t i = 0; i < repeat_time; i++) {
+        mask = AscendC::MicroAPI::UpdateMask<T>(count);
+        AscendC::MicroAPI::DataCopy(srcVreg1, src1 + i * oneRepElm);
+        AscendC::MicroAPI::DataCopy(srcVreg2, src2 + i * oneRepElm);
+        AscendC::MicroAPI::Div(dstVreg, srcVreg1, srcVreg2, mask);
+        AscendC::MicroAPI::DataCopy(dst + i * oneRepElm, dstVreg, mask);
+    }
+}
+
+template <typename T>
 __aicore__ inline void FloorDivExtend(const AscendC::LocalTensor<T>& dst, const AscendC::LocalTensor<T>& src1,
     const AscendC::LocalTensor<T>& src2, const uint32_t size)
 {
     constexpr uint32_t oneRepElm = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
     uint16_t repeat_time = static_cast<uint16_t>(AscendC::CeilDivision(size, oneRepElm));
-    if constexpr (std::is_same_v<T, int32_t>) {
+    if constexpr (AscendC::SupportType<T, int16_t, int32_t, int64_t>()) {
         VF_CALL<FloorDivIntImplVF<T>>((__ubuf__ T*)dst.GetPhyAddr(), (__ubuf__ T*)src1.GetPhyAddr(),
         (__ubuf__ T*)src2.GetPhyAddr(), size, repeat_time);
-    } else if constexpr (std::is_same_v<T, uint32_t>) {
-        // MicroAPI::Div
-    } else if constexpr (std::is_same_v<T, float>) {
+    } else if constexpr (AscendC::SupportType<T, uint16_t, uint32_t, uint64_t>()) {
+        VF_CALL<FloorDivUintImplVF<T>>((__ubuf__ T*)dst.GetPhyAddr(), (__ubuf__ T*)src1.GetPhyAddr(),
+        (__ubuf__ T*)src2.GetPhyAddr(), size, repeat_time);
+    } else if constexpr (AscendC::SupportType<T, half, float>()) {
         VF_CALL<FloorDivImplVF<T>>((__ubuf__ T*)dst.GetPhyAddr(), (__ubuf__ T*)src1.GetPhyAddr(),
         (__ubuf__ T*)src2.GetPhyAddr(), size, repeat_time);
     }
-    
 }
 
 #endif  // __ASCENDC_API_REGBASE_FLOOR_DIV_H
