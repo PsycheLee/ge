@@ -41,6 +41,7 @@ class Om2ModelClassGeneratorBase : public CodeGeneratorBase {
   VarRef label_goto_args_;
   VarRef label_goto_ex_label_list_;
   VarRef mem_event_id_mem_map_;
+  VarRef overflow_addr_;
 };
 }  // namespace ge
 
