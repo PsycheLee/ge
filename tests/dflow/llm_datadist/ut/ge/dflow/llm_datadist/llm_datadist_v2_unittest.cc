@@ -174,7 +174,7 @@ TEST_F(LLMDatadistV2UTest, Prompt_SingleDevices) {
   setenv("HCCL_RDMA_SL", "5", 1);
   auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
 
-  options.emplace(ge::OPTION_EXEC_RANK_ID, "1");
+  options.emplace(ge::OPTION_EXEC_RANK_ID, "0");
   LLMDataDist llm_engine(0);
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
 

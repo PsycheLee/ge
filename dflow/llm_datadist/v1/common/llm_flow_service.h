@@ -187,6 +187,7 @@ class LlmFlowService {
   static ge::Status ConvertToTensorSummary(size_t device_index,
                                            const std::vector<ge::Tensor> &output_tensors,
                                            int32_t &num_tensors);
+  ge::Status SetSpmdDeviceIfNeeded() const;
 
   std::string role_;
   bool enable_switch_role_ = false;
