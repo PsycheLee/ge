@@ -215,7 +215,7 @@ def main(argv: List[str], temp_dir, compile_stage, tiling_repr):
         compile_host_only(args, temp_dir)
         return True
 
-    if compile_stage == 'kernel':
+    if compile_stage == 'device':
         if tiling_repr is not None:
             static_shape_kernel_proc(args, temp_dir, tiling_repr)
         host_obj_path = f"{args.host_files}.o"

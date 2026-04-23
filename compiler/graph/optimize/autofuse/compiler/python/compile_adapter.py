@@ -100,29 +100,7 @@ def get_pgo_env_flag():
     return result.get('autofuse_enable_pgo', "false").lower() == 'true'
 
 
-def compile_inner(sources, temp_dir, stage, tiling_repr, argv: List[str]):
-    args = parse_compile_adapter_args(argv)
-    tiling_def_file = "autofuse_tiling_data.h"
-    base_host_file = args.graph_name + "_tiling_func.cpp"
-    base_device_file = args.graph_name + "_op_kernel.cpp"
-    if stage in ['all', 'host']:
-        host_file_path = os.path.join(temp_dir, "host")
-        generate_file(host_file_path, tiling_def_file, sources['tiling_struct_code'])
-        generate_file(host_file_path, base_host_file, sources['host_impl_code'])
-        argv.extend(['--host_files', os.path.join(host_file_path, base_host_file)])
-    else:
-        argv.extend(['--host_files', os.path.join(os.path.join(args.host_files_path, "host"), base_host_file)])
-    if stage in ['all', 'device']:
-        device_file_path = os.path.join(temp_dir, "device")
-        generate_file(device_file_path, tiling_def_file, sources['tiling_struct_code'])
-        generate_file(device_file_path, base_device_file, sources['kernel_impl_code'])
-        argv.extend(['--device_files', os.path.join(device_file_path, base_device_file)])
-
-    ascendc_compile.main(argv, temp_dir, stage, tiling_repr)
-    return temp_dir
-
-
-def _jit_compile_impl(sources, argv: List[str], stage, tiling_repr):
+def prepare_compile_context(argv: List[str], stage: str):
     args = parse_compile_adapter_args(argv)
     if stage == 'host' and not args.output_path:
         raise ValueError("host_compile requires --output_path argument")
@@ -133,35 +111,63 @@ def _jit_compile_impl(sources, argv: List[str], stage, tiling_repr):
     auto_cleanup = not args.output_path and not get_debug_flag() and stage != 'host'
 
     if auto_cleanup:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            return compile_inner(sources, temp_dir, stage, tiling_repr, argv)
+        temp_dir = tempfile.TemporaryDirectory()
+        return args, temp_dir, True
+    temp_dir = args.output_path if args.output_path else tempfile.mkdtemp()
+    return args, temp_dir, False
+
+
+def execute_compile(sources, args, temp_dir, stage, tiling_repr, argv: List[str]):
+    tiling_def_file = "autofuse_tiling_data.h"
+    base_host_file = args.graph_name + "_tiling_func.cpp"
+    base_device_file = args.graph_name + "_op_kernel.cpp"
+    if stage in ['all', 'host']:
+        host_file_path = os.path.join(temp_dir, "host")
+        generate_file(host_file_path, tiling_def_file, sources['tiling_struct_code'])
+        generate_file(host_file_path, base_host_file, sources['host_impl_code'])
+        argv.extend(['--host_files', os.path.join(host_file_path, base_host_file)])
     else:
-        temp_dir = args.output_path if args.output_path else tempfile.mkdtemp()
-        return compile_inner(sources, temp_dir, stage, tiling_repr, argv)
+        argv.extend(['--host_files', os.path.join(args.host_files_path, "host", base_host_file)])
+    if stage in ['all', 'device']:
+        device_file_path = os.path.join(temp_dir, "device")
+        generate_file(device_file_path, tiling_def_file, sources['tiling_struct_code'])
+        generate_file(device_file_path, base_device_file, sources['kernel_impl_code'])
+        argv.extend(['--device_files', os.path.join(device_file_path, base_device_file)])
+
+    ascendc_compile.main(argv, temp_dir, stage, tiling_repr)
+    return temp_dir
+
+
+def compile_core(sources, argv: List[str], stage='all', tiling_repr=None):
+    args, temp_dir, auto_cleanup = prepare_compile_context(argv, stage)
+    if not auto_cleanup:
+        return execute_compile(sources, args, temp_dir, stage, tiling_repr, argv)
+    with temp_dir:
+        return execute_compile(sources, args, temp_dir.name, stage, tiling_repr, argv)
 
 
 def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
-    return _jit_compile_impl({
+    return compile_core({
         'tiling_struct_code': tiling_def,
         'host_impl_code': host_tiling,
         'kernel_impl_code': op_kernel
-    }, argv, stage='all', tiling_repr=None)
+    }, argv)
 
 
 def host_compile(tiling_def_code, tiling_impl_code, argv: List[str]):
-    return _jit_compile_impl({
+    return compile_core({
         'tiling_struct_code': tiling_def_code,
         'host_impl_code': tiling_impl_code,
         'kernel_impl_code': None
-    }, argv, stage='host', tiling_repr=None)
+    }, argv, 'host')
 
 
 def kernel_compile(tiling_def_code, kernel_impl_code, argv: List[str], tiling_repr=None):
-    return _jit_compile_impl({
+    return compile_core({
         'tiling_struct_code': tiling_def_code,
         'host_impl_code': None,
         'kernel_impl_code': kernel_impl_code
-    }, argv, stage='device', tiling_repr=tiling_repr)
+    }, argv, 'device', tiling_repr)
 
 
 def extract_time(line):
