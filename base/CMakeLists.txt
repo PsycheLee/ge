@@ -564,19 +564,24 @@ list(TRANSFORM STUB_HEADER_LIST
     OUTPUT_VARIABLE STUB_SRC_LIST
 )
 
+set(GE_COMMON_STUB_GEN_SCRIPT ${METADEF_DIR}/tests/stub/gen_stubapi.py)
+if(NOT EXISTS ${GE_COMMON_STUB_GEN_SCRIPT})
+    set(GE_COMMON_STUB_GEN_SCRIPT ${GE_METADEF_DIR}/../tests/graph_metadef/stub/gen_stubapi.py)
+endif()
+
 if(NOT BUILD_PKG_COMPONENT)
     # TODO:待整包下线后删除
     add_custom_command(
         OUTPUT ${STUB_SRC_LIST}
         COMMAND echo "Generating ge_common_stub files."
-                && ${HI_PYTHON} ${METADEF_DIR}/tests/stub/gen_stubapi.py ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
+                && ${HI_PYTHON} ${GE_COMMON_STUB_GEN_SCRIPT} ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
                 && echo "Generating stub files end."
     )
 else()
     add_custom_command(
         OUTPUT ${STUB_SRC_LIST}
         COMMAND echo "Generating ge_common_stub files."
-                && ${HI_PYTHON} ${GE_METADEF_DIR}/../tests/graph_metadef/stub/gen_stubapi.py ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
+                && ${HI_PYTHON} ${GE_COMMON_STUB_GEN_SCRIPT} ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
                 && echo "Generating stub files end."
     )
 endif()
