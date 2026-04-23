@@ -68,7 +68,7 @@ MiniDAG 位于 GE 编译流程的流分配阶段：
 ┌─────────────────────────────────────────────────────────┐
 │                   Adapter层 (依赖GE)                     │
 │  dag_adapter.cc                                        │
-│  使用 GE 的 ge_log：GE_LOGD/I/W/E                        │
+│  使用 GE 的 ge_log：GELOGD/GELOGI/GELOGW/GE_LOGE                        │
 └─────────────────────────────────────────────────────────┘
                           │
                           ▼
@@ -122,9 +122,9 @@ MiniDAG 位于 GE 编译流程的流分配阶段：
 ### Adapter层日志功能
 
 使用 GE 日志宏：
-- `GE_LOGD` - DEBUG 级别
-- `GE_LOGI` - INFO 级别
-- `GE_LOGW` - WARN 级别
+- `GELOGD` - DEBUG 级别
+- `GELOGI` - INFO 级别
+- `GELOGW` - WARN 级别
 - `GE_LOGE` - ERROR 级别
 
 ## 非功能需求
