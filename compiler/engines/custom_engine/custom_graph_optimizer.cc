@@ -36,10 +36,8 @@ uint32_t GetThreadNum() {
   return (thread_num > 0) ? static_cast<uint32_t>(thread_num) : 16U;
 }
 
-std::pair<void *, gert::Chain::Deleter> MakeOpDescInput(const ge::OpDescPtr &op_desc) {
-  return {new ge::OpDescPtr(op_desc), [](void *ptr) {
-    delete reinterpret_cast<ge::OpDescPtr *>(ptr);
-  }};
+void *MakeOpDescInput(const ge::OpDescPtr &op_desc) {
+  return op_desc.get();
 }
 
 struct CompileTask {
