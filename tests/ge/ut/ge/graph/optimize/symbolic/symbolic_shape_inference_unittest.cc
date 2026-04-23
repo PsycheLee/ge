@@ -4565,8 +4565,8 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   ASSERT_EQ(EsSetOriginSymbolShape(value, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
   
   // Create FusedInferAttentionScore node with BSH_BNSD layout
-  EsbTensor *key_array[] = {key};
-  EsbTensor *value_array[] = {value};
+  EsCTensorHolder *key_array[] = {key};
+  EsCTensorHolder *value_array[] = {value};
   auto fused_attention = EsFusedInferAttentionScore(query, key_array, 1, value_array, 1, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 8, 1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, true, 0, 0);
   
   // Set graph output

@@ -9596,7 +9596,7 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
   auto fused_attention =
       es::FusedInferAttentionScore(query, key_array, value_array, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                   nullptr, nullptr, 8, 1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, true, 0, 0);
+                                   nullptr, nullptr, static_cast<int64_t>(8), 1.0f, static_cast<int64_t>(0), static_cast<int64_t>(0), "BSH_BNSD", static_cast<int64_t>(8), static_cast<int64_t>(0), static_cast<int64_t>(0), static_cast<int64_t>(128), static_cast<int64_t>(0), true, static_cast<int64_t>(0), static_cast<int64_t>(0));
 
   // Set graph output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.y, 0), 0);
