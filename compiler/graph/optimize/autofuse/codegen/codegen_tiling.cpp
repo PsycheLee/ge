@@ -1863,7 +1863,6 @@ std::string TilingLib::GenPgoTilingFunc(const ascir::FusedScheduledResult& fused
 std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &fused_schedule_result,
                                             codegen::PgoShapeStringStream &pgo_shape_dim,
                                             const std::string &tiling, bool is_inductor_scene) const {
-  (void)is_inductor_scene;
   std::stringstream ss;
   const auto &shape_def = pgo_shape_dim.shape_dim_def.str();
   const auto &shape_set = pgo_shape_dim.tiling_set_shape_dim.str();
@@ -1909,7 +1908,14 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
   ss << "  tiling->set_ub_size(limit->ub_size);" << std::endl;
   if (!ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
-    ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, nullptr, enumerated_candidate_solutions, topn, input_config)) {" << std::endl;
+    if (is_inductor_scene) {
+      ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, enumerated_candidate_solutions, topn, input_config)) {" << std::endl;
+    } else {
+      ss << "  (void)input_config;" << std::endl;
+      ss << "  (void)enumerated_candidate_solutions;" << std::endl;
+      ss << "  (void)topn;" << std::endl;
+      ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id)) {" << std::endl;
+    }
     ss << "    return -1;" << std::endl;
     ss << "  }" << std::endl;
     ss << "  *blockDim = tiling->get_block_dim();" << std::endl;
