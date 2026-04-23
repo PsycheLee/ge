@@ -193,6 +193,70 @@ std::string GetKernelSourcePath() {
   }
   return library_dir + "/" + kKernelSourceFileName;
 }
+
+void AppendBinaryKeyPart(std::ostringstream &builder,
+                         const char *tensor_name,
+                         const ge::DataType data_type,
+                         const ge::Format origin_format,
+                         const ge::Format storage_format) {
+  builder << tensor_name
+          << "{dt=" << static_cast<int32_t>(data_type)
+          << ",of=" << static_cast<int32_t>(origin_format)
+          << ",sf=" << static_cast<int32_t>(storage_format)
+          << "}";
+}
+
+std::string BuildCompileBinaryKey(gert::OpCompileContext *ctx) {
+  if (ctx == nullptr) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " compile context is null when building compile key" << std::endl;
+    return {};
+  }
+  const auto *const compute_node_info = ctx->GetComputeNodeInfo();
+  if (compute_node_info == nullptr) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " compute_node_info is null when building compile key"
+              << std::endl;
+    return {};
+  }
+  const auto *const input_x_td = compute_node_info->GetInputTdInfo(0);
+  const auto *const input_y_td = compute_node_info->GetInputTdInfo(1);
+  const auto *const output_z_td = compute_node_info->GetOutputTdInfo(0);
+  if ((input_x_td == nullptr) || (input_y_td == nullptr) || (output_z_td == nullptr)) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " input/output compile time tensor desc is null when building "
+              << "compile key, input_x_td: " << input_x_td
+              << ", input_y_td: " << input_y_td
+              << ", output_z_td: " << output_z_td << std::endl;
+    return {};
+  }
+
+  std::ostringstream builder;
+  AppendBinaryKeyPart(builder, "x1", input_x_td->GetDataType(), input_x_td->GetOriginFormat(),
+                      input_x_td->GetStorageFormat());
+  builder << ";";
+  AppendBinaryKeyPart(builder, "x2", input_y_td->GetDataType(), input_y_td->GetOriginFormat(),
+                      input_y_td->GetStorageFormat());
+  builder << ";";
+  AppendBinaryKeyPart(builder, "y", output_z_td->GetDataType(), output_z_td->GetOriginFormat(),
+                      output_z_td->GetStorageFormat());
+  return builder.str();
+}
+
+std::string BuildRuntimeBinaryKey(const gert::Tensor *input_x,
+                                  const gert::Tensor *input_y,
+                                  const gert::Tensor *output_z) {
+  if ((input_x == nullptr) || (input_y == nullptr) || (output_z == nullptr)) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " input/output tensor is null when building runtime key, input_x: "
+              << input_x << ", input_y: " << input_y << ", output_z: " << output_z << std::endl;
+    return {};
+  }
+
+  std::ostringstream builder;
+  AppendBinaryKeyPart(builder, "x1", input_x->GetDataType(), input_x->GetOriginFormat(), input_x->GetStorageFormat());
+  builder << ";";
+  AppendBinaryKeyPart(builder, "x2", input_y->GetDataType(), input_y->GetOriginFormat(), input_y->GetStorageFormat());
+  builder << ";";
+  AppendBinaryKeyPart(builder, "y", output_z->GetDataType(), output_z->GetOriginFormat(), output_z->GetStorageFormat());
+  return builder.str();
+}
 }  // namespace
 
 class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp {
@@ -204,9 +268,24 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
       std::cerr << __FILE__ << ":" << __LINE__ << " device_elves_ is empty " << std::endl;
       return GRAPH_FAILED;
     }
-    // TODO
-    // Key
-    // key
+    // 获取算子输入 Tensor
+    const gert::Tensor *input_x = ctx->GetInputTensor(0);
+    const gert::Tensor *input_y = ctx->GetInputTensor(1);
+    if ((input_x == nullptr) || (input_y == nullptr)) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " input tensor is null, input_x: " << input_x
+                << ", input_y: " << input_y << std::endl;
+      return GRAPH_FAILED;
+    }
+    std::cout << __FILE__ << ":" << __LINE__ << " input tensors obtained, input_x addr: " << input_x->GetAddr()
+              << ", input_y addr: " << input_y->GetAddr() << std::endl;
+
+    // 申请输出内存
+    const gert::StorageShape &output_shape = input_x->GetShape();
+
+    DataType data_type = input_x->GetDataType();
+    const gert::StorageFormat &format = input_x->GetFormat();
+    gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
+    const auto key = BuildRuntimeBinaryKey(input_x, input_y, output_z);
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build runtime binary key" << std::endl;
       return GRAPH_FAILED;
@@ -238,19 +317,6 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
 
     CHECK_ACL(aclrtBinaryGetFunction(bin_handle, "add_custom", &func_handle));
     std::cout << __FILE__ << ":" << __LINE__ << " function add_custom obtained successfully" << std::endl;
-
-    // 获取算子输入 Tensor
-    const gert::Tensor *input_x = ctx->GetInputTensor(0);
-    const gert::Tensor *input_y = ctx->GetInputTensor(1);
-    std::cout << __FILE__ << ":" << __LINE__ << " input tensors obtained, input_x addr: " << input_x->GetAddr()
-              << ", input_y addr: " << input_y->GetAddr() << std::endl;
-
-    // 申请输出内存
-    const gert::StorageShape &output_shape = input_x->GetShape();
-
-    DataType data_type = input_x->GetDataType();
-    const gert::StorageFormat &format = input_x->GetFormat();
-    gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
 
     // 拼装 args
     struct __attribute__((packed)) {
@@ -291,8 +357,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     DumpCompileOption(ctx, kCompileOptionJitCompile);
     DumpComputeNodeInfo(ctx);
     DumpPlatformInfos(ctx);
-    // TODO
-    // Key
+    const auto key = BuildCompileBinaryKey(ctx);
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build compile binary key" << std::endl;
       return GRAPH_FAILED;
