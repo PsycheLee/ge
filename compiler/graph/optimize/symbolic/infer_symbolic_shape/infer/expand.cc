@@ -21,6 +21,9 @@ namespace {
 graphStatus ExpandShapeInference(const gert::SymbolShape *input_shape,
                 const gert::SymbolTensor *target_tensor, gert::SymbolShape *output_shape) {
   size_t input_dim = input_shape->GetDimNum();
+  auto xxx = target_tensor->GetSymbolicValue();
+  GELOGI("yyyyyyyyyyyyyyyyyyyy xxx [%p]", xxx);
+  GE_ASSERT_NOTNULL(xxx);
   auto target_dim = target_tensor->GetSymbolicValue()->size();
   auto diff = (target_dim > input_dim) ? (target_dim - input_dim) : (input_dim - target_dim);
 
