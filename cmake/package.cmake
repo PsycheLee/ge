@@ -110,7 +110,7 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     if(NOT MDC_COMPILE_RUNTIME)
         install(TARGETS parser_common aicore_utils fusion_pass op_compile_adapter aicpu_engine_common fmk_parser ge_compiler ge_python_pass_bridge fmk_onnx_parser opskernel ge_runner
                         slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner eager_style_graph_builder_base
-                        eager_style_graph_builder_base_static ge_runner_v2 aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer compress compressweight
+                        eager_style_graph_builder_base_static ge_runner_v2 aihac_symbolizer compress compressweight
                         hcom_gradient_split_tune hcom_graph_adaptor acl_op_compiler
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT}
                 ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT}
@@ -131,9 +131,6 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         )
         install(TARGETS gen_esb ${INSTALL_OPTIONAL}
                 RUNTIME DESTINATION ${BUILD_COMPONENT}/bin COMPONENT ${BUILD_COMPONENT}
-        )
-        install(TARGETS pyautofuse
-                LIBRARY DESTINATION ${BUILD_COMPONENT}/python/site-packages/autofuse COMPONENT ${BUILD_COMPONENT}
         )
         install(TARGETS atc_atc.bin ${INSTALL_OPTIONAL}
             RUNTIME DESTINATION ${BUILD_COMPONENT}/lib64/atclib COMPONENT ${BUILD_COMPONENT}
@@ -223,14 +220,6 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_tensor_holder.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_tensor_like.h
         DESTINATION ${BUILD_COMPONENT}/include/ge COMPONENT ${BUILD_COMPONENT}
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py
-                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/asc_codegen_compile.py
-                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/ascendc_compile.py
-                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/compile_adapter.py
-                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/ascir_api.py
-                  ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/__init__.py
-        DESTINATION ${BUILD_COMPONENT}/python/site-packages/autofuse COMPONENT ${BUILD_COMPONENT}
     )
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/manager/engine_manager/engine_conf.json
         DESTINATION ${BUILD_COMPONENT}/lib64/plugin/nnengine/ge_config COMPONENT ${BUILD_COMPONENT}
