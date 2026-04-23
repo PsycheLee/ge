@@ -633,7 +633,7 @@ ge::Status HcomOpsKernelBuilder::GenerateTask([[maybe_unused]] const ge::Node &n
               HCCL_ERROR("[Generate][Task]errNo[0x%016llx] generate taskdef failed.", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
 
-  ret = TaskDefSetNumBlocks(node, taskDef, sCollectiveType, privateDefBuf.aivCoreLimit);
+  ret = TaskDefSetNumBlocks(node, sGroup, taskDef, sCollectiveType, privateDefBuf.aivCoreLimit);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Generate][Task]errNo[0x%016llx] taskdef set numBlocks failed.", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
@@ -668,7 +668,7 @@ HcclResult HcomOpsKernelBuilder::GetCountsFromOpDesc(const ge::Node &node, std::
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi::TaskDef &taskDef,
+HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, const std::string &sGroup, domi::TaskDef &taskDef,
                                                      const std::string sCollectiveType, const u32 aivCoreLimit) {
   u32 numBlocks = 0;
   if (ge::AttrUtils::GetInt(node.GetOpDesc(), "hccl_aiv_core_num", numBlocks)) {
@@ -690,7 +690,6 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
 
   u64 count = 0;
   HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
-  std::string group = "";
   int64_t comm = 0;
   bool ifAiv = false;
   char algName[ALG_NAME_MAX_LEN];
@@ -698,7 +697,7 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
 
   auto opDescPtr = node.GetOpDesc();
   if (!opDescPtr) {
-    HCCL_ERROR("desc of node[%s] is null.", node.GetName().c_str());
+    HCCL_ERROR("desc of node[%s] group[%s] is null.", node.GetName().c_str(), sGroup.c_str());
     return HCCL_E_PARA;
   }
 
@@ -710,10 +709,11 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Get][TaskDefSetNumBlocks]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret), ret);
 
-  CHK_RET(GetCommFromOpDesc(opDescPtr, comm, group));
+  CHK_RET(GetCommFromOpDesc(opDescPtr, comm, sGroup));
+
   // 获取rankSize，用于计算数据量
   u32 rankSize = 0;
-  CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
+  CHK_RET(HcomGetRankSize(sGroup.c_str(), &rankSize));
   // 计算数据量，后续根据数据量选择算法并设置核数
   ret = HcomOpUtils::GetAccuracyCountFromOpDesc(opDescPtr, sCollectiveType, dataType, count, rankSize);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
@@ -726,16 +726,18 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
 
   std::vector<int64_t> counts;
   CHK_RET(GetCountsFromOpDesc(node, counts, opType));
+  HCCL_INFO("[TaskDefSetNumBlocks][%s] datatype[%d] rankSize[%d], count[%d], counts[%s]",
+            sCollectiveType.c_str(), dataType, rankSize, count, counts.data().c_str());
 
   void *countsPtr = counts.data();
-  CHK_RET(HcomSelectAlg(comm, group.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
+  CHK_RET(HcomSelectAlg(comm, sGroup.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
 
   // 非AIV算法不设置核数
   if (!ifAiv) {
     HCCL_DEBUG("[TaskDefSetNumBlocks] not Aiv, do not set numBlocks");
     return HCCL_SUCCESS;
   }
-  CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, countsPtr, dataType, aivCoreLimit, algName, &numBlocks));
+  CHK_RET(HcomCalcAivCoreNum(sGroup.c_str(), opType, count, countsPtr, dataType, aivCoreLimit, algName, &numBlocks));
 
   domi::KernelHcclDef *kernelDefHccl = taskDef.mutable_kernel_hccl();
   CHK_PRT_RET((kernelDefHccl == nullptr),

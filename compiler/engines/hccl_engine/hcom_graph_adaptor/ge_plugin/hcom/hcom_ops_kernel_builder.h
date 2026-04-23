@@ -102,7 +102,7 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult JudgeIsAivMode(ge::Node &node, const std::string& sCollectiveType, bool &ifAiv);
   HcclResult GetCountsFromOpDesc(const ge::Node &node, std::vector<int64_t> &counts, HcclCMDType opType);
   HcclResult SetAttachedStreamInfoList(ge::Node &node, const std::string &group);  // 设置附属从流信息
-  HcclResult TaskDefSetNumBlocks(const ge::Node &node, domi::TaskDef &taskDef, const std::string sCollectiveType,
+  HcclResult TaskDefSetNumBlocks(const ge::Node &node, const std::string &sGroup, domi::TaskDef &taskDef, const std::string sCollectiveType,
                                  const u32 aivCoreLimit);
   HcclResult CalcOpRunningResources(const ge::Node &node, std::string &sCollectiveType,
                                      std::string &sGroup, u32 &streamNum, u64 &opMemSize, u32 &taskNum, u32 &aivCoreNum);
