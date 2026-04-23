@@ -3813,6 +3813,9 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForAdds) {
 
 // 1. 正常场景，输入的维度和目标维度一致
 TEST_F(SymbolicShapeInferenceUT, InferShapeForExpandSameDim) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
+      CreateOrGetOpImpl("Expand")->SetInputDataDependency({1});
 	auto es_graph = std::unique_ptr<es::EsGraphBuilder>(new es::EsGraphBuilder("cpp_graph"));
 	auto data0 = es_graph->CreateInput(0, "data0");
 	auto data1 = es_graph->CreateVector(std::vector<int64_t>{0, 1, 1, 2});

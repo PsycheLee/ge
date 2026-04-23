@@ -7410,6 +7410,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSqueezeV3) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForUnsqueezeV3) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
+      CreateOrGetOpImpl("UnsqueezeV3")->SetInputDataDependency({1});
   auto data0 = builder_->CreateInput(0, "data0");
   ASSERT_NE(data0.GetCTensorHolder(), nullptr);
   data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2"}));
