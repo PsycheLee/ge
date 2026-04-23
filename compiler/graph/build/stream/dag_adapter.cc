@@ -13,6 +13,24 @@
 
 namespace minidag {
 
+ge::graphStatus DAGAdapter::ToGEStatus(graphStatus status) {
+  switch (status) {
+    case graphStatus::SUCCESS:
+      return ge::GRAPH_SUCCESS;
+    case graphStatus::FAILED:
+      return ge::GRAPH_FAILED;
+    case graphStatus::INVALID_NODE:
+    case graphStatus::INVALID_EDGE:
+      return ge::GE_GRAPH_PARAM_NULLPTR;
+    case graphStatus::DUPLICATE_NODE:
+      return ge::GE_GRAPH_GRAPH_ALREADY_EXIST;
+    case graphStatus::NODE_NOT_FOUND:
+      return ge::GE_GRAPH_GRAPH_NOT_EXIST;
+    default:
+      return ge::GRAPH_FAILED;  // 未知错误码兜底
+  }
+}
+
 std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_graph) {
   if (ge_graph == nullptr) {
     GE_LOGE("FromGEGraph failed: ge_graph is null");

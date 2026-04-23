@@ -20,6 +20,9 @@ namespace minidag {
 
 class DAGAdapter {
  public:
+  // 将 minidag graphStatus 转换为 ge::graphStatus
+  static ge::graphStatus ToGEStatus(graphStatus status);
+
   // 从GE Graph转换到DAGGraph
   // 转换所有节点（按GE拓扑序）和所有边（数据边+控制边）
   static std::shared_ptr<DAGGraph> FromGEGraph(const ge::ConstGraphPtr& ge_graph);
