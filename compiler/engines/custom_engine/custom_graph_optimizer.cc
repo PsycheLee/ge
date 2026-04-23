@@ -105,8 +105,6 @@ ge::Status CustomGraphOptimizer::GetAttributes(ge::GraphOptimizerAttribute &attr
   return SUCCESS;
 }
 
-
-
 Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   GELOGI("entering optimize subgraph post proc");
   GE_TIMESTAMP_START(CustomGraphOptimizer);
