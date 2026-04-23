@@ -266,7 +266,7 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     if(NOT MDC_COMPILE_RUNTIME)
         install(TARGETS ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert om2_executor register
                 graph lowering register_static graph_base model_deployer npu_sched_model_loader data_flow_base hcom_executor
-                acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas
+                acl_mdl acl_mdl_impl acl_mdl_impl_v2 acl_op_executor acl_op_executor_impl acl_cblas
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT}
                 ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT}
         )
@@ -294,7 +294,7 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     else()
        # MDC 运行态编译
         install(TARGETS ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas
-                        acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl om2_executor ge_executor_shared lowering
+                        acl_mdl acl_mdl_impl acl_mdl_impl_v2 acl_op_executor acl_op_executor_impl om2_executor ge_executor_shared lowering
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT}
                 ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT ${BUILD_COMPONENT}
         )
