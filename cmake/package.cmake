@@ -400,6 +400,10 @@ if("dflow-executor" IN_LIST BUILD_COMPONENT)
             RENAME "monitor.sh")
     install(FILES ${CMAKE_BINARY_DIR}/device_install/cann-udf-compat.tar.gz ${INSTALL_OPTIONAL}
             DESTINATION dflow-executor/lib64 COMPONENT dflow-executor)
+    if(ENABLE_SIGN)
+        install(FILES ${CMAKE_BINARY_DIR}/device_install/Ascend-runtime_device-minios.tar.gz
+                DESTINATION ${BUILD_COMPONENT}/lib64 COMPONENT dflow-executor)
+    endif()
     install(FILES ${CMAKE_BINARY_DIR}/device_install/device/lib64/libflow_func.so ${INSTALL_OPTIONAL}
             DESTINATION dflow-executor/devlib/device COMPONENT dflow-executor)
 endif()
