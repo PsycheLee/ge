@@ -10,7 +10,9 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
+import ctypes
 import os
+import re
 import sys
 import shutil
 import tempfile
@@ -19,6 +21,7 @@ import subprocess
 import platform
 from typing import List
 from asc_op_compile_base.common.platform.platform_info import get_soc_spec
+from autofuse.compile_args import parse_ascendc_compile_args, str2bool, CompileError
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 machine = platform.machine()
@@ -44,8 +47,21 @@ def get_soc_type(args):
         raise ValueError(f"Unsupported soc_version: {args.soc_version}")
 
 
-def generate_host_compile_cmd(args: argparse.Namespace, temp_dir, base_host_file, soc_version):
-    compile_command = [
+def run_compile_command(cmd: List[str], stage_name):
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        error_msg = f"{stage_name} compile failed with code {result.returncode}"
+        if result.stderr:
+            error_msg += f"\nstderr: {result.stderr}"
+        raise CompileError(error_msg)
+    if result.stdout:
+        print(f"[{stage_name}] {result.stdout}")
+
+
+def compile_host_only(args: argparse.Namespace, temp_dir):
+    base_host_file = os.path.basename(args.host_files)
+    soc_version = get_soc_type(args)
+    host_compile_cmd = [
         f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
         "-D", "kernel_EXPORTS",
         "-I", f"{temp_dir}/host",
@@ -59,70 +75,42 @@ def generate_host_compile_cmd(args: argparse.Namespace, temp_dir, base_host_file
         "-D", "LOG_CPP", "-o",
         f"{temp_dir}/host/{base_host_file}.o", "-c", "-x", "asc",
         f"{temp_dir}/host/{base_host_file}"]
-    return compile_command
+    run_compile_command(host_compile_cmd, "Host")
+    return f"{temp_dir}/host/{base_host_file}.o"
 
 
-def generate_device_compile_cmd(args: argparse.Namespace, temp_dir, base_kernel_file, soc_version):
-    compile_command = [
+def compile_device_only(args: argparse.Namespace, temp_dir):
+    base_device_file = os.path.basename(args.device_files)
+    soc_version = get_soc_type(args)
+    device_compile_cmd = [
         f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
         "-I", f"{temp_dir}/device",
         "-fPIC", "-D", "HAVE_TILING", "-D", "AUTO_FUSE_DEVICE=1", f"--npu-arch={soc_version}",
-        "-o", f"{temp_dir}/device/{base_kernel_file}.o",
-        "-c", "-x", "asc", f"{temp_dir}/device/{base_kernel_file}"]
-    return compile_command
+        "-o", f"{temp_dir}/device/{base_device_file}.o",
+        "-c", "-x", "asc", f"{temp_dir}/device/{base_device_file}"]
+    run_compile_command(device_compile_cmd, "Device")
+    return f"{temp_dir}/device/{base_device_file}.o"
 
 
-def generate_target_link_cmd(args: argparse.Namespace, temp_dir, base_kernel_file, base_host_file, target_file):
+def link_host_device(args: argparse.Namespace, host_obj_path, device_obj_path):
+    target_path = os.path.dirname(os.path.dirname(device_obj_path))
+    target_file = os.path.join(target_path, os.path.basename(args.output_file))
     link_command = [
         f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
-        f"{temp_dir}/host/{base_host_file}.o",
-        f"{temp_dir}/device/{base_kernel_file}.o",
+        host_obj_path,
+        device_obj_path,
         "-fPIC", "--shared",
         "-o", f"{target_file}"]
-    return link_command
+    run_compile_command(link_command, "Link")
+    return target_file
 
 
-def compile_autofuse_target(args: argparse.Namespace, temp_dir):
-    target_file = os.path.basename(args.output_file)
-    base_host_file = os.path.basename(args.host_files)
-    base_device_file = os.path.basename(args.device_files)
-    soc_version = get_soc_type(args)
-    host_compile_cmd = generate_host_compile_cmd(args, temp_dir, base_host_file, soc_version)
-    device_compile_cmd = generate_device_compile_cmd(args, temp_dir, base_device_file, soc_version)
-    link_cmd = generate_target_link_cmd(args, temp_dir, base_device_file, base_host_file, target_file)
-    subprocess.run(host_compile_cmd)
-    subprocess.run(device_compile_cmd)
-    subprocess.run(link_cmd)
+def compile_kernel_and_target(args: argparse.Namespace, host_obj_path, temp_dir):
+    device_obj_path = compile_device_only(args, temp_dir)
+    return link_host_device(args, host_obj_path, device_obj_path)
 
 
-def str2bool(v):
-    v_lower = v.lower()
-    if v_lower in ['true', '1', 'yes', 'y']:
-        return True
-    elif v_lower in ['false', '0', 'no', 'n']:
-        return False
-    else:
-        raise ValueError("Invalid boolean value: '{}'".format(v))
-
-
-def parse_compile_args(argv: List[str]):
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--lib_type', default='SHARED', type=str, help='Generate lib type.')
-    parser.add_argument('--host_files', type=str, required=True, help='Host file name.')
-    parser.add_argument('--device_files', type=str, required=True, help='Device file name.')
-    parser.add_argument('--compile_options', default='', type=str, help='Compile options.')
-    parser.add_argument('--job', type=str, help='Jobs num.')
-    parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
-    parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
-    parser.add_argument('--output_path', default='', type=str, help='Output directory.')
-    parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
-    parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
-    parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
-
-    return parser.parse_args(argv)
-
-
-def ascendc_clean(temp_dir):
+def clean_before_modify(temp_dir):
     src_directory = os.getcwd()
     keep_dirs = {'host', 'device'}
     # 遍历目录中的所有条目
@@ -141,11 +129,10 @@ def ascendc_clean(temp_dir):
     os.chdir(src_directory)
 
 
-def static_shape_kernel_proc(args: argparse.Namespace, temp_dir):
-    import re
+def static_shape_kernel_proc(args: argparse.Namespace, temp_dir, tiling_repr=None):
+    clean_before_modify(temp_dir)
     base_device_files = os.path.basename(args.device_files)
     kernel_file = os.path.join(temp_dir, "device", base_device_files)
-    # 定义正则表达式模式
     pattern = re.compile(r'^extern\s+"C"\s+__global__\s+__aicore__\s+void\s+(\w+)\s*\(([^)]*)\)\s*{')
 
     with open(kernel_file, 'r') as f:
@@ -154,67 +141,64 @@ def static_shape_kernel_proc(args: argparse.Namespace, temp_dir):
     result = []
     for line in lines:
         match = pattern.match(line)
-        if match:
-            func_name = match.group(1)
-            params_str = match.group(2).strip()
-            if not params_str:
-                # 无参数的情况，直接添加原行
-                result.append(line)
-                continue
-
-            params = [p.strip() for p in params_str.split(',')]
-            if params and params[-1] == 'AutofuseTilingData t':
-                # 修改最后一个参数
-                params[-1] = 'AutofuseTilingData param'
-                new_params = ', '.join(params)
-                new_line = f'extern "C" __global__ __aicore__ void {func_name}({new_params}) '
-                new_line += '{\n'
-                result.append(new_line)
-                # 插入新声明
-                result.append('  const AutofuseTilingData t;\n')
-            else:
-                # 不处理，直接添加原行
-                result.append(line)
-        else:
+        if not match:
             result.append(line)
+            continue
 
-        # 写入处理后的内容到新文件
-        with open(kernel_file, 'w') as f:
-            f.writelines(result)
+        func_name = match.group(1)
+        params_str = match.group(2).strip()
+        if not params_str:
+            result.append(line)
+            continue
 
+        params = [p.strip() for p in params_str.split(',')]
+        if not params or params[-1] != 'AutofuseTilingData t':
+            result.append(line)
+            continue
 
-def static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
-    if not args.force_unknown:
-        import ctypes
-        lib = ctypes.CDLL(so_path)
-        lib.AutofuseIsStaticShape.argtypes = []
-        lib.AutofuseIsStaticShape.restype = ctypes.c_bool
-        is_static = lib.AutofuseIsStaticShape()
-        if bool(is_static):
-            print("static shape recompile")
-            ascendc_clean(temp_dir)
-            static_shape_kernel_proc(args, temp_dir)
-            lib.GenConstTilingData.argtypes = [ctypes.c_char_p]
-            lib.GenConstTilingData.restype = ctypes.c_char_p
-            # 传入PGO Tiling调优结果文件
-            config_file = ctypes.c_char_p(args.config_file.encode('utf-8'))
-            result = lib.GenConstTilingData(config_file)
-            const_tiling_data = result.decode('utf-8')
-            tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
-            tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
-            # 备份原tilingdata文件
-            shutil.copy(tiling_data, tiling_data_bak)
-            with open(tiling_data, "w") as file:
-                file.write(const_tiling_data)
-            # 重新编译生成so
-            compile_autofuse_target(args, temp_dir)
+        # 匹配到 AutofuseTilingData t 参数的 kernel 函数，进行静态 shape 优化：
+        # 1. 将参数名 t 改为 param，避免与后续声明的 t 变量冲突
+        # 2. 在函数体内插入 t 变量声明，用于存储静态 tiling 数据
+        params[-1] = 'AutofuseTilingData param'
+        new_params = ', '.join(params)
+        new_line = f'extern "C" __global__ __aicore__ void {func_name}({new_params}) {{\n'
+        result.append(new_line)
+        if tiling_repr is None:
+            result.append('  const AutofuseTilingData t;\n')
+        else:
+            result.append(f'  constexpr AutofuseTilingData t = {tiling_repr};\n')
+
+    with open(kernel_file, 'w') as f:
+        f.writelines(result)
 
 
-def main(argv: List[str], temp_dir):
-    """Main process."""
-    # 解析编译的参数
+def try_static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
+    if args.force_unknown:
+        return False
+    lib = ctypes.CDLL(so_path)
+    lib.AutofuseIsStaticShape.argtypes = []
+    lib.AutofuseIsStaticShape.restype = ctypes.c_bool
+    if not bool(lib.AutofuseIsStaticShape()):
+        return False
+    print("static shape recompile")
+    static_shape_kernel_proc(args, temp_dir)
+    lib.GenConstTilingData.argtypes = [ctypes.c_char_p]
+    lib.GenConstTilingData.restype = ctypes.c_char_p
+    # 传入PGO Tiling调优结果文件
+    config_file = ctypes.c_char_p(args.config_file.encode('utf-8'))
+    result = lib.GenConstTilingData(config_file)
+    const_tiling_data = result.decode('utf-8')
+    tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
+    tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
+    shutil.copy(tiling_data, tiling_data_bak)
+    with open(tiling_data, "w") as file:
+        file.write(const_tiling_data)
+    return True
+
+
+def main(argv: List[str], temp_dir, compile_stage, tiling_repr):
     print(argv)
-    args = parse_compile_args(argv)
+    args = parse_ascendc_compile_args(argv)
     args.lib_type = str.upper(args.lib_type)
 
     src_directory = os.getcwd()
@@ -226,13 +210,23 @@ def main(argv: List[str], temp_dir):
     current_directory = os.getcwd()
     print("change work dir:", current_directory)
 
-    compile_autofuse_target(args, temp_dir)
+    print("compile stage:", compile_stage)
+    if compile_stage == 'host':
+        compile_host_only(args, temp_dir)
+        return True
 
-    so_file_name = os.path.basename(args.output_file)
-    src_file = os.path.join(current_directory, so_file_name)
+    if compile_stage == 'kernel':
+        if tiling_repr is not None:
+            static_shape_kernel_proc(args, temp_dir, tiling_repr)
+        host_obj_path = f"{args.host_files}.o"
+    else:
+        host_obj_path = compile_host_only(args, temp_dir)
 
-    # 静态shape编译流程
-    static_shape_compile(args, temp_dir, src_file)
+    so_file = compile_kernel_and_target(args, host_obj_path, temp_dir)
+    if tiling_repr is None:
+        re_compile = try_static_shape_compile(args, temp_dir, so_file)
+        if re_compile:
+            compile_kernel_and_target(args, host_obj_path, temp_dir)
 
     # 拷贝so到目标目录
     dst_file = os.path.realpath(args.output_file)
@@ -240,11 +234,8 @@ def main(argv: List[str], temp_dir):
     if not os.path.exists(dst_dir_path):
         os.makedirs(dst_dir_path)
 
-    print("src file path: ", src_file)
-    print("dst file path: ", dst_file)
-
-    shutil.copy(src_file, dst_file)
-    print(f'copy file {so_file_name} to {dst_dir_path}')
+    shutil.copy(so_file, dst_file)
+    print(f'copy file {so_file} to {dst_dir_path}')
     os.chdir(src_directory)
 
     return True

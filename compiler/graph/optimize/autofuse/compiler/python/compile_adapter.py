@@ -13,11 +13,10 @@
 import os
 import sys
 import tempfile
-import argparse
 import subprocess
 from typing import List
 from autofuse import ascendc_compile
-from autofuse.ascendc_compile import str2bool
+from autofuse.compile_args import parse_compile_adapter_args, str2bool
 import re
 
 def camel_to_snake(camel_str):
@@ -53,18 +52,6 @@ def gen_valid_name(t_name):
     return ret_name
 
 
-def parse_compile_args(argv: List[str]):
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
-    parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
-    parser.add_argument('--output_path', default='', type=str, help='Output directory.')
-    parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
-    parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
-    parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
-    parser.add_argument('--compile_options', default='', type=str, help='Compile options of tiling and kernel.')
-    return parser.parse_args(argv)
-
-
 def generate_file(dst_dir, file_name, text):
     os.makedirs(dst_dir, exist_ok=True)
     file_path = os.path.join(dst_dir, file_name)
@@ -72,33 +59,27 @@ def generate_file(dst_dir, file_name, text):
         file.write(text)
 
 
-def get_dfx_env_result():
+def parse_env_flags(env_name):
     result = {}
-    # 获取环境变量AUTOFUSE_DFX_FLAGS的值
-    dfx_flags = os.getenv('AUTOFUSE_DFX_FLAGS')
-    if not dfx_flags:
+    flags = os.getenv(env_name)
+    if not flags:
         return result
-
-    params = dfx_flags.split(';')
+    params = flags.split(';')
     for param in params:
-        # 检查包含等号
         if '=' in param:
-            # 分割键值对 只分割一次 避免值存在等号场景
             key_part, value_part = param.split('=', 1)
-            # 去除key前面的--
             key = key_part.lstrip('-')
             result[key] = value_part
-
     return result
+
+
+def get_dfx_env_result():
+    return parse_env_flags('AUTOFUSE_DFX_FLAGS')
+
 
 def get_debug_flag():
     dfx_dict = get_dfx_env_result()
-    debug_flag = dfx_dict.get('codegen_compile_debug', "false")
-    flg = debug_flag.lower()
-    if flg == 'true':
-        return True
-    else:
-        return False
+    return dfx_dict.get('codegen_compile_debug', "false").lower() == 'true'
 
 
 def get_pgo_topn():
@@ -115,61 +96,72 @@ def get_pgo_topn():
 
 
 def get_pgo_env_flag():
-    result = {}
-    # 获取环境变量AUTOFUSE_DFX_FLAGS的值
-    dfx_flags = os.getenv('AUTOFUSE_FLAGS')
-    if not dfx_flags:
-        return result
+    result = parse_env_flags('AUTOFUSE_FLAGS')
+    return result.get('autofuse_enable_pgo', "false").lower() == 'true'
 
-    params = dfx_flags.split(';')
-    for param in params:
-        # 检查包含等号
-        if '=' in param:
-            # 分割键值对 只分割一次 避免值存在等号场景
-            key_part, value_part = param.split('=', 1)
-            # 去除key前面的--
-            key = key_part.lstrip('-')
-            result[key] = value_part
 
-    debug_flag = result.get('autofuse_enable_pgo', "false")
-    flg = debug_flag.lower()
-    if flg == 'true':
-        return True
+def compile_inner(sources, temp_dir, stage, tiling_repr, argv: List[str]):
+    args = parse_compile_adapter_args(argv)
+    tiling_def_file = "autofuse_tiling_data.h"
+    base_host_file = args.graph_name + "_tiling_func.cpp"
+    base_device_file = args.graph_name + "_op_kernel.cpp"
+    if stage in ['all', 'host']:
+        host_file_path = os.path.join(temp_dir, "host")
+        generate_file(host_file_path, tiling_def_file, sources['tiling_struct_code'])
+        generate_file(host_file_path, base_host_file, sources['host_impl_code'])
+        argv.extend(['--host_files', os.path.join(host_file_path, base_host_file)])
     else:
-        return False
+        argv.extend(['--host_files', os.path.join(os.path.join(args.host_files_path, "host"), base_host_file)])
+    if stage in ['all', 'device']:
+        device_file_path = os.path.join(temp_dir, "device")
+        generate_file(device_file_path, tiling_def_file, sources['tiling_struct_code'])
+        generate_file(device_file_path, base_device_file, sources['kernel_impl_code'])
+        argv.extend(['--device_files', os.path.join(device_file_path, base_device_file)])
+
+    ascendc_compile.main(argv, temp_dir, stage, tiling_repr)
+    return temp_dir
 
 
-def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str]):
-    print("创建临时目录路径：", temp_dir)
-    args = parse_compile_args(argv)
+def _jit_compile_impl(sources, argv: List[str], stage, tiling_repr):
+    args = parse_compile_adapter_args(argv)
+    if stage == 'host' and not args.output_path:
+        raise ValueError("host_compile requires --output_path argument")
+    if stage == 'device' and not args.host_files_path:
+        raise ValueError("device_compile requires --host_files_path argument")
 
     args.graph_name = camel_to_snake(gen_valid_name(args.graph_name))
+    auto_cleanup = not args.output_path and not get_debug_flag() and stage != 'host'
 
-    generate_file(os.path.join(temp_dir, "host"), "autofuse_tiling_data.h", tiling_def)
-    generate_file(os.path.join(temp_dir, "host"), args.graph_name + "_tiling_func.cpp", host_tiling)
-    generate_file(os.path.join(temp_dir, "device"), "autofuse_tiling_data.h", tiling_def)
-    generate_file(os.path.join(temp_dir, "device"), args.graph_name + "_op_kernel.cpp", op_kernel)
-
-    argv.extend(["--host_files", os.path.join(temp_dir, "host") + "/" + args.graph_name + "_tiling_func.cpp"])
-    argv.extend(["--device_files", os.path.join(temp_dir, "device") + "/" + args.graph_name + "_op_kernel.cpp"])
-
-    ascendc_compile.main(argv, temp_dir)
+    if auto_cleanup:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            return compile_inner(sources, temp_dir, stage, tiling_repr, argv)
+    else:
+        temp_dir = args.output_path if args.output_path else tempfile.mkdtemp()
+        return compile_inner(sources, temp_dir, stage, tiling_repr, argv)
 
 
 def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
-    args = parse_compile_args(argv)
-    if args.output_path != '':
-        compile_inner(tiling_def, host_tiling, op_kernel, args.output_path, argv)
-        return
+    return _jit_compile_impl({
+        'tiling_struct_code': tiling_def,
+        'host_impl_code': host_tiling,
+        'kernel_impl_code': op_kernel
+    }, argv, stage='all', tiling_repr=None)
 
-    # 使用上下文管理器确保临时目录在结束时被删除
-    compile_debug = get_debug_flag()
-    if not compile_debug:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
-    else:
-        temp_dir = tempfile.mkdtemp()
-        compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
+
+def host_compile(tiling_def_code, tiling_impl_code, argv: List[str]):
+    return _jit_compile_impl({
+        'tiling_struct_code': tiling_def_code,
+        'host_impl_code': tiling_impl_code,
+        'kernel_impl_code': None
+    }, argv, stage='host', tiling_repr=None)
+
+
+def kernel_compile(tiling_def_code, kernel_impl_code, argv: List[str], tiling_repr=None):
+    return _jit_compile_impl({
+        'tiling_struct_code': tiling_def_code,
+        'host_impl_code': None,
+        'kernel_impl_code': kernel_impl_code
+    }, argv, stage='device', tiling_repr=tiling_repr)
 
 
 def extract_time(line):
