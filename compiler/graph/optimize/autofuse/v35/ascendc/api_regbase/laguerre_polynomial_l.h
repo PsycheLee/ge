@@ -65,10 +65,9 @@ __simd_vf__ inline void LaguerrePolynomialLImplVF(__ubuf__ T *dst, __ubuf__ T *s
   AscendC::Reg::RegTensor<T> kReg;
   AscendC::Reg::RegTensor<T> tmpReg;
   AscendC::Reg::RegTensor<T> oneReg;
-  AscendC::Reg::RegTensor<T> zeroReg;
   AscendC::Reg::RegTensor<T> twoReg;
   AscendC::Reg::MaskReg mask;
-  AscendC::Reg::MaskReg validMask;
+  AscendC::Reg::MaskReg nonNanMask;
 
   for (uint16_t i = 0U; i < repeatTime; ++i) {
     const uint32_t offset = i * vlSize;
@@ -76,24 +75,22 @@ __simd_vf__ inline void LaguerrePolynomialLImplVF(__ubuf__ T *dst, __ubuf__ T *s
 
     AscendC::Reg::LoadAlign(xReg, src + offset);
     AscendC::Reg::Duplicate(oneReg, static_cast<T>(1.0f), mask);
-    AscendC::Reg::Duplicate(zeroReg, static_cast<T>(0.0f), mask);
     AscendC::Reg::Duplicate(twoReg, static_cast<T>(2.0f), mask);
-
     AscendC::Reg::Duplicate(prevReg, static_cast<T>(1.0f), mask);
     AscendC::Reg::Sub(currReg, oneReg, xReg, mask);
     AscendC::Reg::Duplicate(kReg, static_cast<T>(1.0f), mask);
     AscendC::Reg::Duplicate(coefReg, static_cast<T>(3.0f), mask);
     AscendC::Reg::Duplicate(denReg, static_cast<T>(2.0f), mask);
-    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(validMask, currReg, currReg, mask);
+    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(nonNanMask, currReg, currReg, mask);
 
     for (int32_t k = 1; k < n; ++k) {
-      AscendC::Reg::Sub(candidateReg, coefReg, xReg, validMask);
-      AscendC::Reg::Mul(tmpReg, prevReg, kReg, validMask);
-      AscendC::Reg::Sub(tmpReg, zeroReg, tmpReg, validMask);
-      AscendC::Reg::MulAddDst(tmpReg, candidateReg, currReg, validMask);
-      AscendC::Reg::Div<T, &kLaguerreHighPrecisionDivMode>(nextReg, tmpReg, denReg, validMask);
-      AscendC::Reg::Select(prevReg, currReg, prevReg, validMask);
-      AscendC::Reg::Select(currReg, nextReg, currReg, validMask);
+      AscendC::Reg::Sub(candidateReg, coefReg, xReg, nonNanMask);
+      AscendC::Reg::Mul(tmpReg, prevReg, kReg, nonNanMask);
+      AscendC::Reg::Neg(tmpReg, tmpReg, nonNanMask);
+      AscendC::Reg::MulAddDst(tmpReg, candidateReg, currReg, nonNanMask);
+      AscendC::Reg::Div<T, &kLaguerreHighPrecisionDivMode>(nextReg, tmpReg, denReg, nonNanMask);
+      AscendC::Reg::Select(prevReg, currReg, prevReg, nonNanMask);
+      AscendC::Reg::Select(currReg, nextReg, currReg, nonNanMask);
       AscendC::Reg::Add(kReg, kReg, oneReg, mask);
       AscendC::Reg::Add(coefReg, coefReg, twoReg, mask);
       AscendC::Reg::Add(denReg, denReg, oneReg, mask);
