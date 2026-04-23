@@ -37,6 +37,7 @@ class NddmaTemplate : public BaseTemplate {
   static bool IsSecondaryTailAxisAligned(const ge::AscNodePtr &node);
   std::string GetScoreFunc(const ge::AscGraph &origin_graph, const ge::AscGraph &nddma_graph) override;
   static ge::Status ReorderRepeats(const ge::AscNodePtr &node_src, const ge::AscNodePtr &node_dst);
+  ge::Status GenSliceNddmaNode(const ge::AscNodePtr &node_load);
   NddmaTemplate(const NddmaTemplate &) = delete;
   NddmaTemplate &operator=(const NddmaTemplate &) = delete;
   NddmaTemplate(NddmaTemplate &&) = delete;
