@@ -56,12 +56,13 @@ __aicore__ inline void FloorDivIntImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ub
     constexpr uint32_t oneRepElm = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
     AscendC::MicroAPI::RegTensor<T> srcVreg1;
     AscendC::MicroAPI::RegTensor<T> srcVreg2;
-    AscendC::MicroAPI::RegTensor<T> dstVreg;
+    AscendC::MicroAPI::RegTensor<T> quotientVreg;
     AscendC::MicroAPI::RegTensor<T> modVreg;
     AscendC::MicroAPI::RegTensor<T> tmpVreg;
+    AscendC::MicroAPI::RegTensor<T> dstVreg;
     AscendC::MicroAPI::RegTensor<T> subVreg;
-    AscendC::MicroAPI::MaskReg mask, zeroMask, mask1, mask2, begmask;
-    AscendC::MicroAPI::MaskReg fullMask = AscendC::MicroAPI::CreateMask<uint8, AscendC::MicroAPI::MaskPattern::ALL>();
+    AscendC::MicroAPI::MaskReg mask, zeroMask, mask1, mask2, negMask;
+    AscendC::MicroAPI::MaskReg fullMask = AscendC::MicroAPI::CreateMask<uint8_t, AscendC::MicroAPI::MaskPattern::ALL>();
     AscendC::MicroAPI::Duplicate(subVreg, -1);
 
     for (uint16_t i = 0; i < repeat_time; i++) {
@@ -72,7 +73,7 @@ __aicore__ inline void FloorDivIntImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ub
         AscendC::MicroAPI::Mul(tmpVreg, dstVreg, srcVreg2, mask);
         AscendC::MicroAPI::Sub(modVreg, srcVreg1, tmpVreg, mask);
         AscendC::MicroAPI::Compares<T, AscendC::CMPMODE::NE>(zeroMask, modVreg, 0u, mask);
-        AscendC::MicroAPI::Xor(modVreg, srcVreg1, srcVreg2, mask);
+        AscendC::MicroAPI::Xor(tmpVreg, srcVreg1, srcVreg2, mask);
         AscendC::MicroAPI::Compares<T, AscendC::CMPMODE::LT>(mask1, tmpVreg, 0u, mask);
         AscendC::MicroAPI::And(mask2, mask1, zeroMask, fullMask);
         AscendC::MicroAPI::Add<T, AscendC::MicroAPI::MaskMergeMode::MERGING>(dstVreg, dstVreg, subVreg, mask2);
@@ -91,7 +92,7 @@ __aicore__ inline void FloorDivUintImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __u
     AscendC::MicroAPI::RegTensor<T> dstVreg;
     AscendC::MicroAPI::RegTensor<T> subVreg;
     AscendC::MicroAPI::MaskReg mask;
-    AscendC::MicroAPI::MaskReg fullMask = AscendC::MicroAPI::CreateMask<uint8, AscendC::MicroAPI::MaskPattern::ALL>();
+    AscendC::MicroAPI::MaskReg fullMask = AscendC::MicroAPI::CreateMask<uint8_t, AscendC::MicroAPI::MaskPattern::ALL>();
     AscendC::MicroAPI::Duplicate(subVreg, -1);
 
     for (uint16_t i = 0; i < repeat_time; i++) {
