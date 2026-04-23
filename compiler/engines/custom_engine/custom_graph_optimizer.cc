@@ -36,6 +36,12 @@ uint32_t GetThreadNum() {
   return (thread_num > 0) ? static_cast<uint32_t>(thread_num) : 16U;
 }
 
+std::pair<void *, gert::Chain::Deleter> MakeOpDescInput(const ge::OpDescPtr &op_desc) {
+  return {new ge::OpDescPtr(op_desc), [](void *ptr) {
+    delete reinterpret_cast<ge::OpDescPtr *>(ptr);
+  }};
+}
+
 struct CompileTask {
   CompileTask(ge::CompilableOp *op_ptr, gert::KernelContextHolder &&holder, std::string type)
       : compilable_op_ptr(op_ptr), op_compile_context_holder(std::move(holder)), op_type(std::move(type)) {}
@@ -120,7 +126,8 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
         GELOGI("%s is custom op but did not implement compilable_op", op_type_.GetString());
         continue;
       }
-      auto op_compile_context_holder = gert::KernelRunContextBuilder().Build(node->GetOpDesc());
+      auto op_compile_context_holder =
+          gert::KernelRunContextBuilder().Inputs({MakeOpDescInput(node->GetOpDesc())}).Build(node->GetOpDesc());
       compile_tasks.emplace_back(compilable_op_ptr, std::move(op_compile_context_holder), op_type);
     }
   }
