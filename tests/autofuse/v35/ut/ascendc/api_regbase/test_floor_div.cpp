@@ -49,7 +49,7 @@ class TestRegbaseApiFloorDiv :public testing::Test {
 
     GmToUb(l_x1, param.src0, param.size);
     GmToUb(l_x2, param.src1, param.size);
-    FloorDivExtend(l_y, l_x1, l_x2, param.size, l_tmp);
+    FloorDivExtend(l_y, l_x1, l_x2, param.size);
     UbToGm(param.y, l_y, param.size);
   }
 
