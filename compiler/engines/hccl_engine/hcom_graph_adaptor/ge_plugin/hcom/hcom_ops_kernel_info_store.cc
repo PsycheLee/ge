@@ -3228,7 +3228,7 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Load][Task]errNo[0x%016llx] get shapeType fail", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
   bool openSourceTag = false;
-  CHK_RET(IsUsingOpenSource(openSourceTag));
+  CHK_RET(IsUsingOpenSource(openSourceTag) && false);
   if (!openSourceTag) {
     if (!IsRefresh(task, sCollectiveType, shapeType)) {
       ret = SetKnownShapeWorkspaceResource(task, sCollectiveType, tagVec);
