@@ -139,6 +139,7 @@ enum class AddrValueKind : int32_t {
   kShapeInfoBuffer,
   kOptionalEmpty,
   kFftsAddr,
+  kEventAddr,
 };
 
 enum class MemoryAppType : int32_t {
@@ -154,6 +155,7 @@ struct AddrSemantic {
   int64_t mem_offset{0};
   uint64_t byte_size{0U};
   uint64_t custom_value{0U};
+  uint32_t event_id{0U};
   int64_t compile_state_io_addr_offset{0};
   bool is_reused_from_upstream{false};
   std::optional<std::vector<int64_t>> shape_info;
