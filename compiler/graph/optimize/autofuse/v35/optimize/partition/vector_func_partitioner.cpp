@@ -405,9 +405,14 @@ ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::asci
   // 尾轴stride!=1场景，暂不支持生成vf代码
   for (const auto &output : node->outputs()) {
     const auto &vectorized_strides = output->attr.vectorized_strides;
+    const auto &axis_strides = output->attr.axis_strides;
     auto it = std::find_if(vectorized_strides.rbegin(), vectorized_strides.rend(), [](const ge::Expression &val) {
       return ge::SymbolicUtils::StaticCheckNe(val, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
     });
+    if (it != vectorized_strides.rend()) {
+      size_t axis_id = vectorized_strides.size() - 1 - std::distance(vectorized_strides.rbegin(), it);
+      cluster->meta_data_.vectorized_repeats = output->attr.repeats[axis_id];
+    }
     if ((it != vectorized_strides.rend()) &&
         (ge::SymbolicUtils::StaticCheckNe(*it, ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
       GELOGD("The stride of the node[%s]'s tail axis is not 1, which is not supported in vf.", node->GetNamePtr());
@@ -415,6 +420,7 @@ ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::asci
       return ge::SUCCESS;
     }
   }
+
 
   cluster->meta_data_.ins_num = codegen_impl->GetInstNum();
   cluster->meta_data_.loop_axis = node->attr.sched.loop_axis;
