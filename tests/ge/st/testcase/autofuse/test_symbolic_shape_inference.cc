@@ -9579,4 +9579,51 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}));
 }
 
+TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDifferentLayouts) {
+  // Test BSH_BNSD layout
+  auto query = builder_->CreateInput(0, "query");
+  auto key = builder_->CreateInput(1, "key");
+  auto value = builder_->CreateInput(2, "value");
+
+  // Set symbolic shapes for BSH_BNSD layout
+  query.SetOriginSymbolShape(std::vector<const char *>({"batch", "seq_len", "hidden"}));
+  key.SetOriginSymbolShape(std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}));
+  value.SetOriginSymbolShape(std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}));
+
+  // Create FusedInferAttentionScore node with BSH_BNSD layout
+  std::vector<ge::es::EsTensorHolder> key_array = {key};
+  std::vector<ge::es::EsTensorHolder> value_array = {value};
+  auto fused_attention =
+      es::FusedInferAttentionScore(query, key_array, value_array, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr, 8, 1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, true, 0, 0);
+
+  // Set graph output
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.y, 0), 0);
+
+  // Build graph and get compute graph
+  auto graph = builder_->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  // Run symbolic shape inference
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  // Verify output shape
+  auto fused_attention_node = cg->FindFirstNodeMatchType("FusedInferAttentionScore");
+  ASSERT_NE(fused_attention_node, nullptr);
+  auto op_desc = fused_attention_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attention_out_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attention_out_attr, nullptr);
+  EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("seq_len"), ge::Symbol("hidden")}));
+
+  auto softmax_lse_attr = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(softmax_lse_attr, nullptr);
+  EXPECT_EQ(softmax_lse_attr->symbolic_tensor.GetOriginSymbolShape(),
+            gert::SymbolShape({ge::Symbol("batch"), ge::Symbol(8), ge::Symbol("seq_len"), ge::Symbol(1)}));
+}
 }  // namespace ge
