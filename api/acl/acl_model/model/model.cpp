@@ -2073,6 +2073,13 @@ static aclError PopulateDescFromOm2File(aclmdlDesc *modelDesc, const char *model
         return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
     }
 
+    // Create shared_ptr guard to manage memory lifecycle
+    std::shared_ptr<void> data_guarder(om2_data.model_data, [](const void *const p) {
+        if (p != nullptr) {
+            delete[] static_cast<const uint8_t *>(p);
+        }
+    });
+
     // Populate desc from OM2 data
     ACL_REQUIRES_OK(PopulateDescFromOm2Data(modelDesc, om2_data));
 
