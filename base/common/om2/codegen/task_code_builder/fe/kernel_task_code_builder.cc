@@ -16,6 +16,7 @@
 #include "common/ge_common/debug/ge_log.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "graph/args_format_desc.h"
+#include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/op_desc_utils.h"
@@ -589,6 +590,9 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("GetEventIdAddr",
                                                            {event_addr_op.Addr(), mem_event_id_mem_map_,
                                                             semantic.event_id})));
+      return SUCCESS;
+    }
+    case AddrValueKind::kOverflowAddr: {
       return SUCCESS;
     }
     default:
@@ -1187,6 +1191,15 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
                                           std::to_string(event_addr_index);
         event_addr_index++;
         AppendOrderedArgValue(event_addr_semantic);
+        break;
+      }
+      case AddrType::OVERFLOW_ADDR: {
+        if (AttrUtils::HasAttr(context.op_desc, GLOBALWORKSPACE_TYPE)) {
+          AddrSemantic overflow_addr_semantic;
+          overflow_addr_semantic.kind = AddrValueKind::kOverflowAddr;
+          overflow_addr_semantic.symbol_hint = "overflow_addr_";
+          AppendOrderedArgValue(overflow_addr_semantic);
+        }
         break;
       }
       default:

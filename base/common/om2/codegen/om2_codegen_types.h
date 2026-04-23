@@ -140,6 +140,7 @@ enum class AddrValueKind : int32_t {
   kOptionalEmpty,
   kFftsAddr,
   kEventAddr,
+  kOverflowAddr,
 };
 
 enum class MemoryAppType : int32_t {

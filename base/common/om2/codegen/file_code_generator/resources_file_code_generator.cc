@@ -66,7 +66,10 @@ MethodDef *ResourcesFileCodeGenerator::BuildInitResourcesMethod(
       ast_.Comment("1. 创建 model"),
       ChkStatus(AclmdlRIBuildBegin(model_handle_.Addr(), 0)),
       ast_.BlankLine(),
-      ast_.Comment("2. 创建其他资源"),
+      ast_.Comment("2. 获取overflow地址"),
+      ChkStatus(AclrtGetHardwareSyncAddr(overflow_addr_.Addr())),
+      ast_.BlankLine(),
+      ast_.Comment("3. 创建其他资源"),
   };
   const auto &runtime = codegen_model.runtime;
   if (runtime.stream_num > 0U) {
