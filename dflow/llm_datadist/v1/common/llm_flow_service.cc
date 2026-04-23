@@ -234,6 +234,10 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
   std::vector<GeApi *> all_ge_apis;
   for (const size_t device_index : device_indices_) {
     LlmWorker worker(cluster_id_, device_index, logical_device_ids[device_index]);
+    if (is_spmd_ && (device_index < device_ids_.size())) {
+      LLM_CHK_BOOL_RET_STATUS(aclrtSetDevice(device_ids_[device_index]) == ACL_ERROR_NONE, ge::FAILED,
+                              "Failed to set device, device id = %d", device_ids_[device_index]);
+    }
     ret = worker_pool_->commit([device_index, this, &worker, &options]() -> ge::Status {
       if (device_index < device_ids_.size()) {
         LLM_CHK_BOOL_RET_STATUS(aclrtSetDevice(device_ids_[device_index]) == ACL_ERROR_NONE, ge::FAILED,
