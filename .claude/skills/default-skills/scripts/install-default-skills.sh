@@ -8,6 +8,7 @@ DEFAULT_SKILLS=("gitcode-pr" "gitcode-issue")
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SKILLS_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 REMOTE_DIR="$SKILLS_DIR/_remote"
+GITIGNORE="$(cd "$SCRIPT_DIR/../../.." && pwd)/.gitignore"
 
 # 创建远程 skills 子目录
 mkdir -p "$REMOTE_DIR"
@@ -42,5 +43,15 @@ for skill in "${DEFAULT_SKILLS[@]}"; do
         echo "Warning: Skill '$skill' not found in repository"
     fi
 done
+
+# 更新 .gitignore：确保符号链接被忽略（幂等，已有条目不会重复添加）
+if [ -f "$GITIGNORE" ]; then
+    for skill in "${DEFAULT_SKILLS[@]}"; do
+        ENTRY=".claude/skills/$skill"
+        if ! grep -qxF "$ENTRY" "$GITIGNORE"; then
+            echo "$ENTRY" >> "$GITIGNORE"
+        fi
+    done
+fi
 
 echo "All skills installed successfully."
