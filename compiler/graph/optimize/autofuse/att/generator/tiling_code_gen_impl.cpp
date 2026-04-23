@@ -2640,7 +2640,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine("namespace optiling{};");
    tiling_head_.AddLine("using namespace optiling;");
    tiling_head_.AddLine("uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data);");
-   tiling_head_.AddLine("std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);");
+   tiling_head_.AddLine("extern \"C\" std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);");
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");
    tiling_head_.AddLine(TopnSolutionGenerator::GenCandidateSolutionStruct());
