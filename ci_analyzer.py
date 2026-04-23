@@ -417,7 +417,7 @@ class CIAnalyzer:
                 f"| {pr_number_text} | {created_time} | {category_str} | {duration_min:.1f}分钟 | {ci_link} | {pr_link} |"
             )
         
-        # 分析部分：只分析每个PR最长耗时CI
+        # 分析部分：按日期分组显示每天最长耗时PR详情
         if max_records:
             report_lines.extend([
                 "",
@@ -432,69 +432,87 @@ class CIAnalyzer:
                 max_val = max(durations)
                 min_val = min(durations)
                 
-                # 取最长耗时的10个PR分析提交时间点
-                top10_records = sorted(max_records, key=lambda x: x[1], reverse=True)[:10]
-                
-                # PR提交时间段分析（0-6点、6-12点、12-18点、18-24点）
-                submit_time_slots = {"凌晨(0-6点)": 0, "上午(6-12点)": 0, "下午(12-18点)": 0, "晚上(18-24点)": 0}
-                
-                for r in top10_records:
-                    created_at = r[5]  # created_at字段
-                    if created_at:
-                        try:
-                            hour = int(created_at[11:13])
-                            if hour < 6:
-                                submit_time_slots["凌晨(0-6点)"] += 1
-                            elif hour < 12:
-                                submit_time_slots["上午(6-12点)"] += 1
-                            elif hour < 18:
-                                submit_time_slots["下午(12-18点)"] += 1
-                            else:
-                                submit_time_slots["晚上(18-24点)"] += 1
-                        except:
-                            pass
-                
-                main_submit_slot = max(submit_time_slots, key=submit_time_slots.get)
-                
                 report_lines.extend([
                     f"- 平均耗时: **{avg:.1f}分钟**",
                     f"- 最长耗时: **{max_val:.1f}分钟**",
                     f"- 最短耗时: **{min_val:.1f}分钟**",
                     "",
-                    "## 最长耗时10个PR详情",
-                    "",
-                    "| PR编号 | PR提交时间 | CI类别 | CI耗时 | CI链接 | PR链接 |",
-                    "|--------|------------|--------|--------|--------|--------|"
-                ])
-                
-                for r in top10_records:
-                    pr_number = r[0]
-                    duration = r[1]
-                    ci_url = r[3]
-                    category = r[4] or "Other"
-                    created_at = r[5]
-                    
-                    pr_url = f"https://gitcode.com/cann/ge/merge_requests/{pr_number}"
-                    duration_min = duration / 60 if duration else 0
-                    created_time = created_at[:16].replace('T', ' ') if created_at else "-"
-                    ci_link = f"[查看]({ci_url})" if ci_url else "-"
-                    pr_link = f"[链接]({pr_url})"
-                    
-                    report_lines.append(
-                        f"| #{pr_number} | {created_time} | {category} | {duration_min:.1f}分钟 | {ci_link} | {pr_link} |"
-                    )
-                
-                report_lines.extend([
-                    "",
-                    f"- 提交时间集中在: **{main_submit_slot}**",
-                    "",
-                    "**时间段分布**:",
+                    "## 每天最长耗时PR详情",
                     ""
                 ])
                 
-                for slot, count in submit_time_slots.items():
-                    if count > 0:
-                        report_lines.append(f"- {slot}: {count}个PR")
+                # 按日期分组
+                records_by_date = {}
+                for r in max_records:
+                    created_at = r[5]
+                    if created_at:
+                        date_str = created_at[:10]  # YYYY-MM-DD
+                        if date_str not in records_by_date:
+                            records_by_date[date_str] = []
+                        records_by_date[date_str].append(r)
+                
+                # 每个日期显示最长耗时10个PR
+                for date_str in sorted(records_by_date.keys(), reverse=True):
+                    day_records = sorted(records_by_date[date_str], key=lambda x: x[1], reverse=True)[:10]
+                    
+                    if not day_records:
+                        continue
+                    
+                    # 该日期的时间段分析
+                    day_time_slots = {"凌晨(0-6点)": 0, "上午(6-12点)": 0, "下午(12-18点)": 0, "晚上(18-24点)": 0}
+                    
+                    report_lines.extend([
+                        f"### {date_str}",
+                        "",
+                        "| PR编号 | PR提交时间 | CI类别 | CI耗时 | CI链接 | PR链接 |",
+                        "|--------|------------|--------|--------|--------|--------|"
+                    ])
+                    
+                    for r in day_records:
+                        pr_number = r[0]
+                        duration = r[1]
+                        ci_url = r[3]
+                        category = r[4] or "Other"
+                        created_at = r[5]
+                        
+                        pr_url = f"https://gitcode.com/cann/ge/merge_requests/{pr_number}"
+                        duration_min = duration / 60 if duration else 0
+                        created_time = created_at[:16].replace('T', ' ') if created_at else "-"
+                        ci_link = f"[查看]({ci_url})" if ci_url else "-"
+                        pr_link = f"[链接]({pr_url})"
+                        
+                        # 统计时间段
+                        if created_at:
+                            try:
+                                hour = int(created_at[11:13])
+                                if hour < 6:
+                                    day_time_slots["凌晨(0-6点)"] += 1
+                                elif hour < 12:
+                                    day_time_slots["上午(6-12点)"] += 1
+                                elif hour < 18:
+                                    day_time_slots["下午(12-18点)"] += 1
+                                else:
+                                    day_time_slots["晚上(18-24点)"] += 1
+                            except:
+                                pass
+                        
+                        report_lines.append(
+                            f"| #{pr_number} | {created_time} | {category} | {duration_min:.1f}分钟 | {ci_link} | {pr_link} |"
+                        )
+                    
+                    # 该日期的时间段分布
+                    day_main_slot = max(day_time_slots, key=day_time_slots.get)
+                    report_lines.extend([
+                        "",
+                        f"**时间段分布**: {day_main_slot}",
+                        ""
+                    ])
+                    
+                    for slot, count in day_time_slots.items():
+                        if count > 0:
+                            report_lines.append(f"- {slot}: {count}个PR")
+                    
+                    report_lines.append("")
         
         return "\n".join(report_lines)
     
