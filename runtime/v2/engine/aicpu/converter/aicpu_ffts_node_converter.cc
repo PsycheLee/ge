@@ -103,7 +103,7 @@ bool IsGetRefNodeOutAddr(const RefNodeInfo &ref_node_info, const FFTSLowerInput 
   GE_ASSERT_EQ(lower_input.mem_pool_types.size(), lower_input.input_addrs.size());
   auto iter = ref_node_info.ref_map.find(ref_node_info.out_index);
   if (iter == ref_node_info.ref_map.end()) {
-    GELOGD("Node %s if not ref node", ref_node_info.node->GetName().c_str());
+    GELOGD("Node %s is not a ref node", ref_node_info.node->GetName().c_str());
     return false;
   }
   auto ref_input_index = iter->second;
@@ -572,9 +572,9 @@ LowerResult LoweringFFTSAiCpuTfNode(const ge::NodePtr &node, const FFTSLowerInpu
 
 LowerResult LoweringFFTSAiCpuNode(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
-    GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERR_MSG("E19999", "Can not find op.");
-    return {HyperStatus::ErrorStatus(static_cast<const char *>("Can not find op")), {}, {}, {}};
+    GELOGE(ge::PARAM_INVALID, "[Check][Op]Cannot find op.");
+    REPORT_INNER_ERR_MSG("E19999", "Cannot find op.");
+    return {HyperStatus::ErrorStatus(static_cast<const char *>("Cannot find op")), {}, {}, {}};
   }
   auto ret = CheckFFTSLowerInput(lower_input);
   if (!ret.IsSuccess()) {

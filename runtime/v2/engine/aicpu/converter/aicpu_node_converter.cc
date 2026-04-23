@@ -244,9 +244,9 @@ LowerResult LoweringHostAiCpuNode(const ge::NodePtr &node, const LowerInput &low
 
 LowerResult LoweringAiCpuNode(const ge::NodePtr &node, const LowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
-    GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERR_MSG("E19999", "Can not find op.");
-    return {HyperStatus::ErrorStatus(static_cast<const char*>("Can not find op")), {}, {}, {}};
+    GELOGE(ge::PARAM_INVALID, "[Check][Op]Cannot find op.");
+    REPORT_INNER_ERR_MSG("E19999", "Cannot find op.");
+    return {HyperStatus::ErrorStatus(static_cast<const char*>("Cannot find op")), {}, {}, {}};
   }
   auto ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess()) {
@@ -258,11 +258,11 @@ LowerResult LoweringAiCpuNode(const ge::NodePtr &node, const LowerInput &lower_i
   }
   auto compile_result = lower_input.global_data->FindCompiledResult(node);
   if (compile_result == nullptr) {
-    GELOGE(ge::PARAM_INVALID, "[Check][CompileResult]Can not find compile result for node %s type %s",
+    GELOGE(ge::PARAM_INVALID, "[Check][CompileResult]Cannot find compile result for node %s type %s",
            node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "[Check][CompileResult]Can not find compile result for node %s type %s",
+    REPORT_INNER_ERR_MSG("E19999", "[Check][CompileResult]Cannot find compile result for node %s type %s",
                        node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str());
-    return {HyperStatus::ErrorStatus(static_cast<const char*>("Can not find compile result")), {}, {}, {}};
+    return {HyperStatus::ErrorStatus(static_cast<const char*>("Cannot find compile result")), {}, {}, {}};
   }
   if (compile_result->task_defs.empty()) {
     GELOGE(ge::PARAM_INVALID, "[Check][TaskDef]Unexpected task defs count %zu", compile_result->task_defs.size());
