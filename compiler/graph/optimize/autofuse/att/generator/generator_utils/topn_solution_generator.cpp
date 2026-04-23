@@ -265,4 +265,17 @@ std::string TopnSolutionGenerator::GenBuildCandidatesFromMultiGroupFunc() {
   ss << "}" << std::endl;
   return ss.str();
 }
+
+std::string TopnSolutionGenerator::GenGetTilingDataReprFunc(const std::string &tiling_type_name, bool is_uniq_group) {
+  std::string tiling_key_getter = is_uniq_group ? "tiling_data->get_tiling_key()" : "tiling_data->get_graph0_tiling_key()";
+  std::stringstream ss;
+  ss << "std::string GetTilingDataRepr(const " << tiling_type_name << " *tiling_data) {" << std::endl;
+  ss << "  if (tiling_data == nullptr) { return \"\"; }" << std::endl;
+  ss << "  std::stringstream ss;" << std::endl;
+  ss << "  ss << \"bd=\" << tiling_data->get_block_dim()" << std::endl;
+  ss << "     << \",tk=\" << " << tiling_key_getter << ";" << std::endl;
+  ss << "  return ss.str();" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
 }  // namespace att

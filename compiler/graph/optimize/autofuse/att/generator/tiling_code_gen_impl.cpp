@@ -2680,6 +2680,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    GenArrangeBlockOffsetsDeclarations(namespace_map);
    GE_ASSERT_SUCCESS(GenCommonFrameWork(), "Generate common framework failed.");
    tiling_func_.AddLine("} // namespace optiling");
+   if (!config_.enable_autofuse_pgo) {
+     tiling_func_.AddLine(TopnSolutionGenerator::GenGetTilingDataReprFunc(config_.tiling_data_type_name, is_uniq_group_));
+   }
    if (config_.gen_tiling_data) {
      tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
    }
@@ -4271,6 +4274,9 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
      tiling_func_.AddLine("} // namespace " + cur_ident.GetGroupPrefix());
    }
    tiling_func_.AddLine("} // namespace optiling");
+   if (!config_.enable_autofuse_pgo) {
+     tiling_func_.AddLine(TopnSolutionGenerator::GenGetTilingDataReprFunc(config_.tiling_data_type_name, is_uniq_group_));
+   }
    if (config_.gen_tiling_data) {
      tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
    }
@@ -4376,6 +4382,9 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
    tiling_head_.AddLine("} // namespace " + cur_prefix);
    tiling_func_.AddLine("} // namespace " + cur_prefix);
    tiling_func_.AddLine("} // namespace optiling");
+   if (!config_.enable_autofuse_pgo) {
+     tiling_func_.AddLine(TopnSolutionGenerator::GenGetTilingDataReprFunc(config_.tiling_data_type_name, is_uniq_group_));
+   }
    if (config_.gen_tiling_data) {
      tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
    }

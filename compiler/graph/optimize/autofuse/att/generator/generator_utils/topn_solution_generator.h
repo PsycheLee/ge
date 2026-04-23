@@ -49,6 +49,7 @@ class TopnSolutionGenerator {
   static std::string GenInputConfigToStringFunc();
   static std::string GenBuildCandidatesFromSingleGroupFunc();
   static std::string GenBuildCandidatesFromMultiGroupFunc();
+  static std::string GenGetTilingDataReprFunc(const std::string &tiling_type_name, bool is_uniq_group);
 };
 }  // namespace att
 
