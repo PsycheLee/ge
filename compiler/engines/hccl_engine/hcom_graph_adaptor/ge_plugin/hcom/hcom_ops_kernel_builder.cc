@@ -815,7 +815,7 @@ HcclResult HcomOpsKernelBuilder::CalcOpRunningResources(const ge::Node &node, st
 
   bool openSourceTag = false;
   CHK_RET(IsUsingOpenSource(openSourceTag));
-  if (openSourceTag) {
+  if (openSourceTag && false) {
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     
     OpParamGraphModePtr opParamPtr = nullptr;
