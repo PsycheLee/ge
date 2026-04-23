@@ -195,20 +195,10 @@ std::string GetKernelSourcePath() {
   return library_dir + "/" + kKernelSourceFileName;
 }
 
-void AppendBinaryKeyPart(std::ostringstream &builder,
-                         const char *tensor_name,
-                         const ge::DataType data_type,
-                         const ge::Format origin_format,
-                         const ge::Format storage_format) {
-  builder << tensor_name
-          << "{dt=" << static_cast<int32_t>(data_type)
-          << ",of=" << static_cast<int32_t>(origin_format)
-          << ",sf=" << static_cast<int32_t>(storage_format);
-}
-
 template <typename ShapeT>
-void AppendShapeKey(std::ostringstream &builder, const char *shape_name, const ShapeT &shape) {
-  builder << "," << shape_name << "=[";
+std::string BuildShapeKey(const ShapeT &shape) {
+  std::ostringstream builder;
+  builder << "[";
   for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
     if (i != 0U) {
       builder << ",";
@@ -216,20 +206,7 @@ void AppendShapeKey(std::ostringstream &builder, const char *shape_name, const S
     builder << shape.GetDim(i);
   }
   builder << "]";
-}
-
-template <typename OriginShapeT, typename StorageShapeT>
-void AppendBinaryKeyPartWithShape(std::ostringstream &builder,
-                                  const char *tensor_name,
-                                  const ge::DataType data_type,
-                                  const ge::Format origin_format,
-                                  const ge::Format storage_format,
-                                  const OriginShapeT &origin_shape,
-                                  const StorageShapeT &storage_shape) {
-  AppendBinaryKeyPart(builder, tensor_name, data_type, origin_format, storage_format);
-  AppendShapeKey(builder, "origin_shape", origin_shape);
-  AppendShapeKey(builder, "storage_shape", storage_shape);
-  builder << "}";
+  return builder.str();
 }
 
 std::string BuildCompileBinaryKey(gert::OpCompileContext *ctx) {
@@ -243,49 +220,20 @@ std::string BuildCompileBinaryKey(gert::OpCompileContext *ctx) {
     return {};
   }
   const auto input_x_desc = op_desc->GetInputDesc(0);
-  const auto input_y_desc = op_desc->GetInputDesc(1);
-  const auto output_z_desc = op_desc->GetOutputDesc(0);
-  if ((input_x_desc.IsValid() != GRAPH_SUCCESS) || (input_y_desc.IsValid() != GRAPH_SUCCESS) ||
-      (output_z_desc.IsValid() != GRAPH_SUCCESS)) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " input/output desc is invalid when building compile key"
+  if (input_x_desc.IsValid() != GRAPH_SUCCESS) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " input_x desc is invalid when building compile key"
               << std::endl;
     return {};
   }
-
-  std::ostringstream builder;
-  AppendBinaryKeyPartWithShape(builder, "x1", input_x_desc.GetDataType(), input_x_desc.GetOriginFormat(),
-                               input_x_desc.GetFormat(), input_x_desc.GetOriginShape(), input_x_desc.GetShape());
-  builder << ";";
-  AppendBinaryKeyPartWithShape(builder, "x2", input_y_desc.GetDataType(), input_y_desc.GetOriginFormat(),
-                               input_y_desc.GetFormat(), input_y_desc.GetOriginShape(), input_y_desc.GetShape());
-  builder << ";";
-  AppendBinaryKeyPartWithShape(builder, "y", output_z_desc.GetDataType(), output_z_desc.GetOriginFormat(),
-                               output_z_desc.GetFormat(), output_z_desc.GetOriginShape(), output_z_desc.GetShape());
-  return builder.str();
+  return BuildShapeKey(input_x_desc.GetShape());
 }
 
-std::string BuildRuntimeBinaryKey(const gert::Tensor *input_x,
-                                  const gert::Tensor *input_y,
-                                  const gert::Tensor *output_z) {
-  if ((input_x == nullptr) || (input_y == nullptr) || (output_z == nullptr)) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " input/output tensor is null when building runtime key, input_x: "
-              << input_x << ", input_y: " << input_y << ", output_z: " << output_z << std::endl;
+std::string BuildRuntimeBinaryKey(const gert::Tensor *input_x) {
+  if (input_x == nullptr) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " input_x tensor is null when building runtime key" << std::endl;
     return {};
   }
-
-  std::ostringstream builder;
-  AppendBinaryKeyPartWithShape(builder, "x1", input_x->GetDataType(), input_x->GetOriginFormat(),
-                               input_x->GetStorageFormat(), input_x->GetShape().GetOriginShape(),
-                               input_x->GetShape().GetStorageShape());
-  builder << ";";
-  AppendBinaryKeyPartWithShape(builder, "x2", input_y->GetDataType(), input_y->GetOriginFormat(),
-                               input_y->GetStorageFormat(), input_y->GetShape().GetOriginShape(),
-                               input_y->GetShape().GetStorageShape());
-  builder << ";";
-  AppendBinaryKeyPartWithShape(builder, "y", output_z->GetDataType(), output_z->GetOriginFormat(),
-                               output_z->GetStorageFormat(), output_z->GetShape().GetOriginShape(),
-                               output_z->GetShape().GetStorageShape());
-  return builder.str();
+  return BuildShapeKey(input_x->GetShape().GetStorageShape());
 }
 }  // namespace
 
@@ -315,7 +263,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     DataType data_type = input_x->GetDataType();
     const gert::StorageFormat &format = input_x->GetFormat();
     gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
-    const auto key = BuildRuntimeBinaryKey(input_x, input_y, output_z);
+    const auto key = BuildRuntimeBinaryKey(input_x);
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build runtime binary key" << std::endl;
       return GRAPH_FAILED;
@@ -434,7 +382,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
                 << ", keep existing kernel binary" << std::endl;
     } else {
       std::cerr << __FILE__ << ":" << __LINE__ << " compile binary key collision, key: " << key
-                << ". Current sample already keys by dtype/format/shape, so this indicates binary inconsistency."
+                << ". Current sample only uses the first input shape as key."
                 << std::endl;
       aclrtcDestroyProg(&prog);
       return GRAPH_FAILED;
