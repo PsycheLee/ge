@@ -1316,6 +1316,7 @@ TEST_F(UtestHybridRt2Executor, RunCtxInitWithDeviceFileConstants_TensorNotShared
  * 3. 输出的地址不为空指针
  */
 TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynamic_shape) {
+  dlog_setlevel(0,0,0);
   LoadDefaultSpaceRegistry();
   GertRuntimeStub runtime_stub;
 
@@ -1392,6 +1393,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
   std::map<std::string, std::string> options_empty;
   ge::GetThreadLocalContext().SetSessionOption(options_empty);
   ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", false);
+  dlog_setlevel(0,3,0);
 }
 
 TEST_F(UtestHybridRt2Executor, TfExecuteDynamicShapeWithBatchH2dDeviceId0) {

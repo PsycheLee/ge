@@ -1048,13 +1048,13 @@ void PluginManager::GetOppSupportedOsAndCpuType(
 }
 
 void PluginManager::GetCurEnvPackageOsAndCpuType(std::string &host_env_os, std::string &host_env_cpu) {
-  GELOGD("Enter GetCurEnvPackageOsAndCpuType schedule");
+  GELOGI("Enter GetCurEnvPackageOsAndCpuType schedule");
   std::string model_path = GetModelPath();
-  GELOGD("Current lib path is:%s", model_path.c_str());
+  GELOGI("Current lib path is:%s", model_path.c_str());
   model_path = model_path.substr(0, model_path.rfind('/'));
   model_path = model_path.substr(0, model_path.rfind('/'));
   model_path = model_path.substr(0, model_path.rfind('/') + 1);
-  GELOGD("Run package path is:%s", model_path.c_str());
+  GELOGI("Run package path is:%s", model_path.c_str());
 
   std::string scene;
   if (mmAccess2((model_path + kOppPath + kScene).c_str(), M_R_OK) == EN_OK) {

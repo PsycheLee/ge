@@ -79,7 +79,7 @@ void UnLoadDefaultSpaceRegistry() {
 
 std::string GetTempOppBasePath() {
   std::string model_path = ge::GetModelPath();
-  GELOGD("Current lib path is:%s", model_path.c_str());
+  GELOGI("Current lib path is:%s", model_path.c_str());
   model_path = model_path.substr(0, model_path.rfind('/'));
   model_path = model_path.substr(0, model_path.rfind('/'));
   model_path = model_path.substr(0, model_path.rfind('/') + 1);
