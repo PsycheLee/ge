@@ -637,14 +637,16 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataViaRefOp_WithBranch_Kept) {
  *   NetOutput
  *
  * 说明：
- * - Data 被 TensorMove1 和 Add 同时使用，TensorMove1 不能删除
- * - TensorMove2 向上溯源经过 RefOp 后遇到 TensorMove1，停止穿透
+ * - TensorMove1 是 Data 的直接消费者，且 Data 还有 Add 旁路
+ * - TensorMove1 满足 basic multi-ref 分支规则，可先被删除，并补 Add -> RefOp 控制边
+ * - TensorMove2 位于 RefOp 之后；当前 basic multi-ref 规则不会把它当作 Data 的直接消费者
  *
  * 预期：
- * - TensorMove1 保留
- * - TensorMove2 删除
+ * - TensorMove1 删除
+ * - Data 直连 RefOp，且 Add 到 RefOp 新增控制边
+ * - TensorMove2 保留
  */
-TEST_F(UtestTensorMoveDeletePass, TensorMoveTraceStopsAtUpstreamTensorMove_DataBranched_DownstreamDeleted) {
+TEST_F(UtestTensorMoveDeletePass, TensorMoveBehindRefAfterUpstreamDeleted_DataBranch_Kept) {
   setenv("DUMP_GRAPH_LEVEL", "2", 1);
   setenv("DUMP_GE_GRAPH", "2", 1);
   dlog_setlevel(0, 0, 0);
@@ -677,8 +679,10 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveTraceStopsAtUpstreamTensorMove_DataB
   names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
-  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove1"), nullptr);
-  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove2"), nullptr);
+  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove1"), nullptr);
+  EXPECT_TRUE(data_node->GetOutDataAnchor(0)->IsLinkedWith(ref_node->GetInDataAnchor(0)));
+  EXPECT_TRUE(add_node->GetOutControlAnchor()->IsLinkedWith(ref_node->GetInControlAnchor()));
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove2"), nullptr);
 
   ge::GetThreadLocalContext().SetGraphOption({});
   dlog_setlevel(0, 3, 0);
@@ -698,7 +702,8 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveTraceStopsAtUpstreamTensorMove_DataB
  * 说明：
  * - TensorMove1 通过保留属性禁止删除
  * - TensorMove1 输出有分支（RefOp 与 Add）
- * - TensorMove2 溯源遇到 TensorMove1 停止，随后按单路径规则校验失败
+ * - 当前实现只透传 RefOp，不透传 TensorMove；因此 TensorMove2 溯源会在 TensorMove1 处停止
+ * - TensorMove1 输出存在分支，TensorMove2 随后按单路径规则校验失败
  *
  * 预期：
  * - TensorMove1 保留

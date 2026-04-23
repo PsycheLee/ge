@@ -187,9 +187,13 @@ std::string JoinControlEdgeDescs(const std::vector<std::string> &control_edge_de
  * 若遇到 PARTITIONEDCALL 节点，说明数据产生于子图内部。
  * 函数会解析子图结构，钻入子图内部，找到 NetOutput 对应分支的真实生产者。
  *
- * 4. RefOp 透传 / TensorMove
+ * 4. RefOp 透传
  * 若节点属于RefOp，且存在输入输出的复用关系，
  * 函数会自动跳过该节点，继续沿其复用的输入端口向上回溯。
+ *
+ * 5. 普通节点终止（包括上游 TensorMove）
+ * 当前实现不会把 TensorMove 当作可继续穿透的纯搬运节点处理。
+ * 一旦回溯遇到非 RefOp 的普通节点（包括上游 TensorMove），就将其视为当前源边界并结束追踪。
  *
  * jump_to_prev说明
  * true (默认): 标准回溯模式: 当前 cur_in_anchor 指向的是本层节点的输入，去寻找上游节点作为 cur_node。
@@ -236,7 +240,7 @@ Status TraceRealSourceNode(const NodePtr &start_node, int32_t index, std::vector
       GE_ASSERT_SUCCESS(JumpInPartitionedCallToTraceSource(cur_node, cur_out_idx, source_path, cur_in_anchor));
       continue;
     }
-    // 4. RefOp透传逻辑
+    // 4. RefOp透传逻辑；当前不对上游 TensorMove 做额外穿透
     if (peer_out_anchor != nullptr) {
       int32_t reuse_in_idx = -1;
       if (GraphUtils::IsRefFromInput(peer_out_anchor, reuse_in_idx)) {
@@ -466,14 +470,20 @@ void AddPendingControlEdge(const NodePtr &from_node, const NodePtr &to_node, Ten
   }
 }
 
-bool TryHandleBasicMultiRefBranch(const NodePtr &tensor_move_node, const OutDataAnchorPtr &out_data_anchor,
-                                  TensorMoveDeleteContext &ctx) {
-  GE_WARN_ASSERT((tensor_move_node) != nullptr);
-  GE_WARN_ASSERT((out_data_anchor) != nullptr);
-  const auto &peer_in_anchors = out_data_anchor->GetPeerInDataAnchors();
-  std::vector<InDataAnchorPtr> sibling_in_anchors;
+/**
+ * @brief 收集 out_data_anchor 上除 tensor_move 本身外的其他消费者输入锚点
+ * @return true 仅当 TM 是该源的直接消费者，且确有 sibling 存在（即满足最基础的多消费者形态）
+ *
+ * 当前规则只处理最基础的多消费者形态：
+ *   source -> sibling
+ *   source -> TensorMove -> tm_succ
+ * 如果 TensorMove 挂在输出复用输入算子后面（source -> ref_op -> TensorMove），
+ * 则 source 的直接消费者是 ref_op 而非 TensorMove，本 pass 不做这类生命周期分析，保守返回 false。
+ */
+bool CollectSiblingConsumers(const NodePtr &tensor_move_node, const OutDataAnchorPtr &out_data_anchor,
+                             std::vector<InDataAnchorPtr> &sibling_in_anchors) {
   bool tensor_move_is_direct_consumer = false;
-  for (const auto &peer_in_anchor : peer_in_anchors) {
+  for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) {
     const auto owner_node = (peer_in_anchor == nullptr) ? nullptr : peer_in_anchor->GetOwnerNode();
     if (owner_node == tensor_move_node) {
       tensor_move_is_direct_consumer = true;
@@ -481,18 +491,84 @@ bool TryHandleBasicMultiRefBranch(const NodePtr &tensor_move_node, const OutData
     }
     sibling_in_anchors.emplace_back(peer_in_anchor);
   }
-  if ((!tensor_move_is_direct_consumer) || sibling_in_anchors.empty()) {
-    // 当前规则只处理最基础的多消费者形态：
-    //   source -> sibling
-    //   source -> TensorMove -> tm_succ
-    //
-    // 如果 TensorMove 挂在输出复用输入算子后面：
-    //   source -> ref_op -> TensorMove
-    //   source -> sibling
-    // 那么 source 的直接消费者是 ref_op，不是 TensorMove。要删除 TensorMove，必须额外证明
-    // ref_op -> TensorMove 整条链透明、独占、同图，且不会把 source 内存生命周期继续传给
-    // 其他下游。
-    // 本 pass 不做这类生命周期分析，所以保守保留 TensorMove。
+  return tensor_move_is_direct_consumer && !sibling_in_anchors.empty();
+}
+
+/**
+ * @brief 旁路会覆写 source 内存时，对单对 (sibling, tm_succ) 做放行判定
+ *
+ * 要删 TM 需要保证 "TM 后继先读完、旁路再改写"：
+ *   - TM 后继本身也是写者：删 TM 后 tm_succ 会和旁路一起改写 source，语义不等价 → 拒绝。
+ *   - 已存在 "TM 后继 → 旁路" 的直接控制边：外部已保序，放行且无需补新边。
+ *   - 否则：无保序手段 → 拒绝。
+ *
+ * @return true 该对允许删（外部已保序）；false 结构上必须保留 TM
+ */
+bool CanDeleteWhenSiblingOverwritesSource(const NodePtr &tensor_move_node, const NodePtr &sibling_node,
+                                          const NodePtr &tensor_move_succ, const int32_t tm_succ_input_idx) {
+  if (WillNodeOverwriteSourceMemory(tensor_move_succ, tm_succ_input_idx)) {
+    GELOGI("Keep TM %s: sibling %s and successor %s both overwrite source memory.",
+           tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
+           tensor_move_succ->GetName().c_str());
+    return false;
+  }
+  if (HasDirectControlOrdering(tensor_move_succ, sibling_node)) {
+    GELOGI("Delete TM %s: sibling %s overwrites source, existing ctrl %s -> %s ensures read-before-write.",
+           tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
+           tensor_move_succ->GetName().c_str(), sibling_node->GetName().c_str());
+    return true;
+  }
+  GELOGI("Keep TM %s: sibling %s overwrites source, no ctrl %s -> %s for read-before-write.",
+         tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
+         tensor_move_succ->GetName().c_str(), sibling_node->GetName().c_str());
+  return false;
+}
+
+/**
+ * @brief 处理一个 sibling 相对全部 TM 后继的约束，必要时登记 sibling -> tm_succ 的待建控制边
+ * @return true 该 sibling 结构上允许删除 TM；false 必须保留 TM
+ */
+bool CheckSiblingAgainstSuccessors(const NodePtr &tensor_move_node, const InDataAnchorPtr &sibling_in_anchor,
+                                   const OutDataAnchorPtr &tensor_move_out_anchor, TensorMoveDeleteContext &ctx) {
+  if (!IsSiblingConsumerDeletable(tensor_move_node, sibling_in_anchor)) {
+    return false;
+  }
+  const auto sibling_node = sibling_in_anchor->GetOwnerNode();
+  const auto sibling_input_idx = sibling_in_anchor->GetIdx();
+  const bool sibling_overwrites_source = WillNodeOverwriteSourceMemory(sibling_node, sibling_input_idx);
+
+  for (const auto &tensor_move_succ_in_anchor : tensor_move_out_anchor->GetPeerInDataAnchors()) {
+    GE_WARN_ASSERT((tensor_move_succ_in_anchor) != nullptr);
+    const auto tensor_move_succ = tensor_move_succ_in_anchor->GetOwnerNode();
+    GE_WARN_ASSERT((tensor_move_succ) != nullptr);
+
+    if (sibling_overwrites_source) {
+      const auto tm_succ_input_idx = tensor_move_succ_in_anchor->GetIdx();
+      if (!CanDeleteWhenSiblingOverwritesSource(tensor_move_node, sibling_node, tensor_move_succ,
+                                                tm_succ_input_idx)) {
+        return false;
+      }
+      continue;
+    }
+
+    if (WouldCreateControlCycle(sibling_node, tensor_move_succ)) {
+      GELOGI("Keep TM %s: adding ctrl %s -> %s would create a cycle.",
+             tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
+             tensor_move_succ->GetName().c_str());
+      return false;
+    }
+    AddPendingControlEdge(sibling_node, tensor_move_succ, ctx);
+  }
+  return true;
+}
+
+bool TryHandleBasicMultiRefBranch(const NodePtr &tensor_move_node, const OutDataAnchorPtr &out_data_anchor,
+                                  TensorMoveDeleteContext &ctx) {
+  GE_WARN_ASSERT((tensor_move_node) != nullptr);
+  GE_WARN_ASSERT((out_data_anchor) != nullptr);
+
+  std::vector<InDataAnchorPtr> sibling_in_anchors;
+  if (!CollectSiblingConsumers(tensor_move_node, out_data_anchor, sibling_in_anchors)) {
     GELOGI("Skip multi-consumer check: TM %s is not a direct consumer of %s out:%d, or has no sibling.",
            tensor_move_node->GetName().c_str(), out_data_anchor->GetOwnerNode()->GetName().c_str(),
            out_data_anchor->GetIdx());
@@ -502,54 +578,8 @@ bool TryHandleBasicMultiRefBranch(const NodePtr &tensor_move_node, const OutData
   const auto tensor_move_out_anchor = tensor_move_node->GetOutDataAnchor(0);
   GE_WARN_ASSERT((tensor_move_out_anchor) != nullptr);
   for (const auto &sibling_in_anchor : sibling_in_anchors) {
-    if (!IsSiblingConsumerDeletable(tensor_move_node, sibling_in_anchor)) {
+    if (!CheckSiblingAgainstSuccessors(tensor_move_node, sibling_in_anchor, tensor_move_out_anchor, ctx)) {
       return false;
-    }
-    const auto sibling_node = sibling_in_anchor->GetOwnerNode();
-    const auto sibling_input_idx = sibling_in_anchor->GetIdx();
-    const bool sibling_overwrites_source = WillNodeOverwriteSourceMemory(sibling_node, sibling_input_idx);
-
-    for (const auto &tensor_move_succ_in_anchor : tensor_move_out_anchor->GetPeerInDataAnchors()) {
-      GE_WARN_ASSERT((tensor_move_succ_in_anchor) != nullptr);
-      const auto tensor_move_succ = tensor_move_succ_in_anchor->GetOwnerNode();
-      GE_WARN_ASSERT((tensor_move_succ) != nullptr);
-
-      if (sibling_overwrites_source) {
-        // 旁路会覆写 source 内存，要删 TM 得先保证"TM 后继先读完、旁路再改写"。
-        //
-        // 但还得先排除 "TM 后继也是写者" 的情况：
-        //   删 TM 前，tm_succ 的 inplace 写落在 TM 的拷贝内存上（跟 source 是两块），
-        //   删 TM 后 tm_succ 直接对 source inplace 写，就跟旁路一起盯着 source 这一块内存写，
-        //   不论外部 ctrl 指哪边都改变了 tm_succ 输出原本依赖的内存语义，不能放行。
-        const auto tm_succ_input_idx = tensor_move_succ_in_anchor->GetIdx();
-        if (WillNodeOverwriteSourceMemory(tensor_move_succ, tm_succ_input_idx)) {
-          GELOGI("Keep TM %s: sibling %s and successor %s both overwrite source memory.",
-                 tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
-                 tensor_move_succ->GetName().c_str());
-          return false;
-        }
-
-        // TM 后继是纯读者。若图里已经存在 "TM 后继 → 旁路" 的直接控制边，说明外部已经
-        // 确保 TM 后继先读完、旁路再改写，此时仍然可以安全删除 TensorMove，且不必再补新边。
-        if (HasDirectControlOrdering(tensor_move_succ, sibling_node)) {
-          GELOGI("Delete TM %s: sibling %s overwrites source, existing ctrl %s -> %s ensures read-before-write.",
-                 tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
-                 tensor_move_succ->GetName().c_str(), sibling_node->GetName().c_str());
-          continue;
-        }
-        GELOGI("Keep TM %s: sibling %s overwrites source, no ctrl %s -> %s for read-before-write.",
-               tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
-               tensor_move_succ->GetName().c_str(), sibling_node->GetName().c_str());
-        return false;
-      }
-
-      if (WouldCreateControlCycle(sibling_node, tensor_move_succ)) {
-        GELOGI("Keep TM %s: adding ctrl %s -> %s would create a cycle.",
-               tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
-               tensor_move_succ->GetName().c_str());
-        return false;
-      }
-      AddPendingControlEdge(sibling_node, tensor_move_succ, ctx);
     }
   }
   GELOGI("TM %s passed multi-consumer check, %zu sibling(s) ordered via existing/new ctrl edges.",
@@ -714,6 +744,63 @@ DeleteRule CheckSourceNodeReuse = [](const TensorMoveDeleteContext &ctx) {
 DeleteRule CheckSinglePath = [](TensorMoveDeleteContext &ctx) {
   return IsSourceNodeWithSinglePath(ctx.tensor_move, ctx.path_to_source_node, ctx);
 };
+
+void RollbackAddedControlEdges(
+    const std::vector<std::pair<OutControlAnchorPtr, InControlAnchorPtr>> &added_control_edges) {
+  for (const auto &added_edge : added_control_edges) {
+    (void)GraphUtils::RemoveEdge(added_edge.first, added_edge.second);
+  }
+}
+
+/**
+ * @brief 把 pending_edges 中的控制边真正加到图里；成功加入的边会被追加到 added_edges，便于失败时回滚
+ * @return SUCCESS 全部处理完毕；FAILED 中途遇到 null 锚点或 AddEdge 失败（日志已打印，回滚由调用方负责）
+ */
+void LogTensorMoveDeleted(const NodePtr &node,
+                          const std::vector<std::pair<OutControlAnchorPtr, InControlAnchorPtr>> &added_edges,
+                          const std::vector<std::string> &added_edge_descs) {
+  if (!added_edges.empty()) {
+    const auto desc = JoinControlEdgeDescs(added_edge_descs);
+    GELOGI("Node %s(type %s) deleted with %zu control edge(s) added: %s.", node->GetName().c_str(),
+           node->GetType().c_str(), added_edges.size(), desc.c_str());
+    return;
+  }
+  GELOGI("Node %s(type %s) deleted due to redundant copy.", node->GetName().c_str(), node->GetType().c_str());
+}
+
+Status ApplyPendingControlEdges(
+    const NodePtr &tensor_move_node,
+    const std::vector<std::pair<NodePtr, NodePtr>> &pending_edges,
+    std::vector<std::pair<OutControlAnchorPtr, InControlAnchorPtr>> &added_edges,
+    std::vector<std::string> &added_edge_descs) {
+  added_edges.reserve(pending_edges.size());
+  added_edge_descs.reserve(pending_edges.size());
+  for (const auto &pending_edge : pending_edges) {
+    const auto &from_node = pending_edge.first;
+    const auto &to_node = pending_edge.second;
+    GE_WARN_ASSERT((from_node) != nullptr);
+    GE_WARN_ASSERT((to_node) != nullptr);
+
+    const auto out_ctrl_anchor = from_node->GetOutControlAnchor();
+    const auto in_ctrl_anchor = to_node->GetInControlAnchor();
+    if ((out_ctrl_anchor == nullptr) || (in_ctrl_anchor == nullptr)) {
+      GELOGW("Control anchor is null when deleting tensor move %s: %s -> %s.",
+             tensor_move_node->GetName().c_str(), from_node->GetName().c_str(), to_node->GetName().c_str());
+      return FAILED;
+    }
+    if (out_ctrl_anchor->IsLinkedWith(in_ctrl_anchor)) {
+      continue;
+    }
+    if (GraphUtils::AddEdge(out_ctrl_anchor, in_ctrl_anchor) != GRAPH_SUCCESS) {
+      GELOGW("Add control edge failed when deleting tensor move %s: %s -> %s, rollback added edges.",
+             tensor_move_node->GetName().c_str(), from_node->GetName().c_str(), to_node->GetName().c_str());
+      return FAILED;
+    }
+    added_edges.emplace_back(out_ctrl_anchor, in_ctrl_anchor);
+    added_edge_descs.emplace_back(BuildControlEdgeDesc(from_node, to_node));
+  }
+  return SUCCESS;
+}
 }
 
 Status TensorMoveDeletePass::Run(NodePtr &node) {
@@ -745,51 +832,19 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
 
   std::vector<std::pair<OutControlAnchorPtr, InControlAnchorPtr>> added_control_edges;
   std::vector<std::string> added_control_edge_descs;
-  added_control_edges.reserve(ctx.pending_control_edges.size());
-  added_control_edge_descs.reserve(ctx.pending_control_edges.size());
-  for (const auto &pending_edge : ctx.pending_control_edges) {
-    const auto &from_node = pending_edge.first;
-    const auto &to_node = pending_edge.second;
-    GE_WARN_ASSERT((from_node) != nullptr);
-    GE_WARN_ASSERT((to_node) != nullptr);
-
-    const auto out_ctrl_anchor = from_node->GetOutControlAnchor();
-    const auto in_ctrl_anchor = to_node->GetInControlAnchor();
-    if ((out_ctrl_anchor == nullptr) || (in_ctrl_anchor == nullptr)) {
-      GELOGW("Control anchor is null when deleting tensor move %s: %s -> %s.",
-             node->GetName().c_str(), from_node->GetName().c_str(), to_node->GetName().c_str());
-      return SUCCESS;
-    }
-    if (out_ctrl_anchor->IsLinkedWith(in_ctrl_anchor)) {
-      continue;
-    }
-    if (GraphUtils::AddEdge(out_ctrl_anchor, in_ctrl_anchor) != GRAPH_SUCCESS) {
-      GELOGW("Add control edge failed when deleting tensor move %s: %s -> %s, rollback added edges.",
-             node->GetName().c_str(), from_node->GetName().c_str(), to_node->GetName().c_str());
-      for (const auto &added_edge : added_control_edges) {
-        (void)GraphUtils::RemoveEdge(added_edge.first, added_edge.second);
-      }
-      return SUCCESS;
-    }
-    added_control_edges.emplace_back(out_ctrl_anchor, in_ctrl_anchor);
-    added_control_edge_descs.emplace_back(BuildControlEdgeDesc(from_node, to_node));
+  if (ApplyPendingControlEdges(node, ctx.pending_control_edges,
+                               added_control_edges, added_control_edge_descs) != SUCCESS) {
+    RollbackAddedControlEdges(added_control_edges);
+    return SUCCESS;
   }
 
   const auto delete_ret = IsolateAndDeleteNode(node, {0});
   if (delete_ret != SUCCESS) {
-    for (const auto &added_edge : added_control_edges) {
-      (void)GraphUtils::RemoveEdge(added_edge.first, added_edge.second);
-    }
+    RollbackAddedControlEdges(added_control_edges);
     GELOGE(delete_ret, "[Delete][Node] IsolateAndDeleteNode failed for node %s.", node->GetName().c_str());
     return delete_ret;
   }
-  if (!added_control_edges.empty()) {
-    const auto added_control_edge_desc = JoinControlEdgeDescs(added_control_edge_descs);
-    GELOGI("Node %s(type %s) deleted with %zu control edge(s) added: %s.", node->GetName().c_str(),
-           node->GetType().c_str(), added_control_edges.size(), added_control_edge_desc.c_str());
-    return SUCCESS;
-  }
-  GELOGI("Node %s(type %s) deleted due to redundant copy.", node->GetName().c_str(), node->GetType().c_str());
+  LogTensorMoveDeleted(node, added_control_edges, added_control_edge_descs);
   return SUCCESS;
 }
 
