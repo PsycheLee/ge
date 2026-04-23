@@ -65,7 +65,7 @@
 - 外部接口（external）和内部接口都需要考虑ABI兼容性
 - 老版本组件与新版本基础结构的组合场景需要特别关注
 - 接口扩展时优先新增接口，避免修改现有接口的默认参数
-- 对于 `OpCompileContext` 这类编译期上下文，若只需补充已有图元信息，优先新增轻量查询接口并通过额外 input 传递对象引用（如 `OpDescPtr`），不要为局部诉求扩张 `ComputeNodeInfo` 或通用 tensor desc 结构
+- 对于 `OpCompileContext` 这类编译期上下文，若只需补充已有图元信息，优先通过额外 input 传递对象引用并复用现有 `GetInputValue/GetInputPointer` 访问，不要为局部诉求扩张 `ComputeNodeInfo` 或通用 tensor desc 结构
 
 ---
 

@@ -23,10 +23,8 @@ const char *kTestOptionKey2 = "test.option.key2";
 const char *kTestOptionValue2 = "test_value_2";
 const char *kTestOptionKey3 = "test.option.key3";
 
-std::pair<void *, gert::Chain::Deleter> MakeOpDescInput(const ge::OpDescPtr &op_desc) {
-  return {new ge::OpDescPtr(op_desc), [](void *ptr) {
-    delete reinterpret_cast<ge::OpDescPtr *>(ptr);
-  }};
+void *MakeOpDescInput(const ge::OpDescPtr &op_desc) {
+  return op_desc.get();
 }
 }  // namespace
 using namespace ge;
@@ -277,7 +275,7 @@ TEST_F(OpCompileContextUT, GetPlatformInfosVerifyOptionalInfos) {
   optional_infos.SetAICoreNum(32);
 }
 
-TEST_F(OpCompileContextUT, GetOpDescPtrSuccess) {
+TEST_F(OpCompileContextUT, GetOpDescInputValueSuccess) {
   auto op_desc = std::make_shared<ge::OpDesc>("test_compile", "AddCustom");
   ASSERT_EQ(op_desc->AddInputDesc("x1",
                                   ge::GeTensorDesc(ge::GeShape(std::vector<int64_t>({4, 4})),
@@ -302,9 +300,9 @@ TEST_F(OpCompileContextUT, GetOpDescPtrSuccess) {
   auto *context = reinterpret_cast<OpCompileContext *>(holder.GetKernelContext());
   ASSERT_NE(context, nullptr);
 
-  const auto compile_op_desc = context->GetOpDescPtr();
+  const auto compile_op_desc = context->GetInputValue<ge::OpDesc *>(0);
   ASSERT_NE(compile_op_desc, nullptr);
-  EXPECT_EQ(compile_op_desc, op_desc);
+  EXPECT_EQ(compile_op_desc, op_desc.get());
   EXPECT_EQ(compile_op_desc->GetInputDesc(0).GetShape().GetDim(0), 4);
   EXPECT_EQ(compile_op_desc->GetInputDesc(0).GetShape().GetDim(1), 4);
   EXPECT_EQ(compile_op_desc->GetOutputDesc(0).GetShape().GetDim(0), 4);

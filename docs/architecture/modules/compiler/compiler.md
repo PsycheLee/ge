@@ -110,7 +110,7 @@ GE 将图优化分为三个阶段（`PreRunOptimizeOriginalGraph` → `PreRunOpt
 
 三阶段优化在通用性和性能之间取得了平衡：引擎特定优化（如 FE 融合）需要在分区后执行，而分区-合并的开销也需要控制。
 
-对于实现了 `CompilableOp` 的 custom op，`CustomGraphOptimizer::OptimizeSubgraphPostProc` 会在子图后处理阶段构造 `OpCompileContext` 并触发 `Compile`。这个 context 除了沿用线程上下文读取 graph/session/global option 外，还会通过额外 metadata input 传入当前节点的 `OpDesc`，用于读取实例化后的 shape、dtype 等编译期元信息。
+对于实现了 `CompilableOp` 的 custom op，`CustomGraphOptimizer::OptimizeSubgraphPostProc` 会在子图后处理阶段构造 `OpCompileContext` 并触发 `Compile`。这个 context 除了沿用线程上下文读取 graph/session/global option 外，还会通过额外 metadata input 传入当前节点的 `OpDesc *`，测试代码或 sample 可以直接通过现有 `GetInputValue<ge::OpDesc *>(0)` 读取实例化后的 shape、dtype 等编译期元信息。
 
 ### 1.4 Tuning 模式：编译的"断点"机制
 
