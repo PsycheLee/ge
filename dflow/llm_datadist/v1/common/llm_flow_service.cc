@@ -699,6 +699,10 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
 
 ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfer_cache_config,
                                          const llm::TransferBlockConfig &transfer_block_config) const {
+  if (is_spmd_ && !device_ids_.empty()) {
+    LLM_CHK_BOOL_RET_STATUS(aclrtSetDevice(device_ids_.front()) == ACL_ERROR_NONE, ge::FAILED,
+                           "Failed to set device, device id = %d", device_ids_.front());
+  }
   uint64_t tensor_size = sizeof(TransferKvReqInfo) + transfer_block_config.src_blocks.size() * sizeof(uint64_t) +
                          transfer_block_config.dst_blocks.size() * sizeof(uint64_t);
   std::vector<uint8_t> tensor_data(tensor_size);
