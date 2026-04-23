@@ -180,7 +180,7 @@ struct KernelBoxMeta {
     bool has_reshape = false;
     bool has_other_ops = false;
     FuseType result_type = FuseType::kPointwise;
-    
+
     LoopOp::Dfs(var.Op().get(), [&has_reshape, &has_other_ops, &result_type](const LoopOp *op) -> graphStatus {
       if (op == nullptr) {
         return GRAPH_SUCCESS;
@@ -202,7 +202,7 @@ struct KernelBoxMeta {
       }
       return GRAPH_SUCCESS;
     });
-    
+
     if (has_reshape && !has_other_ops) {
       return FuseType::kReshape;
     }
