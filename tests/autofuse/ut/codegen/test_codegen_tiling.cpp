@@ -1021,7 +1021,10 @@ TEST_F(TestCodegenTiling, GenerateForInductorTopnShouldUseRealMetadataInsteadOfZ
   EXPECT_EQ(tiling_impl.find("CollectCandidateSolution(candidate_solutions, candidate_tiling, static_cast<int64_t>(candidate_workspace), static_cast<int64_t>(candidate_block_dim), 0.0, 0.0, 0.0"),
             std::string::npos);
   EXPECT_NE(tiling_impl.find("std::vector<CandidateSolution> enumerated_candidate_solutions;"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("optiling::GetTiling(tiling_data, -1, nullptr, &enumerated_candidate_solutions)"),
+  EXPECT_EQ(tiling_impl.find("optiling::GetTiling(tiling_data, -1, input_config, &enumerated_candidate_solutions)"),
+            std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseTilingWithConfig("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("&config_tiling_data, &workspace, &block_dim, input_config, &enumerated_candidate_solutions"),
             std::string::npos);
   EXPECT_NE(tiling_impl.find("AppendCandidateSolution(candidate_solutions, candidate);"), std::string::npos);
 }
@@ -1880,6 +1883,30 @@ static std::string GetAutofuseTilingStub(bool has_shape_vars) {
   return ss.str();
 }
 
+static std::string GetAutofuseTilingWithConfigStub(bool has_shape_vars) {
+  std::stringstream ss;
+  ss << "extern \"C\" int64_t AutofuseTilingWithConfig(";
+  if (has_shape_vars) {
+    ss << "int64_t s0, ";
+  }
+  ss << "AutofuseTilingData *tiling_data, uint32_t *workspace, uint32_t *block_dim, "
+     << "const std::map<std::string, std::string> &input_config, "
+     << "std::vector<CandidateSolution> *enumerated_candidate_solutions, "
+     << "ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1) {" << std::endl;
+  ss << "  (void)input_config;" << std::endl;
+  ss << "  (void)tiling_case_id;" << std::endl;
+  if (has_shape_vars) {
+    ss << "  int64_t ret = AutofuseTiling(s0, tiling_data, workspace, block_dim, res_limit);" << std::endl;
+  } else {
+    ss << "  int64_t ret = AutofuseTiling(tiling_data, workspace, block_dim, res_limit);" << std::endl;
+  }
+  ss << "  if (ret != 0) return ret;" << std::endl;
+  ss << "  if (enumerated_candidate_solutions == nullptr) return 0;" << std::endl;
+  ss << "  return optiling::GetTiling(*tiling_data, -1, input_config, enumerated_candidate_solutions) ? 0 : -1;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
 // Stub for optiling::GetTiling: two overloads needed
 //   2-param:  GetTiling(tiling_data, tiling_case_id) — called inside AutofuseTiling
 //   4-param:  GetTiling(tiling_data, tiling_case_id, cache, candidate_solutions) — called in AutofuseCollectCandidateSolutions
@@ -1892,8 +1919,10 @@ static std::string GetOptilingGetTilingStub() {
   ss << "  return true;" << std::endl;
   ss << "}" << std::endl;
   // 4-param overload (called by AutofuseCollectCandidateSolutions)
-  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, "
+     << "const std::map<std::string, std::string> &input_config, "
      << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  ss << "  (void)input_config;" << std::endl;
   ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
   ss << "  CandidateSolution cs;" << std::endl;
   ss << "  cs.tiling_data = tiling_data;" << std::endl;
@@ -1922,8 +1951,10 @@ static std::string GetOptilingGetTilingMultiStub(int num_unique, int num_dup) {
   ss << "  (void)tiling_data;" << std::endl;
   ss << "  return true;" << std::endl;
   ss << "}" << std::endl;
-  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, "
+     << "const std::map<std::string, std::string> &input_config, "
      << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  ss << "  (void)input_config;" << std::endl;
   ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
   // Generate unique candidates — each with different tiling_key
   for (int i = 0; i < num_unique; ++i) {
@@ -2433,12 +2464,22 @@ static bool CompileAndDlopenFullTopn(const std::string &tiling_data_header,
   combined << GetAutofuseTilingStub(has_shape_vars);
   // Forward declarations for functions used in topn_code but defined after
   combined << "struct CandidateSolution;\n";
+  combined << "extern \"C\" int64_t AutofuseTilingWithConfig(";
+  if (has_shape_vars) {
+    combined << "int64_t s0, ";
+  }
+  combined << "AutofuseTilingData *tiling_data, uint32_t *workspace, uint32_t *block_dim, "
+           << "const std::map<std::string, std::string> &, "
+           << "std::vector<CandidateSolution> *enumerated_candidate_solutions, "
+           << "ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1);\n";
   combined << "namespace optiling {\n";
   combined << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t);\n";
-  combined << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *,\n";
+  combined << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, "
+           << "const std::map<std::string, std::string> &,\n";
   combined << "               std::vector<CandidateSolution> *candidate_solutions);\n";
   combined << "} // namespace optiling\n";
   combined << "std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);\n";
+  combined << GetAutofuseTilingWithConfigStub(has_shape_vars);
   // Forward declare inline helpers used across function boundaries in topn_code
   combined << "inline void AppendCurrentCandidateSolution(std::vector<CandidateSolution> &candidate_solutions, "
            << "const AutofuseTilingData &tiling_data, int64_t workspace, int64_t block_dim, "
@@ -2799,8 +2840,10 @@ static std::string GetOptilingGetTilingSubStructDiffStub() {
   ss << "  (void)tiling_data;" << std::endl;
   ss << "  return true;" << std::endl;
   ss << "}" << std::endl;
-  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, "
+     << "const std::map<std::string, std::string> &input_config, "
      << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  ss << "  (void)input_config;" << std::endl;
   ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
   // Candidate 0: graph0_tiling_key=1, sub-struct tiling_key=11
   ss << "  {" << std::endl;
@@ -2908,8 +2951,10 @@ static std::string GetOptilingGetTilingOrderedStub(double cs0_case_score, double
   ss << "  (void)tiling_data;" << std::endl;
   ss << "  return true;" << std::endl;
   ss << "}" << std::endl;
-  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+  ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, "
+     << "const std::map<std::string, std::string> &input_config, "
      << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  ss << "  (void)input_config;" << std::endl;
   ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
   ss << "  {" << std::endl;
   ss << "    CandidateSolution cs;" << std::endl;
@@ -3090,8 +3135,9 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsOrdersDefaultFirstRegar
   std::stringstream stub_ss;
   stub_ss << "namespace optiling {" << std::endl;
   stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t) { (void)tiling_data; return true; }" << std::endl;
-  stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+  stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, const std::map<std::string, std::string> &input_config, "
           << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  stub_ss << "  (void)input_config;" << std::endl;
   stub_ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
   stub_ss << "  {" << std::endl;
   stub_ss << "    CandidateSolution cs;" << std::endl;
@@ -3172,8 +3218,9 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsKeepsDefaultAtIndexZero
   std::stringstream stub_ss;
   stub_ss << "namespace optiling {" << std::endl;
   stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t) { (void)tiling_data; return true; }" << std::endl;
-  stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+  stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, const std::map<std::string, std::string> &input_config, "
           << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  stub_ss << "  (void)input_config;" << std::endl;
   stub_ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
   stub_ss << "  {" << std::endl;
   stub_ss << "    CandidateSolution cs;" << std::endl;
@@ -3244,8 +3291,9 @@ TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsKeepsDefaultAtIndexZero
   std::stringstream stub_ss;
   stub_ss << "namespace optiling {" << std::endl;
   stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t) { (void)tiling_data; return true; }" << std::endl;
-  stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, int32_t *, "
+  stub_ss << "bool GetTiling(AutofuseTilingData &tiling_data, int32_t, const std::map<std::string, std::string> &input_config, "
           << "std::vector<CandidateSolution> *candidate_solutions) {" << std::endl;
+  stub_ss << "  (void)input_config;" << std::endl;
   stub_ss << "  if (candidate_solutions == nullptr) return true;" << std::endl;
   stub_ss << "  {" << std::endl;
   stub_ss << "    CandidateSolution cs;" << std::endl;

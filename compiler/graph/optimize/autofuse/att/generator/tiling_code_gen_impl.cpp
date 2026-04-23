@@ -2680,9 +2680,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    GenArrangeBlockOffsetsDeclarations(namespace_map);
    GE_ASSERT_SUCCESS(GenCommonFrameWork(), "Generate common framework failed.");
    tiling_func_.AddLine("} // namespace optiling");
-   if (!config_.enable_autofuse_pgo) {
-     tiling_func_.AddLine(TopnSolutionGenerator::GenGetTilingDataReprFunc(config_.tiling_data_type_name, is_uniq_group_));
-   }
    if (config_.gen_tiling_data) {
      tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
    }
@@ -3573,7 +3570,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    GE_ASSERT_SUCCESS(
        cache::OperatorLevelCacheGen::GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
        "Generate init and query cache code failed.");
-   tiling_func_.AddLine("  bool ret = true;");  // 声明ret变量用于缓存保存操作
+   tiling_func_.AddLine("  bool ret = true;");
    tiling_func_.AddLine("  std::vector<CandidateSolution> candidate_solutions;");
 
    size_t asc_graph_id = 0UL;
@@ -3603,21 +3600,6 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"End GetTiling.\");");
     tiling_func_.AddLine("  return ret;");
     tiling_func_.AddLine("}");
-
-   // 生成顶层 4参 topn-aware GetTiling
-   tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                        " &tiling_data, int32_t tiling_case_id, "
-                        "int32_t *out_best_score, "
-                        "std::vector<CandidateSolution> *candidate_solutions);");
-   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                        " &tiling_data, int32_t tiling_case_id, "
-                        "int32_t *out_best_score, "
-                        "std::vector<CandidateSolution> *candidate_solutions) {");
-   tiling_func_.AddLine("  (void)out_best_score;");
-   tiling_func_.AddLine("  (void)candidate_solutions;");
-   tiling_func_.AddLine("  bool ret = GetTiling(tiling_data, tiling_case_id);");
-   tiling_func_.AddLine("  return ret;");
-   tiling_func_.AddLine("}");
 
     return ge::SUCCESS;
   }
@@ -4171,6 +4153,9 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
   }
    tiling_head_.AddLine("} // namespace optiling");
    tiling_func_.AddLine("} // namespace optiling");
+   if (!config_.enable_autofuse_pgo) {
+     tiling_func_.AddLine(TopnSolutionGenerator::GenGetTilingDataReprFunc(config_.tiling_data_type_name, is_uniq_group_));
+   }
    tiling_res[kTilingScheduleGroupTailIdentify] += tiling_func_.GetOutputStr();
    tiling_res[kTilingHeadIdentify] += tiling_head_.GetOutputStr();
    if (config_.gen_tiling_data) {
@@ -4273,10 +4258,12 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
      tiling_head_.AddLine("} // namespace " + cur_ident.GetGroupPrefix());
      tiling_func_.AddLine("} // namespace " + cur_ident.GetGroupPrefix());
    }
-   tiling_func_.AddLine("} // namespace optiling");
-   if (!config_.enable_autofuse_pgo) {
-     tiling_func_.AddLine(TopnSolutionGenerator::GenGetTilingDataReprFunc(config_.tiling_data_type_name, is_uniq_group_));
+   if (is_uniq_group_) {
+     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tiling_case_id) {");
+     tiling_func_.AddLine("  return GetTiling(tiling_data, tiling_case_id, nullptr, nullptr, 1, {});");
+     tiling_func_.AddLine("}");
    }
+   tiling_func_.AddLine("} // namespace optiling");
    if (config_.gen_tiling_data) {
      tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
    }

@@ -1,5 +1,6 @@
 #include <fstream>
 #include <gtest/gtest.h>
+#include <sstream>
 #include <string>
 #include <vector>
 #include "codegen.h"
@@ -79,7 +80,9 @@ TEST_F(InductorTopnMultiGroupTest, CodegenContainsGenerateTopnSolutionsWithMulti
   ASSERT_TRUE(tiling_head_file.is_open());
   tiling_file << tiling_impl << std::endl;
   tiling_file << kOptilingGetTiling4ArgStub;
-  tiling_data_file << tiling_files.begin()->second;
+  std::stringstream tiling_data_ss;
+  tiling_data_ss << codegen::TilingData("Autofuse").Generate(fused_schedule_result);
+  tiling_data_file << tiling_data_ss.str();
   kernel_file << kTilingStub;
   auto it = tiling_files.find("TilingHead");
   if (it != tiling_files.end()) {
