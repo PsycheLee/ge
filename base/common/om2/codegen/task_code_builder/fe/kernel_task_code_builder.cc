@@ -330,6 +330,7 @@ Status KernelTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
   items.push_back(BuildAssembleAicpuExtInfo());
   items.push_back(BuildAssembleAicpuArgs());
   items.push_back(BuildAicpuKernelTaskDistribute());
+  items.push_back(BuildGetEventIdAddr());
   return SUCCESS;
 }
 
@@ -503,6 +504,28 @@ FunctionDef *KernelTaskCodeBuilder::BuildAicpuKernelTaskDistribute() const {
                              });
 }
 
+FunctionDef *KernelTaskCodeBuilder::BuildGetEventIdAddr() const {
+  auto event_addr = ast_.Var("void *&", "event_addr");
+  auto event_id_mem_map = ast_.Var("std::map<uint32_t, void *> &", "event_id_mem_map");
+  auto event_id = ast_.Var("uint32_t", "event_id");
+  auto it = ast_.Var("auto", "it");
+
+  constexpr size_t mem_event_size = 8;
+
+  return ast_.DefineFunction("GetEventIdAddr", {event_addr, event_id_mem_map, event_id}, "aclError", {
+      ast_.VarDecl(event_addr, nullptr),
+      ast_.VarDecl(it, event_id_mem_map.Attr("find")(event_id)),
+      ast_.If(event_id_mem_map.Attr("end")() != "it", {
+          ast_.Assign(event_addr, it.Arrow("second")),
+          ast_.Return("ACL_SUCCESS"),
+      }),
+      ChkStatus(ast_.Call("MallocDynamicMemory", {event_addr, mem_event_size, 2})),
+      ChkStatus(ast_.Call("aclrtMemset", {event_addr, mem_event_size, 0, mem_event_size})),
+      ast_.Assign(event_id_mem_map.Attr("operator[]")(event_id), event_addr),
+      ast_.Return("ACL_SUCCESS"),
+  });
+}
+
 Status KernelTaskCodeBuilder::GenArgsCode() {
   GELOGD("[OM2] start to generate args code.");
   args_addr_nodes_.clear();
@@ -558,6 +581,14 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       auto ffts_addr_op = ast_.Var("void *", semantic.symbol_hint);
       addr_gen_info.nodes.emplace_back(ast_.VarDecl(ffts_addr_op, nullptr));
       addr_gen_info.nodes.emplace_back(ChkStatus(AclrtGetHardwareSyncAddr(ffts_addr_op.Addr())));
+      return SUCCESS;
+    }
+    case AddrValueKind::kEventAddr: {
+      auto event_addr_op = ast_.Var("void *", semantic.symbol_hint);
+      addr_gen_info.nodes.emplace_back(ast_.VarDecl(event_addr_op, nullptr));
+      addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("GetEventIdAddr",
+                                                           {event_addr_op.Addr(), mem_event_id_mem_map_,
+                                                            semantic.event_id})));
       return SUCCESS;
     }
     default:
@@ -1105,6 +1136,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
   place_holder_var_index_ = 0;
   cust_value_var_index_ = 0;
   uint32_t ffts_addr_index = 0;
+  uint32_t event_addr_index = 0;
   for (const auto &arg_format : args_format_holder.arg_descs) {
     switch (arg_format.addr_type) {
       case AddrType::INPUT_INSTANCE:
@@ -1139,9 +1171,22 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
         AddrSemantic ffts_addr_semantic;
         ffts_addr_semantic.kind = AddrValueKind::kFftsAddr;
         ffts_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_ffts_desc" +
-                                      std::to_string(ffts_addr_index);
+                                         std::to_string(ffts_addr_index);
         ffts_addr_index++;
         AppendOrderedArgValue(ffts_addr_semantic);
+        break;
+      }
+      case AddrType::TILING: {
+        break;
+      }
+      case AddrType::EVENT_ADDR: {
+        AddrSemantic event_addr_semantic;
+        event_addr_semantic.kind = AddrValueKind::kEventAddr;
+        event_addr_semantic.event_id = static_cast<uint32_t>(arg_format.ir_idx);
+        event_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_event_desc" +
+                                          std::to_string(event_addr_index);
+        event_addr_index++;
+        AppendOrderedArgValue(event_addr_semantic);
         break;
       }
       default:
