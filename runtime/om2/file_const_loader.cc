@@ -164,7 +164,7 @@ ge::Status ResolveFileConstWeightDir(const ge::ModelData &model_data, std::strin
   weight_dir.clear();
   if (!model_data.weight_path.empty()) {
     const auto real_weight_path = ge::om2::RealPath(model_data.weight_path.c_str());
-    GE_ASSERT_TRUE(!real_weight_path.empty(), "[OM2][Check] Invalid weight_path.");
+    GE_ASSERT_TRUE(!real_weight_path.empty(), "[OM2][Check] Invalid weight_path %s failed.", model_data.weight_path.c_str());
     weight_dir = real_weight_path + "/";
     return ge::SUCCESS;
   }
@@ -172,7 +172,7 @@ ge::Status ResolveFileConstWeightDir(const ge::ModelData &model_data, std::strin
     return ge::SUCCESS;
   }
   const auto real_om_path = ge::om2::RealPath(model_data.om_path.c_str());
-  GE_ASSERT_TRUE(!real_om_path.empty(), "[OM2][Check] Invalid om_path.");
+  GE_ASSERT_TRUE(!real_om_path.empty(), "[OM2][Check] Invalid om_path %s failed.", model_data.om_path.c_str());
   std::string om_dir;
   std::string om_name;
   ge::om2::SplitFilePath(real_om_path, om_dir, om_name);
@@ -190,7 +190,7 @@ ge::Status ResolveFileConstFilePath(const std::string &weight_dir, const std::st
   }
   file_path += file_name;
   const auto real_file_path = ge::om2::RealPath(file_path.c_str());
-  GE_ASSERT_TRUE(!real_file_path.empty(), "[OM2][Check] Invalid file const file path.");
+  GE_ASSERT_TRUE(!real_file_path.empty(), "[OM2][Check] Invalid const file path %s failed.", file_path.c_str());
   file_path = real_file_path;
   return ge::SUCCESS;
 }
@@ -298,7 +298,7 @@ ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items,
   if (const_items.empty()) {
     return ge::SUCCESS;
   }
-
+  GELOGE(ge::FAILED, "[OM2][Check] 1111111111 ************************* PrepareIndividualConsts start...");
   const auto var_manager = GetVarManager(ctx);
   const auto external_weight_manager = GetExternalWeightManager(ctx);
   GE_ASSERT_TRUE(((var_manager != nullptr) && (external_weight_manager != nullptr)) ||
@@ -307,10 +307,13 @@ ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items,
   std::map<std::string, const Om2ConstItem *> unique_file_consts;
   for (const auto &const_item : const_items) {
     GE_ASSERT_TRUE(const_item.index < constants.size(), "[OM2][Check] Invalid individual const index.");
+    GELOGE(ge::FAILED, "[OM2][Check] 1111111111 ************************* for start...");
     if ((ctx.user_file_const_mems != nullptr) &&
         (ctx.user_file_const_mems->find(const_item.file_name) != ctx.user_file_const_mems->end())) {
+      GELOGE(ge::FAILED, "[OM2][Check] 1111111111 ************************* for find...");
       GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, ctx, constants[const_item.index]));
     } else {
+      GELOGE(ge::FAILED, "[OM2][Check] 1111111111 ************************* for find2222...");
       GE_ASSERT_NOTNULL(var_manager);
       const auto key = MakeFileConstKey(const_item.file_name, const_item.offset);
       const auto [iter, inserted] = unique_file_consts.emplace(key, nullptr);
@@ -325,6 +328,7 @@ ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items,
   }
   GE_ASSERT_SUCCESS(
       LoadUniqueIndividualConsts(unique_file_consts, ctx, device_id, var_manager, external_weight_manager));
+  GELOGE(ge::FAILED, "[OM2][Check] 1111111111 ************************* PrepareIndividualConsts end!!!");
   return ge::SUCCESS;
 }
 }  // namespace gert
