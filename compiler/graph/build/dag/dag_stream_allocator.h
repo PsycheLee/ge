@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef MINIDAG_DAG_STREAM_ALLOCATOR_H_
-#define MINIDAG_DAG_STREAM_ALLOCATOR_H_
+#ifndef GE_GRAPH_BUILD_DAG_MINIDAG_DAG_STREAM_ALLOCATOR_H_
+#define GE_GRAPH_BUILD_DAG_MINIDAG_DAG_STREAM_ALLOCATOR_H_
 
 #include <cstdint>
 #include <functional>
@@ -18,8 +18,6 @@
 #include "graph/build/dag/dag_graph.h"
 
 namespace minidag {
-
-// 流分配配置结构：入参指定上限，出参返回实际使用数量
 struct StreamAllocConfig {
     int64_t max_stream_id = -1;      // 入参：-1 表示无上限，>=0 表示上限
     int64_t required_streams = 0;    // 出参：策略实际使用的 stream 数量
@@ -34,18 +32,12 @@ class DagStreamAllocator {
   // config.max_stream_id: -1 表示无上限，>=0 表示上限
   // config.required_streams: 出参，返回实际使用的 stream 数量
   static void ByTopological(DAGGraph& graph, StreamAllocConfig& config);
-
   // 自定义回调：用于新算法验证
   static void Apply(DAGGraph& graph, StreamAllocFunc func, StreamAllocConfig& config);
-
-  // 禁止实例化
   DagStreamAllocator() = delete;
-
  private:
   // 判断是否为Data或NetOutput节点（固定分配stream 0）
   static bool IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node);
 };
-
 }  // namespace minidag
-
-#endif  // MINIDAG_DAG_STREAM_ALLOCATOR_H_
+#endif  // GE_GRAPH_BUILD_DAG_MINIDAG_DAG_STREAM_ALLOCATOR_H_

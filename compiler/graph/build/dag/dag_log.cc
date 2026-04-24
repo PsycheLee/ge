@@ -14,7 +14,6 @@
 #include <cstring>
 
 namespace minidag {
-
 DagLogger& DagLogger::GetInstance() {
   static DagLogger instance;  // 饿汉式单例，静态初始化
   return instance;
@@ -87,5 +86,4 @@ void DagLogger::Log(DagLogLevel level, const char* file, int line,
     fflush(output_);
   }
 }
-
 }  // namespace minidag

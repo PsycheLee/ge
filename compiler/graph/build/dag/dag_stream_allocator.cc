@@ -12,7 +12,6 @@
 #include "graph/build/dag/dag_log.h"
 
 namespace minidag {
-
 void DagStreamAllocator::ByTopological(DAGGraph& graph, StreamAllocConfig& config) {
   // GetAllNodes() 已按拓扑序排列（FromGEGraph时按GE拓扑序添加）
   auto all_nodes = graph.GetAllNodes();
@@ -69,5 +68,4 @@ bool DagStreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node
   auto type = node->GetType();
   return (type == "Data" || type == "NetOutput");
 }
-
 }  // namespace minidag

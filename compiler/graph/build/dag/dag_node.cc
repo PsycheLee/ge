@@ -12,7 +12,6 @@
 #include "graph/build/dag/dag_edge.h"
 
 namespace minidag {
-
 DAGNode::DAGNode(const std::string& name, const std::string& type)
     : name_(name), type_(type) {}
 
@@ -107,5 +106,4 @@ void DAGNode::AddInputEdge(const std::shared_ptr<DAGEdge>& edge) {
 void DAGNode::AddOutputEdge(const std::shared_ptr<DAGEdge>& edge) {
   out_edges_.push_back(edge);
 }
-
 }  // namespace minidag

@@ -12,7 +12,6 @@
 #include "framework/common/debug/ge_log.h"
 
 namespace minidag {
-
 ge::graphStatus DAGAdapter::ToGEStatus(graphStatus status) {
   switch (status) {
     case graphStatus::SUCCESS:
@@ -176,5 +175,4 @@ ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
           success_count, skip_count);
   return ge::GRAPH_SUCCESS;
 }
-
 }  // namespace minidag

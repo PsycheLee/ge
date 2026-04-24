@@ -13,7 +13,6 @@
 #include "register/register_custom_pass.h"
 
 namespace {
-
 // 负载均衡策略：轮询分配计算节点到 stream
 void BalancedStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& cfg) {
     int64_t stream_counter = 0;

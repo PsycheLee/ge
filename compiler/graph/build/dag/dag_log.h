@@ -8,16 +8,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef MINIDAG_DAG_LOG_H_
-#define MINIDAG_DAG_LOG_H_
+#ifndef GE_GRAPH_BUILD_DAG_MINIDAG_DAG_LOG_H_
+#define GE_GRAPH_BUILD_DAG_MINIDAG_DAG_LOG_H_
 
 #include <cstdarg>
 #include <cstdio>
 #include <string>
 
 namespace minidag {
-
-// 日志级别枚举
 enum class DagLogLevel {
   DEBUG = 0,
   INFO = 1,
@@ -25,36 +23,26 @@ enum class DagLogLevel {
   ERROR = 3
 };
 
-// 日志管理类（饿汉式单例）
 class DagLogger {
  public:
   static DagLogger& GetInstance();
-
-  // 日志输出
   void Log(DagLogLevel level, const char* file, int line,
            const char* func, const char* fmt, ...);
-
-  // 级别判断
   bool IsEnabled(DagLogLevel level) const;
 
  private:
-  DagLogger();  // 构造时自动初始化
+  DagLogger();
   ~DagLogger();
-
   DagLogger(const DagLogger&) = delete;
   DagLogger& operator=(const DagLogger&) = delete;
-
   DagLogLevel level_ = DagLogLevel::INFO;
   FILE* output_ = nullptr;
   bool is_file_ = false;
-
   void ReadLogLevelFromEnv();
   void ReadLogFileFromEnv();
 };
-
 }  // namespace minidag
 
-// 日志宏定义
 #define MINIDAG_LOG_DEBUG(fmt, ...)                                           \
   do {                                                                        \
     auto& logger = minidag::DagLogger::GetInstance();                         \
@@ -88,5 +76,4 @@ class DagLogger {
     logger.Log(minidag::DagLogLevel::ERROR, __FILE__, __LINE__,               \
                __FUNCTION__, fmt, ##__VA_ARGS__);                             \
   } while (0)
-
-#endif  // MINIDAG_DAG_LOG_H_
+#endif  // GE_GRAPH_BUILD_DAG_MINIDAG_DAG_LOG_H_

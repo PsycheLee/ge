@@ -12,7 +12,6 @@
 #include "graph/build/dag/dag_log.h"
 
 namespace minidag {
-
 DAGGraph::DAGGraph(const std::string& name) : name_(name) {}
 
 std::string DAGGraph::GetName() const {
@@ -102,5 +101,4 @@ std::vector<std::shared_ptr<DAGNode>> DAGGraph::GetOutputNodes() const {
   }
   return result;
 }
-
 }  // namespace minidag

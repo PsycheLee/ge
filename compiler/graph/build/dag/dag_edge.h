@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef MINIDAG_DAG_EDGE_H_
-#define MINIDAG_DAG_EDGE_H_
+#ifndef GE_GRAPH_BUILD_DAG_MINIDAG_DAG_EDGE_H_
+#define GE_GRAPH_BUILD_DAG_MINIDAG_DAG_EDGE_H_
 
 #include <cstdint>
 #include <memory>
@@ -18,7 +18,6 @@
 #include "graph/build/dag/dag_types.h"
 
 namespace minidag {
-
 // 前置声明
 class DAGNode;
 
@@ -26,18 +25,13 @@ class DAGEdge {
  public:
   DAGEdge(std::shared_ptr<DAGNode> src_node, int32_t src_port,
           std::shared_ptr<DAGNode> dst_node, int32_t dst_port);
-
-  // 获取源节点（通过weak_ptr.lock()）
   std::shared_ptr<DAGNode> GetSrcNode() const;
-  // 获取源端口
   int32_t GetSrcPort() const;
-  // 获取目标节点
   std::shared_ptr<DAGNode> GetDstNode() const;
-  // 获取目标端口
   int32_t GetDstPort() const;
 
  private:
-  std::weak_ptr<DAGNode> src_node_;  // 节点由Graph管理生命周期
+  std::weak_ptr<DAGNode> src_node_;
   std::weak_ptr<DAGNode> dst_node_;
   int32_t src_port_;
   int32_t dst_port_;
@@ -45,4 +39,4 @@ class DAGEdge {
 
 }  // namespace minidag
 
-#endif  // MINIDAG_DAG_EDGE_H_
+#endif  // GE_GRAPH_BUILD_DAG_MINIDAG_DAG_EDGE_H_

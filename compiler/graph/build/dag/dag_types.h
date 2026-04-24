@@ -8,14 +8,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef MINIDAG_DAG_TYPES_H_
-#define MINIDAG_DAG_TYPES_H_
+#ifndef GE_GRAPH_BUILD_DAG_MINIDAG_DAG_MINIDAG_DAG_TYPES_H_
+#define GE_GRAPH_BUILD_DAG_MINIDAG_DAG_MINIDAG_DAG_TYPES_H_
 
 #include <cstdint>
 
 namespace minidag {
-
-// 状态码（完全独立定义，不使用GE的graphStatus）
 enum class graphStatus {
   SUCCESS = 0,
   FAILED = 1,
@@ -25,10 +23,7 @@ enum class graphStatus {
   NODE_NOT_FOUND = 5
 };
 
-// 常量定义
 constexpr int64_t INVALID_STREAM_ID = -1;
 constexpr int64_t INVALID_TOPO_ID = -1;
-
 }  // namespace minidag
-
-#endif  // MINIDAG_DAG_TYPES_H_
+#endif  // GE_GRAPH_BUILD_DAG_MINIDAG_DAG_MINIDAG_DAG_TYPES_H_
