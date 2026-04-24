@@ -110,7 +110,7 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
         AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
         AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
         ModifiedBesselI0IterCompute<T, 25, 25, I0_B>(absXReg, bigDstReg, pReg, qReg, constReg, xFactorReg, branchMask);
-        FactorSmallCompute<T>(absXReg, bigDstReg, branchMask);
+        FactorBigCompute<T>(absXReg, bigDstReg, branchMask);
 
         AscendC::Reg::Select(dstReg, bigDstReg, smallDstReg, branchMask);
         // Store output
