@@ -21,6 +21,7 @@
 #include <graph_utils_ex.h>
 #include <register/register_custom_pass.h>
 #include "graph/utils/node_adapter.h"
+#include "graph/utils/readable_dump.h"
 
 namespace minidag {
 
@@ -80,6 +81,45 @@ class DAGAdapterIntegrationTest : public testing::Test {
     }
     return node->GetOpDesc()->GetStreamId();
   }
+
+  // 辅助方法：打印 ComputeGraph 的节点信息和 stream_id
+  static void PrintGraphWithStreamIds(const ge::ComputeGraphPtr& compute_graph, const std::string& label) {
+    std::cout << "\n========== " << label << " ========== \n";
+    std::cout << "Graph: " << compute_graph->GetName() << "\n";
+    std::cout << "Nodes:\n";
+
+    for (const auto& node : compute_graph->GetAllNodes()) {
+      int64_t stream_id = node->GetOpDesc() ? node->GetOpDesc()->GetStreamId() : ge::INVALID_STREAM_ID;
+      std::cout << "  [" << node->GetName() << "] type=" << node->GetType()
+                << " stream_id=" << stream_id << "\n";
+
+      // 打印输出边
+      for (const auto& out_node : node->GetOutDataNodes()) {
+        std::cout << "    --> " << out_node->GetName() << "\n";
+      }
+    }
+    std::cout << "========================================\n\n";
+  }
+
+  // 辅助方法：打印 DAGGraph 的节点信息和 stream_id
+  static void PrintDAGGraphWithStreamIds(const DAGGraph& dag, const std::string& label) {
+    std::cout << "\n========== " << label << " ========== \n";
+    std::cout << "DAG Graph: " << dag.GetName() << "\n";
+    std::cout << "Nodes:\n";
+
+    for (const auto& node : dag.GetAllNodes()) {
+      std::cout << "  [" << node->GetName() << "] type=" << node->GetType()
+                << " stream_id=" << node->GetStreamId()
+                << " topo_id=" << node->GetTopoId() << "\n";
+
+      // 打印输出边
+      for (const auto& out_node : node->GetOutputNodes()) {
+        std::cout << "    --> " << out_node->GetName() << "\n";
+      }
+    }
+    std::cout << "Total nodes: " << dag.GetNodeCount() << ", edges: " << dag.GetEdgeCount() << "\n";
+    std::cout << "========================================\n\n";
+  }
 };
 
 // --------------------
@@ -118,10 +158,19 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_FullPipeline) {
     EXPECT_GE(node->GetStreamId(), 0);
   }
 
+  // === 打印分配后的 DAG 图 ===
+  PrintDAGGraphWithStreamIds(*dag, "DAG after ByTopological");
+
+  // === 打印刷新前的 GE 图（stream_id 应为默认值）===
+  PrintGraphWithStreamIds(compute_graph, "GE Graph BEFORE RefreshStreamIdsToGE");
+
   // Step 5: 创建 StreamPassContext 并刷新到 GE
   ge::StreamPassContext context(config.required_streams);
   auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  // === 打印刷新后的 GE 图（stream_id 应与 DAG 一致）===
+  PrintGraphWithStreamIds(compute_graph, "GE Graph AFTER RefreshStreamIdsToGE");
 
   // Step 6: 验证 GE 图结构不变，但 stream_id 已更新
   // 使用 Graph API 获取节点并验证
