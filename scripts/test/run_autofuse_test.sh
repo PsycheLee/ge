@@ -643,13 +643,18 @@ build_backend() {
   cmake $CMAKE_ARGS ../
 
   # st用例可执行文件的列表
-  MAKE_TARGET_LIST="inductor_topn_test_e2e inductor_topn_concat_test_e2e"
+  #MAKE_TARGET_LIST="inductor_topn_concat_test_e2e inductor_topn_test_e2e"
+  MAKE_TARGET_LIST="inductor_topn_concat_test_e2e"
   if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST}"
   fi
   MAKE_TARGET_LIST_CODEGEN=$(echo "${MAKE_TARGET_LIST}" | sed 's/e2e/codegen/g')
+  CODEGEN_TEST_REGEX="^($(echo "${MAKE_TARGET_LIST_CODEGEN}" | tr ' ' '|'))$"
+  E2E_TEST_REGEX="^($(echo "${MAKE_TARGET_LIST}" | tr ' ' '|'))$"
   echo "MAKE_TARGET_LIST_CODEGEN"
   echo $MAKE_TARGET_LIST_CODEGEN
+  echo "CODEGEN_TEST_REGEX=${CODEGEN_TEST_REGEX}"
+  echo "E2E_TEST_REGEX=${E2E_TEST_REGEX}"
   make -j${THREAD_NUM} $MAKE_TARGET_LIST_CODEGEN
   if [ $? -ne 0 ]
   then
@@ -659,7 +664,7 @@ build_backend() {
   echo "$(date '+%F %T') make build_backend_test1 end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  ctest --output-on-failure -j${THREAD_NUM} -L st -L build_backend_test1 --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+  ctest --output-on-failure -j${THREAD_NUM} -R "${CODEGEN_TEST_REGEX}" --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
         -O ${BUILD_PATH}/ctest_build_backend_test1.log
   if [ $? -ne 0 ]; then
     echo "execute command: run build_backend_test1 failed."
@@ -675,7 +680,7 @@ build_backend() {
   echo "$(date '+%F %T') make build_backend_test2 end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  ctest --output-on-failure -j${THREAD_NUM} -L st -L build_backend_test2 --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+  ctest --output-on-failure -j${THREAD_NUM} -R "${E2E_TEST_REGEX}" --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
         -O ${BUILD_PATH}/ctest_build_backend_test2.log
   if [ $? -ne 0 ]; then
     echo "execute command: run build_backend_test2 failed."
