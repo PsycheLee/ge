@@ -11,7 +11,7 @@
 #ifndef __ASCENDC_API_REGBASE_MODIFIED_BESSEL_UTILS_H__
 #define __ASCENDC_API_REGBASE_MODIFIED_BESSEL_UTILS_H__
 
-template<typename T, int32_t iterationNum, int32_t factorLen, const float* factorList>
+template<typename T, uint32_t iterationNum, uint32_t factorLen, const float* factorList>
 __simd_callee__ inline void mainIter(AscendC::Reg::RegTensor<T>& pReg, AscendC::Reg::RegTensor<T>& qReg, 
                                     AscendC::Reg::RegTensor<T>& constReg, AscendC::Reg::RegTensor<T>& xFactorReg,
                                     AscendC::Reg::RegTensor<T>& iterReg, AscendC::Reg::MaskReg& branchMask) {
