@@ -66,22 +66,17 @@ __simd_callee__ inline void FactorBigCompute(AscendC::Reg::RegTensor<T>& absXReg
 }
 
 template <typename T, uint32_t iterationNum, uint32_t factorLen, const float* factorList>
-__simd_callee__ inline void ModifiedBesselI0IterCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& smallDstReg,
+__simd_callee__ inline void ModifiedBesselI0IterCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& dstReg,
                                                     AscendC::Reg::RegTensor<T>& pReg, AscendC::Reg::RegTensor<T>& qReg, 
                                                     AscendC::Reg::RegTensor<T>& constReg, AscendC::Reg::RegTensor<T>& xFactorReg, AscendC::Reg::MaskReg& branchMask) {
     AscendC::Reg::RegTensor<T> iterReg;
 
-    // ===== Small branch: |x| <= 8.0 =====
-    // x_factor = |x|/2 - 2
-    AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
-    AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
-
-    AscendC::Reg::Duplicate(constReg, I0_A[0], branchMask);
+    AscendC::Reg::Duplicate(constReg, factorList[0], branchMask);
     mainIter<T, iterationNum, factorLen, factorList>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
 
     // result_small *= exp(|x|)
-    AscendC::Reg::Sub(smallDstReg, constReg, pReg, branchMask);
-    AscendC::Reg::Muls(smallDstReg, smallDstReg, (T)0.5, branchMask);
+    AscendC::Reg::Sub(dstReg, constReg, pReg, branchMask);
+    AscendC::Reg::Muls(dstReg, dstReg, (T)0.5, branchMask);
 }
 
 template <typename T>
@@ -101,11 +96,19 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
         AscendC::Reg::Duplicate(qReg, (T)0.0, mask);
 
         AscendC::Reg::Compares<T, CMPMODE::LE>(branchMask, absXReg, (T)8.0, mask);
+            // ===== Small branch: |x| <= 8.0 =====
+        // x_factor = |x|/2 - 2
+        AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
+        AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
         ModifiedBesselI0IterCompute<T, 30, 30, I0_A>(absXReg, smallDstReg, pReg, qReg, constReg, xFactorReg, branchMask);
         FactorSmallCompute<T>(absXReg, smallDstReg, branchMask);
 
         // ===== Large branch: |x| > 8.0 =====
         AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, absXReg, (T)8.0, mask);
+        // x_factor = 32/|x| - 2
+        AscendC::Reg::Duplicate(xFactorReg, (T)32.0, branchMask);
+        AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
+        AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
         ModifiedBesselI0IterCompute<T, 25, 25, I0_B>(absXReg, bigDstReg, pReg, qReg, constReg, xFactorReg, branchMask);
         FactorSmallCompute<T>(absXReg, bigDstReg, branchMask);
 
