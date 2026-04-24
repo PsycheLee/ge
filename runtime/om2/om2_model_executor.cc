@@ -525,6 +525,7 @@ class Om2ModelExecutor::Impl {
                                    const std::map<std::string, ge::FileConstantMem> &user_file_const_mems,
                                    const std::vector<Om2ConstItem> &const_items, std::vector<void *> &constants) {
     if (const_items.empty()) {
+      GE_ASSERT_TRUE(1 != 1, "[OM2][Check] 1111111111 ************************* PrepareCombinedConsts empty");
       return ge::SUCCESS;
     }
     std::string weight_dir;
@@ -545,6 +546,7 @@ class Om2ModelExecutor::Impl {
     if (const_items.empty()) {
       return ge::SUCCESS;
     }
+    GE_ASSERT_TRUE(1 != 1, "[OM2][Check] 1111111111 ************************* PrepareIndividualConsts start...");
     std::string weight_dir;
     GE_ASSERT_SUCCESS(ResolveFileConstWeightDir(model_data, weight_dir));
     std::mutex owned_buffers_mutex;
@@ -555,7 +557,7 @@ class Om2ModelExecutor::Impl {
     file_const_ctx.owned_buffers_mutex = &owned_buffers_mutex;
     file_const_ctx.session_id = session_id_;
     file_const_ctx.device_id = device_id_;
-
+    GE_ASSERT_TRUE(1 != 1, "[OM2][Check] 1111111111 ************************* PrepareIndividualConsts start222...");
     GE_ASSERT_SUCCESS(gert::PrepareIndividualConsts(const_items, file_const_ctx, device_id_, constants));
     return ge::SUCCESS;
   }
