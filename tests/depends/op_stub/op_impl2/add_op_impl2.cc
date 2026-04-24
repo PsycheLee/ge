@@ -195,5 +195,8 @@ IMPL_OP(FooTestGuard);
 IMPL_OP(FooTest);
 IMPL_OP(Repeat);
 IMPL_OP(Const);
+IMPL_OP(Expand);
+IMPL_OP(UnsqueezeV3);
+IMPL_OP(DynamicStitch);
 
 }  // namespace ops
