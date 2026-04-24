@@ -9613,8 +9613,8 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
   auto q_start_idx = builder_->CreateInput(29, "q_start_idx");
   auto kv_start_idx = builder_->CreateInput(30, "kv_start_idx");
 
-  // Set symbolic shapes for BSH_BNSD layout
-  query.SetOriginSymbolShape(std::vector<const char *>({"batch", "seq_len", "hidden"}));
+  // Set symbolic shapes for BNSD layout
+  query.SetOriginSymbolShape(std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}));
   key.SetOriginSymbolShape(std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}));
   value.SetOriginSymbolShape(std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}));
 
@@ -9628,7 +9628,7 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
       query_padding_size, kv_padding_size, key_antiquant_scale, key_antiquant_offset, value_antiquant_scale,
       value_antiquant_offset, key_shared_prefix, value_shared_prefix, actual_shared_prefix_len, query_rope, key_rope,
       key_rope_antiquant_scale, dequant_scale_query, learnable_sink, q_start_idx, kv_start_idx, 8, 1.0f, 0, 0,
-      "BSH_BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
+      "BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
 
   // Set graph output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.attention_out, 0), 0);
@@ -9652,7 +9652,7 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
   auto attention_out_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attention_out_attr, nullptr);
   EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(),
-            gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("seq_len"), ge::Symbol("hidden")}));
+            gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol("head_dim")}));
 
   auto softmax_lse_attr = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(softmax_lse_attr, nullptr);

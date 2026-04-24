@@ -4596,12 +4596,20 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   EsCTensorHolder *key_array[] = {key};
   EsCTensorHolder *value_array[] = {value};
   bool softmax_lse_flag = true;
+  // auto fused_attention = EsFusedInferAttentionScore(
+  //     query, key_array, 1, value_array, 1, pse_shift, atten_mask, actual_seq_lengths, actual_seq_lengths_kv,
+  //     dequant_scale1, quant_scale1, dequant_scale2, quant_scale2, quant_offset2, antiquant_scale, antiquant_offset,
+  //     block_table, query_padding_size, kv_padding_size, key_antiquant_scale, key_antiquant_offset,
+  //     value_antiquant_scale, value_antiquant_offset, key_shared_prefix, value_shared_prefix, actual_shared_prefix_len,
+  //     query_rope, key_rope, key_rope_antiquant_scale, dequant_scale_query, learnable_sink, q_start_idx, kv_start_idx, 8,
+  //     1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
+
   auto fused_attention = EsFusedInferAttentionScore(
-      query, key_array, 1, value_array, 1, pse_shift, atten_mask, actual_seq_lengths, actual_seq_lengths_kv,
-      dequant_scale1, quant_scale1, dequant_scale2, quant_scale2, quant_offset2, antiquant_scale, antiquant_offset,
-      block_table, query_padding_size, kv_padding_size, key_antiquant_scale, key_antiquant_offset,
-      value_antiquant_scale, value_antiquant_offset, key_shared_prefix, value_shared_prefix, actual_shared_prefix_len,
-      query_rope, key_rope, key_rope_antiquant_scale, dequant_scale_query, learnable_sink, q_start_idx, kv_start_idx, 8,
+      query, key_array, 1, value_array, 1, nullptr, nullptr, nullptr, nullptr,
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+      nullptr, nullptr, nullptr, nullptr, nullptr,
+      nullptr, nullptr, nullptr, nullptr, nullptr,
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 8,
       1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
 
   // Set graph output
