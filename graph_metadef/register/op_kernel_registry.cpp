@@ -20,16 +20,19 @@ class OpKernelRegistry::OpKernelRegistryImpl {
  public:
   void RegisterHostCpuOp(const std::string &op_type, const OpKernelRegistry::CreateFn create_fn) {
     const std::lock_guard<std::mutex> lock(mu_);
+    GELOGD("testpt reginster %s", op_type.c_str());
     create_fns_[op_type] = create_fn;
   }
 
   OpKernelRegistry::CreateFn GetCreateFn(const std::string &op_type) {
     const std::lock_guard<std::mutex> lock(mu_);
+    GELOGD("testpt get1 %s", op_type.c_str());
     const auto it = create_fns_.find(op_type);
     if (it == create_fns_.end()) {
+    GELOGD("testpt get2 %s", op_type.c_str());
       return nullptr;
     }
-
+    GELOGD("testpt get3 %s", op_type.c_str());
     return it->second;
   }
 
