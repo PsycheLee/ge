@@ -414,6 +414,19 @@ ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::asci
       cluster->meta_data_.enable_vf = false;
       return ge::SUCCESS;
     }
+    if (node->GetType() == "BroadCast") {
+      const auto &axis_strides = output->attr.axis_strides;
+      size_t axis_id = UINT64_MAX;
+      for (size_t i = 0; i < vectorized_strides.size(); i++) {
+        const auto &stride = vectorized_strides[i];
+        if (ge::SymbolicUtils::StaticCheckNe(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+          auto it2 = std::find(axis_strides.begin(), axis_strides.end(), stride);
+          GE_ASSERT_TRUE(it2 != axis_strides.end(), "vectorized_strides not in axis_strides");
+          axis_id = std::distance(axis_strides.begin(), it2);
+          cluster->meta_data_.vectorized_repeats.push_back(output->attr.repeats[axis_id]);
+        }
+      }
+    }
   }
 
   cluster->meta_data_.ins_num = codegen_impl->GetInstNum();
@@ -701,6 +714,10 @@ bool VectorFuncPartitioner::CanMergeClusters(const Cluster &from, const Cluster 
   // 最大指令数30条
   if (from_meta.ins_num + to_meta.ins_num > kMaxInsNum) {
     GELOGD("the total ins num after fusion exceeds the threshold, skip to fuse [%zu] to [%zu].", from.Id(), to.Id());
+    return false;
+  }
+  // 当节点是brc时，尾轴大小必须相同
+  if (!from_meta.vectorized_repeats.empty() && (from_meta.vectorized_repeats != to_meta.vectorized_repeats)) {
     return false;
   }
 
