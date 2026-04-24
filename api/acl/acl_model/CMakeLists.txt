@@ -110,6 +110,47 @@ target_link_libraries(acl_mdl_impl PRIVATE
     json
 )
 
+############ libacl_mdl_impl_om2.so ############
+add_library(acl_mdl_impl_om2 SHARED
+    model/model_om2.cpp
+    model/acl_aipp_om2.cpp
+    model/model_config_om2.cpp
+    types/tensor_desc_internal_om2.cpp
+)
+
+target_include_directories(acl_mdl_impl_om2 PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}
+
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/external/acl
+
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/acl
+)
+
+target_compile_options(acl_mdl_impl_om2 PRIVATE
+    $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-fvisibility=hidden>
+    $<$<CONFIG:Release>:-O2>
+)
+
+target_compile_definitions(acl_mdl_impl_om2 PRIVATE
+    $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
+    FUNC_VISIBILITY
+    google=ascend_private
+)
+
+target_link_options(acl_mdl_impl_om2 PRIVATE
+    -rdynamic
+    -Wl,-Bsymbolic
+    -Wl,--exclude-libs,ALL
+)
+
+target_link_libraries(acl_mdl_impl_om2 PRIVATE
+    $<BUILD_INTERFACE:intf_pub>
+    -lrt
+    -ldl
+)
 
 ############ libacl_mdl.so ############
 add_library(acl_mdl SHARED
