@@ -1,17 +1,8 @@
-/**
-* Copyright (c) 2026 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #ifndef GE_ACLRT_MALLOC_HELPER_H
 #define GE_ACLRT_MALLOC_HELPER_H
 
 #include "acl/acl_rt.h"
+#include "runtime/rt.h"
 
 namespace ge {
 
@@ -30,7 +21,7 @@ inline aclrtMemMallocPolicy ConvertMemTypeToPolicy(rtMemType_t mem_type) {
 
 // Helper inline function for aclrtMalloc with module ID
 // Accepts original rtMemType_t and converts internally
-inline aclError AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint16_t module_id) {
+inline rtError_t AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint16_t module_id) {
   *ptr = nullptr;
   aclrtMallocAttribute attr;
   attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
@@ -42,13 +33,13 @@ inline aclError AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint1
   const aclError ret = aclrtMallocWithCfg(ptr, size, policy, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
-    return ret;
+    return static_cast<rtError_t>(ret);
   }
-  return ACL_SUCCESS;
+  return RT_ERROR_NONE;
 }
 
 // Helper inline function for aclrtMallocHost with module ID
-inline aclError AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
+inline rtError_t AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
   *ptr = nullptr;
   aclrtMallocAttribute attr;
   attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
@@ -59,13 +50,13 @@ inline aclError AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
   const aclError ret = aclrtMallocHostWithCfg(ptr, size, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
-    return ret;
+    return static_cast<rtError_t>(ret);
   }
-  return ACL_SUCCESS;
+  return RT_ERROR_NONE;
 }
 
 // Helper inline function for aclrtMallocForTaskScheduler with module ID
-inline aclError AclrtMallocForTaskScheduler(void **ptr, size_t size, aclrtMemMallocPolicy policy, uint16_t module_id) {
+inline rtError_t AclrtMallocForTaskScheduler(void **ptr, size_t size, aclrtMemMallocPolicy policy, uint16_t module_id) {
   *ptr = nullptr;
   aclrtMallocAttribute attr;
   attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
@@ -76,9 +67,9 @@ inline aclError AclrtMallocForTaskScheduler(void **ptr, size_t size, aclrtMemMal
   const aclError ret = aclrtMallocForTaskScheduler(ptr, size, policy, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
-    return ret;
+    return static_cast<rtError_t>(ret);
   }
-  return ACL_SUCCESS;
+  return RT_ERROR_NONE;
 }
 
 }  // namespace ge

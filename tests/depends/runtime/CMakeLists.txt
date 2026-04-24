@@ -10,7 +10,14 @@
 
 add_library(runtime_stub SHARED src/runtime_stub.cc)
 target_compile_options(runtime_stub PRIVATE -g)
-target_include_directories(runtime_stub PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)
+target_include_directories(runtime_stub PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/graph_metadef
+        ${AIR_CODE_DIR}/inc/framework
+        ${AIR_CODE_DIR}/runtime/v1
+        ${AIR_CODE_DIR}/base
+        ${ASCEND_INSTALL_PATH}/include/external)
 target_link_libraries(runtime_stub
     PRIVATE
         intf_llt_pub
@@ -18,6 +25,7 @@ target_link_libraries(runtime_stub
         cce_headers
         msprof_headers
         datagw_headers
+        unified_dlog
     PUBLIC
         runtime_headers
 )

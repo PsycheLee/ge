@@ -12,7 +12,7 @@
 
 #include "framework/common/debug/log.h"
 #include "runtime/rt.h"
-#include "runtime/v1/common/aclrt_malloc_helper.h"
+#include "common/aclrt_malloc_helper.h"
 #include "single_op/single_op_model.h"
 #include "framework/runtime/device_memory_recorder.h"
 #include "acl/acl_rt.h"
@@ -197,7 +197,7 @@ uint8_t *StreamResource::MallocWeight(const std::string &purpose, const size_t s
     return nullptr;
   }
 
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, purpose.c_str(), size);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, purpose.c_str(), size);
   weight_list_.emplace_back(buffer);
   return buffer;
 }
