@@ -236,7 +236,7 @@ target_link_libraries(fe_st PRIVATE
         -lrt -ldl -lpthread -lgcov
         exe_graph
         lowering
-        graph
+        graph_pkg
         air_headers
         metadef_headers
         metadef

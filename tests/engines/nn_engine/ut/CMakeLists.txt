@@ -231,7 +231,7 @@ target_link_libraries(fe_ut PRIVATE
         atrace_stub
         exe_graph
         lowering
-        graph
+        graph_pkg
         metadef
         register_pkg
         graph_base_pkg
