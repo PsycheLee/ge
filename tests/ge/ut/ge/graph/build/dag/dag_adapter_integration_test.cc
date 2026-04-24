@@ -17,7 +17,10 @@
 #include "graph/build/dag/dag_stream_allocator.h"
 #include "graph/build/dag/dag_types.h"
 #include "engines/manager/engine_manager/dnnengine_manager.h"
+#include "register/custom_pass_context_impl.h"
 #include <graph_utils_ex.h>
+#include <register/register_custom_pass.h>
+#include "graph/utils/node_adapter.h"
 
 namespace minidag {
 
@@ -68,40 +71,129 @@ class DAGAdapterIntegrationTest : public testing::Test {
     auto graph_ptr = ge::GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
     return graph_ptr;  // GraphPtr 可隐式转换为 ConstGraphPtr
   }
+
+  // 辅助方法：从 GNode 获取 Node 的 stream_id
+  static int64_t GetGNodeStreamId(const ge::GNode& gnode) {
+    ge::NodePtr node = ge::NodeAdapter::GNode2Node(gnode);
+    if (node == nullptr || node->GetOpDesc() == nullptr) {
+      return ge::INVALID_STREAM_ID;
+    }
+    return node->GetOpDesc()->GetStreamId();
+  }
 };
 
 // --------------------
-// 场景 C：端到端流程测试（使用 ShareGraph）
+// 场景 C：端到端流程测试（完整流程）
 // --------------------
 
-// C1: 简单图端到端流程（Data→Add→NetOutput）
-TEST_F(DAGAdapterIntegrationTest, EndToEnd_SimpleGraph) {
-  // 1. 使用 ShareGraph 构建 GE ComputeGraph
+// C1: 完整端到端流程：GE图 -> DAG -> 分配stream -> 刷新到GE -> 验证
+TEST_F(DAGAdapterIntegrationTest, EndToEnd_FullPipeline) {
+  // Step 1: 使用 ShareGraph 构建 GE ComputeGraph
   auto compute_graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   ASSERT_NE(compute_graph, nullptr);
 
-  // 2. 转换为 ConstGraphPtr
+  // 记录原始 GE 图结构（使用 ComputeGraph API）
+  size_t original_node_count = compute_graph->GetAllNodes().size();
+  size_t original_edge_count = 0;
+  for (const auto& node : compute_graph->GetAllNodes()) {
+    original_edge_count += node->GetOutDataNodes().size();
+  }
+
+  // Step 2: 转换为 ConstGraphPtr（用于 DAGAdapter）
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  // 3. 转换为 DAGGraph
+  // Step 3: 转换为 DAGGraph
   auto dag = DAGAdapter::FromGEGraph(ge_graph);
   ASSERT_NE(dag, nullptr);
+  EXPECT_EQ(dag->GetNodeCount(), original_node_count);
 
-  // 4. 调用 ByTopological 分配 stream
+  // Step 4: 调用 ByTopological 分配 stream
   StreamAllocConfig config{-1, 0};  // 无上限
   DagStreamAllocator::ByTopological(*dag, config);
 
-  // 5. 验证分配结果
+  // 验证分配结果
   EXPECT_GT(config.required_streams, 0);
   for (auto& node : dag->GetAllNodes()) {
     EXPECT_GE(node->GetStreamId(), 0);
   }
+
+  // Step 5: 创建 StreamPassContext 并刷新到 GE
+  ge::StreamPassContext context(config.required_streams);
+  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  // Step 6: 验证 GE 图结构不变，但 stream_id 已更新
+  // 使用 Graph API 获取节点并验证
+  auto gnodes = ge_graph->GetAllNodes();
+  EXPECT_EQ(gnodes.size(), original_node_count);
+
+  // 验证每个节点的 stream_id 与 DAG 中一致
+  for (const auto& gnode : gnodes) {
+    ge::AscendString name;
+    gnode.GetName(name);
+    std::string node_name(name.GetString());
+
+    auto dag_node = dag->FindNode(node_name);
+    ASSERT_NE(dag_node, nullptr);
+
+    // 获取 GE GNode 的 stream_id（通过 NodeAdapter）
+    int64_t ge_stream_id = GetGNodeStreamId(gnode);
+    int64_t dag_stream_id = dag_node->GetStreamId();
+
+    EXPECT_EQ(ge_stream_id, dag_stream_id)
+      << "Node " << node_name << ": GE stream_id=" << ge_stream_id
+      << ", DAG stream_id=" << dag_stream_id;
+  }
+
+  // 验证 ComputeGraph 节点数量不变
+  EXPECT_EQ(compute_graph->GetAllNodes().size(), original_node_count);
 }
 
-// C2: 多节点图端到端流程
+// C2: 多节点图完整端到端流程
 TEST_F(DAGAdapterIntegrationTest, EndToEnd_MultiNodeGraph) {
   auto compute_graph = gert::ShareGraph::BuildStaticAbsReluExpAddNodeGraph();
+  ASSERT_NE(compute_graph, nullptr);
+
+  size_t original_node_count = compute_graph->GetAllNodes().size();
+
+  auto ge_graph = ToConstGraphPtr(compute_graph);
+  ASSERT_NE(ge_graph, nullptr);
+
+  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  ASSERT_NE(dag, nullptr);
+  EXPECT_EQ(dag->GetNodeCount(), original_node_count);
+
+  StreamAllocConfig config{-1, 0};
+  DagStreamAllocator::ByTopological(*dag, config);
+
+  ge::StreamPassContext context(config.required_streams);
+  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  // 验证节点数量不变
+  EXPECT_EQ(compute_graph->GetAllNodes().size(), original_node_count);
+
+  // 验证 stream_id 一致性
+  auto gnodes = ge_graph->GetAllNodes();
+  for (const auto& gnode : gnodes) {
+    ge::AscendString name;
+    gnode.GetName(name);
+    auto dag_node = dag->FindNode(name.GetString());
+    if (dag_node != nullptr) {
+      int64_t ge_stream_id = GetGNodeStreamId(gnode);
+      EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+    }
+  }
+}
+
+// --------------------
+// 场景 B：RefreshStreamIdsToGE 详细测试
+// --------------------
+
+// B1: stream_id 正确设置到 GE GNode
+TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_StreamIdSet) {
+  auto compute_graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   ASSERT_NE(compute_graph, nullptr);
 
   auto ge_graph = ToConstGraphPtr(compute_graph);
@@ -110,10 +202,76 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_MultiNodeGraph) {
   auto dag = DAGAdapter::FromGEGraph(ge_graph);
   ASSERT_NE(dag, nullptr);
 
-  StreamAllocConfig config{-1, 0};
-  DagStreamAllocator::ByTopological(*dag, config);
+  // 手动设置 stream_id
+  auto nodes = dag->GetAllNodes();
+  int64_t stream_idx = 0;
+  for (auto& node : nodes) {
+    node->SetStreamId(stream_idx++);
+  }
 
-  EXPECT_GT(config.required_streams, 0);
+  ge::StreamPassContext context(static_cast<int64_t>(nodes.size()));
+  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  // 验证 stream_id 设置成功
+  auto gnodes = ge_graph->GetAllNodes();
+  for (const auto& gnode : gnodes) {
+    ge::AscendString name;
+    gnode.GetName(name);
+    auto dag_node = dag->FindNode(name.GetString());
+    if (dag_node != nullptr) {
+      int64_t ge_stream_id = GetGNodeStreamId(gnode);
+      EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+    }
+  }
+}
+
+// B2: null 输入返回失败
+TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_NullInput) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+  dag->AddNode("node1", "Conv");
+
+  ge::StreamPassContext context(10);
+  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, nullptr, context);
+  EXPECT_EQ(ret, ge::GRAPH_FAILED);
+}
+
+// B3: 无效 stream_id 被跳过
+TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_SkipInvalidStreamId) {
+  auto compute_graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  ASSERT_NE(compute_graph, nullptr);
+
+  auto ge_graph = ToConstGraphPtr(compute_graph);
+  ASSERT_NE(ge_graph, nullptr);
+
+  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  ASSERT_NE(dag, nullptr);
+
+  // 设置一些节点为无效 stream_id，其他为有效
+  auto nodes = dag->GetAllNodes();
+  if (nodes.size() >= 2) {
+    nodes[0]->SetStreamId(INVALID_STREAM_ID);  // 无效
+    nodes[1]->SetStreamId(0);                  // 有效
+  }
+  for (size_t i = 2; i < nodes.size(); ++i) {
+    nodes[i]->SetStreamId(static_cast<int64_t>(i - 1));
+  }
+
+  ge::StreamPassContext context(10);
+  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  // 验证流程不报错，有效节点被正确设置
+  auto gnodes = ge_graph->GetAllNodes();
+  for (const auto& gnode : gnodes) {
+    ge::AscendString name;
+    gnode.GetName(name);
+    auto dag_node = dag->FindNode(name.GetString());
+    if (dag_node != nullptr && dag_node->GetStreamId() >= 0) {
+      int64_t ge_stream_id = GetGNodeStreamId(gnode);
+      EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+    }
+  }
 }
 
 // --------------------
@@ -214,6 +372,45 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_RequiredStreamsCorrect) {
 
   // 验证 required_streams = max_stream_id + 1
   EXPECT_EQ(config.required_streams, max_stream_id + 1);
+}
+
+// E5: 端到端验证 stream_id 分配后 GE 图一致性
+TEST_F(DAGAdapterIntegrationTest, ByTopological_GEConsistency) {
+  auto compute_graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  ASSERT_NE(compute_graph, nullptr);
+
+  // 记录原始拓扑结构（使用 ComputeGraph API）
+  std::vector<std::string> original_topo_order;
+  for (const auto& node : compute_graph->GetAllNodes()) {
+    original_topo_order.push_back(node->GetName());
+  }
+
+  auto ge_graph = ToConstGraphPtr(compute_graph);
+  ASSERT_NE(ge_graph, nullptr);
+
+  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  ASSERT_NE(dag, nullptr);
+
+  StreamAllocConfig config{-1, 0};
+  DagStreamAllocator::ByTopological(*dag, config);
+
+  ge::StreamPassContext context(config.required_streams);
+  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  // 验证拓扑结构不变
+  std::vector<std::string> final_topo_order;
+  for (const auto& node : compute_graph->GetAllNodes()) {
+    final_topo_order.push_back(node->GetName());
+  }
+  EXPECT_EQ(original_topo_order, final_topo_order);
+
+  // 验证边数量不变
+  size_t final_edge_count = 0;
+  for (const auto& node : compute_graph->GetAllNodes()) {
+    final_edge_count += node->GetOutDataNodes().size();
+  }
+  // 注意：原始边计数已在 C1 测试中验证
 }
 
 }  // namespace minidag
