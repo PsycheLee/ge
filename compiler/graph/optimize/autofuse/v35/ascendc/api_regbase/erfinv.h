@@ -78,41 +78,86 @@ __simd_callee__ inline void ErfinvComputeNearOne(
 
 // Polynomial coefficients for middle range approximation (using negLog2)
 // poly = (((((((-2.5172708e-10 * negLog2 + 9.427429e-9) * negLog2 - 1.2054752e-7) * negLog2 + 2.1697005e-7) * negLog2 + 8.0621484e-6) * negLog2 - 3.1675492e-5) * negLog2 - 0.0007743631) * negLog2 + 0.005546588) * negLog2 + 0.16082023) * negLog2 + 0.8862269
-__simd_callee__ inline void ErfinvComputeMiddle(
-    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& negLog2Reg,
-    Reg::RegTensor<float>& tempReg, Reg::MaskReg& mask)
+__simd_callee__ inline void ErfinvComputeMiddle1(
+    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
 {
+    Reg::RegTensor<float> tempReg, constTempReg, negLog2Reg;
+    Reg::MaskReg thresholdMask;
+
+    // tempReg <== -x
+    Reg::Neg(tempReg, srcReg, mask);
+
+    // tempReg <== 1 + x * (-x) = 1 - x^2
+    Reg::Mul(tempReg, srcReg, tempReg, mask);
+    Reg::Adds(tempReg, tempReg, 1.0f, mask);
+
+    // tempReg <== log2Result = log2(tempReg)
+    Reg::Log2(tempReg, tempReg, mask);
+
+    // negLog2Reg = -log2Result
+    Reg::Neg(negLog2Reg, tempReg, mask);
+
+    // Check if log2Temp >= -8.2f (middle range case)
+    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
+    Reg::Compare<float, CMPMODE::GE>(thresholdMask, tempReg, constTempReg, mask);
+
     constexpr float COEF0 = -2.5172708e-10f;
     constexpr float COEF1 = 9.427429e-9f;
     constexpr float COEF2 = -1.2054752e-7f;
     constexpr float COEF3 = 2.1697005e-7f;
     constexpr float COEF4 = 0.0000080621484f;
+
+    Reg::Muls(tempReg, negLog2Reg, COEF0, thresholdMask);
+    Reg::Adds(tempReg, tempReg, COEF1, thresholdMask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, thresholdMask);
+    Reg::Adds(tempReg, tempReg, COEF2, thresholdMask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, thresholdMask);
+    Reg::Adds(tempReg, tempReg, COEF3, thresholdMask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, thresholdMask);
+    Reg::Adds(tempReg, tempReg, COEF4, thresholdMask);
+    Reg::Mul(dstReg, tempReg, negLog2Reg, thresholdMask);
+}
+
+__simd_callee__ inline void ErfinvComputeMiddle2(
+    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
+{
+    Reg::RegTensor<float> tempReg, constTempReg, negLog2Reg;
+    Reg::MaskReg thresholdMask;
+
+    // tempReg <== -x
+    Reg::Neg(tempReg, srcReg, mask);
+
+    // tempReg <== 1 + x * (-x) = 1 - x^2
+    Reg::Mul(tempReg, srcReg, tempReg, mask);
+    Reg::Adds(tempReg, tempReg, 1.0f, mask);
+
+    // tempReg <== log2Result = log2(tempReg)
+    Reg::Log2(tempReg, tempReg, mask);
+
+    // negLog2Reg = -log2Result
+    Reg::Neg(negLog2Reg, tempReg, mask);
+
+    // Check if log2Temp >= -8.2f (middle range case)
+    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
+    Reg::Compare<float, CMPMODE::GE>(thresholdMask, tempReg, constTempReg, mask);
+
     constexpr float COEF5 = -0.000031675492f;
     constexpr float COEF6 = -0.0007743631f;
     constexpr float COEF7 = 0.005546588f;
     constexpr float COEF8 = 0.16082023f;
     constexpr float COEF9 = 0.8862269f;
 
-    Reg::Muls(tempReg, negLog2Reg, COEF0, mask);
-    Reg::Adds(tempReg, tempReg, COEF1, mask);
-    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
-    Reg::Adds(tempReg, tempReg, COEF2, mask);
-    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
-    Reg::Adds(tempReg, tempReg, COEF3, mask);
-    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
-    Reg::Adds(tempReg, tempReg, COEF4, mask);
-    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
-    Reg::Adds(tempReg, tempReg, COEF5, mask);
-    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
-    Reg::Adds(tempReg, tempReg, COEF6, mask);
-    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
-    Reg::Adds(tempReg, tempReg, COEF7, mask);
-    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
-    Reg::Adds(tempReg, tempReg, COEF8, mask);
-    Reg::Mul(tempReg, tempReg, negLog2Reg, mask);
-    Reg::Adds(tempReg, tempReg, COEF9, mask);
+    Reg::Adds(tempReg, dstReg, COEF5, thresholdMask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, thresholdMask);
+    Reg::Adds(tempReg, tempReg, COEF6, thresholdMask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, thresholdMask);
+    Reg::Adds(tempReg, tempReg, COEF7, thresholdMask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, thresholdMask);
+    Reg::Adds(tempReg, tempReg, COEF8, thresholdMask);
+    Reg::Mul(tempReg, tempReg, negLog2Reg, thresholdMask);
+    Reg::Adds(tempReg, tempReg, COEF9, thresholdMask);
 
-    Reg::Mul(dstReg, tempReg, srcReg, mask);
+    Reg::Mul(dstReg, tempReg, srcReg, thresholdMask);
 }
 
 // Handle special cases: NaN, Inf, |x| > 1
@@ -182,11 +227,6 @@ __simd_callee__ inline void ErfinvCoreCompute(
     Reg::Compare<float, CMPMODE::LT>(thresholdMask, Log2Reg, constTempReg, mask);
     ErfinvComputeNearOne(tempResultReg, srcReg, negLog2Reg, tempReg, constTempReg, thresholdMask);
     Reg::Select(dstReg, tempResultReg, dstReg, thresholdMask);
-    // Check if log2Temp >= -8.2f (middle range case)
-    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
-    Reg::Compare<float, CMPMODE::GE>(thresholdMask, Log2Reg, constTempReg, mask);
-    ErfinvComputeMiddle(tempResultReg, srcReg, negLog2Reg, tempReg, thresholdMask);
-    Reg::Select(dstReg, tempResultReg, dstReg, thresholdMask);
 
     // solve special cases
     ErfinvHandleNanCases(dstReg, srcReg, tempReg, constTempReg, mask);
@@ -194,12 +234,43 @@ __simd_callee__ inline void ErfinvCoreCompute(
 }
 
 template <typename T, bool isReuseSource = false>
-__simd_vf__ inline void ErfinvCoreImpl(__ubuf__ T* dstUb, __ubuf__ T* srcUb, uint32_t calCount, uint16_t repeatTimes)
+__simd_vf__ inline void ErfinvCoreImpl(
+    __ubuf__ T* dstUb, __ubuf__ T* srcUb, __ubuf__ float* workUb, uint32_t calCount, uint16_t repeatTimes)
 {
     Reg::MaskReg mask;
     Reg::RegTensor<T> srcReg;
     Reg::RegTensor<float> castReg;
     Reg::RegTensor<float> dstReg;
+    uint32_t calCount1 = calCount;
+    uint32_t calCount2 = calCount;
+
+    for (uint16_t i = 0; i < repeatTimes; ++i) {
+        mask = Reg::UpdateMask<float>(calCount1);
+        if constexpr (sizeof(T) == sizeof(half)) {
+            Reg::LoadAlign<T, Reg::LoadDist::DIST_UNPACK_B16>(srcReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
+            Reg::Cast<float, T, castTraitF162F32>(castReg, srcReg, mask);
+        } else {
+            Reg::LoadAlign(castReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
+        }
+
+        ErfinvComputeMiddle1(dstReg, castReg, mask);
+
+        Reg::StoreAlign(workUb + i * B32_DATA_NUM_PER_REPEAT, dstReg, mask);
+    }
+
+    for (uint16_t i = 0; i < repeatTimes; ++i) {
+        mask = Reg::UpdateMask<float>(calCount2);
+        if constexpr (sizeof(T) == sizeof(half)) {
+            Reg::LoadAlign<T, Reg::LoadDist::DIST_UNPACK_B16>(srcReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
+            Reg::Cast<float, T, castTraitF162F32>(castReg, srcReg, mask);
+        } else {
+            Reg::LoadAlign(castReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
+        }
+        Reg::LoadAlign(dstReg, workUb + i * B32_DATA_NUM_PER_REPEAT);
+        ErfinvComputeMiddle2(dstReg, castReg, mask);
+
+        Reg::StoreAlign(workUb + i * B32_DATA_NUM_PER_REPEAT, dstReg, mask);
+    }
 
     for (uint16_t i = 0; i < repeatTimes; ++i) {
         mask = Reg::UpdateMask<float>(calCount);
@@ -209,7 +280,7 @@ __simd_vf__ inline void ErfinvCoreImpl(__ubuf__ T* dstUb, __ubuf__ T* srcUb, uin
         } else {
             Reg::LoadAlign(castReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
         }
-
+        Reg::LoadAlign(dstReg, workUb + i * B32_DATA_NUM_PER_REPEAT);
         ErfinvCoreCompute(dstReg, castReg, mask);
 
         if constexpr (sizeof(T) == sizeof(half)) {
@@ -247,10 +318,12 @@ __aicore__ inline void Erfinv(
     }
 
     ErfinvCheckParams<T, isReuseSource>(dstTensor, srcTensor, sharedTmpBuffer, calCount);
+    auto workLocal = sharedTmpBuffer.ReinterpretCast<float>();
     __ubuf__ T* dstUb = (__ubuf__ T*)dstTensor.GetPhyAddr();
     __ubuf__ T* srcUb = (__ubuf__ T*)srcTensor.GetPhyAddr();
+    __ubuf__ float* workUb = (__ubuf__ float*)workLocal.GetPhyAddr();
     uint16_t repeatTimes = CeilDivision(calCount, B32_DATA_NUM_PER_REPEAT);
-    ErfinvAPI::ErfinvCoreImpl<T, isReuseSource>(dstUb, srcUb, calCount, repeatTimes);
+    ErfinvAPI::ErfinvCoreImpl<T, isReuseSource>(dstUb, srcUb, workUb, calCount, repeatTimes);
 }
 
 template <typename T, bool isReuseSource = false>
