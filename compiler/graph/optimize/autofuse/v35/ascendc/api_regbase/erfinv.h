@@ -183,6 +183,7 @@ __simd_callee__ inline void ErfinvCoreCompute(
     ErfinvComputeNearOne(tempResultReg, srcReg, negLog2Reg, tempReg, constTempReg, thresholdMask);
     Reg::Select(dstReg, tempResultReg, dstReg, thresholdMask);
     // Check if log2Temp >= -8.2f (middle range case)
+    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
     Reg::Compare<float, CMPMODE::GE>(thresholdMask, Log2Reg, constTempReg, mask);
     ErfinvComputeMiddle(tempResultReg, srcReg, negLog2Reg, tempReg, thresholdMask);
     Reg::Select(dstReg, tempResultReg, dstReg, thresholdMask);
