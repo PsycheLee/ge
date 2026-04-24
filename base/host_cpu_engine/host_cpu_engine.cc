@@ -24,7 +24,8 @@ namespace ge {
 namespace {
 const std::string kConstantFoldingName = "libconstant_folding_ops.so";
 const std::string kOpsHostCpuName = "libops_host_cpu.so";
-const std::string kOpsHostCpuNameNew = "compiler/lib64/libops_host_cpu.so";
+const std::string kAicpuConstFoldingName = "libaicpu_const_folding.so";
+const std::string kAicpuLibSubDir = "lib64/";
 
 Status GetDataNumber(const GeTensorDesc &out_desc, uint64_t &data_num) {
   int64_t num_size = out_desc.GetShape().IsScalar() ? 1 : out_desc.GetShape().GetShapeSize();
@@ -94,7 +95,7 @@ HostCpuEngine &HostCpuEngine::GetInstance() {
   return instance;
 }
 
-ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
+ge::Status HostCpuEngine::LoadAicpuConstFoldingSo() {
   const char_t *path_env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ASCEND_AICPU_PATH, path_env);
   if (path_env != nullptr) {
@@ -102,9 +103,9 @@ ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
     if (path[path.size() - 1] != '/') {
       (void)path.append("/");
     }
-    std::string ops_host_cpu_name_new = path + kOpsHostCpuNameNew;
-    if (GetEngineRealPath(ops_host_cpu_name_new) == SUCCESS) {
-      if (LoadLib(ops_host_cpu_name_new) == SUCCESS) {
+    std::string aicpu_const_folding_name = path + kAicpuLibSubDir + kAicpuConstFoldingName;
+    if (GetEngineRealPath(aicpu_const_folding_name) == SUCCESS) {
+      if (LoadLib(aicpu_const_folding_name, true) == SUCCESS) {
         return SUCCESS;
       }
     }
@@ -126,7 +127,7 @@ ge::Status HostCpuEngine::Initialize(const std::string &path_base) {
     (void)LoadLib(constant_folding_name);
   }
 
-  if (LoadOpsHostCpuNew() != SUCCESS) {
+  if (LoadAicpuConstFoldingSo() != SUCCESS) {
     std::string ops_host_cpu_name = lib_dir + "/" + kOpsHostCpuName;
     if (GetEngineRealPath(constant_folding_name) == SUCCESS) {
       (void)LoadLib(ops_host_cpu_name);
@@ -254,7 +255,7 @@ Status HostCpuEngine::Run(const NodePtr &node, HostCpuOp &kernel, const std::vec
   return SUCCESS;
 }
 
-Status HostCpuEngine::LoadLib(const std::string &lib_path) {
+Status HostCpuEngine::LoadLib(const std::string &lib_path, bool require_init) {
   GELOGI("To invoke dlopen on lib: %s", lib_path.c_str());
   constexpr uint32_t open_flag = static_cast<uint32_t>(MMPA_RTLD_NOW) | static_cast<uint32_t>(MMPA_RTLD_GLOBAL);
   auto handle = mmDlopen(lib_path.c_str(), static_cast<int32_t>(open_flag));
@@ -266,12 +267,26 @@ Status HostCpuEngine::LoadLib(const std::string &lib_path) {
     return INTERNAL_ERROR;
   }
 
+  // 三分支走向明确化: 带 else 分支, 避免 if/else if 不正交且隐含隐式 fallthrough.
+  // 仅在 require_init=true 时对 dlsym 失败/Initialize 失败返回错误.
   const auto initialize = reinterpret_cast<Status (*)(const HostCpuContext &)>(mmDlsym(handle, "Initialize"));
   if (initialize != nullptr) {
     GELOGI("Invoke function Initialize in lib: %s", lib_path.c_str());
-    if (initialize(HostCpuContext()) != SUCCESS) {
-      GELOGW("Failed to invoke function Initialize in lib: %s", lib_path.c_str());
+    if (initialize(HostCpuContext()) == SUCCESS) {
+      // Initialize 调用成功, 走到下面的记录 handle 逻辑.
+    } else if (require_init) {
+      GELOGW("[Invoke][Initialize] failed. path = %s", lib_path.c_str());
+      return INTERNAL_ERROR;
+    } else {
+      GELOGW("Failed to invoke function Initialize in lib: %s, but init not required.", lib_path.c_str());
     }
+  } else if (require_init) {
+    const char_t *sym_err = mmDlerror();
+    sym_err = (sym_err == nullptr) ? "" : sym_err;
+    GELOGW("[Find][Initialize] symbol not found in lib: %s, reason=%s", lib_path.c_str(), sym_err);
+    return INTERNAL_ERROR;
+  } else {
+    GELOGI("Initialize symbol not found in lib: %s, init not required, skip.", lib_path.c_str());
   }
 
   GELOGI("Lib: %s has been opened", lib_path.c_str());
