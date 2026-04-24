@@ -397,7 +397,7 @@ rtError_t RuntimeStubImpl::rtsDeviceGetCapability(int32_t deviceId, int32_t devF
 {
   (void) deviceId;
   (void) devFeatureType;
-  *val = 16;
+  *val = 3;
   return RT_ERROR_NONE;
 }
 

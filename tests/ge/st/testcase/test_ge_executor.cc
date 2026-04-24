@@ -44,6 +44,7 @@
 
 using namespace std;
 using namespace testing;
+
 namespace ge {
 
 class MockMemRuntime : public ge::RuntimeStub {
