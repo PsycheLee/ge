@@ -298,7 +298,7 @@ ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items,
   if (const_items.empty()) {
     return ge::SUCCESS;
   }
-  GELOGE(ge::INTERNAL_ERROR, "[OM2][Check] 1111111111 ************************* PrepareIndividualConsts start...");
+  GE_ASSERT_TRUE(1 != 1, "[OM2][Check] 1111111111 ************************* PrepareIndividualConsts start...");
   const auto var_manager = GetVarManager(ctx);
   const auto external_weight_manager = GetExternalWeightManager(ctx);
   GE_ASSERT_TRUE(((var_manager != nullptr) && (external_weight_manager != nullptr)) ||
@@ -307,13 +307,13 @@ ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items,
   std::map<std::string, const Om2ConstItem *> unique_file_consts;
   for (const auto &const_item : const_items) {
     GE_ASSERT_TRUE(const_item.index < constants.size(), "[OM2][Check] Invalid individual const index.");
-    GELOGE(ge::INTERNAL_ERROR, "[OM2][Check] 1111111111 ************************* for start...");
+    GE_ASSERT_TRUE(1 != 1, "[OM2][Check] 1111111111 ************************* for start...");
     if ((ctx.user_file_const_mems != nullptr) &&
         (ctx.user_file_const_mems->find(const_item.file_name) != ctx.user_file_const_mems->end())) {
-      GELOGE(ge::INTERNAL_ERROR, "[OM2][Check] 1111111111 ************************* for find...");
+      GE_ASSERT_TRUE(1 != 1, "[OM2][Check] 1111111111 ************************* for find...");
       GE_ASSERT_SUCCESS(PrepareIndividualConst(const_item, ctx, constants[const_item.index]));
     } else {
-      GELOGE(ge::INTERNAL_ERROR, "[OM2][Check] 1111111111 ************************* for find2222...");
+      GE_ASSERT_TRUE(1 != 1, "[OM2][Check] 1111111111 ************************* for find2222...");
       GE_ASSERT_NOTNULL(var_manager);
       const auto key = MakeFileConstKey(const_item.file_name, const_item.offset);
       const auto [iter, inserted] = unique_file_consts.emplace(key, nullptr);
@@ -328,6 +328,7 @@ ge::Status PrepareIndividualConsts(const std::vector<Om2ConstItem> &const_items,
   }
   GE_ASSERT_SUCCESS(
       LoadUniqueIndividualConsts(unique_file_consts, ctx, device_id, var_manager, external_weight_manager));
+  GE_ASSERT_TRUE(1 != 1, "[OM2][Check] 1111111111 ************************* PrepareIndividualConsts end!!!");
   return ge::SUCCESS;
 }
 }  // namespace gert
