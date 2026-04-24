@@ -4552,4 +4552,72 @@ TEST_F(SymbolicShapeInferenceUT, test_matrixdiagv2_row_less_than_min) {
   expect_node_vec.push_back(expect_node);
   ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
+
+TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) {
+  // Test BSH_BNSD layout
+  auto query = EsCreateGraphInputWithDetails(graph_, 0, "query", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  auto key = EsCreateGraphInputWithDetails(graph_, 1, "key", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  auto value = EsCreateGraphInputWithDetails(graph_, 2, "value", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  
+  // Set symbolic shapes for BSH_BNSD layout
+  ASSERT_EQ(EsSetOriginSymbolShape(query, std::vector<const char *>({"batch", "seq_len", "hidden"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(key, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(value, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
+  
+  // Create FusedInferAttentionScore node with BSH_BNSD layout
+  EsCTensorHolder *key_array[] = {key};
+  EsCTensorHolder *value_array[] = {value};
+  bool softmax_lse_flag = true;
+  auto fused_attention = EsFusedInferAttentionScore(
+      query, key_array, 1, value_array, 1, 
+      nullptr, nullptr, nullptr, nullptr,  // pse_shift, atten_mask, actual_seq_lengths, actual_seq_lengths_kv
+      nullptr, nullptr, nullptr, nullptr, nullptr,  // dequant_scale1, quant_scale1, dequant_scale2, quant_scale2, quant_offset2
+      nullptr, nullptr,  // antiquant_scale, antiquant_offset
+      nullptr, nullptr, nullptr,  // block_table, query_padding_size, kv_padding_size
+      nullptr, nullptr,  // key_antiquant_scale, key_antiquant_offset
+      nullptr, nullptr,  // value_antiquant_scale, value_antiquant_offset
+      nullptr, nullptr, nullptr,  // key_shared_prefix, value_shared_prefix, actual_shared_prefix_len
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,  // q_start_idx, kv_start_idx, q_seqlen, kv_seqlen, cache_indirection, step
+      8, 1.0f, 0, 0, "BSH_BNSD",  // num_heads, scale, pre_tokens, next_tokens, input_layout
+      8, 0, 0, 128, 0,  // num_key_value_heads, sparse_mode, inner_precise, block_size, antiquant_mode
+      softmax_lse_flag, 0, 0, 0, 0, 0);  // softmax_lse_flag, key_antiquant_mode, value_antiquant_mode, transpose_mode, attention_mask_type, stream_mode
+  
+  // Set graph output
+  ASSERT_EQ(EsSetGraphOutput(fused_attention.y, 0), 0);
+  
+  // Build graph and get compute graph
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  
+  // Prepare input tensors
+  std::vector<ge::GeTensor> input_vec;
+  
+  // Query tensor (BSH)
+  std::vector<int64_t> query_dims = {2, 10, 64};
+  ge::Shape query_shape({query_dims});
+  ge::TensorDesc query_td{query_shape, ge::FORMAT_ND, DT_FLOAT};
+  query_td.SetOriginShape(query_shape);
+  ge::Tensor query_tensor{query_td};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(query_tensor));
+  
+  // Key/Value tensors (BNSD)
+  std::vector<int64_t> kv_dims = {2, 8, 10, 8};
+  ge::Shape kv_shape({kv_dims});
+  ge::TensorDesc kv_td{kv_shape, ge::FORMAT_ND, DT_FLOAT};
+  kv_td.SetOriginShape(kv_shape);
+  ge::Tensor kv_tensor{kv_td};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(kv_tensor));
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(kv_tensor));
+  
+  // Define expected output shape
+  const std::vector<Expression> expect_output_shape = {Symbol("batch"), Symbol("seq_len"), Symbol("hidden")};
+  ExpectNodeInfo expect_node("FusedInferAttentionScore", expect_output_shape, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  
+  // Run test
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
+}
+
 } // namespace ge
