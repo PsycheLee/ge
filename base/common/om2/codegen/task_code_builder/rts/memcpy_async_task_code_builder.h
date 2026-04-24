@@ -28,6 +28,10 @@ class MemcpyAsyncTaskCodeBuilder : public TaskCodeBuilder {
   uint64_t dst_max_{0U};
   uint64_t count_{0U};
   uint32_t kind_{0U};
+  uint32_t internal_index_{0U};
+
+  bool io_refresh_{false};
+  std::optional<ArgsTableEntrySemantic> entry_;
 };
 }  // namespace ge
 
