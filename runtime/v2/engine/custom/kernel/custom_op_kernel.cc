@@ -74,19 +74,27 @@ ge::graphStatus FindCustomOpFunc(KernelContext *context) {
 static ge::graphStatus CreateWorkspacesMemory(const ge::FastNode *node, KernelContext *context) {
   (void)node;
   auto *extended_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extended_kernel_context);
+  const size_t node_input_num = extended_kernel_context->GetComputeNodeInputNum();
   const size_t node_output_num = extended_kernel_context->GetComputeNodeOutputNum();
+  const size_t template_tensor_start = node_input_num + static_cast<size_t>(CustomOpInput::kEnd);
   for (size_t index = 0; index < node_output_num; index++) {
     auto chain = context->GetOutput(index);
     GE_ASSERT_NOTNULL(chain);
     auto output_desc = extended_kernel_context->GetOutputDesc(index);
     GE_ASSERT_NOTNULL(output_desc);
-    chain->SetWithDefaultDeleter(new (std::nothrow) Tensor(StorageShape(),
-        output_desc->GetFormat(), output_desc->GetDataType()));
+    auto template_tensor = context->GetInputPointer<Tensor>(template_tensor_start + index);
+    if (template_tensor != nullptr) {
+      chain->SetWithDefaultDeleter(new (std::nothrow) Tensor(template_tensor->GetShape(),
+          template_tensor->GetFormat(), template_tensor->GetDataType()));
+    } else {
+      chain->SetWithDefaultDeleter(new (std::nothrow) Tensor(StorageShape(),
+          output_desc->GetFormat(), output_desc->GetDataType()));
+    }
   }
   auto workspace_memory_av = context->GetOutput(node_output_num);
   auto workspace_memory_holder = new (std::nothrow) std::vector<memory::MultiStreamMemBlock *>();
   GE_ASSERT_NOTNULL(workspace_memory_holder);
-  // 节省MallocWorkspace时vector添加元素时动态扩容的开销
   workspace_memory_holder->reserve(1U);
   workspace_memory_av->SetWithDefaultDeleter(workspace_memory_holder);
   return ge::GRAPH_SUCCESS;
