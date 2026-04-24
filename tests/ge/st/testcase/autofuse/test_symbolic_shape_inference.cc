@@ -9657,6 +9657,6 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
   auto softmax_lse_attr = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(softmax_lse_attr, nullptr);
   EXPECT_EQ(softmax_lse_attr->symbolic_tensor.GetOriginSymbolShape(),
-            gert::SymbolShape({ge::Symbol("batch"), ge::Symbol(8), ge::Symbol("seq_len"), ge::Symbol(1)}));
+            gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)}));
 }
 }  // namespace ge
