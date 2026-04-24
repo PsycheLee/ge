@@ -12,6 +12,7 @@
 #include <stack>
 #include <unordered_set>
 #include <queue>
+#include <limits>
 
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/attr_utils.h"
@@ -240,6 +241,8 @@ Status TraceRealSourceNode(const NodePtr &start_node, int32_t index, std::vector
     if (peer_out_anchor != nullptr) {
       int32_t reuse_in_idx = -1;
       if (GraphUtils::IsRefFromInput(peer_out_anchor, reuse_in_idx)) {
+        GELOGD("RefOp passthrough: node %s out:%d reuses input:%d, continue tracing from that input.",
+               cur_node->GetName().c_str(), peer_out_anchor->GetIdx(), reuse_in_idx);
         cur_in_anchor = cur_node->GetInDataAnchor(reuse_in_idx);
         continue;
       }
@@ -313,6 +316,39 @@ bool HasInplaceWriteFromInput(const NodePtr &node, const int32_t input_idx) {
   return false;
 }
 
+bool HasAtomicWriteFromInput(const NodePtr &node, const int32_t input_idx) {
+  GE_WARN_ASSERT((node) != nullptr);
+  GE_WARN_ASSERT((node->GetOpDesc()) != nullptr);
+  if (!node->GetOpDesc()->HasAttr(ATOMIC_ATTR_OUTPUT_INDEX)) {
+    return false;
+  }
+
+  std::vector<int64_t> atomic_output_indexes;
+  if (!AttrUtils::GetListInt(node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_indexes)) {
+    GELOGI("Node %s has attr %s but failed to parse output indexes, treat as source overwrite conservatively.",
+           node->GetName().c_str(), ATOMIC_ATTR_OUTPUT_INDEX.c_str());
+    return true;
+  }
+  for (const auto output_idx : atomic_output_indexes) {
+    if ((output_idx < 0) || (output_idx > static_cast<int64_t>(std::numeric_limits<int32_t>::max()))) {
+      GELOGI("Node %s has invalid atomic output index %ld, treat as source overwrite conservatively.",
+             node->GetName().c_str(), output_idx);
+      return true;
+    }
+    const auto out_anchor = node->GetOutDataAnchor(static_cast<int32_t>(output_idx));
+    if (out_anchor == nullptr) {
+      GELOGI("Node %s atomic output index %ld has no out anchor, treat as source overwrite conservatively.",
+             node->GetName().c_str(), output_idx);
+      return true;
+    }
+    int32_t reuse_in_idx = -1;
+    if (GraphUtils::IsRefFromInput(out_anchor, reuse_in_idx) && (reuse_in_idx == input_idx)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * @brief 检查"旁路消费者"（sibling consumer，即除 TensorMove 外另一个读同一份源数据的消费节点）
  *        在结构上是否允许删除 TensorMove
@@ -375,7 +411,7 @@ bool IsSiblingConsumerDeletable(const NodePtr &tensor_move_node, const InDataAnc
  *
  * 覆盖两种写回情形：
  *   1. 声明了 inplace 写回：输出 desc 上的 INPLACE_SUPPORT_INPUT_INDEX 指向该输入端口；
- *   2. 带 atomic 输出属性：OpDesc 上有 ATOMIC_ATTR_OUTPUT_INDEX。
+ *   2. 带 atomic 输出属性，且对应 atomic 输出通过 Ref/ReuseInput 复用该输入端口。
  *
  * 这两种写回都只发生在节点自己执行的窗口内。上层既会在"旁路消费者"侧调用它（判断旁路
  * 会不会改写 source，决定是否需要外部 ctrl 保序），也会在"TM 后继"侧调用它（判断删 TM
@@ -389,7 +425,7 @@ bool WillNodeOverwriteSourceMemory(const NodePtr &node, const int32_t source_inp
   if (HasInplaceWriteFromInput(node, source_input_idx)) {
     return true;
   }
-  if (node->GetOpDesc()->HasAttr(ATOMIC_ATTR_OUTPUT_INDEX)) {
+  if (HasAtomicWriteFromInput(node, source_input_idx)) {
     return true;
   }
   return false;
@@ -415,6 +451,12 @@ bool HasDirectControlOrdering(const NodePtr &from, const NodePtr &to) {
   return from_out_ctrl->IsLinkedWith(to_in_ctrl);
 }
 
+/**
+ * @brief 沿数据边和控制边的并集做 BFS，判断 from 是否能到达 to
+ *
+ * 供 WouldCreateControlCycle 复用：考察"若新增 from -> to 的控制边，是否会形成环"时，
+ * 等价于检测当前图里 to 是否已经能通过数据边或控制边到达 from。GetOutAllNodes 天然含数据+控制两类后继。
+ */
 bool IsReachableThroughDataOrControlEdges(const NodePtr &from, const NodePtr &to) {
   if ((from == nullptr) || (to == nullptr)) {
     return false;
@@ -445,6 +487,12 @@ bool IsReachableThroughDataOrControlEdges(const NodePtr &from, const NodePtr &to
   return false;
 }
 
+/**
+ * @brief 判断新增一条 from -> to 的控制边是否会把图变成有环图
+ *
+ * 要成环，必然需要 to 已能到达 from（通过数据或控制边），再补一条 from -> to 就闭合成环。
+ * 这里只做结构判断，不做实际 AddEdge；调用方据此决定是否保留该 pending 边。
+ */
 bool WouldCreateControlCycle(const NodePtr &from, const NodePtr &to) {
   if ((from == nullptr) || (to == nullptr)) {
     return false;
@@ -452,6 +500,12 @@ bool WouldCreateControlCycle(const NodePtr &from, const NodePtr &to) {
   return IsReachableThroughDataOrControlEdges(to, from);
 }
 
+/**
+ * @brief 把一条 sibling -> tm_succ 的控制边登记到 ctx.pending_control_edges，等 rule 全过后再落地
+ *
+ * 做两件事：过滤 null 端点、按 (from, to) 去重（避免同一对被重复登记）。
+ * 真正的 AddEdge 延迟到 ApplyPendingControlEdges，以保证"任一 rule 拒绝时图保持零改动"。
+ */
 void AddPendingControlEdge(const NodePtr &from_node, const NodePtr &to_node, TensorMoveDeleteContext &ctx) {
   if ((from_node == nullptr) || (to_node == nullptr)) {
     GELOGW("Pending control edge has null endpoint, skip.");
@@ -502,6 +556,11 @@ bool CollectSiblingConsumers(const NodePtr &tensor_move_node, const OutDataAncho
  */
 bool CanDeleteWhenSiblingOverwritesSource(const NodePtr &tensor_move_node, const NodePtr &sibling_node,
                                           const NodePtr &tensor_move_succ, const int32_t tm_succ_input_idx) {
+  if (HasRefOutputFromInput(tensor_move_succ, tm_succ_input_idx)) {
+    GELOGI("Keep TM %s: successor %s reuses source input %d on output, source memory reaches downstream.",
+           tensor_move_node->GetName().c_str(), tensor_move_succ->GetName().c_str(), tm_succ_input_idx);
+    return false;
+  }
   if (WillNodeOverwriteSourceMemory(tensor_move_succ, tm_succ_input_idx)) {
     GELOGI("Keep TM %s: sibling %s and successor %s both overwrite source memory.",
            tensor_move_node->GetName().c_str(), sibling_node->GetName().c_str(),
@@ -558,6 +617,20 @@ bool CheckSiblingAgainstSuccessors(const NodePtr &tensor_move_node, const InData
   return true;
 }
 
+/**
+ * @brief 多消费者场景下判断能否删除 TensorMove 的主入口
+ *
+ * 针对 "source 同一输出锚点同时被 TensorMove 和若干 sibling 消费" 的基础形态做结构性放行判定：
+ *   1. 先用 CollectSiblingConsumers 过滤，只处理 "TM 直接消费者 + 有 sibling" 的最基础形态；
+ *   2. 对每个 sibling 调用 CheckSiblingAgainstSuccessors：
+ *      - 检查 sibling 本身类型/同图性/是否输出复用输入等硬约束；
+ *      - 对 "sibling 覆写 source" 的情形要求外部已有 tm_succ -> sibling 的直接控制边；
+ *      - 其余情形登记 sibling -> tm_succ 的 pending 控制边（延迟在 ApplyPendingControlEdges 落地）。
+ *
+ * 任一 sibling 不通过即整体放弃删除 TM。
+ *
+ * @return true 结构上允许继续走删除流程；false 保留 TM
+ */
 bool TryHandleBasicMultiRefBranch(const NodePtr &tensor_move_node, const OutDataAnchorPtr &out_data_anchor,
                                   TensorMoveDeleteContext &ctx) {
   GE_WARN_ASSERT((tensor_move_node) != nullptr);
@@ -741,6 +814,12 @@ DeleteRule CheckSinglePath = [](TensorMoveDeleteContext &ctx) {
   return IsSourceNodeWithSinglePath(ctx.tensor_move, ctx.path_to_source_node, ctx);
 };
 
+/**
+ * @brief 回滚本轮已经加到图里的控制边
+ *
+ * 与 ApplyPendingControlEdges 配对使用：加边中途失败、或加边成功后 IsolateAndDeleteNode 失败时，
+ * 调用方负责把 added_edges 里已经落地的边逐条移除，避免把多余的控制依赖留在图里。
+ */
 void RollbackAddedControlEdges(
     const std::vector<std::pair<OutControlAnchorPtr, InControlAnchorPtr>> &added_control_edges) {
   for (const auto &added_edge : added_control_edges) {
@@ -749,8 +828,10 @@ void RollbackAddedControlEdges(
 }
 
 /**
- * @brief 把 pending_edges 中的控制边真正加到图里；成功加入的边会被追加到 added_edges，便于失败时回滚
- * @return SUCCESS 全部处理完毕；FAILED 中途遇到 null 锚点或 AddEdge 失败（日志已打印，回滚由调用方负责）
+ * @brief TensorMove 删除成功后的统一日志出口
+ *
+ * 根据本轮是否新增了控制边，打印两种不同的提示：有新增则把所有新边的 from->to 拼串落日志，
+ * 便于事后定位内存生命周期的保序来源；无新增则按"纯冗余拷贝被消除"打简要日志。
  */
 void LogTensorMoveDeleted(const NodePtr &node,
                           const std::vector<std::pair<OutControlAnchorPtr, InControlAnchorPtr>> &added_edges,
@@ -764,6 +845,15 @@ void LogTensorMoveDeleted(const NodePtr &node,
   GELOGI("Node %s(type %s) deleted due to redundant copy.", node->GetName().c_str(), node->GetType().c_str());
 }
 
+/**
+ * @brief 把 pending_edges 中登记的 sibling -> tm_succ 控制边真正加到图里
+ *
+ * 已存在的同向边会被跳过（幂等），实际成功加入的边会被追加到 added_edges / added_edge_descs，
+ * 便于后续删点失败时调用方调用 RollbackAddedControlEdges 原路回滚。
+ *
+ * @return SUCCESS 全部处理完毕；FAILED 中途遇到 null 锚点或 AddEdge 失败，日志已由本函数打印，
+ *                 回滚由调用方负责。
+ */
 Status ApplyPendingControlEdges(
     const NodePtr &tensor_move_node,
     const std::vector<std::pair<NodePtr, NodePtr>> &pending_edges,

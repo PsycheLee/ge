@@ -173,6 +173,10 @@ Pass 的注册和集成：
 - RefOp 的多个输出不能复用同一个输入（`HasMultipleOutputsSharingSameInput`）：如果 RefOp 的两个输出端口都引用同一个输入端口，且两个输出都有下游消费者，说明同一块内存被两条路径同时使用，不能删除
 - 每个输出锚点只能连接一个下游消费者（`GetPeerInDataAnchorsPtr().size() > 1` 检查）
 
+对于基础多消费者形态（同一 `source` 输出同时连接 `TensorMove` 和其他 sibling），允许删除的前提是能够证明内存生命周期有序：普通只读 sibling 会补充 `sibling -> TensorMove` 后继的控制边；如果 sibling 会覆写 source 内存，则必须已经存在 `TensorMove` 后继到 sibling 的直接控制边。若 `TensorMove` 后继本身会覆写 source，或者其输出通过 `GraphUtils::IsRefFromInput` 继续复用该输入，删除后无法只靠单条控制边覆盖后继下游的生命周期，必须保留 `TensorMove`。
+
+`WillNodeOverwriteSourceMemory` 只判断节点执行窗口内是否会写指定输入对应的源内存。判断依据包括 `INPLACE_SUPPORT_INPUT_INDEX` 指向该输入，以及 `ATOMIC_ATTR_OUTPUT_INDEX` 标记的 atomic 输出确实通过 `GraphUtils::IsRefFromInput` 复用该输入。仅有 atomic 输出属性但输出不复用该输入时，不视为覆写源内存。
+
 ```mermaid
 flowchart LR
     R1[Rule 1: 路径有效性] --> R2[Rule 2: 内存复用]

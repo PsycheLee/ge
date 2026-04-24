@@ -108,6 +108,10 @@ void SetInplaceOutput(const NodePtr &node, const uint32_t output_idx = 0U, const
   auto out_desc = node->GetOpDescBarePtr()->MutableOutputDesc(output_idx);
   AttrUtils::SetInt(out_desc, INPLACE_SUPPORT_INPUT_INDEX, input_idx);
 }
+
+void SetAtomicOutput(const NodePtr &node, const std::vector<int64_t> &output_indexes) {
+  AttrUtils::SetListInt(node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, output_indexes);
+}
 }
 
 class UtestTensorMoveDeletePass : public Test {
@@ -466,6 +470,89 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromComputeNode_WithInplaceMultiRefB
 
   EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
   EXPECT_FALSE(add_node->GetOutControlAnchor()->IsLinkedWith(netoutput_node->GetInControlAnchor()));
+}
+
+/**
+ *          Relu
+ *         /    \
+ * Add(inplace) TensorMove
+ *        ^        |
+ *        +----- RefSucc
+ *                 |
+ *              NetOutput
+ *
+ * 说明：
+ * - 旁路 Add 会覆写 Relu 输出对应的源内存
+ * - TensorMove 后继 RefSucc 输出复用输入，源内存生命周期会继续传给 NetOutput
+ * - 即使存在 RefSucc -> Add 控制边，也只能保证 RefSucc 自己先执行，不能保证 RefSucc 下游读完
+ *
+ * 预期：
+ * - 不删除 TensorMove
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveFromComputeNode_SuccessorRefOutputWithOverwriteSibling_Kept) {
+  auto builder = ut::GraphBuilder("g1");
+  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
+  auto add_node = builder.AddNode("Add", ADD, 1, 1);
+  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
+  auto ref_succ_node = builder.AddNode("RefSucc", ADD, 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 2, 1);
+
+  SetInplaceOutput(add_node, 0, 0);
+  SetRefOutput(ref_succ_node, 0, 0);
+
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), add_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(add_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), ref_succ_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(ref_succ_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(ref_succ_node->GetOutControlAnchor(), add_node->GetInControlAnchor());
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+}
+
+/**
+ *         Relu
+ *        /    \
+ *   Add(atomic) TensorMove
+ *        |          |
+ *        +------ NetOutput
+ *
+ * 说明：
+ * - Add 带 atomic 输出属性，但输出没有复用输入 0
+ * - atomic 清理目标是 Add 自己的独立输出，不应视为覆写 Relu 源内存
+ *
+ * 预期：
+ * - 删除 TensorMove
+ * - Add 到 NetOutput 新增控制边
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveFromComputeNode_AtomicIndependentOutput_Deleted) {
+  auto builder = ut::GraphBuilder("g1");
+  auto relu_node = builder.AddNode("Relu", RELU, 1, 1);
+  auto add_node = builder.AddNode("Add", ADD, 1, 1);
+  auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
+  auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 2, 1);
+
+  SetAtomicOutput(add_node, {0});
+
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), add_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(add_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(tensor_move_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+  ge::GEPass pass(builder.GetGraph());
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove"), nullptr);
+  EXPECT_TRUE(add_node->GetOutControlAnchor()->IsLinkedWith(netoutput_node->GetInControlAnchor()));
 }
 
 /**
