@@ -128,8 +128,8 @@ struct ContextComponent {
   bool atomic_flag = true;
   int32_t tiling_cond = 0;
   uint32_t schedule_mode = 0;
+  std::vector<std::pair<uint32_t, std::unique_ptr<uint8_t[]>>> index_to_tensordatas;
 };
-
 
 bool FindImplFuncs(const ge::char_t *op_type, const gert::OpImplKernelRegistry::OpImplFunctionsV2 *&funcs) {
     auto registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
@@ -263,12 +263,16 @@ void* GetTensorData(gert::Tensor *tensor) {
   return reinterpret_cast<gert::TensorV2 *>(tensor)->GetData<uint8_t>();
 }
 
-size_t GetTensorObjSize(const gert::Tensor *tensor) {
-  if (tensor->GetVersion() == gert::kTensorV1) {
-     return sizeof(gert::Tensor);
+size_t GetTensorObjSize(const size_t total_size, const gert::Tensor *tensor) {
+  if (tensor->GetPlacement() != gert::TensorPlacement::kFollowing) {
+    return tensor->GetSize();
   }
 
-  return sizeof(gert::TensorV2);
+  if (tensor->GetVersion() == gert::kTensorV1) {
+    return total_size - sizeof(gert::Tensor);
+  } else {
+    return total_size - sizeof(gert::TensorV2);
+  }
 }
 
 template<typename T>
@@ -292,7 +296,7 @@ bool GetConstData(const nlohmann::json &json_array, const size_t total_size,
     }
   }
 
-  if (memcpy_s(GetTensorData(tensor), total_size - GetTensorObjSize(tensor), value.data(), value.size() * sizeof(T)) !=
+  if (memcpy_s(GetTensorData(tensor), GetTensorObjSize(total_size, tensor), value.data(), value.size() * sizeof(T)) !=
       EOK) {
     GELOGE(ge::FAILED, "Call memcpy failed, total value size is %zu.", value.size() * sizeof(T));
     return false;
@@ -310,7 +314,7 @@ bool GetConstDataWithFloat16(const nlohmann::json &json_array, const size_t tota
   }
 
   auto tensor = reinterpret_cast<gert::Tensor *>(tensor_holder.get());
-  if (memcpy_s(GetTensorData(tensor), total_size - GetTensorObjSize(tensor), const_data_vec.data(),
+  if (memcpy_s(GetTensorData(tensor), GetTensorObjSize(total_size, tensor), const_data_vec.data(),
                const_data_vec.size() * sizeof(uint16_t)) != EOK) {
     GELOGE(ge::FAILED, "Call memcpy failed, total value size is %zu.", const_data_vec.size() * sizeof(uint16_t));
     return false;
@@ -328,7 +332,7 @@ bool GetConstDataWithBF16(const nlohmann::json &json_array, const size_t total_s
   }
 
   auto tensor = reinterpret_cast<gert::Tensor *>(tensor_holder.get());
-  GE_CHK_BOOL_RET_STATUS((memcpy_s(GetTensorData(tensor), total_size - GetTensorObjSize(tensor), const_data_vec.data(),
+  GE_CHK_BOOL_RET_STATUS((memcpy_s(GetTensorData(tensor), GetTensorObjSize(total_size, tensor), const_data_vec.data(),
                                    const_data_vec.size() * sizeof(uint16_t)) == EOK),
                          false, "Call memcpy failed, total value size is %zu.",
                          const_data_vec.size() * sizeof(uint16_t));
@@ -423,7 +427,7 @@ void ParseStorageFormat(const nlohmann::json &json, ge::GeTensorDesc &tensor_des
 
 ge::graphStatus ParseInputTensorV1(const nlohmann::json &input, const gert::StorageShape &storage_shape,
                                    const ge::GeTensorDesc &tensor_desc, const uint32_t index,
-                                   std::vector<std::pair<uint32_t, std::unique_ptr<uint8_t[]>>> &index_to_tensor) {
+                                   ContextComponent &context_com) {
   if (input.contains("stride") || input.contains("offset")) {
     GELOGE(ge::GRAPH_FAILED, "TensorV1 no support stride or offset.");
     return ge::GRAPH_FAILED;
@@ -450,7 +454,7 @@ ge::graphStatus ParseInputTensorV1(const nlohmann::json &input, const gert::Stor
     tensor->SetDataType(tensor_desc.GetDataType());
     tensor->SetStorageFormat(tensor_desc.GetFormat());
     tensor->SetOriginFormat(tensor_desc.GetOriginFormat());
-    (void)index_to_tensor.emplace_back(index, std::move(tensor_holder));
+    (void)context_com.index_to_tensors.emplace_back(index, std::move(tensor_holder));
   } else {
     auto tensor_holder = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[sizeof(gert::Tensor)]);
     GE_ASSERT_NOTNULL(tensor_holder);
@@ -458,7 +462,7 @@ ge::graphStatus ParseInputTensorV1(const nlohmann::json &input, const gert::Stor
                                            gert::kOnHost, tensor_desc.GetDataType(), nullptr);
     reinterpret_cast<gert::Tensor *>(tensor_holder.get())->MutableStorageShape() = storage_shape.GetStorageShape();
     reinterpret_cast<gert::Tensor *>(tensor_holder.get())->MutableOriginShape() = storage_shape.GetOriginShape();
-    (void)index_to_tensor.emplace_back(index, std::move(tensor_holder));
+    (void)context_com.index_to_tensors.emplace_back(index, std::move(tensor_holder));
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -480,62 +484,59 @@ void ParseOffset(const nlohmann::json &json, int64_t &offset) {
 
 ge::graphStatus ParseInputTensorV2(const nlohmann::json &input, const gert::StorageShape &storage_shape,
                                    const ge::GeTensorDesc &tensor_desc, const uint32_t index,
-                                   std::vector<std::pair<uint32_t, std::unique_ptr<uint8_t[]>>> &index_to_tensor) {
+                                   ContextComponent &context_com) {
   gert::Stride stride;
   ParseStride(input, stride);
 
   int64_t offset = 0;
   ParseOffset(input, offset);
 
+  auto tensor_holder = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[sizeof(gert::TensorV2)]);
+  GE_ASSERT_NOTNULL(tensor_holder);
+  new (tensor_holder.get()) gert::TensorV2({{}, {}}, {tensor_desc.GetOriginFormat(), tensor_desc.GetFormat(), {}},
+                                            gert::kOnHost, tensor_desc.GetDataType(), nullptr, nullptr,
+                                            stride, offset);
+  reinterpret_cast<gert::TensorV2 *>(tensor_holder.get())->MutableStorageShape() = storage_shape.GetStorageShape();
+  reinterpret_cast<gert::TensorV2 *>(tensor_holder.get())->MutableOriginShape() = storage_shape.GetOriginShape();
+
   if (input.contains("const_value")) {
     size_t total_size = 0UL;
     const size_t tensor_size = static_cast<size_t>(ge::GetSizeInBytes(storage_shape.GetStorageShape().GetShapeSize(),
                                                                       tensor_desc.GetDataType()));
-    auto tensor_holder = gert::TensorV2::CreateFollowing(tensor_desc.GetDataType(), tensor_size, total_size);
-    GE_CHECK_NOTNULL(tensor_holder);
-
     if (tensor_size != 0UL) {
+      auto tensor_data_holder = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[tensor_size]);
+      GE_CHECK_NOTNULL(tensor_data_holder);
+      gert::TensorData tensor_data(tensor_data_holder.get(), nullptr, tensor_size, gert::kOnHost) ;
+
+      auto tensor = reinterpret_cast<gert::TensorV2 *>(tensor_holder.get());
+      tensor->SetData(std::move(tensor_data));
+
       auto func = kFuncTable.Find(tensor_desc.GetDataType());
       GE_CHECK_NOTNULL(func);
       if (!func(input, total_size, tensor_holder)) {
         GELOGE(ge::GRAPH_FAILED, "Make tensorv2 failed.");
         return ge::GRAPH_FAILED;
       }
+      context_com.index_to_tensordatas.emplace_back(index, std::move(tensor_data_holder));
     }
-    auto tensor = reinterpret_cast<gert::TensorV2 *>(tensor_holder.get());
-    tensor->MutableStride() = stride;
-    tensor->SetOffset(offset);
-    tensor->MutableOriginShape() = storage_shape.GetOriginShape();
-    tensor->MutableStorageShape() = storage_shape.GetStorageShape();
-    tensor->SetDataType(tensor_desc.GetDataType());
-    tensor->SetStorageFormat(tensor_desc.GetFormat());
-    tensor->SetOriginFormat(tensor_desc.GetOriginFormat());
-    index_to_tensor.emplace_back(index, std::move(tensor_holder));
-  } else {
-    auto tensor_holder = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[sizeof(gert::TensorV2)]);
-    GE_ASSERT_NOTNULL(tensor_holder);
-    new (tensor_holder.get()) gert::TensorV2({{}, {}}, {tensor_desc.GetOriginFormat(), tensor_desc.GetFormat(), {}},
-                                             gert::kOnHost, tensor_desc.GetDataType(), nullptr, nullptr,
-                                             stride, offset);
-    reinterpret_cast<gert::TensorV2 *>(tensor_holder.get())->MutableStorageShape() = storage_shape.GetStorageShape();
-    reinterpret_cast<gert::TensorV2 *>(tensor_holder.get())->MutableOriginShape() = storage_shape.GetOriginShape();
-    index_to_tensor.emplace_back(index, std::move(tensor_holder));
   }
+
+  context_com.index_to_tensors.emplace_back(index, std::move(tensor_holder));
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus ParseInputTensor(const nlohmann::json &input, const gert::StorageShape &storage_shape,
                                  const ge::GeTensorDesc &tensor_desc, const uint32_t index,
-                                 std::vector<std::pair<uint32_t, std::unique_ptr<uint8_t[]>>> &index_to_tensor) {
+                                 ContextComponent &context_com) {
   bool is_view = false;
   if (input.contains("is_view")) {
     is_view = input["is_view"].get<bool>();
   }
 
   if (is_view) {
-    GE_ASSERT_GRAPH_SUCCESS(ParseInputTensorV2(input, storage_shape, tensor_desc, index, index_to_tensor));
+    GE_ASSERT_GRAPH_SUCCESS(ParseInputTensorV2(input, storage_shape, tensor_desc, index, context_com));
   } else {
-    GE_ASSERT_GRAPH_SUCCESS(ParseInputTensorV1(input, storage_shape, tensor_desc, index, index_to_tensor));
+    GE_ASSERT_GRAPH_SUCCESS(ParseInputTensorV1(input, storage_shape, tensor_desc, index, context_com));
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -547,7 +548,7 @@ ge::graphStatus ParseInput(const nlohmann::json &input, const uint32_t index, co
   ParseDtype(input, tensor_desc);
   ParseStorageShape(input, storage_shape, context_com.storage_shapes);
   ParseStorageFormat(input, tensor_desc);
-  const auto ret = ParseInputTensor(input, storage_shape, tensor_desc, index, context_com.index_to_tensors);
+  const auto ret = ParseInputTensor(input, storage_shape, tensor_desc, index, context_com);
   if (ret != ge::GRAPH_SUCCESS) {
     return ret;
   }
