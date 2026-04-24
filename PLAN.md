@@ -15,7 +15,7 @@
 
 - [ ] 阶段 1：`FusionBasePass` 正式打通
 - [x] 阶段 2：`PatternFusionPass` 打通
-- [ ] 阶段 3：`DecomposePass` 打通
+- [x] 阶段 3：`DecomposePass` 打通
 - [ ] 阶段 4：fallback 与预制版本打通
 - [ ] 阶段 5：sample 的 Python 等价实现
 - [ ] 阶段 6：配套文档、验证与交付资料完成
@@ -111,21 +111,21 @@
 
 ### 6.2 A 子目标
 
-- [ ] 新增 `PythonDecomposePassAdapter`
-- [ ] 让 `kDecompose` 进入正式注册 / 创建 / 执行链路
-- [ ] 打通 `MeetRequirements()` / `Replacement()` 两段 native 回调
-- [ ] `DecomposePass` 端到端 gtest
+- [x] 新增 `PythonDecomposePassAdapter`
+- [x] 让 `kDecompose` 进入正式注册 / 创建 / 执行链路
+- [x] 打通 `MeetRequirements()` / `Replacement()` 两段 native 回调
+- [x] `DecomposePass` 端到端 gtest
 
 ### 6.3 B 子目标
 
-- [ ] `base.py` 中 `DecomposePass` 收敛到正式接口
-- [ ] 提供 `DecomposePass` 所需的 node / graph / replacement helper
-- [ ] `DecomposePass` Python 侧测试与 sample
+- [x] `base.py` 中 `DecomposePass` 收敛到正式接口
+- [x] 提供 `DecomposePass` 所需的 node / graph / replacement helper
+- [x] `DecomposePass` Python 侧测试与 sample
 
 ### 6.4 阶段完成定义
 
-- [ ] Python `DecomposePass` 能被发现、注册、创建和执行
-- [ ] `meet_requirements -> replacement` 语义可测
+- [x] Python `DecomposePass` 能被发现、注册、创建和执行
+- [x] `meet_requirements -> replacement` 语义可测
 
 ## 7. 阶段 4：fallback 与预制版本打通
 
