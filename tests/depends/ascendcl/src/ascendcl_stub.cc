@@ -1345,6 +1345,11 @@ aclError AclApiStub::aclDestroyDataBuffer(const aclDataBuffer *dataBuffer) {
 extern "C" {
 #endif
 
+rtError_t rtGetDeviceCapability(int32_t device, int32_t moduleType, int32_t featureType, int32_t *value) {
+  *value = 3;  // RT_AICPU_BLOCKING_OP_NOT_SUPPORT
+  return RT_ERROR_NONE;
+}
+
 aclError aclrtRecordNotify(aclrtNotify notify, aclrtStream stream) {
   return ge::AclRuntimeStub::GetInstance()->aclrtRecordNotify(notify, stream);
 }
