@@ -9,7 +9,6 @@
 # -----------------------------------------------------------------------------------------------------------
 
 include(../cmake/function.cmake)
-find_package(atrace REQUIRED)
 add_subdirectory(slice)
 if (BUILD_METADEF AND (${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
     add_subdirectory(metadef)
