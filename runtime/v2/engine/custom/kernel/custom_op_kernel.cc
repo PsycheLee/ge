@@ -16,6 +16,7 @@
 #include "kernel/memory/multi_stream_mem_block.h"
 #include "graph/def_types.h"
 #include "graph/utils/type_utils.h"
+#include "exe_graph/runtime/eager_op_execution_context.h"
 
 namespace gert {
 namespace kernel {
@@ -71,36 +72,161 @@ ge::graphStatus FindCustomOpFunc(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-static ge::graphStatus CreateWorkspacesMemory(const ge::FastNode *node, KernelContext *context) {
-  (void)node;
-  auto *extended_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
+static void CreateOutputTensors(ExtendedKernelContext *extended_kernel_context, KernelContext *context) {
   const size_t node_output_num = extended_kernel_context->GetComputeNodeOutputNum();
   for (size_t index = 0; index < node_output_num; index++) {
     auto chain = context->GetOutput(index);
-    GE_ASSERT_NOTNULL(chain);
+    if (chain == nullptr) {
+      GELOGE(ge::FAILED, "CreateOutputTensors output[%zu] chain is nullptr", index);
+      return;
+    }
     auto output_desc = extended_kernel_context->GetOutputDesc(index);
-    GE_ASSERT_NOTNULL(output_desc);
+    if (output_desc == nullptr) {
+      GELOGE(ge::FAILED, "CreateOutputTensors output[%zu] desc is nullptr", index);
+      return;
+    }
     chain->SetWithDefaultDeleter(new (std::nothrow) Tensor(StorageShape(),
         output_desc->GetFormat(), output_desc->GetDataType()));
   }
+}
+
+static void CreateWorkspaceHolder(KernelContext *context, size_t node_output_num) {
   auto workspace_memory_av = context->GetOutput(node_output_num);
+  if (workspace_memory_av == nullptr) {
+    GELOGE(ge::FAILED, "CreateWorkspaceHolder workspace output is nullptr");
+    return;
+  }
   auto workspace_memory_holder = new (std::nothrow) std::vector<memory::MultiStreamMemBlock *>();
-  GE_ASSERT_NOTNULL(workspace_memory_holder);
-  // 节省MallocWorkspace时vector添加元素时动态扩容的开销
+  if (workspace_memory_holder == nullptr) {
+    GELOGE(ge::FAILED, "CreateWorkspaceHolder failed to allocate workspace holder");
+    return;
+  }
   workspace_memory_holder->reserve(1U);
   workspace_memory_av->SetWithDefaultDeleter(workspace_memory_holder);
+}
+
+static ge::graphStatus CreateWorkspacesMemory(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto *extended_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extended_kernel_context);
+  const size_t node_output_num = extended_kernel_context->GetComputeNodeOutputNum();
+  CreateOutputTensors(extended_kernel_context, context);
+  CreateWorkspaceHolder(context, node_output_num);
+  GELOGD("CreateWorkspacesMemory without inference_rule, created %zu output tensors", node_output_num);
+  return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus CreateWorkspacesMemoryWithInferShape(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto *extended_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extended_kernel_context);
+  const size_t node_output_num = extended_kernel_context->GetComputeNodeOutputNum();
+  CreateOutputTensors(extended_kernel_context, context);
+  CreateWorkspaceHolder(context, node_output_num);
+  GELOGD("CreateWorkspacesMemoryWithInferShape with inference_rule, created %zu output tensors", node_output_num);
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus ExecuteCustomOpFunc(KernelContext *context) {
-  // OpExecuteContext *op_execute_context = reinterpret_cast<OpExecuteContext *>(context);
-  auto *extended_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
-  GE_ASSERT_NOTNULL(extended_kernel_context);
-  const size_t node_input_num = extended_kernel_context->GetComputeNodeInputNum();
+  auto *eager_context = reinterpret_cast<EagerOpExecutionContext *>(context);
+  GE_ASSERT_NOTNULL(eager_context);
+  const size_t node_input_num = eager_context->GetComputeNodeInputNum();
+  const size_t node_output_num = eager_context->GetComputeNodeOutputNum();
+
+  std::stringstream input_ss;
+  input_ss << "input tensors: ";
+  for (size_t i = 0; i < node_input_num; ++i) {
+    auto tensor = eager_context->GetInputTensor(i);
+    if (tensor != nullptr) {
+      input_ss << "[" << i << "]: ";
+      PrintTensor(input_ss, tensor);
+    } else {
+      input_ss << "[" << i << "]: nullptr";
+    }
+    if (i + 1 < node_input_num) {
+      input_ss << ", ";
+    }
+  }
+  GELOGD("ExecuteCustomOpFunc %s", input_ss.str().c_str());
+
   auto custom_op_ptr =
       context->GetInputValue<ge::BaseCustomOp *>(node_input_num + static_cast<size_t>(CustomOpInput::kFunc));
   GE_ASSERT_NOTNULL(custom_op_ptr);
-  GE_ASSERT_SUCCESS(custom_op_ptr->Execute(reinterpret_cast<EagerOpExecutionContext *>(context)));
+  GE_ASSERT_SUCCESS(custom_op_ptr->Execute(eager_context));
+
+  std::stringstream output_ss;
+  output_ss << "output tensors: ";
+  for (size_t i = 0; i < node_output_num; ++i) {
+    auto tensor = eager_context->GetOutputTensor(i);
+    if (tensor != nullptr) {
+      output_ss << "[" << i << "]: ";
+      PrintTensor(output_ss, tensor);
+    } else {
+      output_ss << "[" << i << "]: nullptr";
+    }
+    if (i + 1 < node_output_num) {
+      output_ss << ", ";
+    }
+  }
+  GELOGD("ExecuteCustomOpFunc %s", output_ss.str().c_str());
+
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus ExecuteCustomOpWithInferShapeFunc(KernelContext *context) {
+  auto *eager_context = reinterpret_cast<EagerOpExecutionContext *>(context);
+  GE_ASSERT_NOTNULL(eager_context);
+  const size_t node_input_num = eager_context->GetComputeNodeInputNum();
+  const size_t node_output_num = eager_context->GetComputeNodeOutputNum();
+  const size_t template_tensor_start = node_input_num + static_cast<size_t>(CustomOpInput::kEnd);
+
+  for (size_t index = 0; index < node_output_num; ++index) {
+    auto template_tensor = context->GetInputPointer<Tensor>(template_tensor_start + index);
+    auto output_tensor = context->GetOutputPointer<Tensor>(index);
+    if (template_tensor != nullptr && output_tensor != nullptr) {
+      output_tensor->MutableStorageShape() = template_tensor->GetStorageShape();
+      output_tensor->MutableOriginShape() = template_tensor->GetOriginShape();
+      GELOGD("ExecuteCustomOpWithInferShapeFunc output[%zu] shape copied from template tensor", index);
+    }
+  }
+
+  std::stringstream input_ss;
+  input_ss << "input tensors: ";
+  for (size_t i = 0; i < node_input_num; ++i) {
+    auto tensor = eager_context->GetInputTensor(i);
+    if (tensor != nullptr) {
+      input_ss << "[" << i << "]: ";
+      PrintTensor(input_ss, tensor);
+    } else {
+      input_ss << "[" << i << "]: nullptr";
+    }
+    if (i + 1 < node_input_num) {
+      input_ss << ", ";
+    }
+  }
+  GELOGD("ExecuteCustomOpWithInferShapeFunc %s", input_ss.str().c_str());
+
+  auto custom_op_ptr =
+      context->GetInputValue<ge::BaseCustomOp *>(node_input_num + static_cast<size_t>(CustomOpInput::kFunc));
+  GE_ASSERT_NOTNULL(custom_op_ptr);
+  GE_ASSERT_SUCCESS(custom_op_ptr->Execute(eager_context));
+
+  std::stringstream output_ss;
+  output_ss << "output tensors: ";
+  for (size_t i = 0; i < node_output_num; ++i) {
+    auto tensor = eager_context->GetOutputTensor(i);
+    if (tensor != nullptr) {
+      output_ss << "[" << i << "]: ";
+      PrintTensor(output_ss, tensor);
+    } else {
+      output_ss << "[" << i << "]: nullptr";
+    }
+    if (i + 1 < node_output_num) {
+      output_ss << ", ";
+    }
+  }
+  GELOGD("ExecuteCustomOpWithInferShapeFunc %s", output_ss.str().c_str());
+
   return ge::GRAPH_SUCCESS;
 }
 
@@ -196,6 +322,9 @@ ge::graphStatus CustomOpProfilingDataFill(const KernelContext *context, Profilin
 REGISTER_KERNEL(FindCustomOp).RunFunc(FindCustomOpFunc);
 REGISTER_KERNEL(ExecuteCustomOp).OutputsCreator(CreateWorkspacesMemory)
     .RunFunc(ExecuteCustomOpFunc).TracePrinter(CustomOpExecuteKernelTrace)
+    .ProfilingInfoFiller(CustomOpProfilingDataFill);
+REGISTER_KERNEL(ExecuteCustomOpWithInferShape).OutputsCreator(CreateWorkspacesMemoryWithInferShape)
+    .RunFunc(ExecuteCustomOpWithInferShapeFunc).TracePrinter(CustomOpExecuteKernelTrace)
     .ProfilingInfoFiller(CustomOpProfilingDataFill);
 REGISTER_KERNEL(FreeCustomOpWorkspaces).RunFunc(FreeCustomOpWorkspacesFunc);
 }
