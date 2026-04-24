@@ -9584,34 +9584,6 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
   auto query = builder_->CreateInput(0, "query");
   auto key = builder_->CreateInput(1, "key");
   auto value = builder_->CreateInput(2, "value");
-  auto pse_shift = builder_->CreateInput(3, "pse_shift");
-  auto atten_mask = builder_->CreateInput(4, "atten_mask");
-  auto actual_seq_lengths = builder_->CreateInput(5, "actual_seq_lengths");
-  auto actual_seq_lengths_kv = builder_->CreateInput(6, "actual_seq_lengths_kv");
-  auto dequant_scale1 = builder_->CreateInput(7, "dequant_scale1");
-  auto quant_scale1 = builder_->CreateInput(8, "quant_scale1");
-  auto dequant_scale2 = builder_->CreateInput(9, "dequant_scale2");
-  auto quant_scale2 = builder_->CreateInput(10, "quant_scale2");
-  auto quant_offset2 = builder_->CreateInput(11, "quant_offset2");
-  auto antiquant_scale = builder_->CreateInput(12, "antiquant_scale");
-  auto antiquant_offset = builder_->CreateInput(13, "antiquant_offset");
-  auto block_table = builder_->CreateInput(14, "block_table");
-  auto query_padding_size = builder_->CreateInput(15, "query_padding_size");
-  auto kv_padding_size = builder_->CreateInput(16, "kv_padding_size");
-  auto key_antiquant_scale = builder_->CreateInput(17, "key_antiquant_scale");
-  auto key_antiquant_offset = builder_->CreateInput(18, "key_antiquant_offset");
-  auto value_antiquant_scale = builder_->CreateInput(19, "value_antiquant_scale");
-  auto value_antiquant_offset = builder_->CreateInput(20, "value_antiquant_offset");
-  auto key_shared_prefix = builder_->CreateInput(21, "key_shared_prefix");
-  auto value_shared_prefix = builder_->CreateInput(22, "value_shared_prefix");
-  auto actual_shared_prefix_len = builder_->CreateInput(23, "actual_shared_prefix_len");
-  auto query_rope = builder_->CreateInput(24, "query_rope");
-  auto key_rope = builder_->CreateInput(25, "key_rope");
-  auto key_rope_antiquant_scale = builder_->CreateInput(26, "key_rope_antiquant_scale");
-  auto dequant_scale_query = builder_->CreateInput(27, "dequant_scale_query");
-  auto learnable_sink = builder_->CreateInput(28, "learnable_sink");
-  auto q_start_idx = builder_->CreateInput(29, "q_start_idx");
-  auto kv_start_idx = builder_->CreateInput(30, "kv_start_idx");
 
   // Set symbolic shapes for BNSD layout
   query.SetOriginSymbolShape(std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}));
@@ -9623,12 +9595,21 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
   std::vector<ge::es::EsTensorHolder> value_array = {value};
   bool softmax_lse_flag = true;
   auto fused_attention = es::FusedInferAttentionScore(
-      query, key_array, value_array, pse_shift, atten_mask, actual_seq_lengths, actual_seq_lengths_kv, dequant_scale1,
-      quant_scale1, dequant_scale2, quant_scale2, quant_offset2, antiquant_scale, antiquant_offset, block_table,
-      query_padding_size, kv_padding_size, key_antiquant_scale, key_antiquant_offset, value_antiquant_scale,
-      value_antiquant_offset, key_shared_prefix, value_shared_prefix, actual_shared_prefix_len, query_rope, key_rope,
-      key_rope_antiquant_scale, dequant_scale_query, learnable_sink, q_start_idx, kv_start_idx, 8, 1.0f, 0, 0,
-      "BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
+      query, key_array, value_array, builder_->CreateInput(3, "pse_shift"), builder_->CreateInput(4, "atten_mask"),
+      builder_->CreateInput(5, "actual_seq_lengths"), builder_->CreateInput(6, "actual_seq_lengths_kv"),
+      builder_->CreateInput(7, "dequant_scale1"), builder_->CreateInput(8, "quant_scale1"),
+      builder_->CreateInput(9, "dequant_scale2"), builder_->CreateInput(10, "quant_scale2"),
+      builder_->CreateInput(11, "quant_offset2"), builder_->CreateInput(12, "antiquant_scale"),
+      builder_->CreateInput(13, "antiquant_offset"), builder_->CreateInput(14, "block_table"),
+      builder_->CreateInput(15, "query_padding_size"), builder_->CreateInput(16, "kv_padding_size"),
+      builder_->CreateInput(17, "key_antiquant_scale"), builder_->CreateInput(18, "key_antiquant_offset"),
+      builder_->CreateInput(19, "value_antiquant_scale"), builder_->CreateInput(20, "value_antiquant_offset"),
+      builder_->CreateInput(21, "key_shared_prefix"), builder_->CreateInput(22, "value_shared_prefix"),
+      builder_->CreateInput(23, "actual_shared_prefix_len"), builder_->CreateInput(24, "query_rope"),
+      builder_->CreateInput(25, "key_rope"), builder_->CreateInput(26, "key_rope_antiquant_scale"),
+      builder_->CreateInput(27, "dequant_scale_query"), builder_->CreateInput(28, "learnable_sink"),
+      builder_->CreateInput(29, "q_start_idx"), builder_->CreateInput(30, "kv_start_idx"), 8, 1.0f, 0, 0, "BNSD", 8, 0,
+      0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
 
   // Set graph output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.attention_out, 0), 0);
@@ -9651,12 +9632,10 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
 
   auto attention_out_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attention_out_attr, nullptr);
-  EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(),
-            gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol("head_dim")}));
+  EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol("head_dim")}));
 
   auto softmax_lse_attr = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(softmax_lse_attr, nullptr);
-  EXPECT_EQ(softmax_lse_attr->symbolic_tensor.GetOriginSymbolShape(),
-            gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)}));
+  EXPECT_EQ(softmax_lse_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)}));
 }
 }  // namespace ge

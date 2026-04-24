@@ -4558,34 +4558,6 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   auto query = EsCreateGraphInputWithDetails(graph_, 0, "query", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   auto key = EsCreateGraphInputWithDetails(graph_, 1, "key", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   auto value = EsCreateGraphInputWithDetails(graph_, 2, "value", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto pse_shift = EsCreateGraphInputWithDetails(graph_, 3, "pse_shift", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto atten_mask = EsCreateGraphInputWithDetails(graph_, 4, "atten_mask", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto actual_seq_lengths = EsCreateGraphInputWithDetails(graph_, 5, "actual_seq_lengths", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto actual_seq_lengths_kv = EsCreateGraphInputWithDetails(graph_, 6, "actual_seq_lengths_kv", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto dequant_scale1 = EsCreateGraphInputWithDetails(graph_, 7, "dequant_scale1", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto quant_scale1 = EsCreateGraphInputWithDetails(graph_, 8, "quant_scale1", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto dequant_scale2 = EsCreateGraphInputWithDetails(graph_, 9, "dequant_scale2", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto quant_scale2 = EsCreateGraphInputWithDetails(graph_, 10, "quant_scale2", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto quant_offset2 = EsCreateGraphInputWithDetails(graph_, 11, "quant_offset2", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto antiquant_scale = EsCreateGraphInputWithDetails(graph_, 12, "antiquant_scale", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto antiquant_offset = EsCreateGraphInputWithDetails(graph_, 13, "antiquant_offset", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto block_table = EsCreateGraphInputWithDetails(graph_, 14, "block_table", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto query_padding_size = EsCreateGraphInputWithDetails(graph_, 15, "query_padding_size", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto kv_padding_size = EsCreateGraphInputWithDetails(graph_, 16, "kv_padding_size", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto key_antiquant_scale = EsCreateGraphInputWithDetails(graph_, 17, "key_antiquant_scale", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto key_antiquant_offset = EsCreateGraphInputWithDetails(graph_, 18, "key_antiquant_offset", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto value_antiquant_scale = EsCreateGraphInputWithDetails(graph_, 19, "value_antiquant_scale", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto value_antiquant_offset = EsCreateGraphInputWithDetails(graph_, 20, "value_antiquant_offset", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto key_shared_prefix = EsCreateGraphInputWithDetails(graph_, 21, "key_shared_prefix", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto value_shared_prefix = EsCreateGraphInputWithDetails(graph_, 22, "value_shared_prefix", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto actual_shared_prefix_len = EsCreateGraphInputWithDetails(graph_, 23, "actual_shared_prefix_len", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto query_rope = EsCreateGraphInputWithDetails(graph_, 24, "query_rope", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto key_rope = EsCreateGraphInputWithDetails(graph_, 25, "key_rope", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto key_rope_antiquant_scale = EsCreateGraphInputWithDetails(graph_, 26, "key_rope_antiquant_scale", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto dequant_scale_query = EsCreateGraphInputWithDetails(graph_, 27, "dequant_scale_query", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto learnable_sink = EsCreateGraphInputWithDetails(graph_, 28, "learnable_sink", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto q_start_idx = EsCreateGraphInputWithDetails(graph_, 29, "q_start_idx", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
-  // auto kv_start_idx = EsCreateGraphInputWithDetails(graph_, 30, "kv_start_idx", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
 
   // Set symbolic shapes for BNSD layout
   ASSERT_EQ(EsSetOriginSymbolShape(query, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
@@ -4596,21 +4568,11 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   EsCTensorHolder *key_array[] = {key};
   EsCTensorHolder *value_array[] = {value};
   bool softmax_lse_flag = true;
-  // auto fused_attention = EsFusedInferAttentionScore(
-  //     query, key_array, 1, value_array, 1, pse_shift, atten_mask, actual_seq_lengths, actual_seq_lengths_kv,
-  //     dequant_scale1, quant_scale1, dequant_scale2, quant_scale2, quant_offset2, antiquant_scale, antiquant_offset,
-  //     block_table, query_padding_size, kv_padding_size, key_antiquant_scale, key_antiquant_offset,
-  //     value_antiquant_scale, value_antiquant_offset, key_shared_prefix, value_shared_prefix, actual_shared_prefix_len,
-  //     query_rope, key_rope, key_rope_antiquant_scale, dequant_scale_query, learnable_sink, q_start_idx, kv_start_idx, 8,
-  //     1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
-
   auto fused_attention = EsFusedInferAttentionScore(
-      query, key_array, 1, value_array, 1, nullptr, nullptr, nullptr, nullptr,
-      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-      nullptr, nullptr, nullptr, nullptr, nullptr,
-      nullptr, nullptr, nullptr, nullptr, nullptr,
-      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 8,
-      1.0f, 0, 0, "BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
+      query, key_array, 1, value_array, 1, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 8, 1.0f, 0, 0, "BNSD", 8, 0, 0, 128, 0,
+      softmax_lse_flag, 0, 0, 0, 0, 0);
 
   // Set graph output
   ASSERT_EQ(EsSetGraphOutput(fused_attention.attention_out, 0), 0);
@@ -4620,6 +4582,11 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+
+  DataInfo di = {ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1}};
+  SetNoStorage(cg, "query", di, 0);
+  SetNoStorage(cg, "key", di, 0);
+  SetNoStorage(cg, "value", di, 0);
   
   // Prepare input tensors
   std::vector<ge::GeTensor> input_vec;
