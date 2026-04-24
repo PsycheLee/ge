@@ -157,6 +157,7 @@ target_link_libraries(graph_engine_test
     atc_static
     ge_running_env
     ge_runtime_stub
+    runtime_stub
     -Wl,--no-whole-archive gert_op_impl
     es_ge_test ge_graph_dsl st_stubs GTest::gtest GTest::gmock GTest::gmock_main
     -ldl

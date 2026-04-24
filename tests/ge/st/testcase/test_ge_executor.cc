@@ -44,6 +44,7 @@
 
 using namespace std;
 using namespace testing;
+
 namespace ge {
 
 class MockMemRuntime : public ge::RuntimeStub {
@@ -941,6 +942,15 @@ TEST_F(GeExecutorTest, ge_executor_not_inited) {
 }
 
 TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
+  // Mock device capability to avoid hardware dependency
+  // RT_AICPU_BLOCKING_OP_SUPPORT = 4, RT_AICPU_BLOCKING_OP_NOT_SUPPORT = 3
+  // Setting it to NOT_SUPPORT to avoid blocking aicpu op initialization issues
+  {
+    extern std::vector<int32_t> g_Stub_rtGetDeviceCapability_OUT_value;
+    g_Stub_rtGetDeviceCapability_OUT_value.clear();
+    g_Stub_rtGetDeviceCapability_OUT_value.push_back(3); // RT_AICPU_BLOCKING_OP_NOT_SUPPORT
+  }
+
   uint32_t mem_offset = 0U;
   ComputeGraphPtr graph;
   BuildSampleGraph(graph, mem_offset);
