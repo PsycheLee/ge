@@ -345,4 +345,73 @@ TEST_F(ShapeRuleOpST, ComplexRuleHorizontalJit) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
+
+class CustomOpWithInferRuleST : public testing::Test {
+ public:
+  void SetUp() override {
+    const auto env_ptr = getenv("LD_PRELOAD");
+    if (env_ptr != nullptr) {
+      env = env_ptr;
+      unsetenv("LD_PRELOAD");
+    }
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  }
+  void TearDown() override {
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
+    }
+  }
+  std::string env;
+};
+
+namespace {
+ComputeGraphPtr BuildCustomOpWithRuleGraph(const std::string &rule) {
+  std::vector<uint8_t> binary;
+  ShapeInferenceRule::CompileJsonString(rule, binary);
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", "Data")->EDGE(0, 0)->NODE("custom_op", "CustomOp")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("custom_op"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 2)->NODE("custom_op"));
+  };
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSorting();
+
+  for (size_t i = 0; i < 3; i++) {
+    const auto data = graph->FindNode("data" + std::to_string(i));
+    AttrUtils::SetInt(data->GetOpDesc(), "index", i);
+    data->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
+    data->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
+  }
+
+  const auto custom_op = graph->FindNode("custom_op");
+  AttrUtils::SetStr(custom_op->GetOpDesc(), "_inference_rule", rule);
+  AttrUtils::SetBytes(custom_op->GetOpDesc(), "_inference_rule_binary",
+                      Buffer::CopyFrom(binary.data(), binary.size()));
+  custom_op->GetOpDesc()->SetOpKernelLibName("DNN_VM_CUSTOM_OP_STORE");
+  custom_op->GetOpDesc()->SetOpEngineName("DNN_VM_CUSTOM");
+
+  const auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"custom_op"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  net_output->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
+  net_output->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
+  SetGraphOutShapeRange(graph);
+  return graph;
+}
+}  // namespace
+
+TEST_F(CustomOpWithInferRuleST, CustomOpShapeInferenceByRule) {
+  const std::string rule = R"({"shape":{"inputs":[["s0"],["s1"],["s2"]],"outputs":[["s0","s1","s2"]]}})";
+  auto graph = BuildCustomOpWithRuleGraph(rule);
+
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  bg::ValueHolder::PopGraphFrame();
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+
+  auto infer_shape_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "InferShapeByRule");
+  ASSERT_NE(infer_shape_node, nullptr);
+}
 }  // namespace gert
