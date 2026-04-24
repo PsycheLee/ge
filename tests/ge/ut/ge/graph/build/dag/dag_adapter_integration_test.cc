@@ -86,18 +86,23 @@ class DAGAdapterIntegrationTest : public testing::Test {
   static void PrintGraphWithStreamIds(const ge::ComputeGraphPtr& compute_graph, const std::string& label) {
     std::cout << "\n========== " << label << " ========== \n";
     std::cout << "Graph: " << compute_graph->GetName() << "\n";
-    std::cout << "Nodes:\n";
+    std::cout << "Nodes (in topological order):\n";
 
+    int64_t topo_idx = 0;
     for (const auto& node : compute_graph->GetAllNodes()) {
       int64_t stream_id = node->GetOpDesc() ? node->GetOpDesc()->GetStreamId() : ge::INVALID_STREAM_ID;
-      std::cout << "  [" << node->GetName() << "] type=" << node->GetType()
+      std::cout << "  [" << node->GetName() << "]"
+                << " type=" << node->GetType()
+                << " topo_idx=" << topo_idx  // GE 返回的拓扑序位置
                 << " stream_id=" << stream_id << "\n";
 
       // 打印输出边
       for (const auto& out_node : node->GetOutDataNodes()) {
         std::cout << "    --> " << out_node->GetName() << "\n";
       }
+      topo_idx++;
     }
+    std::cout << "Total nodes: " << compute_graph->GetAllNodes().size() << "\n";
     std::cout << "========================================\n\n";
   }
 
