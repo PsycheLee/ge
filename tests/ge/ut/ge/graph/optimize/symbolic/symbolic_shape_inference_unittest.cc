@@ -4585,8 +4585,8 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
 
   DataInfo di = {ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1}};
   SetNoStorage(cg, "query", di, 0);
-  SetNoStorage(cg, "key", di, 0);
-  SetNoStorage(cg, "value", di, 0);
+  SetNoStorage(cg, "key", di, 1);
+  SetNoStorage(cg, "value", di, 2);
   
   // Prepare input tensors
   std::vector<ge::GeTensor> input_vec;
