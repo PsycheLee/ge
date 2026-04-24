@@ -67,17 +67,17 @@ __simd_callee__ inline void FactorBigCompute(AscendC::Reg::RegTensor<T>& absXReg
 
 template <typename T>
 __simd_callee__ inline void ModifiedBesselI0SmallCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& smallDstReg,
-                                                    AscendC::Reg::MaskReg& branchMask) {
+                                                    AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst, __ubuf__ T* tmpBuf, uint32_t offSet) {
     AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, iterReg;
     AscendC::Reg::Duplicate(pReg, (T)0.0, branchMask);
     AscendC::Reg::Duplicate(qReg, (T)0.0, branchMask);
+    AscendC::Reg::Duplicate(constReg, I0_A[0], branchMask);
 
     // ===== Small branch: |x| <= 8.0 =====
     // x_factor = |x|/2 - 2
     AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    AscendC::Reg::Duplicate(constReg, I0_A[0], branchMask);
     mainIter<T, 30, 30, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
 
     // result_small *= exp(|x|)
@@ -88,17 +88,17 @@ __simd_callee__ inline void ModifiedBesselI0SmallCompute(AscendC::Reg::RegTensor
 
 template <typename T>
 __simd_callee__ inline void ModifiedBesselI0BigCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& bigDstReg,
-                                                    AscendC::Reg::MaskReg& branchMask) {
+                                                    AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst,  __ubuf__ T* tmpBuf, uint32_t offSet) {
     AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, iterReg;
     AscendC::Reg::Duplicate(pReg, (T)0.0, branchMask);
     AscendC::Reg::Duplicate(qReg, (T)0.0, branchMask);
+    AscendC::Reg::Duplicate(constReg, (T)I0_B[0], branchMask);
 
     // x_factor = 32/|x| - 2
     AscendC::Reg::Duplicate(xFactorReg, (T)32.0, branchMask);
     AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    AscendC::Reg::Duplicate(constReg, (T)I0_B[0], branchMask);
     mainIter<T, 25, 25, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
 
     // result_small *= exp(|x|) / sqrt(abs(x))
@@ -108,7 +108,7 @@ __simd_callee__ inline void ModifiedBesselI0BigCompute(AscendC::Reg::RegTensor<T
 }
 
 template <typename T>
-__simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calCount) {
+__simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, __ubuf__ T* tmpBuf, uint32_t calCount) {
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, vlSize));
 
@@ -121,11 +121,11 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
 
         AscendC::Reg::Abs(absXReg, srcReg, mask);
         AscendC::Reg::Compares<T, CMPMODE::LE>(branchMask, absXReg, (T)8.0, mask);
-        ModifiedBesselI0SmallCompute<T>(absXReg, smallDstReg, branchMask);   
+        ModifiedBesselI0SmallCompute<T>(absXReg, smallDstReg, branchMask, dst, tmpBuf, i * vlSize);   
 
         // ===== Large branch: |x| > 8.0 =====
         AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, absXReg, (T)8.0, mask);
-        ModifiedBesselI0BigCompute<T>(absXReg, bigDstReg, branchMask);   
+        ModifiedBesselI0BigCompute<T>(absXReg, bigDstReg, branchMask, dst, tmpBuf, i * vlSize);   
 
         AscendC::Reg::Select(dstReg, bigDstReg, smallDstReg, branchMask);
         // Store output
@@ -138,8 +138,10 @@ __aicore__ inline void ModifiedBesselI0Extend(const LocalTensor<T> &dst, const L
                                            const LocalTensor<uint8_t>& sharedTmpBuffer,
                                            const uint32_t calCount) {
     static_assert(SupportType<T, float>(), "Current data type is  not supported on current device!");
+    auto tmpUB = sharedTmpBuffer.ReinterpretCast<T>();
     ModifiedBesselI0ImplVF<T>((__ubuf__ T*)dst.GetPhyAddr(),
                                 (__ubuf__ T*)src.GetPhyAddr(),
+                                (__ubuf__ T*)tmpUB.GetPhyAddr(),
                                 calCount);
 }
 

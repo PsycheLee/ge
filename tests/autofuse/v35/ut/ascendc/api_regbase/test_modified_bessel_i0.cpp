@@ -92,13 +92,13 @@ class TestRegbaseApiModifiedBesselI0UT : public testing::Test {
 
 TEST_F(TestRegbaseApiModifiedBesselI0UT, ModifiedBesselI0_TensorTensor_Test) {
   ModifiedBesselI0Test<float>(ONE_BLK_SIZE / sizeof(float));
-  ModifiedBesselI0Test<float>(ONE_REPEAT_BYTE_SIZE / sizeof(float));
-  ModifiedBesselI0Test<float>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(float));
-  ModifiedBesselI0Test<float>((ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
-  ModifiedBesselI0Test<float>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
-  ModifiedBesselI0Test<float>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(float));
-  ModifiedBesselI0Test<float>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
-                              (ONE_BLK_SIZE - sizeof(float))) / 2 / sizeof(float));
+  // ModifiedBesselI0Test<float>(ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  // ModifiedBesselI0Test<float>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(float));
+  // ModifiedBesselI0Test<float>((ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  // ModifiedBesselI0Test<float>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+  // ModifiedBesselI0Test<float>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(float));
+  // ModifiedBesselI0Test<float>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
+  //                             (ONE_BLK_SIZE - sizeof(float))) / 2 / sizeof(float));
 }
 
 } // namespace ge

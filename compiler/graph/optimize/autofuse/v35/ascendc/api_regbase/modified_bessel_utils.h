@@ -15,10 +15,9 @@ template<typename T, uint32_t iterationNum, uint32_t factorLen, const float* fac
 __simd_callee__ inline void mainIter(AscendC::Reg::RegTensor<T>& pReg, AscendC::Reg::RegTensor<T>& qReg, 
                                     AscendC::Reg::RegTensor<T>& constReg, AscendC::Reg::RegTensor<T>& xFactorReg,
                                     AscendC::Reg::RegTensor<T>& iterReg, AscendC::Reg::MaskReg& branchMask) {
-    AscendC::Reg::Move(pReg, qReg, branchMask);
+    AscendC::Reg::Mul(iterReg, xFactorReg, constReg, branchMask);
+    AscendC::Reg::Sub(iterReg, iterReg, qReg, branchMask);
     AscendC::Reg::Move(qReg, constReg, branchMask);
-    AscendC::Reg::Mul(iterReg, xFactorReg, qReg, branchMask);
-    AscendC::Reg::Sub(iterReg, iterReg, pReg, branchMask);
     AscendC::Reg::Adds(constReg, iterReg, (T)factorList[factorLen - iterationNum + 1], branchMask);
     if constexpr (iterationNum > 2) {
         mainIter<T, iterationNum - 1, factorLen, factorList>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
