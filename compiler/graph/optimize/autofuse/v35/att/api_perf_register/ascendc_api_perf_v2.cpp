@@ -90,7 +90,7 @@ ge::Status InitBlockLenExpand(const NodeDetail &node_info, std::vector<Expr> &di
 struct StaticExpandResult {
   int32_t blk_len_val{1};
   int32_t stride_val{0};
-  int32_t kCacheLineSize{0};
+  int32_t cache_line_size{0};
   int32_t data_type_size_val{0};
   Expr cache_line_ele_num;
 };
@@ -99,9 +99,9 @@ struct StaticExpandResult {
 ge::Status TryInitStaticExpand(const NodeDetail &node_info, std::vector<Expr> &dims, StaticExpandResult &result) {
   Expr block_len;
   Expr block_len_ref;
-  result.kCacheLineSize = static_cast<int32_t>(GetCacheLineSize());
+  result.cache_line_size = static_cast<int32_t>(GetCacheLineSize());
   if (InitBlockLenExpand(node_info, dims, block_len, result.cache_line_ele_num,
-                         block_len_ref, result.kCacheLineSize, result.blk_len_val, result.stride_val) != ge::SUCCESS) {
+                         block_len_ref, result.cache_line_size, result.blk_len_val, result.stride_val) != ge::SUCCESS) {
     return ge::FAILED;
   }
   const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
@@ -116,7 +116,7 @@ ge::Status ExpandLoadBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf,
 
   if (TryInitStaticExpand(node_info, dims, static_res) == ge::SUCCESS) {
     int32_t block_len_bytes = static_res.blk_len_val * static_res.data_type_size_val;
-    if ((block_len_bytes < static_res.kCacheLineSize) && (static_res.stride_val > 0)) {
+    if ((block_len_bytes < static_res.cache_line_size) && (static_res.stride_val > 0)) {
       dims[dims.size() - 1UL] = static_res.cache_line_ele_num;
     }
   } else {
@@ -211,7 +211,7 @@ ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std
   if (TryInitStaticExpand(node_info, dims, static_res) == ge::SUCCESS) {
     // 存在非连续并且block_len较小，无法并包，考虑将block_len对齐到cache line大小
     // 原有行为：block_len_ref是局部拷贝，赋值不反映到dims
-    if ((static_res.blk_len_val < static_res.kCacheLineSize) && (static_res.stride_val > 0)) {
+    if ((static_res.blk_len_val < static_res.cache_line_size) && (static_res.stride_val > 0)) {
       GELOGD("Nddma: block_len needs padding (static)");
     }
   } else {
@@ -248,7 +248,7 @@ ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf,
   if (TryInitStaticExpand(node_info, dims, static_res) == ge::SUCCESS) {
     // MTE3静态分支：原有行为中block_len_ref是局部拷贝，pad未反映到dims
     int32_t block_len_bytes = static_res.blk_len_val * static_res.data_type_size_val;
-    if ((block_len_bytes < static_res.kCacheLineSize) && (static_res.stride_val > 0)) {
+    if ((block_len_bytes < static_res.cache_line_size) && (static_res.stride_val > 0)) {
       GELOGD("MTE3 Store: block_len needs padding (static)");
     }
   } else {
@@ -258,7 +258,7 @@ ge::Status ExpandMTE3BlockLen(const NodeDetail &node_info, PerfOutputInfo &perf,
     const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
     Expr block_len_bytes = ge::sym::Mul(block_len_ref_actual, data_type_size->second);
     auto need_padding_checker = ge::sym::LogicalAnd(
-        {ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(block_len_bytes, CreateExpr(static_res.kCacheLineSize))});
+        {ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(block_len_bytes, CreateExpr(static_res.cache_line_size))});
     bool need_padding{false};
     if (need_padding_checker.IsConstExpr()) {
       need_padding_checker.GetConstValue(need_padding);
