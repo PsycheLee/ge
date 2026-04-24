@@ -2955,7 +2955,6 @@ UINT32 OpTilingStubViewAndBf16(gert::TilingContext *kernel_context) {
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_ok_with_view_tensor) {
-  dlog_setlevel(0, 0, 0);
   const nlohmann::json input = R"([
     {
       "name": "test_0",
@@ -3031,7 +3030,6 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_view_tensor) {
             1);
   EXPECT_EQ(expect_result, runinfo);
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
-  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_ok_with_view_tensor_without_const_value) {

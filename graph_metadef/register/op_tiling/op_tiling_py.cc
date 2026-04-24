@@ -543,6 +543,7 @@ ge::graphStatus ParseInputTensor(const nlohmann::json &input, const gert::Storag
 
 ge::graphStatus ParseInput(const nlohmann::json &input, const uint32_t index, const ge::IrInputType input_type,
                            ContextComponent &context_com) {
+  GELOGD("inputs[%u] json[%s]", index, input.dump().c_str());
   ge::GeTensorDesc tensor_desc;
   gert::StorageShape storage_shape;
   ParseDtype(input, tensor_desc);
@@ -572,7 +573,6 @@ ge::graphStatus ParseInputs(const char* inputs, ContextComponent& context_com) {
     GELOGE(ge::GRAPH_FAILED, "Parse json exception. %s", inputs);
     return ge::GRAPH_FAILED;
   }
-  GELOGD("inputs json[%s]", inputs);
   uint32_t index = 0U;
   uint32_t optional_index = 0U;
   for (const auto &desc : desc_list) {
@@ -668,6 +668,7 @@ ge::graphStatus ParseOutputTensor(const gert::StorageShape &storage_shape,
 
 ge::graphStatus ParseOutput(const nlohmann::json &output, ge::IrOutputType output_type, const uint32_t index,
                             ContextComponent &context_com, uint32_t offset) {
+  GELOGD("Outputs[%u] offset[%u], json[%s]", index, offset, output.dump().c_str());
   ge::GeTensorDesc tensor_desc;
   gert::StorageShape storage_shape;
   ParseDtype(output, tensor_desc);
@@ -787,7 +788,6 @@ ge::graphStatus ParseOutputs(const char *outputs, ContextComponent &context_com)
     GELOGE(ge::GRAPH_FAILED, "Parse json exception. %s", outputs);
     return ge::GRAPH_FAILED;
   }
-  GELOGD("Outputs json[%s]", outputs);
   uint32_t index = 0;
   uint32_t offset = static_cast<uint32_t>(context_com.index_to_tensors.size());
   for (size_t ir_index = 0U; ir_index < desc_list.size(); ir_index++) {
