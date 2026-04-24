@@ -500,7 +500,6 @@ ge::graphStatus ParseInputTensorV2(const nlohmann::json &input, const gert::Stor
   reinterpret_cast<gert::TensorV2 *>(tensor_holder.get())->MutableOriginShape() = storage_shape.GetOriginShape();
 
   if (input.contains("const_value")) {
-    size_t total_size = 0UL;
     const size_t tensor_size = static_cast<size_t>(ge::GetSizeInBytes(storage_shape.GetStorageShape().GetShapeSize(),
                                                                       tensor_desc.GetDataType()));
     if (tensor_size != 0UL) {
@@ -513,7 +512,7 @@ ge::graphStatus ParseInputTensorV2(const nlohmann::json &input, const gert::Stor
 
       auto func = kFuncTable.Find(tensor_desc.GetDataType());
       GE_CHECK_NOTNULL(func);
-      if (!func(input, total_size, tensor_holder)) {
+      if (!func(input, 0UL, tensor_holder)) {
         GELOGE(ge::GRAPH_FAILED, "Make tensorv2 failed.");
         return ge::GRAPH_FAILED;
       }
