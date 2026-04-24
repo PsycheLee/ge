@@ -66,20 +66,23 @@ __simd_callee__ inline void FactorBigCompute(AscendC::Reg::RegTensor<T>& absXReg
 }
 
 template <typename T>
-__simd_callee__ inline void ModifiedBesselI0SmallCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& smallDstReg,
-                                                    AscendC::Reg::MaskReg& branchMask) {
+__simd_callee__ inline void ModifiedBesselI0SmallCompute1(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& smallDstReg,
+                                                    AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst, __ubuf__ T* tmpBuf, uint32_t offSet, uint32_t tensorLen) {
     AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, iterReg;
     AscendC::Reg::Duplicate(pReg, (T)0.0, branchMask);
     AscendC::Reg::Duplicate(qReg, (T)0.0, branchMask);
+    AscendC::Reg::Duplicate(constReg, I0_A[0], branchMask);
 
     // ===== Small branch: |x| <= 8.0 =====
     // x_factor = |x|/2 - 2
     AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    AscendC::Reg::Duplicate(constReg, I0_A[0], branchMask);
-    mainIter<T, 30, 30, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
-
+    mainIter<T, 15, 15, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    AscendC::Reg::StoreAlign(dst + offSet, constReg, branchMask);
+    AscendC::Reg::StoreAlign(tmpBuf + offSet, pReg, branchMask);
+    AscendC::Reg::StoreAlign(tmpBuf + tensorLen + offSet, qReg, branchMask);
+    
     // result_small *= exp(|x|)
     AscendC::Reg::Sub(smallDstReg, constReg, pReg, branchMask);
     AscendC::Reg::Muls(smallDstReg, smallDstReg, (T)0.5, branchMask);
@@ -87,19 +90,43 @@ __simd_callee__ inline void ModifiedBesselI0SmallCompute(AscendC::Reg::RegTensor
 }
 
 template <typename T>
-__simd_callee__ inline void ModifiedBesselI0BigCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& bigDstReg,
-                                                    AscendC::Reg::MaskReg& branchMask) {
+__simd_callee__ inline void ModifiedBesselI0SmallCompute2(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& smallDstReg,
+                                                    AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst, __ubuf__ T* tmpBuf, uint32_t offSet, uint32_t tensorLen) {
+    AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, iterReg;
+    AscendC::Reg::LoadAlign(constReg, dst + offSet);
+    AscendC::Reg::LoadAlign(pReg, tmpBuf + offSet);
+    AscendC::Reg::LoadAlign(qReg, tmpBuf + tensorLen + offSet);
+
+    // ===== Small branch: |x| <= 8.0 =====
+    // x_factor = |x|/2 - 2
+    AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
+    AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
+
+    mainIter<T, 14, 30, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    
+    // result_small *= exp(|x|)
+    AscendC::Reg::Sub(smallDstReg, constReg, pReg, branchMask);
+    AscendC::Reg::Muls(smallDstReg, smallDstReg, (T)0.5, branchMask);
+    FactorSmallCompute<T>(absXReg, smallDstReg, branchMask);
+}
+
+template <typename T>
+__simd_callee__ inline void ModifiedBesselI0BigCompute1(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& bigDstReg,
+                                                    AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst,  __ubuf__ T* tmpBuf, uint32_t offSet, uint32_t tensorLen) {
     AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, iterReg;
     AscendC::Reg::Duplicate(pReg, (T)0.0, branchMask);
     AscendC::Reg::Duplicate(qReg, (T)0.0, branchMask);
+    AscendC::Reg::Duplicate(constReg, (T)I0_B[0], branchMask);
 
     // x_factor = 32/|x| - 2
     AscendC::Reg::Duplicate(xFactorReg, (T)32.0, branchMask);
     AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    AscendC::Reg::Duplicate(constReg, (T)I0_B[0], branchMask);
-    mainIter<T, 25, 25, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    mainIter<T, 12, 12, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    AscendC::Reg::StoreAlign(dst + offSet, constReg, branchMask);
+    AscendC::Reg::StoreAlign(tmpBuf + offSet, pReg, branchMask);
+    AscendC::Reg::StoreAlign(tmpBuf + tensorLen + offSet, qReg, branchMask);
 
     // result_small *= exp(|x|) / sqrt(abs(x))
     AscendC::Reg::Sub(bigDstReg, constReg, pReg, branchMask);
@@ -108,9 +135,32 @@ __simd_callee__ inline void ModifiedBesselI0BigCompute(AscendC::Reg::RegTensor<T
 }
 
 template <typename T>
-__simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calCount) {
+__simd_callee__ inline void ModifiedBesselI0BigCompute2(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& bigDstReg,
+                                                    AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst,  __ubuf__ T* tmpBuf, uint32_t offSet, uint32_t tensorLen) {
+    AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, iterReg;
+    AscendC::Reg::LoadAlign(constReg, dst + offSet);
+    AscendC::Reg::LoadAlign(pReg, tmpBuf + offSet);
+    AscendC::Reg::LoadAlign(qReg, tmpBuf + tensorLen + offSet);
+
+    // x_factor = 32/|x| - 2
+    AscendC::Reg::Duplicate(xFactorReg, (T)32.0, branchMask);
+    AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
+    AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
+
+    mainIter<T, 12, 25, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+
+    // result_small *= exp(|x|) / sqrt(abs(x))
+    AscendC::Reg::Sub(bigDstReg, constReg, pReg, branchMask);
+    AscendC::Reg::Muls(bigDstReg, bigDstReg, (T)0.5, branchMask);
+    FactorBigCompute<T>(absXReg, bigDstReg, branchMask);
+}
+
+template <typename T>
+__simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src, __ubuf__ T* tmpBuf, uint32_t calCount) {
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, vlSize));
+    uint32_t tensorLen = repeatTime * vlSize;
+    uint32_t calCount2 = calCount;
 
     AscendC::Reg::RegTensor<T> srcReg, absXReg, smallDstReg, bigDstReg, dstReg;
     AscendC::Reg::MaskReg mask, branchMask;
@@ -121,11 +171,24 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
 
         AscendC::Reg::Abs(absXReg, srcReg, mask);
         AscendC::Reg::Compares<T, CMPMODE::LE>(branchMask, absXReg, (T)8.0, mask);
-        ModifiedBesselI0SmallCompute<T>(absXReg, smallDstReg, branchMask);   
+        ModifiedBesselI0SmallCompute1<T>(absXReg, smallDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
 
         // ===== Large branch: |x| > 8.0 =====
         AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, absXReg, (T)8.0, mask);
-        ModifiedBesselI0BigCompute<T>(absXReg, bigDstReg, branchMask);   
+        ModifiedBesselI0BigCompute1<T>(absXReg, bigDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
+    }
+
+    for (uint16_t i = 0U; i < repeatTime; ++i) {
+        mask = AscendC::Reg::UpdateMask<T>(calCount2);
+        AscendC::Reg::LoadAlign(srcReg, src + i * vlSize);
+
+        AscendC::Reg::Abs(absXReg, srcReg, mask);
+        AscendC::Reg::Compares<T, CMPMODE::LE>(branchMask, absXReg, (T)8.0, mask);
+        ModifiedBesselI0SmallCompute2<T>(absXReg, smallDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
+
+        // ===== Large branch: |x| > 8.0 =====
+        AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, absXReg, (T)8.0, mask);
+        ModifiedBesselI0BigCompute2<T>(absXReg, bigDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
 
         AscendC::Reg::Select(dstReg, bigDstReg, smallDstReg, branchMask);
         // Store output
@@ -138,8 +201,10 @@ __aicore__ inline void ModifiedBesselI0Extend(const LocalTensor<T> &dst, const L
                                            const LocalTensor<uint8_t>& sharedTmpBuffer,
                                            const uint32_t calCount) {
     static_assert(SupportType<T, float>(), "Current data type is  not supported on current device!");
+    auto tmpUB = sharedTmpBuffer.ReinterpretCast<T>();
     ModifiedBesselI0ImplVF<T>((__ubuf__ T*)dst.GetPhyAddr(),
                                 (__ubuf__ T*)src.GetPhyAddr(),
+                                (__ubuf__ T*)tmpUB.GetPhyAddr(),
                                 calCount);
 }
 
