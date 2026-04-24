@@ -3294,9 +3294,9 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForRandomLikeDataInput) {
 }
 
 TEST_F(SymbolicShapeInferenceUT, InferShapeForDynamicStitch) {
-  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
-      CreateOrGetOpImpl("DynamicStitch")->SetInputDataDependency({0});
+//  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+//  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
+//      CreateOrGetOpImpl("DynamicStitch")->SetInputDataDependency({0});
   auto indices0 = EsCreateGraphInputWithDetails(
       graph_, 0, "data0", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
   ASSERT_EQ(EsSetOriginSymbolShape(indices0, std::vector<const char *>({"1"}).data(), 1), 0);
