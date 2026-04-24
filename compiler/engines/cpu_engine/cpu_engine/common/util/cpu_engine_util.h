@@ -24,7 +24,6 @@
 #include "common/sgt_slice_type.h"
 
 namespace aicpu {
-
 ge::Status BuildAicpuNodeDef(const ge::OpDescPtr &op_desc_ptr,
                              aicpuops::NodeDef &node_def);
 ge::Status GetAttrValueFromGe(const ge::OpDescPtr &op_desc_ptr,
