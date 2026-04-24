@@ -4605,7 +4605,8 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
       1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
 
   // Set graph output
-  ASSERT_EQ(EsSetGraphOutput(fused_attention.y, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(fused_attention.attention_out, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(fused_attention.softmax_lse, 1), 0);
   
   // Build graph and get compute graph
   auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
