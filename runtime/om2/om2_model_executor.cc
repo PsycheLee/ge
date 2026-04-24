@@ -485,10 +485,12 @@ class Om2ModelExecutor::Impl {
     GE_ASSERT_SUCCESS(BuildUserFileConstMemMap(load_arg.file_constant_mems, user_file_const_mems));
     GE_ASSERT_SUCCESS(PrepareInternalConsts(weight_buf, load_arg, classified_items.internal_consts,
                                             internal_weight_size, constants));
+    REPORT_INNER_ERR_MSG("E19999", "[OM2][Check] 1111111111 ************************* PrepareConstants start...");
     GE_ASSERT_SUCCESS(
         PrepareCombinedConsts(model_data, user_file_const_mems, classified_items.combined_consts, constants));
     GE_ASSERT_SUCCESS(PrepareIndividualConsts(model_data, user_file_const_mems, classified_items.individual_consts,
                                               constants));
+    REPORT_INNER_ERR_MSG("E19999", "[OM2][Check] 1111111111 ************************* PrepareConstants end!!!");
     return ge::SUCCESS;
   }
 
