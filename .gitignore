@@ -33,4 +33,3 @@ cmake-build-debugindocker/
 __pycache__
 
 # Log files
-*.log
