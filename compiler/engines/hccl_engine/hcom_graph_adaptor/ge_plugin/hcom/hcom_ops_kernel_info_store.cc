@@ -2641,7 +2641,9 @@ HcclResult HcomOpsKernelInfoStore::SetKnownShapeWorkspaceResource(const ge::GETa
               HCCL_E_PARA);
   ge::GETaskKernelHcclInfo hcclInfo = hcclInfos[0];  // HCOM场景下只会有一个
   // 设定 workspace memory 全局资源
-  if ((hcclInfo.workSpaceAddr == nullptr) || (hcclInfo.workSpaceMemSize == 0)) {
+  DevType devType = HcomGetDeviceType();
+  // A5 单p场景算法返回的workSpaceMemSize可能为0.
+  if (devType != DevType::DEV_TYPE_950 && (hcclInfo.workSpaceAddr == nullptr|| hcclInfo.workSpaceMemSize == 0)) {
     HCCL_ERROR(
         "[Set][KnownShapeWorkspaceResource]errNo[0x%016llx] load task failed. "
         "workspace memory ptr is null or size is [%llu]",
