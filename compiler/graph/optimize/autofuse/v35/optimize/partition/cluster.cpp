@@ -41,6 +41,8 @@ void Cluster::MergeFrom(Cluster &from) {
   inputs_.erase(&from);
   outputs_.erase(&from);
   meta_data_.ins_num += from.meta_data_.ins_num;
+  meta_data_.vectorized_repeats.insert(meta_data_.vectorized_repeats.end(),
+    from.meta_data_.vectorized_repeats.begin(), from.meta_data_.vectorized_repeats.end());
 
   auto in_clusters = from.inputs_;
   for (const auto &cluster : in_clusters) {
