@@ -20,6 +20,7 @@
 #include "common/bg_test.h"
 #include "register/op_impl_registry.h"
 #include "common/const_data_helper.h"
+#include "graph/utils/inference_rule.h"
 
 #include "graph/detail/model_serialize_imp.h"
 #include "proto/ge_ir.pb.h"
@@ -326,6 +327,77 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ASSERT_TRUE(ExeGraphComparer::GetAttr(node_type, buffer));
   ASSERT_NE(buffer.GetData(), nullptr);
   EXPECT_STREQ(reinterpret_cast<char *>(buffer.GetData()), "TestCompatibleNodeType");
+}
+
+TEST_F(BgInferShapeUT, InferCustomOpShapeWithRule) {
+  const std::string rule = R"({"shape":{"inputs":[["s0"],["s1"],["s2"]],"outputs":[["s0","s1","s2"]]}})";
+  std::vector<uint8_t> binary;
+  ShapeInferenceRule::CompileJsonString(rule, binary);
+
+  auto graph = ShareGraph::BuildCustomOpGraph();
+  auto custom_op = graph->FindNode("custom_op");
+  AttrUtils::SetStr(custom_op->GetOpDesc(), ge::ATTR_NAME_INFER_RULE, rule);
+  AttrUtils::SetBytes(custom_op->GetOpDesc(), ge::COMPILED_INFERENCE_RULE_BINARY,
+                      ge::Buffer::CopyFrom(binary.data(), binary.size()));
+
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+  auto data0_ret = LoweringDataNode(graph->FindNode("data0"), data_input);
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+
+  ASSERT_EQ(data0_ret.out_shapes.size(), 1);
+  ASSERT_EQ(data1_ret.out_shapes.size(), 1);
+  ASSERT_EQ(data2_ret.out_shapes.size(), 1);
+
+  auto out_shapes = InferCustomOpShape(custom_op,
+      {data0_ret.out_shapes[0], data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, global_data);
+  ASSERT_EQ(out_shapes.size(), 1);
+  EXPECT_EQ(out_shapes[0]->GetFastNode()->GetType(), "InferShapeByRule");
+
+  auto main_frame = ValueHolder::PopGraphFrame({out_shapes}, {}, "NetOutput");
+  auto root_frame = ValueHolder::PopGraphFrame();
+  ASSERT_NE(root_frame, nullptr);
+  ASSERT_NE(main_frame, nullptr);
+
+  auto exe_graph = main_frame->GetExecuteGraph().get();
+  ASSERT_NE(exe_graph, nullptr);
+  auto infer_shape_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "InferShapeByRule");
+  ASSERT_NE(infer_shape_node, nullptr);
+}
+
+TEST_F(BgInferShapeUT, InferCustomOpShapeWithoutRule) {
+  auto graph = ShareGraph::BuildCustomOpGraph();
+  auto custom_op = graph->FindNode("custom_op");
+
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+  auto data0_ret = LoweringDataNode(graph->FindNode("data0"), data_input);
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+
+  auto out_shapes = InferCustomOpShape(custom_op,
+      {data0_ret.out_shapes[0], data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, global_data);
+  ASSERT_EQ(out_shapes.size(), 0);
+
+  auto main_frame = ValueHolder::PopGraphFrame({}, {}, "NetOutput");
+  auto root_frame = ValueHolder::PopGraphFrame();
+}
+
+TEST_F(BgInferShapeUT, InferCustomOpShapeNullNode) {
+  auto graph = ShareGraph::BuildCustomOpGraph();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).Build();
+
+  auto out_shapes = InferCustomOpShape(nullptr, {}, global_data);
+  ASSERT_EQ(out_shapes.size(), 0);
+
+  auto main_frame = ValueHolder::PopGraphFrame({}, {}, "NetOutput");
+  auto root_frame = ValueHolder::PopGraphFrame();
 }
 }  // namespace bg
 }  // namespace gert

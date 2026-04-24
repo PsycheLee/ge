@@ -25,6 +25,12 @@
 #include "operator_reg.h"
 #include "common/executor_tracer_on.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "graph/utils/inference_rule.h"
+#include "graph/utils/execute_graph_utils.h"
+#include "graph/debug/ge_attr_define.h"
+#include "register/kernel_registry.h"
+#include "exe_graph/runtime/extended_kernel_context.h"
+#include "exe_graph/runtime/storage_shape.h"
 
 using namespace ge;
 using namespace gert::bg;
@@ -63,6 +69,31 @@ class TestBaseCustomOp : public EagerExecuteOp {
   }
 };
 
+class TestBaseCustomOpWithInferShape : public EagerExecuteOp {
+ public:
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    auto input_tensor0 = ctx->GetInputTensor(0);
+    GE_ASSERT_NOTNULL(input_tensor0);
+    auto input_tensor1 = ctx->GetInputTensor(1);
+    GE_ASSERT_NOTNULL(input_tensor1);
+    auto input_tensor2 = ctx->GetInputTensor(2);
+    GE_ASSERT_NOTNULL(input_tensor2);
+    auto workspaces = ctx->MallocWorkSpace(1024);
+    GE_ASSERT_NOTNULL(workspaces);
+
+    const gert::Tensor* output_desc_0 = ctx->GetOutputTensor(0);
+    GE_ASSERT_NOTNULL(output_desc_0);
+    gert::StorageShape out_shape_0 = output_desc_0->GetShape();
+    GE_ASSERT_TRUE(out_shape_0.GetStorageShape().GetDimNum() == 1);
+    GE_ASSERT_TRUE(out_shape_0.GetStorageShape().GetDim(0) == 2048);
+    ge::DataType out_dtype_0 = output_desc_0->GetDataType();
+    gert::StorageFormat out_format_0 = output_desc_0->GetFormat();
+    gert::Tensor* ge_output_0 = ctx->MallocOutputTensor(0, out_shape_0, out_format_0, out_dtype_0);
+    GE_ASSERT_NOTNULL(ge_output_0);
+    return SUCCESS;
+  }
+};
+
 REG_OP(CustomOp)
   .INPUT(x1, TensorType::BasicType())
   .INPUT(x2, TensorType::BasicType())
@@ -96,10 +127,68 @@ TEST_F(CustomNodeKernelUT, custom_op_kernel_execute_test) {
   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
   auto ess = StartExecutorStatistician(model_executor);
-  // 第一次执行，无缓存，全部算子调用tiling_func
   ess->Clear();
-  // 打开info日志验证traceprinter
-  ExecutorTracerOn executor_tracer_on;  // 开启trace
+  ExecutorTracerOn executor_tracer_on;
+  ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kTaskTime, gert::ProfilingType::kDevice});
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            GRAPH_SUCCESS);
+  ge::diagnoseSwitch::DisableProfiling();
+  rtStreamDestroy(stream);
+}
+
+TEST_F(CustomNodeKernelUT, custom_op_with_inference_rule_execute_test) {
+  KernelRegistry::KernelFuncs infer_shape_funcs = {};
+  infer_shape_funcs.run_func = [](KernelContext *context) -> ge::graphStatus {
+      auto compute_node_info = reinterpret_cast<ExtendedKernelContext *>(context)->GetComputeNodeInfo();
+      for (size_t i = 0; i < compute_node_info->GetOutputsNum(); ++i) {
+        auto output_shape = context->GetOutputPointer<StorageShape>(i);
+        if (output_shape == nullptr) {
+          return ge::FAILED;
+        }
+        *output_shape = StorageShape({2048}, {2048});
+      }
+      return ge::GRAPH_SUCCESS;
+  };
+  infer_shape_funcs.outputs_creator = [](const ge::FastNode *n, KernelContext *context) -> ge::graphStatus {
+      auto compute_node_info = reinterpret_cast<ExtendedKernelContext *>(context)->GetComputeNodeInfo();
+      for (size_t i = 0; i < compute_node_info->GetOutputsNum(); ++i) {
+        context->GetOutput(i)->SetWithDefaultDeleter(new StorageShape());
+      }
+      return ge::GRAPH_SUCCESS;
+  };
+  KernelRegistry::GetInstance().RegisterKernel("InferShapeByRule", {infer_shape_funcs, ""});
+
+  const std::string rule = R"({"shape":{"inputs":[["s0"],["s1"],["s2"]],"outputs":[["s0"]]}})";
+  auto graph = ShareGraph::BuildCustomOpGraph();
+  auto custom_op = graph->FindNode("custom_op");
+  AttrUtils::SetStr(custom_op->GetOpDesc(), ge::ATTR_NAME_INFER_RULE, rule);
+  graph->TopologicalSorting();
+
+  CustomOpFactory::RegisterCustomOpCreator("CustomOp", []()->std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<TestBaseCustomOpWithInferShape>();
+  });
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+  bg::ValueHolder::PopGraphFrame();
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, {});
+  ASSERT_NE(exe_graph, nullptr);
+
+  TaskProducerFactory::GetInstance().SetProducerType(TaskProducerType::KERNEL);
+  auto model_executor = ModelV2Executor::Create(exe_graph,
+      ExecutorOption(ExecutorType::kTopologicalPriority), ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+  ASSERT_EQ(model_executor->Load(), GRAPH_SUCCESS);
+
+  auto outputs = FakeTensors({2048}, 1);
+  auto inputs = FakeTensors({2048}, 3);
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  auto ess = StartExecutorStatistician(model_executor);
+  ess->Clear();
+  ExecutorTracerOn executor_tracer_on;
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kTaskTime, gert::ProfilingType::kDevice});
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
