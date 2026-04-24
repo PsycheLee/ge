@@ -4587,8 +4587,8 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // auto q_start_idx = EsCreateGraphInputWithDetails(graph_, 29, "q_start_idx", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
   // auto kv_start_idx = EsCreateGraphInputWithDetails(graph_, 30, "kv_start_idx", nullptr, C_DataType::C_DT_INT32, C_Format::C_FORMAT_ND, nullptr, 0);
 
-  // Set symbolic shapes for BSH_BNSD layout
-  ASSERT_EQ(EsSetOriginSymbolShape(query, std::vector<const char *>({"batch", "seq_len", "hidden"}).data(), 3), 0);
+  // Set symbolic shapes for BNSD layout
+  ASSERT_EQ(EsSetOriginSymbolShape(query, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
   ASSERT_EQ(EsSetOriginSymbolShape(key, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
   ASSERT_EQ(EsSetOriginSymbolShape(value, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
   
@@ -4610,7 +4610,7 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
       nullptr, nullptr, nullptr, nullptr, nullptr,
       nullptr, nullptr, nullptr, nullptr, nullptr,
       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 8,
-      1.0f, 0, 0, "BSH_BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
+      1.0f, 0, 0, "BNSD", 8, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
 
   // Set graph output
   ASSERT_EQ(EsSetGraphOutput(fused_attention.attention_out, 0), 0);
@@ -4625,7 +4625,7 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   std::vector<ge::GeTensor> input_vec;
   
   // Query tensor (BSH)
-  std::vector<int64_t> query_dims = {2, 10, 64};
+  std::vector<int64_t> query_dims = {2, 8, 10, 8};
   ge::Shape query_shape({query_dims});
   ge::TensorDesc query_td{query_shape, ge::FORMAT_ND, DT_FLOAT};
   query_td.SetOriginShape(query_shape);
@@ -4642,10 +4642,14 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(kv_tensor));
   
   // Define expected output shape
-  const std::vector<Expression> expect_output_shape = {Symbol("batch"), Symbol("seq_len"), Symbol("hidden")};
+  const std::vector<Expression> expect_output_shape = {Symbol("batch"), Symbol("num_heads"), Symbol("seq_len"), Symbol("head_dim")};
   ExpectNodeInfo expect_node("FusedInferAttentionScore", expect_output_shape, {}, {}, {});
+  const std::vector<Expression> expect_softmax_lse_shape = {Symbol("batch"), Symbol("num_heads"), Symbol("seq_len"), Symbol(1)};
+  ExpectNodeInfo expect_softmax_lse_node("FusedInferAttentionScore", expect_softmax_lse_shape, {}, {}, {});
+
   std::vector<ExpectNodeInfo> expect_node_vec;
   expect_node_vec.push_back(expect_node);
+  expect_node_vec.push_back(expect_softmax_lse_node);
   
   // Run test
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
