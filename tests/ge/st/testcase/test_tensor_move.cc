@@ -921,10 +921,10 @@ TEST_F(TensorMoveTest, TensorMove_InplaceBranchWithoutReaderCtrl_Kept) {
 }
 
 /**
- * atomic 输出分支（ATOMIC_ATTR_OUTPUT_INDEX 存在）+ 外部 reader-before-writer ctrl 边，
- * 同样允许删 TM。
+ * atomic 输出分支（ATOMIC_ATTR_OUTPUT_INDEX 存在）但输出不复用输入时，
+ * 不代表旁路会覆写 source 内存，可按普通旁路分支删除 TM。
  */
-TEST_F(TensorMoveTest, TensorMove_AtomicBranchWithExistingReaderCtrl_Deleted) {
+TEST_F(TensorMoveTest, TensorMove_AtomicIndependentOutputBranch_Deleted) {
   auto graph = std::make_shared<ComputeGraph>("g1");
   auto relu = AddTestNode(graph, "Relu", RELU, 1, 1);
   auto tm = AddTestNode(graph, "TensorMove", TENSORMOVE, 1, 1);
@@ -938,14 +938,13 @@ TEST_F(TensorMoveTest, TensorMove_AtomicBranchWithExistingReaderCtrl_Deleted) {
   GraphUtils::AddEdge(tm->GetOutDataAnchor(0), reader->GetInDataAnchor(0));
   GraphUtils::AddEdge(relu->GetOutDataAnchor(0), atomic_branch->GetInDataAnchor(0));
   GraphUtils::AddEdge(reader->GetOutDataAnchor(0), netoutput->GetInDataAnchor(0));
-  GraphUtils::AddEdge(reader->GetOutControlAnchor(), atomic_branch->GetInControlAnchor());
 
   EXPECT_EQ(CountNodesByType(graph, TENSORMOVE), 1U);
   EXPECT_EQ(RunTensorMoveDeletePass(graph), SUCCESS);
   EXPECT_EQ(CountNodesByType(graph, TENSORMOVE), 0U);
   EXPECT_TRUE(relu->GetOutDataAnchor(0)->IsLinkedWith(reader->GetInDataAnchor(0)));
   EXPECT_TRUE(relu->GetOutDataAnchor(0)->IsLinkedWith(atomic_branch->GetInDataAnchor(0)));
-  EXPECT_TRUE(reader->GetOutControlAnchor()->IsLinkedWith(atomic_branch->GetInControlAnchor()));
+  EXPECT_TRUE(atomic_branch->GetOutControlAnchor()->IsLinkedWith(reader->GetInControlAnchor()));
 }
 
 /**

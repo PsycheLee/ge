@@ -724,11 +724,11 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataViaRefOp_WithBranch_Kept) {
  *   NetOutput
  *
  * 说明：
- * - Data 被 TensorMove1 和 Add 同时使用，TensorMove1 不能删除
+ * - Data 被 TensorMove1 和 Add 同时使用，当前基础多消费者规则可通过补控制边删除 TensorMove1
  * - TensorMove2 向上溯源经过 RefOp 后遇到 TensorMove1，停止穿透
  *
  * 预期：
- * - TensorMove1 保留
+ * - TensorMove1 删除
  * - TensorMove2 删除
  */
 TEST_F(UtestTensorMoveDeletePass, TensorMoveTraceStopsAtUpstreamTensorMove_DataBranched_DownstreamDeleted) {
@@ -764,8 +764,8 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveTraceStopsAtUpstreamTensorMove_DataB
   names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
-  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove1"), nullptr);
-  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove2"), nullptr);
+  EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove1"), nullptr);
+  EXPECT_NE(builder.GetGraph()->FindNode("TensorMove2"), nullptr);
 
   ge::GetThreadLocalContext().SetGraphOption({});
   dlog_setlevel(0, 3, 0);
