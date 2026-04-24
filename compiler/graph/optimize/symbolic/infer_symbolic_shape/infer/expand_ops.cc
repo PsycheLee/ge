@@ -21,8 +21,10 @@ namespace ge {
 namespace {
 graphStatus ExpandShapeInference(const gert::SymbolShape *input_shape,
                 const gert::SymbolTensor *target_tensor, gert::SymbolShape *output_shape) {
+  const auto target_value = target_tensor->GetSymbolicValue();
+  GE_UNSUPPORTED_IF_NULL(target_value);
+  auto target_dim = target_value->size();
   size_t input_dim = input_shape->GetDimNum();
-  auto target_dim = target_tensor->GetSymbolicValue()->size();
   auto diff = (target_dim > input_dim) ? (target_dim - input_dim) : (input_dim - target_dim);
 
   if (target_dim < input_dim) {
@@ -36,12 +38,10 @@ graphStatus ExpandShapeInference(const gert::SymbolShape *input_shape,
         continue;
       }
 
-      if (EXPECT_SYMBOL_EQ(input_shape->GetDim(i), Symbol(1))) {
+      if (EXPECT_SYMBOL_EQ(input_shape->GetDim(i), Symbol(1)) || EXPECT_SYMBOL_EQ(input_shape->GetDim(i), dim)) {
         output_shape->MutableDims().emplace_back(dim);
       } else if (EXPECT_SYMBOL_EQ(dim, Symbol(1))) {
         output_shape->MutableDims().emplace_back(input_shape->GetDim(i));
-      } else if (EXPECT_SYMBOL_EQ(input_shape->GetDim(i), dim)) {
-        output_shape->MutableDims().emplace_back(dim);
       } else {
         GELOGE(GRAPH_PARAM_INVALID, "[InferSymbolShape4Expand], input dims cannot exand to target's dim, when input dim is %s, target dim is %s",
              input_shape->GetDim(i).Serialize().get(), dim.Serialize().get());
@@ -62,9 +62,7 @@ graphStatus ExpandShapeInference(const gert::SymbolShape *input_shape,
 
       if (EXPECT_SYMBOL_EQ(input_shape->GetDim(i - diff), Symbol(1))) {
         output_shape->MutableDims().emplace_back(dim);
-      } else if (EXPECT_SYMBOL_EQ(dim, Symbol(1))) {
-        output_shape->MutableDims().emplace_back(input_shape->GetDim(i - diff));
-      } else if (EXPECT_SYMBOL_EQ(input_shape->GetDim(i - diff), dim)) {
+      } else if (EXPECT_SYMBOL_EQ(dim, Symbol(1)) || EXPECT_SYMBOL_EQ(input_shape->GetDim(i - diff), dim)) {
         output_shape->MutableDims().emplace_back(input_shape->GetDim(i - diff));
       } else {
         GELOGE(GRAPH_PARAM_INVALID, "[InferSymbolShape4Expand], input dims cannot exand to target's dim, when input dim is %s, target dim is %s",
