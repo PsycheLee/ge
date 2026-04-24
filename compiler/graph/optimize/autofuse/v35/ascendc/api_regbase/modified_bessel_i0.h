@@ -80,9 +80,9 @@ __simd_callee__ inline void ModifiedBesselI0IterCompute(AscendC::Reg::RegTensor<
 }
 
 template <typename T>
-__simd_callee__ inline void ModifiedBesselCompute1(AscendC::Reg::RegTensor<T>& srcReg, AscendC::Reg::RegTensor<T>& smallDstReg, 
-                                                    AscendC::Reg::RegTensor<T>& bigDstReg, AscendC::Reg::MaskReg& mask) {
-    AscendC::Reg::RegTensor<T> absXReg, pReg, qReg, constReg, xFactorReg;
+__simd_callee__ inline void ModifiedBesselCompute1(AscendC::Reg::RegTensor<T>& srcReg, AscendC::Reg::RegTensor<T>& dstReg, AscendC::Reg::MaskReg& mask) {
+    AscendC::Reg::RegTensor<T> absXReg, pReg, qReg, constReg, xFactorReg, smallDstReg, bigDstReg;
+    AscendC::Reg::MaskReg branchMask;
     AscendC::Reg::Abs(absXReg, srcReg, mask);        
     AscendC::Reg::Duplicate(pReg, (T)0.0, mask);
     AscendC::Reg::Duplicate(qReg, (T)0.0, mask);
@@ -103,6 +103,9 @@ __simd_callee__ inline void ModifiedBesselCompute1(AscendC::Reg::RegTensor<T>& s
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
     ModifiedBesselI0IterCompute<T, 25, 25, I0_B>(absXReg, bigDstReg, pReg, qReg, constReg, xFactorReg, branchMask);
     FactorBigCompute<T>(absXReg, bigDstReg, branchMask);
+
+    AscendC::Reg::Select(dstReg, bigDstReg, smallDstReg, branchMask);
+
 }
 
 template <typename T>
@@ -110,8 +113,8 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, vlSize));
 
-    AscendC::Reg::RegTensor<T> srcReg, smallDstReg, bigDstReg, dstReg;
-    AscendC::Reg::MaskReg mask, branchMask;
+    AscendC::Reg::RegTensor<T> srcReg,  dstReg;
+    AscendC::Reg::MaskReg mask;
     
     for (uint16_t i = 0U; i < repeatTime; ++i) {
         mask = AscendC::Reg::UpdateMask<T>(calCount);
@@ -119,7 +122,6 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
 
         ModifiedBesselCompute1(srcReg, smallDstReg, bigDstReg, mask);
 
-        AscendC::Reg::Select(dstReg, bigDstReg, smallDstReg, branchMask);
         // Store output
         AscendC::Reg::StoreAlign(dst + i * vlSize, dstReg, mask);
     }
