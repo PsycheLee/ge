@@ -9595,9 +9595,19 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDi
   std::vector<ge::es::EsTensorHolder> value_array = {value};
   bool softmax_lse_flag = true;
   auto fused_attention =
-      es::FusedInferAttentionScore(query, key_array, value_array, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                   nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                   nullptr, nullptr, static_cast<int64_t>(8), 1.0f, static_cast<int64_t>(0), static_cast<int64_t>(0), "BSH_BNSD", static_cast<int64_t>(8), static_cast<int64_t>(0), static_cast<int64_t>(0), static_cast<int64_t>(128), static_cast<int64_t>(0), softmax_lse_flag, static_cast<int64_t>(0), static_cast<int64_t>(0));
+      es::FusedInferAttentionScore(query, key_array, value_array, 
+      nullptr, nullptr, nullptr, nullptr,  // pse_shift, atten_mask, actual_seq_lengths, actual_seq_lengths_kv
+      nullptr, nullptr, nullptr, nullptr, nullptr,  // dequant_scale1, quant_scale1, dequant_scale2, quant_scale2, quant_offset2
+      nullptr, nullptr,  // antiquant_scale, antiquant_offset
+      nullptr, nullptr, nullptr,  // block_table, query_padding_size, kv_padding_size
+      nullptr, nullptr,  // key_antiquant_scale, key_antiquant_offset
+      nullptr, nullptr,  // value_antiquant_scale, value_antiquant_offset
+      nullptr, nullptr, nullptr,  // key_shared_prefix, value_shared_prefix, actual_shared_prefix_len
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,  // q_start_idx, kv_start_idx, q_seqlen, kv_seqlen, cache_indirection, step
+      static_cast<int64_t>(8), 1.0f, static_cast<int64_t>(0), static_cast<int64_t>(0), "BSH_BNSD", 
+      static_cast<int64_t>(8), static_cast<int64_t>(0), static_cast<int64_t>(0), 
+      static_cast<int64_t>(128), static_cast<int64_t>(0), softmax_lse_flag, 
+      static_cast<int64_t>(0), static_cast<int64_t>(0), static_cast<int64_t>(0), static_cast<int64_t>(0), static_cast<int64_t>(0));
 
   // Set graph output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.y, 0), 0);
