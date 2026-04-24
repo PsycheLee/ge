@@ -51,7 +51,15 @@ class SymbolicShapeInferenceST : public testing::Test {
  public:
  protected:
   static void SetUpTestSuite() {
-     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
+    auto registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+    registry->CreateOrGetOpImpl("UnsqueezeV3")->SetInputDataDependency(1);
+    registry->CreateOrGetOpImpl("Transpose")->SetInputDataDependency(1);
+    registry->CreateOrGetOpImpl("BroadcastTo")->SetInputDataDependency(1);
+    registry->CreateOrGetOpImpl("Expand")->SetInputDataDependency(1);
+    registry->CreateOrGetOpImpl("MatrixDiagV2")->SetInputDataDependency(1);
+    registry->CreateOrGetOpImpl("MatrixDiagV2")->SetInputDataDependency(2);
+    registry->CreateOrGetOpImpl("MatrixDiagV2")->SetInputDataDependency(3);
   }
   static void TearDownTestSuite() {
   }
@@ -7259,9 +7267,6 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForRandomLikeDataInput) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForDynamicStitch) {
-  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->
-      CreateOrGetOpImpl("DynamicStitch")->SetInputDataDependency({0});
   auto indices0 = builder_->CreateInput(0, "data0", nullptr);
   indices0.SetOriginSymbolShape(std::vector<const char *>({"1"}));
   auto indices1 = builder_->CreateInput(1, "data1", nullptr);
